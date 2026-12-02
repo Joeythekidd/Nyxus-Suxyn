@@ -9,7 +9,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Layer lab")
-    blurb: qsTr("Same 7-stop ladder, different hues. Watch the bar, a widget, and a stone together. Wear one to try it; Glacier puts the house back.")
+    blurb: qsTr("The same seven shades in different colours. Watch the bar and a widget together. Wear one to try it; Glacier puts the standard colours back.")
 
     // ── TRK-4161 · which card reads as WORN ─────────────────────────────
     // This was `Prefs.swirlPreview` alone, and on this machine that key sat
@@ -37,7 +37,7 @@ SetPage {
         ghosttyTheme.running = false;
         ghosttyTheme.running = true;
     }
-    Process { id: ghosttyTheme }
+    Process { id: ghosttyTheme; onExited: function (code) { page.track(code, qsTr("Could not update the terminal colours to match the look.")); } }
 
     // rampOf paints the PREVIEW cards — each one captioned with the dye it
     // claims to show. So glacier resolves to paintPaleIce, which is built
@@ -80,30 +80,65 @@ SetPage {
             SettingsStore.setValue("swirl_mode", "paint");
     }
 
+    SetInstGeneric {
+        label: qsTr("Ladder")
+        icon: "layers"
+        status: qsTr("Wearing %1").arg(page.wearing.charAt(0).toUpperCase() + page.wearing.slice(1))
+        level: 0
+        live: qsTr("seven shades")
+        readouts: [
+            { label: qsTr("Dye"), value: page.wearing.charAt(0).toUpperCase() + page.wearing.slice(1) },
+            { label: qsTr("Stops"), value: String(Theme.paintRamp.length) },
+            { label: qsTr("Look"), value: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("On the bar now")
         tone: page.tone
-        note: qsTr("The strip is the living paint at this dye. Wear Magma also switches the complete look (ember rims and seams). Wear Glacier puts ice back.")
+        note: qsTr("The strip shows the living paint in this colour. Wearing Magma also switches the whole look. Wearing Glacier puts ice back.")
 
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 96
             radius: Theme.r2
+            // BATCH 5 (2026-11-28): the strip rendered blown out, almost all white (yellow on Magma,
+            // pale blue on Glacier; audit H). It ran the Swirl at the PANEL preset (exposure 2.05, full
+            // dye gain, full opacity) and added that light onto a lit ramp stop, so it saturated. The
+            // bar's paint is BarSeam's Swirl, which runs a much quieter display stage (exposure 0.92 on
+            // Magma, 1.15 on Glacier, its own dye gain, bloom and curl) at 0.85 / 0.45 opacity over
+            // dark glass. The strip now uses BarSeam's colour-branch values (BarSeam.qml, the live
+            // seam; occluder off), so "On the bar now" shows what the bar shows.
+            color: Theme.voidBase
+            border.width: 1
+            border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            clip: true
+
             // Reads Theme.paintRamp, not rampOf(wearing). This card is headed
             // "On the bar now", and paintRamp is what the bar is painting —
             // rampOf() is what the dye WOULD be if the look allowed it. Under
             // MAGMA those two disagreed, so the one card whose whole job is
             // to show the truth was the one showing a colour that was not on
             // screen anywhere. Same value under ICE, where they agree.
-            color: Theme.paintRamp[1]
-            clip: true
-
             Swirl {
                 anchors.fill: parent
+                anchors.margins: 1
+                cornerRadius: Theme.r2 - 1
                 ramp: Theme.paintRamp
                 alwaysAlive: true
                 opaque: false
                 clip: true
+                // BarSeam.qml's values (colour branch), copied, not tuned here
+                impulseRadius: Theme.lookMagma ? 0.10 : 0.15
+                exposure: Theme.lookMagma ? 0.92 : 1.15
+                saturation: 1.22
+                sheen: Theme.lookMagma ? 0.35 : 0.18
+                bloom: Theme.lookMagma ? 0.80 : 0.45
+                injectGain: Theme.lookMagma ? 0.70 : 1.75
+                curlAmp: Theme.lookMagma ? 0.64 : 1.55
+                decayRate: 0.36
+                ambientDye: 0.48
+                opacity: Theme.lookMagma ? 0.85 : 0.45
             }
         }
     }
@@ -112,7 +147,7 @@ SetPage {
         tone: page.tone
         layerId: "glacier"
         layerLabel: qsTr("Glacier")
-        layerNote: qsTr("House ice")
+        layerNote: qsTr("The standard ice colours")
         ramp: page.rampOf("glacier")
         wearing: page.wearing === "glacier"
         onWearRequested: function (id) { page.wear(id); }
@@ -121,7 +156,7 @@ SetPage {
         tone: page.tone
         layerId: "rose"
         layerLabel: qsTr("Rose")
-        layerNote: qsTr("Teal into plum — how the widgets got that colour")
+        layerNote: qsTr("Teal into plum · the colour the widgets use")
         ramp: page.rampOf("rose")
         wearing: page.wearing === "rose"
         onWearRequested: function (id) { page.wear(id); }
@@ -130,7 +165,7 @@ SetPage {
         tone: page.tone
         layerId: "magma"
         layerLabel: qsTr("Magma")
-        layerNote: qsTr("Ember / what matters")
+        layerNote: qsTr("Ember and hot orange")
         ramp: page.rampOf("magma")
         wearing: page.wearing === "magma"
         onWearRequested: function (id) { page.wear(id); }
@@ -148,7 +183,7 @@ SetPage {
         tone: page.tone
         layerId: "wine"
         layerLabel: qsTr("Wine")
-        layerNote: qsTr("New dusty rose")
+        layerNote: qsTr("Dusty rose")
         ramp: page.rampOf("wine")
         wearing: page.wearing === "wine"
         onWearRequested: function (id) { page.wear(id); }

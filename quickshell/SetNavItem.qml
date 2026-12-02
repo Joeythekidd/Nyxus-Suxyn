@@ -41,7 +41,7 @@ Item {
         radius: 1.5
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        color: nav.icePip
+        color: Theme.copper
     }
 
     Rectangle {
@@ -60,6 +60,7 @@ Item {
         spacing: Theme.s5
 
         Text {
+            renderType: Theme.textCrisp
             Layout.preferredWidth: 20
             horizontalAlignment: Text.AlignHCenter
             text: nav.glyph
@@ -70,6 +71,7 @@ Item {
                  : nav.muted ? Theme.textDim : Theme.textMuted
         }
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: nav.title
             elide: Text.ElideRight
@@ -87,6 +89,7 @@ Item {
             border.width: 1
             border.color: Theme.soften(Theme.tokenAccentInteractive, 0.6)
             Text {
+                renderType: Theme.textCrisp
                 id: badgeText
                 anchors.centerIn: parent
                 text: nav.badge
@@ -96,6 +99,7 @@ Item {
             }
         }
         Text {
+            renderType: Theme.textCrisp
             visible: nav.trail !== ""
             text: nav.trail
             font.family: Theme.fIcon

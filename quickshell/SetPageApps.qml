@@ -15,17 +15,27 @@ SetPage {
     property var entry: null
 
     title: qsTr("Apps & defaults")
-    blurb: qsTr("Which app opens the browser, photos, mail, and files.")
+    blurb: qsTr("Which app opens web pages, photos, mail and files.")
 
     property var everyday: []
     property var media: []
     property var documents: []
     property bool probed: false
+    // batch 5: a list that could not be READ (probeFailed) is not a change that went wrong
+    // (lastFailed). Both used `lastFailed`, so opening the page on a machine where the helper
+    // failed showed "Something went wrong updating a default." though nothing had been changed.
+    property bool probeFailed: false
     property bool lastFailed: false
 
     readonly property var everydayIds: ["browser", "mail", "files"]
     readonly property var mediaIds: ["photos", "video", "music"]
     readonly property var documentIds: ["pdf", "text"]
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        probe.running = true;
+    }
 
     Component.onCompleted: probe.running = true
 
@@ -42,6 +52,7 @@ SetPage {
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
     property string lastNote: ""
+    property string probeNote: ""
 
     Process {
         id: probe
@@ -53,16 +64,18 @@ SetPage {
                 try {
                     v = JSON.parse(String(this.text));
                 } catch (e) {
-                    page.lastFailed = true;
+                    page.probeFailed = true;
                     page.probed = true;
                     return;
                 }
                 if (!v.ok) {
-                    page.lastFailed = true;
-                    page.lastNote = String(v.error || "");
+                    page.probeFailed = true;
+                    page.probeNote = String(v.error || "");
                     page.probed = true;
                     return;
                 }
+                page.probeFailed = false;
+                page.probeNote = "";
                 var rows = v.roles || [];
                 var ev = [], me = [], doc = [];
                 for (var i = 0; i < rows.length; ++i) {
@@ -84,7 +97,7 @@ SetPage {
             onStreamFinished: {
                 var m = String(this.text).trim();
                 if (m !== "")
-                    page.lastFailed = true;
+                    page.probeFailed = true;
             }
         }
     }
@@ -116,6 +129,34 @@ SetPage {
         }
     }
 
+    // Instrument figures, all read from the probe above.
+    readonly property var allRoles: page.everyday.concat(page.media, page.documents)
+    readonly property int rolesSet: {
+        var n = 0;
+        for (var i = 0; i < page.allRoles.length; ++i)
+            if (page.allRoles[i].current && page.allRoles[i].current !== "")
+                ++n;
+        return n;
+    }
+    readonly property int rolesPartial: {
+        var n = 0;
+        for (var i = 0; i < page.allRoles.length; ++i) {
+            var r = page.allRoles[i];
+            if (r.current && r.current !== "" && r.total > 1 && r.covered < r.total)
+                ++n;
+        }
+        return n;
+    }
+    function roleName(id) {
+        for (var i = 0; i < page.allRoles.length; ++i) {
+            var r = page.allRoles[i];
+            if (r.id === id)
+                return !r.current || r.current === "" ? "\u2014"
+                    : (r.currentLabel && r.currentLabel !== "" ? String(r.currentLabel) : String(r.current).replace(".desktop", ""));
+        }
+        return "\u2014";
+    }
+
     function setDefault(roleId, desktop) {
         if (setter.running || !desktop || !roleId)
             return;
@@ -136,10 +177,27 @@ SetPage {
         return qsTr("Opens with %1").arg(name);
     }
 
+    SetInstGeneric {
+        label: qsTr("Defaults")
+        // the chip says what is wrong (batch 5: an amber "Check" that did not say what to check)
+        status: !page.probed ? qsTr("Reading")
+                : page.probeFailed ? qsTr("Unreadable")
+                : page.lastFailed ? qsTr("Change failed")
+                : (page.rolesPartial > 0 ? qsTr("%1 partial").arg(page.rolesPartial) : qsTr("Set"))
+        level: !page.probed ? -1 : ((page.probeFailed || page.lastFailed || page.rolesPartial > 0) ? 1 : 0)
+        live: qsTr("default apps")
+        readouts: [
+            { label: qsTr("Roles"), value: page.probed ? String(page.allRoles.length) : "—" },
+            { label: qsTr("Set"), value: page.probed ? String(page.rolesSet) : "—", level: page.probed && page.rolesSet < page.allRoles.length ? 1 : 0 },
+            { label: qsTr("Browser"), value: page.roleName("browser") },
+            { label: qsTr("Files"), value: page.roleName("files") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Everyday")
         tone: page.tone
-        note: qsTr("Folders open Files — the glass file manager. Choosing an app here gives it every type of that kind it can open, not just one.")
+        note: qsTr("Folders open in Files. Choosing an app here sets it for every kind of file it can open, not just one.")
 
         Repeater {
             model: page.everyday
@@ -164,15 +222,20 @@ SetPage {
 
         SetRow {
             visible: page.probed && page.everyday.length === 0
-            title: qsTr("Defaults")
-            sub: qsTr("Unavailable")
+            icon: "warn"
+            title: qsTr("The default apps could not be read")
+            sub: page.probeNote !== "" ? page.probeNote
+                 : qsTr("The helper that lists them gave no answer · Settings asks again when it reopens")
         }
     }
 
+    // batch 5: a section whose list is empty is not drawn (it was an empty section that still took
+    // its share of the page's spacing: two of them left a ~100 px hole under Everyday)
     SetCard {
         heading: qsTr("Photos & media")
+        visible: page.media.length > 0
         tone: page.tone
-        note: qsTr("Music opens Media. Photos open Viewer — the glass gallery. The bar popup is unchanged.")
+        note: qsTr("Music opens in Media and photos open in Photos. The bar popup is unchanged.")
 
         Repeater {
             model: page.media
@@ -198,8 +261,9 @@ SetPage {
 
     SetCard {
         heading: qsTr("Documents")
+        visible: page.documents.length > 0
         tone: page.tone
-        note: qsTr("Plain text opens Notes. PDFs open Reader — the glass viewer.")
+        note: qsTr("Plain text opens in Notes and PDFs open in Reader.")
 
         Repeater {
             model: page.documents
@@ -223,15 +287,17 @@ SetPage {
         }
     }
 
+    // only after a change was made: what it did, or what went wrong
     SetCard {
         heading: qsTr("Last change")
         tone: page.tone
         visible: page.lastNote !== "" || page.lastFailed
 
         SetRow {
-            glyph: page.lastFailed ? "\uf071" : "\uf00c"
-            title: page.lastNote !== "" ? page.lastNote
-                                        : qsTr("Something went wrong updating a default.")
+            icon: page.lastFailed ? "warn" : "check"
+            title: page.lastFailed ? qsTr("The change did not fully take") : qsTr("Default changed")
+            sub: page.lastNote !== "" ? page.lastNote
+                                      : qsTr("The change gave no readable answer · the list above shows what is set now")
         }
     }
 
@@ -240,7 +306,7 @@ SetPage {
         tone: page.tone
 
         SetRow {
-            glyph: "\uf135"
+            icon: "rocket"
             title: qsTr("Startup apps")
             sub: qsTr("What opens by itself when you sign in")
             navigates: true

@@ -31,6 +31,8 @@ Item {
     id: glyph
 
     // prev · play · pause · next · chevronDown · more · note
+    // + (app/media) shuffle · repeat · repeat-one · heart · heart-fill · star · star-fill
+    //   vol · vol-low · mute · queue · lyrics · mini · expand
     property string name: "play"
     property real size: 16
     property color color: "white"
@@ -75,6 +77,44 @@ Item {
                         return p("M 3.4 8 L 3.4 8 M 8 8 L 8 8 M 12.6 8 L 12.6 8");
                     case "note":
                         return p("M 6.2 12.2 L 6.2 3.6 L 12.4 2.4 L 12.4 10.6");
+                    // ── app/media 2026-11-30: the full player's transport and
+                    // library marks, same 16 grid, same 1.4 stroke. Additive
+                    // cases only; the five above are unchanged.
+                    case "shuffle":
+                        return p("M 2.4 4.6 L 4.8 4.6 C 7.9 4.6 8.1 11.4 11.2 11.4 L 13.4 11.4 "
+                               + "M 2.4 11.4 L 4.8 11.4 C 7.9 11.4 8.1 4.6 11.2 4.6 L 13.4 4.6 "
+                               + "M 11.7 2.9 L 13.4 4.6 L 11.7 6.3 M 11.7 9.7 L 13.4 11.4 L 11.7 13.1");
+                    case "repeat":
+                        return p("M 2.8 7.4 L 2.8 6.2 C 2.8 5.2 3.5 4.5 4.5 4.5 L 12.6 4.5 M 10.9 2.8 L 12.6 4.5 L 10.9 6.2 "
+                               + "M 13.2 8.6 L 13.2 9.8 C 13.2 10.8 12.5 11.5 11.5 11.5 L 3.4 11.5 M 5.1 9.8 L 3.4 11.5 L 5.1 13.2");
+                    case "repeat-one":
+                        return p("M 2.8 7.4 L 2.8 6.2 C 2.8 5.2 3.5 4.5 4.5 4.5 L 12.6 4.5 M 10.9 2.8 L 12.6 4.5 L 10.9 6.2 "
+                               + "M 13.2 8.6 L 13.2 9.8 C 13.2 10.8 12.5 11.5 11.5 11.5 L 3.4 11.5 M 5.1 9.8 L 3.4 11.5 L 5.1 13.2 "
+                               + "M 7.3 7.1 L 8.3 6.4 L 8.3 9.7");
+                    case "heart":
+                        return p("M 8 13.2 C 3.1 9.8 1.8 7.6 1.8 5.7 C 1.8 3.9 3.2 2.6 4.9 2.6 C 6.3 2.6 7.4 3.4 8 4.6 "
+                               + "C 8.6 3.4 9.7 2.6 11.1 2.6 C 12.8 2.6 14.2 3.9 14.2 5.7 C 14.2 7.6 12.9 9.8 8 13.2 Z");
+                    case "star":
+                        return p("M 8 1.9 L 9.8 5.7 L 14 6.2 L 10.9 9.1 L 11.7 13.3 L 8 11.2 L 4.3 13.3 L 5.1 9.1 L 2 6.2 L 6.2 5.7 Z");
+                    case "vol":
+                        return p("M 2.4 6.1 L 4.9 6.1 L 8.2 3.3 L 8.2 12.7 L 4.9 9.9 L 2.4 9.9 Z "
+                               + "M 10.4 5.9 C 11.4 7.1 11.4 8.9 10.4 10.1 M 12.2 4.1 C 14.3 6.4 14.3 9.6 12.2 11.9");
+                    case "vol-low":
+                        return p("M 2.4 6.1 L 4.9 6.1 L 8.2 3.3 L 8.2 12.7 L 4.9 9.9 L 2.4 9.9 Z "
+                               + "M 10.4 5.9 C 11.4 7.1 11.4 8.9 10.4 10.1");
+                    case "mute":
+                        return p("M 2.4 6.1 L 4.9 6.1 L 8.2 3.3 L 8.2 12.7 L 4.9 9.9 L 2.4 9.9 Z "
+                               + "M 10.6 6.2 L 13.8 9.8 M 13.8 6.2 L 10.6 9.8");
+                    case "queue":
+                        return p("M 2.4 4.2 L 13.6 4.2 M 2.4 8 L 13.6 8 M 2.4 11.8 L 8.6 11.8");
+                    case "lyrics":
+                        return p("M 3.2 3.2 L 12.8 3.2 C 13.5 3.2 14 3.7 14 4.4 L 14 9.6 C 14 10.3 13.5 10.8 12.8 10.8 "
+                               + "L 7.2 10.8 L 4.4 13.2 L 4.4 10.8 L 3.2 10.8 C 2.5 10.8 2 10.3 2 9.6 L 2 4.4 C 2 3.7 2.5 3.2 3.2 3.2 Z "
+                               + "M 4.8 5.9 L 11.2 5.9 M 4.8 8.1 L 9.4 8.1");
+                    case "mini":
+                        return p("M 2 3.4 L 14 3.4 L 14 12.6 L 2 12.6 Z");
+                    case "expand":
+                        return p("M 9.4 2.4 L 13.6 2.4 L 13.6 6.6 M 13.6 2.4 L 9.2 6.8 M 6.6 13.6 L 2.4 13.6 L 2.4 9.4 M 2.4 13.6 L 6.8 9.2");
                     }
                     return "";
                 }
@@ -129,8 +169,20 @@ Item {
                     case "next":
                         return p("M 3.6 3.6 L 3.6 12.4 L 10.4 8 Z");
                     case "note":
-                        return p("M 6.2 9.4 a 2.1 1.7 0 1 0 0.02 0 Z "
-                               + "M 12.4 8.0 a 1.7 1.4 0 1 0 0.02 0 Z");
+                        // app/media 2026-11-30: built by hand, because p() also scaled the
+                        // arc FLAGS ("0 1 0" -> "0 2.5 0" at size 40), which is not a valid
+                        // path, so the note heads vanished at every size but 16.
+                        return "M " + (6.2 * u) + " " + (9.4 * u) + " a " + (2.1 * u) + " " + (1.7 * u) + " 0 1 0 " + (0.02 * u) + " 0 Z "
+                             + "M " + (12.4 * u) + " " + (8.0 * u) + " a " + (1.7 * u) + " " + (1.4 * u) + " 0 1 0 " + (0.02 * u) + " 0 Z";
+                    case "heart-fill":
+                        return p("M 8 13.2 C 3.1 9.8 1.8 7.6 1.8 5.7 C 1.8 3.9 3.2 2.6 4.9 2.6 C 6.3 2.6 7.4 3.4 8 4.6 "
+                               + "C 8.6 3.4 9.7 2.6 11.1 2.6 C 12.8 2.6 14.2 3.9 14.2 5.7 C 14.2 7.6 12.9 9.8 8 13.2 Z");
+                    case "star-fill":
+                        return p("M 8 1.9 L 9.8 5.7 L 14 6.2 L 10.9 9.1 L 11.7 13.3 L 8 11.2 L 4.3 13.3 L 5.1 9.1 L 2 6.2 L 6.2 5.7 Z");
+                    case "mini":
+                        return p("M 8.4 7.6 L 12.4 7.6 L 12.4 11 L 8.4 11 Z");
+                    case "queue":
+                        return p("M 10.6 9.6 L 14.2 11.8 L 10.6 14 Z");
                     }
                     return "";
                 }

@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""xdg-desktop-portal FileChooser backend: every app's Open / Save / Choose-folder dialog is Nyxus Files.
+
+    app -> xdg-desktop-portal -> org.freedesktop.impl.portal.desktop.nyxus (this) -> `qs ipc call files pickx`
+
+2026-12-01 rewrite. The first version answered OpenFile only (SaveFile / SaveFiles returned "cancelled"), so
+portals.conf had to keep FileChooser=gtk and every Save dialog was the plain GTK chooser. Now:
+
+  OpenFile   multiple, directory, filters / current_filter (globs AND MIME types), current_folder,
+             accept_label, title
+  SaveFile   current_name, current_folder, current_file, filters / current_filter, accept_label, title
+             (Files asks before a name that already exists is used: nothing is replaced silently)
+  SaveFiles  a folder is chosen; each of `files` gets a path in it, renamed "name (1).ext" if taken
+
+Requests are answered asynchronously (the bus is never blocked while a dialog is open), one dialog at a
+time (a second request waits its turn), and a request the app takes back (Request.Close) closes the dialog.
+If the shell goes away while a dialog is up, the app gets "cancelled" instead of waiting for ever.
+
+Environment (tests only): NYXUS_PORTAL_QS = the `qs ipc … call` prefix, e.g. "qs ipc --pid 123 call".
+"""
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # type: ignore  # noqa: E402
+
+BUS_NAME = "org.freedesktop.impl.portal.desktop.nyxus"
+OBJECT_PATH = "/org/freedesktop/portal/desktop"
+HOME = Path.home()
+# where an Open dialog starts when the app names no folder and no dialog was answered yet this session
+# (shipped build: none unless NYXUS_PORTAL_OPEN_DIR names one; Files then picks its own start folder)
+DEFAULT_OPEN_DIR = Path(os.environ["NYXUS_PORTAL_OPEN_DIR"]).expanduser() if os.environ.get("NYXUS_PORTAL_OPEN_DIR") else None
+GLOBS2 = Path("/usr/share/mime/globs2")
+POLL_MS = 150
+ALIVE_EVERY = 3.0          # seconds between "is the dialog still up?" checks
+
+_METHOD = """
+    <method name="%s">
+      <arg type="o" name="handle" direction="in"/>
+      <arg type="s" name="app_id" direction="in"/>
+      <arg type="s" name="parent_window" direction="in"/>
+      <arg type="s" name="title" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/>
+      <arg type="a{sv}" name="results" direction="out"/>
+    </method>"""
+INTROSPECT = ("<node><interface name=\"org.freedesktop.impl.portal.FileChooser\">"
+              + _METHOD % "OpenFile" + _METHOD % "SaveFile" + _METHOD % "SaveFiles"
+              + "</interface></node>")
+REQUEST_XML = ("<node><interface name=\"org.freedesktop.impl.portal.Request\">"
+               "<method name=\"Close\"/></interface></node>")
+
+
+def log(*a) -> None:
+    print("[nyxus-portal-filechooser]", *a, file=sys.stderr, flush=True)
+
+
+# ── options ──────────────────────────────────────────────────────────────────
+def bytes_path(raw) -> str:
+    """A portal `ay` path (NUL-terminated bytes) -> str, "" if absent."""
+    if not raw:
+        return ""
+    try:
+        if isinstance(raw, str):
+            return raw
+        return bytes(raw).split(b"\x00", 1)[0].decode("utf-8", "surrogateescape")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+_mime_globs: dict[str, list[str]] | None = None
+
+
+def mime_globs(mime: str) -> list[str]:
+    """Shell globs for a MIME type from the shared MIME database; `image/*` gathers every image type."""
+    global _mime_globs
+    if _mime_globs is None:
+        _mime_globs = {}
+        try:
+            for line in GLOBS2.read_text(encoding="utf-8", errors="replace").splitlines():
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split(":")
+                if len(parts) < 3 or parts[2] == "__NOGLOBS__":
+                    continue
+                _mime_globs.setdefault(parts[1].lower(), []).append(parts[2])
+        except OSError as e:
+            log("no MIME glob database:", e)
+    m = mime.strip().lower()
+    if m in ("*/*", "*", "application/octet-stream"):
+        return ["*"]
+    if m.endswith("/*"):
+        pre, out = m[:-1], []
+        for k, v in _mime_globs.items():
+            if k.startswith(pre):
+                out.extend(v)
+        return sorted(set(out))
+    return sorted(set(_mime_globs.get(m, [])))
+
+
+def filter_spec(f) -> dict | None:
+    """A portal filter (name, [(0, glob) | (1, mime)]) -> {name, globs} for Files. A MIME type nobody knows
+    a file ending for cannot hide files by name, so that filter shows everything rather than nothing."""
+    try:
+        name, pats = f
+        globs: list[str] = []
+        for kind, pat in pats:
+            if int(kind) == 0:
+                globs.append(str(pat))
+            else:
+                g = mime_globs(str(pat))
+                if not g:
+                    return {"name": str(name) or str(pat), "globs": ["*"]}
+                globs.extend(g)
+        seen, uniq = set(), []
+        for g in globs:
+            if g not in seen:
+                seen.add(g)
+                uniq.append(g)
+        return {"name": str(name) or ", ".join(uniq[:3]), "globs": uniq or ["*"]}
+    except Exception as e:  # noqa: BLE001
+        log("unreadable filter", f, e)
+        return None
+
+
+def build_spec(method: str, title: str, options: dict) -> tuple[dict, list]:
+    """(the spec for `files pickx`, the portal filters in the order Files shows them)."""
+    spec: dict = {"title": str(title or "").strip()}
+    filters = list(options.get("filters") or [])
+    cur = options.get("current_filter")
+    at = 0
+    if cur is not None:
+        if cur in filters:
+            at = filters.index(cur)
+        else:
+            filters.insert(0, cur)
+    fl, kept = [], []
+    for f in filters:
+        s = filter_spec(f)
+        if s:
+            fl.append(s)
+            kept.append(f)
+    if cur is not None and cur in kept:
+        at = kept.index(cur)
+    if fl:
+        spec["filters"] = fl
+        spec["filter"] = at
+    label = str(options.get("accept_label") or "")
+    if label:
+        spec["accept"] = label
+    folder = bytes_path(options.get("current_folder"))
+    if method == "OpenFile":
+        spec["kind"] = "folder" if options.get("directory") else "open"
+        spec["multiple"] = bool(options.get("multiple", False))
+        if DEFAULT_OPEN_DIR is not None and DEFAULT_OPEN_DIR.is_dir():
+            spec["fallback"] = str(DEFAULT_OPEN_DIR)
+        if spec["kind"] == "folder":
+            spec.pop("filters", None)
+            spec.pop("filter", None)
+            kept = []
+    elif method == "SaveFile":
+        spec["kind"] = "save"
+        name = str(options.get("current_name") or "")
+        cur_file = bytes_path(options.get("current_file"))
+        if cur_file:                                  # "save over this one": its folder and its name
+            folder = folder or os.path.dirname(cur_file)
+            name = name or os.path.basename(cur_file)
+        spec["name"] = os.path.basename(name)
+    else:                                             # SaveFiles: only the folder is chosen
+        spec["kind"] = "folder"
+        spec.pop("filters", None)
+        spec.pop("filter", None)
+        kept = []
+        if not spec["title"]:
+            n = len(options.get("files") or [])
+            spec["title"] = "Choose a folder for the file" if n == 1 else f"Choose a folder for {n} files"
+    if folder and os.path.isdir(folder):
+        spec["dir"] = folder
+    return spec, kept
+
+
+def free_name(folder: str, name: str) -> str:
+    """folder/name, or folder/"name (1).ext" … if that is taken (SaveFiles never replaces a file)."""
+    name = os.path.basename(name) or "file"
+    p = os.path.join(folder, name)
+    if not os.path.lexists(p):
+        return p
+    stem, ext = os.path.splitext(name)
+    if stem.endswith(".tar"):
+        stem, ext = stem[:-4], ".tar" + ext
+    n = 1
+    while True:
+        p = os.path.join(folder, f"{stem} ({n}){ext}")
+        if not os.path.lexists(p):
+            return p
+        n += 1
+
+
+def to_uri(path: str) -> str:
+    return path if path.startswith("file:") else Path(path).as_uri()
+
+
+# ── the shell ────────────────────────────────────────────────────────────────
+def qs_call(*args: str, timeout: float = 8.0) -> tuple[int, str]:
+    prefix = shlex.split(os.environ.get("NYXUS_PORTAL_QS", "qs ipc call"))
+    try:
+        r = subprocess.run(prefix + list(args), capture_output=True, text=True, timeout=timeout)
+        return r.returncode, ((r.stdout or "") + (r.stderr or "")).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)
+
+
+# ── one request ──────────────────────────────────────────────────────────────
+class Job:
+    def __init__(self, svc: "Service", invocation, method: str, handle: str, title: str, options: dict):
+        self.svc, self.invocation, self.method, self.handle = svc, invocation, method, handle
+        self.options = options
+        self.spec, self.filters = build_spec(method, title, options)
+        base = os.environ.get("XDG_RUNTIME_DIR") or None
+        self.dir = Path(tempfile.mkdtemp(prefix="nyxus-pick-", dir=base if base and os.path.isdir(base) else None))
+        self.out = self.dir / "answer"
+        self.reg_id = 0
+        self.started = False
+        self.done = False
+        self.next_alive = 0.0
+        self.misses = 0
+
+    # the Request object the frontend closes when the app takes its request back
+    def export(self) -> None:
+        try:
+            node = Gio.DBusNodeInfo.new_for_xml(REQUEST_XML)
+            self.reg_id = self.svc.con.register_object(self.handle, node.interfaces[0], self._on_request, None, None)
+        except Exception as e:  # noqa: BLE001 — a handle we cannot export only loses "Close"
+            log("could not export request", self.handle, e)
+
+    def _on_request(self, con, sender, path, iface, method, params, inv):
+        if method == "Close":
+            log("closed by the app:", self.handle)
+            if self.started:
+                qs_call("files", "pickcancel", str(self.out))
+            inv.return_value(None)
+            self.finish(2, {})
+        else:
+            inv.return_error_literal(Gio.dbus_error_quark(), Gio.DBusError.UNKNOWN_METHOD, method)
+
+    def start(self) -> bool:
+        """Ask Files for the dialog. True = it is up (or it failed and was answered); False = Files is busy."""
+        spec = json.dumps(self.spec, ensure_ascii=False)
+        rc, out = qs_call("files", "pickx", str(self.out), spec)
+        if rc != 0 or "not found" in out.lower():
+            qs_call("nyxus", "files", timeout=5)          # Files not loaded yet: wake it, try once more
+            time.sleep(0.5)
+            rc, out = qs_call("files", "pickx", str(self.out), spec)
+        if out.strip().endswith("busy"):
+            return False
+        if rc != 0 or "pick" not in out:
+            log("Files did not open the dialog:", out)
+            self.finish(2, {})
+            return True
+        self.started = True
+        self.next_alive = time.monotonic() + ALIVE_EVERY
+        log(self.method, "->", self.spec.get("kind"), self.spec.get("dir", ""), "answer in", str(self.out))
+        return True
+
+    def poll(self) -> None:
+        if self.done or not self.started:
+            return
+        try:
+            text = self.out.read_text(encoding="utf-8", errors="surrogateescape") if self.out.is_file() else ""
+        except OSError:
+            text = ""
+        if text.strip():
+            self.answer(text)
+            return
+        now = time.monotonic()
+        if now >= self.next_alive:                         # the shell crashed / was restarted under the dialog
+            self.next_alive = now + ALIVE_EVERY
+            rc, out = qs_call("files", "pickstate", timeout=4)
+            up = False
+            if rc == 0:
+                try:
+                    up = bool(json.loads(out).get("on"))
+                except ValueError:
+                    up = False
+            self.misses = 0 if up else self.misses + 1
+            if self.misses >= 2 and not self.out.is_file():
+                log("the dialog is gone without an answer:", self.handle)
+                self.finish(1, {})
+
+    def answer(self, text: str) -> None:
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        if not lines or lines[0].strip() == "__CANCEL__":
+            self.finish(1, {})
+            return
+        paths = [ln for ln in lines if ln.startswith("/")]
+        chosen = -1
+        for ln in lines:
+            if ln.startswith("# filter "):
+                try:
+                    chosen = int(ln.split()[2])
+                except (ValueError, IndexError):
+                    chosen = -1
+        if not paths:
+            self.finish(1, {})
+            return
+        if self.method == "SaveFiles":
+            folder = paths[0]
+            names = [bytes_path(n) for n in (self.options.get("files") or [])]
+            uris, taken = [], set()
+            for n in names:
+                p = free_name(folder, n)
+                while p in taken:                          # two of the app's own names are the same
+                    stem, ext = os.path.splitext(os.path.basename(p))
+                    p = free_name(folder, f"{stem} (copy){ext}")
+                taken.add(p)
+                uris.append(to_uri(p))
+            if not uris:
+                uris = [to_uri(folder)]
+        else:
+            uris = [to_uri(p) for p in paths]
+        results = {"uris": GLib.Variant("as", uris)}
+        if 0 <= chosen < len(self.filters):
+            try:
+                results["current_filter"] = GLib.Variant("(sa(us))", self.filters[chosen])
+            except Exception as e:  # noqa: BLE001
+                log("current_filter not returned:", e)
+        self.finish(0, results)
+
+    def finish(self, code: int, results: dict) -> None:
+        if self.done:
+            return
+        self.done = True
+        try:
+            self.invocation.return_value(GLib.Variant("(ua{sv})", (code, results)))
+        except Exception as e:  # noqa: BLE001
+            log("reply failed:", e)
+        if self.reg_id:
+            try:
+                self.svc.con.unregister_object(self.reg_id)
+            except Exception:  # noqa: BLE001
+                pass
+            self.reg_id = 0
+        try:
+            self.out.unlink(missing_ok=True)
+            self.dir.rmdir()
+        except OSError:
+            pass
+        log(self.method, "answered", code, [str(u) for u in results.get("uris", [])] if results else "")
+        self.svc.job_done(self)
+
+
+class Service:
+    def __init__(self, con):
+        self.con = con
+        self.queue: list[Job] = []          # [0] is the dialog that is up (or about to be)
+        self.timer = 0
+
+    def on_call(self, con, sender, path, iface, method, params, invocation):
+        try:
+            handle, _app_id, _parent, title, options = params.unpack()
+        except Exception as e:  # noqa: BLE001
+            log("bad call", method, e)
+            invocation.return_value(GLib.Variant("(ua{sv})", (2, {})))
+            return
+        job = Job(self, invocation, method, handle, title, options)
+        job.export()
+        self.queue.append(job)
+        self.pump()
+
+    def pump(self) -> None:
+        if not self.timer and self.queue:
+            self.timer = GLib.timeout_add(POLL_MS, self.tick)
+        self.tick_once()
+
+    def tick_once(self) -> None:
+        while self.queue:
+            job = self.queue[0]
+            if job.done:
+                self.queue.pop(0)
+                continue
+            if not job.started:
+                if not job.start():
+                    return                  # Files is showing another dialog: try again on the next tick
+                continue
+            job.poll()
+            return
+
+    def tick(self) -> bool:
+        self.tick_once()
+        # a waiting request the app took back
+        self.queue = [j for j in self.queue if not j.done]
+        if not self.queue:
+            self.timer = 0
+            return False
+        return True
+
+    def job_done(self, job: Job) -> None:
+        if job in self.queue and self.queue[0] is not job:
+            self.queue.remove(job)
+
+
+def main() -> None:
+    loop = GLib.MainLoop()
+    con = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    svc = Service(con)
+    node = Gio.DBusNodeInfo.new_for_xml(INTROSPECT)
+    con.register_object(OBJECT_PATH, node.interfaces[0], svc.on_call, None, None)
+
+    def lost(_c, name):
+        log("could not own", name, "(another copy is running?)")
+        loop.quit()
+
+    owner = Gio.bus_own_name_on_connection(con, BUS_NAME, Gio.BusNameOwnerFlags.NONE,
+                                           lambda _c, n: log("serving", n), lost)
+    try:
+        loop.run()
+    finally:
+        Gio.bus_unown_name(owner)
+
+
+if __name__ == "__main__":
+    main()

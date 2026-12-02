@@ -1,16 +1,26 @@
 pragma ComponentBehavior: Bound
 // Nyxus Suxyn — NOTES. Glass app. Replaces GTK nyxus_notes.py.
 //
-// Same store: ~/.config/nyxus/notes, one file per note, first line is the
-// title. The widget sticky chip is a different file (sticky.txt); this is
-// the workstation the chip's "Notes" link opens.
+// Same store: ~/.config/nyxus/notes, one plain text file per note, first line is the title. Nothing
+// about a file changes: tags are `#words`, links are `[[Titles]]`, to-dos are the Sticky widget's own
+// `- [ ] text @2026-12-02 !pin` lines, all read out of the text that is already there (NotesModel.js).
+// The one thing kept beside the notes is the pin list, a dot-file an older app ignores.
 //
-// Luxury glass: AppCard stack on the selected rail stone, glacier[4] 1 px
-// seams, glacier[0] hover rim only, gold StatusPip on NOTE only, magma on
-// Trash. Find lives over the editor. Lock is a header, not encryption.
+//   rail      Library (All · Pinned · Tasks · Today's journal) · Folders · Tags — with counts
+//   list      search across every note (words, "phrases", #tag, in:Folder, is:pinned|task|due) with the
+//             hit in context · pinned first · Recent / A–Z
+//   editor    Write · Split · Read with live rendering; real checkboxes; [[links]] and #tags you can click;
+//             list continuation; due-day picker; find & replace; spell check; lock
+//   tasks     one board for every `- [ ]` in every note (NotesTasks)
+//   export    Markdown · plain text · PDF, or copy as Markdown / plain text
+//
+// Lock is a header, not encryption.
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
+import "NotesModel.js" as NM
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
 
 AppWindow {
@@ -18,13 +28,14 @@ AppWindow {
 
     titleText: qsTr("Notes")
     iconName: "nyxus-notes"
-    subtitleText: win.noteLocked
-                  ? qsTr("Locked")
-                  : (win.savedAt.length > 0
-                     ? qsTr("Saved %1").arg(win.savedAt)
-                     : (win.dirty ? qsTr("Unsaved")
-                                  : (win.currentTitle.length > 0
-                                     ? win.currentTitle : qsTr("notebook"))))
+    subtitleText: win.scope === "tasks" ? qsTr("Tasks")
+                  : win.noteLocked
+                    ? qsTr("Locked")
+                    : (win.savedAt.length > 0
+                       ? qsTr("Saved %1").arg(win.savedAt)
+                       : (win.dirty ? qsTr("Unsaved")
+                                    : (win.currentTitle.length > 0
+                                       ? win.currentTitle : qsTr("notebook"))))
     open: Bus.notesOpen
     onDismissed: {
         win.flush();
@@ -40,35 +51,54 @@ AppWindow {
     property string query: ""
     property string savedAt: ""
     property bool dirty: false
+    property string saveError: ""
+    property string bakDone: ""
     property string pendingOpen: ""
+    property int pendingLine: -1
     property bool loading: false
     property string findNeedle: ""
     property var findHits: []
     property int findAt: 0
     property bool findArmed: false
+    property bool findOpen: false
     property bool fileLocked: false
     property var books: ["Notes"]
-    property string book: "Notes"
-    property bool previewOn: false
     property bool namingBook: false
     property string replaceWith: ""
     property var spellMiss: []
     property bool wantEmoji: false
 
-    readonly property int railW: 260
-    readonly property int spineW: 88
-    readonly property color iceHair: Theme.tokenAccentHairline
+    // what the list and the editor are showing
+    property string scope: "all"          // all | pinned | tasks | folder | tag
+    property string scopeKey: ""          // the folder or the tag
+    property string sortMode: "recent"    // recent | title
+    property string viewMode: ""          // "" (automatic) | write | split | read
+    property bool showDone: false
+    property string flash: ""
+    property string liveText: ""
+    property string selText: ""
+    property var now: new Date()
+    // for the scripting doors and the harness: the editor, so a test can type into it
+    readonly property var editorRef: editor
+
     readonly property color iceFocus: Theme.stateLayer[0]
     readonly property color magma: Theme.paintLayers.magma[5]
-    readonly property color magmaHot: Theme.paintLayers.magma[0]
     readonly property string lockMark: "NYXUS-NOTE-LOCK-v1\n"
 
     readonly property bool sidebarOn: SettingsStore.boolValue("app_notes_sidebar", true)
+    readonly property bool railOn: win.sidebarOn && win.width >= 780
     readonly property int editorSize: Math.max(9, Math.min(28,
         Math.round(SettingsStore.numberValue("app_notes_font_size", 13))))
     readonly property int autosaveSecs: Math.max(0, Math.round(
         SettingsStore.numberValue("app_notes_autosave_secs", 10)))
     readonly property string noteFormat: SettingsStore.stringValue("app_notes_format", "Markdown")
+    readonly property bool markdownOn: win.noteFormat === "Markdown"
+    // the full figure strip needs height; at the stock 640 the summary is its one row and the foot carries the counts
+    readonly property bool roomy: win.height >= 700
+    readonly property bool wide: edCol.width >= 600
+    readonly property string mode: !win.markdownOn ? "write"
+        : (win.viewMode === "" ? (win.wide ? "split" : "write")
+           : (win.viewMode === "split" && !win.wide ? "write" : win.viewMode))
 
     readonly property string currentTitle: {
         var n = win.currentNote;
@@ -82,31 +112,96 @@ AppWindow {
     }
     readonly property bool noteLocked: win.fileLocked
                                        || !!(win.currentNote && win.currentNote.locked)
-    readonly property var visibleNotes: {
-        var q = win.query.trim().toLowerCase();
-        var out = [];
-        for (var i = 0; i < win.notes.length; i++) {
-            var n = win.notes[i];
-            if (!q.length && String(n.book || "Notes") !== win.book)
-                continue;
-            if (q.length) {
-                var hay = (n.title + " " + n.snippet + " " + n.name).toLowerCase();
-                if (hay.indexOf(q) < 0)
-                    continue;
+    readonly property string book: win.scope === "folder" ? win.scopeKey : "Notes"
+
+    // ── what the notebook holds, in one pass ──
+    readonly property var tally: {
+        var tags = {}, folders = {}, pinned = 0, open = 0, today = 0, late = 0, week = 0, pinOpen = 0, done = 0, withTasks = 0, i, j;
+        var t0 = NM.todayIso(win.now);
+        for (i = 0; i < win.notes.length; i++) {
+            var n = win.notes[i], b = String(n.book || "Notes");
+            folders[b] = (folders[b] || 0) + 1;
+            if (n.pinned) pinned++;
+            for (j = 0; j < n.tags.length; j++) tags[n.tags[j]] = (tags[n.tags[j]] || 0) + 1;
+            if (n.tasks.length > 0) withTasks++;
+            for (j = 0; j < n.tasks.length; j++) {
+                var t = n.tasks[j];
+                if (t.done) { done++; continue; }
+                open++;
+                if (t.pin) pinOpen++;
+                if (t.due) { var d = NM.daysTo(t.due, win.now); if (d < 0) late++; else if (d === 0) today++; else if (d <= 7) week++; }
             }
-            out.push(n);
         }
+        var tl = [];
+        for (var k in tags) tl.push({ tag: k, count: tags[k] });
+        tl.sort(function (a, b) { return b.count - a.count || (a.tag < b.tag ? -1 : 1); });
+        return { tags: tl, folders: folders, pinned: pinned, open: open, today: today, late: late, week: week, pinOpen: pinOpen, done: done, withTasks: withTasks, t0: t0 };
+    }
+    readonly property var taskGroups: NM.groupTasks(win.notes, win.now, win.showDone)
+
+    // ── the list ──
+    function hasTag(n, tag) {
+        for (var i = 0; i < n.tags.length; i++)
+            if (n.tags[i] === tag || n.tags[i].indexOf(tag + "/") === 0) return true;
+        return false;
+    }
+    readonly property var listRows: {
+        var q = win.query.trim(), rows = [], i;
+        if (q.length) {
+            var res = NM.search(win.notes, q);
+            for (i = 0; i < res.length; i++)
+                rows.push({ kind: "note", note: res[i].note, snippet: res[i].snippet });
+            return rows;
+        }
+        var base = [];
+        for (i = 0; i < win.notes.length; i++) {
+            var n = win.notes[i];
+            if (win.scope === "pinned" && !n.pinned) continue;
+            if (win.scope === "folder" && String(n.book || "Notes") !== win.scopeKey) continue;
+            if (win.scope === "tag" && !win.hasTag(n, win.scopeKey)) continue;
+            base.push(n);
+        }
+        var byTitle = win.sortMode === "title";
+        base.sort(function (a, b) {
+            if (!!a.pinned !== !!b.pinned && win.scope !== "pinned") return a.pinned ? -1 : 1;
+            if (byTitle) {
+                var x = String(a.title || a.name).toLowerCase(), y = String(b.title || b.name).toLowerCase();
+                return x < y ? -1 : (x > y ? 1 : 0);
+            }
+            return b.mtime - a.mtime;
+        });
+        var np = 0;
+        for (i = 0; i < base.length; i++) if (base[i].pinned) np++;
+        var capped = np > 0 && np < base.length && win.scope !== "pinned";
+        for (i = 0; i < base.length; i++) {
+            if (capped && i === 0) rows.push({ kind: "cap", label: qsTr("Pinned") });
+            if (capped && i === np) rows.push({ kind: "cap", label: byTitle ? qsTr("A – Z") : qsTr("Recent") });
+            rows.push({ kind: "note", note: base[i], snippet: "" });
+        }
+        return rows;
+    }
+    readonly property int shownCount: {
+        var n = 0;
+        for (var i = 0; i < win.listRows.length; i++) if (win.listRows[i].kind === "note") n++;
+        return n;
+    }
+    readonly property string listTitle: win.query.trim().length ? qsTr("Search")
+        : win.scope === "pinned" ? qsTr("Pinned")
+        : win.scope === "folder" ? win.scopeKey
+        : win.scope === "tag" ? "#" + win.scopeKey : qsTr("All notes")
+
+    // ── the open note, live ──
+    readonly property var liveStats: NM.statsOf(win.liveText)
+    readonly property int wordCount: win.noteLocked ? 0 : win.liveStats.words
+    readonly property int charCount: win.noteLocked ? 0 : win.liveStats.chars
+    readonly property var backlinks: NM.backlinksOf(win.notes, win.currentNote)
+    readonly property var outLinks: {
+        var ls = win.noteLocked ? [] : NM.linksOf(win.liveText), out = [];
+        for (var i = 0; i < ls.length; i++)
+            out.push({ target: ls[i].target, alias: ls[i].alias, note: NM.resolveLink(win.notes, ls[i].target) });
         return out;
     }
-    readonly property int wordCount: {
-        if (win.noteLocked)
-            return 0;
-        var s = String(editor.text || "").trim();
-        if (!s.length)
-            return 0;
-        return s.split(/\s+/).length;
-    }
-    readonly property int charCount: win.noteLocked ? 0 : String(editor.text || "").length
+    readonly property var liveTags: win.noteLocked ? [] : NM.tagsOf(win.liveText)
     readonly property string findCountText: {
         var n = win.findHits.length;
         if (win.findNeedle.length === 0)
@@ -119,11 +214,52 @@ AppWindow {
     function io() {
         return Quickshell.shellPath("notes-io.py");
     }
+    function enc(s) {
+        return encodeURIComponent(String(s));
+    }
+    // ONE command at a time, in the order they were asked: a quick tick-tick-tick on the to-do board must
+    // not restart the process that was still writing the first one
+    property var opQueue: []
+    property var opCb: null
+    property bool opBusy: false
+    property bool opOut: false
+    property bool opExit: false
+    property string opText: ""
+    function runOp(args, cb) {
+        win.opQueue.push({ args: args, cb: cb || null });
+        if (!win.opBusy) win.nextOp();
+    }
+    function nextOp() {
+        if (win.opQueue.length === 0) { win.opBusy = false; return; }
+        var j = win.opQueue.shift();
+        win.opBusy = true;
+        win.opOut = false;
+        win.opExit = false;
+        win.opText = "";
+        win.opCb = j.cb;
+        opProc.command = j.args;
+        opProc.running = false;
+        opProc.running = true;
+    }
+    function opMaybe() {
+        if (!win.opOut || !win.opExit) return;
+        var cb = win.opCb, t = win.opText, j = null;
+        win.opCb = null;
+        try { j = JSON.parse(t); } catch (e) { j = null; }
+        win.opBusy = false;
+        if (cb) cb(j, t);
+        win.nextOp();
+    }
+    function say(msg) {
+        win.flash = msg;
+        flashTimer.restart();
+    }
 
     function refresh() {
         listProc.running = false;
         listProc.running = true;
     }
+    function refreshSoon() { refreshTimer.restart(); }
 
     function select(path) {
         if (path === win.selectedPath)
@@ -137,12 +273,7 @@ AppWindow {
         win.findAt = 0;
         win.findHits = [];
         win.findArmed = false;
-        var n = null;
-        for (var i = 0; i < win.notes.length; i++)
-            if (win.notes[i].path === path)
-                n = win.notes[i];
-        if (n && n.book && n.book !== win.book)
-            win.book = n.book;
+        win.selText = "";
     }
 
     function flush() {
@@ -150,13 +281,54 @@ AppWindow {
             return;
         noteFile.setText(editor.text);
         win.dirty = false;
+        win.liveText = editor.text;
         win.savedAt = Qt.formatTime(new Date(), Prefs.timeFmt);
-        win.refresh();
+        win.refreshSoon();
     }
 
-    function createNote() {
+    // ── making notes ──
+    function createNote(kind) {
         win.flush();
-        createProc.command = ["python3", win.io(), "create", win.book];
+        var title = qsTr("Untitled"), body = "\n";
+        var d = new Date(), today = Qt.formatDate(d, "yyyy-MM-dd");
+        if (kind === "checklist") { title = qsTr("Checklist"); body = "\n- [ ] \n- [ ] \n- [ ] \n"; }
+        else if (kind === "meeting") {
+            title = qsTr("Meeting notes");
+            body = "\n**Date:** " + today + "  \n**With:** \n\n## Agenda\n- \n\n## Notes\n\n\n## Actions\n- [ ] \n";
+        }
+        var args = ["python3", win.io(), "create", win.scope === "folder" ? win.scopeKey : "Notes",
+                    "--text-uri", win.enc(title + "\n" + body)];
+        createProc.command = args;
+        createProc.running = false;
+        createProc.running = true;
+        if (win.scope === "tasks") win.scope = "all";
+    }
+    // today's journal: one note per day, opened if it is already there, never replaced
+    function openToday() {
+        win.flush();
+        var d = new Date(), day = Qt.formatDate(d, "yyyy-MM-dd");
+        var body = qsTr("Journal %1").arg(Qt.formatDate(d, "dddd d MMMM yyyy")) + "\n\n## Today\n\n\n## To-do\n- [ ] \n";
+        createProc.command = ["python3", win.io(), "create", "Journal", "--name", "journal-" + day + ".txt",
+                              "--text-uri", win.enc(body)];
+        createProc.running = false;
+        createProc.running = true;
+        win.scope = "folder";
+        win.scopeKey = "Journal";
+        win.refreshBooks();
+    }
+    function duplicateCurrent() {
+        if (win.selectedPath.length === 0 || win.noteLocked) return;
+        win.flush();
+        var t = String(editor.text), nl = t.indexOf("\n");
+        var first = nl < 0 ? t : t.substring(0, nl);
+        t = qsTr("%1 (copy)").arg(first) + (nl < 0 ? "\n" : t.substring(nl));
+        createProc.command = ["python3", win.io(), "create", win.currentNote ? String(win.currentNote.book || "Notes") : "Notes",
+                              "--text-uri", win.enc(t)];
+        createProc.running = false;
+        createProc.running = true;
+    }
+    function createFromLink(title) {
+        createProc.command = ["python3", win.io(), "create", "Notes", "--text-uri", win.enc(title + "\n\n")];
         createProc.running = false;
         createProc.running = true;
     }
@@ -173,6 +345,237 @@ AppWindow {
         bookProc.command = ["python3", win.io(), "create-book", n];
         bookProc.running = false;
         bookProc.running = true;
+    }
+
+    // ── pin · move · export · copy ──
+    function togglePin(path) {
+        var p = path || win.selectedPath;
+        if (!p.length) return;
+        win.runOp(["python3", win.io(), "pin", p], function () { win.refresh(); });
+    }
+    function moveTo(path, book) {
+        win.flush();
+        win.runOp(["python3", win.io(), "move", path, book], function (j) {
+            if (j && j.ok && j.path) {
+                win.pendingOpen = j.path;
+                win.selectedPath = "";
+                win.say(qsTr("Moved"));
+            } else win.say(qsTr("Could not move the note"));
+            win.refreshBooks();
+            win.refresh();
+        });
+    }
+    function exportCurrent(fmt) {
+        if (win.selectedPath.length === 0 || win.noteLocked) return;
+        win.flush();
+        win.runOp(["python3", win.io(), "export", win.selectedPath, fmt], function (j) {
+            if (j && j.ok) win.say(qsTr("Exported to %1").arg(String(j.path).replace(/^.*\/(?=[^/]+\/[^/]+$)/, "")));
+            else win.say(j && j.error ? String(j.error) : qsTr("Export failed"));
+        });
+    }
+    function copyText(s) {
+        Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy', "sh", String(s)]);
+    }
+    function copyAs(kind) {
+        if (win.noteLocked || win.selectedPath.length === 0) return;
+        win.copyText(kind === "plain" ? NM.plainOf(editor.text) : editor.text);
+        win.say(kind === "plain" ? qsTr("Copied as plain text") : qsTr("Copied as Markdown"));
+    }
+
+    // ── to-dos: edit ONE line, in the editor if the note is open, else on disk with a stale-line guard ──
+    function editLine(path, line, raw, next) {
+        if (path === win.selectedPath && !win.noteLocked) {
+            var t = NM.replaceLine(editor.text, line, raw, next);
+            if (t === null) { win.say(qsTr("That line changed - refreshed")); win.refresh(); return; }
+            editor.text = t;
+            win.dirty = true;
+            win.flush();
+            return;
+        }
+        win.runOp(["python3", win.io(), "patch", path, String(line), win.enc(raw), win.enc(next)], function (j) {
+            if (j && j.ok === false) win.say(j.stale ? qsTr("That line changed - refreshed") : qsTr("Could not change the line"));
+            win.refresh();
+        });
+    }
+    function toggleTaskLine(path, line, raw, wasDone) {
+        var m = raw.match(/^(\s*[-*]\s*\[)( |x|X)(\].*)$/);
+        if (!m) return;
+        win.editLine(path, line, raw, m[1] + (wasDone ? " " : "x") + m[3]);
+    }
+    function toggleAt(line, wasDone) {
+        var t = NM.toggleTask(editor.text, line, wasDone);
+        if (t === null) return;
+        editor.text = t;
+        win.dirty = true;
+        win.flush();
+    }
+    function addTask(text) {
+        var it = NM.parseNatural(text, new Date());
+        if (!it) return;
+        win.flush();
+        var line = NM.itemText(it);
+        win.runOp(["python3", win.io(), "create", "Notes", "--name", "todo.txt", "--text-uri", win.enc("To-do\n\n")], function (j, out) {
+            var p = String(out).trim();
+            if (p.length === 0) { win.say(qsTr("Could not add the to-do")); return; }
+            if (p === win.selectedPath) {
+                var t = String(editor.text);
+                editor.text = t + (t.length && t.charAt(t.length - 1) !== "\n" ? "\n" : "") + line + "\n";
+                win.dirty = true;
+                win.flush();
+                win.say(qsTr("Added to To-do"));
+                return;
+            }
+            win.runOp(["python3", win.io(), "append", p, win.enc(line)], function (k) {
+                win.say(k && k.ok ? qsTr("Added to To-do") : qsTr("Could not add the to-do"));
+                win.refresh();
+            });
+        });
+    }
+
+    // open a note and put the caret on a line
+    function gotoLine(n) {
+        var t = String(editor.text), off = 0;
+        for (var i = 0; i < n; i++) {
+            var j = t.indexOf("\n", off);
+            if (j < 0) break;
+            off = j + 1;
+        }
+        editor.cursorPosition = off;
+        editor.forceActiveFocus();
+        var r = editor.cursorRectangle;
+        editFlick.contentY = Math.max(0, r.y - Math.round(editFlick.height / 3));
+    }
+    function openTask(path, line) {
+        win.scope = "all";
+        if (path === win.selectedPath) {
+            win.gotoLine(line);
+            return;
+        }
+        win.pendingLine = line;
+        win.pendingOpen = path;
+        win.refresh();
+    }
+    function openLink(href) {
+        var h = String(href);
+        if (h.indexOf("wiki:") === 0) {
+            var target = decodeURIComponent(h.substring(5)), n = NM.resolveLink(win.notes, target);
+            if (n) { win.select(n.path); return; }
+            ask.show({ title: qsTr("Create “%1”?").arg(target),
+                       body: qsTr("No note has that title yet. Create it now? The link will open it from then on."),
+                       choices: [{ id: "make", label: qsTr("Create note") }], defaultId: "make", cancelLabel: qsTr("Not now") },
+                     function (id) { if (id === "make") win.createFromLink(target); });
+        } else if (h.indexOf("tag:") === 0) {
+            win.query = "";
+            queryField.text = "";
+            win.scope = "tag";
+            win.scopeKey = decodeURIComponent(h.substring(4));
+        } else if (h.indexOf("http") === 0) {
+            Quickshell.execDetached(["xdg-open", h]);
+        }
+    }
+
+    // ── writing aids ──
+    function wrapSel(a, b) {
+        if (win.noteLocked) return;
+        var s = editor.selectionStart, e = editor.selectionEnd;
+        editor.forceActiveFocus();
+        if (s === e) {
+            editor.insert(s, a + b);
+            editor.cursorPosition = s + a.length;
+        } else {
+            var t = editor.getText(s, e);
+            editor.remove(s, e);
+            editor.insert(s, a + t + b);
+            editor.select(s + a.length, s + a.length + t.length);
+        }
+    }
+    function lineBounds() {
+        var t = String(editor.text), s = editor.selectionStart, e = editor.selectionEnd;
+        var a = t.lastIndexOf("\n", s - 1) + 1;
+        var b = t.indexOf("\n", Math.max(s, e > s ? e - 1 : e));
+        return { a: a, b: b < 0 ? t.length : b };
+    }
+    // toggle a line marker ("## ", "- ", "- [ ] ", "> ") on every selected line
+    function linePrefix(p) {
+        if (win.noteLocked) return;
+        editor.forceActiveFocus();
+        var bd = win.lineBounds(), t = String(editor.text);
+        var lines = t.substring(bd.a, bd.b).split("\n"), allHave = true, i;
+        for (i = 0; i < lines.length; i++) if (lines[i].replace(/^\s+/, "").indexOf(p) !== 0) allHave = false;
+        var keepIndent = p.charAt(0) === "-";
+        var out = [];
+        for (i = 0; i < lines.length; i++) {
+            var ind = lines[i].match(/^\s*/)[0];
+            var rest = lines[i].substring(ind.length);
+            if (allHave) rest = rest.substring(p.length);
+            else {
+                rest = rest.replace(/^([-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|#{1,6}\s+|>\s?)/, "");
+                rest = p + rest;
+            }
+            out.push((keepIndent ? ind : "") + rest);
+        }
+        var rep = out.join("\n");
+        editor.remove(bd.a, bd.b);
+        editor.insert(bd.a, rep);
+        editor.cursorPosition = bd.a + rep.length;
+    }
+    function setLineDue(iso) {
+        if (win.noteLocked) return;
+        editor.forceActiveFocus();
+        var bd = win.lineBounds(), t = String(editor.text);
+        var ln = t.substring(bd.a, bd.b);
+        if (!/^\s*[-*]\s*\[[ xX]\]/.test(ln)) {
+            ln = ln.replace(/^(\s*)([-*+]\s+)?/, "$1- [ ] ");
+        }
+        ln = NM.setDue(ln, iso);
+        editor.remove(bd.a, bd.b);
+        editor.insert(bd.a, ln);
+        editor.cursorPosition = bd.a + ln.length;
+    }
+    function openDueMenu() {
+        var n = new Date(), rows = [];
+        function add(label, d) { rows.push({ label: label, icon: "cal", action: function () { win.setLineDue(NM.iso(d)); } }); }
+        add(qsTr("Due today"), n);
+        add(qsTr("Due tomorrow"), new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1));
+        add(qsTr("Due in a week"), new Date(n.getFullYear(), n.getMonth(), n.getDate() + 7));
+        var toMon = (8 - n.getDay()) % 7 || 7;
+        add(qsTr("Due next Monday"), new Date(n.getFullYear(), n.getMonth(), n.getDate() + toMon));
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("No due date"), icon: "x", action: function () { win.setLineDue(""); } });
+        Menu.openAtPointer(rows, null, qsTr("Due day"), 0, 0);
+    }
+    // Enter inside a list carries the list on: `- `, `- [ ] `, `1. `. Enter on an empty item ends the list.
+    function smartEnter() {
+        var t = String(editor.text), pos = editor.cursorPosition;
+        var ls = t.lastIndexOf("\n", pos - 1) + 1;
+        var le = t.indexOf("\n", pos);
+        if (le < 0) le = t.length;
+        var full = t.substring(ls, le);
+        var m = full.match(/^(\s*)([-*+]\s+\[[ xX]\]\s+|[-*+]\s+|(\d+)([.)])\s+)/);
+        if (!m || pos < ls + m[0].length) return false;
+        if (full.substring(m[0].length).trim() === "") {
+            editor.remove(ls, le);
+            editor.cursorPosition = ls;
+            return true;
+        }
+        var mark = m[2].replace(/\[[ xX]\]/, "[ ]");
+        if (m[3] !== undefined) mark = (parseInt(m[3], 10) + 1) + m[4] + " ";
+        var ins = "\n" + m[1] + mark;
+        editor.insert(pos, ins);
+        editor.cursorPosition = pos + ins.length;
+        return true;
+    }
+    function toggleBoxHere() {
+        var t = String(editor.text), pos = editor.cursorPosition;
+        var ls = t.lastIndexOf("\n", pos - 1) + 1, le = t.indexOf("\n", pos);
+        if (le < 0) le = t.length;
+        var ln = t.substring(ls, le), nl;
+        if (/^\s*[-*]\s*\[ \]/.test(ln)) nl = ln.replace("[ ]", "[x]");
+        else if (/^\s*[-*]\s*\[[xX]\]/.test(ln)) nl = ln.replace(/\[[xX]\]/, "[ ]");
+        else nl = ln.replace(/^(\s*)([-*+]\s+)?/, "$1- [ ] ");
+        editor.remove(ls, le);
+        editor.insert(ls, nl);
+        editor.cursorPosition = Math.min(ls + nl.length, pos + (nl.length - ln.length));
     }
 
     function replaceCurrent() {
@@ -296,9 +699,89 @@ AppWindow {
             ax = win.x + p.x;
             ay = win.y + p.y;
         }
-        Menu.openAt(ax, ay, entries, null, m ? m.word : qsTr("Note"));
+        // A FloatingWindow has no global origin (win.x is 0), so ask where the pointer is.
+        Menu.openAtPointer(entries, null, m ? m.word : qsTr("Note"), ax, ay);
     }
 
+    // ── the list answers the keyboard and a right-click; a double-click puts the cursor in the note;
+    // a text file dropped on the window becomes a new note ──
+    function stepNote(d) {
+        var v = [], i;
+        for (i = 0; i < win.listRows.length; i++) if (win.listRows[i].kind === "note") v.push(win.listRows[i].note);
+        if (!v.length) return;
+        var at = -1;
+        for (i = 0; i < v.length; i++) if (v[i].path === win.selectedPath) at = i;
+        var n = at < 0 ? (d > 0 ? 0 : v.length - 1) : Math.max(0, Math.min(v.length - 1, at + d));
+        win.select(v[n].path);
+        for (i = 0; i < win.listRows.length; i++) {
+            if (win.listRows[i].kind === "note" && win.listRows[i].note.path === v[n].path) { lv.positionViewAtIndex(i, ListView.Contain); break; }
+        }
+    }
+    // the rows of a note's menu; it acts on the note it was opened on (which becomes the open note)
+    function noteMenu(note) {
+        var rows = [];
+        if (!note) return rows;
+        rows.push({ label: qsTr("Open"), icon: "note", action: function () { win.select(note.path); Qt.callLater(function () { editor.forceActiveFocus(); }); } });
+        rows.push({ label: note.pinned ? qsTr("Unpin") : qsTr("Pin to the top"), icon: "star", action: function () { win.togglePin(note.path); } });
+        if (!note.locked)
+            rows.push({ label: qsTr("Copy the note's text"), icon: "clip", action: function () {
+                Quickshell.execDetached(["sh", "-c", 'wl-copy < "$1"', "sh", String(note.path)]); } });
+        for (var i = 0; i < win.books.length; i++) {
+            (function (b) {
+                if (b !== String(note.book || "Notes"))
+                    rows.push({ label: qsTr("Move to %1").arg(b), icon: "folder", action: function () { win.moveTo(note.path, b); } });
+            })(win.books[i]);
+        }
+        rows.push({ label: note.locked ? qsTr("Unlock") : qsTr("Lock"), icon: "lock", action: function () {
+            win.select(note.path);
+            Qt.callLater(function () { if (note.locked) win.unlockCurrent(); else win.lockCurrent(); }); } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, confirm: false, why: "recoverable", action: function () {
+            win.select(note.path);
+            Qt.callLater(win.trashCurrent); } });
+        return rows;
+    }
+    function openNoteMenu(note) {
+        var r = win.noteMenu(note);
+        if (r.length) Menu.openAtPointer(r, null, String(note.title || qsTr("Note")), 0, 0);
+    }
+    function openNewMenu() {
+        Menu.openAtPointer([
+            { label: qsTr("Blank note"), icon: "note", hint: "Ctrl+N", action: function () { win.createNote("blank"); } },
+            { label: qsTr("Checklist"), icon: "task", action: function () { win.createNote("checklist"); } },
+            { label: qsTr("Meeting notes"), icon: "list", action: function () { win.createNote("meeting"); } },
+            { label: qsTr("Today's journal"), icon: "cal", action: function () { win.openToday(); } }
+        ], null, qsTr("New"), 0, 0);
+    }
+    function openExportMenu() {
+        Menu.openAtPointer([
+            { label: qsTr("Export as PDF"), icon: "dl", action: function () { win.exportCurrent("pdf"); } },
+            { label: qsTr("Export as Markdown"), icon: "dl", action: function () { win.exportCurrent("md"); } },
+            { label: qsTr("Export as plain text"), icon: "dl", action: function () { win.exportCurrent("txt"); } },
+            { separator: true },
+            { label: qsTr("Copy as Markdown"), icon: "clip", action: function () { win.copyAs("md"); } },
+            { label: qsTr("Copy as plain text"), icon: "clip", action: function () { win.copyAs("plain"); } }
+        ], null, qsTr("Export"), 0, 0);
+    }
+    function openMoreMenu() {
+        var n = win.currentNote;
+        if (!n) return;
+        var rows = [{ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicateCurrent(); } },
+                    { label: qsTr("Lock the note"), icon: "lock", action: function () { win.lockCurrent(); } }];
+        for (var i = 0; i < win.books.length; i++) {
+            (function (b) {
+                if (b !== String(n.book || "Notes"))
+                    rows.push({ label: qsTr("Move to %1").arg(b), icon: "folder", action: function () { win.moveTo(n.path, b); } });
+            })(win.books[i]);
+        }
+        Menu.openAtPointer(rows, null, String(n.title || qsTr("Note")), 0, 0);
+    }
+    function importFile(path) {
+        win.flush();
+        importProc.command = ["python3", win.io(), "import", path, win.book];
+        importProc.running = false;
+        importProc.running = true;
+    }
     function trashCurrent() {
         if (win.selectedPath.length === 0)
             return;
@@ -344,6 +827,20 @@ AppWindow {
         return out;
     }
 
+    function matchRect(start, len) {
+        if (typeof editor.positionToRectangle !== "function" || len <= 0)
+            return { x: 0, y: 0, w: 0, h: 0 };
+        try {
+            var a = editor.positionToRectangle(start);
+            var b = editor.positionToRectangle(start + Math.max(0, len - 1));
+            var w = (a.y === b.y) ? Math.max(2, (b.x + b.width) - a.x)
+                                  : Math.max(a.width, 2) * Math.min(len, 24);
+            return { x: a.x, y: a.y, w: w, h: Math.max(a.height, 1) };
+        } catch (e) {
+            return { x: 0, y: 0, w: 0, h: 0 };
+        }
+    }
+
     function recomputeFind() {
         if (win.noteLocked) {
             win.findHits = [];
@@ -386,20 +883,6 @@ AppWindow {
             editFlick.contentY = Math.max(0, r.y + r.height - editFlick.height + Theme.s4);
     }
 
-    function matchRect(start, len) {
-        if (typeof editor.positionToRectangle !== "function" || len <= 0)
-            return { x: 0, y: 0, w: 0, h: 0 };
-        try {
-            var a = editor.positionToRectangle(start);
-            var b = editor.positionToRectangle(start + Math.max(0, len - 1));
-            var w = (a.y === b.y) ? Math.max(2, (b.x + b.width) - a.x)
-                                  : Math.max(a.width, 2) * Math.min(len, 24);
-            return { x: a.x, y: a.y, w: w, h: Math.max(a.height, 1) };
-        } catch (e) {
-            return { x: 0, y: 0, w: 0, h: 0 };
-        }
-    }
-
     function ageText(mtime) {
         var secs = Math.max(0, (Date.now() / 1000) - mtime);
         if (secs < 60) return qsTr("now");
@@ -412,6 +895,7 @@ AppWindow {
 
     onOpenChanged: {
         if (win.open) {
+            win.now = new Date();
             win.refreshBooks();
             win.refresh();
         } else {
@@ -419,14 +903,20 @@ AppWindow {
         }
     }
     onVisibleChanged: if (win.visible) {
+        win.now = new Date();
         win.refreshBooks();
         win.refresh();
     }
 
     Shortcut {
         sequences: ["Ctrl+F"]
-        enabled: win.visible && !win.noteLocked && win.selectedPath.length > 0
-        onActivated: findField.forceActiveFocus()
+        enabled: win.visible && !win.noteLocked && win.selectedPath.length > 0 && win.scope !== "tasks" && win.mode !== "read"
+        onActivated: { win.findOpen = true; Qt.callLater(function () { findField.inputItem.forceActiveFocus(); }); }
+    }
+    Shortcut {
+        sequences: ["Ctrl+K"]
+        enabled: win.visible && win.sidebarOn
+        onActivated: queryField.inputItem.forceActiveFocus()
     }
     Shortcut {
         sequences: ["Ctrl+S"]
@@ -434,14 +924,41 @@ AppWindow {
         onActivated: win.flush()
     }
     Shortcut {
+        sequences: ["Ctrl+P"]
+        enabled: win.visible && win.selectedPath.length > 0
+        onActivated: win.togglePin("")
+    }
+    Shortcut { sequences: ["Ctrl+1"]; enabled: win.visible && win.markdownOn; onActivated: win.viewMode = "write" }
+    Shortcut { sequences: ["Ctrl+2"]; enabled: win.visible && win.markdownOn && win.wide; onActivated: win.viewMode = "split" }
+    Shortcut { sequences: ["Ctrl+3"]; enabled: win.visible && win.markdownOn; onActivated: win.viewMode = "read" }
+    Shortcut { sequences: ["Ctrl+Shift+T"]; enabled: win.visible; onActivated: win.scope = "tasks" }
+    // the next / previous note, from anywhere in the window
+    Shortcut { sequences: ["Alt+Down"]; enabled: win.visible; onActivated: win.stepNote(1) }
+    Shortcut { sequences: ["Alt+Up"]; enabled: win.visible; onActivated: win.stepNote(-1) }
+    Shortcut {
         sequences: ["Ctrl+N"]
         enabled: win.visible
-        onActivated: win.createNote()
+        onActivated: win.createNote("blank")
     }
     Shortcut {
         sequences: ["Ctrl+H"]
-        enabled: win.visible && !win.noteLocked
-        onActivated: win.previewOn = !win.previewOn
+        enabled: win.visible && !win.noteLocked && win.markdownOn
+        onActivated: win.viewMode = win.mode === "read" ? "write" : "read"
+    }
+    Shortcut {
+        sequences: ["Ctrl+B"]
+        enabled: win.visible && !win.noteLocked && editor.activeFocus
+        onActivated: win.wrapSel("**", "**")
+    }
+    Shortcut {
+        sequences: ["Ctrl+I"]
+        enabled: win.visible && !win.noteLocked && editor.activeFocus
+        onActivated: win.wrapSel("*", "*")
+    }
+    Shortcut {
+        sequences: ["Ctrl+Return", "Ctrl+Enter"]
+        enabled: win.visible && !win.noteLocked && editor.activeFocus
+        onActivated: win.toggleBoxHere()
     }
     Shortcut {
         sequences: ["Ctrl+."]
@@ -450,12 +967,13 @@ AppWindow {
     }
     Shortcut {
         sequences: ["Escape"]
-        enabled: win.visible && findField.activeFocus
+        enabled: win.visible && (findField.editing || win.findOpen)
         onActivated: {
             findField.text = "";
             win.findNeedle = "";
             win.findHits = [];
             win.findArmed = false;
+            win.findOpen = false;
             editor.forceActiveFocus();
         }
     }
@@ -475,17 +993,37 @@ AppWindow {
         }
         function at(path: string): string {
             Bus.notesOpen = true;
+            Quickshell.execDetached(NyxOpen.note(path));   // Start ▸ RECENT: this app opened it
             win.pendingOpen = path;
             win.refresh();
             return path;
+        }
+
+        // ── scripting doors: read the list, step through it, switch the view, list a note's menu rows.
+        // They never create, change or trash a note.
+        function state(): string {
+            return JSON.stringify({ open: Bus.notesOpen, scope: win.scope, key: win.scopeKey, notes: win.shownCount,
+                                    all: win.notes.length, mode: win.mode, locked: win.noteLocked,
+                                    open_tasks: win.tally.open, query: win.query });
+        }
+        function step(d: int): string { win.stepNote(d); return "stepped"; }
+        function view(scope: string, key: string): string { win.scope = scope; win.scopeKey = key; return scope; }
+        function search(q: string): string { win.query = q; queryField.text = q; return String(win.shownCount); }
+        function menu(i: int): string {
+            var v = [], k;
+            for (k = 0; k < win.listRows.length; k++) if (win.listRows[k].kind === "note") v.push(win.listRows[k].note);
+            if (i < 0 || i >= v.length) return "no such note";
+            var r = win.noteMenu(v[i]), out = [];
+            for (k = 0; k < r.length; k++) out.push(r[k].separator ? "|" : String(r[k].label));
+            return out.join(" / ");
         }
     }
 
     Process {
         id: listProc
         running: false
-        command: ["python3", win.io(), "list"]
-        onExited: function (code) { if (code !== 0) console.warn("[Notes] note list exited code " + code); }
+        command: ["python3", win.io(), "index"]
+        onExited: function (code) { if (code !== 0 && code !== 15) console.warn("[Notes] note index exited code " + code); }
         stdout: StdioCollector {
             onStreamFinished: {
                 var rows;
@@ -494,6 +1032,7 @@ AppWindow {
                 } catch (e) {
                     return;
                 }
+                for (var i = 0; i < rows.length; i++) NM.enrich(rows[i]);
                 win.notes = rows;
                 if (win.pendingOpen.length > 0) {
                     win.select(win.pendingOpen);
@@ -505,6 +1044,9 @@ AppWindow {
             }
         }
     }
+    Timer { id: refreshTimer; interval: 350; onTriggered: win.refresh() }
+    Timer { id: flashTimer; interval: 6000; onTriggered: win.flash = "" }
+    Timer { id: liveTimer; interval: 140; onTriggered: win.liveText = editor.text }
 
     Process {
         id: booksProc
@@ -518,12 +1060,6 @@ AppWindow {
                     if (rows && rows.length)
                         win.books = rows;
                 } catch (e) { }
-                var ok = false;
-                for (var i = 0; i < win.books.length; i++)
-                    if (win.books[i] === win.book)
-                        ok = true;
-                if (!ok && win.books.length)
-                    win.book = win.books[0];
             }
         }
     }
@@ -538,7 +1074,8 @@ AppWindow {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (j && j.ok && j.book) {
-                        win.book = j.book;
+                        win.scope = "folder";
+                        win.scopeKey = j.book;
                         win.namingBook = false;
                     }
                 } catch (e) { }
@@ -565,16 +1102,52 @@ AppWindow {
     }
 
     Process {
+        id: opProc
+        running: false
+        command: ["python3", win.io(), "list"]
+        onExited: function (code) { win.opExit = true; win.opMaybe(); }
+        stdout: StdioCollector {
+            onStreamFinished: { win.opText = String(this.text); win.opOut = true; win.opMaybe(); }
+        }
+    }
+
+    Process {
+        id: importProc
+        running: false
+        command: ["python3", win.io(), "list"]
+        onExited: function (code) { if (code !== 0) console.warn("[Notes] import was refused (code " + code + "): not a text file, or too large"); }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var p = String(this.text).trim();
+                if (p.length === 0) return;
+                win.pendingOpen = p;
+                win.refresh();
+            }
+        }
+    }
+    Process { id: bakProc; running: false; command: ["python3", win.io(), "list"] }
+    Process {
         id: trashProc
         running: false
         command: ["python3", win.io(), "list"]
         onExited: function (code) { if (code !== 0) console.warn("[Notes] note trash exited code " + code); }
         stdout: StdioCollector {
             onStreamFinished: {
+                var j = null;
+                try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
+                if (!j || !j.ok) {
+                    // The Trash step failed: nothing was deleted. Say so and keep the note open.
+                    ask.show({ title: qsTr("Could not move the note to the Trash"),
+                               body: (j && j.error) ? j.error : qsTr("The Trash did not answer. The note was NOT deleted; it is still in your notes."),
+                               choices: [], cancelLabel: qsTr("OK") }, null);
+                    win.refresh();
+                    return;
+                }
                 win.selectedPath = "";
                 win.fileLocked = false;
                 win.loading = true;
                 editor.text = "";
+                win.liveText = "";
                 win.dirty = false;
                 win.loading = false;
                 win.refresh();
@@ -589,6 +1162,11 @@ AppWindow {
         onExited: function (code) { if (code !== 0) console.warn("[Notes] note lock exited code " + code); }
         stdout: StdioCollector {
             onStreamFinished: {
+                try {
+                    var lj = JSON.parse(String(this.text));
+                    if (lj && lj.ok === false)
+                        ask.show({ title: qsTr("Could not lock or unlock the note"), body: String(lj.error || "") + " " + qsTr("The note was left as it was."), choices: [], cancelLabel: qsTr("OK") }, null);
+                } catch (e) { }
                 win.dirty = false;
                 win.refresh();
                 noteFile.reload();
@@ -602,6 +1180,14 @@ AppWindow {
         watchChanges: true
         printErrors: false
         onFileChanged: noteFile.reload()
+        onSaved: win.saveError = ""
+        onSaveFailed: function (error) {
+            // The note is NOT on disk: keep it marked unsaved, keep retrying on the
+            // autosave timer, and say so in plain words.
+            win.dirty = true;
+            win.saveError = qsTr("This note could not be saved (%1). Your text is still in the window; nothing was lost. Check the disk space and try again.").arg(String(error));
+            ask.show({ title: qsTr("Note not saved"), body: win.saveError, choices: [], cancelLabel: qsTr("OK") }, null);
+        }
         onLoaded: {
             win.loading = true;
             if (editor.activeFocus && win.dirty) {
@@ -614,6 +1200,7 @@ AppWindow {
             if (locked) {
                 if (editor.text !== "")
                     editor.text = "";
+                win.liveText = "";
                 win.dirty = false;
                 win.loading = false;
                 win.spellMiss = [];
@@ -622,10 +1209,23 @@ AppWindow {
             }
             if (editor.text !== t)
                 editor.text = t;
+            win.liveText = t;
             win.dirty = false;
             win.loading = false;
             win.recomputeFind();
             spellDebounce.restart();
+            if (win.pendingLine >= 0) {
+                var pl = win.pendingLine;
+                win.pendingLine = -1;
+                Qt.callLater(function () { win.gotoLine(pl); });
+            }
+            // keep one previous copy of the note as it was when opened (outside the notes folder)
+            if (win.bakDone !== win.selectedPath && win.selectedPath.length) {
+                win.bakDone = win.selectedPath;
+                bakProc.command = ["python3", win.io(), "backup", win.selectedPath];
+                bakProc.running = false;
+                bakProc.running = true;
+            }
         }
     }
 
@@ -682,541 +1282,562 @@ AppWindow {
         }
     }
 
-    component Ghost: Item {
-        id: g
-        property string mark: ""
-        property bool on: false
-        property bool danger: false
-        property bool enabled: true
-        signal tapped()
+    component Ghost: AppGhost {}
 
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 28
-        width: implicitWidth
-        height: implicitHeight
-        opacity: g.enabled ? 1 : 0.35
-        scale: tap.pressed ? 0.985 : (gh.hovered && g.enabled ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+    // a text file dropped on the window becomes a new note in the open folder (a copy)
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: function (drop) {
+            var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
+            if (u.indexOf("file://") !== 0) return;
+            win.importFile(decodeURIComponent(u.substring(7)));
+            drop.accept(Qt.CopyAction);
         }
-
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            borderWidth: 1
-            borderColor: Theme.soften(
-                g.danger ? win.magma
-                         : (gh.hovered ? win.iceFocus : win.iceHair),
-                g.on || gh.hovered ? 0.85 : 0.45)
-        }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger
-                   ? (gh.hovered ? win.magmaHot : win.magma)
-                   : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            font.weight: Theme.wStrong
-            elide: Text.ElideRight
-            clip: true
-        }
-        HoverHandler { id: gh; cursorShape: g.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { id: tap; enabled: g.enabled; onTapped: g.tapped() }
     }
 
     RowLayout {
         anchors.fill: parent
         spacing: Theme.s5
 
-        // ── notebook spine (Notes++ books) ──────────────────────────
-        Item {
-            visible: win.sidebarOn
-            Layout.preferredWidth: win.sidebarOn ? win.spineW : 0
-            Layout.maximumWidth: win.sidebarOn ? win.spineW : 0
-            Layout.fillHeight: true
+        // ── RAIL: Library · Folders · Tags ──────────────────────────
+        AppRail {
+            id: rail
+            visible: win.railOn
+            narrow: true
 
-            ColumnLayout {
-                anchors.fill: parent
+            AppNav { cap: qsTr("Library") }
+            AppNav {
+                icon: "note"; label: qsTr("All notes"); count: String(win.notes.length)
+                current: win.scope === "all" && win.query.trim() === ""
+                onTapped: { win.scope = "all"; win.query = ""; queryField.text = ""; }
+            }
+            AppNav {
+                icon: "star"; label: qsTr("Pinned"); count: win.tally.pinned > 0 ? String(win.tally.pinned) : ""
+                current: win.scope === "pinned"
+                onTapped: { win.scope = "pinned"; win.query = ""; queryField.text = ""; }
+            }
+            AppNav {
+                icon: "task"; label: qsTr("Tasks"); count: win.tally.open > 0 ? String(win.tally.open) : ""
+                current: win.scope === "tasks"
+                onTapped: win.scope = "tasks"
+            }
+            AppNav {
+                icon: "cal"; label: qsTr("Today's journal")
+                onTapped: win.openToday()
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.rightMargin: Theme.s4
+                Layout.preferredHeight: 32
                 spacing: Theme.s3
-
-                Text {
-                    text: qsTr("BOOKS")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    font.weight: Theme.wStrong
-                    font.letterSpacing: Theme.trackMicro
-                }
-
-                Flickable {
-                    id: spineFlick
+                AppCap {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    contentWidth: width
-                    contentHeight: spineCol.height
-                    interactive: contentHeight > height
-                    Column {
-                        id: spineCol
-                        width: spineFlick.width
-                        spacing: Theme.s2
-                        Repeater {
-                            model: win.books
-                            delegate: Item {
-                                id: tab
-                                required property string modelData
-                                width: spineCol.width
-                                height: 36
-                                readonly property bool current: tab.modelData === win.book
-                                CutRect {
-                                    anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: tab.current ? Theme.elevated : "transparent"
-                                    borderWidth: 1
-                                    borderColor: Theme.soften(
-                                        tab.current || tabHov.hovered ? win.iceFocus : win.iceHair,
-                                        tab.current ? 0.85 : (tabHov.hovered ? 0.70 : 0.28))
-                                }
-                                Text {
-                                    anchors.fill: parent
-                                    anchors.margins: Theme.s3
-                                    text: tab.modelData
-                                    color: tab.current ? Theme.text : Theme.textMuted
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    font.weight: tab.current ? Theme.wStrong : Font.Normal
-                                    elide: Text.ElideRight
-                                    verticalAlignment: Text.AlignVCenter
-                                    clip: true
-                                }
-                                HoverHandler { id: tabHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.book = tab.modelData }
-                            }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: win.namingBook
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.50)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceFocus, 0.80)
-                    TextInput {
-                        id: bookName
-                        anchors.fill: parent
-                        anchors.margins: Theme.s3
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        clip: true
-                        Keys.onReturnPressed: function (e) {
-                            win.createBook(bookName.text);
-                            bookName.text = "";
-                            e.accepted = true;
-                        }
-                        Keys.onEscapePressed: function (e) {
-                            win.namingBook = false;
-                            bookName.text = "";
-                            e.accepted = true;
-                        }
-                    }
+                    Layout.leftMargin: Theme.s5
+                    Layout.alignment: Qt.AlignBottom
+                    Layout.bottomMargin: Theme.s2
+                    label: qsTr("Folders")
                 }
                 Ghost {
-                    Layout.fillWidth: true
-                    mark: win.namingBook ? qsTr("Save") : qsTr("+ Book")
+                    compact: true
+                    icon: win.namingBook ? "x" : "plus"
                     onTapped: {
-                        if (win.namingBook) {
-                            win.createBook(bookName.text);
-                            bookName.text = "";
-                        } else {
-                            win.namingBook = true;
-                            bookName.forceActiveFocus();
-                        }
+                        win.namingBook = !win.namingBook;
+                        if (win.namingBook) Qt.callLater(function () { bookName.inputItem.forceActiveFocus(); });
                     }
                 }
             }
-        }
-
-        Rectangle {
-            visible: win.sidebarOn
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
-        }
-
-        // ── rail ────────────────────────────────────────────────────
-        Item {
-            visible: win.sidebarOn
-            Layout.preferredWidth: win.sidebarOn ? win.railW : 0
-            Layout.maximumWidth: win.sidebarOn ? win.railW : 0
-            Layout.fillHeight: true
-
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: Theme.s4
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s3
-                    StatusPip {
-                        kind: "amber"
-                        Layout.alignment: Qt.AlignVCenter
-                    }
-                    Text {
-                        text: win.query.length ? qsTr("ALL NOTES") : win.book.toUpperCase()
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: Theme.wStrong
-                        font.letterSpacing: Theme.trackMicro
-                        elide: Text.ElideRight
-                        clip: true
-                    }
-                    Text {
-                        text: String(win.visibleNotes.length)
-                        color: Theme.textMuted
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tMicro
-                        font.features: ({ "tnum": 1 })
-                    }
-                    Item { Layout.fillWidth: true }
-                    Ghost {
-                        mark: qsTr("New")
-                        onTapped: win.createNote()
-                    }
+            SetField {
+                id: bookName
+                visible: win.namingBook
+                Layout.fillWidth: true
+                Layout.rightMargin: Theme.s4
+                placeholder: qsTr("Folder name, then Enter")
+                inputItem.Keys.onReturnPressed: function (e) {
+                    win.createBook(bookName.text);
+                    bookName.text = "";
+                    e.accepted = true;
                 }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(searchHov.hovered || queryField.activeFocus
-                                               ? win.iceFocus : win.iceHair,
-                                               searchHov.hovered || queryField.activeFocus ? 0.80 : 0.45)
-
-                    HoverHandler { id: searchHov }
-
-                    TextInput {
-                        id: queryField
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s4
-                        anchors.rightMargin: Theme.s4
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        clip: true
-                        selectByMouse: true
-                        selectionColor: Theme.soften(win.iceFocus, 0.28)
-                        onTextChanged: win.query = text
-                    }
-                    Text {
-                        anchors.fill: queryField
-                        visible: queryField.text.length === 0 && !queryField.activeFocus
-                        text: qsTr("Search notes")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.italic: true
-                        font.pixelSize: Theme.tCaption
-                        elide: Text.ElideRight
-                        clip: true
-                        enabled: false
-                    }
-                }
-
-                Flickable {
-                    id: listFlick
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    contentWidth: width
-                    contentHeight: listCol.height
-                    interactive: contentHeight > height
-                    ScrollRail { flick: listFlick }
-
-                    Column {
-                        id: listCol
-                        width: listFlick.width
-                        spacing: Theme.s3
-
-                        Repeater {
-                            model: win.visibleNotes
-                            delegate: Item {
-                                id: row
-                                required property var modelData
-                                width: listCol.width
-                                height: 64
-
-                                readonly property bool current: row.modelData.path === win.selectedPath
-
-                                scale: rowHov.hovered ? 1.012 : 1.0
-                                Behavior on scale {
-                                    NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-                                }
-
-                                CutRect {
-                                    anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: row.current ? Theme.elevated
-                                         : (rowHov.hovered ? Theme.soften(Theme.elevated, 0.40)
-                                                           : "transparent")
-                                }
-                                Pane {
-                                    visible: row.current
-                                    anchors.fill: parent
-                                    elevation: 1
-                                    bloomAtRest: false
-                                    fill: Theme.panelMid
-                                    radius: Theme.r1
-                                    focusLevel: rowHov.hovered ? 0.55 : 0.18
-
-                                    CutRect {
-                                        anchors.fill: parent
-                                        radius: Theme.r1
-                                        gradTop: Theme.swellGroundTop
-                                        gradMid: Theme.swellGroundMid
-                                        gradFoot: Theme.swellGroundFoot
-                                    }
-                                    GlassEdge {
-                                        anchors.fill: parent
-                                        radiusTL: Theme.r1; radiusTR: Theme.r1
-                                        radiusBR: Theme.r1; radiusBL: Theme.r1
-                                        body: 0
-                                        wash: 0
-                                        edging: 0.70
-                                    }
-                                }
-                                CutRect {
-                                    anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: "transparent"
-                                    borderWidth: 1
-                                    borderColor: Theme.soften(
-                                        rowHov.hovered && !row.current ? win.iceFocus : win.iceHair,
-                                        row.current ? 0.85 : (rowHov.hovered ? 0.80 : 0.28))
-                                    Behavior on borderColor {
-                                        ColorAnimation { duration: Theme.durQuick }
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: Theme.s4
-                                    spacing: 2
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: Theme.s3
-                                        StatusPip {
-                                            kind: row.modelData.locked ? "ice" : "off"
-                                            Layout.alignment: Qt.AlignVCenter
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: row.modelData.locked
-                                                  ? row.modelData.name
-                                                  : (row.modelData.title || row.modelData.name)
-                                            color: Theme.text
-                                            font.family: Theme.fUi
-                                            font.pixelSize: Theme.tBody
-                                            font.weight: row.current ? Theme.wStrong : Font.Normal
-                                            elide: Text.ElideRight
-                                            clip: true
-                                            maximumLineCount: 1
-                                            wrapMode: Text.NoWrap
-                                        }
-                                        Text {
-                                            text: win.ageText(row.modelData.mtime)
-                                            color: Theme.textDim
-                                            font.family: Theme.fNum
-                                            font.pixelSize: Theme.tMicro
-                                            font.features: ({ "tnum": 1 })
-                                            elide: Text.ElideRight
-                                            clip: true
-                                        }
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: row.modelData.locked
-                                              ? qsTr("Locked")
-                                              : (row.modelData.snippet.length > 0
-                                                 ? row.modelData.snippet
-                                                 : qsTr("Empty note"))
-                                        color: Theme.textMuted
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Theme.tCaption
-                                        elide: Text.ElideRight
-                                        clip: true
-                                        maximumLineCount: 1
-                                        wrapMode: Text.NoWrap
-                                    }
-                                }
-
-                                HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.select(row.modelData.path) }
-                            }
-                        }
-
-                        Text {
-                            visible: win.visibleNotes.length === 0
-                            width: listCol.width
-                            text: win.query.length > 0
-                                  ? qsTr("No notes match.")
-                                  : qsTr("Nothing noted. Click New.")
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.italic: true
-                            font.pixelSize: Theme.tBody
-                            wrapMode: Text.Wrap
-                            elide: Text.ElideRight
-                            clip: true
-                        }
-                    }
+                inputItem.Keys.onEscapePressed: function (e) {
+                    win.namingBook = false;
+                    bookName.text = "";
+                    e.accepted = true;
                 }
             }
+            Repeater {
+                model: win.books
+                delegate: AppNav {
+                    required property string modelData
+                    icon: "folder"; label: modelData
+                    count: String(win.tally.folders[modelData] || 0)
+                    current: win.scope === "folder" && win.scopeKey === modelData && win.query.trim() === ""
+                    onTapped: { win.scope = "folder"; win.scopeKey = modelData; win.query = ""; queryField.text = ""; }
+                }
+            }
+
+            AppNav { cap: qsTr("Tags"); visible: win.tally.tags.length > 0 }
+            Repeater {
+                model: win.tally.tags
+                delegate: AppNav {
+                    required property var modelData
+                    icon: "bookmark"; label: "#" + modelData.tag; count: String(modelData.count)
+                    current: win.scope === "tag" && win.scopeKey === modelData.tag && win.query.trim() === ""
+                    onTapped: { win.scope = "tag"; win.scopeKey = modelData.tag; win.query = ""; queryField.text = ""; }
+                }
+            }
+            Item { Layout.fillHeight: true; implicitHeight: Theme.s4 }
         }
 
-        Rectangle {
-            visible: win.sidebarOn
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            color: Theme.soften(win.iceHair, 0.45)
-        }
-
-        // ── editor ──────────────────────────────────────────────────
+        // ── LIST: search · sort · notes ─────────────────────────────
         ColumnLayout {
-            Layout.fillWidth: true
+            id: listCol
+            visible: win.sidebarOn && win.scope !== "tasks"
+            Layout.preferredWidth: 244
+            Layout.maximumWidth: 244
             Layout.fillHeight: true
             spacing: Theme.s4
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.s4
-                Text {
+                spacing: Theme.s3
+                SetField {
+                    id: queryField
+                    placeholder: qsTr("Search notes")
+                    onEdited: function (t) { win.query = t; }
+                    inputItem.Keys.onDownPressed: function (e) { win.stepNote(1); e.accepted = true; }
+                    inputItem.Keys.onUpPressed: function (e) { win.stepNote(-1); e.accepted = true; }
+                    inputItem.Keys.onEscapePressed: function (e) {
+                        queryField.text = "";
+                        win.query = "";
+                        e.accepted = true;
+                    }
+                }
+                Ghost {
+                    icon: "plus"
+                    onTapped: win.createNote("blank")
+                }
+                Ghost {
+                    icon: "chevd"
+                    onTapped: win.openNewMenu()
+                }
+            }
+
+            SmoothRect {
+                id: scopeChip
+                visible: win.query.trim() === "" && (win.scope === "folder" || win.scope === "tag" || win.scope === "pinned")
+                Layout.fillWidth: true
+                Layout.preferredHeight: 28
+                radius: Theme.r1
+                color: Theme.soften(Theme.accent, scopeHov.hovered ? 0.24 : 0.14)
+                border.width: Theme.hair
+                border.color: Theme.soften(Theme.lookSeam, 0.6)
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s5
+                    anchors.rightMargin: Theme.s5
+                    spacing: Theme.s3
+                    SetGlyph {
+                        name: win.scope === "folder" ? "folder" : (win.scope === "tag" ? "bookmark" : "star")
+                        size: 12
+                        color: Theme.text
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: win.scope === "folder" ? win.scopeKey : (win.scope === "tag" ? "#" + win.scopeKey : qsTr("Pinned"))
+                        color: Theme.text
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        renderType: Theme.textCrisp
+                    }
+                    SetGlyph { name: "x"; size: 12; color: Theme.textMuted }
+                }
+                HoverHandler { id: scopeHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: win.scope = "all" }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s3
+                AppCap {
                     Layout.fillWidth: true
-                    text: win.noteLocked
+                    label: win.query.trim() !== "" ? qsTr("%1 found").arg(win.shownCount)
+                           : (win.shownCount === 1 ? qsTr("1 note") : qsTr("%1 notes").arg(win.shownCount))
+                }
+                AppSeg {
+                    small: true
+                    visible: win.query.trim() === ""
+                    options: [{ value: "recent", label: qsTr("Recent") }, { value: "title", label: qsTr("A–Z") }]
+                    value: win.sortMode
+                    onSelected: function (v) { win.sortMode = v; }
+                }
+            }
+
+            ListView {
+                id: lv
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: win.listRows
+                spacing: Theme.s1
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollRail { flick: lv }
+                // Tab reaches the list; then Up / Down walk the notes, Enter goes into the note,
+                // Delete moves it to the Trash, Menu opens its menu
+                activeFocusOnTab: true
+                Keys.onUpPressed: win.stepNote(-1)
+                Keys.onDownPressed: win.stepNote(1)
+                Keys.onReturnPressed: editor.forceActiveFocus()
+                Keys.onEnterPressed: editor.forceActiveFocus()
+                Keys.onDeletePressed: if (win.selectedPath.length) win.trashCurrent()
+                Keys.onMenuPressed: if (win.currentNote) win.openNoteMenu(win.currentNote)
+                Rectangle {
+                    anchors.fill: parent; z: 9; color: "transparent"; radius: Theme.r1
+                    visible: lv.activeFocus
+                    border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                }
+
+                delegate: Item {
+                    id: row
+                    required property var modelData
+                    readonly property bool isCap: row.modelData.kind === "cap"
+                    readonly property var n: row.modelData.note
+                    readonly property bool current: !row.isCap && row.n.path === win.selectedPath
+                    width: lv.width - Theme.s4
+                    height: row.isCap ? 32 : 68
+
+                    AppCap {
+                        visible: row.isCap
+                        label: row.isCap ? row.modelData.label : ""
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.s3
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.s2
+                    }
+
+                    Item {
+                        visible: !row.isCap
+                        anchors.fill: parent
+
+                        SmoothRect {
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            color: row.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
+                            border.width: row.current ? Theme.hair : 0
+                            border.color: Theme.soften(Theme.copper, 0.7)
+                        }
+                        Rectangle {
+                            visible: row.current
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 4; height: 20; radius: 2
+                            color: Theme.copper
+                        }
+                        HoverWash {
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            hovered: rowHov.hovered && !row.current
+                            pressed: rowTap.pressed && !row.current
+                        }
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s6
+                            anchors.rightMargin: Theme.s5
+                            anchors.topMargin: Theme.s4
+                            spacing: 2
+
+                            RowLayout {
+                                width: parent.width
+                                height: 18
+                                spacing: Theme.s3
+                                SetGlyph {
+                                    visible: row.n !== undefined && row.n.pinned === true
+                                    name: "star"; size: 12; color: Theme.copperGlow
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                SetGlyph {
+                                    visible: row.n !== undefined && row.n.locked === true
+                                    name: "lock"; size: 12; color: Theme.textMuted
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: !row.isCap ? (row.n.locked ? row.n.name : (row.n.title || row.n.name)) : ""
+                                    color: Theme.text
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tBody
+                                    font.weight: row.current ? Font.DemiBold : Font.Medium
+                                    renderType: Theme.textCrisp
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                }
+                                Text {
+                                    text: !row.isCap ? win.ageText(row.n.mtime) : ""
+                                    color: Theme.textDim
+                                    font.family: Theme.fNum
+                                    font.pixelSize: Theme.tCaption
+                                    font.features: ({ "tnum": 1 })
+                                    renderType: Theme.textCrisp
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                height: 16
+                                readonly property string snip: !row.isCap ? row.modelData.snippet : ""
+                                text: row.isCap ? ""
+                                      : (row.n.locked ? qsTr("Locked")
+                                         : (snip.length > 0 ? snip
+                                            : (row.n.snip.length > 0 ? row.n.snip : qsTr("Empty note"))))
+                                textFormat: snip.length > 0 ? Text.StyledText : Text.PlainText
+                                color: Theme.textMuted
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption + 1
+                                renderType: Theme.textCrisp
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Text {
+                                width: parent.width
+                                height: 14
+                                text: {
+                                    if (row.isCap || row.n.locked) return "";
+                                    var p = [];
+                                    var bk = String(row.n.book || "Notes");
+                                    if (bk !== "Notes" && (win.scope !== "folder" || win.query.trim() !== "")) p.push(bk);
+                                    if (row.n.tasks.length > 0) p.push((row.n.tasks.length - row.n.tasksOpen) + "/" + row.n.tasks.length + " done");
+                                    if (row.n.nextDue !== "") p.push(NM.dueWords(row.n.nextDue, win.now));
+                                    for (var i = 0; i < Math.min(2, row.n.tags.length); i++) p.push("#" + row.n.tags[i]);
+                                    return p.join("   ·   ");
+                                }
+                                color: Theme.textDim
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                renderType: Theme.textCrisp
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                            }
+                        }
+
+                        HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            id: rowTap
+                            onTapped: win.select(row.n.path)
+                            // a double click opens the note for writing: the cursor goes into it
+                            onDoubleTapped: { win.select(row.n.path); Qt.callLater(function () { editor.forceActiveFocus(); }); }
+                        }
+                        TapHandler { acceptedButtons: Qt.RightButton
+                            onTapped: { win.select(row.n.path); win.openNoteMenu(row.n); } }
+                    }
+                }
+
+                Column {
+                    visible: win.shownCount === 0
+                    anchors.centerIn: parent
+                    width: parent.width - Theme.s8
+                    spacing: Theme.s4
+                    SetGlyph {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        name: win.query.length > 0 ? "search" : "note"
+                        size: 24
+                        color: Theme.textDim
+                    }
+                    Text {
+                        width: parent.width
+                        text: win.query.length > 0 ? qsTr("No note matches “%1”").arg(win.query)
+                              : win.scope === "pinned" ? qsTr("Nothing pinned yet. Press Ctrl+P on a note.")
+                              : qsTr("Nothing here yet.")
+                        color: Theme.textMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        renderType: Theme.textCrisp
+                    }
+                }
+            }
+        }
+
+        // ── TASKS board ─────────────────────────────────────────────
+        NotesTasks {
+            visible: win.scope === "tasks"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 100
+            Layout.minimumWidth: 0
+            Layout.fillHeight: true
+            groups: win.taskGroups
+            roomy: win.roomy
+            now: win.now
+            showDone: win.showDone
+            counts: ({ open: win.tally.open, today: win.tally.today, late: win.tally.late, week: win.tally.week,
+                       pinned: win.tally.pinOpen, done: win.tally.done, notes: win.tally.withTasks })
+            onToggled: function (path, line, raw, done) { win.toggleTaskLine(path, line, raw, done); }
+            onDueCycled: function (path, line, raw, due) { win.editLine(path, line, raw, NM.setDue(raw, due)); }
+            onPinToggled: function (path, line, raw, pinned) { win.editLine(path, line, raw, NM.setPin(raw, pinned)); }
+            onOpened: function (path, line) { win.openTask(path, line); }
+            onAdded: function (text) { win.addTask(text); }
+            onDoneShown: function (on) { win.showDone = on; }
+        }
+
+        // ── EDITOR ──────────────────────────────────────────────────
+        ColumnLayout {
+            id: edCol
+            visible: win.scope !== "tasks"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 100
+            Layout.minimumWidth: 0
+            Layout.fillHeight: true
+            spacing: Theme.s3
+
+            AppInst {
+                Layout.fillWidth: true
+                icon: "note"
+                headline: win.noteLocked
                           ? (win.currentNote ? win.currentNote.name : qsTr("Locked"))
                           : (win.currentTitle.length > 0 ? win.currentTitle : qsTr("No note open"))
-                    color: Theme.text
-                    font.family: Theme.fUiTitle
-                    font.pixelSize: Theme.tHead
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    clip: true
-                    maximumLineCount: 1
-                    wrapMode: Text.NoWrap
+                subtitle: win.currentNote
+                          ? String(win.currentNote.book || "Notes") + "  ·  " + qsTr("edited %1").arg(win.ageText(win.currentNote.mtime))
+                          : qsTr("Pick a note, or press Ctrl+N")
+                status: win.selectedPath.length === 0 ? qsTr("Empty")
+                        : win.noteLocked ? qsTr("Locked")
+                        : (win.saveError.length ? qsTr("NOT SAVED") : (win.dirty ? qsTr("Unsaved") : qsTr("Saved")))
+                level: win.selectedPath.length === 0 || win.noteLocked ? -1 : (win.saveError.length ? 2 : (win.dirty ? 1 : 0))
+                stats: (win.roomy && win.selectedPath.length > 0 && !win.noteLocked) ? [
+                    { label: qsTr("Words"), value: String(win.wordCount) },
+                    { label: qsTr("Characters"), value: String(win.charCount) },
+                    { label: qsTr("Read"), value: String(win.liveStats.readMin), unit: qsTr("min") },
+                    { label: qsTr("Tasks"), value: win.liveStats.tasksOpen + win.liveStats.tasksDone > 0
+                          ? win.liveStats.tasksDone + "/" + (win.liveStats.tasksOpen + win.liveStats.tasksDone) : "",
+                      meter: win.liveStats.tasksOpen + win.liveStats.tasksDone > 0 ? win.liveStats.tasksDone / (win.liveStats.tasksOpen + win.liveStats.tasksDone) : -1 },
+                    { label: qsTr("Links out"), value: win.outLinks.length > 0 ? String(win.outLinks.length) : "" },
+                    { label: qsTr("Backlinks"), value: win.backlinks.length > 0 ? String(win.backlinks.length) : "" },
+                    { label: qsTr("Tags"), value: win.liveTags.length > 0 ? String(win.liveTags.length) : "" },
+                    { label: qsTr("Lines"), value: String(win.liveStats.lines) },
+                    { label: qsTr("Edited"), value: win.currentNote ? win.ageText(win.currentNote.mtime) : "" },
+                    { label: qsTr("Size"), value: win.currentNote ? (win.currentNote.size < 1024 ? String(win.currentNote.size) : (win.currentNote.size / 1024).toFixed(1)) : "",
+                      unit: win.currentNote && win.currentNote.size >= 1024 ? qsTr("KB") : qsTr("B") }
+                ] : []
+            }
+
+            AppBar {
+                Layout.fillWidth: true
+                visible: win.selectedPath.length > 0
+                AppSeg {
+                    visible: win.markdownOn && !win.noteLocked
+                    options: win.wide
+                             ? [{ value: "write", label: qsTr("Write") }, { value: "split", label: qsTr("Split") }, { value: "read", label: qsTr("Read") }]
+                             : [{ value: "write", label: qsTr("Write") }, { value: "read", label: qsTr("Read") }]
+                    value: win.mode
+                    onSelected: function (v) { win.viewMode = v; }
                 }
-                Ghost {
-                    visible: win.selectedPath.length > 0 && !win.noteLocked
-                    mark: win.previewOn ? qsTr("Write") : qsTr("Preview")
-                    on: win.previewOn
-                    onTapped: win.previewOn = !win.previewOn
-                }
-                Ghost {
-                    visible: win.selectedPath.length > 0
-                    mark: win.noteLocked ? qsTr("Unlock") : qsTr("Lock")
-                    onTapped: win.noteLocked ? win.unlockCurrent() : win.lockCurrent()
-                }
-                Ghost {
-                    visible: win.selectedPath.length > 0
-                    mark: qsTr("Trash")
-                    danger: true
-                    onTapped: win.trashCurrent()
-                }
+                trailing: [
+                    Ghost { icon: "star"; on: win.currentNote ? win.currentNote.pinned === true : false; onTapped: win.togglePin("") },
+                    Ghost { icon: "lock"; visible: win.noteLocked; on: true; onTapped: win.unlockCurrent() },
+                    Ghost { icon: "dl"; visible: !win.noteLocked; onTapped: win.openExportMenu() },
+                    Ghost { icon: "more"; visible: !win.noteLocked; onTapped: win.openMoreMenu() },
+                    AppDiv {},
+                    Ghost { icon: "trash"; danger: true; onTapped: win.trashCurrent() }
+                ]
             }
 
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                CutRect {
+                SmoothRect {
                     anchors.fill: parent
-                    radius: Theme.r1
-                    color: Theme.elevated
-                }
-                CutRect {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    borderWidth: 1
-                    borderColor: Theme.soften(win.iceHair, 0.45)
+                    radius: Theme.r2
+                    color: Theme.soften(Theme.void_, 0.34)
+                    border.width: Theme.hair
+                    border.color: Theme.soften(Theme.text, Theme.aWash)
                 }
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 1
+                    anchors.margins: Theme.hair
                     spacing: 0
-                    visible: !win.noteLocked
+                    visible: !win.noteLocked && win.selectedPath.length > 0
 
-                    Rectangle {
+                    // writing aids
+                    Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 36
-                        color: "transparent"
-                        visible: win.selectedPath.length > 0
+                        visible: win.mode !== "read"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s3
+                            anchors.rightMargin: Theme.s3
+                            spacing: Theme.s2
+                            Ghost { compact: true; mark: "B"; onTapped: win.wrapSel("**", "**") }
+                            Ghost { compact: true; mark: "I"; onTapped: win.wrapSel("*", "*") }
+                            Ghost { compact: true; mark: "H"; onTapped: win.linePrefix("## ") }
+                            Ghost { compact: true; mark: "•"; onTapped: win.linePrefix("- ") }
+                            Ghost { compact: true; icon: "task"; onTapped: win.linePrefix("- [ ] ") }
+                            Ghost { compact: true; mark: "❝"; onTapped: win.linePrefix("> ") }
+                            Ghost { compact: true; icon: "code"; onTapped: win.wrapSel("`", "`") }
+                            Ghost { compact: true; mark: "[[ ]]"; onTapped: win.wrapSel("[[", "]]") }
+                            Ghost { compact: true; mark: "#"; onTapped: win.wrapSel("#", "") }
+                            Ghost { compact: true; icon: "cal"; onTapped: win.openDueMenu() }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                visible: win.selText.length > 0
+                                text: win.selText
+                                color: Theme.textMuted
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                renderType: Theme.textCrisp
+                            }
+                            Ghost {
+                                compact: true
+                                icon: "search"
+                                on: win.findOpen
+                                onTapped: {
+                                    win.findOpen = !win.findOpen;
+                                    if (win.findOpen) Qt.callLater(function () { findField.inputItem.forceActiveFocus(); });
+                                }
+                            }
+                        }
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: Theme.hair
+                            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                        }
+                    }
+
+                    // find & replace
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 40
+                        visible: win.findOpen && win.mode !== "read"
 
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.s4
                             anchors.rightMargin: Theme.s4
                             spacing: Theme.s3
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 28
-                                radius: Theme.r1
-                                color: Theme.soften(Theme.void_, 0.50)
-                                border.width: 1
-                                border.color: Theme.soften(
-                                    findHov.hovered || findField.activeFocus ? win.iceFocus : win.iceHair,
-                                    findHov.hovered || findField.activeFocus ? 0.80 : 0.45)
-                                HoverHandler { id: findHov }
-                                TextInput {
-                                    id: findField
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s4
-                                    anchors.rightMargin: Theme.s4
-                                    color: Theme.text
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    clip: true
-                                    selectByMouse: true
-                                    persistentSelection: true
-                                    selectionColor: Theme.soften(win.iceFocus, 0.28)
-                                    enabled: win.selectedPath.length > 0 && !win.noteLocked
-                                    onTextChanged: {
-                                        win.findNeedle = text;
-                                        win.findAt = 0;
-                                        win.findArmed = text.length > 0;
-                                        win.recomputeFind();
-                                        win.findReveal();
-                                    }
-                                    Keys.onReturnPressed: function (e) {
-                                        win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
-                                        e.accepted = true;
-                                    }
-                                    Keys.onEnterPressed: function (e) {
-                                        win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
-                                        e.accepted = true;
-                                    }
+                            SetField {
+                                id: findField
+                                placeholder: qsTr("Find in note")
+                                enabled: win.selectedPath.length > 0 && !win.noteLocked
+                                onEdited: function (t) {
+                                    win.findNeedle = t;
+                                    win.findAt = 0;
+                                    win.findArmed = t.length > 0;
+                                    win.recomputeFind();
+                                    win.findReveal();
                                 }
-                                Text {
-                                    anchors.fill: findField
-                                    visible: findField.text.length === 0 && !findField.activeFocus
-                                    text: qsTr("Find in note")
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.italic: true
-                                    font.pixelSize: Theme.tCaption
-                                    elide: Text.ElideRight
-                                    clip: true
-                                    enabled: false
+                                inputItem.Keys.onReturnPressed: function (e) {
+                                    win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
+                                    e.accepted = true;
+                                }
+                                inputItem.Keys.onEnterPressed: function (e) {
+                                    win.findStep(e.modifiers & Qt.ShiftModifier ? -1 : 1);
+                                    e.accepted = true;
                                 }
                             }
                             Text {
@@ -1224,75 +1845,31 @@ AppWindow {
                                 text: win.findCountText
                                 color: Theme.textMuted
                                 font.family: Theme.fNum
-                                font.pixelSize: Theme.tMicro
+                                font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })
-                                elide: Text.ElideRight
-                                clip: true
+                                renderType: Theme.textCrisp
                             }
-                            Ghost {
-                                mark: "‹"
-                                enabled: win.findHits.length > 0
-                                onTapped: win.findStep(-1)
-                            }
-                            Ghost {
-                                mark: "›"
-                                enabled: win.findHits.length > 0
-                                onTapped: win.findStep(1)
-                            }
-                            Rectangle {
-                                Layout.preferredWidth: 120
-                                Layout.preferredHeight: 28
-                                radius: Theme.r1
-                                color: Theme.soften(Theme.void_, 0.50)
-                                border.width: 1
-                                border.color: Theme.soften(
-                                    repHov.hovered || replaceField.activeFocus ? win.iceFocus : win.iceHair,
-                                    replaceField.activeFocus ? 0.80 : 0.45)
-                                HoverHandler { id: repHov }
-                                TextInput {
-                                    id: replaceField
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s3
-                                    anchors.rightMargin: Theme.s3
-                                    color: Theme.text
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    clip: true
-                                    onTextChanged: win.replaceWith = text
-                                    Keys.onReturnPressed: function (e) {
-                                        win.replaceCurrent();
-                                        e.accepted = true;
-                                    }
-                                }
-                                Text {
-                                    anchors.fill: replaceField
-                                    visible: replaceField.text.length === 0 && !replaceField.activeFocus
-                                    text: qsTr("Replace")
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.italic: true
-                                    font.pixelSize: Theme.tCaption
-                                    enabled: false
+                            Ghost { icon: "prev"; compact: true; visible: win.findHits.length > 0; onTapped: win.findStep(-1) }
+                            Ghost { icon: "next"; compact: true; visible: win.findHits.length > 0; onTapped: win.findStep(1) }
+                            SetField {
+                                id: replaceField
+                                Layout.preferredWidth: 110
+                                placeholder: qsTr("Replace")
+                                onEdited: function (t) { win.replaceWith = t; }
+                                inputItem.Keys.onReturnPressed: function (e) {
+                                    win.replaceCurrent();
+                                    e.accepted = true;
                                 }
                             }
-                            Ghost {
-                                mark: qsTr("One")
-                                enabled: win.findHits.length > 0
-                                onTapped: win.replaceCurrent()
-                            }
-                            Ghost {
-                                mark: qsTr("All")
-                                enabled: win.findHits.length > 0
-                                onTapped: win.replaceAll()
-                            }
+                            Ghost { compact: true; mark: qsTr("One"); visible: win.findHits.length > 0; onTapped: win.replaceCurrent() }
+                            Ghost { compact: true; mark: qsTr("All"); visible: win.findHits.length > 0; onTapped: win.replaceAll() }
                         }
-
                         Rectangle {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            height: 1
-                            color: Theme.soften(win.iceHair, 0.45)
+                            height: Theme.hair
+                            color: Theme.soften(Theme.lookSeam, Theme.aRule)
                         }
                     }
 
@@ -1301,149 +1878,212 @@ AppWindow {
                         Layout.fillHeight: true
                         spacing: 0
 
-                    Flickable {
-                        id: editFlick
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        contentWidth: width
-                        contentHeight: Math.max(height, editor.paintedHeight + Theme.s3)
-                        interactive: contentHeight > height
-                        ScrollRail { flick: editFlick }
+                        Flickable {
+                            id: editFlick
+                            visible: win.mode !== "read"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: Math.max(height, editor.paintedHeight + Theme.s8)
+                            interactive: contentHeight > height
+                            boundsBehavior: Flickable.StopAtBounds
+                            ScrollRail { flick: editFlick }
 
-                        Item {
-                            id: hitLayer
-                            width: editor.width
-                            height: editor.paintedHeight
-                            enabled: false
-                            z: 0
-                            Repeater {
-                                model: win.spellMiss
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property var box: {
-                                        var _h = editor.paintedHeight;
-                                        var _w = editor.width;
-                                        return win.matchRect(Number(modelData.start), String(modelData.word || "").length);
-                                    }
-                                    x: box.x
-                                    y: box.y + Math.max(0, box.h - 2)
-                                    width: box.w
-                                    height: 2
-                                    visible: box.w > 0 && !win.findNeedle.length
-                                    color: Theme.soften(win.magma, 0.70)
-                                    radius: 1
-                                }
-                            }
-                            Repeater {
-                                model: win.findHits
-                                delegate: Rectangle {
-                                    required property int index
-                                    required property var modelData
-                                    readonly property var box: {
-                                        var _h = editor.paintedHeight;
-                                        var _w = editor.width;
-                                        return win.matchRect(Number(modelData), win.findNeedle.length);
-                                    }
-                                    x: box.x
-                                    y: box.y
-                                    width: box.w
-                                    height: box.h
-                                    visible: box.w > 0 && win.findNeedle.length > 0
-                                    color: Theme.soften(win.iceFocus, index === win.findAt ? 0.28 : 0.12)
-                                    radius: 2
-                                }
-                            }
-                        }
-
-                        TextEdit {
-                            id: editor
-                            width: editFlick.width
-                            z: 1
-                            wrapMode: TextEdit.Wrap
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: win.editorSize
-                            selectByMouse: true
-                            persistentSelection: true
-                            activeFocusOnPress: true
-                            enabled: win.selectedPath.length > 0 && !win.noteLocked
-                            selectionColor: Theme.soften(win.iceFocus, 0.28)
-                            onTextChanged: {
-                                if (win.loading || !win.visible || win.noteLocked)
-                                    return;
-                                if (win.selectedPath.length === 0)
-                                    return;
-                                win.dirty = true;
-                                if (win.autosaveSecs > 0)
-                                    saveTimer.restart();
-                                win.recomputeFind();
-                                spellDebounce.restart();
-                            }
-                            onEditingFinished: win.flush()
-                            onActiveFocusChanged: if (editor.activeFocus) win.findArmed = false
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: function (eventPoint) {
-                                    var local = eventPoint.position;
-                                    if (typeof editor.positionAt === "function")
-                                        editor.cursorPosition = editor.positionAt(local.x, local.y);
-                                    var gp = editor.mapToItem(null, local.x, local.y);
-                                    win.openSpellMenu(win.x + gp.x, win.y + gp.y);
-                                }
-                            }
-
-                            Text {
-                                anchors.fill: parent
+                            Item {
+                                id: hitLayer
+                                x: editor.x
+                                y: editor.y
+                                width: editor.width
+                                height: editor.paintedHeight
                                 enabled: false
-                                visible: editor.text.length === 0 && !editor.activeFocus
-                                text: win.selectedPath.length === 0
-                                      ? qsTr("Pick a note, or click New.")
-                                      : qsTr("Nothing noted. Click to write.")
-                                color: Theme.textDim
+                                z: 0
+                                Repeater {
+                                    model: win.spellMiss
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        readonly property var box: {
+                                            var _h = editor.paintedHeight;
+                                            var _w = editor.width;
+                                            return win.matchRect(Number(modelData.start), String(modelData.word || "").length);
+                                        }
+                                        x: box.x
+                                        y: box.y + Math.max(0, box.h - 2)
+                                        width: box.w
+                                        height: 2
+                                        visible: box.w > 0 && !win.findNeedle.length
+                                        color: Theme.soften(win.magma, 0.70)
+                                        radius: 1
+                                    }
+                                }
+                                Repeater {
+                                    model: win.findHits
+                                    delegate: Rectangle {
+                                        required property int index
+                                        required property var modelData
+                                        readonly property var box: {
+                                            var _h = editor.paintedHeight;
+                                            var _w = editor.width;
+                                            return win.matchRect(Number(modelData), win.findNeedle.length);
+                                        }
+                                        x: box.x
+                                        y: box.y
+                                        width: box.w
+                                        height: box.h
+                                        visible: box.w > 0 && win.findNeedle.length > 0
+                                        color: Theme.soften(win.iceFocus, index === win.findAt ? 0.28 : 0.12)
+                                        radius: 2
+                                    }
+                                }
+                            }
+
+                            TextEdit {
+                                renderType: Theme.textCrisp
+                                id: editor
+                                x: Theme.s6
+                                y: Theme.s5
+                                width: editFlick.width - 2 * Theme.s6
+                                z: 1
+                                wrapMode: TextEdit.Wrap
+                                color: Theme.text
                                 font.family: Theme.fUi
-                                font.italic: true
                                 font.pixelSize: win.editorSize
-                                wrapMode: Text.Wrap
+                                selectByMouse: true
+                                persistentSelection: true
+                                activeFocusOnPress: true
+                                enabled: win.selectedPath.length > 0 && !win.noteLocked
+                                selectionColor: Theme.soften(win.iceFocus, 0.28)
+                                onSelectedTextChanged: win.selText = editor.selectedText.length > 0
+                                    ? qsTr("%1 words").arg(editor.selectedText.trim().split(/\s+/).length) : ""
+                                onCursorRectangleChanged: {
+                                    var r = editor.cursorRectangle;
+                                    var top = editFlick.contentY, bot = top + editFlick.height;
+                                    if (r.y < top)
+                                        editFlick.contentY = Math.max(0, r.y - Theme.s4);
+                                    else if (r.y + r.height + Theme.s5 > bot)
+                                        editFlick.contentY = Math.max(0, r.y + r.height + Theme.s5 - editFlick.height);
+                                }
+                                onTextChanged: {
+                                    if (win.loading || !win.visible || win.noteLocked)
+                                        return;
+                                    if (win.selectedPath.length === 0)
+                                        return;
+                                    win.dirty = true;
+                                    if (win.autosaveSecs > 0)
+                                        saveTimer.restart();
+                                    liveTimer.restart();
+                                    win.recomputeFind();
+                                    spellDebounce.restart();
+                                }
+                                Keys.onPressed: function (e) {
+                                    if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
+                                            && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))) {
+                                        if (win.smartEnter()) e.accepted = true;
+                                    } else if (e.key === Qt.Key_Tab && !(e.modifiers & Qt.ControlModifier)) {
+                                        editor.insert(editor.cursorPosition, "  ");
+                                        e.accepted = true;
+                                    }
+                                }
+                                onEditingFinished: win.flush()
+                                onActiveFocusChanged: if (editor.activeFocus) win.findArmed = false
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: function (eventPoint) {
+                                        var local = eventPoint.position;
+                                        if (typeof editor.positionAt === "function")
+                                            editor.cursorPosition = editor.positionAt(local.x, local.y);
+                                        var gp = editor.mapToItem(null, local.x, local.y);
+                                        win.openSpellMenu(win.x + gp.x, win.y + gp.y);
+                                    }
+                                }
+
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    anchors.fill: parent
+                                    enabled: false
+                                    visible: editor.text.length === 0 && !editor.activeFocus
+                                    text: qsTr("Nothing noted. Click to write.")
+                                    color: Theme.textDim
+                                    font.family: Theme.fUi
+                                    font.italic: true
+                                    font.pixelSize: win.editorSize
+                                    wrapMode: Text.Wrap
+                                }
                             }
                         }
-                    }
 
-                    Rectangle {
-                        visible: win.previewOn && win.noteFormat === "Markdown"
-                        Layout.preferredWidth: 1
-                        Layout.fillHeight: true
-                        color: Theme.soften(win.iceHair, 0.45)
-                    }
-                    Flickable {
-                        id: previewFlick
-                        visible: win.previewOn && win.noteFormat === "Markdown"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        contentWidth: width
-                        contentHeight: Math.max(height, previewBody.implicitHeight + Theme.s5)
-                        interactive: contentHeight > height
-                        ScrollRail { flick: previewFlick }
-                        Text {
-                            id: previewBody
-                            width: previewFlick.width - Theme.s5
-                            x: Theme.s4
-                            y: Theme.s3
-                            text: editor.text
-                            textFormat: Text.MarkdownText
-                            wrapMode: Text.Wrap
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: win.editorSize
+                        Rectangle {
+                            visible: win.mode === "split"
+                            Layout.preferredWidth: Theme.hair
+                            Layout.fillHeight: true
+                            color: Theme.soften(Theme.lookSeam, Theme.aRule)
                         }
-                    }
+                        Flickable {
+                            id: previewFlick
+                            visible: win.mode === "split" || win.mode === "read"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: Math.max(height, render.implicitHeight + Theme.s8 + Theme.s4)
+                            interactive: contentHeight > height
+                            boundsBehavior: Flickable.StopAtBounds
+                            ScrollRail { flick: previewFlick }
+                            NoteRender {
+                                id: render
+                                x: Theme.s7
+                                y: Theme.s6
+                                width: previewFlick.width - 2 * Theme.s7
+                                text: win.liveText
+                                fontSize: win.editorSize
+                                now: win.now
+                                onTaskToggled: function (line, wasDone) { win.toggleAt(line, wasDone); }
+                                onLinkActivated: function (href) { win.openLink(href); }
+                            }
+                        }
                     }
                 }
 
+                // nothing open
+                Column {
+                    visible: win.selectedPath.length === 0
+                    anchors.centerIn: parent
+                    spacing: Theme.s5
+                    SetGlyph {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        name: "note"
+                        size: 32
+                        color: Theme.textDim
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("No note open")
+                        color: Theme.text
+                        font.family: Theme.fUiTitle
+                        font.pixelSize: Theme.tHead
+                        font.weight: Font.DemiBold
+                        renderType: Theme.textCrisp
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("Pick a note, or press Ctrl+N for a new one.")
+                        color: Theme.textMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption + 1
+                        renderType: Theme.textCrisp
+                    }
+                    AppGhost {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        icon: "plus"
+                        mark: qsTr("New note")
+                        onTapped: win.createNote("blank")
+                    }
+                }
+
+                // locked
                 Item {
                     anchors.fill: parent
-                    visible: win.noteLocked
+                    visible: win.noteLocked && win.selectedPath.length > 0
                     z: 2
 
                     Column {
@@ -1451,11 +2091,14 @@ AppWindow {
                         spacing: Theme.s4
                         width: Math.min(parent.width - Theme.s8, 280)
 
-                        StatusPip {
-                            kind: "ice"
+                        SetGlyph {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            name: "lock"
+                            size: 32
+                            color: Theme.textMuted
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             width: parent.width
                             text: qsTr("This note is locked")
                             color: Theme.text
@@ -1464,19 +2107,20 @@ AppWindow {
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
-                            clip: true
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             width: parent.width
                             text: qsTr("Unlock to read and write. The lock is a header, not a cipher.")
-                            color: Theme.textDim
+                            color: Theme.textMuted
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
+                            font.pixelSize: Theme.tCaption + 1
                             wrapMode: Text.Wrap
                             horizontalAlignment: Text.AlignHCenter
                         }
-                        Ghost {
+                        AppGhost {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            icon: "lock"
                             mark: qsTr("Unlock")
                             onTapped: win.unlockCurrent()
                         }
@@ -1484,50 +2128,130 @@ AppWindow {
                 }
             }
 
+            // links: who points here, and where this note points
+            Item {
+                id: linkRow
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? 30 : 0
+                visible: win.selectedPath.length > 0 && !win.noteLocked && (win.backlinks.length > 0 || win.outLinks.length > 0)
+
+                Flickable {
+                    anchors.fill: parent
+                    contentWidth: chips.implicitWidth
+                    contentHeight: height
+                    clip: true
+                    interactive: contentWidth > width
+                    boundsBehavior: Flickable.StopAtBounds
+                    RowLayout {
+                        id: chips
+                        height: parent.height
+                        spacing: Theme.s3
+                        AppCap {
+                            visible: win.backlinks.length > 0
+                            Layout.alignment: Qt.AlignVCenter
+                            label: qsTr("Linked from")
+                        }
+                        Repeater {
+                            model: win.backlinks
+                            delegate: SmoothRect {
+                                id: bl
+                                required property var modelData
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: Math.min(180, blText.implicitWidth + Theme.s6 * 2)
+                                Layout.preferredHeight: 24
+                                radius: Theme.r1
+                                color: Theme.soften(Theme.accent, blHov.hovered ? 0.24 : 0.12)
+                                border.width: Theme.hair
+                                border.color: Theme.soften(Theme.lookSeam, 0.6)
+                                Text {
+                                    id: blText
+                                    anchors.centerIn: parent
+                                    width: parent.width - Theme.s6 * 2
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: "↩ " + String(bl.modelData.title || bl.modelData.name)
+                                    color: Theme.text
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tLabel
+                                    renderType: Theme.textCrisp
+                                    elide: Text.ElideRight
+                                }
+                                HoverHandler { id: blHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: win.select(bl.modelData.path) }
+                            }
+                        }
+                        AppDiv { visible: win.backlinks.length > 0 && win.outLinks.length > 0 }
+                        AppCap {
+                            visible: win.outLinks.length > 0
+                            Layout.alignment: Qt.AlignVCenter
+                            label: qsTr("Links to")
+                        }
+                        Repeater {
+                            model: win.outLinks
+                            delegate: SmoothRect {
+                                id: ol
+                                required property var modelData
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.preferredWidth: Math.min(180, olText.implicitWidth + Theme.s6 * 2)
+                                Layout.preferredHeight: 24
+                                radius: Theme.r1
+                                color: ol.modelData.note ? Theme.soften(Theme.accent, olHov.hovered ? 0.24 : 0.12) : "transparent"
+                                border.width: Theme.hair
+                                border.color: ol.modelData.note ? Theme.soften(Theme.lookSeam, 0.6) : Theme.soften(Theme.warn, 0.55)
+                                Text {
+                                    id: olText
+                                    anchors.centerIn: parent
+                                    width: parent.width - Theme.s6 * 2
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: (ol.modelData.note ? "→ " : "+ ") + ol.modelData.target
+                                    color: ol.modelData.note ? Theme.text : Theme.warn
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tLabel
+                                    renderType: Theme.textCrisp
+                                    elide: Text.ElideRight
+                                }
+                                HoverHandler { id: olHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: win.openLink("wiki:" + encodeURIComponent(ol.modelData.target)) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // foot: where it lives · the counts
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: {
+                        if (win.flash.length) return win.flash;
                         var n = win.currentNote;
-                        if (!n)
-                            return "";
+                        if (!n) return "";
                         var book = String(n.book || "");
                         var name = String(n.name || n.path || "");
                         return book.length ? (book + " · " + name) : name;
                     }
-                    color: Theme.textMuted
+                    color: win.flash.length ? Theme.text : Theme.textMuted
                     font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    elide: Text.ElideRight
-                    clip: true
+                    font.pixelSize: Theme.tCaption + 1
+                    elide: Text.ElideMiddle
                     maximumLineCount: 1
-                    wrapMode: Text.NoWrap
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     visible: win.selectedPath.length > 0
                     text: win.noteLocked
                           ? qsTr("Locked")
-                          : qsTr("%1 words · %2 ch").arg(win.wordCount).arg(win.charCount)
+                          : qsTr("%1 words · %2 ch · %3 min").arg(win.wordCount).arg(win.charCount).arg(win.liveStats.readMin)
                     color: Theme.textMuted
                     font.family: Theme.fNum
-                    font.pixelSize: Theme.tMicro
+                    font.pixelSize: Theme.tCaption + 1
                     font.features: ({ "tnum": 1 })
-                    elide: Text.ElideRight
-                    clip: true
-                }
-                Text {
-                    visible: win.selectedPath.length > 0
-                    text: win.noteFormat
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    font.letterSpacing: Theme.trackMicro
-                    elide: Text.ElideRight
-                    clip: true
                 }
             }
         }
     }
+
+    AskSheet { id: ask; anchors.fill: parent; z: 90 }
 }

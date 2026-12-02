@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# nyxus-look-guard — keeps Joseph's SIGNATURE LAYERED LOOK from changing by accident.
+#   --check              compare live look files to the golden; exit 1 + diff on drift
+#   --restore            put the golden look files back (live files saved to <name>.guard-bak-<ts> first)
+#   --relock --confirm   re-capture golden from live (deliberate change only)
+#   --live DIR / --golden DIR   override paths (tests)
+# STRICT files must match byte for byte. APPEND files (mixed look+feature) may gain
+# lines, but no golden line may be removed or altered.
+set -uo pipefail
+LIVE="${NYXUS_QS_DIR:-$HOME/.config/quickshell}"; GOLD="${NYXUS_LOOK_LOCK:-$HOME/.nyxus/look-lock}"
+STRICT="BarSeam.qml BarSpectrum.qml CrystalGem.qml CutRect.qml FrostedGlassCard.qml GlassEdge.qml GlassMaterial.qml GlowingCard.qml StatusPip.qml FaceSlab.qml"
+APPEND="Theme.qml Pane.qml Bar.qml SidePanel.qml Widgets.qml Prefs.qml HyprApply.qml shell.qml"
+MODE=""; CONFIRM=0
+while [ $# -gt 0 ]; do case "$1" in
+  --check|--restore|--relock) MODE="$1";; --confirm) CONFIRM=1;;
+  --live) LIVE="$2"; shift;; --golden) GOLD="$2"; shift;;
+  -h|--help) sed -n 2,9p "$0"; exit 0;; *) echo "unknown: $1" >&2; exit 2;; esac; shift; done
+[ -n "$MODE" ] || { sed -n 2,9p "$0"; exit 2; }
+case "$MODE" in
+--check)
+  [ -d "$GOLD/files" ] || { echo "look-guard: no golden at $GOLD" >&2; exit 3; }
+  bad=0
+  for f in $STRICT; do
+    [ -f "$GOLD/files/$f" ] || continue
+    if ! cmp -s "$GOLD/files/$f" "$LIVE/$f"; then echo "DRIFT (strict) $f"; diff -u "$GOLD/files/$f" "$LIVE/$f" 2>&1 | head -40; bad=1; fi
+  done
+  for f in $APPEND; do
+    [ -f "$GOLD/files/$f" ] || continue
+    if [ ! -f "$LIVE/$f" ]; then echo "DRIFT missing $f"; bad=1; continue; fi
+    rem="$(diff "$GOLD/files/$f" "$LIVE/$f" | grep '^<' | head -40)"
+    if [ -n "$rem" ]; then echo "DRIFT (golden lines removed/changed) $f"; echo "$rem"; bad=1; fi
+  done
+  if [ -f "$GOLD/MANIFEST.sha256" ]; then (cd "$GOLD/files" && sha256sum -c --quiet ../MANIFEST.sha256 >/dev/null 2>&1) || { echo "DRIFT: golden dir itself was modified (manifest mismatch)"; bad=1; }; fi
+  ws="$HOME/.config/nyxus/settings.json"
+  if [ -f "$ws" ] && grep -q '"widget_style"' "$ws" && ! grep -q '"widget_style": *"classic"' "$ws"; then echo "NOTE: settings.json sets widget_style to a themed face (deliberate user choice; not a failure)"; fi
+  [ $bad = 0 ] && echo "look-guard: OK (signature layered look intact)" || echo "look-guard: LOOK DRIFTED — refuse to go live (override only if deliberate)"
+  exit $bad;;
+--restore)
+  [ -d "$GOLD/files" ] || { echo "no golden" >&2; exit 3; }
+  ts=$(date +%Y%m%d-%H%M%S)
+  for f in $(ls "$GOLD/files"); do
+    if ! cmp -s "$GOLD/files/$f" "$LIVE/$f" 2>/dev/null; then
+      [ -f "$LIVE/$f" ] && cp -p "$LIVE/$f" "$LIVE/$f.guard-bak-$ts"
+      cp "$GOLD/files/$f" "$LIVE/.$f.guard-new" && mv "$LIVE/.$f.guard-new" "$LIVE/$f"; echo "restored $f"
+    fi
+  done; echo "look-guard: restored (restart the shell via nyxus-shell-restart to apply)";;
+--relock)
+  [ $CONFIRM = 1 ] || { echo "relock re-captures the golden from LIVE. Re-run with: --relock --confirm" >&2; exit 2; }
+  ts=$(date +%Y%m%d-%H%M%S)
+  [ -d "$GOLD" ] && { chmod -R u+w "$GOLD"; mv "$GOLD" "$GOLD.old-$ts"; }
+  mkdir -p "$GOLD/files"
+  for f in $STRICT $APPEND; do [ -f "$LIVE/$f" ] && cp "$LIVE/$f" "$GOLD/files/$f"; done
+  (cd "$GOLD/files" && sha256sum * > ../MANIFEST.sha256); chmod a-w "$GOLD/files"/* "$GOLD/MANIFEST.sha256"; chmod a-w "$GOLD/files"
+  echo "look-guard: golden re-locked ($(ls "$GOLD/files"|wc -l) files); previous kept at $GOLD.old-$ts";;
+esac

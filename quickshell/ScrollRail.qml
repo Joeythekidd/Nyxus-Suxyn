@@ -178,7 +178,7 @@ Item {
     // Metrics. These are the numbers gtk.css and qt5ct mirror — change them
     // here and change them there in the same commit, or the toolkit check in
     // the QA list fails by construction.
-    readonly property int railW:    Theme.s4          // 8  — the rail, always
+    readonly property int railW:    Theme.s5          // 12 — v2 gutter (matches the GTK 12 px); the thumb is 4 px inside it
     readonly property int thumbMin: Theme.s9          // 32 — never a dot
     readonly property int inset:    Theme.s1          // 2  — off the edge
 
@@ -269,114 +269,32 @@ Item {
     // a list. The seam is glacier[4] — that rung's own token permits exactly
     // this and nothing more ("1px dividers only, NEVER a fill"), so it is drawn
     // as a border and is never the `color`.
-    Rectangle {
+    // v2: no resting track — a 12 px gutter with a 4 px cut thumb riding in it
+    Item {
         id: track
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: rail.railW
-        radius: rail.slotRadius
-        color: Theme.soften(Theme.void_, rail.lit ? 0.42 : 0.62)
-        border.width: 1
-        // Hue step, not an alpha step — see the header table. Steel at rest,
-        // ice when the rail is live.
-        border.color: rail.lit ? Theme.soften(rail.iceFocus, 0.72)
-                               : Theme.soften(rail.iceHairline, 0.70)
-        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-        Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
     }
 
-    // ── thumb ───────────────────────────────────────────────────────────────
-    Rectangle {
+    SetEtch {
         id: thumb
         anchors.horizontalCenter: parent.horizontalCenter
-        // TRK-3685 — the grip rides INSIDE the slot instead of being the slot.
-        width: track.width - 2 * rail.thumbInset
-        radius: Math.max(1, rail.slotRadius - rail.thumbInset)
-
+        width: Theme.px(4)
+        cut: 4
+        edgeWidth: 0
+        snap: false
         height: Math.max(rail.thumbMin, rail.height * rail.ratio)
         y: rail.scrollable
             ? Math.min(Math.max(0, flick.visibleArea.yPosition * rail.height),
                        rail.height - height)
             : 0
+        fill: rail.grabbed ? FaceKit.instLit
+            : rail.lit     ? FaceKit.instScrollHot
+            :                FaceKit.instScroll
+        Behavior on fill { ColorAnimation { duration: Theme.durQuick } }
 
-        // ⚠ THE GRIP IS INSET HORIZONTALLY AND NOT VERTICALLY, ON PURPOSE.
-        // Equal clearance on all four sides is TRK-3645's rule for a knob in a
-        // slot, and it is right for a switch because a switch's knob has two
-        // parked positions. A scroll thumb's ends are MEANINGFUL: they are "you
-        // are at the top" and "you are at the bottom". A 1 px vertical inset
-        // would mean a fully-scrolled list never looks fully scrolled, so the
-        // thumb runs the full height of the slot and the inset is horizontal
-        // only.
-        //
-        // TRK-3685 — three rungs, the same three gtk.css and the qss have
-        // shipped all along. See the header table for the measurement and for
-        // what it actually shows (hover is a CHROMA step, not a brightness one).
-        color: rail.grabbed ? rail.icePeak
-             : rail.lit     ? rail.iceFocus
-             :                rail.icePrimary
-        Behavior on width   { NumberAnimation { duration: Theme.durQuick } }
-        Behavior on color   { ColorAnimation  { duration: Theme.durQuick } }
-
-        // The halo is the same cue the bar and the pills use on hover: the
-        // accent's own rung bled outward, never a new colour.
-        //
-        // ⚠ IT HAD TO MOVE UP THE RAMP WHEN THE THUMB DID. This ring was
-        // `accentSolidHalo` #d765a2 against a #ae206c thumb; the thumb is now
-        // #d765a2 itself, so the ring and the grip would have been THE SAME
-        // COLOUR and the hover cue would have silently disappeared — the halo
-        // still drawn, still animating, and invisible. Caught by asking what
-        // the change does not cover rather than by looking at it.
-        //
-        // So it takes the next rung, `tokenAccentPeak` #ffb3d9: 2.03:1 against
-        // the thumb it outlines and 12.49:1 against the rail's dark bed. This is
-        // the ONE use `_findings.peak_luminance_breach` explicitly sanctions for
-        // this colour — it measures relative luminance 0.585 against the 0.45
-        // ambient clamp, and the finding's own ruling is that it is "safe as a
-        // GLYPH, or a 1px core — a line or a letterform, where the eye
-        // integrates almost no area", and unsafe only as a FILLED area. A 1px
-        // border is that line. It is never used as a fill anywhere in this file.
-        //
-        // ⚠ TRK-3685 · AND IT HAD TO MOVE AGAIN WHEN THE THUMB GAINED A DRAG
-        // RUNG. The note above is a warning about the halo and the grip
-        // colliding, and adding `grabbed -> glacier[6]` to the thumb walked
-        // straight back into it: on the drag state the ring and the thing it
-        // outlines would BOTH be `#eefcff`, and the cue would disappear at the
-        // exact moment the user is holding the control. So the ring steps DOWN
-        // to glacier[0] while the thumb is at peak, and the pair is never one
-        // colour in any state:
-        //
-        //     rest    thumb glacier[5]  ring hidden
-        //     hover   thumb glacier[0]  ring glacier[6]   (ring above thumb)
-        //     drag    thumb glacier[6]  ring glacier[0]   (ring below thumb)
-        //
-        // Caught the same way the first collision was — by asking what the
-        // change does not cover, not by looking at it.
-        Rectangle {
-            anchors.centerIn: parent
-            width: parent.width + Theme.s3
-            height: parent.height + Theme.s3
-            radius: parent.radius + Theme.s2 / 2
-            color: "transparent"
-            border.width: 1
-            border.color: rail.grabbed ? rail.iceFocus : rail.icePeak
-            opacity: rail.lit ? 0.9 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-        }
-
-        // Dragging the thumb scrolls the surface. Lives inside the thumb so it
-        // is above `hit`, or a grab would register as a track jump instead.
-        //
-        // ⚠ Deliberately NOT `drag.target: thumb`. The thumb's `y` is BOUND to
-        // flick.visibleArea.yPosition, and QML drops a binding permanently the
-        // moment something assigns to that property — which a drag does on
-        // every mouse move. The thumb would follow the pointer once and then
-        // never track the content again, and it would look like it worked.
-        // So the pointer drives contentY and the binding keeps drawing the
-        // thumb, which also means the wheel, a flick and the drag can never
-        // disagree about where the thumb is.
         MouseArea {
             id: dragger
             anchors.fill: parent

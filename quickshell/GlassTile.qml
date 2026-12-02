@@ -117,6 +117,7 @@ Item {
     }
 
     Text {
+        renderType: Theme.textCrisp
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom

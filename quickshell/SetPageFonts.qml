@@ -24,13 +24,14 @@ pragma ComponentBehavior: Bound
 // font_scale, so this window and the rest of the shell are one of the three
 // worlds above instead of the exception to them.
 //
-// Ice stones, not typeface/size/rendering spreadsheet rows. Family menus stay
-// SetChoice — fc-list is long, and offering icon fonts as an interface face
-// gives you a window of boxes. Size stays sliders under stones.
+// Redesign 2026-11-28 (Direction A): one column of SetRows, each with ONE trailing
+// control in the row: the family menus (SetChoice — fc-list is long, and offering
+// icon fonts as an interface face gives you a window of boxes), the size sliders,
+// the hinting switch and the subpixel choice. The old stones with a second control
+// under each are gone; every key and every writer is unchanged.
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -92,6 +93,9 @@ SetPage {
                     console.warn("Fonts: " + m);
             }
         }
+        // a failure is said in the row it came from (it was amber text floating above the first
+        // section, outside every row: audit P6)
+        onExited: function (code) { page.applyNote = code === 0 ? "" : qsTr("Could not apply the font change"); }
     }
 
     readonly property string family: SettingsStore.stringValue("ui_font_family", "Inter")
@@ -112,14 +116,14 @@ SetPage {
         if (applier.running)
             return;
         applier.command = ["sh", "-c",
-            "            fam=\"$1\"; sz=\"$2\"; mono=\"$3\"; scale=\"$4\"; hint=\"$5\"; rgba=\"$6\"\n"
+            "            fam=\"$1\"; sz=\"$2\"; mono=\"$3\"; scale=\"$4\"; hint=\"$5\"; rgba=\"$6\"; rc=0\n"
           + "\n"
           + "            if command -v gsettings >/dev/null 2>&1; then\n"
           + "              iface=org.gnome.desktop.interface\n"
-          + "              gsettings set $iface font-name \"$fam $sz\"            2>/dev/null || true\n"
-          + "              gsettings set $iface document-font-name \"$fam $sz\"   2>/dev/null || true\n"
-          + "              gsettings set $iface monospace-font-name \"$mono $sz\" 2>/dev/null || true\n"
-          + "              gsettings set $iface text-scaling-factor \"$scale\"    2>/dev/null || true\n"
+          + "              gsettings set $iface font-name \"$fam $sz\"            2>/dev/null || rc=1\n"
+          + "              gsettings set $iface document-font-name \"$fam $sz\"   2>/dev/null || rc=1\n"
+          + "              gsettings set $iface monospace-font-name \"$mono $sz\" 2>/dev/null || rc=1\n"
+          + "              gsettings set $iface text-scaling-factor \"$scale\"    2>/dev/null || rc=1\n"
           + "              if [ \"$hint\" = \"true\" ]; then\n"
           + "                gsettings set $iface font-hinting slight 2>/dev/null || true\n"
           + "              else\n"
@@ -196,7 +200,9 @@ SetPage {
           + "  <alias><family>sans-serif</family><prefer><family>$fam</family></prefer></alias>\n"
           + "  <alias><family>monospace</family><prefer><family>$mono</family></prefer></alias>\n"
           + "</fontconfig>\n"
-          + "EOF\n",
+          + "EOF\n"
+          + "[ $? -eq 0 ] || rc=1\n"
+          + "exit $rc\n",
            "sh", page.family, String(page.size), page.mono,
            page.textScale.toFixed(2), page.hinting ? "true" : "false", page.rgba];
         applier.running = true;
@@ -214,127 +220,130 @@ SetPage {
         }
     }
 
+    // ══ OVERVIEW ═══════════════════════════════════════════════════════
+    // Redesign 2026-11-28 (audit fonts H1): the summary row's title was the MONOSPACE family and
+    // its chip the interface family ("JetBrainsMono Nerd Font" beside a green "Inter"), two answers
+    // to one question. It now names the interface face and size in the title, the rest in the
+    // caption, and carries no chip (a family name is a value, not a status).
+    SetCard {
+        heading: qsTr("Type")
+        tone: page.tone
+
+        SetRow {
+            icon: "type"
+            minH: 70
+            title: qsTr("%1 · %2 pt").arg(page.family).arg(page.size)
+            sub: qsTr("Monospace %1 · scale %2%").arg(page.mono).arg(Math.round(page.textScale * 100))
+        }
+    }
+
     // ══ TYPEFACE ═══════════════════════════════════════════════════════
+    // Each family is ONE row with its picker in the row (audit fonts H2: the pickers sat under
+    // the rows, outside them).
     SetCard {
         heading: qsTr("Typeface")
         tone: page.tone
         note: page.probed && page.families.length === 0
-              ? "fontconfig returned no families. That normally means fc-list is "
-                + "missing, not that the machine has no fonts."
-              : "Applies to applications immediately. Qt applications pick it up "
-                + "the next time they start."
+              ? qsTr("No fonts were listed. That usually means the font list tool is "
+                     + "missing, not that the computer has no fonts.")
+              : qsTr("Applies to apps straight away. Some apps pick it up "
+                     + "the next time they start.")
 
-        SetIceFace {
-            kicker: qsTr("INTERFACE")
-            caption: page.family
-            detail: qsTr("Menus, labels and buttons across the desktop")
+        SetRow {
+            icon: "type"
+            title: qsTr("Interface")
+            sub: qsTr("Menus, labels and buttons")
+
+            SetChoice {
+                key: "ui_font_family"
+                defaultValue: "Inter"
+                tone: page.tone
+                segmentLimit: 0
+                options: page.families
+                emptyText: page.family
+            }
         }
 
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: "ui_font_family"
-            defaultValue: "Inter"
-            tone: page.tone
-            segmentLimit: 0
-            options: page.families
-            emptyText: "Inter"
-        }
+        SetRow {
+            icon: "term"
+            title: qsTr("Monospace")
+            sub: qsTr("Terminals and code")
 
-        SetIceFace {
-            kicker: qsTr("MONOSPACE")
-            caption: page.mono
-            detail: qsTr("Terminals, code, and anything that lines up in columns")
-        }
-
-        SetChoice {
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: "ui_font_mono"
-            defaultValue: "JetBrainsMono Nerd Font"
-            tone: page.tone
-            segmentLimit: 0
-            options: page.monoFamilies
-            emptyText: "JetBrainsMono Nerd Font"
+            SetChoice {
+                key: "ui_font_mono"
+                defaultValue: "JetBrainsMono Nerd Font"
+                tone: page.tone
+                segmentLimit: 0
+                options: page.monoFamilies
+                emptyText: page.mono
+            }
         }
     }
 
     // ══ SIZE ═══════════════════════════════════════════════════════════
+    // One row per value, its slider in the row (audit fonts H3: each value was a row with a
+    // bar and a number AND a second free slider with the number again under it).
     SetCard {
         heading: qsTr("Size")
         tone: page.tone
-        note: qsTr("Text size and scale do the same job from two directions: size is ")
-              + "the base point size, scale multiplies the shell type ramp and "
-              + "the app text-scaling-factor. Move size first; Accessibility ▸ "
-              + "Text size moves the same font_scale key."
+        note: qsTr("Text size and scale do the same job from two directions: size is "
+                   + "the basic point size, and scale enlarges text on the desktop and in apps. "
+                   + "Change size first. Text size in Accessibility changes the same scale.")
 
-        SetIceFace {
-            kicker: qsTr("TEXT SIZE")
-            reading: page.size + "pt"
-            caption: qsTr("The base point size applications are asked to use")
-            fillPct: Math.min(100, (page.size - 8) / (20 - 8) * 100)
+        SetRow {
+            icon: "type"
+            title: qsTr("Text size")
+            sub: qsTr("The basic size apps are asked to use")
+
+            SetSlider {
+                key: "ui_font_size"
+                tone: page.tone
+                from: 8; to: 20; snap: 1; defaultValue: 11
+                suffix: " pt"
+            }
         }
 
-        SetSlider {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            key: "ui_font_size"
-            tone: page.tone
-            from: 8; to: 20; snap: 1; defaultValue: 11
-            suffix: " pt"
+        SetRow {
+            icon: "zoom"
+            title: qsTr("Scale")
+            sub: qsTr("Enlarges text and the space around it")
+
+            SetSlider {
+                // TRK-3463: `font_scale`, at the schema's own legal range —
+                // 0.8–2.0 here used to save values the migration then clamped.
+                key: "font_scale"
+                tone: page.tone
+                from: 0.85; to: 1.40; snap: 0.05; defaultValue: 1.0
+                format: function (v) { return Math.round(v * 100) + "%"; }
+            }
         }
 
-        SetIceFace {
-            kicker: qsTr("SCALE")
-            reading: Math.round(page.textScale * 100) + "%"
-            caption: qsTr("Scales text and the space around it together, for readability rather than for taste")
-            fillPct: Math.min(100, (page.textScale - 0.85) / (1.40 - 0.85) * 100)
+        // The sample is the row's own trailing item (audit fonts H4: it floated under the row),
+        // drawn in the chosen family at the chosen size and scale.
+        SetRow {
+            icon: "eye"
+            title: qsTr("Preview")
+            sub: qsTr("%1 at %2 pt").arg(page.family).arg(page.size)
+
+            Text {
+                renderType: Theme.textCrisp
+                width: Math.min(implicitWidth, 300)
+                text: qsTr("The quick brown fox")
+                color: Theme.text
+                elide: Text.ElideRight
+                font.family: page.family
+                font.pixelSize: Math.round(page.size * 1.333 * page.textScale)
+            }
         }
 
-        SetSlider {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            // TRK-3463: `font_scale`, at the schema's own legal range —
-            // 0.8–2.0 here used to save values the migration then clamped.
-            key: "font_scale"
-            tone: page.tone
-            from: 0.85; to: 1.40; snap: 0.05; defaultValue: 1.0
-            format: function (v) { return Math.round(v * 100) + "%"; }
-        }
-
-        SetIceFace {
-            compact: true
-            kicker: qsTr("PREVIEW")
-            caption: qsTr("The quick brown fox jumps")
-        }
-
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s5
-            Layout.rightMargin: Theme.s5
-            text: qsTr("The quick brown fox jumps")
-            color: Theme.text
-            elide: Text.ElideRight
-            font.family: page.family
-            font.pixelSize: Math.round(page.size * 1.333 * page.textScale)
-        }
-
-        SetIceFace {
-            compact: true
-            kicker: qsTr("RE-APPLY")
-            caption: qsTr("Writes the settings out again — useful after installing a new font")
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
+        // "Apply" was a bare button under a "Re-apply" row (audit fonts H4); it is that row's control.
+        SetRow {
+            icon: "refresh"
+            title: qsTr("Apply again")
+            sub: page.applyNote !== "" ? page.applyNote : qsTr("Useful after installing a new font")
 
             SetButton {
                 text: qsTr("Apply")
-                glyph: ""
                 tone: page.tone
                 busy: applier.running
                 onClicked: { fontList.running = true; page.apply(); }
@@ -343,59 +352,41 @@ SetPage {
     }
 
     // ══ RENDERING ══════════════════════════════════════════════════════
+    // Two rows, one control each (audit fonts H5 / M: three half-width mini-rows side by side with
+    // an ember stripe for the chosen one, and Hinting's state as plain "On" text).
     SetCard {
         heading: qsTr("Rendering")
         tone: page.tone
-        note: qsTr("Written to ~/.config/fontconfig/fonts.conf, which applies to every ")
-              + "application on the machine."
+        note: qsTr("These settings apply to every app on this computer.")
 
-        SetIceFace {
-            property string key: "font_hinting"; property bool defaultValue: true
-            compact: true
-            kicker: qsTr("HINTING")
-            reading: page.hinting ? qsTr("ON") : qsTr("OFF")
-            caption: qsTr("Snaps letter shapes to the pixel grid. Sharper on low-resolution screens, slightly less faithful to the typeface.")
-            selected: page.hinting
-            interactive: true
-            onActivated: SettingsStore.setValue("font_hinting", !page.hinting)
+        SetRow {
+            icon: "grid"
+            title: qsTr("Hinting")
+            sub: qsTr("Snaps letters to the pixel grid · sharper on low-resolution screens")
+
+            SetSwitch {
+                key: "font_hinting"
+                defaultValue: true
+                tone: page.tone
+            }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s3
+        SetRow {
+            icon: "layers"
+            title: qsTr("Subpixel order")
+            sub: page.rgba === "bgr" ? qsTr("For screens with the colour stripes reversed")
+                 : page.rgba === "none" ? qsTr("Off · no colour fringing")
+                 : qsTr("Right for almost every screen")
 
-            SetIceFace {
-                property string key: "font_rgba"; property string defaultValue: "rgb"
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: "RGB"
-                caption: qsTr("Almost always right")
-                selected: page.rgba === "rgb"
-                interactive: true
-                onActivated: SettingsStore.setValue("font_rgba", "rgb")
-            }
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: "BGR"
-                selected: page.rgba === "bgr"
-                interactive: true
-                onActivated: SettingsStore.setValue("font_rgba", "bgr")
-            }
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("OFF")
-                caption: qsTr("No subpixel")
-                selected: page.rgba === "none"
-                interactive: true
-                onActivated: SettingsStore.setValue("font_rgba", "none")
+            SetChoice {
+                key: "font_rgba"
+                defaultValue: "rgb"
+                tone: page.tone
+                options: [
+                    { value: "rgb",  label: qsTr("RGB") },
+                    { value: "bgr",  label: qsTr("BGR") },
+                    { value: "none", label: qsTr("Off") }
+                ]
             }
         }
     }
@@ -416,6 +407,8 @@ SetPage {
     property bool canCache: true
     property string fontNote: ""
     property string trashing: ""
+    property string applyNote: ""
+    property bool userFontsFailed: false
 
     Process {
         id: userFontProc
@@ -431,6 +424,7 @@ SetPage {
                 page.canCache = !!(v && v.fcCache && v.fcScan);
             }
         }
+        onExited: function (code) { page.userFontsFailed = code !== 0; }
     }
 
     Process {
@@ -442,7 +436,7 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 if (!v) {
-                    page.fontNote = qsTr("The install produced no readable answer.");
+                    page.fontNote = qsTr("The install gave no readable answer.");
                 } else if (v.cancelled) {
                     page.fontNote = "";
                 } else {
@@ -466,6 +460,10 @@ SetPage {
                 fontList.running = true;
             }
         }
+        onExited: function (code) {
+            if (code !== 0 && page.fontNote === "")
+                page.fontNote = qsTr("Could not install that font");
+        }
     }
 
     Process {
@@ -486,19 +484,26 @@ SetPage {
                 fontList.running = true;
             }
         }
+        onExited: function (code) {
+            if (code !== 0 && page.fontNote === "")
+                page.fontNote = qsTr("Could not move that font to the Trash");
+        }
     }
 
     SetCard {
         heading: qsTr("Your fonts")
         tone: page.tone
-        note: qsTr("Fonts you add yourself go in ~/.local/share/fonts and are available to every app straight away. Fonts that came with the system are not listed here.")
+        note: qsTr("Fonts you add yourself are available to every app straight away. Fonts that came with the system are not listed here.")
 
+        // the result of an install or a removal is this row's caption (it was a title-only notice
+        // row of its own: audit P12)
         SetRow {
-            glyph: "\uf031"
+            icon: "dl"
             title: qsTr("Install fonts")
-            sub: qsTr("Pick .ttf or .otf files — they are copied in, the original stays where it is")
+            sub: page.fontNote !== "" ? page.fontNote
+                                      : qsTr("Pick .ttf or .otf files · the originals are left where they are")
             available: page.canCache
-            unavailableReason: qsTr("fontconfig (fc-cache) is not installed, so new fonts would not be picked up.")
+            unavailableReason: qsTr("Needs the fontconfig package to pick up new fonts, which is missing")
 
             SetButton {
                 text: qsTr("Choose files…")
@@ -511,15 +516,21 @@ SetPage {
             }
         }
 
+        // The list could not be read: said here, in the list's own place (it was amber text above
+        // the first section, and this section went on to say "You have not added any fonts yet",
+        // which the page could not know).
         SetRow {
-            visible: page.fontNote !== ""
-            glyph: "\uf05a"
-            title: page.fontNote
+            visible: page.userFontsFailed
+            icon: "warn"
+            title: qsTr("Your fonts could not be listed")
+            sub: qsTr("The font list helper did not answer")
         }
 
         SetRow {
-            visible: page.userFontsRead && page.userFonts.length === 0
-            title: qsTr("You have not added any fonts yet")
+            visible: page.userFontsRead && !page.userFontsFailed && page.userFonts.length === 0
+            icon: "type"
+            title: qsTr("No fonts added yet")
+            sub: qsTr("Fonts you install appear here")
         }
 
         Repeater {
@@ -527,10 +538,11 @@ SetPage {
             delegate: SetRow {
                 id: uf
                 required property var modelData
+                icon: "type"
                 title: uf.modelData.family + (uf.modelData.style !== "" ? " " + uf.modelData.style : "")
                 sub: uf.modelData.file
                 available: page.canTrash
-                unavailableReason: qsTr("gio is not installed, so fonts cannot be moved to the Trash from here.")
+                unavailableReason: qsTr("Needs the gio tool to move fonts to the Trash, which is missing")
 
                 SetButton {
                     text: qsTr("Remove")

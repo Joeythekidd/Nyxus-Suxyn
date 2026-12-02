@@ -142,7 +142,7 @@ Singleton {
         const iceGtk3Css = "@define-color accent_color #7fe8ff;\n@define-color accent_bg_color #040b0e;\n@define-color theme_selected_bg_color #274b7a;";
         const magmaGtk4Css = ":root { --accent-color: #ff4500; --accent-fg-color: #0d0b0a; }\n" + magmaGtk3Css;
         const iceGtk4Css = ":root { --accent-color: #7fe8ff; --accent-fg-color: #020506; }\n" + iceGtk3Css;
-        const applyScript = "gtk3_css=\"$1\"; gtk4_css=\"$2\"; icon=\"$3\"; active=\"$4\"; inactive=\"$5\"; hyprctl keyword general:col.active_border \"$active\" >/dev/null 2>&1 || true; hyprctl keyword general:col.inactive_border \"$inactive\" >/dev/null 2>&1 || true; for gtk in gtk-3.0 gtk-4.0; do dir=\"$HOME/.config/$gtk\"; settings=\"$dir/settings.ini\"; mkdir -p \"$dir\"; if [ \"$gtk\" = gtk-3.0 ]; then css=\"$gtk3_css\"; else css=\"$gtk4_css\"; fi; printf '%s\\n' \"$css\" > \"$dir/look-override.css\"; if [ -f \"$settings\" ]; then awk -v icon=\"$icon\" 'BEGIN{done=0; seen=0} /^\\[Settings\\]$/{seen=1; in_s=1} /^\\[.*\\]$/{if ($0 != \"[Settings]\") in_s=0} in_s && /^gtk-icon-theme-name=/{if (!done) { print \"gtk-icon-theme-name=\" icon; done=1 } next} {print} END{if (!seen) print \"[Settings]\"; if (!done) print \"gtk-icon-theme-name=\" icon}' \"$settings\" > \"$settings.nyxus.$$\" && mv \"$settings.nyxus.$$\" \"$settings\"; else printf '[Settings]\\ngtk-icon-theme-name=%s\\n' \"$icon\" > \"$settings\"; fi; done; command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface icon-theme \"$icon\" 2>/dev/null || true; command -v nyxus-publish-look >/dev/null 2>&1 && nyxus-publish-look \"$6\" || true; command -v nyxus-qt-look >/dev/null 2>&1 && nyxus-qt-look \"$6\" || true";
+        const applyScript = "gtk3_css=\"$1\"; gtk4_css=\"$2\"; icon=\"$3\"; active=\"$4\"; inactive=\"$5\"; if [ \"$7\" = lua ]; then hyprctl eval \"$8\" >/dev/null 2>&1 || true; else hyprctl keyword general:col.active_border \"$active\" >/dev/null 2>&1 || true; hyprctl keyword general:col.inactive_border \"$inactive\" >/dev/null 2>&1 || true; fi; for gtk in gtk-3.0 gtk-4.0; do dir=\"$HOME/.config/$gtk\"; settings=\"$dir/settings.ini\"; mkdir -p \"$dir\"; if [ \"$gtk\" = gtk-3.0 ]; then css=\"$gtk3_css\"; else css=\"$gtk4_css\"; fi; printf '%s\\n' \"$css\" > \"$dir/look-override.css\"; if [ -f \"$settings\" ]; then awk -v icon=\"$icon\" 'BEGIN{done=0; seen=0} /^\\[Settings\\]$/{seen=1; in_s=1} /^\\[.*\\]$/{if ($0 != \"[Settings]\") in_s=0} in_s && /^gtk-icon-theme-name=/{if (!done) { print \"gtk-icon-theme-name=\" icon; done=1 } next} {print} END{if (!seen) print \"[Settings]\"; if (!done) print \"gtk-icon-theme-name=\" icon}' \"$settings\" > \"$settings.nyxus.$$\" && mv \"$settings.nyxus.$$\" \"$settings\"; else printf '[Settings]\\ngtk-icon-theme-name=%s\\n' \"$icon\" > \"$settings\"; fi; done; command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface icon-theme \"$icon\" 2>/dev/null || true; command -v nyxus-publish-look >/dev/null 2>&1 && nyxus-publish-look \"$6\" || true; command -v nyxus-qt-look >/dev/null 2>&1 && nyxus-qt-look \"$6\" || true";
         hyprLook.command = [
             "sh", "-c",
             applyScript,
@@ -157,7 +157,14 @@ Singleton {
             // has to be told. Publishing here (rather than at logout) means the
             // login screen is correct even if the machine loses power with the
             // session still up.
-            magma ? "magma" : "ice"
+            magma ? "magma" : "ice",
+            // $7/$8 — Hyprland 0.57 has no `keyword`: on the Lua session the two
+            // border colours go in as one `hyprctl eval` (HyprCompat.qml).
+            HyprCompat.lua ? "lua" : "keyword",
+            HyprCompat.configLua({
+                "general.col.active_border": magma ? "rgba(ff4500ff) rgba(ffa500ff) 45deg" : "rgba(4f7fa6a6)",
+                "general.col.inactive_border": magma ? "rgba(4a2318a6)" : "rgba(4f7fa673)"
+            })
         ];
         hyprLook.running = false;
         hyprLook.running = true;
@@ -403,6 +410,28 @@ Singleton {
     // Settings ▸ Appearance ▸ Living paint writes this (WIP-881).
     // paint | shadow | shadow-dim | shadow-darkest. Default paint.
     readonly property string swirlMode: adapter.swirl_mode
+    // The bottom bar's swirls and the air above them (BarSeam.qml § THE
+    // OPEN TOP). off | open | fog. Default off = the bar exactly as it was;
+    // BarSeam treats any string it does not know as off.
+    readonly property string barSwirlAir: adapter.bar_swirl_air
+    // Px over which the bar's plate fades out toward its top edge while the
+    // swirls' top is open (BarSeam.qml § THE EDGE MELTS). 0 = the plate as
+    // it always was. Has no effect while bar_swirl_air is off.
+    readonly property int barEdgeMelt: adapter.bar_edge_melt
+    // The colour of the fog when the bar IS the fog (bar_swirl_air: bar):
+    // plum (the bar's own, the default) | glacier.
+    readonly property string barFogTone: adapter.bar_fog_tone
+    // Lightning behind the bar's fog on the beat, while music plays.
+    readonly property bool barFogLightning: adapter.bar_fog_lightning
+    // What colour each strike is: "moon" (one pale light) · "look" (the
+    // look's own colours, a different one on each beat of the bar) ·
+    // "wide" (round the whole colour wheel).
+    readonly property string barFogBoltColors: adapter.bar_fog_bolt_colors
+    // The music view's notes, words and columns drawn INSIDE the fog bar
+    // instead of over it (needs the host to hand them over: BarSeam.fogInlay).
+    readonly property bool barFogInlay: adapter.bar_fog_inlay
+    // Swirl speed of the living-fog bar (owner 2026-12-01: "slow the swirls down"); 1 = as designed
+    readonly property real barFogSpeed: Math.max(0.25, Math.min(1.5, Number(adapter.bar_fog_speed) || 1.0))
 
     // ── starlight (Starlight.qml; the RR headliner — WIP-204) ──────────
     readonly property bool starlightEnabled: adapter.starlight_enabled
@@ -567,7 +596,7 @@ Singleton {
     // `widget_style_<slug>`, where "" means "follow the style". Named reads,
     // never a bracket lookup, for the TRK-4130 reason documented above
     // widgetOn(): a bracket read does not subscribe.
-    readonly property var widgetStyles: ["classic", "reactor", "deck", "cryo", "orrery", "monolith"]
+    readonly property var widgetStyles: ["classic", "reactor", "deck", "cryo", "orrery", "monolith", "instrument"]
     function _styleOk(v) { return widgetStyles.indexOf(v) >= 0; }
     readonly property string widgetStyle: _styleOk(adapter.widget_style) ? adapter.widget_style : "classic"
     function widgetStyleOverride(slug) {
@@ -1046,6 +1075,14 @@ Singleton {
             // WIP-880 — "paint" is the shipped material and the default does
             // not move. See the long note above for the other four values.
             property string swirl_mode: "paint"
+            // "off" is the shipped bar and the default does not move.
+            property string bar_swirl_air: "off"
+            property int bar_edge_melt: 0
+            property string bar_fog_tone: "alien"
+            property bool bar_fog_lightning: true
+            property string bar_fog_bolt_colors: "moon"
+            property bool bar_fog_inlay: true
+            property real bar_fog_speed: 1.0
             // The RR Starlight headliner over the wallpaper — ON by default:
             // the owner asked for it by name, and the layer costs one 25 fps
             // procedural pass only while enabled.

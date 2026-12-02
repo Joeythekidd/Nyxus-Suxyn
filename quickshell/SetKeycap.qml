@@ -13,6 +13,7 @@ Rectangle {
     border.width: 1
     border.color: Theme.soften(Theme.lookSeam, 0.4)
     Text {
+        renderType: Theme.textCrisp
         id: label
         anchors.centerIn: parent
         text: pill.text

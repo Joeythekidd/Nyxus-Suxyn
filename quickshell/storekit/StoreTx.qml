@@ -1,0 +1,265 @@
+// StoreTx — the transaction dock under the page. One job runs at a time; the
+// rest wait in the queue (shown, each removable). Progress is the backend's own
+// "(3/12) installing …" step counter or a real percentage; when there is none
+// the bar stays indeterminate — it never animates a made-up number. The live
+// log opens with Details; Cancel stops what can still be stopped; when an
+// install finishes, Open starts the new app.
+// Copper (Theme.copper / copperGlow / copperDeep) is the ACTIVE colour: it is only lit while a job runs.
+import ".."
+import "../appkit"
+import QtQuick
+import QtQuick.Layouts
+
+Item {
+    id: tx
+    property var store: null
+    readonly property var s: tx.store
+    readonly property bool expanded: tx.s ? tx.s.txExpanded : false
+    readonly property bool running: tx.s && tx.s.txCur !== null
+    readonly property var job: tx.s ? tx.s.txCur : null
+    readonly property var pr: tx.s ? tx.s.txProgress : ({})
+    readonly property real frac: {
+        if (!tx.pr) return -1;
+        if (tx.pr.m > 0) {
+            var f = tx.pr.n / tx.pr.m;
+            if (tx.pr.steps > 1) f = ((tx.pr.step - 1) + f) / tx.pr.steps;
+            return Math.max(0, Math.min(1, f));
+        }
+        if (tx.pr.pct !== undefined && tx.pr.pct !== null) return Math.max(0, Math.min(1, tx.pr.pct / 100));
+        return -1;
+    }
+    readonly property color tone: tx.running ? Theme.copper
+                                : (tx.s && tx.s.txState === "failed") ? Theme.danger
+                                : (tx.s && tx.s.txState === "done") ? Theme.ok : Theme.textMuted
+    implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded ? logBox.height + Theme.s4 : 0)
+    Behavior on implicitHeight { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+
+    SmoothRect {
+        anchors.fill: parent
+        radius: Theme.r2
+        color: Theme.soften(Theme.elevated, 0.92)
+        border.width: Theme.hair
+        border.color: Theme.soften(tx.tone, tx.running ? 0.70 : 0.40)
+    }
+    // the copper glow along the top edge while a job runs
+    Rectangle {
+        visible: tx.running
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        anchors.leftMargin: Theme.r2; anchors.rightMargin: Theme.r2
+        height: 1
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 0.5; color: Theme.soften(Theme.copperGlow, 0.9) }
+            GradientStop { position: 1.0; color: "transparent" }
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: Theme.s5
+        spacing: Theme.s4
+
+        RowLayout {
+            id: head
+            Layout.fillWidth: true
+            spacing: Theme.s5
+            StoreIcon {
+                size: 36
+                path: tx.job ? (tx.job.icon || "") : ""
+                glyph: tx.job ? (tx.job.glyph || "box") : (tx.s && tx.s.txState === "done" ? "check" : tx.s && tx.s.txState === "failed" ? "warn" : "box")
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s4
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: tx.s ? tx.s.txMsg : ""
+                        color: Theme.text
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        visible: tx.running && tx.frac >= 0
+                        text: Math.round(tx.frac * 100) + "%"
+                        color: Theme.copperGlow
+                        font.family: Theme.fNum
+                        font.pixelSize: Theme.tLabel
+                        font.features: ({ "tnum": 1 })
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        visible: tx.s && tx.s.txQueue.length > 0
+                        text: tx.s ? qsTr("+%1 waiting").arg(tx.s.txQueue.length) : ""
+                        color: Theme.textMuted
+                        font.family: Theme.fNum
+                        font.pixelSize: Theme.tLabel
+                    }
+                }
+                // progress: determinate when the backend counts, otherwise a travelling sheen
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 4
+                    visible: tx.running
+                    clip: true
+                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                    Rectangle {
+                        visible: tx.frac >= 0
+                        height: parent.height; radius: 2
+                        width: parent.width * Math.max(0.02, tx.frac)
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: Theme.copperDeep }
+                            GradientStop { position: 0.8; color: Theme.copper }
+                            GradientStop { position: 1.0; color: Theme.copperGlow }
+                        }
+                        Behavior on width { NumberAnimation { duration: 260 } }
+                    }
+                    Rectangle {
+                        id: sheen
+                        visible: tx.frac < 0
+                        height: parent.height; radius: 2
+                        width: parent.width * 0.28
+                        color: Theme.soften(Theme.copper, 0.85)
+                        NumberAnimation on x {
+                            running: sheen.visible && tx.visible
+                            from: -sheen.width; to: sheen.parent.width
+                            duration: 1400; loops: Animation.Infinite
+                        }
+                    }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: tx.running ? (tx.pr && tx.pr.label ? tx.pr.label : qsTr("Waiting for the package manager…"))
+                                     : (tx.s && tx.s.txLog.count ? tx.s.txLog.get(tx.s.txLog.count - 1).line : "")
+                    color: Theme.textMuted
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tCaption
+                    elide: Text.ElideRight
+                }
+            }
+            SetButton {
+                visible: !tx.running && tx.s && tx.s.txOpen !== null && tx.s.txState === "done"
+                small: true
+                primary: true
+                icon: "play"
+                text: tx.s && tx.s.txOpen ? qsTr("Open %1").arg(tx.s.txOpen.name) : ""
+                onClicked: tx.s.launch({ id: tx.s.txOpen.id, name: tx.s.txOpen.name, desktop: tx.s.txOpen.desktop })
+            }
+            SetButton {
+                small: true
+                ghost: true
+                icon: tx.expanded ? "chevd" : "list"
+                text: tx.expanded ? qsTr("Hide details") : qsTr("Details")
+                onClicked: tx.s.txExpanded = !tx.s.txExpanded
+            }
+            SetButton {
+                visible: tx.running
+                small: true
+                ghost: true
+                icon: "x"
+                text: tx.s && tx.s.txCancelAsked ? qsTr("Stopping…") : qsTr("Cancel")
+                enabled: tx.s && !tx.s.txCancelAsked
+                onClicked: tx.s.cancelTx()
+            }
+            AppGhost {
+                visible: !tx.running && tx.s && tx.s.txQueue.length === 0
+                icon: "x"
+                compact: true
+                onTapped: { tx.s.txDockOpen = false; tx.s.txState = ""; tx.s.txExpanded = false; }
+            }
+        }
+
+        // the queue, when there is one
+        Flow {
+            Layout.fillWidth: true
+            visible: tx.s && tx.s.txQueue.length > 0
+            spacing: Theme.s3
+            Repeater {
+                model: tx.s ? tx.s.txQueue : []
+                delegate: Item {
+                    id: qi
+                    required property var modelData
+                    width: qrow.implicitWidth + Theme.s5 * 2
+                    height: 26
+                    SmoothRect {
+                        anchors.fill: parent; radius: Theme.rFull
+                        color: Theme.soften(Theme.textDim, 0.10)
+                        border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6)
+                    }
+                    Row {
+                        id: qrow
+                        anchors.centerIn: parent
+                        spacing: Theme.s3
+                        SetGlyph { name: "clock"; size: 12; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
+                        Text {
+                            renderType: Theme.textCrisp
+                            text: tx.s.verbing(qi.modelData)
+                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        SetGlyph {
+                            name: "x"; size: 12; color: xh.hovered ? Theme.text : Theme.textDim
+                            anchors.verticalCenter: parent.verticalCenter
+                            HoverHandler { id: xh; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: tx.s.unqueue(qi.modelData.id) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // the live log
+        Item {
+            id: logBox
+            Layout.fillWidth: true
+            Layout.preferredHeight: 170
+            visible: tx.expanded
+            SmoothRect {
+                anchors.fill: parent; radius: Theme.r1
+                color: Theme.soften(Theme.void_, 0.55)
+                border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash)
+            }
+            ListView {
+                id: lv
+                anchors.fill: parent
+                anchors.margins: Theme.s4
+                clip: true
+                model: tx.s ? tx.s.txLog : null
+                boundsBehavior: Flickable.StopAtBounds
+                onCountChanged: Qt.callLater(function () { lv.positionViewAtEnd(); })
+                ScrollRail { flick: lv }
+                delegate: Text {
+                    required property string line
+                    width: lv.width - Theme.s5
+                    renderType: Theme.textCrisp
+                    text: line
+                    color: line.indexOf("error") >= 0 || line.indexOf("failed") >= 0 ? Theme.danger
+                         : line.indexOf("warning") >= 0 ? Theme.warn : Theme.textMuted
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tCaption
+                    wrapMode: Text.WrapAnywhere
+                }
+            }
+            AppGhost {
+                anchors.right: parent.right; anchors.top: parent.top; anchors.margins: Theme.s3
+                compact: true
+                icon: "clip"
+                onTapped: {
+                    var out = [];
+                    for (var i = 0; i < tx.s.txLog.count; i++) out.push(tx.s.txLog.get(i).line);
+                    tx.s.copyText(out.join("\n"));
+                }
+            }
+        }
+    }
+}

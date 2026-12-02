@@ -37,7 +37,7 @@ LOG = CACHE_HOME / "nyxus" / "keeps-art.log"
 MISSES = CACHE / "misses.json"
 MIN_PX = 300
 RATE_S = 3.2
-UA = "nyxus-keeps-art/1 (+https://github.com/Joeythekidd/Nyxus-Suxyn)"
+UA = "nyxus-keeps-art/1 (+https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn)"
 
 
 def log(msg):

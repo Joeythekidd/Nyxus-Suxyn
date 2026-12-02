@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# nyxus-board-alert — raise (or clear) the attention banner on the release board.
+#
+# The board lives full-screen on the TV. When the agent working through
+# docs/RELEASE-CHECKLIST.md hits something only Joseph can decide — a password,
+# a reboot, a destructive step — it calls this. The banner stays up until it is
+# cleared, which is the point: a toast that scrolls past is a missed question.
+#
+#   nyxus-board-alert "Need your password to install greetd config"
+#   nyxus-board-alert --clear
+set -euo pipefail
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+ALERT="${CACHE_HOME}/nyxus/release-board.alert"
+mkdir -p "$(dirname "$ALERT")"
+
+if [ "${1:-}" = "--clear" ]; then
+    rm -f "$ALERT"
+    exit 0
+fi
+
+if [ $# -eq 0 ]; then
+    echo "usage: nyxus-board-alert <message...> | --clear" >&2
+    exit 2
+fi
+
+printf '%s\n' "$@" > "$ALERT"
+
+# Best-effort toast as well; the banner is the reliable half, so a missing
+# notification daemon must not fail the call.
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -u critical "Nyxus — I need you" "$*" 2>/dev/null || true
+fi

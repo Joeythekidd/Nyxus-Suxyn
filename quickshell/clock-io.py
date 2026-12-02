@@ -42,7 +42,12 @@ def load() -> dict:
     alarms = raw.get("alarms")
     if not isinstance(alarms, list):
         alarms = []
-    return {"zones": [str(z) for z in zones], "alarms": alarms}
+    out = {"zones": [str(z) for z in zones], "alarms": alarms}
+    # Phase 10 Clock: the window's own extras ride the same file (save() merges, so nothing else is lost)
+    for k in ("labels", "presets", "focus", "focusLog", "focusRun", "page", "compare"):
+        if k in raw:
+            out[k] = raw[k]
+    return out
 
 
 def save(data: dict) -> None:
@@ -93,8 +98,30 @@ def cmd_times(zones: list[str]) -> None:
             "zone": z, "city": city, "time": now.strftime("%H:%M"),
             "date": now.strftime("%a %-d %b"), "offset": mins, "band": band,
             "utc": int(now.utcoffset().total_seconds() // 60),
+            "abbr": now.tzname() or "",       # EST, JST ... (the Clock widget names the zone with it)
         })
-    json.dump({"ok": True, "times": out, "local": here.strftime("%H:%M:%S")}, sys.stdout)
+    json.dump({"ok": True, "times": out, "local": here.strftime("%H:%M:%S"),
+               "local_abbr": here.tzname() or ""}, sys.stdout)
+
+
+def cmd_zones() -> None:
+    """Every IANA zone this machine knows, for the Clock window's "Add a city" suggestions (Phase 10).
+    One call per window open; the window filters in QML. City = the last path part, region = the first."""
+    from zoneinfo import ZoneInfo, available_timezones
+
+    out = []
+    for z in sorted(available_timezones()):
+        if "/" not in z or z.startswith(("Etc/", "SystemV/", "posix/", "right/")):
+            continue
+        try:
+            off = datetime.now(ZoneInfo(z)).utcoffset()
+        except Exception:
+            continue
+        parts = z.split("/")
+        out.append({"zone": z, "city": parts[-1].replace("_", " "), "region": parts[0].replace("_", " "),
+                    "utc": int(off.total_seconds() // 60) if off else 0})
+    out.append({"zone": "UTC", "city": "UTC", "region": "Coordinated Universal Time", "utc": 0})
+    json.dump({"ok": True, "zones": out}, sys.stdout)
 
 
 # ── alarm migration ───────────────────────────────────────────────────
@@ -224,6 +251,8 @@ if __name__ == "__main__":
         data = load()
         extra = sys.argv[2:]
         cmd_times(extra or data.get("zones") or DEFAULT_ZONES)
+    elif op == "zones":
+        cmd_zones()
     elif op == "migrate":
         try:
             json.dump(migrate(dry="--dry-run" in sys.argv[2:]), sys.stdout)

@@ -10,7 +10,6 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -21,9 +20,18 @@ SetPage {
 
     property string result: ""
     property bool failed: false
+    // the layout and action the last result belongs to, so it is shown on that layout's own row
+    property string resultName: ""
+    property string resultAction: ""
     property string activeName: ""
     property string activeAction: ""
     property var profiles: []
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.refresh();
+    }
 
     Component.onCompleted: page.refresh()
 
@@ -57,14 +65,20 @@ SetPage {
                 page.profiles = j.profiles;
             if (j.ok === false)
                 page.failed = true;
+            var w = Number(j.windows || 0), c = Number(j.commands || 0);
             if (j.path)
-                page.result = qsTr("Saved %1 window(s) to %2").arg(j.windows || 0).arg(j.path);
+                page.result = w === 1 ? qsTr("Saved 1 window just now") : qsTr("Saved %1 windows just now").arg(w);
             else if (j.commands !== undefined)
-                page.result = j.ok ? qsTr("Restore plan sent (%1 command(s)).").arg(j.commands) : qsTr("Restore did not finish.");
+                page.result = j.ok ? (c === 1 ? qsTr("Restored · 1 step sent") : qsTr("Restored · %1 steps sent").arg(c))
+                                   : qsTr("Restore did not finish");
             else if (j.dir && page.activeAction !== "refresh")
                 page.result = qsTr("Layouts live in %1").arg(j.dir);
             if (j.warnings && j.warnings.length)
-                page.result += "\n" + j.warnings.join("\n");
+                page.result += " · " + j.warnings.join(" · ");
+            if (page.activeAction !== "refresh") {
+                page.resultName = page.activeName;
+                page.resultAction = page.activeAction;
+            }
         } catch (e) {
             page.failed = true;
             page.result = String(text || "").trim();
@@ -89,54 +103,81 @@ SetPage {
                 var m = String(this.text).trim();
                 if (m !== "") {
                     page.failed = true;
-                    page.result = m;
+                    page.result = /No such file or directory/.test(m)
+                                  ? qsTr("The layout tool is not installed, so layouts cannot be saved or restored") : m;
                 }
             }
         }
         onExited: function (code) {
             if (code !== 0) {
                 page.failed = true;
-                if (page.result === "")
-                    page.result = qsTr("nyxus-session-layout exited %1").arg(code);
+                // 127 is "no such program": say that, not env's own line from stderr
+                if (code === 127)
+                    page.result = qsTr("The layout tool is not installed, so layouts cannot be saved or restored");
+                else if (page.result === "")
+                    page.result = qsTr("The layout tool stopped before it finished (code %1)").arg(code);
             }
             if (page.activeAction !== "" && page.activeAction !== "refresh")
                 page.refresh();
         }
     }
 
-    component ProfileButtons: Item {
-        id: row
+    readonly property int savedCount: {
+        var n = 0;
+        for (var i = 0; i < page.profiles.length; ++i)
+            if (page.profiles[i] && page.profiles[i].saved)
+                ++n;
+        return n;
+    }
+    // the result of the last save or restore of THIS layout, said on that layout's row
+    function noteFor(name, action) {
+        return page.resultName === name && page.resultAction === action && !page.failed ? page.result : "";
+    }
+
+    // DIRECTION A (Settings batch 1, 2026-11-28). Each layout is a section of two rows, each row
+    // with its one button: Save (always) and Restore (only once there is something to restore; the
+    // section's chip says "Empty" until then). They were a face over a strip of two loose
+    // buttons, Restore greyed with no reason. The summary row and the "Result" section that
+    // repeated "Ready" are gone: a save or restore reports on its own row, and a failure is a
+    // banner. "Works with" says what returns in words, not as hyprctl command lines.
+    component LayoutSection: SetCard {
+        id: sec
         property string name: "work"
         property string label: "Work"
         property string detail: ""
-        Layout.fillWidth: true
-        implicitHeight: col.implicitHeight
-        Column {
-            id: col
-            width: parent.width
-            spacing: Theme.s3
-            SetIceFace {
-                kicker: row.label
-                reading: page.isSaved(row.name) ? qsTr("SAVED") : qsTr("EMPTY")
-                caption: row.detail
-                selected: page.isSaved(row.name)
+        property string glyph: "win"
+        property string discName: ""     // a drawn disc, when one says it better than a glyph
+        heading: sec.label
+        summary: page.isSaved(sec.name) ? qsTr("Saved") : qsTr("Empty")
+        summaryTone: page.isSaved(sec.name) ? "ok" : "dim"
+        tone: page.tone
+
+        SetRow {
+            icon: sec.glyph
+            disc: sec.discName
+            title: qsTr("Save the current layout")
+            sub: page.noteFor(sec.name, "save") !== "" ? page.noteFor(sec.name, "save") : sec.detail
+            SetButton {
+                text: qsTr("Save")
+                icon: "save"
+                busy: page.busy(sec.name, "save")
+                busyText: qsTr("Saving…")
+                onClicked: page.save(sec.name)
             }
-            Row {
-                spacing: Theme.s3
-                SetButton {
-                    text: qsTr("Save current layout")
-                    busy: page.busy(row.name, "save")
-                    busyText: qsTr("Saving…")
-                    primary: row.name === "work"
-                    onClicked: page.save(row.name)
-                }
-                SetButton {
-                    text: qsTr("Restore layout")
-                    busy: page.busy(row.name, "restore")
-                    busyText: qsTr("Restoring…")
-                    enabled: page.isSaved(row.name)
-                    onClicked: page.restore(row.name)
-                }
+        }
+        SetRow {
+            icon: "history"
+            title: qsTr("Restore this layout")
+            sub: page.noteFor(sec.name, "restore") !== "" ? page.noteFor(sec.name, "restore")
+                                                          : qsTr("Opens the apps again and puts their windows back")
+            available: page.isSaved(sec.name)
+            unavailableReason: qsTr("Save a layout first")
+            SetButton {
+                text: qsTr("Restore")
+                icon: "history"
+                busy: page.busy(sec.name, "restore")
+                busyText: qsTr("Restoring…")
+                onClicked: page.restore(sec.name)
             }
         }
     }
@@ -144,43 +185,31 @@ SetPage {
     SetCard {
         heading: qsTr("What returns")
         tone: page.tone
-        note: qsTr("Work and Gaming store applications, workspaces, floating geometry and monitor names from hyprctl clients/workspaces. App contents are not restorable: a browser opens again, but its tabs are the browser's job.")
+        note: qsTr("Work and Gaming remember which apps were open, their workspaces and window positions. App contents are not restored: a browser opens again, but its tabs are up to the browser.")
 
-        SetIceFace {
-            kicker: qsTr("BACKEND")
-            reading: qsTr("HYPRLAND IPC")
-            caption: qsTr("Save reads hyprctl clients -j and workspaces -j; Restore sends dispatch commands")
-            selected: true
+        SetRow {
+            icon: "win"
+            title: qsTr("Apps, workspaces and window places")
+            sub: qsTr("What is inside an app does not come back · tabs, open files and games are up to the app")
         }
     }
 
-    SetCard {
-        heading: qsTr("Layouts")
-        tone: page.tone
-        note: qsTr("Use Work for daily windows and Gaming for launchers or overlays. Restore can place matching windows that already exist even when an app has no launch command.")
-
-        ProfileButtons {
-            name: "work"
-            label: qsTr("Work")
-            detail: qsTr("Apps and windows for a normal desktop")
-        }
-        ProfileButtons {
-            name: "gaming"
-            label: qsTr("Gaming")
-            detail: qsTr("Launchers, chat, overlays and game-adjacent windows")
-        }
+    SetBanner {
+        visible: page.failed && page.result !== ""
+        text: page.result
     }
 
-    SetCard {
-        heading: qsTr("Result")
-        tone: page.tone
-        note: page.result !== "" ? page.result : qsTr("No layout action has run yet.")
-
-        SetIceFace {
-            kicker: qsTr("STATUS")
-            reading: layoutProc.running ? qsTr("WORKING") : (page.failed ? qsTr("CHECK") : qsTr("READY"))
-            caption: page.failed ? qsTr("The helper returned an error; no shell setting is being faked") : qsTr("Profiles are plain JSON below the user's config directory")
-            selected: !page.failed
-        }
+    LayoutSection {
+        name: "work"
+        label: qsTr("Work")
+        glyph: "win"
+        discName: "computer-laptop"
+        detail: qsTr("Apps and windows for a normal desktop")
+    }
+    LayoutSection {
+        name: "gaming"
+        label: qsTr("Gaming")
+        glyph: "pad"
+        detail: qsTr("Launchers, chat, overlays and game-adjacent windows")
     }
 }

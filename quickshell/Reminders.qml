@@ -132,7 +132,11 @@ Singleton {
             sound: it.sound || "",
             snoozeTs: it.snoozeTs || 0,
             created: it.created || store._createdOf(it),
-            ref: it.ref || ""
+            ref: it.ref || "",
+            // Phase 10 (Clock rebuild), timers only: `dur` = the whole length in ms (progress, Restart);
+            // `left` = ms remaining while PAUSED. A paused timer is `done` (so nothing fires it) with `left` > 0.
+            dur: it.dur || 0,
+            left: it.left || 0
         };
     }
 
@@ -293,14 +297,18 @@ Singleton {
         return out;
     }
 
-    function timerList() {
-        var out = [];
+    // RUNNING timers, soonest first (what the bar clock and the widget show). `withPaused` adds the
+    // paused ones (Phase 10: the Clock window lists both), after the running ones.
+    function timerList(withPaused) {
+        var out = [], paused = [];
         for (var i = 0; i < store.items.length; i++) {
             var it = store.items[i];
-            if (it && it.kind === "timer") out.push(it);
+            if (!it || it.kind !== "timer") continue;
+            if (it.done) { if (withPaused) paused.push(it); }
+            else out.push(it);
         }
         out.sort(function (a, b) { return a.ts - b.ts; });
-        return out;
+        return out.concat(paused);
     }
 
     // ── writing ──────────────────────────────────────────────────────
@@ -324,6 +332,8 @@ Singleton {
             days: x.days,
             sound: x.sound,
             ref: x.ref,
+            dur: x.dur,
+            left: x.left,
             created: Date.now()
         });
         var next = store.items.slice();
@@ -455,13 +465,47 @@ Singleton {
         return n;
     }
 
-    function startTimer(seconds, label) {
+    function startTimer(seconds, label, extra) {
         var sec = seconds > 0 ? Math.round(seconds) : 60;
+        var x = extra || {};
         return store.add(Date.now() + sec * 1000, (label && String(label).trim()) ? label : qsTr("Timer"),
-                         "timer", "none");
+                         "timer", "none", { dur: sec * 1000, sound: x.sound || "" });
     }
 
     function cancelTimer(id) { store.remove(id); }
+
+    // ── Phase 10: timers you can pause, resume, extend and restart ─────────
+    function _timer(id) { var it = store.get(id); return it && it.kind === "timer" ? it : null; }
+    function pauseTimer(id) {
+        var it = store._timer(id);
+        if (!it || it.done) return false;
+        return store.update(id, { done: true, left: Math.max(1000, it.ts - Date.now()) });
+    }
+    function resumeTimer(id) {
+        var it = store._timer(id);
+        if (!it || !it.done) return false;
+        return store.update(id, { done: false, ts: Date.now() + Math.max(1000, it.left || 0), left: 0 });
+    }
+    // add (or with a negative number take away) time; a paused timer keeps its pause
+    function addTimerTime(id, seconds) {
+        var it = store._timer(id);
+        if (!it) return false;
+        var ms = Math.round(seconds * 1000);
+        if (it.done)
+            return store.update(id, { left: Math.max(1000, (it.left || 0) + ms), dur: Math.max(1000, (it.dur || it.left || 0) + ms) });
+        var end = Math.max(Date.now() + 1000, it.ts + ms);
+        return store.update(id, { ts: end, dur: Math.max(1000, (it.dur || (it.ts - store._createdOf(it))) + ms) });
+    }
+    function restartTimer(id) {
+        var it = store._timer(id);
+        if (!it) return false;
+        var d = it.dur > 0 ? it.dur : Math.max(60000, it.ts - store._createdOf(it));
+        return store.update(id, { done: false, left: 0, ts: Date.now() + d, dur: d });
+    }
+    function renameTimer(id, label) {
+        var s = String(label || "").trim();
+        return s.length ? store.update(id, { text: s }) : false;
+    }
 
     function _unring(id) {
         var keep = [];
@@ -565,8 +609,16 @@ Singleton {
     // ── persistence ──────────────────────────────────────────────────
     property bool _writeQueued: false
 
+    // Set while a damaged reminders.json is being set aside / restored, so
+    // nothing is ever written over a file we could not read.
+    property bool _recovering: false
+    property int _recTries: 0
     function persist() {
         store.changed();
+        if (store._recovering) {
+            store._writeQueued = true;
+            return;
+        }
         if (writer.running) {
             store._writeQueued = true;      // never drop a write that lands mid-flight
             return;
@@ -583,6 +635,8 @@ Singleton {
         id: writer
         command: ["sh", "-c",
             'mkdir -p "$NYX_DIR" && cat > "$NYX_DIR/.reminders.tmp" '
+            + '&& { if python3 -c "import json,sys;json.load(open(sys.argv[1]))" "$NYX_DIR/reminders.json" 2>/dev/null; '
+            + 'then cp -p "$NYX_DIR/reminders.json" "$NYX_DIR/reminders.json.bak"; fi; true; } '
             + '&& mv -f "$NYX_DIR/.reminders.tmp" "$NYX_DIR/reminders.json"']
         environment: ({ "NYX_DIR": store.dir })
         stdinEnabled: true
@@ -590,8 +644,12 @@ Singleton {
             writer.write(JSON.stringify(store.items));
             writer.stdinEnabled = false;
         }
-        onExited: {
+        onExited: function (code) {
             writer.stdinEnabled = true;
+            if (code !== 0)
+                Sys.announce(qsTr("Reminders could not be saved"),
+                             qsTr("Your latest change to the reminders list was not written to disk (error %1). The previous copy is untouched.").arg(code),
+                             "Nyxus", "alert", true, false);
             if (store._writeQueued) {
                 store._writeQueued = false;
                 writer.running = true;
@@ -617,21 +675,54 @@ Singleton {
                 console.warn("Reminders: could not read " + store.path + " (error " + error + ")");
         }
         onLoaded: {
+            var parsed = null, good = false;
             try {
-                var parsed = JSON.parse(reader.text());
-                var raw = Array.isArray(parsed) ? parsed : [];
-                var normed = [];
-                for (var i = 0; i < raw.length; i++) {
-                    var n = store._norm(raw[i]);
-                    if (n) normed.push(n);
-                }
-                store.items = normed;
-                store.changed();
-            } catch (e) {
-                console.warn("Reminders: " + store.path + " is not valid JSON ("
-                             + e + ") — starting empty rather than discarding it. "
-                             + "The file has NOT been overwritten.");
+                parsed = JSON.parse(reader.text());
+                good = Array.isArray(parsed);
+            } catch (e) { good = false; }
+            if (!good) {
+                // Never treat an unreadable file as empty: set it aside, restore
+                // the newest good backup, tell the person (see nyxus_remstore.py).
+                console.warn("Reminders: " + store.path + " is damaged; setting it aside");
+                store._recovering = true;
                 store.items = [];
+                store._recTries += 1;
+                if (store._recTries > 2) {
+                    // Could not set it aside: keep saves blocked for this session
+                    // rather than ever overwriting the unreadable file.
+                    Sys.announce(qsTr("Reminders file is unreadable"),
+                                 qsTr("Reminders could not be loaded and the file could not be set aside, so nothing will be saved until it is fixed: %1").arg(store.path),
+                                 "Nyxus", "alert", true, false);
+                    return;
+                }
+                recoverer.running = false;
+                recoverer.running = true;
+                return;
+            }
+            var normed = [];
+            for (var i = 0; i < parsed.length; i++) {
+                var n = store._norm(parsed[i]);
+                if (n) normed.push(n);
+            }
+            store.items = normed;
+            store.changed();
+        }
+    }
+    Process {
+        id: recoverer
+        command: ["python3", store.migrateScript.replace(/clock-io\.py$/, "nyxus_remstore.py"), "recover"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var note = "";
+                try { note = String(JSON.parse(String(this.text)).note || ""); } catch (e) { }
+                store._recovering = false;
+                if (note.length)
+                    Sys.announce(qsTr("Reminders file was damaged"), note, "Nyxus", "alert", true, false);
+                reader.reload();                       // picks up the restored file (or none)
+                if (store._writeQueued) {
+                    store._writeQueued = false;
+                    store.persist();
+                }
             }
         }
     }

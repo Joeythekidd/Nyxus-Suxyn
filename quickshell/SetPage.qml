@@ -31,6 +31,7 @@
 // alias that captures its own siblings and makes an item its own child.
 import QtQuick
 import QtQuick.Layouts
+import "SetIcons.js" as SetIcons
 
 Item {
     id: page
@@ -44,10 +45,56 @@ Item {
     readonly property color iceHairline: Theme.lookSeam
 
     // Reading width of the column. Matches the window's header gutter.
-    property int colMax: 880
+    property int colMax: Theme.wColumn   // GRAMMAR s3
     property int gutter: Theme.s9
 
     default property alias body: column.data
+
+    // Redesign build phase 2026-11-28. The glyph of the section this page belongs to: a row
+    // that has no icon of its own takes it (SetRow walks up to here), so every row on the
+    // page carries a disc and none is left bare. `entry` is the catalog entry the page
+    // files declare; a page opened without one gets the gear.
+    readonly property string setPageGlyph: {
+        var e = page.entry;
+        if (e === undefined || e === null) return "gear";
+        if (e.cat !== undefined && SetIcons.CATEGORY_GLYPH[e.cat] !== undefined)
+            return SetIcons.CATEGORY_GLYPH[e.cat];
+        return "gear";
+    }
+
+    // Emitted each time the Settings window is shown again while this page is
+    // still loaded (the window keeps its page across close and reopen). A page
+    // that reads the system handles it with `onReshown: { probe.running = true; }`
+    // so it never shows an answer from before the setting changed elsewhere.
+    signal reshown()
+    Connections {
+        target: page.Window.window
+        ignoreUnknownSignals: true
+        function onVisibleChanged() {
+            if (page.Window.window && page.Window.window.visible)
+                page.reshown();
+        }
+    }
+
+    // ── PLAIN-WORDS FAILURE NOTES (fix-settings, 2026-11-27) ─────────────
+    // A command a page runs that fails must say so in the page, in plain
+    // words, instead of leaving a blank list or a spinner. A Process adds
+    //     onExited: function (code) { page.track(code, qsTr("Could not ...")); }
+    // and the note shows at the top of the page until a later run of the same
+    // command succeeds (then it clears itself). Same wording rules as the
+    // Power and Services pages: say what could not be done, not an exit code.
+    property var failNotes: []
+    function fail(msg) {
+        if (page.failNotes.indexOf(msg) < 0)
+            page.failNotes = page.failNotes.concat([msg]);
+    }
+    function clearFail(msg) {
+        if (page.failNotes.indexOf(msg) >= 0)
+            page.failNotes = page.failNotes.filter(function (x) { return x !== msg; });
+    }
+    function track(code, msg) {
+        if (code !== 0) page.fail(msg); else page.clearFail(msg);
+    }
 
     // Reported upward so the window can show a scroll position; a page that
     // does not overflow reports 0.
@@ -62,19 +109,26 @@ Item {
         anchors.fill: parent
         clip: true
         contentWidth: width
-        contentHeight: frame.implicitHeight + Theme.s9
+        contentHeight: frame.implicitHeight + 2 * Theme.s8
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 3500
 
         ColumnLayout {
             id: frame
-            x: page.gutter
+            // GRAMMAR s3: centred in the content area, pixel-snapped
+            x: Math.max(page.gutter, Math.round((flick.width - width) / 2))
+            y: Theme.s8          // the column starts one gutter under the header and scrolls with the page
             width: Math.max(0, Math.min(page.colMax, flick.width - 2 * page.gutter))
             spacing: Theme.s6
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
-                visible: page.blurb !== ""
+                // The approved pages open on their first section, with no intro line. The
+                // sentence is still each page's `blurb` and is the caption of its row on the
+                // section's landing page; it is shown here only to someone who has asked for
+                // help text everywhere.
+                visible: page.blurb !== "" && Prefs.settingsHelp
                 text: page.blurb
                 color: Theme.textDim
                 font.family: Theme.fUi
@@ -82,10 +136,26 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                visible: page.failNotes.length > 0
+                text: page.failNotes.join("\n")
+                color: Theme.warn
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tLabel
+                wrapMode: Text.WordWrap
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+            }
+
             ColumnLayout {
                 id: column
                 Layout.fillWidth: true
-                spacing: Theme.s7
+                // GRAMMAR s2: s9 between major sections of a column. s7 (20) is
+                // allowed INSIDE a control, never as section rhythm - and this
+                // is the section rhythm for every Settings page.
+                spacing: Theme.s9
             }
         }
     }

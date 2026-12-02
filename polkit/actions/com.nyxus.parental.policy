@@ -5,7 +5,7 @@
 <!-- NYXUS Parental Controls polkit policy   rev 2026-05-13 r1 -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
-  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+  <vendor_url>https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn</vendor_url>
   <icon_name>preferences-system-parental-controls</icon_name>
   <action id="com.nyxus.parental.helper">
     <description>Parental Controls privileged action</description>

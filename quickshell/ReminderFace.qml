@@ -7,6 +7,7 @@ pragma ComponentBehavior: Bound
 // done is ice.
 import QtQuick
 import QtQuick.Layouts
+import "MenuModel.js" as MenuModel
 
 Item {
     id: face
@@ -41,6 +42,37 @@ Item {
 
     readonly property bool lit: face.activeFocus
     property bool hovered: false
+
+    // popups-safety: deleting a reminder loses it for good (Reminders.remove), so the x and the Delete
+    // key ask first, through the same two-press rule as the menus (MenuModel.confirmStep): the first
+    // press arms (the caption asks "Delete this reminder? Press again"), a second, SEPARATE press
+    // within 4 s deletes. A double-click, a held Delete, the pointer leaving, focus leaving or the
+    // timeout never delete.
+    property bool armed: false
+    property bool armedByKey: false       // armed from the keyboard: focus leaving ends it, not the pointer
+    property real armedAt: 0
+    function disarm() {
+        rmT.stop();
+        face.armed = false;
+        face.armedByKey = false;
+        face.armedAt = 0;
+    }
+    function removePress(autoRepeat, byKey) {
+        if (autoRepeat || !face.canRemove)
+            return;
+        face.armedByKey = !!byKey;
+        var r = MenuModel.confirmStep(face.armed ? "rm" : "", face.armedAt, "rm", Date.now(), MenuModel.dblMs(Qt.styleHints));
+        if (r.verdict !== "act") {
+            face.armed = true;
+            face.armedAt = r.at;
+            rmT.restart();
+            return;
+        }
+        face.disarm();
+        face.removed();
+    }
+    Timer { id: rmT; interval: MenuModel.confirmMs(); onTriggered: face.disarm() }
+    onActiveFocusChanged: if (!face.activeFocus) face.disarm()
 
     function _rr(ctx, x, y, w, h, r) {
         r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -124,6 +156,7 @@ Item {
             border.color: face.iceFocus
 
             Text {
+                renderType: Theme.textCrisp
                 id: whenTxt
                 anchors.centerIn: parent
                 text: face.when
@@ -136,21 +169,23 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
-            text: face.caption
-            color: face.done ? Theme.textDim : Theme.text
+            text: face.armed ? qsTr("Delete this reminder? Press again") : face.caption
+            color: face.armed ? Theme.danger : (face.done ? Theme.textDim : Theme.text)
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
-            font.strikeout: face.done
+            font.strikeout: face.done && !face.armed
             elide: Text.ElideRight
         }
 
         Text {
+            renderType: Theme.textCrisp
             visible: face.canRemove
             Layout.alignment: Qt.AlignVCenter
             text: "×"
-            color: delHov.hovered ? face.magmaMark : Theme.soften(face.magmaMark, 0.72)
+            color: (delHov.hovered || face.armed) ? face.magmaMark : Theme.soften(face.magmaMark, 0.72)
             font.pixelSize: Theme.tHead
             font.weight: Font.DemiBold
             Accessible.role: Accessible.Button
@@ -159,13 +194,15 @@ Item {
                 id: delHov
                 cursorShape: Qt.PointingHandCursor
             }
-            TapHandler { onTapped: face.removed() }
+            TapHandler { onTapped: face.removePress(false) }
         }
     }
 
     HoverHandler {
         onHoveredChanged: {
             face.hovered = hovered;
+            if (!hovered && face.armed && !face.armedByKey)
+                face.disarm();          // the pointer left: the question it asked ends
             plate.requestPaint();
         }
     }
@@ -180,7 +217,7 @@ Item {
     }
     Keys.onDeletePressed: function (e) {
         if (face.canRemove) {
-            face.removed();
+            face.removePress(e.isAutoRepeat, true);
             e.accepted = true;
         }
     }

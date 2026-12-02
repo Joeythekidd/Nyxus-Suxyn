@@ -20,9 +20,19 @@ pragma ComponentBehavior: Bound
 // no pane.qsb). Bloom is 0: a floating pane must not spill a 20 px ramp
 // onto the desktop (TRK-3651, Pane.qml).
 //
-// ══ DRAG ════════════════════════════════════════════════════════════════
-// Header MouseArea calls startSystemMove(). The close control is outside
-// that area so a click on × cannot pick the window up.
+// ══ DRAG, AND THE TITLE BAR LIKE A NORMAL WINDOW ════════════════════════
+// Dragging the header calls startSystemMove() once the pointer has actually
+// MOVED (a DragHandler), not on press: a press that starts the compositor's
+// move grab swallows the second click, and a double-click could never be seen.
+// The controls sit outside the drag area so a click on one cannot pick the
+// window up.
+//   minimise      Super+M's own command (nyxus-minimize: special:minimized)
+//   maximise      the Super+Shift+F dispatcher (`fullscreen 1`, a toggle)
+//   double-click  the header = maximise / restore
+//   right-click   the header = window menu: Minimise, Maximise/Restore,
+//                 Move to desktop 1-4, Always on top, Close
+// Every compositor action first focuses THIS window by its title, then runs,
+// so it never lands on whatever happened to be active.
 //
 // ══ 2026-11-21 · APPS STEP 5 — three habits for every app ═══════════════
 // 1. A "?" in the header (next to the close button) opens Help at that app's
@@ -85,6 +95,53 @@ FloatingWindow {
     }
     function openHelp() { if (win.helpVisible) Bus.openHelpAt(win.helpSlug); }
 
+    // ── title-bar actions (minimise / maximise / window menu) ────────────
+    property bool maxFlag: false
+    readonly property bool maximised: win.maxFlag
+        || (win.screen && win.screen.width > 0 && win.width >= win.screen.width - 4)
+    function _titleRegex() {
+        return String(win.titleText).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    Process { id: winAct }
+    // kind: min | max | top | ws ; arg: workspace for ws
+    function winDo(kind, arg) {
+        if (kind === "max") win.maxFlag = !win.maximised;
+        // Through HyprCompat, so it works on Hyprland 0.56 and on 0.57 (Lua) alike.
+        const sel = "title:^" + win._titleRegex() + "$";
+        HyprCompat.dispatch("focuswindow " + sel);
+        if (kind === "min") {
+            winAct.running = false; winAct.command = ["nyxus-minimize"]; winAct.running = true;
+        } else if (kind === "max") {
+            HyprCompat.dispatch("fullscreen 1");
+        } else if (kind === "top") {
+            HyprCompat.dispatch("pin");
+        } else if (kind === "ws") {
+            HyprCompat.dispatch("movetoworkspacesilent " + String(arg) + "," + sel);
+        }
+    }
+    function windowMenuEntries() {
+        var rows = [
+            { label: qsTr("Minimise"), action: function () { win.winDo("min"); } },
+            { label: win.maximised ? qsTr("Restore") : qsTr("Maximise"),
+              action: function () { win.winDo("max"); } },
+            { separator: true }
+        ];
+        for (var i = 1; i <= 4; i++) {
+            (function (n) {
+                rows.push({ label: qsTr("Move to desktop %1").arg(n),
+                            action: function () { win.winDo("ws", String(n)); } });
+            })(i);
+        }
+        rows.push({ separator: true },
+                  { label: qsTr("Always on top"), action: function () { win.winDo("top"); } },
+                  { separator: true },
+                  { label: qsTr("Close"), danger: true, confirm: false, why: "closes-window", action: function () { win.dismiss(); } });
+        return rows;
+    }
+    function openWindowMenu() {
+        Menu.openAtPointer(win.windowMenuEntries(), null, win.titleText, 0, 0);
+    }
+
     property bool sizeReady: false
     readonly property string sizePath: (Quickshell.env("HOME") || "")
         + "/.config/nyxus/winsize-" + win.sizeKey.replace(/[^A-Za-z0-9_-]/g, "_") + ".json"
@@ -98,7 +155,10 @@ FloatingWindow {
     Timer {
         id: sizeSettle
         interval: 800
-        onTriggered: if (win.sizeReady && win.visible && win.width > 0 && win.height > 0)
+        // Not while maximised: that size is the screen's, not the window's own,
+        // and would be what the app opens at next time.
+        onTriggered: if (win.sizeReady && win.visible && win.width > 0 && win.height > 0
+                         && !win.maximised)
             sizeFile.setText(JSON.stringify({ w: win.width, h: win.height }))
     }
     Timer {
@@ -111,8 +171,14 @@ FloatingWindow {
     Component.onCompleted: {
         try {
             const j = JSON.parse(sizeFile.text());
-            const w = Math.round(j.w);
-            const h = Math.round(j.h);
+            // Opens no bigger than 1200 x 800 (what the compositor's max_size
+            // rule used to enforce for every Nyxus window, which also stopped
+            // snap and maximise at that size). The window can still be dragged,
+            // snapped or maximised to the full screen once it is open.
+            // An app whose own default is bigger than that (Cards 1280x820) keeps its default as the
+            // ceiling, or a reopen would shrink it below its first-open size.
+            const w = Math.min(Math.round(j.w), Math.max(1200, win.implicitWidth));
+            const h = Math.min(Math.round(j.h), Math.max(800, win.implicitHeight));
             if (w >= win.minimumSize.width && h >= win.minimumSize.height
                     && w <= 7680 && h <= 4320) {
                 win.implicitWidth = w;
@@ -136,7 +202,7 @@ FloatingWindow {
     implicitHeight: 480
     minimumSize: Qt.size(420, 280)
 
-    readonly property int headerH: 48
+    readonly property int headerH: Theme.instTitleH
     readonly property int edge: Theme.s6
     readonly property color ice: Theme.lookPale
     readonly property color iceHair: Theme.lookSeam
@@ -245,20 +311,42 @@ FloatingWindow {
 
             HoverHandler { id: headerHov }
 
-            MouseArea {
+            Item {
                 id: drag
                 anchors.fill: parent
-                anchors.rightMargin: win.helpVisible ? 68 : 36
-                acceptedButtons: Qt.LeftButton
-                cursorShape: Qt.SizeAllCursor
-                onPressed: win.startSystemMove()
+                anchors.rightMargin: (win.helpVisible ? 84 : 44) + 2 * (32 + Theme.s3)
+                HoverHandler { cursorShape: Qt.SizeAllCursor }
+                DragHandler {
+                    target: null
+                    acceptedButtons: Qt.LeftButton
+                    onActiveChanged: if (active) win.startSystemMove()
+                }
+                // Two taps within 400 ms. Timed here rather than read from
+                // tapCount, which restarts on a compositor-synthesised pointer.
+                property double lastTap: 0
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: {
+                        var now = Date.now();
+                        if (now - drag.lastTap < 400) {
+                            drag.lastTap = 0;
+                            win.winDo("max");
+                        } else {
+                            drag.lastTap = now;
+                        }
+                    }
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: win.openWindowMenu()
+                }
             }
 
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: win.edge
-                anchors.rightMargin: Theme.s4
-                spacing: Theme.s4
+                anchors.rightMargin: Theme.s3
+                spacing: Theme.s3
 
                 CrystalGem {
                     visible: win.iconName.length > 0
@@ -270,89 +358,157 @@ FloatingWindow {
                     on: win.open
                 }
 
-                ColumnLayout {
+                // ── APP KIT · the window's own type ─────────────────────
+                // Was: the title in FaceKit.fTech (ORBITRON, the chunky techno
+                // face the theme reserves for "the BIG readouts only - a
+                // lock-screen clock, a gauge centre", Theme.qml:3136) with the
+                // subtitle in the MONO face beside it. That is the wide-display
+                // + mono mix the app windows are called out for, and it was on
+                // the chrome, so EVERY app wore it while the Settings window
+                // beside it set its own title in Inter Display at tTitle.
+                // Now the shell's one title pair: Theme.fUiTitle at Theme.tTitle
+                // for the name, Theme.fUi at Theme.tCaption + 1 for the
+                // subtitle - exactly what the Settings breadcrumb's last crumb
+                // and its page caption use (Settings.qml:948-959).
+                // NOTE FOR THE OWNER: this is the ONLY change to AppWindow
+                // chrome in this mock. The frame, edge, rim, icon and window
+                // buttons are untouched. Two font families; trivially reverted.
+                Row {
                     Layout.fillWidth: true
-                    Layout.maximumWidth: header.width - 36 - (win.helpVisible ? 32 : 0) - win.edge - Theme.s4
-                                       - (win.iconName.length > 0 ? 28 + Theme.s4 : 0)
+                    Layout.maximumWidth: header.width - 4 * 32 - 4 * Theme.s3 - win.edge - Theme.s3
+                                       - (win.iconName.length > 0 ? 28 + Theme.s3 : 0)
                     Layout.alignment: Qt.AlignVCenter
-                    spacing: 0
+                    spacing: Theme.s3
+                    clip: true
 
                     Text {
-                        Layout.fillWidth: true
+                        id: ttl
+                        width: Math.min(implicitWidth, parent.width)
                         text: win.titleText
-                        color: Theme.text
+                        color: FaceKit.text
                         font.family: Theme.fUiTitle
-                        font.pixelSize: Theme.tHead
+                        font.pixelSize: Theme.tTitle
                         font.weight: Font.DemiBold
                         font.hintingPreference: Theme.textHint
                         renderType: Theme.textRender
                         elide: Text.ElideRight
-                        clip: true
                         maximumLineCount: 1
                         wrapMode: Text.NoWrap
                     }
 
                     Text {
                         visible: win.subtitleText.length > 0
-                        Layout.fillWidth: true
+                        anchors.baseline: ttl.baseline
+                        width: Math.max(0, Math.min(implicitWidth, parent.width - ttl.width - Theme.s3))
                         text: win.subtitleText
                         color: Theme.textMuted
                         font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
+                        font.pixelSize: Theme.tCaption + 1
                         font.hintingPreference: Theme.textHint
                         renderType: Theme.textRender
                         elide: Text.ElideRight
-                        clip: true
                         maximumLineCount: 1
                         wrapMode: Text.NoWrap
                     }
                 }
 
-                Rectangle {
+                // icon buttons: 32 x 32, cut TL/BR 4 (same bevel as SetButton small)
+                Item {
+                    id: helpBtn
                     visible: win.helpVisible
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.r1
-                    scale: helpTap.pressed ? 0.94 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Theme.durInstant; easing.type: Easing.OutQuint } }
-                    color: helpHov.hovered ? Theme.soften(win.ice, 0.30) : "transparent"
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, helpHov.hovered ? 0.85 : 0.40)
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "?"
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        font.weight: Font.DemiBold
-                        color: helpHov.hovered ? Theme.text : Theme.textMuted
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: helpHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                        fill: helpTap.pressed ? FaceKit.instWashHot : helpHov.hovered ? FaceKit.instWash : "transparent"
                     }
-
+                    NyxIcon {
+                        anchors.centerIn: parent
+                        name: "help"; size: 16
+                        color: helpHov.hovered ? FaceKit.text : FaceKit.instMuted
+                    }
                     HoverHandler { id: helpHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: helpTap; onTapped: win.openHelp() }
                 }
 
-                Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
+                // minimise / maximise: same 32 x 32 etched button as help and close
+                Item {
+                    id: minBtn
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
                     Layout.alignment: Qt.AlignVCenter
-                    radius: Theme.r1
-                    scale: closeTap.pressed ? 0.94 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Theme.durInstant; easing.type: Easing.OutQuint } }
-                    color: closeHov.hovered ? Theme.soften(Theme.danger, 0.30)
-                                            : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "\uf00d"
-                        font.family: Theme.fIcon
-                        font.pixelSize: Theme.tBody
-                        color: closeHov.hovered ? Theme.text : Theme.textMuted
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: minHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                        fill: minTap.pressed ? FaceKit.instWashHot : minHov.hovered ? FaceKit.instWash : "transparent"
                     }
+                    NyxIcon {
+                        anchors.centerIn: parent
+                        name: "minus"; size: 16
+                        color: minHov.hovered ? FaceKit.text : FaceKit.instMuted
+                    }
+                    HoverHandler { id: minHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: minTap; onTapped: win.winDo("min") }
+                }
 
+                Item {
+                    id: maxBtn
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    Layout.alignment: Qt.AlignVCenter
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: maxHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+                        fill: maxTap.pressed ? FaceKit.instWashHot : maxHov.hovered ? FaceKit.instWash : "transparent"
+                    }
+                    // square = maximise; two offset squares = restore
+                    Item {
+                        anchors.centerIn: parent
+                        width: 12; height: 12
+                        readonly property color ink: maxHov.hovered ? FaceKit.text : FaceKit.instMuted
+                        Rectangle {
+                            visible: !win.maximised
+                            anchors.fill: parent
+                            color: "transparent"
+                            border.width: 1; border.color: parent.ink
+                        }
+                        Rectangle {
+                            visible: win.maximised
+                            x: 3; y: 0; width: 9; height: 9
+                            color: "transparent"
+                            border.width: 1; border.color: parent.ink
+                        }
+                        Rectangle {
+                            visible: win.maximised
+                            x: 0; y: 3; width: 9; height: 9
+                            color: Theme.surface
+                            border.width: 1; border.color: parent.ink
+                        }
+                    }
+                    HoverHandler { id: maxHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: maxTap; onTapped: win.winDo("max") }
+                }
+
+                Item {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    Layout.alignment: Qt.AlignVCenter
+                    SetEtch {
+                        anchors.fill: parent
+                        cut: Theme.instChamferSm
+                        edge: closeHov.hovered ? Theme.soften(Theme.danger, 0.56) : FaceKit.instLineSoft
+                        fill: closeHov.hovered ? Theme.soften(Theme.danger, 0.18) : "transparent"
+                    }
+                    NyxIcon {
+                        anchors.centerIn: parent
+                        name: "x"; size: 16
+                        color: closeHov.hovered ? FaceKit.text : FaceKit.instMuted
+                    }
                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: closeTap; onTapped: win.dismiss() }
                 }
@@ -362,8 +518,8 @@ FloatingWindow {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: 1
-                color: Theme.soften(win.iceHair, 0.45)
+                height: Theme.hair
+                color: FaceKit.instLineSoft
             }
         }
 
@@ -371,6 +527,13 @@ FloatingWindow {
         // that no app item accepted bubble up to the handlers here.
         FocusScope {
             id: contentSlot
+            // APP KIT: the window's mark, published onto an ITEM so the content
+            // inside can find it by walking `parent`. `iconName` lives on the
+            // FloatingWindow, which is a QObject and NOT in any item's parent
+            // chain, so a walk can never reach it — AppSummary's first attempt
+            // at this silently found nothing and drew a blank gutter.
+            property string appIconName: win.iconName
+            property string appTitleText: win.titleText
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: win.edge
@@ -381,6 +544,13 @@ FloatingWindow {
                 else ev.accepted = false;
             }
             Keys.onPressed: function (ev) {
+                // Ctrl+W / Ctrl+Q close the window in every app built on AppWindow (fix-apps).
+                // Apps that handle these keys themselves accept the event first.
+                if ((ev.modifiers & Qt.ControlModifier) && (ev.key === Qt.Key_W || ev.key === Qt.Key_Q)) {
+                    win.dismiss();
+                    ev.accepted = true;
+                    return;
+                }
                 if (ev.key === Qt.Key_F1 && win.helpVisible) {
                     win.openHelp();
                     ev.accepted = true;

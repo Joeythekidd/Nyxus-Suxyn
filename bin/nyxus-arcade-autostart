@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Runs from Hyprland exec-once. No-op unless this is the Arcade session.
+[ "${NYXUS_ARCADE:-}" = 1 ] || exit 0
+# Cabinet should not idle-lock or dim the TV.
+pkill -x hypridle >/dev/null 2>&1 || true
+
+# Put the wheel on whatever screen is actually the cabinet.
+#
+# This replaces a static `windowrule = monitor HDMI-A-1` in
+# hypr/conf.d/nyxus-arcade.conf. A config file can only name one connector,
+# and a rule naming an output that is not present fails silently — correct
+# looking, and doing nothing, on every machine except the one it was written
+# on. Resolving it here means the rule can name the screen that exists.
+if command -v nyxus-arcade-display >/dev/null 2>&1 \
+   && command -v hyprctl >/dev/null 2>&1; then
+  out="$(nyxus-arcade-display 2>/dev/null || true)"
+  if [ -n "$out" ]; then
+    hyprctl keyword windowrule "monitor ${out}, match:class ^(emulationstation)$" \
+      >/dev/null 2>&1 || true
+  fi
+fi
+
+sleep 3
+if command -v blast-from-the-past >/dev/null 2>&1; then
+  exec blast-from-the-past
+fi
+exit 0

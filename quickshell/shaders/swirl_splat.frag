@@ -16,6 +16,19 @@
 //
 // One instance of this shader runs on velocity (mode 0), one on dye (mode 1).
 // Six stroke slots: 0 = pointer, 1–3 = ambient stirrers, 4–5 = intro emitters.
+//
+// ── NYX_OPEN_TOP · a second build of this same file ──────────────────────
+// Everything between `#ifdef NYX_OPEN_TOP` and its `#endif` is compiled ONLY
+// into the `.open.frag.qsb` variant (shaders/build.sh passes the macro). The
+// plain `.frag.qsb` is built from this file with the macro unset, so the
+// preprocessor hands the compiler the same tokens it always did and every
+// surface that has not asked for an open top loads the same shader it loaded
+// before this change existed. That is deliberately stronger than "a uniform
+// defaulting to zero": a runtime branch that is never taken still changes
+// how a driver contracts the arithmetic around it, by one bit, and a fluid
+// solver turns one bit into a different field within a few seconds
+// (measured, 2026-11-27: bit-identical for 1 step, 1 half-float ulp apart on
+// step 2, unrelated by step 30).
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -62,6 +75,40 @@ layout(std140, binding = 0) uniform buf {
     // BRIGHT / dark / dark / dark / mid / bright / BRIGHT — swirls come from
     // alternating lightness, not more hues (see the ramp history above).
     vec4 r0; vec4 r1; vec4 r2; vec4 r3; vec4 r4; vec4 r5; vec4 r6;
+#ifdef NYX_OPEN_TOP
+    // ── THE TANK INSIDE A TALLER DOMAIN (the open top, 2026-11-27) ───────
+    // x domain height / tank height · y that minus 1 · z,w unused here.
+    //
+    // Why this exists rather than simply making the item taller: every
+    // stroke in this file is written in units of the item — endpoints in
+    // 0..1, the gaussian's radius in units of its HEIGHT, `aspect` its
+    // width over its height. Bar.qml's note on the last attempt at a top
+    // fade says what resizing therefore does: it "would re-grid the
+    // simulation and rescale every strand … the seam would not extend; it
+    // would become a different field." So nothing is rescaled. The old
+    // rectangle is kept as the TANK, the extra rows above it are open air,
+    // and each fragment is carried back into tank coordinates before any
+    // stroke is evaluated. Same endpoints, same radius, same aspect, same
+    // pixels — and a gaussian near the rim now simply continues past it
+    // instead of being cut by the edge of the buffer.
+    vec4 tank;
+    // x how quickly laid dye brings a texel up to source temperature (0 =
+    // OFF, alpha stays the 1.0 the reference writes)
+    // y THE BED: pale dye fed into the whole tank this step (0 = none)
+    // z where the bed's feed stops, in tank heights from the rim (negative =
+    //   above it) · w how far that limit wanders along the bar, same units. Heat is the second scalar every smoke
+    // solver carries beside density (Fedkiw, Stam & Jensen 2001): fresh
+    // paint is warm, warm paint lifts, and it cools on its own clock in the
+    // advection pass. It rides the dye buffer's alpha, which nothing reads.
+    vec4 heat;
+    // rgb THE BED'S COLOUR. Dark, in a bar that is all fog: swirls are only
+    // ever seen as one thing folding through another, and a bank of one
+    // even fog has nothing for the pale strokes to fold through (owner,
+    // 2026-11-28: "the swirls look too tiny or flat almost like there
+    // isn't any … real swirls all around"). The body is the dark; what the
+    // stirrers lay is the light that curls in it. w spare.
+    vec4 bed;
+#endif
 };
 layout(binding = 1) uniform sampler2D uTarget;
 
@@ -201,8 +248,41 @@ vec3 pulse(vec2 uv) {
          + gauss(uv, pls.xy, pls.w * 0.3) * vec3(0.12, 0.13, 0.14) * pls.z;
 }
 
+#ifdef NYX_OPEN_TOP
+// The scalar amount of dye laid this step, with no colour in it: the same
+// gaussians `stroke`, `dollop` and `pulse` just summed, weighted by strength
+// alone. It is what the heat channel is fed. Written beside them rather than
+// threaded through them so that the three functions above stay, token for
+// token, what the plain build compiles.
+float laidStroke(vec2 uv, vec4 A, vec4 B, vec4 C) {
+    float n = B.x;
+    if (n < 0.5 || C.x <= 0.002) return 0.0;
+    float acc = 0.0;
+    int N = int(n);
+    for (int i = 1; i <= N; i++)
+        acc += gauss(uv, mix(A.xy, A.zw, float(i) / n), B.y);
+    return acc * C.x;
+}
+float laid(vec2 uv) {
+    float a = laidStroke(uv, sA0, sB0, sC0) + laidStroke(uv, sA1, sB1, sC1)
+            + laidStroke(uv, sA2, sB2, sC2) + laidStroke(uv, sA3, sB3, sC3)
+            + laidStroke(uv, sA4, sB4, sC4) + laidStroke(uv, sA5, sB5, sC5);
+    if (dolA.z > 0.001) a += gauss(uv, dolA.xy, dolB.x * 2.6) * 0.7 * dolB.w;
+    if (pls.z > 0.001)  a += gauss(uv, pls.xy, pls.w * 1.6) * 0.35 * pls.z;
+    return a;
+}
+#endif
+
 void main() {
+#ifndef NYX_OPEN_TOP
     vec2 uv = qt_TexCoord0;
+#else
+    // `duv` is where this fragment sits in the buffer (the DOMAIN); `uv` is
+    // where that is in the TANK, the space every stroke is written in. With
+    // no headroom `tank` is (1, 0) and the two are equal.
+    vec2 duv = qt_TexCoord0;
+    vec2 uv = vec2(duv.x, duv.y * tank.x - tank.y);
+#endif
     vec3 acc = vec3(0.0);
     acc += stroke(uv, sA0, sB0, sC0);
     acc += stroke(uv, sA1, sB1, sC1);
@@ -212,5 +292,62 @@ void main() {
     acc += stroke(uv, sA5, sB5, sC5);
     acc += dollop(uv);
     acc += pulse(uv);
+#ifndef NYX_OPEN_TOP
     fragColor = vec4(texture(uTarget, uv).xyz + acc, 1.0);
+#else
+    // ── THE BED · owner 2026-11-28 ───────────────────────────────────────
+    // "like if the whole bottom bar was only those swirls … all the way
+    // across they stay full and swirling without seeing anything behind it
+    // to act as the bottom bar."
+    //
+    // The stirrers lay paint where they pass, and half of what they lay is
+    // the ramp's dark stops, so a bar drawn from their paint alone has thin
+    // stretches and empty spells — fine over a plate, not when the paint IS
+    // the bar. So the tank is fed: a little pale dye everywhere below the
+    // rim, every step, which the solver's own decay balances into a steady
+    // body of fog. It is real dye in the real field: the stirrers fold it,
+    // the eddies throw it over the rim, weight brings it back. Nothing is
+    // painted in afterwards.
+    //
+    // The feed's upper limit wanders along the bar on slow noise. A limit
+    // that was a level line would be the ceiling again, drawn in supply
+    // instead of in walls.
+    if (mode > 0.5 && heat.y > 0.0) {
+        float bx = uv.x * aspect * 0.9, bt = time * 0.06;
+        float bi = floor(bx + bt), bf = fract(bx + bt);
+        bf = bf * bf * (3.0 - 2.0 * bf);
+        float wob = mix(hash11(bi * 1.37 + 3.1), hash11((bi + 1.0) * 1.37 + 3.1), bf) - 0.5;
+        float top = heat.z + heat.w * wob;
+        // (a ramp twice as tall as it was: fed over a tenth of the tank the
+        // bed had a level top, and whenever the roll above it was pushed
+        // aside that top showed as a straight line along the bar — the "bar
+        // behind it" the owner asked to be rid of)
+        acc += bed.rgb * (heat.y * smoothstep(top, top + 0.22, uv.y));
+    }
+    vec4 prev = texture(uTarget, duv);
+    // bar-live-fix 2026-11-30 · NON-FINITE GUARD (open top only). The solver's feedback textures
+    // are never cleared when they are created, and `_primed` counts animation ticks, not frames the
+    // GPU rendered - so on some starts the chain reads a buffer nothing ever wrote. On the MSI's
+    // NVIDIA that memory can hold NaN/Inf, and one NaN spreads through advection and the pressure
+    // solve and stays for the life of the process: the bar drew NO paint at all on 5 of 7 shell
+    // starts (solver stepping, view compiled, a forced bed changed not one pixel). Every field
+    // re-enters through here each step, so a non-finite (or half-float garbage) texel is reset to
+    // empty instead.
+    if (any(isnan(prev)) || any(isinf(prev)) || any(greaterThan(abs(prev), vec4(30000.0))))
+        prev = vec4(0.0);
+    // Alpha is the reference's 1.0 unless this is the dye pass of a host
+    // that asked for heat.
+    //
+    // ⚠ HEAT IS SET, NOT SUMMED. The first cut added `laid * heat.x` the way
+    // the dye is added, and a stirrer passing the same texel 72 times a
+    // second ran it to 10 and beyond; buoyancy on that is a jet, and it
+    // flushed the whole bar with clear air through its own open top
+    // (measured: dye peak 8.4 against the shipped 1.3, bar empty at 20 s).
+    // A source has a TEMPERATURE: paint arrives at 1.0 however much of it
+    // arrives, so heat relaxes toward 1 by the amount laid and can never
+    // pass it.
+    float a = 1.0;
+    if (mode > 0.5 && heat.x > 0.0) a = prev.a + (1.0 - prev.a) * clamp(laid(uv) * heat.x, 0.0, 1.0);
+    fragColor = vec4(prev.xyz + acc, a);
+#endif
 }

@@ -36,6 +36,7 @@ RowLayout {
     // glyph wider than its box then hangs outside the box. A floor is what
     // makes the column a column.
     Text {
+        renderType: Theme.textCrisp
         Layout.preferredWidth: Theme.s7
         Layout.minimumWidth: Theme.s7
         text: row.icon
@@ -55,6 +56,11 @@ RowLayout {
         property bool pressing: false
         readonly property real usable: Math.max(1, width)
 
+        function nudge(d) {
+            var v = Math.max(0, Math.min(1, row.value + d));
+            row.value = v;
+            row.moved(v);
+        }
         function setFromX(px) {
             var v = Math.max(0, Math.min(1, px / lane.usable));
             row.value = v;
@@ -176,9 +182,47 @@ RowLayout {
             onPositionChanged: mouse => { if (pressed) lane.setFromX(mouse.x); }
         }
         HoverHandler { id: laneHov; enabled: row.enabled }
+
+        // Wheel over the bar = 5 % per notch; Tab to it and the arrow keys
+        // do 5 % (Shift 1 %, PageUp/Down 10 %, Home/End = 0 / 100 %).
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: (event) => {
+                lane.nudge(event.angleDelta.y > 0 ? 0.05 : -0.05);
+            }
+        }
+        activeFocusOnTab: row.enabled
+        Keys.onPressed: (event) => {
+            var big = (event.modifiers & Qt.ShiftModifier) ? 0.01 : 0.05;
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_Down)
+                lane.nudge(-big);
+            else if (event.key === Qt.Key_Right || event.key === Qt.Key_Up)
+                lane.nudge(big);
+            else if (event.key === Qt.Key_PageUp)
+                lane.nudge(0.10);
+            else if (event.key === Qt.Key_PageDown)
+                lane.nudge(-0.10);
+            else if (event.key === Qt.Key_Home)
+                lane.nudge(-1);
+            else if (event.key === Qt.Key_End)
+                lane.nudge(1);
+            else
+                return;
+            event.accepted = true;
+        }
+        // A thin focus ring so the keyboard user can see which slider.
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: "transparent"
+            border.width: 2
+            border.color: row.markFocus
+            visible: lane.activeFocus
+        }
     }
 
     Text {
+        renderType: Theme.textCrisp
         visible: row.showReadout
         Layout.preferredWidth: row.showReadout ? 38 : 0
         horizontalAlignment: Text.AlignRight

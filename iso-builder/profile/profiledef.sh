@@ -4,7 +4,7 @@
 
 iso_name="nyxus-suxyn"
 iso_label="NYXUS_SUXYN"
-iso_publisher="Nyxus Suxyn <https://github.com/Joeythekidd/Nyxus-Suxyn>"
+iso_publisher="Nyxus Suxyn <https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn>"
 iso_application="Nyxus Suxyn Live"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="suxyn"

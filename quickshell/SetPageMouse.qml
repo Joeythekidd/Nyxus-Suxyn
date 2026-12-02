@@ -22,6 +22,7 @@ SetPage {
     property var mice: []
     property var touchpads: []
     property bool probed: false
+    property bool listFailed: false
     property string pollText: ""
 
     readonly property bool follow: SettingsStore.numberValue("mouse_follow", 1) !== 0
@@ -37,6 +38,7 @@ SetPage {
                     d = JSON.parse(String(this.text));
                 } catch (e) {
                     console.warn("Mouse: hyprctl devices did not return JSON — " + e);
+                    page.listFailed = true;
                     page.probed = true;
                     return;
                 }
@@ -51,24 +53,55 @@ SetPage {
                     else
                         m.push(all[i]);
                 }
+                page.listFailed = false;
                 page.mice = m;
                 page.touchpads = t;
                 page.probed = true;
             }
         }
+        // A failed read is said ONCE, in the summary row (caption and "Not readable" chip). It was also
+        // an amber line floating above the first section (SetPage's failNotes), outside every row.
+        onExited: function (code) {
+            if (code !== 0) {
+                page.listFailed = true;
+                page.probed = true;
+            }
+        }
+    }
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        devices.running = true;
+        polling.running = true;
     }
 
     Component.onCompleted: { devices.running = true; polling.running = true; }
+
+    SetInstGeneric {
+        label: qsTr("Pointer")
+        icon: "mouse"
+        subtitle: page.listFailed ? qsTr("The list of mice and touchpads could not be read") : ""
+        status: !page.probed ? qsTr("Reading") : (page.listFailed ? qsTr("Not readable") : (page.mice.length + page.touchpads.length > 0 ? qsTr("Ready") : qsTr("No device")))
+        level: !page.probed || page.mice.length + page.touchpads.length === 0 ? -1 : 0
+        live: page.mice.length > 0 ? String(page.mice[0].name || "") : ""
+        readouts: [
+            { label: qsTr("Mice"), value: page.probed ? String(page.mice.length) : "—" },
+            { label: qsTr("Touchpads"), value: page.probed ? String(page.touchpads.length) : "—" },
+            { label: qsTr("Focus follows"), value: page.follow ? qsTr("On") : qsTr("Off") }
+        ]
+    }
 
     // ══ POINTER ════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Pointer")
         tone: page.tone
         note: page.probed && page.mice.length === 0
-              ? qsTr("No mouse is reported. These still apply — they are system-wide — but nothing is using them yet.")
+              ? qsTr("No mouse is connected. These settings still apply to any you plug in.")
               : ""
 
         SetRow {
+            icon: "gauge"
             title: qsTr("Speed")
             sub: qsTr("How far the pointer travels for the same movement of your hand")
 
@@ -84,8 +117,9 @@ SetPage {
         }
 
         SetRow {
+            icon: "cur"
             title: qsTr("Acceleration")
-            sub: qsTr("Adaptive travels further when you move quickly; Flat is one-to-one")
+            sub: qsTr("Adaptive goes further when you move quickly · Flat is one to one")
 
             SetChoice {
                 key: "mouse_accel_profile"
@@ -105,6 +139,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "mouse"
             title: qsTr("Scroll speed")
             sub: qsTr("Lines moved per notch of the wheel")
 
@@ -118,13 +153,14 @@ SetPage {
 
         SetRow {
             title: qsTr("Swap buttons")
-            sub: qsTr("Left-handed layout — the right button becomes the primary one")
+            sub: qsTr("Left-handed layout · the right button becomes the main one")
             SetSwitch { key: "mouse_left_handed"; defaultValue: false; tone: page.tone }
         }
 
         SetRow {
+            icon: "cur"
             title: qsTr("Focus follows pointer")
-            sub: qsTr("Windows become active when the pointer moves over them, without a click")
+            sub: qsTr("Windows become active when the pointer moves over them")
             SetSwitch {
                 tone: page.tone
                 checked: page.follow
@@ -160,6 +196,7 @@ SetPage {
         }
 
         SetRow {
+            icon: "mouse"
             title: qsTr("Scroll speed")
             sub: qsTr("Touchpad scroll speed")
 
@@ -179,14 +216,17 @@ SetPage {
 
         SetRow {
             visible: page.probed && page.mice.length === 0 && page.touchpads.length === 0
-            title: qsTr("Pointer")
-            sub: qsTr("No pointing device reported")
+            icon: "mouse"
+            title: qsTr("Mice and touchpads")
+            sub: page.listFailed ? qsTr("The list could not be read, so attached devices cannot be shown")
+                                 : qsTr("No mouse or touchpad is reported")
         }
 
         Repeater {
             model: page.mice.concat(page.touchpads)
             delegate: SetRow {
                 required property var modelData
+                icon: "mouse"
                 title: String(modelData.name || qsTr("Pointing device"))
                 sub: /touchpad|trackpad|synaptics|glidepoint/i.test(String(modelData.name || ""))
                      ? qsTr("Touchpad") : qsTr("Mouse")
@@ -199,6 +239,7 @@ SetPage {
         // property of the device's own firmware, not a system setting: there
         // is no control here that changes it, so it is shown as a fact only.
         SetRow {
+            icon: "clock"      // how often it reports (it wore the lightning bolt, from "rate")
             title: qsTr("Polling rate")
             sub: page.pollText !== ""
                  ? qsTr("Reported by the device")

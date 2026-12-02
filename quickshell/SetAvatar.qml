@@ -23,12 +23,15 @@ Item {
         border.color: Theme.soften(Theme.lookSeam, 0.8)
         visible: pic.status !== Image.Ready
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: parent
             text: av.initials
-            font.family: Theme.fTech
+            font.family: Theme.fUi
             font.pixelSize: Math.round(av.size * 0.42)
             font.weight: Font.Bold
-            color: Theme.void_
+            // the approved account row draws the initial in the text ink on the look's disc (it was
+            // the near-black void colour, which the verifier read as a dark letter on the disc)
+            color: Theme.textBase
         }
     }
 

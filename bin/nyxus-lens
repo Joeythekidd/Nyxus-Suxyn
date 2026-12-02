@@ -24,13 +24,16 @@ trap 'rm -f "${TMP}"' EXIT
 note() { notify-send -u low -t 5000 "◤ NYXUS ◥ LENS" "$1" 2>/dev/null; }
 warn() { notify-send -u normal -t 6000 "◤ NYXUS ◥ LENS" "$1" 2>/dev/null; }
 
+# The slurp on PATH is the guard wrapper (~/.local/bin/slurp), which opens the
+# real region picker only for callers it knows; nyxus-lens is one of them. Make
+# sure it is the wrapper that is found, never a stray one.
 REGION="$(slurp 2>/dev/null)" || exit 0        # user hit Escape — no-op
 grim -g "${REGION}" "${TMP}" || { warn "capture failed"; exit 1; }
 
 case "${MODE}" in
   text)
     command -v tesseract >/dev/null || {
-      warn "OCR engine missing — install with:\nsudo pacman -S tesseract tesseract-data-eng"
+      warn "OCR engine missing — install with:"$'\n'"sudo pacman -S tesseract tesseract-data-eng"
       exit 1
     }
     TEXT="$(tesseract "${TMP}" - 2>/dev/null | sed -e 's/[[:space:]]*$//' -e '/^$/d')"
@@ -40,11 +43,11 @@ case "${MODE}" in
     fi
     printf '%s' "${TEXT}" | wl-copy
     PREVIEW="$(printf '%s' "${TEXT}" | head -c 160)"
-    note "text → clipboard\n<i>${PREVIEW}</i>"
+    note "text → clipboard"$'\n'"<i>${PREVIEW}</i>"
     ;;
   qr)
     command -v zbarimg >/dev/null || {
-      warn "QR engine missing — install with:\nsudo pacman -S zbar"
+      warn "QR engine missing — install with:"$'\n'"sudo pacman -S zbar"
       exit 1
     }
     DATA="$(zbarimg --quiet --raw "${TMP}" 2>/dev/null | head -n 1)"
@@ -54,9 +57,9 @@ case "${MODE}" in
     fi
     printf '%s' "${DATA}" | wl-copy
     if [[ "${DATA}" =~ ^https?:// ]]; then
-      note "link → clipboard\n<i>${DATA}</i>"
+      note "link → clipboard"$'\n'"<i>${DATA}</i>"
     else
-      note "code → clipboard\n<i>$(printf '%s' "${DATA}" | head -c 160)</i>"
+      note "code → clipboard"$'\n'"<i>$(printf '%s' "${DATA}" | head -c 160)</i>"
     fi
     ;;
   *)

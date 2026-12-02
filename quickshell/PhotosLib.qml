@@ -1,0 +1,564 @@
+pragma ComponentBehavior: Bound
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+// The Photos library's DATA: what section is open, the pictures in it, the counts for the rail, albums,
+// folders, people, places, Recently Deleted, the lazy thumbnails, and the selection. Everything comes from
+// photos-io.py (one process per question, answers that arrive late for an old question are dropped).
+// No pixels here: PhotosLibrary.qml draws it.
+//
+// An item is the array photos-io.py `list` returns:
+//   [0 path, 1 taken (epoch s), 2 w, 3 h, 4 kind "photo"|"video", 5 duration s, 6 thumb file, 7 favourite 0|1,
+//    8 town, 9 country, 10 lat, 11 lon, 12 bytes]
+Item {
+    id: lib
+    visible: false
+
+    // ── what is shown ──
+    property string section: "all"        // all fav recent videos screens pano edited hidden dupes
+                                          // album folder person place | albums folders people places trash
+    property var arg: ({})                // album {album,name} · folder {folder,name} · person {person,name} · place {place,country}
+    property string query: ""
+    property string zoom: "days"          // years | months | days | all   (timeline sections)
+    property int tile: 150                // the tile edge the grid aims for (the slider)
+    readonly property bool gridSection: ["albums", "folders", "people", "places", "trash"].indexOf(lib.section) < 0
+    readonly property bool timeline: lib.gridSection && ["all", "fav", "recent", "videos", "screens", "pano", "edited", "hidden"].indexOf(lib.section) >= 0
+
+    // ── data ──
+    property var items: []
+    property var months: []               // years / months covers
+    property var counts: ({})
+    property var albums: []
+    property var folders: []
+    property var people: []
+    property bool peopleAvailable: false
+    property var places: []
+    property var countries: []
+    property var trash: []
+    property var onThisDay: []
+    property var thumbs: ({})             // path -> thumbnail file, made on demand
+    property string thumbDir: ""          // where the thumbnails are (an item carries only the file's name)
+    property var config: ({})
+    property bool loading: false
+    property bool loaded: false           // the first answer is in (until then the grid shows "Looking…")
+    property bool scanning: false
+    property int scanDone: 0
+    property int scanTotal: 0
+    property int scanFound: 0
+    property bool importing: false
+    property int importDone: 0
+    property int importTotal: 0
+    property string importName: ""
+    property var sources: []              // cameras / phones / cards with a DCIM folder
+
+    // ── selection (paths) ──
+    property var sel: ({})
+    property int selCount: 0
+    property string anchorPath: ""        // where a Shift-range starts
+    property bool selecting: false        // the Select button: a click ticks instead of opening
+
+    signal notice(string text)
+    signal opened(var paths, int index)   // the viewer is asked to show `paths` from `index`
+    signal changed()                      // something on disk / in the index changed (the viewer re-reads)
+
+    readonly property string home: Quickshell.env("HOME") || ""
+    function io() { return Quickshell.shellPath("photos-io.py"); }
+
+    // ── titles ──
+    readonly property var sectionNames: ({
+        all: qsTr("Library"), fav: qsTr("Favourites"), recent: qsTr("Recently Added"), videos: qsTr("Videos"),
+        screens: qsTr("Screenshots"), pano: qsTr("Panoramas"), edited: qsTr("Edited"), hidden: qsTr("Hidden"),
+        dupes: qsTr("Duplicates"), albums: qsTr("Albums"), folders: qsTr("Folders"), people: qsTr("People"),
+        places: qsTr("Places"), trash: qsTr("Recently Deleted")
+    })
+    readonly property string title: {
+        if (lib.section === "album" || lib.section === "folder" || lib.section === "person") return lib.arg.name || "";
+        if (lib.section === "place") return lib.arg.place || lib.arg.country || qsTr("Place");
+        if (lib.query.length && lib.section === "all") return qsTr("Search");
+        return lib.sectionNames[lib.section] || qsTr("Library");
+    }
+
+    // ── one process per question ──
+    Component {
+        id: jobC
+        Process {
+            id: job
+            property var done: null
+            property var line: null
+            property bool raw: false             // hand each line over unparsed (the caller parses it later)
+            property int seq: 0
+            running: false
+            stdout: SplitParser {
+                onRead: function (data) {
+                    if (job.raw) { job.line(data); return; }
+                    if (!job.line) { job._buf += data + "\n"; return; }
+                    try { job.line(JSON.parse(data)); } catch (e) { }
+                }
+            }
+            property string _buf: ""
+            stderr: StdioCollector { id: errOut }
+            onExited: function (code) {
+                if (code !== 0) console.warn("[Photos] " + job.command[2] + " stderr: " + String(errOut.text).trim().split("\n").slice(-2).join(" | "));
+                var j = null;
+                if (!job.line) {
+                    try { j = JSON.parse(job._buf); } catch (e) { j = null; }
+                } else {
+                    j = { ok: code === 0 };
+                }
+                if (code !== 0 && !job.line) console.warn("[Photos] " + job.command[2] + " exited " + code);
+                if (job.done) {
+                    try { job.done(j); } catch (e2) { console.warn("[Photos] " + e2); }
+                }
+                Qt.callLater(job.destroy);
+            }
+        }
+    }
+    // call(args, done(json))             one JSON document back
+    // stream(args, line(json), done())   one callback per line, then done
+    // the heavy commands run at the lowest CPU priority and in the idle I/O class (photos-io.py also lowers
+    // itself, so a command started any other way is just as polite)
+    readonly property var heavy: ["scan", "thumbs", "avatars", "import", "export", "poster", "dupes"]
+    function argv(args) {
+        var base = ["python3", lib.io()];
+        if (lib.heavy.indexOf(args[0]) >= 0) base = ["nice", "-n", "19", "ionice", "-c", "3"].concat(base);
+        return base.concat(args);
+    }
+    function call(args, done) {
+        var p = jobC.createObject(lib, { command: lib.argv(args), done: done || null });
+        p.running = true;
+        return p;
+    }
+    function stream(args, line, done) {
+        var p = jobC.createObject(lib, { command: lib.argv(args), line: line, done: done || null });
+        p.running = true;
+        return p;
+    }
+
+    // ── loading ──
+    property int listSeq: 0
+    function query_() {
+        var q = { section: lib.section };
+        for (var k in lib.arg) q[k] = lib.arg[k];
+        if (lib.query.length) q.q = lib.query;
+        return q;
+    }
+    function reload() {
+        lib.refreshCounts();
+        if (lib.section === "albums") { lib.loadAlbums(); return; }
+        if (lib.section === "folders") { lib.loadFolders(); return; }
+        if (lib.section === "people") { lib.loadPeople(); return; }
+        if (lib.section === "places") { lib.loadPlaces(); return; }
+        if (lib.section === "trash") { lib.loadTrash(); return; }
+        var seq = ++lib.listSeq;
+        lib.loading = true;
+        var q = lib.query_();
+        q.chunk = 4000;
+        lib._raw = [];
+        lib._chunks = [];
+        lib._rawDone = false;
+        lib._parseSeq = seq;
+        var p = jobC.createObject(lib, { command: lib.argv(["list", JSON.stringify(q)]), raw: true,
+            line: function (data) { if (seq === lib.listSeq) { lib._raw.push(data); parseT.start(); } },
+            done: function () { if (seq === lib.listSeq) { lib._rawDone = true; parseT.start(); } } });
+        p.running = true;
+        if (lib.timeline && (lib.zoom === "years" || lib.zoom === "months")) {
+            lib.call(["years", JSON.stringify(q)], function (j) {
+                if (seq !== lib.listSeq) return;
+                lib.months = (j && j.months) ? j.months : [];
+            });
+        }
+        if (lib.section === "all" && !lib.query.length)
+            lib.call(["onthisday"], function (j) { lib.onThisDay = (j && j.years) ? j.years : []; });
+    }
+    // the list arrives in lines of a few thousand pictures; ONE line is parsed per turn of the event loop
+    property var _raw: []
+    property var _chunks: []
+    property bool _rawDone: false
+    property int _parseSeq: 0
+    property int listVideos: 0
+    readonly property bool prof: (Quickshell.env("PHOTOS_PROFILE") || "") === "1"      // timing lines, off unless asked
+    Timer { id: parseT; interval: 0; onTriggered: lib._parseOne() }
+    function _parseOne() {
+        if (lib._parseSeq !== lib.listSeq) return;
+        if (lib._raw.length) {
+            var j = null, tp = Date.now();
+            try { j = JSON.parse(lib._raw.shift()); } catch (e) { j = null; }
+            if (lib.prof) console.log("[Photos] parse chunk " + (Date.now() - tp) + " ms");
+            if (j && j.items) lib._chunks.push(j.items);
+            else if (j && j.head) { if (j.thumbDir) lib.thumbDir = j.thumbDir; lib.listVideos = j.videos || 0; }
+            if (lib._raw.length || lib._rawDone) parseT.start();
+            return;
+        }
+        if (!lib._rawDone) return;
+        lib._rawDone = false;
+        var t1 = Date.now();
+        var all = lib._chunks.length === 1 ? lib._chunks[0] : Array.prototype.concat.apply([], lib._chunks);
+        var t2 = Date.now();
+        lib._chunks = [];
+        lib.loading = false;
+        lib.loaded = true;
+        lib.items = all;
+        var t3 = Date.now();
+        lib.pruneSel();
+        if (lib.prof) console.log("[Photos] concat " + (t2 - t1) + " ms, assign+bindings " + (t3 - t2) + " ms");
+    }
+    function refreshCounts() {
+        lib.call(["counts"], function (j) { if (j && j.ok) lib.counts = j; });
+        lib.call(["albums"], function (j) { if (j && j.ok) lib.albums = j.albums; });
+    }
+    function loadAlbums() { lib.call(["albums"], function (j) { lib.loaded = true; if (j && j.ok) lib.albums = j.albums; }); }
+    function loadFolders() { lib.call(["folders"], function (j) { lib.loaded = true; if (j && j.ok) lib.folders = j.folders; }); }
+    function loadPlaces() {
+        lib.call(["places"], function (j) {
+            lib.loaded = true;
+            if (j && j.ok) { lib.places = j.places; lib.countries = j.countries; }
+        });
+    }
+    // Recently Deleted reuses the grid: each Trash entry as a library item, [17] its Trash id, [18] where it was
+    function loadTrash() {
+        lib.call(["trashlist"], function (j) {
+            lib.loaded = true;
+            lib.trash = (j && j.items) ? j.items : [];
+            lib.items = lib.trash.map(function (t) { return [t.stored, t.when, 0, 0, t.kind, 0, t.th, 0, "", "", null, null, 0, 0, 0, 0, 0, t.id, t.orig, t.ago]; });
+            lib.listVideos = lib.trash.filter(function (t) { return t.kind === "video"; }).length;
+            lib.pruneSel();
+        });
+    }
+    function loadPeople() {
+        lib.call(["people"], function (j) {
+            lib.loaded = true;
+            lib.peopleAvailable = !!(j && j.available);
+            lib.people = (j && j.people) ? j.people : [];
+            var missing = false;
+            for (var i = 0; i < lib.people.length; i++) if (!lib.people[i].avatar) missing = true;
+            if (missing) lib.stream(["avatars"], function (a) {
+                if (a.id === undefined || !a.avatar) return;
+                var ps = lib.people.slice();
+                for (var k = 0; k < ps.length; k++) if (ps[k].id === a.id) { ps[k] = Object.assign({}, ps[k], { avatar: a.avatar }); }
+                lib.people = ps;
+            });
+        });
+    }
+    // ── the scan: incremental (photos-io.py skips unchanged folders), newest first, PAUSED while the window
+    // is closed or hidden (SIGSTOP / SIGCONT to the indexer), the grid refreshed progressively but calmly
+    // (when the first pictures are in, then every 20 s, then at the end) so a 60 000-picture first run never
+    // re-lays the grid hundreds of times ──
+    property var _scanJob: null
+    property bool scanPaused: false
+    property bool scanShown: false          // the indicator: only for a scan that takes a while
+    property real lastScan: 0
+    property bool _firstShown: false
+    function scan(full) {
+        if (lib.scanning) { if (lib.scanPaused) lib.resume(); return; }
+        lib.scanning = true;
+        lib.scanPaused = false;
+        lib._firstShown = false;
+        lib.scanDone = 0; lib.scanTotal = 0; lib.scanFound = 0;
+        scanShowT.restart();
+        lib._scanJob = lib.stream(full ? ["scan", "--full"] : ["scan"], function (j) {
+            if (j.phase === "walk") lib.scanFound = j.found;
+            else if (j.phase === "index") {
+                lib.scanDone = j.done; lib.scanTotal = j.total;
+                if (j.found !== undefined) lib.scanFound = j.found;
+            } else if (j.phase === "committed") {
+                // pictures are in the index: show the first ones at once, then refresh calmly
+                if (!lib._firstShown) { lib._firstShown = true; lib.reload(); }
+                if (!liveReloadT.running) liveReloadT.start();
+            } else if (j.ok) {
+                if (j.added || j.removed) lib.notice(j.added && j.removed ? qsTr("%1 new, %2 gone").arg(j.added).arg(j.removed)
+                                                    : j.added ? qsTr("%1 new pictures").arg(j.added) : qsTr("%1 pictures are gone").arg(j.removed));
+            }
+        }, function () {
+            lib.scanning = false; lib.scanPaused = false; lib.scanShown = false; lib._scanJob = null;
+            lib.lastScan = Date.now();
+            liveReloadT.stop(); scanShowT.stop();
+            lib.reload();
+            // then, still in the background, which pictures are true duplicates (content, not just size)
+            lib.call(["dupes"], function (j) { if (j && j.ok) lib.refreshCounts(); });
+        });
+    }
+    function pause() {
+        if (lib.scanning && !lib.scanPaused && lib._scanJob) { lib._scanJob.signal(19); lib.scanPaused = true; }   // SIGSTOP
+        lib.paused = true;
+    }
+    function resume() {
+        lib.paused = false;
+        if (lib.scanning && lib.scanPaused && lib._scanJob) { lib._scanJob.signal(18); lib.scanPaused = false; }    // SIGCONT
+        if (lib._wantN > 0) wantTimer.restart();
+    }
+    property bool paused: false             // the window is closed / hidden: no new background work starts
+    Timer { id: scanShowT; interval: 1500; onTriggered: if (lib.scanning && lib.scanTotal > 0) lib.scanShown = true }
+    Timer { id: liveReloadT; interval: 15000; onTriggered: if (lib.scanning && !lib.scanPaused) lib.reload() }
+    // ask the backend for the newest state without the reload's cost when it changes nothing
+    function open(section, arg) {
+        lib.section = section;
+        lib.arg = arg || ({});
+        lib.items = [];
+        lib.months = [];
+        lib.clearSel();
+        lib.selecting = false;
+        lib.reload();
+    }
+    function search(text) {
+        lib.query = String(text || "").trim();
+        if (!lib.gridSection) { lib.section = "all"; lib.arg = ({}); }
+        lib.clearSel();
+        lib.reload();
+    }
+
+    // ── lazy thumbnails: tiles ask, a short timer gathers the asks into one process ──
+    property var _want: ({})
+    property int _wantN: 0
+    property bool _thumbBusy: false
+    property var _got: ({})
+    function thumb(it) {
+        var p = it[0];
+        var t = it[6];
+        return lib.thumbs[p] || (t ? (t.charAt(0) === "/" ? t : lib.thumbDir + t + ".jpg") : "");
+    }
+    function need(path) {
+        if (!path || lib.thumbs[path] || lib._want[path]) return;
+        lib._want[path] = true;
+        lib._wantN++;
+        wantTimer.restart();
+    }
+    Timer {
+        id: wantTimer
+        interval: 40
+        onTriggered: lib._flushWant()
+    }
+    Timer {
+        id: gotTimer
+        interval: 90
+        onTriggered: {
+            var m = Object.assign({}, lib.thumbs);
+            for (var k in lib._got) m[k] = lib._got[k];
+            lib._got = ({});
+            lib.thumbs = m;
+        }
+    }
+    function _flushWant() {
+        if (lib._thumbBusy || lib._wantN === 0 || lib.paused) return;
+        var paths = [];
+        for (var k in lib._want) { if (lib._want[k] === true) { paths.push(k); lib._want[k] = 1; } if (paths.length >= 48) break; }
+        if (!paths.length) { lib._wantN = 0; return; }
+        lib._wantN = Math.max(0, lib._wantN - paths.length);
+        lib._thumbBusy = true;
+        lib.stream(["thumbs"].concat(paths), function (j) {
+            if (j.path && j.th) { lib._got[j.path] = j.th; gotTimer.start(); }
+            else if (j.path && j.bad) { lib._got[j.path] = "!"; gotTimer.start(); }
+        }, function () { lib._thumbBusy = false; if (lib._wantN > 0) wantTimer.restart(); });
+    }
+
+    // ── selection ──
+    function isSel(path) { return lib.sel[path] === true; }
+    function setSel(paths, on) {
+        var m = Object.assign({}, lib.sel), n = lib.selCount;
+        for (var i = 0; i < paths.length; i++) {
+            var was = m[paths[i]] === true;
+            if (on && !was) { m[paths[i]] = true; n++; }
+            else if (!on && was) { delete m[paths[i]]; n--; }
+        }
+        lib.sel = m;
+        lib.selCount = n;
+    }
+    function toggleSel(path) { lib.setSel([path], !lib.isSel(path)); lib.anchorPath = path; }
+    function onlySel(path) { lib.sel = ({}); lib.selCount = 0; lib.setSel([path], true); lib.anchorPath = path; }
+    function clearSel() { lib.sel = ({}); lib.selCount = 0; lib.anchorPath = ""; }
+    function selectAll() {
+        var a = [];
+        for (var i = 0; i < lib.items.length; i++) a.push(lib.items[i][0]);
+        lib.sel = ({}); lib.selCount = 0;
+        lib.setSel(a, true);
+    }
+    function rangeTo(path) {
+        var a = lib.indexOf(lib.anchorPath), b = lib.indexOf(path);
+        if (a < 0) { lib.toggleSel(path); return; }
+        var lo = Math.min(a, b), hi = Math.max(a, b), ps = [];
+        for (var i = lo; i <= hi; i++) ps.push(lib.items[i][0]);
+        lib.setSel(ps, true);
+    }
+    function selected() {
+        // in the order of the grid
+        var out = [];
+        for (var i = 0; i < lib.items.length; i++) if (lib.sel[lib.items[i][0]] === true) out.push(lib.items[i][0]);
+        return out;
+    }
+    function pruneSel() {
+        if (!lib.selCount) return;
+        var keep = ({}), n = 0;
+        for (var i = 0; i < lib.items.length; i++) if (lib.sel[lib.items[i][0]] === true) { keep[lib.items[i][0]] = true; n++; }
+        lib.sel = keep; lib.selCount = n;
+    }
+    function indexOf(path) {
+        for (var i = 0; i < lib.items.length; i++) if (lib.items[i][0] === path) return i;
+        return -1;
+    }
+    function itemOf(path) { var i = lib.indexOf(path); return i >= 0 ? lib.items[i] : null; }
+    function paths() { var a = []; for (var i = 0; i < lib.items.length; i++) a.push(lib.items[i][0]); return a; }
+
+    // ── actions (each answers with a short notice and re-reads what changed) ──
+    function openAt(index) {
+        if (index < 0 || index >= lib.items.length) return;
+        lib.opened(lib.paths(), index);
+    }
+    function favourite(paths, on) {
+        if (!paths.length) return;
+        lib.call(["fav", on ? "1" : "0"].concat(paths), function () {
+            var m = lib.items.slice(), set = ({});
+            for (var i = 0; i < paths.length; i++) set[paths[i]] = true;
+            for (var k = 0; k < m.length; k++) if (set[m[k][0]]) { m[k] = m[k].slice(); m[k][7] = on ? 1 : 0; }
+            lib.items = m;
+            lib.notice(on ? (paths.length === 1 ? qsTr("Added to Favourites") : qsTr("%1 added to Favourites").arg(paths.length))
+                          : (paths.length === 1 ? qsTr("Removed from Favourites") : qsTr("%1 removed from Favourites").arg(paths.length)));
+            if (lib.section === "fav") lib.reload(); else lib.refreshCounts();
+            lib.changed();
+        });
+    }
+    function allFav(paths) {
+        for (var i = 0; i < paths.length; i++) { var it = lib.itemOf(paths[i]); if (!it || !it[7]) return false; }
+        return paths.length > 0;
+    }
+    function hide(paths, on) {
+        if (!paths.length) return;
+        lib.call(["hide", on ? "1" : "0"].concat(paths), function () {
+            lib.notice(on ? qsTr("Hidden. They are in Utilities ▸ Hidden.") : qsTr("Shown in the library again"));
+            lib.clearSel();
+            lib.reload();
+        });
+    }
+    function trashPaths(paths) {
+        if (!paths.length) return;
+        lib.call(["trash"].concat(paths), function (j) {
+            var n = j && j.moved ? j.moved.length : 0, f = j && j.failed ? j.failed.length : 0;
+            lib.notice(f ? qsTr("Moved %1 to Recently Deleted, %2 could not be moved").arg(n).arg(f)
+                         : (n === 1 ? qsTr("Moved to Recently Deleted") : qsTr("Moved %1 to Recently Deleted").arg(n)));
+            lib.clearSel();
+            lib.reload();
+            lib.changed();
+        });
+    }
+    function restore(ids) {
+        if (!ids.length) return;
+        lib.call(["restore"].concat(ids), function (j) {
+            lib.notice(j && j.restored === 1 ? qsTr("Put back") : qsTr("Put back %1").arg(j ? j.restored : 0));
+            lib.clearSel();
+            lib.reload();
+            lib.changed();
+        });
+    }
+    function purge(ids) {
+        lib.call(["purge"].concat(ids), function (j) {
+            lib.notice(qsTr("Deleted %1 for good").arg(j ? j.purged : 0));
+            lib.clearSel();
+            lib.reload();
+        });
+    }
+    function addToAlbum(id, name, paths) {
+        lib.call(["album", "add", String(id)].concat(paths), function () {
+            lib.notice(paths.length === 1 ? qsTr("Added to “%1”").arg(name) : qsTr("%1 added to “%2”").arg(paths.length).arg(name));
+            lib.refreshCounts();
+            if (lib.section === "album" && lib.arg.album === id) lib.reload();
+        });
+    }
+    function newAlbum(name, paths, then) {
+        lib.call(["album", "create", name].concat(paths || []), function (j) {
+            if (!j || !j.ok) return;
+            lib.notice(paths && paths.length ? qsTr("Made “%1” with %2").arg(j.name).arg(paths.length) : qsTr("Made “%1”").arg(j.name));
+            lib.refreshCounts();
+            if (lib.section === "albums") lib.loadAlbums();
+            if (then) then(j);
+        });
+    }
+    function removeFromAlbum(paths) {
+        if (lib.section !== "album" || !paths.length) return;
+        lib.call(["album", "remove", String(lib.arg.album)].concat(paths), function () {
+            lib.notice(qsTr("Removed from “%1”. The pictures are still in the library.").arg(lib.arg.name));
+            lib.clearSel();
+            lib.reload();
+        });
+    }
+    function renameAlbum(id, name) {
+        lib.call(["album", "rename", String(id), name], function (j) {
+            if (j && j.ok === false) { lib.notice(j.error); return; }
+            if (lib.section === "album" && lib.arg.album === id) lib.arg = { album: id, name: name };
+            lib.refreshCounts();
+            if (lib.section === "albums") lib.loadAlbums();
+        });
+    }
+    function deleteAlbum(id, name) {
+        lib.call(["album", "delete", String(id)], function () {
+            lib.notice(qsTr("Album “%1” deleted. Its pictures are still in the library.").arg(name));
+            if (lib.section === "album" && lib.arg.album === id) lib.open("albums");
+            else { lib.refreshCounts(); if (lib.section === "albums") lib.loadAlbums(); }
+        });
+    }
+    function share(paths) {
+        if (!paths.length) return;
+        lib.call(["share"].concat(paths), function (j) {
+            lib.notice(j && j.ok ? (paths.length === 1 ? qsTr("Copied — paste it anywhere") : qsTr("%1 copied — paste them in Files or a chat").arg(paths.length))
+                                 : qsTr("Could not copy"));
+        });
+    }
+    function wallpaper(path) {
+        lib.call(["wallpaper", path], function (j) { lib.notice(j && j.ok ? qsTr("Wallpaper set") : qsTr("The wallpaper could not be changed")); });
+    }
+    function importFrom(src) {
+        if (lib.importing || !src) return;
+        lib.importing = true;
+        lib.importDone = 0; lib.importTotal = 0; lib.importName = "";
+        var last = null;
+        lib.stream(["import", src], function (j) {
+            if (j.total !== undefined && j.ok === undefined) { lib.importDone = j.done; lib.importTotal = j.total; lib.importName = j.name || ""; }
+            if (j.ok !== undefined && j.copied !== undefined) last = j;
+        }, function () {
+            lib.importing = false;
+            if (last) lib.notice(last.copied ? qsTr("Imported %1%2").arg(last.copied).arg(last.skipped ? qsTr(" · %1 already in the library").arg(last.skipped) : "")
+                                             : (last.skipped ? qsTr("Nothing new: all %1 are already in the library").arg(last.skipped) : qsTr("Nothing to import there")));
+            else lib.notice(qsTr("The import did not finish"));
+            lib.reload();
+            lib.changed();
+        });
+    }
+    function pickAndImport() {
+        lib.call(["pickdir", qsTr("Import pictures from")], function (j) { if (j && j.ok && j.path) lib.importFrom(j.path); });
+    }
+    function findSources() { lib.call(["sources"], function (j) { lib.sources = (j && j.sources) ? j.sources : []; }); }
+    function exportTo(paths, mode, edge) {
+        if (!paths.length) return;
+        lib.call(["pickdir", qsTr("Export to")], function (d) {
+            if (!d || !d.ok || !d.path) return;
+            var last = null;
+            lib.notice(qsTr("Exporting %1…").arg(paths.length));
+            lib.stream(["export", JSON.stringify({ dest: d.path, mode: mode, edge: edge || 0 })].concat(paths),
+                       function (j) { if (j.exported !== undefined) last = j; },
+                       function () { lib.notice(last ? qsTr("Exported %1 to %2").arg(last.exported).arg(last.into) : qsTr("The export did not finish")); });
+        });
+    }
+    function describe(path, text) { lib.call(["describe", path, text], function () { lib.notice(qsTr("Caption saved")); }); }
+    function link(copy, orig) { lib.call(["link", copy, orig], function () { lib.refreshCounts(); }); }
+    function loadConfig() { lib.call(["config"], function (j) { if (j && j.ok) lib.config = j; }); }
+    // the view (Years / Months / Days / All) and the tile size are remembered between sessions
+    property bool _prefsIn: false
+    Component.onCompleted: lib.call(["config"], function (j) {
+        if (j && j.ok) {
+            lib.config = j;
+            var c = j.config || {};
+            if (["years", "months", "days", "all"].indexOf(c.zoom) >= 0) lib.zoom = c.zoom;
+            if (c.tile >= 80 && c.tile <= 320) lib.tile = c.tile;
+        }
+        lib._prefsIn = true;
+        if (lib.loaded && lib.timeline && lib.zoom !== "days") lib.reload();
+    })
+    onZoomChanged: if (lib._prefsIn) lib.call(["config", "set", "zoom", lib.zoom], null)
+    onTileChanged: if (lib._prefsIn) prefT.restart()
+    Timer { id: prefT; interval: 400; onTriggered: lib.call(["config", "set", "tile", String(lib.tile)], null) }
+    function addRoot() {
+        lib.call(["pickdir", qsTr("Add a folder to the library")], function (d) {
+            if (!d || !d.ok || !d.path) return;
+            lib.call(["config", "addroot", d.path], function (j) { lib.config = j; lib.scan(); });
+        });
+    }
+    function removeRoot(path) { lib.call(["config", "delroot", path], function (j) { lib.config = j; lib.scan(); }); }
+}

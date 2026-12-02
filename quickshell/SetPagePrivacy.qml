@@ -45,6 +45,16 @@ SetPage {
     property string permNote: ""
     property string resetApp: ""
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        clipCountProc.running = true;
+        deviceProc.running = true;
+        recentProc.running = true;
+        rememberProc.running = true;
+        permProc.running = true;
+    }
+
     Component.onCompleted: {
         clipCountProc.running = true;
         deviceProc.running = true;
@@ -137,7 +147,9 @@ SetPage {
         running: false
         command: ["cliphist", "wipe"]
         onExited: function (code) {
-            page.lastNote = code === 0 ? "Clipboard history cleared." : "cliphist did not clear (not running, or not packaged).";
+            page.lastOk = code === 0;
+            page.lastNote = code === 0 ? qsTr("Clipboard history cleared")
+                                       : qsTr("The history was not cleared · cliphist is not running, or not installed");
             if (code === 0)
                 page.clipCount = 0;
             else
@@ -175,7 +187,7 @@ SetPage {
             onStreamFinished: {
                 var text = String(this.text).trim();
                 if (text === "" || text.indexOf("__NOCHECK__") >= 0) {
-                    page.deviceError = qsTr("nyxus-privacy-devices is not installed");
+                    page.deviceError = qsTr("The privacy device tool is not installed");
                     return;
                 }
                 try {
@@ -196,6 +208,8 @@ SetPage {
             if (!running)
                 deviceProc.running = true;
         }
+        // a refused mute shows as the switch reading back the real state (deviceProc re-reads it)
+        onExited: function (code) { page.micNote = code === 0 ? "" : qsTr("Could not change the microphone setting · it is as shown"); }
     }
 
     Process {
@@ -229,7 +243,7 @@ SetPage {
         onExited: function (code) {
             page.recentNote = code === 0
                 ? qsTr("Recent files cleared. Apps that are open now may add new ones as you use them.")
-                : qsTr("Could not rewrite the recent files list (exit %1).").arg(code);
+                : qsTr("Could not clear the recent files list (error %1).").arg(code);
             recentProc.running = true;
         }
     }
@@ -300,6 +314,7 @@ SetPage {
         running: false
         stderr: StdioCollector { id: permResetErr }
         onExited: function (code) {
+            page.permOk = code === 0;
             page.permNote = code === 0
                 ? qsTr("Reset %1. It will ask again the next time it needs something.").arg(page.resetApp)
                 : qsTr("Could not reset %1: %2").arg(page.resetApp)
@@ -308,162 +323,18 @@ SetPage {
         }
     }
 
-    SetCard {
-        heading: qsTr("Clipboard")
-        tone: page.tone
-        note: qsTr("The flyout already shows this history. Passwords should not be kept — cliphist is the watcher, not a password manager.")
-
-        SetIceFace {
-            kicker: qsTr("CLIPBOARD")
-            reading: page.clipCount >= 0 ? String(page.clipCount) : (page.clipCount === -2 ? "—" : "…")
-            caption: qsTr("Clear clipboard history")
-            detail: page.clipCount === -2
-                    ? qsTr("cliphist is not on PATH")
-                    : (page.clipCount === 1
-                       ? qsTr("1 entry on this account")
-                       : qsTr("%1 entries on this account").arg(page.clipCount >= 0 ? page.clipCount : 0))
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-
-            SetButton {
-                text: qsTr("Clear")
-                danger: true
-                confirmText: qsTr("Clear all clips")
-                tone: page.tone
-                busy: wipe.running
-                enabled: page.clipCount !== -2
-                onClicked: wipe.running = true
-            }
-        }
-
-        SetIceFace {
-            visible: page.lastNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.lastNote
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Recent files")
-        tone: page.tone
-        note: qsTr("The shared list of recently opened files that file pickers and GTK apps show. Apps with their own history keep it separately.")
-
-        SetRow {
-            glyph: "\uf1da"
-            title: qsTr("Recent files list")
-            sub: page.recentCount === -2 ? qsTr("No list on this account yet")
-                 : (page.recentCount < 0 ? qsTr("Reading…")
-                    : (page.recentCount === 1 ? qsTr("1 file remembered") : qsTr("%1 files remembered").arg(page.recentCount)))
-            valueText: page.recentCount >= 0 ? String(page.recentCount) : ""
-
-            SetButton {
-                text: qsTr("Clear recent files")
-                danger: true
-                confirmText: qsTr("Click again to clear the list")
-                tone: page.tone
-                busy: recentClear.running
-                enabled: page.recentCount > 0 && !recentClear.running
-                onClicked: recentClear.running = true
-            }
-        }
-
-        SetRow {
-            glyph: "\uf017"
-            title: qsTr("Remember recent files")
-            sub: qsTr("Off, GTK apps stop adding to the list. It does not clear what is already there.")
-            available: page.rememberKnown
-            unavailableReason: qsTr("The GNOME privacy setting is not installed on this system")
-
-            SetSwitch {
-                checked: page.rememberOn
-                enabled: page.rememberKnown && !rememberSet.running
-                tone: page.tone
-                onToggled: function (v) {
-                    rememberSet.command = ["gsettings", "set", "org.gnome.desktop.privacy",
-                                           "remember-recent-files", v ? "true" : "false"];
-                    rememberSet.running = true;
-                }
-            }
-        }
-
-        SetIceFace {
-            visible: page.recentNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.recentNote
-        }
-    }
-
-    SetCard {
-        heading: qsTr("App permissions")
-        tone: page.tone
-        note: qsTr("What you allowed or refused when an app asked through the desktop portal — camera, microphone, location, screen sharing and more. Reset clears every stored answer for that app, so it asks again.")
-
-        SetRow {
-            visible: !page.permsRead || !page.hasFlatpak
-            glyph: "\uf505"
-            title: qsTr("Stored app permissions")
-            sub: !page.permsRead ? qsTr("Reading…") : ""
-            available: !page.permsRead || page.hasFlatpak
-            unavailableReason: qsTr("The flatpak tool is not installed, so the permission store cannot be read")
-        }
-
-        SetIceFace {
-            visible: page.permsRead && page.hasFlatpak && page.permApps.length === 0
-            compact: true
-            kicker: qsTr("PERMISSIONS")
-            caption: qsTr("No app has stored a permission yet")
-        }
-
-        Repeater {
-            model: page.permApps
-            delegate: SetRow {
-                id: permRow
-                required property var modelData
-                glyph: "\uf505"
-                title: String(permRow.modelData.app)
-                sub: page.permSummary(permRow.modelData.rows)
-
-                SetButton {
-                    text: qsTr("Reset")
-                    danger: true
-                    confirmText: qsTr("Click again — resets all of its permissions")
-                    tone: page.tone
-                    busy: permReset.running && page.resetApp === String(permRow.modelData.app)
-                    enabled: !permReset.running
-                    onClicked: {
-                        page.resetApp = String(permRow.modelData.app);
-                        permReset.command = ["flatpak", "permission-reset", page.resetApp];
-                        permReset.running = true;
-                    }
-                }
-            }
-        }
-
-        SetIceFace {
-            visible: page.permNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.permNote
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Location")
-        tone: page.tone
-        note: qsTr("This image does not run a location daemon. Nothing here can look like it turns tracking on.")
-
-        SetRow {
-            title: qsTr("Location services")
-            available: false
-            unavailableReason: qsTr("Not on this image. Weather uses a one-shot lookup when you ask, not a tracker.")
-        }
-    }
+    // ══ the page (suxyn batch 4, Direction A) ══════════════════════════
+    // Who is using the camera and microphone comes first (it was a summary chip that said "Idle" in
+    // the colour that means OK). Every action sits in its own row; one with nothing to act on shows
+    // no button and its row says why.
+    readonly property bool camInUse: page.cameraRows().length > 0
+    readonly property bool micInUse: page.microphoneRows().length > 0
+    readonly property bool micMuted: !!page.deviceStatus.microphone && page.deviceStatus.microphone.muted === true
+    readonly property bool micMuteKnown: !!page.deviceStatus.microphone && page.deviceStatus.microphone.mute_available === true
+    property bool lastOk: true
+    property bool permOk: true
+    property string micNote: ""
+    function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
     SetCard {
         heading: qsTr("Camera and microphone")
@@ -473,66 +344,63 @@ SetPage {
         // /proc fd owners. The control is intentionally honest: this session
         // can mute a microphone, but a real camera/mic block needs a privileged
         // device-policy backend that is not installed here.
-        note: qsTr("Shows which applications are using camera or microphone right now. The microphone switch below is a mute, not a security block; a real block needs a privileged device-policy backend.")
+        note: qsTr("Shows which apps are using the camera or microphone right now. The microphone switch below is a mute, not a security block.")
 
         SetRow {
             visible: page.deviceError !== ""
-            glyph: ""
+            icon: "warn"
             title: qsTr("Device privacy status unavailable")
             sub: page.deviceError
         }
 
         SetRow {
-            glyph: ""
-            title: qsTr("Camera in use now")
-            sub: page.usesText(page.cameraRows(),
-                               qsTr("No camera clients reported by PipeWire or /proc") + "\n" + page.cameraDeviceText())
-            valueText: page.cameraRows().length > 0 ? qsTr("in use") : qsTr("quiet")
+            icon: "cam"
+            title: qsTr("Camera")
+            sub: page.camInUse ? page.usesText(page.cameraRows(), "").split("\n").join(" · ")
+                 : qsTr("No app is using the camera") + " · " + page.cameraDeviceText()
+            chip: page.camInUse ? qsTr("In use") : ""
+            chipTone: "warn"
+            valueText: page.camInUse ? "" : qsTr("Not in use")
         }
 
         SetRow {
-            glyph: ""
-            title: qsTr("Microphone in use now")
-            sub: page.usesText(page.microphoneRows(), qsTr("No microphone clients reported by PipeWire or PulseAudio"))
-            valueText: page.microphoneRows().length > 0 ? qsTr("in use") : qsTr("quiet")
+            icon: "mic"
+            title: qsTr("Microphone")
+            sub: page.micInUse ? page.usesText(page.microphoneRows(), "").split("\n").join(" · ")
+                 : qsTr("No app is using the microphone")
+            chip: page.micInUse ? qsTr("In use") : ""
+            chipTone: "warn"
+            valueText: page.micInUse ? "" : qsTr("Not in use")
         }
 
         SetRow {
-            glyph: ""
-            title: qsTr("Camera privacy block")
-            available: false
-            unavailableReason: qsTr("No enforceable block backend is installed. Cutting camera access requires privileged device policy, not a user-session mute.")
-        }
+            icon: page.micMuted ? "mic-off" : "mic"
+            title: qsTr("Mute the microphone")
+            sub: page.micNote !== "" ? page.micNote
+                 : !page.micMuteKnown
+                 ? qsTr("This session cannot mute the microphone · no muting device was found")
+                 : (page.micMuted ? qsTr("Muted · a simple mute, apps may be able to turn it back on")
+                                  : qsTr("Not muted · a simple mute, not a block · apps may turn it back on"))
 
-        SetRow {
-            glyph: ""
-            title: qsTr("Microphone privacy block")
-            available: false
-            unavailableReason: qsTr("No enforceable block backend is installed. PipeWire mute is reversible by applications, so it is not labelled as a privacy block.")
-        }
-
-        SetRow {
-            glyph: ""
-            title: qsTr("Microphone mute (not a block)")
-            sub: qsTr("Convenience mute through PipeWire. Applications may be able to turn it back on.")
-            valueText: page.micMuteText()
-
-            SetSwitch {
-                checked: page.deviceStatus.microphone && page.deviceStatus.microphone.muted === true
-                enabled: page.deviceStatus.microphone && page.deviceStatus.microphone.mute_available && !micProc.running
-                tone: page.tone
-                onToggled: function (v) { page.setMicMute(v); }
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetSwitch {
+                    visible: page.micMuteKnown
+                    checked: page.micMuted
+                    pending: micProc.running
+                    tone: page.tone
+                    onToggled: function (v) { page.setMicMute(v); }
+                }
             }
         }
 
         SetRow {
-            glyph: ""
-            title: qsTr("Refresh camera and microphone status")
-            sub: qsTr("Reads status only. Refresh never mutes or blocks a device.")
+            icon: "refresh"
+            title: qsTr("Read the camera and microphone again")
+            sub: qsTr("Only reads the status · never mutes or blocks anything")
 
             SetButton {
                 text: qsTr("Refresh")
-                glyph: ""
+                icon: "refresh"
                 tone: page.tone
                 busy: deviceProc.running
                 onClicked: deviceProc.running = true
@@ -541,43 +409,186 @@ SetPage {
     }
 
     SetCard {
+        heading: qsTr("Clipboard")
+        tone: page.tone
+        note: qsTr("The flyout shows this history. Passwords should not be kept here, because this is not a password manager.")
+
+        SetRow {
+            icon: "clip"
+            title: qsTr("Clipboard history")
+            sub: page.lastNote !== "" ? page.lastNote
+                 : (page.clipCount === -2 ? qsTr("Clipboard history needs the cliphist package, which is not installed")
+                    : (page.clipCount < 0 ? qsTr("Reading…")
+                       : (page.clipCount === 0 ? qsTr("Empty · nothing is kept right now")
+                          : page.plural(page.clipCount, qsTr("1 entry on this account"), qsTr("%1 entries on this account")))))
+
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.clipCount > 0 || wipe.running
+                    text: qsTr("Clear")
+                    danger: true
+                    confirmText: qsTr("Clear all clips")
+                    tone: page.tone
+                    busy: wipe.running
+                    onClicked: wipe.running = true
+                }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Recent files")
+        tone: page.tone
+        note: qsTr("The shared list of recently opened files that file pickers and many apps show. Apps with their own history keep it separately.")
+
+        SetRow {
+            icon: "file"
+            title: qsTr("Recent files list")
+            sub: page.recentNote !== "" ? page.recentNote
+                 : (page.recentCount === -2 ? qsTr("No list on this account yet")
+                    : (page.recentCount < 0 ? qsTr("Reading…")
+                       : (page.recentCount === 0 ? qsTr("Empty · no file is remembered")
+                          : page.plural(page.recentCount, qsTr("1 file remembered"), qsTr("%1 files remembered")))))
+
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.recentCount > 0 || recentClear.running
+                    text: qsTr("Clear")
+                    danger: true
+                    confirmText: qsTr("Click again to clear the list")
+                    tone: page.tone
+                    busy: recentClear.running
+                    onClicked: recentClear.running = true
+                }
+            }
+        }
+
+        SetRow {
+            icon: "eye"
+            title: qsTr("Remember recent files")
+            sub: qsTr("Off stops apps adding to the list · it does not clear what is already there")
+            available: page.rememberKnown
+            unavailableReason: qsTr("This setting needs the GNOME settings package, which is missing")
+
+            SetSwitch {
+                checked: page.rememberOn
+                pending: rememberSet.running
+                tone: page.tone
+                onToggled: function (v) {
+                    rememberSet.command = ["gsettings", "set", "org.gnome.desktop.privacy",
+                                           "remember-recent-files", v ? "true" : "false"];
+                    rememberSet.running = true;
+                }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("App permissions")
+        tone: page.tone
+        note: qsTr("What you allowed or refused when an app asked for the camera, microphone, location, screen sharing and more. Reset clears every stored answer for that app, so it asks again.")
+
+        SetRow {
+            visible: !page.permsRead || !page.hasFlatpak || page.permApps.length === 0
+            icon: "apps"
+            title: qsTr("Stored app permissions")
+            sub: !page.permsRead ? qsTr("Reading…")
+                 : (!page.hasFlatpak ? qsTr("Reading them needs the Flatpak tool, which is not installed")
+                    : qsTr("No app has stored a permission yet"))
+        }
+
+        Repeater {
+            model: page.permApps
+            delegate: SetRow {
+                id: permRow
+                required property var modelData
+                icon: "apps"
+                title: String(permRow.modelData.app)
+                sub: page.permSummary(permRow.modelData.rows)
+
+                Row {   // a hidden control takes no room in the row (batch 4)
+                    SetButton {
+                        visible: !permReset.running || page.resetApp === String(permRow.modelData.app)
+                        text: qsTr("Reset")
+                        danger: true
+                        confirmText: qsTr("Click again · resets all of its permissions")
+                        tone: page.tone
+                        busy: permReset.running && page.resetApp === String(permRow.modelData.app)
+                        onClicked: {
+                            page.resetApp = String(permRow.modelData.app);
+                            permReset.command = ["flatpak", "permission-reset", page.resetApp];
+                            permReset.running = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.permNote !== ""
+            icon: page.permOk ? "check" : "warn"
+            title: page.permOk ? qsTr("Done") : qsTr("Not changed")
+            sub: page.permNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Location")
+        tone: page.tone
+        note: qsTr("This system has no location service, so nothing here can turn tracking on.")
+
+        // a fact, not a control: there is no location service to switch
+        SetRow {
+            icon: "marker"
+            title: qsTr("Location services")
+            sub: qsTr("None on this system · Weather looks up your place only when you ask")
+            valueText: qsTr("None")
+        }
+    }
+
+    SetCard {
         heading: qsTr("What else remembers")
         tone: page.tone
-        note: qsTr("These are the other stores this desktop keeps. Each one is configured on its own page.")
+        note: qsTr("Other things this desktop keeps. Each one is set on its own page.")
 
         // TRK-3812 · a POINTER, never a second writer. One key, one control,
         // and that control lives with the rest of the bar's media settings —
         // two stones writing `lyrics_online` is how a page and a shell end up
         // disagreeing about what somebody consented to.
         SetRow {
-            title: qsTr("Synced lyrics (network lookup)")
-            sub: qsTr("Ships off. On, it sends the artist, title and length of what you are playing to lrclib.net — Appearance")
+            icon: "music"
+            title: qsTr("Synced lyrics")
+            sub: qsTr("Off by default · on, it sends the song and artist to lrclib.net · in Appearance")
             navigates: true
             onActivated: Bus.openSettings("appearance")
         }
 
         SetRow {
+            icon: "lock"
             title: qsTr("Notifications while locked")
-            sub: qsTr("Opens Lock screen — the live switches live there")
+            sub: qsTr("Opens Lock screen, where the switches are")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
         }
 
         SetRow {
-            title: qsTr("USB notifications and automount")
+            icon: "usb"
+            title: qsTr("USB notifications")
             sub: qsTr("What happens when you plug a drive in")
             navigates: true
             onActivated: Bus.openSettings("usb")
         }
 
         SetRow {
+            icon: "bell"
             title: qsTr("Notifications")
-            sub: qsTr("Toasts, Do Not Disturb, USB and battery alerts")
+            sub: qsTr("Pop-ups, Do Not Disturb, USB and battery alerts")
             navigates: true
             onActivated: Bus.openSettings("notifications")
         }
 
         SetRow {
+            icon: "shield"
             title: qsTr("Security")
             sub: qsTr("Lock now, fingerprint, encryption")
             navigates: true

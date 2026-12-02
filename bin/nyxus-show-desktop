@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# nyxus-show-desktop — Super+D, a real "show desktop".
+#
+#   nyxus-show-desktop            toggle: hide every window, press again to bring them back
+#   nyxus-show-desktop xray       the old Super+D "X-ray peek" (windows go glass), no `hyprctl reload`
+#
+# Before: Super+D set every window to 15% opacity (they were still there, still clickable, the
+# desktop icons stayed unreachable) and the second press ran `hyprctl reload`, which also threw
+# away every runtime `hyprctl keyword` setting (look colours, border pulse, shader).
+#
+# Now it uses the SAME minimise mechanism as Super+M and the taskbar: windows on the visible
+# workspaces are moved, silently, to the special:minimized workspace, and the list (address +
+# the workspace each came from) is kept in $XDG_RUNTIME_DIR. The second press puts exactly those
+# windows back where they were and refocuses the one that was active. A window the user has
+# already brought back by hand (taskbar click) is left alone; a window that was closed meanwhile
+# is skipped. Nothing is closed, nothing is reloaded.
+set -u
+MODE="${1:-}"      # saved first: the version test below reuses the positional parameters
+RT="${XDG_RUNTIME_DIR:-/tmp}"
+STATE="$RT/nyxus-showdesk.json"
+XSTATE="$RT/nyxus-xray.json"
+MIN="special:minimized"
+
+command -v hyprctl >/dev/null 2>&1 || exit 0
+command -v jq >/dev/null 2>&1 || { notify-send -u low "Show desktop" "jq is not installed" 2>/dev/null; exit 1; }
+
+# Hyprland 0.57 dispatches with a Lua syntax; 0.56 with the classic one (same test as nyxus-minimize)
+lua=0
+[ "${NYXUS_HYPR_LUA:-}" = "1" ] && lua=1
+if [ "$lua" = 0 ]; then
+    v=$(timeout 1 hyprctl version 2>/dev/null | sed -n 's/^Hyprland \([0-9]*\)\.\([0-9]*\).*/\1 \2/p' | head -n1)
+    set -- $v
+    if [ -n "${2:-}" ] && { [ "$1" -gt 0 ] || [ "$2" -ge 57 ]; }; then lua=1; fi
+fi
+send() {   # send <workspace> <address>
+    if [ "$lua" = 1 ]; then
+        timeout 1 hyprctl dispatch "hl.dsp.window.move({ workspace = \"$1\", follow = false, window = \"address:$2\" })" >/dev/null 2>&1
+    else
+        timeout 1 hyprctl dispatch movetoworkspacesilent "$1,address:$2" >/dev/null 2>&1
+    fi
+}
+focus() {
+    if [ "$lua" = 1 ]; then
+        timeout 1 hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null 2>&1
+    else
+        timeout 1 hyprctl dispatch focuswindow "address:$1" >/dev/null 2>&1
+    fi
+}
+
+setopts() {   # reads "option value" lines; 0.57 has no `keyword`, it takes hl.config through `eval`
+    if [ "$lua" = 1 ]; then
+        chunk=""
+        while read -r k val; do
+            [ -n "$k" ] && chunk="$chunk[\"$(printf '%s' "$k" | tr ':' '.')\"] = $val, "
+        done
+        [ -n "$chunk" ] && timeout 1 hyprctl eval "hl.config({ $chunk})" >/dev/null 2>&1
+    else
+        while read -r k val; do
+            [ -n "$k" ] && hyprctl keyword "$k" "$val" >/dev/null 2>&1
+        done
+    fi
+}
+
+xray() {
+    if [ -f "$XSTATE" ]; then
+        # put back exactly what was there before, option by option
+        jq -r 'to_entries[] | "\(.key) \(.value)"' "$XSTATE" | setopts
+        rm -f "$XSTATE"
+        return
+    fi
+    out="{}"
+    # `getoption` gives floats for the opacities; the two switches are ints (0/1) on 0.56 and bools on 0.57
+    for opt in decoration:active_opacity decoration:inactive_opacity decoration:dim_inactive decoration:blur:enabled; do
+        cur=$(hyprctl getoption "$opt" -j 2>/dev/null | jq -r '(.float, .int, .bool) | select(. != null)' | head -n1)
+        [ -n "$cur" ] && out=$(jq -c --arg k "$opt" --arg v "$cur" '. + {($k): $v}' <<<"$out")
+    done
+    printf '%s\n' "$out" > "$XSTATE"
+    printf '%s\n' "decoration:active_opacity 0.15" "decoration:inactive_opacity 0.10" \
+                  "decoration:dim_inactive false" "decoration:blur:enabled false" | setopts
+}
+
+[ "$MODE" = "xray" ] && { xray; exit 0; }
+
+# ── restore ────────────────────────────────────────────────────────────
+if [ -s "$STATE" ]; then
+    live=$(hyprctl clients -j 2>/dev/null)
+    active_addr=$(jq -r '.active // empty' "$STATE")
+    jq -r '.windows[] | "\(.address) \(.workspace)"' "$STATE" | while read -r addr ws; do
+        # still open, and still parked on special:minimized (not already restored by hand)?
+        here=$(jq -r --arg a "$addr" '.[] | select(.address == $a) | .workspace.name' <<<"$live")
+        [ "$here" = "$MIN" ] || continue
+        send "$ws" "$addr"
+    done
+    [ -n "$active_addr" ] && focus "$active_addr"
+    rm -f "$STATE"
+    exit 0
+fi
+
+# ── hide ───────────────────────────────────────────────────────────────
+# every window that is on a workspace a monitor is showing right now
+shown=$(hyprctl monitors -j 2>/dev/null | jq -c '[.[] | .activeWorkspace.id]')
+active=$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty')
+sel=$(hyprctl clients -j 2>/dev/null | jq -c --argjson ws "${shown:-[]}" '
+    [ .[] | select(.mapped and (.hidden | not) and (.workspace.id as $w | $ws | index($w))
+                   and ((.workspace.name | startswith("special:")) | not))
+          | { address: .address, workspace: (.workspace.id | tostring) } ]')
+n=$(jq 'length' <<<"${sel:-[]}")
+if [ "${n:-0}" -eq 0 ]; then exit 0; fi
+printf '{"active":"%s","windows":%s}\n' "$active" "$sel" > "$STATE"
+jq -r '.[] | .address' <<<"$sel" | while read -r addr; do
+    send "$MIN" "$addr"
+done
+exit 0

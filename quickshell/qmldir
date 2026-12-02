@@ -18,6 +18,7 @@
 module nyxus
 
 singleton Theme 1.0 Theme.qml
+singleton ArcadeLibrary 1.0 ArcadeLibrary.qml
 singleton Bus   1.0 Bus.qml
 singleton Sys   1.0 Sys.qml
 singleton Beat  1.0 Beat.qml
@@ -69,6 +70,9 @@ Condition     1.0 Condition.qml
 Launcher      1.0 Launcher.qml
 Clock         1.0 Clock.qml
 UsbDock       1.0 UsbDock.qml
+PullDown      1.0 PullDown.qml
+PullGlance    1.0 PullGlance.qml
+DropGlance    1.0 DropGlance.qml
 PowerMenu     1.0 PowerMenu.qml
 TaskView      1.0 TaskView.qml
 Toasts        1.0 Toasts.qml
@@ -88,6 +92,8 @@ MediaCrest    1.0 MediaCrest.qml
 # inherited from the call site. Replaces four emoji codepoints on the lock
 # strip and the Nerd Font private-use glyphs on the Crest.
 MediaGlyph    1.0 MediaGlyph.qml
+ChipGlyph     1.0 ChipGlyph.qml
+ChipScroll    1.0 ChipScroll.qml
 # TRK-4221 · the media app's art surface and its visualiser. MediaArt draws
 # the generated sleeve for the 14 tracks that genuinely carry no picture
 # block; MediaViz reads Beat.spectrum and goes STILL on silence.
@@ -102,6 +108,32 @@ Headliner     1.0 Headliner.qml
 # and the screensaver can all wear it. A PanelWindow cannot be parented into an
 # item tree, which is why the drawing half had to come out of Headliner.qml.
 HeadlinerSky  1.0 HeadlinerSky.qml
+Floor         1.0 Floor.qml
+FloorKiosk    1.0 FloorKiosk.qml
+FloorPoster   1.0 FloorPoster.qml
+Floor3D       1.0 Floor3D.qml
+FloorSign     1.0 FloorSign.qml
+FloorHero     1.0 FloorHero.qml
+FloorMarquee  1.0 FloorMarquee.qml
+FloorIsland   1.0 FloorIsland.qml
+FloorGlow     1.0 FloorGlow.qml
+FloorRocket   1.0 FloorRocket.qml
+FloorNeonName 1.0 FloorNeonName.qml
+FloorMovies   1.0 FloorMovies.qml
+FloorCeiling  1.0 FloorCeiling.qml
+FloorArcade   1.0 FloorArcade.qml
+FloorScreens  1.0 FloorScreens.qml
+FloorPosterArt 1.0 FloorPosterArt.qml
+FloorMusic     1.0 FloorMusic.qml
+FloorNowPlaying 1.0 FloorNowPlaying.qml
+ArcadeWheel     1.0 ArcadeWheel.qml
+ArcadeRack      1.0 ArcadeRack.qml
+FloorHub        1.0 FloorHub.qml
+FloorCover      1.0 FloorCover.qml
+FloorDoor       1.0 FloorDoor.qml
+FloorPageGames  1.0 FloorPageGames.qml
+FloorPageMovies 1.0 FloorPageMovies.qml
+FloorPageMusic  1.0 FloorPageMusic.qml
 # TRK-3082 — overlay popups crop this under the glass so they mix like
 # WidgetChip (Bottom layer over the sky), not like a hole over windows.
 SkyBehind     1.0 SkyBehind.qml
@@ -131,6 +163,7 @@ MonthCalendar 1.0 MonthCalendar.qml
 CellMeter     1.0 CellMeter.qml
 CellSpark     1.0 CellSpark.qml
 MeterRow      1.0 MeterRow.qml
+TempMeters    1.0 TempMeters.qml
 SliderRow     1.0 SliderRow.qml
 TogglePill    1.0 TogglePill.qml
 Swirl         1.0 Swirl.qml
@@ -223,6 +256,7 @@ SetPageFonts         1.0 SetPageFonts.qml
 SetPageCursor        1.0 SetPageCursor.qml
 SetPageScreenlock    1.0 SetPageScreenlock.qml
 SetPageBackground    1.0 SetPageBackground.qml
+SetPageWallpaper     1.0 SetPageWallpaper.qml
 SetPageApps          1.0 SetPageApps.qml
 SetPagePower         1.0 SetPagePower.qml
 SetPageStorage       1.0 SetPageStorage.qml
@@ -250,6 +284,10 @@ SetPageStation       1.0 SetPageStation.qml
 # TRK-3310 — the one Settings material: an OPAQUE Theme.elevated floor under
 # Start's panelMid paint + swellGround ramp. Not a window; a plain Item.
 SetSlab              1.0 SetSlab.qml
+# SetGlyph: THE system icon at any size; holds grammar 9d (<= 20 glyph alone, > 20 the disc). Lane 1.
+SetGlyph             1.0 SetGlyph.qml
+# SetAppIcon: THE app icon: the look’s icon file on the squircle plate (grammar 9c2 / 9c3). Lane 1.
+SetAppIcon           1.0 SetAppIcon.qml
 # TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window
 # (profile, look stones, pinned/active apps, security posture, drives).
 # NOT a layer surface — see TRK-3260.
@@ -281,12 +319,58 @@ AppWindow     1.0 AppWindow.qml
 Notes         1.0 Notes.qml
 Calculator    1.0 Calculator.qml
 Media         1.0 Media.qml
+# app/media 2026-11-30 · the Media app's pages, table, grid, deck, sheets and mini player
+MediaTracks   1.0 MediaTracks.qml
+MediaGrid     1.0 MediaGrid.qml
+MediaShelf    1.0 MediaShelf.qml
+MediaHome     1.0 MediaHome.qml
+MediaDetail   1.0 MediaDetail.qml
+MediaNow      1.0 MediaNow.qml
+MediaTone     1.0 MediaTone.qml
+MediaSources  1.0 MediaSources.qml
+MediaSheets   1.0 MediaSheets.qml
+MediaDeck     1.0 MediaDeck.qml
+MediaMini     1.0 MediaMini.qml
 Files         1.0 Files.qml
 Store         1.0 Store.qml
 Reader        1.0 Reader.qml
+ReaderPdf     1.0 ReaderPdf.qml
+ReaderFlow    1.0 ReaderFlow.qml
+ReaderSide    1.0 ReaderSide.qml
+ReaderShelf   1.0 ReaderShelf.qml
+ReaderLook    1.0 ReaderLook.qml
 CalendarApp   1.0 CalendarApp.qml
+CalTimeGrid    1.0 CalTimeGrid.qml
+CalAgenda      1.0 CalAgenda.qml
+CalSheet       1.0 CalSheet.qml
+CalMiniMonth   1.0 CalMiniMonth.qml
+CalEditor      1.0 CalEditor.qml
 Viewer        1.0 Viewer.qml
+ViewerEditState 1.0 ViewerEditState.qml
+ViewerCrop     1.0 ViewerCrop.qml
+ViewerEdit     1.0 ViewerEdit.qml
+ViewerInfo     1.0 ViewerInfo.qml
+ViewerPane     1.0 ViewerPane.qml
+ViewerSaveSheet 1.0 ViewerSaveSheet.qml
+ViewerHelp     1.0 ViewerHelp.qml
+PhotosLib       1.0 PhotosLib.qml
+PhotosLibrary   1.0 PhotosLibrary.qml
+PhotosGrid      1.0 PhotosGrid.qml
+PhotosTile      1.0 PhotosTile.qml
+PhotosCards     1.0 PhotosCards.qml
+PhotosMap       1.0 PhotosMap.qml
+PhotosVideo     1.0 PhotosVideo.qml
+PhotosShow      1.0 PhotosShow.qml
+PhotosShowLayer 1.0 PhotosShowLayer.qml
+PhotosInfo      1.0 PhotosInfo.qml
+PhotosNav       1.0 PhotosNav.qml
+PhotosGlass     1.0 PhotosGlass.qml
+PhotosBtn       1.0 PhotosBtn.qml
+PhotosSliderRow 1.0 PhotosSliderRow.qml
+AppSheet       1.0 AppSheet.qml
 Archive       1.0 Archive.qml
+ArchiveCard    1.0 ArchiveCard.qml
+ArchivePreview 1.0 ArchivePreview.qml
 Weather       1.0 Weather.qml
 ClockApp      1.0 ClockApp.qml
 Screenshot    1.0 Screenshot.qml
@@ -310,7 +394,7 @@ SetPageLanguage 1.0 SetPageLanguage.qml
 SetPageServices 1.0 SetPageServices.qml
 SetPageLogs   1.0 SetPageLogs.qml
 SetPageStartup 1.0 SetPageStartup.qml
-TempMeters    1.0 TempMeters.qml
+singleton HyprCompat 1.0 HyprCompat.qml
 # to-do S2 — Settings extras
 SetPageDrives  1.0 SetPageDrives.qml
 SetPageStoreSearch 1.0 SetPageStoreSearch.qml
@@ -330,6 +414,7 @@ FaceSeg7    1.0 FaceSeg7.qml
 FaceMoon    1.0 FaceMoon.qml
 FaceGlyph   1.0 FaceGlyph.qml
 FaceFluid   1.0 FaceFluid.qml
+
 # 2026-11-22 — SETTINGS REDESIGN (settings-redesign-20261122.html): instrument-first pages.
 SetInstrument   1.0 SetInstrument.qml
 SetPips         1.0 SetPips.qml
@@ -339,7 +424,86 @@ SetInstHome     1.0 SetInstHome.qml
 SetInstSound    1.0 SetInstSound.qml
 SetInstWifi     1.0 SetInstWifi.qml
 SetInstLook     1.0 SetInstLook.qml
-singleton HyprCompat 1.0 HyprCompat.qml
+
 # widgets-merge 2026-11-22: themed faces sit inside the layered glass
 WidgetGlass 1.0 WidgetGlass.qml
 FaceGround  1.0 FaceGround.qml
+SetEtch         1.0 SetEtch.qml
+SetRing         1.0 SetRing.qml
+SetSpark        1.0 SetSpark.qml
+SetInstGeneric  1.0 SetInstGeneric.qml
+AppInst         1.0 AppInst.qml
+# ── APP KIT (mock/app-kit, 2026-11-29) — the shared app CONTENT kit ─────────
+AppCap          1.0 AppCap.qml
+AppStat         1.0 AppStat.qml
+AppStats        1.0 AppStats.qml
+AppSummary      1.0 AppSummary.qml
+AppSeg          1.0 AppSeg.qml
+AppBar          1.0 AppBar.qml
+AppDiv          1.0 AppDiv.qml
+AppRail         1.0 AppRail.qml
+
+WidgetInst      1.0 WidgetInst.qml
+PxSnap          1.0 PxSnap.qml
+SetNum          1.0 SetNum.qml
+SetPill         1.0 SetPill.qml
+NyxIcon         1.0 NyxIcon.qml
+SetTooltip      1.0 SetTooltip.qml
+SetEmpty        1.0 SetEmpty.qml
+SetBanner       1.0 SetBanner.qml
+AppPlate        1.0 AppPlate.qml
+AppRow          1.0 AppRow.qml
+AppNav          1.0 AppNav.qml
+AppGhost        1.0 AppGhost.qml
+AppField        1.0 AppField.qml
+SetChromeBtn    1.0 SetChromeBtn.qml
+SetTab          1.0 SetTab.qml
+SurfaceFloor 1.0 SurfaceFloor.qml
+# icon tiers: AppPlate (app tier, also the old slab) + GlyphIcon (system tier)
+GlyphIcon       1.0 GlyphIcon.qml
+# SmoothRect: SDF rounded rect (needs SmoothBorder + shaders/smooth.frag.qsb); AppPlate/GlyphIcon draw with it
+SmoothBorder    1.0 SmoothBorder.qml
+SmoothRect      1.0 SmoothRect.qml
+# polish primitives (2026-11-28) — owner: polish-primitives agent
+CanonEdge    1.0 CanonEdge.qml
+HoverWash    1.0 HoverWash.qml
+Presence     1.0 Presence.qml
+FocusRing    1.0 FocusRing.qml
+GreetingGlow 1.0 GreetingGlow.qml
+# RESTORED 2026-11-28 by polish-primitives: be8bddb (token-floor) dropped these registrations
+WidgetColumn  1.0 WidgetColumn.qml
+# a sticky note peeled off the pad onto the desktop (Widgets.qml makes one window per note)
+StickyNote    1.0 StickyNote.qml
+PaneFine      1.0 PaneFine.qml
+CutRectFine   1.0 CutRectFine.qml
+GlassEdgeFine 1.0 GlassEdgeFine.qml
+MirrorEdgeFine 1.0 MirrorEdgeFine.qml
+SetDisc              1.0 SetDisc.qml
+SetChip              1.0 SetChip.qml
+SetIndexRow          1.0 SetIndexRow.qml
+SetInstClassic       1.0 SetInstClassic.qml
+StartSlab            1.0 StartSlab.qml
+StartCard            1.0 StartCard.qml
+FlyCard                   1.0 FlyCard.qml
+MenuCard                  1.0 MenuCard.qml
+ToastCard     1.0 ToastCard.qml
+ToastStack    1.0 ToastStack.qml
+OsdCard       1.0 OsdCard.qml
+OsdGlyph      1.0 OsdGlyph.qml
+singleton LookIcons 1.0 LookIcons.qml
+ShotHub 1.0 ShotHub.qml
+ShotEditor 1.0 ShotEditor.qml
+ShotPin 1.0 ShotPin.qml
+ShotCountdown 1.0 ShotCountdown.qml
+ShotPinCard 1.0 ShotPinCard.qml
+ShotCountdownCard 1.0 ShotCountdownCard.qml
+NoteRender      1.0 NoteRender.qml
+NotesTasks      1.0 NotesTasks.qml
+singleton BarGeo 1.0 BarGeo.qml
+BarInlay 1.0 BarInlay.qml
+InlayTile 1.0 InlayTile.qml
+SigilMark 1.0 SigilMark.qml
+EdgeDissolve 1.0 EdgeDissolve.qml
+GlassBody 1.0 GlassBody.qml
+FogMusic 1.0 FogMusic.qml
+FogIsland 1.0 FogIsland.qml

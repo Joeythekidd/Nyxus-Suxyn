@@ -27,4 +27,15 @@ for src in *.frag; do
       ;;
   esac
   echo "✓ ${src}.qsb"
+  # A shader that carries NYX_OPEN_TOP is built a SECOND time with the macro
+  # set, to `<name>.open.frag.qsb`. The plain build above leaves the macro
+  # unset, so the preprocessor hands the compiler the tokens that file has
+  # always compiled from and every surface that has not asked for an open
+  # top loads the shader it always loaded (Swirl.qml `_sfx`). Keyed on the
+  # source containing the macro, for the same reason the loop globs: adding
+  # a variant cannot mean forgetting to list it.
+  if grep -q '^#ifdef NYX_OPEN_TOP' "$src"; then
+    "$QSB" --glsl "300 es,330" -D NYX_OPEN_TOP -o "${src%.frag}.open.frag.qsb" "${src}"
+    echo "✓ ${src%.frag}.open.frag.qsb"
+  fi
 done

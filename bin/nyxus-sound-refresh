@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# nyxus-sound-refresh — after an update replaces the sound system on disk (PipeWire, WirePlumber,
+# EasyEffects), restart it so the running pieces are all the same version again.
+#
+# Why (2026-11-27): the 05:15 update installed PipeWire 1.6.12 while 1.6.11 kept running; a
+# Bluetooth speaker connected that evening played a loud noise instead of music until the sound
+# stack was restarted. Started by nyxus-sound-refresh.path when those files change.
+#
+# It never interrupts sound you are listening to: it waits until nothing is playing (checks every
+# 30 s, gives up after 12 h and leaves a notice instead). Bluetooth speakers/headphones that were
+# connected are reconnected afterwards. Settings, presets and volumes are not touched.
+#   nyxus-sound-refresh            restart only if something is out of date (and nothing is playing)
+#   nyxus-sound-refresh --check    say whether a restart is needed; change nothing
+#   nyxus-sound-refresh --dry-run  say exactly what it would do; change nothing
+set -u
+MODE=${1:-run}
+log() { printf 'nyxus-sound-refresh: %s\n' "$*" >&2; }
+
+stale() {   # prints the parts whose running program was replaced on disk
+  local n p
+  for n in pipewire wireplumber pipewire-pulse easyeffects; do
+    p=$(pgrep -x -u "$(id -u)" "$n" | head -1); [ -n "$p" ] || continue
+    grep -qE '(/usr/bin/|/usr/lib/libpipewire|/usr/lib/libwireplumber|/usr/lib/spa-0.2/|/usr/lib/pipewire-0.3/).* \(deleted\)$' "/proc/$p/maps" 2>/dev/null && echo "$n"
+  done
+}
+playing() { pactl list sink-inputs 2>/dev/null | grep -q 'Corked: no'; }   # something is really playing (a paused tab does not count)
+bt_audio() { bluetoothctl devices Connected 2>/dev/null | awk '{print $2}' | while read -r mac; do
+               bluetoothctl info "$mac" 2>/dev/null | grep -q 'UUID: Audio Sink' && echo "$mac"; done; }
+hypr_env() {  # the live session's Hyprland, taken from the running shell (never "newest instance")
+  local q="" p
+  for p in $(pgrep -x qs); do tr '\0' ' ' < "/proc/$p/cmdline" | grep -q 'scratch/' || { q=$p; break; }; done
+  [ -n "$q" ] && tr '\0' '\n' < "/proc/$q/environ" | grep -E '^(HYPRLAND_INSTANCE_SIGNATURE|WAYLAND_DISPLAY)='
+}
+
+S=$(stale | tr '\n' ' ')
+if [ -z "$S" ]; then log "the sound system is up to date: nothing to do"; exit 0; fi
+log "out of date after an update: $S"
+[ "$MODE" = "--check" ] && exit 10
+
+waited=0
+while playing; do
+  [ "$MODE" = "--dry-run" ] && { log "sound is playing now: would wait until it stops"; break; }
+  [ $waited -ge 43200 ] && { notify-send -a NYXUS "Sound needs a restart" "An update replaced the sound system. Pause your music for a moment and run: nyxus-sound-refresh" 2>/dev/null; exit 1; }
+  sleep 30; waited=$((waited + 30))
+done
+BT=$(bt_audio | tr '\n' ' ')
+EE=0; pgrep -x easyeffects >/dev/null && EE=1
+if [ "$MODE" = "--dry-run" ]; then
+  log "would: quit EasyEffects ($EE), restart pipewire, pipewire-pulse, wireplumber, start EasyEffects again, reconnect Bluetooth audio: ${BT:-none}"
+  exit 0
+fi
+[ $EE = 1 ] && { easyeffects -q >/dev/null 2>&1; for i in 1 2 3 4 5 6; do pgrep -x easyeffects >/dev/null || break; sleep 1; done; }
+systemctl --user restart pipewire.service pipewire-pulse.service wireplumber.service
+sleep 4
+if [ $EE = 1 ]; then
+  env $(hypr_env) hyprctl dispatch exec "easyeffects --gapplication-service" >/dev/null 2>&1 || (setsid easyeffects --gapplication-service >/dev/null 2>&1 &)
+fi
+for mac in $BT; do timeout 20 bluetoothctl connect "$mac" >/dev/null 2>&1; done
+sleep 3
+left=$(stale | tr '\n' ' ')
+log "done. still out of date: ${left:-nothing}; Bluetooth audio reconnected: ${BT:-none}"
+notify-send -a NYXUS -u low "Sound system updated" "It was restarted after an update${BT:+, and your Bluetooth speaker was reconnected}." 2>/dev/null
+exit 0

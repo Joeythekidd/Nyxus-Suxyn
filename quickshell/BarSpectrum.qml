@@ -113,6 +113,10 @@ import "LyricPhrase.js" as LyricPhrase
 
 Item {
     id: root
+    // true while the living-fog bar draws the lyrics itself (BarSeam: airBar && fog inlay && swirls)
+    // ...and only while the fog is actually on show (music mode fades it out: then these phrases are the line)
+    readonly property bool fogOwnsLyrics: Prefs.barSwirlAir === "bar" && Prefs.barFogInlay && Prefs.swirlEnabled
+                                          && BarGeo.fogShown
 
     // ── TRK-4206 · THE JITTER, FOUND AND HELD ──────────────────────────────
     // Owner, standing complaint: the bar visualiser "flashes on and off really
@@ -338,9 +342,35 @@ Item {
     // ── the clock · one FrameAnimation, alive only while the graph is ───
     property real time: 0
     property real _downAt: -100
-    FrameAnimation {
-        running: root.liveT > 0.004
-        onTriggered: root.time += frameTime
+    // ── AN EVEN CADENCE, NOT THE PANEL (aw-swirl-lag 2026-12-01) ──
+    // This was a FrameAnimation adding frameTime on EVERY frame, so with music up the whole bar window
+    // redrew at the panel's rate: 165 times a second on the Alienware, for a picture whose data changes
+    // ~47 times a second (Beat.spectrum) and whose slowest motion is a ~1 Hz wobble. The clock is now a
+    // 13 ms Timer on the animation clock: every 3rd frame at 165 Hz (55/s), every 2nd at 144 and 120,
+    // every frame at 60, always even. `time` advances by REAL elapsed time, so every motion keeps its
+    // speed. The beat inputs and the spectrum texture are taken ON the tick (`kickS`... and `_texDirty`),
+    // so nothing else in this item asks the window for a frame between ticks; the lyric phrases and
+    // notes are evaluated from the same clock (see the note delegate), not from per-frame animations.
+    property double _tickAt: 0
+    property real kickS: 0
+    property real pulseS: 0
+    property real energyS: 0
+    property bool _texDirty: false
+    Timer {
+        id: clock
+        interval: 13
+        repeat: true
+        running: root.liveT > 0.004 && !Bus.shellIdle
+        onRunningChanged: if (running) root._tickAt = Date.now()
+        onTriggered: {
+            const now = Date.now();
+            root.time += Math.min(0.1, Math.max(0, (now - root._tickAt) / 1000));
+            root._tickAt = now;
+            if (root.kickS !== Beat.kick) root.kickS = Beat.kick;
+            if (root.pulseS !== Beat.pulse) root.pulseS = Beat.pulse;
+            if (root.energyS !== Beat.energy) root.energyS = Beat.energy;
+            if (root._texDirty) { root._texDirty = false; specTex.requestPaint(); }
+        }
     }
     Connections {
         target: Beat
@@ -571,8 +601,11 @@ Item {
         }
         root._disp = ds;
         root._peaks = pk;
-        if (n === 0 || (root._paintGate++ & 1) === 0)
-            specTex.requestPaint();
+        // the texture is repainted on the clock's next tick (every other spectrum, as before)
+        if (n === 0 || (root._paintGate++ & 1) === 0) {
+            if (clock.running) root._texDirty = true;
+            else specTex.requestPaint();
+        }
     }
 
     ShaderEffectSource {
@@ -767,7 +800,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             color: Theme.spectrumTip            // magma[5], the struck beat
-            opacity: root.liveT * 0.16 * Math.min(1, Beat.kick)
+            opacity: root.liveT * 0.16 * Math.min(1, root.kickS)
         }
     }
 
@@ -821,9 +854,9 @@ Item {
 
         property vector4d size: Qt.vector4d(fx.width, fx.height,
                                             root.time, root.liveT)
-        property vector4d music: Qt.vector4d(Beat.kick, Beat.pulse,
+        property vector4d music: Qt.vector4d(root.kickS, root.pulseS,
                                              root.time - root._downAt,
-                                             Beat.energy)
+                                             root.energyS)
         // 2–3 px of ink with a ~2 px gap — the references' density. The
         // ratio is the constant, so the look survives any screen width.
         //
@@ -1265,7 +1298,10 @@ Item {
         // see a repeat, and "no no no" has to fire three times. That is the
         // whole reason the other lane exposed a counter.
         function onLyricSeqChanged() {
-            if (!root.live || !Prefs.lyricsOnline)
+            // ONE lyric line on the bar (owner 2026-12-01: \"two different lyrics going on at once\"): when
+            // the living-fog bar is on, FogMusic.qml (BarSeam) owns the lyrics in the fog, so the
+            // spectrum phrases stand down; they come back with the classic bar.
+            if (!root.live || !Prefs.lyricsOnline || root.fogOwnsLyrics)
                 return;
             const w = MediaSource.lyricText;
             if (w === "")
@@ -1346,10 +1382,33 @@ Item {
         // § WHY THERE ARE TWO WORD SLOTS.
         model: root._notePool + 2
         delegate: Text {
+            renderType: Theme.textCrisp
             id: note
             required property int index
             property bool isWord: false
-            opacity: 0
+            // flight (y OutCubic, x InOutSine), glow (in 110 ms linear, out InQuad) and the release fade
+            // (OutCubic, 560 ms): the same curves and durations the per-frame animations had, read off the
+            // analyser's clock so a phrase only changes on its ticks
+            property real _t0: -1
+            property real _r0: -1
+            property real _rOp: 0
+            readonly property real _fDur: note.isWord ? 2.2 : 1.15
+            readonly property real _gDur: note.isWord ? 2.09 : 1.04
+            readonly property real _peak: note.isWord ? 1.0 : 0.92
+            readonly property real _fp: note._t0 < 0 ? 1 : Math.max(0, Math.min(1, (root.time - note._t0) / note._fDur))
+            x: note.x0 + (note.x1 - note.x0) * (-(Math.cos(Math.PI * note._fp) - 1) / 2)
+            y: note.y0 + (note.y1 - note.y0) * (1 - Math.pow(1 - note._fp, 3))
+            opacity: {
+                if (note._t0 < 0) return 0;
+                if (note._r0 >= 0) {
+                    const q = Math.max(0, Math.min(1, (root.time - note._r0) / 0.56));
+                    return note._rOp * Math.pow(1 - q, 3);
+                }
+                const a = root.time - note._t0;
+                if (a < 0.11) return note._peak * Math.max(0, a / 0.11);
+                const q = Math.min(1, (a - 0.11) / note._gDur);
+                return note._peak * (1 - q * q);
+            }
             visible: opacity > 0.01 && root.liveT > 0.004
             font.family: Theme.fUi
             font.pixelSize: 16
@@ -1416,9 +1475,11 @@ Item {
                                                Math.max(8, root.height - note.spineY))
                 clip: !note.isWord
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.fill: parent
                     text: note.text
                     font: note.font
+                    elide: note.elide
                     color: note.color
                     style: note.style
                     styleColor: note.styleColor
@@ -1432,9 +1493,7 @@ Item {
                 function onNoteFly(slot, px, glyph, tint, sz, drift, word) {
                     if (slot !== note.index)
                         return;
-                    flight.stop();
-                    glow.stop();
-                    ghost.stop();
+                    note._t0 = -1; note._r0 = -1;
                     note.isWord = word;
                     note.text = glyph;
                     note.color = tint;
@@ -1452,14 +1511,26 @@ Item {
                         // the honest outcome is a phrase overhanging its
                         // run rather than a smear.
                         const room = root._widestFree();
+                        note.elide = Text.ElideNone;
+                        note.width = note.implicitWidth;
                         if (note.implicitWidth > room && room > 0) {
                             const shrunk = Math.max(
                                 15, Math.floor(sz * room / note.implicitWidth));
                             if (shrunk < sz)
                                 note.font.pixelSize = shrunk;
+                            note.width = note.implicitWidth;
                         }
-                        note.x0 = root._placeWord(px, note.implicitWidth);
+                        // Still wider than the widest free run at the 15 px floor (seen on the Alienware: a long
+                        // line ran across the tray): the phrase takes the run's width and ends in an ellipsis.
+                        // It never stands on a control (owner 2026-12-01).
+                        if (room > 0 && note.implicitWidth > room) {
+                            note.width = Math.floor(room);
+                            note.elide = Text.ElideRight;
+                        }
+                        note.x0 = root._placeWord(px, note.width);
                     } else {
+                        note.elide = Text.ElideNone;
+                        note.width = note.implicitWidth;
                         note.x0 = px;
                     }
                     note.x1 = note.x0 + drift;
@@ -1471,8 +1542,7 @@ Item {
                     note.y1 = word ? note.y0 - root.height * 0.16
                                    : root.height * 0.06;
                     note.rotation = word ? 0 : (Math.random() - 0.5) * 24;
-                    flight.restart();
-                    glow.restart();
+                    note._t0 = root.time;
                 }
                 // The outgoing phrase's hand-off. The delegate keeps its
                 // `flight` running — it goes on drifting upward while it
@@ -1481,98 +1551,12 @@ Item {
                 function onNoteRelease(slot) {
                     if (slot !== note.index || note.opacity <= 0.01)
                         return;
-                    glow.stop();
-                    ghost.restart();
+                    note._rOp = note.opacity;
+                    note._r0 = root.time;
                 }
             }
 
-            ParallelAnimation {
-                id: flight
-                NumberAnimation {
-                    target: note; property: "y"
-                    from: note.y0; to: note.y1
-                    duration: note.isWord ? 2200 : 1150
-                    easing.type: Easing.OutCubic
-                }
-                NumberAnimation {
-                    target: note; property: "x"
-                    from: note.x0; to: note.x1
-                    duration: note.isWord ? 2200 : 1150
-                    easing.type: Easing.InOutSine
-                }
-            }
-
-            // ⚠ THE OPACITY IS ITS OWN ANIMATION AND NOT PART OF `flight`,
-            // and that separation is the fix. `ghost` has to be able to take
-            // the opacity over from `glow` WITHOUT stopping the motion, and
-            // two animations cannot both drive one property. While these
-            // lived inside `flight` there was no way to release the fade
-            // without freezing the phrase in place.
-            SequentialAnimation {
-                id: glow
-                NumberAnimation {
-                    target: note; property: "opacity"
-                    from: 0
-                    to: note.isWord ? 1.0 : 0.92
-                    duration: 110
-                }
-                // The UNINTERRUPTED tail: what a note always gets, and what
-                // a phrase gets at the END of a line where nothing follows
-                // it. `Easing.InQuad` holds it near full for most of that
-                // span — a phrase is still ~0.91 at 627 ms — so the dwell is
-                // spent at reading brightness and the fade is the tail of
-                // it, not a dimming that starts on arrival.
-                NumberAnimation {
-                    target: note; property: "opacity"
-                    to: 0
-                    duration: note.isWord ? 2090 : 1040
-                    easing.type: Easing.InQuad
-                }
-            }
-
-            // ══ THE HAND-OFF FADE ═══════════════════════════════════════
-            // What runs when the NEXT phrase arrives. It starts from
-            // wherever `glow` had got to — no `from`, deliberately, so a
-            // phrase released early is not brightened back up first — and
-            // falls to nothing in 480 ms.
-            //
-            // ⚠ `Easing.OutCubic`, NOT the InQuad above, and the two curves
-            // are answering different questions. `glow`'s tail owns a
-            // phrase's whole remaining life and must not dim what is being
-            // read, so it holds. `ghost` runs UNDER an incoming phrase and
-            // has to stop being a thing to read almost at once while still
-            // taking visible time to go: (1−t/T)³ is 0.72 at 60 ms, 0.51 at
-            // 110 ms, 0.32 at 170 ms, 0.13 at 280 ms, gone at 560.
-            //
-            // ⚠ THE CURVE WAS MEASURED ON HIS BAR, NOT CHOSEN, and BOTH
-            // ends of the range were rejected by measurement — the numbers
-            // are in `docs/proof/lyric-fade-0907/`.
-            //   * OutQuad/480 faded beautifully and FAILED the overlap
-            //     rule: `LyricPhrase.place` had dropped the incoming phrase
-            //     into the free run NEXT TO the outgoing one, and 62 ms and
-            //     124 ms later both lines were still plainly legible side
-            //     by side — the exact thing the single slot was bought to
-            //     prevent.
-            //   * OutQuart/520 fixed that and overcorrected into the
-            //     original defect: the ghost held above the lit LED field
-            //     for only ~110 ms (1624 → 127 → 2 near-white px across two
-            //     33 ms frames). That is not a fade, it is a fast vanish.
-            //   * OutCubic/560 is the middle that was actually captured
-            //     working: ~200 ms of visibly fading phrase, and the
-            //     outgoing at roughly half brightness on the frame where
-            //     the incoming reaches full.
-            //
-            // ⚠ THIS COSTS THE DWELL NOTHING. It begins where the phrase's
-            // readable life ENDS — at the moment the next one is emitted —
-            // and overlaps the newcomer's 110 ms entrance rather than being
-            // subtracted from the outgoing phrase's hold.
-            NumberAnimation {
-                id: ghost
-                target: note; property: "opacity"
-                to: 0
-                duration: 560
-                easing.type: Easing.OutCubic
-            }
+            // (flight / glow / ghost are evaluated from root.time above)
         }
     }
 }

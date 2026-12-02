@@ -49,7 +49,9 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
+import "./appkit"
 import QtQuick.Layouts
+import "SetIcons.js" as SetIcons
 
 
 FloatingWindow {
@@ -57,21 +59,53 @@ FloatingWindow {
 
     // ── window ──────────────────────────────────────────────────────────
     title: win.currentPage ? qsTr("Settings — ") + win.currentPage.title : qsTr("Settings")
-    visible: Bus.settingsOpen
+    // `visible` is driven by a Binding, not a plain `visible: Bus.settingsOpen`.
+    // When the compositor or the user closes the window, the window system
+    // WRITES `visible = false`, and a plain QML binding is destroyed by any
+    // write. After that, no IPC dismiss/engage/open ever mapped it again (the
+    // "dead after IPC dismiss" QA bug: reproduced 2026-11-24 headless). A
+    // Binding element re-asserts on the next Bus.settingsOpen change.
+    Binding { target: win; property: "visible"; value: Bus.settingsOpen }
     // Opaque void, not transparent: a see-through window on tty1 is the
     // voyage sky (stars + planet) and reads as "Settings opened a wallpaper".
     color: Theme.void_
 
-    // 1240×800 holds the 288 sidebar plus an 880 reading column and its two
-    // 32 px gutters with room to spare; minimumSize still clears a 1366×768
-    // screen's taskbar, and the column simply narrows below 880.
-    implicitWidth: 1240
+    // GRAMMAR s3: the window is wNav + wContent = 240 + 960 = 1200. The 680
+    // wColumn then centres inside the 960 content area with exactly 140 px
+    // each side. minimumSize still clears a 1366x768 screen's taskbar, and the
+    // column simply narrows below wColumn.
+    implicitWidth: Theme.wNav + Theme.wContent
     implicitHeight: 800
     minimumSize: Qt.size(960, 600)
 
-    readonly property int sideW: 288
-    readonly property int colMax: 880
+    readonly property int sideW: Theme.wNav      // GRAMMAR s3
+    readonly property int colMax: Theme.wColumn  // GRAMMAR s3
     readonly property int gutter: Theme.s9
+    // Where you are, for the header: each crumb is a label and where a click on it goes.
+    readonly property var sectionPages: ["network"]
+    readonly property var crumbs: {
+        var c = [{ label: qsTr("Settings"), to: "home" }];
+        if (win.currentCategory === "") {
+            c.push({ label: qsTr("Home"), to: "" });
+        } else {
+            c.push({ label: win.currentCat ? win.currentCat.title : "", to: "cat" });
+            // a section with one page opens that page directly: no third crumb to repeat it
+            // A page that IS its section's page adds no third crumb: the approved Network & internet
+            // page (Wi-Fi, other networks, wired, VPN and airplane mode on one page) is headed
+            // "Settings > Network & internet", and it is the page the registry calls "Wi-Fi".
+            if (win.currentPage && win.hasLanding && win.sectionPages.indexOf(win.currentKey) >= 0)
+                c[1] = { label: win.currentCat ? win.currentCat.title : win.currentPage.title, to: "" };
+            else if (win.currentPage && win.hasLanding)
+                c.push({ label: win.currentPage.title, to: "" });
+            else if (win.currentPage && !win.hasLanding)
+                c[1] = { label: win.currentPage.title, to: "" };
+        }
+        return c;
+    }
+    function crumbGo(to) {
+        if (to === "home") win.goHome();
+        else if (to === "cat") win.goUp();
+    }
 
     // ── navigation state ────────────────────────────────────────────────
     // currentCategory "" is Home. currentKey "" with a category is that
@@ -259,6 +293,35 @@ FloatingWindow {
     // Every navigation puts an open drawer away. A page loaded behind an
     // open drawer is a page the person cannot see, and the control they used
     // looks like it did nothing.
+    // NyxIcon name of a sidebar entry (the catalogue's glyph is a Font Awesome code point)
+    function navIcon(id) {
+        var m = { "": "home", system: "display", devices: "bt", network: "wifi",
+                  personal: "brush", apps: "apps", accounts: "user", time: "clock",
+                  access: "access", privacy: "shield", updates: "refresh",
+                  about: "info", developer: "code" };
+        return m[id] || "gear";
+    }
+
+    // The Flickable of whatever is showing in the page slot (Home, a landing, a page).
+    function pageFlick() {
+        function firstFlick(it) {
+            if (!it) return null;
+            if (it.contentY !== undefined && it.contentHeight !== undefined) return it;
+            var kids = it.children || [];
+            for (var i = 0; i < kids.length; i++) {
+                var f = firstFlick(kids[i]);
+                if (f) return f;
+            }
+            return null;
+        }
+        var slot = pageSlot.children;
+        for (var i = 0; i < slot.length; i++) {
+            var ld = slot[i];
+            if (ld.item !== undefined && ld.visible && ld.item)
+                return firstFlick(ld.item);
+        }
+        return null;
+    }
     function goHome() {
         win.drawer = "";
         win.currentCategory = "";
@@ -293,6 +356,11 @@ FloatingWindow {
     // the clock's "Time settings ›". Keys stay the ids the shell already used
     // (`datetime`, `dock`, `network`, `compositor`, …).
     function openKey(key) {
+        // the notifications drawer: it lost its bell in the header, so pages reach it by key
+        if (key === "@notify") {
+            win.drawer = "notify";
+            return;
+        }
         if (key === "media")
             key = "app-media";
         if (key === "control" || key === "monitor")
@@ -464,6 +532,39 @@ FloatingWindow {
     IpcHandler {
         target: "qmlsettings"
         function ready(): string { return "ready"; }
+        // ALIGNMENT AND OVERFLOW of the open page, measured, not judged by eye: every row reports its
+        // own layout faults (SetRow.layoutFaults), and rows are checked against each other (no two
+        // rows of the page may overlap). Read-only. {"rows": n, "faults": [...]} ; an empty list
+        // means every row's parts are inside its own card and no card overlaps another.
+        function audit(): string {
+            var rows = [], faults = [];
+            function walk(it, depth) {
+                if (!it || depth > 40) return;
+                if (it.isSetRow === true && it.visible && it.height > 0) {
+                    if (rows.indexOf(it) >= 0) return;      // reached twice (a Flickable's children ARE its contentItem's)
+                    rows.push(it);
+                }
+                var k = it.children;
+                if (k) for (var i = 0; i < k.length; i++) walk(k[i], depth + 1);
+                if (it.contentItem && it.contentItem !== it) walk(it.contentItem, depth + 1);
+            }
+            walk(win.contentItem, 0);
+            var boxes = [];
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i], p = r.mapToItem(win.contentItem, 0, 0);
+                var name = String(r.title || "(untitled)");
+                var own = typeof r.layoutFaults === "function" ? r.layoutFaults() : "";
+                if (own !== "") faults.push(name + ": " + own);
+                boxes.push({ n: name, x: p.x, y: p.y, w: r.width, h: r.height });
+            }
+            for (var a = 0; a < boxes.length; a++)
+                for (var b = a + 1; b < boxes.length; b++) {
+                    var A = boxes[a], B = boxes[b];
+                    if (A.x < B.x + B.w - 0.5 && B.x < A.x + A.w - 0.5 && A.y < B.y + B.h - 0.5 && B.y < A.y + A.h - 0.5)
+                        faults.push(A.n + " overlaps " + B.n);
+                }
+            return JSON.stringify({ rows: rows.length, width: Math.round(win.width), height: Math.round(win.height), faults: faults });
+        }
         function engage(): string {
             win.goHome();
             win.raiseWindow();
@@ -478,13 +579,35 @@ FloatingWindow {
             Bus.settingsOpen = false;
             return "hidden";
         }
+        // Scripted capture (build phase 2026-11-28): where the window is, and scrolling the
+        // page without a pointer, so every part of every page can be photographed.
+        function state(): string {
+            var f = win.pageFlick();
+            return JSON.stringify({ open: Bus.settingsOpen, category: win.currentCategory, key: win.currentKey,
+                                    crumbs: win.crumbs.map(function (c) { return c.label; }),
+                                    scroll: f ? Math.round(f.contentY) : -1,
+                                    height: f ? Math.round(f.contentHeight) : -1,
+                                    view: f ? Math.round(f.height) : -1 });
+        }
+        function scroll(y: int): string {
+            var f = win.pageFlick();
+            if (f) f.contentY = Math.max(0, Math.min(y, Math.max(0, f.contentHeight - f.height)));
+            return state();
+        }
     }
 
     onVisibleChanged: {
+        // Closed from outside (WM close, Super+Q): bring the flag back in line
+        // so the next open is a real false -> true edge, not a no-op.
+        if (!win.visible && Bus.settingsOpen)
+            Bus.settingsOpen = false;
         if (win.visible) {
+            win.probeProtection();
+            surface.openBegin();
             surface.forceActiveFocus();
             DiagnosticBus.append("rack: window mapped");
         } else {
+            surface.openEnd();
             // A drawer is transient. Leaving one out across an unmap means
             // the next "open Settings" comes up showing a drawer nobody
             // asked for, over the page they deep-linked to.
@@ -498,85 +621,103 @@ FloatingWindow {
         id: surface
         anchors.fill: parent
 
+        // ── OPEN (polish 2026-11-28) ── each time the window goes from hidden to shown, its content
+        // fades in and rises Theme.openRisePx over Theme.durOpen (160 ms) on Theme.curveRise: the
+        // Presence primitive's tokens and curve, no bounce. Reduced motion (durOpen is motionMs, so 0)
+        // skips it: the content is simply there. The rise is a Translate, so layout never moves.
+        //   - Driven here, not by wrapping the surface in Presence: Presence keeps its content
+        //     invisible until the fade starts, and an invisible surface cannot take the keyboard
+        //     focus onVisibleChanged gives it on the same frame. Opacity 0 keeps focus working.
+        //   - It STARTS ON THE FIRST FRAME THE WINDOW ACTUALLY PRESENTS, not when `visible` flips.
+        //     Measured in the fenced harness on the real window (4 runs): the first frame lands
+        //     54-198 ms after visible turns true, and visibleChanged(true) arrives a SECOND time
+        //     199-384 ms in with no false between. Started from onVisibleChanged, the fade was mostly spent before it was
+        //     seen, then restarted: the content showed at 0.88 and jumped back to 0. So only a real
+        //     hidden -> shown edge arms it, and the first frameSwapped after that runs it. If no frame
+        //     is presented within Theme.durSettle the fade runs anyway, so the content can never be
+        //     left at 0.
+        //   - CLOSE IS INSTANT. `visible` follows Bus.settingsOpen through a Binding, and the WM's
+        //     close (Super+Q) reaches Qt as a close request that hides the window at once, under the
+        //     compositor's own close animation; a sink would have to keep the window mapped after
+        //     `visible` went false, fighting both.
+        property real openP: 1
+        property bool openShown: false     // the last edge acted on: true between a show and a hide
+        property bool openArmed: false     // shown, at 0, waiting for its first presented frame
+        opacity: surface.openP
+        transform: Translate { y: (1 - surface.openP) * Theme.openRisePx }
+        function openBegin() {
+            if (surface.openShown) return;          // the repeated visibleChanged(true): already handled
+            surface.openShown = true;
+            openRise.stop();
+            if (Theme.durOpen <= 0) { surface.openP = 1; return; }
+            surface.openP = 0;
+            surface.openArmed = true;
+            openFallback.restart();
+        }
+        function openGo() {
+            if (!surface.openArmed) return;
+            surface.openArmed = false;
+            openFallback.stop();
+            openRise.restart();
+        }
+        function openEnd() {
+            surface.openShown = false;
+            surface.openArmed = false;
+            openFallback.stop();
+            openRise.stop();
+            surface.openP = 1;
+        }
+        NumberAnimation {
+            id: openRise
+            target: surface; property: "openP"
+            from: 0; to: 1
+            duration: Theme.durOpen
+            easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveRise
+        }
+        Connections {
+            target: surface.Window.window
+            enabled: surface.openArmed
+            function onFrameSwapped() { surface.openGo(); }
+        }
+        Timer { id: openFallback; interval: Theme.durSettle; onTriggered: surface.openGo() }
+
         // ── the window ground — unchanged recipe (TRK-3050 / 3310 / 3745) ──
         // CutRect floor under the Pane so a terminal never shows through
         // (owner photo 2026-08-28); `Theme.surface`, not `elevated`, so a
         // card and the panel it sits on differ (owner 2026-09-06: "it needs
         // deffition"). Arithmetic in SetSlab.qml.
-        CutRect {
+        // The window is ONE slab, all five layers from the one component (grammar s1), on the
+        // canonical widget material with the floating-surface floor (1b / 1c). It used to be a
+        // hand-drawn stack here at elevation 2: a 20 px bloom, a ReactiveEdge, a mirror at depth
+        // 20 / strength 1.0 - brighter and busier than the widgets it is meant to match.
+        StartSlab {
             anchors.fill: parent
-            radius: Theme.r3
-            color: Theme.surface
-        }
-
-        Pane {
-            anchors.fill: parent
-            elevation: 2
-            radius: Theme.r3
-            fill: Theme.panelMid
-
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r3
-                gradTop:  Theme.swellGroundTop
-                gradMid:  Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
-            }
-
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r3; radiusTR: Theme.r3
-                radiusBR: Theme.r3; radiusBL: Theme.r3
-                body: 0
-                wash: 0
-                glaze: 1.0
-                edging: 1.0
-                bleed: 1.0
-            }
-
-            ReactiveEdge {
-                radiusTL: Theme.r3; radiusTR: Theme.r3
-                radiusBR: Theme.r3; radiusBL: Theme.r3
-            }
-
-            MirrorEdge {
-                radiusTL: Theme.r3; radiusTR: Theme.r3
-                radiusBR: Theme.r3; radiusBL: Theme.r3
-                depth: 20
-                strength: 1.0
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.r3
-                color: "transparent"
-                antialiasing: true
-                border.width: 1
-                border.color: Theme.soften(win.iceHairline, 0.45)
-            }
+            cornerRadius: Theme.r3
+            level: 1
+            floorOn: true
+            ground: Theme.surface
         }
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 1
+            // NO inner margin: the approved window (StWindow) stands its index and header at 0,0.
+            // A 1 px margin here put the index, the search field and the breadcrumb 1 px right and
+            // 1 px down of the approved render and the close button 1 px left (measured on the
+            // files after the both-looks verifier called it, 2026-11-28). The page keeps its place:
+            // see pageSlot's topMargin.
+            anchors.margins: 0
             spacing: 0
 
             // ══ SIDEBAR ═════════════════════════════════════════════════
+            // ── the section index (grammar s9 rule 7; the approved StWindow) ──────
+            // Search first, then the sections. A list on the window floor, not a card.
+            // The account block that used to head this column is gone: the account is
+            // the first row of Home (ACCOUNT), as in the approved render.
             FocusScope {
                 id: sidebar
                 Layout.preferredWidth: win.sideW
                 Layout.fillHeight: true
                 activeFocusOnTab: true
-
-                // One rung deeper than the page, like the macOS sidebar.
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    radius: Theme.r2
-                    color: Theme.soften(Theme.void_, 0.38)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHairline, 0.22)
-                }
 
                 Keys.onUpPressed: function (e) {
                     win.openCategory(win.navList[Math.max(0, win.navIndex - 1)].id);
@@ -587,221 +728,180 @@ FloatingWindow {
                     e.accepted = true;
                 }
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    anchors.topMargin: Theme.s7
-                    anchors.leftMargin: Theme.s6
-                    anchors.rightMargin: Theme.s6
-                    anchors.bottomMargin: Theme.s5
-                    spacing: Theme.s2
+                // the hairline between the index and the page
+                Rectangle {
+                    x: parent.width - 1; y: Theme.s6
+                    width: 1; height: parent.height - 2 * Theme.s6
+                    color: Theme.soften(Theme.lookSeam, Theme.aHover)
+                }
 
-                    // account header → Accounts
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 52
-                        Layout.bottomMargin: Theme.s4
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.s2
-                            spacing: Theme.s5
-
-                            SetAvatar {
-                                size: 44
-                                source: win.machineFact("avatar")
-                                initials: win.initialsOf(win.machineFact("user"))
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 1
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: win.machineFact("realname") !== "" ? win.machineFact("realname")
-                                                                             : win.machineFact("user")
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tHead
-                                    font.weight: Font.DemiBold
-                                    color: Theme.text
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: win.machineFact("admin") === "yes"
-                                          ? qsTr("Local account · Administrator")
-                                          : qsTr("Local account")
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tCaption
-                                    color: Theme.textDim
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.openKey("account") }
+                Item {
+                    id: searchBox
+                    x: Theme.s6; y: Theme.s6
+                    width: parent.width - 2 * Theme.s6; height: 40
+                    StartSlab {
+                        anchors.fill: parent
+                        cornerRadius: Theme.r2; level: 1
+                        floorOn: true; ground: Theme.elevated
                     }
-
-                    // search
-                    Pane {
-                        id: searchBox
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        Layout.bottomMargin: Theme.s5
-                        elevation: 1
-                        radius: Theme.r1
-                        fill: Theme.surface
-                        focusLevel: search.activeFocus ? 1.0 : 0.0
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: 1
-                            border.color: search.activeFocus
-                                          ? win.iceInteractive
-                                          : Theme.soften(Theme.text, 0.14)
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.s5
-                            anchors.rightMargin: Theme.s4
-                            spacing: Theme.s4
-
-                            Text {
-                                text: ""            // magnifier
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tLabel
-                                font.weight: Font.Black
-                                color: Theme.textDim
-                            }
-
-                            TextInput {
-                                id: search
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignVCenter
-                                text: win.query
-                                onTextChanged: win.query = text
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                                selectByMouse: true
-                                selectionColor: Theme.soften(win.iceInteractive, 0.45)
-                                clip: true
-                                Keys.onEscapePressed: function (e) {
-                                    if (search.text !== "") {
-                                        search.text = "";
-                                        e.accepted = true;
-                                    } else {
-                                        surface.forceActiveFocus();
-                                        e.accepted = true;
-                                    }
-                                }
-                                Keys.onDownPressed: function (e) {
-                                    win.resultIndex = Math.min(Math.min(win.results.length, 8) - 1,
-                                                               win.resultIndex + 1);
-                                    e.accepted = true;
-                                }
-                                Keys.onUpPressed: function (e) {
-                                    win.resultIndex = Math.max(0, win.resultIndex - 1);
-                                    e.accepted = true;
-                                }
-                                Keys.onReturnPressed: win.openResult(win.resultIndex)
-                                Keys.onEnterPressed: win.openResult(win.resultIndex)
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: search.text === ""
-                                    text: qsTr("Find a setting")
-                                    color: Theme.textDim
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tBody
-                                }
-                            }
-
-                            SetKeycap {
-                                visible: search.text === "" && !search.activeFocus
-                                text: "Ctrl F"
-                            }
-
-                            Text {
-                                visible: search.text !== ""
-                                text: ""        // times
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tCaption
-                                font.weight: Font.Black
-                                color: clearHov.hovered ? Theme.text : Theme.textDim
-                                HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: { search.text = ""; search.forceActiveFocus(); } }
-                            }
-                        }
+                    SetDisc {
+                        x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
+                        disc: "edit-find"; glyph: "search"; size: 18
                     }
-
-                    // categories
-                    Flickable {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+                    // Phase 10: right-click Cut / Copy / Paste / Select all over the whole search box
+                    FieldMenu { target: search }
+                    TextInput {
+                        renderType: Theme.textCrisp
+                        id: search
+                        x: 38; anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - x - Theme.s4 - (keycap.visible ? keycap.width + Theme.s4 : 24)
+                        text: win.query
+                        onTextChanged: win.query = text
+                        color: Theme.text
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                        selectByMouse: true
+                        selectionColor: Theme.soften(win.iceInteractive, Theme.aRule)
                         clip: true
-                        contentHeight: navCol.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
+                        Keys.onEscapePressed: function (e) {
+                            if (search.text !== "") {
+                                search.text = "";
+                                e.accepted = true;
+                            } else {
+                                surface.forceActiveFocus();
+                                e.accepted = true;
+                            }
+                        }
+                        Keys.onDownPressed: function (e) {
+                            win.resultIndex = Math.min(Math.min(win.results.length, 8) - 1,
+                                                       win.resultIndex + 1);
+                            e.accepted = true;
+                        }
+                        Keys.onUpPressed: function (e) {
+                            win.resultIndex = Math.max(0, win.resultIndex - 1);
+                            e.accepted = true;
+                        }
+                        Keys.onReturnPressed: win.openResult(win.resultIndex)
+                        Keys.onEnterPressed: win.openResult(win.resultIndex)
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: search.text === ""
+                            text: qsTr("Find a setting")
+                            color: Theme.textMuted
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tBody
+                        }
+                    }
+                    SmoothRect {
+                        id: keycap
+                        visible: search.text === "" && !search.activeFocus
+                        anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                        width: 2 * Math.ceil((kcText.implicitWidth + Theme.s4 * 2) / 2); height: 22
+                        radius: Theme.r1
+                        color: Theme.soften(Theme.textDim, Theme.aWash)
+                        border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                        Text {
+                            id: kcText
+                            anchors.centerIn: parent
+                            text: "Ctrl F"; color: Theme.textMuted
+                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            renderType: Theme.textCrisp
+                        }
+                    }
+                    NyxIcon {
+                        visible: search.text !== ""
+                        anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                        name: "x"; size: 16
+                        color: clearHov.hovered ? Theme.text : Theme.textMuted
+                        HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: { search.text = ""; search.forceActiveFocus(); } }
+                    }
+                    // FOCUS (polish 2026-11-28): a lit FocusRing (Theme.focusRing, 1 px, plus its halo
+                    // Theme.focusRingGap outside) while the field has focus; nothing when idle. It replaces
+                    // the rim lift the field used to take on focus, so focus is one treatment, not two
+                    // lit edges on top of each other.
+                    FocusRing {
+                        anchors.fill: parent
+                        radius: Theme.r2
+                        active: search.activeFocus
+                    }
+                }
 
-                        ColumnLayout {
-                            id: navCol
-                            width: parent.width
-                            spacing: Theme.s2
+                Text {
+                    id: indexLabel
+                    x: Theme.s6 + Theme.s4; y: searchBox.y + searchBox.height + Theme.s8
+                    text: qsTr("SETTINGS"); color: Theme.textMuted
+                    font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel
+                    renderType: Theme.textCrisp
+                }
 
-                            Repeater {
-                                model: win.navList
-                                delegate: ColumnLayout {
-                                    id: navEntry
-                                    required property var modelData
-                                    required property int index
-                                    readonly property bool isDev: navEntry.modelData.id === "developer"
-                                    Layout.fillWidth: true
-                                    spacing: 0
+                Flickable {
+                    x: Theme.s4; y: searchBox.y + searchBox.height + Theme.s8 + 28
+                    width: parent.width - 2 * Theme.s4
+                    height: footLine.y - y - Theme.s4
+                    clip: true
+                    contentHeight: navCol.height
+                    boundsBehavior: Flickable.StopAtBounds
 
-                                    // the divider above Developer
-                                    Rectangle {
-                                        visible: navEntry.isDev
-                                        Layout.fillWidth: true
-                                        Layout.topMargin: Theme.s5
-                                        Layout.bottomMargin: Theme.s4
-                                        implicitHeight: 1
-                                        color: Theme.soften(win.iceHairline, 0.3)
-                                    }
+                    Column {
+                        id: navCol
+                        width: parent.width
+                        spacing: Theme.s2
 
-                                    SetNavItem {
-                                        glyph: navEntry.modelData.glyph
-                                        title: navEntry.modelData.title
-                                        muted: navEntry.isDev
-                                        badge: navEntry.modelData.id === "updates" ? UpdateWatch.count : 0
-                                        selected: win.currentCategory === navEntry.modelData.id
-                                        focusRing: sidebar.activeFocus && selected
-                                        onActivated: {
-                                            win.openCategory(navEntry.modelData.id);
-                                            sidebar.forceActiveFocus();
-                                        }
+                        Repeater {
+                            model: win.navList
+                            delegate: Column {
+                                id: navEntry
+                                required property var modelData
+                                required property int index
+                                readonly property bool isDev: navEntry.modelData.id === "developer"
+                                readonly property int pageCount: navEntry.modelData.id === ""
+                                                                 ? 0
+                                                                 : SettingsCatalog.inCategory(navEntry.modelData.id).length
+                                width: navCol.width
+                                spacing: Theme.s2
+
+                                SetIndexRow {
+                                    // Privacy & security wears the protection state's shield (round 2)
+                                    disc: navEntry.modelData.id === "privacy" ? win.protDisc
+                                                                              : (SetIcons.CATEGORY_DISC[navEntry.modelData.id] || "")
+                                    glyph: SetIcons.CATEGORY_GLYPH[navEntry.modelData.id] || "gear"
+                                    label: navEntry.modelData.title
+                                    // the Updates entry carries a real, changing number
+                                    count: navEntry.modelData.id === "updates" && UpdateWatch.count > 0
+                                           ? String(UpdateWatch.count)
+                                           : (navEntry.pageCount > 0 ? String(navEntry.pageCount) : "")
+                                    current: win.currentCategory === navEntry.modelData.id
+                                    // ONE element shows focus (round 2): the sidebar FocusScope is also
+                                    // activeFocus while the search field inside it has the focus, which
+                                    // lit this outline next to the search FocusRing. Only the index itself.
+                                    focusRing: sidebar.activeFocus && !search.activeFocus && current
+                                    onTapped: {
+                                        win.openCategory(navEntry.modelData.id);
+                                        sidebar.forceActiveFocus();
                                     }
                                 }
                             }
                         }
                     }
+                }
 
-                    // where the settings live, and whether they saved
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: Theme.s4
-                        Layout.topMargin: Theme.s3
-                        text: SettingsStore.parseError !== ""
-                              ? qsTr("settings.json is unreadable — showing defaults, nothing overwritten")
-                              : (SettingsStore.status !== "" ? SettingsStore.status
-                                                             : "Nyxus Suxyn · " + win.machineFact("host"))
-                        color: SettingsStore.parseError !== "" ? Theme.warn : Theme.textDim
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tMicro
-                        wrapMode: Text.WordWrap
-                    }
+                // the status line — also where a parse error on settings.json is announced
+                Text {
+                    id: footLine
+                    renderType: Theme.textCrisp
+                    x: Theme.s6 + Theme.s4
+                    width: parent.width - x - Theme.s6
+                    y: parent.height - height - Theme.s6
+                    text: SettingsStore.parseError !== ""
+                          ? qsTr("settings.json is unreadable — showing defaults, nothing overwritten")
+                          : (SettingsStore.status !== "" ? SettingsStore.status
+                                                         : "Nyxus Suxyn · " + win.machineFact("host"))
+                    color: SettingsStore.parseError !== "" ? Theme.warn : Theme.textDim
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tCaption
+                    wrapMode: Text.WordWrap
                 }
             }
 
@@ -811,144 +911,92 @@ FloatingWindow {
                 Layout.fillHeight: true
                 spacing: 0
 
-                // header: back · breadcrumb · bell · close
+                // header (v2): back · breadcrumb (fTech 700 16, +0.02 em) · bell · help · close,
+                // 56 tall, one soft hairline under it
+                // ── the header: where you are, and the way out ───────────────────
+                // Grammar s9 rule 7 and the approved StWindow: a breadcrumb and ONE close
+                // button. Every crumb but the last goes back to that level. The back
+                // arrow, the bell and the help button that used to sit here are not in
+                // the approved header: back is the breadcrumb (and Alt+Left, Backspace,
+                // Escape, as before); the notifications drawer opens from System ▸
+                // Notifications; help is F1.
                 Item {
                     id: headStrip
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 80
+                    Layout.preferredHeight: Theme.s12 + Theme.s4
                     z: 10
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: win.gutter
-                        anchors.rightMargin: Theme.s6
-                        anchors.topMargin: Theme.s3
-                        spacing: Theme.s5
+                    Rectangle {
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        color: Theme.soften(Theme.lookSeam, Theme.aHover)
+                    }
 
-                        Rectangle {
-                            id: back
-                            visible: win.currentCategory !== ""
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.r1
-                            color: "transparent"
-                            border.width: 1
-                            border.color: backHov.hovered ? Theme.tokenAccentInteractive
-                                                          : Theme.tokenAccentHairline
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                            Text {
-                                anchors.centerIn: parent
-                                text: ""            // chevron-left
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tLabel
-                                font.weight: Font.Black
-                                color: backHov.hovered ? Theme.text : Theme.textMuted
+                    Row {
+                        x: Theme.s8; anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.s4
+                        Repeater {
+                            model: win.crumbs
+                            Row {
+                                id: crumb
+                                required property int index
+                                required property var modelData
+                                readonly property bool last: crumb.index === win.crumbs.length - 1
+                                spacing: Theme.s4
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: crumb.modelData.label
+                                    color: crumb.last || crumbHov.hovered ? Theme.text : Theme.textMuted
+                                    font.family: crumb.last ? Theme.fUiTitle : Theme.fUi
+                                    font.pixelSize: crumb.last ? Theme.tTitle : Theme.tBody
+                                    font.weight: crumb.last ? Font.DemiBold : Font.Normal
+                                    renderType: Theme.textCrisp
+                                    HoverHandler { id: crumbHov; enabled: !crumb.last; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { enabled: !crumb.last; onTapped: win.crumbGo(crumb.modelData.to) }
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    visible: !crumb.last
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "›"; color: Theme.textDim
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tHead
+                                }
                             }
-                            HoverHandler { id: backHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.goUp() }
-                        }
-
-                        // breadcrumb: [Category ›] Title
-                        Row {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: Theme.s5
-                            clip: true
-
-                            Text {
-                                id: crumbParent
-                                visible: win.currentKey !== "" && win.hasLanding
-                                text: win.currentCat ? win.currentCat.title : ""
-                                font.family: Theme.fTech
-                                font.pixelSize: 24
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: Theme.trackTitle
-                                color: crumbHov.hovered ? Theme.text : Theme.textDim
-                                HoverHandler { id: crumbHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.goUp() }
-                            }
-                            Text {
-                                visible: crumbParent.visible
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: ""
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tLabel
-                                font.weight: Font.Black
-                                color: Theme.textDim
-                            }
-                            Text {
-                                text: win.currentPage ? win.currentPage.title
-                                      : win.currentCat ? win.currentCat.title
-                                      : qsTr("Home")
-                                font.family: Theme.fTech
-                                font.pixelSize: 24
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: Theme.trackTitle
-                                color: Theme.text
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: 30
-                            Layout.preferredHeight: 30
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.r1
-                            color: win.drawer === "notify"
-                                   ? Theme.soften(Theme.paintLayers.glacier[3], 0.50)
-                                   : "transparent"
-                            border.width: 1
-                            border.color: bellHov.hovered || win.drawer === "notify"
-                                          ? Theme.tokenAccentInteractive
-                                          : Theme.tokenAccentHairline
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                            Text {
-                                anchors.centerIn: parent
-                                text: ""            // bell
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tBody
-                                color: win.drawer === "notify" || bellHov.hovered ? Theme.text : Theme.textMuted
-                            }
-                            Rectangle {
-                                visible: win.waitingCount > 0
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.rightMargin: 3
-                                anchors.topMargin: 3
-                                width: 6; height: 6; radius: 3
-                                color: Theme.paintLayers.glacier[5]
-                            }
-                            HoverHandler { id: bellHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.toggleDrawer("notify") }
-                        }
-
-                        Rectangle {
-                            Layout.preferredWidth: 30
-                            Layout.preferredHeight: 30
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Theme.r1
-                            color: closeHov.hovered ? Theme.soften(win.magmaMark, 0.30) : "transparent"
-                            border.width: 1
-                            border.color: closeHov.hovered ? win.magmaMark : Theme.tokenAccentHairline
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                            Text {
-                                anchors.centerIn: parent
-                                text: ""            // times
-                                font.family: Theme.fIcon
-                                font.pixelSize: Theme.tBody
-                                color: closeHov.hovered ? Theme.text : Theme.textMuted
-                            }
-                            HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: Bus.settingsOpen = false }
                         }
                     }
+
+                    SmoothRect {
+                        id: closeBtn
+                        anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
+                        width: 32; height: 32; radius: Theme.r2
+                        color: Theme.soften(Theme.textDim, closeHov.hovered ? Theme.aRim : Theme.aWash)
+                        border.width: 1
+                        border.color: Theme.soften(closeHov.hovered ? Theme.danger : Theme.lookSeam, Theme.aBorder)
+                        activeFocusOnTab: true
+                        Keys.onReturnPressed: Bus.settingsOpen = false
+                        Keys.onSpacePressed: Bus.settingsOpen = false
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.centerIn: parent
+                            text: "✕"; color: closeHov.hovered ? Theme.text : Theme.textMuted
+                            font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                        }
+                        HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: Bus.settingsOpen = false }
+                    }
                 }
+
+                // room tabs (v2): the sibling pages of the open page's room, one tap apart
+                // (The row of sibling tabs that sat here - DISPLAY · SOUND · NOTIFICATIONS … - is
+                // not in the approved pages. A section's pages are the rows of its landing
+                // page, one click up the breadcrumb.)
 
                 // body
                 Item {
                     id: pageSlot
                     Layout.fillWidth: true
+                    Layout.topMargin: 1     // the page starts under the header's 1 px rule, where it measured equal to the approved render
                     Layout.fillHeight: true
                     clip: true
 
@@ -1006,6 +1054,7 @@ FloatingWindow {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: pageLoader.status === Loader.Error && win.currentKey !== ""
                         width: parent.width * 0.7
@@ -1054,6 +1103,7 @@ FloatingWindow {
                 spacing: 0
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s5
                     Layout.topMargin: Theme.s2
@@ -1093,6 +1143,7 @@ FloatingWindow {
                             anchors.rightMargin: Theme.s5
                             spacing: Theme.s5
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.preferredWidth: 18
                                 horizontalAlignment: Text.AlignHCenter
                                 text: hit.modelData.glyph
@@ -1105,6 +1156,7 @@ FloatingWindow {
                                 Layout.fillWidth: true
                                 spacing: 0
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: hit.modelData.hit ? hit.modelData.hit.label : hit.modelData.title
                                     font.family: Theme.fUi
@@ -1114,6 +1166,7 @@ FloatingWindow {
                                     elide: Text.ElideRight
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: (hit.cat ? hit.cat.title : "")
                                           + (hit.modelData.hit ? "  ›  " + hit.modelData.title : "")
@@ -1134,6 +1187,7 @@ FloatingWindow {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s5
                     Layout.topMargin: Theme.s3
@@ -1187,6 +1241,12 @@ FloatingWindow {
             Bus.settingsOpen = false;
         }
         Keys.onPressed: function (e) {
+            if (e.key === Qt.Key_F1) {
+                // help lost its header button; the key every desktop uses for it still works
+                Bus.openHelpAt("settings-map");
+                e.accepted = true;
+                return;
+            }
             if (e.key === Qt.Key_F && (e.modifiers & Qt.ControlModifier)) {
                 search.forceActiveFocus();
                 search.selectAll();
@@ -1207,11 +1267,58 @@ FloatingWindow {
         }
     }
 
+    // ── PROTECTION: is anything guarding the machine? ───────────────────────────
+    // The same three probes Home ran on its own (a firewall, an encrypted volume, Secure Boot), now
+    // held by the window (round 2) so the Home row, the Rooms row and the index entry of Privacy &
+    // security show ONE state: the shield carried its tick while the chip said "0 of 3 on". Probed
+    // each time Home is built and each time the window opens.
+    property bool protFw: false
+    property bool protEnc: false
+    property bool protSb: false
+    property bool protProbed: false
+    readonly property int protScore: (win.protFw ? 1 : 0) + (win.protEnc ? 1 : 0) + (win.protSb ? 1 : 0)
+    // The glyph by state: all three on = the shield with the tick ("security-high"); one or two =
+    // "security-medium"; none = "security-low"; not probed yet = "security-medium" (no claim either
+    // way). medium / low are the icon theme's names for those states. SetDiscArt.js has no drawing
+    // for either yet, so SetDisc draws the house outline shield (NyxIcons "shield": outline, no tick,
+    // no fill) for both, from the row's / entry's "shield" glyph, until Foundation adds them.
+    readonly property string protDisc: !win.protProbed ? "security-medium"
+                                       : (win.protScore === 3 ? "security-high"
+                                          : (win.protScore === 0 ? "security-low" : "security-medium"))
+    function probeProtection() { protProbe.running = true; }
+    Process {
+        id: protProbe
+        running: true
+        command: ["sh", "-c",
+            'f=$(systemctl is-active firewalld 2>/dev/null); u=$(systemctl is-active ufw 2>/dev/null); '
+          + 'if [ "$f" = active ] || [ "$u" = active ]; then echo fw=1; else echo fw=0; fi; '
+          + 'l=$(lsblk -o FSTYPE -n 2>/dev/null | grep -c crypto_LUKS || true); '
+          + 'if [ "${l:-0}" -gt 0 ]; then echo enc=1; else echo enc=0; fi; '
+          + 'p=/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c; '
+          + 'if [ -r "$p" ] && [ "$(od -An -t u1 "$p" 2>/dev/null | awk \'{print $NF}\')" = 1 ]; then echo sb=1; else echo sb=0; fi']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text);
+                win.protFw = t.indexOf("fw=1") >= 0;
+                win.protEnc = t.indexOf("enc=1") >= 0;
+                win.protSb = t.indexOf("sb=1") >= 0;
+                win.protProbed = true;
+            }
+        }
+    }
+
     // ══ HOME ════════════════════════════════════════════════════════════
     // Windows' landing / the macOS account header: who you are, what this
     // machine is, the five things people check most, and the switches they
     // flip most. Every figure is live (Sys, UpdateWatch, Prefs, machine
     // facts); nothing on it is typed.
+    // ══ HOME ═════════════════════════════════════════════════════════════
+    // The approved Home (.preview-home/shell/StSettingsHome.qml): four sections of the
+    // ONE row - ACCOUNT, STATUS, QUICK, ROOMS. It used to be three different card
+    // treatments on one page (a two-up account card, the jumbo status board with a ring
+    // gauge and a 52 % readout, then cards of rows), plus RECOMMENDED and THIS DEVICE,
+    // which only repeated controls that live on Sound, Notifications, Display,
+    // Appearance and About. Every figure below is the one the old board showed.
     Component {
         id: homeComponent
 
@@ -1219,212 +1326,165 @@ FloatingWindow {
             id: homeFlick
             clip: true
             contentWidth: width
-            contentHeight: homeCol.implicitHeight + Theme.s9
+            contentHeight: homeCol.implicitHeight + 2 * Theme.s8
             boundsBehavior: Flickable.StopAtBounds
             ScrollRail { flick: homeFlick }
 
+            // Protection: the window's probe (win.prot*), run again each time Home is built.
+            Component.onCompleted: win.probeProtection()
+            // NO DATA YET (round 2): until Sys has measured / (or when its figures are not numbers) the
+            // Storage row says "Checking…", shows no percentage and keeps its meter as an EMPTY TRACK, so
+            // the row has the height it has with data (the meter row is 64) and nothing moves when the
+            // figures land. It never prints "undefined", "NaN" or a "0%" nobody measured.
+            readonly property bool diskKnown: typeof Sys.diskText === "string" && Sys.diskText !== ""
+                                              && typeof Sys.diskPercent === "number" && isFinite(Sys.diskPercent)
+            readonly property int btConnected: {
+                var n = 0, d = Sys.btDevices;
+                for (var i = 0; i < d.length; i++)
+                    if (d[i] && d[i].connected) n++;
+                return n;
+            }
+
             ColumnLayout {
                 id: homeCol
-                x: win.gutter
+                // GRAMMAR s3: the one column, centred in the content area, pixel-snapped
+                x: Math.max(win.gutter, Math.round((homeFlick.width - width) / 2))
+                y: Theme.s8
                 width: Math.max(0, Math.min(win.colMax, homeFlick.width - 2 * win.gutter))
-                spacing: Theme.s6
+                spacing: Theme.s9
 
-                // account + device
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 116
-                    SetSlab { anchors.fill: parent; level: 1; cornerRadius: Theme.r2 }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: Theme.s7
-                        spacing: Theme.s7
-
-                        SetAvatar {
-                            size: 72
+                SetCard {
+                    heading: qsTr("Account")
+                    SetRow {
+                        // the machine facts arrive a moment after the window is made: a plain name until then,
+                        // never a blank title
+                        title: win.machineFact("realname") !== "" ? win.machineFact("realname")
+                               : (win.machineFact("user") !== "" ? win.machineFact("user") : qsTr("Your account"))
+                        sub: win.machineFact("admin") === "yes"
+                             ? qsTr("Local account · Administrator") : qsTr("Local account")
+                        implicitHeight: Theme.gramRowHero
+                        navigates: true
+                        onActivated: win.openKey("account")
+                        lead: SetAvatar {
+                            anchors.centerIn: parent
+                            size: 32
                             source: win.machineFact("avatar")
                             initials: win.initialsOf(win.machineFact("user"))
                         }
-                        ColumnLayout {
-                            spacing: 2
-                            Text {
-                                text: win.machineFact("realname") !== "" ? win.machineFact("realname")
-                                                                         : win.machineFact("user")
-                                font.family: Theme.fTech
-                                font.pixelSize: Theme.tTitle
-                                font.weight: Font.DemiBold
-                                color: Theme.text
-                            }
-                            Text {
-                                text: win.machineFact("admin") === "yes"
-                                      ? qsTr("Local account · Administrator") : qsTr("Local account")
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tLabel
-                                color: Theme.textDim
-                            }
-                            SetLink { text: qsTr("Manage your account  ›"); onActivated: win.openKey("account") }
-                        }
-                        Item { Layout.fillWidth: true }
-                        Rectangle {
-                            implicitWidth: 1
-                            Layout.fillHeight: true
-                            color: Theme.soften(win.iceHairline, 0.35)
-                        }
-                        RowLayout {
-                            spacing: Theme.s5
-                            Text {
-                                text: ""            // laptop
-                                font.family: Theme.fIcon
-                                font.pixelSize: 34
-                                font.weight: Font.Black
-                                color: Theme.textMuted
-                            }
-                            ColumnLayout {
-                                spacing: 2
-                                Text {
-                                    text: win.machineFact("host")
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tHead
-                                    font.weight: Font.DemiBold
-                                    color: Theme.text
-                                }
-                                Text {
-                                    visible: text !== ""
-                                    text: win.machineFact("model")
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tLabel
-                                    color: Theme.textDim
-                                }
-                                SetLink { text: qsTr("Rename"); onActivated: win.openKey("about") }
-                            }
-                        }
-                    }
-                }
-
-                // status board (redesign 2026-11-22): protection ring, storage, updates
-                SetInstHome {
-                    Layout.fillWidth: true
-                    onOpenKey: function (k) { win.openKey(k); }
-                }
-
-                // quick tiles
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s5
-
-                    SetTile {
-                        glyph: ""
-                        title: qsTr("Wi-Fi")
-                        on: Sys.wifiOn
-                        value: Sys.wifiName
-                        onActivated: win.openKey("network")
-                    }
-                    SetTile {
-                        readonly property int connected: {
-                            var n = 0;
-                            var d = Sys.btDevices;
-                            for (var i = 0; i < d.length; i++)
-                                if (d[i] && d[i].connected) n++;
-                            return n;
-                        }
-                        glyph: ""
-                        title: qsTr("Bluetooth")
-                        on: Sys.btOn
-                        value: !Sys.btOn ? qsTr("Off")
-                               : connected > 0 ? qsTr("On · %1 connected").arg(connected) : qsTr("On")
-                        onActivated: win.openKey("bluetooth")
-                    }
-                    SetTile {
-                        glyph: ""
-                        title: qsTr("Look")
-                        value: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
-                        onActivated: win.openKey("appearance")
-                    }
-                }
-
-                // rooms (redesign 2026-11-22): one card per sidebar room
-                Text {
-                    text: qsTr("ROOMS")
-                    font.family: FaceKit.fNum
-                    font.pixelSize: Theme.tCaption
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 2
-                    color: FaceKit.dim
-                    Layout.leftMargin: Theme.s2
-                }
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: Math.max(1, Math.min(4, Math.floor((width + Theme.s5) / 230)))
-                    columnSpacing: Theme.s5
-                    rowSpacing: Theme.s5
-                    Repeater {
-                        model: SettingsCatalog.categories
-                        delegate: SetTile {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 104
-                            glyph: modelData.glyph
-                            title: modelData.title
-                            value: modelData.blurb
-                            onActivated: win.openCategory(modelData.id)
-                        }
-                    }
-                }
-
-                SetCard {
-                    heading: qsTr("Recommended")
-                    SetRow {
-                        glyph: ""
-                        title: qsTr("Volume")
-                        sub: Sys.playbackSink ? Sys.sinkLabel(Sys.playbackSink) : qsTr("No output device")
-                        SetSlider {
-                            width: 240
-                            from: 0; to: 1
-                            value: Sys.volume
-                            format: function (v) { return Math.round(v * 100) + "%"; }
-                            onMoved: function (v) { Sys.setVolume(v); }
-                        }
                     }
                     SetRow {
-                        glyph: ""
-                        title: qsTr("Do not disturb")
-                        sub: qsTr("Silence notification banners")
-                        SetSwitch {
-                            checked: Sys.dnd
-                            onToggled: function (v) { Sys.dnd = v; }
-                        }
-                    }
-                    SetRow {
-                        glyph: ""
-                        title: qsTr("Display")
-                        sub: qsTr("Brightness, night light, resolution and scale")
-                        navigates: true
-                        onActivated: win.openKey("display")
-                    }
-                    SetRow {
-                        glyph: ""
-                        title: qsTr("Appearance")
-                        sub: qsTr("Glacier or Magma, corners, motion")
-                        navigates: true
-                        onActivated: win.openKey("appearance")
-                    }
-                }
-
-                SetCard {
-                    heading: qsTr("This device")
-                    SetRow { glyph: ""; title: qsTr("Processor"); valueText: win.machineFact("cpu") }
-                    SetRow { glyph: ""; title: qsTr("Memory"); valueText: win.machineFact("mem") }
-                    SetRow {
-                        glyph: ""
-                        title: qsTr("System")
-                        valueText: win.machineFact("os")
-                                   + (win.machineFact("kernel") !== "" ? " · " + win.machineFact("kernel") : "")
-                    }
-                    SetRow {
-                        glyph: ""
-                        title: qsTr("About this system")
+                        disc: "computer-laptop"
+                        title: win.machineFact("host") !== "" ? win.machineFact("host") : qsTr("This computer")
+                        sub: win.machineFact("model")
+                        valueText: qsTr("Rename")
                         navigates: true
                         onActivated: win.openKey("about")
+                    }
+                }
+
+                SetCard {
+                    heading: qsTr("Status")
+                    SetRow {
+                        disc: win.protDisc
+                        icon: "shield"
+                        title: qsTr("Protection")
+                        // ONE LINE IN EVERY STATE (round 2): it was cut with an ellipsis whenever the
+                        // firewall was off. Short words, the Security page's own (Firewall on/off, an
+                        // encrypted volume, Secure Boot on/off); the detail is on that page.
+                        sub: !win.protProbed ? qsTr("Checking…")
+                             : (win.protFw ? qsTr("Firewall on") : qsTr("Firewall off"))
+                               + " · " + (win.protEnc ? qsTr("Encrypted volume") : qsTr("No encrypted volume"))
+                               + " · " + (win.protSb ? qsTr("Secure Boot on") : qsTr("Secure Boot off"))
+                        chip: !win.protProbed ? "" : (win.protScore === 3 ? qsTr("Secured")
+                                                                          : qsTr("%1 of 3 on").arg(win.protScore))
+                        chipTone: win.protScore === 3 ? "ok" : (win.protScore === 0 ? "hot" : "warn")
+                        implicitHeight: Theme.gramRowHero
+                        navigates: true
+                        chevron: false
+                        onActivated: win.openKey(!win.protFw ? "firewall" : (!win.protSb ? "secboot" : "security"))
+                    }
+                    SetRow {
+                        disc: "drive-harddisk"
+                        title: qsTr("Storage")
+                        sub: homeFlick.diskKnown ? Sys.diskText + qsTr(" used") : qsTr("Checking…")
+                        meter: homeFlick.diskKnown ? Sys.diskPercent / 100 : 0
+                        meterWarm: true
+                        valueText: homeFlick.diskKnown ? Sys.diskPercent + "%" : ""
+                        // the slot keeps the width of the widest value in both states (round 3): the
+                        // meter's track is the same length while "Checking…" and with the figures
+                        valueReserve: "100%"
+                        navigates: true
+                        onActivated: win.openKey("storage")
+                    }
+                    SetRow {
+                        disc: "system-software-update"
+                        title: qsTr("Updates")
+                        // "Up to date" only after a check has run (UpdateWatch.checkedAt, the same rule as
+                        // SetInstHome); a machine that never checked says so
+                        sub: UpdateWatch.count > 0 ? UpdateWatch.label
+                             : (UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked"))
+                        chip: UpdateWatch.count > 0 ? String(UpdateWatch.count) : ""
+                        chipTone: "warn"
+                        navigates: true
+                        onActivated: win.openKey("updates")
+                    }
+                }
+
+                SetCard {
+                    heading: qsTr("Quick")
+                    SetRow {
+                        disc: "network-wireless"
+                        title: qsTr("Wi-Fi")
+                        // Sys.wifiName is "On" / "Off" when no network is joined: those are states, not names
+                        sub: !Sys.wifiOn ? qsTr("The wireless radio is off")
+                             : (Sys.wifiName && Sys.wifiName !== "On" && Sys.wifiName !== "Off" ? Sys.wifiName
+                                                                                                 : qsTr("Not connected"))
+                        chip: Sys.wifiOn ? qsTr("On") : qsTr("Off")
+                        chipTone: Sys.wifiOn ? "ok" : "dim"
+                        navigates: true
+                        onActivated: win.openKey("network")
+                    }
+                    SetRow {
+                        disc: "preferences-system-bluetooth"
+                        title: qsTr("Bluetooth")
+                        sub: !Sys.btOn ? qsTr("Off")
+                             : homeFlick.btConnected > 0 ? qsTr("On \u00b7 %1 connected").arg(homeFlick.btConnected)
+                                                         : qsTr("On · nothing connected")
+                        chip: Sys.btOn ? qsTr("On") : qsTr("Off")
+                        chipTone: Sys.btOn ? "ok" : "dim"
+                        navigates: true
+                        onActivated: win.openKey("bluetooth")
+                    }
+                    SetRow {
+                        disc: "preferences-desktop-theme"
+                        title: qsTr("Look")
+                        sub: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
+                        navigates: true
+                        onActivated: win.openKey("appearance")
+                    }
+                }
+
+                SetCard {
+                    heading: qsTr("Rooms")
+                    Repeater {
+                        model: SettingsCatalog.categories
+                        delegate: SetRow {
+                            id: room
+                            required property var modelData
+                            readonly property int pages: SettingsCatalog.inCategory(room.modelData.id).length
+                            // Privacy & security wears the protection state's shield (round 2)
+                            disc: room.modelData.id === "privacy" ? win.protDisc
+                                                                  : (SetIcons.CATEGORY_DISC[room.modelData.id] || "")
+                            icon: SetIcons.CATEGORY_GLYPH[room.modelData.id] || "gear"
+                            title: room.modelData.title
+                            // System's caption is the approved Home's (round 2); the catalog's blurb for
+                            // it ends "power and storage" and is left as it is for its other readers
+                            sub: room.modelData.id === "system" ? qsTr("Display, sound, notifications, power and more")
+                                                                : room.modelData.blurb
+                            valueText: room.pages > 0 ? String(room.pages) : ""
+                            navigates: true
+                            onActivated: win.openCategory(room.modelData.id)
+                        }
                     }
                 }
             }
@@ -1441,25 +1501,19 @@ FloatingWindow {
             id: landFlick
             clip: true
             contentWidth: width
-            contentHeight: landCol.implicitHeight + Theme.s9
+            contentHeight: landCol.implicitHeight + 2 * Theme.s8
             boundsBehavior: Flickable.StopAtBounds
             ScrollRail { flick: landFlick }
 
             ColumnLayout {
                 id: landCol
-                x: win.gutter
+                // GRAMMAR s3: centred in the content area, pixel-snapped
+                x: Math.max(win.gutter, Math.round((landFlick.width - width) / 2))
+                y: Theme.s8
                 width: Math.max(0, Math.min(win.colMax, landFlick.width - 2 * win.gutter))
-                spacing: Theme.s7
-
-                Text {
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    text: win.currentCat ? win.currentCat.blurb : ""
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    wrapMode: Text.WordWrap
-                }
+                spacing: Theme.s9
+                // (no intro line: the approved pages open on their first section. The section's
+                // one-line description is the caption of its row on Home ▸ ROOMS.)
 
                 Repeater {
                     model: SettingsCatalog.sectionsOf(win.currentCategory)

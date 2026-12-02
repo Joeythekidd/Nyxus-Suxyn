@@ -20,21 +20,30 @@
 // the callers are a QML bar, and (later) a shell script through IPC, and the
 // only thing both can produce is data.
 //
-//   { label: "Copy",  glyph: "", action: function () { ... } }
+//   { label: "Copy",  icon: "clip", action: function () { ... } }
 //   { label: "Mute",  check: true,     action: ... }   // shows a tick
 //   { separator: true }
-//   { label: "Output device", items: [ ...more entries... ] }  // submenu
-//   { label: "Delete", danger: true,   action: ... }   // magma, destructive
-//   { label: "Paste",  enabled: false }                // shown, not clickable
+//   { label: "Output device", items: [ ...more entries... ] }  // submenu (`submenu:` also accepted)
+//   { label: "Delete", danger: true,   action: ... }   // danger colour, destructive
+//   { label: "Paste",  enabled: false }                // NOT SHOWN
+//   { label: "Close",  trail: { glyph: "✕", action: ... } }  // a per-row second action
+//   { label: "Rename", hint: "F2", ... }               // muted trailing hint
+// `icon` is a 16 px ring-less glyph name: one of the drawn small-tier glyphs
+// (st-icons/<name>-sm.svg) or a NyxIcon name. MenuModel.js holds the model.
 //
-// `enabled: false` is a first-class case on purpose. A context menu that hides
-// what you cannot do right now teaches nothing; one that greys it out tells
-// you the action exists and that this is the wrong moment. Paste with an empty
-// clipboard is the canonical example.
+// 2026-11-28 · OWNER RULING, LAYOUT_GRAMMAR 9c "no disabled rows": "Hide
+// actions that aren't available; actions that are available must work." So
+// `enabled: false` now means the row is NOT SHOWN (it used to be drawn grey),
+// separators are repaired around what is removed (never first, last or
+// doubled), and a menu with nothing left in it does not open at all.
+//
+// The header: `label` names what was clicked; the optional `icon` argument of
+// openAt / openAtPointer (an app icon name) is drawn beside it.
 pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "MenuModel.js" as MenuModel
 
 Singleton {
     id: root
@@ -54,6 +63,8 @@ Singleton {
     // user WHICH thing they right-clicked, which is the entire premise —
     // "Clock" over the clock menu, a filename over a file menu.
     property string title: ""
+    // An app icon name drawn beside the title (optional; "" = none).
+    property string titleIcon: ""
 
     // Bumped on every open. The surface binds to it so that opening a second
     // menu while one is up is a fresh layout rather than a mutation of the
@@ -62,14 +73,16 @@ Singleton {
     property int nonce: 0
 
     // ── the API ──────────────────────────────────────────────────────
-    function openAt(x, y, entries, screen, label) {
-        if (!entries || entries.length === 0)
+    function openAt(x, y, entries, screen, label, icon) {
+        // nothing that can act -> no menu (an empty card is a dead end)
+        if (!entries || MenuModel.actionable(entries) === 0)
             return;
         root.items = entries;
         root.anchorX = x;
         root.anchorY = y;
         root.anchorScreen = screen || null;
         root.title = label || "";
+        root.titleIcon = icon || "";
         root.nonce = root.nonce + 1;
         root.open = true;
     }
@@ -83,11 +96,12 @@ Singleton {
     // polls) and open there, in the coordinates of the monitor under it.
     // fbX/fbY are used only if that answer never comes back.
     property var _ptrReq: null
-    function openAtPointer(entries, screen, label, fbX, fbY) {
-        if (!entries || entries.length === 0)
+    function openAtPointer(entries, screen, label, fbX, fbY, icon) {
+        if (!entries || MenuModel.actionable(entries) === 0)
             return;
         root._ptrReq = { entries: entries, screen: screen || null,
-                         label: label || "", x: fbX || 0, y: fbY || 0 };
+                         label: label || "", x: fbX || 0, y: fbY || 0,
+                         icon: icon || "" };
         ptrProc.running = false;
         ptrProc.running = true;
     }
@@ -123,7 +137,7 @@ Singleton {
                 } catch (e) {
                     console.warn("[Menu] pointer lookup failed:", e);
                 }
-                root.openAt(x, y, req.entries, req.screen, req.label);
+                root.openAt(x, y, req.entries, req.screen, req.label, req.icon);
             }
         }
     }

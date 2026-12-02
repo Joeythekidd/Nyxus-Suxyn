@@ -30,7 +30,6 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -125,6 +124,9 @@ SetPage {
     property string layoutPick: ""
     property string layoutFilter: ""
     property string activeKeymap: ""
+    // the active keymap could not be read (hyprctl did not answer): said in the Switch layout row
+    // (it was amber text floating above the first section: audit P6)
+    property bool activeFailed: false
     property bool fcitxHere: false
     // HyprApply.qml's guard, mirrored so nothing offered here is refused.
     function layoutOk(c) { return /^[a-z]{2,8}$/.test(c) && c !== "custom"; }
@@ -157,6 +159,13 @@ SetPage {
             return;
         var t = l[i]; l[i] = l[j]; l[j] = t;
         page.writeLayouts(l);
+    }
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        localeProbe.running = true;
+        activeProbe.running = true;
     }
 
     Component.onCompleted: {
@@ -263,6 +272,7 @@ SetPage {
                 }
             }
         }
+        onExited: function (code) { page.activeFailed = code !== 0; }
     }
 
     Process {
@@ -288,7 +298,7 @@ SetPage {
         onExited: function (code) {
             page.localeNote = code === 0
                 ? qsTr("Saved. Sign out and back in for apps to use it.")
-                : page.exitNote(code, setLocale.err, qsTr("Could not change the system language (exit %1).").arg(code));
+                : page.exitNote(code, setLocale.err, qsTr("Could not change the system language (error %1).").arg(code));
             localeProbe.running = true;     // show what localed now reports
         }
     }
@@ -298,7 +308,7 @@ SetPage {
             return;
         if (page.generated.indexOf(page.draftLang) === -1
             || (page.draftFormats !== "" && page.generated.indexOf(page.draftFormats) === -1)) {
-            page.localeNote = qsTr("That language is not generated on this computer yet.");
+            page.localeNote = qsTr("That language has not been added to this computer yet.");
             return;
         }
         var args = ["timeout", "-k", "5", "60", "localectl", "set-locale", "LANG=" + page.draftLang];
@@ -336,7 +346,7 @@ SetPage {
         onExited: function (code) {
             genAppend.stdinEnabled = true;
             if (code !== 0) {
-                page.addNote = page.exitNote(code, genAppend.err, qsTr("Could not add it to /etc/locale.gen (exit %1).").arg(code));
+                page.addNote = page.exitNote(code, genAppend.err, qsTr("Could not add that language (error %1).").arg(code));
                 return;
             }
             genRun.running = true;
@@ -354,8 +364,8 @@ SetPage {
         stderr: StdioCollector { onStreamFinished: genRun.err = String(this.text) }
         onExited: function (code) {
             page.addNote = code === 0
-                ? qsTr("Generated %1. Pick it under Language or Formats.").arg(page.addPick)
-                : page.exitNote(code, genRun.err, qsTr("locale-gen did not finish (exit %1).").arg(code));
+                ? qsTr("Added %1. Pick it under Language or Formats.").arg(page.addPick)
+                : page.exitNote(code, genRun.err, qsTr("Adding the language did not finish (error %1).").arg(code));
             localeProbe.running = true;
         }
     }
@@ -366,7 +376,7 @@ SetPage {
         if (n === "" || page.genBusy)
             return;
         if (page.supported.indexOf(n) === -1) {
-            page.addNote = qsTr("%1 is not in the system's list of supported locales.").arg(n);
+            page.addNote = qsTr("%1 is not a language this system supports.").arg(n);
             return;
         }
         var line = n + " UTF-8";
@@ -391,61 +401,46 @@ SetPage {
         }
     }
 
-    // A text field on the build's own glass (same face as Keyboard's tester).
-    component Field: Pane {
-        id: fld
-        property alias text: input.text
-        property string hint: ""
-        implicitWidth: 160
-        implicitHeight: 28
-        elevation: 1
-        radius: Theme.r1
-        fill: Theme.soften(Theme.void_, 0.50)
-        focusLevel: input.activeFocus ? 1.0 : 0.0
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            border.width: 1
-            border.color: input.activeFocus ? Theme.paintLayers.glacier[0]
-                                            : Theme.soften(Theme.text, 0.14)
-        }
-        TextInput {
-            id: input
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s4
-            anchors.rightMargin: Theme.s4
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            selectByMouse: true
-            clip: true
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: input.text === "" && !input.activeFocus
-                text: fld.hint
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-            }
+    // ══ OVERVIEW ═══════════════════════════════════════════════════════
+    // Redesign 2026-11-28: the summary row names the language in words, with the formats and the
+    // keyboard in its caption. "Not set" sat in a green (OK) chip (audit M); the only chip now is
+    // "Unsaved", while a change waits to be applied.
+    SetCard {
+        heading: qsTr("Region")
+        tone: page.tone
+
+        SetRow {
+            icon: "globe"
+            minH: 70
+            title: !page.localeProbed ? qsTr("Reading the system language…")
+                 : page.curLang !== "" ? page.localeLabel(page.curLang)
+                 : !page.localectlHere ? qsTr("Language settings are not available")
+                 : qsTr("No system language is set")
+            sub: (page.curFormats !== "" ? qsTr("Formats %1").arg(page.localeLabel(page.curFormats)) + " · " : "")
+                 + (page.kbList.length === 1 ? qsTr("Keyboard %1").arg(page.layoutName(page.kbList[0]))
+                                             : qsTr("%1 keyboard layouts").arg(page.kbList.length))
+            chip: page.localeDirty ? qsTr("Unsaved") : ""
+            chipTone: "warn"
         }
     }
 
     // ══ LANGUAGE AND FORMATS ═══════════════════════════════════════════
+    // One control per row (audit H: "Apply" was a greyed bare button under the rows). Apply and
+    // Undo are rows of their own, shown only while a change is waiting; the result of applying is
+    // the Language row's caption (it was a separate "Note" row).
     SetCard {
         heading: qsTr("Language and formats")
         tone: page.tone
         note: qsTr("System-wide: menus in apps that are translated, and how dates, numbers, money and units are written. Takes effect the next time you sign in.")
 
         SetRow {
-            glyph: ""
+            icon: "globe"
             title: qsTr("Language")
-            sub: page.curLang !== "" ? qsTr("Now: %1").arg(page.localeLabel(page.curLang))
-                                     : qsTr("The language apps use for their menus")
+            sub: page.localeNote !== "" ? page.localeNote
+                 : qsTr("The language apps use for their menus")
             available: page.localectlHere && page.localeProbed && page.langOptions.length > 0
-            unavailableReason: !page.localectlHere ? qsTr("localectl is not installed")
-                               : qsTr("No generated locales were found (locale -a)")
+            unavailableReason: !page.localectlHere ? qsTr("Language settings need the localectl tool, which is missing")
+                               : qsTr("No languages have been added yet")
             SetChoice {
                 id: langChoice
                 tone: page.tone
@@ -457,12 +452,12 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "cal"
             title: qsTr("Formats")
             sub: qsTr("Dates, times, numbers, currency and units")
             available: page.localectlHere && page.localeProbed && page.langOptions.length > 0
-            unavailableReason: !page.localectlHere ? qsTr("localectl is not installed")
-                               : qsTr("No generated locales were found (locale -a)")
+            unavailableReason: !page.localectlHere ? qsTr("Language settings need the localectl tool, which is missing")
+                               : qsTr("No languages have been added yet")
             SetChoice {
                 id: fmtChoice
                 tone: page.tone
@@ -474,8 +469,10 @@ SetPage {
         }
 
         // The live preview: what the chosen formats look like, before anything
-        // is applied. Qt's CLDR data, not glibc's — hence "preview".
+        // is applied. Qt's CLDR data, not glibc's — hence "preview". The short
+        // date form, so the whole line fits (the long form was cut).
         SetRow {
+            icon: "eye"
             title: qsTr("Preview")
             sub: {
                 var n = page.previewName.split(".")[0];
@@ -485,7 +482,7 @@ SetPage {
                 var now = new Date();
                 var units = l.measurementSystem === Locale.MetricSystem ? qsTr("metric")
                             : (l.measurementSystem === Locale.ImperialUKSystem ? qsTr("imperial (UK)") : qsTr("US customary"));
-                return now.toLocaleDateString(l, Locale.LongFormat) + " · "
+                return now.toLocaleDateString(l, Locale.ShortFormat) + " · "
                      + now.toLocaleTimeString(l, Locale.ShortFormat) + " · "
                      + Number(1234567.89).toLocaleString(l, "f", 2) + " · "
                      + Number(1234.5).toLocaleCurrencyString(l) + " · "
@@ -493,24 +490,28 @@ SetPage {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
-
+        SetRow {
+            icon: "check"
+            title: qsTr("Apply the change")
+            sub: qsTr("Asks for permission · apps use it after you sign in again")
+            available: page.localeDirty || setLocale.running
             SetButton {
                 text: qsTr("Apply")
                 primary: true
                 tone: page.tone
                 busy: setLocale.running
-                enabled: page.localeDirty && !setLocale.running
                 onClicked: page.applyLocale()
             }
+        }
+
+        SetRow {
+            icon: "undo"
+            title: qsTr("Keep the current language")
+            sub: qsTr("Puts both menus back as they were")
+            available: page.localeDirty && !setLocale.running
             SetButton {
-                text: qsTr("Undo changes")
+                text: qsTr("Undo")
                 tone: page.tone
-                visible: page.localeDirty
                 onClicked: {
                     page.draftLang = page.curLang;
                     page.draftFormats = page.curFormats;
@@ -519,71 +520,74 @@ SetPage {
                 }
             }
         }
-
-        SetRow {
-            visible: page.localeNote !== ""
-            title: qsTr("Note")
-            sub: page.localeNote
-        }
     }
 
     // ══ MORE LANGUAGES ═════════════════════════════════════════════════
+    // Three rows, one control each (audit M: a search field, a menu and an Add button shared one
+    // row and the Add button sat greyed under it). The Add row appears once a language is picked.
     SetCard {
         heading: qsTr("Add a language")
         tone: page.tone
-        note: qsTr("A language has to be generated before the system can use it. This adds its line to /etc/locale.gen and runs locale-gen; the system asks for permission twice.")
+        note: qsTr("A language has to be added before the system can use it. The system asks for your permission twice.")
 
         SetRow {
-            glyph: "+"
-            title: qsTr("Language to add")
-            sub: page.addOptions.length <= 1 && page.addFilter === ""
-                 ? qsTr("Every supported UTF-8 language is already generated")
-                 : qsTr("Type to narrow the list, then pick one")
-            available: page.supported.length > 0
-            unavailableReason: qsTr("/usr/share/i18n/SUPPORTED is missing, so there is nothing to choose from")
-            Row {
-                spacing: Theme.s3
-                Field { hint: qsTr("Search"); text: page.addFilter; onTextChanged: page.addFilter = text }
-                SetChoice {
-                    tone: page.tone
-                    segmentLimit: 0
-                    options: page.addOptions
-                    emptyText: qsTr("No match")
-                    value: page.addPick
-                    onChosen: function (v) { page.addPick = v; }
-                }
+            icon: "search"
+            title: qsTr("Find a language")
+            sub: qsTr("Type to narrow the list below")
+            available: page.supported.length > 0 && (page.addOptions.length > 1 || page.addFilter !== "")
+            SetField {
+                implicitWidth: 200
+                placeholder: qsTr("Search")
+                text: page.addFilter
+                onTextChanged: page.addFilter = text
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            visible: page.supported.length > 0
+        SetRow {
+            icon: "plus"
+            title: qsTr("Language to add")
+            sub: page.addNote !== "" ? page.addNote
+                 : page.addOptions.length <= 1 && page.addFilter === "" ? qsTr("Every supported language is already added")
+                 : page.addOptions.length <= 1 ? qsTr("No language matches that search")
+                 : qsTr("%1 more can be added").arg(page.addOptions.length - 1)
+            available: page.supported.length > 0
+            unavailableReason: qsTr("The list of supported languages is missing, so there is nothing to choose")
+            SetChoice {
+                tone: page.tone
+                visible: page.addOptions.length > 1
+                width: visible ? implicitWidth : 0
+                segmentLimit: 0
+                options: page.addOptions
+                emptyText: qsTr("No match")
+                value: page.addPick
+                onChosen: function (v) { page.addPick = v; }
+            }
+        }
 
+        SetRow {
+            icon: "dl"
+            title: qsTr("Add %1").arg(page.addPick !== "" ? page.localeLabel(page.addPick) : "")
+            sub: qsTr("Asks for permission twice · then pick it under Language")
+            available: (page.addPick !== "" && page.generated.indexOf(page.addPick) === -1) || page.genBusy
             SetButton {
-                text: page.addPick !== "" ? qsTr("Generate %1").arg(page.addPick) : qsTr("Generate")
+                text: qsTr("Add")
                 tone: page.tone
                 busy: page.genBusy
-                busyText: qsTr("Generating…")
-                enabled: page.addPick !== "" && !page.genBusy
-                         && page.generated.indexOf(page.addPick) === -1
+                busyText: qsTr("Adding…")
                 onClicked: page.addLanguage()
             }
-        }
-
-        SetRow {
-            visible: page.addNote !== ""
-            title: qsTr("Note")
-            sub: page.addNote
         }
     }
 
     // ══ KEYBOARD LAYOUTS ═══════════════════════════════════════════════
+    // Each layout is one row with one control, Remove (it had Up, Down and Remove side by side:
+    // audit P11). Which layout you start with is its own row; Move up / Move down are on each
+    // layout's right-click menu. Picking a layout to add adds it (it took a search field, a menu
+    // and a greyed Add button in one row).
     SetCard {
         heading: qsTr("Keyboard layouts")
         tone: page.tone
-        note: qsTr("The first layout is the one you start with. Changes apply immediately — the same setting as Keyboard ▸ Layout.")
+        note: qsTr("The first layout is the one you start with. Changes apply straight away, and are the same setting as Layout in Keyboard. Right-click a layout to move it up or down the list.")
 
         Repeater {
             model: page.kbList
@@ -591,83 +595,95 @@ SetPage {
                 id: krow
                 required property string modelData
                 required property int index
-                glyph: krow.index === 0 ? "" : ""
+                icon: "kb"
                 title: page.layoutName(krow.modelData)
                 sub: (krow.index === 0 ? qsTr("Default") : qsTr("Layout %1").arg(krow.index + 1)) + " · " + krow.modelData
-
-                RowLayout {
-                    spacing: Theme.s3
-                    SetButton {
-                        glyph: ""
-                        text: qsTr("Up")
-                        tone: page.tone
-                        visible: page.kbList.length > 1
-                        enabled: krow.index > 0
-                        onClicked: page.moveLayout(krow.index, -1)
-                    }
-                    SetButton {
-                        glyph: ""
-                        text: qsTr("Down")
-                        tone: page.tone
-                        visible: page.kbList.length > 1
-                        enabled: krow.index < page.kbList.length - 1
-                        onClicked: page.moveLayout(krow.index, 1)
-                    }
-                    SetButton {
-                        glyph: ""
-                        text: qsTr("Remove")
-                        tone: page.tone
-                        visible: page.kbList.length > 1
-                        onClicked: {
-                            var l = page.kbList.slice();
-                            l.splice(krow.index, 1);
-                            page.writeLayouts(l);
-                        }
-                    }
+                menuRows: {
+                    var m = [];
+                    if (krow.index > 0)
+                        m.push({ label: qsTr("Move up"), action: function () { page.moveLayout(krow.index, -1); } });
+                    if (krow.index < page.kbList.length - 1)
+                        m.push({ label: qsTr("Move down"), action: function () { page.moveLayout(krow.index, 1); } });
+                    return m;
                 }
-            }
-        }
 
-        SetRow {
-            glyph: "+"
-            title: qsTr("Add a layout")
-            sub: page.kbList.length >= page.kbMax
-                 ? qsTr("Up to four layouts — remove one to add another")
-                 : qsTr("Type to narrow the list, then pick one")
-            available: page.layoutCodes.length > 0
-            unavailableReason: qsTr("The xkeyboard-config layout list (rules/base.lst) could not be read")
-            Row {
-                spacing: Theme.s3
-                Field { hint: qsTr("Search"); text: page.layoutFilter; onTextChanged: page.layoutFilter = text }
-                SetChoice {
-                    id: layoutChoice
-                    tone: page.tone
-                    segmentLimit: 0
-                    options: page.layoutOptions
-                    emptyText: qsTr("No match")
-                    value: page.layoutPick
-                    onChosen: function (v) { page.layoutPick = v; }
-                }
                 SetButton {
-                    text: qsTr("Add")
+                    text: qsTr("Remove")
+                    icon: "x"
                     tone: page.tone
-                    enabled: page.layoutPick !== "" && page.kbList.length < page.kbMax
-                             && page.kbList.indexOf(page.layoutPick) === -1
+                    visible: page.kbList.length > 1
+                    width: visible ? implicitWidth : 0
                     onClicked: {
-                        page.writeLayouts(page.kbList.concat([page.layoutPick]));
-                        page.layoutPick = "";
-                        layoutChoice.value = Qt.binding(function () { return page.layoutPick; });
+                        var l = page.kbList.slice();
+                        l.splice(krow.index, 1);
+                        page.writeLayouts(l);
                     }
                 }
             }
         }
 
         SetRow {
-            glyph: ""
+            icon: "star"
+            title: qsTr("Start with")
+            sub: qsTr("The layout the keyboard uses when you sign in")
+            available: page.kbList.length > 1
+            SetChoice {
+                tone: page.tone
+                segmentLimit: 0
+                options: page.kbList.map(function (c) { return { value: c, label: page.layoutName(c) }; })
+                value: page.kbList.length > 0 ? page.kbList[0] : ""
+                onChosen: function (v) {
+                    var l = page.kbList.filter(function (c) { return c !== v; });
+                    page.writeLayouts([v].concat(l));
+                }
+            }
+        }
+
+        SetRow {
+            icon: "search"
+            title: qsTr("Find a layout")
+            sub: qsTr("Type to narrow the list below")
+            available: page.layoutCodes.length > 0 && page.kbList.length < page.kbMax
+            SetField {
+                implicitWidth: 200
+                placeholder: qsTr("Search")
+                text: page.layoutFilter
+                onTextChanged: page.layoutFilter = text
+            }
+        }
+
+        SetRow {
+            icon: "plus"
+            title: qsTr("Add a layout")
+            sub: page.layoutOptions.length <= 1 ? qsTr("No layout matches that search")
+                 : qsTr("Up to four layouts · picking one adds it")
+            available: page.layoutCodes.length > 0 && page.kbList.length < page.kbMax
+            unavailableReason: qsTr("The list of keyboard layouts could not be read")
+            SetChoice {
+                id: layoutChoice
+                tone: page.tone
+                visible: page.layoutOptions.length > 1
+                width: visible ? implicitWidth : 0
+                segmentLimit: 0
+                options: page.layoutOptions
+                emptyText: qsTr("No match")
+                value: page.layoutPick
+                onChosen: function (v) {
+                    if (v !== "" && page.kbList.length < page.kbMax && page.kbList.indexOf(v) === -1)
+                        page.writeLayouts(page.kbList.concat([v]));
+                    page.layoutPick = "";
+                    layoutChoice.value = Qt.binding(function () { return page.layoutPick; });
+                }
+            }
+        }
+
+        SetRow {
+            icon: "swap"
             title: qsTr("Switch layout")
-            sub: page.activeKeymap !== "" ? qsTr("Typing with: %1").arg(page.activeKeymap)
-                                          : qsTr("Moves to the next layout in the list")
-            visible: page.kbList.length > 1
+            sub: page.activeKeymap !== "" ? qsTr("Typing with %1").arg(page.activeKeymap)
+                 : page.activeFailed ? qsTr("Moves to the next layout · the current one could not be read")
+                 : qsTr("Moves to the next layout in the list")
+            available: page.kbList.length > 1
             SetButton {
                 text: qsTr("Next layout")
                 tone: page.tone
@@ -679,10 +695,9 @@ SetPage {
         // No settings.json key for this yet: HyprApply.qml does not apply
         // `input:kb_options`, and a key with no reader is a control that lies.
         SetRow {
-            visible: page.kbList.length > 1
             title: qsTr("Switch shortcut")
             available: false
-            unavailableReason: qsTr("Not yet — the shell does not apply a layout-switch key. Use Next layout above.")
+            unavailableReason: qsTr("Not available yet · use Next layout above")
         }
     }
 
@@ -693,26 +708,34 @@ SetPage {
         note: qsTr("For typing languages a keyboard layout cannot cover, such as Chinese, Japanese or Korean.")
 
         SetRow {
-            glyph: ""
+            icon: "kb"
             title: qsTr("Input method settings")
-            sub: qsTr("Opens the Fcitx 5 configuration tool")
+            sub: qsTr("Opens the Fcitx 5 settings")
             available: page.fcitxHere
-            unavailableReason: qsTr("Fcitx 5 configuration (fcitx5-configtool) is not installed")
+            unavailableReason: qsTr("Needs the Fcitx 5 settings tool, which is not installed")
             SetButton {
                 text: qsTr("Open")
                 tone: page.tone
                 onClicked: Quickshell.execDetached(["fcitx5-configtool"])
             }
         }
+    }
+
+    // the one cross-link block (Keyboard and Date & time sat under INPUT METHOD: audit L)
+    SetCard {
+        heading: qsTr("Also on this machine")
+        tone: page.tone
 
         SetRow {
-            title: qsTr("Keyboard settings")
+            icon: "kb"
+            title: qsTr("Keyboard")
             sub: qsTr("Repeat rate, variant and Number Lock")
             navigates: true
             onActivated: Bus.openSettings("keyboard")
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("Date & time")
             sub: qsTr("Time zone and the bar clock")
             navigates: true

@@ -449,6 +449,7 @@ PanelWindow {
                     radius: 9
                     color: Theme.soften(root.iceInteractive, 0.14)
                     Text {
+                        renderType: Theme.textCrisp
                         id: srcLabel
                         anchors.centerIn: parent
                         text: root.sourceName
@@ -546,6 +547,7 @@ PanelWindow {
                             opacity: keepChip.broke ? 0.75 : 1.0
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             id: keepWord
                             anchors.verticalCenter: parent.verticalCenter
                             // ⚠ Read, never composed here. One spelling of
@@ -586,6 +588,7 @@ PanelWindow {
                 Item { Layout.fillWidth: true }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Media output")
                     color: outHov.hovered ? root.iceInteractive : Theme.textMuted
                     font.family: Theme.fUi
@@ -612,6 +615,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: MediaSource.displayTitle.length
                       ? MediaSource.displayTitle : qsTr("Now playing")
@@ -623,6 +627,7 @@ PanelWindow {
                 maximumLineCount: 1
             }
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 // When the source publishes nothing, this says so in words
                 // rather than falling through to the audio device, which read
@@ -647,6 +652,7 @@ PanelWindow {
             // lyrics found" on his bar every few songs. Quiet, dim, one line,
             // and only while the feature is switched on.
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: text !== ""
                 // TRK-3979 — reconnected. This read `MediaSource.lyricNote`,
@@ -674,6 +680,7 @@ PanelWindow {
                 visible: root.hasTimeline
                 spacing: Theme.s3
                 Text {
+                    renderType: Theme.textCrisp
                     text: root.fmt(root.posSec)
                     color: Theme.textDim
                     font.family: Theme.fNum
@@ -714,6 +721,7 @@ PanelWindow {
                     }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: root.fmt(root.lenSec)
                     color: Theme.textDim
                     font.family: Theme.fNum
@@ -833,6 +841,7 @@ PanelWindow {
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
                     Text {
+                        renderType: Theme.textCrisp
                         id: lyricWord
                         anchors.centerIn: parent
                         text: qsTr("Lyrics")
@@ -874,6 +883,7 @@ PanelWindow {
 
             // The header line: what this sheet is, and how it is timed.
             Text {
+                renderType: Theme.textCrisp
                 id: sheetHead
                 anchors.top: parent.top
                 anchors.left: parent.left
@@ -894,6 +904,7 @@ PanelWindow {
             // have -- and he would hear the drift on a fast line and read it
             // as the feature being broken again.
             Text {
+                renderType: Theme.textCrisp
                 anchors.top: parent.top
                 anchors.right: parent.right
                 visible: root.lyricsHave
@@ -920,6 +931,7 @@ PanelWindow {
                 model: root.lyricsOpen ? MediaSource.lyricLines : []
 
                 delegate: Text {
+                    renderType: Theme.textCrisp
                     required property int index
                     required property var modelData
                     width: lyricList.width
@@ -980,6 +992,7 @@ PanelWindow {
                     spacing: Theme.s3
 
                     Text {
+                        renderType: Theme.textCrisp
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: root.lyricsNote
@@ -991,6 +1004,7 @@ PanelWindow {
                     // The one state that is a SETTING rather than a fact
                     // about the song gets the way to change it, on the spot.
                     Text {
+                        renderType: Theme.textCrisp
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         visible: !Prefs.lyricsOnline

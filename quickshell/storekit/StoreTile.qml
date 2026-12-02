@@ -1,0 +1,126 @@
+// StoreTile — one app on a shelf or in a category grid. Click / Enter / Space
+// opens its details, right-click / the Menu key opens its menu, Tab and the
+// arrow keys move between tiles. Icon, name, a two-line summary, where it comes
+// from, its size, and the one action it needs now.
+import ".."
+import QtQuick
+import QtQuick.Layouts
+
+Item {
+    id: tile
+    property var store: null
+    property var app: ({})
+    property string ctx: ""
+    readonly property bool hot: hov.hovered || tile.activeFocus
+    readonly property bool inst: tile.store ? tile.store.isInstalled(tile.app) : false
+    readonly property var upd: tile.store ? tile.store.updateFor(tile.app) : null
+    implicitWidth: 220
+    implicitHeight: 156
+    activeFocusOnTab: true
+
+    Keys.onReturnPressed: tile.store.openDetail(tile.app)
+    Keys.onEnterPressed: tile.store.openDetail(tile.app)
+    Keys.onSpacePressed: tile.store.openDetail(tile.app)
+    Keys.onMenuPressed: tile.store.appMenu(tile.app, tile.ctx)
+    Keys.onRightPressed: { var n = tile.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); }
+    Keys.onLeftPressed: { var n = tile.nextItemInFocusChain(false); if (n) n.forceActiveFocus(); }
+
+    SmoothRect {
+        anchors.fill: parent
+        radius: Theme.r2
+        color: Theme.soften(Theme.void_, tile.hot ? 0.50 : 0.34)
+        border.width: Theme.hair
+        border.color: tile.hot ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+        Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
+    }
+    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: hov.hovered; pressed: tap.pressed }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -2
+        radius: Theme.r2 + 2
+        color: "transparent"
+        visible: tile.activeFocus
+        border.width: 2
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: Theme.s5
+        spacing: Theme.s3
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s5
+            StoreIcon {
+                size: 48
+                path: tile.store ? tile.store.iconOf(tile.app) : ""
+                glyph: tile.store ? tile.store.glyphFor(tile.app) : "box"
+                Layout.alignment: Qt.AlignTop
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: tile.app.name || tile.app.id || ""
+                    color: Theme.text
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tHead
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: tile.app.summary || ""
+                    color: Theme.textMuted
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    lineHeight: 1.1
+                }
+            }
+        }
+        Item { Layout.fillHeight: true }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s3
+            StoreChip {
+                text: tile.store ? tile.store.srcLabel(tile.app) : ""
+                tone: tile.store ? tile.store.srcColor(tile.app) : Theme.accent
+            }
+            StoreChip {
+                visible: tile.upd !== null
+                text: qsTr("Update")
+                tone: Theme.copper
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                visible: tile.upd === null
+                text: tile.inst ? qsTr("Installed") : (tile.store ? tile.store.fmtBytes(tile.app.instSize) : "")
+                color: tile.inst ? Theme.ok : Theme.textDim
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+                elide: Text.ElideRight
+            }
+            Item { Layout.fillWidth: true; visible: tile.upd !== null }
+            StoreAction { store: tile.store; app: tile.app }
+        }
+    }
+
+    HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
+    TapHandler {
+        id: tap
+        acceptedButtons: Qt.LeftButton
+        onTapped: { tile.forceActiveFocus(); tile.store.openDetail(tile.app); }
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: { tile.forceActiveFocus(); tile.store.appMenu(tile.app, tile.ctx); }
+    }
+}

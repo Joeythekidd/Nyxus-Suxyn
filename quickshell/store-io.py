@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import os
+import re as _re
 import shutil
 import subprocess
 import sys
+import time as _time
 from pathlib import Path
 
 CATALOG = Path.home() / ".config/nyxus/store-catalog.json"
@@ -38,6 +40,109 @@ _AS = None
 AUR_HELPER = shutil.which("paru") or shutil.which("yay")
 HAS_FLATPAK = bool(shutil.which("flatpak"))
 PKG_HELPER = "/usr/local/libexec/nyxus-pkg-helper"
+# The ONE system updater (TRK-1282): snapshot -> pacman -Syu (incl. the signed
+# [nyxus] channel) -> self-check. Settings > Updates and the daily
+# nyxus-autoupdate.timer both go through it, so the Store does too.
+NYXUS_UPDATE = shutil.which("nyxus-update") or ("/usr/local/sbin/nyxus-update" if os.access("/usr/local/sbin/nyxus-update", os.X_OK) else "")
+AUTOUPDATE_LOG = Path("/var/log/nyxus-autoupdate.log")
+LOCAL_PKG = _re.compile(r"^/[^\0\n]+\.pkg\.tar(\.(zst|xz|gz|bz2))?$")
+
+
+def _aur_flags() -> list[str]:
+    """Unattended flags for the AUR helper: no PKGBUILD/diff prompts on a
+    closed stdin, and polkit (pkexec) rather than a sudo that has no terminal."""
+    if not AUR_HELPER:
+        return []
+    if os.path.basename(AUR_HELPER) == "paru":
+        return ["--noconfirm", "--skipreview", "--sudo", "pkexec"]
+    return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", "pkexec"]
+
+# ── TEST MODES ───────────────────────────────────────────────────────────
+# A marker file, never set on a real machine:  ~/.config/nyxus/store-mock
+#   "dry"  : real read-only queries (search, info, installed, updates) but a
+#            transaction (install / remove / update / clean) is only SIMULATED.
+#   "mock" : everything comes from store-mock.json beside this script, and
+#            simulated transactions are remembered in a small overlay so the
+#            Store can be driven through install -> installed -> remove offline.
+# Nothing in either mode ever runs pkexec / pacman / flatpak / the AUR helper
+# to change the system. The Store shows a banner while either is on.
+MARK = Path.home() / ".config/nyxus/store-mock"
+STATE_DIR = Path.home() / ".cache/nyxus"
+STATE = STATE_DIR / "store-state.json"
+OVERLAY = STATE_DIR / "store-mock-overlay.json"
+FIXTURE = Path(os.environ.get("STORE_FIXTURE") or Path(__file__).resolve().with_name("store-mock.json"))
+
+
+def _mode() -> str:
+    # STORE_MODE (env) wins over the marker file, so a test harness can force a
+    # mode without writing into anyone's ~/.config.
+    t = (os.environ.get("STORE_MODE") or "").strip().lower()
+    if not t:
+        try:
+            t = MARK.read_text().strip().lower()
+        except OSError:
+            return ""
+    return "mock" if t.startswith("mock") else ("dry" if t.startswith("dry") else "")
+
+
+MODE = _mode()
+MOCK = MODE == "mock"
+DRY = MODE in ("mock", "dry")
+_FIX = None
+
+
+def _fix() -> dict:
+    global _FIX
+    if _FIX is None:
+        try:
+            _FIX = json.loads(FIXTURE.read_text())
+        except (OSError, json.JSONDecodeError):
+            _FIX = {}
+    return _FIX
+
+
+def _overlay() -> dict:
+    try:
+        return json.loads(OVERLAY.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {"add": {}, "del": [], "fadd": {}, "fdel": [], "upd": []}
+
+
+def _save_overlay(o: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    OVERLAY.write_text(json.dumps(o))
+
+
+if MOCK:
+    AUR_HELPER = "/usr/bin/paru"
+    HAS_FLATPAK = True
+
+
+def _run(cmd: list[str], timeout: int = 20) -> str:
+    """stdout of a read-only query, in English, never raising."""
+    env = dict(os.environ, LC_ALL="C", LANG="C")
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, errors="replace")
+        return r.stdout or ""
+    except Exception:
+        return ""
+
+
+def _state() -> dict:
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _set_state(**kw) -> None:
+    st = _state()
+    st.update(kw)
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(st))
+    except OSError:
+        pass
 
 
 def _appstream():
@@ -76,9 +181,19 @@ def _theme_icon(pkg: str) -> str:
             p = Path(f"/usr/share/icons/Papirus/{size}/apps/{n}.svg")
             if p.is_file():
                 return str(p)
-        p = Path(f"/usr/share/pixmaps/{n}.png")
+        p = Path(f"/usr/share/icons/hicolor/scalable/apps/{n}.svg")
         if p.is_file():
             return str(p)
+        for ext in ("png", "svg"):
+            p = Path(f"/usr/share/pixmaps/{n}.{ext}")
+            if p.is_file():
+                return str(p)
+        for base in ("/var/lib/flatpak/exports/share/icons/hicolor", os.path.expanduser("~/.local/share/flatpak/exports/share/icons/hicolor")):
+            for size in ("128x128", "scalable", "256x256", "64x64"):
+                for ext in ("png", "svg"):
+                    p = Path(f"{base}/{size}/apps/{n}.{ext}")
+                    if p.is_file():
+                        return str(p)
     return ""
 
 
@@ -113,6 +228,10 @@ def _art_for(pkg: str) -> tuple[str, str, str]:
                     shot = str(cached)
             except Exception:
                 pass
+    # The AppStream catalog on this machine ships ONLY .jxl icons, which Qt cannot decode, so
+    # every card drew blank. Skip those and fall back to the theme's PNG/SVG icon.
+    if icon.lower().endswith((".jxl", ".jp2", ".avif", ".heic")):
+        icon = ""
     if not icon:
         icon = _theme_icon(pkg)
     kind = "shot" if shot else ("icon" if icon else "")
@@ -166,6 +285,13 @@ def _decorate(app: dict, inst: dict[str, str], fp_inst: dict[str, str] | None = 
 
 
 def _installed() -> dict[str, str]:
+    if MOCK:
+        base = dict(_fix().get("installed") or {})
+        ov = _overlay()
+        base.update(ov.get("add") or {})
+        for n in ov.get("del") or []:
+            base.pop(n, None)
+        return base
     try:
         r = subprocess.run(["pacman", "-Q"], capture_output=True, text=True, timeout=8)
         out: dict[str, str] = {}
@@ -179,6 +305,13 @@ def _installed() -> dict[str, str]:
 
 
 def _flatpak_installed() -> dict[str, str]:
+    if MOCK:
+        base = dict(_fix().get("flatpak_installed") or {})
+        ov = _overlay()
+        base.update(ov.get("fadd") or {})
+        for n in ov.get("fdel") or []:
+            base.pop(n, None)
+        return base
     if not HAS_FLATPAK:
         return {}
     try:
@@ -239,6 +372,22 @@ def _apps_from_catalog(
                 installed = all(p in fp_inst for p in pkgs) if pkgs else False
             else:
                 installed = all(p in inst for p in pkgs) if pkgs else False
+            # other sources the same app is offered from (details page picker);
+            # an app installed from its alternative counts as installed
+            alts = []
+            for al in a.get("alt") or []:
+                asrc = (al.get("source") or "").lower()
+                if not asrc or not _keep_source(asrc, include_aur, include_flatpak):
+                    continue
+                apk = list(al.get("pkgs") or [])
+                ainst = bool(apk) and all(p in (fp_inst if asrc == "flatpak" else inst) for p in apk)
+                alts.append({"source": asrc, "pkgs": apk, "installed": ainst,
+                             "version": (fp_inst if asrc == "flatpak" else inst).get(apk[0], "") if apk else ""})
+            via = ""
+            if not installed:
+                for al in alts:
+                    if al["installed"]:
+                        via = al["source"]
             apps.append(_decorate({
                 "id": a.get("id"),
                 "name": a.get("name"),
@@ -246,9 +395,12 @@ def _apps_from_catalog(
                 "pkgs": pkgs,
                 "source": src,
                 "installed": installed,
+                "keywords": a.get("keywords") or "",
+                "alt": alts,
+                "installedVia": via,
             }, inst, fp_inst))
         if apps:
-            cats.append({"id": c.get("id"), "name": c.get("name"), "apps": apps})
+            cats.append({"id": c.get("id"), "name": c.get("name"), "icon": c.get("icon") or "", "search": c.get("search") or "", "apps": apps})
     featured_ids = list(cat.get("featured") or [])
     featured = []
     for fid in featured_ids:
@@ -263,11 +415,23 @@ def _recommended(
     inst: dict[str, str],
     fp_inst: dict[str, str],
     include_flatpak: bool,
+    cats: list | None = None,
+    cat: dict | None = None,
 ) -> list:
     try:
-        doc = json.loads(RECO.read_text())
+        doc = {"apps": _fix().get("recommended") or []} if (MOCK and _fix().get("recommended")) else json.loads(RECO.read_text())
     except (OSError, json.JSONDecodeError):
-        return []
+        doc = None
+    if doc is None:
+        # No system list (/usr/share/nyxus/store-recommended.json): the
+        # catalog's own picks, each with the reason it is recommended.
+        by_id = {a["id"]: a for c in (cats or []) for a in c["apps"]}
+        out = []
+        for r in (cat or {}).get("recommended") or []:
+            a = by_id.get(r.get("id"))
+            if a:
+                out.append(dict(a, summary=r.get("why") or a.get("summary") or "", why=r.get("why") or ""))
+        return out
     out = []
     use_fp = bool(include_flatpak and HAS_FLATPAK)
     for a in doc.get("apps") or []:
@@ -298,16 +462,56 @@ def _recommended(
     return out
 
 
+def _repo_meta(names: list[str]) -> dict[str, dict]:
+    """Version, repo, sizes and one-line description of repo packages, one call."""
+    if MOCK:
+        return dict(_fix().get("repo_meta") or {})
+    names = [n for n in names if not _bad_pkg(n)]
+    out: dict[str, dict] = {}
+    if not names:
+        return out
+    for b in _parse_blocks(_run(["pacman", "-Si", *names], 25)):
+        n = b.get("Name")
+        if n:
+            out[n] = {"version": b.get("Version", ""), "repo": b.get("Repository", ""), "dl": _bytes(b.get("Download Size", "")),
+                      "isize": _bytes(b.get("Installed Size", "")), "desc": b.get("Description", "")}
+    return out
+
+
 def cmd_catalog(include_aur: bool, include_flatpak: bool) -> None:
     cat = _load_catalog()
     inst = _installed()
     fp_inst = _flatpak_installed() if include_flatpak else {}
     cats, featured = _apps_from_catalog(cat, inst, fp_inst, include_aur, include_flatpak)
-    reco = _recommended(inst, fp_inst, include_flatpak)
-    json.dump({
+    reco = _recommended(inst, fp_inst, include_flatpak, cats, cat)
+    by_id = {a["id"]: a for c in cats for a in c["apps"]}
+    collections = []
+    for col in cat.get("collections") or []:
+        ids = [i for i in col.get("apps") or [] if i in by_id]
+        if ids:
+            collections.append({"id": col.get("id") or "", "name": col.get("name") or "", "blurb": col.get("blurb") or "",
+                                "apps": ids, "installed": sum(1 for i in ids if by_id[i]["installed"] or by_id[i].get("installedVia"))})
+    meta = _repo_meta([p for c in cats for a in c["apps"] if a.get("source") == "pacman" for p in a.get("pkgs") or []]
+                      + [p for a in reco if a.get("source") == "pacman" for p in a.get("pkgs") or []])
+    for lst in ([a for c in cats for a in c["apps"]] + featured + reco):
+        m = meta.get((lst.get("pkgs") or [""])[0])
+        if m and lst.get("source") == "pacman":
+            lst["dlSize"], lst["instSize"] = m["dl"], m["isize"]
+            if not lst.get("version"):
+                lst["availVersion"] = m["version"]
+            if lst.get("repo") in ("", "pacman"):
+                lst["repo"] = m["repo"] or lst.get("repo")
+    for c in cats:
+        for a in c["apps"]:
+            a["category"] = c.get("name") or ""
+            a["categoryId"] = c.get("id") or ""
+    json.dump({"mode": MODE, "lastChecked": _state().get("checked", 0),
+               "aurHelperName": os.path.basename(AUR_HELPER) if AUR_HELPER else "",
         "categories": cats,
         "featured": featured,
         "recommended": reco,
+        "collections": collections,
+        "catalogApps": len(by_id),
         "installedCount": sum(1 for c in cats for a in c["apps"] if a["installed"]),
         "includeAur": include_aur,
         "includeFlatpak": include_flatpak,
@@ -329,19 +533,75 @@ def _upd_row(name: str, frm: str, to: str, source: str, repo: str) -> dict:
     }
 
 
+_RESTART = ("linux", "systemd", "glibc", "nvidia", "mesa", "dbus", "hyprland", "wayland", "xorg-server", "grub", "intel-ucode", "amd-ucode")
+
+
+def _needs_restart(name: str) -> bool:
+    """A package whose new version only takes effect after a restart."""
+    n = name.lower()
+    for k in _RESTART:
+        if n == k or n.startswith(k + "-"):
+            return True
+    return n.startswith("linux") and not n.startswith("linux-api") or n.startswith("nvidia")
+
+
 def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
     rows = []
-    cmd = ["checkupdates"] if shutil.which("checkupdates") else ["pacman", "-Qu"]
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=25)
-        for line in (r.stdout or "").splitlines():
-            parts = line.split()
-            if len(parts) >= 4 and "->" in parts:
-                rows.append(_upd_row(parts[0], parts[1], parts[3], "pacman", "pacman"))
-            elif len(parts) >= 1:
-                rows.append(_upd_row(parts[0], "", "", "pacman", "pacman"))
-    except Exception:
-        pass
+    if MOCK:
+        rows = [dict(r) for r in (_fix().get("updates") or []) if r.get("id") not in (_overlay().get("upd") or [])]
+        _set_state(checked=int(_time.time()))
+        json.dump({"updates": rows, "checked": int(_time.time()), "totalDownload": sum(r.get("dlSize", 0) for r in rows)}, sys.stdout)
+        return
+    nyx_names: set[str] = set()
+    got = False
+    if NYXUS_UPDATE:
+        # the same pending list Settings > Updates and the daily timer use:
+        # checkupdates on a private db, plus the signed [nyxus] channel
+        try:
+            j = json.loads(_run([NYXUS_UPDATE, "--json"], 60) or "{}")
+            for u in j.get("arch") or []:
+                rows.append(_upd_row(u.get("name", ""), u.get("from", ""), u.get("to", ""), "pacman", "pacman"))
+            for u in j.get("nyxus") or []:
+                rows.append(_upd_row(u.get("name", ""), u.get("from", ""), u.get("to", ""), "pacman", "nyxus"))
+                nyx_names.add(u.get("name", ""))
+            rows = [r for r in rows if r["id"]]
+            got = "arch" in j
+        except (json.JSONDecodeError, AttributeError):
+            got = False
+    if not got:
+        cmd = ["checkupdates"] if shutil.which("checkupdates") else ["pacman", "-Qu"]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=40, env=dict(os.environ, LC_ALL="C"))
+            for line in (r.stdout or "").splitlines():
+                parts = line.split()
+                if len(parts) >= 4 and "->" in parts:
+                    rows.append(_upd_row(parts[0], parts[1], parts[3], "pacman", "pacman"))
+                elif len(parts) >= 1:
+                    rows.append(_upd_row(parts[0], "", "", "pacman", "pacman"))
+        except Exception:
+            pass
+    # sizes and the repo each came from, in one query
+    meta = _repo_meta([r["id"] for r in rows if r["source"] == "pacman"])
+    inst_sz = {}
+    if rows:
+        for blk in _parse_blocks(_run(["pacman", "-Qi", *[r["id"] for r in rows]], 15)):
+            inst_sz[blk.get("Name")] = _bytes(blk.get("Installed Size", ""))
+    dmap = _desktop_map_cached()
+    for r in rows:
+        m = meta.get(r["id"])
+        if m:
+            r["repo"] = m["repo"] or r["repo"]
+            r["dlSize"] = m["dl"]
+            r["instSize"] = m["isize"]
+            r["oldSize"] = inst_sz.get(r["id"], 0)
+            r["desc"] = m["desc"]
+        r["restart"] = _needs_restart(r["id"])
+        r["nyxus"] = r["id"] in nyx_names
+        d = dmap.get(r["id"]) or {}
+        if d:
+            r["label"] = d.get("name") or ""
+            r["isApp"] = True
+            r["icon"] = d.get("iconPath") or ""
     if include_aur and AUR_HELPER:
         try:
             r = subprocess.run([AUR_HELPER, "-Qua"], capture_output=True, text=True, timeout=30)
@@ -356,18 +616,23 @@ def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
     if include_flatpak and HAS_FLATPAK:
         try:
             r = subprocess.run(
-                ["flatpak", "remote-ls", "--updates", "--columns=application,version"],
+                ["flatpak", "remote-ls", "--updates", "--columns=application,name,version,download-size,installed-size"],
                 capture_output=True, text=True, timeout=30,
             )
             for line in (r.stdout or "").splitlines():
-                parts = line.split(maxsplit=1)
-                if not parts:
+                c = line.split("\t")
+                if not c or not c[0].strip():
                     continue
-                ver = parts[1] if len(parts) > 1 else ""
-                rows.append(_upd_row(parts[0], "", ver, "flatpak", "flatpak"))
+                row = _upd_row(c[0].strip(), "", c[2].strip() if len(c) > 2 else "", "flatpak", "flatpak")
+                row["label"] = c[1].strip() if len(c) > 1 else ""
+                row["dlSize"] = _bytes(c[3]) if len(c) > 3 else 0
+                row["instSize"] = _bytes(c[4]) if len(c) > 4 else 0
+                rows.append(row)
         except Exception:
             pass
-    json.dump({"updates": rows}, sys.stdout)
+    now = int(_time.time())
+    _set_state(checked=now)
+    json.dump({"updates": rows, "checked": now, "totalDownload": sum(r.get("dlSize", 0) for r in rows)}, sys.stdout)
 
 
 def _bad_pkg(p: str) -> bool:
@@ -375,51 +640,90 @@ def _bad_pkg(p: str) -> bool:
 
 
 def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
-    """Command for one Store transaction.
-
-    TRK-4222: the Store used to run the backend to completion and then return a
-    single JSON boolean. That is not a transaction UI and it cannot show real
-    progress. The line-streaming command below is still intentionally honest:
-    pacman/yay/flatpak do not expose one common percentage, so the QML shows an
-    indeterminate state plus the backend's own live output rather than a fake
-    animated progress number.
-    """
+    """Command for one Store transaction (see TRK-4222 note in git history:
+    pacman/yay/flatpak share no common percentage; the QML reads the step
+    counter the backends print, or stays indeterminate)."""
     src = (source or "pacman").lower()
     act = (action or "install").lower()
-    if act not in ("install", "remove", "upgrade"):
+    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream"):
         raise ValueError(f"unknown action {action!r}")
-    if act != "upgrade":
+    if act == "local":
+        # a package file the user dropped on / opened with the Store
+        refs = [p for p in pkgs if p.endswith(".flatpakref") and p.startswith("/") and os.path.isfile(p)]
+        if refs:
+            if not HAS_FLATPAK:
+                raise RuntimeError("Flatpak is not installed.")
+            return ["flatpak", "install", "-y", "--noninteractive", "--from", refs[0]]
+        files = [p for p in pkgs if LOCAL_PKG.match(p) and os.path.isfile(p)]
+        if not files:
+            raise ValueError("not a package file (.pkg.tar.zst or .flatpakref)")
+        return ["pkexec", "pacman", "-U", "--needed", "--noconfirm", *files]
+    if act == "appstream":
+        # Flathub's app catalog (names, descriptions, screenshots): metadata
+        # only, nothing is installed
+        if not HAS_FLATPAK:
+            raise RuntimeError("Flatpak is not installed.")
+        return ["flatpak", "update", "--appstream", "--noninteractive"]
+    if act == "rollback":
+        # Undo the last system update: nyxus-update finds its own pre/post
+        # snapshot pair and reverts between them (polkit, one prompt); it
+        # refuses in plain words when there is no pair to revert.
+        if not NYXUS_UPDATE:
+            raise RuntimeError("Undo needs nyxus-update, which is not on this computer.")
+        return [NYXUS_UPDATE, "--rollback", "--yes"]
+    if act not in ("upgrade", "cache", "appstream"):
         pkgs = [p for p in pkgs if not _bad_pkg(p)]
         if not pkgs:
             raise ValueError("bad package")
+    if act == "cache":
+        if shutil.which("paccache"):
+            return ["pkexec", "paccache", "-rk2"]
+        return ["pkexec", "pacman", "-Sc", "--noconfirm"]
+    if act == "orphans":
+        # -Rs, not -Rns: changed config files are kept as .pacsave
+        return ["pkexec", "pacman", "-Rs", "--noconfirm", *pkgs]
+    if act == "update":
+        if src in ("flatpak", "flathub"):
+            if not HAS_FLATPAK:
+                raise RuntimeError("Flatpak is not installed.")
+            return ["flatpak", "update", "-y", "--noninteractive", *pkgs]
+        if src == "aur":
+            if not AUR_HELPER:
+                raise RuntimeError("No AUR helper (yay or paru).")
+            return [AUR_HELPER, "-S", *_aur_flags(), *pkgs]
+        # Arch does not support partial upgrades: one repo package alone
+        # would be built against libraries this machine does not have yet.
+        raise RuntimeError("Packages from the official repositories update together (Arch does not support updating just one). Use Update system.")
     if act == "upgrade":
         if src == "flatpak":
             if not HAS_FLATPAK:
                 raise RuntimeError("Flatpak is not installed.")
-            return ["flatpak", "update", "-y"]
+            return ["flatpak", "update", "-y", "--noninteractive"]
         if src == "aur":
             if not AUR_HELPER:
                 raise RuntimeError("No AUR helper (yay or paru).")
-            return [AUR_HELPER, "-Syu", "--noconfirm"]
+            return [AUR_HELPER, "-Sua", *_aur_flags()]
+        if NYXUS_UPDATE:
+            # one polkit prompt; snapshots + the [nyxus] channel + self-check
+            return ["pkexec", NYXUS_UPDATE, "--yes"]
         return ["pkexec", "pacman", "-Syu", "--noconfirm"]
     if act == "remove":
-        if src == "flatpak":
+        if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
                 raise RuntimeError("Flatpak is not installed.")
-            return ["flatpak", "uninstall", "-y", *pkgs]
-        return ["pkexec", "pacman", "-Rns", "--noconfirm", *pkgs]
+            return ["flatpak", "uninstall", "-y", "--noninteractive", *pkgs]
+        # -Rs: remove it and the dependencies nothing else needs; changed
+        # config files are kept as .pacsave (never -n, which deletes them)
+        return ["pkexec", "pacman", "-Rs", "--noconfirm", *pkgs]
     if src == "aur":
         helper = AUR_HELPER
         if not helper:
             raise RuntimeError("No AUR helper (yay or paru).")
-        return [helper, "-S", "--needed", "--noconfirm", *pkgs]
-    if src == "flatpak":
+        return [helper, "-S", "--needed", *_aur_flags(), *pkgs]
+    if src in ("flatpak", "flathub"):
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
-        return ["flatpak", "install", "-y", "flathub", *pkgs]
-    # The existing privileged pkg-helper (validated names, `pacman -S
-    # --needed` only) is what polkit's com.nyxus.pkg.manage action allows;
-    # plain `pkexec pacman` stays as the fallback where it is missing.
+        return ["flatpak", "install", "-y", "--noninteractive", "flathub", *pkgs]
     if os.access(PKG_HELPER, os.X_OK):
         return ["pkexec", PKG_HELPER, "install", *pkgs]
     return ["pkexec", "pacman", "-S", "--needed", "--noconfirm", *pkgs]
@@ -436,7 +740,7 @@ def _upgrade_commands(source: str, include_aur: bool, include_flatpak: bool) -> 
         cmds.append(_plan("upgrade", "pacman", []))
     if src in ("all", "aur") and include_aur:
         if AUR_HELPER:
-            cmds.append([AUR_HELPER, "-Sua", "--noconfirm"])
+            cmds.append(_plan("upgrade", "aur", []))
     if src in ("all", "flatpak") and include_flatpak:
         cmds.append(_plan("upgrade", "flatpak", []))
     if not cmds:
@@ -456,50 +760,145 @@ def cmd_plan(action: str, source: str, pkgs: list[str], include_aur: bool = True
     json.dump({"ok": True, "command": commands[0], "commands": commands}, sys.stdout)
 
 
+_PROG_STEP = _re.compile(r"^\((\s*\d+)/(\s*\d+)\)\s*(.*)$")
+_PROG_PCT = _re.compile(r"(\d{1,3})\s?%")
+
+
+def _progress_of(text: str) -> dict | None:
+    """The step counter pacman/yay print, '(3/12) installing foo', or a
+    flatpak/curl percentage. Anything else is no progress: never invented."""
+    m = _PROG_STEP.match(text.strip())
+    if m:
+        return {"event": "progress", "n": int(m.group(1)), "m": int(m.group(2)), "label": m.group(3)[:80]}
+    m = _PROG_PCT.search(text)
+    if m and int(m.group(1)) <= 100:
+        return {"event": "progress", "pct": int(m.group(1)), "label": text.strip()[:80]}
+    return None
+
+
+def _apply_overlay(action: str, source: str, pkgs: list[str]) -> None:
+    """MOCK only: remember what a simulated transaction 'did'."""
+    ov = _overlay()
+    meta = _fix().get("repo_meta") or {}
+    fp = source in ("flatpak", "flathub")
+    for p in pkgs:
+        if action == "install":
+            if fp:
+                ov["fadd"][p] = "latest"
+                ov["fdel"] = [x for x in ov.get("fdel", []) if x != p]
+            else:
+                ov["add"][p] = (meta.get(p) or {}).get("version", "1.0-1")
+                ov["del"] = [x for x in ov.get("del", []) if x != p]
+        elif action == "remove":
+            if fp:
+                ov["fdel"] = ov.get("fdel", []) + [p]
+                ov["fadd"].pop(p, None)
+            else:
+                ov["del"] = ov.get("del", []) + [p]
+                ov["add"].pop(p, None)
+        elif action in ("update", "upgrade"):
+            ov["upd"] = ov.get("upd", []) + ([p] if p else [])
+    if action == "upgrade":
+        ov["upd"] = [u["id"] for u in (_fix().get("updates") or [])]
+    if action == "local":
+        for f in pkgs:
+            m = _re.match(r"^(.+)-[^-]+-[^-]+-[^-]+\.pkg\.tar", os.path.basename(f))
+            if m:
+                ov["add"][m.group(1)] = "local"
+        pkgs = [os.path.basename(f) for f in pkgs]
+    if action == "orphans":
+        ov["orphansGone"] = True
+    if action == "cache":
+        ov["cleaned"] = True
+    ov.setdefault("history", [])
+    kind = {"install": "installed", "remove": "removed", "update": "upgraded", "upgrade": "upgraded", "orphans": "removed", "local": "installed"}.get(action, "")
+    if kind:
+        for p in (pkgs or [u["id"] for u in (_fix().get("updates") or [])]):
+            ov["history"].insert(0, {"ts": int(_time.time()), "kind": kind, "name": p, "from": "", "to": "", "source": "flatpak" if fp else "pacman"})
+    _save_overlay(ov)
+
+
+def _simulate(action: str, source: str, cmd: list[str], pkgs: list[str]) -> int:
+    """DRY / MOCK: print what the real backend would print, run nothing."""
+    names = pkgs or [u["id"] for u in (_fix().get("updates") or [])][:6] or ["system"]
+    n = max(3, len(names) * 2)
+    verb = {"install": "installing", "remove": "removing", "update": "upgrading", "upgrade": "upgrading", "orphans": "removing", "cache": "cleaning"}.get(action, action)
+    _emit({"event": "line", "text": "[dry run] " + " ".join(cmd)})
+    for i in range(1, n + 1):
+        _time.sleep(float(os.environ.get("STORE_SIM_DELAY", "0.6")))
+        nm = names[(i - 1) % len(names)]
+        _emit({"event": "line", "text": f"({i}/{n}) {verb} {nm}..."})
+        _emit({"event": "progress", "n": i, "m": n, "label": f"{verb} {nm}"})
+    if MOCK:
+        _apply_overlay(action, source, pkgs)
+    return 0
+
+
 def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool = True, include_flatpak: bool = True) -> None:
+    import signal
     try:
         commands = _upgrade_commands(source, include_aur, include_flatpak) if action == "upgrade" and (source or "").lower() == "all" else [_plan(action, source, pkgs)]
     except Exception as exc:
         _emit({"event": "done", "ok": False, "error": str(exc)})
         return
+    state = {"proc": None, "cancel": False}
+
+    def _on_term(_sig, _frm):
+        state["cancel"] = True
+        p = state["proc"]
+        if p is not None and p.poll() is None:
+            try:
+                p.terminate()
+            except PermissionError:
+                _emit({"event": "line", "text": "The package manager is already running with admin rights and cannot be stopped from here; it will finish by itself."})
+            except OSError:
+                pass
+        else:
+            _emit({"event": "done", "ok": False, "cancelled": True, "error": "Cancelled."})
+            os._exit(0)
+
+    signal.signal(signal.SIGTERM, _on_term)
+    signal.signal(signal.SIGINT, _on_term)
     for idx, cmd in enumerate(commands):
         _emit({
-            "event": "start",
-            "action": action,
-            "source": source,
-            "command": cmd[0],
-            "step": idx + 1,
-            "steps": len(commands),
-            "indeterminate": True,
-            "note": "backend output follows; no synthetic percentage",
+            "event": "start", "action": action, "source": source, "command": cmd[0], "step": idx + 1, "steps": len(commands),
+            "indeterminate": True, "dry": DRY, "note": "backend output follows; no synthetic percentage",
         })
+        if DRY:
+            rc = _simulate(action, source, cmd, pkgs)
+            if state["cancel"]:
+                _emit({"event": "done", "ok": False, "cancelled": True, "error": "Cancelled."})
+                return
+            continue
         try:
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL,
-                text=True,
-                errors="replace",
-                bufsize=1,
-                env=os.environ.copy(),
-            )
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
+                                    errors="replace", bufsize=1, env=os.environ.copy())
         except FileNotFoundError as exc:
             _emit({"event": "done", "ok": False, "error": str(exc)})
             return
+        state["proc"] = proc
         assert proc.stdout is not None
         for line in proc.stdout:
             text = line.rstrip("\r\n")
             if text:
                 _emit({"event": "line", "text": text})
+                pr = _progress_of(text)
+                if pr:
+                    _emit(pr)
         rc = proc.wait()
+        if state["cancel"]:
+            _emit({"event": "done", "ok": False, "cancelled": True, "returncode": rc, "error": "Cancelled."})
+            return
         if rc != 0:
             _emit({"event": "done", "ok": False, "returncode": rc})
             return
-    _emit({"event": "done", "ok": True, "returncode": 0})
+    _emit({"event": "done", "ok": True, "returncode": 0, "dry": DRY})
 
 
 def cmd_install(source: str, pkgs: list[str]) -> None:
+    if DRY:
+        json.dump({"ok": True, "pkg": " ".join(pkgs), "error": "", "dry": True}, sys.stdout)
+        return
     try:
         r = subprocess.run(
             _plan("install", source, pkgs),
@@ -516,6 +915,9 @@ def cmd_install(source: str, pkgs: list[str]) -> None:
 
 
 def cmd_upgrade(include_aur: bool, include_flatpak: bool) -> None:
+    if DRY:
+        json.dump({"ok": True, "error": "", "dry": True}, sys.stdout)
+        return
     r = subprocess.run(
         ["pkexec", "pacman", "-Syu", "--noconfirm"],
         capture_output=True, text=True, timeout=900,
@@ -554,7 +956,24 @@ def _ere_escape(word: str) -> str:
     return "".join("\\" + c if c in ".^$*+?()[]{}|\\" else c for c in word)
 
 
+def _mock_pool(kind: str, words: list[str]) -> list:
+    out = []
+    for r in _fix().get("pool") or []:
+        if r.get("source") != kind:
+            continue
+        hay = " ".join([r.get("name", ""), r.get("id", ""), r.get("summary", "")]).lower()
+        if all(w in hay for w in words):
+            out.append(dict(r))
+    return out
+
+
 def _pacman_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
+    if MOCK:
+        rows = _mock_pool("pacman", words)
+        for r in rows:
+            r["installed"] = r["id"] in inst
+            r["installedVersion"] = inst.get(r["id"], "")
+        return rows, ""
     if not shutil.which("pacman"):
         return [], "pacman is not installed"
     try:
@@ -578,7 +997,43 @@ def _pacman_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
     return rows, ""
 
 
+def _aur_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
+    if MOCK:
+        rows = _mock_pool("aur", words)
+        for r in rows:
+            r["installed"] = r["id"] in inst
+            r["installedVersion"] = inst.get(r["id"], "")
+        return rows, ""
+    if not AUR_HELPER:
+        return [], ""
+    txt = _run([AUR_HELPER, "-Ssa", *words], 30)
+    rows: list = []
+    cur = None
+    for line in txt.splitlines():
+        if line and not line[0].isspace():
+            m = _re.match(r"^aur/(\S+)\s+(\S+)(.*)$", line)
+            if not m:
+                cur = None
+                continue
+            tail = m.group(3)
+            pv = _re.search(r"[(\[]\+(\d+)\s+~?([\d.]+)[)\]]", tail)
+            cur = {"source": "aur", "repo": "AUR", "id": m.group(1), "name": m.group(1), "pkgs": [m.group(1)],
+                   "version": m.group(2), "summary": "", "installed": m.group(1) in inst, "installedVersion": inst.get(m.group(1), ""),
+                   "votes": int(pv.group(1)) if pv else 0, "popularity": float(pv.group(2)) if pv else 0.0,
+                   "outOfDate": "out-of-date" in tail.lower() or "Out-of-date" in tail}
+            rows.append(cur)
+        elif cur is not None:
+            cur["summary"] = (cur["summary"] + " " + line.strip()).strip()
+    return rows, ""
+
+
 def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, str]:
+    if MOCK:
+        rows = _mock_pool("flatpak", words)
+        for r in rows:
+            r["installed"] = r["id"] in fp_inst
+            r["installedVersion"] = fp_inst.get(r["id"], "")
+        return rows, ""
     if not HAS_FLATPAK:
         return [], "Flatpak is not installed"
     try:
@@ -597,7 +1052,33 @@ def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, st
                      "summary": cols[2].strip() if len(cols) > 2 else "",
                      "version": cols[3].strip() if len(cols) > 3 else "",
                      "installed": app in fp_inst, "installedVersion": fp_inst.get(app, "")})
+    if not rows and not _flathub_catalog():
+        # `flatpak search` reads the remote's AppStream data, which flatpak
+        # only downloads on an update; a fresh machine has none and finds
+        # nothing. The remote's cached summary (remote-ls --cached) has the
+        # id, name and description of every app, offline: search that.
+        for remote in [l.split("\t")[0].strip() for l in _run(["flatpak", "remotes", "--columns=name"], 8).splitlines() if l.strip()]:
+            txt = _run(["flatpak", "remote-ls", remote, "--app", "--cached", "--columns=application,name,description,version"], 15)
+            for line in txt.splitlines():
+                cols = line.split("\t")
+                if len(cols) < 2:
+                    continue
+                hay = " ".join(cols[:3]).lower()
+                if not all(w in hay for w in words):
+                    continue
+                app = cols[0].strip()
+                rows.append({"source": "flatpak", "repo": remote, "id": app, "name": cols[1].strip() or app, "pkgs": [app],
+                             "summary": cols[2].strip() if len(cols) > 2 else "", "version": cols[3].strip() if len(cols) > 3 else "",
+                             "installed": app in fp_inst, "installedVersion": fp_inst.get(app, ""), "namesOnly": True})
     return rows, ""
+
+
+def _flathub_catalog() -> bool:
+    """Is Flathub's AppStream catalog on disk (search, names, descriptions)?"""
+    if MOCK:
+        return bool(_fix().get("flathubCatalog", True))
+    return any(os.path.exists(p) for p in ("/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz",
+                                           os.path.expanduser("~/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz")))
 
 
 def _rank(row: dict, q: str) -> int:
@@ -623,33 +1104,41 @@ def cmd_search(query: str, include_aur: bool, include_flatpak: bool) -> None:
     with ThreadPoolExecutor(max_workers=3) as ex:
         f_fp_inst = ex.submit(_flatpak_installed) if include_flatpak else None
         f_pac = ex.submit(_pacman_search, words, inst)
+        f_aur = ex.submit(_aur_search, words, inst) if (include_aur and AUR_HELPER) else None
         fp_inst = f_fp_inst.result() if f_fp_inst else {}
         f_fp = ex.submit(_flatpak_search, words, fp_inst) if include_flatpak else None
         pac, pac_err = f_pac.result()
+        aur, aur_err = f_aur.result() if f_aur else ([], "")
         fp, fp_err = f_fp.result() if f_fp else ([], "")
     cats, _featured = _apps_from_catalog(_load_catalog(), inst, fp_inst, include_aur, include_flatpak)
     catalog = []
     for c in cats:
         for a in c["apps"]:
-            hay = " ".join([a.get("name") or "", a.get("summary") or "", a.get("id") or "",
+            hay = " ".join([a.get("name") or "", a.get("summary") or "", a.get("id") or "", a.get("keywords") or "",
                             " ".join(a.get("pkgs") or []), c.get("name") or ""]).lower()
             if all(w in hay for w in words):
                 catalog.append(dict(a, category=c.get("name") or ""))
     in_catalog = {p for a in catalog for p in a.get("pkgs") or []}
     pac = [r for r in pac if r["id"] not in in_catalog]
     fp = [r for r in fp if r["id"] not in in_catalog]
+    aur = [r for r in aur if r["id"] not in in_catalog]
+    aur.sort(key=lambda r: (_rank(r, q), -r.get("popularity", 0), r["name"]))
     pac.sort(key=lambda r: (_rank(r, q), r["name"]))
     fp.sort(key=lambda r: (_rank(r, q), r["name"].lower()))
-    notes = [n for n in (pac_err, fp_err) if n]
+    notes = [n for n in (pac_err, fp_err, aur_err) if n]
     json.dump({"ok": True, "query": q, "catalog": catalog,
                "pacman": pac[:SEARCH_LIMIT], "pacmanTotal": len(pac),
                "flatpak": fp[:SEARCH_LIMIT], "flatpakTotal": len(fp),
-               "flatpakOn": include_flatpak, "notes": notes,
+               "aur": aur[:SEARCH_LIMIT], "aurTotal": len(aur),
+               "flatpakOn": include_flatpak, "notes": notes, "flathubCatalog": (not include_flatpak) or (not HAS_FLATPAK) or _flathub_catalog(),
                "helper": PKG_HELPER if os.access(PKG_HELPER, os.X_OK) else ""}, sys.stdout)
 
 
 def cmd_desktop(source: str, pkgs: list[str]) -> None:
     """The launchable .desktop id of an installed package, if it has one."""
+    if MOCK:
+        json.dump({"desktop": (pkgs[0] + ".desktop") if pkgs else ""}, sys.stdout)
+        return
     import re
     ok = re.compile(r"^[A-Za-z0-9@._+-]+$")
     found = ""
@@ -687,6 +1176,818 @@ def cmd_desktop(source: str, pkgs: list[str]) -> None:
     except Exception:
         found = ""
     json.dump({"desktop": found}, sys.stdout)
+
+
+# ═══ SOFTWARE-CENTRE OPERATIONS (2026-11-30) ═══════════════════════════════
+# info / preview / installed / history / news / sources / shots, and the
+# parsers they share. Every one is READ-ONLY. Transactions stay in
+# cmd_transaction (which honours DRY / MOCK).
+_UNITS = {"b": 1, "kb": 1000, "mb": 1000 ** 2, "gb": 1000 ** 3, "kib": 1024, "mib": 1024 ** 2, "gib": 1024 ** 3,
+          "k": 1024, "m": 1024 ** 2, "g": 1024 ** 3}
+
+
+def _bytes(txt: str) -> int:
+    m = _re.match(r"\s*([\d.,]+)\s*([A-Za-z]*)", txt or "")
+    if not m:
+        return 0
+    try:
+        n = float(m.group(1).replace(",", ""))
+    except ValueError:
+        return 0
+    return int(n * _UNITS.get((m.group(2) or "b").lower(), 1))
+
+
+def _split_list(v: str) -> list[str]:
+    v = (v or "").strip()
+    if not v or v == "None":
+        return []
+    return [x for x in _re.split(r"\s{2,}", v) if x]
+
+
+def _parse_blocks(text: str) -> list[dict]:
+    """`pacman -Si/-Qi` (and paru/yay -Si) output: blocks of `Key : value`,
+    wrapped values continue on indented lines."""
+    blocks, cur, key = [], {}, None
+    for line in text.splitlines():
+        if not line.strip():
+            if cur:
+                blocks.append(cur)
+            cur, key = {}, None
+            continue
+        m = _re.match(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$", line)
+        if m and not line[0].isspace():
+            key = m.group(1).strip()
+            cur[key] = m.group(2).strip()
+        elif key is not None:
+            sep = "\n" if key in ("Optional Deps",) else "  "
+            cur[key] = (cur[key] + sep + line.strip()).strip()
+    if cur:
+        blocks.append(cur)
+    return blocks
+
+
+def _parse_when(txt: str) -> int:
+    t = _re.sub(r"\s+([A-Z]{2,5}|[+-]\d{4})$", "", (txt or "").strip())
+    for f in ("%a %d %b %Y %I:%M:%S %p", "%a %b %d %H:%M:%S %Y", "%Y-%m-%d %H:%M:%S", "%a %d %b %Y %H:%M:%S"):
+        try:
+            return int(_time.mktime(_time.strptime(t, f)))
+        except ValueError:
+            continue
+    return 0
+
+
+def _norm_info(b: dict, source: str) -> dict:
+    opt = []
+    for line in (b.get("Optional Deps") or "").split("\n"):
+        line = line.strip().replace("[installed]", "").strip()
+        if line:
+            name, _, why = line.partition(":")
+            opt.append({"name": name.strip(), "why": why.strip()})
+    return {
+        "name": b.get("Name", ""), "version": b.get("Version", ""),
+        "repo": b.get("Repository", "") or ("AUR" if source == "aur" else source),
+        "desc": b.get("Description", ""), "url": b.get("URL", ""),
+        "licenses": _split_list(b.get("Licenses", "")), "groups": _split_list(b.get("Groups", "")),
+        "depends": _split_list(b.get("Depends On", "")), "optdepends": opt,
+        "requiredBy": _split_list(b.get("Required By", "")), "optionalFor": _split_list(b.get("Optional For", "")),
+        "conflicts": _split_list(b.get("Conflicts With", "")), "provides": _split_list(b.get("Provides", "")),
+        "packager": b.get("Packager", ""), "arch": b.get("Architecture", ""),
+        "buildDate": _parse_when(b.get("Build Date", "")), "installDate": _parse_when(b.get("Install Date", "")),
+        "reason": ("explicit" if "Explicitly" in b.get("Install Reason", "") else
+                   "dependency" if "dependency" in b.get("Install Reason", "") else ""),
+        "downloadSize": _bytes(b.get("Download Size", "")), "installedSize": _bytes(b.get("Installed Size", "")),
+        "votes": int(b["Votes"]) if (b.get("Votes") or "").isdigit() else 0,
+        "popularity": float(b["Popularity"]) if _re.match(r"^[\d.]+$", b.get("Popularity", "") or "") else 0.0,
+        "maintainer": b.get("Maintainer", ""), "outOfDate": b.get("Out-of-date", "") not in ("", "No", "None"),
+        "lastModified": _parse_when(b.get("Last Modified", "")),
+    }
+
+
+# AppStream (archlinux-appstream-data / flathub): the long description,
+# screenshots and homepage the package databases do not carry.
+_AS_FILES = ["/usr/share/swcatalog/xml/extra.xml.gz", "/usr/share/swcatalog/xml/core.xml.gz",
+             "/usr/share/swcatalog/xml/multilib.xml.gz", "/usr/share/swcatalog/xml/archlinux-extra.xml.gz",
+             "/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz",
+             os.path.expanduser("~/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz")]
+
+
+def _as_component(key: str, by: str = "pkgname") -> str:
+    """The raw <component> text whose <pkgname> (or <id>) is `key`."""
+    import gzip
+    if not key or not _re.match(r"^[A-Za-z0-9@._+-]+$", key):
+        return ""
+    needle = f"<{by}>{key}</{by}>"
+    for f in _AS_FILES:
+        try:
+            with gzip.open(f, "rt", errors="replace") as fh:
+                t = fh.read()
+        except OSError:
+            continue
+        i = t.find(needle)
+        if i < 0:
+            continue
+        s = t.rfind("<component", 0, i)
+        e = t.find("</component>", i)
+        if s >= 0 and e > s:
+            return t[s:e + 12]
+    return ""
+
+
+def _as_parse(comp: str) -> dict:
+    if not comp:
+        return {}
+    import xml.etree.ElementTree as ET
+    c = _re.sub(r"\s*<(name|summary|developer_name|caption|p|li)\b[^>]*xml:lang[^>]*>.*?</\1>", "", comp, flags=_re.S)
+    c = _re.sub(r"<provides>.*?</provides>", "", c, flags=_re.S)
+    try:
+        root = ET.fromstring(c)
+    except ET.ParseError:
+        return {}
+    # Translations: AppStream also tags whole <description> blocks (and the
+    # ones inside <release>) with xml:lang. Keep only the untranslated text.
+    xl = "{http://www.w3.org/XML/1998/namespace}lang"
+
+    def _strip(e):
+        for ch in list(e):
+            if ch.get(xl) not in (None, "", "C", "en", "en_US", "en-US", "en_GB"):
+                e.remove(ch)
+            else:
+                _strip(ch)
+    _strip(root)
+
+    def txt(tag):
+        e = root.find(tag)
+        return (e.text or "").strip() if e is not None else ""
+    desc = []
+    d = root.find("description")
+    if d is not None:
+        for ch in d:
+            if ch.tag == "p":
+                desc.append(" ".join("".join(ch.itertext()).split()))
+            elif ch.tag in ("ul", "ol"):
+                for li in ch:
+                    desc.append("•  " + " ".join("".join(li.itertext()).split()))
+    shots = []
+    for sh in root.iter("screenshot"):
+        best, bw = "", 0
+        for im in sh.findall("image"):
+            w = int(im.get("width") or 0)
+            u = (im.text or "").strip()
+            if u and (w >= bw and w <= 1400 or not best):
+                best, bw = u, w
+        cap = sh.find("caption")
+        if best:
+            shots.append({"url": best, "caption": (cap.text or "").strip() if cap is not None else ""})
+    urls = {u.get("type"): (u.text or "").strip() for u in root.findall("url")}
+    # <releases>: the app's own release notes, newest first (the changelog)
+    releases = []
+    rel = root.find("releases")
+    if rel is not None:
+        for r in rel.findall("release")[:12]:
+            ts = 0
+            if (r.get("timestamp") or "").isdigit():
+                ts = int(r.get("timestamp"))
+            elif r.get("date"):
+                try:
+                    ts = int(_time.mktime(_time.strptime(r.get("date")[:10], "%Y-%m-%d")))
+                except ValueError:
+                    ts = 0
+            notes = []
+            d2 = r.find("description")
+            if d2 is not None:
+                for ch in d2:
+                    if ch.tag == "p":
+                        notes.append(" ".join("".join(ch.itertext()).split()))
+                    elif ch.tag in ("ul", "ol"):
+                        for li in ch:
+                            notes.append("•  " + " ".join("".join(li.itertext()).split()))
+            releases.append({"version": r.get("version") or "", "ts": ts, "type": r.get("type") or "stable",
+                             "notes": [n for n in notes if n][:14]})
+    content = []
+    cr = root.find("content_rating")
+    if cr is not None:
+        for at in cr.findall("content_attribute"):
+            if (at.text or "").strip() not in ("", "none"):
+                content.append(at.get("id") or "")
+    return {
+        "releases": releases, "contentRating": content,
+        "keywords": [(k.text or "").strip() for k in root.iter("keyword")][:12],
+        "id": txt("id"), "name": txt("name"), "summary": txt("summary"), "description": desc,
+        "license": txt("project_license"), "developer": txt("developer_name") or
+        (root.find("developer/name").text if root.find("developer/name") is not None else ""),
+        "homepage": urls.get("homepage", ""), "bugtracker": urls.get("bugtracker", ""), "donation": urls.get("donation", ""),
+        "categories": [(x.text or "").strip() for x in root.iter("category")], "screenshots": shots,
+    }
+
+
+def _as_for(pkg: str, source: str) -> dict:
+    if MOCK:
+        return dict((_fix().get("appstream") or {}).get(pkg) or {})
+    comp = _as_component(pkg, "id") if source in ("flatpak", "flathub") else _as_component(pkg)
+    return _as_parse(comp)
+
+
+def cmd_info(source: str, pkg: str) -> None:
+    src = (source or "pacman").lower()
+    if _bad_pkg(pkg):
+        json.dump({"ok": False, "error": "bad package"}, sys.stdout)
+        return
+    out: dict = {}
+    if MOCK:
+        out = dict((_fix().get("info") or {}).get(pkg) or {})
+        if not out:
+            out = {"name": pkg, "version": "", "repo": src, "desc": ""}
+        out["installed"] = pkg in _installed() or pkg in _flatpak_installed()
+    elif src in ("pacman", "aur"):
+        helper = [AUR_HELPER] if (src == "aur" and AUR_HELPER) else ["pacman"]
+        bl = _parse_blocks(_run(helper + ["-Si", pkg], 25))
+        out = _norm_info(bl[0], src) if bl else {"name": pkg, "version": "", "repo": src}
+        ql = _parse_blocks(_run(["pacman", "-Qi", pkg], 10))
+        if ql:
+            q = _norm_info(ql[0], src)
+            out["installed"] = True
+            out["installedVersion"] = q["version"]
+            out["installDate"] = q["installDate"]
+            out["reason"] = q["reason"]
+            out["installedSize"] = q["installedSize"] or out.get("installedSize", 0)
+            out["requiredBy"] = q["requiredBy"] or out.get("requiredBy", [])
+            out["optionalFor"] = q["optionalFor"]
+            if not bl:
+                out.update({k: v for k, v in q.items() if v and k not in ("installed",)})
+        else:
+            out["installed"] = False
+    elif src in ("flatpak", "flathub"):
+        txt = _run(["flatpak", "remote-info", "flathub", pkg], 25) if HAS_FLATPAK else ""
+        kv = {}
+        for line in txt.splitlines():
+            m = _re.match(r"^\s*([A-Za-z ]+):\s*(.*)$", line)
+            if m:
+                kv[m.group(1).strip()] = m.group(2).strip()
+        head = (txt.splitlines() or [""])[0]
+        # "Name - summary" only when Flathub's catalog is on disk; else the first line is "ID: …"
+        title, _, summ = ("", "", "") if _re.match(r"^\s*ID:", head) else head.partition(" - ")
+        out = {"name": title.strip() or pkg, "version": kv.get("Version", ""), "repo": "flathub", "desc": summ.strip(),
+               "licenses": [kv["License"]] if kv.get("License") else [],
+               "downloadSize": _bytes(kv.get("Download Size", "") or kv.get("Download", "")),
+               "installedSize": _bytes(kv.get("Installed Size", "") or kv.get("Installed", "")),
+               "runtime": kv.get("Runtime", ""), "branch": kv.get("Branch", ""), "ref": kv.get("Ref", ""),
+               "buildDate": _parse_when(kv.get("Date", "")), "subject": kv.get("Subject", "")}
+        inst = _flatpak_installed()
+        out["installed"] = pkg in inst
+        if pkg in inst:
+            out["installedVersion"] = inst[pkg]
+            li = _run(["flatpak", "info", pkg], 10)
+            for line in li.splitlines():
+                m = _re.match(r"^\s*([A-Za-z ]+):\s*(.*)$", line)
+                if m and m.group(1).strip() == "Installed":
+                    out["installedSize"] = _bytes(m.group(2))
+    a = _as_for(pkg, src)
+    if not out.get("version") and (a.get("releases") or []):
+        out["version"] = a["releases"][0].get("version", "")
+    out["appstream"] = a
+    out["ok"] = True
+    out["source"] = src
+    out["pkg"] = pkg
+    json.dump(out, sys.stdout)
+
+
+def cmd_preview(action: str, source: str, pkgs: list[str]) -> None:
+    """What a transaction WOULD do, before it is asked for: the extra packages
+    it pulls in, the download and the disk. Read-only (pacman -p)."""
+    src = (source or "pacman").lower()
+    if action == "local":
+        # a dropped package FILE: what it is, before anything is asked
+        refs = [p for p in pkgs if p.endswith(".flatpakref") and os.path.isfile(p)]
+        if refs:
+            kv = {}
+            try:
+                for line in open(refs[0], errors="replace"):
+                    k, _, v = line.partition("=")
+                    kv[k.strip()] = v.strip()
+            except OSError:
+                pass
+            json.dump({"ok": bool(kv.get("Name")), "error": "" if kv.get("Name") else "That .flatpakref names no app.",
+                       "items": [{"name": kv.get("Name", ""), "version": kv.get("Branch", ""), "download": 0, "installed": 0,
+                                  "repo": kv.get("Url", ""), "desc": kv.get("Title", ""), "file": refs[0]}],
+                       "count": 1, "download": 0, "installed": 0, "flatpakref": True}, sys.stdout)
+            return
+        files = [p for p in pkgs if LOCAL_PKG.match(p) and os.path.isfile(p)]
+        if not files:
+            json.dump({"ok": False, "error": "Not a package file (.pkg.tar.zst or .flatpakref)."}, sys.stdout)
+            return
+        if MOCK:
+            fx = (_fix().get("preview") or {}).get("local") or {}
+            json.dump(dict({"ok": True, "items": [], "download": 0, "installed": 0, "count": 1}, **fx), sys.stdout)
+            return
+        items = []
+        for f in files:
+            b = _parse_blocks(_run(["pacman", "-Qip", f], 15))
+            if b:
+                ni = _norm_info(b[0], "local")
+                items.append({"name": ni["name"], "version": ni["version"], "download": 0, "installed": ni["installedSize"],
+                              "repo": "local file", "desc": ni["desc"], "depends": ni["depends"], "file": f,
+                              "packager": ni["packager"], "replaces": b[0].get("Replaces", "")})
+        json.dump({"ok": bool(items), "error": "" if items else "pacman could not read that file.", "items": items,
+                   "count": len(items), "download": 0, "installed": sum(i["installed"] for i in items)}, sys.stdout)
+        return
+    pkgs = [p for p in pkgs if not _bad_pkg(p)]
+    if not pkgs:
+        json.dump({"ok": False, "error": "bad package"}, sys.stdout)
+        return
+    items: list[dict] = []
+    err = ""
+    if MOCK:
+        fx = (_fix().get("preview") or {}).get(action + ":" + pkgs[0]) or (_fix().get("preview") or {}).get(action) or {}
+        if not fx:
+            # a package the fixture never previewed (e.g. one "installed" by a simulated
+            # transaction): its own size from the fixture's package details
+            items = []
+            for p in pkgs:
+                i = (_fix().get("info") or {}).get(p) or {}
+                m = (_fix().get("repo_meta") or {}).get(p) or {}
+                items.append({"name": p, "version": i.get("version") or m.get("version", ""), "download": 0 if action == "remove" else (i.get("downloadSize") or m.get("dl", 0)),
+                              "installed": i.get("installedSize") or m.get("isize", 0), "repo": i.get("repo", "")})
+            fx = {"items": items, "count": len(items), "download": sum(x["download"] for x in items), "installed": sum(x["installed"] for x in items)}
+        json.dump(dict({"ok": True, "items": [], "download": 0, "installed": 0, "count": len(pkgs)}, **fx), sys.stdout)
+        return
+    if src == "pacman" and action == "install":
+        out = _run(["pacman", "-Sp", "--needed", "--print-format", "%n|%v|%s|%r", *pkgs], 25)
+        for line in out.splitlines():
+            p = line.split("|")
+            if len(p) >= 4:
+                items.append({"name": p[0], "version": p[1], "download": int(p[2] or 0), "repo": p[3]})
+        if items:
+            blocks = _parse_blocks(_run(["pacman", "-Si", *[i["name"] for i in items]], 25))
+            sizes = {b.get("Name"): _bytes(b.get("Installed Size", "")) for b in blocks}
+            for i in items:
+                i["installed"] = sizes.get(i["name"], 0)
+        else:
+            err = "Nothing new to install (already present or not found)."
+    elif src in ("pacman", "aur") and action == "remove":
+        out = _run(["pacman", "-Rsp", "--print-format", "%n|%v", *pkgs], 25)
+        names = [l.split("|")[0] for l in out.splitlines() if "|" in l]
+        if names:
+            blocks = _parse_blocks(_run(["pacman", "-Qi", *names], 15))
+            sizes = {b.get("Name"): (_bytes(b.get("Installed Size", "")), b.get("Version", "")) for b in blocks}
+            for n in names:
+                items.append({"name": n, "version": sizes.get(n, (0, ""))[1], "download": 0, "installed": sizes.get(n, (0, ""))[0], "repo": ""})
+        else:
+            r = subprocess.run(["pacman", "-Rsp", *pkgs], capture_output=True, text=True, timeout=25,
+                               env=dict(os.environ, LC_ALL="C"))
+            err = (r.stderr or "").strip().splitlines()[-1] if (r.stderr or "").strip() else "It cannot be removed."
+    elif src in ("flatpak", "flathub"):
+        for p in pkgs:
+            ri = _run(["flatpak", "remote-info", "flathub", p], 25) if action == "install" else _run(["flatpak", "info", p], 10)
+            dl = _re.search(r"Download Size:\s*(.+)", ri) or _re.search(r"Download:\s*(.+)", ri)
+            ins = _re.search(r"Installed Size:\s*(.+)", ri) or _re.search(r"Installed:\s*(.+)", ri)
+            rt = _re.search(r"Runtime:\s*(\S+)", ri)
+            items.append({"name": p, "version": "", "download": _bytes(dl.group(1)) if dl else 0,
+                          "installed": _bytes(ins.group(1)) if ins else 0, "repo": "flathub"})
+            if rt and action == "install":
+                have = rt.group(1).split("/")[0] in _run(["flatpak", "list", "--runtime", "--columns=application"], 10).split()
+                if not have:
+                    items.append({"name": rt.group(1), "version": "runtime", "download": 0, "installed": 0, "repo": "flathub",
+                                  "note": "shared runtime, downloaded once"})
+    else:
+        info = _parse_blocks(_run([AUR_HELPER or "true", "-Si", pkgs[0]], 25))
+        if info:
+            ni = _norm_info(info[0], "aur")
+            items.append({"name": ni["name"], "version": ni["version"], "download": 0, "installed": ni["installedSize"], "repo": "AUR"})
+    json.dump({"ok": not err, "error": err, "items": items, "count": len(items),
+               "download": sum(i.get("download", 0) for i in items),
+               "installed": sum(i.get("installed", 0) for i in items)}, sys.stdout)
+
+
+# ── desktop entries -> the apps that are installed ──
+def _desktop_map() -> dict[str, dict]:
+    """package -> {name, icon, desktop} for every package that ships a visible
+    launcher; one `pacman -Qo` for all of them."""
+    import glob
+    files = sorted(glob.glob("/usr/share/applications/*.desktop"))
+    meta: dict[str, dict] = {}
+    for f in files:
+        try:
+            txt = open(f, errors="replace").read()
+        except OSError:
+            continue
+        if _re.search(r"^NoDisplay=true", txt, _re.M) or _re.search(r"^Hidden=true", txt, _re.M):
+            continue
+        if not _re.search(r"^Type=Application", txt, _re.M):
+            continue
+        nm = _re.search(r"^Name=(.+)$", txt, _re.M)
+        ic = _re.search(r"^Icon=(.+)$", txt, _re.M)
+        meta[f] = {"name": nm.group(1).strip() if nm else "", "icon": ic.group(1).strip() if ic else "",
+                   "desktop": os.path.basename(f)}
+    out: dict[str, dict] = {}
+    if not meta:
+        return out
+    txt = _run(["pacman", "-Qo", *meta.keys()], 20)
+    for line in txt.splitlines():
+        m = _re.match(r"^(\S+) is owned by (\S+) ", line)
+        if m and m.group(1) in meta and m.group(2) not in out:
+            out[m.group(2)] = meta[m.group(1)]
+    return out
+
+
+def _desktop_map_cached() -> dict[str, dict]:
+    """_desktop_map(), cached until a package is installed/removed or a
+    launcher changes (mtime of the local db and the applications dir)."""
+    if MOCK:
+        return {r["id"]: {"name": r.get("name", ""), "desktop": r.get("desktop", ""), "iconPath": r.get("icon", "")}
+                for r in (_fix().get("installed_rows") or []) if r.get("isApp")}
+    try:
+        key = f"{os.stat('/var/lib/pacman/local').st_mtime_ns}:{os.stat('/usr/share/applications').st_mtime_ns}"
+    except OSError:
+        key = ""
+    cache = STATE_DIR / "store-desktop-map.json"
+    try:
+        c = json.loads(cache.read_text())
+        if key and c.get("key") == key:
+            return c.get("map") or {}
+    except (OSError, json.JSONDecodeError):
+        pass
+    m = _desktop_map()
+    for v in m.values():
+        ic = v.get("icon") or ""
+        v["iconPath"] = ic if (ic.startswith("/") and os.path.isfile(ic)) else _theme_icon(ic)
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"key": key, "map": m}))
+    except OSError:
+        pass
+    return m
+
+
+def cmd_changelog(source: str, pkg: str) -> None:
+    """What changed: the app's AppStream release notes, the package's own
+    changelog (pacman -Qc), the verified [nyxus] channel changelog, the
+    Flatpak commit log, and where the full packaging history lives."""
+    src = (source or "pacman").lower()
+    if _bad_pkg(pkg):
+        json.dump({"ok": False, "error": "bad package"}, sys.stdout)
+        return
+    if MOCK:
+        d = dict((_fix().get("changelog") or {}).get(pkg) or {})
+        d.setdefault("releases", ((_fix().get("appstream") or {}).get(pkg) or {}).get("releases") or [])
+        d.update({"ok": True, "pkg": pkg, "source": src})
+        d.setdefault("links", _changelog_links(src, pkg))
+        json.dump(d, sys.stdout)
+        return
+    out: dict = {"ok": True, "pkg": pkg, "source": src, "releases": [], "packageLog": [], "commits": [], "nyxus": []}
+    out["releases"] = (_as_for(pkg, src) or {}).get("releases") or []
+    if src in ("pacman", "aur"):
+        txt = _run(["pacman", "-Qc", pkg], 8)
+        lines = [l.rstrip() for l in txt.splitlines() if l.strip() and not l.startswith("Changelog for")]
+        out["packageLog"] = lines[:60]
+        if NYXUS_UPDATE:
+            try:
+                j = json.loads(_run([NYXUS_UPDATE, "--changelog", "--json"], 30) or "{}")
+                out["nyxus"] = [p for p in (j.get("packages") or []) if (p.get("name") or p.get("pkg")) == pkg]
+                out["nyxusVerified"] = bool(j.get("verified"))
+            except (json.JSONDecodeError, AttributeError):
+                pass
+    elif src in ("flatpak", "flathub") and HAS_FLATPAK:
+        txt = _run(["flatpak", "remote-info", "--log", "flathub", pkg], 25)
+        cur = {}
+        for line in txt.splitlines():
+            m = _re.match(r"^\s*(Commit|Subject|Date):\s*(.*)$", line)
+            if not m:
+                continue
+            if m.group(1) == "Commit" and cur:
+                out["commits"].append(cur)
+                cur = {}
+            cur[m.group(1).lower()] = m.group(2).strip()
+        if cur:
+            out["commits"].append(cur)
+        out["commits"] = out["commits"][:12]
+    out["links"] = _changelog_links(src, pkg)
+    json.dump(out, sys.stdout)
+
+
+def _changelog_links(src: str, pkg: str) -> list[dict]:
+    if src == "aur":
+        return [{"label": "AUR package page", "url": f"https://aur.archlinux.org/packages/{pkg}"},
+                {"label": "PKGBUILD history", "url": f"https://aur.archlinux.org/cgit/aur.git/log/?h={pkg}"}]
+    if src in ("flatpak", "flathub"):
+        return [{"label": "Flathub page", "url": f"https://flathub.org/apps/{pkg}"}]
+    return [{"label": "Package page", "url": f"https://archlinux.org/packages/?q={pkg}"},
+            {"label": "Packaging history", "url": f"https://gitlab.archlinux.org/archlinux/packaging/packages/{pkg}/-/commits/main"}]
+
+
+def _autoupdate() -> dict:
+    """The daily nyxus-autoupdate.timer: schedule, next/last run and the last
+    RESULT lines of its log (one per run). The Store works WITH it: it shows
+    it and links to Settings > Updates; it never edits the schedule."""
+    if MOCK:
+        return dict(_fix().get("autoupdate") or {"present": False}, ok=True)
+    out = _timer_info()
+    if not out.get("present"):
+        return out
+    cal = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "TimersCalendar"], 6)
+    m = _re.search(r"OnCalendar=([^;]+?)\s*;", cal)
+    out["calendar"] = m.group(1).strip() if m else ""
+    runs = []
+    try:
+        with open(AUTOUPDATE_LOG, errors="replace") as fh:
+            tail = fh.readlines()[-4000:]
+        for line in tail:
+            m = _re.match(r"^RESULT (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (\S+?):?\s+(.*)$", line.strip())
+            if not m:
+                continue
+            try:
+                ts = int(_time.mktime(_time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")))
+            except ValueError:
+                ts = 0
+            kind = m.group(2).rstrip(":")
+            text = m.group(3)
+            if kind == "DRY-RUN":
+                text = text.split(":", 1)[-1].strip()
+            sc = "failed" if "Self-check FAILED" in text else ("passed" if "Self-check" in text else "")
+            snaps = _re.search(r"snapshots (\d+),(\d+)", text)
+            runs.append({"ts": ts, "kind": kind, "text": text, "selfcheck": sc,
+                         "snapshots": [int(snaps.group(1)), int(snaps.group(2))] if snaps else []})
+    except OSError:
+        out["logUnreadable"] = True
+    out["runs"] = runs[-10:][::-1]
+    out["log"] = str(AUTOUPDATE_LOG)
+    return out
+
+
+def cmd_autoupdate() -> None:
+    json.dump(dict(_autoupdate(), ok=True), sys.stdout)
+
+
+def cmd_installed(include_aur: bool, include_flatpak: bool) -> None:
+    rows: list[dict] = []
+    if MOCK:
+        fx = _fix()
+        inst = _installed()
+        for r in fx.get("installed_rows") or []:
+            if r.get("source") == "flatpak":
+                if r["id"] in _flatpak_installed():
+                    rows.append(r)
+            elif r["id"] in inst:
+                rows.append(dict(r, version=inst[r["id"]]))
+        ov = _overlay()
+        for n, ver in (ov.get("add") or {}).items():
+            if not any(r["id"] == n for r in rows):
+                meta = (fx.get("repo_meta") or {}).get(n) or {}
+                rows.append({"id": n, "name": meta.get("name") or n, "pkgs": [n], "source": "pacman", "repo": meta.get("repo", "extra"),
+                             "version": ver, "size": meta.get("isize", 0), "date": int(_time.time()), "reason": "explicit",
+                             "isApp": True, "summary": meta.get("desc", ""), "desktop": n + ".desktop", "icon": _theme_icon(n)})
+        json.dump({"ok": True, "installed": rows, "orphans": fx.get("orphans") or []}, sys.stdout)
+        return
+    blocks = _parse_blocks(_run(["pacman", "-Qi"], 40))
+    foreign = set(_run(["pacman", "-Qmq"], 15).split())
+    orphans = _run(["pacman", "-Qdtq"], 15).split()
+    repomap: dict[str, str] = {}
+    for line in _run(["pacman", "-Sl"], 25).splitlines():
+        p = line.split()
+        if len(p) >= 2:
+            repomap[p[1]] = p[0]
+    dmap = _desktop_map_cached()
+    for b in blocks:
+        n = b.get("Name", "")
+        if not n:
+            continue
+        is_foreign = n in foreign
+        if is_foreign and not include_aur:
+            continue
+        dm = dmap.get(n) or {}
+        icon = dm.get("iconPath") or ""
+        if not icon:
+            icon = _theme_icon(n)
+        rows.append({
+            "id": n, "name": dm.get("name") or n, "pkgs": [n], "source": "aur" if is_foreign else "pacman",
+            "repo": "AUR" if is_foreign else repomap.get(n, "local"), "version": b.get("Version", ""),
+            "size": _bytes(b.get("Installed Size", "")), "date": _parse_when(b.get("Install Date", "")),
+            "reason": "explicit" if "Explicitly" in b.get("Install Reason", "") else "dependency",
+            "isApp": bool(dm), "summary": b.get("Description", ""), "desktop": dm.get("desktop", ""), "icon": icon,
+            "orphan": n in orphans, "requiredByCount": len(_split_list(b.get("Required By", ""))),
+        })
+    if include_flatpak and HAS_FLATPAK:
+        txt = _run(["flatpak", "list", "--app", "--columns=application,name,version,size,origin,installation,description"], 15)
+        for line in txt.splitlines():
+            c = line.split("\t")
+            if len(c) < 2:
+                continue
+            rows.append({"id": c[0].strip(), "name": c[1].strip() or c[0], "pkgs": [c[0].strip()], "source": "flatpak",
+                         "repo": (c[4].strip() if len(c) > 4 else "flathub"), "version": c[2].strip() if len(c) > 2 else "",
+                         "size": _bytes(c[3]) if len(c) > 3 else 0, "date": 0, "reason": "explicit", "isApp": True,
+                         "summary": c[6].strip() if len(c) > 6 else "", "desktop": c[0].strip() + ".desktop",
+                         "icon": _theme_icon(c[0].strip().split(".")[-1].lower()), "orphan": False})
+    json.dump({"ok": True, "installed": rows, "orphans": orphans}, sys.stdout)
+
+
+# ── history (pacman.log + flatpak history) ──
+_LOG_RE = _re.compile(r"^\[(\d{4}-\d\d-\d\dT[\d:]+[+-]\d{4})\] \[ALPM\] (installed|upgraded|removed|downgraded|reinstalled) (\S+) \((.+?)\)")
+
+
+def cmd_history(limit: int = 400) -> None:
+    if MOCK:
+        h = _fix().get("history") or []
+        ov = _overlay()
+        extra = ov.get("history") or []
+        json.dump({"ok": True, "events": (extra + h)[:limit], "lastFullUpgrade": (_fix().get("lastFullUpgrade") or 0)}, sys.stdout)
+        return
+    ev: list[dict] = []
+    last_full = 0
+    try:
+        with open("/var/log/pacman.log", errors="replace") as fh:
+            lines = fh.readlines()
+    except OSError:
+        lines = []
+    for line in lines[-60000:]:
+        if "Running 'pacman -Syu" in line or "Running 'pacman -Su" in line:
+            m = _re.match(r"^\[(\S+)\]", line)
+            if m:
+                try:
+                    from datetime import datetime
+                    last_full = int(datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S%z").timestamp())
+                except ValueError:
+                    pass
+        m = _LOG_RE.match(line)
+        if not m:
+            continue
+        from datetime import datetime
+        try:
+            ts = int(datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S%z").timestamp())
+        except ValueError:
+            continue
+        ver = m.group(4)
+        frm, to = ("", ver)
+        if "->" in ver:
+            frm, _, to = [x.strip() for x in ver.partition("->")]
+        ev.append({"ts": ts, "kind": m.group(2), "name": m.group(3), "from": frm, "to": to, "source": "pacman"})
+    if HAS_FLATPAK:
+        txt = _run(["flatpak", "history", "--columns=time,change,application,branch"], 10)
+        from datetime import datetime
+        for line in txt.splitlines():
+            c = line.split("\t")
+            if len(c) < 3:
+                continue
+            try:
+                ts = int(datetime.strptime(c[0].strip(), "%Y-%m-%d %H:%M:%S").timestamp())
+            except ValueError:
+                continue
+            kind = {"deploy": "installed", "uninstall": "removed", "install": "installed", "update": "upgraded"}.get(c[1].strip().lower(), c[1].strip().lower())
+            ev.append({"ts": ts, "kind": kind, "name": c[2].strip(), "from": "", "to": c[3].strip() if len(c) > 3 else "", "source": "flatpak"})
+    ev.sort(key=lambda e: -e["ts"])
+    json.dump({"ok": True, "events": ev[:limit], "lastFullUpgrade": last_full}, sys.stdout)
+
+
+# ── Arch news ──
+NEWS_URL = "https://archlinux.org/feeds/news/"
+
+
+def cmd_news() -> None:
+    if MOCK:
+        json.dump(dict({"ok": True, "items": [], "stale": False}, **(_fix().get("news") or {})), sys.stdout)
+        return
+    cache = STATE_DIR / "store-news.json"
+    items, fetched, stale = [], 0, False
+    try:
+        c = json.loads(cache.read_text())
+        items, fetched = c.get("items") or [], c.get("fetched") or 0
+    except (OSError, json.JSONDecodeError):
+        pass
+    if _time.time() - fetched > 6 * 3600:
+        try:
+            import urllib.request
+            import xml.etree.ElementTree as ET
+            from email.utils import parsedate_to_datetime
+            req = urllib.request.Request(NEWS_URL, headers={"User-Agent": "nyxus-store"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                root = ET.fromstring(r.read())
+            new = []
+            for it in root.iter("item"):
+                d = it.findtext("description") or ""
+                d = _re.sub(r"<[^>]+>", " ", d)
+                d = " ".join(d.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').split())
+                try:
+                    ts = int(parsedate_to_datetime(it.findtext("pubDate") or "").timestamp())
+                except Exception:
+                    ts = 0
+                new.append({"title": (it.findtext("title") or "").strip(), "link": (it.findtext("link") or "").strip(),
+                            "ts": ts, "text": d[:700]})
+            if new:
+                items, fetched = new[:10], int(_time.time())
+                STATE_DIR.mkdir(parents=True, exist_ok=True)
+                cache.write_text(json.dumps({"items": items, "fetched": fetched}))
+        except Exception:
+            stale = True
+    json.dump({"ok": True, "items": items, "fetched": fetched, "stale": stale}, sys.stdout)
+
+
+# ── sources, schedule, upkeep ──
+def _timer_info() -> dict:
+    out = {"present": False, "ok": True}
+    t = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "LoadState,ActiveState,UnitFileState,NextElapseUSecRealtime,LastTriggerUSec",
+              "--timestamp=unix"], 6)
+    s = _run(["systemctl", "show", "nyxus-autoupdate.service", "-p", "Result,ExecMainStatus,ExecMainExitTimestamp,ActiveState",
+              "--timestamp=unix"], 6)
+    kv = {}
+    for line in (t + s).splitlines():
+        k, _, v = line.partition("=")
+        kv[k] = v.strip()
+    if not kv.get("LoadState") and not kv.get("ActiveState"):
+        # systemctl answered nothing: that is "could not check", not "none"
+        out["unknown"] = True
+        return out
+    if kv.get("LoadState") == "not-found":
+        return out
+
+    def ts(v):
+        return int(v[1:]) if v.startswith("@") and v[1:].isdigit() else 0
+    out.update({"present": True, "active": kv.get("ActiveState") == "active", "enabled": kv.get("UnitFileState", ""),
+                "next": ts(kv.get("NextElapseUSecRealtime", "")), "last": ts(kv.get("LastTriggerUSec", "")),
+                "result": kv.get("Result", ""), "running": kv.get("ActiveState") == "activating"})
+    return out
+
+
+def cmd_sources(include_aur: bool, include_flatpak: bool) -> None:
+    if MOCK:
+        d = dict(_fix().get("sources") or {})
+        d.update({"ok": True, "mode": MODE, "lastChecked": _state().get("checked", 0) or (_fix().get("sources") or {}).get("lastChecked", 0)})
+        ov = _overlay()
+        if ov.get("cleaned"):
+            d["cacheBytes"] = 0
+        if ov.get("orphansGone"):
+            d["orphans"] = []
+        d["autoupdate"] = _autoupdate()
+        json.dump(d, sys.stdout)
+        return
+    repos = []
+    try:
+        names = [m.group(1) for m in (_re.match(r"^\[([A-Za-z0-9_.-]+)\]", l) for l in open("/etc/pacman.conf")) if m and m.group(1) != "options"]
+    except OSError:
+        names = []
+    counts: dict[str, int] = {}
+    for line in _run(["pacman", "-Sl"], 25).splitlines():
+        p = line.split()
+        if p:
+            counts[p[0]] = counts.get(p[0], 0) + 1
+    for n in names:
+        db = Path(f"/var/lib/pacman/sync/{n}.db")
+        repos.append({"name": n, "packages": counts.get(n, 0), "synced": int(db.stat().st_mtime) if db.exists() else 0})
+    helper = {}
+    if AUR_HELPER:
+        v = _run([AUR_HELPER, "--version"], 5).splitlines()
+        helper = {"path": AUR_HELPER, "name": os.path.basename(AUR_HELPER), "version": v[0].strip() if v else ""}
+    remotes = []
+    if HAS_FLATPAK:
+        for line in _run(["flatpak", "remotes", "--columns=name,url,options"], 8).splitlines():
+            c = line.split("\t")
+            if c and c[0].strip():
+                n = _run(["flatpak", "remote-ls", "--app", "--cached", "--columns=application", c[0].strip()], 10).split()
+                remotes.append({"name": c[0].strip(), "url": c[1].strip() if len(c) > 1 else "", "options": c[2].strip() if len(c) > 2 else "",
+                                "apps": len(n)})
+    cache_b = 0
+    try:
+        for f in os.scandir("/var/cache/pacman/pkg"):
+            try:
+                cache_b += f.stat().st_size
+            except OSError:
+                pass
+    except OSError:
+        pass
+    du = shutil.disk_usage("/")
+    json.dump({"ok": True, "mode": MODE, "repos": repos, "aurHelper": helper, "flatpakRemotes": remotes, "hasFlatpak": HAS_FLATPAK,
+               "appstream": any(os.path.exists(f) for f in _AS_FILES[:4]), "flathubCatalog": _flathub_catalog(),
+               "orphans": _run(["pacman", "-Qdtq"], 15).split(), "cacheBytes": cache_b, "diskFree": du.free, "diskTotal": du.total,
+               "autoupdate": _autoupdate(), "nyxusUpdate": bool(NYXUS_UPDATE), "lastChecked": _state().get("checked", 0), "paccache": bool(shutil.which("paccache"))}, sys.stdout)
+
+
+def cmd_shots(source: str, pkg: str) -> None:
+    """Screenshots: AppStream URLs, cached to disk the first time they are asked for."""
+    a = _as_for(pkg, (source or "pacman").lower())
+    shots = []
+    if MOCK:
+        shots = list((_fix().get("shots") or {}).get(pkg) or [])
+        json.dump({"ok": True, "shots": shots}, sys.stdout)
+        return
+    import hashlib
+    import urllib.request
+    d = STATE_DIR / "store-shots"
+    for s in (a.get("screenshots") or [])[:6]:
+        u = s["url"]
+        if not u.startswith("https://"):
+            continue
+        ext = os.path.splitext(u.split("?")[0])[1].lower()
+        if ext not in (".png", ".jpg", ".jpeg", ".webp"):
+            ext = ".png"
+        f = d / (hashlib.sha1(u.encode()).hexdigest()[:20] + ext)
+        if not f.exists():
+            try:
+                d.mkdir(parents=True, exist_ok=True)
+                req = urllib.request.Request(u, headers={"User-Agent": "nyxus-store"})
+                with urllib.request.urlopen(req, timeout=8) as r:
+                    data = r.read(8 * 1024 * 1024)
+                f.write_bytes(data)
+            except Exception:
+                continue
+        shots.append({"path": str(f), "caption": s.get("caption", "")})
+    json.dump({"ok": True, "shots": shots}, sys.stdout)
 
 
 def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
@@ -735,6 +2036,26 @@ if __name__ == "__main__":
         cmd_desktop(argv[1] if len(argv) > 1 else "pacman", argv[2:])
     elif op == "updates":
         cmd_updates(include_aur, include_flatpak)
+    elif op == "info":
+        cmd_info(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
+    elif op == "preview":
+        cmd_preview(argv[1] if len(argv) > 1 else "install", argv[2] if len(argv) > 2 else "pacman", argv[3:])
+    elif op == "installed":
+        cmd_installed(include_aur, include_flatpak)
+    elif op == "history":
+        cmd_history(int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 400)
+    elif op == "news":
+        cmd_news()
+    elif op == "sources":
+        cmd_sources(include_aur, include_flatpak)
+    elif op == "shots":
+        cmd_shots(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
+    elif op == "changelog":
+        cmd_changelog(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
+    elif op == "autoupdate":
+        cmd_autoupdate()
+    elif op == "mode":
+        json.dump({"mode": MODE, "dry": DRY, "nyxusUpdate": NYXUS_UPDATE, "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK}, sys.stdout)
     elif op == "upgrade":
         cmd_upgrade(include_aur, include_flatpak)
     else:

@@ -1,32 +1,31 @@
+// Nyxus Suxyn — SetSwitch (redesign build phase, 2026-11-28).
+//
+// The switch of the approved Settings renders (.preview-home/shell/StSwitch.qml; see
+// StSettingsNetwork / StSettingsDisplay): a 44 x 24 pill, filled with the accent when on, with one
+// round knob. It replaces the slotted, ribbed switch (five pips in a dark slot with a halo), which
+// the approved pages do not have.
+//
+// The contract is the old one, to the letter, so the 93 switches on the pages did not change:
+// `key` binds it to settings.json through SettingsStore, `checked` can be bound instead,
+// `toggled(bool)` fires on every flip, Space / Enter flip it from the keyboard, and `pending` /
+// `failed` still raise the status pip a page uses while an apply is in flight.
 import QtQuick
 
-// SetSwitch — the LIT SWITCH (settings redesign 2026-11-22, approved mockup).
-// A slot with a pip strip: off = dim pips on the right and a dim knob; on =
-// the knob slides over, lit in the look's accent, pips light on the left, a
-// soft halo. Same API as before (key / defaultValue / checked / tone /
-// toggled / pending / failed / activate()) — only the drawing changed.
 Item {
     id: sw
 
     property string key: ""
     property bool defaultValue: false
-
     property bool checked: sw.key !== ""
                            ? SettingsStore.boolValue(sw.key, sw.defaultValue)
                            : false
-
     property real tone: 0.35
-    readonly property color markOn: FaceKit.l5
-    readonly property color markFocus: FaceKit.l0
-    readonly property color markPeak: FaceKit.l6
-
     signal toggled(bool value)
-
     property bool pending: false
     property bool failed: false
 
-    implicitWidth: 50
-    implicitHeight: 26
+    implicitWidth: 44
+    implicitHeight: 24
     opacity: sw.enabled ? 1.0 : 0.4
 
     function activate() {
@@ -39,61 +38,25 @@ Item {
         DiagnosticBus.logSwitch(sw.key, next);
     }
 
-    // halo under the slot when lit
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -3
-        radius: height / 2
-        color: "transparent"
-        border.width: 3
-        border.color: FaceKit.a(sw.markOn, sw.checked ? 0.16 : 0)
-        Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-    }
-
-    Rectangle {
+    SmoothRect {
         id: track
         anchors.fill: parent
-        radius: height / 2
-        color: sw.checked ? FaceKit.mix(FaceKit.void_, sw.markOn, 0.22) : FaceKit.void_
+        radius: Theme.rFull
+        // the pointer over it lights it in BOTH states (an on switch had no hover at all: KitTest, lane 1).
+        // At rest the approved values (StSwitch: accent 0.85 / textDim 0.22); under the pointer one rung up.
+        color: sw.checked ? Theme.soften(Theme.accent, hov.hovered ? Theme.aSolid : Theme.aFocus)
+                          : Theme.soften(Theme.textDim, hov.hovered ? Theme.aHover : Theme.aRim)
         border.width: 1
-        border.color: !sw.enabled ? FaceKit.a(FaceKit.seam, 0.4)
-                      : sw.checked ? sw.markOn
-                      : FaceKit.a(FaceKit.seam, hov.hovered ? 0.95 : 0.7)
-        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-        Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-
-        // pip strip (the lit-switch detail): sits opposite the knob
-        Row {
-            id: pips
-            spacing: 2
-            height: 6
-            y: (parent.height - height) / 2
-            x: sw.checked ? 9 : parent.width - width - 9
-            Behavior on x { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
-            Repeater {
-                model: 5
-                delegate: Rectangle {
-                    width: 2; height: 6
-                    color: sw.checked ? sw.markOn : FaceKit.a(FaceKit.seam, 0.5)
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                }
-            }
-        }
-
+        border.color: sw.checked ? Theme.soften(Theme.accent, Theme.aSolid)
+                                 : Theme.soften(Theme.lookSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
         Rectangle {
-            id: knob
-            width: parent.height - 8
-            height: width
-            radius: width / 2
-            y: 4
-            x: sw.checked ? parent.width - width - 4 : 4
-            color: sw.checked ? sw.markPeak : FaceKit.dim
-            border.width: 1
-            border.color: sw.checked ? FaceKit.a(sw.markFocus, 0.9) : "transparent"
+            width: 16; height: 16; radius: 8; y: 4
+            x: sw.checked ? track.width - 16 - 4 : 4
+            color: sw.checked ? Theme.text : Theme.textMuted
             scale: tap.pressed ? 0.9 : 1.0
-            Behavior on x { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-            Behavior on scale { NumberAnimation { duration: 80 } }
+            antialiasing: true
+            Behavior on x { NumberAnimation { duration: Theme.durQuick } }
+            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
         }
     }
 
@@ -112,15 +75,16 @@ Item {
     activeFocusOnTab: sw.enabled
     Keys.onSpacePressed: sw.activate()
     Keys.onReturnPressed: sw.activate()
+    Keys.onEnterPressed: sw.activate()
 
-    Rectangle {
+    SmoothRect {
         anchors.fill: track
-        anchors.margins: -2
-        color: "transparent"
+        anchors.margins: -3
         visible: sw.activeFocus && sw.enabled
+        radius: Theme.rFull
+        color: "transparent"
         border.width: 2
-        border.color: FaceKit.a(sw.markFocus, 0.8)
-        radius: height / 2
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 
     StatusPip {

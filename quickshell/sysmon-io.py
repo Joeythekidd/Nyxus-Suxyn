@@ -287,7 +287,28 @@ def _mem() -> dict:
     swap_total = m.get("SwapTotal", 0)
     swap_free = m.get("SwapFree", 0)
     swap_used = max(0, swap_total - swap_free)
+    extra = {
+        # The breakdown every real monitor shows beside "used": what the kernel
+        # has promised (commit), what it can take back (inactive / reclaimable
+        # slab), and its own bookkeeping (page tables, unreclaimable slab).
+        "committedKb": m.get("Committed_AS"),
+        "commitLimitKb": m.get("CommitLimit"),
+        "activeKb": m.get("Active"),
+        "inactiveKb": m.get("Inactive"),
+        "slabKb": m.get("Slab"),
+        "sreclaimKb": m.get("SReclaimable"),
+        "sunreclaimKb": m.get("SUnreclaim"),
+        "pageTablesKb": m.get("PageTables"),
+        "mappedKb": m.get("Mapped"),
+        "anonKb": m.get("AnonPages"),
+        "kernelStackKb": m.get("KernelStack"),
+        "writebackKb": m.get("Writeback"),
+        "hugeTotal": m.get("HugePages_Total"),
+        "hugeFree": m.get("HugePages_Free"),
+        "hugeSizeKb": m.get("Hugepagesize"),
+    }
     return {
+        **extra,
         "available": True,
         "totalKb": total,
         "availKb": avail,
@@ -420,12 +441,25 @@ def _filesystems() -> list:
             inode_pct = round(100.0 * iused / st.f_files, 1)
         else:
             inode_reason = f"{fstype} does not expose a fixed inode table"
+        # The whole-disk name the device lives on (nvme0n1p2 -> nvme0n1), so the
+        # UI can tie a mount to its device's throughput row.
+        base = os.path.basename(os.path.realpath(dev))
+        parent = base
+        try:
+            sysp = Path("/sys/class/block") / base
+            if (sysp / "partition").exists():
+                parent = sysp.resolve().parent.name
+        except OSError:
+            pass
         row = {
             "mount": mount,
             "dev": dev,
+            "disk": parent,
             "fstype": fstype,
             "totalKb": total // 1024,
             "usedKb": used // 1024,
+            "freeKb": free // 1024,
+            "readOnly": bool(st.f_flag & os.ST_RDONLY),
             "pct": round(100.0 * used / total, 1),
             "inodePct": inode_pct,
             "inodeReason": inode_reason,
@@ -466,6 +500,73 @@ def _tcp_conns():
 
 
 # ── GPU + thermals (raw sources verified on gowski-alienware) ────────────────
+def _pci_runtime(vendor: str):
+    """runtime_status of the first display-class PCI device from `vendor`
+    ("0x10de" NVIDIA). "suspended" means the card is powered down by runtime
+    PM; anything that queries it (nvidia-smi included) wakes it up."""
+    for d in sorted(Path("/sys/bus/pci/devices").glob("*")):
+        try:
+            if (d / "vendor").read_text().strip() != vendor:
+                continue
+            if not (d / "class").read_text().strip().startswith("0x03"):
+                continue
+        except OSError:
+            continue
+        return d.name, _rd_text(d / "power" / "runtime_status")
+    return None, None
+
+
+def _rd_text(p):
+    try:
+        return Path(p).read_text().strip()
+    except OSError:
+        return None
+
+
+def _intel_gpus(prev_rc6: dict, now_t: float, prev_t: float):
+    """Intel i915 GPUs from sysfs: busy % = time NOT in RC6 (the GPU's idle
+    power state) over the interval, plus actual/max frequency. A real ratio
+    from two counter reads; the first sample after open has no baseline and
+    reports None rather than a guess."""
+    out, rc6_now = [], {}
+    for card in sorted(Path("/sys/class/drm").glob("card[0-9]")):
+        gt = card / "gt" / "gt0"
+        if _rd_text(card / "device" / "vendor") != "0x8086" or not gt.is_dir():
+            continue
+        rc6 = _rd_text(gt / "rc6_residency_ms")
+        act = _rd_text(gt / "rps_act_freq_mhz")
+        mx = _rd_text(gt / "rps_max_freq_mhz")
+        rp0 = _rd_text(gt / "rps_RP0_freq_mhz")
+        busy = None
+        reason = None
+        if rc6 is not None and rc6.isdigit():
+            rc6_now[card.name] = int(rc6)
+            prev = prev_rc6.get(card.name)
+            dt_ms = (now_t - prev_t) * 1000.0
+            if prev is not None and dt_ms >= 200:
+                busy = round(max(0.0, min(100.0, 100.0 * (1.0 - (int(rc6) - prev) / dt_ms))), 1)
+            else:
+                reason = "waiting for a second RC6 reading"
+        else:
+            reason = "rc6_residency_ms is not readable"
+        out.append({
+            "present": True, "vendor": "intel", "id": card.name,
+            "name": "Intel integrated graphics",
+            "utilPct": busy, "utilReason": reason,
+            "utilNote": "time the GPU spent out of its RC6 idle state",
+            "clockMhz": float(act) if act and act.isdigit() else None,
+            "clockReason": None if act else "rps_act_freq_mhz not readable",
+            "maxClockMhz": float(rp0 or mx) if (rp0 or mx or "").isdigit() else None,
+            "memUsedMb": None, "memTotalMb": None,
+            "memUsedReason": "integrated graphics share system memory",
+            "memTotalReason": "integrated graphics share system memory",
+            "tempC": None, "tempReason": "the iGPU has no separate sensor (it shares the CPU package)",
+            "powerW": None, "powerReason": "package power is root-only (RAPL)",
+            "asleep": False,
+        })
+    return out, rc6_now
+
+
 def _gpu() -> dict:
     """NVIDIA via nvidia-smi; else AMD sysfs gpu_busy_percent; else absent.
 
@@ -477,6 +578,22 @@ def _gpu() -> dict:
     if Path("/proc/driver/nvidia").exists():
         import shutil
         import subprocess
+        slot, rt = _pci_runtime("0x10de")
+        if rt == "suspended":
+            # Powered down by runtime PM. Asking nvidia-smi would wake it (and
+            # keep it awake while the window is open) just to report idle, so
+            # report the true state instead: asleep, doing no work.
+            return {
+                "present": True, "vendor": "nvidia", "name": "NVIDIA GPU",
+                "asleep": True, "slot": slot,
+                "utilPct": 0.0, "utilNote": "asleep — powered down, no work running",
+                "memUsedMb": None, "memUsedReason": "asleep (reading it would wake it)",
+                "memTotalMb": None, "memTotalReason": "asleep (reading it would wake it)",
+                "tempC": None, "tempReason": "asleep (reading it would wake it)",
+                "powerW": 0.0, "powerReason": None,
+                "powerLimitW": None, "powerLimitReason": "asleep (reading it would wake it)",
+                "clockMhz": None, "clockReason": "asleep",
+            }
         smi = shutil.which("nvidia-smi")
         if smi:
             try:
@@ -502,6 +619,8 @@ def _gpu() -> dict:
                     return {
                         "present": True,
                         "vendor": "nvidia",
+                        "asleep": False,
+                        "slot": slot,
                         "name": c[7] if len(c) > 7 else "NVIDIA GPU",
                         "utilPct": num(c[0]),
                         "utilReason": reason(0, "utilization.gpu"),
@@ -519,8 +638,15 @@ def _gpu() -> dict:
                         "clockReason": reason(6, "clocks.sm"),
                     }
             except (OSError, subprocess.SubprocessError):
-                return {"present": False, "reason": "nvidia-smi failed or timed out"}
-        return {"present": False, "reason": "nvidia-smi unavailable"}
+                pass
+        # The card is there (the driver is loaded) but gave no reading: keep it
+        # on the page with the reason instead of making the GPU disappear.
+        why = "nvidia-smi is not installed" if not smi else "nvidia-smi gave no reading"
+        return {"present": True, "vendor": "nvidia", "name": "NVIDIA GPU", "asleep": False, "slot": slot,
+                "unreadable": True, "utilPct": None, "utilReason": why,
+                "memUsedMb": None, "memUsedReason": why, "memTotalMb": None, "memTotalReason": why,
+                "tempC": None, "tempReason": why, "powerW": None, "powerReason": why,
+                "powerLimitW": None, "powerLimitReason": why, "clockMhz": None, "clockReason": why}
     for p in sorted(Path("/sys/class/drm").glob("card*/device/gpu_busy_percent")):
         try:
             util = int(p.read_text().strip())
@@ -581,6 +707,27 @@ def _temps() -> dict:
         "available": len(sensors) > 0,
         "reason": None if sensors else "no readable hwmon temperature sensors",
     }
+
+
+def _fans() -> dict:
+    """Every hwmon tachometer: rpm, the published maximum where there is one,
+    and the chip's own label. A fan reading 0 rpm is a real reading (stopped,
+    which laptops do at idle), so it is kept, not dropped."""
+    fans = []
+    for h in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        chip = _rd_text(h / "name") or "?"
+        for f in sorted(h.glob("fan*_input"), key=lambda p: int("".join(c for c in p.name if c.isdigit()) or 0)):
+            try:
+                rpm = int(f.read_text().strip())
+            except (OSError, ValueError):
+                continue
+            stem = f.name[:-len("_input")]
+            label = _rd_text(h / (stem + "_label")) or ""
+            mx = _rd_text(h / (stem + "_max"))
+            fans.append({"chip": chip, "id": stem, "label": label,
+                         "rpm": rpm, "maxRpm": int(mx) if mx and mx.isdigit() and int(mx) > 0 else None})
+    return {"available": bool(fans), "fans": fans,
+            "reason": None if fans else "no readable hwmon fan tachometers"}
 
 
 # ── processes ────────────────────────────────────────────────────────────────
@@ -720,8 +867,8 @@ def _procs(rows, prev_rows, io_now, io_prev, dt, boot):
             "rBps": None if rb is None else round(rb),
             "wBps": None if wb is None else round(wb),
             "ioReason": io_reason,
+            "cpuSecs": round(r["ticks"] / CLK_TCK, 1),
             "startEpoch": boot + r["starttime"] // CLK_TCK,
-            "cmd": _cmdline(pid, r["name"]),
         })
     return out
 
@@ -931,10 +1078,33 @@ def _snapshot(want_procs: bool, cap: int = 160) -> dict:
     if want_procs:
         procs = _procs(proc_rows, prev_ticks, io_now, prev_io, dt, boot)
         procs = _cap_procs(procs, cap)
+        # argv is read only for the rows that survive the cap (it was ~40% of
+        # a full-table snapshot when read for every process first).
+        for r in procs:
+            r["cmd"] = _cmdline(r["pid"], r["name"])
         if not proc_rows:
             reasons["processes"] = "cannot read process rows from /proc"
     else:
         reasons["processes"] = "metrics mode omits the process table"
+
+    # GPUs: the discrete card (nvidia/amd) as `gpu`, every GPU in `gpus`.
+    gpu = _gpu()
+    prev_t = float(prev.get("t") or 0.0)
+    igpus, rc6_now = _intel_gpus(prev.get("rc6", {}) if prev_t else {}, now["t"], prev_t or now["t"])
+    gpus = ([gpu] if gpu.get("present") else []) + igpus
+    if not gpu.get("present") and igpus:
+        gpu = dict(igpus[0])
+
+    # Package power from the RAPL energy counter, where the kernel lets a user
+    # read it (many distros make it root-only since the PLATYPUS advisory).
+    power = _power()
+    pkg_w = None
+    if power.get("raplUj") is not None and prev.get("raplUj") is not None and prev_t:
+        d_uj = power["raplUj"] - prev["raplUj"]
+        dts = now["t"] - prev_t
+        if d_uj >= 0 and dts >= 0.2:
+            pkg_w = round(d_uj / 1e6 / dts, 2)
+    power["packageW"] = pkg_w
 
     # Persist counters for the next call's deltas.
     _write_state({
@@ -942,6 +1112,8 @@ def _snapshot(want_procs: bool, cap: int = 160) -> dict:
         "stat": save["stat"],
         "net": save["net"],
         "disk": save["disk"],
+        "rc6": rc6_now,
+        "raplUj": power.get("raplUj"),
         "procTicks": ({str(p): r["ticks"] for p, r in proc_rows.items()}
                       if want_procs else prev.get("procTicks", {})),
         "procIo": ({str(p): list(v) for p, v in io_now.items()}
@@ -951,6 +1123,7 @@ def _snapshot(want_procs: bool, cap: int = 160) -> dict:
     return {
         "ok": True,
         "host": os.uname().nodename,
+        "user": _uname(os.getuid()),
         "kernel": os.uname().release,
         "uptime": uptime_text,
         "uptimeSecs": uptime_secs,
@@ -992,14 +1165,20 @@ def _snapshot(want_procs: bool, cap: int = 160) -> dict:
             "conns": _tcp_conns(),
             "ratesReason": reasons.get("netRates"),
         },
-        "gpu": _gpu(),
+        "gpu": gpu,
+        "gpus": gpus,
         "temps": _temps(),
+        "fans": _fans(),
+        "power": power,
+        "cpuInfo": _cpu_info(),
+        "diskInfo": _disk_info(),
         "procs": procs,
     }
 
 
 # ── actions ──────────────────────────────────────────────────────────────────
-_SIGNALS = {"TERM": signal.SIGTERM, "KILL": signal.SIGKILL, "HUP": signal.SIGHUP}
+_SIGNALS = {"TERM": signal.SIGTERM, "KILL": signal.SIGKILL, "HUP": signal.SIGHUP,
+            "STOP": signal.SIGSTOP, "CONT": signal.SIGCONT, "INT": signal.SIGINT}
 
 
 def _signal(raw: str, name: str) -> dict:
@@ -1044,9 +1223,1102 @@ def _renice(raw_pid: str, raw_nice: str) -> dict:
     return {"ok": True, "pid": pid, "nice": nice}
 
 
+# ── power, clocks, disk identity (point-in-time sysfs reads) ─────────────────
+def _rd(path, default=None):
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return default
+
+
+def _rdnum(path):
+    v = _rd(path)
+    try:
+        return float(v) if v is not None else None
+    except ValueError:
+        return None
+
+
+def _power() -> dict:
+    """Battery + mains + (where readable) package power. Every field the
+    firmware does not publish stays None with a reason, never a zero."""
+    ps = Path("/sys/class/power_supply")
+    bats, mains = [], []
+    try:
+        ents = sorted(ps.iterdir())
+    except OSError:
+        return {"available": False, "reason": "cannot read /sys/class/power_supply"}
+    for d in ents:
+        typ = _rd(d / "type")
+        if typ == "Battery":
+            vnow = _rdnum(d / "voltage_now")
+            vmin = _rdnum(d / "voltage_min_design")
+            cur = _rdnum(d / "current_now")
+            pnow = _rdnum(d / "power_now")
+            watts = None
+            if pnow is not None and pnow > 0:
+                watts = pnow / 1e6
+            elif vnow is not None and cur is not None and cur > 0:
+                watts = vnow * cur / 1e12
+            # energy in uWh: native, else charge(uAh) x design/now voltage
+            e_now, e_full, e_des = (_rdnum(d / "energy_now"), _rdnum(d / "energy_full"),
+                                    _rdnum(d / "energy_full_design"))
+            if e_now is None:
+                v = vmin or vnow
+                cn, cf, cd = (_rdnum(d / "charge_now"), _rdnum(d / "charge_full"),
+                              _rdnum(d / "charge_full_design"))
+                if v and cn is not None:
+                    e_now = cn * v / 1e6
+                    e_full = cf * v / 1e6 if cf is not None else None
+                    e_des = cd * v / 1e6 if cd is not None else None
+            status = _rd(d / "status") or "Unknown"
+            cap = _rdnum(d / "capacity")
+            eta = None
+            if watts and watts > 0.5 and e_now is not None:
+                if status == "Discharging":
+                    eta = e_now / 1e6 / watts * 3600
+                elif status == "Charging" and e_full is not None:
+                    eta = max(0.0, e_full - e_now) / 1e6 / watts * 3600
+            bats.append({
+                "name": d.name, "status": status, "pct": cap,
+                "watts": None if watts is None else round(watts, 2),
+                "wattsReason": None if watts is not None else
+                    ("battery is idle (no current flowing)" if status in ("Not charging", "Full")
+                     else "firmware did not publish power or current"),
+                "voltage": None if vnow is None else round(vnow / 1e6, 2),
+                "energyWh": None if e_now is None else round(e_now / 1e6, 1),
+                "fullWh": None if e_full is None else round(e_full / 1e6, 1),
+                "designWh": None if e_des is None else round(e_des / 1e6, 1),
+                "healthPct": (round(100.0 * e_full / e_des, 1)
+                              if e_full and e_des else None),
+                "cycles": _rdnum(d / "cycle_count"),
+                "tech": _rd(d / "technology"), "model": _rd(d / "model_name"),
+                "mfr": _rd(d / "manufacturer"),
+                "etaSecs": None if eta is None else round(eta),
+            })
+        elif typ in ("Mains", "USB"):
+            mains.append({"name": d.name, "online": _rd(d / "online") == "1"})
+    # powerprofilesctl is itself a Python program (~150 ms of CPU); running it
+    # on every refresh made the monitor a measurable load. Cache it for 30 s
+    # beside the counter state; the firmware profile is a free sysfs read.
+    profile = None
+    cache = STATE.with_name("sysmon-ppd.json")
+    try:
+        c = json.loads(cache.read_text())
+        if time.time() - float(c.get("t", 0)) < 30:
+            profile = c.get("v")
+        else:
+            raise ValueError("stale")
+    except (OSError, ValueError, TypeError):
+        try:
+            import shutil
+            import subprocess
+            ppc = shutil.which("powerprofilesctl")
+            if ppc:
+                r = subprocess.run([ppc, "get"], capture_output=True, text=True, timeout=2)
+                if r.returncode == 0:
+                    profile = r.stdout.strip() or None
+        except (OSError, subprocess.SubprocessError):
+            pass
+        try:
+            cache.write_text(json.dumps({"t": time.time(), "v": profile}))
+        except OSError:
+            pass
+    platform_profile = _rd_text("/sys/firmware/acpi/platform_profile")
+    # The package power cap a laptop's EC / a tuning service set (RAPL PL1),
+    # in watts. Readable by users even where the energy counter is not.
+    pl1 = _rdnum("/sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw")
+    rapl = None
+    rapl_reason = None
+    try:
+        rapl = int(Path("/sys/class/powercap/intel-rapl:0/energy_uj").read_text().strip())
+    except (OSError, ValueError):
+        rapl_reason = "package energy counter is root-only on this kernel"
+    return {"available": True, "batteries": bats, "mains": mains,
+            "onAc": any(m["online"] for m in mains) if mains else None,
+            "profile": profile, "platformProfile": platform_profile,
+            "pl1W": None if pl1 is None else round(pl1 / 1e6, 1),
+            "raplUj": rapl, "raplReason": rapl_reason}
+
+
+def _cpu_info() -> dict:
+    model = None
+    try:
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                model = line.split(":", 1)[1].strip()
+                break
+    except OSError:
+        pass
+    freqs = []
+    for i in range(NCPU):
+        v = _rdnum(f"/sys/devices/system/cpu/cpu{i}/cpufreq/scaling_cur_freq")
+        freqs.append(None if v is None else round(v / 1000.0))
+    base = "/sys/devices/system/cpu/cpu0/cpufreq/"
+    sockets = set()
+    for i in range(NCPU):
+        v = _rd(f"/sys/devices/system/cpu/cpu{i}/topology/physical_package_id")
+        if v is not None:
+            sockets.add(v)
+    cores = set()
+    for i in range(NCPU):
+        v = _rd(f"/sys/devices/system/cpu/cpu{i}/topology/core_id")
+        if v is not None:
+            cores.add((_rd(f"/sys/devices/system/cpu/cpu{i}/topology/physical_package_id"), v))
+    maxf = _rdnum(base + "cpuinfo_max_freq")
+    minf = _rdnum(base + "cpuinfo_min_freq")
+    return {
+        "model": model, "logical": NCPU, "physical": len(cores) or None,
+        "sockets": len(sockets) or None,
+        "freqMhz": freqs if any(f is not None for f in freqs) else None,
+        "freqReason": None if any(f is not None for f in freqs) else "cpufreq is not exposed",
+        "maxMhz": None if maxf is None else round(maxf / 1000.0),
+        "minMhz": None if minf is None else round(minf / 1000.0),
+        "governor": _rd(base + "scaling_governor"),
+        "epp": _rd(base + "energy_performance_preference"),
+        "driver": _rd(base + "scaling_driver"),
+    }
+
+
+def _disk_info() -> dict:
+    out = {}
+    try:
+        names = sorted(p.name for p in Path("/sys/block").iterdir())
+    except OSError:
+        return out
+    mounts = {}
+    try:
+        for line in Path("/proc/mounts").read_text().splitlines():
+            f = line.split()
+            if len(f) >= 2 and f[0].startswith("/dev/"):
+                mounts.setdefault(os.path.basename(f[0]), []).append(f[1].replace("\\040", " "))
+    except OSError:
+        pass
+    for n in names:
+        if n.startswith(("loop", "ram", "dm-", "zram")):
+            continue
+        b = Path("/sys/block") / n
+        size = _rdnum(b / "size")
+        mnts = []
+        for pn in [n] + [p.name for p in b.iterdir() if p.name.startswith(n)]:
+            mnts += mounts.get(pn, [])
+        out[n] = {
+            "model": (_rd(b / "device/model") or "").strip() or None,
+            "sizeKb": None if size is None else int(size * 512 // 1024),
+            "rotational": _rd(b / "queue/rotational") == "1",
+            "removable": _rd(b / "removable") == "1",
+            "mounts": mnts,
+        }
+    return out
+
+
+# ── per-process drill-down (on demand, one pid) ──────────────────────────────
+def _status_fields(pid: int) -> dict:
+    out = {}
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            k, _, v = line.partition(":")
+            out[k] = v.strip()
+    except OSError:
+        pass
+    return out
+
+
+def _kb(v):
+    try:
+        return int(str(v).split()[0])
+    except (ValueError, IndexError):
+        return None
+
+
+def _sock_inodes(pid: int) -> set:
+    inodes = set()
+    try:
+        for fd in os.listdir(f"/proc/{pid}/fd"):
+            try:
+                t = os.readlink(f"/proc/{pid}/fd/{fd}")
+            except OSError:
+                continue
+            if t.startswith("socket:["):
+                inodes.add(t[8:-1])
+    except OSError:
+        pass
+    return inodes
+
+
+_TCP_ST = {"01": "ESTABLISHED", "02": "SYN_SENT", "03": "SYN_RECV", "04": "FIN_WAIT1",
+           "05": "FIN_WAIT2", "06": "TIME_WAIT", "07": "CLOSE", "08": "CLOSE_WAIT",
+           "09": "LAST_ACK", "0A": "LISTEN", "0B": "CLOSING"}
+
+
+def _hex_addr(h: str, v6: bool) -> str:
+    import socket
+    import struct
+    ip, _, port = h.partition(":")
+    try:
+        p = int(port, 16)
+        if not v6:
+            a = socket.inet_ntoa(struct.pack("<I", int(ip, 16)))
+        else:
+            raw = bytes.fromhex(ip)
+            a = socket.inet_ntop(socket.AF_INET6, b"".join(
+                raw[i:i + 4][::-1] for i in range(0, 16, 4)))
+        return f"{a}:{p}"
+    except (ValueError, OSError, struct.error):
+        return h
+
+
+def _net_table():
+    """inode -> row for every TCP/UDP socket the kernel will tell us about."""
+    rows = {}
+    for proto, f, v6 in (("tcp", "/proc/net/tcp", False), ("tcp6", "/proc/net/tcp6", True),
+                         ("udp", "/proc/net/udp", False), ("udp6", "/proc/net/udp6", True)):
+        try:
+            lines = Path(f).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            c = line.split()
+            if len(c) < 10:
+                continue
+            st = _TCP_ST.get(c[3], c[3]) if proto.startswith("tcp") else (
+                "UNCONN" if c[3] == "07" else ("ESTABLISHED" if c[3] == "01" else c[3]))
+            rows[c[9]] = {"proto": proto, "local": _hex_addr(c[1], v6),
+                          "remote": _hex_addr(c[2], v6), "state": st,
+                          "txq": int(c[4].split(":")[0], 16) if ":" in c[4] else 0,
+                          "rxq": int(c[4].split(":")[1], 16) if ":" in c[4] else 0}
+    return rows
+
+
+def _detail(raw: str) -> dict:
+    try:
+        pid = int(raw)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "bad pid"}
+    base = f"/proc/{pid}"
+    if not os.path.isdir(base):
+        return {"ok": False, "error": "gone"}
+    d = {"ok": True, "pid": pid}
+    reasons = {}
+
+    def link(name):
+        try:
+            return os.readlink(f"{base}/{name}")
+        except OSError as e:
+            return None if e.errno != 13 else ""
+    exe = link("exe")
+    d["exe"] = exe if exe else None
+    if exe is None:
+        reasons["exe"] = "kernel thread (no executable)"
+    elif exe == "":
+        reasons["exe"] = "not readable (another user's process)"
+    d["cwd"] = link("cwd") or None
+    if not d["cwd"]:
+        reasons["cwd"] = "working directory not readable"
+    d["cmd"] = _cmdline(pid, "")
+    d["exeDir"] = os.path.dirname(exe) if exe else None
+    st = _status_fields(pid)
+    d["name"] = st.get("Name") or _rd_text(f"{base}/comm")
+    d["state"] = (st.get("State") or "").split(" ", 1)[-1].strip("()") or None
+    try:
+        uid = int((st.get("Uid") or "-1").split()[0])
+    except ValueError:
+        uid = -1
+    d["user"] = _uname(uid)
+    d["uid"] = uid
+    try:
+        s = Path(f"{base}/stat").read_text()
+        rest = s[s.rindex(")") + 1:].split()
+        d["cpuSecs"] = round((int(rest[11]) + int(rest[12])) / CLK_TCK, 1)
+        d["startEpoch"] = _btime(0) + int(rest[19]) // CLK_TCK
+    except (OSError, ValueError, IndexError):
+        d["cpuSecs"] = None
+        d["startEpoch"] = None
+    try:
+        io = {}
+        for line in Path(f"{base}/io").read_text().splitlines():
+            k, _, v = line.partition(":")
+            io[k.strip()] = int(v)
+        d["ioReadBytes"] = io.get("read_bytes")
+        d["ioWriteBytes"] = io.get("write_bytes")
+        d["ioRchar"] = io.get("rchar")
+        d["ioWchar"] = io.get("wchar")
+    except (OSError, ValueError):
+        d["ioReadBytes"] = d["ioWriteBytes"] = None
+        reasons["io"] = "I/O counters not readable (another user's process)"
+    d["envCount"] = None
+    try:
+        d["envCount"] = Path(f"{base}/environ").read_bytes().count(b"\0")
+    except OSError:
+        pass
+    d["ppid"] = int(st.get("PPid", 0) or 0)
+    d["tgid"] = int(st.get("Tgid", pid) or pid)
+    d["threads"] = int(st.get("Threads", 0) or 0)
+    d["vszKb"] = _kb(st.get("VmSize"))
+    d["rssKb"] = _kb(st.get("VmRSS"))
+    d["swapKb"] = _kb(st.get("VmSwap"))
+    d["peakKb"] = _kb(st.get("VmHWM"))
+    d["volCtx"] = int(st.get("voluntary_ctxt_switches", 0) or 0)
+    d["nonvolCtx"] = int(st.get("nonvoluntary_ctxt_switches", 0) or 0)
+    try:
+        d["ppidName"] = Path(f"/proc/{d['ppid']}/comm").read_text().strip() if d["ppid"] else None
+    except OSError:
+        d["ppidName"] = None
+    # PSS from smaps_rollup where readable (own processes)
+    pss = None
+    try:
+        for line in Path(f"{base}/smaps_rollup").read_text().splitlines():
+            if line.startswith("Pss:"):
+                pss = _kb(line.split(":", 1)[1])
+                break
+    except OSError:
+        reasons["pss"] = "smaps_rollup not readable"
+    d["pssKb"] = pss
+    # cpu affinity + oom + ionice-ish
+    try:
+        aff = sorted(os.sched_getaffinity(pid))
+        d["affinity"] = aff
+    except OSError:
+        d["affinity"] = None
+        reasons["affinity"] = "affinity not readable"
+    d["oomScore"] = _kb(_rd(f"{base}/oom_score"))
+    d["nice"] = None
+    try:
+        d["nice"] = os.getpriority(os.PRIO_PROCESS, pid)
+    except OSError:
+        pass
+    # cgroup -> systemd unit / scope
+    unit = None
+    try:
+        for line in Path(f"{base}/cgroup").read_text().splitlines():
+            path = line.rsplit(":", 1)[-1]
+            parts = [x for x in path.split("/") if x]
+            for x in reversed(parts):
+                if x.endswith((".service", ".scope", ".slice")):
+                    unit = x
+                    break
+            if unit:
+                break
+    except OSError:
+        pass
+    d["unit"] = unit
+    # file descriptors (count + first N targets)
+    fds, nfd = [], None
+    try:
+        names = os.listdir(f"{base}/fd")
+        nfd = len(names)
+        for fdn in sorted(names, key=lambda x: int(x) if x.isdigit() else 0)[:60]:
+            try:
+                t = os.readlink(f"{base}/fd/{fdn}")
+            except OSError:
+                continue
+            fds.append({"fd": int(fdn) if fdn.isdigit() else -1, "target": t})
+    except OSError:
+        reasons["fds"] = "file descriptors not readable (another user's process)"
+    d["fdCount"] = nfd
+    d["fds"] = fds
+    # sockets owned by this pid
+    socks = []
+    ino = _sock_inodes(pid)
+    if ino:
+        tbl = _net_table()
+        for i in ino:
+            if i in tbl:
+                socks.append(tbl[i])
+    d["sockets"] = socks
+    # children
+    kids = []
+    try:
+        for n in os.listdir("/proc"):
+            if not n.isdigit():
+                continue
+            try:
+                s = Path(f"/proc/{n}/stat").read_text()
+                rest = s[s.rindex(")") + 1:].split()
+                if int(rest[1]) == pid:
+                    kids.append({"pid": int(n), "name": s[s.index("(") + 1:s.rindex(")")]})
+            except (OSError, ValueError, IndexError):
+                continue
+    except OSError:
+        pass
+    d["children"] = kids[:40]
+    d["reasons"] = reasons
+    return d
+
+
+def _drm_fdinfo() -> dict:
+    """Per-process GPU engine time from /proc/<pid>/fdinfo (the kernel's DRM
+    client stats: i915, xe, amdgpu, nouveau and recent nvidia-open all publish
+    `drm-engine-<name>: <ns>`). Busy % = engine-ns delta over wall time, kept
+    against the previous call in a small runtime file. Only processes whose fds
+    we may read (your own) can be measured; others stay unattributed."""
+    state_p = STATE.with_name("sysmon-drm.json")
+    try:
+        prev = json.loads(state_p.read_text())
+    except (OSError, ValueError):
+        prev = {}
+    now_t = time.time()
+    cur = {}           # "pid:client" -> {"ns": total, "pid": pid, "drv": driver}
+    names = {}
+    for n in os.listdir("/proc"):
+        if not n.isdigit():
+            continue
+        fd_dir = f"/proc/{n}/fd"
+        try:
+            ents = os.scandir(fd_dir)
+        except OSError:
+            continue
+        seen_clients = set()
+        with ents:
+            for e in ents:
+                try:
+                    t = os.readlink(e.path)
+                except OSError:
+                    continue
+                if not t.startswith("/dev/dri/"):
+                    continue
+                try:
+                    txt = Path(f"/proc/{n}/fdinfo/{e.name}").read_text()
+                except OSError:
+                    continue
+                client, drv, ns = None, None, 0
+                for line in txt.splitlines():
+                    if line.startswith("drm-client-id:"):
+                        client = line.split(":", 1)[1].strip()
+                    elif line.startswith("drm-driver:"):
+                        drv = line.split(":", 1)[1].strip()
+                    elif line.startswith("drm-engine-") and not line.startswith("drm-engine-capacity"):
+                        try:
+                            ns += int(line.split(":", 1)[1].split()[0])
+                        except (ValueError, IndexError):
+                            pass
+                if client is None or client in seen_clients:
+                    continue
+                seen_clients.add(client)
+                key = f"{n}:{client}"
+                cur[key] = {"ns": ns, "pid": int(n), "drv": drv}
+        if seen_clients:
+            try:
+                names[int(n)] = Path(f"/proc/{n}/comm").read_text().strip()
+            except OSError:
+                names[int(n)] = "?"
+    out = {}
+    dt = now_t - float(prev.get("t", 0) or 0)
+    pv = prev.get("c", {})
+    for key, c in cur.items():
+        p = pv.get(key)
+        if p is None or dt < 0.2 or dt > 120:
+            continue
+        pct = max(0.0, (c["ns"] - p) / (dt * 1e9) * 100.0)
+        row = out.setdefault(c["pid"], {"pid": c["pid"], "name": names.get(c["pid"], "?"),
+                                        "pct": 0.0, "drivers": []})
+        row["pct"] = round(min(100.0, row["pct"] + pct), 1)
+        if c["drv"] and c["drv"] not in row["drivers"]:
+            row["drivers"].append(c["drv"])
+    try:
+        state_p.write_text(json.dumps({"t": now_t, "c": {k: v["ns"] for k, v in cur.items()}}))
+    except OSError:
+        pass
+    return {"rows": list(out.values()), "baseline": not pv, "clients": len(cur)}
+
+
+def _gpuprocs() -> dict:
+    import shutil
+    import subprocess
+    drm = _drm_fdinfo()
+    smi = shutil.which("nvidia-smi")
+    if not Path("/proc/driver/nvidia").exists() or not smi:
+        return {"ok": True, "available": False, "reason": "no NVIDIA driver / nvidia-smi on this machine",
+                "procs": [], "drm": drm}
+    _slot, rt = _pci_runtime("0x10de")
+    if rt == "suspended":
+        return {"ok": True, "available": True, "asleep": True, "procs": [], "drm": drm,
+                "reason": "the NVIDIA GPU is asleep: nothing is running on it"}
+    procs = {}
+    try:
+        r = subprocess.run([smi, "pmon", "-c", "1"], capture_output=True, text=True, timeout=4)
+        cols = []
+        for line in r.stdout.splitlines():
+            if line.startswith("#"):
+                h = line.lstrip("#").split()
+                if "pid" in h and "command" in h:
+                    cols = h   # newer drivers add jpg/ofa columns before `command`
+                continue
+            if not line.strip():
+                continue
+            c = line.split()
+            if len(c) < 9 or not c[1].isdigit():
+                continue
+            ci = cols.index("command") if cols else 8
+
+            def n(v):
+                try:
+                    return float(v)
+                except ValueError:
+                    return None
+            procs[int(c[1])] = {"pid": int(c[1]), "type": c[2], "sm": n(c[3]), "mem": n(c[4]),
+                                "enc": n(c[5]), "dec": n(c[6]), "name": " ".join(c[ci:])}
+        r2 = subprocess.run([smi, "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"],
+                            capture_output=True, text=True, timeout=4)
+        for line in r2.stdout.splitlines():
+            c = [x.strip() for x in line.split(",")]
+            if len(c) == 2 and c[0].isdigit() and int(c[0]) in procs:
+                try:
+                    procs[int(c[0])]["memMb"] = float(c[1])
+                except ValueError:
+                    pass
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": True, "available": False, "reason": "nvidia-smi failed or timed out", "procs": [], "drm": drm}
+    return {"ok": True, "available": True, "asleep": False, "procs": list(procs.values()), "drm": drm}
+
+
+def _conns() -> dict:
+    """Every socket with its owning process where the kernel lets us see it."""
+    tbl = _net_table()
+    owner = {}
+    own_seen = 0
+    readable = []
+    try:
+        for n in os.listdir("/proc"):
+            if not n.isdigit():
+                continue
+            try:
+                fds = os.listdir(f"/proc/{n}/fd")
+            except OSError:
+                continue
+            own_seen += 1
+            readable.append(int(n))
+            name = None
+            for fd in fds:
+                try:
+                    t = os.readlink(f"/proc/{n}/fd/{fd}")
+                except OSError:
+                    continue
+                if t.startswith("socket:[") and t[8:-1] in tbl and t[8:-1] not in owner:
+                    if name is None:
+                        try:
+                            name = Path(f"/proc/{n}/comm").read_text().strip()
+                        except OSError:
+                            name = "?"
+                    owner[t[8:-1]] = (int(n), name)
+    except OSError:
+        pass
+    rows = []
+    for ino, r in tbl.items():
+        if r["local"].startswith(("127.", "[::1]", "::1")) and r["state"] == "UNCONN":
+            pass
+        o = owner.get(ino)
+        row = dict(r)
+        row["pid"] = o[0] if o else None
+        row["proc"] = o[1] if o else None
+        rows.append(row)
+    rows.sort(key=lambda r: (r["state"] != "ESTABLISHED", r["state"] != "LISTEN", r["proto"], r["local"]))
+    by_pid = {}
+    for r in rows:
+        if r["pid"] is not None:
+            by_pid[str(r["pid"])] = by_pid.get(str(r["pid"]), 0) + 1
+    return {"ok": True, "rows": rows[:700], "total": len(rows), "byPid": by_pid, "readable": readable,
+            "visibleProcs": own_seen,
+            "ownerNote": "Owners are shown for your own processes; other users' sockets stay unattributed."}
+
+
+# ── startup apps + services (read-mostly) ────────────────────────────────────
+def _xdg_config_home() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+
+
+def _parse_desktop(path: Path) -> dict:
+    d = {}
+    in_entry = False
+    try:
+        for line in path.read_text(errors="replace").splitlines():
+            line = line.strip()
+            if line.startswith("["):
+                in_entry = line == "[Desktop Entry]"
+                continue
+            if in_entry and "=" in line and not line.startswith("#"):
+                k, _, v = line.partition("=")
+                if k.strip() not in d:
+                    d[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return d
+
+
+def _startup() -> dict:
+    dirs = []
+    user_dir = _xdg_config_home() / "autostart"
+    dirs.append(("user", user_dir))
+    for sd in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":"):
+        if sd:
+            dirs.append(("system", Path(sd) / "autostart"))
+    seen = {}
+    for scope, d in dirs:
+        try:
+            files = sorted(d.glob("*.desktop"))
+        except OSError:
+            continue
+        for f in files:
+            if f.name in seen:
+                seen[f.name]["overrides"] = scope == "system"
+                continue
+            e = _parse_desktop(f)
+            hidden = e.get("Hidden", "").lower() == "true" or \
+                e.get("X-GNOME-Autostart-enabled", "").lower() == "false"
+            seen[f.name] = {
+                "file": f.name, "path": str(f), "scope": scope,
+                "name": e.get("Name") or f.stem, "comment": e.get("Comment") or e.get("GenericName") or "",
+                "exec": e.get("Exec", ""), "enabled": not hidden,
+                "onlyShowIn": e.get("OnlyShowIn", ""), "notShowIn": e.get("NotShowIn", ""),
+                "delay": e.get("X-GNOME-Autostart-Delay", ""),
+                "editable": scope == "user",
+            }
+    rows = sorted(seen.values(), key=lambda r: (not r["enabled"], r["name"].lower()))
+    return {"ok": True, "rows": rows, "userDir": str(user_dir)}
+
+
+def _startup_toggle(fname: str, on: str) -> dict:
+    """Enable/disable an autostart entry the way every desktop does: write a
+    USER copy with Hidden=true (disable) or without it (enable). System files
+    are never edited; nothing is deleted."""
+    if not fname or "/" in fname or not fname.endswith(".desktop"):
+        return {"ok": False, "error": "bad name"}
+    udir = _xdg_config_home() / "autostart"
+    target = udir / fname
+    want = on.lower() in ("1", "on", "true", "yes")
+    src = target if target.exists() else None
+    if src is None:
+        for sd in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":"):
+            cand = Path(sd) / "autostart" / fname
+            if cand.exists():
+                src = cand
+                break
+    if src is None:
+        return {"ok": False, "error": "not found"}
+    try:
+        udir.mkdir(parents=True, exist_ok=True)
+        lines = src.read_text(errors="replace").splitlines()
+        out, in_entry, done = [], False, False
+        for ln in lines:
+            s = ln.strip()
+            if s.startswith("["):
+                if in_entry and not done:
+                    out.append("Hidden=" + ("false" if want else "true"))
+                    done = True
+                in_entry = s == "[Desktop Entry]"
+                out.append(ln)
+                continue
+            if in_entry and s.partition("=")[0].strip() in ("Hidden", "X-GNOME-Autostart-enabled"):
+                continue
+            out.append(ln)
+        if in_entry and not done:
+            out.append("Hidden=" + ("false" if want else "true"))
+        tmp = udir / (fname + ".tmp")
+        tmp.write_text("\n".join(out) + "\n")
+        os.replace(tmp, target)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "file": fname, "enabled": want}
+
+
+def _services() -> dict:
+    """Read-only unit census from systemctl. Never starts/stops anything."""
+    import shutil
+    import subprocess
+    sc = shutil.which("systemctl")
+    if not sc:
+        return {"ok": True, "available": False, "reason": "systemctl not found", "rows": []}
+    rows = []
+    reasons = []
+    for scope, extra in (("system", []), ("user", ["--user"])):
+        try:
+            r = subprocess.run([sc, *extra, "show", "--type=service", "--all",
+                                "-p", "Id,Description,ActiveState,SubState,UnitFileState,MainPID,MemoryCurrent,Result"],
+                               capture_output=True, text=True, timeout=6)
+        except (OSError, subprocess.SubprocessError):
+            reasons.append(f"{scope}: systemctl show failed")
+            continue
+        if r.returncode != 0 and not r.stdout.strip():
+            reasons.append(f"{scope}: {r.stderr.strip()[:90] or 'systemctl show failed'}")
+            continue
+        for block in r.stdout.split("\n\n"):
+            kv = {}
+            for line in block.splitlines():
+                k, _, v = line.partition("=")
+                kv[k] = v
+            if not kv.get("Id"):
+                continue
+            if kv.get("ActiveState") == "inactive" and kv.get("UnitFileState") in ("", "static", "indirect", "disabled", "masked") \
+                    and kv.get("Result", "success") == "success":
+                continue
+            mem = kv.get("MemoryCurrent", "")
+            rows.append({
+                "scope": scope, "name": kv["Id"], "desc": kv.get("Description", ""),
+                "active": kv.get("ActiveState", ""), "sub": kv.get("SubState", ""),
+                "enabled": kv.get("UnitFileState", ""), "pid": int(kv["MainPID"]) if kv.get("MainPID", "0").isdigit() and kv["MainPID"] != "0" else None,
+                "memKb": int(mem) // 1024 if mem.isdigit() and int(mem) < 2 ** 60 else None,
+                "result": kv.get("Result", ""),
+            })
+    rows.sort(key=lambda r: (r["active"] != "failed", r["active"] != "active", r["scope"], r["name"]))
+    return {"ok": True, "available": bool(rows) or not reasons, "rows": rows,
+            "reason": "; ".join(reasons) if reasons else None}
+
+
+def _affinity(raw_pid: str, cpulist: str) -> dict:
+    try:
+        pid = int(raw_pid)
+        cpus = {int(x) for x in cpulist.split(",") if x != ""}
+    except ValueError:
+        return {"ok": False, "error": "bad args"}
+    if pid <= 1 or not cpus or any(c < 0 or c >= NCPU for c in cpus):
+        return {"ok": False, "error": "refused"}
+    try:
+        os.sched_setaffinity(pid, cpus)
+    except ProcessLookupError:
+        return {"ok": False, "error": "gone"}
+    except PermissionError:
+        return {"ok": False, "error": "denied"}
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "pid": pid, "cpus": sorted(cpus)}
+
+
+def _export(kind: str, outdir: str) -> dict:
+    """Write a full snapshot (system + process table) to a NEW timestamped file.
+    Never overwrites. kind: json | csv (process table only)."""
+    snap = _snapshot(want_procs=True, cap=600)
+    snap["power"] = _power()
+    snap["exportedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    d = Path(outdir) if outdir else Path.home() / "Downloads"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    ext = "csv" if kind == "csv" else "json"
+    path = d / f"system-monitor-{snap['host']}-{stamp}.{ext}"
+    n = 1
+    while path.exists():
+        n += 1
+        path = d / f"system-monitor-{snap['host']}-{stamp}-{n}.{ext}"
+    try:
+        if ext == "json":
+            path.write_text(json.dumps(snap, indent=2))
+        else:
+            import csv
+            with open(path, "w", newline="") as f:
+                w = csv.writer(f)
+                cols = ["pid", "name", "user", "state", "cpu", "rssKb", "threads", "nice", "rBps", "wBps", "cpuSecs", "cmd"]
+                w.writerow(cols)
+                for p in snap["procs"]:
+                    w.writerow([p.get(c, "") if p.get(c) is not None else "" for c in cols])
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "path": str(path), "bytes": path.stat().st_size, "rows": len(snap["procs"])}
+
+
+def _descendants(root: int) -> list:
+    """Every descendant of `root`, deepest first (children before parents)."""
+    kids = {}
+    for n in os.listdir("/proc"):
+        if not n.isdigit():
+            continue
+        try:
+            s = Path(f"/proc/{n}/stat").read_text()
+            ppid = int(s[s.rindex(")") + 1:].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+        kids.setdefault(ppid, []).append(int(n))
+    order, stack = [], [(root, 0)]
+    seen = set()
+    while stack:
+        pid, depth = stack.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        if pid != root:
+            order.append((depth, pid))
+        for c in kids.get(pid, []):
+            stack.append((c, depth + 1))
+    order.sort(key=lambda x: -x[0])
+    return [p for _, p in order]
+
+
+def _signal_tree(raw: str, name: str) -> dict:
+    """End a process AND everything it started (Task Manager's "End process
+    tree"): children first, deepest first, so a parent cannot respawn them,
+    then the process itself. Refuses pid 1 and this helper's own ancestry."""
+    try:
+        root = int(raw)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "bad pid"}
+    if root <= 1:
+        return {"ok": False, "error": "refused"}
+    me, anc = os.getpid(), set()
+    p = me
+    while p > 1:
+        anc.add(p)
+        try:
+            s = Path(f"/proc/{p}/stat").read_text()
+            p = int(s[s.rindex(")") + 1:].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    if root in anc:
+        return {"ok": False, "error": "refused (this would end the monitor itself)"}
+    sig = _SIGNALS.get((name or "TERM").upper())
+    if sig is None:
+        return {"ok": False, "error": "bad signal"}
+    targets = [x for x in _descendants(root) if x not in anc] + [root]
+    done, denied, gone = 0, 0, 0
+    for pid in targets:
+        try:
+            os.kill(pid, sig)
+            done += 1
+        except ProcessLookupError:
+            gone += 1
+        except PermissionError:
+            denied += 1
+        except OSError:
+            denied += 1
+    if done == 0:
+        return {"ok": False, "error": "denied" if denied else "gone", "count": len(targets)}
+    return {"ok": True, "pid": root, "signal": name, "count": done,
+            "denied": denied, "gone": gone}
+
+
+def _ifaddrs() -> dict:
+    """Addresses, MAC, MTU and state per interface. `ip -j addr` is one
+    short spawn; it is only called while the Network page is open."""
+    import shutil
+    import subprocess
+    out = {}
+    ip = shutil.which("ip")
+    if ip:
+        try:
+            r = subprocess.run([ip, "-j", "addr"], capture_output=True, text=True, timeout=3)
+            for it in json.loads(r.stdout or "[]"):
+                name = it.get("ifname")
+                if not name or name == "lo":
+                    continue
+                v4 = [f"{a.get('local')}/{a.get('prefixlen')}" for a in it.get("addr_info", []) if a.get("family") == "inet"]
+                v6 = [f"{a.get('local')}/{a.get('prefixlen')}" for a in it.get("addr_info", [])
+                      if a.get("family") == "inet6" and a.get("scope") != "link"]
+                ll = [a.get("local") for a in it.get("addr_info", []) if a.get("family") == "inet6" and a.get("scope") == "link"]
+                out[name] = {"mac": it.get("address"), "mtu": it.get("mtu"),
+                             "state": it.get("operstate"), "v4": v4, "v6": v6, "linkLocal": ll,
+                             "type": it.get("link_type")}
+        except (OSError, subprocess.SubprocessError, ValueError):
+            pass
+    if not out:
+        for d in sorted(Path("/sys/class/net").glob("*")):
+            if d.name == "lo":
+                continue
+            out[d.name] = {"mac": _rd_text(d / "address"), "mtu": _rdnum(d / "mtu"),
+                           "state": _rd_text(d / "operstate"), "v4": [], "v6": [], "linkLocal": [],
+                           "reason": "addresses need `ip` (iproute2)"}
+    # Totals since boot + errors/drops, from /proc/net/dev (all columns).
+    try:
+        for line in Path("/proc/net/dev").read_text().splitlines()[2:]:
+            nm, _, rest = line.partition(":")
+            nm = nm.strip()
+            if nm in out:
+                c = rest.split()
+                out[nm].update({"rxBytes": int(c[0]), "rxPackets": int(c[1]), "rxErrs": int(c[2]),
+                                "rxDrop": int(c[3]), "txBytes": int(c[8]), "txPackets": int(c[9]),
+                                "txErrs": int(c[10]), "txDrop": int(c[11])})
+    except (OSError, ValueError, IndexError):
+        pass
+    for nm in out:
+        d = Path("/sys/class/net") / nm
+        out[nm]["virtual"] = not (d / "device").exists()
+        out[nm]["driver"] = os.path.basename(os.path.realpath(d / "device" / "driver")) if (d / "device" / "driver").exists() else None
+    return {"ok": True, "ifaces": out}
+
+
+def _hypr_cmdline() -> str:
+    for n in os.listdir("/proc"):
+        if not n.isdigit():
+            continue
+        try:
+            if Path(f"/proc/{n}/comm").read_text().strip() in ("Hyprland", ".Hyprland-wrapp"):
+                return Path(f"/proc/{n}/cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            continue
+    return ""
+
+
+def _lua_arg(s: str):
+    """The string literal passed to nyx.autostart( ... ) — "..", '..' or [[..]]."""
+    s = s.strip()
+    if s.startswith("[["):
+        end = s.find("]]", 2)
+        return s[2:end] if end > 0 else None
+    if s[:1] in ("'", '"'):
+        q = s[0]
+        i, buf = 1, []
+        while i < len(s):
+            ch = s[i]
+            if ch == "\\" and i + 1 < len(s):
+                buf.append(s[i + 1])
+                i += 2
+                continue
+            if ch == q:
+                return "".join(buf)
+            buf.append(ch)
+            i += 1
+    return None
+
+
+_SH_WORDS = {"sh", "bash", "-c", "exec", "command", "-v", "&&", "&", "||", "true", "false", "unset",
+             "export", "for", "do", "done", "in", "if", "then", "fi", "while", "else", "env", "nohup",
+             "setsid", "sleep", ":", "[", "]", "test", "echo", "pkill", "pgrep", "kill"}
+
+
+def _program_of(cmd: str) -> str:
+    """A friendly name for a session command: the first word that is a real
+    program, skipping shell wrappers, loop variables, sleeps and redirections."""
+    import re
+    import shlex
+    try:
+        toks = shlex.split(cmd.replace(";", " ; "), posix=True)
+    except ValueError:
+        toks = cmd.split()
+    flat = []
+    for t in toks:  # unwrap `sh -c '...'` bodies
+        flat += t.replace(";", " ; ").split() if " " in t else [t]
+    skip_next = False
+    for t in flat:
+        if skip_next:
+            skip_next = False
+            continue
+        if t == "for":
+            skip_next = True
+            continue
+        t = re.sub(r"^\$\{?HOME\}?/|^~/", "", t.strip("\"'"))
+        if re.match(r"^[A-Z_][A-Z0-9_]+$", t):     # an environment variable name (unset FOO)
+            continue
+        if (t in _SH_WORDS or not t or t.startswith(("$", "-", ">", "2>", "<")) or "=" in t
+                or t.isdigit() or not re.match(r"^[\w./+-]{2,}$", t)):
+            continue
+        return os.path.basename(t)
+    return cmd[:40]
+
+
+def _session_startup() -> dict:
+    """Programs the desktop session itself starts (Hyprland exec-once / the
+    Lua nyx.autostart). READ-ONLY: these live in the compositor config, and a
+    monitor must not rewrite it. Reports the file and line of each entry."""
+    home = Path.home()
+    hdir = Path(os.environ.get("XDG_CONFIG_HOME") or (home / ".config")) / "hypr"
+    cmdline = _hypr_cmdline()
+    rows, mode, files = [], None, []
+    lua_init = None
+    if ".lua" in cmdline:
+        for tok in cmdline.split():
+            if tok.endswith(".lua"):
+                lua_init = Path(os.path.expanduser(tok))
+                break
+    if lua_init is None and not cmdline and (hdir / "lua" / "init.lua").exists() and not (hdir / "hyprland.conf").exists():
+        lua_init = hdir / "lua" / "init.lua"
+    if lua_init is not None and lua_init.exists():
+        mode = "lua"
+        root = lua_init.parent
+        files.append(lua_init)
+        try:
+            for line in lua_init.read_text(errors="replace").splitlines():
+                t = line.strip()
+                if t.startswith("--") or "require(" not in t:
+                    continue
+                mod = _lua_arg(t.split("require(", 1)[1])
+                if mod:
+                    f = root / (mod.replace(".", "/") + ".lua")
+                    if f.exists():
+                        files.append(f)
+        except OSError:
+            pass
+        for f in files:
+            try:
+                lines = f.read_text(errors="replace").splitlines()
+            except OSError:
+                continue
+            for i, line in enumerate(lines, 1):
+                t = line.strip()
+                if t.startswith("--") or "nyx.autostart(" not in t or t.startswith("function"):
+                    continue
+                cmd = _lua_arg(t.split("nyx.autostart(", 1)[1])
+                if cmd:
+                    rows.append({"cmd": cmd.strip(), "file": str(f), "line": i})
+    else:
+        mode = "conf"
+        seen = set()
+
+        def walk(f: Path):
+            if f in seen or not f.exists():
+                return
+            seen.add(f)
+            files.append(f)
+            try:
+                lines = f.read_text(errors="replace").splitlines()
+            except OSError:
+                return
+            for i, line in enumerate(lines, 1):
+                t = line.strip()
+                if t.startswith("#"):
+                    continue
+                k, _, v = t.partition("=")
+                k = k.strip()
+                if k == "exec-once":
+                    rows.append({"cmd": v.strip(), "file": str(f), "line": i})
+                elif k == "source":
+                    import glob
+                    for g in sorted(glob.glob(os.path.expanduser(v.strip()))):
+                        walk(Path(g))
+        walk(hdir / "hyprland.conf")
+    for r in rows:
+        r["program"] = _program_of(r["cmd"])
+    return {"ok": True, "mode": mode, "running": bool(cmdline), "rows": rows,
+            "files": [str(f) for f in files], "editable": False,
+            "note": "Set in the desktop session's own config; shown read-only."}
+
+
+def _export_history(outdir: str) -> dict:
+    """Write the CSV the UI pipes in (its in-memory graph history) to a NEW
+    timestamped file. Never overwrites."""
+    data = sys.stdin.read()
+    if not data.strip():
+        return {"ok": False, "error": "nothing to export"}
+    d = Path(outdir) if outdir else Path.home() / "Downloads"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    host = os.uname().nodename
+    path = d / f"system-monitor-history-{host}-{stamp}.csv"
+    n = 1
+    while path.exists():
+        n += 1
+        path = d / f"system-monitor-history-{host}-{stamp}-{n}.csv"
+    try:
+        path.write_text(data)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "path": str(path), "bytes": path.stat().st_size, "rows": data.count("\n") - 1}
+
+
 def main() -> int:
     argv = sys.argv[1:]
     cmd = argv[0] if argv else "snapshot"
+
+    # Preview-harness hook ONLY: the fenced render harness has no D-Bus (so no
+    # systemctl) and no compositor config, so it replays a reading recorded on
+    # the real machine. Never set on a live desktop.
+    replay = os.environ.get("SYSMON_REPLAY_DIR") or ""
+    if replay and cmd in ("services", "session"):
+        f = Path(replay) / f"{cmd}.json"
+        if f.exists():
+            sys.stdout.write(f.read_text())
+            return 0
 
     if cmd in ("kill", "signal"):  # `kill PID [SIG]` keeps the old IPC contract
         out = _signal(argv[1] if len(argv) > 1 else "",
@@ -1054,11 +2326,37 @@ def main() -> int:
     elif cmd == "renice":
         out = _renice(argv[1] if len(argv) > 1 else "",
                       argv[2] if len(argv) > 2 else "0")
+    elif cmd == "detail":
+        out = _detail(argv[1] if len(argv) > 1 else "")
+    elif cmd == "gpuprocs":
+        out = _gpuprocs()
+    elif cmd == "conns":
+        out = _conns()
+    elif cmd == "startup":
+        out = _startup()
+    elif cmd == "startup-toggle":
+        out = _startup_toggle(argv[1] if len(argv) > 1 else "", argv[2] if len(argv) > 2 else "")
+    elif cmd == "services":
+        out = _services()
+    elif cmd == "affinity":
+        out = _affinity(argv[1] if len(argv) > 1 else "", argv[2] if len(argv) > 2 else "")
+    elif cmd == "export":
+        out = _export(argv[1] if len(argv) > 1 else "json", argv[2] if len(argv) > 2 else "")
     elif cmd == "metrics":
         out = _snapshot(want_procs=False)
+    elif cmd == "signal-tree":
+        out = _signal_tree(argv[1] if len(argv) > 1 else "", argv[2] if len(argv) > 2 else "TERM")
+    elif cmd == "export-history":
+        out = _export_history(argv[1] if len(argv) > 1 else "")
+    elif cmd == "ifaddrs":
+        out = _ifaddrs()
+    elif cmd == "session":
+        out = _session_startup()
     else:  # "snapshot" / default → full reading with the process table
         cap = 160
-        if len(argv) > 1 and argv[1].isdigit():
+        if len(argv) > 1 and argv[1] == "all":
+            cap = 1 << 30           # tree view: every process, no cap
+        elif len(argv) > 1 and argv[1].isdigit():
             cap = max(20, min(600, int(argv[1])))
         out = _snapshot(want_procs=True, cap=cap)
 

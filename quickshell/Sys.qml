@@ -234,6 +234,116 @@ Singleton {
         return seen;
     }
 
+    // ── arrivals, last 24 h (for Settings > Notifications' sparkline) ────────
+    // `trackedNotifications` is the LIVE list (capped, aged out, cleared by the user),
+    // so it cannot answer "how many came in each hour". Every arrival is stamped here
+    // (ms epoch, newest last, <= 24 h old, <= 600 kept) and mirrored to
+    // ~/.cache/nyxus/notif-arrivals.json so a shell restart keeps the day.
+    property var notifArrivals: []
+    function _pruneArrivals(list, now) {
+        var cut = now - 86400000;
+        var out = [];
+        for (var i = 0; i < list.length; i++)
+            if (list[i] >= cut && list[i] <= now + 60000)
+                out.push(list[i]);
+        return out.length > 600 ? out.slice(out.length - 600) : out;
+    }
+    function recordArrival() {
+        var now = Date.now();
+        var next = sys._pruneArrivals(sys.notifArrivals, now);
+        next.push(now);
+        sys.notifArrivals = next;
+        arrivalsSave.restart();
+    }
+    // 24 hourly counts, oldest first, the last bucket is the hour that is still running
+    function hourlyArrivals() {
+        var now = Date.now();
+        var b = [];
+        for (var h = 0; h < 24; h++) b.push(0);
+        var list = sys.notifArrivals;
+        for (var i = 0; i < list.length; i++) {
+            var age = Math.floor((now - list[i]) / 3600000);
+            if (age >= 0 && age < 24)
+                b[23 - age] += 1;
+        }
+        return b;
+    }
+    Timer { id: arrivalsSave; interval: 3000; repeat: false
+        onTriggered: arrivalsFile.setText(JSON.stringify(sys._pruneArrivals(sys.notifArrivals, Date.now()))) }
+    FileView {
+        id: arrivalsFile
+        path: Quickshell.env("HOME") + "/.cache/nyxus/notif-arrivals.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                var d = JSON.parse(arrivalsFile.text());
+                if (Array.isArray(d)) {
+                    var now = Date.now();
+                    var merged = sys._pruneArrivals(d.map(Number).filter(function (x) { return !isNaN(x); }), now)
+                        .concat(sys.notifArrivals).sort(function (a, c) { return a - c; });
+                    sys.notifArrivals = sys._pruneArrivals(merged, now);
+                }
+            } catch (e) { }
+        }
+    }
+
+    // ── notification HISTORY (the top drop-down's Notifications column) ──────
+    // `trackedNotifications` is the LIVE inbox: capped, aged out after a day, and
+    // emptied by Clear all in the flyout, so it cannot answer "what did I miss last
+    // week". Every arrival is also written here, newest FIRST, as plain data
+    // ({app, summary, body, ts, urgent}) — no Notification objects, no images — and
+    // mirrored to ~/.cache/nyxus/notif-history.json so a shell restart keeps it.
+    // Bounded: 400 entries and 30 days. Clearing the history never touches the
+    // flyout's inbox, and clearing the inbox never touches the history.
+    property var notifHistory: []
+    readonly property int historyCap: 400
+    readonly property real historyMaxAgeMs: 30 * 86400000
+    function _pruneHistory(list, now) {
+        var out = [];
+        for (var i = 0; i < list.length && out.length < sys.historyCap; i++) {
+            var e = list[i];
+            if (e && typeof e.ts === "number" && now - e.ts < sys.historyMaxAgeMs)
+                out.push(e);
+        }
+        return out;
+    }
+    function recordHistory(n) {
+        var e = { app: String(n.appName || ""), summary: String(n.summary || ""),
+                  body: String(n.body || "").slice(0, 600), ts: Date.now(),
+                  urgent: n.urgency === NotificationUrgency.Critical };
+        sys.notifHistory = sys._pruneHistory([e].concat(sys.notifHistory), e.ts);
+        historySave.restart();
+    }
+    function clearHistory() {
+        sys.notifHistory = [];
+        historySave.restart();
+    }
+    // Phase 10: one notice out of the history (the Quick Workspace's right-click "Remove from history").
+    // Matched by its arrival time + summary — the history keeps plain data, no ids.
+    function removeHistory(ts, summary) {
+        sys.notifHistory = sys.notifHistory.filter(function (e) { return !(e.ts === ts && e.summary === summary); });
+        historySave.restart();
+    }
+    Timer { id: historySave; interval: 2000; repeat: false
+        onTriggered: historyFile.setText(JSON.stringify(sys._pruneHistory(sys.notifHistory, Date.now()))) }
+    FileView {
+        id: historyFile
+        path: Quickshell.env("HOME") + "/.cache/nyxus/notif-history.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                var d = JSON.parse(historyFile.text());
+                if (Array.isArray(d)) {
+                    var have = {};
+                    for (var h = 0; h < sys.notifHistory.length; h++) have[sys.notifHistory[h].ts + "|" + sys.notifHistory[h].summary] = true;
+                    d = d.filter(function (x) { return x && !have[x.ts + "|" + x.summary]; });
+                    var merged = sys.notifHistory.concat(d).sort(function (a, c) { return c.ts - a.ts; });
+                    sys.notifHistory = sys._pruneHistory(merged, Date.now());
+                }
+            } catch (e) { }
+        }
+    }
+
     NotificationServer {
         id: notifServer
         keepOnReload: false
@@ -243,6 +353,8 @@ Singleton {
         actionIconsSupported: true
         onNotification: function (n) {
             n.tracked = true;
+            sys.recordArrival();
+            sys.recordHistory(n);
             // WIP-661. The bound lives HERE, on the only path that adds one,
             // and it runs before anything can return early — DND leaves below
             // without touching the list, so a silenced session would otherwise
@@ -648,6 +760,8 @@ Singleton {
     // for nm-connection-editor rather than a text field in a flyout.
     readonly property var wifiNetworks: {
         var out = [];
+        if (sys._wifiTest)
+            return sys._wifiTestNets;
         if (!Networking.wifiEnabled) return out;
         var devs = sys._wifiDevices;
         for (var i = 0; i < devs.length; i++) {
@@ -994,14 +1108,14 @@ Singleton {
     Timer {
         interval: 2000
         repeat: true
-        running: sys.vitalsActive
+        running: sys.vitalsActive && !Bus.shellIdle
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
     Timer {
         interval: 5000
         repeat: true
-        running: sys.ambientVitals && !sys.vitalsActive
+        running: sys.ambientVitals && !sys.vitalsActive && !Bus.shellIdle
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
@@ -1201,10 +1315,10 @@ Singleton {
     }
 
     // ── Wi-Fi ────────────────────────────────────────────────────────────
-    readonly property bool wifiOn: Networking.wifiEnabled
+    readonly property bool wifiOn: sys._wifiTest ? true : Networking.wifiEnabled
     // Whether this machine has a Wi-Fi radio at all. A desktop on Ethernet
     // should not be shown an empty network list.
-    readonly property bool hasWifi: sys._wifiDevices.length > 0
+    readonly property bool hasWifi: sys._wifiTest ? true : sys._wifiDevices.length > 0
     function toggleWifi() { Networking.wifiEnabled = !Networking.wifiEnabled; }
     function wifiScan() {
         if (!Networking.wifiEnabled)
@@ -1216,6 +1330,256 @@ Singleton {
         id: wifiScanProc
         running: false
         command: ["nmcli", "device", "wifi", "rescan"]
+    }
+
+    // ── Wi-Fi ACTIONS — one place, used by the flyout AND Settings ───────
+    // Why this exists (func-network, 2026-11-27): the rows used to call the
+    // native connect()/disconnect() and never looked at the answer. A refused
+    // request, a wrong password or a stuck join left the row looking idle,
+    // "disconnect" used the device-level call (NetworkManager then stops
+    // auto-connecting that adapter), and the name was matched as a profile id
+    // (a hotspot SSID with a trailing space is not its own profile name).
+    //   switch      saved network  -> `connection up` that profile, even while
+    //               another network is connected (NM replaces the old link)
+    //   disconnect  `connection down` on THAT profile only: the adapter keeps
+    //               auto-connect, so another saved network in range can take
+    //               over, exactly like GNOME/KDE. The one you left is not
+    //               retried until you pick it again.
+    //   forget      `connection delete` — callers must ask first
+    //   join        new network: `device wifi connect`; a profile that this
+    //               very attempt created is removed again if it failed, so a
+    //               wrong password does not leave a broken saved entry behind.
+    // Every run ends in one place: busy cleared, plain message set. A
+    // failsafe timer ends a run that nmcli itself never ends.
+    property string wifiBusyName: ""
+    property string wifiBusyKind: ""
+    property string wifiErr: ""
+    property string wifiErrName: ""
+    property string wifiNote: ""
+    property string wifiExpanded: ""
+    property string wifiJoinReq: ""
+    property string wifiForgetAsk: ""     // row waiting for "Yes, forget"
+    readonly property bool wifiBusy: sys.wifiBusyName !== ""
+    property var _wifiNext: null
+    property bool _wifiTimedOut: false
+    readonly property int wifiTimeoutMs: Number(Quickshell.env("NYXUS_WIFI_TIMEOUT_MS")) || 30000
+
+    readonly property string _wifiScript: ''
+        + 'find() { nmcli -t -f NAME,TYPE connection show 2>/dev/null | while IFS= read -r l; do '
+        + '[ "${l##*:}" = 802-11-wireless ] || continue; n=${l%:*}; n=$(printf %s "$n" | sed "s/\\\\\\\\:/:/g"); '
+        + 's=$(nmcli -g 802-11-wireless.ssid connection show id "$n" 2>/dev/null); '
+        + '[ "$s" = "$1" ] && { printf %s "$n"; break; }; done; }; '
+        + 'a=$1; ssid=$2; pw=$3; rc=0; '
+        + 'case "$a" in '
+        + 'connect) p=$(find "$ssid"); if [ -z "$p" ]; then echo "Error: no saved profile for $ssid"; rc=10; '
+        + 'else nmcli -w 20 connection up id "$p" 2>&1; rc=$?; fi;; '
+        + 'down) p=$(find "$ssid"); if [ -z "$p" ]; then echo "Error: no saved profile for $ssid"; rc=10; '
+        + 'else nmcli connection down id "$p" 2>&1; rc=$?; fi;; '
+        + 'forget) p=$(find "$ssid"); if [ -z "$p" ]; then echo "Error: no saved profile for $ssid"; rc=10; '
+        + 'else nmcli connection delete id "$p" 2>&1; rc=$?; fi;; '
+        + 'join) before=$(find "$ssid"); '
+        + 'if [ -n "$pw" ]; then nmcli -w 20 device wifi connect "$ssid" password "$pw" 2>&1; rc=$?; '
+        + 'else nmcli -w 20 device wifi connect "$ssid" 2>&1; rc=$?; fi; '
+        + 'if [ $rc -ne 0 ] && [ -z "$before" ]; then q=$(find "$ssid"); [ -n "$q" ] && nmcli connection delete id "$q" >/dev/null 2>&1; fi;; '
+        + 'resume) nmcli device set "$ssid" autoconnect yes 2>&1; rc=$?;; '
+        + 'esac; echo "::rc=$rc"'
+
+    function _wifiMsg(kind, name, text) {
+        var t = String(text || "");
+        var low = t.toLowerCase();
+        if (low.indexOf("not authorized") >= 0 || low.indexOf("insufficient privileges") >= 0)
+            return qsTr("Not allowed: the system refused this change for this session. It is a permission problem, not your password.");
+        if (low.indexOf("secrets were required") >= 0 || low.indexOf("password") >= 0
+                || low.indexOf("802.1x") >= 0 || low.indexOf("4-way") >= 0)
+            return qsTr("Could not join %1: wrong password.").arg(String(name).trim());
+        if (low.indexOf("no network with ssid") >= 0 || low.indexOf("ssid-not-found") >= 0)
+            return qsTr("%1 is not in range right now.").arg(String(name).trim());
+        if (low.indexOf("no saved profile") >= 0)
+            return qsTr("%1 is not saved yet.").arg(String(name).trim());
+        if (low.indexOf("no suitable device") >= 0 || low.indexOf("device is not") >= 0)
+            return qsTr("No Wi-Fi adapter is ready.");
+        if (low.indexOf("timeout") >= 0 || low.indexOf("timed out") >= 0)
+            return qsTr("%1 did not answer in time.").arg(String(name).trim());
+        var first = t.split("\n")[0].replace(/^Error:\s*/, "").trim();
+        return first.length ? first : qsTr("Could not finish that. Try again.");
+    }
+
+    function _wifiStart(kind, name, extra) {
+        sys.wifiBusyName = name;
+        sys.wifiBusyKind = kind;
+        sys.wifiErr = "";
+        sys.wifiErrName = "";
+        sys.wifiNote = "";
+        sys._wifiTimedOut = false;
+        wifiActProc.command = ["sh", "-c", sys._wifiScript, "sh",
+                               kind === "switch" ? "connect" : kind === "disconnect" ? "down" : kind,
+                               name, extra || ""];
+        wifiActProc.running = true;
+        wifiActTimer.restart();
+    }
+
+    // The one door. A run already in flight is stopped and the new request
+    // starts as soon as it has ended, so a second click is never swallowed.
+    function _wifiRequest(kind, name, extra) {
+        if (!name || !name.length)
+            return;
+        if (wifiActProc.running) {
+            sys._wifiNext = { kind: kind, name: name, extra: extra };
+            wifiActProc.running = false;
+            return;
+        }
+        sys._wifiStart(kind, name, extra);
+    }
+    function wifiSwitch(name)     { sys.wifiExpanded = ""; sys.wifiJoinReq = ""; sys._wifiRequest("switch", name, ""); }
+    function wifiDisconnect(name) { sys.wifiExpanded = ""; sys._wifiRequest("disconnect", name, ""); }
+    function wifiForget(name)     { sys.wifiExpanded = ""; sys._wifiRequest("forget", name, ""); }
+    function wifiJoin(name, pass) { sys._wifiRequest("join", name, pass || ""); }
+    function wifiResumeAuto() {
+        var d = sys._wifiTest ? sys._wifiTestIface : (sys._wifiDevices.length ? sys._wifiDevices[0].name : "");
+        if (d !== "") sys._wifiRequest("resume", d, "");
+    }
+    // Cancel what is connecting right now: stop the command AND tell NM to
+    // drop the half-made link (killing nmcli alone does not cancel it).
+    function wifiCancel() {
+        if (sys.wifiBusyName === "")
+            return;
+        sys._wifiRequest("disconnect", sys.wifiBusyName, "");
+    }
+    function wifiClearError() { sys.wifiErr = ""; sys.wifiErrName = ""; }
+    // A result line ("Connected to X.") fades after a few seconds; an error stays until the next tap.
+    onWifiNoteChanged: if (sys.wifiNote.length) wifiNoteTimer.restart()
+    Timer { id: wifiNoteTimer; interval: 7000; repeat: false; onTriggered: sys.wifiNote = "" }
+
+    // One decision for a tap on a row, shared by every list.
+    function wifiTap(n) {
+        if (!n) return;
+        var name = String(n.name || "");
+        sys.wifiErr = ""; sys.wifiErrName = "";
+        if (n.connected) {
+            sys.wifiJoinReq = "";
+            sys.wifiExpanded = sys.wifiExpanded === name ? "" : name;
+        } else if (n.known) {
+            sys.wifiSwitch(name);
+        } else if (sys.wifiIsOpen(n)) {
+            sys.wifiJoinReq = "";
+            sys.wifiJoin(name, "");
+        } else {
+            sys.wifiExpanded = "";
+            sys.wifiJoinReq = name;
+        }
+    }
+    function wifiTapByName(name) {
+        var l = sys.wifiNetworks;
+        for (var i = 0; i < l.length; i++)
+            if (String(l[i].name) === name) { sys.wifiTap(l[i]); return "tapped"; }
+        return "no such row";
+    }
+
+    // Signal on a 0..100 scale whatever the source reports (native module =
+    // fraction 0..1, nmcli = percent). The flyout bars compared a fraction
+    // with 28/56/84 and so never lit.
+    function wifiPct(n) {
+        if (!n) return 0;
+        var v = Number(n.signalStrength);
+        if (!isFinite(v) || v < 0) return 0;
+        return Math.min(100, Math.round(v <= 1 ? v * 100 : v));
+    }
+    function wifiIsOpen(n) {
+        return !!n && (n.security === WifiSecurityType.Open || n.security === "open");
+    }
+
+    Timer {
+        id: wifiActTimer
+        interval: sys.wifiTimeoutMs
+        repeat: false
+        onTriggered: {
+            if (wifiActProc.running) {
+                sys._wifiTimedOut = true;
+                wifiActProc.running = false;
+            }
+        }
+    }
+    Process {
+        id: wifiActProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                wifiActTimer.stop();
+                var txt = String(this.text);
+                var m = txt.match(/::rc=(\d+)\s*$/);
+                var nx = sys._wifiNext;
+                if (nx && !sys._wifiTimedOut) {      // stopped for a newer request
+                    sys._wifiNext = null;
+                    sys._wifiStart(nx.kind, nx.name, nx.extra);
+                    return;
+                }
+                var kind = sys.wifiBusyKind, name = sys.wifiBusyName;
+                var body = m ? txt.replace(/::rc=\d+\s*$/, "").trim() : txt.trim();
+                var rc = m ? Number(m[1]) : -1;
+                sys.wifiBusyName = "";
+                sys.wifiBusyKind = "";
+                if (sys._wifiTimedOut) {
+                    sys.wifiErr = qsTr("%1 did not answer in time.").arg(String(name).trim());
+                    sys.wifiErrName = name;
+                } else if (rc === 0) {
+                    sys.wifiJoinReq = "";
+                    sys.wifiNote = kind === "forget" ? qsTr("Forgot %1.").arg(String(name).trim())
+                                 : kind === "disconnect" ? qsTr("Disconnected from %1.").arg(String(name).trim())
+                                 : kind === "resume" ? qsTr("Auto-connect is back on.")
+                                 : qsTr("Connected to %1.").arg(String(name).trim());
+                } else if (kind === "disconnect" && /not an active|unknown connection|no saved profile/i.test(body)) {
+                    sys.wifiNote = qsTr("Already disconnected from %1.").arg(String(name).trim());
+                } else if (rc < 0) {
+                    sys.wifiErr = qsTr("Could not finish that. Try again.");
+                    sys.wifiErrName = name;
+                } else {
+                    sys.wifiErr = sys._wifiMsg(kind, name, body);
+                    sys.wifiErrName = name;
+                }
+                if (nx) { sys._wifiNext = null; sys._wifiStart(nx.kind, nx.name, nx.extra); }
+            }
+        }
+    }
+
+    // ── test list (harness only) ─────────────────────────────────────────
+    // NYXUS_NET_TEST=<file.json> replaces the native scan list with a file
+    // that a stand-in `nmcli` keeps up to date. Never set on a real session.
+    readonly property string _wifiTestFile: Quickshell.env("NYXUS_NET_TEST") || ""
+    readonly property bool _wifiTest: sys._wifiTestFile !== ""
+    property var _wifiTestNets: []
+    property string _wifiTestIface: "wlan0"
+    property bool _wifiTestPaused: false
+    // The adapter has auto-connect switched off and nothing is connected:
+    // what `nmcli device disconnect` (the old Disconnect) leaves behind.
+    readonly property bool wifiAutoPaused: sys._wifiTest ? sys._wifiTestPaused
+        : (sys._wifiDevices.length > 0 && sys._wifiDevices[0].autoconnect === false
+           && !sys._wifiDevices[0].connected)
+    Process {
+        id: wifiTestRead
+        running: false
+        command: ["cat", sys._wifiTestFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    var nets = j.nets || [];
+                    nets.sort(function (a, b) {
+                        if (!!a.connected !== !!b.connected) return a.connected ? -1 : 1;
+                        return (b.signalStrength || 0) - (a.signalStrength || 0);
+                    });
+                    sys._wifiTestNets = nets;
+                    sys._wifiTestPaused = !!j.autopaused;
+                    sys._wifiTestIface = j.iface || "wlan0";
+                } catch (e) { }
+            }
+        }
+    }
+    Timer {
+        interval: 500
+        repeat: true
+        running: sys._wifiTest
+        triggeredOnStart: true
+        onTriggered: if (!wifiTestRead.running) wifiTestRead.running = true
     }
     // Name of the currently-connected network, or a plain On/Off. Recomputes
     // when the device set changes; good enough for a status sub-label.
@@ -1232,6 +1596,11 @@ Singleton {
         return out;
     }
     readonly property string wifiName: {
+        if (sys._wifiTest) {
+            for (var t = 0; t < sys._wifiTestNets.length; t++)
+                if (sys._wifiTestNets[t].connected) return sys._wifiTestNets[t].name;
+            return "On";
+        }
         if (!Networking.wifiEnabled) return "Off";
         var devs = sys._wifiDevices;
         for (var i = 0; i < devs.length; i++) {

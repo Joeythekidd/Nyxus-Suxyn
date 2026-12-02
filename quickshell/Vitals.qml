@@ -23,6 +23,31 @@ Row {
 
     spacing: Theme.s5
 
+    // Short tooltip request: the bar shows it with the dock caption.
+    signal hint(string text, var item)
+
+    // Do-not-disturb is on: a small crescent, so a silent laptop is never a
+    // mystery. Zero width while it is off (never `visible`, see TRK-4152).
+    Item {
+        id: dnd
+        readonly property bool on: Sys.dnd
+        opacity: on ? 1 : 0
+        width: on ? vitals.iconSize : 0
+        height: vitals.iconSize
+        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+        Text {
+            renderType: Theme.textCrisp
+            anchors.centerIn: parent
+            text: "\uf186"
+            font.family: Theme.fIcon
+            font.pixelSize: 13
+            color: Theme.lookHot
+        }
+        HoverHandler { cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: if (hovered) vitals.hint(qsTr("Do not disturb is on"), dnd) }
+        TapHandler { onTapped: Bus.openFlyoutAt("notifications") }
+    }
+
     // ── Wi-Fi ────────────────────────────────────────────────────────
     // ── 2026-11-20 · BRIGHTNESS, IN THE GAUGE ────────────────────────────
     // Owner: "can we add something ... where those small icons are on my
@@ -86,7 +111,8 @@ Row {
                 PathMove { x: 4.18;  y: 11.82 } PathLine { x: 2.91;  y: 13.09 }
             }
         }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        HoverHandler { cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: if (hovered) vitals.hint(qsTr("Brightness (scroll to change)"), sun) }
         TapHandler { onTapped: Bus.openFlyoutAt("brightness") }
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -147,7 +173,8 @@ Row {
             x: (parent.width - width) / 2
             y: parent.height - 3.2
         }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        HoverHandler { cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: if (hovered) vitals.hint(qsTr("Wi-Fi"), wifi) }
         TapHandler { onTapped: Bus.openFlyoutAt("wifi") }
 
         // Off is a slash, not a different picture: the same shape, struck out.
@@ -200,7 +227,8 @@ Row {
                 PathLine { x: 3.8; y: 10.6 }
             }
         }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        HoverHandler { cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: if (hovered) vitals.hint(qsTr("Bluetooth"), bt) }
         TapHandler { onTapped: Bus.openFlyoutAt("bluetooth") }
         Rectangle {
             visible: !Sys.btOn
@@ -220,6 +248,7 @@ Row {
     // text collapses by width/opacity so the Reflection copy lays out the
     // same children as the live bar.
     Text {
+        renderType: Theme.textCrisp
         id: btPct
         readonly property bool present: Sys.btBarBatteryText !== ""
         opacity: present ? 1 : 0
@@ -243,6 +272,16 @@ Row {
     // ── volume ───────────────────────────────────────────────────────
     Item {
         id: vol
+        property real acc: 0
+        // a touchpad sends many small deltas: 120 = one 5 % step
+        function wheelStep(dy) {
+            vol.acc += dy;
+            while (Math.abs(vol.acc) >= 120) {
+                const up = vol.acc > 0;
+                vol.acc += up ? -120 : 120;
+                Sys.setVolume(Math.round((Sys.volume + (up ? 0.05 : -0.05)) * 100) / 100);
+            }
+        }
         width: vitals.iconSize
         height: vitals.iconSize
         readonly property color c: Sys.muted ? vitals.toneDim : vitals.tone
@@ -294,8 +333,19 @@ Row {
                 }
             }
         }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        HoverHandler { cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: if (hovered) vitals.hint(Sys.muted ? qsTr("Sound (muted)") : qsTr("Sound (scroll for volume, middle-click mutes)"), vol) }
         TapHandler { onTapped: Bus.openFlyoutAt("sound") }
+        // Middle-click = mute, wheel = volume in 5 % steps. The OSD answers
+        // by itself: it watches Sys.volume / Sys.muted.
+        TapHandler {
+            acceptedButtons: Qt.MiddleButton
+            onTapped: Sys.toggleMute()
+        }
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: (event) => vol.wheelStep(event.angleDelta.y)
+        }
 
         Rectangle {
             visible: Sys.muted
@@ -387,7 +437,8 @@ Row {
             color: Theme.soften(batt.c, 0.55)
         }
 
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        HoverHandler { cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: if (hovered) vitals.hint(qsTr("Battery"), batt) }
         TapHandler { onTapped: Bus.openFlyoutAt("battery") }
 
         // Charging is a bolt over the gauge, so charge level stays readable.
@@ -424,6 +475,7 @@ Row {
     // Row contract stays width+opacity; the measurement moves to TextMetrics,
     // which has no dependency on this Text item's own width.
     Text {
+        renderType: Theme.textCrisp
         id: batteryPct
         readonly property bool present: Sys.hasBattery && Sys.batteryPercent <= 30 && !Sys.batteryCharging
         opacity: present ? 1 : 0

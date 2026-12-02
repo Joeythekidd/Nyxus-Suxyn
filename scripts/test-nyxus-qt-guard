@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Offline tests for bin/nyxus-qt-guard. pacman is a stub that answers from
+# fixture files; nothing touches the real package databases.
+set -uo pipefail
+repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+guard="$repo_root/bin/nyxus-qt-guard"
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+# pacman stub. Fixtures: $FIX/S/<pkg> and $FIX/Q/<pkg> with lines
+#   V=<version>  B=<build date>  D=<depends>;  $FIX/preflight_rc
+cat >"$tmp/pacman" <<'EOF'
+#!/usr/bin/env bash
+op=$1; shift; pkgs=()
+while (( $# )); do case $1 in --dbpath|--ignore|--print-format) shift ;; --*) ;; *) pkgs+=("$1") ;; esac; shift; done
+block() { # dir pkg
+  local f=$FIX/$1/$2; [[ -f $f ]] || return 1
+  . "$f"; printf 'Name            : %s\nVersion         : %s\nDepends On      : %s\nBuild Date      : %s\n\n' "$2" "$V" "${D:-None}" "$B"
+}
+case $op in
+  -Si) rc=1; for p in "${pkgs[@]}"; do ( V= B= D=; block S "$p" ) && rc=0; done; exit $rc ;;
+  -Qi) ( V= B= D=; block Q "${pkgs[0]}" ) ;;
+  -Q)  [[ -f $FIX/Q/${pkgs[0]} ]] ;;
+  -Sup) exit "$(cat "$FIX/preflight_rc" 2>/dev/null || echo 0)" ;;
+  *) echo "stub: unexpected $op" >&2; exit 99 ;;
+esac
+EOF
+chmod +x "$tmp/pacman"
+export NYXUS_QT_GUARD_PACMAN="$tmp/pacman"
+
+pass=0; fail=0
+fx() { # new fixture dir
+  FIX="$tmp/fx$RANDOM$RANDOM"; mkdir -p "$FIX/S" "$FIX/Q"; export FIX; }
+pkg() { # S|Q name version "build date" [depends]
+  printf 'V=%q\nB=%q\nD=%q\n' "$3" "$4" "${5:-}" >"$FIX/$1/$2"; }
+expect() { # name want_rc pending [extra args] ; optional $WANT_RE in output
+  local name=$1 want=$2 pend=$3; shift 3
+  out=$(printf '%s\n' "$pend" | "$guard" --pending - "$@" 2>&1); rc=$?
+  if [[ $rc == "$want" ]] && { [[ -z ${WANT_RE:-} ]] || grep -qE "$WANT_RE" <<<"$out"; } \
+     && { [[ -z ${NOT_RE:-} ]] || ! grep -qE "$NOT_RE" <<<"$out"; }; then
+    echo "ok   $name (exit $rc)"; pass=$((pass+1))
+  else
+    echo "FAIL $name: exit $rc, wanted $want"; sed 's/^/     /' <<<"$out"; fail=$((fail+1))
+  fi
+  WANT_RE=""; NOT_RE=""
+}
+OLDQS="Thu 08 Oct 2026 10:52:35 AM EDT"; QT1="Mon 23 Nov 2026 11:46:07 AM EST"; LATER="Wed 25 Nov 2026 05:14:34 PM EST"
+base_fixture() {
+  fx
+  pkg Q quickshell 0.3.2-1 "$OLDQS"; pkg Q qt6-base 6.12.0-5 "$OLDQS"
+  pkg S qt6-base 6.12.1-1 "$QT1"; pkg S qt6-declarative 6.12.1-1 "$QT1" qt6-base
+  pkg S qt6-wayland 6.12.1-1 "$QT1" "qt6-base qt6-declarative"
+  pkg S quickshell 0.3.2-1 "$OLDQS" "qt6-base qt6-declarative"
+  pkg S qt6ct 0.11-3 "$QT1" "qt6-base qt6-svg"          # same Qt rebuild
+  pkg S kitty 0.45-1 "$QT1" "python"                       # unrelated
+}
+P_PATCH="qt6-base 6.12.0-5 -> 6.12.1-1
+qt6-declarative 6.12.0-4 -> 6.12.1-1
+qt6-wayland 6.12.0-1 -> 6.12.1-1
+qt6ct 0.11-2 -> 0.11-3
+kitty 0.44-1 -> 0.45-1"
+
+base_fixture
+expect "nothing Qt pending" 0 "kitty 0.44-1 -> 0.45-1"
+expect "pkgrel-only Qt rebuild" 0 "qt6-base 6.12.1-1 -> 6.12.1-2"
+WANT_RE='^HOLD .*qt6-base.*qt6-declarative.*qt6-wayland.*qt6ct' NOT_RE='HOLD .*kitty'
+expect "patch bump, quickshell stale -> HOLD (incl. rebuild set, not kitty)" 4 "$P_PATCH"
+WANT_RE='preflight OK'
+expect "patch bump + preflight OK" 4 "$P_PATCH" --preflight
+echo 1 >"$FIX/preflight_rc"; WANT_RE='does not resolve'
+expect "patch bump + preflight fails -> BLOCK" 5 "$P_PATCH" --preflight
+rm -f "$FIX/preflight_rc"
+
+base_fixture; pkg Q quickshell 0.3.2-1.1 "$LATER"
+expect "installed quickshell is the local rebuild -> OK" 0 "$P_PATCH"
+
+base_fixture; pkg S quickshell 0.3.2-2 "$LATER" "qt6-base"
+expect "Arch ships a rebuilt quickshell in the same run -> OK" 0 "$P_PATCH
+quickshell 0.3.2-1 -> 0.3.2-2"
+
+base_fixture; WANT_RE='^HOLD .*quickshell'
+expect "pending quickshell NOT rebuilt -> held with Qt" 4 "$P_PATCH
+quickshell 0.3.1-1 -> 0.3.2-1"
+
+base_fixture; pkg S qt6-base 6.13.0-1 "$QT1"
+WANT_RE='MINOR'
+expect "minor bump, stale -> BLOCK" 5 "qt6-base 6.12.1-1 -> 6.13.0-1"
+
+base_fixture; pkg S qt6-base 6.12.0-5 "$OLDQS"
+WANT_RE='cannot be read'
+expect "sync db older than pending list -> BLOCK" 5 "qt6-base 6.12.0-5 -> 6.12.1-1"
+
+base_fixture; rm "$FIX/Q/quickshell"
+expect "quickshell not installed -> OK" 0 "$P_PATCH"
+
+base_fixture; pkg Q othershell 1.0-1 "$OLDQS"; pkg Q quickshell 0.3.2-1.1 "$LATER"; WANT_RE='othershell'
+expect "--consumers adds another stale consumer -> HOLD" 4 "$P_PATCH" --consumers "quickshell othershell"
+
+echo "nyxus-qt-guard: $pass passed, $fail failed"
+(( fail == 0 ))

@@ -28,7 +28,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Keyboard shortcuts")
-    blurb: qsTr("Every shortcut Hyprland has right now, and your own. Search, add, change or switch off yours.")
+    blurb: qsTr("Every shortcut in use right now, and your own. Search, add, change or switch off yours.")
 
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
@@ -62,7 +62,7 @@ SetPage {
 
     function groupTitle(g) {
         switch (g) {
-        case "Your shortcuts": return qsTr("Your shortcuts — live");
+        case "Your shortcuts": return qsTr("Your shortcuts");
         case "Apps & commands": return qsTr("Apps & commands");
         case "Windows & focus": return qsTr("Windows & focus");
         case "Workspaces": return qsTr("Workspaces");
@@ -108,6 +108,12 @@ SetPage {
         if (!listProc.running)
             listProc.running = true;
     }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+    }
+
     Component.onCompleted: page.reload()
 
     Process {
@@ -119,13 +125,21 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 page.probed = true;
-                if (!v) { page.loadError = qsTr("No readable answer from the helper."); return; }
+                if (!v) { page.loadError = qsTr("No readable answer."); return; }
                 page.loadError = v.ok ? "" : String(v.error || "");
                 page.binds = v.binds || [];
                 page.userBinds = v.user || [];
                 page.conflicts = v.conflicts || [];
                 page.info = v;
             }
+        }
+        // A failed read is said ONCE, on the status row below. It was said three times: an amber line
+        // floating above the first section (SetPage's failNotes, from here), "Could not read the
+        // shortcuts", and "Hyprland is not responding".
+        onExited: function (code) {
+            if (code !== 0 && page.loadError === "")
+                page.loadError = qsTr("The shortcut reader stopped with an error.");
+            page.probed = true;
         }
     }
 
@@ -192,7 +206,7 @@ SetPage {
         if (!/^(code:\d{1,3}|[A-Za-z0-9_]{1,32})$/.test(page.edKey))
             return qsTr("“%1” is not a key name Hyprland knows").arg(page.edKey);
         if (page.edMods.length === 0 && !/^(F\d{1,2}|Print|XF86\w+|Pause|Scroll_Lock)$/.test(page.edKey))
-            return qsTr("Add at least one of Super, Ctrl or Alt — a plain key would stop typing it");
+            return qsTr("Add at least one of Super, Ctrl or Alt · a plain key would stop typing it");
         if (page.edAction === "exec" && page.edArg.trim() === "")
             return qsTr("Say which command to run");
         if ((page.edAction === "workspace" || page.edAction === "movetoworkspace")
@@ -291,8 +305,8 @@ SetPage {
                 } else {
                     page.saveBad = (v.live && v.live.errors && v.live.errors.length > 0);
                     page.saveNote = page.saveBad
-                        ? qsTr("Saved, but Hyprland said: %1").arg(v.live.errors.join(" · "))
-                        : qsTr("Saved and active now.");
+                        ? qsTr("Saved, but it reported a problem: %1").arg(v.live.errors.join(" · "))
+                        : qsTr("Saved and working now.");
                     page.editing = false;
                 }
             }
@@ -303,6 +317,7 @@ SetPage {
     Process {
         id: copyProc
         running: false
+        onExited: function (code) { page.track(code, qsTr("Could not copy to the clipboard.")); }
     }
 
     // Qt key -> Hyprland key name, for the "press the keys" capture
@@ -329,35 +344,53 @@ SetPage {
         return map[k] || "";
     }
 
+    SetInstGeneric {
+        label: qsTr("Bindings")
+        icon: "kb"
+        // a count is not a health: the chip is neutral, amber only for clashes (it was a green "0 bound")
+        status: !page.probed ? qsTr("Reading")
+                : (page.loadError !== "" && page.binds.length === 0 ? qsTr("Not readable") : qsTr("%1 bound").arg(page.binds.length))
+        level: page.conflicts.length > 0 ? 1 : -1
+        live: page.conflicts.length > 0 ? qsTr("%1 conflicts").arg(page.conflicts.length) : ""
+        readouts: [
+            { label: qsTr("Bound"), value: page.probed ? String(page.binds.length) : "—" },
+            { label: qsTr("Conflicts"), value: page.probed ? String(page.conflicts.length) : "—", level: page.conflicts.length > 0 ? 1 : 0 },
+            { label: qsTr("Custom"), value: page.probed ? String(page.userBinds.length) : "—" }
+        ]
+    }
+
     // ══ STATUS ═════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Where your shortcuts live")
         tone: page.tone
-        note: qsTr("Your shortcuts are kept in their own file, written for both the classic and the new Hyprland, and never in the main config. ")
-              + qsTr("Every change is applied right away, and the shell puts them back after Hyprland reloads its config.")
+        note: qsTr("Your shortcuts are kept in their own file, separate from the main settings. ")
+              + qsTr("Every change is applied right away, and your shortcuts come back after Hyprland reloads.")
 
+        // ONE status row: what Hyprland is and where the settings are; or, when the read failed, that
+        // (and why) in the same row
         SetRow {
-            glyph: ""
-            title: !page.probed ? qsTr("Asking Hyprland…")
+            icon: page.probed && !page.info.version ? "warn" : "kb"
+            title: !page.probed ? qsTr("Checking Hyprland…")
                    : page.info.version ? qsTr("Hyprland %1").arg(page.info.version)
-                   : qsTr("Hyprland is not answering")
-            sub: !page.probed ? "" : page.info.lua
-                 ? qsTr("Lua config (%1)").arg(page.info.config || "")
-                 : qsTr("hyprland.conf (%1)").arg(page.info.config || "")
-            valueText: page.probed ? qsTr("%1 shortcuts").arg(page.binds.length) : ""
+                   : qsTr("Could not read the shortcuts")
+            // never "Settings file ()": the file is named only when Hyprland named it
+            sub: !page.probed ? ""
+                 : !page.info.version ? (page.loadError !== "" ? page.loadError : qsTr("Hyprland did not answer"))
+                 : page.info.config ? qsTr("Settings file %1").arg(page.info.config) : ""
+            valueText: page.probed && page.info.version ? qsTr("%1 shortcuts").arg(page.binds.length) : ""
         }
         SetRow {
             visible: page.probed && page.info.userFile !== undefined
-            glyph: page.info.linked ? "" : ""
-            title: page.info.linked ? qsTr("Loaded at sign-in") : qsTr("Not included by your config yet")
+            icon: page.info.linked ? "check" : "warn"
+            title: page.info.linked ? qsTr("Loaded at sign-in") : qsTr("Not included in your Hyprland settings yet")
             sub: page.info.linked
-                 ? qsTr("%1 is included by your config.").arg(page.info.userFile)
-                 : qsTr("They work now and after reloads. To load them with Hyprland itself, add this line to %1:  %2")
+                 ? qsTr("%1 is included in your Hyprland settings").arg(page.info.userFile)
+                 : qsTr("They work now and after reloads. To load them with Hyprland itself, add this line to %1: %2")
                    .arg(page.info.config || "").arg(page.info.includeLine || "")
             SetButton {
                 visible: !page.info.linked
                 text: qsTr("Copy line")
-                glyph: ""
+                icon: "clip"
                 tone: page.tone
                 onClicked: {
                     copyProc.command = ["wl-copy", "--", String(page.info.includeLine || "")];
@@ -366,8 +399,9 @@ SetPage {
             }
         }
         SetRow {
-            visible: page.loadError !== ""
-            glyph: ""
+            // a reader error while Hyprland itself answered (otherwise the row above says it)
+            visible: page.loadError !== "" && !!page.info.version
+            icon: "warn"
             title: qsTr("Could not read the shortcuts")
             sub: page.loadError
         }
@@ -381,9 +415,9 @@ SetPage {
 
         SetRow {
             visible: page.userBinds.length === 0 && !page.editing
-            glyph: ""
+            icon: "plus"
             title: qsTr("None yet")
-            sub: qsTr("Add one: pick the keys and what they do")
+            sub: qsTr("Add one by picking the keys and what they do")
         }
 
         Repeater {
@@ -392,45 +426,42 @@ SetPage {
                 id: uRow
                 required property var modelData
                 readonly property var u: modelData
-                glyph: ""
+                icon: "kb"
                 title: u.label !== "" ? u.label : u.actionText
+                // ONE trailing control, the switch; the keys lead the caption and a tap on the row edits
+                // it (the row carried the keys, an Edit button and the switch, three things on the right)
                 sub: {
-                    var bits = [u.actionText];
+                    var bits = [u.chord, u.actionText];
                     if (u.enabled === false) bits.push(qsTr("switched off"));
                     else if (!u.live) bits.push(qsTr("not active in this session"));
-                    return bits.join(" · ");
+                    return bits.filter(function (b) { return String(b || "") !== ""; }).join(" · ");
                 }
-                valueText: u.chord
+                navigates: !saveProc.running
+                chevron: false
+                onActivated: page.startEdit(uRow.u)
+                menuRows: [ { label: qsTr("Edit"), action: function () { page.startEdit(uRow.u); } } ]
 
-                RowLayout {
-                    spacing: Theme.s4
-                    SetButton {
-                        text: qsTr("Edit")
-                        glyph: ""
-                        tone: page.tone
-                        enabled: !saveProc.running
-                        onClicked: page.startEdit(uRow.u)
-                    }
-                    SetSwitch {
-                        checked: uRow.u.enabled !== false
-                        tone: page.tone
-                        enabled: !saveProc.running
-                        onToggled: function (v) { page.setEnabled(uRow.u.id, v); }
-                    }
+                SetSwitch {
+                    checked: uRow.u.enabled !== false
+                    tone: page.tone
+                    // busy for the moment a save runs (the pip says so), not greyed
+                    pending: saveProc.running
+                    enabled: !saveProc.running
+                    onToggled: function (v) { page.setEnabled(uRow.u.id, v); }
                 }
             }
         }
 
         SetRow {
             visible: !page.editing
-            glyph: ""
+            icon: "plus"
             title: qsTr("Add a shortcut")
             sub: qsTr("Run an app or command, switch workspace, or act on a window")
             SetButton {
+                visible: page.probed
                 text: qsTr("Add")
-                primary: true
                 tone: page.tone
-                enabled: page.probed && !saveProc.running
+                busy: saveProc.running
                 onClicked: page.startAdd()
             }
         }
@@ -443,11 +474,11 @@ SetPage {
 
             Rectangle {
                 anchors.fill: parent
-                anchors.margins: Theme.s3
+                anchors.margins: Theme.s4
                 radius: Theme.r1
-                color: Theme.soften(Theme.paintLayers.glacier[3], 0.10)
-                border.width: 1
-                border.color: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+                color: Theme.soften(Qt.color(Theme.paintLayers.glacier[3]), Theme.aWash)
+                border.width: Theme.hair
+                border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aRule)  // 6c: 0.45 IS the rule rung - zero visual change
             }
 
             GridLayout {
@@ -456,10 +487,11 @@ SetPage {
                 y: Theme.s6
                 width: parent.width - 2 * Theme.s6
                 columns: 2
-                columnSpacing: Theme.s5
+                columnSpacing: Theme.s6
                 rowSpacing: Theme.s4
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     text: page.edId === "" ? qsTr("New shortcut") : qsTr("Change shortcut")
                     color: Theme.text
@@ -469,6 +501,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Keys")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -476,34 +509,23 @@ SetPage {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.s3
+                    spacing: Theme.s4
 
                     Repeater {
                         model: page.modOrder
-                        delegate: Rectangle {
+                        delegate: SetButton {
                             id: chip
                             required property string modelData
                             readonly property bool on: page.edMods.indexOf(modelData) >= 0
-                            implicitWidth: chipText.implicitWidth + 2 * Theme.s4
-                            implicitHeight: 28
-                            radius: Theme.r1
-                            color: on ? Theme.soften(Theme.tokenAccentInteractive, 0.30) : "transparent"
-                            border.width: 1
-                            border.color: on ? Theme.soften(Theme.tokenAccentInteractive, 0.8)
-                                             : Theme.soften(Theme.text, 0.18)
-                            Text {
-                                id: chipText
-                                anchors.centerIn: parent
-                                text: chip.modelData.charAt(0) + chip.modelData.slice(1).toLowerCase()
-                                color: chip.on ? Theme.text : Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tLabel
-                            }
-                            TapHandler { onTapped: page.toggleMod(chip.modelData) }
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            small: true
+                            primary: chip.on
+                            ghost: !chip.on
+                            text: modelData.charAt(0) + modelData.slice(1).toLowerCase()
+                            onClicked: page.toggleMod(modelData)
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "+"
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -512,33 +534,22 @@ SetPage {
                     SetField {
                         Layout.preferredWidth: 110
                         Layout.fillWidth: false
-                        placeholder: qsTr("key, e.g. T")
+                        placeholder: qsTr("A key, for example T")
                         text: page.edKey
                         invalid: page.edKey !== "" && !/^(code:\d{1,3}|[A-Za-z0-9_]{1,32})$/.test(page.edKey)
                         onEdited: function (t) { page.edKey = t.trim(); }
                     }
                     // press-the-keys capture
-                    Rectangle {
+                    SetButton {
                         id: cap
-                        implicitWidth: capText.implicitWidth + 2 * Theme.s4
-                        implicitHeight: 28
-                        radius: Theme.r1
-                        color: page.capturing ? Theme.soften(Theme.paintLayers.glacier[0], 0.25) : "transparent"
-                        border.width: 1
-                        border.color: page.capturing ? Theme.paintLayers.glacier[0] : Theme.soften(Theme.text, 0.18)
+                        small: true
+                        text: page.capturing ? qsTr("Press the keys…") : qsTr("Record")
+                        primary: page.capturing
+                        // "Press the keys…" is a state (recording): the selected paint of SetButton
+                        // (`primary` paints nothing since polish r2-2)
+                        checked: page.capturing
                         focus: page.capturing
-                        Text {
-                            id: capText
-                            anchors.centerIn: parent
-                            text: page.capturing ? qsTr("Press the keys…") : qsTr("Record")
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                        }
-                        TapHandler {
-                            onTapped: { page.capturing = true; cap.forceActiveFocus(); }
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        onClicked: { page.capturing = true; cap.forceActiveFocus(); }
                         onActiveFocusChanged: if (!activeFocus) page.capturing = false
                         Keys.onPressed: function (ev) {
                             if (!page.capturing)
@@ -561,6 +572,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Does")
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -582,6 +594,7 @@ SetPage {
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     visible: page.edAction === "exec" || page.edAction === "workspace"
                              || page.edAction === "movetoworkspace"
                     text: page.edAction === "exec" ? qsTr("Command") : qsTr("Workspace")
@@ -592,26 +605,28 @@ SetPage {
                 SetField {
                     visible: page.edAction === "exec" || page.edAction === "workspace"
                              || page.edAction === "movetoworkspace"
-                    placeholder: page.edAction === "exec" ? qsTr("e.g. firefox, or qs ipc call nyxus notes")
-                                                          : qsTr("e.g. 3")
+                    placeholder: page.edAction === "exec" ? qsTr("For example firefox")
+                                                          : qsTr("For example 3")
                     text: page.edArg
                     onEdited: function (t) { page.edArg = t; }
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Name")
                     color: Theme.textDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
                 SetField {
-                    placeholder: qsTr("Optional — shown in this list, e.g. Open Firefox")
+                    placeholder: qsTr("Optional · shown in this list, for example Open Firefox")
                     text: page.edLabel
                     maximumLength: 60
                     onEdited: function (t) { page.edLabel = t; }
                 }
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     Layout.fillWidth: true
                     visible: page.edConflict !== "" || page.edProblem !== ""
@@ -622,6 +637,7 @@ SetPage {
                     wrapMode: Text.WordWrap
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     visible: page.edConflict === "" && page.edProblem === ""
                     text: qsTr("%1  →  %2").arg(page.chordText(page.edMods, page.edKey))
@@ -660,14 +676,14 @@ SetPage {
         heading: qsTr("Find a key")
         tone: page.tone
         SetRow {
-            glyph: ""
+            icon: "search"
             title: qsTr("Search")
             sub: page.query === "" ? qsTr("By key, by what it does, or by group")
                                    : qsTr("%1 of %2 shown").arg(page.shown.length).arg(page.binds.length)
             SetField {
                 Layout.preferredWidth: 300
                 implicitWidth: 300
-                placeholder: qsTr("Search Super, screenshot, workspace…")
+                placeholder: qsTr("Search for Super, screenshot, workspace…")
                 onEdited: function (t) { page.query = t; }
             }
         }
@@ -677,13 +693,13 @@ SetPage {
         visible: page.conflicts.length > 0
         heading: qsTr("Conflicts")
         tone: page.tone
-        note: qsTr("Two binds hold the same chord. Hyprland runs both on 0.56; this page shows the collision instead of pretending one wins.")
+        note: qsTr("Two shortcuts use the same keys. Both run, and this page shows the clash.")
 
         Repeater {
             model: page.conflicts
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
+                icon: "warn"
                 title: modelData.chord
                 sub: modelData.rows.join(" · ")
                 valueText: qsTr("conflict")
@@ -721,17 +737,22 @@ SetPage {
     }
 
     SetCard {
-        visible: page.probed && page.shown.length === 0
+        // only after a search (it said "Nothing matches that search" before anything was typed)
+        visible: page.probed && page.query.trim() !== "" && page.shown.length === 0
         tone: page.tone
         SetRow {
+            icon: "search"
             title: qsTr("No matches")
-            sub: qsTr("Nothing matches that search")
+            sub: qsTr("Nothing matches “%1”").arg(page.query.trim())
         }
     }
 
+    // the cross-link block, by its one name (it sat in an unlabelled section after an uneven gap)
     SetCard {
+        heading: qsTr("Also on this machine")
         tone: page.tone
         SetRow {
+            icon: "kb"
             title: qsTr("Keyboard")
             sub: qsTr("Layout and repeat")
             navigates: true

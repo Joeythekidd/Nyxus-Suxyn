@@ -212,4 +212,6 @@ a corrupt image writes perfectly happily.
 | | |
 |---|---|
 | [`DEPENDENCIES.md`](../DEPENDENCIES.md) | what the shell needs at runtime, and how that is enforced |
+| [`docs/ASSET-MANIFEST.md`](ASSET-MANIFEST.md) | where every bundled image and sound came from |
+| [`docs/RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md) | what is still outstanding before a release |
 | `bin/nyxus-install-recover` | releases mounts after a failed install |

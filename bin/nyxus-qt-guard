@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# nyxus-qt-guard — keep Qt and the programs that use Qt's PRIVATE API in step
+# during an unattended update (2026-11-25, P0-1).
+#
+# Quickshell (the Nyxus shell, lock screen and greeter) links Qt private API.
+# Qt only keeps that ABI within one exact version, so a Quickshell built
+# against Qt 6.12.0 running on Qt 6.12.1 may crash -> no shell, no lock, no
+# login screen. Arch rebuilt qt6-* to 6.12.1 on 2026-11-25 but not quickshell.
+#
+# Given the pending update list, this decides:
+#   exit 0  OK     no qt6-* upstream version change pending, or every
+#                  private-API consumer is rebuilt for it (its build date,
+#                  installed or pending, is not older than the new Qt's)
+#   exit 4  HOLD   a Qt PATCH change (6.12.0 -> 6.12.1) whose consumers are
+#                  not rebuilt: hold the Qt set together. Prints one line
+#                     HOLD pkg,pkg,...
+#                  = every pending qt6-*, every pending consumer and every
+#                  pending package of the same Qt rebuild (depends on qt6-*
+#                  and built after the new Qt), for pacman --ignore. The rest
+#                  of the update may go ahead (checked with a pacman -Sup
+#                  dry resolve when --preflight is given).
+#   exit 5  BLOCK  a Qt MINOR change (6.12 -> 6.13) with stale consumers, a
+#                  build date that cannot be read, or a hold that pacman
+#                  cannot resolve: skip the whole day.
+#   exit 2  usage / cannot run
+# Every exit prints REASON <one line> (for the log and the phone ping).
+#
+#   nyxus-qt-guard --pending FILE|- [--dbpath DIR] [--preflight]
+#                  [--consumers "quickshell other"]
+#     --pending   "name old -> new" lines (pacman -Qu / checkupdates format)
+#     --dbpath    pacman db with the FRESH sync dbs (checkupdates' private
+#                 db, CHECKUPDATES_DB); default: the system db
+#     --preflight with HOLD, dry-resolve `pacman -Sup --ignore <HOLD>`;
+#                 a failure turns HOLD into BLOCK
+#     --consumers private-API consumers (default: quickshell; also read
+#                 from /etc/nyxus/qt-private-consumers, one per line)
+# Env (tests only): NYXUS_QT_GUARD_PACMAN = pacman binary to call.
+# Repo: bin/nyxus-qt-guard (Nyxus-Suxyn). Root-owned copy for the timer:
+#   sudo install -m755 bin/nyxus-qt-guard /usr/local/sbin/
+# Offline test: scripts/test-nyxus-qt-guard
+set -uo pipefail
+export LC_ALL=C
+PACMAN=${NYXUS_QT_GUARD_PACMAN:-pacman}
+PENDING_FILE=""; DBPATH=""; PREFLIGHT=0; CONSUMERS=""
+while (( $# )); do
+  case $1 in
+    --pending) shift; PENDING_FILE=${1:-} ;;
+    --dbpath) shift; DBPATH=${1:-} ;;
+    --preflight) PREFLIGHT=1 ;;
+    --consumers) shift; CONSUMERS=${1:-} ;;
+    -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "nyxus-qt-guard: unknown argument $1" >&2; echo "REASON usage"; exit 2 ;;
+  esac; shift
+done
+[[ -n $PENDING_FILE ]] || { echo "REASON usage: --pending FILE|- is required"; exit 2; }
+if [[ -z $CONSUMERS ]]; then
+  CONSUMERS=quickshell
+  [[ -r /etc/nyxus/qt-private-consumers ]] && CONSUMERS+=" $(grep -vE '^\s*(#|$)' /etc/nyxus/qt-private-consumers | tr '\n' ' ')"
+fi
+DBARG=(); [[ -n $DBPATH ]] && DBARG=(--dbpath "$DBPATH")
+
+if [[ $PENDING_FILE == - ]]; then PENDING=$(cat); else PENDING=$(cat -- "$PENDING_FILE") || { echo "REASON cannot read $PENDING_FILE"; exit 2; }; fi
+declare -A NEWV=() OLDV=()
+while read -r n o _ v _; do [[ -n ${n:-} && -n ${v:-} ]] && { NEWV[$n]=$v; OLDV[$n]=$o; }; done <<<"$PENDING"
+
+upstream() { local v=${1#*:}; echo "${v%-*}"; }          # strip epoch + pkgrel
+minor()    { sed -E 's/^([0-9]+\.[0-9]+).*/\1/' <<<"$1"; }
+# field of a sync (S) or local (Q) package: info S|Q pkg "Field Name"
+info() { "$PACMAN" -"$1"i "${DBARG[@]}" "$2" 2>/dev/null | sed -n "s/^$3 *: //p" | head -1; }
+epoch_of() { [[ -n $1 ]] && date -d "$1" +%s 2>/dev/null; }
+
+# 1. which qt6-* packages change UPSTREAM version (pkgrel-only rebuilds do not count)
+QT_CHANGED=(); QT_PENDING=()
+for n in "${!NEWV[@]}"; do
+  [[ $n == qt6-* ]] || continue
+  QT_PENDING+=("$n")
+  [[ $(upstream "${OLDV[$n]}") != $(upstream "${NEWV[$n]}") ]] && QT_CHANGED+=("$n")
+done
+if (( ${#QT_CHANGED[@]} == 0 )); then
+  echo "REASON no Qt version change pending"; exit 0
+fi
+ref=qt6-base; [[ -n ${NEWV[qt6-base]:-} ]] || ref=${QT_CHANGED[0]}
+QT_OLD=$(upstream "${OLDV[$ref]}"); QT_NEW=$(upstream "${NEWV[$ref]}")
+echo "qt-guard: Qt $QT_OLD -> $QT_NEW pending (${QT_CHANGED[*]})"
+
+# 2. the new Qt's build date = newest sync build date among the changed qt6-*,
+#    read from a sync db that really has the pending version
+QT_DATE=0; UNKNOWN=()
+for n in "${QT_CHANGED[@]}"; do
+  sv=$(info S "$n" Version)
+  if [[ $sv != "${NEWV[$n]}" ]]; then UNKNOWN+=("$n (sync db has '${sv:-nothing}', pending ${NEWV[$n]})"); continue; fi
+  d=$(epoch_of "$(info S "$n" 'Build Date')") || d=""
+  [[ -n $d ]] || { UNKNOWN+=("$n (no build date)"); continue; }
+  (( d > QT_DATE )) && QT_DATE=$d
+done
+if (( ${#UNKNOWN[@]} )); then
+  echo "REASON Qt $QT_OLD -> $QT_NEW pending but its build date cannot be read: ${UNKNOWN[*]}"; exit 5
+fi
+
+# 3. is every installed private-API consumer rebuilt for it?
+STALE=(); HOLD_CONSUMERS=()
+for c in $CONSUMERS; do
+  "$PACMAN" -Q "$c" >/dev/null 2>&1 || { echo "qt-guard: $c not installed"; continue; }
+  if [[ -n ${NEWV[$c]:-} ]]; then
+    sv=$(info S "$c" Version)
+    if [[ $sv != "${NEWV[$c]}" ]]; then STALE+=("$c ${NEWV[$c]} (build date unknown)"); HOLD_CONSUMERS+=("$c"); continue; fi
+    cd_=$(epoch_of "$(info S "$c" 'Build Date')") || cd_=""; where="pending ${NEWV[$c]}"
+  else
+    cd_=$(epoch_of "$(info Q "$c" 'Build Date')") || cd_=""; where="installed $(info Q "$c" Version)"
+  fi
+  if [[ -z $cd_ ]]; then STALE+=("$c $where (build date unknown)")
+  elif (( cd_ < QT_DATE )); then STALE+=("$c $where, built $(date -d @"$cd_" +%F) before Qt $QT_NEW ($(date -d @"$QT_DATE" +%F))")
+  else echo "qt-guard: $c $where is rebuilt for Qt $QT_NEW"; continue
+  fi
+  [[ -n ${NEWV[$c]:-} ]] && HOLD_CONSUMERS+=("$c")
+done
+if (( ${#STALE[@]} == 0 )); then
+  echo "REASON Qt $QT_OLD -> $QT_NEW pending and every private-API consumer is rebuilt for it"; exit 0
+fi
+WHY="Qt $QT_OLD -> $QT_NEW pending but not rebuilt for it: ${STALE[*]}"
+if [[ $(minor "$QT_OLD") != $(minor "$QT_NEW") ]]; then
+  echo "REASON $WHY; a new Qt MINOR release, so the whole update waits"; exit 5
+fi
+
+# 4. HOLD set: the Qt packages, the stale consumers, and the rest of the same
+#    Qt rebuild (pending, depends on qt6-*, built at/after the new Qt), which
+#    may use Qt private API too and would then not match the held Qt.
+HOLD=("${QT_PENDING[@]}" "${HOLD_CONSUMERS[@]}")
+OTHERS=()
+for n in "${!NEWV[@]}"; do
+  [[ $n == qt6-* ]] && continue
+  printf '%s\n' "${HOLD[@]}" | grep -qxF "$n" && continue
+  OTHERS+=("$n")
+done
+if (( ${#OTHERS[@]} )); then
+  # one pacman -Si call for all of them; blocks are separated by blank lines
+  while IFS='|' read -r name deps bdate; do
+    [[ -n $name ]] || continue
+    grep -qE '(^| )qt6-' <<<"$deps" || continue
+    d=$(epoch_of "$bdate") || d=0
+    (( ${d:-0} >= QT_DATE )) && HOLD+=("$name")
+  done < <("$PACMAN" -Si "${DBARG[@]}" "${OTHERS[@]}" 2>/dev/null | awk -F' *: ' '
+      /^Name /{n=$2} /^Depends On /{dep=$2} /^Build Date /{b=$2}
+      /^$/{ if(n!="") print n "|" dep "|" b; n=""; dep=""; b="" }
+      END{ if(n!="") print n "|" dep "|" b }')
+fi
+HOLD_CSV=$(printf '%s\n' "${HOLD[@]}" | sort -u | paste -sd, -)
+
+if (( PREFLIGHT )); then
+  if ! out=$("$PACMAN" -Sup "${DBARG[@]}" --noconfirm --ignore "$HOLD_CSV" --print-format '%n' 2>&1); then
+    echo "$out" | tail -5 | sed 's/^/qt-guard: preflight: /'
+    echo "REASON $WHY; holding $HOLD_CSV does not resolve in pacman, so the whole update waits"; exit 5
+  fi
+  echo "qt-guard: preflight OK: pacman resolves the update with $HOLD_CSV held"
+fi
+echo "HOLD $HOLD_CSV"
+echo "REASON $WHY; holding $HOLD_CSV together, the rest updates"
+exit 4

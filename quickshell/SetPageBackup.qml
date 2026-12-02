@@ -15,12 +15,26 @@ SetPage {
     property var snaps: []
     property bool readable: false
     property string lastNote: ""      // the last ACTION's result — never the list's
+    property bool lastOk: true
+    property string rebootNote: ""
+    // which section asked for the backup tool's last answer, so it is said once, where it was asked
+    // ("target" | "restore" | "run"); it was printed in all three sections at once (batch 4)
+    property string bkNoteAt: ""
+    function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
     property string listNote: ""      // why the list is empty or missing
     property bool refused: false      // snapper answered "No permissions."
 
     function reload() { listProc.running = true; }
     // TRK-4300: the readable /.snapshots list first; snapper is the fallback
     // (diskProc calls reload() itself when /.snapshots cannot be read).
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        diskProc.running = true;
+        undoCheckProc.running = true;
+        bkProbe.running = true;
+    }
+
     Component.onCompleted: { diskProc.running = true; undoCheckProc.running = true; bkProbe.running = true; }
 
     // ── TRK-3745 · one parser, two callers ──────────────────────────────
@@ -69,13 +83,13 @@ SetPage {
         if (s === "")
             return "";
         if (s.indexOf("no reachable target") >= 0)
-            return qsTr("No backup destination is reachable — plug in the drive you set up, or add one below.");
+            return qsTr("No backup destination is reachable · plug in the drive you set up, or add one below.");
         if (s.indexOf("is plugged in") >= 0 && s.indexOf("no drive labelled") >= 0)
             return qsTr("The drive this destination points at is not plugged in.");
         if (s.indexOf("not mounted") >= 0)
             return qsTr("The drive is plugged in but not mounted, so nothing can be written to it.");
         if (s.indexOf("is not a NyxusBackup folder") >= 0)
-            return qsTr("That folder holds no NYXUS backup — there is no NyxusBackup directory inside it.");
+            return qsTr("That folder holds no NYXUS backup · there is no NyxusBackup directory inside it.");
         if (s.indexOf("holds no backups") >= 0)
             return qsTr("That destination has no backups on it yet.");
         if (s.indexOf("is not a folder that exists right now") >= 0)
@@ -85,7 +99,7 @@ SetPage {
         if (s.indexOf("snapshot") >= 0 && s.indexOf("no ") === 0)
             return qsTr("There is no snapshot on that destination to restore from.");
         if (s.indexOf("rsync is not installed") >= 0)
-            return qsTr("The copying tool (rsync) is not installed, so backups cannot run on this machine.");
+            return qsTr("The copying tool rsync is not installed, so backups cannot run on this computer.");
         if (s.indexOf("rsync exit") >= 0)
             return qsTr("The copy stopped part-way. The backup tool reported: %1")
                        .arg(s.replace(/^rsync exit [0-9]+:\s*/, ""));
@@ -132,9 +146,9 @@ SetPage {
                 // ALLOW_USERS empty, so it refuses to list for anyone but
                 // root. Installs made after TRK-3745 set it during
                 // postinstall; this machine predates that.
-                page.listNote = qsTr("snapper will not list snapshots for this account — its root config allows nobody but the administrator to read it. The button below asks for a password and shows them anyway.");
+                page.listNote = qsTr("Snapshots can only be listed by an administrator. The button below asks for a password and shows them.");
             else
-                page.listNote = qsTr("Snapshots could not be listed (snapper missing, or this machine's root is not btrfs).");
+                page.listNote = qsTr("Snapshots could not be listed. The snapshot tool may be missing, or this disk does not support them.");
         }
     }
 
@@ -159,6 +173,7 @@ SetPage {
                 page.readable = true;
                 page.listNote = "";
             } else {
+                page.lastOk = false;
                 page.lastNote = qsTr("Could not read the snapshot list even with a password.");
             }
         }
@@ -172,6 +187,7 @@ SetPage {
         command: ["env", page.execPath, "timeout", "-k", "5", "60",
                   "pkexec", "snapper", "-c", "root", "create", "--description", "Settings"]
         onExited: function (code) {
+            page.lastOk = code === 0;
             page.lastNote = code === 0 ? qsTr("Snapshot taken.")
                           : (code === 126 || code === 127
                              ? qsTr("The password prompt was cancelled, so no snapshot was taken.")
@@ -257,7 +273,7 @@ SetPage {
     function snapTitle(s) {
         var d = String(s.description || "");
         if (s.type === "post")
-            return qsTr("Package change: %1").arg(d !== "" ? d : qsTr("pacman"));
+            return qsTr("Package change: %1").arg(d !== "" ? d : qsTr("package manager"));
         if (d === "timeline")
             return qsTr("Hourly restore point");
         if (d === "")
@@ -286,7 +302,7 @@ SetPage {
 
     function exitText(code) {
         if (code === 124 || code === 137)
-            return qsTr("No answer in time — either the password prompt was not answered or the work ran past its limit. Nothing was changed.");
+            return qsTr("No answer in time · either the password prompt was not answered or the work ran past its limit. Nothing was changed.");
         if (code === 126 || code === 127)
             return qsTr("The password prompt was cancelled or refused, so nothing was changed.");
         return "";
@@ -316,6 +332,7 @@ SetPage {
                     page.chosen = page.shownSnaps[0].num;
             }
         }
+        onExited: function (code) { if (code !== 0 && !page.diskRead) page.reload(); }
     }
 
     Process {
@@ -329,13 +346,13 @@ SetPage {
                 page.undoReady = !!(v && v.ok === true && !v.refusal);
                 page.undoWhy = page.undoReady ? ""
                              : (v && v.headline ? String(v.headline)
-                                                : qsTr("nyxus-undo is not installed, so nothing can be put back from here."));
+                                                : qsTr("The undo tool is not installed, so nothing can be put back from here."));
             }
         }
         onExited: function (code) {
             if (code === 127) {
                 page.undoReady = false;
-                page.undoWhy = qsTr("nyxus-undo is not installed, so nothing can be put back from here.");
+                page.undoWhy = qsTr("The undo tool is not installed, so nothing can be put back from here.");
             }
         }
     }
@@ -377,8 +394,10 @@ SetPage {
     function planLine(p) {
         var d = new Date(String(p.when).replace(" ", "T") + "Z");
         var when = isNaN(d.getTime()) ? String(p.when) : Qt.formatDateTime(d, "ddd d MMM yyyy, HH:mm");
-        return qsTr("%1 · snapshots #%2 → #%3 · %4 package(s) · %5 file(s) would change back")
-            .arg(when).arg(p.pre).arg(p.post).arg(p.package_count).arg(p.files);
+        return qsTr("%1 · snapshots #%2 → #%3 · %4 · %5 would change back")
+            .arg(when).arg(p.pre).arg(p.post)
+            .arg(page.plural(p.package_count, qsTr("1 package"), qsTr("%1 packages")))
+            .arg(page.plural(p.files, qsTr("1 file"), qsTr("%1 files")));
     }
 
     Process {
@@ -402,7 +421,7 @@ SetPage {
             page.rbHead = v && v.headline ? String(v.headline) : qsTr("Could not check what would change");
             page.rbDetail = v && v.detail ? String(v.detail)
                           : (page.exitText(code) !== "" ? page.exitText(code)
-                             : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code));
+                             : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code));
         }
     }
 
@@ -420,7 +439,7 @@ SetPage {
             page.rbHead = v && v.headline ? String(v.headline) : qsTr("The change did not report back");
             page.rbDetail = v && v.detail ? String(v.detail)
                           : (page.exitText(code) !== "" ? page.exitText(code)
-                             : qsTr("nyxus-undo exited %1 without a readable answer.").arg(code));
+                             : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code));
             page.diskReload();
         }
     }
@@ -445,6 +464,33 @@ SetPage {
         id: rebootProc
         running: false
         command: ["systemctl", "reboot"]
+        onExited: function (code) { page.rebootNote = code === 0 ? "" : qsTr("Could not restart the computer · restart it from the power menu"); }
+    }
+
+    readonly property int _snapCount: page.diskRead ? page.shownSnaps.length : page.snaps.length
+    readonly property int _driveReady: {
+        var n = 0;
+        for (var i = 0; i < page.bkTargets.length; ++i)
+            if (page.bkTargets[i].reachable) n++;
+        return n;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Backup")
+        status: page.bkProbed && page.bkPresent
+                ? (page.bkScheduled ? qsTr("Daily on") : (page.bkTargets.length === 0 ? qsTr("Not set up") : qsTr("Manual")))
+                : (page.bkProbed ? qsTr("Local only") : qsTr("Reading…"))
+        level: !page.bkProbed ? -1 : (page.bkPresent && page.bkTargets.length > 0 && !(page._driveReady === 0) ? 0 : 1)
+        spark: page.bkRuns.length >= 2 ? page.bkRuns.slice(-12).map(function (r) { return Number(r.bytes) || 0; }) : []
+        live: page.bkNext !== "" && page.bkNext !== "n/a" ? qsTr("next run %1").arg(page.bkNext) : ""
+        readouts: [
+            { label: qsTr("Last"), value: page.bkAgeValue(), unit: page.bkAgeUnit(),
+              level: page.bkLastRun && page.bkLastRun.ok === false ? 2 : 0 },
+            { label: qsTr("Size"), value: page.bkLastRun ? page.bkBytes(page.bkLastRun.bytes)[0] : "—",
+              unit: page.bkLastRun ? page.bkBytes(page.bkLastRun.bytes)[1] : "" },
+            { label: qsTr("Kept"), value: page.bkKept > 0 ? String(page.bkKept) : "—" },
+            { label: qsTr("Restore points"), value: page.readable || page.diskRead ? String(page._snapCount) : "—" }
+        ]
     }
 
     SetCard {
@@ -453,26 +499,27 @@ SetPage {
         note: qsTr("Snapshots of the system on this disk: one every hour, and a pair around every package change. Your home folder is not part of them. Off-disk copies of your files are further down.")
 
         // ── the snapper fallback, only when /.snapshots cannot be read ──
-        SetIceFace {
+        // ONE row says why the list is missing (it used to say "Snapshots could not be listed" twice)
+        SetRow {
             visible: !page.diskRead && !page.readable
-            compact: true
-            kicker: qsTr("SNAPSHOTS")
-            caption: page.refused
-                     ? qsTr("Snapshots are on this disk, but not readable from here")
-                     : qsTr("Snapshots could not be listed")
-            detail: page.listNote
+            icon: page.refused ? "lock" : "warn"
+            title: page.refused ? qsTr("Restore points need an administrator")
+                                : qsTr("Restore points could not be listed")
+            sub: page.refused
+                 ? qsTr("They are on this disk, but only an administrator can list them")
+                 : qsTr("The snapshot tool may be missing, or this disk does not support snapshots")
         }
 
         SetRow {
             visible: !page.diskRead && page.refused
+            icon: "key"
             title: qsTr("Show restore points")
             sub: qsTr("Asks for your password once and lists them")
 
             SetButton {
-                text: qsTr("Show restore points")
+                text: qsTr("Show")
                 tone: page.tone
                 busy: elevListProc.running
-                enabled: !elevListProc.running
                 onClicked: elevListProc.running = true
             }
         }
@@ -481,7 +528,7 @@ SetPage {
             model: page.diskRead ? [] : page.snaps
             delegate: SetRow {
                 required property var modelData
-                glyph: "\uf1da"
+                icon: "clock"
                 title: modelData.line
             }
         }
@@ -489,32 +536,34 @@ SetPage {
         // ── the readable list ───────────────────────────────────────────
         SetRow {
             visible: page.diskRead
-            glyph: "\uf1da"
+            icon: "history"
             title: page.shownSnaps.length === 0 ? qsTr("No snapshots yet")
-                   : qsTr("%1 restore points on this disk").arg(page.shownSnaps.length)
+                   : page.plural(page.shownSnaps.length, qsTr("1 restore point on this disk"),
+                                 qsTr("%1 restore points on this disk"))
             sub: page.shownSnaps.length > 0
-                 ? qsTr("Newest %1").arg(page.shownSnaps[0].date) : ""
-            valueText: page.grubBtrfs ? qsTr("Also in the start-up menu") : ""
+                 ? qsTr("Newest %1").arg(page.shownSnaps[0].date)
+                   + (page.grubBtrfs ? qsTr(" · also in the start-up menu") : "")
+                 : ""
         }
 
         Repeater {
             model: page.diskRead ? (page.snapAll ? page.shownSnaps : page.shownSnaps.slice(0, 6)) : []
             delegate: SetRow {
                 required property var modelData
-                glyph: modelData.type === "post" ? "\uf466"
-                     : (modelData.cleanup === "timeline" ? "\uf017" : "\uf0c7")
+                icon: modelData.type === "post" ? "box"
+                     : (modelData.cleanup === "timeline" ? "clock" : "disk")
                 title: page.snapTitle(modelData)
-                sub: modelData.date + " · #" + modelData.num
-                     + (modelData.type === "post" ? " (pair #" + modelData.pre + ")" : "")
+                sub: page.snapKind(modelData) + " · " + modelData.date + " · #" + modelData.num
+                     + (modelData.type === "post" ? qsTr(" (pair #%1)").arg(modelData.pre) : "")
                      + (modelData.important ? qsTr(" · kept longer") : "")
-                valueText: page.snapKind(modelData)
             }
         }
 
         SetRow {
             visible: page.diskRead && page.shownSnaps.length > 6
+            icon: "list"
             title: page.snapAll ? qsTr("Showing all %1").arg(page.shownSnaps.length)
-                                : qsTr("%1 more").arg(page.shownSnaps.length - 6)
+                                : page.plural(page.shownSnaps.length - 6, qsTr("1 more"), qsTr("%1 more"))
 
             SetButton {
                 text: page.snapAll ? qsTr("Show fewer") : qsTr("Show all")
@@ -524,23 +573,16 @@ SetPage {
         }
 
         SetRow {
-            glyph: "\uf030"
+            icon: "save"
             title: qsTr("Take a snapshot now")
-            sub: qsTr("Polkit will ask. Nothing opens a terminal.")
+            sub: page.lastNote !== "" ? page.lastNote : qsTr("Asks for your password · no terminal opens")
 
             SetButton {
                 text: qsTr("Snapshot")
                 tone: page.tone
                 busy: takeProc.running
-                enabled: !takeProc.running
                 onClicked: takeProc.running = true
             }
-        }
-
-        SetRow {
-            visible: page.lastNote !== ""
-            glyph: "\uf05a"
-            title: page.lastNote
         }
     }
 
@@ -548,9 +590,10 @@ SetPage {
         heading: qsTr("Restore from a snapshot")
         tone: page.tone
         visible: page.diskRead && page.shownSnaps.length > 0
-        note: qsTr("Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act — and both ask for your password.")
+        note: qsTr("Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act. Both ask for your password.")
 
         SetRow {
+            icon: "history"
             title: qsTr("Snapshot")
             sub: page.chosenSnap
                  ? (page.chosenSnap.bootable && page.grubBtrfs
@@ -573,72 +616,73 @@ SetPage {
             }
         }
 
+        // Each action below is shown with its reason when it cannot run, and its button only when it can.
         SetRow {
-            glyph: "\uf07c"
+            icon: "folder"
             title: qsTr("Restore files from this snapshot")
-            sub: qsTr("Opens it read-only in Files. Copy back what you need; nothing else changes.")
-            available: !!page.chosenSnap && page.chosenSnap.browsable
-            unavailableReason: qsTr("This snapshot's files are not readable from this account.")
+            sub: page.browseNote !== "" ? page.browseNote
+                 : (!!page.chosenSnap && page.chosenSnap.browsable
+                    ? qsTr("Opens it in Files, read only · copy back what you need")
+                    : qsTr("This snapshot's files are not readable from this account"))
 
-            SetButton {
-                text: qsTr("Browse files")
-                tone: page.tone
-                enabled: !!page.chosenSnap && !browseProc.running
-                onClicked: {
-                    page.browseNote = "";
-                    browseProc.command = ["python3", page.io, "browse", page.chosenSnap.path];
-                    browseProc.running = true;
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: !!page.chosenSnap && page.chosenSnap.browsable
+                    text: qsTr("Browse files")
+                    tone: page.tone
+                    busy: browseProc.running
+                    onClicked: {
+                        page.browseNote = "";
+                        browseProc.command = ["python3", page.io, "browse", page.chosenSnap.path];
+                        browseProc.running = true;
+                    }
                 }
             }
         }
 
         SetRow {
-            visible: page.browseNote !== ""
-            title: page.browseNote
-        }
-
-        SetRow {
             visible: !!page.chosenSnap && page.chosenSnap.type === "post"
-            glyph: "\uf2ea"
+            icon: "undo"
             title: qsTr("Undo just this package change")
-            sub: qsTr("Puts back what this one change altered. Everything you did since is kept.")
-            available: page.undoReady
-            unavailableReason: page.undoWhy
+            sub: page.undoReady ? qsTr("Puts back what this change altered · later work is kept")
+                                : page.undoWhy
 
-            SetButton {
-                text: qsTr("Check first")
-                tone: page.tone
-                busy: rbPreviewProc.running && page.rbMode === "pair"
-                busyText: qsTr("Waiting for password…")
-                enabled: page.undoReady && !rbPreviewProc.running && !rbApplyProc.running
-                onClicked: page.rbPreview("pair")
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.undoReady && !rbApplyProc.running
+                    text: qsTr("Check first")
+                    tone: page.tone
+                    busy: rbPreviewProc.running && page.rbMode === "pair"
+                    busyText: qsTr("Waiting for password…")
+                    onClicked: page.rbPreview("pair")
+                }
             }
         }
 
         SetRow {
-            glyph: "\uf1da"
+            icon: "history"
             title: qsTr("Roll back the system to this snapshot")
-            sub: page.chosenSnap && page.chosenSnap.num >= page.latest
-                 ? qsTr("This is the newest snapshot, so there is nothing to roll back to.")
-                 : qsTr("Every system file changed since #%1 goes back. Your home folder is not touched. It finishes when you restart.")
-                       .arg(page.chosenSnap ? page.chosenSnap.num : 0)
-            available: page.undoReady
-            unavailableReason: page.undoWhy
+            sub: !page.undoReady ? page.undoWhy
+                 : (page.chosenSnap && page.chosenSnap.num >= page.latest
+                    ? qsTr("This is the newest snapshot · nothing to roll back to")
+                    : qsTr("System files changed since #%1 go back · your home folder is not touched · finishes on restart")
+                          .arg(page.chosenSnap ? page.chosenSnap.num : 0))
 
-            SetButton {
-                text: qsTr("Check first")
-                tone: page.tone
-                busy: rbPreviewProc.running && page.rbMode === "rollback"
-                busyText: qsTr("Waiting for password…")
-                enabled: page.undoReady && !rbPreviewProc.running && !rbApplyProc.running
-                         && page.pairFor("rollback") !== ""
-                onClicked: page.rbPreview("rollback")
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.undoReady && !rbApplyProc.running && page.pairFor("rollback") !== ""
+                    text: qsTr("Check first")
+                    tone: page.tone
+                    busy: rbPreviewProc.running && page.rbMode === "rollback"
+                    busyText: qsTr("Waiting for password…")
+                    onClicked: page.rbPreview("rollback")
+                }
             }
         }
 
         SetRow {
             visible: page.rbHead !== ""
-            glyph: page.rbDone ? "\uf00c" : (page.rbPlan ? "\uf05a" : "\uf071")
+            icon: page.rbDone ? "check" : (page.rbPlan ? "list" : "warn")
             title: page.rbHead
             sub: page.rbDetail
         }
@@ -647,61 +691,63 @@ SetPage {
             model: page.rbPlan ? page.rbPlan.packages.slice(0, 10) : []
             delegate: SetRow {
                 required property var modelData
+                icon: "box"
                 title: modelData.name
-                sub: modelData.versions
-                valueText: modelData.verb
+                sub: modelData.verb + " · " + modelData.versions
             }
         }
 
         SetRow {
             visible: !!page.rbPlan && page.rbPlan.package_count > 10
-            title: qsTr("And %1 more packages").arg(page.rbPlan ? page.rbPlan.package_count - 10 : 0)
+            icon: "list"
+            title: page.plural(page.rbPlan ? page.rbPlan.package_count - 10 : 0,
+                               qsTr("1 more package"), qsTr("%1 more packages"))
         }
 
         SetRow {
             visible: !!page.rbPlan
-            glyph: "\uf071"
+            icon: page.rbMode === "pair" ? "undo" : "history"
             title: page.rbMode === "pair" ? qsTr("Undo this change") : qsTr("Roll back now")
             sub: page.rbMode === "pair"
-                 ? qsTr("A restore point of the system as it is now is taken first, so this can be undone too.")
-                 : qsTr("A restore point of the system as it is now is taken first. Changes made after #%1 are kept. Restart when it finishes — open programs keep the newer files until then.")
+                 ? qsTr("A restore point is taken first, so this can be undone too")
+                 : qsTr("A restore point is taken first. Changes made after #%1 are kept. Restart when it finishes; open programs keep the newer files until then.")
                        .arg(page.latest)
 
             SetButton {
-                text: page.rbMode === "pair" ? qsTr("Undo this change") : qsTr("Roll back")
+                text: page.rbMode === "pair" ? qsTr("Undo") : qsTr("Roll back")
                 tone: page.tone
                 danger: true
                 confirmText: page.rbMode === "pair"
-                             ? qsTr("Undo now — #%1 → #%2").arg(page.rbPlan ? page.rbPlan.pre : 0)
+                             ? qsTr("Undo now · #%1 to #%2").arg(page.rbPlan ? page.rbPlan.pre : 0)
                                                           .arg(page.rbPlan ? page.rbPlan.post : 0)
-                             : qsTr("Roll back to #%1 — restart after").arg(page.rbPlan ? page.rbPlan.pre : 0)
+                             : qsTr("Roll back to #%1 · restart after").arg(page.rbPlan ? page.rbPlan.pre : 0)
                 busy: rbApplyProc.running
-                busyText: qsTr("Working — do not turn off…")
-                enabled: !!page.rbPlan && !rbApplyProc.running
+                busyText: qsTr("Working · do not turn off…")
                 onClicked: page.rbApply()
             }
         }
 
         SetRow {
             visible: page.rbDone && page.rbMode === "rollback"
-            glyph: "\uf2f9"
+            icon: "restart"
             title: qsTr("Restart to finish")
-            sub: qsTr("Save your work first. The system starts up with the rolled-back files.")
+            sub: page.rebootNote !== "" ? page.rebootNote
+                 : qsTr("Save your work first · the system restarts with the older files")
 
             SetButton {
                 text: qsTr("Restart now")
                 tone: page.tone
                 danger: true
-                confirmText: qsTr("Restart now — open apps close")
+                confirmText: qsTr("Restart now · open apps close")
                 onClicked: rebootProc.running = true
             }
         }
 
         SetRow {
             visible: page.grubBtrfs
-            glyph: "\uf05a"
+            icon: "power"
             title: qsTr("Just want to look?")
-            sub: qsTr("Restart and pick the snapshots entry in the start-up menu to try an older system without changing this one.")
+            sub: qsTr("Restart and pick the snapshots entry in the start-up menu to try an older system")
         }
     }
 
@@ -725,7 +771,42 @@ SetPage {
     property bool bkScheduled: false
     property bool bkActive: false
     property var bkDrives: []
+    property bool bkDrivesFailed: false
     property string bkNext: ""
+    // read-only, from `nyxus-backup status --json` (its own state file): the newest run and the history
+    property var bkLastRun: null
+    property var bkRuns: []
+    // the run's own clock is local time without a zone
+    readonly property real bkLastMs: page.bkLastRun && page.bkLastRun.when ? Date.parse(String(page.bkLastRun.when)) : NaN
+    readonly property var bkLastAge: {
+        // minutes since the last run (re-read whenever status reloads)
+        page.bkLastRun;
+        return isNaN(page.bkLastMs) ? -1 : Math.max(0, Math.round((Date.now() - page.bkLastMs) / 60000));
+    }
+    function bkAgeValue() {
+        var m = page.bkLastAge;
+        if (m < 0) return "—";
+        return m < 90 ? String(m) : (m < 2880 ? String(Math.round(m / 60)) : String(Math.round(m / 1440)));
+    }
+    function bkAgeUnit() {
+        var m = page.bkLastAge;
+        if (m < 0) return "";
+        return m < 90 ? "min ago" : (m < 2880 ? "h ago" : "d ago");
+    }
+    function bkBytes(b) {
+        var n = Number(b);
+        if (!(n >= 0)) return ["—", ""];
+        if (n >= 1099511627776) return [(n / 1099511627776).toFixed(1), "TB"];
+        if (n >= 1073741824) return [(n / 1073741824).toFixed(n >= 107374182400 ? 0 : 1), "GB"];
+        return [String(Math.round(n / 1048576)), "MB"];
+    }
+    // history points kept on the destination: the deepest set's snapshot count
+    readonly property int bkKept: {
+        var m = 0;
+        for (var k in page.bkSets)
+            m = Math.max(m, ((page.bkSets[k] && page.bkSets[k].snapshots) || []).length);
+        return m;
+    }
     property string bkNote: ""
     property var bkSets: ({})
     property var bkSetNames: []
@@ -808,7 +889,12 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 page.bkDrives = (v && v.drives) ? v.drives : [];
+                page.bkDrivesFailed = !v || (v.ok === false);
             }
+        }
+        onExited: function (code) {
+            if (code !== 0)
+                page.bkDrivesFailed = true;
         }
     }
 
@@ -820,12 +906,16 @@ SetPage {
         stdout: StdioCollector {
             onStreamFinished: {
                 var raw = String(this.text).trim();
-                if (raw === "")
+                if (raw === "") {
+                    page.bkNoteAt = "target";
+                    page.bkNote = qsTr("Backup status could not be read.");
                     return;
+                }
                 var v = null;
                 try {
                     v = JSON.parse(raw);
                 } catch (e) {
+                    page.bkNoteAt = "target";
                     page.bkNote = qsTr("Backup status could not be read.");
                     return;
                 }
@@ -833,6 +923,8 @@ SetPage {
                 page.bkScheduled = !!(v.schedule && v.schedule.enabled);
                 page.bkActive = !!(v.schedule && v.schedule.active);
                 page.bkNext = String((v.schedule && v.schedule.next) || "");
+                page.bkLastRun = v.last_run || null;
+                page.bkRuns = v.runs || [];
             }
         }
     }
@@ -904,9 +996,9 @@ SetPage {
                 }
                 var t = v.target || {};
                 page.bkNote = t.reachable
-                    ? qsTr("Added %1 — reachable now (%2, %3 mode).")
+                    ? qsTr("Added %1 · reachable now (%2, %3 mode).")
                           .arg(String(v.added)).arg(String(t.fstype)).arg(String(t.mode))
-                    : qsTr("Added %1 — not reachable right now: %2")
+                    : qsTr("Added %1 · not reachable right now: %2")
                           .arg(String(v.added)).arg(String(t.why || ""));
                 page.bkNewName = "";
                 page.bkNewWhere = "";
@@ -921,6 +1013,7 @@ SetPage {
             return;
         var name = String(page.bkNewName).trim();
         var where = String(page.bkNewWhere).trim();
+        page.bkNoteAt = "target";
         if (name === "" || where === "") {
             page.bkNote = qsTr("Give the destination a name and a place.");
             return;
@@ -956,6 +1049,7 @@ SetPage {
     function bkRemoveTarget(name) {
         if (bkRemoveProc.running)
             return;
+        page.bkNoteAt = "target";
         bkRemoveProc.command = ["env", page.execPath,   // TRK-3435
                                 "nyxus-backup", "target", "remove", String(name), "--json"];
         bkRemoveProc.running = true;
@@ -987,14 +1081,15 @@ SetPage {
                 if (ran.length === 0) {
                     var sk = v.skipped || [];
                     page.bkNote = sk.length > 0
-                        ? qsTr("Nothing ran — %1: %2").arg(String(sk[0].target)).arg(String(sk[0].why))
-                        : qsTr("Nothing ran — no destination was reachable.");
+                        ? qsTr("Nothing ran · %1: %2").arg(String(sk[0].target)).arg(String(sk[0].why))
+                        : qsTr("Nothing ran · no destination was reachable.");
                 } else if (v.dry_run) {
-                    page.bkNote = qsTr("Dry run: %1 file(s) would be copied. Nothing was written.").arg(files);
+                    page.bkNote = page.plural(files, qsTr("Dry run: 1 file would be copied. Nothing was written."),
+                                              qsTr("Dry run: %1 files would be copied. Nothing was written."));
                 } else {
                     page.bkNote = v.ok
-                        ? qsTr("Backup finished: %1 file(s) copied.").arg(files)
-                        : qsTr("Backup had a problem — see ~/.cache/nyxus/backup.log.");
+                        ? page.plural(files, qsTr("Backup finished: 1 file copied."), qsTr("Backup finished: %1 files copied."))
+                        : qsTr("Backup had a problem. Details are in the backup log.");
                 }
                 page.bkReload();
                 page.bkReloadList();
@@ -1006,6 +1101,7 @@ SetPage {
         if (bkRunProc.running)
             return;
         page.bkRunDry = dry === true;
+        page.bkNoteAt = "run";
         var cmd = ["env", page.execPath, "nyxus-backup", "run", "--json"];   // TRK-3435
         if (page.bkRunDry)
             cmd.push("--dry-run");
@@ -1046,6 +1142,7 @@ SetPage {
     function bkSchedule(on) {
         if (bkSchedProc.running)
             return;
+        page.bkNoteAt = "run";
         bkSchedProc.command = ["env", page.execPath,   // TRK-3435
                                "nyxus-backup", "schedule", on ? "on" : "off", "--json"];
         bkSchedProc.running = true;
@@ -1076,12 +1173,14 @@ SetPage {
                     if (v.packages !== undefined) {
                         lines = (v.missing || []).map(function (p) { return p; });
                         page.bkPreviewLine =
-                            qsTr("%1 package(s) in the manifest, %2 not installed here.")
-                                .arg(v.packages).arg((v.missing || []).length);
+                            qsTr("%1 in the manifest, %2 not installed here.")
+                                .arg(page.plural(v.packages, qsTr("1 package"), qsTr("%1 packages")))
+                                .arg((v.missing || []).length);
                     } else {
                         page.bkPreviewLine =
-                            qsTr("Would restore %1 file(s) from snapshot %2 into %3.")
-                                .arg(files).arg(String(v.snapshot)).arg(String(v.to || ""));
+                            qsTr("Would restore %1 from snapshot %2 into %3.")
+                                .arg(page.plural(files, qsTr("1 file"), qsTr("%1 files")))
+                                .arg(String(v.snapshot)).arg(String(v.to || ""));
                     }
                     page.bkPreview = lines.slice(0, 24);
                     page.bkPreviewed = true;
@@ -1101,6 +1200,7 @@ SetPage {
         if (bkRestoreProc.running)
             return;
         page.bkRestoreSet = String(setName);
+        page.bkNoteAt = "restore";
         bkRestoreProc.dry = dry === true;
         var cmd = ["env", page.execPath,   // TRK-3435
                    "nyxus-backup", "restore", String(setName), "--json"];
@@ -1119,13 +1219,13 @@ SetPage {
         heading: qsTr("Off this disk")
         tone: page.tone
         visible: page.bkProbed && !page.bkPresent
-        note: qsTr("Snapshots above live on this drive and die with it. The off-disk backup is a separate tool.")
+        note: qsTr("Snapshots above live on this drive and are lost with it. Off-disk backup is a separate tool.")
 
-        SetIceFace {
-            compact: true
-            kicker: qsTr("NOT INSTALLED")
-            caption: qsTr("nyxus-backup is not on this system")
-            detail: qsTr("Nothing on this half of the page can run without it.")
+        SetRow {
+            icon: "usb"
+            title: qsTr("Off-disk backup")
+            sub: qsTr("The backup tool is not installed, so nothing can be copied off this disk")
+            valueText: qsTr("Not installed")
         }
     }
 
@@ -1135,11 +1235,12 @@ SetPage {
         visible: page.bkPresent
         note: qsTr("A second drive, a network folder, or a USB stick named by its filesystem label. A stick can be read back on any machine, including a fresh install.")
 
+        // the empty state is a row like every other (it was a centred card with a big icon)
         SetRow {
             visible: page.bkTargets.length === 0
-            glyph: "\uf0a0"
+            icon: "usb"
             title: qsTr("No backup drive chosen yet")
-            sub: qsTr("Plug in a USB drive or second disk, then pick it below.")
+            sub: qsTr("Plug in a USB drive or second disk, then add it below")
         }
 
         Repeater {
@@ -1147,32 +1248,32 @@ SetPage {
             delegate: SetRow {
                 id: tgRow
                 required property var modelData
-                glyph: "\uf0a0"
+                icon: "disk"
                 title: String(tgRow.modelData.name)
-                sub: (tgRow.modelData.label ? qsTr("Drive labelled %1").arg(String(tgRow.modelData.label))
-                                            : String(tgRow.modelData.path || ""))
+                sub: (tgRow.modelData.reachable ? qsTr("Ready") : qsTr("Not here")) + " · "
+                     + (tgRow.modelData.label ? qsTr("Drive labelled %1").arg(String(tgRow.modelData.label))
+                                              : String(tgRow.modelData.path || ""))
                      + " · "
                      + (tgRow.modelData.reachable
                         ? qsTr("plugged in (%1)").arg(String(tgRow.modelData.fstype))
                         : page.bkSay(String(tgRow.modelData.why || "")))
-                valueText: tgRow.modelData.reachable ? qsTr("Ready") : qsTr("Not here")
 
                 SetButton {
                     text: qsTr("Forget")
                     tone: page.tone
                     danger: true
-                    confirmText: qsTr("Click again — the files on it stay")
+                    confirmText: qsTr("Click again · the files on it stay")
                     busy: bkRemoveProc.running
-                    enabled: !bkRemoveProc.running
                     onClicked: page.bkRemoveTarget(tgRow.modelData.name)
                 }
             }
         }
 
         SetRow {
-            glyph: "\uf067"
-            title: qsTr("Add a backup drive")
-            sub: qsTr("A USB drive is found by its label, so any port works")
+            icon: "usb"
+            title: qsTr("Add a backup place")
+            sub: page.bkNewIsLabel ? qsTr("A USB drive is found by its label, so any port works")
+                                   : qsTr("A folder that is already connected")
 
             SetChoice {
                 tone: page.tone
@@ -1186,163 +1287,119 @@ SetPage {
             }
         }
 
+        // ONE control per row: the drive list when there is one, "Look again" when there is not
         SetRow {
             visible: page.bkNewIsLabel
+            icon: "usb"
             title: qsTr("Drive")
             sub: page.bkDrives.length > 0
-                 ? qsTr("Drives plugged in now, other than the system disk")
-                 : qsTr("No other drive with a label is plugged in")
+                 ? qsTr("Drives plugged in now, apart from the system disk")
+                 : (page.bkDrivesFailed ? qsTr("Could not look for drives · try again")
+                                        : qsTr("No other drive with a label is plugged in"))
 
-            RowLayout {
-                spacing: Theme.s3
-
+            Row {   // a hidden control takes no room in the row (batch 4)
                 SetChoice {
+                    visible: page.bkDrives.length > 0
                     tone: page.tone
                     segmentLimit: 0
                     value: page.bkNewWhere
                     options: page.bkDrives
-                    emptyText: qsTr("None plugged in")
                     onChosen: function (v) {
                         page.bkNewWhere = String(v);
                         if (page.bkNewName === "")
                             page.bkNewName = String(v);
                     }
                 }
+            }
 
+            Row {   // a hidden control takes no room in the row (batch 4)
                 SetButton {
+                    visible: page.bkDrives.length === 0
                     text: qsTr("Look again")
                     tone: page.tone
                     busy: bkDrivesProc.running
+                    busyText: qsTr("Looking…")
                     onClicked: bkDrivesProc.running = true
                 }
             }
         }
 
         SetRow {
+            icon: page.bkNewIsLabel ? "usb" : "folder"
             title: page.bkNewIsLabel ? qsTr("Drive label") : qsTr("Folder")
             sub: page.bkNewIsLabel ? qsTr("Filled in when you pick a drive; type it if it is not listed")
-                                   : qsTr("A folder that is already mounted, e.g. /run/media/you/Backup")
+                                   : qsTr("For example /run/media/you/Backup")
 
-            Pane {
-                width: 240
-                height: 28
-                elevation: 1
-                radius: Theme.r1
-                fill: Theme.soften(Theme.void_, 0.50)
-                focusLevel: bkWhereField.activeFocus ? 1.0 : 0.0
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: bkWhereField.activeFocus ? Theme.paintLayers.glacier[0]
-                                                           : Theme.soften(Theme.text, 0.14)
-                }
-
-                TextInput {
-                    id: bkWhereField
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    selectByMouse: true
-                    clip: true
-                    text: page.bkNewWhere
-                    onTextChanged: page.bkNewWhere = text
-                }
+            SetField {
+                id: bkWhereField
+                Layout.fillWidth: false
+                Layout.preferredWidth: 240
+                text: page.bkNewWhere
+                placeholder: page.bkNewIsLabel ? qsTr("BACKUP") : qsTr("/run/media/you/Backup")
+                onTextChanged: page.bkNewWhere = text
             }
         }
 
         SetRow {
+            icon: "pen"
             title: qsTr("Name")
-            sub: qsTr("A short name you will recognise, like Blue stick")
+            sub: qsTr("A short name you will recognise")
 
-            Pane {
-                width: 240
-                height: 28
-                elevation: 1
-                radius: Theme.r1
-                fill: Theme.soften(Theme.void_, 0.50)
-                focusLevel: bkNameField.activeFocus ? 1.0 : 0.0
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: bkNameField.activeFocus ? Theme.paintLayers.glacier[0]
-                                                          : Theme.soften(Theme.text, 0.14)
-                }
-
-                TextInput {
-                    id: bkNameField
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    selectByMouse: true
-                    clip: true
-                    text: page.bkNewName
-                    onTextChanged: page.bkNewName = text
-                }
+            SetField {
+                id: bkNameField
+                Layout.fillWidth: false
+                Layout.preferredWidth: 240
+                text: page.bkNewName
+                placeholder: qsTr("Blue stick")
+                onTextChanged: page.bkNewName = text
             }
         }
 
         SetRow {
+            icon: "plus"
             title: qsTr("Use this place for backups")
-            sub: page.bkNewName !== "" && page.bkNewWhere !== ""
-                 ? qsTr("%1 → %2").arg(page.bkNewName).arg(page.bkNewWhere)
-                 : qsTr("Pick a drive or folder and give it a name first")
+            sub: page.bkNoteAt === "target" && page.bkNote !== "" ? page.bkNote
+                 : (page.bkNewName !== "" && page.bkNewWhere !== ""
+                    ? qsTr("%1 → %2").arg(page.bkNewName).arg(page.bkNewWhere)
+                    : qsTr("Pick a drive or folder and give it a name first"))
 
-            SetButton {
-                text: qsTr("Add destination")
-                primary: true
-                tone: page.tone
-                busy: bkAddProc.running
-                enabled: !bkAddProc.running
-                       && page.bkNewName !== "" && page.bkNewWhere !== ""
-                onClicked: page.bkAddTarget()
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: (page.bkNewName !== "" && page.bkNewWhere !== "") || bkAddProc.running
+                    text: qsTr("Add")
+                    tone: page.tone
+                    busy: bkAddProc.running
+                    onClicked: page.bkAddTarget()
+                }
             }
-        }
-
-        SetRow {
-            visible: page.bkNote !== ""
-            glyph: "\uf05a"
-            title: page.bkNote
         }
     }
 
     SetCard {
         heading: qsTr("Restore")
         tone: page.tone
-        visible: page.bkPresent
-        note: qsTr("The product act. Preview is rsync's own dry run; Restore writes only after that preview and a second tap. A registered USB stick toasts through nyxus-backup offer — the same tool, not a second copy.")
+        // with no backup place there is nothing to restore from (the Where backups go row says so)
+        visible: page.bkPresent && page.bkTargets.length > 0 && (page.bkSetNames.length > 0 || page.bkListNote !== "")
+        note: qsTr("Preview shows what would change without writing anything. Restore writes files back only after that preview and a second tap. A saved USB stick offers a restore when you plug it in.")
 
-        SetIceFace {
+        SetRow {
             visible: page.bkListNote !== ""
-            compact: true
-            kicker: qsTr("DESTINATION")
-            caption: page.bkListNote
+            icon: "warn"
+            title: qsTr("Backups could not be read")
+            sub: page.bkListNote
         }
 
         Repeater {
             model: page.bkSetNames
             delegate: SetIceFace {
                 required property string modelData
-                compact: true
                 kicker: qsTr("SET")
-                reading: String(((page.bkSets[modelData] || {}).snapshots || []).length)
                 caption: modelData
-                detail: (page.bkSets[modelData] || {}).latest
-                        ? qsTr("newest: %1").arg(String(page.bkSets[modelData].latest))
-                        : qsTr("nothing backed up yet")
+                detail: ((page.bkSets[modelData] || {}).latest
+                         ? qsTr("newest: %1").arg(String(page.bkSets[modelData].latest))
+                         : qsTr("nothing backed up yet"))
+                reading: page.plural(((page.bkSets[modelData] || {}).snapshots || []).length,
+                                     qsTr("1 copy"), qsTr("%1 copies"))
                 selected: page.bkRestoreSet === modelData
                 interactive: ((page.bkSets[modelData] || {}).snapshots || []).length > 0
                 onActivated: {
@@ -1353,59 +1410,55 @@ SetPage {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
+        SetRow {
             visible: page.bkRestoreSet !== ""
+            icon: "eye"
+            title: qsTr("Preview restoring %1").arg(page.bkRestoreSet)
+            sub: page.bkPreviewed ? page.bkPreviewLine
+                 : qsTr("Shows what would change · writes nothing")
 
-            SetButton {
-                text: qsTr("Preview restore")
-                tone: page.tone
-                busy: bkRestoreProc.running && bkRestoreProc.dry
-                enabled: !bkRestoreProc.running
-                onClicked: page.bkRestore(page.bkRestoreSet, true)
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    text: qsTr("Preview")
+                    tone: page.tone
+                    busy: bkRestoreProc.running && bkRestoreProc.dry
+                    visible: !(bkRestoreProc.running && !bkRestoreProc.dry)
+                    onClicked: page.bkRestore(page.bkRestoreSet, true)
+                }
             }
-
-            SetButton {
-                text: qsTr("Restore %1").arg(page.bkRestoreSet)
-                tone: page.tone
-                danger: true
-                confirmText: qsTr("Restore now — writes these files back")
-                busy: bkRestoreProc.running && !bkRestoreProc.dry
-                // The dry run is not advice, it is the gate: nothing is
-                // written until this window has shown what would change.
-                enabled: !bkRestoreProc.running && page.bkPreviewed
-                onClicked: page.bkRestore(page.bkRestoreSet, false)
-            }
-        }
-
-        SetIceFace {
-            visible: page.bkPreviewed
-            compact: true
-            kicker: qsTr("WOULD CHANGE")
-            caption: page.bkPreviewLine
-            detail: page.bkPreview.length === 0
-                    ? qsTr("Nothing would change — this machine already matches the snapshot.")
-                    : ""
         }
 
         Repeater {
             model: page.bkPreview
-            delegate: SetIceFace {
+            delegate: SetRow {
                 required property string modelData
-                compact: true
-                kicker: qsTr("ITEM")
-                caption: modelData
+                icon: "file"
+                title: modelData
             }
         }
 
-        SetIceFace {
-            visible: page.bkNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.bkNote
+        SetRow {
+            visible: page.bkRestoreSet !== ""
+            icon: "dl"
+            title: qsTr("Restore %1").arg(page.bkRestoreSet)
+            sub: page.bkNoteAt === "restore" && page.bkNote !== "" ? page.bkNote
+                 : (!page.bkPreviewed ? qsTr("Preview first · nothing is written until you have seen what would change")
+                    : (page.bkPreview.length === 0 ? qsTr("Nothing would change · this computer already matches the backup")
+                                                   : qsTr("Writes the files listed above back")))
+
+            // The dry run is not advice, it is the gate: the button exists only once this window has
+            // shown what would change.
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.bkPreviewed || (bkRestoreProc.running && !bkRestoreProc.dry)
+                    text: qsTr("Restore")
+                    tone: page.tone
+                    danger: true
+                    confirmText: qsTr("Restore now · writes these files back")
+                    busy: bkRestoreProc.running && !bkRestoreProc.dry
+                    onClicked: page.bkRestore(page.bkRestoreSet, false)
+                }
+            }
         }
     }
 
@@ -1419,66 +1472,73 @@ SetPage {
         // `status --json` still feeds this page — for the targets and the
         // schedule, which are configuration — and its `last_run` / `summary`
         // are deliberately not read here.
-        note: qsTr("Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing. What each run copied is recorded, and is not shown on this page.")
+        note: qsTr("Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing.")
+
+        // with no destination there is nothing to run: one row says so (the controls were greyed)
+        SetRow {
+            visible: page.bkTargets.length === 0 && !page.bkScheduled
+            icon: "disk"
+            title: qsTr("Back up now")
+            sub: qsTr("Add a backup place above first")
+        }
 
         // TRK-4300: the schedule is a real switch now, and its sub line is the
         // timer's own state (`systemctl --user is-enabled / is-active
         // nyxus-backup.timer`, quoted by `nyxus-backup status --json`), not
         // the click.
         SetRow {
-            glyph: "\uf017"
+            visible: page.bkTargets.length > 0 || page.bkScheduled
+            icon: "clock"
             title: qsTr("Back up every day")
             sub: !page.bkScheduled
-                 ? qsTr("Off — the daily timer (nyxus-backup.timer) is disabled")
+                 ? qsTr("Off · no daily backup runs")
                  : (page.bkActive
                     ? (page.bkNext !== "" && page.bkNext !== "n/a"
-                       ? qsTr("On — next run %1. A day the drive is not plugged in is skipped quietly.").arg(page.bkNext)
-                       : qsTr("On — the daily timer is running"))
-                    : qsTr("On — the timer is enabled but not running yet; it starts at your next sign-in"))
-            available: page.bkTargets.length > 0 || page.bkScheduled
-            unavailableReason: qsTr("Add a backup drive first")
+                       ? qsTr("On · next run %1 · skipped if the drive is not plugged in").arg(page.bkNext)
+                       : qsTr("On · a backup runs every day"))
+                    : qsTr("On · starts at your next sign-in"))
 
             SetSwitch {
                 tone: page.tone
                 checked: page.bkScheduled
                 pending: bkSchedProc.running
-                enabled: !bkSchedProc.running
                 onToggled: function (v) { page.bkSchedule(v); }
             }
         }
 
         SetRow {
-            glyph: "\uf0c7"
-            title: qsTr("Back up now")
-            sub: page.bkTargets.length > 0 ? qsTr("Try a dry run first to see what would be copied")
-                                           : qsTr("Add a backup drive first")
+            visible: page.bkTargets.length > 0
+            icon: "eye"
+            title: qsTr("Dry run")
+            sub: qsTr("Shows what would be copied · writes nothing")
 
-            RowLayout {
-                spacing: Theme.s3
-
+            Row {   // a hidden control takes no room in the row (batch 4)
                 SetButton {
+                    visible: !(bkRunProc.running && !page.bkRunDry)
                     text: qsTr("Dry run")
                     tone: page.tone
                     busy: bkRunProc.running && page.bkRunDry
-                    enabled: !bkRunProc.running && page.bkTargets.length > 0
                     onClicked: page.bkRun(true)
-                }
-
-                SetButton {
-                    text: qsTr("Back up now")
-                    primary: true
-                    tone: page.tone
-                    busy: bkRunProc.running && !page.bkRunDry
-                    enabled: !bkRunProc.running && page.bkTargets.length > 0
-                    onClicked: page.bkRun(false)
                 }
             }
         }
 
         SetRow {
-            visible: page.bkNote !== ""
-            glyph: "\uf05a"
-            title: page.bkNote
+            visible: page.bkTargets.length > 0
+            icon: "disk"
+            title: qsTr("Back up now")
+            sub: page.bkNoteAt === "run" && page.bkNote !== "" ? page.bkNote
+                 : qsTr("Copies to every backup place that is plugged in")
+
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: !(bkRunProc.running && page.bkRunDry)
+                    text: qsTr("Back up")
+                    tone: page.tone
+                    busy: bkRunProc.running && !page.bkRunDry
+                    onClicked: page.bkRun(false)
+                }
+            }
         }
     }
 }

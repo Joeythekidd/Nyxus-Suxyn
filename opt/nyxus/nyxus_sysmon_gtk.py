@@ -782,7 +782,7 @@ def ice_track(cr, x, y, w, h, pct, color):
     #
     # `shell/MeterRow.qml` in THIS repo instantiates `CellMeter` — counted
     # capsules — and the 09-07 brief told every lane to build that. But the
-    # widget the owner actually praised, and the one running on a LAN address
+    # widget the owner actually praised, and the one running on 192.168.1.91
     # right now, is the POURED BAR. Two independent pieces of evidence, both
     # gathered rather than reasoned:
     #

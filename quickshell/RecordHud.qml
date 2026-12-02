@@ -107,6 +107,7 @@ PanelWindow {
                 color: root.magmaHot
             }
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("Recording")
                 color: root.icePeak
@@ -116,6 +117,7 @@ PanelWindow {
                 clip: true
             }
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("Stop")
                 color: stopHov.hovered ? root.magmaHot : Theme.textMuted
                 font.family: Theme.fUi

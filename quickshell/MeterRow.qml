@@ -47,14 +47,22 @@ ColumnLayout {
 
     spacing: Theme.s3
 
-    RowLayout {
+    // The label takes the width it needs and the readout sits hard right.
+    // 2026-11-27, the polish pass: the two are different faces at different
+    // sizes, so they are put on ONE baseline, and both land on whole pixels
+    // (a layout's own baseline alignment would park the text on a fraction of
+    // a pixel, which is soft text).
+    Item {
+        id: meterHead
         Layout.fillWidth: true
-        spacing: Theme.s5
+        implicitHeight: Math.ceil(Math.max(meterLabel.implicitHeight, meterReadout.implicitHeight))
 
     Text {
-        // The label now takes the width it needs and the readout sits hard
-        // right, so neither has to be guessed at in advance.
-        Layout.fillWidth: true
+        id: meterLabel
+        renderType: Theme.textCrisp
+        x: 0
+        y: 0
+        width: Math.max(0, meterReadout.x - Theme.s5)
         text: meter.label
         color: Theme.textMuted
         font.family: Theme.fUi
@@ -63,7 +71,10 @@ ColumnLayout {
     }
 
     Text {
-        horizontalAlignment: Text.AlignRight
+        id: meterReadout
+        renderType: Theme.textCrisp
+        x: Math.round(meterHead.width - implicitWidth)
+        y: Math.round(meterLabel.y + meterLabel.baselineOffset - baselineOffset)
         text: meter.readout
         color: (meter.hot || meter.warn) ? meter.markPeak : Theme.tokenAccentPrimary
         font.family: Theme.fNum
@@ -111,7 +122,8 @@ ColumnLayout {
             clip: true
 
             Rectangle {
-                width: parent.width * Math.max(0, Math.min(1, meter.value))
+                // whole pixels: a fill that ends on a fraction has a grey end cap
+                width: Math.round(parent.width * Math.max(0, Math.min(1, meter.value)))
                 height: parent.height
                 radius: height / 2
                 gradient: Gradient {

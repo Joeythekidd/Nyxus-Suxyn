@@ -32,6 +32,42 @@ Singleton {
     // spectrum FlipPlate). BarSeam binds this so the living paint stands
     // down while the analyser is the face, and comes back when it isn't.
     property bool barMusicUp: false
+    // Where each of the bar's controls stands, for the fog bar's glass
+    // islands (BarSeam draws them, in its own window): [{ x, y, w, h, o? }]
+    // in the bar's own coordinates (y from its top edge), o = how present
+    // (0…1, absent = 1). Written by the bar; empty = no islands.
+    property var barIslands: []
+
+    // ── HIDDEN-IDLE (2026-11-26) ───────────────────────────────────────────
+    // One shared "is anything of this shell actually on a screen" signal.
+    // Qt keeps every PanelWindow `visible` while its VT is in the background,
+    // so FrameAnimations, solver clocks and polls kept burning ~24 % of a core
+    // on the MSI while the user worked on another VT. Every animation clock
+    // gates on `Bus.shellIdle` (or `sessionVisible`) and resumes the instant
+    // it flips back — there is no visual state to restore, only clocks.
+    //   sessionActive : logind Session.Active for OUR session (VT in front)
+    //   dpmsOff       : set by `qs ipc call nyxus dpms off|on` (hypridle/guard)
+    //   screenLocked  : set from shell.qml (nyxLock.locked); the lock surface
+    //                   covers the chrome, so the chrome underneath may sleep
+    //   sessionVisible: the lock screen / anything over it may animate
+    //   shellIdle     : the desktop chrome (bar, wallpaper, widgets) may not
+    property bool sessionActive: true
+    property bool dpmsOff: false
+    property bool screenLocked: false
+    readonly property bool sessionVisible: sessionActive && !dpmsOff
+    readonly property bool shellIdle: !sessionVisible || screenLocked
+
+    Process {
+        id: sessionWatch
+        running: true
+        command: ["sh", "-c",
+            "sid=${XDG_SESSION_ID:-auto}; q(){ loginctl show-session \"$sid\" -p Active --value 2>/dev/null || echo yes; }; q; " +
+            "gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1/session/_3${sid} 2>/dev/null " +
+            "| while read -r l; do case \"$l\" in *Active*) q;; esac; done"]
+        stdout: SplitParser {
+            onRead: data => { bus.sessionActive = (data.trim() !== "no"); }
+        }
+    }
 
     // HORIZON §5.2 (the Tell): "launching an app" is a Tell trigger, not just
     // "launching an app from the Row." The Start menu used to close silently
@@ -142,6 +178,30 @@ Singleton {
     // desktop that never hides, so it earns a subject of its own.
     property bool clockOpen: false
     property bool usbDockOpen: false
+
+    // ── the quiet bar (owner 2026-11-27) ─────────────────────────────────
+    // `barHeld`: the bar's icons are held on show by key (Bar § THE QUIET
+    // BAR). A plain toggle: `qs ipc call nyxus barHold`.
+    property bool barHeld: false
+    // `pullDownOpen`: the quick sheet that hangs from the top edge
+    // (PullDown.qml). It is the quick glance; the side panel stays the full
+    // one, so opening either closes the other — two panels of switches open
+    // at once is two answers to one question.
+    property bool pullDownOpen: false
+    function togglePullDown() {
+        if (pullDownOpen) {
+            pullDownOpen = false
+            return
+        }
+        clockOpen = false
+        usbDockOpen = false
+        launcherOpen = false
+        flyoutOpen = false
+        powerOpen = false
+        taskViewOpen = false
+        emojiOpen = false
+        pullDownOpen = true
+    }
     function toggleUsbDock() {
         clockOpen = false
         launcherOpen = false
@@ -420,5 +480,7 @@ Singleton {
         usbDockOpen = false;
         emojiOpen = false;
         conditionOpen = false;
+        // a region selector (slurp) is a full-screen, near-invisible input grab
+        Quickshell.execDetached(["pkill", "-x", "slurp"]);
     }
 }

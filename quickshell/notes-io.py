@@ -7,12 +7,19 @@ glass window refuses the body until unlock strips it.
 from __future__ import annotations
 
 import json
+import re
+import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 
+import nyxus_safe as _safe
+
 ROOT = Path.home() / ".config/nyxus/notes"
+# One previous copy of each note lives OUTSIDE the notes folder (so it never shows up as a note).
+BAK = Path.home() / ".config/nyxus/notes-backup"
 LOCK = "NYXUS-NOTE-LOCK-v1\n"
 MEDIA = "_media"
 DEFAULT_BOOK = "Notes"
@@ -118,7 +125,49 @@ def cmd_create_book(name: str) -> None:
     json.dump({"ok": True, "book": name}, sys.stdout)
 
 
-def cmd_create(book: str = DEFAULT_BOOK) -> None:
+def cmd_create(book: str = DEFAULT_BOOK, name: str = "", text: str = "") -> None:
+    """A new note. With a NAME that already exists nothing is created or overwritten: the
+    existing note's path is printed (the Journal's "today" note is opened, not replaced)."""
+    ROOT.mkdir(parents=True, exist_ok=True)
+    d = _book_dir(book)
+    d.mkdir(parents=True, exist_ok=True)
+    if name:
+        safe = re.sub(r"[^A-Za-z0-9._ -]", "-", name).strip(". ") or "note"
+        if "." not in safe:
+            safe += ".txt"
+        p = d / safe
+        if p.exists():
+            print(p.as_posix())
+            return
+    else:
+        stamp = time.strftime("note-%Y%m%d-%H%M%S")
+        p = d / f"{stamp}.txt"
+        n = 0
+        while p.exists():
+            n += 1
+            p = d / f"{stamp}-{n}.txt"
+    p.write_text(text if text else "Untitled\n\n", encoding="utf-8")
+    print(p.as_posix())
+
+
+def cmd_import(src: str, book: str = DEFAULT_BOOK) -> None:
+    """A text file dropped on the Notes window becomes a NEW note (a copy; the file is not touched).
+
+    Refuses anything that is not a regular file, is over 2 MiB, or is not text: a note is text, and
+    a picture or an archive pulled in by mistake would be a note full of noise.
+    """
+    f = Path(src).expanduser()
+    if not f.is_file():
+        sys.exit("not a file")
+    if f.stat().st_size > 2 * 1024 * 1024:
+        sys.exit("too large to be a note (over 2 MiB)")
+    raw = f.read_bytes()
+    if b"\x00" in raw:
+        sys.exit("not a text file")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        sys.exit("not a text file (not UTF-8)")
     ROOT.mkdir(parents=True, exist_ok=True)
     d = _book_dir(book)
     d.mkdir(parents=True, exist_ok=True)
@@ -128,16 +177,60 @@ def cmd_create(book: str = DEFAULT_BOOK) -> None:
     while p.exists():
         n += 1
         p = d / f"{stamp}-{n}.txt"
-    p.write_text("Untitled\n\n", encoding="utf-8")
+    first = text.lstrip().split("\n", 1)[0].strip()
+    # a note's title is its first line: a file that starts with a blank or a very long line gets its name
+    if not first or len(first) > 80:
+        text = f.stem + "\n\n" + text
+    p.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
     print(p.as_posix())
 
 
 def cmd_trash(path: str) -> None:
+    """Move to the Trash. If the Trash step fails NOTHING is deleted: the note
+    stays where it is and the caller is told in plain words."""
     p = _inside(path)
-    r = subprocess.run(["gio", "trash", str(p)], capture_output=True, text=True)
-    if r.returncode != 0:
-        p.unlink()
-    print("ok")
+    try:
+        r = subprocess.run(["gio", "trash", str(p)], capture_output=True, text=True, timeout=30)
+        ok, why = r.returncode == 0, (r.stderr or r.stdout or "").strip()
+    except FileNotFoundError:
+        ok, why = False, "the Trash tool (gio) is not installed"
+    except subprocess.TimeoutExpired:
+        ok, why = False, "the Trash tool did not answer"
+    if ok:
+        json.dump({"ok": True}, sys.stdout)
+    else:
+        json.dump({"ok": False, "error": "Could not move the note to the Trash" + (": " + why if why else "")
+                   + ". The note was NOT deleted; it is still in your notes."}, sys.stdout)
+
+
+def _backup_quiet(p: Path) -> None:
+    try:
+        import shutil
+        BAK.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, BAK / (str(p.relative_to(ROOT.resolve())).replace("/", "__") + ".bak"))
+    except (OSError, ValueError):
+        pass
+
+
+def cmd_backup(path: str) -> None:
+    """Keep one previous copy of a note (taken when it is opened), outside the notes folder."""
+    p = _inside(path)
+    try:
+        rel = p.relative_to(ROOT.resolve())
+        BAK.mkdir(parents=True, exist_ok=True)
+        import shutil
+        shutil.copy2(p, BAK / (str(rel).replace("/", "__") + ".bak"))
+        json.dump({"ok": True}, sys.stdout)
+    except (OSError, ValueError) as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+
+
+def _lock_write(p: Path, text: str, locked: bool) -> None:
+    err = _safe.write_text(p, text, keep_bak=False)          # atomic, never a half-written note
+    if err:
+        json.dump({"ok": False, "error": err, "locked": not locked}, sys.stdout)
+    else:
+        json.dump({"ok": True, "locked": locked, "path": str(p)}, sys.stdout)
 
 
 def cmd_lock(path: str) -> None:
@@ -147,9 +240,11 @@ def cmd_lock(path: str) -> None:
     except OSError as e:
         json.dump({"ok": False, "error": str(e), "locked": False}, sys.stdout)
         return
-    if not text.startswith(LOCK):
-        p.write_text(LOCK + text, encoding="utf-8")
-    json.dump({"ok": True, "locked": True, "path": str(p)}, sys.stdout)
+    if text.startswith(LOCK):
+        json.dump({"ok": True, "locked": True, "path": str(p)}, sys.stdout)
+        return
+    _backup_quiet(p)
+    _lock_write(p, LOCK + text, True)
 
 
 def cmd_unlock(path: str) -> None:
@@ -159,9 +254,10 @@ def cmd_unlock(path: str) -> None:
     except OSError as e:
         json.dump({"ok": False, "error": str(e), "locked": True}, sys.stdout)
         return
-    if text.startswith(LOCK):
-        p.write_text(text[len(LOCK):], encoding="utf-8")
-    json.dump({"ok": True, "locked": False, "path": str(p)}, sys.stdout)
+    if not text.startswith(LOCK):
+        json.dump({"ok": True, "locked": False, "path": str(p)}, sys.stdout)
+        return
+    _lock_write(p, text[len(LOCK):], False)
 
 
 def cmd_find(path: str, query: str) -> None:
@@ -190,6 +286,429 @@ def cmd_find(path: str, query: str) -> None:
     json.dump({"count": len(offsets), "offsets": offsets, "locked": False}, sys.stdout)
 
 
+
+# ───────────────────────── Notes depth (additive; `list` and every op above are unchanged) ─────────────────────────
+# The store stays one plain text file per note. Everything new is READ from that text (tags, [[links]],
+# `- [ ]` tasks) or kept in one dot-file beside the notes, which an older app ignores (`list` skips
+# dot-files): ~/.config/nyxus/notes/.notes-meta.json  {"v": 1, "pinned": {"Folder/note.txt": true}}
+META = ".notes-meta.json"
+BODY_CAP = 256 * 1024
+
+
+def _meta_read() -> dict:
+    data, _note = _safe.read_json(ROOT / META)
+    return data if isinstance(data, dict) else {}
+
+
+def _rel(p: Path) -> str:
+    return p.relative_to(ROOT.resolve()).as_posix()
+
+
+def _is_note_file(p: Path) -> bool:
+    if not p.is_file() or p.name.startswith(".") or p.suffix == ".tmp" or p.name.endswith(".migrated"):
+        return False
+    return MEDIA not in p.parts
+
+
+def cmd_index() -> None:
+    """Every note WITH its text (capped), so the window can search, tag, link and count in one pass."""
+    ROOT.mkdir(parents=True, exist_ok=True)
+    pinned = (_meta_read().get("pinned") or {})
+    items = []
+    for p in ROOT.rglob("*"):
+        if not _is_note_file(p):
+            continue
+        try:
+            st = p.stat()
+            with p.open("r", encoding="utf-8", errors="replace") as fh:
+                raw = fh.read(BODY_CAP + 1)
+        except OSError:
+            continue
+        title, snippet, words, locked = _title_snip(p)
+        rel = p.relative_to(ROOT).as_posix()
+        items.append({
+            "path": str(p),
+            "name": p.name,
+            "book": "Notes" if p.parent == ROOT else p.parent.name,
+            "title": title,
+            "snippet": snippet,
+            "locked": locked,
+            "mtime": int(st.st_mtime),
+            "size": st.st_size,
+            "pinned": bool(pinned.get(rel)),
+            "truncated": len(raw) > BODY_CAP,
+            "body": "" if locked else raw[:BODY_CAP],
+        })
+    items.sort(key=lambda r: r["mtime"], reverse=True)
+    json.dump(items, sys.stdout)
+
+
+def cmd_pin(path: str, val: str = "") -> None:
+    p = _inside(path)
+    rel = _rel(p)
+    meta = _meta_read()
+    pins = dict(meta.get("pinned") or {})
+    on = (val not in ("0", "off", "false")) if val else not pins.get(rel)
+    if on:
+        pins[rel] = True
+    else:
+        pins.pop(rel, None)
+    meta["v"] = 1
+    meta["pinned"] = pins
+    err = _safe.write_json(ROOT / META, meta, keep_bak=False, indent=1)
+    json.dump({"ok": not err, "pinned": on, **({"error": err} if err else {})}, sys.stdout)
+
+
+def cmd_move(path: str, book: str) -> None:
+    """Move a note into another folder. Never overwrites: a name clash gets -1, -2 ... The pin moves with it."""
+    p = _inside(path)
+    d = _book_dir(book)
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        if d.resolve() == p.parent.resolve():
+            json.dump({"ok": True, "path": str(p)}, sys.stdout)
+            return
+        dest = d / p.name
+        n = 0
+        while dest.exists():
+            n += 1
+            dest = d / f"{p.stem}-{n}{p.suffix}"
+        old_rel = _rel(p)
+        shutil.move(str(p), str(dest))
+        meta = _meta_read()
+        pins = dict(meta.get("pinned") or {})
+        if pins.pop(old_rel, None):
+            pins[dest.resolve().relative_to(ROOT.resolve()).as_posix()] = True
+            meta["v"], meta["pinned"] = 1, pins
+            _safe.write_json(ROOT / META, meta, keep_bak=False, indent=1)
+        json.dump({"ok": True, "path": str(dest)}, sys.stdout)
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+
+
+def _arg(s: str) -> str:
+    """Text arrives percent-encoded (JavaScript's encodeURIComponent), so any text survives the command line."""
+    return urllib.parse.unquote(s)
+
+
+def cmd_patch(path: str, line: str, expect_arg: str, new_arg: str) -> None:
+    """Replace ONE line of a note, only if it still reads what the caller saw (another window or a sync may
+    have changed it). Every other byte of the note is left exactly as it was."""
+    p = _inside(path)
+    try:
+        text = p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return
+    if text.startswith(LOCK):
+        json.dump({"ok": False, "error": "the note is locked"}, sys.stdout)
+        return
+    lines = text.split("\n")
+    i = int(line)
+    if i < 0 or i >= len(lines) or lines[i] != _arg(expect_arg):
+        json.dump({"ok": False, "error": "that line changed since it was read; nothing was written", "stale": True}, sys.stdout)
+        return
+    lines[i] = _arg(new_arg)
+    _backup_quiet(p)
+    err = _safe.write_text(p, "\n".join(lines), keep_bak=False)
+    json.dump({"ok": not err, **({"error": err} if err else {})}, sys.stdout)
+
+
+def cmd_append(path: str, line_arg: str) -> None:
+    p = _inside(path)
+    try:
+        text = p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return
+    if text.startswith(LOCK):
+        json.dump({"ok": False, "error": "the note is locked"}, sys.stdout)
+        return
+    _backup_quiet(p)
+    err = _safe.write_text(p, text + ("" if text.endswith("\n") or not text else "\n") + _arg(line_arg) + "\n", keep_bak=False)
+    json.dump({"ok": not err, **({"error": err} if err else {})}, sys.stdout)
+
+
+def cmd_due() -> None:
+    """The data door for a calendar: every OPEN dated task across the notes ( `- [ ] text @YYYY-MM-DD` )."""
+    out = []
+    for p in ROOT.rglob("*") if ROOT.exists() else []:
+        if not _is_note_file(p):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if text.startswith(LOCK):
+            continue
+        title = _title_snip(p)[0]
+        infence = False
+        for i, ln in enumerate(text.split("\n")):
+            if re.match(r"^\s*(```|~~~)", ln):
+                infence = not infence
+                continue
+            m = None if infence else re.match(r"^\s*[-*]\s*\[ \]\s*(.*)$", ln)
+            if not m:
+                continue
+            d = re.search(r"(?:^|\s)@(\d{4}-\d{2}-\d{2})(?=\s|$)", m.group(1))
+            if not d:
+                continue
+            body = re.sub(r"(?:^|\s)(@\d{4}-\d{2}-\d{2}|!pin)(?=\s|$)", " ", m.group(1))
+            out.append({"date": d.group(1), "text": " ".join(body.split()), "note": title, "path": str(p), "line": i,
+                        "pin": bool(re.search(r"(?:^|\s)!pin(?=\s|$)", m.group(1)))})
+    out.sort(key=lambda r: (r["date"], r["text"]))
+    json.dump(out, sys.stdout)
+
+
+# ── export ──
+def _plain_inline(s: str) -> str:
+    s = re.sub(r"`([^`]+)`", r"\1", s)
+    s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+    s = re.sub(r"__([^_]+)__", r"\1", s)
+    s = re.sub(r"(^|\s)\*([^*\s][^*]*)\*", r"\1\2", s)
+    s = re.sub(r"~~([^~]+)~~", r"\1", s)
+    s = re.sub(r"\[\[([^\]|]+)\|([^\]]+)\]\]", r"\2", s)
+    s = re.sub(r"\[\[([^\]]+)\]\]", r"\1", s)
+    s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", s)
+    return s
+
+
+def _blocks(text: str) -> list[tuple]:
+    """A small markdown reader for the exports: (kind, indent, text[, extra])."""
+    out: list[tuple] = []
+    first = True
+    fence = ""
+    for ln in text.replace("\r", "").split("\n"):
+        f = re.match(r"^\s*(```|~~~)", ln)
+        if f and (not fence or f.group(1) == fence):
+            fence = "" if fence else f.group(1)
+            continue
+        if fence:
+            out.append(("code", 0, ln))
+            continue
+        if not ln.strip():
+            out.append(("gap", 0, ""))
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", ln)
+        if first:
+            out.append(("h", 1, _plain_inline(m.group(2) if m else ln.strip())))
+            first = False
+            continue
+        if m:
+            out.append(("h", min(len(m.group(1)), 4), _plain_inline(m.group(2))))
+        elif re.match(r"^\s*([-*_])(\s*\1){2,}\s*$", ln):
+            out.append(("hr", 0, ""))
+        elif (t := re.match(r"^(\s*)[-*]\s*\[( |x|X)\]\s*(.*)$", ln)):
+            body = t.group(3)
+            due = re.search(r"(?:^|\s)@(\d{4}-\d{2}-\d{2})(?=\s|$)", body)
+            body = re.sub(r"(?:^|\s)(@\d{4}-\d{2}-\d{2}|!pin)(?=\s|$)", " ", body)
+            out.append(("task", len(t.group(1)) // 2, " ".join(_plain_inline(body).split()), (t.group(2) != " ", due.group(1) if due else "")))
+        elif (b := re.match(r"^(\s*)[-*+]\s+(.*)$", ln)):
+            out.append(("li", len(b.group(1)) // 2, _plain_inline(b.group(2)), ""))
+        elif (o := re.match(r"^(\s*)(\d+)[.)]\s+(.*)$", ln)):
+            out.append(("li", len(o.group(1)) // 2, _plain_inline(o.group(3)), o.group(2)))
+        elif ln.lstrip().startswith(">"):
+            out.append(("quote", 0, _plain_inline(re.sub(r"^\s*>\s?", "", ln))))
+        else:
+            out.append(("p", 0, _plain_inline(ln.strip())))
+    return out
+
+
+def _to_txt(text: str) -> str:
+    lines = []
+    for b in _blocks(text):
+        k = b[0]
+        if k == "gap":
+            lines.append("")
+        elif k == "h":
+            lines.append(b[2].upper() if b[1] == 1 else b[2])
+            if b[1] == 1:
+                lines.append("=" * min(len(b[2]), 60))
+        elif k == "hr":
+            lines.append("-" * 40)
+        elif k == "task":
+            lines.append("  " * b[1] + ("[x] " if b[3][0] else "[ ] ") + b[2] + (f"  (due {b[3][1]})" if b[3][1] else ""))
+        elif k == "li":
+            lines.append("  " * b[1] + (b[3] + ". " if b[3] else "- ") + b[2])
+        elif k == "quote":
+            lines.append("  | " + b[2])
+        elif k == "code":
+            lines.append("    " + b[2])
+        else:
+            lines.append(b[2])
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n") + "\n"
+
+
+def _cw(c: str) -> float:
+    if c in "ilI.,;:'|!jt f()[]/\\-":
+        return 0.30
+    if c in "mwMW@":
+        return 0.86
+    if c.isupper() or c.isdigit():
+        return 0.66
+    return 0.54
+
+
+def _wrap(s: str, size: float, width: float, mono: bool = False) -> list[str]:
+    def w(t: str) -> float:
+        return len(t) * size * 0.6 if mono else sum(_cw(c) for c in t) * size
+    out, cur = [], ""
+    for word in (s.split(" ") if not mono else [s]):
+        if mono:
+            while w(s) > width and len(s) > 1:
+                n = max(1, int(width / (size * 0.6)))
+                out.append(s[:n])
+                s = s[n:]
+            out.append(s)
+            return out
+        trial = (cur + " " + word) if cur else word
+        if w(trial) <= width or not cur:
+            cur = trial
+        else:
+            out.append(cur)
+            cur = word
+    out.append(cur)
+    return out
+
+
+def _pdf_esc(s: str) -> bytes:
+    return s.encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+
+
+def _to_pdf(text: str, title: str) -> bytes:
+    """A plain, dependency-free PDF: A4, Helvetica, headings, lists, tasks, quotes, code. Latin-1 text."""
+    W, H, M = 595.0, 842.0, 56.0
+    pages: list[list[bytes]] = [[]]
+    y = [H - M]
+
+    def put(font: str, size: float, x: float, text_: str, grey: float = 0.0) -> None:
+        pages[-1].append(b"BT /%s %.2f Tf %.2f g 1 0 0 1 %.2f %.2f Tm (" % (font.encode(), size, grey, x, y[0]) + _pdf_esc(text_) + b") Tj ET")
+
+    def room(h: float) -> None:
+        if y[0] - h < M:
+            pages.append([])
+            y[0] = H - M
+
+    for b in _blocks(text):
+        k = b[0]
+        if k == "gap":
+            y[0] -= 6
+            continue
+        if k == "hr":
+            room(10)
+            pages[-1].append(b"0.6 g %.2f %.2f %.2f 0.6 re f" % (M, y[0] - 3, W - 2 * M))
+            y[0] -= 12
+            continue
+        size, font, indent, prefix, grey = 10.5, "F1", 0.0, "", 0.1
+        body = b[2]
+        if k == "h":
+            size, font, grey = {1: 20.0, 2: 15.0, 3: 12.5}.get(b[1], 11.0), "F2", 0.0
+            y[0] -= 4 if b[1] > 1 else 0
+        elif k == "li":
+            indent = 20.0 + b[1] * 14.0
+            prefix = (b[3] + ".") if b[3] else "\u2022"
+        elif k == "task":
+            indent = 26.0 + b[1] * 14.0
+            prefix = "[x]" if b[3][0] else "[ ]"
+            if b[3][1]:
+                body += f"   (due {b[3][1]})"
+        elif k == "quote":
+            indent, grey, font = 12.0, 0.35, "F1"
+            prefix = "|"
+        elif k == "code":
+            size, font, grey, indent = 9.0, "F3", 0.2, 10.0
+        lead = size * 1.4
+        for n, seg in enumerate(_wrap(body, size, W - 2 * M - indent - (0 if not prefix else 0), k == "code")):
+            room(lead)
+            y[0] -= lead
+            if n == 0 and prefix:
+                put("F3" if k == "task" else "F1", size, M + indent - (25.0 if k == "task" else 14.0 if k == "li" else 10.0), prefix, grey)
+            put(font, size, M + indent, seg, grey)
+        if k == "h" and b[1] == 1:
+            room(8)
+            pages[-1].append(b"0.75 g %.2f %.2f %.2f 0.8 re f" % (M, y[0] - 6, W - 2 * M))
+            y[0] -= 12
+
+    objs: list[bytes] = []
+
+    def add(b: bytes) -> int:
+        objs.append(b)
+        return len(objs)
+
+    add(b"<< /Type /Catalog /Pages 2 0 R >>")
+    kids_ph = len(objs) + 1
+    add(b"")  # Pages, filled below
+    f1 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+    f2 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+    f3 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
+    kids = []
+    for pg in pages:
+        stream = b"\n".join(pg) or b" "
+        c = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+        kids.append(add(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.0f %.0f] /Resources << /Font << /F1 %d 0 R /F2 %d 0 R /F3 %d 0 R >> >> /Contents %d 0 R >>" % (W, H, f1, f2, f3, c)))
+    objs[kids_ph - 1] = b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % k for k in kids) + b"] /Count %d >>" % len(kids)
+    info = add(b"<< /Title <FEFF" + title.encode("utf-16-be", "replace").hex().upper().encode() + b"> /Producer (Nyxus Notes) >>")
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xr = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for o in offs:
+        out += b"%010d 00000 n \n" % o
+    out += b"trailer\n<< /Size %d /Root 1 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, info, xr)
+    return bytes(out)
+
+
+def _export_dir() -> Path:
+    try:
+        r = subprocess.run(["xdg-user-dir", "DOCUMENTS"], capture_output=True, text=True, timeout=5)
+        base = Path(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else Path.home() / "Documents"
+        if base.resolve() == Path.home().resolve():      # xdg-user-dir answers $HOME when no Documents folder is configured
+            base = Path.home() / "Documents"
+    except (OSError, subprocess.TimeoutExpired):
+        base = Path.home() / "Documents"
+    return base / "Notes export"
+
+
+def cmd_export(path: str, fmt: str, dest: str = "") -> None:
+    """Write a note out as markdown (.md, the text as it is), plain text (.txt) or a PDF. Never overwrites a
+    file: a clash gets -1, -2 ... Prints {"ok", "path"}."""
+    p = _inside(path)
+    fmt = fmt.lower().lstrip(".")
+    if fmt not in ("md", "txt", "pdf"):
+        json.dump({"ok": False, "error": "formats are md, txt and pdf"}, sys.stdout)
+        return
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return
+    if text.startswith(LOCK):
+        json.dump({"ok": False, "error": "unlock the note first: a locked note is not exported"}, sys.stdout)
+        return
+    title = _title_snip(p)[0]
+    d = Path(dest).expanduser() if dest else _export_dir()
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        slug = re.sub(r"[^A-Za-z0-9._-]+", "-", title).strip("-.")[:60] or p.stem
+        out = d / f"{slug}.{fmt}"
+        n = 0
+        while out.exists():
+            n += 1
+            out = d / f"{slug}-{n}.{fmt}"
+        if fmt == "md":
+            out.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        elif fmt == "txt":
+            out.write_text(_to_txt(text), encoding="utf-8")
+        else:
+            out.write_bytes(_to_pdf(text, title))
+        json.dump({"ok": True, "path": str(out), "bytes": out.stat().st_size}, sys.stdout)
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+
+
 def main() -> int:
     op = sys.argv[1] if len(sys.argv) > 1 else "list"
     if op == "list":
@@ -202,10 +721,41 @@ def main() -> int:
         cmd_create_book(" ".join(sys.argv[2:]))
         return 0
     if op == "create":
-        cmd_create(sys.argv[2] if len(sys.argv) > 2 else DEFAULT_BOOK)
+        a = sys.argv[2:]
+        book = a[0] if a and not a[0].startswith("--") else DEFAULT_BOOK
+        name = a[a.index("--name") + 1] if "--name" in a and a.index("--name") + 1 < len(a) else ""
+        text = _arg(a[a.index("--text-uri") + 1]) if "--text-uri" in a and a.index("--text-uri") + 1 < len(a) else ""
+        cmd_create(book, name, text)
+        return 0
+    if op == "index":
+        cmd_index()
+        return 0
+    if op == "pin" and len(sys.argv) > 2:
+        cmd_pin(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")
+        return 0
+    if op == "move" and len(sys.argv) > 3:
+        cmd_move(sys.argv[2], sys.argv[3])
+        return 0
+    if op == "patch" and len(sys.argv) > 5:
+        cmd_patch(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+        return 0
+    if op == "append" and len(sys.argv) > 3:
+        cmd_append(sys.argv[2], sys.argv[3])
+        return 0
+    if op == "due":
+        cmd_due()
+        return 0
+    if op == "export" and len(sys.argv) > 3:
+        cmd_export(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "")
+        return 0
+    if op == "import" and len(sys.argv) > 2:
+        cmd_import(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else DEFAULT_BOOK)
         return 0
     if op == "trash" and len(sys.argv) > 2:
         cmd_trash(sys.argv[2])
+        return 0
+    if op == "backup" and len(sys.argv) > 2:
+        cmd_backup(sys.argv[2])
         return 0
     if op == "lock" and len(sys.argv) > 2:
         cmd_lock(sys.argv[2])
@@ -216,7 +766,7 @@ def main() -> int:
     if op == "find" and len(sys.argv) > 2:
         cmd_find(sys.argv[2], " ".join(sys.argv[3:]))
         return 0
-    print("usage: notes-io.py list|create|trash PATH|lock PATH|unlock PATH|find PATH QUERY",
+    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find ...",
           file=sys.stderr)
     return 2
 

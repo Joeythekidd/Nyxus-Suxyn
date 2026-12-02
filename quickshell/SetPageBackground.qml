@@ -107,6 +107,12 @@ SetPage {
     LiveMark { id: applyMark; visible: false; actual: page.currentSlug !== "" ? page.currentSlug : page.currentPath }
 
     readonly property string skyMode: SettingsStore.stringValue("sky_mode", "headliner")
+    // the human name of sky_mode (the key stays as stored)
+    readonly property string skyLabel: page.skyMode === "headliner" ? qsTr("Starlight")
+                                       : page.skyMode === "layered" ? qsTr("Layered picture")
+                                       : page.skyMode === "voyage" ? qsTr("Voyage")
+                                       : page.skyMode === "wallpaper" ? qsTr("Picture")
+                                       : page.skyMode
     // TRK-3426 (moved with the cards): the 3D window only maps when the sky
     // is Voyage; the flat Starlight overlay lives on any non-Headliner,
     // non-wallpaper sky while Voyage is off (SETX TRK-3121).
@@ -115,6 +121,12 @@ SetPage {
     readonly property bool starlightOverlayLive: page.skyMode !== "headliner"
                                                  && page.skyMode !== "wallpaper"
                                                  && !page.voyageOn
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.readCurrent();
+    }
 
     Component.onCompleted: {
         page.readCurrent();
@@ -317,6 +329,18 @@ SetPage {
         applyProc.running = true;
     }
 
+    SetInstGeneric {
+        label: qsTr("Wallpaper")
+        status: page.probed ? (page.skyMode === "voyage" || page.skyMode === "wallpaper" ? page.skyLabel : qsTr("Living sky")) : qsTr("Reading")
+        level: page.probed ? 0 : -1
+        live: page.currentSlug
+        readouts: [
+            { label: qsTr("Source"), value: page.skyLabel },
+            { label: qsTr("Pictures"), value: page.probed ? String(page.featured.length + page.moreWalls.length) : "—" },
+            { label: qsTr("Voyage"), value: page.voyageOn ? qsTr("On") : qsTr("Off") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Source")
         tone: page.tone
@@ -432,6 +456,24 @@ SetPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 108
 
+                    // Keyboard: Tab reaches each picture, Enter or Space picks it.
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: card.modelData.label
+                    Accessible.checked: card.on
+                    Keys.onReturnPressed: page.applyPath(card.modelData.path, card.modelData.slug)
+                    Keys.onEnterPressed: page.applyPath(card.modelData.path, card.modelData.slug)
+                    Keys.onSpacePressed: page.applyPath(card.modelData.path, card.modelData.slug)
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 5
+                        radius: Theme.r2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Theme.tokenAccentInteractive
+                        visible: card.activeFocus
+                    }
+
                     readonly property bool on: page.currentSlug === card.modelData.slug
                                                || page.currentPath === card.modelData.path
                     readonly property bool waiting: (applyMark.pending || applyMark.failed)
@@ -488,7 +530,7 @@ SetPage {
                         anchors.fill: parent
                         radius: Theme.r2
                         color: "transparent"
-                        border.width: 1
+                        border.width: Theme.hair
                         border.color: page.iceFocus
                         visible: card.on
                         opacity: 0.85
@@ -535,6 +577,7 @@ SetPage {
                         // repeated the outline the face just dropped.
                         color: Theme.void_
                         Text {
+                            renderType: Theme.textCrisp
                             id: numLab
                             anchors.centerIn: parent
                             text: String(card.modelData.n || (card.index + 1))
@@ -545,6 +588,7 @@ SetPage {
                     }
 
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom

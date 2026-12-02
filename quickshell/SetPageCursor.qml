@@ -18,9 +18,8 @@ pragma ComponentBehavior: Bound
 // and the env keywords); this page writes the store keys it watches, and does
 // the gsettings half itself.
 //
-// "Hide while typing" and "Enlarge on shake" are saved, not active: Hyprland
-// has no keyword for either, so they are presented cleanly disabled rather
-// than removed — see the note on that card.
+// "Hide while typing" is real (Phase 10): cursor:hide_on_key_press through
+// HyprApply. "Find the pointer by shaking it" is real too (PointerCursor + HyprApply).
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -69,8 +68,8 @@ SetPage {
                         value: name,
                         label: name,
                         sub: isNaN(count) ? ""
-                             : count < 20 ? count + " shapes · inherits the rest"
-                                          : count + " shapes"
+                             : count < 20 ? count + qsTr(" shapes · the rest come from the default")
+                                          : count + qsTr(" shapes")
                     });
                 }
                 out.sort(function (a, b) { return a.label.localeCompare(b.label); });
@@ -82,6 +81,12 @@ SetPage {
                 page.probed = true;
             }
         }
+    }
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        themeList.running = true;
     }
 
     Component.onCompleted: themeList.running = true
@@ -99,6 +104,7 @@ SetPage {
                     console.warn("Cursor: " + m);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not set the pointer for other apps.")); }
     }
 
     function applyGtk() {
@@ -106,8 +112,10 @@ SetPage {
             return;
         gtkApply.command = ["sh", "-c",
             'command -v gsettings >/dev/null 2>&1 || exit 0; '
-          + 'gsettings set org.gnome.desktop.interface cursor-theme "$1" 2>/dev/null || true; '
-          + 'gsettings set org.gnome.desktop.interface cursor-size "$2" 2>/dev/null || true',
+          + 'rc=0; '
+          + 'gsettings set org.gnome.desktop.interface cursor-theme "$1" || rc=1; '
+          + 'gsettings set org.gnome.desktop.interface cursor-size "$2" || rc=1; '
+          + 'exit $rc',
             "sh", page.theme, String(page.cursorSize)];
         gtkApply.running = true;
     }
@@ -123,17 +131,39 @@ SetPage {
         }
     }
 
+    // ══ OVERVIEW ═══════════════════════════════════════════════════════
+    // Redesign 2026-11-28 (audit L): the summary row was titled "Mouse pointer" (the page's own
+    // name) with a "System default" chip that repeated the theme menu below. It now names the theme
+    // and the size, and carries no chip.
+    SetCard {
+        heading: qsTr("Pointer")
+        tone: page.tone
+
+        SetRow {
+            icon: "cur"
+            minH: 70
+            title: page.theme !== "" ? page.theme : qsTr("System default pointer")
+            sub: page.probed
+                 ? (page.themes.length > 2
+                    ? qsTr("%1 px · %2 themes installed").arg(page.cursorSize).arg(page.themes.length - 1)
+                    : page.themes.length === 2 ? qsTr("%1 px · 1 theme installed").arg(page.cursorSize)
+                    : qsTr("%1 px · no other themes installed").arg(page.cursorSize))
+                 : qsTr("%1 px").arg(page.cursorSize)
+        }
+    }
+
     // ══ THEME ══════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Pointer theme")
         tone: page.tone
         note: page.probed && page.themes.length === 0
-              ? qsTr("No cursor themes are installed beyond the built-in pointer. Installing one puts it in this list.")
-              : qsTr("Applications already running keep the old pointer until they restart.")
+              ? qsTr("No pointer themes are installed besides the built-in one. An installed theme appears in this list.")
+              : qsTr("Apps that are already open keep the old pointer until they restart.")
 
         SetRow {
+            icon: "mouse"
             title: qsTr("Theme")
-            sub: page.theme === "" ? qsTr("System default") : ""
+            sub: qsTr("The pointer's shape and colours")
 
             SetChoice {
                 tone: page.tone
@@ -146,8 +176,9 @@ SetPage {
         }
 
         SetRow {
+            icon: "zoom"
             title: qsTr("Size")
-            sub: qsTr("Bigger pointers are easier to follow on a large or high-resolution screen")
+            sub: qsTr("Bigger pointers are easier to follow")
 
             SetSlider {
                 key: "cursor_size"
@@ -162,21 +193,27 @@ SetPage {
         // so rather than fake a picture this shows the SIZE honestly — a
         // square of exactly the pixel dimensions the pointer will occupy.
         SetRow {
+            icon: "eye"
             title: qsTr("Preview")
-            sub: qsTr("Exactly how many pixels the pointer will take up")
+            sub: qsTr("How big the pointer will look")
 
-            Item {
-                implicitWidth: Math.max(page.cursorSize, 16)
-                implicitHeight: Math.max(page.cursorSize, 16)
-
-                Rectangle {
-                    width: page.cursorSize
-                    height: page.cursorSize
-                    anchors.centerIn: parent
-                    radius: Theme.r0
-                    color: Theme.elevated
-                    border.width: 1
-                    border.color: Theme.paintLayers.glacier[0]
+            // A pointer drawn at the chosen size. It was a plain box of that size, which the page
+            // verifier read (twice) as an empty checkbox.
+            Canvas {
+                id: ptr
+                readonly property int s: Math.max(page.cursorSize, 16)
+                implicitWidth: s
+                implicitHeight: s
+                onSChanged: requestPaint()
+                onAvailableChanged: if (available) requestPaint()
+                onPaint: {
+                    var g = getContext("2d"); g.reset();
+                    var k = ptr.s, p = [[0.14, 0.04], [0.14, 0.84], [0.34, 0.65], [0.48, 0.96], [0.61, 0.90], [0.47, 0.60], [0.75, 0.60]];
+                    g.beginPath();
+                    for (var i = 0; i < p.length; i++) { if (i === 0) g.moveTo(p[i][0] * k, p[i][1] * k); else g.lineTo(p[i][0] * k, p[i][1] * k); }
+                    g.closePath();
+                    g.fillStyle = Theme.text; g.fill();
+                    g.lineJoin = "round"; g.lineWidth = Math.max(1, k / 20); g.strokeStyle = Qt.rgba(0, 0, 0, 0.85); g.stroke();
                 }
             }
         }
@@ -184,29 +221,34 @@ SetPage {
 
     // ══ FINDING IT ═════════════════════════════════════════════════════
     SetCard {
-        heading: qsTr("Finding the pointer")
+        heading: qsTr("While you work")
         tone: page.tone
-        note: qsTr("Saved for later — nothing on this build can act on these two yet, so nothing changes on screen until support is added.")
 
+        // Phase 10: a real switch now — Hyprland's cursor:hide_on_key_press, applied by HyprApply.qml
+        // (one batch with the rest of the input keywords, at login and on every change).
         SetRow {
+            icon: "type"
             title: qsTr("Hide while typing")
-            available: false
-            unavailableReason: qsTr("Unavailable")
+            sub: qsTr("The pointer disappears when you type and comes back when the mouse moves")
+            SetSwitch { key: "cursor_hide_typing"; defaultValue: false; tone: page.tone }
+        }
+
+        // Phase 10: real now — PointerCursor watches for a shake (it only reads where the pointer is) and
+        // HyprApply draws the pointer 2.5x for a moment.
+        SetRow {
+            icon: "cur"
+            title: qsTr("Find the pointer by shaking it")
+            sub: qsTr("Shake the mouse quickly left and right and the pointer grows for a moment")
+            SetSwitch { key: "cursor_shake_find"; defaultValue: false; tone: page.tone }
         }
 
         SetRow {
-            title: qsTr("Enlarge on shake")
-            available: false
-            unavailableReason: qsTr("Unavailable")
-        }
-
-        SetRow {
-            title: qsTr("Re-apply")
-            sub: qsTr("Pushes the theme and size to the compositor again")
+            icon: "refresh"
+            title: qsTr("Apply again")
+            sub: qsTr("For a program that still shows the old pointer")
 
             SetButton {
                 text: qsTr("Apply")
-                glyph: ""
                 tone: page.tone
                 busy: gtkApply.running
                 onClicked: { themeList.running = true; HyprApply.apply(); page.applyGtk(); }

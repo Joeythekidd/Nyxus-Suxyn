@@ -11,12 +11,18 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Secure Boot")
-    blurb: qsTr("A firmware report. This page cannot turn Secure Boot on or enrol keys.")
+    blurb: qsTr("A report from the firmware. This page cannot turn Secure Boot on or add keys.")
 
     property string sb: ""
     property string efi: "0"
     property string tpm: "0"
     property string lastNote: ""
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        proc.running = true;
+    }
 
     Component.onCompleted: proc.running = true
 
@@ -53,37 +59,52 @@ SetPage {
         }
     }
 
+    // ══ the page (suxyn batch 4, Direction A) ══════════════════════════
+    // Secure Boot is said ONCE (it was the summary chip and a Firmware row again); the shield
+    // follows it: security-high when on, security-low when off, security-medium when unread.
+    SetCard {
+        heading: qsTr("Secure Boot")
+        tone: page.tone
+        note: qsTr("Adding keys and turning Secure Boot on or off are done in the firmware setup screen, not here.")
+
+        SetRow {
+            disc: page.sb === "1" ? "security-high" : (page.sb === "0" ? "security-low" : "security-medium")
+            icon: "shield"
+            implicitHeight: Theme.gramRowHero
+            title: qsTr("Secure Boot")
+            sub: page.lastNote !== "" ? page.lastNote
+                 : page.efi !== "1" ? qsTr("This computer starts with legacy BIOS, which has no Secure Boot")
+                 : (page.sb === "1" ? qsTr("The firmware reports it is on · only signed start-up code runs")
+                    : (page.sb === "0" ? qsTr("The firmware reports it is off · it is turned on in the firmware setup screen")
+                       : qsTr("Could not read Secure Boot status from the firmware")))
+            chip: page.efi !== "1" ? qsTr("Not available") : (page.sb === "1" ? qsTr("On") : (page.sb === "0" ? qsTr("Off") : qsTr("Unknown")))
+            chipTone: page.sb === "1" ? "ok" : (page.sb === "0" ? "warn" : "dim")
+        }
+    }
+
     SetCard {
         heading: qsTr("Firmware")
         tone: page.tone
-        note: page.lastNote !== "" ? page.lastNote
-              : qsTr("Enrolling keys and turning Secure Boot on or off are done in the firmware setup screen, not here — a switch on this page could not actually apply.")
 
         SetRow {
+            icon: "chip"
             title: qsTr("Firmware type")
-            sub: page.efi === "1" ? qsTr("This is a UEFI machine") : qsTr("This machine boots with legacy BIOS, not UEFI")
+            sub: page.efi === "1" ? qsTr("This computer starts with UEFI") : qsTr("This computer starts with legacy BIOS, not UEFI")
             valueText: page.efi === "1" ? qsTr("UEFI") : qsTr("Legacy BIOS")
         }
 
         SetRow {
-            title: qsTr("Secure Boot")
-            sub: page.efi !== "1"
-                 ? qsTr("This firmware has nothing to report")
-                 : (page.sb === "1" ? qsTr("The firmware reports it is on")
-                    : (page.sb === "0" ? qsTr("The firmware reports it is off")
-                       : qsTr("Could not read Secure Boot status from the firmware")))
-            valueText: page.sb === "1" ? qsTr("On") : (page.sb === "0" ? qsTr("Off") : "—")
-        }
-
-        SetRow {
+            icon: "chip"
             title: qsTr("TPM")
-            sub: page.tpm === "1" ? qsTr("Present") : qsTr("Not detected")
-            valueText: page.tpm === "1" ? qsTr("Yes") : qsTr("No")
+            sub: page.tpm === "1" ? qsTr("A security chip is present · keys are not added from here")
+                                  : qsTr("No security chip was found")
+            valueText: page.tpm === "1" ? qsTr("Present") : qsTr("Not found")
         }
 
         SetRow {
+            icon: "shield"
             title: qsTr("Security")
-            sub: qsTr("Lock now, encryption, firewall, scan")
+            sub: qsTr("Lock now, encryption and firewall")
             navigates: true
             onActivated: Bus.openSettings("security")
         }

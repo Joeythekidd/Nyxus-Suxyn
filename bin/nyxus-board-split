@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-board-split — the road to release, done on one side, left on the other
+#
+# Reads docs/RELEASE-CHECKLIST.md and redraws whenever it changes, so a
+# panel on the TV is never telling you something that stopped being true.
+# Left column is finished work, right column is what is still open, and
+# the open side is the one that matters, so it keeps full titles.
+#
+# © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -uo pipefail
+
+REPO="${NYXUS_REPO:-${HOME}/Nyxus-Suxyn}"
+DOC="${REPO}/docs/RELEASE-CHECKLIST.md"
+INTERVAL="${NYXUS_BOARD_INTERVAL:-2}"
+# The fast half of the board. nyxus-board-say writes it; see that script
+# for why the checklist alone is not enough to watch a build by.
+STATUS="${NYXUS_BOARD_STATUS:-${XDG_RUNTIME_DIR:-/tmp}/nyxus-board-status}"
+
+[[ -f "${DOC}" ]] || { echo "board: no checklist at ${DOC}" >&2; exit 1; }
+
+render() {
+  python3 - "$DOC" "$STATUS" <<'PY'
+import re,sys,os,shutil,datetime
+
+doc=sys.argv[1]
+status=sys.argv[2] if len(sys.argv)>2 else ''
+cols=shutil.get_terminal_size((100,30)).columns
+rows=shutil.get_terminal_size((100,30)).lines
+
+R="\033[0m"; B="\033[1m"; D="\033[2m"
+EMBER="\033[38;2;255;122;24m"   # magmaEmber - the ruled accent
+GREEN="\033[38;2;126;211;33m"
+DIM  ="\033[38;2;140;140;150m"
+WHITE="\033[38;2;235;235;240m"
+
+done_items=[]; open_items=[]; wip_items=[]
+# `- [x]` finished, `- [~]` in progress, `- [ ]` still to do.
+# The leading number is optional. It used to be required, so every
+# unnumbered bullet was dropped silently — the board showed "3 to go"
+# while the checklist held 10. A board that undercounts the work left is
+# worse than no board, so unnumbered items now appear with a dot where
+# the number would be.
+pat=re.compile(r'^- \[([ xX~])\]\s+(?:\*{0,2}(\d+)\.\*{0,2}\s*)?(.*)$')
+for line in open(doc,encoding='utf-8',errors='replace'):
+    m=pat.match(line.rstrip('\n'))
+    if not m: continue
+    mark,num,title=m.group(1),m.group(2),m.group(3)
+    title=re.sub(r'\*\*|`|_','',title).strip()
+    title=re.sub(r'\s+',' ',title)
+    if not title: continue
+    n=int(num) if num else None
+    if mark.lower()=='x': done_items.append((n,title))
+    elif mark=='~':        wip_items.append((n,title))
+    else:                  open_items.append((n,title))
+
+# Numbered items first in order, then the unnumbered ones alphabetically.
+def itemkey(it): return (it[0] is None, it[0] if it[0] is not None else 0, it[1])
+def numlabel(n): return f"{n:>3}" if n is not None else "  \u00b7"
+
+done_items.sort(key=itemkey); open_items.sort(key=itemkey); wip_items.sort(key=itemkey)
+total=len(done_items)+len(open_items)+len(wip_items)
+pct=(len(done_items)/total*100) if total else 0
+
+AMBER="\033[38;2;255;196;60m"
+RED  ="\033[38;2;255;86;86m"
+lane=max(20,(cols-6)//3)
+
+def fit(s,w):
+    s=s if len(s)<=w else s[:max(0,w-1)]+'\u2026'
+    return s+' '*(w-len(s))
+
+# The live step, if one is running. Absent file simply means nothing is
+# running, which is a normal state and not an error worth drawing.
+now_state=''; now_head=''; now_lines=[]; now_since=None
+if status and os.path.exists(status):
+    try:
+        for raw in open(status,encoding='utf-8',errors='replace'):
+            k,_,v=raw.rstrip('\n').partition('=')
+            if   k=='state': now_state=v
+            elif k=='head':  now_head=v
+            elif k=='line':  now_lines.append(v)
+            elif k=='since':
+                try: now_since=int(v)
+                except ValueError: now_since=None
+    except OSError:
+        pass
+
+def elapsed(since):
+    if not since: return ''
+    s=max(0,int(datetime.datetime.now().timestamp())-since)
+    h,rem=divmod(s,3600); m,sec=divmod(rem,60)
+    return f"{h}h{m:02d}m{sec:02d}s" if h else f"{m}m{sec:02d}s"
+
+out=[]
+stamp=datetime.datetime.now().strftime('%H:%M:%S')
+out.append(f"{EMBER}{B}{fit('NYXUS SUXYN \u00b7 ROAD TO RELEASE',cols-10)}{D}{stamp}{R}")
+bar_w=cols-2; filled=int(bar_w*pct/100)
+out.append(f"{GREEN}{'\u2588'*filled}{DIM}{'\u2591'*(bar_w-filled)}{R}")
+out.append(f"{GREEN}{B}{len(done_items)} done{R}{DIM} \u00b7 {R}{AMBER}{B}{len(wip_items)} in progress{R}{DIM} \u00b7 {R}{EMBER}{B}{len(open_items)} to go{R}{DIM} \u00b7 {pct:.0f}%{R}")
+out.append("")
+
+if now_head:
+    col={'task':AMBER,'done':GREEN,'fail':RED}.get(now_state,AMBER)
+    dot={'task':'\u25cf','done':'\u2713','fail':'\u2717'}.get(now_state,'\u25cf')
+    label={'task':'NOW','done':'FINISHED','fail':'STOPPED'}.get(now_state,'NOW')
+    out.append(f"{col}{B}{dot} {label}{R}{DIM} \u00b7 {elapsed(now_since)}{R}")
+    out.append(f"{col}{B}  {fit(now_head,cols-4)}{R}")
+    for ln in now_lines[-4:]:
+        out.append(f"{DIM}    {fit(ln,cols-6)}{R}")
+    out.append(f"{DIM}{'\u2500'*(cols-1)}{R}")
+    out.append("")
+h1=f"\u2713 FINISHED ({len(done_items)})"
+h2=f"\u25cf IN PROGRESS ({len(wip_items)})"
+h3=f"\u25b6 STILL TO DO ({len(open_items)})"
+out.append(f"{GREEN}{B}{fit(h1,lane)}{R} {DIM}\u2502{R} {AMBER}{B}{fit(h2,lane)}{R} {DIM}\u2502{R} {EMBER}{B}{fit(h3,lane)}{R}")
+out.append(f"{DIM}{'\u2500'*lane}\u2500\u253c\u2500{'\u2500'*lane}\u2500\u253c\u2500{'\u2500'*lane}{R}")
+
+body=max(3,rows-len(out)-2)
+sd=done_items[-body:] if len(done_items)>body else done_items
+sw=wip_items[:body]
+so=open_items[:body]
+
+for i in range(body):
+    if i>=len(sd) and i>=len(sw) and i>=len(so): break
+    if i<len(sd):
+        n,t=sd[i]; c1=f"{GREEN}\u2713{R}{DIM} {numlabel(n)} {fit(t,lane-6)}{R}"
+    else: c1=" "*lane
+    if i<len(sw):
+        n,t=sw[i]; c2=f"{AMBER}\u25cf {B}{numlabel(n)}{R} {AMBER}{fit(t,lane-6)}{R}"
+    else: c2=" "*lane
+    if i<len(so):
+        n,t=so[i]; c3=f"{EMBER}\u25b6{R} {WHITE}{B}{numlabel(n)}{R} {WHITE}{fit(t,lane-6)}{R}"
+    else: c3=""
+    out.append(f"{c1} {DIM}\u2502{R} {c2} {DIM}\u2502{R} {c3}")
+
+sys.stdout.write("\033[H\033[J")
+print("\n".join(out))
+PY
+}
+
+cleanup(){ printf '\033[?25h\n'; }
+# A bare `trap cleanup ... TERM` runs the handler and then RESUMES the
+# loop, because bash does not exit after a signal trap unless told to.
+# That made the board survive TERM and quietly outlive every `timeout`
+# ever pointed at it. Signals get their own handler that actually exits.
+on_signal(){ cleanup; exit 0; }
+trap cleanup EXIT
+trap on_signal INT TERM HUP
+printf '\033[?25l'
+
+last=""
+while true; do
+  now="$(stat -c %Y "${DOC}" 2>/dev/null)-$(stat -c %Y "${STATUS}" 2>/dev/null)-$(tput cols 2>/dev/null)-$(tput lines 2>/dev/null)"
+  # While a step is live the elapsed clock has to tick, so redraw every
+  # interval. With nothing running, redraw only on a real change -- an
+  # idle board should not be repainting a 4K panel every two seconds.
+  if [[ "${now}" != "${last}" || -f "${STATUS}" ]]; then
+    render
+    last="${now}"
+  fi
+  sleep "${INTERVAL}"
+done

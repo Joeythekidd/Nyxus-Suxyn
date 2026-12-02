@@ -5,7 +5,7 @@
 <!-- NYXUS update rollback polkit policy   2026-08-22 (CS-1053 / TRK-1312) -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
-  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+  <vendor_url>https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn</vendor_url>
   <icon_name>system-software-update</icon_name>
   <action id="com.nyxus.update-helper">
     <description>Roll back a system update</description>

@@ -142,6 +142,20 @@ _handler.setFormatter(
 )
 log.addHandler(_handler)
 
+# A native crash used to leave NOTHING readable: the 2026-11-24 SEGV was a stack
+# overflow inside libgtk-4 (one function calling itself ~50 000 deep, leaf
+# clock_gettime) and the core dump had no Python frames, so nobody could say
+# which widget or icon triggered it. faulthandler writes the Python stack of
+# every thread to this file at the moment of the crash, so the next one names
+# its own cause. The launcher (nyxus-desktop) restarts us.
+try:
+    import faulthandler
+    _crash_fh = open(CACHE_DIR / "desktop-crash.log", "a", buffering=1)
+    _crash_fh.write(f"--- start pid={os.getpid()} {time.strftime('%F %T')}\n")
+    faulthandler.enable(file=_crash_fh, all_threads=True)
+except Exception:                                  # never block the desktop
+    pass
+
 
 # ---------- child reaping ----------
 def _spawn(argv, **kwargs) -> subprocess.Popen:
@@ -655,6 +669,190 @@ class IceUsb(Gtk.ApplicationWindow):
         return False
 
 
+def unique_dest(directory: Path, name: str) -> Path:
+    """directory/name, or "stem (2).ext", "stem (3).ext"... never an existing
+    path: a drop or a paste must never overwrite anything."""
+    dest = directory / name
+    if not dest.exists() and not dest.is_symlink():
+        return dest
+    stem, suffix = os.path.splitext(name)
+    if name.startswith(".") and not suffix:
+        stem, suffix = name, ""
+    if os.path.isdir(directory / name):      # a folder: the whole name is the stem
+        stem, suffix = name, ""
+    n = 2
+    while True:
+        cand = directory / f"{stem} ({n}){suffix}"
+        if not cand.exists() and not cand.is_symlink():
+            return cand
+        n += 1
+
+
+def place_on_desktop(src: Path, move: bool = False,
+                     desktop: Optional[Path] = None) -> Optional[Path]:
+    """Copy (or move) one file or folder onto the desktop folder.
+
+    Returns the new path, or None when there was nothing to do (the source is
+    already on the desktop, or it is missing). Never overwrites.
+    """
+    desktop = desktop or DESKTOP_DIR
+    try:
+        src = Path(src)
+        if not (src.exists() or src.is_symlink()):
+            log.warning("place_on_desktop: missing %s", src)
+            return None
+        if src.resolve().parent == desktop.resolve():
+            return None
+        desktop.mkdir(parents=True, exist_ok=True)
+        dest = unique_dest(desktop, src.name)
+        if move:
+            shutil.move(str(src), str(dest))
+        elif src.is_dir() and not src.is_symlink():
+            shutil.copytree(src, dest, symlinks=True)
+        else:
+            shutil.copy2(src, dest, follow_symlinks=False)
+        log.info("%s %s -> %s", "moved" if move else "copied", src, dest)
+        return dest
+    except Exception as e:
+        log.warning("place_on_desktop failed %s: %s", src, e)
+        return None
+
+
+def drop_cli(args: list) -> int:
+    """nyxus_desktop.py --drop copy|move PATH_OR_URI...  (used by the shell's
+    LiveWall when a file is dropped on empty desktop)."""
+    if not args or args[0] not in ("copy", "move"):
+        sys.stderr.write("usage: --drop copy|move PATH...\n")
+        return 2
+    move = args[0] == "move"
+    for a in args[1:]:
+        paths = uris_to_paths(a) if a.startswith("file://") else [Path(a)]
+        for src in paths:
+            r = place_on_desktop(src, move)
+            print(f"ok {src} -> {r}" if r else f"skip {src}")
+    ipc_send("REFRESH")
+    return 0
+
+
+# ---------- Phase 10 (2026-12-01): Ctrl+C / Ctrl+X / Ctrl+V on the desktop ----------
+# The Files app's own engine (files-io.py in the shell tree) does the work, so the desktop and Files agree on
+# everything: Copy = text/uri-list, Cut = x-special/gnome-copied-files "cut" (what every file manager reads as
+# a move), Paste = a copy, or for a cut a VERIFIED move (rename on one drive; copy -> verify -> remove across
+# drives), never overwriting ("name (2)"), one Ctrl+Z step in Files; a finished cut empties the clipboard.
+# Without the shell tree the old in-process paths below still work.
+FILES_IO = HOME / ".config" / "quickshell" / "files-io.py"
+
+
+def _files_io_ok() -> bool:
+    """files-io.py is there AND new enough (has `pasteto` and the cut format). An older shell tree
+    (a machine not synced yet) falls back to the in-process paths instead of half-working."""
+    try:
+        return FILES_IO.is_file() and "def cmd_pasteto" in FILES_IO.read_text(errors="replace")
+    except OSError:
+        return False
+
+
+def clip_set(op: str, paths: "list[Path]") -> bool:
+    """Put files on the clipboard: op "copy" or "cut"."""
+    paths = [str(Path(p)) for p in paths]
+    if not paths:
+        return False
+    if _files_io_ok():
+        try:
+            r = subprocess.run(["python3", str(FILES_IO), "clipset", op, *paths],
+                               capture_output=True, text=True, timeout=6)
+            return '"ok": true' in (r.stdout or "")
+        except Exception as e:
+            log.warning("clip_set via files-io failed: %s", e)
+    uris = [Path(p).absolute().as_uri() for p in paths]
+    if op == "cut":
+        mime, data = "x-special/gnome-copied-files", "cut\n" + "\n".join(uris)
+    else:
+        mime, data = "text/uri-list", "\r\n".join(uris) + "\r\n"
+    try:
+        subprocess.run(["wl-copy", "--type", mime], input=data.encode("utf-8"), timeout=3, check=False)
+        return True
+    except Exception as e:
+        log.warning("clip_set failed: %s", e)
+        return False
+
+
+def paste_to_desktop() -> "tuple[bool, str]":
+    """Paste the clipboard's files onto the desktop. (ok, a line to show)."""
+    if _files_io_ok():
+        try:
+            DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
+            r = subprocess.run(["python3", str(FILES_IO), "pasteto", str(DESKTOP_DIR)],
+                               capture_output=True, text=True, timeout=3600)
+            res = None
+            for line in reversed((r.stdout or "").strip().splitlines()):
+                try:
+                    j = json.loads(line)
+                except ValueError:
+                    continue
+                if j.get("done"):
+                    res = j
+                    break
+            if res is None:
+                return False, "Paste did not finish"
+            n = len(res.get("made") or [])
+            if res.get("ok"):
+                what = "Moved" if res.get("op") == "move" else "Pasted"
+                return True, f"{what} {n} item{'s' if n != 1 else ''}" + (f" — {res['summary']}" if res.get("summary") else "")
+            return False, res.get("summary") or res.get("error") or "Nothing was pasted"
+        except Exception as e:
+            log.warning("paste via files-io failed: %s", e)
+    op, paths = clipboard_files()
+    if not paths:
+        return False, "There are no files on the clipboard"
+    n = sum(1 for src in paths if place_on_desktop(src, move=(op == "move")))
+    return n > 0, f"{n} item(s)"
+
+
+def clipboard_files() -> "tuple[str, list[Path]]":
+    """(op, paths) of files on the Wayland clipboard: ("copy"|"move", [...]).
+
+    Understands what Files and the desktop menu put there (text/uri-list and
+    x-special/gnome-copied-files, whose first line is copy or cut). Empty list
+    when the clipboard holds no files.
+    """
+    wlp = shutil.which("wl-paste")
+    if not wlp:
+        return "copy", []
+    try:
+        types = subprocess.run([wlp, "--list-types"], capture_output=True,
+                               text=True, timeout=3).stdout.split()
+    except Exception:
+        return "copy", []
+    for mime in ("x-special/gnome-copied-files", "text/uri-list"):
+        if mime not in types:
+            continue
+        try:
+            txt = subprocess.run([wlp, "--no-newline", "--type", mime],
+                                 capture_output=True, text=True,
+                                 timeout=3).stdout
+        except Exception:
+            continue
+        lines = [ln.strip() for ln in txt.replace("\r", "").split("\n")
+                 if ln.strip()]
+        op = "copy"
+        if mime.startswith("x-special") and lines and not lines[0].startswith("file:"):
+            op = "move" if lines[0] == "cut" else "copy"
+            lines = lines[1:]
+        paths = uris_to_paths("\n".join(lines))
+        if paths:
+            return op, paths
+    return "copy", []
+
+
+def paste_cli(args: list) -> int:
+    """nyxus_desktop.py --paste : the desktop menu's Paste (Phase 10: through files-io.py when present)."""
+    ok, line = paste_to_desktop()
+    ipc_send("REFRESH")
+    _spawn(["notify-send", "Pasted to the desktop" if ok else "Paste", line])
+    return 0 if ok else 1
+
+
 def uris_to_paths(uri_list: str) -> list[Path]:
     """Parse text/uri-list payload into local Paths, dropping non-file URIs."""
     out: list[Path] = []
@@ -679,7 +877,72 @@ ICON_PAD_Y = 28
 ICON_GRID_W = ICON_W + ICON_PAD_X
 ICON_GRID_H = ICON_H + ICON_PAD_Y
 DESKTOP_DIR = HOME / "Desktop"
+# Who takes a click on EMPTY desktop.
+#   icons (default): this surface sits on the BOTTOM layer and accepts input
+#     ONLY over the icons. Empty desktop falls through to the shell's LiveWall,
+#     which owns the right-click menu, the swirl under the cursor and file
+#     drops. This is the arrangement that survives a shell restart: LiveWall
+#     re-maps on the BACKGROUND layer and can never end up above the icons.
+#   full: legacy. One BACKGROUND surface over the whole output that takes every
+#     click itself (right-click menu, rubber-band, drops). Only correct when
+#     nothing else is mapped later on the BACKGROUND layer.
+INPUT_MODE = os.environ.get("NYXUS_DESKTOP_INPUT", "icons")
 ICON_STATE_FILE = CFG_DIR / "desktop-icons.json"
+
+
+def sort_entries(paths: "list[Path]", mode: str = "name") -> "list[Path]":
+    """Order for the auto-laid-out icons. The desktop menu's Sort icons writes
+    `sort` (name | kind | mtime | size) into desktop-icons.json; this reads it,
+    which nothing did before (the choice only cleared the saved positions).
+    Folders always come first, as on a regular desktop."""
+    def name_key(p: Path):
+        return p.name.lower()
+
+    def stat_of(p: Path):
+        try:
+            return p.stat()
+        except OSError:
+            return None
+
+    if mode == "kind":
+        key = lambda p: (not p.is_dir(), p.suffix.lower(), name_key(p))
+    elif mode == "mtime":                       # newest first
+        key = lambda p: (not p.is_dir(),
+                         -(stat_of(p).st_mtime if stat_of(p) else 0), name_key(p))
+    elif mode == "size":                        # biggest first
+        key = lambda p: (not p.is_dir(),
+                         -(stat_of(p).st_size if stat_of(p) else 0), name_key(p))
+    else:
+        key = lambda p: (not p.is_dir(), name_key(p))
+    return sorted(paths, key=key)
+
+
+_ICON_THEME = None
+
+
+def safe_icon_name(entry: "DesktopEntry") -> str:
+    """A theme icon name that exists, or a generic one that does.
+
+    Only names that the theme really has reach GtkImage, so a missing or odd
+    name never sends the theme code down its fallback-chopping path.
+    """
+    global _ICON_THEME
+    name = entry.icon_name or "text-x-generic"
+    try:
+        if _ICON_THEME is None:
+            _ICON_THEME = Gtk.IconTheme.get_for_display(
+                Gdk.Display.get_default())
+        if "/" not in name and _ICON_THEME.has_icon(name):
+            return name
+        if entry.is_dir:
+            return "folder"
+        if entry.is_launcher:
+            return ("application-x-executable"
+                    if _ICON_THEME.has_icon("application-x-executable")
+                    else "text-x-generic")
+    except Exception as e:                      # theme not ready: be generic
+        log.debug("icon theme check failed: %s", e)
+    return "text-x-generic"
 
 
 class DesktopEntry:
@@ -689,7 +952,7 @@ class DesktopEntry:
     """
 
     __slots__ = ("path", "name", "is_dir", "is_launcher",
-                 "app_info", "icon_name", "mime")
+                 "app_info", "icon_name", "icon_file", "mime")
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -698,6 +961,11 @@ class DesktopEntry:
         self.name = path.name
         self.app_info: Optional[Gio.DesktopAppInfo] = None
         self.icon_name = "text-x-generic"
+        # An icon that is a picture FILE (a launcher's Icon=/path/x.png). It
+        # must never be handed to the icon THEME as a "name": the theme lookup
+        # treats the path as a name to chop and fall back on, and that code
+        # path is where the 2026-11-24 libgtk-4 stack overflow lived.
+        self.icon_file: Optional[str] = None
         self.mime: Optional[str] = None
         self._resolve()
 
@@ -729,8 +997,11 @@ class DesktopEntry:
             log.debug("MIME query failed for %s: %s", self.path, e)
 
     def _parse_desktop_file(self) -> None:
-        # Use Gio.DesktopAppInfo — handles Type/Terminal/TryExec/Exec field
-        # codes correctly and never shell-evals the Exec line.
+        # Use Gio.DesktopAppInfo -- handles Type/Terminal/TryExec/Exec field
+        # codes correctly and never shell-evals the Exec line. It returns NULL
+        # for files it refuses (steam.desktop here), and then the icon used to
+        # be a text file named "steam.desktop"; a plain KeyFile read of Name=
+        # and Icon= is the fallback so a launcher always looks like itself.
         try:
             self.app_info = Gio.DesktopAppInfo.new_from_filename(
                 str(self.path))
@@ -738,6 +1009,7 @@ class DesktopEntry:
             log.warning("DesktopAppInfo build failed for %s: %s",
                         self.path, e)
             self.app_info = None
+        icon_str = ""
         if self.app_info is not None:
             n = self.app_info.get_display_name() or self.app_info.get_name()
             if n:
@@ -746,13 +1018,48 @@ class DesktopEntry:
             if isinstance(icon, Gio.ThemedIcon):
                 names = icon.get_names()
                 if names:
-                    self.icon_name = names[0]
+                    icon_str = names[0]
             elif icon is not None:
-                # FileIcon or other → use string repr as icon name fallback
                 try:
-                    self.icon_name = icon.to_string() or self.icon_name
+                    icon_str = icon.to_string() or ""
+                except Exception:
+                    icon_str = ""
+        else:
+            try:
+                kf = GLib.KeyFile()
+                kf.load_from_file(str(self.path), GLib.KeyFileFlags.NONE)
+                try:
+                    n = kf.get_locale_string("Desktop Entry", "Name", None)
+                    if n:
+                        self.name = n
                 except Exception:
                     pass
+                try:
+                    icon_str = kf.get_string("Desktop Entry", "Icon") or ""
+                except Exception:
+                    icon_str = ""
+            except Exception as e:
+                log.debug("KeyFile read failed for %s: %s", self.path, e)
+        self._set_icon(icon_str)
+        if self.icon_file is None and self.icon_name == "text-x-generic":
+            # a launcher whose Icon= is missing or was a path to a deleted file:
+            # a program icon, not a text document
+            self.icon_name = "application-x-executable"
+
+    def _set_icon(self, icon_str: str) -> None:
+        """Split an Icon= value into FILE (kept apart) or theme NAME."""
+        icon_str = (icon_str or "").strip()
+        if not icon_str:
+            return
+        if icon_str.startswith("file://"):
+            icon_str = unquote(icon_str[7:])
+        if icon_str.startswith("/") or icon_str.startswith("~"):
+            fp = os.path.expanduser(icon_str)
+            if os.path.isfile(fp):
+                self.icon_file = fp
+            # a path is never a theme name, found or not
+            return
+        self.icon_name = icon_str
 
     def _trust(self) -> None:
         # GLib refuses Gio.DesktopAppInfo.launch() for ~/Desktop/*.desktop
@@ -886,14 +1193,18 @@ class IconWidget(Gtk.Box):
         self.image = Gtk.Image()
         self.image.set_pixel_size(56)
         self.image.set_halign(Gtk.Align.CENTER)
-        thumb = thumbnail_for(entry.path, entry.mime)
+        thumb = None
+        if entry.icon_file:
+            thumb = Path(entry.icon_file)
+        else:
+            thumb = thumbnail_for(entry.path, entry.mime)
         if thumb is not None:
             try:
                 self.image.set_from_file(str(thumb))
             except Exception:
-                self.image.set_from_icon_name(entry.icon_name)
+                self.image.set_from_icon_name(safe_icon_name(entry))
         else:
-            self.image.set_from_icon_name(entry.icon_name)
+            self.image.set_from_icon_name(safe_icon_name(entry))
         self.append(self.image)
 
         # label (swapped with Entry on rename)
@@ -944,14 +1255,34 @@ class IconWidget(Gtk.Box):
             self._on_context(self.entry)
             return
         if button == Gdk.BUTTON_PRIMARY:
-            # Hyprland + GTK4 often reports n=1 for both halves of a
-            # double-click, and DragSource eats the second press, so a
-            # folder icon looked dead. One click opens. Ctrl/Shift still
-            # selects without opening.
-            if additive:
-                self._on_select(self, True)
-                return
+            self.primary_click(additive, n)
+
+    DOUBLE_CLICK_S = 0.45
+
+    def primary_click(self, additive: bool, n_press: int = 1,
+                      now: Optional[float] = None) -> str:
+        """One left press on this icon. Returns what it did, for the tests.
+
+        Select on the first click, open on the second (a normal desktop).
+        Hyprland + GTK4 can report n_press=1 for both halves of a double-click
+        (the DragSource eats the second), so the second click is ALSO
+        recognised by time: same icon, within DOUBLE_CLICK_S. Ctrl/Shift only
+        toggles the selection and never opens.
+        """
+        now = time.monotonic() if now is None else now
+        if additive:
+            self._last_primary = 0.0
+            self._on_select(self, True)
+            return "toggle"
+        second = (n_press >= 2
+                  or (now - self._last_primary) <= self.DOUBLE_CLICK_S)
+        if second:
+            self._last_primary = 0.0
             self._on_open(self.entry)
+            return "open"
+        self._last_primary = now
+        self._on_select(self, False)
+        return "select"
 
     # -- drag source --
     def _on_drag_prepare(self, src: Gtk.DragSource, x: float, y: float):
@@ -1078,6 +1409,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
         # icons (filesystem watch is owned by DesktopApp, not per-window)
         DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
         self._populate_icons()
+        self.connect("map", lambda *_: self._queue_region())
         # ensure we tear down cleanly on close (hot-unplug etc.)
         self.connect("close-request", self._on_close)
 
@@ -1099,7 +1431,10 @@ class DesktopSurface(Gtk.ApplicationWindow):
         # sits under those cards. Empty desktop still hits this window, so
         # the right-click menu and the icons keep working. Wallpaper stays
         # under it because this process starts after the wallpaper.
-        LayerShell.set_layer(self, LayerShell.Layer.BACKGROUND)
+        self._input_mode = INPUT_MODE
+        LayerShell.set_layer(
+            self, LayerShell.Layer.BOTTOM if self._input_mode == "icons"
+            else LayerShell.Layer.BACKGROUND)
         LayerShell.set_monitor(self, self.monitor)
         for edge in (
             LayerShell.Edge.TOP,
@@ -1140,6 +1475,50 @@ class DesktopSurface(Gtk.ApplicationWindow):
         # layer was the only always-on grabber in the build.
         self._kb_on = False
         LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.NONE)
+
+    # -- input region: icons only (INPUT_MODE == "icons") --
+    def update_input_region(self, full: bool = False) -> None:
+        """Make this surface take input only where an icon is.
+
+        `full` (used while an icon is being dragged, so the drop lands here and
+        not on the surface under the pointer) restores the whole surface. Safe
+        to call at any time; before the surface exists it is a no-op and the
+        `map` handler calls it again.
+        """
+        if getattr(self, "_input_mode", "full") != "icons":
+            return
+        surface = self.get_surface()
+        if surface is None:
+            return
+        try:
+            if full:
+                surface.set_input_region(None)
+                self._region_rects = None
+                return
+            import cairo
+            region = cairo.Region()
+            rects = []
+            for ico in self.icons:
+                x, y = getattr(ico, "_pos", (0, 0))
+                r = (max(0, int(x) - 4), max(0, int(y) - 4),
+                     ICON_W + 8, ICON_H + 8)
+                rects.append(r)
+                region.union(cairo.RectangleInt(*r))
+            surface.set_input_region(region)
+            self._region_rects = rects
+        except Exception as e:             # never let this take the desktop down
+            log.warning("input region failed: %s", e)
+
+    def _queue_region(self) -> None:
+        if getattr(self, "_region_queued", False):
+            return
+        self._region_queued = True
+
+        def run() -> bool:
+            self._region_queued = False
+            self.update_input_region()
+            return False
+        GLib.idle_add(run)
 
     def _set_keyboard(self, want: bool) -> None:
         """Raise/drop keyboard interactivity. Idempotent, and cheap enough to
@@ -1359,9 +1738,27 @@ class DesktopSurface(Gtk.ApplicationWindow):
             sel[0].begin_rename()
             return True
         if keyval == Gdk.KEY_Delete and sel:
-            for ico in sel:
-                self._trash_path(ico.entry.path)
+            self.ask_and_trash([ico.entry.path for ico in sel])
             return True
+        # Phase 10: Ctrl+C copy · Ctrl+X cut · Ctrl+V paste, like every desktop
+        if state & Gdk.ModifierType.CONTROL_MASK:
+            if keyval in (Gdk.KEY_c, Gdk.KEY_C) and sel:
+                n = len(sel)
+                if clip_set("copy", [ico.entry.path for ico in sel]):
+                    _spawn(["notify-send", "-a", "Desktop", "Copied", f"{n} item{'s' if n != 1 else ''}"])
+                return True
+            if keyval in (Gdk.KEY_x, Gdk.KEY_X) and sel:
+                n = len(sel)
+                if clip_set("cut", [ico.entry.path for ico in sel]):
+                    _spawn(["notify-send", "-a", "Desktop", "Cut", f"{n} item{'s' if n != 1 else ''} — paste to move"])
+                return True
+            if keyval in (Gdk.KEY_v, Gdk.KEY_V):
+                def work():
+                    ok, line = paste_to_desktop()
+                    _spawn(["notify-send", "-a", "Desktop", "Pasted to the desktop" if ok else "Paste", line])
+                    GLib.idle_add(lambda: (self.refresh_icons(), False)[1])
+                threading.Thread(target=work, name="desktop-paste", daemon=True).start()
+                return True
         # arrow keys: move selection to spatial neighbor
         if keyval in (Gdk.KEY_Left, Gdk.KEY_Right,
                       Gdk.KEY_Up, Gdk.KEY_Down):
@@ -1431,13 +1828,16 @@ class DesktopSurface(Gtk.ApplicationWindow):
                             log.info("moved icon %s to %s,%s", src.name, sx, sy)
                             break
                     continue
-                dest = DESKTOP_DIR / src.name
-                if dest.exists():
-                    dest = DESKTOP_DIR / f"{src.stem} (copy){src.suffix}"
-                if src.is_dir():
-                    shutil.copytree(src, dest)
-                else:
-                    shutil.copy2(src, dest)
+                act = Gdk.DragAction(0)
+                try:
+                    drop = target.get_current_drop()
+                    act = drop.get_actions() if drop else act
+                except Exception:
+                    pass
+                # MOVE only when the source offers nothing but a move
+                only_move = bool(act & Gdk.DragAction.MOVE) and not (
+                    act & Gdk.DragAction.COPY)
+                place_on_desktop(src, move=only_move)
             except Exception as e:
                 log.warning("drop copy failed %s → %s: %s", src, DESKTOP_DIR, e)
         return True
@@ -1448,6 +1848,42 @@ class DesktopSurface(Gtk.ApplicationWindow):
         # Nothing is selected, so nothing here wants the keyboard. Dropping it
         # is what hands focus back to whatever window opens next.
         self._set_keyboard(False)
+
+    def ask_and_trash(self, paths: "list[Path]") -> None:
+        """Ask first, then move to the Trash (never a permanent delete).
+
+        The question runs in a worker thread (zenity blocks), and the trash
+        happens back on the main loop only on a "yes". ASK_CMD lets the tests
+        stand in for the dialog.
+        """
+        if not paths:
+            return
+        names = ", ".join(p.name for p in paths[:3])
+        if len(paths) > 3:
+            names += f" and {len(paths) - 3} more"
+        text = f"Move {names} to the Trash?"
+
+        def work() -> None:
+            ask = os.environ.get("NYXUS_DESKTOP_ASK_CMD")
+            argv = (shlex.split(ask) if ask else
+                    ["zenity", "--question", "--title=Move to Trash",
+                     f"--text={text}", "--ok-label=Move to Trash",
+                     "--cancel-label=Cancel"])
+            try:
+                rc = subprocess.run(argv, check=False, timeout=300).returncode
+            except Exception as e:
+                log.warning("trash question failed (%s): not trashing", e)
+                return
+            if rc == 0:
+                GLib.idle_add(self._do_trash, list(paths))
+            else:
+                log.info("trash cancelled for %d item(s)", len(paths))
+        threading.Thread(target=work, name="ask-trash", daemon=True).start()
+
+    def _do_trash(self, paths: "list[Path]") -> bool:
+        for p in paths:
+            self._trash_path(p)
+        return False
 
     def _trash_path(self, path: Path) -> None:
         try:
@@ -1571,6 +2007,16 @@ class DesktopSurface(Gtk.ApplicationWindow):
         self._apply_wallpaper(path)
 
     # ============ icons ============
+    def _sort_mode(self) -> str:
+        try:
+            if ICON_STATE_FILE.exists():
+                m = json.loads(ICON_STATE_FILE.read_text()).get("sort", "name")
+                if m in ("name", "kind", "mtime", "size"):
+                    return m
+        except Exception:
+            pass
+        return "name"
+
     def _load_positions(self) -> dict:
         if not ICON_STATE_FILE.exists():
             return {}
@@ -1613,11 +2059,10 @@ class DesktopSurface(Gtk.ApplicationWindow):
             max_rows, max_cols = 8, 12
 
         try:
-            entries = sorted(
+            entries = sort_entries(
                 [p for p in DESKTOP_DIR.iterdir()
                  if not p.name.startswith(".")],
-                key=lambda p: (not p.is_dir(), p.name.lower()),
-            )
+                self._sort_mode())
         except Exception as e:
             log.error("scan ~/Desktop failed: %s", e)
             entries = []
@@ -1661,6 +2106,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
         log.info("populated %d icons on %s (grid=%dx%d)",
                  len(self.icons), self.monitor.get_connector(),
                  max_cols, max_rows)
+        self._queue_region()
 
     def refresh_icons(self) -> None:
         """Public hook called by DesktopApp when ~/Desktop changes."""
@@ -1713,6 +2159,10 @@ class DesktopSurface(Gtk.ApplicationWindow):
         self._open_menu("icon", x, y, str(entry.path), kind)
 
     def _collect_selected_for_drag(self) -> list[IconWidget]:
+        # a drag may leave the icon's own rectangle: take the whole surface
+        # for its duration so the drop (and the final pointer position) land
+        # here instead of on whatever is under the pointer.
+        self.update_input_region(full=True)
         sel = [i for i in self.icons if i.is_selected]
         return sel if sel else []
 
@@ -1735,6 +2185,12 @@ class DesktopSurface(Gtk.ApplicationWindow):
         return gx + col * ICON_GRID_W, gy + row * ICON_GRID_H
 
     def _on_icon_drag_end(self, ico: IconWidget) -> None:
+        try:
+            self._on_icon_drag_end_inner(ico)
+        finally:
+            self._queue_region()
+
+    def _on_icon_drag_end_inner(self, ico: IconWidget) -> None:
         # When an icon was dragged but landed back on the desktop (no other
         # drop target consumed it), persist its new position. We use the
         # pointer position via Gdk.Display.get_pointer().
@@ -1841,6 +2297,10 @@ class IPCServer(threading.Thread):
                 conn.sendall(b"OK\n")
             else:
                 conn.sendall(f"ERR {msg}\n".encode())
+            return
+        if data == "CLEAR":
+            GLib.idle_add(self.app.clear_selection_all)
+            conn.sendall(b"OK\n")
             return
         if data == "STATUS":
             mons = ",".join(self.app.windows_by_monitor.keys()) or "none"
@@ -2206,6 +2666,11 @@ class DesktopApp(Gtk.Application):
             win.set_wallpaper(self.cfg["wallpaper"])
         return False
 
+    def clear_selection_all(self) -> bool:
+        for win in self.windows_by_monitor.values():
+            win._clear_selection()
+        return False
+
     def refresh_all(self) -> bool:
         # Reload wallpaper config + repopulate every surface's icons
         self.cfg = load_config()
@@ -2320,6 +2785,10 @@ def _ice_only(kind: str) -> int:
 
 
 def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--paste":
+        return paste_cli(sys.argv[2:])
+    if len(sys.argv) >= 2 and sys.argv[1] == "--drop":
+        return drop_cli(sys.argv[2:])
     if len(sys.argv) >= 2 and sys.argv[1] == "--add-shortcut":
         return add_shortcut_cli(sys.argv[2:])
     if len(sys.argv) >= 2 and sys.argv[1] in ("recents", "usb"):

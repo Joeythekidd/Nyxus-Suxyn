@@ -99,7 +99,7 @@ Item {
 
     // Is the twinkle stepping? Same conjunction as Headliner's `running`, with
     // the window half supplied by the host through `active`.
-    readonly property bool running: visible && active && twinkling
+    readonly property bool running: visible && active && twinkling && !Bus.shellIdle
                                     && width > 8 && height > 8
                                     && !_saving
 

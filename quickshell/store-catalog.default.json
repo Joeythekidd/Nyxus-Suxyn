@@ -1,72 +1,887 @@
 {
-  "_comment": "NYXUS Suxyn Store curated catalog (v2). Daily-driver first: one-click installs a new user actually wants. Prefer pacman over AUR. Chromium/Thunderbird already ship on the ISO — listed here only when useful as rediscoverable entries.",
-  "version": 2,
-  "featured": ["firefox", "libreoffice", "vlc", "code", "steam", "obsidian"],
+  "_comment": "NYXUS Suxyn Store curated catalog (v3, 2026-11-30). Daily-driver first: one-click installs a new user actually wants. Prefer the official repos over the AUR; a Flatpak build is offered as an ALTERNATIVE source where one exists. Every package name was checked against pacman -Si / the AUR RPC / flathub remote-info when this file was written. A user file at ~/.config/nyxus/store-catalog.json replaces this one.",
+  "version": 3,
+  "featured": [
+    "firefox",
+    "obs-studio",
+    "krita",
+    "steam",
+    "code",
+    "obsidian"
+  ],
+  "recommended": [
+    {
+      "id": "firefox",
+      "why": "A private, fast web browser that respects you"
+    },
+    {
+      "id": "keepassxc",
+      "why": "Keep every password in one locked vault on this computer"
+    },
+    {
+      "id": "libreoffice-fresh",
+      "why": "Open the Word, Excel and PowerPoint files people send you"
+    },
+    {
+      "id": "vlc",
+      "why": "Plays any video or music file without hunting for codecs"
+    },
+    {
+      "id": "flameshot",
+      "why": "Screenshots with arrows, blur and text in two clicks"
+    },
+    {
+      "id": "syncthing",
+      "why": "Keep folders in sync between your machines, no cloud"
+    },
+    {
+      "id": "signal-desktop",
+      "why": "Encrypted messages, linked to the Signal app on your phone"
+    },
+    {
+      "id": "gparted",
+      "why": "See and fix the drives and partitions plugged into this computer"
+    }
+  ],
+  "collections": [
+    {
+      "id": "gaming",
+      "name": "Set up for gaming",
+      "blurb": "Steam, every other launcher, and retro systems",
+      "apps": [
+        "steam",
+        "lutris",
+        "heroic-games-launcher-bin",
+        "prismlauncher",
+        "retroarch",
+        "dolphin-emu"
+      ]
+    },
+    {
+      "id": "video",
+      "name": "Make videos",
+      "blurb": "Record, cut, convert and clean up sound",
+      "apps": [
+        "obs-studio",
+        "kdenlive",
+        "shotcut",
+        "handbrake",
+        "audacity"
+      ]
+    },
+    {
+      "id": "study",
+      "name": "Work and study",
+      "blurb": "Documents, notes, flash cards and handwriting",
+      "apps": [
+        "libreoffice-fresh",
+        "obsidian",
+        "xournalpp",
+        "anki",
+        "okular"
+      ]
+    },
+    {
+      "id": "create",
+      "name": "Create and design",
+      "blurb": "Paint, edit photos, draw vectors, model in 3D",
+      "apps": [
+        "krita",
+        "gimp",
+        "inkscape",
+        "darktable",
+        "blender"
+      ]
+    },
+    {
+      "id": "privacy",
+      "name": "Privacy kit",
+      "blurb": "Passwords, encrypted chat and private browsing",
+      "apps": [
+        "keepassxc",
+        "signal-desktop",
+        "torbrowser-launcher",
+        "veracrypt",
+        "bitwarden"
+      ]
+    }
+  ],
   "categories": [
     {
-      "id": "essentials",
-      "name": "Essentials",
+      "id": "internet",
+      "name": "Internet",
+      "icon": "globe",
       "apps": [
-        { "id": "firefox", "name": "Firefox", "summary": "Private browser", "pkgs": ["firefox"], "source": "pacman" },
-        { "id": "libreoffice", "name": "LibreOffice", "summary": "Documents, spreadsheets, slides", "pkgs": ["libreoffice-fresh"], "source": "pacman" },
-        { "id": "vlc", "name": "VLC", "summary": "Plays almost any video or audio", "pkgs": ["vlc"], "source": "pacman" },
-        { "id": "gimp", "name": "GIMP", "summary": "Photo and image editor", "pkgs": ["gimp"], "source": "pacman" }
-      ]
+        {
+          "id": "firefox",
+          "name": "Firefox",
+          "summary": "Private, fast web browser",
+          "pkgs": [
+            "firefox"
+          ],
+          "source": "pacman",
+          "keywords": "browser web internet mozilla"
+        },
+        {
+          "id": "chromium",
+          "name": "Chromium",
+          "summary": "The open-source base of Google Chrome",
+          "pkgs": [
+            "chromium"
+          ],
+          "source": "pacman",
+          "keywords": "browser web google chrome"
+        },
+        {
+          "id": "thunderbird",
+          "name": "Thunderbird",
+          "summary": "Mail, calendar and contacts",
+          "pkgs": [
+            "thunderbird"
+          ],
+          "source": "pacman",
+          "keywords": "email mail calendar"
+        },
+        {
+          "id": "qbittorrent",
+          "name": "qBittorrent",
+          "summary": "Download torrents, with search built in",
+          "pkgs": [
+            "qbittorrent"
+          ],
+          "source": "pacman",
+          "keywords": "torrent p2p download"
+        },
+        {
+          "id": "filezilla",
+          "name": "FileZilla",
+          "summary": "Move files to and from servers over FTP and SFTP",
+          "pkgs": [
+            "filezilla"
+          ],
+          "source": "pacman",
+          "keywords": "ftp sftp upload server"
+        },
+        {
+          "id": "nextcloud-client",
+          "name": "Nextcloud",
+          "summary": "Sync folders with your own Nextcloud server",
+          "pkgs": [
+            "nextcloud-client"
+          ],
+          "source": "pacman",
+          "keywords": "sync cloud files"
+        }
+      ],
+      "search": "browser"
     },
     {
       "id": "comms",
-      "name": "Communication",
+      "name": "Chat & calls",
+      "icon": "mail",
       "apps": [
-        { "id": "thunderbird", "name": "Thunderbird", "summary": "Mail + calendar (also on ISO)", "pkgs": ["thunderbird"], "source": "pacman" },
-        { "id": "signal", "name": "Signal", "summary": "Encrypted messaging", "pkgs": ["signal-desktop"], "source": "pacman" },
-        { "id": "telegram", "name": "Telegram", "summary": "Cloud messenger", "pkgs": ["telegram-desktop"], "source": "pacman" },
-        { "id": "discord", "name": "Discord", "summary": "Voice + text for communities", "pkgs": ["discord"], "source": "pacman" }
-      ]
+        {
+          "id": "signal-desktop",
+          "name": "Signal",
+          "summary": "Encrypted messages and calls",
+          "pkgs": [
+            "signal-desktop"
+          ],
+          "source": "pacman",
+          "keywords": "chat messenger private encrypted",
+          "alt": [
+            {
+              "source": "flatpak",
+              "pkgs": [
+                "org.signal.Signal"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "telegram-desktop",
+          "name": "Telegram",
+          "summary": "Fast messaging with big groups and channels",
+          "pkgs": [
+            "telegram-desktop"
+          ],
+          "source": "pacman",
+          "keywords": "chat messenger"
+        },
+        {
+          "id": "discord",
+          "name": "Discord",
+          "summary": "Voice, video and text for communities",
+          "pkgs": [
+            "discord"
+          ],
+          "source": "pacman",
+          "keywords": "chat voice gaming community",
+          "alt": [
+            {
+              "source": "flatpak",
+              "pkgs": [
+                "com.discordapp.Discord"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "element-desktop",
+          "name": "Element",
+          "summary": "Secure chat on the open Matrix network",
+          "pkgs": [
+            "element-desktop"
+          ],
+          "source": "pacman",
+          "keywords": "matrix chat encrypted"
+        },
+        {
+          "id": "zoom",
+          "name": "Zoom",
+          "summary": "Video meetings",
+          "pkgs": [
+            "us.zoom.Zoom"
+          ],
+          "source": "flatpak",
+          "keywords": "video meeting call conference"
+        }
+      ],
+      "search": "chat"
     },
     {
-      "id": "dev",
-      "name": "Developer",
+      "id": "office",
+      "name": "Office & notes",
+      "icon": "note",
       "apps": [
-        { "id": "code", "name": "VS Code (OSS)", "summary": "Code editor", "pkgs": ["code"], "source": "pacman" },
-        { "id": "neovim", "name": "Neovim", "summary": "Terminal editor", "pkgs": ["neovim"], "source": "pacman" },
-        { "id": "git", "name": "Git + LFS", "summary": "Version control", "pkgs": ["git", "git-lfs"], "source": "pacman" },
-        { "id": "docker", "name": "Docker", "summary": "Containers", "pkgs": ["docker", "docker-compose"], "source": "pacman" }
-      ]
+        {
+          "id": "libreoffice-fresh",
+          "name": "LibreOffice",
+          "summary": "Documents, spreadsheets and slides",
+          "pkgs": [
+            "libreoffice-fresh"
+          ],
+          "source": "pacman",
+          "keywords": "word excel powerpoint office writer calc"
+        },
+        {
+          "id": "obsidian",
+          "name": "Obsidian",
+          "summary": "Linked notes kept as plain files",
+          "pkgs": [
+            "obsidian"
+          ],
+          "source": "pacman",
+          "keywords": "notes markdown knowledge",
+          "alt": [
+            {
+              "source": "flatpak",
+              "pkgs": [
+                "md.obsidian.Obsidian"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "okular",
+          "name": "Okular",
+          "summary": "Read and mark up PDFs and e-books",
+          "pkgs": [
+            "okular"
+          ],
+          "source": "pacman",
+          "keywords": "pdf reader annotate epub"
+        },
+        {
+          "id": "calibre",
+          "name": "calibre",
+          "summary": "Your e-book library: convert, edit, send to a reader",
+          "pkgs": [
+            "calibre"
+          ],
+          "source": "pacman",
+          "keywords": "ebook epub kindle library"
+        },
+        {
+          "id": "xournalpp",
+          "name": "Xournal++",
+          "summary": "Handwritten notes and PDF annotation",
+          "pkgs": [
+            "xournalpp"
+          ],
+          "source": "pacman",
+          "keywords": "handwriting pen tablet notes pdf"
+        },
+        {
+          "id": "anki",
+          "name": "Anki",
+          "summary": "Flash cards that remember what you forget",
+          "pkgs": [
+            "net.ankiweb.Anki"
+          ],
+          "source": "flatpak",
+          "keywords": "flashcards study learn memory"
+        },
+        {
+          "id": "onlyoffice-bin",
+          "name": "ONLYOFFICE",
+          "summary": "Office suite that keeps Microsoft layouts intact",
+          "pkgs": [
+            "onlyoffice-bin"
+          ],
+          "source": "aur",
+          "keywords": "word excel docx office"
+        }
+      ],
+      "search": "office"
     },
     {
-      "id": "media",
-      "name": "Media",
+      "id": "graphics",
+      "name": "Photo & design",
+      "icon": "brush",
       "apps": [
-        { "id": "mpv", "name": "mpv", "summary": "Minimal video player", "pkgs": ["mpv"], "source": "pacman" },
-        { "id": "obs", "name": "OBS Studio", "summary": "Record and stream", "pkgs": ["obs-studio"], "source": "pacman" },
-        { "id": "audacity", "name": "Audacity", "summary": "Audio editor", "pkgs": ["audacity"], "source": "pacman" },
-        { "id": "spotify", "name": "Spotify", "summary": "Music streaming (AUR)", "pkgs": ["spotify"], "source": "aur" }
-      ]
+        {
+          "id": "gimp",
+          "name": "GIMP",
+          "summary": "Photo editing and retouching",
+          "pkgs": [
+            "gimp"
+          ],
+          "source": "pacman",
+          "keywords": "photo image edit photoshop",
+          "alt": [
+            {
+              "source": "flatpak",
+              "pkgs": [
+                "org.gimp.GIMP"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "krita",
+          "name": "Krita",
+          "summary": "Painting and illustration",
+          "pkgs": [
+            "krita"
+          ],
+          "source": "pacman",
+          "keywords": "paint draw art tablet illustration"
+        },
+        {
+          "id": "inkscape",
+          "name": "Inkscape",
+          "summary": "Vector drawing, logos and diagrams",
+          "pkgs": [
+            "inkscape"
+          ],
+          "source": "pacman",
+          "keywords": "svg vector illustrator logo"
+        },
+        {
+          "id": "darktable",
+          "name": "darktable",
+          "summary": "Develop and organise RAW photos",
+          "pkgs": [
+            "darktable"
+          ],
+          "source": "pacman",
+          "keywords": "raw photo lightroom camera"
+        },
+        {
+          "id": "blender",
+          "name": "Blender",
+          "summary": "3D modelling, animation and rendering",
+          "pkgs": [
+            "blender"
+          ],
+          "source": "pacman",
+          "keywords": "3d model render animation"
+        },
+        {
+          "id": "digikam",
+          "name": "digiKam",
+          "summary": "Organise a big photo collection",
+          "pkgs": [
+            "digikam"
+          ],
+          "source": "pacman",
+          "keywords": "photo library faces tags"
+        }
+      ],
+      "search": "photo"
     },
     {
-      "id": "creative",
-      "name": "Creative",
+      "id": "video",
+      "name": "Video",
+      "icon": "cam",
       "apps": [
-        { "id": "krita", "name": "Krita", "summary": "Digital painting", "pkgs": ["krita"], "source": "pacman" },
-        { "id": "inkscape", "name": "Inkscape", "summary": "Vector graphics", "pkgs": ["inkscape"], "source": "pacman" },
-        { "id": "blender", "name": "Blender", "summary": "3D modelling", "pkgs": ["blender"], "source": "pacman" }
-      ]
+        {
+          "id": "vlc",
+          "name": "VLC",
+          "summary": "Plays almost any video or audio",
+          "pkgs": [
+            "vlc"
+          ],
+          "source": "pacman",
+          "keywords": "video player media dvd"
+        },
+        {
+          "id": "mpv",
+          "name": "mpv",
+          "summary": "Lean, sharp video player",
+          "pkgs": [
+            "mpv"
+          ],
+          "source": "pacman",
+          "keywords": "video player"
+        },
+        {
+          "id": "obs-studio",
+          "name": "OBS Studio",
+          "summary": "Record the screen and stream live",
+          "pkgs": [
+            "obs-studio"
+          ],
+          "source": "pacman",
+          "keywords": "record stream screen capture twitch",
+          "alt": [
+            {
+              "source": "flatpak",
+              "pkgs": [
+                "com.obsproject.Studio"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "kdenlive",
+          "name": "Kdenlive",
+          "summary": "Edit videos on a multi-track timeline",
+          "pkgs": [
+            "kdenlive"
+          ],
+          "source": "pacman",
+          "keywords": "video editor timeline cut"
+        },
+        {
+          "id": "shotcut",
+          "name": "Shotcut",
+          "summary": "Simple, capable video editor",
+          "pkgs": [
+            "shotcut"
+          ],
+          "source": "pacman",
+          "keywords": "video editor"
+        },
+        {
+          "id": "handbrake",
+          "name": "HandBrake",
+          "summary": "Convert and shrink video files",
+          "pkgs": [
+            "handbrake"
+          ],
+          "source": "pacman",
+          "keywords": "convert transcode compress video"
+        }
+      ],
+      "search": "video"
+    },
+    {
+      "id": "audio",
+      "name": "Music & audio",
+      "icon": "music",
+      "apps": [
+        {
+          "id": "spotify",
+          "name": "Spotify",
+          "summary": "Music and podcasts",
+          "pkgs": [
+            "com.spotify.Client"
+          ],
+          "source": "flatpak",
+          "keywords": "music streaming podcasts"
+        },
+        {
+          "id": "audacity",
+          "name": "Audacity",
+          "summary": "Record and edit sound",
+          "pkgs": [
+            "audacity"
+          ],
+          "source": "pacman",
+          "keywords": "audio record edit podcast"
+        },
+        {
+          "id": "strawberry",
+          "name": "Strawberry",
+          "summary": "Play and organise your music library",
+          "pkgs": [
+            "strawberry"
+          ],
+          "source": "pacman",
+          "keywords": "music player library"
+        },
+        {
+          "id": "easyeffects",
+          "name": "Easy Effects",
+          "summary": "Equaliser and effects for all sound",
+          "pkgs": [
+            "easyeffects"
+          ],
+          "source": "pacman",
+          "keywords": "equalizer bass audio effects"
+        },
+        {
+          "id": "ardour",
+          "name": "Ardour",
+          "summary": "Record, mix and master music",
+          "pkgs": [
+            "ardour"
+          ],
+          "source": "pacman",
+          "keywords": "daw recording mixing music production"
+        },
+        {
+          "id": "lmms",
+          "name": "LMMS",
+          "summary": "Make beats and electronic music",
+          "pkgs": [
+            "lmms"
+          ],
+          "source": "pacman",
+          "keywords": "beats synth music production"
+        }
+      ],
+      "search": "music"
     },
     {
       "id": "games",
       "name": "Games",
+      "icon": "heart",
       "apps": [
-        { "id": "steam", "name": "Steam", "summary": "Valve game store", "pkgs": ["steam"], "source": "pacman" },
-        { "id": "lutris", "name": "Lutris", "summary": "Linux game launcher", "pkgs": ["lutris"], "source": "pacman" },
-        { "id": "retroarch", "name": "RetroArch", "summary": "Emulator frontend", "pkgs": ["retroarch"], "source": "pacman" }
-      ]
+        {
+          "id": "steam",
+          "name": "Steam",
+          "summary": "Your game library, with Proton for Windows games",
+          "pkgs": [
+            "steam"
+          ],
+          "source": "pacman",
+          "keywords": "games proton valve"
+        },
+        {
+          "id": "lutris",
+          "name": "Lutris",
+          "summary": "One launcher for every store and emulator",
+          "pkgs": [
+            "lutris"
+          ],
+          "source": "pacman",
+          "keywords": "games launcher wine"
+        },
+        {
+          "id": "heroic-games-launcher-bin",
+          "name": "Heroic",
+          "summary": "Epic, GOG and Amazon games",
+          "pkgs": [
+            "heroic-games-launcher-bin"
+          ],
+          "source": "aur",
+          "keywords": "epic gog games launcher",
+          "alt": [
+            {
+              "source": "flatpak",
+              "pkgs": [
+                "com.heroicgameslauncher.hgl"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prismlauncher",
+          "name": "Prism Launcher",
+          "summary": "Minecraft with mods and many instances",
+          "pkgs": [
+            "prismlauncher"
+          ],
+          "source": "pacman",
+          "keywords": "minecraft mods"
+        },
+        {
+          "id": "retroarch",
+          "name": "RetroArch",
+          "summary": "Classic consoles in one app",
+          "pkgs": [
+            "retroarch"
+          ],
+          "source": "pacman",
+          "keywords": "emulator retro arcade"
+        },
+        {
+          "id": "dolphin-emu",
+          "name": "Dolphin",
+          "summary": "GameCube and Wii games in HD",
+          "pkgs": [
+            "dolphin-emu"
+          ],
+          "source": "pacman",
+          "keywords": "emulator gamecube wii nintendo"
+        }
+      ],
+      "search": "game"
     },
     {
-      "id": "office",
-      "name": "Notes & docs",
+      "id": "dev",
+      "name": "Developer",
+      "icon": "code",
       "apps": [
-        { "id": "obsidian", "name": "Obsidian", "summary": "Markdown knowledge base (AUR)", "pkgs": ["obsidian"], "source": "aur" }
-      ]
+        {
+          "id": "code",
+          "name": "Code - OSS",
+          "summary": "Visual Studio Code, open-source build",
+          "pkgs": [
+            "code"
+          ],
+          "source": "pacman",
+          "keywords": "editor ide vscode programming"
+        },
+        {
+          "id": "neovim",
+          "name": "Neovim",
+          "summary": "Modal editor for the terminal",
+          "pkgs": [
+            "neovim"
+          ],
+          "source": "pacman",
+          "keywords": "vim editor terminal"
+        },
+        {
+          "id": "zed",
+          "name": "Zed",
+          "summary": "Fast collaborative code editor",
+          "pkgs": [
+            "zed"
+          ],
+          "source": "pacman",
+          "keywords": "editor ide"
+        },
+        {
+          "id": "git",
+          "name": "Git",
+          "summary": "Version control",
+          "pkgs": [
+            "git"
+          ],
+          "source": "pacman",
+          "keywords": "vcs version control"
+        },
+        {
+          "id": "github-cli",
+          "name": "GitHub CLI",
+          "summary": "GitHub from the terminal",
+          "pkgs": [
+            "github-cli"
+          ],
+          "source": "pacman",
+          "keywords": "gh github"
+        },
+        {
+          "id": "docker",
+          "name": "Docker",
+          "summary": "Run apps in containers",
+          "pkgs": [
+            "docker"
+          ],
+          "source": "pacman",
+          "keywords": "containers"
+        },
+        {
+          "id": "podman",
+          "name": "Podman",
+          "summary": "Containers without a background daemon",
+          "pkgs": [
+            "podman"
+          ],
+          "source": "pacman",
+          "keywords": "containers docker"
+        }
+      ],
+      "search": "editor"
+    },
+    {
+      "id": "utils",
+      "name": "Utilities",
+      "icon": "gear",
+      "apps": [
+        {
+          "id": "keepassxc",
+          "name": "KeePassXC",
+          "summary": "Password vault that stays on this computer",
+          "pkgs": [
+            "keepassxc"
+          ],
+          "source": "pacman",
+          "keywords": "passwords vault security"
+        },
+        {
+          "id": "flameshot",
+          "name": "Flameshot",
+          "summary": "Screenshots you can mark up",
+          "pkgs": [
+            "flameshot"
+          ],
+          "source": "pacman",
+          "keywords": "screenshot capture annotate"
+        },
+        {
+          "id": "syncthing",
+          "name": "Syncthing",
+          "summary": "Sync folders between devices, no cloud",
+          "pkgs": [
+            "syncthing"
+          ],
+          "source": "pacman",
+          "keywords": "sync backup files"
+        },
+        {
+          "id": "gparted",
+          "name": "GParted",
+          "summary": "Partition and format drives",
+          "pkgs": [
+            "gparted"
+          ],
+          "source": "pacman",
+          "keywords": "disk partition format drive"
+        },
+        {
+          "id": "btop",
+          "name": "btop",
+          "summary": "Live system monitor in the terminal",
+          "pkgs": [
+            "btop"
+          ],
+          "source": "pacman",
+          "keywords": "monitor cpu memory top"
+        },
+        {
+          "id": "timeshift",
+          "name": "Timeshift",
+          "summary": "System restore points",
+          "pkgs": [
+            "timeshift"
+          ],
+          "source": "pacman",
+          "keywords": "backup snapshot restore"
+        }
+      ],
+      "search": "backup"
+    },
+    {
+      "id": "security",
+      "name": "Security & privacy",
+      "icon": "shield",
+      "apps": [
+        {
+          "id": "bitwarden",
+          "name": "Bitwarden",
+          "summary": "Password manager that syncs everywhere",
+          "pkgs": [
+            "bitwarden"
+          ],
+          "source": "pacman",
+          "keywords": "passwords vault"
+        },
+        {
+          "id": "torbrowser-launcher",
+          "name": "Tor Browser",
+          "summary": "Browse anonymously over Tor",
+          "pkgs": [
+            "torbrowser-launcher"
+          ],
+          "source": "pacman",
+          "keywords": "tor anonymous privacy browser"
+        },
+        {
+          "id": "veracrypt",
+          "name": "VeraCrypt",
+          "summary": "Encrypted drives and containers",
+          "pkgs": [
+            "veracrypt"
+          ],
+          "source": "pacman",
+          "keywords": "encryption disk"
+        },
+        {
+          "id": "wireshark-qt",
+          "name": "Wireshark",
+          "summary": "See what is crossing your network",
+          "pkgs": [
+            "wireshark-qt"
+          ],
+          "source": "pacman",
+          "keywords": "network packets capture"
+        },
+        {
+          "id": "nmap",
+          "name": "Nmap",
+          "summary": "Scan your own network for open ports",
+          "pkgs": [
+            "nmap"
+          ],
+          "source": "pacman",
+          "keywords": "network scan ports"
+        }
+      ],
+      "search": "password"
+    },
+    {
+      "id": "learn",
+      "name": "Science & learning",
+      "icon": "book",
+      "apps": [
+        {
+          "id": "stellarium",
+          "name": "Stellarium",
+          "summary": "A planetarium on your screen",
+          "pkgs": [
+            "stellarium"
+          ],
+          "source": "pacman",
+          "keywords": "astronomy stars sky space"
+        },
+        {
+          "id": "kicad",
+          "name": "KiCad",
+          "summary": "Design circuit boards",
+          "pkgs": [
+            "kicad"
+          ],
+          "source": "pacman",
+          "keywords": "electronics pcb circuit"
+        },
+        {
+          "id": "freecad",
+          "name": "FreeCAD",
+          "summary": "Parametric 3D CAD for real parts",
+          "pkgs": [
+            "freecad"
+          ],
+          "source": "pacman",
+          "keywords": "cad 3d print engineering"
+        },
+        {
+          "id": "geogebra",
+          "name": "GeoGebra",
+          "summary": "Graphs, geometry and algebra",
+          "pkgs": [
+            "org.geogebra.GeoGebra"
+          ],
+          "source": "flatpak",
+          "keywords": "math graph geometry"
+        }
+      ],
+      "search": "science"
     }
   ]
 }

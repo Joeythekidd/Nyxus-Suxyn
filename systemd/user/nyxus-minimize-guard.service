@@ -1,0 +1,14 @@
+[Unit]
+Description=Nyxus minimize-guard: a minimized app that asks for focus is restored, the hidden drawer never takes over the screen
+Documentation=file://%h/.nyxus/agent-state/scratch/input-freeze/ROOT-CAUSE.md
+
+[Service]
+Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=%h/.local/bin/nyxus-minimize-guard
+Restart=always
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=default.target

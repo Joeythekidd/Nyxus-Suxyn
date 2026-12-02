@@ -1,53 +1,103 @@
 import QtQuick
 import QtQuick.Layouts
 
-// SetStone — pick-a-device "stone" (redesign 2026-11-22): glyph, name, a one
-// line sub; the chosen one is lit and carries a DEFAULT tag.
+// SetStone — the pick-a-device "stone" of the instrument family (v2,
+// 2026-11-25; mockup .stone): an etched tile (cut 8 at TL/BR) with a 32 px
+// icon plate, a name and a one-line mono sub. The chosen stone is lit (edge,
+// wash, a 4 px square pip at the top right); `selectedTag` is prefixed to its
+// sub ("DEFAULT · ..."). 64 tall, keyboard focus = a ring outside the cut.
+//   SetStone { icon: "display"; title: "eDP-1"; sub: "Built-in · 165 Hz"; selected: true }
+// `icon` is a NyxIcon name; `glyph` (a Font Awesome code point) still works
+// for old callers when `icon` is empty.
 Item {
     id: st
+    property string icon: ""
     property string glyph: ""
     property string title: ""
     property string sub: ""
     property bool selected: false
-    property string selectedTag: qsTr("DEFAULT")
+    property string selectedTag: ""
     signal activated()
 
     Layout.fillWidth: true
-    implicitWidth: 170
-    implicitHeight: 58
+    implicitWidth: 184
+    implicitHeight: 64
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: st.title + " " + st.sub
+    Accessible.checkable: true
+    Accessible.checked: st.selected
 
-    Rectangle {
+    SetEtch {
         anchors.fill: parent
-        radius: Theme.r2
-        border.width: 1
-        border.color: st.selected ? FaceKit.l5 : FaceKit.a(FaceKit.seam, hov.hovered ? 0.95 : 0.6)
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: st.selected ? FaceKit.a(FaceKit.l5, 0.24) : FaceKit.a(FaceKit.void_, 0.6) }
-            GradientStop { position: 1.0; color: st.selected ? FaceKit.a(FaceKit.l5, 0.06) : FaceKit.a(FaceKit.void_, 0.6) }
-        }
-        Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
+        anchors.margins: -(Theme.hair * 4)
+        cut: 8 + Theme.hair * 4
+        visible: st.activeFocus
+        edge: FaceKit.instFocus
+        edgeWidth: Theme.hair * 2
+        fill: "transparent"
+        hi: "transparent"; lip: "transparent"
+    }
+    SetEtch {
+        anchors.fill: parent
+        cut: 8
+        fill: st.selected ? FaceKit.instWashHot : (hov.hovered ? FaceKit.instWash : Qt.rgba(0, 0, 0, 0.20))
+        edge: st.selected ? FaceKit.instLit : hov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+        hi: st.selected ? FaceKit.instHi : "transparent"
+    }
+    Rectangle {
+        visible: st.selected
+        anchors.right: parent.right; anchors.top: parent.top
+        anchors.rightMargin: Theme.s5; anchors.topMargin: Theme.s5
+        width: Theme.px(4); height: Theme.px(4)
+        color: FaceKit.instLit
     }
     RowLayout {
         anchors.fill: parent
-        anchors.margins: Theme.s5
+        anchors.leftMargin: Theme.s5
+        anchors.rightMargin: Theme.s5
         spacing: Theme.s5
-        Text {
-            text: st.glyph
-            font.family: Theme.fIcon
-            font.pixelSize: 20
-            font.weight: Font.Black
-            color: st.selected ? FaceKit.l5 : FaceKit.muted
+
+        // the 32 px icon plate
+        Item {
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: 32
+            Layout.alignment: Qt.AlignVCenter
+            SetEtch {
+                anchors.fill: parent
+                cut: Theme.instChamferSm
+                edge: st.selected ? FaceKit.instLit : FaceKit.instLineSoft
+                fill: st.selected ? FaceKit.instAcc : "transparent"
+                hi: "transparent"; lip: "transparent"
+            }
+            NyxIcon {
+                visible: st.icon !== ""
+                anchors.centerIn: parent
+                name: st.icon; size: 16
+                color: st.selected ? FaceKit.void_ : FaceKit.instMuted
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: st.icon === "" && st.glyph !== ""
+                anchors.centerIn: parent
+                text: st.glyph
+                font.family: Theme.fIcon
+                font.pixelSize: Theme.tBody
+                color: st.selected ? FaceKit.void_ : FaceKit.instMuted
+            }
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 1
+            Layout.alignment: Qt.AlignVCenter
+            spacing: Theme.s2
             Text {
                 Layout.fillWidth: true
                 text: st.title
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
-                font.weight: Font.DemiBold
-                color: st.selected ? FaceKit.text : FaceKit.muted
+                font.pixelSize: Theme.instTBody
+                font.weight: Font.Medium
+                color: FaceKit.text
+                renderType: Theme.textRender
                 elide: Text.ElideRight
             }
             Text {
@@ -55,15 +105,15 @@ Item {
                 visible: text !== ""
                 text: (st.selected && st.selectedTag !== "" ? st.selectedTag + " · " : "") + st.sub
                 font.family: FaceKit.fNum
-                font.pixelSize: Theme.tCaption
-                color: st.selected ? FaceKit.l0 : FaceKit.dim
+                font.pixelSize: Theme.instTCap
+                color: FaceKit.instDim
+                renderType: Theme.textRender
                 elide: Text.ElideRight
             }
         }
     }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: st.activated() }
-    activeFocusOnTab: true
+    TapHandler { onTapped: { st.forceActiveFocus(); st.activated(); } }
     Keys.onReturnPressed: st.activated()
     Keys.onSpacePressed: st.activated()
 }

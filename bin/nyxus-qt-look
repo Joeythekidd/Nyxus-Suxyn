@@ -1,0 +1,36 @@
+#!/bin/sh
+# nyxus-qt-look ice|magma — point qt5ct/qt6ct at the matching colour scheme and
+# stylesheet so Qt apps follow the ICE/MAGMA look switch like GTK does.
+# 2026-11-27 · also runs nyxus-kde-look, which writes ~/.config/kdeglobals from the
+# same colour file so KDE/Kirigami apps (EasyEffects, KDE Connect) follow too.
+# Added 2026-11-19. Called from ~/.config/quickshell/Prefs.qml applyHyprLook()
+# (the one place a look escapes QML), right next to the GTK look-override.css
+# writer. Only the two path lines are touched, and only when they differ, so a
+# login with an unchanged look does not rewrite anything. Running Qt apps pick
+# the change up when qt6ct notices the file; new apps always do.
+case "$1" in
+    magma) name=nyxus-magma ;;
+    ice|"") name=nyxus-galaxy ;;
+    *) echo "usage: nyxus-qt-look ice|magma" >&2; exit 2 ;;
+esac
+for kit in qt5ct qt6ct; do
+    dir="$HOME/.config/$kit"; conf="$dir/$kit.conf"
+    [ -f "$conf" ] || continue
+    [ -f "$dir/colors/$name.conf" ] || continue
+    want_c="color_scheme_path=$dir/colors/$name.conf"
+    want_s="stylesheets=$dir/qss/$name.qss"
+    [ -f "$dir/qss/$name.qss" ] || want_s=""
+    if grep -qxF "$want_c" "$conf" && { [ -z "$want_s" ] || grep -qxF "$want_s" "$conf"; }; then
+        continue
+    fi
+    tmp="$conf.nyxus.$$"
+    awk -v c="$want_c" -v s="$want_s" '
+        /^color_scheme_path=/ { print c; next }
+        s != "" && /^stylesheets=/ { print s; next }
+        { print }' "$conf" > "$tmp" && mv "$tmp" "$conf"
+done
+# Kirigami / KDE Frameworks apps read ~/.config/kdeglobals, not qt6ct.
+# Runs last and every time: it only rewrites the file when the result differs.
+kde="$(dirname "$0")/nyxus-kde-look"
+[ -x "$kde" ] || kde="$(command -v nyxus-kde-look 2>/dev/null)"
+[ -n "$kde" ] && "$kde" "${1:-ice}" || true

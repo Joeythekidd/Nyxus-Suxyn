@@ -81,6 +81,21 @@ SetPage {
     LiveMark { id: discMark; visible: false; actual: page.on && page.adapter && page.adapter.discoverable === true }
     LiveMark { id: btActMark; visible: false; actual: page.actDev ? !!page.actDev.connected : false }
     property var actDev: null
+    // the paired device whose own rows are open under it (its Forget, its audio profile)
+    property string openDev: ""
+    function devKey(d) { return d ? String(d.address || Sys.btLabel(d)) : ""; }
+    // the house glyph for what a device IS (BlueZ's icon name), so a mouse is not drawn as headphones
+    function devIcon(d) {
+        var i = String(d && d.icon ? d.icon : "");
+        if (/headset|headphone/.test(i)) return "headphones";
+        if (/audio|speaker|card/.test(i)) return "speaker";
+        if (/mouse|tablet/.test(i)) return "mouse";
+        if (/keyboard/.test(i)) return "kb";
+        if (/phone/.test(i)) return "phone";
+        if (/joystick|gaming/.test(i)) return "pad";
+        if (/computer/.test(i)) return "display";
+        return "bt";
+    }
     property var audioCards: []
     property bool profileBusy: false
 
@@ -180,11 +195,11 @@ SetPage {
     function activeCodecText(d) {
         var c = page.audioCardFor(d);
         if (!c || !c.profiles || !c.active_profile)
-            return qsTr("PipeWire profile not reported");
+            return qsTr("Audio quality not reported");
         var p = c.profiles[c.active_profile] || {};
         var codec = page.codecFromProfile(c.active_profile, p);
-        return codec ? qsTr("Codec %1").arg(codec)
-                     : qsTr("Codec not reported by PipeWire");
+        return codec ? qsTr("Audio format %1").arg(codec)
+                     : qsTr("Audio format not reported");
     }
 
     function setProfile(d, profile) {
@@ -238,6 +253,19 @@ SetPage {
         page.reloadAudioCards();
     }
 
+    SetInstGeneric {
+        label: qsTr("Adapter")
+        status: !page.hasAdapter ? qsTr("No adapter") : (page.on ? qsTr("On") : qsTr("Off"))
+        level: !page.hasAdapter || !page.on ? -1 : 0
+        live: page.on && page.scanning ? qsTr("scanning") : ""
+        readouts: [
+            { label: qsTr("Paired"), value: page.on ? String(page.paired.length) : "—" },
+            { label: qsTr("Connected"), value: page.on ? String(page.devices.filter(function (d) { return d.connected; }).length) : "—" },
+            { label: qsTr("Visible"), value: page.on ? (page.adapter.discoverable === true ? qsTr("On") : qsTr("Off")) : "—" },
+            { label: qsTr("Nearby"), value: page.on ? String(page.nearby.length) : "—" }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Bluetooth")
         tone: page.tone
@@ -248,10 +276,10 @@ SetPage {
         SetRow {
             title: qsTr("Bluetooth")
             sub: page.hasAdapter
-                 ? (page.on ? qsTr("This machine can connect to devices") : qsTr("Radio off"))
+                 ? (page.on ? qsTr("This computer can connect to devices") : qsTr("Off"))
                  : ""
             available: page.hasAdapter
-            unavailableReason: qsTr("Unavailable")
+            unavailableReason: qsTr("No Bluetooth adapter was found")
 
             SetSwitch {
                 tone: page.tone
@@ -268,7 +296,7 @@ SetPage {
 
         SetRow {
             title: qsTr("Visible to other devices")
-            sub: qsTr("Lets phones nearby find this machine. Turn it off once pairing is done.")
+            sub: qsTr("Lets nearby phones find this computer · turn off after pairing")
             available: page.on
             unavailableReason: qsTr("Bluetooth is off")
 
@@ -289,12 +317,18 @@ SetPage {
     SetCard {
         heading: qsTr("Your devices")
         tone: page.tone
+        // each paired device is a group of rows (the device, its Forget, its audio profile) that draw
+        // their own cards; SetCard would otherwise put a second card behind every group
+        bare: true
 
         SetRow {
             visible: page.paired.length === 0
+            icon: "bt"
             title: qsTr("Paired devices")
-            sub: page.on ? qsTr("Nothing is paired yet — scan below to find a device, then pair it.")
-                         : qsTr("Bluetooth is off")
+            // the same words as the summary chip: no adapter is not "off"
+            sub: !page.hasAdapter ? qsTr("No Bluetooth adapter was found")
+                 : page.on ? qsTr("Nothing is paired yet · scan below to find a device")
+                 : qsTr("Bluetooth is off")
         }
 
         Repeater {
@@ -308,7 +342,10 @@ SetPage {
                 Layout.fillWidth: true
                 spacing: 0
 
+                // ONE trailing control (Connect / Disconnect). A tap opens the device's own rows under it:
+                // Forget and the audio profile (Forget stood beside Connect, two buttons on one row).
                 SetRow {
+                    icon: page.devIcon(pd.modelData)
                     title: Sys.btLabel(pd.modelData)
                     sub: {
                         var bits = [Sys.btState(pd.modelData)];
@@ -319,6 +356,9 @@ SetPage {
                         return bits.join(" · ");
                     }
                     valueText: page.batteryText(pd.modelData)
+                    navigates: true
+                    chevron: false
+                    onActivated: page.openDev = page.openDev === page.devKey(pd.modelData) ? "" : page.devKey(pd.modelData)
 
                     RowLayout {
                         spacing: Theme.s4
@@ -336,19 +376,12 @@ SetPage {
                         // action destroys something OR INTERRUPTS THE SESSION",
                         // and cutting a live Bluetooth link is the second one
                         // literally: the headphones you are listening through,
-                        // the keyboard you are typing on. Its sibling "Forget"
-                        // was already `danger: true` while this one — which is
-                        // what you actually reach for by mistake, since it sits
-                        // first and reads milder — painted like a safe button.
-                        //
-                        // The flag FOLLOWS `connected`, because this is one
-                        // button wearing two actions. Connecting a device is not
-                        // destructive and must not be armed; disconnecting is
-                        // both. So the magma appears exactly when the label says
-                        // "Disconnect" and not a moment otherwise.
+                        // the keyboard you are typing on. The flag FOLLOWS
+                        // `connected`, because this is one button wearing two
+                        // actions. Connecting a device is not destructive and
+                        // must not be armed; disconnecting is both.
                         SetButton {
                             text: pd.modelData.connected ? qsTr("Disconnect") : qsTr("Connect")
-                            glyph: ""
                             tone: page.tone
                             danger: !!pd.modelData.connected
                             confirmText: qsTr("Disconnect %1").arg(Sys.btLabel(pd.modelData))
@@ -359,19 +392,25 @@ SetPage {
                                 profileRefresh.restart();
                             }
                         }
+                    }
+                }
 
-                        SetButton {
-                            text: qsTr("Forget")
-                            glyph: ""
-                            danger: true
-                            confirmText: "Forget " + Sys.btLabel(pd.modelData)
-                            onClicked: {
-                                var d = pd.modelData;
-                                if (d.forget) d.forget();
-                                else if (d.remove) d.remove();
-                                else console.warn("Bluetooth: this Quickshell build exposes "
-                                                  + "no forget/remove on a device.");
-                            }
+                SetRow {
+                    visible: page.openDev === page.devKey(pd.modelData)
+                    icon: "trash"
+                    title: qsTr("Forget %1").arg(Sys.btLabel(pd.modelData))
+                    sub: qsTr("Removes the pairing · pair it again to use it")
+                    SetButton {
+                        text: qsTr("Forget")
+                        danger: true
+                        confirmText: qsTr("Forget %1").arg(Sys.btLabel(pd.modelData))
+                        onClicked: {
+                            var d = pd.modelData;
+                            page.openDev = "";
+                            if (d.forget) d.forget();
+                            else if (d.remove) d.remove();
+                            else console.warn("Bluetooth: this Quickshell build exposes "
+                                              + "no forget/remove on a device.");
                         }
                     }
                 }
@@ -382,34 +421,27 @@ SetPage {
                 // bluez_card profiles and their codec strings, and
                 // `pactl set-card-profile` is the supported switch. If this
                 // stack does not report a codec we say that, not a guess.
+                // The profiles are ONE choice (they were a row of buttons, the active one "primary").
                 SetRow {
                     visible: pd.modelData.connected && pd.audioProfiles.length > 0
+                    icon: "headphones"
                     title: qsTr("Audio profile")
-                    sub: page.activeCodecText(pd.modelData)
-                    available: !page.profileBusy
-                    unavailableReason: qsTr("Switching profile")
+                    sub: page.profileBusy ? qsTr("Switching profile…") : page.activeCodecText(pd.modelData)
 
-                    RowLayout {
-                        spacing: Theme.s4
-                        Repeater {
-                            model: pd.audioProfiles
-                            delegate: SetButton {
-                                required property var modelData
-                                text: modelData.label
-                                glyph: ""
-                                primary: pd.audioCard
-                                         && modelData.value === pd.audioCard.active_profile
-                                onClicked: page.setProfile(pd.modelData, modelData.value)
-                            }
-                        }
+                    SetChoice {
+                        tone: page.tone
+                        value: pd.audioCard ? pd.audioCard.active_profile : ""
+                        options: pd.audioProfiles
+                        onChosen: function (v) { if (!page.profileBusy) page.setProfile(pd.modelData, v); }
                     }
                 }
 
                 SetRow {
                     visible: pd.modelData.connected && pd.audioCard !== null
                              && pd.audioProfiles.length === 0
+                    icon: "headphones"
                     title: qsTr("Audio profile")
-                    sub: qsTr("PipeWire did not expose A2DP/HFP profiles for this device.")
+                    sub: qsTr("This device does not offer other audio modes")
                     valueText: page.activeCodecText(pd.modelData)
                 }
             }
@@ -419,19 +451,20 @@ SetPage {
     SetCard {
         heading: qsTr("Nearby")
         tone: page.tone
-        note: qsTr("Scanning stops on its own after thirty seconds — it costs radio ")
-              + "time and makes the list move while you are reading it."
+        // nothing to find with the radio off or absent (the empty section left a ~60 px gap)
+        visible: page.on
+        note: qsTr("Scanning stops on its own after thirty seconds, so the list does not keep moving while you read it.")
 
         SetRow {
-            title: page.scanning ? qsTr("Scanning") : qsTr("Scan")
+            icon: "search"
+            title: page.scanning ? qsTr("Looking for devices") : qsTr("Find new devices")
             sub: page.scanning ? qsTr("Put the device into pairing mode now")
-                                : qsTr("Finds anything in range that is advertising itself")
+                                : qsTr("Finds devices in range that can be paired")
             available: page.on
             unavailableReason: qsTr("Bluetooth is off")
 
             SetButton {
                 text: page.scanning ? qsTr("Stop") : qsTr("Scan")
-                glyph: ""
                 tone: page.tone
                 onClicked: page.setScanning(!page.scanning)
             }
@@ -439,8 +472,9 @@ SetPage {
 
         SetRow {
             visible: page.nearby.length === 0 && page.on && !page.scanning
+            icon: "bt"
             title: qsTr("In range")
-            sub: qsTr("Nothing advertising. Put the device in pairing mode, then Scan.")
+            sub: qsTr("Nothing found · put the device in pairing mode, then Scan")
         }
 
         Repeater {
@@ -449,12 +483,12 @@ SetPage {
                 id: nd
                 required property var modelData
 
+                icon: page.devIcon(nd.modelData)
                 title: Sys.btLabel(nd.modelData)
                 sub: nd.modelData.address ? String(nd.modelData.address) : ""
 
                 SetButton {
                     text: qsTr("Pair")
-                    glyph: ""
                     tone: page.tone
                     onClicked: Sys.btActivate(nd.modelData)
                 }
@@ -462,31 +496,34 @@ SetPage {
         }
     }
 
+    // the cross-link block, by the one name the other pages give it (it was "Devices", right under
+    // "Your devices", and read as a second device list)
     SetCard {
-        heading: qsTr("Devices")
+        heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Wi-Fi, sound, displays, printers — the same Devices story.")
+        note: qsTr("Other settings for connecting and using devices.")
 
         SetRow {
             title: qsTr("Wi-Fi")
-            sub: qsTr("Scan, join, forget")
+            sub: qsTr("Scan, join and forget networks")
             navigates: true
             onActivated: Bus.openSettings("network")
         }
         SetRow {
             title: qsTr("Sound")
-            sub: qsTr("Default output — tap a stone, no terminal")
+            sub: qsTr("Choose where sound plays")
             navigates: true
             onActivated: Bus.openSettings("sound")
         }
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Monitors and Night Light")
+            sub: qsTr("Screens and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }
         SetRow {
             title: qsTr("Printers & scanners")
+            sub: qsTr("Add a printer and see what is waiting to print")
             navigates: true
             onActivated: Bus.openSettings("printers")
         }

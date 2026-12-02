@@ -1,0 +1,2549 @@
+// Nyxus Suxyn — WidgetColumn: the desktop widgets as ONE stream (redesign build phase, 2026-11-28).
+//
+// PORTED FROM THE APPROVED MOCKUP, .preview-home/shell/FxWidgetColumn.qml (renders FxWidgets-magma.png,
+// top of the stream, and FxWidgetsAll-magma.png, the same stream scrolled). LAYOUT_GRAMMAR rule 4:
+// "The widget column is one continuous borderless stream — no frame, panel or background behind the
+// scroll area; each widget is its own glass card floating in it. Kinetic momentum scrolling." Rule 5:
+// the Start menu's machine meters live here now, inside VITALS (MACHINE).
+//
+// WHAT IT REPLACES: Widgets.qml drew six free-floating cards, each its own layer surface, dragged
+// anywhere on the desktop and snapped to a 24 px grid. Here the cards are one column, Theme.wWidget
+// wide, stacked Theme.s6 apart, scrolling as one stream (the wheel over any card scrolls it, with
+// momentum). A card is moved by dragging it up or down WITHIN the stream; the new order is handed to
+// the host to save. Nothing is drawn behind the cards: between them is wallpaper.
+//
+// MATERIAL: each card is the canonical widget glass, the live classic chip's own stack (`Glass` below:
+// Pane panelMid + swell ramp + GlassEdge body 0 + MirrorEdge 10/0.46 + the seam). Desktop-level surface,
+// so NO floor (LAYOUT_GRAMMAR 1c: widgets are only ever over wallpaper). Hover is light, never an outline.
+//
+// HOST CONTRACT. This file draws and routes input; it reads no singleton but Theme and starts no
+// process. Everything it shows comes from `host` (Widgets.qml live; MockWidgetHost in the harness),
+// and everything it does is a call on `host`:
+//   data    clockTime clockDate clockPlace clockNext · vitRings vitMeters vitTrace vitTraceLabel ·
+//           noteItems noteOpenCount noteDoneCount noteSavedAt · calTitle calYear calMonth calToday
+//           calSelDay calMarks calFocusLine · wxHas wxNote wxPlace wxTemp wxIcon wxCond wxFeels wxSun
+//           wxAlert wxView · mpTitle mpSub mpSource mpPlaying mpFrac mpTimes mpCanSeek mpCanPrev mpCanNext
+//           mpCanToggle · orderCustom
+//   actions openApp(slug) saveOrder(order) resetOrder() hide(slug) openSettings() openMenu(entries,
+//           title) copyText(s) copyFor(slug) canRefresh(slug) refresh(slug) · noteAdd(text)
+//           noteToggle(i) notePin(i) noteDue(i) noteRemove(i) noteClearDone() · calDayTapped(y,m,d)
+//           calBackToToday() · wxPick(cityKey) wxPickDay(i) · mpPrev() mpToggle() mpNext() mpSeek(f)
+import QtQuick
+import "MenuModel.js" as MenuModel
+
+Flickable {
+    id: col
+
+    property var host: null
+    // The visible widgets, in stream order. The host leaves hidden ones out.
+    property var slugs: []
+    // The whole saved order, hidden widgets included, so a move keeps them where they were.
+    property var order: slugs
+    // The flyout is open over the right edge: the cards step back (owner 2026-09-07: dim, not hide).
+    property bool dimmed: false
+
+    readonly property int wWidget: Theme.wWidget
+    width: wWidget
+    clip: true
+    contentWidth: wWidget
+    contentHeight: stream.height
+    topMargin: Theme.s6
+    bottomMargin: Theme.s6
+    contentY: -Theme.s6
+    flickDeceleration: 1500
+    maximumFlickVelocity: 4000
+    boundsBehavior: Flickable.DragAndOvershootBounds
+
+    opacity: col.dimmed ? 0.22 : 1
+    Behavior on opacity { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
+
+    // ── what the host window needs ──────────────────────────────────────────────────────────────────
+    // The input region: only the part of the column the stream actually covers, so the wallpaper
+    // below a short stream stays click-through. (Beside the column is outside the window entirely.)
+    readonly property real inputTop: Math.max(0, -col.contentY)
+    readonly property real inputBottom: Math.min(col.height, stream.height - col.contentY)
+    // The note's field has the caret (the host opens keyboard focus for exactly this long), or the
+    // pointer is on the note (so the click that focuses the field can be given the keys).
+    readonly property bool editing: col.noteField !== null && col.noteField.activeFocus
+    property bool stickyHover: false
+    property Item noteField: null
+
+    // ── the host, guarded so the column also draws with no host ─────────────────────────────────────
+    function h(name, fallback) { return (col.host && col.host[name] !== undefined && col.host[name] !== null) ? col.host[name] : fallback; }
+    function call(name, a, b, c) { if (col.host && typeof col.host[name] === "function") return col.host[name](a, b, c); return undefined; }
+
+    // ── ordering ────────────────────────────────────────────────────────────────────────────────────
+    ListModel { id: slots }
+    property bool animOn: false
+    // Keep the model in the host's order without rebuilding delegates (a rebuilt note would drop the
+    // caret mid-word): move what exists, insert what is new, remove what is gone.
+    function syncSlots() {
+        if (col.dragSlug !== "") return;
+        var want = col.slugs || [];
+        for (var i = 0; i < want.length; i++) {
+            if (i < slots.count && slots.get(i).slug === want[i]) continue;
+            var at = -1;
+            for (var j = i + 1; j < slots.count; j++) if (slots.get(j).slug === want[i]) { at = j; break; }
+            if (at >= 0) slots.move(at, i, 1);
+            else slots.insert(i, { slug: want[i] });
+        }
+        while (slots.count > want.length) slots.remove(slots.count - 1);
+        col.relayout();
+    }
+    onSlugsChanged: syncSlots()
+    Component.onCompleted: { syncSlots(); Qt.callLater(function () { col.relayout(); col.animOn = true; }); }
+
+    function shownNow() { var out = []; for (var i = 0; i < slots.count; i++) out.push(slots.get(i).slug); return out; }
+    // Put a new visible order back into the full order: hidden widgets keep their places.
+    function mergeOrder(shown) {
+        var full = (col.order && col.order.length) ? col.order.slice() : shown.slice();
+        var k = 0;
+        for (var i = 0; i < full.length; i++) if (shown.indexOf(full[i]) >= 0) full[i] = shown[k++];
+        for (; k < shown.length; k++) full.push(shown[k]);
+        return full;
+    }
+    function sameList(a, b) { if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+    function moveBy(slug, delta) {
+        var s = col.shownNow(), i = s.indexOf(slug), j = i + delta;
+        if (i < 0 || j < 0 || j >= s.length) return;
+        s.splice(j, 0, s.splice(i, 1)[0]);
+        col.call("saveOrder", col.mergeOrder(s));
+    }
+
+    // Layout: every card's slot, top to bottom, one s6 apart (the mockup's Column spacing).
+    function relayout() {
+        var y = 0;
+        for (var i = 0; i < rep.count; i++) {
+            var it = rep.itemAt(i);
+            if (!it) continue;
+            it.slotY = y;
+            y += it.height + Theme.s6;
+        }
+        stream.height = Math.max(0, y - Theme.s6);
+    }
+    function relayoutLater() { Qt.callLater(col.relayout); }
+    function cardFor(slug) { for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i); if (it && it.slug === slug) return it; } return null; }
+    function faceFor(slug) { var c = col.cardFor(slug); return c ? c.face : null; }
+
+    // ── drag a card up or down the stream ───────────────────────────────────────────────────────────
+    property string dragSlug: ""
+    property real grabDY: 0        // where in the card the pointer took hold
+    property real pointerVY: 0     // pointer, in the column's own (viewport) coordinates
+    function dragBegin(card, vy, cardY) { col.grabDY = cardY; col.pointerVY = vy; col.dragSlug = card.slug; }
+    function dragStep() {
+        for (var guard = 0; guard < 8; guard++) {
+            var s = col.shownNow(), i = s.indexOf(col.dragSlug);
+            if (i < 0) return;
+            var me = rep.itemAt(i), c = me.dragY + me.height / 2;
+            var nx = i + 1 < rep.count ? rep.itemAt(i + 1) : null;
+            var pv = i > 0 ? rep.itemAt(i - 1) : null;
+            if (nx && c > nx.slotY + nx.height / 2) { slots.move(i, i + 1, 1); col.relayout(); continue; }
+            if (pv && c < pv.slotY + pv.height / 2) { slots.move(i, i - 1, 1); col.relayout(); continue; }
+            return;
+        }
+    }
+    function dragEnd() {
+        if (col.dragSlug === "") return;
+        col.dragSlug = "";
+        col.relayout();
+        var s = col.shownNow();
+        if (!col.sameList(s, col.slugs || [])) col.call("saveOrder", col.mergeOrder(s));
+        else col.syncSlots();
+    }
+    // Near the top or bottom edge while carrying a card, the stream scrolls under it.
+    Timer {
+        interval: 16; repeat: true
+        running: col.dragSlug !== "" && (col.pointerVY < Theme.s10 || col.pointerVY > col.height - Theme.s10)
+        onTriggered: {
+            var lo = -col.topMargin, hi = Math.max(lo, stream.height + col.bottomMargin - col.height);
+            var step = col.pointerVY < Theme.s10 ? -Theme.s4 : Theme.s4;
+            col.contentY = Math.max(lo, Math.min(hi, col.contentY + step));
+            col.dragStep();
+        }
+    }
+
+    // ── a click, and the right-click menu ───────────────────────────────────────────────────────────
+    function activate(slug) {
+        if (slug === "sticky") {
+            var f = col.faceFor("sticky");
+            if (f && typeof f.focusAdd === "function") { f.focusAdd(); return; }
+            if (col.noteField) { col.noteField.forceActiveFocus(); return; }
+        }
+        col.call("openApp", slug);
+    }
+    readonly property var appNames: ({ clock: qsTr("Clock"), vitals: qsTr("Hardware"), sticky: qsTr("Notes"),
+        calendar: qsTr("Calendar"), weather: qsTr("Weather"), nowplaying: qsTr("Media") })
+    readonly property var appGlyphs: ({ clock: "clock", vitals: "chip", sticky: "note", calendar: "cal",
+        weather: "cloud", nowplaying: "music" })
+    readonly property var copyNames: ({ clock: qsTr("Copy time"), vitals: qsTr("Copy readings"), sticky: qsTr("Copy note"),
+        calendar: qsTr("Copy date"), weather: qsTr("Copy weather"), nowplaying: qsTr("Copy track") })
+    readonly property var titles: ({ clock: qsTr("Clock"), vitals: qsTr("Vitals"), sticky: qsTr("Sticky"),
+        calendar: qsTr("Calendar"), weather: qsTr("Weather"), nowplaying: qsTr("Now playing") })
+    property var lastMenu: []
+    // popups-safety: the Sticky's two destructive presses OUTSIDE its menu - "Clear %1 done" beside
+    // the title and a line's x - lose to-dos for good (no undo), so they ask through the same two-press
+    // rule as the menus (MenuModel.confirmStep). Keyed on identity: "clear", or a line's index AND
+    // text, so a list that changes under the pointer cannot turn the second press onto another line.
+    // A double-click, the pointer leaving the line, or the 4 s timeout never delete.
+    property string stickyArmed: ""
+    property real stickyAt: 0
+    function stickyDisarm() {
+        stickyT.stop();
+        col.stickyArmed = "";
+        col.stickyAt = 0;
+    }
+    function stickyPress(key, run) {
+        var r = MenuModel.confirmStep(col.stickyArmed, col.stickyAt, key, Date.now(), MenuModel.dblMs(Qt.styleHints));
+        if (r.verdict !== "act") {
+            col.stickyArmed = r.key;
+            col.stickyAt = r.at;
+            stickyT.restart();
+            return;
+        }
+        col.stickyDisarm();
+        run();
+    }
+    function lineKey(it) { return "rm:" + it.idx + ":" + String(it.text); }
+    // where the note's caret is (for checks): "", "add", "line:<text>", "name"
+    function caretWhere() {
+        var f = col.faceFor("sticky");
+        return f && typeof f.caretWhere === "function" ? f.caretWhere() : "";
+    }
+    Timer { id: stickyT; interval: MenuModel.confirmMs(); onTriggered: col.stickyDisarm() }
+    function menuFor(slug) {
+        var e = [];
+        e.push({ label: qsTr("Open %1").arg(col.appNames[slug] || slug), icon: col.appGlyphs[slug] || "apps",
+                 action: function () { col.call("openApp", slug); } });
+        var copy = col.call("copyFor", slug);
+        if (copy !== undefined && copy !== null && String(copy) !== "")
+            e.push({ label: col.copyNames[slug] || qsTr("Copy"), icon: "clip", action: function () { col.call("copyText", String(col.call("copyFor", slug))); } });
+        if (col.call("canRefresh", slug) === true)
+            e.push({ label: qsTr("Refresh"), icon: "refresh", action: function () { col.call("refresh", slug); } });
+        if (slug === "weather") {
+            // the other cities saved in Weather: one row each (the one on show is not offered)
+            var wv = col.h("wxView", null);
+            var cities = wv && wv.cities ? wv.cities : [];
+            for (var ci = 0; ci < cities.length; ci++) {
+                if (cities[ci].sel) continue;
+                e.push({ label: qsTr("Show %1").arg(cities[ci].name), icon: "cloud",
+                         action: (function (k) { return function () { col.call("wxPick", k); }; })(cities[ci].key) });
+            }
+        }
+        if (slug === "sticky") {
+            e.push({ label: qsTr("Save now"), icon: "disk", hint: "Ctrl+S",
+                     action: function () { var f = col.faceFor("sticky"); if (f) f.save(); else col.call("noteSaveNow"); } });
+            e.push({ label: qsTr("Put this note on the desktop"), icon: "share",
+                     action: function () { col.call("noteTearOff", col.h("notePage", 0)); } });
+        }
+        if (slug === "sticky" && col.h("noteDoneCount", 0) > 0)
+            e.push({ label: qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0)), icon: "check", danger: true,   // deletes the ticked to-dos, no undo: asks first
+                     action: function () { col.call("noteClearDone"); } });
+        if (slug === "calendar" && col.h("calSelDay", -1) > 0)
+            e.push({ label: qsTr("Back to today"), icon: "clock", action: function () { col.call("calBackToToday"); } });
+        if (slug === "nowplaying" && col.h("mpCanToggle", false))
+            e.push({ label: col.h("mpPlaying", false) ? qsTr("Pause") : qsTr("Play"), icon: col.h("mpPlaying", false) ? "pause" : "play",
+                     action: function () { col.call("mpToggle"); } });
+        var s = col.shownNow(), i = s.indexOf(slug);
+        var moves = [];
+        if (i > 0) moves.push({ label: qsTr("Move up"), icon: "up", action: function () { col.moveBy(slug, -1); } });
+        if (i >= 0 && i < s.length - 1) moves.push({ label: qsTr("Move down"), icon: "down", action: function () { col.moveBy(slug, 1); } });
+        if (col.h("orderCustom", false)) moves.push({ label: qsTr("Reset order"), icon: "list", danger: true,   // drops the custom order (a setting, no undo): asks first
+                                                      action: function () { col.call("resetOrder"); } });
+        if (moves.length > 0) { e.push({ separator: true }); e = e.concat(moves); }
+        e.push({ separator: true });
+        e.push({ label: qsTr("Hide this widget"), icon: "eye", action: function () { col.call("hide", slug); } });
+        e.push({ label: qsTr("Widget settings"), icon: "gear", action: function () { col.call("openSettings"); } });
+        return e;
+    }
+    function openMenuFor(slug) {
+        col.lastMenu = col.menuFor(slug);
+        col.call("openMenu", col.lastMenu, col.titles[slug] || slug);
+    }
+
+    // ══ the stream ══════════════════════════════════════════════════════════════════════════════════
+    // NOTHING behind it: no Rectangle, no panel, no frame. Only cards.
+    Item {
+        id: stream
+        width: col.wWidget
+        height: 0
+        Repeater {
+            id: rep
+            model: slots
+            delegate: Card {}
+            onItemAdded: col.relayoutLater()
+            onItemRemoved: col.relayoutLater()
+        }
+    }
+
+    // ══ parts (the mockup's preview helpers, on the live tokens) ═════════════════════════════════════
+
+    // text on a whole-pixel baseline grid (FxT)
+    component T: Text {
+        property bool mono: false
+        color: Theme.text
+        font.family: mono ? Theme.fNum : Theme.fUi
+        font.pixelSize: Theme.tBody
+        lineHeightMode: Text.FixedHeight
+        lineHeight: Math.round(font.pixelSize * 1.4)
+        renderType: Theme.textCrisp
+        verticalAlignment: Text.AlignVCenter
+        // a whole-pixel width: a Text's own width is its measured one (49.70 px), and everything that sits
+        // after it or against its right edge (a legend dot, the next chip, a right-aligned reading) inherited
+        // the fraction and drew its glyphs and edges between device pixels
+        width: Math.ceil(implicitWidth)
+    }
+    // the section label: tLabel caps, tracked, never boxed (FxLabel)
+    component Label: T {
+        color: Theme.textDim
+        font.pixelSize: Theme.tLabel
+        font.weight: Font.DemiBold
+        font.letterSpacing: Theme.trackMicro
+        font.capitalization: Font.AllUppercase
+        lineHeight: Theme.lhLabel
+    }
+    // meter groove with its fill (FxBar)
+    component Groove: Item {
+        id: b
+        property bool warm: false
+        property real value: 0
+        height: 8
+        SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
+            border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+        Rectangle {
+            x: Theme.hair; y: Theme.hair; antialiasing: true
+            width: Theme.px(Math.max(parent.height - 2 * Theme.hair, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, b.value))))
+            height: parent.height - 2 * Theme.hair; radius: height / 2
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: b.warm ? Theme.copperDeep : Theme.lookLayer[3] }
+                GradientStop { position: 1; color: b.warm ? Theme.copperGlow : Theme.lookLayer[5] } }
+        }
+    }
+    // the Vitals line colour (arc + CPU trace): one look token. Magma's lookLayer[4] is a near-black rung
+    // (1.41:1 on its ground); the lit-part peak reads, Glacier keeps its own hairline rung.
+    readonly property color vitalsLine: Theme.lookMagma ? Theme.instLit : Theme.lookLayer[4]
+    // the arc gauge, drawn at device resolution (FxRing)
+    component Ring: Canvas {
+        id: rg
+        property real p: 0
+        property color track: Qt.rgba(1, 1, 1, 0.08)
+        property color arc: col.vitalsLine
+        readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        width: 120; height: 120
+        canvasSize: Qt.size(width * dpr, height * dpr)
+        renderTarget: Canvas.Image
+        onPChanged: requestPaint()
+        onArcChanged: requestPaint()
+        // a Canvas asked to paint before it is `available` paints nothing, and the rings stayed
+        // empty until a reading changed (seen live: no rings for the first seconds after a start)
+        onAvailableChanged: if (available) requestPaint()
+        // the stroke and the radius follow the size, so the same ring draws at the old fixed 120 and at
+        // the density pass's 84 without the arc walking off its own edge
+        property real stroke: Math.max(4, Math.round(width / 15))
+        onPaint: {
+            var g = getContext("2d"); g.reset();   // the context is already in item units (Canvas applies the dpr)
+            var c = rg.width / 2, r = c - rg.stroke / 2 - 2;
+            g.lineWidth = rg.stroke; g.lineCap = "round";
+            g.strokeStyle = rg.track; g.beginPath(); g.arc(c, c, r, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke();
+            var p = Math.max(0, Math.min(1, rg.p));
+            g.strokeStyle = rg.arc; g.beginPath(); g.arc(c, c, r, 0.75 * Math.PI, (0.75 + 1.5 * p) * Math.PI); g.stroke();
+        }
+        onWidthChanged: requestPaint()
+        Component.onCompleted: requestPaint()
+    }
+    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    // WHOLE DEVICE PIXELS (pixel-grid pass; the Alienware's Widgets.qml onBase/mid, on Theme.px). A position that
+    // lands between device pixels draws every edge and glyph on it soft or dotted, so cards place by these and
+    // never by a bare "/ 2". `mid` centres `inner` in `outer`; `snap` rounds a free coordinate or length.
+    function snap(v) { return Theme.px(v); }
+    function mid(outer, inner) { return Theme.px((outer - inner) / 2); }
+    function onBase(ref, me) { return Theme.px(ref.y + ref.baselineOffset - me.baselineOffset); }
+    // a Canvas line of one DEVICE pixel: a vertex on a pixel centre (+0.5 device px), so the stroke is one solid
+    // row or column and never a pair of half-strength ones
+    function crisp(v) { return (Math.round(v * col.dpr) + 0.5) / col.dpr; }
+
+    // ══ DENSITY (owner 2026-11-29) ═══════════════════════════════════════════════════════════════════
+    // "cant we fit them to fit make it smaller in size i dont want everything huge or taking up all the
+    // room" / "dont take away from them make them all fit to a size". His screen is 1200 px tall and the
+    // enrichment lanes had grown the stream to 3868 px, so ONE card filled it. These rules are the same on
+    // every face, so the cards read as one size family. NOTHING was deleted to meet them: what does not
+    // fit by default is behind a "+N more" / "Fewer" that is always on the section's own header.
+    //   D1  the card inset is `padCard` (s5, 12) on every side, not s6 (16).
+    //   D2  the face Column's spacing is s4 (8) between sections — s3 (6) on the two longest cards; a
+    //       section's own rows use s2 or 0 and carry their pitch in the row height.
+    //   D3  a section header is exactly Theme.lhLabel high, with no padding slot, and whatever used to be
+    //       a line of its own under it (a count, a "+N more", a stamp) rides on the header, right-aligned.
+    //   D4  list pitch: a primary row is `rowList` (30), a one-line secondary row `rowTight` (24).
+    //       Nothing in a card is 38-40 px tall any more.
+    //   D5  the display numeral steps down one rung (clock 56 -> 44, weather 64 -> 48) and its line box
+    //       with it. Every other size on the ladder is unchanged, so the ladder keeps its shape.
+    //   D6  default caps: world clock 3, clock agenda 2, calendar day 3, coming up 3, weather detail
+    //       tiles 3, Vitals system facts 6. Each says how many more there are and opens them in place.
+    //   D7  label and value share a row wherever the value is short; a stacked pair becomes a 2-up group.
+    //       CENTRING (owner, same day: "nothing uneven or not centred … nothing pushed to one side") wins
+    //       over this: a head that is centred stays centred and is compressed by type size, not by being
+    //       pushed left. Anything centred goes through col.mid() so it stays on the pixel grid.
+    //   D8  a chart is 24 px (the cores strip 14, the weather sparkline 34); its scale text is drawn
+    //       inside the chart, as it already was.
+    // The pitches live here so one change moves every list at once.
+    readonly property int rowList: 30
+    readonly property int rowTight: 24
+    readonly property int padCard: Theme.s5
+    // a two-line row inside `rowList`: T's default leading is pixelSize x 1.4 (18 + 14 = 32), which does
+    // not fit 30. These are the same type on a tighter leading.
+    readonly property int lhRow: 17
+    readonly property int lhSub: 13
+    // the house glyph (SetGlyph: ring-less at <= 20 px, a disc with the look's ring above); ink Theme.textBase
+    component Glyph: SetGlyph {
+        color: Theme.textBase
+    }
+    // one MACHINE row: label, mono reading, the groove (the mockup's Meter)
+    component Meter: Item {
+        id: mt
+        property bool warm: false   // a heat reading (fan, temperature): the groove fills copper
+        property string label: ""
+        property string val: ""
+        property real v: 0
+        width: parent ? parent.width : 0
+        height: 28   // D4: was 40; the label row and the groove both lost their slack
+        T { text: mt.label; color: Theme.textMuted; font.pixelSize: Theme.tLabel; lineHeight: 16; anchors { left: parent.left; top: parent.top } }
+        T { text: mt.val; mono: true; font.pixelSize: Theme.tLabel; lineHeight: 16; anchors { right: parent.right; top: parent.top } }
+        Groove { height: 6; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.s1 } value: mt.v; warm: mt.warm }
+    }
+    // a small text action inside a face: answers hover and press, takes the click so the card under
+    // it does not also act
+    component Link: T {
+        id: lk
+        signal tapped()
+        property bool armed: false        // asking for its second press (popups-safety)
+        color: lk.armed ? Theme.danger : (lkArea.pressed ? Theme.text : (lkArea.containsMouse ? Theme.text : Theme.textMuted))
+        font.pixelSize: Theme.tCaption
+        signal pointerLeft()              // the pointer moved off it
+        MouseArea { id: lkArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
+            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: lk.tapped()
+            onContainsMouseChanged: if (!containsMouse) lk.pointerLeft() }
+    }
+    // a 16 px house glyph you can press (row actions, transport)
+    component IconKey: Item {
+        id: ik
+        property string name: "x"
+        property int glyph: 16
+        property bool on: false
+        property color onColor: Theme.lookHot
+        property bool theme: false        // true: a symbolic icon by path (Glyph), false: NyxIcon
+        signal tapped()
+        width: 24; height: 24
+        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: ikArea.containsMouse; pressed: ikArea.pressed }
+        NyxIcon { visible: !ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
+            color: ik.on ? ik.onColor : (ikArea.containsMouse ? Theme.text : Theme.textMuted) }
+        Glyph { visible: ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
+            color: Theme.textBase; opacity: ikArea.pressed ? Theme.aStrong : (ikArea.containsMouse ? 1 : Theme.aFocus) }
+        MouseArea { id: ikArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor; onClicked: ik.tapped() }
+    }
+
+    // ══ the canonical widget glass (LAYOUT_GRAMMAR 1b: the live classic chip, Widgets.qml:733-888) ═══
+    // Pane panelMid at elevation 1 · the swell ramp · GlassEdge body 0 / wash 0 / edging 0.85 (glaze and
+    // bleed at their 1.0 defaults) · MirrorEdge depth 10 / strength 0.46 · the seam. NO floor: a widget only
+    // ever has wallpaper behind it (1c). Hover and press are LIGHT on the same rim (focusLevel), and the seam
+    // brightens with hover, exactly as the chip did; nothing else changes.
+    // The approved render draws every card as `SetSlab { cornerRadius: r2; seam: true }` and nothing
+    // else; StartSlab is that component in the live tree (the same file the Start menu, the flyout
+    // and the toasts stand on), so the card is that, with NO floor: a widget only ever has
+    // wallpaper behind it (LAYOUT_GRAMMAR 1c). The first port assembled the old chip's stack by
+    // hand (Pane + swell + GlassEdge + MirrorEdge + seam); the verifier saw a faint warm patch in
+    // it that the approved glass does not have, and it was there in the harness too (Pane's own
+    // sweep). Hover and press are the slab's own `lifted` light.
+    // StartSlab stands on the approved render's own (dithered, anti-aliased) glass files; see the
+    // notes at the top of StartSlab.qml and CutRectFine.qml.
+    component Glass: StartSlab {
+        id: gl
+        property bool hovered: false
+        property bool pressed: false
+        cornerRadius: Theme.r2
+        seam: true
+        lifted: gl.hovered || gl.pressed
+    }
+
+    // ══ the card: glass, the whole-card gestures, and its face ═══════════════════════════════════════
+    component Card: Item {
+        id: card
+        required property string slug
+        required property int index
+        property real slotY: 0
+        readonly property bool dragging: col.dragSlug === card.slug
+        readonly property real dragY: col.pointerVY + col.contentY - col.grabDY
+        readonly property alias face: faceLd.item
+        width: col.wWidget
+        height: faceLd.item ? Math.max(faceLd.item.minH, Math.ceil(faceLd.item.implicitHeight)) : 0
+        y: card.dragging ? card.dragY : card.slotY
+        z: card.dragging ? 10 : 0
+        onHeightChanged: col.relayoutLater()
+        Behavior on y {
+            enabled: col.animOn && !card.dragging
+            NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove }
+        }
+
+        Glass {
+            anchors.fill: parent
+            // owner 2026-11-29: NO hover lightening on a widget card. The lift stays
+            // while the card is being DRAGGED (that one is useful feedback), never on hover.
+            hovered: card.dragging
+            pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
+        }
+        // press still dims; hover does nothing (owner 2026-11-29). The sticky note is
+        // a text field (no whole-card click), so it only ever saw the wash anyway.
+        HoverWash {
+            anchors.fill: parent; radius: Theme.r2
+            hovered: card.dragging
+            pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
+        }
+        HoverHandler {
+            id: hov
+            onHoveredChanged: if (card.slug === "sticky") col.stickyHover = hovered
+        }
+
+        // The card's own gestures, UNDER the face: a press that lands on a control in the face is that
+        // control's; anything else is the card's. Left click opens the widget's app, a left drag moves
+        // the card along the stream, right click opens the widget's menu. The wheel is not taken, so
+        // it reaches the stream.
+        MouseArea {
+            id: bg
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            preventStealing: true
+            cursorShape: (card.dragging || bg.tearing) ? Qt.ClosedHandCursor : (card.slug === "sticky" ? Qt.IBeamCursor : Qt.PointingHandCursor)
+            property real pressVY: 0
+            property real pressVX: 0
+            property bool moved: false
+            // PEEL THE NOTE OFF (owner 2026-12-01: "I want it so I can pretty much just drag the note onto my
+            // screen" - no click, button, mode or menu first). The Sticky card itself is the handle: a press
+            // anywhere on it that is not a box, a key or a line with the caret in it, MOVED past the drag
+            // threshold, pulls the note on show off the pad; it lands where it is let go. A press let go
+            // without moving is a click (the caret goes into that line). On this one card a drag therefore
+            // never moves the card along the stream; its menu (Move up / Move down) does that.
+            property bool tearing: false
+            onPressed: function (m) {
+                bg.moved = false;
+                bg.tearing = false;
+                if (m.button !== Qt.LeftButton) return;
+                var w = bg.mapToItem(col, m.x, m.y);
+                bg.pressVY = w.y;
+                bg.pressVX = w.x;
+            }
+            onPositionChanged: function (m) {
+                if (!(m.buttons & Qt.LeftButton)) return;
+                var w = bg.mapToItem(col, m.x, m.y), vy = w.y;
+                if (card.slug === "sticky") {
+                    if (!bg.tearing) {
+                        var dx = w.x - bg.pressVX, dy = vy - bg.pressVY;
+                        if (Math.sqrt(dx * dx + dy * dy) < Qt.styleHints.startDragDistance) return;
+                        bg.moved = true;
+                        bg.tearing = true;
+                    }
+                    col.call("noteTearMove", col.h("notePage", 0), w.x, vy);
+                    return;
+                }
+                if (!bg.moved) {
+                    if (Math.abs(vy - bg.pressVY) < Qt.styleHints.startDragDistance) return;
+                    bg.moved = true;
+                    col.dragBegin(card, bg.pressVY, bg.pressVY - (card.y - col.contentY));
+                }
+                col.pointerVY = vy;
+                col.dragStep();
+            }
+            onReleased: function (m) {
+                if (m.button !== Qt.LeftButton) return;
+                if (bg.tearing) {
+                    var w = bg.mapToItem(col, m.x, m.y);
+                    bg.tearing = false;
+                    col.call("noteTearDrop", col.h("notePage", 0), w.x, w.y);
+                    return;
+                }
+                if (bg.moved) col.dragEnd();
+            }
+            onCanceled: {
+                if (bg.tearing) { bg.tearing = false; col.call("ghostHide"); }
+                else if (bg.moved) col.dragEnd();
+            }
+            onClicked: function (m) {
+                if (bg.moved) return;
+                if (m.button === Qt.RightButton) col.openMenuFor(card.slug);
+                else if (card.slug === "sticky" && card.face && typeof card.face.clickAt === "function") {
+                    var q = bg.mapToItem(card.face, m.x, m.y);
+                    card.face.clickAt(q.x, q.y);              // the caret goes into the line that was clicked
+                }
+                else col.activate(card.slug);
+            }
+        }
+
+        Loader {
+            id: faceLd
+            anchors.fill: parent
+            sourceComponent: card.slug === "clock" ? clockFace
+                           : card.slug === "vitals" ? vitalsFace
+                           : card.slug === "sticky" ? stickyFace
+                           : card.slug === "calendar" ? calendarFace
+                           : card.slug === "weather" ? weatherFace
+                           : card.slug === "nowplaying" ? playingFace : null
+        }
+    }
+
+    // ══ the faces ═══════════════════════════════════════════════════════════════════════════════════
+
+    // ---- CLOCK (mockup 348 x 235; now fuller: date, world clock, next alarm / timer) ----
+    Component {
+        id: clockFace
+        Item {
+            id: cf
+            readonly property int minH: 235
+            readonly property var zones: col.h("clockZones", [])
+            readonly property var agenda: col.h("clockAgenda", [])
+            readonly property var ringing: col.h("clockRinging", [])
+            readonly property int agendaPitch: col.rowList
+            readonly property bool hasNew: col.h("clockDateLong", "") !== ""   // a host that predates the fuller card draws the old four lines
+            implicitHeight: clockCol.implicitHeight + 2 * col.padCard
+            Column {
+                id: clockCol
+                x: col.padCard
+                y: cf.hasNew ? col.padCard : col.mid(cf.height, height)
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s4
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Clock") }
+                    T { anchors.right: parent.right; visible: cf.hasNew; text: col.h("clockZoneName", ""); mono: true
+                        font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel }
+                }
+                T { visible: !cf.hasNew || col.h("clockBare", "") === ""; anchors.horizontalCenter: parent.horizontalCenter
+                    text: col.h("clockTime", ""); font.pixelSize: 44; font.weight: Font.Light; lineHeight: 50 }
+                // the numeral with the seconds and AM/PM beside it, as the owner-approved desktop clock had them
+                Item {
+                    id: bigWrap
+                    visible: cf.hasNew && col.h("clockBare", "") !== ""
+                    width: parent.width; height: 50
+                    // the numeral and its seconds/AM column centre together as one group (D5: 56 -> 44)
+                    readonly property real grpW: bigT.width + Theme.s4 + Math.ceil(apCol.implicitWidth)
+                    T { id: bigT; x: Math.max(0, col.mid(bigWrap.width, bigWrap.grpW))
+                        text: col.h("clockBare", ""); mono: false; font.pixelSize: 44; font.weight: Font.Light; lineHeight: 50 }
+                    Column {
+                        id: apCol
+                        anchors { left: bigT.right; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s2 }
+                        T { text: col.h("clockSeconds", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textDim; lineHeight: Theme.lhLabel }
+                        T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; font.letterSpacing: Theme.trackMicro; lineHeight: Theme.lhLabel }
+                    }
+                }
+                T { anchors.horizontalCenter: parent.horizontalCenter
+                    text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
+                T { visible: text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
+                    text: cf.hasNew ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                T { visible: cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
+                    text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                // how much of today has gone
+                Item {
+                    visible: cf.hasNew
+                    width: parent.width; height: 14
+                    Groove { height: 6; anchors { left: parent.left; right: dayWord.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter } value: col.h("clockDayFrac", 0) }
+                    T { id: dayWord; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true
+                        text: qsTr("%1% of today").arg(Math.round(col.h("clockDayFrac", 0) * 100)); font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: 14 }
+                }
+
+                // the world clock: ClockApp's own zone list, so a zone added there shows up here
+                Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                Item {
+                    visible: cf.hasNew && cf.zones.length > 0
+                    width: parent.width; height: Theme.lhLabel
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("World clock") }
+                    T { visible: col.h("clockZonesMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: qsTr("+%1 more in Clock").arg(col.h("clockZonesMore", 0)); font.pixelSize: Theme.tCaption
+                        color: Theme.textDim; lineHeight: Theme.lhLabel }
+                }
+                Column {
+                    visible: cf.hasNew && cf.zones.length > 0
+                    width: parent.width
+                    Repeater {
+                        model: cf.zones
+                        delegate: Item {
+                            id: zr
+                            required property var modelData
+                            width: parent ? parent.width : 0
+                            height: col.rowList
+                            NyxIcon { id: zIcon; x: 0; anchors.verticalCenter: parent.verticalCenter; size: 16
+                                name: zr.modelData.band === "night" ? "moon" : "sun"
+                                color: zr.modelData.band === "day" ? Theme.goldGlow : (zr.modelData.band === "night" ? Theme.textDim : Theme.lookHot) }
+                            Column {
+                                anchors { left: zIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                                width: parent.width - 16 - Theme.s4 - zTime.width - Theme.s4
+                                T { width: parent.width; text: zr.modelData.city; elide: Text.ElideRight; lineHeight: col.lhRow }
+                                T { width: parent.width; lineHeight: col.lhSub; text: (zr.modelData.dayShift === 0 ? "" : zr.modelData.day + "  ·  ") + (zr.modelData.abbr !== "" && zr.modelData.abbr !== zr.modelData.city ? zr.modelData.abbr + "  ·  " : "") + zr.modelData.off
+                                    font.pixelSize: Theme.tCaption; color: zr.modelData.dayShift === 0 ? Theme.textDim : Theme.textMuted; elide: Text.ElideRight }
+                            }
+                            T { id: zTime; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                text: zr.modelData.time; mono: true; font.pixelSize: Theme.tHead }
+                        }
+                    }
+                }
+                // alarms, timers and what is ringing
+                Rectangle { visible: cf.hasNew; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                Item {
+                    visible: cf.hasNew
+                    width: parent.width; height: Theme.lhLabel
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Next") }
+                    T { visible: col.h("clockAgendaMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: qsTr("+%1 more in Clock").arg(col.h("clockAgendaMore", 0)); font.pixelSize: Theme.tCaption
+                        color: Theme.textDim; lineHeight: Theme.lhLabel }
+                }
+                Repeater {
+                    model: cf.hasNew ? cf.ringing : []
+                    delegate: Item {
+                        id: rg
+                        required property var modelData
+                        width: clockCol.width; height: cf.agendaPitch
+                        NyxIcon { id: rgIcon; anchors.verticalCenter: parent.verticalCenter; name: "bell"; size: 16; color: Theme.danger }
+                        T { anchors { left: rgIcon.right; leftMargin: Theme.s4; right: rgActs.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                            text: rg.modelData.text; color: Theme.danger; elide: Text.ElideRight }
+                        Row { id: rgActs; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.s5
+                            Link { text: qsTr("Snooze"); onTapped: col.call("clockSnooze") }
+                            Link { text: qsTr("Dismiss"); onTapped: col.call("clockDismiss") } }
+                    }
+                }
+                Repeater {
+                    model: cf.hasNew ? cf.agenda : []
+                    delegate: Item {
+                        id: ag
+                        required property var modelData
+                        width: clockCol.width; height: cf.agendaPitch
+                        NyxIcon { id: agIcon; anchors.verticalCenter: parent.verticalCenter; size: 16
+                            name: ag.modelData.kind === "alarm" ? "bell" : (ag.modelData.kind === "timer" ? "clock" : "cal")
+                            color: ag.modelData.kind === "timer" ? Theme.lookHot : Theme.textBase }
+                        Column {
+                            anchors { left: agIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                            width: parent.width - 16 - Theme.s4 - agRight.width - Theme.s4
+                            T { width: parent.width; text: ag.modelData.title; elide: Text.ElideRight; lineHeight: col.lhRow }
+                            T { width: parent.width; lineHeight: col.lhSub; text: ag.modelData.kind === "timer" ? ag.modelData.rel : ag.modelData.when
+                                font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
+                        }
+                        T { id: agRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: ag.modelData.kind === "timer" ? ag.modelData.left : ag.modelData.rel
+                            mono: ag.modelData.kind === "timer"; font.pixelSize: ag.modelData.kind === "timer" ? Theme.tHead : Theme.tCaption
+                            color: ag.modelData.kind === "timer" ? Theme.lookHot : Theme.textDim }
+                    }
+                }
+                T { visible: cf.hasNew && cf.agenda.length === 0 && cf.ringing.length === 0; text: qsTr("No alarm, timer or reminder set"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                // a host that predates the fuller card still gets its one "next" line
+                T { visible: !cf.hasNew && text !== ""; text: col.h("clockNext", ""); font.pixelSize: Theme.tCaption; color: Theme.lookHot }
+            }
+        }
+    }
+
+    // ---- VITALS (mockup 348 x 756, enriched 2026-11-29): the two rings, the live graphs (CPU+GPU with the cores,
+    // memory+swap, network down/up, disk read/write, temperature, battery), the top consumers, the machine rows
+    // and the small facts. Every number is drawn from `vitView`, which Widgets.qml builds in VitalsModel.js from
+    // Sys's history and sysmon-io.py's snapshot. A host with no `vitView` (an old harness) keeps the old card:
+    // the MACHINE meters and the CPU trace. ----
+    Component {
+        id: vitalsFace
+        Item {
+            id: vf
+            // the mockup's 756 was this card's FLOOR; after the density pass the content is shorter than
+            // that, and a floor above the content would put the saving straight back. 320 is the family's
+            // smallest card, so Vitals still never collapses while a reading is missing.
+            readonly property int minH: 320
+            readonly property var view: col.h("vitView", null)
+            readonly property bool hasView: vf.view !== null
+            readonly property var graphs: vf.hasView ? vf.view.graphs : []
+            readonly property var statsList: vf.hasView ? vf.view.stats : []
+            readonly property var rowsList: vf.hasView ? vf.view.rows : []
+            readonly property var topCpu: vf.hasView ? vf.view.topCpu : []
+            readonly property var topMem: vf.hasView ? vf.view.topMem : []
+            readonly property real colW: Math.floor((vCol.width - Theme.s5) / 2)
+            implicitHeight: vCol.implicitHeight + 2 * col.padCard
+            // D6: the SYSTEM facts are a long tail of small readings. Six are always on show and the rest
+            // are one tap away on the section's own link. Nothing is dropped.
+            property bool statsAll: false
+            readonly property int statsShown: vf.statsAll ? vf.statsList.length : Math.min(6, vf.statsList.length)
+
+            // a series' colour: the line token, the look's pale rung, a quiet text tone for the third
+            function tone(t) { return t === 0 ? col.vitalsLine : (t === 1 ? Theme.lookPale : Theme.textDim); }
+            // the reading's band: rest, near the limit, at it (the colours MeterRow uses for the same states)
+            function bandColor(b, rest) {
+                return b >= 2 ? (Theme.lookMagma ? Theme.goldGlow : Qt.color(Theme.paintLayers.magma[5]))
+                     : b === 1 ? (Theme.lookMagma ? Qt.color(Theme.paintLayers.magma[6]) : Qt.color(Theme.paintLayers.magma[0]))
+                     : rest;
+            }
+            function rgba(c, a) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")"; }
+            // one chart: grid, then each series (quietest first) as a smoothed line, the first with its area; the points
+            // of a series sit at the right edge and fill leftward, so a young history reads as young
+            function paintGraph(c, w, h, g) {
+                c.reset();
+                c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = Theme.hair;
+                for (var k = 1; k < 4; k++) { var gy = col.crisp(k * h / 4); c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
+                if (!g) return;
+                var order = g.series.slice().sort(function (a, b) { return b.tone - a.tone; });
+                for (var si = 0; si < order.length; si++) {
+                    var s = order[si], n = s.pts.length;
+                    if (n < 2) continue;
+                    var col0 = vf.tone(s.tone), xs = [], ys = [];
+                    for (var i = 0; i < n; i++) {
+                        xs.push((s.cap - n + i) / (s.cap - 1) * w);
+                        ys.push(h - 2 - Math.max(0, Math.min(1, s.pts[i])) * (h - 4));
+                    }
+                    c.beginPath(); c.moveTo(xs[0], ys[0]);
+                    for (var q = 1; q < n; q++) { var mx = (xs[q - 1] + xs[q]) / 2, my = (ys[q - 1] + ys[q]) / 2; c.quadraticCurveTo(xs[q - 1], ys[q - 1], mx, my); }
+                    c.lineTo(xs[n - 1], ys[n - 1]);
+                    if (s.area) {
+                        c.save(); c.lineTo(xs[n - 1], h); c.lineTo(xs[0], h); c.closePath();
+                        var gr = c.createLinearGradient(0, 0, 0, h);
+                        gr.addColorStop(0, vf.rgba(col0, 0.30)); gr.addColorStop(1, vf.rgba(col0, 0.0));
+                        c.fillStyle = gr; c.fill(); c.restore();
+                        c.beginPath(); c.moveTo(xs[0], ys[0]);
+                        for (var q2 = 1; q2 < n; q2++) { var mx2 = (xs[q2 - 1] + xs[q2]) / 2, my2 = (ys[q2 - 1] + ys[q2]) / 2; c.quadraticCurveTo(xs[q2 - 1], ys[q2 - 1], mx2, my2); }
+                        c.lineTo(xs[n - 1], ys[n - 1]);
+                    }
+                    c.strokeStyle = col0; c.lineWidth = s.tone === 2 ? 1 : 2; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
+                    c.fillStyle = col0; c.beginPath(); c.arc(xs[n - 1], ys[n - 1], s.tone === 2 ? 2 : 3, 0, 2 * Math.PI); c.fill();
+                }
+            }
+            function paintCores(c, w, h, cores) {
+                c.reset();
+                if (!cores || cores.length === 0) return;
+                // every bar edge on a whole device pixel: a fractional bar width (150 px over 20 cores) put the edges
+                // on fractions and the gaps between the bars came out a pixel wide, then two, then one
+                var n = cores.length, gap = 2, pitch = (w + gap) / n;
+                for (var i = 0; i < n; i++) {
+                    var x0 = col.snap(i * pitch), x1 = col.snap((i + 1) * pitch - gap), bw = Math.max(1, x1 - x0);
+                    var v = Math.max(0, Math.min(1, cores[i])), bh = col.snap(Math.max(2, v * h));
+                    c.fillStyle = Qt.rgba(1, 1, 1, 0.10); c.fillRect(x0, 0, bw, h);
+                    c.fillStyle = vf.rgba(col.vitalsLine, 0.7 + 0.3 * v); c.fillRect(x0, h - bh, bw, bh);
+                }
+            }
+
+            Column {
+                id: vCol
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s3   // D2: Vitals has fourteen sections, so it takes the tighter rung
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Vitals") }
+                    // the state light (the Alienware card's rule): green while nothing measured is hot
+                    Row {
+                        anchors.right: parent.right
+                        spacing: Theme.s4
+                        Rectangle {
+                            visible: vf.hasView
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 8; height: 8; radius: 4; antialiasing: true
+                            color: vf.hasView && vf.view.inBand ? Theme.success.body : vf.bandColor(2, Theme.textDim)
+                        }
+                        T { visible: vf.hasView && vf.view.up !== ""; text: vf.hasView ? qsTr("Up %1").arg(vf.view.up) : ""
+                            color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                    }
+                }
+                // D7: the two gauges were a 168 px stack - ring, then the name, then the temperature. They are
+                // 84 px now: the ring with its name and temperature beside it, and the pair of them centred
+                // in its half of the card, so neither is pushed to a side.
+                Row {
+                    id: rings
+                    spacing: Theme.s5
+                    width: parent.width
+                    Repeater {
+                        model: col.h("vitRings", [])
+                        delegate: Item {
+                            id: rgw
+                            required property var modelData
+                            readonly property int dia: 84
+                            readonly property real grpW: rgw.dia + Theme.s3 + Math.ceil(rgTxt.implicitWidth)
+                            width: Math.floor((rings.width - Theme.s5) / 2)
+                            height: rgw.dia
+                            Ring {
+                                id: rgRing
+                                arc: rgw.modelData.warm === true ? Theme.copperGlow : col.vitalsLine   // GPU warms to copper; CPU keeps the look's line
+                                x: Math.max(0, col.mid(rgw.width, rgw.grpW)); y: 0
+                                width: rgw.dia; height: rgw.dia
+                                p: rgw.modelData.p
+                                T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
+                                    text: Math.round(rgw.modelData.p * 100) + "%"; font.pixelSize: Theme.tHead
+                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 22 }
+                            }
+                            Column {
+                                id: rgTxt
+                                x: rgRing.x + rgw.dia + Theme.s3; y: col.mid(rgw.height, height)
+                                spacing: Theme.s1
+                                T { text: rgw.modelData.n; color: Theme.textMuted
+                                    font.pixelSize: Theme.tLabel; font.letterSpacing: 1.5; lineHeight: Theme.lhLabel }
+                                T { text: rgw.modelData.t; mono: true; font.pixelSize: Theme.tHead; lineHeight: 20 }
+                            }
+                        }
+                    }
+                }
+                Rectangle { width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+
+                // ── the live graphs ──
+                Item {
+                    visible: vf.hasView
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Live") }
+                    T { anchors.right: parent.right; text: qsTr("last 72 s"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                }
+                // D8: the chart is 24 px and the cores strip 14 (they were 36 and 20); the title/legend strip
+                // keeps its own line, at the label's own height rather than in a 20 px slot.
+                Column {
+                    visible: vf.hasView
+                    width: parent.width
+                    spacing: Theme.s2
+                    Repeater {
+                        model: vf.graphs.length
+                        delegate: Item {
+                            id: gd
+                            required property int index
+                            readonly property var g: vf.graphs[gd.index]
+                            readonly property int headH: 14
+                            readonly property int chartH: 24
+                            width: parent.width
+                            height: gd.headH + gd.chartH + (gd.g && gd.g.cores ? 2 + 14 : 0)
+                            Row {
+                                x: 0; y: 0; height: gd.headH; spacing: Theme.s4
+                                Label { text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
+                                T { visible: !!(gd.g && gd.g.note); text: gd.g && gd.g.note ? gd.g.note : ""; color: Theme.textDim
+                                    font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            Row {
+                                anchors.right: parent.right; y: 0; height: gd.headH; spacing: Theme.s5
+                                Repeater {
+                                    model: gd.g ? gd.g.legend.length : 0
+                                    delegate: Row {
+                                        id: lg
+                                        required property int index
+                                        readonly property var it: gd.g.legend[lg.index]
+                                        spacing: Theme.s2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        Rectangle { width: 6; height: 6; radius: 3; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
+                                            color: vf.tone(lg.it.tone) }
+                                        T { text: lg.it.text; mono: true; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                                            color: vf.bandColor(lg.it.band || 0, Theme.text) }
+                                    }
+                                }
+                            }
+                            Canvas {
+                                id: ch
+                                y: gd.headH; width: parent.width; height: gd.chartH
+                                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                                canvasSize: Qt.size(width * dpr, height * dpr)
+                                renderTarget: Canvas.Image
+                                property var gs: gd.g
+                                onGsChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: vf.paintGraph(getContext("2d"), width, height, ch.gs)
+                                Component.onCompleted: requestPaint()
+                                T { x: 0; y: 0; text: gd.g ? gd.g.top : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 12 }
+                            }
+                            Canvas {
+                                id: cr
+                                visible: !!(gd.g && gd.g.cores)
+                                y: gd.headH + gd.chartH + 2; width: parent.width; height: 14
+                                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                                canvasSize: Qt.size(width * dpr, height * dpr)
+                                renderTarget: Canvas.Image
+                                property var cs: gd.g && gd.g.cores ? gd.g.cores : []
+                                onCsChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onAvailableChanged: if (available) requestPaint()
+                                onPaint: vf.paintCores(getContext("2d"), width, height, cr.cs)
+                                Component.onCompleted: requestPaint()
+                            }
+                        }
+                    }
+                }
+
+                // ── who is using it: the top three by processor and by memory, same-named processes summed ──
+                Rectangle { visible: vf.hasView; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                Label { visible: vf.hasView; text: qsTr("Top consumers") }
+                Row {
+                    visible: vf.hasView
+                    width: parent.width
+                    spacing: Theme.s5
+                    Repeater {
+                        model: 2
+                        delegate: Column {
+                            id: tc
+                            required property int index
+                            readonly property var list: tc.index === 0 ? vf.topCpu : vf.topMem
+                            width: vf.colW
+                            spacing: 0
+                            T { text: tc.index === 0 ? qsTr("Processor") : qsTr("Memory"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                            T { visible: tc.list.length === 0; text: qsTr("Reading processes…"); color: Theme.textDim; font.pixelSize: Theme.tCaption }
+                            Repeater {
+                                model: tc.list.length
+                                delegate: Item {
+                                    id: tr
+                                    required property int index
+                                    readonly property var it: tc.list[tr.index]
+                                    width: tc.width; height: 20
+                                    T { x: 0; y: 0; width: parent.width - valT.width - Theme.s4; elide: Text.ElideRight
+                                        text: tr.it ? tr.it.name : ""; font.pixelSize: Theme.tLabel; lineHeight: 15 }
+                                    T { id: valT; anchors.right: parent.right; y: 0; text: tr.it ? tr.it.val : ""; mono: true
+                                        font.pixelSize: Theme.tLabel; lineHeight: 15; color: Theme.textMuted }
+                                    Rectangle { y: 16; width: parent.width; height: 2; radius: 1; color: Theme.soften(Theme.text, 0.08) }
+                                    Rectangle { y: 16; width: Math.max(2, Theme.px(parent.width * (tr.it ? tr.it.frac : 0))); height: 2; radius: 1
+                                        color: col.vitalsLine }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
+                Rectangle { visible: vf.hasView && vf.rowsList.length > 0; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                Label { visible: vf.hasView && vf.rowsList.length > 0; text: qsTr("Machine") }
+                Grid {
+                    visible: vf.hasView && vf.rowsList.length > 0
+                    width: parent.width
+                    columns: 2
+                    columnSpacing: Theme.s5
+                    rowSpacing: Theme.s2
+                    Repeater {
+                        model: vf.rowsList.length
+                        delegate: Item {
+                            id: mr
+                            required property int index
+                            readonly property var it: vf.rowsList[mr.index]
+                            width: vf.colW; height: 22
+                            T { text: mr.it ? mr.it.label : ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { left: parent.left; top: parent.top } }
+                            T { text: mr.it ? mr.it.val : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { right: parent.right; top: parent.top }
+                                color: vf.bandColor(mr.it ? mr.it.band : 0, Theme.text) }
+                            SmoothRect { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
+                                radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07)
+                                Rectangle {
+                                    x: Theme.hair; y: Theme.hair; antialiasing: true; height: parent.height - 2 * Theme.hair; radius: height / 2
+                                    width: Theme.px(Math.max(height, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))))
+                                    gradient: Gradient { orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: mr.it && mr.it.band > 0 ? Theme.soften(vf.bandColor(mr.it.band, Theme.text), 0.55) : (mr.it && mr.it.warm ? Theme.copperDeep : Theme.lookLayer[3]) }
+                                        GradientStop { position: 1; color: mr.it && mr.it.band > 0 ? vf.bandColor(mr.it.band, Theme.text) : (mr.it && mr.it.warm ? Theme.copperGlow : Theme.lookLayer[5]) } }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
+                Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                // D3/D6: six facts on show, the rest one tap away on the header's own link. Every reading the
+                // card ever had is still here - the card just does not open at its tallest.
+                Item {
+                    visible: vf.hasView && vf.statsList.length > 0
+                    width: parent.width; height: Theme.lhLabel
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("System") }
+                    Link { visible: vf.statsList.length > 6; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: vf.statsAll ? qsTr("Fewer") : qsTr("+%1 more").arg(vf.statsList.length - 6)
+                        onTapped: vf.statsAll = !vf.statsAll }
+                }
+                Grid {
+                    visible: vf.hasView && vf.statsList.length > 0
+                    width: parent.width
+                    columns: 2
+                    columnSpacing: Theme.s5
+                    rowSpacing: 0
+                    Repeater {
+                        model: vf.statsShown
+                        delegate: Item {
+                            id: st
+                            required property int index
+                            readonly property var it: vf.statsList[st.index]
+                            width: vf.colW; height: 15
+                            T { id: stK; text: st.it ? st.it.k : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 15 }
+                            T { anchors.right: parent.right; width: parent.width - stK.width - Theme.s4; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                                text: st.it ? st.it.v : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 15
+                                color: vf.bandColor(st.it && st.it.band ? st.it.band : 0, Theme.textMuted) }
+                        }
+                    }
+                }
+
+                // ── the old card, for a host with no `vitView` ──
+                Label { visible: !vf.hasView; text: qsTr("Machine") }
+                Column {
+                    visible: !vf.hasView
+                    width: parent.width
+                    spacing: Theme.s2
+                    Repeater {
+                        model: col.h("vitMeters", [])
+                        delegate: Meter {
+                            required property var modelData
+                            label: modelData.label; val: modelData.val; v: modelData.v; warm: modelData.warm === true
+                        }
+                    }
+                }
+                Label { visible: !vf.hasView; text: col.h("vitTraceLabel", "") }
+                Canvas {
+                    id: trace
+                    visible: !vf.hasView
+                    width: parent.width; height: 90
+                    property var samples: col.h("vitTrace", [])
+                    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                    canvasSize: Qt.size(width * dpr, height * dpr)
+                    renderTarget: Canvas.Image
+                    onSamplesChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onAvailableChanged: if (available) requestPaint()
+                    onPaint: {
+                        var c = getContext("2d"); c.reset();
+                        c.strokeStyle = Qt.rgba(1, 1, 1, 0.07); c.lineWidth = Theme.hair;
+                        for (var g = 1; g < 4; g++) { var gy = col.crisp(g * height / 4); c.beginPath(); c.moveTo(0, gy); c.lineTo(width, gy); c.stroke(); }
+                        var s = trace.samples || [];
+                        if (s.length < 2) return;
+                        c.strokeStyle = col.vitalsLine; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
+                        for (var i = 0; i < s.length; i++) {
+                            var v = Math.max(0, Math.min(1, Number(s[i])));
+                            var x = i / (s.length - 1) * width, y = height - v * height;
+                            if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+                        }
+                        c.stroke();
+                    }
+                    Component.onCompleted: requestPaint()
+                }
+            }
+        }
+    }
+
+    // ---- STICKY (mockup 348 wide): ruled lines; each row a line, the next free line is where you write ----
+    // 2026-11-29 enrichment (CONTENT only; the glass and the ruled paper are as approved): the notes as tabs
+    // (add, rename, reorder, delete), a progress groove for the boxes, headings that count their own boxes,
+    // edit-in-place (double-click or right-click > Edit), a right-click menu on every line (due day, pin,
+    // move up/down, move to another note), and Undo after any delete. The file format is the owner's, plus
+    // `## note` and `### heading` lines (StickyModel.js).
+    Component {
+        id: stickyFace
+        Item {
+            id: sf
+            readonly property int minH: 300
+            readonly property int pitch: Theme.s9 + Theme.s4          // a ruled row and the gap under it
+            readonly property int maxRows: 10                         // more than this folds behind "Show N more"
+            readonly property int tabsY: Theme.s6 + Theme.lhLabel + Theme.s4
+            readonly property int tabsH: 28
+            readonly property int barY: sf.tabsY + sf.tabsH + Theme.s3
+            readonly property int firstY: sf.barY + 6 + Theme.s4
+            readonly property var items: col.h("noteItems", [])
+            readonly property var pages: col.h("notePages", [])
+            readonly property int page: col.h("notePage", 0)
+            readonly property var prog: col.h("noteProgress", ({ total: 0, done: 0 }))
+            property bool expanded: false
+            readonly property int shown: sf.expanded ? sf.items.length : Math.min(sf.items.length, sf.maxRows)
+            readonly property int hidden: sf.items.length - sf.shown
+            readonly property int addSlot: sf.shown + (sf.items.length > sf.maxRows ? 1 : 0)
+            readonly property int rows: Math.max(5, sf.addSlot + 1)
+            property alias field: addField
+            // inline editing: a line (its place in the file) or a note's name (-1 = a new note, >= 0 = rename)
+            property int editIdx: -1
+            property string editWas: ""
+            property int nameEdit: -2
+            readonly property int footH: 26                            // the foot: saved or not, and Save
+            implicitHeight: sf.firstY + sf.rows * sf.pitch + Theme.s9 - Theme.s4 + sf.footH
+            Component.onCompleted: col.noteField = addField
+            // SAVE (owner 2026-12-01). Words on the card that are not in the file yet: text still in the
+            // next free line, an edit in progress, or the second before the note writes itself.
+            readonly property bool dirty: addField.text.trim() !== "" || (sf.editIdx >= 0 && lineEdit.text.trim() !== sf.editWas)
+                                          || col.h("noteSavePending", false)
+            function commitDraft() {
+                var t = addField.text.trim();
+                if (t !== "") { col.call("noteAdd", t); addField.text = ""; }
+            }
+            function save() {
+                sf.endEdit(true);
+                sf.commitDraft();
+                col.call("noteSaveNow");
+            }
+            function saveKey(ev) {
+                if (ev.key === Qt.Key_S && (ev.modifiers & Qt.ControlModifier)) { sf.save(); ev.accepted = true; }
+            }
+            // The keyboard walks the note: Tab / Down to the next line, Shift+Tab / Up to the one before, the
+            // free line last. The caret goes from field to field directly (the card only has the keyboard while
+            // a field has the caret; a gap would hand it back to the desktop mid-walk).
+            function stepLine(d) {
+                var k = sf.editIdx >= 0 ? sf.rowAt(sf.editIdx) : sf.shown, to = Math.max(0, k + d);
+                if (to >= sf.shown) { sf.focusAdd(); return; }
+                var target = sf.items[to].idx;
+                if (sf.editIdx >= 0) {
+                    var idx = sf.editIdx, t = lineEdit.text.trim();
+                    sf.editIdx = -1;
+                    if (t !== "" && t !== sf.editWas) col.call("noteEdit", idx, t);
+                }
+                sf.startEdit(target);
+            }
+            Component.onDestruction: if (col.noteField === addField || col.noteField === lineEdit || col.noteField === nameField) col.noteField = null
+
+            function rowAt(idx) { for (var k = 0; k < sf.items.length; k++) if (sf.items[k].idx === idx) return k; return -1; }
+            // caret: true = the caret at the end (a click on the line), else the whole line selected
+            function startEdit(idx, caret) {
+                sf.endNameEdit(false);
+                var k = sf.rowAt(idx);
+                if (k < 0) return;
+                sf.editWas = String(col.call("noteEditText", idx));
+                sf.editIdx = idx;
+                lineEdit.text = sf.editWas;
+                col.noteField = lineEdit;
+                lineEdit.forceActiveFocus();
+                if (caret === true) { lineEdit.deselect(); lineEdit.cursorPosition = lineEdit.text.length; }
+                else lineEdit.selectAll();
+            }
+            // The free line only takes the pointer while it has the caret: until then a press on it belongs to
+            // the card, so a drag that starts on it pulls the note off like a drag anywhere else.
+            function caretWhere() {
+                if (lineEdit.activeFocus && sf.editIdx >= 0) return "line:" + lineEdit.text + " @" + lineEdit.cursorPosition;
+                if (addField.activeFocus) return "add";
+                if (nameField.activeFocus) return "name";
+                return "";
+            }
+            property bool addLive: false
+            function focusAdd() {
+                sf.addLive = true;
+                col.noteField = addField;
+                addField.forceActiveFocus();
+            }
+            // a still click at (x, y) of the face: on a line -> the caret in that line; anywhere else -> the free line
+            function clickAt(x, y) {
+                var k = Math.floor((y - sf.firstY) / sf.pitch);
+                if (y >= sf.firstY && k >= 0 && k < sf.shown && x >= Theme.s6 && x <= sf.width - Theme.s6) {
+                    if (sf.editIdx === sf.items[k].idx) return;
+                    sf.startEdit(sf.items[k].idx, true);
+                    return;
+                }
+                sf.focusAdd();
+            }
+            function endEdit(commit) {
+                var idx = sf.editIdx;
+                if (idx < 0) return;
+                sf.editIdx = -1;
+                if (col.noteField === lineEdit) col.noteField = addField;
+                var t = lineEdit.text.trim();
+                if (commit && t !== "" && t !== sf.editWas) col.call("noteEdit", idx, t);
+                lineEdit.focus = false;
+            }
+            function startNameEdit(p) {
+                sf.endEdit(false);
+                sf.nameEdit = p;
+                nameField.text = p >= 0 && p < sf.pages.length ? String(sf.pages[p].name) : "";
+                col.noteField = nameField;
+                nameField.forceActiveFocus();
+                nameField.selectAll();
+            }
+            function endNameEdit(commit) {
+                var p = sf.nameEdit;
+                if (p === -2) return;
+                sf.nameEdit = -2;
+                if (col.noteField === nameField) col.noteField = addField;
+                var t = nameField.text.trim();
+                if (commit && t !== "") { if (p === -1) col.call("noteNew", t); else col.call("noteRename", p, t); }
+                nameField.focus = false;
+            }
+
+            // the menus on a line and on a note's tab
+            function lineMenu(r) {
+                var e = [], pg = sf.pages, others = [];
+                e.push({ label: qsTr("Edit"), icon: "pen", action: function () { sf.startEdit(r.idx); } });
+                if (!r.head) {
+                    e.push({ label: r.done ? qsTr("Mark not done") : qsTr("Mark done"), icon: "check", action: function () { col.call("noteToggle", r.idx); } });
+                    e.push({ label: r.pin ? qsTr("Unpin") : qsTr("Pin to top"), icon: "star", action: function () { col.call("notePin", r.idx); } });
+                    if (!r.done) e.push({ label: qsTr("Due day"), icon: "cal", items: [
+                        { label: qsTr("Today"), action: function () { col.call("noteDueTo", r.idx, "today"); } },
+                        { label: qsTr("Tomorrow"), action: function () { col.call("noteDueTo", r.idx, "tomorrow"); } },
+                        { label: qsTr("In a week"), action: function () { col.call("noteDueTo", r.idx, "week"); } },
+                        { label: qsTr("No due day"), action: function () { col.call("noteDueTo", r.idx, ""); } } ] });
+                    e.push({ label: r.task ? qsTr("Make it a plain note") : qsTr("Make it a to-do"), icon: r.task ? "note" : "task",
+                             action: function () { col.call("noteTask", r.idx, !r.task); } });
+                    if (r.canUp) e.push({ label: qsTr("Move up"), icon: "up", action: function () { col.call("noteShift", r.idx, -1); } });
+                    if (r.canDown) e.push({ label: qsTr("Move down"), icon: "down", action: function () { col.call("noteShift", r.idx, 1); } });
+                    for (var p = 0; p < pg.length; p++) if (p !== sf.page) (function (q) {
+                        others.push({ label: String(pg[q].name), action: function () { col.call("noteMoveTo", r.idx, q); } });
+                    })(p);
+                    if (others.length > 0) e.push({ label: qsTr("Move to note"), icon: "folder", items: others });
+                }
+                e.push({ separator: true });
+                e.push({ label: r.head ? qsTr("Delete heading") : qsTr("Delete line"), icon: "trash", danger: true,
+                         action: function () { col.call("noteRemove", r.idx); } });
+                return e;
+            }
+            function tabMenu(p) {
+                var e = [], n = sf.pages.length;
+                e.push({ label: qsTr("Rename note"), icon: "pen", action: function () { sf.startNameEdit(p); } });
+                e.push({ label: qsTr("New note"), icon: "plus", action: function () { sf.startNameEdit(-1); } });
+                e.push({ label: qsTr("Put on the desktop"), icon: "share", action: function () { col.call("noteTearOff", p); } });
+                if (p > 0) e.push({ label: qsTr("Move left"), icon: "prev", action: function () { col.call("noteMovePage", p, -1); } });
+                if (p < n - 1) e.push({ label: qsTr("Move right"), icon: "next", action: function () { col.call("noteMovePage", p, 1); } });
+                e.push({ separator: true });
+                e.push({ label: n > 1 ? qsTr("Delete note") : qsTr("Clear note"), icon: "trash", danger: true,
+                         action: function () { col.call("noteDelete", p); } });
+                return e;
+            }
+
+            Label { id: titleLbl; x: Theme.s6; y: Theme.s6; text: qsTr("Sticky") }
+            // beside the label: how far along the boxes are
+            T {
+                anchors { left: titleLbl.right; leftMargin: Theme.s4 }
+                y: Theme.s6; lineHeight: Theme.lhLabel
+                text: sf.prog.total > 0 ? qsTr("%1 of %2 done").arg(sf.prog.done).arg(sf.prog.total) : ""
+                mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+            }
+            // right of the label: Undo after a delete, else "Clear 2 done" when there is something to clear, else when it last saved
+            Link {
+                visible: col.h("noteCanUndo", false)
+                anchors { right: parent.right; rightMargin: Theme.s6 }
+                y: Theme.s6; lineHeight: Theme.lhLabel
+                text: qsTr("%1 · Undo").arg(col.h("noteUndoWhat", ""))
+                onTapped: col.call("noteUndo")
+            }
+            Link {
+                visible: !col.h("noteCanUndo", false) && col.h("noteDoneCount", 0) > 0
+                anchors { right: parent.right; rightMargin: Theme.s6 }
+                y: Theme.s6; lineHeight: Theme.lhLabel
+                armed: col.stickyArmed === "clear"
+                text: armed ? qsTr("Clear %1 done? Press again").arg(col.h("noteDoneCount", 0))
+                            : qsTr("Clear %1 done").arg(col.h("noteDoneCount", 0))
+                onTapped: col.stickyPress("clear", function () { col.call("noteClearDone"); })
+                onPointerLeft: if (armed) col.stickyDisarm()
+            }
+
+            // ── the notes: one tab each, then "+" ─────────────────────────────────────────────────────
+            Item {
+                id: tabBar
+                x: Theme.s6; y: sf.tabsY; width: sf.width - 2 * Theme.s6; height: sf.tabsH
+                // the "+" stays put at the right; the tabs scroll beside it when there are many
+                Flickable {
+                    id: tabFlick
+                    visible: sf.nameEdit === -2
+                    anchors { left: parent.left; right: plusKey.left; rightMargin: Theme.s2; top: parent.top; bottom: parent.bottom }
+                    clip: true
+                    contentWidth: tabRow.width; contentHeight: height
+                    flickableDirection: Flickable.HorizontalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentWidth > width
+                    Behavior on contentX { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
+                    function reveal(x0, w) {
+                        if (x0 < tabFlick.contentX) tabFlick.contentX = Math.max(0, x0);
+                        else if (x0 + w > tabFlick.contentX + tabFlick.width) tabFlick.contentX = Math.min(tabFlick.contentWidth - tabFlick.width, x0 + w - tabFlick.width + Theme.s4);
+                    }
+                    Row {
+                        id: tabRow
+                        spacing: Theme.s2
+                        Repeater {
+                            model: sf.pages
+                            delegate: Item {
+                                id: tb
+                                required property var modelData
+                                required property int index
+                                readonly property bool on: tb.index === sf.page
+                                visible: tb.modelData.desk !== true           // out on the desktop: not on the pad
+                                readonly property real want: 12 + nameT.implicitWidth + (cnt.visible ? 6 + cnt.implicitWidth : 0) + 12
+                                width: Math.min(132, Math.ceil(tb.want)); height: sf.tabsH
+                                onOnChanged: if (tb.on) tabFlick.reveal(tb.x, tb.width)
+                                Component.onCompleted: if (tb.on) tabFlick.reveal(tb.x, tb.width)
+                                SmoothRect {
+                                    anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                    color: tb.on ? Theme.soften(Theme.accent, 0.32) : "transparent"
+                                    border.width: 1
+                                    border.color: tb.on ? Theme.lookSeam : Theme.soften(Theme.text, tbArea.containsMouse ? 0.22 : 0.10)
+                                }
+                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: tbArea.containsMouse && !tb.on; pressed: tbArea.pressed }
+                                T {
+                                    id: nameT
+                                    x: 12; width: tb.width - 12 - (cnt.visible ? 6 + cnt.implicitWidth : 0) - 12
+                                    height: tb.height
+                                    text: String(tb.modelData.name); elide: Text.ElideRight
+                                    font.pixelSize: Theme.tLabel; font.weight: tb.on ? Font.DemiBold : Font.Normal
+                                    color: tb.on ? Theme.text : Theme.textMuted
+                                    lineHeight: Theme.lhLabel
+                                }
+                                T {
+                                    id: cnt
+                                    visible: tb.modelData.open > 0
+                                    anchors { right: parent.right; rightMargin: 12 }
+                                    height: tb.height
+                                    text: String(tb.modelData.open); mono: true
+                                    font.pixelSize: Theme.tCaption; color: tb.on ? Theme.textMuted : Theme.textDim
+                                    lineHeight: Theme.lhLabel
+                                }
+                                MouseArea {
+                                    id: tbArea
+                                    anchors.fill: parent; hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: tbArea.tearing ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                    // PEEL IT OFF (owner 2026-12-01): drag a note's tab off the pad and let go over the
+                                    // desktop; it becomes a sticky note there. The press stays ours (the stream and the
+                                    // tab strip would otherwise take the drag as a scroll); a sideways drag that stays
+                                    // on the strip still scrolls the tabs.
+                                    preventStealing: true
+                                    property real px: 0
+                                    property real py: 0
+                                    property real cx0: 0
+                                    property bool moved: false
+                                    property bool tearing: false
+                                    function where(m) { return tbArea.mapToItem(col, m.x, m.y); }
+                                    onPressed: function (m) {
+                                        var w = tbArea.where(m);
+                                        tbArea.px = w.x; tbArea.py = w.y; tbArea.cx0 = tabFlick.contentX;
+                                        tbArea.moved = false; tbArea.tearing = false;
+                                    }
+                                    onPositionChanged: function (m) {
+                                        if (!(m.buttons & Qt.LeftButton)) return;
+                                        var w = tbArea.where(m), dx = w.x - tbArea.px, dy = w.y - tbArea.py;
+                                        if (!tbArea.moved && Math.abs(dx) + Math.abs(dy) < Qt.styleHints.startDragDistance) return;
+                                        tbArea.moved = true;
+                                        if (!tbArea.tearing && Math.abs(dy) < 18 && w.x > 0) {      // still on the strip: scroll the tabs
+                                            if (tabFlick.interactive)
+                                                tabFlick.contentX = Math.max(0, Math.min(tabFlick.contentWidth - tabFlick.width, tbArea.cx0 - dx));
+                                            return;
+                                        }
+                                        tbArea.tearing = true;
+                                        col.call("noteTearMove", tb.index, w.x, w.y);
+                                    }
+                                    onReleased: function (m) {
+                                        if (!tbArea.tearing) return;
+                                        var w = tbArea.where(m);
+                                        tbArea.tearing = false;
+                                        col.call("noteTearDrop", tb.index, w.x, w.y);
+                                    }
+                                    onCanceled: { if (tbArea.tearing) { tbArea.tearing = false; col.call("ghostHide"); } }
+                                    onClicked: function (m) {
+                                        if (tbArea.moved) return;
+                                        if (m.button === Qt.RightButton) col.call("openMenu", sf.tabMenu(tb.index), String(tb.modelData.name));
+                                        else col.call("noteSelect", tb.index);
+                                    }
+                                    onDoubleClicked: function (m) { if (m.button === Qt.LeftButton) sf.startNameEdit(tb.index); }
+                                }
+                            }
+                        }
+                    }
+                }
+                IconKey {
+                    id: plusKey
+                    visible: sf.nameEdit === -2
+                    anchors { right: tearKey.left; verticalCenter: parent.verticalCenter }
+                    name: "plus"; glyph: 16
+                    onTapped: sf.startNameEdit(-1)
+                }
+                // the note on show goes onto the desktop (the same as dragging its tab off the pad)
+                IconKey {
+                    id: tearKey
+                    visible: sf.nameEdit === -2
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    name: "share"; glyph: 16
+                    onTapped: col.call("noteTearOff", sf.page)
+                }
+                // typing a note's name takes the strip's place
+                Rectangle {
+                    visible: sf.nameEdit !== -2
+                    anchors.fill: parent; radius: Theme.r1; color: Theme.soften(Theme.void_, 0.92)
+                    border.width: 1; border.color: Theme.lookSeam
+                    TextInput {
+                        id: nameField
+                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        renderType: Theme.textCrisp; selectByMouse: true; maximumLength: 24
+                        selectionColor: Theme.soften(Theme.accent, 0.45)
+                        onAccepted: sf.endNameEdit(true)
+                        Keys.onEscapePressed: sf.endNameEdit(false)
+                        Keys.onPressed: function (ev) { sf.saveKey(ev); }
+                        onActiveFocusChanged: if (!activeFocus && sf.nameEdit !== -2) sf.endNameEdit(false)
+                        T {
+                            visible: nameField.text.length === 0
+                            anchors.fill: parent
+                            text: qsTr("Name this note, then Enter"); color: Theme.textDim
+                            font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                        }
+                    }
+                }
+            }
+            // progress of the boxes in this note
+            Groove {
+                x: Theme.s6; y: sf.barY; width: sf.width - 2 * Theme.s6; height: 6
+                value: sf.prog.total > 0 ? sf.prog.done / sf.prog.total : 0
+                opacity: sf.prog.total > 0 ? 1 : 0.45
+            }
+
+            // the ruling
+            Repeater {
+                model: sf.rows
+                delegate: Rectangle {
+                    required property int index
+                    x: Theme.s6; y: sf.firstY + index * sf.pitch + Theme.s9 - Theme.hair
+                    width: sf.width - 2 * Theme.s6; height: Theme.hair
+                    color: Theme.soften(Theme.text, 0.10)
+                }
+            }
+            // the lines, one per row, sitting on it
+            Repeater {
+                id: noteRep
+                model: sf.items.slice(0, sf.shown)
+                delegate: Item {
+                    id: nr
+                    required property var modelData
+                    required property int index
+                    readonly property bool head: nr.modelData.head === true
+                    readonly property bool hot: nrHov.hovered
+                    readonly property bool armed: col.stickyArmed === col.lineKey(nr.modelData)
+                    readonly property bool editing: sf.editIdx === nr.modelData.idx
+                    onHotChanged: if (!nr.hot && nr.armed) col.stickyDisarm()   // the pointer left the line
+                    x: Theme.s6; y: sf.firstY + index * sf.pitch
+                    width: sf.width - 2 * Theme.s6; height: Theme.s9
+                    HoverHandler { id: nrHov }
+                    // right-click anywhere on the line: its menu. Left clicks fall through to the card.
+                    MouseArea {
+                        anchors.fill: parent; acceptedButtons: Qt.RightButton
+                        onClicked: col.call("openMenu", sf.lineMenu(nr.modelData), nr.head ? qsTr("Heading") : qsTr("Line"))
+                    }
+                    // (No tap handler here any more: it took the left press, so a press on a line never reached the
+                    // card: a click on a line did nothing and a drag from a line scrolled the stream instead.
+                    // The card now gets both: a still click puts the caret in the line (clickAt), a drag
+                    // pulls the note off. Found with the real pointer in the test fence, 2026-12-01.)
+                    // the box (a thing to do); a plain note gets a quiet dot; a heading neither
+                    SmoothRect {
+                        id: box
+                        visible: !nr.head && nr.modelData.task === true
+                        x: 0; y: Theme.s9 - 4 - 16
+                        width: 16; height: 16; radius: Theme.s2; antialiasing: true
+                        color: nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
+                        border.width: Theme.hair
+                        border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
+                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.text }
+                        MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
+                            onClicked: col.call("noteToggle", nr.modelData.idx) }
+                    }
+                    Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Theme.s9 - 4 - 10; width: 4; height: 4; radius: 2; color: Theme.textDim }
+                    T {
+                        visible: !nr.head && !nr.editing
+                        x: 16 + Theme.s4
+                        y: Theme.s9 - 4 - height
+                        width: nr.width - x - (nr.hot ? acts.width + Theme.s2 : tail.width + (tail.width > 0 ? Theme.s2 : 0))
+                        text: nr.armed ? qsTr("Delete this line? Press x again") : nr.modelData.text
+                        color: nr.armed ? Theme.danger : (nr.modelData.done ? Theme.textDim : Theme.text)
+                        font.strikeout: nr.modelData.done === true && !nr.armed
+                        elide: Text.ElideRight
+                    }
+                    // a heading: the section label, and its own boxes counted
+                    Label {
+                        visible: nr.head && !nr.editing
+                        x: 0; y: Theme.s9 - 4 - height
+                        width: nr.width - (nr.hot ? acts.width + Theme.s2 : cntH.width + Theme.s2)
+                        text: nr.armed ? qsTr("Delete this heading? Press x again") : nr.modelData.text
+                        color: nr.armed ? Theme.danger : Theme.textMuted
+                        font.pixelSize: Theme.tLabel; elide: Text.ElideRight
+                    }
+                    T {
+                        id: cntH
+                        visible: nr.head && !nr.hot && nr.modelData.secTotal > 0
+                        anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
+                        text: nr.modelData.secDone + "/" + nr.modelData.secTotal; mono: true
+                        font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                        color: nr.modelData.secDone === nr.modelData.secTotal ? Theme.lookHot : Theme.textMuted
+                    }
+                    // the due day and the pin, at the right end
+                    Row {
+                        id: tail
+                        visible: !nr.hot && !nr.head && !nr.editing
+                        anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
+                        spacing: Theme.s2
+                        T { visible: nr.modelData.due !== "" && !nr.modelData.done; text: nr.modelData.due; mono: true
+                            font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
+                            color: nr.modelData.dueHot ? Theme.lookHot : Theme.textMuted }
+                        NyxIcon { visible: nr.modelData.pin === true; name: "star"; size: 16; color: Theme.lookHot }
+                    }
+                    // pointing at a row shows what you can do to it: set the day, pin, remove
+                    Row {
+                        id: acts
+                        visible: nr.hot
+                        anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 0 }
+                        spacing: 0
+                        IconKey { visible: !nr.head && !nr.modelData.done; name: "cal"; on: nr.modelData.due !== ""; onTapped: col.call("noteDue", nr.modelData.idx) }
+                        IconKey { visible: !nr.head; name: "star"; on: nr.modelData.pin === true; onTapped: col.call("notePin", nr.modelData.idx) }
+                        IconKey { name: "x"; on: nr.armed; onColor: Theme.danger
+                            onTapped: col.stickyPress(col.lineKey(nr.modelData), function () { col.call("noteRemove", nr.modelData.idx); }) }
+                    }
+                }
+            }
+            // the line being edited, over its row (one field for the whole note, outside the rows, so
+            // the minute tick that refreshes them cannot take the caret away)
+            TextInput {
+                id: lineEdit
+                visible: sf.editIdx >= 0 && sf.rowAt(sf.editIdx) >= 0
+                readonly property int k: sf.rowAt(sf.editIdx)
+                readonly property bool head: k >= 0 && sf.items[k].head === true
+                x: Theme.s6 + (lineEdit.head ? 0 : 16 + Theme.s4)
+                y: sf.firstY + Math.max(0, lineEdit.k) * sf.pitch + Theme.s9 - 4 - height
+                width: sf.width - x - Theme.s6
+                height: Math.round(Theme.tBody * 1.4)
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                renderType: Theme.textCrisp; selectByMouse: true
+                selectionColor: Theme.soften(Theme.accent, 0.45)
+                onAccepted: sf.focusAdd()                                              // Enter: kept, on to the free line
+                Keys.onEscapePressed: sf.endEdit(false)
+                Keys.onTabPressed: function (ev) { sf.stepLine(1); ev.accepted = true; }
+                Keys.onBacktabPressed: function (ev) { sf.stepLine(-1); ev.accepted = true; }
+                Keys.onDownPressed: function (ev) { sf.stepLine(1); ev.accepted = true; }
+                Keys.onUpPressed: function (ev) { sf.stepLine(-1); ev.accepted = true; }
+                Keys.onPressed: function (ev) { sf.saveKey(ev); }
+                onActiveFocusChanged: if (!activeFocus && sf.editIdx >= 0) sf.endEdit(true)
+            }
+            // the rest of a long note
+            Link {
+                visible: sf.items.length > sf.maxRows
+                x: Theme.s6 + 16 + Theme.s4
+                y: sf.firstY + sf.shown * sf.pitch + Theme.s9 - 4 - height
+                lineHeight: Math.round(Theme.tBody * 1.4)
+                text: sf.expanded ? qsTr("Show fewer") : qsTr("Show %1 more").arg(sf.hidden)
+                onTapped: sf.expanded = !sf.expanded
+            }
+            // the foot: is what is on the card in the file, and the button that makes it so
+            Rectangle {
+                x: Theme.s6; y: sf.height - sf.footH - Theme.s2 + 9
+                width: 6; height: 6; radius: 3
+                color: sf.dirty ? Theme.copperGlow : Theme.ok
+            }
+            T {
+                x: Theme.s6 + 6 + Theme.s3; y: sf.height - sf.footH - Theme.s2
+                lineHeight: 24
+                text: sf.dirty ? qsTr("Not saved yet")
+                      : (col.h("noteSavedAt", "") !== "" ? qsTr("Saved %1").arg(col.h("noteSavedAt", "")) : qsTr("Saved"))
+                color: sf.dirty ? Theme.copperGlow : Theme.textDim; font.pixelSize: Theme.tCaption
+            }
+            Link {
+                anchors { right: parent.right; rightMargin: Theme.s6 }
+                y: sf.height - sf.footH - Theme.s2; lineHeight: 24
+                text: qsTr("Save")
+                font.weight: sf.dirty ? Font.DemiBold : Font.Normal
+                onTapped: sf.save()
+            }
+            // the next free line: click and write; Enter hands the text to the host
+            TextInput {
+                id: addField
+                x: Theme.s6
+                y: sf.firstY + sf.addSlot * sf.pitch + Theme.s9 - 4 - height
+                width: sf.width - 2 * Theme.s6
+                height: Math.round(Theme.tBody * 1.4)
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tBody
+                renderType: Theme.textCrisp
+                selectByMouse: true
+                activeFocusOnPress: true
+                enabled: sf.addLive                // (see addLive: a press here is the card's until the line has the caret)
+                clip: addField.text.length > 0     // the dropped placeholder must not be cut off
+                selectionColor: Theme.soften(Theme.accent, 0.45)
+                onAccepted: { var t = addField.text.trim(); if (t !== "") col.call("noteAdd", t); addField.text = ""; }
+                Keys.onEscapePressed: { addField.text = ""; addField.focus = false; }
+                Keys.onTabPressed: function (ev) { ev.accepted = true; }                 // the free line is the last stop
+                Keys.onBacktabPressed: function (ev) { sf.stepLine(-1); ev.accepted = true; }
+                Keys.onUpPressed: function (ev) { sf.stepLine(-1); ev.accepted = true; }
+                Keys.onPressed: function (ev) { sf.saveKey(ev); }
+                // the caret leaves with words still in the line: they are kept as a line, never dropped
+                // (Escape is the way to throw them away)
+                onActiveFocusChanged: if (!activeFocus) { sf.commitDraft(); sf.addLive = false; }
+                HoverHandler { cursorShape: Qt.IBeamCursor }
+                T {
+                    // On an EMPTY note the approved render sets "Click to write a note" 12 px lower,
+                    // across the first rule (FxWidgetColumn.qml:86, y 62). Reproduced as approved;
+                    // once there is a line, or the caret is in the line, the words sit on the line.
+                    readonly property int drop: (!addField.activeFocus && sf.items.length === 0) ? 12 : 0
+                    x: 0; y: drop; width: parent.width; height: parent.height
+                    visible: addField.text.length === 0
+                    text: addField.activeFocus ? qsTr("Type, Enter.  @fri a day,  ! pins,  # heading,  - note")
+                                               : (sf.items.length === 0 ? qsTr("Click to write a note") : qsTr("Add a line"))
+                    color: Theme.textDim
+                    font.pixelSize: addField.activeFocus ? Theme.tCaption : Theme.tBody
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
+    // ---- CALENDAR (mockup 348 x 399, the month) + the day's schedule, what is coming up, the categories ----
+    // The month grid is the approved one. Under it (suxyn-widget-calendar): the picked day's schedule (today's, until a
+    // day is tapped), what is coming up, and the categories in use. All of it is `calAgenda`, which the host builds from
+    // CalendarApp's own events; a host without it (an older one) gets the month alone, as before.
+    Component {
+        id: calendarFace
+        Item {
+            id: cf
+            readonly property int minH: 320   // the mockup's 399 floor is taller than the compressed month
+            readonly property int year: col.h("calYear", 2026)
+            readonly property int month: col.h("calMonth", 0)
+            readonly property int offset: new Date(cf.year, cf.month, 1).getDay()   // Sunday-first, as approved
+            readonly property int days: new Date(cf.year, cf.month + 1, 0).getDate()
+            readonly property int cells: Math.ceil((cf.offset + cf.days) / 7) * 7
+            readonly property var marks: col.h("calMarks", ({}))
+            readonly property var ag: col.h("calAgenda", null)
+            readonly property var dots: cf.ag ? cf.ag.dots : ({})
+            // D6: two of what is coming up, the rest on the section's own link. `upHidden` counts both the
+            // rows held back here and the ones beyond what the host loaded, so the count is never a lie.
+            property bool upAll: false
+            readonly property var upList: !cf.ag ? [] : (cf.upAll ? cf.ag.up : cf.ag.up.slice(0, 2))
+            readonly property int upHidden: !cf.ag ? 0 : Math.max(0, cf.ag.up.length - cf.upList.length) + cf.ag.upMore
+                        function dayItem(d) { return dayRep.itemAt(d - 1 + cf.offset); }
+            // a category is a colour from the Calendar's own tokens; the three non-events wear the colours the grid's marks do
+            function rowColor(r) {
+                if (r.kind === "note") return r.hk === "dst" ? Theme.goldGlow : (r.hk === "federal" || r.hk === "season") ? Theme.teal : Theme.textDim;
+                if (r.kind === "due") return Theme.gold;
+                if (r.cat === "Reminder") return Theme.lookHot;
+                return Theme.calCategoryColor(r.cat);
+            }
+            function subText(r) {
+                var s = r.kind === "note" ? (r.where !== "" ? r.where : qsTr("Day of note"))
+                      : r.kind === "due" ? qsTr("Note due")
+                      : r.cat === "Reminder" ? qsTr("Reminder") : r.cat;
+                if (r.kind === "event" && r.where !== "") s += " · " + r.where;
+                if (r.repeat) s += " · " + qsTr("repeats");
+                return s;
+            }
+            implicitHeight: calCol.implicitHeight + 2 * col.padCard
+            Column {
+                id: calCol
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s3   // D2: the calendar is the other long card
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { id: calLbl; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Calendar") }
+                    Link { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        visible: col.h("calSelDay", -1) > 0; text: qsTr("Back to today"); onTapped: col.call("calBackToToday") }
+                }
+                Item {
+                    width: parent.width; height: 22
+                    T { id: calTtl; anchors.verticalCenter: parent.verticalCenter; text: col.h("calTitle", "")
+                        font.pixelSize: Theme.tTitle; lineHeight: 22 }
+                    T { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        visible: !!cf.ag && cf.ag.focusIsToday; font.pixelSize: Theme.tCaption; color: Theme.textMuted
+                        text: !cf.ag ? "" : cf.ag.dayN === 0 ? qsTr("Nothing today")
+                            : cf.ag.left > 0 ? qsTr("%1 today · %2 left").arg(cf.ag.dayN).arg(cf.ag.left) : qsTr("%1 today · all done").arg(cf.ag.dayN) }
+                }
+                Grid {
+                    id: grid
+                    columns: 7
+                    // CENTRED (owner): seven whole-pixel columns never fill the card exactly, and the
+                    // remainder used to be dead space on the right. It is split between the two sides now.
+                    x: col.mid(calCol.width, width)
+                    readonly property int cw: Math.floor(calCol.width / 7)
+                    width: 7 * cw
+                    Repeater {
+                        model: [qsTr("S"), qsTr("M"), qsTr("T"), qsTr("W"), qsTr("T"), qsTr("F"), qsTr("S")]
+                        delegate: Item {
+                            required property var modelData
+                            width: grid.cw; height: Theme.lhLabel
+                            T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
+                                text: modelData; color: Theme.textDim; font.pixelSize: Theme.tCaption }
+                        }
+                    }
+                    Repeater {
+                        id: dayRep
+                        model: cf.cells
+                        delegate: Item {
+                            id: cell
+                            required property int index
+                            readonly property int d: index - cf.offset + 1
+                            readonly property bool inMonth: d >= 1 && d <= cf.days
+                            readonly property bool today: inMonth && d === col.h("calToday", -1)
+                            readonly property bool sel: inMonth && !today && d === col.h("calSelDay", -1)
+                            readonly property var mk: inMonth ? (cf.marks[String(d)] || null) : null
+                            readonly property var cd: inMonth ? (cf.dots[String(d)] || []) : []
+                            width: grid.cw; height: 26
+                            SmoothRect {
+                                visible: cell.today || cell.sel || (cell.inMonth && dayArea.containsMouse)
+                                anchors.centerIn: parent; width: 24; height: 24; radius: Theme.r2; antialiasing: true
+                                color: cell.today ? Theme.soften(Theme.accent, 0.55)
+                                     : Theme.soften(Theme.text, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
+                                border.width: cell.today || cell.sel ? Theme.hair : 0
+                                border.color: cell.today ? Theme.lookSeam : Theme.soften(Theme.accent, Theme.aStrong)
+                            }
+                            T { anchors.centerIn: parent; visible: cell.inMonth; text: cell.d; mono: true
+                                font.pixelSize: Theme.tBody; font.weight: cell.today ? Font.DemiBold : Font.Normal }
+                            // the day marks: an event's category colour (up to three), reminder, holiday or season, clock change,
+                            // observance, a note due
+                            Row {
+                                visible: cell.mk !== null || cell.cd.length > 0
+                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s1 }
+                                spacing: Theme.s1
+                                Repeater {
+                                    model: cell.cd
+                                    delegate: Rectangle { required property var modelData; width: 4; height: 4; radius: 2; color: Theme.calCategoryColor(modelData) }
+                                }
+                                Rectangle { visible: !!cell.mk && cell.mk.rem > 0; width: 4; height: 4; radius: 2; color: Theme.text }
+                                Rectangle { visible: !!cell.mk && cell.mk.hol === true; width: 4; height: 4; radius: 2; color: Theme.teal }
+                                Rectangle { visible: !!cell.mk && cell.mk.dst === true; width: 4; height: 4; radius: 2; color: Theme.goldGlow }
+                                Rectangle { visible: !!cell.mk && cell.mk.obs === true; width: 4; height: 4; radius: 2; color: Theme.textDim }
+                                Rectangle { visible: !!cell.mk && cell.mk.note > 0; width: 4; height: 4; color: Theme.gold }
+                            }
+                            MouseArea {
+                                id: dayArea
+                                anchors.fill: parent
+                                enabled: cell.inMonth
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: col.call("calDayTapped", cf.year, cf.month, cell.d)
+                            }
+                        }
+                    }
+                }
+                // a host without the agenda: what the day you picked (or today) is, as before
+                T { visible: !cf.ag && text !== ""; width: parent.width; text: col.h("calFocusLine", ""); color: Theme.textMuted
+                    font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+
+                // ── the picked day's schedule (today's until a day is tapped) ──
+                Column {
+                    visible: !!cf.ag
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
+                    Item {
+                        width: parent.width; height: Theme.lhLabel
+                        Label { anchors.verticalCenter: parent.verticalCenter
+                            text: !cf.ag ? "" : cf.ag.focusIsToday ? qsTr("Today") : Qt.formatDate(new Date(cf.ag.focusIso + "T00:00:00"), "ddd d MMM") }
+                    }
+                    // D3: "Next ·" and the over-cap count were two lines of their own; they share one now
+                    Item {
+                        visible: !!cf.ag && (!!cf.ag.next || cf.ag.dayMore > 0 || cf.ag.dayEarlier > 0)
+                        width: parent.width; height: Theme.lhLabel
+                        T { anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            width: Math.min(Math.ceil(implicitWidth), parent.width - (calMore.text !== "" ? calMore.width + Theme.s4 : 0))
+                            elide: Text.ElideRight; lineHeight: Theme.lhLabel
+                            font.pixelSize: Theme.tCaption; color: Theme.lookHot
+                            text: (cf.ag && cf.ag.next) ? qsTr("Next · %1 · %2").arg(cf.ag.next.title).arg(cf.ag.next.rel) : "" }
+                        T { id: calMore; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel
+                            text: !cf.ag ? "" : (cf.ag.dayMore > 0 ? qsTr("+%1 more").arg(cf.ag.dayMore) : "")
+                                  + (cf.ag.dayMore > 0 && cf.ag.dayEarlier > 0 ? " · " : "")
+                                  + (cf.ag.dayEarlier > 0 ? qsTr("%1 earlier").arg(cf.ag.dayEarlier) : "") }
+                    }
+                    Repeater {
+                        model: cf.ag ? cf.ag.dayView : []
+                        delegate: Item {
+                            id: dr
+                            required property var modelData
+                            readonly property var r: dr.modelData
+                            readonly property color cc: cf.rowColor(dr.r)
+                            readonly property bool showRel: dr.r.state === "now" || dr.r.state === "next"
+                            width: calCol.width; height: col.rowList
+                            opacity: dr.r.state === "past" ? 0.5 : 1
+                            SmoothRect { visible: dr.r.state === "now"; anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                color: Theme.soften(Theme.text, 0.07) }
+                            Column {
+                                x: Theme.s2; width: 62; anchors.verticalCenter: parent.verticalCenter
+                                T { visible: !dr.r.allDay; text: dr.r.start; mono: true; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub
+                                    color: dr.r.state === "now" ? Theme.text : Theme.textMuted }
+                                T { visible: !dr.r.allDay && dr.r.end !== ""; text: dr.r.end; mono: true; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub; color: Theme.textDim }
+                                T { visible: dr.r.allDay && dr.r.kind === "event"; text: qsTr("All day"); font.pixelSize: Theme.tCaption; lineHeight: col.lhSub; color: Theme.textDim }
+                            }
+                            Rectangle { x: 68; width: 3; height: 22; radius: 1; anchors.verticalCenter: parent.verticalCenter; color: dr.cc }
+                            Column {
+                                x: 79; width: dr.width - 79 - (dr.showRel ? rel.width + Theme.s4 : Theme.s2)
+                                anchors.verticalCenter: parent.verticalCenter
+                                T { width: parent.width; text: dr.r.title; elide: Text.ElideRight; font.strikeout: dr.r.done; lineHeight: col.lhRow }
+                                T { width: parent.width; text: cf.subText(dr.r); elide: Text.ElideRight; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub }
+                            }
+                            T { id: rel; visible: dr.showRel; anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                text: dr.r.rel; font.pixelSize: Theme.tCaption; color: dr.r.state === "now" ? Theme.lookHot : Theme.textMuted }
+                        }
+                    }
+                    T { visible: !!cf.ag && cf.ag.day.length === 0; width: parent.width; height: col.rowTight
+                        text: qsTr("Nothing scheduled"); color: Theme.textDim }
+                }
+
+                // ── what is coming up ──
+                Column {
+                    visible: !!cf.ag
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
+                    Item {
+                        width: parent.width; height: Theme.lhLabel
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Coming up") }
+                        Link { visible: cf.upHidden > 0 || cf.upAll; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: cf.upAll ? qsTr("Fewer") : qsTr("+%1 more").arg(cf.upHidden)
+                            onTapped: cf.upAll = !cf.upAll }
+                    }
+                    Repeater {
+                        model: cf.upList
+                        delegate: Item {
+                            id: ur
+                            required property var modelData
+                            readonly property var r: ur.modelData
+                            width: calCol.width; height: 22
+                            T { x: Theme.s2; width: 58; anchors.verticalCenter: parent.verticalCenter; text: ur.r.first ? ur.r.dayLabel : ""
+                                mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
+                            Rectangle { x: 68; width: ur.r.kind === "due" ? 5 : 6; height: width; radius: ur.r.kind === "due" ? 1 : width / 2
+                                anchors.verticalCenter: parent.verticalCenter; color: cf.rowColor(ur.r) }
+                            T { x: 81; width: ur.width - 81 - ut.width - Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                                text: ur.r.title; elide: Text.ElideRight }
+                            T { id: ut; anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                text: ur.r.allDay ? (ur.r.kind === "event" ? qsTr("All day") : "") : ur.r.start
+                                mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
+                        }
+                    }
+                    T { visible: !!cf.ag && cf.ag.up.length === 0; width: parent.width; height: col.rowTight
+                        text: qsTr("Nothing in the next two weeks"); color: Theme.textDim }
+                }
+
+                // ── the categories this month uses (its own rule, but no section gap of its own: D2) ──
+                Column {
+                    visible: !!cf.ag && cf.ag.cats.length > 0
+                    width: parent.width
+                    spacing: Theme.s1
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
+                    Flow {
+                        width: parent.width
+                        spacing: Theme.s5
+                        Repeater {
+                            model: cf.ag ? cf.ag.cats.slice(0, 4) : []
+                            delegate: Row {
+                                required property var modelData
+                                spacing: Theme.s2
+                                Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: Theme.calCategoryColor(modelData.id) }
+                                T { text: modelData.id; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
+                                T { text: modelData.n; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- WEATHER (the approved card, now with its whole forecast) ----
+    // CONTENT ONLY: the glass under it is the card's (Glass above), untouched. What the card shows comes
+    // from the host's `wxView` (WeatherModel.build over forecast-io.py's cache): the cities you saved in
+    // Weather as chips, right now, an official alert, rain when it matters, the next hours and the rest of
+    // the day as a sparkline, seven days (tap one for its details), and the details. The nine older keys
+    // (wxPlace wxTemp wxCond wxFeels wxIcon wxSun wxAlert wxHas wxNote) still drive the head of the card
+    // and the waiting state, and are all the card needs if a host has no `wxView`.
+    Component {
+        id: weatherFace
+        Item {
+            id: wf
+            readonly property int minH: 302
+            readonly property var alert: col.h("wxAlert", null)
+            readonly property var v: col.h("wxView", null)
+            readonly property bool rich: wf.v !== null && wf.v !== undefined && wf.v.has === true
+            readonly property int cw: width - 2 * col.padCard        // the content width
+            readonly property var rain: wf.rich ? wf.v.rain : null
+            readonly property bool week: col.h("wxWeek", false)
+            // D6: the detail tiles (wind, gusts, humidity, UV, rain, daylight ...) were a two-row block.
+            // The first three are always on show; the rest open in place on the section's own link.
+            property bool tilesAll: false
+            readonly property var tiles: wf.rich ? wf.v.detail.tiles : []
+            readonly property var tilesShown: wf.tilesAll ? wf.tiles : wf.tiles.slice(0, 3)
+            readonly property string alertNote: wf.alert && wf.alert.note !== undefined && wf.alert.note !== null
+                ? (wf.alert.more > 0 ? qsTr("+%1 more  ·  ").arg(wf.alert.more) : "") + wf.alert.note : ""
+            implicitHeight: (col.h("wxHas", false) ? wxCol.implicitHeight : wxWait.y + wxWait.implicitHeight) + 2 * col.padCard
+            // the numeral + glyph are ONE centred group (owner: nothing pushed to a side). D5 steps the
+            // numeral 64 -> 48 and the glyph 48 -> 40; the group stays centred, it is not moved to a side.
+            readonly property int headGlyph: 40
+            readonly property real headGrpW: wxTempT.width + Theme.s4 + wf.headGlyph
+            readonly property real headX: Math.max(0, col.mid(wf.cw, wf.headGrpW))
+            Glyph {
+                visible: col.h("wxHas", false)
+                x: col.padCard + wf.headX + wxTempT.width + Theme.s4
+                y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
+                name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
+            }
+            Label { visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }
+            T { id: wxWait; visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard + Theme.lhLabel + Theme.s4
+                text: col.h("wxNote", qsTr("Waiting for weather.")); color: Theme.textDim }
+            Column {
+                id: wxCol
+                visible: col.h("wxHas", false)
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s3   // D2: weather has thirteen sections, so it takes the tighter rung too
+
+                // the label, and how old the copy on show is
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { text: qsTr("Weather") }
+                    T { visible: wf.rich && wf.v.updated !== ""; anchors.right: parent.right; y: col.mid(parent.height, height)
+                        text: wf.rich ? qsTr("Updated %1").arg(wf.v.updated) : ""; mono: true; font.pixelSize: Theme.tCaption
+                        color: wf.rich && wf.v.stale ? Theme.goldGlow : Theme.textDim }
+                }
+
+                // the cities saved in Weather: tap one to see it here; + opens Weather to add another
+                Flow {
+                    visible: wf.rich && wf.v.cities.length > 0
+                    width: parent.width
+                    spacing: Theme.s2
+                    Repeater {
+                        model: wf.rich ? wf.v.cities : []
+                        delegate: Item {
+                            id: chip
+                            required property var modelData
+                            readonly property bool sel: modelData.sel
+                            width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * Theme.s4); height: 22
+                            SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                color: Theme.soften(Theme.text, chip.sel ? 0.10 : (chipArea.pressed ? 0.12 : (chipArea.containsMouse ? 0.08 : 0.05)))
+                                border.width: Theme.hair
+                                border.color: chip.sel ? Theme.soften(Theme.accent, Theme.aStrong) : Theme.soften(Theme.text, 0.07) }
+                            Row {
+                                id: chipRow
+                                x: col.mid(parent.width, width); y: col.mid(parent.height, height)
+                                spacing: Theme.s3
+                                T { id: chipName; width: Math.min(Math.ceil(implicitWidth), wf.cw - 2 * Theme.s4 - (chipTemp.visible ? chipTemp.width + Theme.s3 : 0))
+                                    text: chip.modelData.name; elide: Text.ElideRight; font.pixelSize: Theme.tLabel
+                                    font.weight: chip.sel ? Font.DemiBold : Font.Normal
+                                    color: chip.sel ? Theme.text : Theme.textMuted }
+                                T { id: chipTemp; visible: chip.modelData.temp !== ""; text: chip.modelData.temp; mono: true
+                                    font.pixelSize: Theme.tLabel; color: chip.sel ? Theme.textMuted : Theme.textDim }
+                            }
+                            MouseArea { id: chipArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor; onClicked: col.call("wxPick", chip.modelData.key) }
+                        }
+                    }
+                    Item {
+                        width: 22; height: 22
+                        SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                            color: Theme.soften(Theme.text, addArea.pressed ? 0.12 : (addArea.containsMouse ? 0.08 : 0.05))
+                            border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+                        Glyph { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.textMuted }
+                        MouseArea { id: addArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                            cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
+                    }
+                }
+
+                T { visible: !wf.rich; anchors.horizontalCenter: parent.horizontalCenter
+                    text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
+                T { id: wxTempT; x: wf.headX
+                    text: col.h("wxTemp", ""); font.pixelSize: 48; font.weight: Font.Light; mono: true; lineHeight: 50 }
+                // D7: the condition and the feels/hi-lo were two centred lines under the numeral; they are
+                // ONE centred line now. Still centred, still both readings - one line box instead of two.
+                T { anchors.horizontalCenter: parent.horizontalCenter; lineHeight: Theme.lhLabel
+                    width: Math.min(Math.ceil(implicitWidth), wf.cw); elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.tLabel; color: Theme.textMuted
+                    text: col.h("wxCond", "") + (col.h("wxFeels", "") !== "" ? "  ·  " + col.h("wxFeels", "") : "")
+                          + (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : "") }
+
+                // an official alert, only while one is in force; a tap opens Weather for the whole text
+                Item {
+                    visible: wf.alert !== null
+                    width: parent.width; height: wf.alertNote !== "" ? 38 : 28
+                    SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                        color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, alArea.containsMouse ? 0.20 : 0.12)
+                        border.width: Theme.hair; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
+                    Glyph { x: Theme.s3; y: col.mid(parent.height, 16); name: "weather-severe-alert-symbolic"; size: 16
+                        color: wf.alert ? wf.alert.tone : Theme.textMuted }
+                    T { x: Theme.s3 + 16 + Theme.s3; y: wf.alertNote !== "" ? Theme.s1 : col.mid(parent.height, height)
+                        width: parent.width - x - alUntil.width - 2 * Theme.s3; lineHeight: col.lhRow
+                        text: wf.alert ? wf.alert.event : ""; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    T { id: alUntil; anchors { right: parent.right; rightMargin: Theme.s3 } y: wf.alertNote !== "" ? Theme.s1 + 2 : col.mid(parent.height, height)
+                        text: wf.alert ? wf.alert.until : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub; color: Theme.textMuted }
+                    // its first official instruction (else who issued it), and how many more are in force
+                    T { visible: wf.alertNote !== ""; x: Theme.s3 + 16 + Theme.s3; y: Theme.s1 + col.lhRow
+                        width: parent.width - x - Theme.s3; lineHeight: col.lhSub
+                        text: wf.alertNote; font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight }
+                    MouseArea { id: alArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
+                }
+
+                // rain or snow, only while it is falling or about to: when, how much, how likely
+                Item {
+                    visible: wf.rain !== null && wf.rain !== undefined
+                    width: parent.width; height: rainSub.visible ? 34 : 26
+                    SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                        color: Theme.soften(Theme.tealGlow, 0.10)
+                        border.width: Theme.hair; border.color: Theme.soften(Theme.tealGlow, 0.32) }
+                    Glyph { x: Theme.s3; y: col.mid(parent.height, 18); size: 18; color: Theme.tealGlow
+                        name: wf.rain ? wf.rain.icon : "weather-showers-symbolic" }
+                    Column {
+                        x: Theme.s3 + 18 + Theme.s3; y: col.mid(parent.height, height)
+                        width: parent.width - x - rainPop.width - 2 * Theme.s3
+                        T { width: parent.width; text: wf.rain ? wf.rain.title : ""; font.pixelSize: Theme.tLabel
+                            font.weight: Font.DemiBold; elide: Text.ElideRight; lineHeight: col.lhRow }
+                        T { id: rainSub; visible: text !== ""; width: parent.width; text: wf.rain ? wf.rain.sub : ""
+                            font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight; lineHeight: col.lhSub }
+                    }
+                    T { id: rainPop; visible: wf.rain !== null && wf.rain !== undefined && wf.rain.pop !== null
+                        anchors { right: parent.right; rightMargin: Theme.s3 } y: col.mid(parent.height, height)
+                        text: wf.rain && wf.rain.pop !== null ? wf.rain.pop + "%" : ""; mono: true
+                        font.pixelSize: Theme.tHead; color: Theme.tealGlow }
+                }
+
+                // the two faces of the forecast area, as on the approved card: Today (the next 24 hours and
+                // daylight) and the ten days. The choice is remembered (`widget_weather_week`).
+                Item {
+                    visible: wf.rich
+                    width: parent.width; height: Theme.lhLabel
+                    // `wf.v` is null until forecast.json has been read, and this binding runs before then:
+                    // the unguarded wf.v.days.length threw "Cannot read property 'length' of undefined" on
+                    // every start with the ten-day face remembered (seen in live d18d114 too, line 1495)
+                    Label { text: wf.week ? qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) : qsTr("Next 24 hours") }
+                    Link { anchors.right: parent.right; y: col.mid(parent.height, height)
+                        text: wf.week ? qsTr("Today") : qsTr("%1 days").arg(wf.rich ? wf.v.days.length : 10)
+                        onTapped: col.call("wxToggleWeek") }
+                }
+                Column {
+                    visible: wf.rich && !wf.week
+                    width: parent.width
+                    spacing: Theme.s3
+                    // the next six hours
+                    Row {
+                        visible: wf.rich && wf.v.hours.length > 0
+                        width: parent.width
+                        Repeater {
+                            model: wf.rich ? wf.v.hours : []
+                            delegate: Column {
+                                id: hr
+                                required property var modelData
+                                required property int index
+                                width: Math.round((hr.index + 1) * wf.cw / 6) - Math.round(hr.index * wf.cw / 6)
+                                spacing: 0
+                                T { x: col.mid(parent.width, width); text: hr.modelData.label
+                                    font.pixelSize: Theme.tCaption; lineHeight: 13; color: hr.index === 0 ? Theme.text : Theme.textMuted }
+                                Glyph { x: col.mid(parent.width, width); name: hr.modelData.icon; size: 16 }
+                                T { x: col.mid(parent.width, width); text: hr.modelData.temp; mono: true; lineHeight: 16 }
+                                T { x: col.mid(parent.width, width); mono: true
+                                    font.pixelSize: Theme.tCaption; lineHeight: 13
+                                    text: hr.modelData.wet ? hr.modelData.pop + "%" : " "; color: Theme.tealGlow }
+                            }
+                        }
+                    }
+
+                    // the rest of the day: temperature as a line, chance of rain as bars under it
+                    Item {
+                        visible: wf.rich && wf.v.trend.temps.length > 2
+                        width: parent.width; height: 28 + 13
+                        Canvas {
+                            id: spark
+                            width: parent.width; height: 28
+                            property var tr: wf.rich ? wf.v.trend : null
+                            property color lineA: Theme.lookLayer[3]
+                            property color lineB: Theme.lookLayer[5]
+                            property color rainC: Theme.tealGlow
+                            property color dotC: Theme.text
+                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            renderTarget: Canvas.Image
+                            onTrChanged: requestPaint()
+                            onLineAChanged: requestPaint()
+                            onLineBChanged: requestPaint()
+                            onRainCChanged: requestPaint()
+                            onWidthChanged: requestPaint()
+                            onAvailableChanged: if (available) requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset();
+                                var t = spark.tr;
+                                if (!t || !t.temps || t.temps.length < 3 || t.lo === null) return;
+                                var n = t.temps.length, W = width, H = height, pad = 3, bars = 10;
+                                var span = Math.max(1, t.hi - t.lo);
+                                function X(i) { return pad + i * (W - 2 * pad) / (n - 1); }
+                                function Y(v) { return pad + (t.hi - v) / span * (H - 2 * pad - 6); }
+                                var bw = Math.max(2, (W - 2 * pad) / n - 3);
+                                for (var i = 0; i < n; i++) {
+                                    var p = t.pops[i] || 0;
+                                    if (p <= 0) continue;
+                                    g.globalAlpha = p >= 30 ? 0.55 : 0.18;
+                                    g.fillStyle = spark.rainC;
+                                    var bh = Math.max(1, col.snap(p / 100 * bars));
+                                    g.fillRect(col.snap(X(i) - bw / 2), H - bh, col.snap(bw), bh);
+                                }
+                                g.globalAlpha = 1;
+                                var lg = g.createLinearGradient(0, 0, W, 0);
+                                lg.addColorStop(0, spark.lineA); lg.addColorStop(1, spark.lineB);
+                                g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round";
+                                g.strokeStyle = lg;
+                                g.beginPath();
+                                var first = true;
+                                for (i = 0; i < n; i++) {
+                                    if (t.temps[i] === null) continue;
+                                    if (first) { g.moveTo(X(i), Y(t.temps[i])); first = false; } else g.lineTo(X(i), Y(t.temps[i]));
+                                }
+                                g.stroke();
+                                g.fillStyle = spark.dotC;
+                                g.beginPath(); g.arc(X(0), Y(t.temps[0]), 3, 0, 2 * Math.PI); g.fill();
+                            }
+                            Component.onCompleted: requestPaint()
+                        }
+                        T { y: 28; text: wf.rich ? wf.v.trend.first : ""; font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
+                        T { y: 28; anchors.horizontalCenter: parent.horizontalCenter; text: wf.rich ? wf.v.trend.mid : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
+                        T { y: 28; anchors.right: parent.right; text: wf.rich ? wf.v.trend.last : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
+                    }
+
+                    // daylight: sunrise, the groove, sunset. D7 - it was the shared stacked Meter (a label row
+                    // over a groove); the two times sit either side of the groove on one line now, which also
+                    // fills the width evenly instead of leaving the right half of the label row empty.
+                    Item {
+                        visible: wf.v.daylight !== null
+                        width: parent.width; height: Theme.lhLabel
+                        T { id: dlRise; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            text: wf.v.daylight ? wf.v.daylight.rise : ""; color: Theme.textMuted
+                            font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                        T { id: dlSet; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: wf.v.daylight ? wf.v.daylight.set : ""; mono: true; color: Theme.textMuted
+                            font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
+                        Groove { height: 6; value: wf.v.daylight ? wf.v.daylight.frac : 0
+                            anchors { left: dlRise.right; leftMargin: Theme.s4; right: dlSet.left; rightMargin: Theme.s4
+                                      verticalCenter: parent.verticalCenter } }
+                    }
+                }
+
+                // DAYS: label, sky, chance of rain, low, the range on the ten days' scale, high. A tap picks the day for
+                // the details below; a second tap on it goes back to right now.
+                Column {
+                    visible: wf.rich && wf.week && wf.v.days.length > 0
+                    width: parent.width
+                    spacing: 0
+                    Repeater {
+                        model: wf.rich ? wf.v.days : []
+                        delegate: Item {
+                            id: dr
+                            required property var modelData
+                            required property int index
+                            width: wf.cw; height: 22
+                            SmoothRect {
+                                visible: dr.modelData.sel || drArea.containsMouse
+                                anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
+                                radius: Theme.r1; antialiasing: true
+                                color: Theme.soften(Theme.text, drArea.pressed ? 0.14 : (dr.modelData.sel ? 0.08 : 0.06))
+                                border.width: dr.modelData.sel ? Theme.hair : 0
+                                border.color: Theme.soften(Theme.accent, Theme.aStrong)
+                            }
+                            T { x: 0; width: 56; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.label
+                                font.weight: dr.index === 0 ? Font.DemiBold : Font.Normal }
+                            Glyph { x: 58; anchors.verticalCenter: parent.verticalCenter; name: dr.modelData.icon; size: 18 }
+                            T { x: 84; width: 44; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption
+                                text: dr.modelData.popText; color: dr.modelData.wet ? Theme.tealGlow : Theme.textDim }
+                            T { x: 128; width: 34; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; mono: true
+                                text: dr.modelData.lo; color: Theme.textMuted }
+                            Item {
+                                x: 170; width: parent.width - 170 - 34 - Theme.s4; height: 6; anchors.verticalCenter: parent.verticalCenter
+                                SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
+                                    border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+                                Rectangle {
+                                    antialiasing: true; height: parent.height; radius: height / 2
+                                    x: Math.round(dr.modelData.f0 * (parent.width - height))
+                                    width: Math.round(Math.max(height, (dr.modelData.f1 - dr.modelData.f0) * (parent.width - height) + height))
+                                    gradient: Gradient { orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: Theme.lookLayer[3] }
+                                        GradientStop { position: 1; color: Theme.lookLayer[5] } }
+                                }
+                            }
+                            T { anchors.right: parent.right; width: 34; anchors.verticalCenter: parent.verticalCenter
+                                horizontalAlignment: Text.AlignRight; mono: true; text: dr.modelData.hi }
+                            MouseArea { id: drArea; anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
+                                hoverEnabled: true; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
+                                onClicked: col.call("wxPickDay", dr.index) }
+                        }
+                    }
+                }
+
+                // the details: right now, or the day picked above
+                Column {
+                    visible: wf.rich && wf.v.detail.tiles.length > 0
+                    width: parent.width
+                    spacing: Theme.s2
+                    Item {
+                        width: parent.width; height: Theme.lhLabel
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.title : "" }
+                        Row {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            spacing: Theme.s4
+                            T { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.sub : ""
+                                font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel; color: Theme.textDim }
+                            Link { anchors.verticalCenter: parent.verticalCenter; visible: wf.tiles.length > 3
+                                text: wf.tilesAll ? qsTr("Fewer") : qsTr("+%1 more").arg(wf.tiles.length - 3)
+                                onTapped: wf.tilesAll = !wf.tilesAll }
+                        }
+                    }
+                    Grid {
+                        columns: 3
+                        spacing: Theme.s3
+                        width: parent.width
+                        Repeater {
+                            model: wf.tilesShown
+                            delegate: Item {
+                                id: tl
+                                required property var modelData
+                                width: Math.floor((wf.cw - 2 * Theme.s3) / 3); height: 40
+                                SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                    color: Theme.soften(Theme.text, 0.045); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+                                Column {
+                                    x: Theme.s3; y: Theme.s2; width: parent.width - 2 * Theme.s3
+                                    spacing: 0
+                                    T { width: parent.width; text: tl.modelData.label; elide: Text.ElideRight; color: Theme.textDim
+                                        font.pixelSize: Theme.tCaption; lineHeight: 13; font.capitalization: Font.AllUppercase
+                                        font.letterSpacing: Theme.trackMicro }
+                                    T { width: parent.width; text: tl.modelData.value; elide: Text.ElideRight; mono: true
+                                        font.weight: Font.DemiBold; lineHeight: col.lhRow }
+                                    T { width: parent.width; text: tl.modelData.sub; elide: Text.ElideRight; color: Theme.textMuted
+                                        font.pixelSize: Theme.tCaption; lineHeight: 13 }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // the ten-day face has no meter: the day's sunrise and sunset, as the meter's two ends
+                Item {
+                    visible: wf.rich && wf.week && (wf.v.detail.rise !== "" || wf.v.detail.set !== "")
+                    width: parent.width; height: Theme.lhLabel
+                    T { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.rise : ""
+                        color: Theme.textMuted; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel }
+                    T { anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: wf.rich ? wf.v.detail.set : ""; mono: true; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel }
+                }
+
+                // no details to show (a host with no forecast detail): the old sun line
+                Rectangle { visible: !wf.rich; width: parent.width; height: Theme.hair
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
+                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
+                T { visible: wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
+                    lineHeight: 14; color: Theme.textDim }
+            }
+        }
+    }
+
+    // ---- NOW PLAYING: source + state, the art, the track, the lyric line, the scrubber with a real readout,
+    //      the transport, the queue peek and the other players (suxyn-widget-nowplaying, 2026-11-29) ----
+    // Nothing here starts a process or reads a singleton: every value is a host key (see the NOW PLAYING
+    // ENRICHMENT block in Widgets.qml), every press is a host call. The art is MediaArt (the media app's own
+    // cover: rounded, with a generated sleeve while it loads or when the source has no cover).
+    Component {
+        id: playingFace
+        Item {
+            id: np
+            readonly property int minH: 0
+            implicitHeight: mpCol.implicitHeight + 2 * col.padCard
+            readonly property bool has: col.h("mpHasPlayer", false)
+            readonly property bool playing: col.h("mpPlaying", false)
+            readonly property real lenSec: col.h("mpLenSec", 0)
+            readonly property real posSec: col.h("mpPosSec", 0)
+            readonly property bool timeline: np.lenSec > 0
+            readonly property bool canSeek: col.h("mpCanSeek", false)
+            readonly property var queue: col.h("mpQueue", [])
+            readonly property var others: col.h("mpOthers", [])
+            readonly property string repeatMode: col.h("mpRepeat", "Off")
+            readonly property int artSize: 76
+            // scrubbing: the groove follows the pointer while it is down; the seek is sent on release
+            property bool scrubbing: false
+            property real scrubFrac: 0
+            readonly property real hoverFrac: seekArea.containsMouse && np.canSeek ? Math.max(0, Math.min(1, seekArea.mouseX / seekArea.width)) : -1
+            readonly property real shownFrac: np.scrubbing ? np.scrubFrac : Math.max(0, col.h("mpFrac", 0))
+            readonly property real probeFrac: np.scrubbing ? np.scrubFrac : np.hoverFrac
+            function clock(sec) {
+                var s = Math.max(0, Math.floor(sec)), m = Math.floor(s / 60), h = Math.floor(m / 60);
+                function p(n) { return (n < 10 ? "0" : "") + n; }
+                return h > 0 ? h + ":" + p(m % 60) + ":" + p(s % 60) : m + ":" + p(s % 60);
+            }
+
+            Column {
+                id: mpCol
+                x: col.padCard; y: col.padCard
+                width: parent.width - 2 * col.padCard
+                spacing: Theme.s4
+
+                // source (which player), and whether it is playing
+                Item {
+                    width: parent.width; height: Theme.lhLabel
+                    Label { width: parent.width - stateRow.width - Theme.s4; elide: Text.ElideRight
+                        text: col.h("mpSource", "") !== "" ? col.h("mpSource", "") : qsTr("Now playing") }
+                    Row {
+                        id: stateRow
+                        visible: np.has
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.s3
+                        Rectangle { width: Theme.s3; height: Theme.s3; radius: width / 2; anchors.verticalCenter: parent.verticalCenter
+                            color: np.playing ? Theme.lookHot : Theme.textDim }
+                        Label { text: np.playing ? qsTr("Playing") : qsTr("Paused"); color: np.playing ? Theme.lookHot : Theme.textDim }
+                    }
+                }
+
+                // art + track
+                Item {
+                    width: parent.width; height: np.artSize
+                    MediaArt {
+                        id: artWell
+                        width: np.artSize; height: np.artSize
+                        radius: Theme.r1
+                        art: col.h("mpArt", "")
+                        seed: !np.has ? "" : (col.h("mpAlbum", "") !== "" ? col.h("mpAlbum", "") : col.h("mpTitle", ""))
+                    }
+                    Column {
+                        anchors { left: artWell.right; leftMargin: Theme.s4; right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: 0
+                        T { width: parent.width; text: col.h("mpTitle", ""); font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; lineHeight: 20 }
+                        T { visible: text !== ""; width: parent.width; text: col.h("mpSub", ""); color: Theme.textMuted; elide: Text.ElideRight; lineHeight: col.lhRow }
+                        T { visible: text !== ""; width: parent.width; text: col.h("mpAlbum", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim; elide: Text.ElideRight; lineHeight: col.lhSub }
+                        T { visible: !np.has; width: parent.width; text: qsTr("Nothing is playing right now."); font.pixelSize: Theme.tCaption; color: Theme.textDim; wrapMode: Text.Wrap }
+                        Link { visible: !np.has; text: qsTr("Open Media"); onTapped: col.call("openApp", "nowplaying") }
+                    }
+                }
+
+                // the line being sung, when synced lyrics are on and found
+                Item {
+                    visible: np.has && col.h("mpLyric", "") !== ""
+                    width: parent.width; height: Theme.lhLabel
+                    NyxIcon { id: lyIcon; name: "music"; size: 12; color: Theme.lookHot; anchors.verticalCenter: parent.verticalCenter }
+                    T { anchors { left: lyIcon.right; leftMargin: Theme.s4; right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: col.h("mpLyric", ""); font.italic: true; color: Theme.textMuted; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
+                }
+
+                // the scrubber: press / drag / release seeks (only where the player can seek); the readout
+                // is elapsed, remaining and the whole length, and follows the pointer while it is over the bar
+                Column {
+                    visible: np.has
+                    width: parent.width
+                    spacing: 0
+                    Item {
+                        visible: np.timeline
+                        width: parent.width; height: Theme.s6
+                        Groove { id: mpBar; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; value: np.shownFrac }
+                        // the knob: only while the bar answers the pointer
+                        Rectangle {
+                            visible: np.canSeek && (np.scrubbing || np.hoverFrac >= 0)
+                            width: Theme.s5; height: Theme.s5; radius: width / 2
+                            x: Math.round(Math.max(0, Math.min(1, np.shownFrac)) * (parent.width - width))
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Theme.lookPale
+                            border.width: Theme.hair; border.color: Theme.soften(Theme.void_, 0.5)
+                        }
+                        // a tick where the pointer is, so the target of a click is visible before it lands
+                        Rectangle {
+                            visible: np.canSeek && !np.scrubbing && np.hoverFrac >= 0
+                            width: Theme.hair; height: Theme.s5
+                            x: Theme.px(np.hoverFrac * (parent.width - Theme.hair))
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Theme.soften(Theme.textBase, Theme.aStrong)
+                        }
+                        MouseArea { id: seekArea; anchors.fill: parent; enabled: np.canSeek; hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
+                            onPressed: function (m) { np.scrubFrac = Math.max(0, Math.min(1, m.x / width)); np.scrubbing = true; }
+                            onPositionChanged: function (m) { if (pressed) np.scrubFrac = Math.max(0, Math.min(1, m.x / width)); }
+                            onReleased: function (m) {
+                                if (!np.scrubbing) return;
+                                np.scrubbing = false;
+                                col.call("mpSeek", Math.max(0, Math.min(1, m.x / width)));
+                            }
+                            onCanceled: np.scrubbing = false }
+                    }
+                    Item {
+                        width: parent.width; height: Theme.lhLabel
+                        // while the pointer is on the bar, the left reads the time it would seek to
+                        T { anchors { left: parent.left; verticalCenter: parent.verticalCenter } mono: true; font.pixelSize: Theme.tLabel
+                            color: np.probeFrac >= 0 ? Theme.lookHot : Theme.textMuted
+                            text: np.timeline ? np.clock(np.probeFrac >= 0 ? np.probeFrac * np.lenSec : np.posSec) : (np.posSec > 0 ? np.clock(np.posSec) : "") }
+                        T { visible: np.timeline; anchors.centerIn: parent; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                            text: "\u2212" + np.clock(Math.max(0, np.lenSec - (np.probeFrac >= 0 ? np.probeFrac * np.lenSec : np.posSec))) }
+                        T { visible: np.timeline; anchors { right: parent.right; verticalCenter: parent.verticalCenter } mono: true; font.pixelSize: Theme.tLabel; color: Theme.textMuted
+                            text: np.clock(np.lenSec) }
+                        T { visible: !np.timeline && np.posSec > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter } font.pixelSize: Theme.tCaption; color: Theme.textDim
+                            text: qsTr("Stream, no length") }
+                    }
+                }
+
+                // transport: repeat on the left, the three keys centred, Media on the right
+                Item {
+                    visible: np.has
+                    // D4: the transport keys were on a 36 px grammar row; 32 still clears the keys' own target
+                    width: parent.width; height: Theme.s9
+                    readonly property int edgePull: Math.round((Theme.s9 - Theme.iconMenu) / 2) + Theme.s1
+                    Item {
+                        visible: np.has && col.h("mpCanRepeat", false)
+                        anchors { left: parent.left; leftMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
+                        width: Theme.s9; height: Theme.s9
+                        IconKey { anchors.fill: parent; name: "refresh"; on: np.repeatMode !== "Off"; onTapped: col.call("mpCycleRepeat") }
+                        T { visible: np.repeatMode === "One"; text: "1"; mono: true; font.pixelSize: Theme.tMicro; font.weight: Font.DemiBold; color: Theme.lookHot
+                            anchors { right: parent.right; rightMargin: Theme.s2; top: parent.top; topMargin: Theme.s2 } }
+                    }
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: Theme.s2
+                        IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpPrev") }
+                        IconKey { visible: col.h("mpCanToggle", false); theme: true; name: np.playing ? "pause" : "play"; glyph: 20
+                            width: Theme.s9; height: Theme.s9; onTapped: col.call("mpToggle") }
+                        IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpNext") }
+                    }
+                    IconKey { anchors { right: parent.right; rightMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
+                        name: "list"; width: Theme.s9; height: Theme.s9; onTapped: col.call("openApp", "nowplaying") }
+                }
+
+                // QUEUE PEEK: what is next, where the player says (the media app's own queue); otherwise
+                // it says so plainly instead of leaving a blank
+                Column {
+                    visible: np.has
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
+                    Item {
+                        width: parent.width; height: Theme.lhLabel
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Up next") }
+                        T { visible: col.h("mpQueueKnown", false); anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                            text: qsTr("%1 of %2").arg(col.h("mpQueuePos", 0)).arg(col.h("mpQueueCount", 0)) }
+                    }
+                    Repeater {
+                        model: col.h("mpQueueKnown", false) ? np.queue : []
+                        delegate: Item {
+                            required property var modelData
+                            required property int index
+                            width: mpCol.width; height: col.rowTight - Theme.s1
+                            T { width: Theme.s7; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                                text: String(col.h("mpQueuePos", 0) + 1 + parent.index) }
+                            T { anchors { left: parent.left; leftMargin: Theme.s7; right: parent.right; verticalCenter: parent.verticalCenter }
+                                text: parent.modelData.title; color: parent.index === 0 ? Theme.text : Theme.textMuted; elide: Text.ElideRight }
+                        }
+                    }
+                    T { visible: col.h("mpQueueKnown", false) && np.queue.length === 0; width: parent.width; font.pixelSize: Theme.tCaption; color: Theme.textDim
+                        text: qsTr("That is the last track in the queue.") }
+                    T { visible: !col.h("mpQueueKnown", false); width: parent.width; font.pixelSize: Theme.tCaption; color: Theme.textDim; wrapMode: Text.Wrap
+                        text: col.h("mpSource", "") !== "" ? qsTr("%1 does not share its queue.").arg(col.h("mpSource", "")) : qsTr("This source does not share its queue.") }
+                }
+
+                // OTHER PLAYERS that are open; a press plays or pauses that one
+                Column {
+                    visible: np.others.length > 0
+                    width: parent.width
+                    spacing: Theme.s2
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
+                    Item { width: parent.width; height: Theme.lhLabel; Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
+                    Repeater {
+                        model: np.others
+                        delegate: Item {
+                            id: orow
+                            required property var modelData
+                            required property int index
+                            width: mpCol.width; height: col.rowTight
+                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: oArea.containsMouse; pressed: oArea.pressed }
+                            Glyph { id: oGl; name: orow.modelData.playing ? "pause" : "play"; size: 16; anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                                opacity: oArea.containsMouse ? 1 : Theme.aFocus }
+                            T { anchors { left: oGl.right; leftMargin: Theme.s4; right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                                elide: Text.ElideRight; font.pixelSize: Theme.tLabel
+                                text: orow.modelData.name + (orow.modelData.title !== "" ? "  \u00b7  " + orow.modelData.title : "")
+                                color: orow.modelData.playing ? Theme.text : Theme.textMuted }
+                            MouseArea { id: oArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor; onClicked: col.call("mpToggleOther", orow.index) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

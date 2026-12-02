@@ -1,0 +1,10 @@
+[Unit]
+Description=Restart the sound system after an update (waits until nothing is playing)
+Documentation=file://%h/.local/bin/nyxus-sound-refresh
+
+[Service]
+Type=oneshot
+# give pacman time to finish replacing every file of the update before checking
+ExecStartPre=/usr/bin/sleep 90
+ExecStart=%h/.local/bin/nyxus-sound-refresh
+TimeoutStartSec=13h

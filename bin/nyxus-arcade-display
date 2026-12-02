@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Work out which screen the arcade cabinet should use.
+
+The arcade was pinned to the literal name `HDMI-A-1` in two places: a
+`windowrule` in hypr/conf.d/nyxus-arcade.conf and a `hyprctl keyword monitor`
+call in blast-from-the-past. On the machine this was built on that is the TV.
+Everywhere else it is a guess, and a wrong one fails QUIETLY — `hyprctl
+keyword` happily accepts a monitor name that does not exist, returns success
+and does nothing, so the cabinet wheel just renders at 4K and is unreadable
+from across a room with no error anywhere to explain why.
+
+Connector names are not stable across machines either. The same television is
+HDMI-A-1 on one box and HDMI-A-2 on another depending on which port it is in,
+and on a laptop with the panel disabled the only output might be DP-3.
+
+Picking order:
+
+  1. $NYXUS_ARCADE_OUTPUT, if it names a connected monitor. An explicit
+     answer always wins — someone with two televisions needs to be able to
+     say which one.
+  2. The largest EXTERNAL output. A cabinet is a television, not the laptop
+     panel, so eDP/LVDS/DSI are set aside first. Largest by pixel area picks
+     the TV over a small secondary monitor.
+  3. The largest output of any kind, for a machine that IS the cabinet and
+     has only its own panel.
+  4. The focused monitor, then simply the first, so this always answers.
+
+  nyxus-arcade-display              print the output name
+  nyxus-arcade-display --geometry   print "X,Y", width, height, index
+  nyxus-arcade-display --explain    say which rule chose it, and why
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+# Panels built into the machine. Hyprland uses the DRM connector names.
+INTERNAL_PREFIXES = ("eDP", "LVDS", "DSI", "eDP-", "LVDS-")
+
+# External connectors, best first: a television is on HDMI far more often
+# than anything else, and DisplayPort next.
+EXTERNAL_ORDER = ("HDMI", "DP", "DVI", "VGA")
+
+
+def monitors() -> list[dict]:
+    try:
+        out = subprocess.run(
+            ["hyprctl", "-j", "monitors"],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return []
+    if out.returncode != 0:
+        return []
+    try:
+        data = json.loads(out.stdout)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, list):
+        return []
+    return [m for m in data if isinstance(m, dict) and m.get("name")
+            and not m.get("disabled")]
+
+
+def area(m: dict) -> int:
+    try:
+        return int(m.get("width", 0)) * int(m.get("height", 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def is_internal(m: dict) -> bool:
+    return str(m.get("name", "")).upper().startswith(
+        tuple(p.upper() for p in INTERNAL_PREFIXES))
+
+
+def connector_rank(m: dict) -> int:
+    name = str(m.get("name", "")).upper()
+    for i, pref in enumerate(EXTERNAL_ORDER):
+        if name.startswith(pref):
+            return i
+    return len(EXTERNAL_ORDER)
+
+
+def choose(ms: list[dict]) -> tuple[dict | None, str]:
+    if not ms:
+        return None, "no monitors reported"
+
+    want = os.environ.get("NYXUS_ARCADE_OUTPUT", "").strip()
+    if want:
+        for m in ms:
+            if str(m.get("name")) == want:
+                return m, f"NYXUS_ARCADE_OUTPUT={want}"
+        # Naming a monitor that is not plugged in is worth saying out loud
+        # rather than silently ignoring, which is the whole failure this
+        # helper exists to stop repeating.
+        print(f"nyxus-arcade-display: NYXUS_ARCADE_OUTPUT={want!r} is not "
+              f"connected; falling back", file=sys.stderr)
+
+    external = [m for m in ms if not is_internal(m)]
+    if external:
+        external.sort(key=lambda m: (connector_rank(m), -area(m),
+                                     str(m.get("name"))))
+        best = external[0]
+        return best, f"largest external output ({best.get('name')})"
+
+    focused = [m for m in ms if m.get("focused")]
+    if focused:
+        return focused[0], "no external output; focused monitor"
+
+    ms_sorted = sorted(ms, key=lambda m: (-area(m), str(m.get("name"))))
+    return ms_sorted[0], "no external output; largest panel"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--geometry", action="store_true",
+                    help='print "X,Y", width, height and index on four lines')
+    ap.add_argument("--explain", action="store_true",
+                    help="also report which rule made the choice")
+    args = ap.parse_args()
+
+    ms = monitors()
+    m, why = choose(ms)
+
+    if m is None:
+        # Callers must still get usable numbers when Hyprland is not there;
+        # a cabinet that refuses to start because it could not ask about
+        # monitors is worse than one that assumes 1080p at the origin.
+        if args.geometry:
+            print("0,0"); print(1920); print(1080); print(0)
+        else:
+            print("")
+        if args.explain:
+            print(f"nyxus-arcade-display: {why}", file=sys.stderr)
+        return 1
+
+    if args.explain:
+        print(f"nyxus-arcade-display: chose {m.get('name')} — {why}",
+              file=sys.stderr)
+
+    if args.geometry:
+        names = [str(x.get("name")) for x in ms]
+        try:
+            idx = names.index(str(m.get("name")))
+        except ValueError:
+            idx = 0
+        print("%d,%d" % (int(m.get("x", 0)), int(m.get("y", 0))))
+        print(int(m.get("width", 1920)))
+        print(int(m.get("height", 1080)))
+        print(idx)
+    else:
+        print(m.get("name"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

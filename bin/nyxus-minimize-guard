@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""nyxus-minimize-guard -- keep the hidden "minimized" drawer from taking over the screen.
+
+ROOT CAUSE (input-freeze, 2026-11-24 ROOT-CAUSE.md):
+  Super+M / the taskbar "minimize" park a window on Hyprland's hidden special
+  workspace `special:minimized` (Tasks.qml minimizeToplevel, nyxus-minimize).
+  When an app that lives there asks for attention -- Chromium does this every
+  time a link is opened from outside (xdg-open -> new tab -> xdg-activation) --
+  Hyprland's misc:focus_on_activate focuses it, and focusing a window on a
+  hidden special workspace OPENS that workspace on the current monitor
+  (FocusState.cpp: "if special ws, open on current monitor").
+  With input:special_fallthrough = false the hit-tester then returns ONLY
+  special-workspace windows (ViewHitTester.cpp), so every other window is
+  unclickable under a 35 % dim (decoration:dim_special), and Super+M just moves
+  the window to the workspace it is already on. Nothing closes the drawer
+  except emptying it -- i.e. closing the browser.
+
+FIX: nothing in Nyxus ever opens special:minimized on purpose. So whenever it
+  becomes visible, bring the focused window home (move it to the monitor's
+  regular workspace, close the drawer, focus it). That is the normal desktop
+  meaning of "a minimized app asked for attention": it is restored.
+
+Read-only except for those dispatches. Works on Hyprland 0.56 (legacy dispatch)
+and 0.57 (Lua dispatch). Logs to ~/.cache/nyxus/minimize-guard.log.
+
+  nyxus-minimize-guard            run (reconnects if Hyprland restarts)
+  nyxus-minimize-guard --dry-run  log what it would do, dispatch nothing
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+DRAWER = "special:minimized"
+DRY = "--dry-run" in sys.argv
+LOG = os.path.expanduser(os.environ.get("NYX_GUARD_LOG", "~/.cache/nyxus/minimize-guard.log"))
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%F %T ") + msg + "\n")
+    except OSError:
+        pass
+
+
+_tls = threading.local()
+
+
+def hyprctl(*args, timeout=2):
+    env = dict(os.environ)
+    sig = getattr(_tls, "sig", None)
+    if sig:
+        env["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+    try:
+        r = subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=timeout, env=env)
+        return r.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def hj(what):
+    try:
+        return json.loads(hyprctl("-j", what) or "null")
+    except ValueError:
+        return None
+
+
+def is_lua():
+    _lua = getattr(_tls, "lua", None)
+    if _lua is None:
+        v = hyprctl("version")
+        try:
+            minor = int(v.split()[1].split(".")[1])
+            major = int(v.split()[1].split(".")[0])
+            _lua = major > 0 or minor >= 57
+        except (IndexError, ValueError):
+            _lua = os.environ.get("NYXUS_HYPR_LUA") == "1"
+        _tls.lua = _lua
+    return _lua
+
+
+def q(s):
+    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def cmds(addr, ws_id, close_drawer):
+    """dispatch strings: bring addr to regular workspace ws_id, close drawer, focus."""
+    if is_lua():
+        out = ["hl.dsp.window.move({ workspace = %d, follow = false, window = %s })" % (ws_id, q("address:" + addr))]
+        if close_drawer:
+            out.append("hl.dsp.workspace.toggle_special(%s)" % q("minimized"))
+        out.append("hl.dsp.focus({ window = %s })" % q("address:" + addr))
+        return out
+    out = ["movetoworkspacesilent %d,address:%s" % (ws_id, addr)]
+    if close_drawer:
+        out.append("togglespecialworkspace minimized")
+    out.append("focuswindow address:%s" % addr)
+    return out
+
+
+def restore(mon_name):
+    time.sleep(0.08)  # let the compositor finish the focus that opened the drawer
+    aw = hj("activewindow") or {}
+    addr = aw.get("address") or ""
+    ws = (aw.get("workspace") or {}).get("name", "")
+    mons = hj("monitors") or []
+    mon = next((m for m in mons if m.get("name") == mon_name), None) or next((m for m in mons if m.get("focused")), None)
+    if not mon:
+        log("drawer opened on %s but monitor not found; nothing done" % mon_name)
+        return
+    reg = (mon.get("activeWorkspace") or {}).get("id")
+    if not isinstance(reg, int) or reg < 0:
+        log("drawer opened but no regular workspace id on %s; nothing done" % mon_name)
+        return
+    def drawer_open():
+        for m in hj("monitors") or []:
+            if m.get("name") == mon.get("name"):
+                return (m.get("specialWorkspace") or {}).get("name") == DRAWER
+        return False
+
+    def send(c):
+        if DRY:
+            log("  dry-run: dispatch " + c)
+        else:
+            r = hyprctl("dispatch", c).strip()
+            log("  dispatch %s -> %s" % (c, r or "(no reply)"))
+
+    lua = is_lua()
+    close = "hl.dsp.workspace.toggle_special(%s)" % q("minimized") if lua else "togglespecialworkspace minimized"
+    if ws != DRAWER or not addr:
+        # Opened with no drawer window focused: just close it again.
+        log("drawer opened on %s with focus on %r (%s); closing drawer" % (mon_name, aw.get("class"), ws))
+        if DRY or drawer_open():
+            send(close)
+        return
+    log("drawer opened on %s by %s %r (%s); restoring to workspace %d"
+        % (mon_name, aw.get("class"), (aw.get("title") or "")[:60], addr, reg))
+    move, _, focus = cmds(addr, reg, True)
+    send(move)
+    # Hyprland may already have closed the now-empty drawer; toggling then would RE-open it.
+    if DRY or drawer_open():
+        send(close)
+    send(focus)
+
+
+def handle(line):
+    # 0.56/0.57: "activespecial>>NAME,MON" and "activespecialv2>>ID,NAME,MON"
+    if line.startswith("activespecialv2>>"):
+        parts = line.split(">>", 1)[1].split(",")
+        if len(parts) >= 3 and parts[1] == DRAWER:
+            restore(parts[-1])
+    elif line.startswith("activespecial>>"):
+        parts = line.split(">>", 1)[1].rsplit(",", 1)
+        # handled via v2 when the compositor sends it; v1 only as fallback
+        if len(parts) == 2 and parts[0] == DRAWER and not handle.seen_v2:
+            restore(parts[1])
+    if line.startswith("activespecialv2>>"):
+        handle.seen_v2 = True
+
+
+handle.seen_v2 = False  # per process; v2 exists on 0.56+ so v1 is only a fallback
+
+
+def live_instances():
+    """{signature: socket2 path} for every running Hyprland of this user."""
+    rt = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    out = {}
+    try:
+        names = os.listdir(os.path.join(rt, "hypr"))
+    except OSError:
+        return out
+    for sig in names:
+        d = os.path.join(rt, "hypr", sig)
+        sock = os.path.join(d, ".socket2.sock")
+        try:
+            pid = int(open(os.path.join(d, "hyprland.lock")).read().split()[0])
+            comm = open("/proc/%d/comm" % pid).read().strip()
+        except (OSError, ValueError, IndexError):
+            continue
+        if comm.lower().startswith("hyprland") and os.path.exists(sock):
+            out[sig] = sock
+    if not out and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        sig = os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+        sock = os.path.join(rt, "hypr", sig, ".socket2.sock")
+        if os.path.exists(sock):
+            out[sig] = sock
+    return out
+
+
+def watch(sig, sock):
+    _tls.sig = sig
+    log("watching %s" % sig)
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(sock)
+        # if the drawer is already open right now (guard started late), fix it
+        for m in hj("monitors") or []:
+            if (m.get("specialWorkspace") or {}).get("name") == DRAWER:
+                restore(m.get("name"))
+        buf = b""
+        while True:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                handle(line.decode("utf-8", "replace"))
+    except OSError as e:
+        log("%s: socket error %s" % (sig, e))
+    log("stopped watching %s" % sig)
+
+
+def main():
+    log("start%s pid=%d" % (" (dry-run)" if DRY else "", os.getpid()))
+    threads = {}
+    while True:
+        for sig, sock in live_instances().items():
+            t = threads.get(sig)
+            if t is None or not t.is_alive():
+                t = threading.Thread(target=watch, args=(sig, sock), daemon=True)
+                t.start()
+                threads[sig] = t
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

@@ -124,28 +124,28 @@ Singleton {
         { key: "display", title: qsTr("Display"),
           blurb: qsTr("Resolution, refresh, brightness, and the paint behind your windows."),
           glyph: "", cat: "system", module: 1, page: "SetPageDisplay.qml",
-          keywords: "display,monitor,screen,resolution,refresh,hz,scale,dpi,"
+          keywords: "scaling,display scaling,ui scale,screen scale,hidpi,external monitor,second monitor,second screen,multiple displays,extend display,duplicate display,projector,screen resolution,monitor settings,screen brightness,display,monitor,screen,resolution,refresh,hz,scale,dpi,"
                   + "arrange,drag,position,night light,schedule,warmth,icc,"
                   + "color profile,brightness,rotation,orientation,vrr,gsync,"
-                  + "adaptive sync,wifi,bluetooth,sound,printers" },
+                  + "adaptive sync" },
         { key: "sound", title: qsTr("Sound"),
           blurb: qsTr("Output and input devices, volume, per-app volume, sound effects"),
           glyph: "", cat: "system", module: 5, page: "SetPageSound.qml",
-          keywords: "sound,audio,volume,speaker,headphones,microphone,mic,"
+          keywords: "speakers,sound output,sound input,output device,input device,default speaker,mic,volume,audio device,mute,bluetooth speaker,sound,audio,volume,speaker,headphones,microphone,mic,"
                   + "input,output,pipewire,pulse,wireplumber,mixer,balance,"
                   + "per app volume,streams,routing,sample rate,"
-                  + "default output,no terminal,wifi,bluetooth,display,printers" },
+                  + "default output,no terminal" },
         { key: "notifications", title: qsTr("Notifications"),
           blurb: qsTr("What may interrupt you, Do Not Disturb, toast placement"),
           glyph: "", cat: "system", module: 3, page: "SetPageNotifications.qml",
-          keywords: "notification,notifications,toast,alert,banner,dnd,"
+          keywords: "notifications,do not disturb,dnd,focus mode,quiet hours,notification sounds,silence notifications,popups,notification,notifications,toast,alert,banner,dnd,"
                   + "do not disturb,Do Not Disturb,quiet hours,focus,popup,usb alert,"
                   + "how many,stack,corner,top left,top right,bottom left,"
                   + "bottom right,actions,buttons,reply,snooze,time left,progress" },
         { key: "apps", title: qsTr("Apps & defaults"),
           blurb: qsTr("Browser, photos, mail, files — which app opens what"),
           glyph: "", cat: "apps", module: 6, page: "SetPageApps.qml",
-          keywords: "apps,applications,programs,default,handler,mime,"
+          keywords: "default browser,default apps,default email,default music player,default video player,file associations,open with,web browser,change default,default program,apps,applications,programs,default,handler,mime,"
                   + "browser,mail,photos,pictures,startup,autostart" },
         { key: "app-notes", title: qsTr("Notes"),
           blurb: qsTr("Notebook type size, sidebar, autosave"),
@@ -153,10 +153,10 @@ Singleton {
           group: "Nyxus apps",
           keywords: "notes,notepad,markdown,autosave,sidebar,notebook" },
         { key: "app-calculator", title: qsTr("Calculator"),
-          blurb: qsTr("Degrees, grouping, precision, copy on equals"),
+          blurb: qsTr("Degrees, grouping, precision, history, which window opens"),
           glyph: "", cat: "apps", module: 6, page: "SetPageCalculator.qml",
           group: "Nyxus apps",
-          keywords: "calculator,degrees,radians,precision,tape" },
+          keywords: "calculator,degrees,radians,precision,tape,history,memory,scientific,convert,units" },
         { key: "app-store", title: qsTr("Store"),
           blurb: qsTr("AUR, Flatpak, uninstall, transaction progress"),
           glyph: "", cat: "apps", module: 6, page: "SetPageStore.qml",
@@ -181,7 +181,9 @@ Singleton {
           glyph: "", cat: "apps", module: 6, page: "SetPageWeather.qml",
           group: "Nyxus apps",
           keywords: "weather,fahrenheit,celsius,units,forecast,open-meteo" },
-        { key: "app-control", title: qsTr("Hardware"),
+        // batch 5: "Hardware" alone was also About's "This machine's hardware" (key `hardware`);
+        // this page sets up the Hardware APP, and its name says so
+        { key: "app-control", title: qsTr("Hardware app"),
           blurb: qsTr("Poll, temperature unit, warn point, landing tab"),
           glyph: "", cat: "apps", module: 6, page: "SetPageControl.qml",
           group: "Nyxus apps",
@@ -194,12 +196,12 @@ Singleton {
         { key: "power", title: qsTr("Power"),
           blurb: qsTr("Saver, Balanced, Performance, and the battery"),
           glyph: "", cat: "system", module: 6, page: "SetPagePower.qml",
-          keywords: "power,battery,sleep,suspend,hibernate,lid,timeout,"
+          keywords: "power mode,power plan,battery saver,battery saver mode,battery,battery life,battery health,power saver mode,performance mode,power button,close lid,laptop lid,power,battery,sleep,suspend,hibernate,lid,timeout,"
                   + "performance,balanced,power saver,ppd,charge,thermal" },
         { key: "storage", title: qsTr("Storage"),
           blurb: qsTr("Disks, free space, and what is mounted"),
           glyph: "", cat: "system", module: 3, page: "SetPageStorage.qml",
-          keywords: "storage,disk,drive,ssd,hdd,space,free space,mount,"
+          keywords: "storage,disk space,free up space,storage space,clean up,empty trash,low disk space,how much space,storage,disk,drive,ssd,hdd,space,free space,mount,"
                   + "unmount,eject,usb stick,udisks,filesystem,partition,luks,"
                   + "trash,empty trash,recycle,put back" },
         // to-do S2 — every disk and partition, mount/unmount/eject, and
@@ -215,7 +217,7 @@ Singleton {
         { key: "updates", title: qsTr("Updates"),
           blurb: qsTr("Install updates, see history, undo the last update"),
           glyph: "", cat: "updates", module: 6, page: "SetPageUpdates.qml",
-          keywords: "update,updates,upgrade,pacman,packages,firmware,fwupd,"
+          keywords: "updates,check for updates,software update,system update,install updates,upgrade,update history,update,updates,upgrade,pacman,packages,firmware,fwupd,"
                   // TRK-1608: `self check`, `verdict`, `roll back this update`
                   // and `boot critical` are deliberately NOT here. They are
                   // Condition's words now (the owner's split-the-console
@@ -233,7 +235,7 @@ Singleton {
         { key: "about", title: qsTr("About this system"),
           blurb: qsTr("Edition, device name, kernel and hardware"),
           glyph: "", cat: "about", module: 0, page: "SetPageAbout.qml",
-          keywords: "about,system,version,edition,kernel,cpu,memory,ram,"
+          keywords: "about,about this computer,computer name,device name,system info,specs,os version,version,model,serial number,processor,memory,about,system,version,edition,kernel,cpu,memory,ram,"
                   + "hostname,uptime,hardware,gpu,session,compositor,"
                   + "quickshell,specs,info,device" },
         { key: "compositor", title: qsTr("Multitasking"),
@@ -246,12 +248,12 @@ Singleton {
                   + "reload,hyprctl,blur,frost,unfocused,inactive,"
                   + "background windows,readable,privacy" },
         // TRK-1261 — resets settings.json only (one page's keys, or all of
-        // it after a backup). Not a factory reset, not snapper, not packages;
+        // it after a backup). Not a  not snapper, not packages;
         // the keywords do not say otherwise.
         { key: "reset", title: qsTr("Reset"),
           blurb: qsTr("Shipped defaults — one page's settings, or every setting, after a backup"),
           glyph: "", cat: "updates", module: 0, page: "SetPageReset.qml",
-          keywords: "reset,defaults,default settings,restore defaults,reset all,"
+          keywords: "reset,factory reset,reset settings,restore defaults,start over,default settings,reset,defaults,default settings,restore defaults,reset all,"
                   + "start over,settings file,settings.json,schema,schema version,"
                   + "migration,backup,dry run" },
 
@@ -272,18 +274,18 @@ Singleton {
           blurb: qsTr("Wireless networks — scan, join, forget"),
           glyph: "", cat: "network", module: 3, page: "SetPageNetwork.qml",
           group: "Connect",
-          keywords: "wifi,wi-fi,wireless,network,ethernet,wired,connect,"
-                  + "password,forget,known networks,hotspot,tether,proxy,"
+          keywords: "wifi password,wi-fi password,network password,forget network,join network,connect to wifi,wireless network,internet,no internet,airplane mode,hotspot,vpn,proxy,dns,wifi,wi-fi,wireless,network,ethernet,wired,connect,"
+                  + "forget,known networks,hotspot,tether,proxy,"
                   + "networkmanager,nmcli,airplane mode,dns,ip address,ssid,"
-                  + "bluetooth,sound,display,printers,captive portal,hotel wifi,"
+                  + "captive portal,hotel wifi,"
                   + "sign in to this network" },
         { key: "bluetooth", title: qsTr("Bluetooth"),
           blurb: qsTr("Pair, connect, forget devices and see battery where reported"),
           glyph: "", cat: "devices", module: 3, page: "SetPageBluetooth.qml",
           group: "Connect",
-          keywords: "bluetooth,bt,pair,pairing,connect,headset,earbuds,"
+          keywords: "bluetooth headphones,bluetooth headset,wireless headphones,airpods,bluetooth speaker,pair headphones,bluetooth mouse,add bluetooth device,bluetooth on,bluetooth,bt,pair,pairing,connect,headset,earbuds,"
                   + "speaker,mouse,keyboard,bluez,discoverable,trust,"
-                  + "wifi,sound,display,printers" },
+                  + "" },
         { key: "phone", title: qsTr("Phone"),
           blurb: qsTr("KDE Connect devices, pairing, file send and find-my-phone"),
           glyph: "", cat: "devices", module: 3, page: "SetPagePhone.qml",
@@ -292,7 +294,7 @@ Singleton {
                   + "clipboard,shared clipboard,send file,file transfer,"
                   + "find my phone,ring phone,browse phone,sftp,notifications,"
                   + "remote media,media control" },
-        { key: "sharing", title: qsTr("File Sharing"),
+        { key: "sharing", title: qsTr("File sharing"),
           blurb: qsTr("Browse network shares and guarded local folder sharing"),
           glyph: "", cat: "network", module: 3, page: "SetPageSharing.qml",
           group: "Connect",
@@ -310,22 +312,22 @@ Singleton {
           blurb: qsTr("Discover printers, watch the queue, check ink and paper"),
           glyph: "", cat: "devices", module: 4, page: "SetPagePrinters.qml",
           group: "Plug in",
-          keywords: "printer,printers,print,printing,queue,job,jobs,cups,"
+          keywords: "printer,add printer,scanner,print,print settings,default printer,printer queue,cancel print,printer,printers,print,printing,queue,job,jobs,cups,"
                   + "ipp,driverless,scanner,scan,sane,ink,toner,paper,"
                   + "cancel job,clear queue,default printer,duplex,"
-                  + "wifi,bluetooth,sound,display" },
+                  + "" },
         { key: "mouse", title: qsTr("Mouse & touchpad"),
           blurb: qsTr("Pointer speed, acceleration profile, scrolling, polling rate"),
           glyph: "", cat: "devices", module: 3, page: "SetPageMouse.qml",
           group: "Input",
-          keywords: "mouse,pointer,cursor speed,acceleration,accel,flat,"
+          keywords: "mouse speed,pointer speed,scroll direction,reverse scrolling,natural scroll,left handed,primary button,touchpad speed,disable touchpad while typing,mouse,pointer,cursor speed,acceleration,accel,flat,"
                   + "adaptive,sensitivity,dpi,polling rate,touchpad,trackpad,"
                   + "tap to click,natural scrolling,precision,left handed" },
         { key: "keyboard", title: qsTr("Keyboard"),
           blurb: qsTr("Layout, repeat rate and delay, num lock at sign-in"),
           glyph: "", cat: "devices", module: 3, page: "SetPageKeyboard.qml",
           group: "Input",
-          keywords: "keyboard,layout,repeat,delay,rate,shortcut,keybind,"
+          keywords: "keyboard,keyboard layout,key repeat,repeat rate,caps lock,num lock,typing speed,input language,keyboard settings,keyboard,layout,repeat,delay,rate,shortcut,keybind,"
                   + "numlock,capslock,compose,polling,xkb,variant" },
 
         { key: "shortcuts", title: qsTr("Keyboard shortcuts"),
@@ -351,7 +353,7 @@ Singleton {
           blurb: qsTr("Fans, temperatures, performance mode and battery charge limit"),
           glyph: "", cat: "about", module: 3, page: "SetPageHardware.qml",
           group: "This machine",
-          keywords: "hardware,fan,fans,fan control,fan speed,rpm,cooling,"
+          keywords: "charge limit,battery charge limit,fan speed,cooling,keyboard backlight,rgb,temperature,hardware,fan,fans,fan control,fan speed,rpm,cooling,"
                   + "temperature,temp,heat,thermal,sensors,hwmon,pwm,"
                   + "rgb,keyboard light,keyboard backlight,led,leds,"
                   + "performance mode,platform profile,epp,governor,cpufreq,"
@@ -360,27 +362,23 @@ Singleton {
                   + "brightness,backlight,vendor keys,hotkeys,msi,dell,asus,"
                   + "thinkpad,hp,lenovo,acer,laptop,capabilities,what can this "
                   + "machine do" },
-
-        // TRK-3426: this page hosts the Living-desktop and deep-space cards
-        // now (moved from Display), so their words live here.
-        { key: "wallpaper", title: qsTr("Background"),
-          blurb: qsTr("The stills, the sky, and the living desktop"),
-          glyph: "", cat: "personal", module: 1, page: "SetPageBackground.qml",
-          keywords: "wallpaper,background,desktop picture,image,photo,"
-                  + "slideshow,rotation,fit,fill,stretch,live wallpaper,"
-                  + "livewall,shader,galaxy,starlight,voyage,magma,glacier,"
-                  + "violet,aurora,triad,stills,3d,parallax,mouse tracking,"
-                  + "wallpaper effects,shooting stars,nebula,star density" },
+        // 2026-11-30: the real wallpaper page (replaces the retired Wallpaper Studio app).
+        { key: "wallpaper", title: qsTr("Wallpaper"),
+          blurb: qsTr("Pick, preview and set the desktop picture; slideshow and per-workspace pictures"),
+          glyph: "", cat: "personal", module: 1, page: "SetPageWallpaper.qml",
+          keywords: "wallpaper,background,desktop background,change wallpaper,set picture,desktop picture,image,photo,"
+                  + "slideshow,rotate,rotation,cycle,live wallpaper,starlight,per workspace,workspace wallpaper,"
+                  + "add wallpaper,my own picture,preview,thumbnail,gallery,fit,fill,lock screen wallpaper" },
         { key: "fonts", title: qsTr("Fonts & text size"),
           blurb: qsTr("System font family, interface text size, weight and rendering"),
           glyph: "", cat: "personal", module: 2, page: "SetPageFonts.qml",
-          keywords: "font,fonts,typeface,family,text size,scale,bigger text,"
+          keywords: "text size,font size,bigger text,larger text,smaller text,change font,system font,font,fonts,typeface,family,text size,font scale,bigger text,"
                   + "smaller,dpi,hinting,antialiasing,subpixel,rgba,"
                   + "inter,jetbrains,monospace,readability" },
         { key: "cursor", title: qsTr("Mouse pointer"),
           blurb: qsTr("Cursor theme, cursor size, and visibility aids"),
           glyph: "", cat: "personal", module: 2, page: "SetPageCursor.qml",
-          keywords: "cursor,pointer,mouse pointer,theme,size,big cursor,"
+          keywords: "cursor size,pointer size,mouse pointer size,bigger cursor,cursor color,cursor theme,cursor,pointer,mouse pointer,theme,size,big cursor,"
                   + "xcursor,hyprcursor,visibility,arrow,shape" },
         // TRK-3424/3425: blurb and keywords trimmed with the pickers — the
         // sky is picked on Background and the Start style on Taskbar now
@@ -389,7 +387,7 @@ Singleton {
         { key: "appearance", title: qsTr("Appearance"),
           blurb: qsTr("Look, panel corners, living paint, music visualiser and lyrics"),
           glyph: "", cat: "personal", module: 2, page: "SetPageAppearance.qml",
-          keywords: "appearance,theme,look,glass,accent,colour,color,paint,"
+          keywords: "dark mode,light mode,theme,accent color,colour,color scheme,transparency effects,reduce transparency,appearance,theme,look,glass,accent,colour,color,paint,"
                   + "swirl,swirls,animation,motion,transparency,dark,"
                   + "density,shadow,black shadow,"
                   + "swirl mode,media bar,now playing,"
@@ -412,7 +410,7 @@ Singleton {
           blurb: qsTr("Clock, weather, calendar and other widgets on the desktop"),
           glyph: "", cat: "personal", module: 2, page: "SetPageWidgets.qml",
           keywords: "widget,widgets,desktop,chip,clock widget,vitals,"
-                  + "sticky,note,calendar peek,weather chip,now playing,"
+                  + "sticky,note,sticky notes,notes on the desktop,desktop note,put back,calendar peek,weather chip,now playing,"
                   + "nowplaying,widget style,style,theme,widget theme,classic,"
                   + "reactor,reactor core,deck,engineering deck,cryo,cryo bank,"
                   + "orrery,monolith,ambient motion,per-widget style" },
@@ -420,12 +418,12 @@ Singleton {
         { key: "account", title: qsTr("Your account"),
           blurb: qsTr("Who is signed in, your password and picture, and the other people who use this computer."),
           glyph: "", cat: "accounts", module: 6, page: "SetPageAccount.qml",
-          keywords: "password,change password,users,add user,remove user,other users,account picture,avatar,photo,administrator,admin,account,user,profile,name,avatar,picture,password,"
+          keywords: "user password,change password,account password,sign in password,login password,add user,new user,guest account,account picture,profile picture,computer password,password,change password,users,add user,remove user,other users,account picture,avatar,photo,administrator,admin,account,user,profile,name,avatar,picture,password,"
                   + "change password,fingerprint,biometric,face,login" },
         { key: "backup", title: qsTr("Backup & rollback"),
           blurb: qsTr("Snapshots on this disk, and the backup that lives off it"),
           glyph: "", cat: "updates", module: 6, page: "SetPageBackup.qml",
-          keywords: "backup,snapshot,snapper,btrfs,restore,rollback,"
+          keywords: "backup,back up,restore,restore point,snapshot,undo changes,system restore,recovery,roll back,backup,snapshot,snapper,btrfs,restore,rollback,"
                   + "recover,timeshift,history,undo update,"
                   // TRK-1601: the off-disk half. These are the words a person
                   // uses for it, and none of them found this page before.
@@ -436,14 +434,14 @@ Singleton {
         { key: "datetime", title: qsTr("Date & time"),
           blurb: qsTr("Time zone, automatic time, and how the clock on the Line writes the time."),
           glyph: "", cat: "time", module: 2, page: "SetPageDatetime.qml",
-          keywords: "date,time,clock,timezone,time zone,24 hour,12 hour,"
+          keywords: "time zone,timezone,change time,set time,change date,clock format,24 hour clock,12 hour clock,automatic time,date and time,what time is it,date,time,clock,timezone,time zone,24 hour,12 hour,"
                   + "am pm,seconds,ntp,network time,calendar,week start,"
                   + "automatic time zone,location,autotz" },
 
         { key: "access", title: qsTr("Accessibility"),
           blurb: qsTr("Reduce motion, text size, contrast, screen reader, on-screen keyboard, magnifier"),
           glyph: "", cat: "access", module: 6, page: "SetPageAccess.qml",
-          keywords: "accessibility,ease of access,a11y,reduce motion,reduced motion,"
+          keywords: "sticky keys,slow keys,bounce keys,filter keys,mono audio,mono sound,color filter,colour filter,color blind,colorblind,grayscale,bigger cursor,larger pointer,screen magnifier,narrator,text to speech,easy access,accessibility,ease of access,a11y,reduce motion,reduced motion,"
                   + "animations,still,large text,text size,font scale,bigger text,"
                   + "contrast,screen reader,orca,speech,read aloud,on-screen keyboard,"
                   + "squeekboard,touch keyboard,magnifier,zoom,lens,keyboard only,"
@@ -451,18 +449,18 @@ Singleton {
 
         { key: "idle", title: qsTr("Keep awake"),
           blurb: qsTr("When the screensaver and the lock take over"),
-          glyph: "", cat: "system", module: 6, page: "SetPageIdle.qml",
-          keywords: "idle,away,dim,blank,screen off,inhibit,keep awake,"
+          glyph: "", cat: "system", module: 6, page: "SetPageIdle.qml",   // an eye: "Keep awake" wore the sleep moon
+          keywords: "screen timeout,display timeout,turn off screen,screen off,screen turns off,screen dim,stay awake,idle,away,dim,blank,screen off,inhibit,keep awake,"
                   + "caffeine,presentation mode,timeout,screensaver" },
 
         { key: "security", title: qsTr("Security"),
           blurb: qsTr("Lock now, sign-in facts, encryption, and what may reach the machine"),
           glyph: "", cat: "privacy", module: 6, page: "SetPageSecurity.qml",
           group: "Sign-in",
-          keywords: "security,hemera,firewall,apparmor,scan,clamav,quarantine,"
+          keywords: "security,fingerprint,sign in options,secure,disk encryption,virus,antivirus,scan for viruses,security,hemera,firewall,apparmor,scan,clamav,quarantine,"
                   + "lock,lock now,sudo,polkit,encryption,luks,hardening,virus,"
                   + "fingerprint,face,howdy,sign in,password,tpm,secure boot" },
-        { key: "screen_share", title: qsTr("Screen Sharing"),
+        { key: "screen_share", title: qsTr("Screen sharing"),
           blurb: qsTr("What happens when an app asks to share your screen"),
           glyph: "", cat: "privacy", module: 4, page: "SetPageScreenshare.qml",
           keywords: "screen share,screenshare,sharing,share,portal,xdg desktop portal,"
@@ -471,19 +469,19 @@ Singleton {
           blurb: qsTr("What shows while locked, and whether media keys work"),
           glyph: "", cat: "personal", module: 2, page: "SetPageScreenlock.qml",
           group: "Sign-in",
-          keywords: "lock,lock screen,hyprlock,screensaver,idle,timeout,"
-                  + "blank,password,clock on lock,media on lock,earth,moon" },
+          keywords: "lock screen,lock now,lock the computer,lock when away,screen lock,lock screen picture,lock screen notifications,lock,lock screen,hyprlock,screensaver,idle,timeout,"
+                  + "blank,lock password,clock on lock,media on lock,earth,moon" },
         { key: "privacy", title: qsTr("Privacy"),
           blurb: qsTr("Clipboard history and what shows while locked"),
           glyph: "", cat: "privacy", module: 6, page: "SetPagePrivacy.qml",
           group: "What leaves",
-          keywords: "privacy,history,recent files,telemetry,tracking,"
+          keywords: "privacy,camera,microphone access,app permissions,clipboard,clipboard history,recent files,location access,clear history,tracking,privacy,history,recent files,telemetry,tracking,"
                   + "clear,clipboard history,search history,location,cliphist" },
         { key: "firewall", title: qsTr("Firewall"),
           blurb: qsTr("Block incoming connections and choose what is allowed in"),
           glyph: "", cat: "privacy", module: 6, page: "SetPageFirewall.qml",
           group: "What reaches",
-          keywords: "firewall,ufw,iptables,nftables,incoming,outgoing,"
+          keywords: "firewall,block connections,open ports,allow app through firewall,network security,firewall,ufw,iptables,nftables,incoming,outgoing,"
                   + "port,allow,deny,rule,open ports,block,firewalld" },
         { key: "secboot", title: qsTr("Secure Boot"),
           blurb: qsTr("Whether Secure Boot is on, from the firmware"),
@@ -497,7 +495,7 @@ Singleton {
         { key: "language", title: qsTr("Language & region"),
           blurb: qsTr("The language and formats the system uses, and your keyboard layouts."),
           glyph: "\uf1ab", cat: "time", module: 2, page: "SetPageLanguage.qml",
-          keywords: "language,locale,region,formats,date format,number format,currency,units,"
+          keywords: "language,region,regional formats,regional settings,date format,number format,currency,measurement units,metric,keyboard language,display language,change language,language,locale,region,formats,date format,number format,currency,units,"
                   + "metric,keyboard layout,layouts,switch layout,input method,fcitx,locale-gen" },
 
         // TRK-4300 — startup apps had no page; ~/.config/autostart by hand
@@ -505,7 +503,7 @@ Singleton {
         { key: "startup", title: qsTr("Startup apps"),
           blurb: qsTr("What opens by itself when you sign in."),
           glyph: "\uf135", cat: "apps", module: 6, page: "SetPageStartup.qml",
-          keywords: "autostart,login items,startup,start at login,exec-once,sign in,launch at startup" },
+          keywords: "startup apps,startup programs,run at login,run at startup,apps that start,autostart,login items,start with computer,autostart,login items,startup,start at login,exec-once,sign in,launch at startup" },
 
         // TRK-4300 — services and logs, so `systemctl` and `journalctl` are
         // never the only way to see why something stopped.
@@ -522,8 +520,8 @@ Singleton {
         // Developer so it can be inspected instead of only ever appearing by
         // accident. It still is what `Settings.qml` loads for a row whose
         // `page` is empty.
-        { key: "pending", title: qsTr("Unbuilt page fallback"),
-          blurb: qsTr("What Settings shows for a catalogue row with no page yet."),
+        { key: "pending", title: qsTr("Missing page"),
+          blurb: qsTr("What Settings shows for a page that has not been built yet."),
           glyph: "\uf071", cat: "developer", module: 0, page: "SetPagePending.qml",
           keywords: "pending,fallback,developer,debug" }
     ]
@@ -688,6 +686,10 @@ Singleton {
             var blurb = p.blurb.toLowerCase();
             var words = (p.keywords + "," + p.key).toLowerCase();
             var tokens = words.split(",").map(function (w) { return w.trim(); });
+            // 2026-11-27: the developer fallback page answers only its own words
+            // ("pending", "fallback", "debug"), never an everyday search like "set".
+            if (p.key === "pending" && !terms.some(function (t) { return tokens.indexOf(t) >= 0; }))
+                continue;
             var score = 0;
             var missed = false;
             var hit = null;

@@ -6,7 +6,7 @@ Item {
     property bool barScale: false
 
     FrameAnimation {
-        running: slab.visible && Prefs.swirlEnabled
+        running: slab.visible && Prefs.swirlEnabled && !Bus.shellIdle
         onTriggered: fx.uTime += 0.016
     }
 

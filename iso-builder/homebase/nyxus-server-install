@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""nyxus-server-install — scripted install of a minimal, hardened Arch server.
+
+Runs on the home-base live stick, as root, normally over SSH. It installs
+plain Arch with pacstrap (needs network), NOT the Nyxus desktop:
+
+  base, linux + linux-lts (fallback), amd-ucode, intel-ucode, linux-firmware
+  btrfs-progs, snapper, snap-pac  (root and home configs, timers, first snapshot)
+  systemd-boot                    (ESP mounted at /boot, entries for both kernels)
+  networkmanager, openssh (key-only), firewalld, tailscale (enabled, not logged in)
+  cage + chromium                 (the kiosk the IdeaPad agent kit runs)
+  python, rsync, smartmontools, apparmor (enabled on the kernel command line)
+  sudo, zram-generator, nano, man-db
+
+  nyxus-server-install --disk /dev/nvme0n1 --user NAME --password-stdin --yes \
+      [--hostname nyx-ideapad] [--timezone America/Detroit] [--locale en_US.UTF-8] \
+      [--keymap us] [--encrypt [--tpm2]] [--nyxus-repo-conf FILE] [--extra PKG ...]
+
+  --password-stdin  the user's password is the first line of stdin (never argv).
+                    Root gets no password (locked); SSH is key-only.
+  --encrypt         LUKS2 root. A recovery key is printed ONCE between
+                    RECOVERY-KEY-BEGIN/END. Without --tpm2 the disk asks for it
+                    at every boot, so --encrypt alone is for attended machines.
+  --tpm2            enrol TPM2 (PCR 7): the disk unlocks itself on this machine.
+  --nyxus-repo-conf a pacman.conf fragment ([nyxus] section) appended to the
+                    target's /etc/pacman.conf, for nyxus-backup and tools. Optional.
+
+What carries over from the stick: its NetworkManager profiles (so the server
+rejoins the same Wi-Fi) and /root/.ssh/authorized_keys (root and the new user,
+so whoever installed it can still reach it). Everything on --disk is destroyed.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+MNT = Path("/mnt/nyxus-target")
+SUBVOLS = [("@", "/"), ("@home", "/home"), ("@snapshots", "/.snapshots"),
+           ("@log", "/var/log"), ("@pkg", "/var/cache/pacman/pkg")]
+PACKAGES = [
+    "base", "linux", "linux-lts", "linux-firmware", "amd-ucode", "intel-ucode",
+    "btrfs-progs", "snapper", "snap-pac", "networkmanager", "openssh", "firewalld",
+    "tailscale", "cage", "chromium", "python", "rsync", "smartmontools", "apparmor",
+    "sudo", "zram-generator", "nano", "man-db", "cryptsetup", "tpm2-tss", "efibootmgr",
+]
+KEYFILE = Path("/run/nyxus-install.key")
+
+
+def log(msg: str) -> None:
+    print(f"[nyxus-server-install] {msg}", flush=True)
+
+
+def die(msg: str) -> None:
+    print(f"[nyxus-server-install] ERROR: {msg}", file=sys.stderr, flush=True)
+    sys.exit(1)
+
+
+def run(cmd, check=True, input=None, chroot=False, quiet=False):
+    argv = ["bash", "-c", cmd] if isinstance(cmd, str) else list(cmd)
+    if chroot:
+        argv = ["arch-chroot", str(MNT)] + argv
+    if not quiet:
+        log("$ " + " ".join(shlex.quote(a) for a in argv)[:300])
+    r = subprocess.run(argv, input=input, text=True, capture_output=True)
+    if r.stdout.strip() and not quiet:
+        print(r.stdout.rstrip()[-1500:], flush=True)
+    if r.returncode != 0:
+        if r.stderr.strip():
+            print(r.stderr.rstrip()[-1500:], file=sys.stderr, flush=True)
+        if check:
+            die(f"command failed ({r.returncode})")
+    return r
+
+
+def part(disk: str, n: int) -> str:
+    return f"{disk}p{n}" if re.search(r"\d$", disk) else f"{disk}{n}"
+
+
+def write(path: Path, text: str, mode: int | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    if mode is not None:
+        path.chmod(mode)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--disk", required=True)
+    ap.add_argument("--user", required=True)
+    ap.add_argument("--password-stdin", action="store_true", required=True)
+    ap.add_argument("--hostname", default="nyx-ideapad")
+    ap.add_argument("--timezone", default="America/Detroit")
+    ap.add_argument("--locale", default="en_US.UTF-8")
+    ap.add_argument("--keymap", default="us")
+    ap.add_argument("--encrypt", action="store_true")
+    ap.add_argument("--tpm2", action="store_true")
+    ap.add_argument("--nyxus-repo-conf")
+    ap.add_argument("--extra", nargs="*", default=[])
+    ap.add_argument("--yes", action="store_true")
+    a = ap.parse_args()
+
+    if os.geteuid() != 0:
+        die("run as root")
+    if not Path("/sys/firmware/efi").is_dir():
+        die("systemd-boot needs UEFI; this machine booted in BIOS mode")
+    if a.tpm2 and not a.encrypt:
+        die("--tpm2 needs --encrypt")
+    if a.tpm2 and not Path("/dev/tpmrm0").exists():
+        die("--tpm2 asked for, but there is no TPM2 (/dev/tpmrm0)")
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", a.user) or a.user in ("root", "nyx"):
+        die(f"invalid user name: {a.user}")
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,63}", a.hostname):
+        die(f"invalid hostname: {a.hostname}")
+    if not Path("/usr/share/zoneinfo", a.timezone).is_file():
+        die(f"unknown timezone: {a.timezone}")
+    if not Path(a.disk).is_block_device():
+        die(f"{a.disk} is not a block device")
+    if a.nyxus_repo_conf and not Path(a.nyxus_repo_conf).is_file():
+        die(f"{a.nyxus_repo_conf} not found")
+    password = sys.stdin.readline().rstrip("\n")
+    if len(password) < 8:
+        die("password must be at least 8 characters")
+    if not a.yes:
+        die("refusing to wipe without --yes")
+    if subprocess.run(["bash", "-c", "getent hosts archlinux.org >/dev/null"]).returncode != 0:
+        die("no network/DNS — pacstrap needs the Arch mirrors")
+
+    t0 = time.time()
+    disk = a.disk
+    log(f"target {disk} — EVERYTHING ON IT WILL BE ERASED")
+    run(f"umount -R {MNT} 2>/dev/null; cryptsetup close cryptroot 2>/dev/null; true", check=False, quiet=True)
+
+    # ── disk ────────────────────────────────────────────────────────────────
+    run(["wipefs", "-af", disk])
+    run(["sgdisk", "--zap-all", disk])
+    run(["sgdisk", "-n", "1:0:+1G", "-t", "1:ef00", "-c", "1:EFI",
+         "-n", "2:0:0", "-t", "2:8304", "-c", "2:root", disk])
+    run(["partprobe", disk], check=False)
+    run(["udevadm", "settle"])
+    esp, rootp = part(disk, 1), part(disk, 2)
+    run(["mkfs.fat", "-F", "32", "-n", "EFI", esp])
+    dev = rootp
+    if a.encrypt:
+        KEYFILE.write_bytes(secrets.token_bytes(64))
+        KEYFILE.chmod(0o400)
+        run(["cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode",
+             "--key-file", str(KEYFILE), "--label", "root-luks", rootp])
+        run(["cryptsetup", "open", "--key-file", str(KEYFILE), rootp, "cryptroot"])
+        dev = "/dev/mapper/cryptroot"
+    run(["mkfs.btrfs", "-f", "-L", "root", dev])
+    MNT.mkdir(parents=True, exist_ok=True)
+    run(["mount", dev, str(MNT)])
+    for sv, _ in SUBVOLS:
+        run(["btrfs", "subvolume", "create", str(MNT / sv)], quiet=True)
+    run(["umount", str(MNT)])
+    opts = "noatime,compress=zstd:1,space_cache=v2"
+    run(["mount", "-o", f"{opts},subvol=@", dev, str(MNT)])
+    for sv, mp in SUBVOLS[1:]:
+        run(["mount", "--mkdir", "-o", f"{opts},subvol={sv}", dev, str(MNT / mp.lstrip("/"))])
+    run(["mount", "--mkdir", "-o", "umask=0077", esp, str(MNT / "boot")])
+
+    # ── packages ────────────────────────────────────────────────────────────
+    log("pacstrap (downloads ~1.5 GB)…")
+    run(["pacstrap", "-K", str(MNT)] + PACKAGES + list(a.extra))
+    if a.nyxus_repo_conf:
+        with open(MNT / "etc/pacman.conf", "a") as fh:
+            fh.write("\n" + Path(a.nyxus_repo_conf).read_text())
+
+    # ── base config ─────────────────────────────────────────────────────────
+    write(MNT / "etc/fstab", run(["genfstab", "-U", str(MNT)], quiet=True).stdout)
+    run(["ln", "-sf", f"/usr/share/zoneinfo/{a.timezone}", "/etc/localtime"], chroot=True)
+    run(["hwclock", "--systohc", "--utc"], chroot=True, check=False)
+    lg = MNT / "etc/locale.gen"
+    lg.write_text(re.sub(rf"^#\s*({re.escape(a.locale)} .*)$", r"\1", lg.read_text(), flags=re.M))
+    run(["locale-gen"], chroot=True)
+    write(MNT / "etc/locale.conf", f"LANG={a.locale}\n")
+    write(MNT / "etc/vconsole.conf", f"KEYMAP={a.keymap}\n")
+    write(MNT / "etc/hostname", a.hostname + "\n")
+    write(MNT / "etc/hosts", f"127.0.0.1 localhost\n::1 localhost\n127.0.1.1 {a.hostname}\n")
+    write(MNT / "etc/systemd/zram-generator.conf", "[zram0]\nzram-size = min(ram / 2, 8192)\ncompression-algorithm = zstd\n")
+    write(MNT / "etc/sudoers.d/10-wheel", "%wheel ALL=(ALL:ALL) ALL\n", 0o440)
+
+    # ── user, root, SSH (key-only) ──────────────────────────────────────────
+    run(["useradd", "-m", "-s", "/bin/bash", "-G", "wheel,video,input,audio", a.user], chroot=True)
+    run(["chpasswd"], chroot=True, input=f"{a.user}:{password}\n", quiet=True)
+    run(["passwd", "-l", "root"], chroot=True, check=False, quiet=True)
+    ak = Path("/root/.ssh/authorized_keys")
+    if ak.is_file():
+        keys = ak.read_text()
+        write(MNT / "root/.ssh/authorized_keys", keys, 0o600)
+        (MNT / "root/.ssh").chmod(0o700)
+        uh = MNT / "home" / a.user / ".ssh"
+        write(uh / "authorized_keys", keys, 0o600)
+        uh.chmod(0o700)
+        run(["chown", "-R", f"{a.user}:{a.user}", f"/home/{a.user}/.ssh"], chroot=True)
+    else:
+        log("WARNING: no /root/.ssh/authorized_keys on this stick — the server will have no SSH key")
+    write(MNT / "etc/ssh/sshd_config.d/10-hardening.conf",
+          "PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n"
+          "PermitEmptyPasswords no\nX11Forwarding no\nMaxAuthTries 3\n")
+
+    # ── network: this stick's NetworkManager profiles ───────────────────────
+    nmdst = MNT / "etc/NetworkManager/system-connections"
+    nmdst.mkdir(parents=True, exist_ok=True)
+    nmdst.chmod(0o700)
+    srcs = list(Path("/etc/NetworkManager/system-connections").glob("*.nmconnection"))
+    # From /run only the profile the home-base stick loads there itself;
+    # NetworkManager's own runtime profiles ("Wired connection 1", lo) are
+    # generated per boot and do not belong in the target.
+    srcs += list(Path("/run/NetworkManager/system-connections").glob("home-wifi*.nmconnection"))
+    for f in srcs:
+        shutil.copy2(f, nmdst / f.name)
+        (nmdst / f.name).chmod(0o600)
+
+    # ── services ────────────────────────────────────────────────────────────
+    for u in ("NetworkManager.service", "sshd.service", "firewalld.service", "apparmor.service",
+              "tailscaled.service", "systemd-timesyncd.service", "fstrim.timer",
+              "snapper-timeline.timer", "snapper-cleanup.timer", "systemd-boot-update.service"):
+        run(["systemctl", "enable", u], chroot=True, check=False, quiet=True)
+
+    # ── initramfs (systemd-based, so TPM2 unlock works when asked for) ──────
+    hooks = "base systemd autodetect microcode modconf kms keyboard sd-vconsole block "
+    hooks += ("sd-encrypt " if a.encrypt else "") + "filesystems fsck"
+    write(MNT / "etc/mkinitcpio.conf.d/10-server.conf", f"HOOKS=({hooks})\n")
+    root_uuid = run(["blkid", "-s", "UUID", "-o", "value", rootp], quiet=True).stdout.strip()
+    if a.encrypt:
+        write(MNT / "etc/crypttab.initramfs",
+              f"cryptroot UUID={root_uuid} none luks,discard" + (",tpm2-device=auto" if a.tpm2 else "") + "\n")
+    run(["mkinitcpio", "-P"], chroot=True)
+
+    # ── systemd-boot ────────────────────────────────────────────────────────
+    run(["bootctl", "install", "--esp-path=/boot"], chroot=True)
+    if a.encrypt:
+        rootarg = f"rd.luks.name={root_uuid}=cryptroot root=/dev/mapper/cryptroot"
+    else:
+        fs_uuid = run(["blkid", "-s", "UUID", "-o", "value", dev], quiet=True).stdout.strip()
+        rootarg = f"root=UUID={fs_uuid}"
+    opts_line = f"{rootarg} rw rootflags=subvol=@ lsm=landlock,lockdown,yama,integrity,apparmor,bpf quiet"
+    ucode = "".join(f"initrd  /{u}\n" for u in ("amd-ucode.img", "intel-ucode.img") if (MNT / "boot" / u).exists())
+    for name, kern in (("arch", "linux"), ("arch-lts", "linux-lts")):
+        title = "Arch Linux" + (" (LTS fallback)" if kern == "linux-lts" else "")
+        write(MNT / f"boot/loader/entries/{name}.conf",
+              f"title   {title}\nlinux   /vmlinuz-{kern}\n{ucode}initrd  /initramfs-{kern}.img\noptions {opts_line}\n")
+    write(MNT / "boot/loader/loader.conf", "default arch.conf\ntimeout 3\nconsole-mode max\neditor no\n")
+
+    # ── snapper (root + home), first snapshot ───────────────────────────────
+    run(f"umount {MNT}/.snapshots && rmdir {MNT}/.snapshots")
+    run(["snapper", "--no-dbus", "-c", "root", "create-config", "/"], chroot=True)
+    run(["btrfs", "subvolume", "delete", "/.snapshots"], chroot=True)
+    run(["mkdir", "/.snapshots"], chroot=True)
+    run(["mount", "-o", f"{opts},subvol=@snapshots", dev, str(MNT / ".snapshots")])
+    run(["chmod", "750", "/.snapshots"], chroot=True)
+    run(["snapper", "--no-dbus", "-c", "home", "create-config", "/home"], chroot=True)
+    for c, hourly in (("root", 5), ("home", 0)):
+        run(["snapper", "--no-dbus", "-c", c, "set-config", "TIMELINE_CREATE=yes", "TIMELINE_CLEANUP=yes",
+             "NUMBER_LIMIT=10", f"TIMELINE_LIMIT_HOURLY={hourly}", "TIMELINE_LIMIT_DAILY=7",
+             "TIMELINE_LIMIT_WEEKLY=4", "TIMELINE_LIMIT_MONTHLY=3", "TIMELINE_LIMIT_YEARLY=0"], chroot=True)
+    run(["snapper", "--no-dbus", "-c", "root", "create", "--description", "initial install"], chroot=True)
+
+    # ── encryption: recovery key once, TPM2, drop the format key ────────────
+    recovery = ""
+    if a.encrypt:
+        r = run(["systemd-cryptenroll", f"--unlock-key-file={KEYFILE}", "--recovery-key", rootp], quiet=True)
+        recovery = (r.stdout.strip().splitlines() or [""])[-1].strip()
+        if a.tpm2:
+            run(["systemd-cryptenroll", f"--unlock-key-file={KEYFILE}", "--tpm2-device=auto", "--tpm2-pcrs=7", rootp])
+        run(["cryptsetup", "luksRemoveKey", "--batch-mode", "--key-file", str(KEYFILE), rootp])
+        KEYFILE.unlink(missing_ok=True)
+
+    run(["sync"])
+    run(f"umount -R {MNT}", check=False)
+    if a.encrypt:
+        run(["cryptsetup", "close", "cryptroot"], check=False)
+    log(f"done in {int(time.time() - t0)} s — remove the stick and reboot")
+    if recovery:
+        print("RECOVERY-KEY-BEGIN")
+        print(recovery)
+        print("RECOVERY-KEY-END")
+        print("Store this now. It is not saved anywhere and will not be shown again.")
+
+
+if __name__ == "__main__":
+    main()

@@ -123,8 +123,10 @@ Item {
             visible: root.glow
             anchors.centerIn: parent
             anchors.verticalCenterOffset: 5
-            width: parent.width + grow
-            height: parent.height + grow
+            // parent is null for a moment while a list delegate holding this
+            // cover is torn down (app/media 2026-11-30): no TypeError then.
+            width: parent ? parent.width + grow : 0
+            height: parent ? parent.height + grow : 0
             radius: root.radius + grow / 2
             color: "transparent"
             border.width: 4
@@ -158,6 +160,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -Math.round(parent.height * 0.05)
             text: root._initial

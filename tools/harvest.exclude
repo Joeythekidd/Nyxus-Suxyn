@@ -1,0 +1,64 @@
+# nyxus-harvest exclude patterns (bash globs). Matched against the relative
+# path, the basename and every path component of files found while walking a
+# directory or glob entry in harvest.list. Explicit file entries ignore this.
+
+# ── junk / tooling ──
+.claude
+.git
+.gitignore
+*.bak*
+*-bak*
+*backup*
+*.broken*
+*.predeploy-*
+*.pretest
+*.orig
+*.rej
+*.swp
+*~
+*.qmlc
+__pycache__
+*.pyc
+secrets.env
+
+# ── machine-specific: these live under machines/<name>/ instead ──
+nyxus-monitors.conf
+20-nyxus-hardware.conf
+nyxus-fan-curve*
+
+# ── personal apps (not part of the OS) ──
+# card binder
+Cards*
+cards
+CardDetailModal*
+PriceBadge*
+HotTicker*
+AdviceBadge*
+DynamicArtBackground*
+FrostedGlassCard*
+GlowingCard*
+GlowingModal*
+*card-binder*
+*binder*
+# helm (phone hub) + media remote front
+*helm*
+*Helm*
+# jeTT / Cerberus / ARMADA
+*jett*
+*Jett*
+*JETT*
+*cerberus*
+*Cerberus*
+*armada*
+*Armada*
+# Pi / Govee
+pi-*
+pi5*
+*govee*
+*Govee*
+# NYX agent tools (nyx-*, not nyxus-*)
+nyx-*
+nyx_*
+# Grumpy Guy
+*grumpy*
+*Grumpy*

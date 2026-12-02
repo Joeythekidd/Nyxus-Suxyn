@@ -1,9 +1,67 @@
 #!/usr/bin/env bash
 # Nyxus Suxyn — raise glass Screenshot. Never GTK nyxus_screenshot.py.
+#
+# 2026-11-27: the keyboard shots (Print, Super+Print, Super+Shift+Print, Super+F10 ...)
+# saved the file and copied it to the clipboard in total silence. A normal system tells
+# you it worked, so they now raise a toast: the picture as the icon, the file path, and
+# two actions -- Open (the default viewer) and Show in folder. The toast is raised from a
+# detached child so the key handler returns at once; if the notification server shows no
+# actions the toast is still just a plain confirmation.
 set -u
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+IO="${CONFIG_HOME}/quickshell/screenshot-io.py"
+
+toast() {   # toast <path>
+  local path="$1" dir shown
+  dir="$(dirname -- "$path")"
+  shown="${dir/#$HOME/~}"
+  (
+    act="$(notify-send -a "Screenshot" -i "$path" -u low -t 8000 \
+        -h "string:x-canonical-private-synchronous:nyxus-screenshot" \
+        -A "open=Open" -A "folder=Show in folder" \
+        "Screenshot saved" "$(basename -- "$path")"$'\n'"Copied to the clipboard. ${shown}" 2>/dev/null)"
+    case "$act" in
+      open)   xdg-open "$path" >/dev/null 2>&1 ;;
+      folder) xdg-open "$dir" >/dev/null 2>&1 ;;
+    esac
+  ) </dev/null >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+}
+
+fail_toast() {   # fail_toast <reason>
+  notify-send -a "Screenshot" -u normal -t 6000 "Screenshot failed" "$1" >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+}
+
 if [[ -n "${1:-}" && "$1" != "engage" ]]; then
-  exec python3 "${CONFIG_HOME}/quickshell/screenshot-io.py" "$@"
+  case "$1" in
+    region|window|fullscreen)
+      json="$(python3 "$IO" "$@")"
+      printf '%s\n' "$json"
+      # one parse: "ok <path>", "cancelled" or "err <reason>"
+      verdict_line="$(printf '%s' "$json" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("err no answer from the screenshot helper"); sys.exit()
+if d.get("ok"):
+    print("ok " + str(d.get("path", "")))
+elif d.get("error") == "cancelled":
+    print("cancelled")
+else:
+    print("err " + str(d.get("error", "unknown error")))')"
+      verdict="${verdict_line%% *}"
+      rest="${verdict_line#* }"
+      case "$verdict" in
+        ok)        [[ -n "$rest" && -f "$rest" ]] && toast "$rest" ;;
+        cancelled) : ;;                          # Esc in the region picker: say nothing
+        *)         fail_toast "${rest:-unknown error}" ;;
+      esac
+      exit 0
+      ;;
+    *) exec python3 "$IO" "$@" ;;
+  esac
 fi
 if ! command -v qs >/dev/null 2>&1; then
   echo "Screenshot needs the desktop shell (qs)." >&2; exit 2

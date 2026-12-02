@@ -1,0 +1,175 @@
+// Nyxus Suxyn — APP SHEET. The small "are you sure / which one / password"
+// card that slides over an app's content: the same dim veil, etched card and
+// buttons Files uses for its sheets (Files.qml "THE SHEET"), as a component so
+// Viewer, Reader and Archive ask the same way.
+//
+//     AppSheet {
+//         shown: win.askTrash
+//         title: qsTr("Move to the Trash?")
+//         body: qsTr("“%1” will go to the Trash. You can put it back from there.")
+//         primaryText: qsTr("Move to Trash")
+//         onPrimary: win.doTrash()
+//         onCancelled: win.askTrash = false
+//     }
+//
+// Up to three action buttons (primary, secondary, tertiary) plus Cancel; an
+// optional password field. Esc = Cancel, Enter = the primary button. The sheet
+// takes the keyboard while it is up (nothing behind it reacts) and says
+// `closed()` when it goes away so the app can take its keys back.
+//
+// REDESIGN BUILD PHASE 2026-11-28 — the card's material, shape and type only.
+// No approved render exists for a dialog; it is built from the grammar (§8:
+// dialogs are FLOATING — the token floor, floorOn, the one 0.90 floor;
+// `wDialog` 440; r3; s6 card padding) and from the approved toast card it now
+// matches: StartSlab instead of the etched, chamfered SetEtch plate, the toast's
+// GlassEdge lip and outer rule, the title in the UI face. Every property,
+// signal, key and click behaviour above is unchanged.
+import QtQuick
+import QtQuick.Layouts
+
+FocusScope {
+    id: sh
+
+    property bool shown: false
+    property string title: ""
+    property string body: ""
+    property bool password: false
+    property string passwordLabel: qsTr("Password")
+    property string primaryText: qsTr("OK")
+    property string secondaryText: ""
+    property string tertiaryText: ""
+    property string cancelText: qsTr("Cancel")
+    property bool showCancel: true
+    property bool primaryDanger: false      // the primary action destroys something: danger variant
+    property bool secondaryDanger: false
+    readonly property string value: pw.text
+    property alias passwordBox: pw
+
+    signal primary()
+    signal secondary()
+    signal tertiary()
+    signal cancelled()
+    signal closed()
+
+    anchors.fill: parent
+    visible: _p > 0.001
+    enabled: sh.shown     // a closing sheet takes no input while it fades
+    z: 1000
+    property real _p: shown ? 1 : 0
+    Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: sh.shown ? Theme.curveRise : Theme.curveSink } }
+
+    onShownChanged: {
+        if (sh.shown) {
+            pw.text = "";
+            Qt.callLater(function () {
+                if (sh.password) pw.focusField();
+                else sh.forceActiveFocus();
+            });
+        } else {
+            sh.closed();
+        }
+    }
+
+    function accept() { sh.primary(); }
+
+    Keys.onEscapePressed: function (ev) { sh.cancelled(); ev.accepted = true; }
+    Keys.onReturnPressed: function (ev) { sh.accept(); ev.accepted = true; }
+    Keys.onEnterPressed: function (ev) { sh.accept(); ev.accepted = true; }
+    // modal: no other key goes through to the app underneath
+    Keys.onPressed: function (ev) { ev.accepted = true; }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.r1
+        opacity: sh._p
+        color: Theme.soften(Theme.void_, 0.55)
+    }
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+        onClicked: sh.cancelled()
+        onWheel: function (w) { w.accepted = true; }
+    }
+    Item {
+        id: card
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: (1 - sh._p) * Theme.openRisePx
+        opacity: sh._p
+        width: Math.min(parent.width - 2 * Theme.s8, Theme.wDialog)
+        height: col.implicitHeight + 2 * Theme.s6
+        StartSlab {
+            anchors.fill: parent
+            cornerRadius: Theme.r3
+            floorOn: true
+            floorAlpha: Theme.floorAlpha   // floating: the one 0.95 token floor
+            seam: true
+        }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }   // eat clicks
+
+        ColumnLayout {
+            id: col
+            anchors.fill: parent
+            anchors.margins: Theme.s6
+            spacing: Theme.s4
+
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                text: sh.title
+                color: Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tHead
+                font.weight: Font.DemiBold
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: sh.body.length > 0
+                Layout.fillWidth: true
+                text: sh.body
+                color: Theme.textMuted
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tBody
+                wrapMode: Text.WordWrap
+            }
+            SetField {
+                id: pw
+                visible: sh.password
+                Layout.fillWidth: true
+                placeholder: sh.passwordLabel
+                onAccepted: sh.accept()
+                Component.onCompleted: pw.inputItem.echoMode = TextInput.Password
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.s2
+                spacing: Theme.s4
+                Item { Layout.fillWidth: true }
+                SetButton {
+                    visible: sh.showCancel
+                    text: sh.cancelText
+                    ghost: true
+                    onClicked: sh.cancelled()
+                }
+                SetButton {
+                    visible: sh.tertiaryText.length > 0
+                    text: sh.tertiaryText
+                    ghost: true
+                    onClicked: sh.tertiary()
+                }
+                SetButton {
+                    visible: sh.secondaryText.length > 0
+                    text: sh.secondaryText
+                    danger: sh.secondaryDanger
+                    onClicked: sh.secondary()
+                }
+                SetButton {
+                    text: sh.primaryText
+                    danger: sh.primaryDanger
+                    onClicked: sh.accept()
+                }
+            }
+        }
+    }
+}

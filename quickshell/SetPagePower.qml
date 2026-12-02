@@ -22,6 +22,14 @@ pragma ComponentBehavior: Bound
 //   · BATTERY HEALTH. Design capacity vs full capacity and the cycle count,
 //     straight from /sys/class/power_supply — the numbers the kernel has.
 //
+// DIRECTION A (Settings batch 1, 2026-11-28): the battery is ONE section (its summary row named
+// the battery by the raw firmware model, "BIF0_9", and said the same figures as the Battery
+// section under it, with a value and a chip side by side). Sleep, Restart and Shut down are rows
+// with their button inside (they were a strip of loose buttons, Sleep greyed with no reason). The
+// profile row always shows the current profile or says why there is none. Notes that used to be
+// rows of their own ("Showing the saved settings…") are the section's chip, or a SetBanner when
+// something failed.
+//
 // There is deliberately NO automatic-sleep-after-idle control: nothing in the
 // shell or hypridle acts on such a timer (hypridle's suspend listener is
 // commented out by owner ruling, 2026-09-06 "stays awake"), and a control with
@@ -29,14 +37,13 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
     property var entry: null
 
     title: qsTr("Power")
-    blurb: qsTr("Saver, Balanced, Performance — and what the battery is doing.")
+    blurb: qsTr("Power profile, battery, lid and power button, sleep.")
 
     // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
@@ -46,22 +53,34 @@ SetPage {
 
     property string profile: ""
     property string lastNote: ""
+    property bool profileFailed: false
 
     readonly property var profiles: [
         { value: "power-saver", label: qsTr("Power saver"),
-          sub: qsTr("Lower clocks, longer battery") },
+          sub: qsTr("Slower, but the battery lasts longer") },
         { value: "balanced", label: qsTr("Balanced"),
-          sub: qsTr("The usual default") },
+          sub: qsTr("The usual choice") },
         { value: "performance", label: qsTr("Performance"),
-          sub: qsTr("Full clocks, more heat") }
+          sub: qsTr("Fastest, but warmer and louder") }
     ]
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        getter.running = true;
+        logindProbe.running = true;
+        hibProbe.running = true;
+        batteryProbe.running = true;
+    }
 
     Component.onCompleted: {
         getter.running = true;
         logindProbe.running = true;
         hibProbe.running = true;
         batteryProbe.running = true;
+        HardwareCaps.watch();
     }
+    Component.onDestruction: HardwareCaps.unwatch()
 
     Process {
         id: getter
@@ -73,9 +92,9 @@ SetPage {
                 profileChoice.value = Qt.binding(function () { return page.profile; });
             }
         }
+        // no profile in the answer counts as "not available" too (a tool that exits 0 and says nothing)
         onExited: function (code) {
-            if (code !== 0)
-                page.lastNote = "Power profiles are not available on this machine.";
+            page.profileFailed = code !== 0 || page.profile === "";
         }
     }
 
@@ -86,10 +105,11 @@ SetPage {
         command: ["powerprofilesctl", "set", setter.want]
         onExited: function (code) {
             if (code !== 0) {
-                page.lastNote = "Could not set the profile.";
+                page.lastNote = qsTr("Could not change the profile");
                 profileMark.fail();
                 return;
             }
+            page.lastNote = "";
             getter.running = true;
         }
     }
@@ -108,6 +128,7 @@ SetPage {
     property string powerKey: ""
     property string canSuspend: ""
     property string logindNote: ""
+    property string logindNoteKind: ""    // "ok" applied · "wait" password prompt · "warn" did not go through
     // What the last write asked for, so the read-back can be compared.
     property var lidWant: null
 
@@ -151,7 +172,7 @@ SetPage {
                                         && !lidWriter.running
     readonly property string lidWhyNot: !page.logindRead
         ? qsTr("Could not read the current lid policy")
-        : !page.hasPkexec ? qsTr("Needs pkexec (polkit) to change system policy")
+        : !page.hasPkexec ? qsTr("Changing this needs the administrator prompt, which is missing")
         : qsTr("Applying…")
 
     Process {
@@ -216,15 +237,19 @@ SetPage {
         if (page.lidWant) {
             var w = page.lidWant;
             page.lidWant = null;
-            if (page.logindFromFile)
-                page.logindNote = qsTr("Saved. Could not ask logind to confirm — showing the file.");
-            else if (w.HandleLidSwitch === page.lidBattery
+            if (page.logindFromFile) {
+                page.logindNote = qsTr("Saved. Could not ask logind to confirm · showing the file.");
+                page.logindNoteKind = "warn";
+            } else if (w.HandleLidSwitch === page.lidBattery
                      && w.HandleLidSwitchExternalPower === page.lidAc
                      && w.HandleLidSwitchDocked === page.lidDocked
-                     && w.HandlePowerKey === page.powerKey)
-                page.logindNote = qsTr("Applied — logind confirms the new policy.");
-            else
+                     && w.HandlePowerKey === page.powerKey) {
+                page.logindNote = qsTr("Applied · logind confirms the new policy.");
+                page.logindNoteKind = "ok";
+            } else {
                 page.logindNote = qsTr("Saved, but logind still reports the old policy. It takes effect after a restart.");
+                page.logindNoteKind = "warn";
+            }
         }
     }
 
@@ -266,6 +291,7 @@ SetPage {
         page.lidWant = v;
         lidWriter.payload = page.fileText(v);
         page.logindNote = qsTr("Waiting for your password…");
+        page.logindNoteKind = "wait";
         lidWriter.stdinEnabled = true;
         lidWriter.running = true;
     }
@@ -305,6 +331,7 @@ SetPage {
             if (code !== 0) {
                 page.lidWant = null;
                 page.logindNote = page.pkexecNote(code);
+                page.logindNoteKind = "warn";
             }
             // Read back either way: the page shows what logind says.
             logindProbe.running = true;
@@ -320,6 +347,7 @@ SetPage {
             if (lidWriter.running) {
                 lidWriter.running = false;
                 page.logindNote = page.pkexecNote(124);
+                page.logindNoteKind = "warn";
             }
         }
     }
@@ -346,7 +374,7 @@ SetPage {
                     var j = JSON.parse(String(this.text).trim() || "{}");
                     if (j.missing) {
                         page.hibAvailable = false;
-                        page.hibReason = qsTr("nyxus-hibernate is not installed");
+                        page.hibReason = qsTr("The hibernate tool is not installed");
                         return;
                     }
                     page.hibAvailable = j.available === true;
@@ -367,6 +395,13 @@ SetPage {
             page.sleepNote = code === 0 ? "" : qsTr("Sleep was refused (exit %1).").arg(code);
         }
     }
+
+    // Restart / Shut down: the same systemctl verbs PowerMenu runs; the buttons are
+    // danger two-taps (the second tap is the confirmation).
+    Process { id: rebooter; running: false; command: ["systemctl", "reboot"]
+        onExited: function (code) { if (code !== 0) page.sleepNote = qsTr("Restart was refused (exit %1).").arg(code); } }
+    Process { id: powerer; running: false; command: ["systemctl", "poweroff"]
+        onExited: function (code) { if (code !== 0) page.sleepNote = qsTr("Shut down was refused (exit %1).").arg(code); } }
 
     Process {
         id: hibernator
@@ -439,102 +474,168 @@ SetPage {
     readonly property int batHealth: page.batDesign > 0 && page.batFull > 0
         ? Math.round(100 * page.batFull / page.batDesign) : -1
 
-    SetCard {
-        heading: qsTr("Power profile")
-        tone: page.tone
+    function _profLabel(v) {
+        for (var i = 0; i < page.profiles.length; ++i)
+            if (page.profiles[i].value === v)
+                return page.profiles[i].label;
+        return v === "" ? "—" : v;
+    }
+    readonly property real instDraw: (Sys.hasBattery && Sys.battery && isFinite(Number(Sys.battery.changeRate)))
+        ? Math.abs(Number(Sys.battery.changeRate)) : -1
 
-        SetRow {
-            title: qsTr("Profile")
-            valueText: page.profile !== "" ? page.profile : ""
-
-            RowLayout {
-                spacing: Theme.s3
-
-                LiveMark {
-                    id: profileMark
-                    Layout.alignment: Qt.AlignVCenter
-                    actual: page.profile
-                    visible: profileMark.pending || profileMark.failed
-                }
-
-                SetChoice {
-                    id: profileChoice
-                    tone: page.tone
-                    value: page.profile
-                    options: page.profiles
-                    onChosen: function (v) {
-                        profileChoice.value = Qt.binding(function () { return page.profile; });
-                        if (v === page.profile)
-                            return;
-                        profileMark.request(v);
-                        setter.want = v;
-                        setter.running = true;
-                    }
-                }
-            }
-        }
-
-        SetRow {
-            visible: page.lastNote !== ""
-            title: page.lastNote
-        }
+    // the battery's state in words, as the bar says it
+    readonly property string batteryState: !Sys.hasBattery ? qsTr("No battery")
+        : (Sys.batteryChargingNow ? qsTr("Charging") : Sys.batteryFull ? qsTr("Full")
+           : Sys.batteryCharging ? qsTr("Plugged in") : qsTr("On battery"))
+    readonly property int batteryLevel: !Sys.hasBattery ? -1 : (!Sys.batteryCharging && Sys.batteryPercent <= 15 ? 2
+        : (!Sys.batteryCharging && Sys.batteryPercent <= 30 ? 1 : 0))
+    function _profSub(v) {
+        for (let i = 0; i < page.profiles.length; ++i)
+            if (page.profiles[i].value === v)
+                return page.profiles[i].sub;
+        return "";
     }
 
     SetCard {
         heading: qsTr("Battery")
+        summary: Sys.hasBattery ? page.batteryState : ""
+        summaryTone: page.batteryLevel === 2 ? "hot" : page.batteryLevel === 1 ? "warn" : "ok"
         tone: page.tone
-        note: qsTr("The same source as the bar.")
+        note: qsTr("The same battery reading as the bar.")
 
         SetRow {
-            title: Sys.hasBattery ? qsTr("Battery") : qsTr("Power")
-            sub: Sys.hasBattery
-                 ? (Sys.batteryCharging ? qsTr("Charging or on AC") : qsTr("On battery"))
-                 : qsTr("This machine has no battery")
-            valueText: Sys.hasBattery ? (Sys.batteryPercent + "%") : qsTr("AC")
+            visible: Sys.hasBattery === true
+            icon: "battery"
+            title: qsTr("Battery")
+            sub: (Sys.batteryCharging ? qsTr("Plugged in") : qsTr("On battery"))
+                 + (page.instDraw >= 0 ? " · " + qsTr("drawing %1 W").arg(page.instDraw.toFixed(1)) : "")
+            valueText: Sys.batteryPercent + "%"
+            meter: Math.max(0, Math.min(1, Sys.batteryPercent / 100))
         }
 
         SetRow {
-            visible: page.batRead && page.batPresent
-            glyph: ""
+            visible: !Sys.hasBattery
+            icon: "plug"
+            title: qsTr("Mains power")
+            sub: qsTr("This computer has no battery")
+        }
+
+        SetRow {
+            visible: Sys.hasBattery === true && page.batRead && page.batPresent
+            icon: "heart"
             title: qsTr("Battery health")
             sub: page.batHealth >= 0
                  ? qsTr("Holds %1 %3 of %2 %3 when new").arg(page.batFull.toFixed(1))
                        .arg(page.batDesign.toFixed(1)).arg(page.batUnit)
                  : qsTr("This battery does not report its capacity")
-            valueText: page.batHealth >= 0 ? (page.batHealth + "%") : "—"
+            valueText: page.batHealth >= 0 ? (page.batHealth + "%") : ""
         }
 
         SetRow {
-            visible: page.batRead && page.batPresent
-            glyph: ""
+            visible: Sys.hasBattery === true && page.batRead && page.batPresent
+            icon: "refresh"
             title: qsTr("Charge cycles")
             sub: page.batCycles > 0
-                 ? qsTr("Full charge-and-drain cycles so far")
+                 ? qsTr("Full charge and drain cycles so far")
                  : qsTr("This battery does not report a cycle count")
-            valueText: page.batCycles > 0 ? String(page.batCycles) : "—"
+            valueText: page.batCycles > 0 ? String(page.batCycles) : ""
+        }
+
+        // Battery longevity: stopping the charge short of full. The control
+        // itself is on This machine's hardware (the helper there does the
+        // privileged write); this row shows the answer and opens it.
+        SetRow {
+            visible: Sys.hasBattery === true
+            icon: "plug"
+            title: qsTr("Charge limit")
+            sub: !HardwareCaps.probed
+                 ? (HardwareCaps.lastError !== "" ? qsTr("Could not check this battery: %1").arg(HardwareCaps.lastError)
+                                                : qsTr("Checking what this battery supports…"))
+                 : (HardwareCaps.hasChargeLimit
+                    ? (HardwareCaps.chargeLimitIsZero || HardwareCaps.chargeLimit >= 100
+                       ? qsTr("Charges to full · open to stop earlier and keep the battery healthier")
+                       : qsTr("Stops charging at %1% · open to change it").arg(HardwareCaps.chargeLimit))
+                    : qsTr("This battery has no charge limit, so it always charges to full"))
+            navigates: HardwareCaps.hasChargeLimit
+            onActivated: if (HardwareCaps.hasChargeLimit) Bus.openSettings("hardware")
         }
 
         SetRow {
-            visible: page.batRead && !page.batPresent
+            visible: Sys.hasBattery === true && page.batRead && !page.batPresent
+            icon: "heart"
             title: qsTr("Battery health")
-            sub: qsTr("No battery found — nothing to measure")
+            sub: qsTr("The battery did not report itself · nothing to measure")
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Power profile")
+        tone: page.tone
+
+        LiveMark {
+            id: profileMark
+            visible: false
+            actual: page.profile
+        }
+
+        SetRow {
+            icon: "gauge"
+            title: qsTr("Power profile")
+            sub: page.lastNote !== "" ? qsTr("%1 · still %2").arg(page.lastNote).arg(page._profLabel(page.profile))
+                 : page.profile !== "" ? page._profSub(page.profile)
+                 : page.profileFailed ? qsTr("The power profiles service did not answer")
+                 : qsTr("Reading…")
+            chip: page.profile === "" && page.profileFailed ? qsTr("Not available") : ""
+            chipTone: "dim"
+
+            SetChoice {
+                id: profileChoice
+                visible: page.profile !== ""
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
+                tone: page.tone
+                value: page.profile
+                options: page.profiles
+                onChosen: function (v) {
+                    profileChoice.value = Qt.binding(function () { return page.profile; });
+                    if (v === page.profile)
+                        return;
+                    profileMark.request(v);
+                    setter.want = v;
+                    setter.running = true;
+                }
+            }
         }
     }
 
     SetCard {
         heading: qsTr("Lid and power button")
+        summary: page.logindNoteKind === "ok" ? qsTr("Applied")
+               : page.logindNoteKind === "wait" ? qsTr("Waiting for your password")
+               : (page.logindFromFile && page.logindRead ? qsTr("From the saved file") : "")
+        summaryTone: page.logindNoteKind === "ok" ? "ok" : "dim"
         tone: page.tone
-        note: qsTr("System policy, applied by logind. A change asks for your password once and takes effect at once. The lock screen still comes up before any sleep.")
+        bare: true
+        note: qsTr("A change asks for your password once and applies straight away. The lock screen still comes up before any sleep.")
+
+        // the lid policy cannot be read or written here: say so, once
+        SetRow {
+            visible: !page.logindRead || !page.hasPkexec
+            disc: "computer-laptop"
+            title: qsTr("Lid and power button")
+            sub: page.lidWhyNot
+            chip: qsTr("Not available")
+            chipTone: "dim"
+        }
 
         SetRow {
-            glyph: ""
+            visible: page.logindRead && page.hasPkexec
+            disc: "computer-laptop"
             title: qsTr("Lid closed on battery")
             sub: qsTr("What happens when you shut the lid unplugged")
-            available: page.lidCanWrite
-            unavailableReason: page.lidWhyNot
 
             SetChoice {
                 tone: page.tone
+                enabled: !lidWriter.running
                 value: page.lidBattery
                 options: page.actionOptions(["suspend", "lock", "ignore"], page.lidBattery)
                 onChosen: function (v) { page.setLogind("HandleLidSwitch", String(v)); }
@@ -542,14 +643,14 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            visible: page.logindRead && page.hasPkexec
+            icon: "plug"
             title: qsTr("Lid closed while plugged in")
             sub: qsTr("What happens when you shut the lid on the charger")
-            available: page.lidCanWrite
-            unavailableReason: page.lidWhyNot
 
             SetChoice {
                 tone: page.tone
+                enabled: !lidWriter.running
                 value: page.lidAc
                 options: page.actionOptions(["suspend", "lock", "ignore"], page.lidAc)
                 onChosen: function (v) { page.setLogind("HandleLidSwitchExternalPower", String(v)); }
@@ -557,14 +658,14 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            visible: page.logindRead && page.hasPkexec
+            icon: "display"
             title: qsTr("Lid closed while docked")
             sub: qsTr("With an external screen connected")
-            available: page.lidCanWrite
-            unavailableReason: page.lidWhyNot
 
             SetChoice {
                 tone: page.tone
+                enabled: !lidWriter.running
                 value: page.lidDocked
                 options: page.actionOptions(["suspend", "lock", "ignore"], page.lidDocked)
                 onChosen: function (v) { page.setLogind("HandleLidSwitchDocked", String(v)); }
@@ -572,72 +673,104 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            visible: page.logindRead && page.hasPkexec
+            icon: "power"
             title: qsTr("Power button")
             sub: qsTr("What a short press of the power button does")
-            available: page.lidCanWrite
-            unavailableReason: page.lidWhyNot
 
             SetChoice {
                 tone: page.tone
+                enabled: !lidWriter.running
                 value: page.powerKey
                 options: page.actionOptions(["suspend", "poweroff", "lock", "ignore"], page.powerKey)
                 onChosen: function (v) { page.setLogind("HandlePowerKey", String(v)); }
             }
         }
 
-        SetRow {
-            visible: page.logindNote !== "" || page.logindFromFile
-            title: page.logindNote !== "" ? page.logindNote
-                                          : qsTr("Showing the saved file — logind could not be asked")
+        SetBanner {
+            visible: page.logindNoteKind === "warn" && page.logindNote !== ""
+            text: page.logindNote
         }
     }
 
     SetCard {
-        heading: qsTr("Sleep")
+        heading: qsTr("Sleep and shut down")
         tone: page.tone
-        note: qsTr("There is no automatic sleep timer — this machine stays awake until you close the lid or choose Sleep.")
+        bare: true
+        note: qsTr("There is no automatic sleep timer. This computer stays awake until you close the lid or choose Sleep.")
 
         SetRow {
-            glyph: ""
+            icon: "sleep"
             title: qsTr("Sleep now")
-            sub: qsTr("Lock, then suspend to memory. Any key or the lid wakes it.")
+            sub: qsTr("Locks the screen, then sleeps · any key or the lid wakes it")
             available: page.sleepAllowed
             unavailableReason: page.canSuspend === ""
-                               ? qsTr("Could not ask logind whether sleep is allowed")
-                               : qsTr("The system does not allow sleep here (logind answers “%1”)").arg(page.canSuspend)
+                               ? qsTr("Could not check whether sleep is allowed")
+                               : qsTr("The system does not allow sleep here (it said “%1”)").arg(page.canSuspend)
 
             SetButton {
                 text: qsTr("Sleep")
-                glyph: ""
+                icon: "sleep"
                 tone: page.tone
-                enabled: page.sleepAllowed && !sleeper.running
+                busy: sleeper.running
                 onClicked: { page.sleepNote = ""; sleeper.running = true; }
             }
         }
 
         SetRow {
-            glyph: ""
+            icon: "flake"
             title: qsTr("Hibernate")
-            sub: qsTr("Save everything to disk and power off. Slower to wake, uses no battery.")
+            sub: qsTr("Saves everything to disk and powers off · slower to wake, uses no battery")
             available: page.hibAvailable
             unavailableReason: !page.hibChecked ? qsTr("Checking…")
                                : (page.hibReason !== ""
                                   ? qsTr("Not available: %1").arg(page.hibReason)
-                                  : qsTr("Not available on this machine"))
+                                  : qsTr("Not available on this computer"))
 
             SetButton {
                 text: qsTr("Hibernate")
-                glyph: ""
+                icon: "flake"
                 tone: page.tone
-                enabled: page.hibAvailable && !hibernator.running
+                busy: hibernator.running
                 onClicked: { page.sleepNote = ""; hibernator.running = true; }
             }
         }
 
+        // Restart / Shut down: the same systemctl verbs PowerMenu runs. `danger` makes the
+        // button ask a second time, in place (the second press is the confirmation).
         SetRow {
+            icon: "restart"
+            title: qsTr("Restart")
+            sub: qsTr("Closes every app and starts the computer again")
+
+            SetButton {
+                text: qsTr("Restart")
+                icon: "restart"
+                danger: true
+                confirmText: qsTr("Restart now")
+                busy: rebooter.running
+                onClicked: { page.sleepNote = ""; rebooter.running = true; }
+            }
+        }
+
+        SetRow {
+            icon: "power"
+            title: qsTr("Shut down")
+            sub: qsTr("Closes every app and turns the computer off")
+
+            SetButton {
+                text: qsTr("Shut down")
+                icon: "power"
+                danger: true
+                confirmText: qsTr("Shut down now")
+                busy: powerer.running
+                onClicked: { page.sleepNote = ""; powerer.running = true; }
+            }
+        }
+
+        SetBanner {
             visible: page.sleepNote !== ""
-            title: page.sleepNote
+            text: page.sleepNote
         }
     }
 
@@ -647,6 +780,7 @@ SetPage {
         note: qsTr("Screensaver and lock timers live on Keep awake.")
 
         SetRow {
+            icon: "eye"
             title: qsTr("Keep awake")
             sub: qsTr("When the screen blanks and when it locks")
             navigates: true

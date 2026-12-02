@@ -1,282 +1,382 @@
-// Nyxus Suxyn — a settings ROW. One fact about the machine, and the control
-// that changes it.
+// Nyxus Suxyn — SetRow: THE ONE repeating pattern of Settings (redesign build phase, 2026-11-28).
 //
-// The unit of the whole application. A row is: an optional glyph, a title, an
-// optional second line, and a control on the right. Nothing else goes in a
-// row, and in particular a row never contains another row — a setting that
-// needs sub-settings is a `SetRow` with `expands: true` and its own card
-// underneath, so the list stays a list.
+// Ported from the approved preview's StRow (.preview-home/shell/StRow.qml; renders
+// StSettingsHome / StSettingsDisplay / StSettingsNetwork). A row is its OWN card:
 //
-//     SetRow {
-//         title: "Pointer speed"
-//         sub: "How far the pointer travels for the same hand movement"
-//         SetSlider { from: 0.2; to: 2.0; key: "mouse_speed" }
-//     }
+//     [ disc ]  Title                                   [ value ] [ chip ] [ control ] [ › ]
+//               one caption line (or more, when it has more to say)
+//               ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬  (an optional hairline meter)
 //
-// The control slot is the default property, so a row reads as its control.
-// A row with NO control is legal and useful — it is how a read-only fact
-// ("Firmware reports Secure Boot is off") is stated, and stating facts in the
-// same shape as settings is what stops a page from turning into prose.
+// 44 high with a title only, 56 with a caption, taller only when the caption wraps or the control
+// needs it. Status, quick actions, rooms, controls, networks: all this, and nothing else is a card.
+//
+// WHAT CHANGED from the row this replaces: it used to be a strip inside a shared card, divided
+// from its neighbours by hairlines, with a ring-less 20 px glyph, a Font Awesome character on an
+// etched plate, or (452 rows of 598) no icon at all. The page files did not change to get here:
+// `glyph`, `icon`, `title`, `sub`, `valueText`, `navigates`, `available`, `unavailableReason`,
+// the default control slot and `activated()` all mean what they meant. What a row shows for an
+// icon is decided in SetIcons.js.
+//
+// NEW, all optional:
+//   disc       a drawn disc by name, when the house glyph is not the right picture
+//   chip / chipTone   a status pill on the right ("On", "Connected", "12")
+//   meter      0..1 draws a hairline meter under the text (Storage)
+//   lead       a custom leading item instead of the disc (the account picture)
+//   chevron    false hides the arrow on a row that still navigates
+//
+// NO DISABLED ROWS (grammar 9c, owner ruling 2026-11-28: "hide actions that aren't available"):
+// a row that is not available is not shown. Warmth and When appear when Night light is turned on;
+// the manual-proxy fields when the proxy is set to manual. `unavailableReason` is kept as a
+// property because the pages set it, but nothing is drawn greyed with a reason any more.
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import "SetIcons.js" as SetIcons
+import "LayoutAudit.js" as LayoutAudit
 
 Item {
     id: row
 
-    property string glyph: ""
+    readonly property bool isSetRow: true      // SetCard: this child draws its own card
+
+    property string glyph: ""                  // legacy: a Font Awesome character (mapped, never drawn)
+    property string icon: ""                   // a house glyph name (NyxIcons)
+    property string disc: ""                   // a drawn disc name (st-icons / NYXUS-Dark)
     property string title: ""
     property string sub: ""
-
-    // A row that leads somewhere rather than changing something. Draws the
-    // chevron and reports taps through `activated`. Windows 10 uses the same
-    // two shapes in one list and it never confuses anyone, because the chevron
-    // is on one and not the other.
     property bool navigates: false
-
-    // Greyed and inert, with the reason shown in place of `sub`. A control
-    // that cannot work right now (no printer attached, Bluetooth radio off)
-    // must say WHY — a disabled switch with no explanation is the single most
-    // common way a settings app makes someone think it is broken.
     property bool available: true
     property string unavailableReason: ""
-
-    // Value shown on the right when there is no control widget — the "Wi-Fi ·
-    // Connected to Barn" of a navigating row.
     property string valueText: ""
-
+    // A row whose value arrives later (Storage while "Checking…") keeps the value slot as wide as
+    // `valueReserve` (the widest value it will show, in the value's own type), with the value set to
+    // the right of it, so the caption, meter and chip beside it do not move when the value lands.
+    // "" (every other row) leaves the slot exactly as wide as its value, as before.
+    property string valueReserve: ""
+    property string chip: ""
+    property string chipTone: "dim"
+    property real meter: -1
+    // a fullness meter (a disk): past 60 % the fill warms to copper from the 60 % mark on
+    property bool meterWarm: false
+    property bool chevron: navigates          // the arrow on the right; a row can navigate without one
+    property alias lead: leadSlot.data
     signal activated()
-
     default property alias control: controlSlot.data
 
-    // paintLayers entries are hex strings; Theme.soften / Theme.mix read .r
-    // and paint black if they stay strings (PQ 08-21). Qt.color() first.
-    readonly property color iceWash: Theme.paintLayers.glacier[3]
-    // TRK-3047 — swirl teal in the 4 px pip only. glacier[0] is a string;
-    // mix(string, …) is NaN-black. tealGlow is already a color. t=0.30.
-    readonly property color icePip: Theme.mix(Qt.color(Theme.stateLayer[0]), Theme.tealGlow, 0.30)
-    readonly property color iceSeam: Theme.lookSeam
+    // RIGHT-CLICK (INTERACTION_GAPS §15, "right-click anywhere in pages"). Every row answers it:
+    // Open (when the row goes somewhere), whatever the page adds for this row (`menuRows`, e.g.
+    // Forget on a saved network), and Copy, which puts the row's words on the clipboard. Only rows
+    // that can act are listed, so nothing in the menu is ever greyed out. A right-click on the
+    // row's own control (a text field has its own Cut / Copy / Paste menu) is left to the control.
+    property var menuRows: []
+    readonly property string copyText: {
+        var v = row.valueText !== "" ? row.valueText : (row.chip !== "" ? row.chip : row.fullCaption);
+        return v !== "" ? row.title + ": " + v : row.title;
+    }
+    function contextRows() {
+        var rows = [];
+        if (row.navigates && row.available)
+            rows.push({ label: qsTr("Open"), action: function () { row.activated(); } });
+        var extra = row.menuRows || [];
+        for (var i = 0; i < extra.length; i++) rows.push(extra[i]);
+        if (row.copyText !== "") {
+            if (rows.length > 0) rows.push({ separator: true });
+            var t = row.copyText;
+            rows.push({ label: qsTr("Copy"), action: function () { Quickshell.execDetached(["wl-copy", "--", t]); } });
+        }
+        return rows;
+    }
 
-    Layout.fillWidth: true
+    // The page this row sits on lends its glyph to a row that has none of its own.
+    property string pageGlyph: ""
+    Component.onCompleted: {
+        var p = row.parent;
+        while (p) {
+            if (p.setPageGlyph !== undefined) { row.pageGlyph = p.setPageGlyph; break; }
+            p = p.parent;
+        }
+    }
+    // what the icon is chosen from, when the row gives no icon: its title, or `_about` if a
+    // component built on this row knows better (SetIceFace: the kicker and the caption)
+    readonly property string houseGlyph: SetIcons.pick(row.icon, row.glyph,
+                                                       row._about !== undefined && row._about !== "" ? row._about : row.title,
+                                                       row.pageGlyph)
+
+    visible: row.available
+
+    // HOVER AND PRESS are the one shared treatment (polish 2026-11-28): HoverWash, a soft wash and a 1 px
+    // sheen over Theme.durHover, a slight dim under a press. Every row you can act on gets it: a row that
+    // goes somewhere, and a row carrying a control. A row that only shows something (a status line) does
+    // not. Hover used to lift the card's rim, tint it and light the chevron; that is now keyboard focus
+    // alone, so a hovered row has exactly one treatment.
+    readonly property bool hot: row.navigates && row.available && row.activeFocus
+    readonly property bool interactive: row.available && (row.navigates || controlSlot.visibleChildren.length > 0)
+    // The approved captions are one plain line with no closing full stop. A caption that is a
+    // single sentence drops its own; one that is several sentences keeps its punctuation.
+    // " — " inside a title or caption is written with the approved separator (the em dash also
+    // drew as two strokes in this face at this size).
+    function _sep(t) { return String(t).replace(/\s+[—–]\s+/g, " · "); }
+    // A caption written as several sentences shows its FIRST one on the row (the rest is in the
+    // hover text and in Copy): one caption line means one thought, not a paragraph cut off mid-word.
+    readonly property string fullCaption: row._sep(row.sub)
+    readonly property string caption: {
+        var s = row._sep(row.sub);
+        var cut = s.search(/[.!?]\s+\S/);
+        if (cut > 12) s = s.substring(0, cut);
+        if (s.length > 1 && s.charAt(s.length - 1) === "." && s.charAt(s.length - 2) !== "."
+                && s.slice(0, -1).indexOf(". ") < 0)
+            return s.slice(0, -1);
+        return s;
+    }
+    // 44 with a title only, 56 with a caption, 64 when a meter rides under it (the approved Storage row)
+    // ... and 56 too when a neighbour in the same section has a caption (SetCard.anyCaption), so a
+    // section is one even stack
+    readonly property bool roomyGroup: row.parent !== null && row.parent.anyCaption === true
+    // a page's first, summary row stands taller, as the approved first rows do (the account row and
+    // the display row are 70 px)
+    property int minH: 0
+    readonly property int baseH: row.meter >= 0 ? 64 : ((row.caption !== "" || row.roomyGroup) ? Theme.gramRowRoomy : Theme.gramRowBase)
+
     implicitWidth: 480
+    implicitHeight: Theme.up4(Math.max(row.baseH, row.minH,
+                                       txt.implicitHeight + 2 * Theme.s4,
+                                       controlSlot.implicitHeight + 2 * Theme.s4))
+    // a row is laid out by a ColumnLayout (SetCard) on most pages and by a plain Column on a few
+    Layout.fillWidth: true
+    width: parent ? parent.width : implicitWidth
+    height: implicitHeight
 
-    // ── two heights, and why ────────────────────────────────────────────
-    // A row carrying a control needs the room: 56 px is what a 28 px control
-    // plus a title and a description sit in without touching. A row that is
-    // ONLY a line of text — the "what this page will control" lists, a stated
-    // fact with no value — does not, and giving it 56 turns a six-item list
-    // into a third of a metre of scroll. Measured on the printers page: eight
-    // items at 56 px overran the window; at 40 they read as a list.
-    //
-    // The test is what the row actually contains, not a flag the caller sets,
-    // because a flag is one more thing to get wrong per row.
-    readonly property bool dense: row.sub === "" && row.valueText === ""
-                                  && !row.navigates
-                                  && controlSlot.children.length === 0
-    implicitHeight: Math.max(row.dense ? 44 : 60,
-                             line.implicitHeight + 2 * Theme.s5)
-    opacity: row.available ? 1.0 : 0.45
-    // A row greying out / coming back is a state change, so it eases
-    // rather than snaps — the same durQuick the controls inside it use.
-    Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-
-    // Hover is a wash across every available row, brightest at the left
-    // where the label is, gone by the right edge. Not a filled bar: a filled
-    // hover on a glass list makes every row you pass over look selected.
-    // TRK-3024 — lists of switches/sliders felt empty while only navigates
-    // washed; strength 0.11 → 0.28. Pressed 0.20 → 0.38 so a tap still
-    // reads louder than rest-hover.
-    Rectangle {
+    StartSlab {
         anchors.fill: parent
-        // TRK-3730 polish · the wash FADES in and out. It was a hard
-        // `visible` toggle, so every row you passed snapped on and off;
-        // an opacity Behavior is what makes a hover feel like the
-        // pointer is moving over a surface, not flicking a light.
-        // Keyboard focus reveals the SAME wash: a navigated-to row must
-        // read as engaged the way a hovered one does, or the focus ring
-        // below is the only cue and the row still looks asleep.
-        opacity: ((hov.hovered || tap.pressed || row.activeFocus) && row.available) ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop {
-                position: 0.0
-                color: Theme.soften(row.iceWash, tap.pressed ? 0.38 : 0.28)
-            }
-            GradientStop { position: 1.0; color: Theme.shelfNone }
-        }
+        cornerRadius: Theme.r2
+        level: 1
+        floorOn: true
+        lifted: row.hot
+        ground: Theme.elevated
+    }
+    Rectangle {
+        anchors.fill: parent; radius: Theme.r2; antialiasing: true
+        color: Theme.soften(Theme.accent, 0.12)
+        visible: row.hot
+    }
+    HoverWash {
+        anchors.fill: parent
+        radius: Theme.r2
+        hovered: row.interactive && hov.hovered
+        pressed: row.navigates && row.available && tap.pressed
     }
 
-    // 4 px pip — glacier[0] mixed with swirl tealGlow at 0.30. Key-place
-    // accent on the left, not a fill of the row. Height minus 8 px inset.
-    Rectangle {
-        opacity: ((hov.hovered || tap.pressed || row.activeFocus) && row.available) ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-        width: 4
-        height: Math.max(0, parent.height - 8)
-        anchors.left: parent.left
+    Item {
+        id: ico
+        x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
+        width: 32; height: 32
+        SetDisc { anchors.fill: parent; visible: leadSlot.children.length === 0
+            disc: row.disc; glyph: row.houseGlyph; size: 32 }
+        Item { id: leadSlot; anchors.fill: parent }
+    }
+    Column {
+        id: txt
+        x: ico.x + ico.width + Theme.s5
         anchors.verticalCenter: parent.verticalCenter
-        color: row.icePip
+        width: parent.width - x - tail.width - Theme.s6 - Theme.s4
+        spacing: Theme.s2
+        Text { width: parent.width; text: row._sep(row.title); elide: Text.ElideRight; color: Theme.text
+            font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
+            renderType: Theme.textCrisp }
+        // ONE caption line, as approved: every row with a caption is the same height. A caption
+        // too long for the line is cut with an ellipsis and shown in full when the pointer rests
+        // on the row (and it is what Copy takes).
+        Text { id: capText; visible: row.caption !== ""; width: parent.width; text: row.caption
+            color: Theme.textMuted
+            elide: Text.ElideRight; maximumLineCount: 1
+            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+        Rectangle { visible: row.meter >= 0; width: parent.width; height: 4; radius: 2
+            color: Theme.soften(Theme.textDim, Theme.aRim)
+            Rectangle { id: rowMeterFill; width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
+                readonly property bool hot: row.meterWarm && row.meter > 0.6
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.soften(Theme.accent, 0.95) }
+                    GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accent, 0.95) }
+                    GradientStop { position: 1; color: rowMeterFill.hot ? Theme.copperGlow : Theme.soften(Theme.accent, 0.95) } } } }
     }
-
-    RowLayout {
-        id: line
-        anchors.fill: parent
-        anchors.leftMargin: Theme.s6
-        anchors.rightMargin: Theme.s6
-        spacing: Theme.s5
-
-        // icon STONE (redesign 2026-11-22): a small tinted tile, lit on hover
-        Rectangle {
-            visible: row.glyph !== ""
-            Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: 32
-            Layout.preferredHeight: 32
-            radius: 10
-            color: FaceKit.a(FaceKit.l5, hov.hovered || tap.pressed || row.activeFocus ? 0.20 : 0.10)
-            border.width: 1
-            border.color: FaceKit.a(FaceKit.seam, hov.hovered || row.activeFocus ? 0.9 : 0.55)
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-            Text {
-                anchors.centerIn: parent
-                text: row.glyph
-                font.family: Theme.fIcon
-                font.pixelSize: Theme.tHead
-                font.weight: Font.Black
-                color: hov.hovered || tap.pressed || row.activeFocus ? FaceKit.l6 : FaceKit.l0
-                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-            }
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 1
-
-            Text {
-                Layout.fillWidth: true
-                text: row.title
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-                clip: true
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: text !== ""
-                // The reason a control is unavailable REPLACES the description
-                // rather than joining it. Two lines of small text under a
-                // greyed switch is how the reason gets missed.
-                text: row.available ? row.sub : row.unavailableReason
-                color: row.available ? Theme.textDim : Theme.warn
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                wrapMode: Text.WordWrap
-                elide: Text.ElideRight
-                clip: true
-            }
-        }
-
-        Text {
-            visible: row.valueText !== ""
-            text: row.valueText
-            color: FaceKit.l0
-            font.family: FaceKit.fNum
-            font.pixelSize: Theme.tLabel
-            elide: Text.ElideRight
-            clip: true
-            Layout.maximumWidth: 220
-            Layout.alignment: Qt.AlignVCenter
-        }
-
-        // The control. `Item` rather than a layout so a control keeps whatever
-        // implicit size it declared — a switch is 44 px wide and a slider wants
-        // everything it can get, and forcing both into one policy is how a
-        // settings app ends up with 44 px sliders.
+    Row {
+        id: tail
+        spacing: Theme.s4
+        anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
+        // the value of a row that reserves no slot: exactly the element it was before valueReserve
+        Text { visible: row.valueText !== "" && row.valueReserve === ""; anchors.verticalCenter: parent.verticalCenter
+            text: row.valueText; color: Theme.textMuted
+            width: Math.min(implicitWidth, 260); elide: Text.ElideRight
+            font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+        // the reserved slot (valueReserve set): a whole number of pixels wide, its value set to the right
+        // of it and snapped to a whole device pixel of the row (no right-alignment inside a fractional
+        // width, which is what moved the glyphs by a sub-pixel amount)
         Item {
-            id: controlSlot
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: childrenRect.width
-            implicitHeight: childrenRect.height
-            enabled: row.available
+            id: valueSlot
+            visible: row.valueReserve !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.ceil(Math.min(Math.max(valueRoom.advanceWidth, reservedValue.implicitWidth), 260))
+            height: reservedValue.implicitHeight
+            TextMetrics { id: valueRoom; text: row.valueReserve; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+            Text {
+                id: reservedValue
+                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                readonly property real origin: tail.x + valueSlot.x
+                x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
+                   - reservedValue.origin
+                text: row.valueText; color: Theme.textMuted
+                width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight
+                font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+            }
         }
-
-        Text {
-            visible: row.navigates
-            text: ""                       // chevron-right
-            font.family: Theme.fIcon
-            font.pixelSize: Theme.tBody
-            font.weight: Font.Black
-            color: hov.hovered || tap.pressed || row.activeFocus ? Theme.text : Theme.textDim
-            Layout.alignment: Qt.AlignVCenter
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-        }
+        Loader { anchors.verticalCenter: parent.verticalCenter; active: row.chip !== ""
+            sourceComponent: SetChip { text: row.chip; tone: row.chipTone } }
+        Item { id: controlSlot; anchors.verticalCenter: parent.verticalCenter
+            width: childrenRect.width; height: childrenRect.height
+            implicitWidth: childrenRect.width; implicitHeight: childrenRect.height
+            enabled: row.available }
+        Text { renderType: Theme.textCrisp; visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
+            text: "›"; color: row.hot ? Theme.text : Theme.textDim
+            font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
     }
 
-    // ── TRK-3645 · THE SEAM MOVED OUT, IT DID NOT MOVE HOUSE ────────────
-    // A 1 px full-bleed `iceSeam` rectangle used to hang here, anchored to
-    // this row's bottom, UNCONDITIONALLY. SetCard.qml's Repeater draws one
-    // too, inset by s6, at every boundary where `index > 0`. Neither knew
-    // about the other, so measured off docs/proof/settings-redesign-0901/
-    // 01-baseline.png the shipped Settings drew:
-    //
-    //   y=133 full-bleed x160..631  +  y=134 inset x176..615   <- boundary 1
-    //   y=189 full-bleed            +  y=190 inset             <- boundary 2
-    //   y=245 full-bleed (dimmed)   +  y=246 inset             <- boundary 3
-    //   y=301 full-bleed            +  NOTHING                 <- under the LAST row
-    //
-    // Two rules one pixel apart on every interior boundary, and a third with
-    // no partner sitting on top of the card's own bottom rim.
-    //
-    // A BOUNDARY BELONGS TO THE CARD. The card is the only object that knows
-    // whether a row has a neighbour; a row cannot know it is last, which is
-    // why the unconditional version could never have been correct — not a
-    // tuning error, a bookkeeping one. `SetCard.qml` is now the single owner.
-    //
-    // `iceSeam` stays declared above: it is public on this type, a page may
-    // read it, and deleting a property to tidy up is how the next defect
-    // arrives. It is simply no longer painted here.
+    // ALIGNMENT AND OVERFLOW, MEASURED ON WHAT IS DRAWN (owner 2026-11-28: the gate must check
+    // "alignment, overflow and theme colors"; rewritten the same day because the first version was true
+    // by construction: it tested this file's own anchoring formulas, so it passed all 54 pages while the
+    // owner's photo showed trailing items a row low and a caption over its card). LayoutAudit.js maps
+    // every visible drawn leaf of the page (painted text extents, pictures, slabs, controls) and says
+    // what is wrong with THIS row RIGHT NOW, or "" when nothing is:
+    //   (a) a leaf of this row drawn outside its own card; (b) a leaf of this row over another row's
+    //   card (the hover tip included); (c) a trailing item (value, chip, control, chevron) not centred
+    //   on this row, by what it draws; (d) something that is no row's (a heading, a summary chip, a
+    //   card drawn behind a non-row child, an instrument face, a popup) over this row's card.
+    // Same name and return shape as before, so Settings' `audit` door keeps working. An audit taken
+    // while layoutPending() is not "" has not seen the real row (a probe still says "Checking…"):
+    // take it again once it is.
+    readonly property Item layoutTail: tail
+    function layoutFaults() { return LayoutAudit.rowFaults(row, tail, null); }
+    function layoutPending() { return LayoutAudit.pending(LayoutAudit.pageRoot(row), row).join("; "); }
+
+    // THE CUT CAPTION, IN FULL: a tooltip, as a desktop shows one (lane 1, rounds 2 and 3).
+    // - It never showed (round 1): the Timer set `shown` and onRunningChanged cleared it at once. `shown` is now
+    //   cleared when the pointer leaves the row, on a press (any button), on a key the row gets, and when the
+    //   row moves under the pointer (a scroll).
+    // - It sits CLEAR of the row it describes (round 3, verifier F5.4: it covered its own caption): just below
+    //   the row's bottom edge, or just above its top edge near the window's foot, never over the row itself.
+    //   It is a popup on the window's content layer, above the rows, like a desktop tooltip; while it is open
+    //   it lies over the row below (or above), and the layout check reports that as it reports any popup over
+    //   a row (it has no way to be skipped); LayoutAudit.pending() says a tooltip is open, so an audit is taken
+    //   with the pointer away.
+    //   It opens when the pointer RESTS on the row for 650 ms (the timer restarts on every move), so after a
+    //   click has closed it, it comes back only once the pointer has moved and rested again, as a desktop
+    //   tooltip does (round 3: it never came back while the pointer stayed on the row).
+    //   Only a MOVE counts: a press or release reports the pointer too, at the same place, and must not bring the
+    //   tip back under a pointer that has not moved.
+    readonly property bool _tipWanted: capText.truncated || row.fullCaption.length > row.caption.length + 1
+    property point _tipAt: Qt.point(-1, -1)
+    Timer { id: tipTimer; interval: 650
+        onTriggered: if (hov.hovered && row._tipWanted && !tip.shown) tip.open() }
+    Connections { target: hov
+        function onHoveredChanged() {
+            if (!hov.hovered) { tip.shown = false; tipTimer.stop(); return; }
+            row._tipAt = hov.point.position;
+            if (row._tipWanted) tipTimer.restart();
+        }
+        function onPointChanged() {
+            var p = hov.point.position;
+            if (Math.abs(p.x - row._tipAt.x) < 0.5 && Math.abs(p.y - row._tipAt.y) < 0.5) return;
+            row._tipAt = p;
+            if (hov.hovered && row._tipWanted && !tip.shown) tipTimer.restart();
+        } }
+    PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) { tip.shown = false; tipTimer.stop(); } }
+    Timer { interval: 100; repeat: true; running: tip.shown
+        onTriggered: { var p = row.mapToItem(null, 0, 0); if (Math.abs(p.x - tip.atX) > 0.5 || Math.abs(p.y - tip.atY) > 0.5) tip.shown = false; } }
+    Item {
+        id: tip
+        property bool shown: false
+        property real atX: 0
+        property real atY: 0
+        readonly property Item ownerRow: row
+        // a NAME only, so a test finds the tip among the window's children (the verifiers' scenes look for it);
+        // LayoutAudit no longer reads it: nothing is skipped by it (round 3)
+        readonly property bool auditTransient: true
+        parent: row.Window.window ? row.Window.window.contentItem : row
+        z: 9000
+        visible: tip.shown && hov.hovered
+        width: Math.min(460, Math.max(160, tipText.implicitWidth + 2 * Theme.s4))
+        height: tipText.implicitHeight + 2 * Theme.s4
+        function open() {
+            var host = tip.parent, r = row.mapToItem(host, 0, 0);
+            var px = row.mapToItem(host, hov.point.position.x, 0).x;
+            tip.x = Math.max(Theme.s2, Math.min(px - Theme.s6, host.width - tip.width - Theme.s2));
+            var below = r.y + row.height + Theme.s2;
+            tip.y = (below + tip.height <= host.height - Theme.s2) ? below : Math.max(Theme.s2, r.y - tip.height - Theme.s2);
+            var s = row.mapToItem(null, 0, 0); tip.atX = s.x; tip.atY = s.y;
+            tip.shown = true;
+        }
+        StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
+        Text { id: tipText; x: Theme.s4; y: Theme.s4; width: Math.min(implicitWidth, 460 - 2 * Theme.s4)
+            text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.text
+            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+    }
 
     HoverHandler {
         id: hov
         enabled: row.available
         cursorShape: row.navigates ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
-
     TapHandler {
         id: tap
         enabled: row.navigates && row.available
-        onTapped: row.activated()
+        // a tap on the row's own trailing control (a button, a switch) belongs to that control
+        onTapped: function (point) {
+            var p = controlSlot.mapFromItem(row, point.position.x, point.position.y);
+            if (controlSlot.width > 0 && p.x >= 0 && p.x <= controlSlot.width && p.y >= 0 && p.y <= controlSlot.height)
+                return;
+            row.activated();
+        }
     }
-
-    // ── TRK-3730 · A NAVIGATING ROW IS A TARGET, SO IT TAKES THE KEYBOARD ─
-    // A `navigates` row opens its own screen — it is every bit a control —
-    // but it shipped with only the TapHandler above: no Tab stop, no keys,
-    // no focus ring. So the entire Settings tree (Wallpaper, Arrange
-    // displays, every disclosure row) was pointer-only, which is the one
-    // thing the app's own Ease of Access page forbids. Same contract as
-    // SetSwitch: focusable ONLY where the row actually does something, and
-    // Return / Space fire the exact `activated()` the tap does. A row that
-    // merely states a fact stays inert and out of the tab order.
+    // A right-click on a control that has its own menu (a text field: Cut / Copy / Paste) is left to
+    // it; on any other control (a switch, a button, a slider, a choice) the ROW's menu opens, so the
+    // right button is never a dead end on a Settings row (it was: the row stepped aside for every control).
+    function _ownsMenuAt(x, y) {
+        var it = row.childAt(x, y), px = x, py = y, owner = row;
+        while (it) {
+            if (it.ownsContextMenu === true && it.visible) return true;
+            var q = owner.mapToItem(it, px, py);
+            owner = it; px = q.x; py = q.y;
+            it = it.childAt(px, py);
+        }
+        return false;
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        enabled: row.available
+        onTapped: function (point) {
+            if (row._ownsMenuAt(point.position.x, point.position.y))
+                return;
+            var rows = row.contextRows();
+            if (rows.length > 0)
+                Menu.openAtPointer(rows, null, "", 0, 0);
+        }
+    }
+    // the menu key / Shift+F10 open the same menu from the keyboard (Shift+F10 was claimed here and not wired)
+    function _keyMenu() { var r = row.contextRows(); if (r.length > 0) Menu.openAtPointer(r, null, "", 0, 0); }
+    Keys.onMenuPressed: row._keyMenu()
+    Keys.onPressed: function (e) {
+        tip.shown = false; tipTimer.stop();    // a key closes the tooltip
+        if (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) { row._keyMenu(); e.accepted = true; }
+    }
     activeFocusOnTab: row.navigates && row.available
     Keys.onReturnPressed: if (row.navigates && row.available) row.activated()
+    Keys.onEnterPressed:  if (row.navigates && row.available) row.activated()
     Keys.onSpacePressed:  if (row.navigates && row.available) row.activated()
-
-    // Focus-visible contour. 1 px, the interactive rung (glacier[0]), inset
-    // so it reads as a ring around the row rather than a bleed off its edge.
-    // Never a filled glacier[4]: that is a SEAM (a boundary), not a STATE —
-    // the same line SetSwitch's ring holds, and the StateEdge ladder's whole
-    // premise. Colour lives on the contour; the wash/pip above carry the body.
-    Rectangle {
+    SmoothRect {
         anchors.fill: parent
-        anchors.margins: 1
-        color: "transparent"
-        antialiasing: true
         visible: row.navigates && row.available && row.activeFocus
-        border.width: 1
-        border.color: Theme.soften(Theme.tokenAccentInteractive, 0.55)
-        radius: Theme.r1
+        radius: Theme.r2
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 }

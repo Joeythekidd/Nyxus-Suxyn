@@ -1,0 +1,527 @@
+// StoreDetail — everything about one app before you decide.
+//   header: icon, name, summary, developer, source picker (Arch / Flathub /
+//           AUR when the catalog offers more than one), the action buttons
+//   stats:  version, download, on disk, what it adds, dependencies, released
+//   screenshots (real AppStream images; click = full size, arrows step)
+//   left:   description, what's new (AppStream release notes, the package's
+//           own changelog, the verified [nyxus] channel log, Flatpak commits)
+//   right:  the plan BEFORE installing (every extra package, download, disk) or
+//           what removing frees; the AUR caution; information; dependencies
+//           (each opens its own page); optional extras (each installable);
+//           what needs it
+import ".."
+import "../appkit"
+import QtQuick
+import QtQuick.Layouts
+
+Flickable {
+    id: dt
+    property var store: null
+    readonly property var s: dt.store
+    readonly property var a: dt.s ? dt.s.detailApp : null
+    readonly property var info: dt.s ? dt.s.detailInfo : ({})
+    readonly property var as_: dt.info && dt.info.appstream ? dt.info.appstream : ({})
+    readonly property var pv: dt.s ? dt.s.detailPreview : ({})
+    readonly property var cl: dt.s ? dt.s.detailChangelog : ({})
+    readonly property string src: dt.s ? dt.s.detailSource : "pacman"
+    readonly property bool inst: dt.info && dt.info.installed !== undefined ? dt.info.installed === true : (dt.s ? dt.s.isInstalled(dt.a) : false)
+    readonly property var upd: dt.s ? dt.s.updateFor(dt.a) : null
+    readonly property var view: dt.a ? Object.assign({}, dt.a, { source: dt.src === "nyxus" ? "pacman" : dt.src, pkgs: dt.s.detailPkgs, repo: dt.info.repo || dt.a.repo }) : null
+    readonly property var sources: {
+        if (!dt.a) return [];
+        var o = [{ value: dt.s.srcKind(dt.a), label: dt.s.srcLabel(dt.a) }];
+        for (var i = 0; i < (dt.a.alt || []).length; i++) {
+            var al = dt.a.alt[i];
+            o.push({ value: al.source, label: dt.s.srcLabel({ source: al.source }) + (al.installed ? " ✓" : "") });
+        }
+        return o;
+    }
+    readonly property var desc: {
+        var d = (dt.as_.description || []).slice();
+        if (!d.length && dt.info.desc) d = [dt.info.desc];
+        if (!d.length && dt.a && dt.a.summary) d = [dt.a.summary];
+        return d;
+    }
+    readonly property var releases: (dt.cl && dt.cl.releases && dt.cl.releases.length) ? dt.cl.releases : (dt.as_.releases || [])
+
+    clip: true
+    contentWidth: width
+    contentHeight: col.implicitHeight + Theme.s8
+    boundsBehavior: Flickable.StopAtBounds
+    focus: true
+    Keys.onMenuPressed: dt.s.appMenu(dt.view, "detail")
+    ScrollRail { flick: dt }
+    Connections { target: dt.s; function onPvScrollYChanged() { if (dt.s.pvScrollY >= 0) dt.contentY = Math.min(dt.s.pvScrollY, Math.max(0, dt.contentHeight - dt.height)); } }
+
+    function kv(label, value, link) { return { label: label, value: String(value || ""), link: link || "" }; }
+    readonly property var facts: {
+        if (!dt.a) return [];
+        var f = [], i = dt.info;
+        f.push(dt.kv(qsTr("Source"), dt.s.srcLabel(dt.view)));
+        if (i.packager) f.push(dt.kv(qsTr("Packager"), String(i.packager).replace(/<[^>]*>/, "").trim()));
+        if (i.maintainer) f.push(dt.kv(qsTr("Maintainer"), i.maintainer));
+        if (dt.as_.developer) f.push(dt.kv(qsTr("Developer"), dt.as_.developer));
+        var lic = (i.licenses && i.licenses.length) ? i.licenses.join(", ") : (dt.as_.license || "");
+        if (lic) f.push(dt.kv(qsTr("Licence"), lic));
+        if (i.installedVersion && i.installedVersion !== i.version) f.push(dt.kv(qsTr("Installed version"), i.installedVersion));
+        if (i.installDate) f.push(dt.kv(qsTr("Installed on"), dt.s.fmtDate(i.installDate)));
+        if (i.reason) f.push(dt.kv(qsTr("Installed"), i.reason === "explicit" ? qsTr("by you") : qsTr("as a dependency")));
+        if (i.buildDate) f.push(dt.kv(qsTr("Built"), dt.s.fmtDate(i.buildDate)));
+        if (i.lastModified) f.push(dt.kv(qsTr("Recipe changed"), dt.s.fmtDate(i.lastModified)));
+        if (i.arch) f.push(dt.kv(qsTr("Architecture"), i.arch));
+        if (i.runtime) f.push(dt.kv(qsTr("Runtime"), i.runtime));
+        if (i.groups && i.groups.length) f.push(dt.kv(qsTr("Groups"), i.groups.join(", ")));
+        if (i.provides && i.provides.length) f.push(dt.kv(qsTr("Provides"), i.provides.slice(0, 6).join(", ")));
+        if (i.conflicts && i.conflicts.length) f.push(dt.kv(qsTr("Conflicts with"), i.conflicts.join(", ")));
+        var home_ = dt.as_.homepage || i.url;
+        if (home_) f.push(dt.kv(qsTr("Website"), home_.replace(/^https?:\/\//, "").replace(/\/$/, ""), home_));
+        if (dt.as_.bugtracker) f.push(dt.kv(qsTr("Report a problem"), dt.as_.bugtracker.replace(/^https?:\/\//, ""), dt.as_.bugtracker));
+        if (dt.as_.donation) f.push(dt.kv(qsTr("Donate"), dt.as_.donation.replace(/^https?:\/\//, ""), dt.as_.donation));
+        return f;
+    }
+    readonly property var stats: {
+        if (!dt.a) return [];
+        var i = dt.info, st = [];
+        var own = dt.s.srcKind(dt.a) === dt.src || (dt.src === "pacman" && dt.s.srcKind(dt.a) === "nyxus");
+        st.push({ label: qsTr("Version"), value: String(i.version || (own ? (dt.a.version || dt.a.availVersion) : "") || "") });
+        if (dt.upd) st.push({ label: qsTr("Update"), value: String(dt.upd.to || ""), level: 1 });
+        if (i.downloadSize && !dt.inst) st.push({ label: qsTr("Download"), value: dt.s.fmtBytes(i.downloadSize) });
+        if (i.installedSize) st.push({ label: dt.inst ? qsTr("On disk") : qsTr("Size"), value: dt.s.fmtBytes(i.installedSize) });
+        if (dt.pv && dt.pv.count > 1) st.push({ label: dt.pv.action === "remove" ? qsTr("Removes") : qsTr("Adds"), value: String(dt.pv.count), unit: qsTr("packages") });
+        if (i.depends) st.push({ label: qsTr("Needs"), value: String(i.depends.length) });
+        if (i.votes) st.push({ label: qsTr("Votes"), value: String(i.votes) });
+        if (i.popularity) st.push({ label: qsTr("Popular"), value: Number(i.popularity).toFixed(2) });
+        // the PACKAGE's date (AppStream release notes can trail the packaged version)
+        var built = i.buildDate || i.lastModified || 0;
+        if (built) st.push({ label: qsTr("Packaged"), value: Qt.formatDate(new Date(built * 1000), "d MMM yy") });
+        return st;
+    }
+
+    ColumnLayout {
+        id: col
+        width: dt.width - Theme.s5
+        spacing: Theme.s6
+
+        // ── header ───────────────────────────────────────────────────────
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s7
+            StoreIcon { size: 84; path: dt.a ? dt.s.iconOf(dt.a) : ""; glyph: dt.a ? dt.s.glyphFor(dt.a) : "box"; Layout.alignment: Qt.AlignTop }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: dt.a ? (dt.as_.name || dt.a.name || dt.a.id) : ""
+                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: dt.as_.summary || (dt.a ? dt.a.summary : "") || dt.info.desc || ""
+                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tHead
+                    wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                }
+                RowLayout {
+                    spacing: Theme.s3
+                    Layout.topMargin: Theme.s2
+                    StoreChip { text: dt.view ? dt.s.srcLabel(dt.view) : ""; tone: dt.view ? dt.s.srcColor(dt.view) : Theme.accent }
+                    StoreChip { visible: dt.inst; text: qsTr("Installed %1").arg(dt.info.installedVersion || ""); tone: Theme.ok }
+                    StoreChip { visible: dt.upd !== null; text: dt.upd ? qsTr("Update to %1").arg(dt.upd.to) : ""; tone: Theme.copper; strong: true }
+                    StoreChip { visible: dt.upd !== null && dt.upd.restart === true; text: qsTr("Needs a restart"); tone: Theme.copper }
+                    StoreChip { visible: dt.info.outOfDate === true; text: qsTr("Flagged out of date"); tone: Theme.warn }
+                    StoreChip { visible: dt.a && !!dt.a.category; text: dt.a ? (dt.a.category || "") : ""; tone: Theme.textMuted }
+                    Text {
+                        renderType: Theme.textCrisp
+                        visible: dt.s && dt.s.detailInfoLoading
+                        text: qsTr("Reading package details…")
+                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                    }
+                }
+            }
+            ColumnLayout {
+                Layout.alignment: Qt.AlignTop
+                spacing: Theme.s4
+                StoreAction {
+                    Layout.alignment: Qt.AlignRight
+                    store: dt.s
+                    app: dt.view
+                    full: true
+                    compact: false
+                    srcOverride: dt.src === "nyxus" ? "pacman" : dt.src
+                    pkgsOverride: dt.s ? dt.s.detailPkgs : null
+                    useOverride: dt.info.installed !== undefined
+                    installedOverride: dt.inst
+                }
+                AppSeg {
+                    Layout.alignment: Qt.AlignRight
+                    visible: dt.sources.length > 1
+                    small: true
+                    options: dt.sources
+                    value: dt.src
+                    onSelected: function (v) { dt.s.pickSource(v); }
+                }
+            }
+        }
+
+        AppStats { Layout.fillWidth: true; model: dt.stats }
+
+        // ── screenshots ──────────────────────────────────────────────────
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: (dt.s && dt.s.detailShots.length) || (dt.s && dt.s.detailShotsLoading) ? 236 : 0
+            visible: Layout.preferredHeight > 0
+            ListView {
+                id: shots
+                anchors.fill: parent
+                orientation: ListView.Horizontal
+                spacing: Theme.s5
+                clip: true
+                model: dt.s ? dt.s.detailShots : []
+                boundsBehavior: Flickable.StopAtBounds
+                delegate: Item {
+                    id: sh
+                    required property var modelData
+                    required property int index
+                    height: shots.height
+                    width: Math.round(height * 16 / 10)
+                    SmoothRect {
+                        anchors.fill: parent; radius: Theme.r2
+                        color: Theme.soften(Theme.void_, 0.5)
+                        border.width: Theme.hair
+                        border.color: shh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                    }
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: Theme.s2
+                        source: "file://" + sh.modelData.path
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                        sourceSize.width: 900
+                    }
+                    HoverHandler { id: shh; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: dt.s.lightboxAt = sh.index }
+                }
+                ScrollRail { flick: shots; visible: false }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                anchors.centerIn: parent
+                visible: dt.s && dt.s.detailShotsLoading && dt.s.detailShots.length === 0
+                text: qsTr("Fetching screenshots…")
+                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+            }
+            Repeater {
+                model: [-1, 1]
+                delegate: Item {
+                    id: sa
+                    required property int modelData
+                    visible: shots.contentWidth > shots.width
+                    width: 32; height: 32
+                    y: (shots.height - height) / 2
+                    x: sa.modelData < 0 ? Theme.s3 : shots.width - width - Theme.s3
+                    SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
+                    SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: sa.modelData < 0 ? 180 : 0 }
+                    TapHandler { onTapped: shots.contentX = Math.max(0, Math.min(shots.contentWidth - shots.width, shots.contentX + sa.modelData * shots.width * 0.8)) }
+                }
+            }
+        }
+
+        // ── body ─────────────────────────────────────────────────────────
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s7
+
+            // left: about + what's new
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                spacing: Theme.s4
+                AppCap { label: qsTr("About") }
+                Repeater {
+                    model: dt.desc
+                    delegate: Text {
+                        required property string modelData
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: modelData
+                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                        wrapMode: Text.WordWrap
+                        lineHeight: 1.2
+                        leftPadding: modelData.indexOf("•") === 0 ? Theme.s4 : 0
+                    }
+                }
+
+                AppCap { label: qsTr("What's new"); Layout.topMargin: Theme.s5 }
+                Text {
+                    renderType: Theme.textCrisp
+                    visible: dt.s && dt.s.detailChangelogLoading
+                    text: qsTr("Reading release notes…")
+                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                }
+                Repeater {
+                    model: dt.releases.slice(0, 4)
+                    delegate: ColumnLayout {
+                        id: rel
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        spacing: Theme.s1
+                        RowLayout {
+                            spacing: Theme.s4
+                            Text {
+                                renderType: Theme.textCrisp
+                                text: qsTr("Version %1").arg(rel.modelData.version)
+                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                text: dt.s.fmtDate(rel.modelData.ts)
+                                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            }
+                            StoreChip { visible: rel.index === 0 && dt.upd !== null; text: qsTr("New"); tone: Theme.copper }
+                            StoreChip { visible: rel.modelData.type && rel.modelData.type !== "stable"; text: rel.modelData.type || ""; tone: Theme.warn }
+                        }
+                        Repeater {
+                            model: rel.modelData.notes.slice(0, rel.index === 0 ? 10 : 3)
+                            delegate: Text {
+                                required property string modelData
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                text: modelData
+                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                wrapMode: Text.WordWrap
+                                leftPadding: modelData.indexOf("•") === 0 ? Theme.s4 : 0
+                            }
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: rel.modelData.notes.length === 0
+                            text: qsTr("No notes published for this release.")
+                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        }
+                        Item { Layout.preferredHeight: Theme.s3 }
+                    }
+                }
+                Repeater {
+                    model: (dt.cl && dt.cl.nyxus) || []
+                    delegate: Text {
+                        required property var modelData
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: qsTr("Nyxus channel (verified): %1").arg(modelData.summary || modelData.text || JSON.stringify(modelData))
+                        color: Theme.plum; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
+                    }
+                }
+                Repeater {
+                    model: ((dt.cl && dt.cl.commits) || []).slice(0, 6)
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Text {
+                            renderType: Theme.textCrisp
+                            text: String(modelData.date || "").substring(0, 10)
+                            color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: modelData.subject || ""
+                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+                Repeater {
+                    model: ((dt.cl && dt.cl.packageLog) || []).slice(0, 12)
+                    delegate: Text {
+                        required property string modelData
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: modelData
+                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        wrapMode: Text.WordWrap
+                    }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    visible: dt.s && !dt.s.detailChangelogLoading && dt.releases.length === 0 && !((dt.cl.commits || []).length) && !((dt.cl.packageLog || []).length)
+                    text: qsTr("This package publishes no release notes here. Its full history is on the pages below.")
+                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+                    Repeater {
+                        model: (dt.cl && dt.cl.links) || []
+                        delegate: SetButton {
+                            required property var modelData
+                            small: true; ghost: true; icon: "globe"
+                            text: modelData.label
+                            onClicked: dt.s.openUrl(modelData.url)
+                        }
+                    }
+                }
+            }
+
+            // right: plan, caution, information, dependencies
+            ColumnLayout {
+                Layout.preferredWidth: 300
+                Layout.maximumWidth: 300
+                Layout.alignment: Qt.AlignTop
+                spacing: Theme.s5
+
+                // AUR caution
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: aurCol.implicitHeight + 2 * Theme.s5
+                    visible: dt.src === "aur"
+                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warn, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warn, 0.55) }
+                    ColumnLayout {
+                        id: aurCol
+                        anchors.fill: parent; anchors.margins: Theme.s5
+                        spacing: Theme.s2
+                        RowLayout { spacing: Theme.s3
+                            SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                            Text { renderType: Theme.textCrisp; text: qsTr("Made by the community"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold } }
+                        Text {
+                            renderType: Theme.textCrisp; Layout.fillWidth: true
+                            text: qsTr("AUR packages are built on this computer from a recipe (PKGBUILD) someone shared. Arch does not check them. Read the recipe before installing, and prefer the official or Flathub version when there is one.")
+                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                        }
+                        SetButton { small: true; ghost: true; icon: "globe"; text: qsTr("Read the PKGBUILD")
+                                    onClicked: dt.s.openUrl("https://aur.archlinux.org/cgit/aur.git/tree/PKGBUILD?h=" + (dt.s.detailPkgs[0] || "")) }
+                    }
+                }
+
+                // the plan
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: planCol.implicitHeight + 2 * Theme.s5
+                    visible: dt.src !== "aur" || dt.inst
+                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                    ColumnLayout {
+                        id: planCol
+                        anchors.fill: parent; anchors.margins: Theme.s5
+                        spacing: Theme.s2
+                        AppCap { label: dt.pv.action === "remove" ? qsTr("Removing it") : qsTr("Installing it") }
+                        Text {
+                            renderType: Theme.textCrisp; Layout.fillWidth: true
+                            text: dt.s && dt.s.detailPreviewLoading ? qsTr("Working out what changes…")
+                                  : dt.pv.ok === false ? (dt.pv.error || qsTr("Could not work it out."))
+                                  : dt.pv.action === "remove"
+                                    ? qsTr("Takes off %1 package(s) and frees %2.").arg(dt.pv.count || 0).arg(dt.s.fmtBytes(dt.pv.installed) || "0 B")
+                                    : qsTr("Adds %1 package(s): %2 to download, %3 on disk.").arg(dt.pv.count || 0).arg(dt.s.fmtBytes(dt.pv.download) || "0 B").arg(dt.s.fmtBytes(dt.pv.installed) || "0 B")
+                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
+                        }
+                        Repeater {
+                            model: (dt.pv.items || []).slice(0, 10)
+                            delegate: RowLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: Theme.s3
+                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: modelData.name + (modelData.note ? "  (" + modelData.note + ")" : "")
+                                       color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                                Text { renderType: Theme.textCrisp; text: dt.s.fmtBytes(modelData.installed)
+                                       color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                            }
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: (dt.pv.items || []).length > 10
+                            text: qsTr("…and %1 more").arg((dt.pv.items || []).length - 10)
+                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        }
+                    }
+                }
+
+                // information
+                AppCap { label: qsTr("Information") }
+                Repeater {
+                    model: dt.facts
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Theme.s4
+                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 104; text: modelData.label
+                               color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                        Text {
+                            renderType: Theme.textCrisp; Layout.fillWidth: true
+                            text: modelData.value
+                            color: modelData.link ? Theme.accent : Theme.text
+                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            font.underline: modelData.link && lh.hovered
+                            elide: Text.ElideRight
+                            HoverHandler { id: lh; enabled: !!modelData.link; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { enabled: !!modelData.link; onTapped: dt.s.openUrl(modelData.link) }
+                        }
+                    }
+                }
+
+                // dependencies — each opens its own page
+                AppCap { label: qsTr("Depends on (%1)").arg((dt.info.depends || []).length); visible: (dt.info.depends || []).length > 0 }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    visible: (dt.info.depends || []).length > 0
+                    Repeater {
+                        model: (dt.info.depends || []).slice(0, 24)
+                        delegate: Item {
+                            id: dep
+                            required property string modelData
+                            readonly property string pkg: dep.modelData.split(/[<>=:]/)[0]
+                            width: dl.implicitWidth + Theme.s5; height: 20
+                            SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.textDim, dh.hovered ? 0.22 : 0.10) }
+                            Text { id: dl; anchors.centerIn: parent; renderType: Theme.textCrisp; text: dep.modelData
+                                   color: dt.s.installedIndex[dep.pkg] ? Theme.text : Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                            HoverHandler { id: dh; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: dt.s.openDetail({ id: dep.pkg, name: dep.pkg, pkgs: [dep.pkg], source: "pacman", summary: "" }) }
+                        }
+                    }
+                }
+
+                // optional extras — each installable on its own
+                AppCap { label: qsTr("Optional extras"); visible: (dt.info.optdepends || []).length > 0 }
+                Repeater {
+                    model: (dt.info.optdepends || []).slice(0, 10)
+                    delegate: RowLayout {
+                        id: od
+                        required property var modelData
+                        readonly property string pkg: od.modelData.name.split(/[<>=:]/)[0]
+                        readonly property bool have: !!dt.s.installedIndex[od.pkg]
+                        Layout.fillWidth: true
+                        spacing: Theme.s3
+                        SetGlyph { name: od.have ? "check" : "plus"; size: 12; color: od.have ? Theme.ok : Theme.textDim }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: od.pkg; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: od.modelData.why; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                        }
+                        AppGhost {
+                            visible: !od.have && dt.src !== "flatpak"
+                            compact: true
+                            icon: "dl"
+                            onTapped: dt.s.request({ id: od.pkg, name: od.pkg, pkgs: [od.pkg], source: "pacman" }, "install")
+                        }
+                    }
+                }
+
+                // what needs it
+                AppCap { label: qsTr("Needed by (%1)").arg((dt.info.requiredBy || []).length); visible: (dt.info.requiredBy || []).length > 0 }
+                Text {
+                    renderType: Theme.textCrisp; Layout.fillWidth: true
+                    visible: (dt.info.requiredBy || []).length > 0
+                    text: (dt.info.requiredBy || []).slice(0, 16).join(", ") + ((dt.info.requiredBy || []).length > 16 ? " …" : "")
+                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                }
+            }
+        }
+    }
+}

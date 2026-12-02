@@ -73,7 +73,9 @@ Singleton {
     Process {
         id: monitor
         running: watch._alive && (watch.notify || watch.automount)
-        command: ["stdbuf", "-oL", "udevadm", "monitor", "--udev",
+        // setpriv --pdeathsig: the kernel ends this helper when the shell that started it goes away
+        // (without it every shell restart left one behind; 25 had piled up by 2026-11-27).
+        command: ["setpriv", "--pdeathsig", "TERM", "stdbuf", "-oL", "udevadm", "monitor", "--udev",
                   "--subsystem-match=block"]
 
         onExited: function (code) {

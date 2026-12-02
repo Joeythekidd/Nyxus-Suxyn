@@ -9,7 +9,7 @@
 //         elevation: 2                 // 0 chrome · 1 inline · 2 swell · 3 modal
 //         radiusTL: Theme.r3           // rounded where it is FREE …
 //         radiusBL: Theme.r0           // … flush where it meets the horizon
-//         Text { ... }                 // children go above the material
+//         Text { renderType: Theme.textCrisp; ... }                 // children go above the material
 //     }
 //
 // Elevation is LIGHT, never shadow (§4.3): a higher pane has a brighter rim

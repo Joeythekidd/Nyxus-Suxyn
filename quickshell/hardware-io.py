@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Live hardware I/O for Hardware.qml. Snapshot, procs, kill, profiles, RGB, power."""
+"""Live hardware I/O for Hardware.qml. Snapshot, procs, kill, profiles, RGB, power,
+the device catalogue (devices), drivers/modules (drivers, module NAME), every sensor (sensors)
+and the exported report (report txt|html|json|print [DIR|-])."""
 from __future__ import annotations
 
 import json
@@ -101,13 +103,19 @@ def _run(cmd, timeout=4, text=True):
 
 
 def _write_priv(path: Path, value: str) -> tuple[bool, str]:
+    # Root write: only inside /sys, and the helper programs are named by absolute
+    # path (a bare "tee"/"pkexec" would be looked up in the caller's PATH, whose
+    # first entry is a folder the user can write).
+    real = os.path.realpath(str(path))
+    if not real.startswith("/sys/"):
+        return False, "refusing a privileged write outside /sys: " + real
     try:
         path.write_text(value + "\n")
         return True, ""
     except PermissionError:
         try:
             r = subprocess.run(
-                ["pkexec", "tee", str(path)],
+                ["/usr/bin/pkexec", "/usr/bin/tee", real],
                 input=(value + "\n").encode(),
                 capture_output=True,
                 timeout=20,
@@ -579,26 +587,66 @@ def _gpu_amd_temp(pciname: str) -> float | None:
     return _hwmon_temp(Path("/sys/class/drm") / pciname / "device")
 
 
+_GPU_CACHE = Path.home() / ".cache" / "nyxus" / "hardware-gpu.json"
+
+
+def _gpu_cache_load() -> dict:
+    try:
+        return json.loads(_GPU_CACHE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _gpu_cache_save(c: dict) -> None:
+    try:
+        _GPU_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _GPU_CACHE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(c))
+        tmp.replace(_GPU_CACHE)
+    except OSError:
+        pass
+
+
+def _pci_name(slot: str) -> str:
+    """lspci's name for one slot, once (cached): the poll never runs lspci."""
+    r = _run(["lspci", "-mm", "-s", slot], timeout=3) if shutil.which("lspci") else None
+    m = re.findall(r'"([^"]*)"', (r.stdout if r else "") or "")
+    return (m[2] if len(m) > 2 else "").strip()
+
+
 def _gpus() -> list:
-    """Every GPU the machine actually has, in one list. On a hybrid laptop
-    that is two entries — the integrated amdgpu that draws /sys telemetry and
-    the discrete NVIDIA that answers nvidia-smi — and the page shows both
-    rather than pretending there is one."""
+    """Every GPU the machine actually has, in one list. On a hybrid laptop that is two
+    entries. A discrete GPU that the kernel has put to sleep (runtime PM "suspended",
+    D3cold) is NOT queried: nvidia-smi would wake it and keep it awake every poll.
+    It is reported as sleeping with what is known without waking it."""
     out = []
+    cache = _gpu_cache_load()
+    changed = False
+    now = time.time()
     for card in sorted(Path("/sys/class/drm").glob("card[0-9]")):
         dev = card / "device"
+        slot = os.path.basename(os.path.realpath(dev))
         driver = ""
         drv_link = dev / "driver"
         if drv_link.is_symlink():
             driver = os.path.basename(os.readlink(drv_link))
         vendor_id = _read(dev / "vendor")
         device_id = _read(dev / "device")
+        c = cache.setdefault(slot, {})
+        if not c.get("name"):
+            c["name"] = _pci_name(slot)
+            changed = True
+        cs, cw = _read(dev / "current_link_speed"), _read(dev / "current_link_width")
+        ms, mw = _read(dev / "max_link_speed"), _read(dev / "max_link_width")
+        link = ("%s ×%s" % (cs.replace(" PCIe", ""), cw)) if cs and cw and cw != "0" and "Unknown" not in cs else ""
+        if link and ms and (ms != cs or mw != cw):
+            link += "  (max %s ×%s)" % (ms.replace(" PCIe", ""), mw)
+        rt = _read(dev / "power" / "runtime_status")
         entry = {
-            "detected": True,
-            "card": card.name,
-            "driver": driver,
-            "vendor_id": vendor_id,
-            "device_id": device_id,
+            "detected": True, "card": card.name, "slot": slot, "driver": driver,
+            "vendor_id": vendor_id, "device_id": device_id, "name": c.get("name") or driver or "GPU",
+            "runtime": rt, "dstate": _read(dev / "power_state"), "link": link,
+            "sleeping": rt == "suspended",
         }
         if driver == "amdgpu":
             busy = _read_int(dev / "gpu_busy_percent")
@@ -612,7 +660,6 @@ def _gpus() -> list:
                         sclk = int(m.group(1))
             entry.update({
                 "vendor": "amd",
-                "name": "AMD Radeon (integrated)",
                 "util": float(busy) if busy is not None else None,
                 "mem_used": vram_used / (1024 * 1024) if vram_used is not None else None,
                 "mem_total": vram_total / (1024 * 1024) if vram_total is not None else None,
@@ -620,21 +667,55 @@ def _gpus() -> list:
                 "sclk_mhz": sclk,
                 "power_draw": None,
             })
-            out.append(entry)
+        elif driver in ("i915", "xe"):
+            # busy = the share of the last interval the GPU was NOT in RC6 (its idle state)
+            rc6p = None
+            for cand in (card / "gt" / "gt0" / "rc6_residency_ms", card / "power" / "rc6_residency_ms"):
+                if cand.exists():
+                    rc6p = cand
+                    break
+            util = None
+            rc6 = _read_int(rc6p) if rc6p else None
+            if rc6 is not None:
+                prev = c.get("rc6")
+                if prev and now > prev[0] and rc6 >= prev[1]:
+                    idle = (rc6 - prev[1]) / ((now - prev[0]) * 1000.0)
+                    util = round(max(0.0, min(1.0, 1.0 - idle)) * 100, 1)
+                c["rc6"] = [now, rc6]
+                changed = True
+            entry.update({"vendor": "intel", "util": util,
+                          "sclk_mhz": _read_int(card / "gt_act_freq_mhz"),
+                          "sclk_max_mhz": _read_int(card / "gt_max_freq_mhz") or _read_int(card / "gt_RP0_freq_mhz"),
+                          "sclk_min_mhz": _read_int(card / "gt_min_freq_mhz"),
+                          "temp": None, "power_draw": None})
         elif driver == "nvidia":
-            nv = _gpu_nvidia()
-            if nv:
-                nv["card"] = card.name
-                nv["vendor_id"] = vendor_id
-                nv["device_id"] = device_id
-                out.append(nv)
-            else:
-                entry.update({"vendor": "nvidia",
-                              "name": "NVIDIA (driver telemetry unavailable)"})
-                out.append(entry)
+            entry["vendor"] = "nvidia"
+            entry["driver_version"] = _read(Path("/sys/module/nvidia/version"))
+            info = ""
+            for f in Path("/proc/driver/nvidia/gpus").glob("*/information"):
+                if slot.lower() in str(f).lower():
+                    info = _read(f)
+            m = re.search(r"Video BIOS:\s*(\S+)", info)
+            if m:
+                entry["vbios"] = m.group(1)
+            m = re.search(r"Model:\s*(.+)", info)
+            if m:
+                entry["name"] = m.group(1).strip()
+            if not entry["sleeping"]:
+                nv = _gpu_nvidia()
+                if nv:
+                    entry.update({k: v for k, v in nv.items() if v is not None})
+                    if nv.get("mem_total"):
+                        c["mem_total"] = nv["mem_total"]
+                        changed = True
+                    c["name"] = nv.get("name") or c.get("name")
+            if entry.get("mem_total") is None and c.get("mem_total"):
+                entry["mem_total_seen"] = c["mem_total"]
         else:
-            entry.update({"vendor": "other", "name": driver or "GPU"})
-            out.append(entry)
+            entry.update({"vendor": "other"})
+        out.append(entry)
+    if changed:
+        _gpu_cache_save(cache)
     return out
 
 
@@ -886,7 +967,7 @@ def _kill(pid: int) -> dict:
         os.kill(pid, signal.SIGTERM)
         return {"ok": True, "pid": pid, "signal": "SIGTERM"}
     except PermissionError:
-        r = _run(["pkexec", "kill", "-TERM", str(pid)], timeout=12)
+        r = _run(["/usr/bin/pkexec", "/usr/bin/kill", "-TERM", str(pid)], timeout=12)
         if r and r.returncode == 0:
             return {"ok": True, "pid": pid, "signal": "SIGTERM", "elevated": True}
         err = (r.stderr or "").strip() if r else "permission denied"
@@ -1443,7 +1524,947 @@ def inventory() -> dict:
         "usb": _inv_usb(),
         "displays": _inv_displays(),
         "inputs": _inv_inputs(),
+        "kernel": _kernel_state(),
+        "printer": _printer().get("default", ""),
     }
+
+# ── DEEP (2026-12-01): every component, its driver, every sensor, a report ──
+# Everything below is READ-ONLY: sysfs/procfs reads plus lspci/lsusb/udevadm
+# for names. Nothing is opened as a device, nothing is written except the
+# report file the person asked for (a NEW file, never an overwrite). Serial
+# numbers, MAC addresses and asset tags are never collected, so an exported
+# report can be shared without leaking them.
+
+_PCI_CAT = {
+    "00": "system", "01": "storage", "02": "net", "03": "display", "04": "audio",
+    "05": "system", "06": "system", "07": "system", "08": "system", "09": "input",
+    "0a": "system", "0b": "cpu", "0c": "system", "0d": "net", "0e": "system",
+    "0f": "net", "10": "system", "11": "system", "12": "system", "13": "system",
+}
+_USB_CLASS = {
+    "00": "Per-interface", "01": "Audio", "02": "Communications", "03": "Human interface",
+    "05": "Physical", "06": "Imaging", "07": "Printer", "08": "Mass storage", "09": "Hub",
+    "0a": "CDC data", "0b": "Smart card", "0d": "Content security", "0e": "Video",
+    "0f": "Personal healthcare", "10": "Audio/Video", "11": "Billboard", "12": "USB-C bridge",
+    "dc": "Diagnostic", "e0": "Wireless", "ef": "Miscellaneous", "fe": "Application specific",
+    "ff": "Vendor specific",
+}
+_INPUT_BUS = {"0001": "PCI", "0003": "USB", "0005": "Bluetooth", "0006": "Virtual", "0010": "ISA",
+              "0011": "PS/2 (i8042)", "0018": "I²C", "0019": "Host (ACPI)", "001c": "SPI"}
+_TAINT = [
+    ("P", "proprietary module loaded"), ("F", "module force-loaded"), ("S", "SMP-unsafe CPU"),
+    ("R", "module force-unloaded"), ("M", "machine-check exception"), ("B", "bad memory page"),
+    ("U", "taint requested by user space"), ("D", "kernel oops"), ("A", "ACPI table overridden"),
+    ("W", "kernel warning issued"), ("C", "staging driver loaded"), ("I", "firmware bug workaround"),
+    ("O", "out-of-tree module loaded"), ("E", "unsigned module loaded"), ("L", "soft lockup"),
+    ("K", "live-patched"), ("X", "auxiliary taint"), ("T", "struct randomisation"), ("N", "test taint"),
+]
+
+
+def _ls(p: Path) -> list:
+    """sorted(p.iterdir()) that never raises: sysfs has nodes that answer EIO (e.g. a module's
+    drivers/ with a dangling link), and one bad node must not blank the whole view."""
+    try:
+        return sorted(p.iterdir())
+    except OSError:
+        return []
+
+
+def _lnk(p: Path) -> str:
+    """Basename a symlink points at, '' when absent."""
+    try:
+        return os.path.basename(os.readlink(p))
+    except OSError:
+        return ""
+
+
+def _hexid(p: Path) -> str:
+    s = _read(p).lower()
+    return s[2:] if s.startswith("0x") else s
+
+
+def _drv_module(dev: Path) -> tuple[str, str]:
+    """(driver, module) bound to a sysfs device. A driver with no module link is built into the kernel."""
+    drv = _lnk(dev / "driver")
+    if not drv:
+        return "", ""
+    mod = _lnk(dev / "driver" / "module")
+    return drv, (mod or "built-in")
+
+
+def _pm(dev: Path) -> str:
+    st = _read(dev / "power" / "runtime_status")
+    return {"active": "active", "suspended": "suspended (saving power)", "unsupported": "always on"}.get(st, st)
+
+
+def _lspci_names() -> dict:
+    out = {}
+    if not shutil.which("lspci"):
+        return out
+    r = _run(["lspci", "-vmmnnD"], timeout=6)
+    if not (r and r.returncode == 0):
+        return out
+    cur = {}
+    for line in (r.stdout or "").splitlines() + [""]:
+        if not line.strip():
+            if cur.get("Slot"):
+                out[cur["Slot"]] = cur
+            cur = {}
+            continue
+        k, _, v = line.partition(":")
+        cur[k.strip()] = re.sub(r"\s*\[[0-9a-fA-F]{4}\]$", "", v.strip())
+    return out
+
+
+def _lsusb_names() -> dict:
+    out = {}
+    if not shutil.which("lsusb"):
+        return out
+    r = _run(["lsusb"], timeout=4)
+    for line in ((r.stdout if r else "") or "").splitlines():
+        m = re.match(r"Bus \d+ Device \d+: ID ([0-9a-f]{4}:[0-9a-f]{4})\s*(.*)$", line)
+        if m:
+            out[m.group(1)] = m.group(2).strip()
+    return out
+
+
+def _dev(cat, name, vendor="", bus="", addr="", ids="", driver="", module="", path="", problem="", props=None, kind=""):
+    return {"cat": cat, "name": name or "Unknown device", "vendor": vendor or "", "bus": bus, "addr": addr,
+            "ids": ids, "driver": driver, "module": module, "path": path, "problem": problem,
+            "kind": kind, "props": [p for p in (props or []) if p and p[1] not in (None, "")]}
+
+
+def _owner(real: str, index: list) -> int:
+    """Index of the catalogued device whose sysfs path is the longest prefix of `real`."""
+    best, blen = -1, 0
+    for i, d in enumerate(index):
+        p = d.get("_real", "")
+        if p and (real == p or real.startswith(p + "/")) and len(p) > blen:
+            best, blen = i, len(p)
+    return best
+
+
+def _edid_monitor(blob: bytes) -> dict:
+    if len(blob) < 128 or blob[:8] != b"\x00\xff\xff\xff\xff\xff\xff\x00":
+        return {}
+    w = (blob[8] << 8) | blob[9]
+    mfg = "".join(chr(((w >> s) & 0x1F) + 64) for s in (10, 5, 0))
+    name = ""
+    for off in (54, 72, 90, 108):
+        d = blob[off:off + 18]
+        if d[0:3] == b"\x00\x00\x00" and d[3] == 0xFC:
+            name = d[5:18].split(b"\n")[0].decode("ascii", "replace").strip()
+    cm_w, cm_h = blob[21], blob[22]
+    diag = round(((cm_w ** 2 + cm_h ** 2) ** 0.5) / 2.54, 1) if cm_w and cm_h else None
+    year = 1990 + blob[17] if blob[17] else None
+    return {"mfg": mfg, "name": name, "w_cm": cm_w, "h_cm": cm_h, "diag_in": diag, "year": year,
+            "edid": "%d.%d" % (blob[18], blob[19])}
+
+
+def _inv_devices() -> dict:
+    """The Device-Manager picture: every device once, grouped by what it does, each with
+    its driver, kernel module, IDs, bus address and the properties a person would check."""
+    devs: list = []
+    names = _lspci_names()
+    root = Path("/sys/bus/pci/devices")
+    for d in _ls(root):
+        slot = d.name
+        nm = names.get(slot, {})
+        cls = _hexid(d / "class")
+        code = cls[:4]
+        cat = _PCI_CAT.get(cls[:2], "system")
+        if code == "0c03":
+            cat = "usb"
+        drv, mod = _drv_module(d)
+        vid, pid = _hexid(d / "vendor"), _hexid(d / "device")
+        sv, sd = _hexid(d / "subsystem_vendor"), _hexid(d / "subsystem_device")
+        link = ""
+        cs, cw = _read(d / "current_link_speed"), _read(d / "current_link_width")
+        ms, mw = _read(d / "max_link_speed"), _read(d / "max_link_width")
+        if cs and cw and cw != "0" and "Unknown" not in cs:
+            link = "%s ×%s" % (cs.replace(" PCIe", ""), cw)
+            if ms and mw and (ms != cs or mw != cw):
+                link += "  (max %s ×%s)" % (ms.replace(" PCIe", ""), mw)
+        props = [
+            ["Device", nm.get("Device", "")], ["Vendor", nm.get("Vendor", "")],
+            ["Class", "%s [%s]" % (nm.get("Class", ""), code)],
+            ["Subsystem", " ".join(x for x in (nm.get("SVendor", ""), nm.get("SDevice", "")) if x)],
+            ["PCI ID", "%s:%s" % (vid, pid)], ["Subsystem ID", "%s:%s" % (sv, sd) if sv else ""],
+            ["Revision", _hexid(d / "revision")], ["Bus address", slot],
+            ["Driver", drv or "none"], ["Kernel module", mod],
+            ["PCIe link", link], ["Power state", _read(d / "power_state")], ["Runtime power", _pm(d)],
+            ["IRQ", _read(d / "irq") if _read(d / "irq") not in ("", "0") else ""],
+            ["IOMMU group", _lnk(d / "iommu_group")],
+        ]
+        problem = ""
+        if not drv and code not in ("0600",) and cls[:2] not in ("06",):
+            problem = "No driver is bound to this device. It may be unused, or unsupported by this kernel."
+        e = _dev(cat, nm.get("Device", "") or ("PCI device " + slot), nm.get("Vendor", ""), "PCI", slot,
+                 "%s:%s" % (vid, pid), drv, mod, str(d), problem, props, nm.get("Class", ""))
+        e["_real"] = os.path.realpath(d)
+        devs.append(e)
+
+    usbn = _lsusb_names()
+    root = Path("/sys/bus/usb/devices")
+    for d in _ls(root):
+        if ":" in d.name or not (d / "idVendor").exists():
+            continue
+        vid, pid = _hexid(d / "idVendor"), _hexid(d / "idProduct")
+        ids = "%s:%s" % (vid, pid)
+        hub_root = d.name.startswith("usb")
+        product = _read(d / "product") or usbn.get(ids, "")
+        manuf = _read(d / "manufacturer")
+        if hub_root:
+            ver = _read(d / "version").strip()
+            product = "USB %s root hub (bus %s)" % (ver, _read(d / "busnum"))
+        ifaces, drivers, classes = [], [], []
+        for it in sorted(root.glob(d.name + ":*")):
+            ic = _hexid(it / "bInterfaceClass")
+            idrv, imod = _drv_module(it)
+            ifaces.append("%s %s → %s" % (it.name.split(":")[-1], _USB_CLASS.get(ic, ic), idrv or "no driver"))
+            classes.append(ic)
+            if idrv and idrv not in drivers:
+                drivers.append(idrv)
+        cat = "usb"
+        if "0e" in classes:
+            cat = "camera"
+        elif "e0" in classes or "btusb" in drivers:
+            cat = "bluetooth"
+        elif "01" in classes and "snd-usb-audio" in drivers:
+            cat = "audio"
+        mods = []
+        for it in sorted(root.glob(d.name + ":*")):
+            m = _drv_module(it)[1]
+            if m and m not in mods:
+                mods.append(m)
+        speed = _read_int(d / "speed")
+        mp = _read(d / "bMaxPower")
+        problem = ""
+        if not hub_root and ifaces and not drivers:
+            problem = "No driver is bound to any of this device's interfaces."
+        props = [
+            ["Product", product], ["Manufacturer", manuf], ["USB ID", ids],
+            ["Class", _USB_CLASS.get(_hexid(d / "bDeviceClass"), "")],
+            ["USB version", _read(d / "version").strip()], ["Speed", ("%s Mb/s" % speed) if speed else ""],
+            ["Bus / device", "%s / %s" % (_read(d / "busnum"), _read(d / "devnum"))], ["Port path", d.name],
+            ["Max power", mp], ["Removable", _read(d / "removable")],
+            ["Interfaces", "; ".join(ifaces)], ["Driver", ", ".join(drivers) or ("hub" if hub_root else "none")],
+            ["Kernel module", ", ".join(mods)], ["Runtime power", _pm(d)],
+        ]
+        e = _dev(cat, product or ("USB device " + ids), manuf or usbn.get(ids, ""), "USB", d.name, ids,
+                 ", ".join(drivers) or ("hub" if hub_root else ""), ", ".join(mods), str(d), problem, props,
+                 "Root hub" if hub_root else _USB_CLASS.get(classes[0], "") if classes else "")
+        e["_real"] = os.path.realpath(d)
+        devs.append(e)
+
+    # Sound: ALSA cards, their codecs and endpoints, folded onto the controller they belong to.
+    pcm = _read(Path("/proc/asound/pcm")).splitlines()
+    for c in sorted(Path("/sys/class/sound").glob("card[0-9]*")):
+        n = c.name[4:]
+        a = Path("/proc/asound") / c.name
+        idn = _read(a / "id")
+        cards = _read(Path("/proc/asound/cards"))
+        longname = ""
+        m = re.search(r"^\s*%s \[[^\]]*\]: ([^\n]*)\n\s*([^\n]*)" % n, cards, re.M)
+        if m:
+            longname = m.group(1).split(" - ")[-1].strip()
+        codecs = []
+        for cf in sorted(a.glob("codec#*")):
+            t = _read(cf)
+            cm = re.search(r"^Codec: (.*)$", t, re.M)
+            vm = re.search(r"^Vendor Id: (0x[0-9a-f]+)", t, re.M)
+            if cm:
+                codecs.append(cm.group(1).strip() + ((" (" + vm.group(1) + ")") if vm else ""))
+        play, cap = [], []
+        for line in pcm:
+            if line.startswith("%02d-" % int(n)):
+                parts = [x.strip() for x in line.split(":")]
+                label = parts[1] if len(parts) > 1 else ""
+                if "playback" in line:
+                    play.append(label)
+                if "capture" in line:
+                    cap.append(label)
+        extra = [["ALSA card", "%s · %s" % (n, idn)], ["Card name", longname],
+                 ["Codecs", "; ".join(codecs)], ["Playback endpoints", ", ".join(play)],
+                 ["Capture endpoints", ", ".join(cap)]]
+        i = _owner(os.path.realpath(c / "device"), devs)
+        if i >= 0:
+            devs[i]["props"] += [p for p in extra if p[1]]
+            devs[i]["cat"] = "audio"
+        else:
+            drv, mod = _drv_module(c / "device")
+            devs.append(_dev("audio", longname or idn, "", "Sound", c.name, "", drv, mod, str(c), "", extra, "Sound card"))
+
+    # Cameras: the V4L nodes each camera exposes (one per stream: colour, IR, metadata).
+    for v in sorted(Path("/sys/class/video4linux").glob("video*")):
+        i = _owner(os.path.realpath(v / "device"), devs)
+        nm = _read(v / "name")
+        if i >= 0:
+            devs[i]["cat"] = "camera"
+            devs[i]["props"].append(["Video node", "/dev/%s · %s" % (v.name, nm)])
+            if "IR" in nm.split():
+                if not any(p[0] == "Infrared (face sign-in)" for p in devs[i]["props"]):
+                    devs[i]["props"].append(["Infrared (face sign-in)", "yes"])
+    # Bluetooth controllers.
+    for h in sorted(Path("/sys/class/bluetooth").glob("hci[0-9]*")):
+        i = _owner(os.path.realpath(h / "device"), devs)
+        if i >= 0:
+            devs[i]["cat"] = "bluetooth"
+            devs[i]["props"].append(["Controller", h.name])
+    # Network interfaces onto their adapters.
+    for nif in _ls(Path("/sys/class/net")):
+        if not (nif / "device").exists():
+            continue
+        i = _owner(os.path.realpath(nif / "device"), devs)
+        if i < 0:
+            continue
+        wifi = (nif / "wireless").exists() or (nif / "phy80211").exists()
+        sp = _read_int(nif / "speed")
+        devs[i]["cat"] = "net"
+        devs[i]["props"].append(["Interface", "%s · %s · %s%s" % (
+            nif.name, "Wi-Fi" if wifi else "Ethernet", _read(nif / "operstate"),
+            (" · %s Mb/s" % sp) if sp and sp > 0 else "")])
+
+    # Displays: DRM connectors and the monitor on each one, from its EDID (no compositor needed).
+    for con in sorted(Path("/sys/class/drm").glob("card*-*")):
+        st = _read(con / "status")
+        card = con.name.split("-", 1)[0]
+        cname = con.name.split("-", 1)[1]
+        gi = _owner(os.path.realpath(Path("/sys/class/drm") / card / "device"), devs)
+        if gi >= 0:
+            devs[gi]["props"].append(["Output " + cname, st + ((" · " + _read(con / "enabled")) if st == "connected" else "")])
+        if st != "connected":
+            continue
+        try:
+            blob = (con / "edid").read_bytes()
+        except OSError:
+            blob = b""
+        mon = _edid_monitor(blob)
+        modes = _read(con / "modes").splitlines()
+        props = [["Connector", cname], ["Graphics card", devs[gi]["name"] if gi >= 0 else card],
+                 ["Native mode", modes[0] if modes else ""], ["Modes offered", str(len(modes)) if modes else ""],
+                 ["Maker code", mon.get("mfg", "")], ["Model", mon.get("name", "")],
+                 ["Size", ("%d × %d cm · %s″" % (mon["w_cm"], mon["h_cm"], mon["diag_in"])) if mon.get("diag_in") else ""],
+                 ["Made", str(mon.get("year") or "")], ["EDID version", mon.get("edid", "")]]
+        devs.append(_dev("monitor", mon.get("name") or ("Built-in display" if cname.startswith("eDP") else cname),
+                         mon.get("mfg", ""), "DRM", con.name, "", devs[gi]["driver"] if gi >= 0 else "",
+                         devs[gi]["module"] if gi >= 0 else "", str(con), "", props,
+                         "Built-in panel" if cname.startswith("eDP") else "External monitor"))
+
+    # Disks (block level), each with its controller's driver.
+    for b in _ls(Path("/sys/block")):
+        if re.match(r"^(loop|ram|zram|dm-|md|sr|fd)", b.name) or not (b / "device").exists():
+            continue
+        dv = b / "device"
+        sectors = _read_int(b / "size") or 0
+        model = (_read(dv / "model") or "").strip()
+        vend = (_read(dv / "vendor") or "").strip()
+        rot = _read(b / "queue" / "rotational") == "1"
+        sch = re.search(r"\[([^\]]+)\]", _read(b / "queue" / "scheduler"))
+        parts = len([p for p in _ls(b) if p.name.startswith(b.name)])
+        real = os.path.realpath(dv)
+        tran = "NVMe" if b.name.startswith("nvme") else ("USB" if "/usb" in real else ("SD/MMC" if b.name.startswith("mmc") else "SATA/SCSI"))
+        drv, mod = _drv_module(dv)
+        if not drv and b.name.startswith("nvme"):
+            drv, mod = _drv_module(dv.parent) if (dv.parent / "driver").exists() else ("nvme", "nvme")
+        props = [["Model", model], ["Vendor", vend], ["Capacity", "%.1f GB" % (sectors * 512 / 1e9) if sectors else "no media"],
+                 ["Connection", tran], ["Media", "spinning disk" if rot else "solid state"],
+                 ["Firmware", _read(dv / "firmware_rev") or _read(dv / "rev")],
+                 ["Logical / physical block", "%s / %s bytes" % (_read(b / "queue" / "logical_block_size"), _read(b / "queue" / "physical_block_size"))],
+                 ["I/O scheduler", sch.group(1) if sch else ""], ["Partitions", str(parts)],
+                 ["Removable", "yes" if _read(b / "removable") == "1" else "no"], ["Device node", "/dev/" + b.name],
+                 ["Driver", drv]]
+        devs.append(_dev("storage", model or b.name, vend, tran, b.name, "", drv, mod, str(b), "", props, "Disk drive"))
+
+    # Input devices from the kernel's own list.
+    try:
+        blocks = Path("/proc/bus/input/devices").read_text().strip().split("\n\n")
+    except OSError:
+        blocks = []
+    for blk in blocks:
+        f = {}
+        for line in blk.splitlines():
+            k, _, v = line.partition(": ")
+            f.setdefault(k.strip(), []).append(v)
+        nm = re.search(r'Name="([^"]*)"', blk)
+        nm = nm.group(1) if nm else "Input device"
+        bus = re.search(r"Bus=([0-9a-f]+) Vendor=([0-9a-f]+) Product=([0-9a-f]+)", blk)
+        handlers = (f.get("H", [""])[0].replace("Handlers=", "")).split()
+        ev = re.search(r"B: EV=([0-9a-f]+)", blk)
+        evb = int(ev.group(1), 16) if ev else 0
+        low = nm.lower()
+        if "touchpad" in low or "trackpad" in low:
+            kind = "Touchpad"
+        elif "kbd" in handlers and ("keyboard" in low or evb & 0x100000):
+            kind = "Keyboard"
+        elif any(h.startswith("mouse") for h in handlers):
+            kind = "Mouse / pointer"
+        elif "lid" in low or "switch" in low or (evb & 0x20 and not evb & 0x2):
+            kind = "Switch"
+        elif "button" in low:
+            kind = "Button"
+        elif "hdmi" in low or "headphone" in low or "mic" in low or "jack" in low:
+            kind = "Audio jack"
+        elif "hotkey" in low or "video bus" in low or "wmi" in low:
+            kind = "Hotkeys"
+        elif "kbd" in handlers:
+            kind = "Keys"
+        else:
+            kind = "Input"
+        sysfs = re.search(r"S: Sysfs=(\S+)", blk)
+        spath = Path("/sys" + sysfs.group(1)) if sysfs else None
+        drv, mod = _drv_module(spath / "device") if spath else ("", "")
+        ids = ("%s:%s" % (bus.group(2), bus.group(3))) if bus else ""
+        props = [["Name", nm], ["Kind", kind], ["Bus", _INPUT_BUS.get(bus.group(1), bus.group(1)) if bus else ""],
+                 ["ID", ids], ["Event handlers", " ".join(handlers)],
+                 ["Physical path", (f.get("P", [""])[0].replace("Phys=", ""))], ["Driver", drv], ["Kernel module", mod]]
+        devs.append(_dev("input", nm, "", _INPUT_BUS.get(bus.group(1), "") if bus else "", (spath.name if spath else ""),
+                         ids, drv, mod, str(spath or ""), "", props, kind))
+
+    # Power supplies: batteries, the charger, USB-C ports.
+    for ps in _ls(Path("/sys/class/power_supply")):
+        typ = _read(ps / "type")
+        drv, mod = _drv_module(ps / "device")
+        def wh(k):
+            v = _read_int(ps / k)
+            return v / 1e6 if v is not None else None
+        efd, ef = wh("energy_full_design"), wh("energy_full")
+        if efd is None:
+            cfd, cf, vmin = _read_int(ps / "charge_full_design"), _read_int(ps / "charge_full"), _read_int(ps / "voltage_min_design")
+            if cfd and vmin:
+                efd = cfd * vmin / 1e12
+                ef = (cf or 0) * vmin / 1e12
+        props = [["Type", typ], ["Manufacturer", _read(ps / "manufacturer")], ["Model", _read(ps / "model_name")],
+                 ["Technology", _read(ps / "technology")], ["Status", _read(ps / "status")],
+                 ["Charge", (_read(ps / "capacity") + " %") if _read(ps / "capacity") else ""],
+                 ["Design capacity", ("%.1f Wh" % efd) if efd else ""], ["Full-charge capacity", ("%.1f Wh" % ef) if ef else ""],
+                 ["Health", ("%.0f %%" % (100 * ef / efd)) if (ef and efd) else ""],
+                 ["Charge cycles", _read(ps / "cycle_count") if _read(ps / "cycle_count") not in ("", "0") else ""],
+                 ["Design voltage", ("%.2f V" % (_read_int(ps / "voltage_min_design") / 1e6)) if _read_int(ps / "voltage_min_design") else ""],
+                 ["Plugged in", {"1": "yes", "0": "no"}.get(_read(ps / "online"), "")],
+                 ["USB-C mode", _read(ps / "usb_type")], ["Driver", drv]]
+        label = {"Battery": "Battery " + ps.name, "Mains": "AC adapter", "USB": "USB-C power port " + ps.name.split("-")[-1]}.get(typ, ps.name)
+        if typ == "Battery" and _read(ps / "model_name"):
+            label = "%s %s" % (_read(ps / "manufacturer"), _read(ps / "model_name"))
+        devs.append(_dev("power", label.strip(), _read(ps / "manufacturer"), "ACPI" if typ != "USB" else "USB-C", ps.name, "",
+                         drv, mod, str(ps), "", props, typ))
+
+    # Sensor chips.
+    for hw in _ls(Path("/sys/class/hwmon")):
+        kinds = {}
+        for f in _ls(hw):
+            m = re.match(r"^(temp|fan|in|curr|power|energy|freq|humidity)\d+_input$", f.name)
+            if m:
+                kinds[m.group(1)] = kinds.get(m.group(1), 0) + 1
+        drv, mod = _drv_module(hw / "device") if (hw / "device").exists() else ("", "")
+        nm = _read(hw / "name") or hw.name
+        props = [["Chip", nm], ["Channels", ", ".join("%d %s" % (v, {"temp": "temperature", "in": "voltage", "curr": "current"}.get(k, k)) for k, v in sorted(kinds.items()))],
+                 ["Driver", drv or nm], ["Kernel module", mod], ["Node", hw.name]]
+        devs.append(_dev("sensors", nm, "", "hwmon", hw.name, "", drv or nm, mod, str(hw), "", props, "Sensor chip"))
+
+    # Memory modules (SMBIOS via udev; serial numbers deliberately left out).
+    mem = _memory_modules()
+    for mm in mem.get("modules", []):
+        if not mm.get("size"):
+            devs.append(_dev("memory", "Empty slot " + (mm.get("locator") or ""), "", "SMBIOS", mm.get("locator", ""), "",
+                             "", "", "", "", [["Slot", mm.get("locator", "")], ["Bank", mm.get("bank", "")]], "Empty slot"))
+            continue
+        props = [["Slot", mm.get("locator", "")], ["Bank", mm.get("bank", "")], ["Size", "%d GB" % (mm["size"] // (1 << 30))],
+                 ["Type", " ".join(x for x in (mm.get("type", ""), mm.get("type_detail", "")) if x)],
+                 ["Speed", ("%s MT/s" % mm["speed"]) if mm.get("speed") else ""],
+                 ["Configured speed", ("%s MT/s" % mm["configured_speed"]) if mm.get("configured_speed") else ""],
+                 ["Manufacturer", mm.get("manufacturer", "")], ["Part number", mm.get("part", "")],
+                 ["Form factor", mm.get("form_factor", "")], ["Rank", mm.get("rank", "")],
+                 ["Data width", ("%s bit" % mm["data_width"]) if mm.get("data_width") else ""]]
+        devs.append(_dev("memory", "%d GB %s %s" % (mm["size"] // (1 << 30), mm.get("type", ""), mm.get("form_factor", "")),
+                         mm.get("manufacturer", ""), "SMBIOS", mm.get("locator", ""), "", "", "", "", "", props, "Memory module"))
+
+    # Processor package and the CPU's own drivers.
+    cpu = _inv_cpu()
+    cpuf = Path("/sys/devices/system/cpu")
+    devs.append(_dev("cpu", cpu.get("model", "Processor"), cpu.get("vendor", ""), "CPU", "package 0", "",
+                     _read(cpuf / "cpufreq" / "policy0" / "scaling_driver"), "built-in", str(cpuf), "", [
+                         ["Model", cpu.get("model", "")], ["Cores / threads", "%s / %s" % (cpu.get("cores", ""), cpu.get("threads", ""))],
+                         ["Microcode", cpu.get("microcode", "")], ["Frequency driver", _read(cpuf / "cpufreq" / "policy0" / "scaling_driver")],
+                         ["Idle driver", _read(cpuf / "cpuidle" / "current_driver")], ["Idle governor", _read(cpuf / "cpuidle" / "current_governor_ro") or _read(cpuf / "cpuidle" / "current_governor")],
+                         ["Virtualisation", cpu.get("virt", "")]], "Processor"))
+
+    # Firmware & security: what msinfo32 puts in its summary.
+    fw = _inv_firmware()
+    tpm = Path("/sys/class/tpm/tpm0")
+    vul = []
+    for v in _ls(cpuf / "vulnerabilities"):
+        vul.append([v.name.replace("_", " "), _read(v)])
+    iommu = [x.name for x in _ls(Path("/sys/class/iommu"))]
+    acpi = [x.name for x in _ls(Path("/sys/firmware/acpi/tables")) if x.is_file()]
+    devs.append(_dev("firmware", "System firmware (%s)" % (fw.get("boot_mode") or "BIOS"), fw.get("bios_vendor", ""), "Firmware", "", "",
+                     "", "", "/sys/firmware", "", [
+                         ["Firmware vendor", fw.get("bios_vendor", "")], ["Version", fw.get("bios_version", "")], ["Date", fw.get("bios_date", "")],
+                         ["Firmware release", _read(Path("/sys/class/dmi/id/bios_release"))],
+                         ["Embedded controller", _read(Path("/sys/class/dmi/id/ec_firmware_release"))],
+                         ["Boot mode", fw.get("boot_mode", "")],
+                         ["UEFI width", (_read(Path("/sys/firmware/efi/fw_platform_size")) + "-bit") if _read(Path("/sys/firmware/efi/fw_platform_size")) else ""],
+                         ["Secure Boot", {True: "on", False: "off"}.get(fw.get("secure_boot"), "unknown")],
+                         ["ACPI tables", "%d (%s)" % (len(acpi), ", ".join(acpi[:14]) + ("…" if len(acpi) > 14 else "")) if acpi else ""]],
+                     "Firmware"))
+    if tpm.exists():
+        drv, mod = _drv_module(tpm / "device")
+        devs.append(_dev("firmware", "Trusted Platform Module %s.0" % (_read(tpm / "tpm_version_major") or "?"), "", "TPM", "tpm0", "",
+                         drv, mod, str(tpm), "", [["Version", _read(tpm / "tpm_version_major")], ["Driver", drv],
+                                                  ["Description", _read(tpm / "device" / "description")]], "Security chip"))
+    devs.append(_dev("firmware", "CPU security mitigations", "", "Kernel", "", "", "", "", str(cpuf / "vulnerabilities"),
+                     "" if not any(x[1].lower().startswith("vulnerable") for x in vul) else "The kernel reports at least one CPU vulnerability as not mitigated.",
+                     vul + [["IOMMU (DMA protection)", ("on · " + ", ".join(iommu)) if iommu else "off"]], "Security"))
+
+    # Platform devices that have a driver: the firmware-described pieces (hotkeys, EC, RAPL…).
+    plat = Path("/sys/bus/platform/devices")
+    for d in _ls(plat):
+        drv, mod = _drv_module(d)
+        if not drv or drv in ("serial8250", "alarmtimer"):
+            continue
+        desc = _read(d / "firmware_node" / "description") or _read(d / "firmware_node" / "path")
+        devs.append(_dev("system", d.name.split(".")[0].replace("_", " "), "", "Platform", d.name, _read(d / "firmware_node" / "hid"),
+                         drv, mod, str(d), "", [["Device", d.name], ["Firmware node", desc], ["ACPI ID", _read(d / "firmware_node" / "hid")],
+                                               ["Driver", drv], ["Kernel module", mod], ["Runtime power", _pm(d)]], "Platform device"))
+
+    for e in devs:
+        e.pop("_real", None)
+    return {"ok": True, "devices": devs, "memory": mem,
+            "problems": sum(1 for e in devs if e.get("problem"))}
+
+
+def _memory_modules() -> dict:
+    out = {"modules": []}
+    if not shutil.which("udevadm"):
+        return out
+    r = _run(["udevadm", "info", "--query=property", "--path=/devices/virtual/dmi/id"], timeout=4)
+    props = {}
+    for line in ((r.stdout if r else "") or "").splitlines():
+        k, _, v = line.partition("=")
+        props[k] = v.strip()
+    out["max_capacity"] = int(props.get("MEMORY_ARRAY_MAX_CAPACITY", "0") or 0)
+    out["slots"] = int(props.get("MEMORY_ARRAY_NUM_DEVICES", "0") or 0)
+    out["ecc"] = props.get("MEMORY_ARRAY_EC_TYPE", "")
+    out["location"] = props.get("MEMORY_ARRAY_LOCATION", "")
+    i = 0
+    while ("MEMORY_DEVICE_%d_LOCATOR" % i) in props or ("MEMORY_DEVICE_%d_SIZE" % i) in props:
+        g = lambda k: props.get("MEMORY_DEVICE_%d_%s" % (i, k), "")
+        sz = g("SIZE")
+        out["modules"].append({
+            "locator": g("LOCATOR"), "bank": g("BANK_LOCATOR"), "size": int(sz) if sz.isdigit() else 0,
+            "type": g("TYPE"), "type_detail": g("TYPE_DETAIL"), "speed": g("SPEED_MTS"),
+            "configured_speed": g("CONFIGURED_SPEED_MTS"), "manufacturer": g("MANUFACTURER"),
+            "part": g("PART_NUMBER").strip(), "form_factor": g("FORM_FACTOR"), "rank": g("RANK"),
+            "data_width": g("DATA_WIDTH"),
+        })
+        i += 1
+    if not out["slots"]:
+        out["slots"] = len(out["modules"])
+    return out
+
+
+def _kernel_state() -> dict:
+    rel = os.uname().release
+    mods = Path("/usr/lib/modules")
+    tree = (mods / rel / "modules.dep").exists()
+    installed = []
+    for d in _ls(mods):
+        if (d / "vmlinuz").exists() and d.name != rel:
+            installed.append(d.name)
+    raw = _read_int(Path("/proc/sys/kernel/tainted")) or 0
+    flags = [{"bit": i, "flag": f, "what": w} for i, (f, w) in enumerate(_TAINT) if raw >> i & 1]
+    osr = {}
+    for line in _read(Path("/etc/os-release")).splitlines():
+        k, _, v = line.partition("=")
+        osr[k] = v.strip().strip('"')
+    return {"os": osr.get("PRETTY_NAME") or osr.get("NAME", ""), "os_id": osr.get("ID", ""),
+            "running": rel, "module_tree": tree, "other_kernels": installed,
+            "pending": (installed[-1] if (installed and not tree) else ""),
+            "tainted": raw, "taint": flags, "cmdline": _read(Path("/proc/cmdline"))}
+
+
+def _drivers() -> dict:
+    """Every loaded kernel module and every built-in driver, with what each one drives."""
+    ks = _kernel_state()
+    catalogue = _inv_devices()["devices"]
+    by_mod, by_drv = {}, {}
+    for d in catalogue:
+        for m in [x.strip() for x in str(d.get("module", "")).split(",") if x.strip()]:
+            by_mod.setdefault(m, []).append(d["name"])
+        for x in [y.strip() for y in str(d.get("driver", "")).split(",") if y.strip()]:
+            by_drv.setdefault(x, []).append(d["name"])
+    mods = []
+    try:
+        lines = Path("/proc/modules").read_text().splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        p = line.split()
+        if len(p) < 4:
+            continue
+        name, size, refs, deps = p[0], int(p[1]), int(p[2]), p[3]
+        sm = Path("/sys/module") / name
+        drvs = [x.name for x in _ls(sm / "drivers")]
+        devices = list(dict.fromkeys(by_mod.get(name, []) + [n for dname in drvs for n in by_drv.get(dname.split(":", 1)[-1], [])]))
+        mods.append({"name": name, "size": size, "refs": refs,
+                     "used_by": [x for x in deps.split(",") if x and x != "-"],
+                     "state": p[4] if len(p) > 4 else "", "version": _read(sm / "version"),
+                     "taint": _read(sm / "taint"), "drivers": drvs, "devices": devices,
+                     "params": len(_ls(sm / "parameters"))})
+    builtin = []
+    for bus in _ls(Path("/sys/bus")):
+        for dr in _ls(bus / "drivers"):
+            if (dr / "module").exists():
+                continue
+            bound = [x.name for x in _ls(dr) if x.is_symlink() and x.name != "module"]
+            if bound:
+                builtin.append({"name": dr.name, "bus": bus.name, "bound": len(bound),
+                                "devices": by_drv.get(dr.name, [])[:12]})
+    return {"ok": True, "kernel": ks, "modules": mods, "builtin": builtin,
+            "total_size": sum(m["size"] for m in mods)}
+
+
+def _module_info(name: str) -> dict:
+    if not re.match(r"^[A-Za-z0-9_\-]+$", name or ""):
+        return {"ok": False, "error": "bad module name"}
+    ks = _kernel_state()
+    sm = Path("/sys/module") / name
+    info = {"ok": True, "name": name, "fields": [], "params": [], "source": ""}
+    cmd = None
+    if shutil.which("modinfo"):
+        if ks["module_tree"]:
+            cmd, info["source"] = ["modinfo", name], "running kernel"
+        elif ks["pending"]:
+            cmd, info["source"] = ["modinfo", "-k", ks["pending"], name], "installed kernel " + ks["pending"]
+    pdesc = {}
+    if cmd:
+        r = _run(cmd, timeout=4)
+        if r and r.returncode == 0:
+            seen = {}
+            for line in (r.stdout or "").splitlines():
+                if line[:1] in (" ", "\t"):
+                    continue      # continuation of a multi-line value (signature bytes)
+                k, _, v = line.partition(":")
+                k, v = k.strip(), v.strip()
+                if k == "parm":
+                    pk, _, pv = v.partition(":")
+                    pdesc[pk.strip()] = pv.strip()
+                    continue
+                if k in ("alias", "sig_key", "signature", "sig_hashalgo", "sig_id", "srcversion", "retpoline", "name", "import_ns"):
+                    seen[k] = seen.get(k, 0) + 1
+                    continue
+                label = {"filename": "file", "license": "licence", "depends": "depends on", "intree": "part of the kernel",
+                         "vermagic": "built for", "signer": "signed by", "softdep": "soft dependencies",
+                         "firmware": "firmware file"}.get(k, k)
+                if k == "intree":
+                    v = "yes" if v == "Y" else "no (third-party)"
+                if k == "depends":
+                    v = ", ".join(x for x in v.split(",") if x) or "nothing"
+                info["fields"].append([label, v])
+            if seen.get("alias"):
+                info["fields"].append(["hardware it matches", "%d device IDs" % seen["alias"]])
+    if (sm / "version").exists():
+        info["fields"].append(["loaded version", _read(sm / "version")])
+    if (sm / "srcversion").exists():
+        info["fields"].append(["source hash", _read(sm / "srcversion")])
+    if (sm / "taint").exists() and _read(sm / "taint"):
+        info["fields"].append(["taints kernel", _read(sm / "taint")])
+    if (sm / "coresize").exists():
+        info["fields"].append(["size in memory", "%d KB" % ((_read_int(sm / "coresize") or 0) // 1024)])
+    if (sm / "refcnt").exists():
+        info["fields"].append(["references", _read(sm / "refcnt")])
+    if (sm / "holders").is_dir():
+        h = [x.name for x in _ls(sm / "holders")]
+        if h:
+            info["fields"].append(["used by", ", ".join(h)])
+    pd = sm / "parameters"
+    for p in _ls(pd):
+        try:
+            val = p.read_text().strip()
+        except PermissionError:
+            val = "(administrator only)"
+        except OSError:
+            val = ""
+        info["params"].append([p.name, val, pdesc.get(p.name, "")])
+    for k, v in pdesc.items():
+        if not any(x[0] == k for x in info["params"]):
+            info["params"].append([k, "(not exposed)", v])
+    if not cmd and not ks["module_tree"]:
+        info["note"] = "Module files for the running kernel are not on disk, so only live details are shown."
+    return info
+
+
+_SENS_KIND = {"temp": ("°C", 1000.0), "fan": ("RPM", 1.0), "in": ("V", 1000.0), "curr": ("A", 1000.0),
+              "power": ("W", 1e6), "energy": ("J", 1e6), "freq": ("MHz", 1e6), "humidity": ("%", 1000.0)}
+
+
+def _sensors_all() -> dict:
+    chips = []
+    root = Path("/sys/class/hwmon")
+    for hw in sorted(_ls(root), key=lambda p: int(re.sub(r"\D", "", p.name) or 0)) if root.is_dir() else []:
+        nm = _read(hw / "name") or hw.name
+        drv = _lnk(hw / "device" / "driver") if (hw / "device").exists() else ""
+        chans = []
+        files = {f.name for f in _ls(hw)}
+        for fn in sorted(files):
+            m = re.match(r"^(temp|fan|in|curr|power|energy|freq|humidity)(\d+)_(input|average)$", fn)
+            if not m or (m.group(3) == "average" and ("%s%s_input" % (m.group(1), m.group(2))) in files):
+                continue
+            kind, idx = m.group(1), m.group(2)
+            unit, div = _SENS_KIND[kind]
+            raw = _read_int(hw / fn)
+            if raw is None:
+                continue
+            base = "%s%s_" % (kind, idx)
+            def lim(sfx):
+                v = _read_int(hw / (base + sfx))
+                if v is None:
+                    return None
+                x = v / div
+                if kind == "temp" and not (-60.0 <= x <= 160.0):
+                    return None
+                return round(x, 3)
+            val = round(raw / div, 3)
+            if kind == "temp" and not (-60.0 <= val <= 160.0):
+                continue
+            chans.append({"id": "%s/%s%s" % (hw.name, kind, idx), "kind": kind, "unit": unit,
+                          "label": _read(hw / (base + "label")) or ("%s %s" % ({"temp": "Temperature", "fan": "Fan", "in": "Voltage", "curr": "Current", "power": "Power", "energy": "Energy", "freq": "Frequency", "humidity": "Humidity"}[kind], idx)),
+                          "value": val, "min": lim("min"), "max": lim("max"), "crit": lim("crit"),
+                          "lcrit": lim("lcrit"), "lowest": lim("lowest"), "highest": lim("highest"),
+                          "alarm": _read(hw / (base + "alarm")) == "1"})
+        for fn in sorted(files):
+            m = re.match(r"^pwm(\d+)$", fn)
+            if m:
+                v = _read_int(hw / fn)
+                if v is not None:
+                    chans.append({"id": "%s/pwm%s" % (hw.name, m.group(1)), "kind": "pwm", "unit": "%",
+                                  "label": "Fan drive %s" % m.group(1), "value": round(v / 2.55, 1),
+                                  "min": None, "max": None, "crit": None, "lcrit": None, "lowest": None, "highest": None,
+                                  "alarm": False, "mode": _read(hw / ("pwm%s_enable" % m.group(1)))})
+        if chans:
+            chips.append({"chip": nm, "node": hw.name, "driver": drv or nm, "channels": chans})
+    ec = Path("/sys/devices/platform/msi-ec")
+    ec_state = None
+    if ec.is_dir():
+        chans = []
+        for part, who in (("cpu", "CPU"), ("gpu", "GPU")):
+            t = _read_int(ec / part / "realtime_temperature")
+            if t is not None:
+                chans.append({"id": "msi-ec/%s-temp" % part, "kind": "temp", "unit": "°C", "label": who + " (embedded controller)",
+                              "value": float(t), "min": None, "max": None, "crit": None, "lcrit": None, "lowest": None, "highest": None, "alarm": False})
+            f = _read_int(ec / part / "realtime_fan_speed")
+            if f is not None:
+                chans.append({"id": "msi-ec/%s-fan" % part, "kind": "pwm", "unit": "%", "label": who + " fan speed",
+                              "value": float(f), "min": None, "max": None, "crit": None, "lcrit": None, "lowest": None, "highest": None, "alarm": False})
+        if chans:
+            sub = " · ".join(x for x in ("fans " + _read(ec / "fan_mode") if _read(ec / "fan_mode") else "",
+                                         "shift " + _read(ec / "shift_mode") if _read(ec / "shift_mode") else "",
+                                         "cooler boost " + _read(ec / "cooler_boost") if _read(ec / "cooler_boost") else "",
+                                         "EC " + _read(ec / "fw_version") if _read(ec / "fw_version") else "") if x)
+            chips.append({"chip": "msi-ec", "node": "embedded controller", "driver": "msi-ec" + (" · " + sub if sub else ""), "channels": chans})
+        ec_state = {"fan_mode": _read(ec / "fan_mode"), "shift_mode": _read(ec / "shift_mode"),
+                    "cooler_boost": _read(ec / "cooler_boost"), "fw_version": _read(ec / "fw_version")}
+    else:
+        ec_state = None
+    zones = []
+    for z in sorted(Path("/sys/class/thermal").glob("thermal_zone*"), key=lambda p: int(re.sub(r"\D", "", p.name) or 0)):
+        t = _read_int(z / "temp")
+        if t is None:
+            continue
+        trips = []
+        for tp in sorted(z.glob("trip_point_*_type")):
+            tt = _read_int(Path(str(tp).replace("_type", "_temp")))
+            if tt is not None and -60000 <= tt <= 160000:
+                trips.append({"type": _read(tp), "c": tt / 1000.0})
+        zones.append({"zone": z.name, "type": _read(z / "type"), "c": t / 1000.0, "policy": _read(z / "policy"),
+                      "mode": _read(z / "mode"), "trips": trips})
+    cooling = []
+    for c in sorted(Path("/sys/class/thermal").glob("cooling_device*"), key=lambda p: int(re.sub(r"\D", "", p.name) or 0)):
+        cooling.append({"dev": c.name, "type": _read(c / "type"), "cur": _read_int(c / "cur_state"), "max": _read_int(c / "max_state")})
+    return {"ok": True, "t": time.time(), "chips": chips, "zones": zones, "cooling": cooling, "ec": ec_state}
+
+
+def _printer() -> dict:
+    if not shutil.which("lpstat"):
+        return {"ok": True, "default": ""}
+    r = _run(["lpstat", "-d"], timeout=3)
+    m = re.search(r"destination: (\S+)", (r.stdout if r else "") or "")
+    return {"ok": True, "default": m.group(1) if m else ""}
+
+
+def _report_doc() -> dict:
+    snap = snapshot()
+    inv = inventory()
+    dv = _inv_devices()
+    return {"generated": time.strftime("%Y-%m-%d %H:%M:%S %Z"), "host": snap.get("host") or os.uname().nodename,
+            "snapshot": snap, "inventory": inv, "devices": dv["devices"], "memory_modules": dv["memory"],
+            "problems": dv["problems"], "drivers": _drivers(), "sensors": _sensors_all()}
+
+
+_CAT_TITLE = [("cpu", "Processors"), ("display", "Display adapters"), ("monitor", "Monitors"), ("audio", "Sound"),
+              ("net", "Network adapters"), ("storage", "Storage"), ("usb", "USB"), ("input", "Input devices"),
+              ("camera", "Cameras"), ("bluetooth", "Bluetooth"), ("power", "Batteries & power"),
+              ("memory", "Memory modules"), ("sensors", "Sensor chips"), ("firmware", "Firmware & security"),
+              ("system", "System devices")]
+
+
+def _report_text(doc: dict) -> str:
+    L = []
+    def h(t):
+        L.append("")
+        L.append(t.upper())
+        L.append("=" * len(t))
+    def kv(k, v, ind=2):
+        if v in (None, "", [], {}):
+            return
+        L.append("%s%-28s %s" % (" " * ind, str(k) + ":", v))
+    inv, snap, fw = doc["inventory"], doc["snapshot"], doc["inventory"].get("firmware", {})
+    L.append("HARDWARE REPORT — %s" % doc["host"])
+    L.append("Generated %s by Nyxus Hardware" % doc["generated"])
+    h("System summary")
+    m = snap.get("machine", {}) or {}
+    kv("Model", " ".join(x for x in (fw.get("vendor"), fw.get("product")) if x))
+    kv("Board", fw.get("board"))
+    kv("Chassis", fw.get("chassis"))
+    kv("Processor", inv.get("cpu", {}).get("model"))
+    kv("Cores / threads", "%s / %s" % (inv.get("cpu", {}).get("cores"), inv.get("cpu", {}).get("threads")))
+    mem = snap.get("mem", {}) or {}
+    if mem.get("total"):
+        kv("Memory", "%.1f GiB" % (mem["total"] / 1073741824))
+    for g in [d for d in doc["devices"] if d["cat"] == "display"]:
+        kv("Graphics", "%s (%s)" % (g["name"], g.get("driver") or "no driver"))
+    for g in [d for d in doc["devices"] if d["cat"] == "monitor"]:
+        nat = [v for k, v in g["props"] if k == "Native mode"]
+        kv("Display", g["name"] + ((" · " + nat[0]) if nat else ""))
+    kv("Firmware", "%s %s (%s)" % (fw.get("bios_vendor", ""), fw.get("bios_version", ""), fw.get("bios_date", "")))
+    kv("Boot", "%s · Secure Boot %s · TPM %s" % (fw.get("boot_mode", ""), {True: "on", False: "off"}.get(fw.get("secure_boot"), "unknown"),
+                                                  ("v" + str((fw.get("tpm") or {}).get("version"))) if (fw.get("tpm") or {}).get("present") else "absent"))
+    ks = doc["drivers"]["kernel"]
+    kv("Kernel", ks["running"] + ("  (update installed: %s — restart to use it)" % ks["pending"] if ks.get("pending") else ""))
+    kv("Kernel taint", ", ".join("%s %s" % (t["flag"], t["what"]) for t in ks["taint"]) or "none")
+    kv("Uptime", (snap.get("uptime") or {}).get("text"))
+    kv("Devices with problems", str(doc["problems"]))
+    for key, title in _CAT_TITLE:
+        rows = [d for d in doc["devices"] if d["cat"] == key]
+        if not rows:
+            continue
+        h("%s (%d)" % (title, len(rows)))
+        for d in rows:
+            L.append("  " + d["name"] + (("  — " + d["vendor"]) if d.get("vendor") and d["vendor"] not in d["name"] else ""))
+            if d.get("problem"):
+                L.append("    ! " + d["problem"])
+            for k, v in d["props"]:
+                if k in ("Device", "Name", "Product", "Model") and v == d["name"]:
+                    continue
+                kv(k, v, 4)
+    h("Sensors")
+    for c in doc["sensors"]["chips"]:
+        L.append("  %s (%s)" % (c["chip"], c["driver"]))
+        for ch in c["channels"]:
+            lim = []
+            for k in ("max", "crit"):
+                if ch.get(k) is not None:
+                    lim.append("%s %s" % (k, ch[k]))
+            kv(ch["label"], "%s %s%s" % (ch["value"], ch["unit"], ("   (" + ", ".join(lim) + ")") if lim else ""), 4)
+    for z in doc["sensors"]["zones"]:
+        kv("zone %s (%s)" % (z["zone"].replace("thermal_zone", ""), z["type"]), "%.1f °C" % z["c"])
+    h("Kernel modules (%d loaded, %.1f MB)" % (len(doc["drivers"]["modules"]), doc["drivers"]["total_size"] / 1e6))
+    for mo in sorted(doc["drivers"]["modules"], key=lambda x: x["name"]):
+        L.append("  %-26s %8d KB  used by %-3d %s" % (mo["name"], mo["size"] // 1024, mo["refs"],
+                                                   ("drives: " + "; ".join(mo["devices"][:3])) if mo["devices"] else ""))
+    h("Storage volumes")
+    for mt in inv.get("storage", {}).get("mounts", []):
+        kv(mt.get("target"), "%s %s · %.1f of %.1f GB used (%s%%)" % (mt.get("src"), mt.get("fstype"), (mt.get("used") or 0) / 1e9, (mt.get("size") or 0) / 1e9, mt.get("pct")))
+    L.append("")
+    L.append("Serial numbers, MAC addresses and asset tags are deliberately not included.")
+    return "\n".join(L) + "\n"
+
+
+def _report_html(doc: dict) -> str:
+    import html as _h
+    e = _h.escape
+    txt = []
+    inv, fw = doc["inventory"], doc["inventory"].get("firmware", {})
+    css = ("body{font:14px/1.45 Inter,system-ui,sans-serif;background:#07080d;color:#e6eef5;margin:0;padding:32px 40px}"
+           "h1{font-weight:600;margin:0 0 4px}h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#20BBED;margin:28px 0 8px}"
+           ".sub{color:#8a96a8}table{border-collapse:collapse;width:100%;margin:4px 0 12px}td{padding:3px 10px;border-bottom:1px solid #1a1f2b;vertical-align:top}"
+           "td:first-child{color:#8a96a8;width:30%}.dev{margin:10px 0 2px;font-weight:600}.warn{color:#F2955F}"
+           "nav a{color:#E69BF0;margin-right:12px;text-decoration:none}code{font-family:'JetBrains Mono',monospace;font-size:12px}")
+    txt.append("<!doctype html><html><head><meta charset='utf-8'><title>Hardware report — %s</title><style>%s</style></head><body>" % (e(doc["host"]), css))
+    txt.append("<h1>Hardware report — %s</h1><div class='sub'>Generated %s by Nyxus Hardware · %d devices · %d with problems</div>" % (
+        e(doc["host"]), e(doc["generated"]), len(doc["devices"]), doc["problems"]))
+    txt.append("<nav>" + "".join("<a href='#%s'>%s</a>" % (k, e(t)) for k, t in _CAT_TITLE if any(d["cat"] == k for d in doc["devices"])) +
+               "<a href='#sensors'>Sensors</a><a href='#modules'>Kernel modules</a></nav>")
+    ks = doc["drivers"]["kernel"]
+    summ = [["Model", "%s %s" % (fw.get("vendor", ""), fw.get("product", ""))], ["Processor", inv.get("cpu", {}).get("model", "")],
+            ["Firmware", "%s %s (%s)" % (fw.get("bios_vendor", ""), fw.get("bios_version", ""), fw.get("bios_date", ""))],
+            ["Boot", "%s · Secure Boot %s" % (fw.get("boot_mode", ""), {True: "on", False: "off"}.get(fw.get("secure_boot"), "unknown"))],
+            ["Kernel", ks["running"] + (" (update installed: %s)" % ks["pending"] if ks.get("pending") else "")],
+            ["Kernel taint", ", ".join(t["what"] for t in ks["taint"]) or "none"]]
+    txt.append("<h2>System summary</h2><table>" + "".join("<tr><td>%s</td><td>%s</td></tr>" % (e(k), e(str(v))) for k, v in summ) + "</table>")
+    for key, title in _CAT_TITLE:
+        rows = [d for d in doc["devices"] if d["cat"] == key]
+        if not rows:
+            continue
+        txt.append("<h2 id='%s'>%s (%d)</h2>" % (key, e(title), len(rows)))
+        for d in rows:
+            txt.append("<div class='dev'>%s</div>" % e(d["name"]))
+            if d.get("problem"):
+                txt.append("<div class='warn'>%s</div>" % e(d["problem"]))
+            txt.append("<table>" + "".join("<tr><td>%s</td><td>%s</td></tr>" % (e(k), e(str(v))) for k, v in d["props"]) + "</table>")
+    txt.append("<h2 id='sensors'>Sensors</h2>")
+    for c in doc["sensors"]["chips"]:
+        txt.append("<div class='dev'>%s <span class='sub'>%s</span></div><table>" % (e(c["chip"]), e(c["driver"])))
+        for ch in c["channels"]:
+            txt.append("<tr><td>%s</td><td>%s %s</td></tr>" % (e(ch["label"]), ch["value"], e(ch["unit"])))
+        txt.append("</table>")
+    txt.append("<h2 id='modules'>Kernel modules (%d)</h2><table>" % len(doc["drivers"]["modules"]))
+    for mo in sorted(doc["drivers"]["modules"], key=lambda x: x["name"]):
+        txt.append("<tr><td><code>%s</code></td><td>%d KB · used by %d%s</td></tr>" % (
+            e(mo["name"]), mo["size"] // 1024, mo["refs"], (" · " + e("; ".join(mo["devices"][:3]))) if mo["devices"] else ""))
+    txt.append("</table><p class='sub'>Serial numbers, MAC addresses and asset tags are deliberately not included.</p></body></html>")
+    return "\n".join(txt)
+
+
+def _report(fmt: str, outdir: str) -> dict:
+    doc = _report_doc()
+    fmt = fmt if fmt in ("txt", "html", "json") else "txt"
+    body = _report_text(doc) if fmt == "txt" else (_report_html(doc) if fmt == "html" else json.dumps(doc, indent=2, default=str))
+    if outdir == "-":
+        sys.stdout.write(body)
+        return {}
+    d = Path(outdir) if outdir else Path.home() / "Downloads"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    host = re.sub(r"[^A-Za-z0-9_.-]", "-", doc["host"])
+    path = d / ("hardware-report-%s-%s.%s" % (host, stamp, fmt))
+    n = 1
+    while path.exists():
+        n += 1
+        path = d / ("hardware-report-%s-%s-%d.%s" % (host, stamp, n, fmt))
+    try:
+        with open(path, "x") as f:
+            f.write(body)
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "path": str(path), "bytes": path.stat().st_size, "format": fmt}
+
+
+def _report_print() -> dict:
+    pr = _printer()
+    if not pr.get("default"):
+        return {"ok": False, "error": "No default printer is set."}
+    cache = Path.home() / ".cache" / "nyxus"
+    cache.mkdir(parents=True, exist_ok=True)
+    f = cache / "hardware-report-print.txt"
+    f.write_text(_report_text(_report_doc()))
+    r = _run(["lp", "-t", "Hardware report", str(f)], timeout=15)
+    if r and r.returncode == 0:
+        return {"ok": True, "printer": pr["default"], "job": (r.stdout or "").strip()}
+    return {"ok": False, "error": ((r.stderr if r else "") or "lp failed").strip()}
 
 
 def main(argv: list[str]) -> int:
@@ -1568,6 +2589,30 @@ def main(argv: list[str]) -> int:
             return 0 if ok else 1
         _out({"ok": False, "error": "boost subcommand unknown"})
         return 1
+    if cmd == "devices":
+        _out(_inv_devices())
+        return 0
+    if cmd == "drivers":
+        _out(_drivers())
+        return 0
+    if cmd == "module":
+        _out(_module_info(argv[2] if len(argv) > 2 else ""))
+        return 0
+    if cmd == "sensors":
+        _out(_sensors_all())
+        return 0
+    if cmd == "printer":
+        _out(_printer())
+        return 0
+    if cmd == "report":
+        fmt = argv[2] if len(argv) > 2 else "txt"
+        if fmt == "print":
+            _out(_report_print())
+            return 0
+        res = _report(fmt, argv[3] if len(argv) > 3 else "")
+        if res:
+            _out(res)
+        return 0
     _out({"ok": False, "error": "unknown command"})
     return 1
 

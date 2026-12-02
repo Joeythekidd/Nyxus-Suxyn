@@ -1,0 +1,97 @@
+import QtQuick
+
+// ── APP KIT ─────────────────────────────────────────────────────────────────
+// AppSeg — a SEGMENTED CHOICE for an app toolbar: Month / Week / Day / Agenda,
+// Fit / 1:1, and every other "pick exactly one of these" an app had built out
+// of a run of look-alike buttons.
+//
+// WHAT IT REPLACES. Viewer's toolbar is seventeen buttons in one Flow and
+// Calendar's is ten, and every one of them — step back, pick a view, toggle a
+// panel, delete the file — is the same pill at the same size with the same
+// weight. The reader has nothing to group by, so the row reads as a wall. The
+// shell never does that: Settings puts a one-of-N choice in a segmented
+// control (SetChoice's `segRow`) and leaves buttons for things that HAPPEN.
+//
+// The paint here is SetChoice's segment paint, token for token, so a view
+// switcher in Calendar and a choice on a Settings page are the same control:
+//   chosen   ground accent @ 0.30 · edge accent @ 0.90 · label DemiBold
+//   rest     ground textDim @ 0.08 · edge lookSeam @ 0.60
+//   hover    ground textDim @ aRim · edge lookSeam @ aFocus
+//   type     Theme.fNum / Theme.tLabel
+//   focus    a 2 px Theme.tokenAccentInteractive @ aFocus ring around the run
+//
+//   AppSeg { options: [{ value: "month", label: qsTr("Month") }, ...]
+//            value: win.view; onSelected: win.view = v }
+FocusScope {
+    id: seg
+
+    property var options: []
+    property var value: undefined
+    property bool small: false
+    signal selected(var v)
+
+    readonly property int segH: seg.small ? Theme.instBtnHSm : Theme.instBtnH
+    activeFocusOnTab: true
+
+    implicitWidth: row.implicitWidth
+    implicitHeight: seg.segH
+
+    function _step(d) {
+        var o = seg.options || [];
+        if (o.length === 0) return;
+        var i = 0;
+        for (var k = 0; k < o.length; k++) if (o[k].value === seg.value) i = k;
+        var n = (i + d + o.length) % o.length;
+        seg.selected(o[n].value);
+    }
+    Keys.onLeftPressed: seg._step(-1)
+    Keys.onRightPressed: seg._step(1)
+
+    Row {
+        id: row
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Theme.s2
+        height: seg.segH
+
+        Repeater {
+            model: seg.options
+            delegate: SmoothRect {
+                id: chip
+                required property var modelData
+                readonly property bool on: chip.modelData.value === seg.value
+                readonly property bool lit: chipHov.hovered || chipTap.pressed
+                width: 2 * Math.ceil((chipText.implicitWidth
+                                      + (seg.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
+                height: row.height
+                radius: Theme.r1
+                color: chip.on ? Theme.soften(Theme.accent, 0.30)
+                               : Theme.soften(Theme.textDim, chip.lit ? Theme.aRim : 0.08)
+                border.width: 1
+                border.color: chip.on ? Theme.soften(Theme.accent, 0.9)
+                                      : Theme.soften(Theme.lookSeam, chip.lit ? Theme.aFocus : 0.6)
+                Text {
+                    id: chipText
+                    anchors.centerIn: parent
+                    text: chip.modelData.label
+                    color: Theme.text
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tLabel
+                    font.weight: chip.on ? Font.DemiBold : Font.Normal
+                    renderType: Theme.textCrisp
+                }
+                HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: chipTap; onTapped: seg.selected(chip.modelData.value) }
+            }
+        }
+    }
+
+    SmoothRect {
+        visible: seg.activeFocus
+        anchors.fill: row
+        anchors.margins: -3
+        radius: Theme.r1 + 3
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+    }
+}

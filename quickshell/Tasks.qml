@@ -59,11 +59,28 @@ Singleton {
         return (v && v.length) ? v : [];
     }
 
+    // Shipped pins the user has taken off the bar (keys). Stored the same way
+    // as bar_pins so "Unpin" works on every pinned app, not only added ones.
+    readonly property var hiddenShipped: {
+        void SettingsStore.loaded;
+        var v = (SettingsStore.doc && SettingsStore.doc.bar_pins_hidden) || [];
+        return (v && v.length) ? v : [];
+    }
+    // The order the user chose with Move left / Move right (keys). Pins not
+    // in the list keep their default place after the ones that are.
+    readonly property var pinOrder: {
+        void SettingsStore.loaded;
+        var v = (SettingsStore.doc && SettingsStore.doc.bar_pin_order) || [];
+        return (v && v.length) ? v : [];
+    }
+
     readonly property var pinned: {
         var out = [];
         var seen = {};
         var i, e;
         for (i = 0; i < shippedPins.length; i++) {
+            if (hiddenShipped.indexOf(shippedPins[i].key) >= 0)
+                continue;
             out.push(shippedPins[i]);
             seen[String(shippedPins[i].exec)] = true;
         }
@@ -81,6 +98,18 @@ Singleton {
                        : [String(e.exec).toLowerCase()]
             });
         }
+        if (pinOrder.length) {
+            var rank = function (k) {
+                var r = pinOrder.indexOf(k);
+                return r < 0 ? 1000 : r;
+            };
+            // stable: carry the default index as the tie-break
+            var tagged = out.map(function (p, ix) { return { p: p, ix: ix }; });
+            tagged.sort(function (a, b) {
+                return (rank(a.p.key) - rank(b.p.key)) || (a.ix - b.ix);
+            });
+            out = tagged.map(function (t) { return t.p; });
+        }
         return out;
     }
 
@@ -92,11 +121,25 @@ Singleton {
         return false;
     }
 
+    function _shippedByExec(exec) {
+        for (var i = 0; i < shippedPins.length; i++)
+            if (shippedPins[i].exec === exec)
+                return shippedPins[i];
+        return null;
+    }
+
     function pinApp(exec, name, icon) {
         if (!exec)
             return;
         if (isPinnedExec(exec))
             return;
+        // A shipped app the user unpinned comes back as itself.
+        var sp = _shippedByExec(exec);
+        if (sp) {
+            var hid = hiddenShipped.filter(function (k) { return k !== sp.key; });
+            SettingsStore.setValue("bar_pins_hidden", hid);
+            return;
+        }
         var extra = extraPins.slice();
         extra.push({
             key: "pin:" + exec,
@@ -109,6 +152,15 @@ Singleton {
     }
 
     function unpinApp(exec) {
+        var sp = _shippedByExec(exec);
+        if (sp) {
+            if (hiddenShipped.indexOf(sp.key) < 0) {
+                var hid = hiddenShipped.slice();
+                hid.push(sp.key);
+                SettingsStore.setValue("bar_pins_hidden", hid);
+            }
+            return;
+        }
         var extra = extraPins.slice();
         var next = [];
         for (var i = 0; i < extra.length; i++)
@@ -117,11 +169,29 @@ Singleton {
         SettingsStore.setValue("bar_pins", next);
     }
 
+    // Every pinned app can be taken off the bar, shipped or added.
     function canUnpin(exec) {
-        for (var i = 0; i < extraPins.length; i++)
-            if (extraPins[i].exec === exec)
-                return true;
-        return false;
+        return !!exec && isPinnedExec(exec);
+    }
+
+    // Move a pinned app one place left (-1) or right (+1).
+    function movePin(key, dir) {
+        var keys = pinned.map(function (p) { return p.key; });
+        var i = keys.indexOf(key);
+        var j = i + dir;
+        if (i < 0 || j < 0 || j >= keys.length)
+            return false;
+        var t = keys[i];
+        keys[i] = keys[j];
+        keys[j] = t;
+        SettingsStore.setValue("bar_pin_order", keys);
+        return true;
+    }
+    function pinIndex(key) {
+        for (var i = 0; i < pinned.length; i++)
+            if (pinned[i].key === key)
+                return i;
+        return -1;
     }
 
     readonly property var _live: ToplevelManager.toplevels
@@ -206,7 +276,8 @@ Singleton {
                     name: qsk.length ? String(live[k].title || "").split(" — ")[0].trim()
                         : ((de && de.name) ? de.name : _titleCase(aid)),
                     icon: qsk.length ? tasks.qsIconFor(qsk) : tasks.iconForToplevel(live[k], de),
-                    exec: "", windows: [], pinned: false,
+                    exec: "", appId: String(live[k].appId || ""),
+                    windows: [], pinned: false,
                     running: true, focused: false
                 };
                 out.push(extra[aid]);
@@ -281,7 +352,8 @@ Singleton {
                     name: qsk2.length ? String(ipc.title || "").split(" — ")[0].trim()
                         : ((de2 && de2.name) ? de2.name : tasks._titleCase(cls)),
                     icon: qsk2.length ? tasks.qsIconFor(qsk2) : tasks.iconForToplevel(wobj, de2),
-                    exec: "", windows: [], pinned: false,
+                    exec: "", appId: String(ipc["class"] || ""),
+                    windows: [], pinned: false,
                     running: true, focused: false
                 };
                 out.push(target);
@@ -471,7 +543,7 @@ Singleton {
         var addr = tasks.hyprAddr(h ? h.address
                                     : (w && w.hyprAddress ? w.hyprAddress : ""));
         if (addr)
-            Hyprland.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
+            HyprCompat.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
         if (w && w.minimized !== undefined)
             w.minimized = true;
     }
@@ -485,8 +557,8 @@ Singleton {
         var addr = tasks.hyprAddr((h && h.address) ? h.address
                                                    : String(w.hyprAddress || ""));
         if (addr) {
-            Hyprland.dispatch("movetoworkspacesilent +0,address:" + addr);
-            Hyprland.dispatch("focuswindow address:" + addr);
+            HyprCompat.dispatch("movetoworkspacesilent +0,address:" + addr);
+            HyprCompat.dispatch("focuswindow address:" + addr);
         }
         if (typeof w.activate === "function")
             w.activate();
@@ -535,7 +607,7 @@ Singleton {
         }
         addr = tasks.hyprAddr(addr);
         if (addr)
-            Hyprland.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
+            HyprCompat.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
         if (tasks.active && tasks.active.minimized !== undefined)
             tasks.active.minimized = true;
     }
@@ -595,12 +667,222 @@ Singleton {
     // Windows and macOS do this and people reach for it; it is also the only
     // safe extra action for a taskbar button, because nothing is destroyed.
     function launchNew(entry) {
+        tasks.launchNewExec(entry);
+    }
+
+    // ══ PER-APP ACTIONS (right-click and the window list on the bar) ══════
+    // Every action here is addressed to ONE window by its Hyprland ADDRESS,
+    // never "the active window": the icon you click is the app you mean.
+    function winAddr(w) {
+        if (!w)
+            return "";
+        var h = tasks.hyprForWindow(w);
+        return tasks.hyprAddr((h && h.address) ? h.address : String(w.hyprAddress || ""));
+    }
+    function winTitle(w) {
+        var t = String((w && w.title) || "").trim();
+        return t.length ? t : qsTr("(untitled)");
+    }
+    function closeWindow(w) {
+        var addr = tasks.winAddr(w);
+        if (addr)
+            HyprCompat.dispatch("closewindow address:" + addr);
+        else if (w && typeof w.close === "function")
+            w.close();
+    }
+    function closeAllWindows(entry) {
+        var ws = (entry && entry.windows) ? entry.windows.slice() : [];
+        for (var i = 0; i < ws.length; i++)
+            tasks.closeWindow(ws[i]);
+    }
+    function moveWindowToDesktop(w, id) {
+        var addr = tasks.winAddr(w);
+        if (addr)
+            HyprCompat.dispatch("movetoworkspacesilent " + id + ",address:" + addr);
+    }
+    function entryAllMinimized(entry) {
+        var ws = (entry && entry.windows) ? entry.windows : [];
+        if (!ws.length)
+            return false;
+        for (var i = 0; i < ws.length; i++)
+            if (!tasks.isMinimized(ws[i]))
+                return false;
+        return true;
+    }
+    // Desktops offered by "Move to desktop": 1-4 always, plus any other that
+    // exists, up to the ten the Task View knows.
+    function desktopIds() {
+        var seen = {};
+        var out = [];
+        var i;
+        for (i = 1; i <= 4; i++) { seen[i] = true; out.push(i); }
+        var ws = (Hyprland.workspaces && Hyprland.workspaces.values)
+                 ? Hyprland.workspaces.values : [];
+        for (i = 0; i < ws.length; i++) {
+            var id = ws[i].id;
+            if (typeof id === "number" && id >= 1 && id <= 10 && !seen[id]) {
+                seen[id] = true;
+                out.push(id);
+            }
+        }
+        out.sort(function (a, b) { return a - b; });
+        return out;
+    }
+
+    // What to run for a "New window" / what to store when pinning. Pinned
+    // entries carry `exec`; an unpinned running app is looked up from its
+    // .desktop file, then falls back to its app id (what most launchers do).
+    function execFor(entry) {
+        if (!entry)
+            return "";
+        if (entry.exec)
+            return entry.exec;
+        var id = String(entry.appId || "");
+        if (!id.length || id.indexOf("qs:") === 0)
+            return "";
+        var de = DesktopEntries.heuristicLookup(id);
+        if (de && de.execString)
+            return String(de.execString).replace(/%[a-zA-Z%]/g, "").replace(/\s+/g, " ").trim();
+        return id.toLowerCase();
+    }
+    function launchNewExec(entry) {
         if (isQmlSettings(entry)) {
             openQmlSettings();
             return;
         }
-        if (entry.exec)
-            Quickshell.execDetached(["sh", "-c", entry.exec]);
+        var ex = tasks.execFor(entry);
+        if (ex)
+            Quickshell.execDetached(["sh", "-c", ex]);
+    }
+
+    // The right-click menu for ONE app's icon. `ctx` = { x, y, screen } in the
+    // same screen coordinates Menu.openAt takes, so a follow-up (the "close
+    // all?" question, the desktop list) opens where the first menu was.
+    function menuFor(entry, ctx) {
+        var out = [];
+        if (!entry)
+            return out;
+        var ws = entry.windows || [];
+        var n = ws.length;
+        var ex = tasks.execFor(entry);
+        var c = ctx || { x: 0, y: 0, screen: null };
+        var i;
+
+        // its open windows: click focuses that one, the x closes it
+        for (i = 0; i < n && i < 8; i++) {
+            (function (w) {
+                out.push({
+                    label: tasks.winTitle(w),
+                    check: tasks.active === w,
+                    action: function () { tasks.raiseToplevel(w); },
+                    trail: { glyph: "✕", tip: qsTr("Close"),
+                             action: function () { tasks.closeWindow(w); } }
+                });
+            })(ws[i]);
+        }
+        if (n > 8)
+            out.push({ label: qsTr("…and %1 more").arg(n - 8), enabled: false });
+        if (n > 0)
+            out.push({ separator: true });
+
+        if (ex || tasks.isQmlSettings(entry))
+            out.push({ label: n > 0 ? qsTr("New window") : qsTr("Open"),
+                       action: function () { tasks.launchNewExec(entry); } });
+
+        if (n > 0) {
+            if (tasks.entryAllMinimized(entry))
+                out.push({ label: n > 1 ? qsTr("Restore all") : qsTr("Restore"),
+                           action: function () {
+                               for (var a = 0; a < ws.length; a++)
+                                   tasks.raiseToplevel(ws[a]);
+                           } });
+            else
+                out.push({ label: n > 1 ? qsTr("Minimise all") : qsTr("Minimise"),
+                           action: function () {
+                               for (var a = 0; a < ws.length; a++)
+                                   if (!tasks.isMinimized(ws[a]))
+                                       tasks.minimizeToplevel(ws[a]);
+                           } });
+            if (n === 1)
+                out.push({ label: qsTr("Close window"), danger: true, confirm: false, why: "closes-window",
+                           action: function () { tasks.closeWindow(ws[0]); } });
+            else
+                out.push({ label: qsTr("Close all %1 windows…").arg(n), danger: true, confirm: false, why: "asks-itself",
+                           action: function () {
+                               // Redesign build phase: the question was a greyed row, and a menu no
+                               // longer draws rows that cannot act (grammar 9c). It is the menu's
+                               // header now, so the two answers still sit under what they answer.
+                               Menu.openAt(c.x, c.y, [
+                                   { label: qsTr("Yes, close them all"), danger: true, confirm: false, why: "closes-window",
+                                     action: function () { tasks.closeAllWindows(entry); } },
+                                   { label: qsTr("Cancel"), action: function () {} }
+                               ], c.screen, qsTr("Close all %1 %2 windows?").arg(n).arg(entry.name));
+                           } });
+            // Redesign build phase: a real submenu (the menu has them now). It was a row with
+            // "›" typed into its label that replaced the menu with a second one.
+            out.push({ label: n > 1 ? qsTr("Move all to desktop") : qsTr("Move to desktop"),
+                       items: (function () {
+                           var ids = tasks.desktopIds();
+                           var rows = [];
+                           for (var d = 0; d < ids.length; d++)
+                               (function (id) {
+                                   rows.push({ label: qsTr("Desktop %1").arg(id),
+                                               action: function () {
+                                                   for (var a = 0; a < ws.length; a++)
+                                                       tasks.moveWindowToDesktop(ws[a], id);
+                                               } });
+                               })(ids[d]);
+                           return rows;
+                       })() });
+        }
+
+        out.push({ separator: true });
+
+        var ix = tasks.pinIndex(entry.key);
+        if (entry.pinned === true && ix >= 0) {
+            out.push({ label: qsTr("Unpin from the bar"),
+                       action: function () { tasks.unpinApp(entry.exec); } });
+            out.push({ label: qsTr("Move left"), enabled: ix > 0,
+                       action: function () { tasks.movePin(entry.key, -1); } });
+            out.push({ label: qsTr("Move right"), enabled: ix < tasks.pinned.length - 1,
+                       action: function () { tasks.movePin(entry.key, 1); } });
+        } else if (ex) {
+            var de = DesktopEntries.heuristicLookup(String(entry.appId || ""));
+            out.push({ label: qsTr("Pin to the bar"),
+                       action: function () {
+                           tasks.pinApp(ex, (de && de.name) ? de.name : entry.name, entry.icon);
+                       } });
+        }
+        if (ex)
+            out.push({ label: qsTr("Add this app to the desktop"),
+                       action: function () { Bus.addToDesktop(entry.name, ex, entry.icon); } });
+        out.push({ separator: true });
+        out.push({ label: qsTr("Taskbar settings…"),
+                   action: function () { Bus.openSettings("dock"); } });
+        return out;
+    }
+
+    // Left-click on an app with several windows: a short list, click = go
+    // there, the x on a row closes just that window.
+    function windowListFor(entry) {
+        var out = [];
+        var ws = (entry && entry.windows) ? entry.windows : [];
+        for (var i = 0; i < ws.length && i < 12; i++)
+            (function (w) {
+                out.push({
+                    label: tasks.winTitle(w),
+                    check: tasks.active === w,
+                    action: function () { tasks.raiseToplevel(w); },
+                    trail: { glyph: "✕", tip: qsTr("Close"),
+                             action: function () { tasks.closeWindow(w); } }
+                });
+            })(ws[i]);
+        return out;
+    }
+    // True when a left-click should show the list instead of acting at once.
+    function wantsWindowList(entry) {
+        return !!entry && entry.running && !tasks.isQmlSettings(entry)
+               && !!entry.windows && entry.windows.length > 1;
     }
 
     // What the Row shows under the pointer: the window's own title when there

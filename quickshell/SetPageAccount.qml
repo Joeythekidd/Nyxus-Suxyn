@@ -29,19 +29,31 @@ SetPage {
     property string uid: ""
     property string groups: ""
     property string loginShell: ""
-    property bool isAdmin: false
+    // ONE ANSWER to "is this account an administrator" (suxyn batch 4, 2026-11-28). The page used to
+    // ask twice: `id -nG` (the groups THIS PROCESS was started with) for "Role", and the wheel group in
+    // the account database for the Other users list, and the two disagreed on the same screen
+    // ("Standard" above, "cosmic · Administrator" with the switch on below). The database is what
+    // polkit and sudo check, and what the Administrator switch changes, so it decides; `id -nG` is the
+    // fallback only until the account list has been read.
+    property bool idAdmin: false
+    readonly property var me: {
+        for (var i = 0; i < page.users.length; ++i)
+            if (page.users[i].name === page.userName) return page.users[i];
+        return null;
+    }
+    readonly property bool isAdmin: page.me !== null ? page.me.admin === true : page.idAdmin
+    readonly property string roleText: page.isAdmin ? qsTr("Administrator") : qsTr("Standard")
+    // `id -Gn | tr " " ","` gives "cosmic,wheel,audio": said as a list, with spaces
+    readonly property var groupList: String(page.groups).split(/[\s,]+/).filter(function (g) { return g !== ""; })
     property string luksCount: ""
     property string failNote: ""
     property bool guestExists: false
     property string guestNote: ""
-    // TRK-3185 — last off-disk run, same JSON Condition SNAPSHOTS already reads.
-    // Honest empty if the tool is missing or nothing has run. Not a GPS.
-    property bool backupProbed: false
-    property bool backupUnavailable: false
-    property bool backupHadRun: false
-    property bool backupLastOk: false
-    property string backupSummary: ""
     property string lockNote: ""
+    // the person whose account rows are open in Users ("" = none)
+    property string openUser: ""
+    property bool usersOk: true
+    function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
     // ── TRK-4300 · password, picture, other users ───────────────────────
     // Exit codes, said honestly. 124/137 = `timeout` fired (prompt never
@@ -118,24 +130,19 @@ SetPage {
             return qsTr("The full name cannot contain a colon, comma or line break.");
         return page.passwordProblem(page.newPw, page.newPwAgain);
     }
-    // TRK-3200 — rename this machine. Same rules as the welcome hostname
-    // step. hostnamectl talks to hostnamed; polkit asks. No terminal.
-    property string renameDraft: ""
-    property string renameNote: ""
-    function hostnameError(name) {
-        var n = String(name || "").trim().toLowerCase();
-        if (!n)
-            return qsTr("Give the machine a name.");
-        if (n.length > 63)
-            return qsTr("Keep it to 63 characters.");
-        if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(n))
-            return qsTr("Letters, numbers, hyphens. Start and end with a letter or number.");
-        return "";
+    // (Renaming the machine moved to About, where the computer name lives: this page had a second
+    //  copy of the same rename, with its own greyed "Rename this machine" button. Batch 4.)
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        idProc.running = true;
+        usersProbe.running = true;
+        pictureProbe.running = true;
     }
 
     Component.onCompleted: {
         idProc.running = true;
-        backupProbe.running = true;
         usersProbe.running = true;
         pictureProbe.running = true;
     }
@@ -168,10 +175,12 @@ SetPage {
                    ? qsTr("Password changed. Use it the next time you sign in or unlock.")
                    : qsTr("Password set for %1.").arg(pwProc.target))
                 : page.privNote(code, pwProc.err);
+            if (pwProc.origin !== "self")
+                page.usersOk = ok;
             if (pwProc.origin === "self")
                 page.pwNote = msg;
             else if (pwProc.origin === "add" && !ok)
-                page.usersNote = qsTr("Account %1 was created, but its password was not set: %2 It cannot sign in until it has one — use Set password on its row.")
+                page.usersNote = qsTr("Account %1 was created, but its password was not set: %2 It cannot sign in until it has one · use Set password on its row.")
                                  .arg(pwProc.target).arg(msg);
             else
                 page.usersNote = msg;
@@ -227,6 +236,7 @@ SetPage {
         onExited: function (code) {
             if (code !== 0) {
                 addProc.pass = "";
+                page.usersOk = false;
                 page.usersNote = page.privNote(code, addProc.err);
                 usersProbe.running = true;
                 return;
@@ -234,6 +244,7 @@ SetPage {
             // The account exists (useradd leaves its password locked). Now
             // the password, on stdin. A second prompt is expected: pkexec's
             // default action does not keep authorisation between runs.
+            page.usersOk = true;
             page.usersNote = qsTr("Account %1 created. Setting its password…").arg(addProc.who);
             var p = addProc.pass;
             addProc.pass = "";
@@ -250,6 +261,8 @@ SetPage {
         property string who: ""
         stderr: StdioCollector { onStreamFinished: delProc.err = String(this.text) }
         onExited: function (code) {
+            page.usersOk = code === 0;
+            if (code === 0 && page.openUser === delProc.who) page.openUser = "";
             page.usersNote = code === 0
                 ? qsTr("Removed %1. The home folder is still on disk.").arg(delProc.who)
                 : page.privNote(code, delProc.err);
@@ -265,6 +278,7 @@ SetPage {
         property bool grant: false
         stderr: StdioCollector { onStreamFinished: adminProc.err = String(this.text) }
         onExited: function (code) {
+            page.usersOk = code === 0;
             page.usersNote = code === 0
                 ? (adminProc.grant
                    ? qsTr("%1 is now an administrator. It applies from their next sign-in.").arg(adminProc.who)
@@ -280,6 +294,7 @@ SetPage {
 
     function addUser() {
         if (page.addProblem !== "" || page.usersBusy) {
+            page.usersOk = false;
             page.usersNote = page.addProblem;
             return;
         }
@@ -309,7 +324,7 @@ SetPage {
         if (grant)
             return "";
         if (u.name === page.userName)
-            return qsTr("You cannot take administrator away from yourself here — ask another administrator.");
+            return qsTr("You cannot take administrator away from yourself here · ask another administrator.");
         if (page.adminCount <= 1)
             return qsTr("This is the only administrator. The computer must keep one.");
         return "";
@@ -317,6 +332,7 @@ SetPage {
     function removeUser(u) {
         var r = page.removeRefusal(u);
         if (r !== "" || page.usersBusy) {
+            page.usersOk = false;
             page.usersNote = r;
             return;
         }
@@ -331,6 +347,7 @@ SetPage {
     function setAdmin(u, grant) {
         var r = page.adminRefusal(u, grant);
         if (r !== "" || page.usersBusy) {
+            page.usersOk = false;
             page.usersNote = r;
             return;
         }
@@ -350,6 +367,7 @@ SetPage {
         onTriggered: {
             for (var p of [pwProc, addProc, delProc, adminProc])
                 if (p.running) p.running = false;
+            page.usersOk = false;
             page.usersNote = qsTr("No answer to the password prompt within a minute, so nothing was changed.");
         }
     }
@@ -451,52 +469,22 @@ SetPage {
         faceCopy.running = true;
     }
 
-    // A text field on the build's own glass, shared by every form on this
-    // page (same face as the machine-name field below).
-    component Field: Pane {
+    // A text field: the shared SetField, with this page's `hint` / `secret`
+    // names kept so every form below is unchanged.
+    component Field: SetField {
         id: fld
-        property alias text: input.text
         property bool secret: false
         property string hint: ""
+        Layout.fillWidth: false
         implicitWidth: 220
-        implicitHeight: 28
-        elevation: 1
-        radius: Theme.r1
-        fill: Theme.soften(Theme.void_, 0.50)
-        focusLevel: input.activeFocus ? 1.0 : 0.0
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: "transparent"
-            border.width: 1
-            border.color: input.activeFocus
-                          ? Theme.paintLayers.glacier[0]
-                          : Theme.soften(Theme.text, 0.14)
+        placeholder: fld.hint
+        Binding {
+            target: fld.inputItem; property: "echoMode"
+            value: fld.secret ? TextInput.Password : TextInput.Normal
         }
-
-        TextInput {
-            id: input
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s4
-            anchors.rightMargin: Theme.s4
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
-            selectByMouse: true
-            clip: true
-            echoMode: fld.secret ? TextInput.Password : TextInput.Normal
-            inputMethodHints: fld.secret ? (Qt.ImhHiddenText | Qt.ImhNoPredictiveText) : Qt.ImhNone
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: input.text === "" && !input.activeFocus
-                text: fld.hint
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-            }
+        Binding {
+            target: fld.inputItem; property: "inputMethodHints"
+            value: fld.secret ? (Qt.ImhHiddenText | Qt.ImhNoPredictiveText) : Qt.ImhNone
         }
     }
 
@@ -549,7 +537,7 @@ SetPage {
                     else if (k === "uid") page.uid = v;
                     else if (k === "shell") page.loginShell = v;
                     else if (k === "groups") page.groups = v;
-                    else if (k === "admin") page.isAdmin = (v === "yes");
+                    else if (k === "admin") page.idAdmin = (v === "yes");
                     else if (k === "luks") page.luksCount = v;
                     else if (k === "fail") {
                         if (v === "none" || v === "0")
@@ -557,26 +545,11 @@ SetPage {
                         else if (v === "journal")
                             page.failNote = qsTr("The journal mentions a failed sign-in this boot (count not readable without extra rights)");
                         else
-                            page.failNote = qsTr("%1 failed attempt(s) in faillock").arg(v);
+                            page.failNote = page.plural(v, qsTr("1 failed attempt recorded this boot"),
+                                                        qsTr("%1 failed attempts recorded this boot"));
                     } else if (k === "guest") page.guestExists = (v === "yes");
                 }
-                if (page.renameDraft === "" && page.hostName !== "")
-                    page.renameDraft = page.hostName;
             }
-        }
-    }
-
-    Process {
-        id: renameHost
-        running: false
-        command: ["hostnamectl", "set-hostname", page.renameDraft.trim().toLowerCase()]
-        onExited: function (code) {
-            if (code !== 0) {
-                page.renameNote = qsTr("Could not rename this machine. Administrator permission was not granted.");
-                return;
-            }
-            page.renameNote = qsTr("Renamed. New shells and the greeter will see it.");
-            idProc.running = true;
         }
     }
 
@@ -592,65 +565,52 @@ SetPage {
         onExited: idProc.running = true
     }
 
-    Process {
-        id: backupProbe
-        running: false
-        command: ["sh", "-c",   // TRK-3435
-            'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
-          + 'if command -v nyxus-backup >/dev/null 2>&1; then nyxus-backup status --json 2>/dev/null; '
-          + 'else echo "__NOCHECK__"; fi']
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var t = String(this.text).trim();
-                page.backupProbed = true;
-                if (t === "" || t.indexOf("__NOCHECK__") >= 0) {
-                    page.backupUnavailable = true;
-                    page.backupHadRun = false;
-                    page.backupSummary = "";
-                    return;
-                }
-                try {
-                    var d = JSON.parse(t);
-                    page.backupUnavailable = false;
-                    var lr = d.last_run || null;
-                    page.backupHadRun = !!(lr && lr.when);
-                    page.backupLastOk = !!(lr && lr.ok);
-                    page.backupSummary = String(d.summary || "");
-                    if (page.backupSummary === "" && page.backupHadRun)
-                        page.backupSummary = qsTr("Last backup %1").arg(String(lr.when));
-                } catch (e) {
-                    page.backupUnavailable = true;
-                    page.backupHadRun = false;
-                    page.backupSummary = "";
-                }
-            }
-        }
-    }
+    // ══ THE PAGE (suxyn batch 4, Direction A) ══════════════════════════
+    // One column of rows. Every control sits in its own row's trailing slot; an action that cannot run
+    // right now is not drawn greyed: its row says why in its caption and shows no button. A person's
+    // account opens its own rows (administrator, password, remove) under it, so no row carries more
+    // than one control.
 
+    // ══ SIGNED IN ══════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Signed in")
         tone: page.tone
-        note: qsTr("Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in surfaces.")
+        note: qsTr("Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in screens.")
 
         SetRow {
-            title: qsTr("You")
-            sub: page.realName !== "" ? page.realName : qsTr("No full name on this account")
-            valueText: page.userName !== "" ? page.userName : "—"
+            title: page.realName !== "" ? page.realName
+                 : (page.userName !== "" ? page.userName : qsTr("Your account"))
+            sub: page.userName === "" ? qsTr("Reading this account")
+                 : qsTr("Local account · %1 · signed in as %2").arg(page.roleText).arg(page.userName)
+            implicitHeight: Theme.gramRowHero
+            lead: SetAvatar {
+                id: avatar
+                anchors.centerIn: parent
+                size: 32
+                initials: (page.realName !== "" ? page.realName : page.userName).slice(0, 1).toUpperCase() || "?"
+                source: Sys.hasFace ? page.facePath : ""
+            }
         }
 
         SetRow {
-            glyph: "\uf03e"
+            icon: "img"
             title: qsTr("Account picture")
-            sub: page.faceNote !== ""
-                 ? page.faceNote
-                 : (Sys.hasFace ? qsTr("Saved as ~/.face — Start and the flyout show it")
-                                : qsTr("Pick one below or browse for any picture"))
+            sub: page.faceNote !== "" ? page.faceNote
+                 : (page.zenityHere
+                    ? (page.pictures.length > 0 ? qsTr("Browse for one, or pick a recent picture below")
+                                                : qsTr("Start and the flyout show this picture"))
+                    : (page.pictures.length > 0 ? qsTr("Pick one of your recent pictures below")
+                                                : qsTr("Put a picture in your Pictures folder to choose it here")))
 
-            SetAvatar {
-                id: avatar
-                size: 44
-                initials: (page.realName !== "" ? page.realName : page.userName).slice(0, 1).toUpperCase() || "?"
-                source: Sys.hasFace ? page.facePath : ""
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.zenityHere
+                    text: qsTr("Browse…")
+                    icon: "folder"
+                    tone: page.tone
+                    busy: pickProc.running || faceCopy.running || faceMove.running
+                    onClicked: { page.faceNote = ""; pickProc.running = true; }
+                }
             }
         }
 
@@ -658,7 +618,7 @@ SetPage {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+            spacing: Theme.s4
             visible: page.pictures.length > 0
 
             Repeater {
@@ -668,13 +628,21 @@ SetPage {
                     required property string modelData
                     width: 52
                     height: 52
+                    // Keyboard: Tab reaches each picture, Enter or Space picks it.
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Use this picture")
+                    Keys.onReturnPressed: page.setFace(thumb.modelData)
+                    Keys.onEnterPressed: page.setFace(thumb.modelData)
+                    Keys.onSpacePressed: page.setFace(thumb.modelData)
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r1
                         color: "transparent"
-                        border.width: 1
-                        border.color: thumbHov.hovered ? Theme.paintLayers.glacier[0]
-                                                       : Theme.soften(Theme.text, 0.14)
+                        border.width: thumb.activeFocus ? 2 : Theme.hair
+                        border.color: thumb.activeFocus ? Theme.tokenAccentInteractive
+                                      : (thumbHov.hovered ? Theme.accent
+                                                          : Theme.soften(Theme.text, Theme.gVeil))
                     }
                     Image {
                         anchors.fill: parent
@@ -691,112 +659,14 @@ SetPage {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-
-            SetButton {
-                text: qsTr("Browse for a picture…")
-                glyph: "\uf07c"
-                tone: page.tone
-                visible: page.zenityHere
-                busy: pickProc.running || faceCopy.running || faceMove.running
-                enabled: !pickProc.running
-                onClicked: { page.faceNote = ""; pickProc.running = true; }
-            }
-        }
-
+        // the computer's name is renamed in About (one place for it, as Home's row does)
         SetRow {
-            visible: !page.zenityHere && page.pictures.length === 0
-            title: qsTr("Browse for a picture")
-            available: false
-            unavailableReason: qsTr("No file chooser (zenity) is installed and ~/Pictures has no pictures to offer.")
-        }
-
-        SetRow {
-            title: qsTr("This machine")
-            sub: qsTr("Host name (hostname, then hostnamectl, then /etc/hostname)")
-            valueText: page.hostName !== "" ? page.hostName : "—"
-        }
-
-        SetRow {
-            glyph: ""
-            title: qsTr("Machine name")
-            sub: qsTr("Letters, numbers, and hyphens — used on the network and by other machines")
-            visible: page.isAdmin
-
-            Pane {
-                width: 220
-                height: 28
-                elevation: 1
-                radius: Theme.r1
-                fill: Theme.soften(Theme.void_, 0.50)
-                focusLevel: hostField.activeFocus ? 1.0 : 0.0
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: hostField.activeFocus
-                                  ? Theme.paintLayers.glacier[0]
-                                  : Theme.soften(Theme.text, 0.14)
-                }
-
-                TextInput {
-                    id: hostField
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    selectByMouse: true
-                    clip: true
-                    text: page.renameDraft
-                    onTextChanged: page.renameDraft = text
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            visible: page.isAdmin
-
-            SetButton {
-                text: qsTr("Rename this machine")
-                tone: page.tone
-                busy: renameHost.running
-                enabled: !renameHost.running
-                         && page.hostnameError(page.renameDraft) === ""
-                         && page.renameDraft.trim().toLowerCase() !== page.hostName.toLowerCase()
-                onClicked: {
-                    var err = page.hostnameError(page.renameDraft);
-                    if (err) {
-                        page.renameNote = err;
-                        return;
-                    }
-                    renameHost.running = true;
-                }
-            }
-        }
-
-        SetRow {
-            visible: !page.isAdmin
-            title: qsTr("Rename")
-            available: false
-            unavailableReason: qsTr("Unavailable")
-            sub: qsTr("An administrator has to rename this machine. This account is not in wheel or sudo.")
-        }
-
-        SetRow {
-            visible: page.renameNote !== ""
-            title: qsTr("Note")
-            sub: page.renameNote
+            disc: "computer-laptop"
+            title: qsTr("Computer name")
+            sub: qsTr("How this computer is known on the network · renamed in About")
+            valueText: page.hostName !== "" ? page.hostName : ""
+            navigates: true
+            onActivated: Bus.openSettings("about")
         }
     }
 
@@ -804,428 +674,405 @@ SetPage {
     SetCard {
         heading: qsTr("Password")
         tone: page.tone
-        note: qsTr("The system asks for an administrator password before it changes yours. The new password goes to chpasswd on its input, never on a command line.")
+        note: qsTr("The system asks for an administrator password before it changes yours. The new password is never shown in a command line.")
 
         SetRow {
-            glyph: "\uf084"
+            icon: "key"
             title: qsTr("New password")
             sub: qsTr("Used to sign in, unlock and approve changes")
             Field { secret: true; hint: qsTr("New password"); text: page.pwNew; onTextChanged: page.pwNew = text }
         }
 
         SetRow {
+            icon: "key"
             title: qsTr("Confirm new password")
-            sub: page.pwNew === "" ? qsTr("Type it again")
-                 : (page.pwProblem !== "" ? page.pwProblem
-                    : (page.pwNew.length < 8 ? qsTr("They match. Short passwords are easy to guess — 8 or more characters is better.")
-                                             : qsTr("They match.")))
+            sub: page.pwNew === "" || page.pwAgain === "" ? qsTr("Type it again")
+                 : (page.pwNew !== page.pwAgain ? qsTr("The two passwords do not match")
+                    : (page.pwNew.length < 8 ? qsTr("They match · 8 or more characters is safer")
+                                             : qsTr("They match")))
             Field { secret: true; hint: qsTr("Again"); text: page.pwAgain; onTextChanged: page.pwAgain = text }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
+        // The action has its own row. Its button is there only when both fields agree; until then the
+        // row says what is missing (no greyed button with no reason).
+        SetRow {
+            icon: "lock"
+            title: qsTr("Change password")
+            sub: page.pwNote !== "" ? page.pwNote
+                 : (page.pwProblem !== "" ? page.pwProblem
+                    : qsTr("Asks for an administrator password, then the new one is used to sign in and unlock"))
 
-            SetButton {
-                text: qsTr("Change password")
-                primary: true
-                tone: page.tone
-                busy: pwProc.running && pwProc.origin === "self"
-                enabled: page.pwProblem === "" && page.userName !== "" && !page.usersBusy
-                onClicked: {
-                    if (page.pwProblem !== "")
-                        return;
-                    page.pwNote = "";
-                    var p = page.pwNew;
-                    page.pwNew = "";
-                    page.pwAgain = "";
-                    pwProc.start(page.userName, p, "self");
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: (page.pwProblem === "" && page.userName !== "" && !page.usersBusy)
+                             || (pwProc.running && pwProc.origin === "self")
+                    text: qsTr("Change")
+                    tone: page.tone
+                    busy: pwProc.running && pwProc.origin === "self"
+                    onClicked: {
+                        if (page.pwProblem !== "")
+                            return;
+                        page.pwNote = "";
+                        var p = page.pwNew;
+                        page.pwNew = "";
+                        page.pwAgain = "";
+                        pwProc.start(page.userName, p, "self");
+                    }
                 }
             }
         }
-
-        SetRow {
-            visible: page.pwNote !== ""
-            title: qsTr("Note")
-            sub: page.pwNote
-        }
     }
 
-    // ══ OTHER USERS ════════════════════════════════════════════════════
+    // ══ USERS ══════════════════════════════════════════════════════════
     SetCard {
-        heading: qsTr("Other users")
+        heading: qsTr("Users")
         tone: page.tone
+        // every child is a row or a column of rows, each drawing its own card
+        bare: true
+        summary: page.usersProbed ? page.plural(page.users.length, qsTr("1 account"), qsTr("%1 accounts")) : ""
         note: qsTr("Everyone with a sign-in on this computer. Administrators can install software and change system settings. Removing an account keeps its home folder on disk.")
 
         SetRow {
             visible: page.usersProbed && page.users.length === 0
+            icon: "user"
             title: qsTr("No accounts found")
-            sub: qsTr("getent passwd returned no people with a login shell")
+            sub: qsTr("No one with a sign-in was found on this computer")
         }
 
         Repeater {
             model: page.users
-            delegate: SetRow {
-                id: urow
+            delegate: ColumnLayout {
+                id: ublock
                 required property var modelData
                 readonly property bool isMe: modelData.name === page.userName
-                glyph: modelData.admin ? "\uf505" : "\uf007"
-                title: (modelData.full !== "" ? modelData.full : modelData.name)
-                       + (urow.isMe ? qsTr(" (you)") : "")
-                sub: modelData.name + " · "
-                     + (modelData.admin ? qsTr("Administrator") : qsTr("Standard"))
-                     + " · " + modelData.home
+                readonly property bool open: page.openUser === modelData.name
+                readonly property string adminWhy: page.adminRefusal(modelData, !modelData.admin)
+                readonly property string removeWhy: page.removeRefusal(modelData)
+                Layout.fillWidth: true
+                spacing: Theme.s2
 
-                RowLayout {
-                    spacing: Theme.s3
+                SetRow {
+                    icon: "user"
+                    title: (ublock.modelData.full !== "" ? ublock.modelData.full : ublock.modelData.name)
+                           + (ublock.isMe ? qsTr(" (you)") : "")
+                    sub: ublock.modelData.name + " · " + ublock.modelData.home
+                    valueText: ublock.modelData.admin ? qsTr("Administrator") : qsTr("Standard")
+                    navigates: true
+                    onActivated: page.openUser = ublock.open ? "" : ublock.modelData.name
+                }
 
-                    Text {
-                        text: qsTr("Admin")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        Layout.alignment: Qt.AlignVCenter
-                    }
-                    SetSwitch {
-                        tone: page.tone
-                        checked: urow.modelData.admin
-                        enabled: !page.usersBusy
-                                 && page.adminRefusal(urow.modelData, !urow.modelData.admin) === ""
-                        pending: adminProc.running && adminProc.who === urow.modelData.name
-                        onToggled: function (v) { page.setAdmin(urow.modelData, v); }
-                    }
-                    SetButton {
-                        text: qsTr("Set password…")
-                        tone: page.tone
-                        visible: !urow.isMe
-                        enabled: !page.usersBusy
-                        busy: pwProc.running && pwProc.origin === "reset" && pwProc.target === urow.modelData.name
-                        onClicked: {
-                            page.resetPw = ""; page.resetPwAgain = "";
-                            page.usersNote = "";
-                            page.addOpen = false;
-                            page.resetFor = urow.modelData.name;
+                SetRow {
+                    visible: ublock.open
+                    icon: "key"
+                    title: qsTr("Administrator")
+                    sub: ublock.adminWhy !== "" ? ublock.adminWhy
+                         : (ublock.modelData.admin
+                            ? qsTr("Can install software and change system settings · applies from their next sign-in")
+                            : qsTr("Off · can use the computer, but system changes ask an administrator"))
+                    valueText: ublock.adminWhy !== "" ? (ublock.modelData.admin ? qsTr("Yes") : qsTr("No")) : ""
+
+                    Row {   // a hidden control takes no room in the row (batch 4)
+                        SetSwitch {
+                            visible: ublock.adminWhy === ""
+                            tone: page.tone
+                            checked: ublock.modelData.admin
+                            pending: adminProc.running && adminProc.who === ublock.modelData.name
+                            onToggled: function (v) { page.setAdmin(ublock.modelData, v); }
                         }
                     }
-                    SetButton {
-                        text: qsTr("Remove")
-                        glyph: "\uf503"
-                        danger: true
-                        visible: !urow.isMe
-                        confirmText: qsTr("Remove %1 — home folder kept").arg(urow.modelData.name)
-                        enabled: !page.usersBusy && page.removeRefusal(urow.modelData) === ""
-                        busy: delProc.running && delProc.who === urow.modelData.name
-                        onClicked: page.removeUser(urow.modelData)
+                }
+
+                SetRow {
+                    visible: ublock.open && !ublock.isMe
+                    icon: "key"
+                    title: qsTr("Password")
+                    sub: page.resetFor === ublock.modelData.name
+                         ? qsTr("Type the new password twice below")
+                         : qsTr("Give %1 a new password without asking for the old one").arg(ublock.modelData.name)
+
+                    Row {   // a hidden control takes no room in the row (batch 4)
+                        SetButton {
+                            visible: !page.usersBusy || page.resetFor === ublock.modelData.name
+                            text: page.resetFor === ublock.modelData.name ? qsTr("Cancel") : qsTr("Set password…")
+                            tone: page.tone
+                            busy: pwProc.running && pwProc.origin === "reset" && pwProc.target === ublock.modelData.name
+                            onClicked: {
+                                page.resetPw = ""; page.resetPwAgain = "";
+                                page.usersNote = "";
+                                page.addOpen = false;
+                                page.resetFor = page.resetFor === ublock.modelData.name ? "" : ublock.modelData.name;
+                            }
+                        }
+                    }
+                }
+
+                SetRow {
+                    visible: ublock.open && page.resetFor === ublock.modelData.name
+                    icon: "key"
+                    title: qsTr("New password for %1").arg(ublock.modelData.name)
+                    sub: qsTr("Replaces their current password")
+                    Field { secret: true; hint: qsTr("Password"); text: page.resetPw; onTextChanged: page.resetPw = text }
+                }
+                SetRow {
+                    visible: ublock.open && page.resetFor === ublock.modelData.name
+                    icon: "key"
+                    title: qsTr("Confirm password")
+                    sub: page.resetPw === "" ? qsTr("Type it again")
+                         : (page.passwordProblem(page.resetPw, page.resetPwAgain) !== ""
+                            ? page.passwordProblem(page.resetPw, page.resetPwAgain) : qsTr("They match"))
+                    Field { secret: true; hint: qsTr("Again"); text: page.resetPwAgain; onTextChanged: page.resetPwAgain = text }
+                }
+                SetRow {
+                    visible: ublock.open && page.resetFor === ublock.modelData.name
+                    icon: "lock"
+                    title: qsTr("Set the new password")
+                    sub: page.passwordProblem(page.resetPw, page.resetPwAgain) !== ""
+                         ? page.passwordProblem(page.resetPw, page.resetPwAgain)
+                         : qsTr("Asks for an administrator password")
+
+                    Row {   // a hidden control takes no room in the row (batch 4)
+                        SetButton {
+                            visible: !page.usersBusy && page.passwordProblem(page.resetPw, page.resetPwAgain) === ""
+                            text: qsTr("Set password")
+                            tone: page.tone
+                            onClicked: {
+                                var who = page.resetFor, p = page.resetPw;
+                                page.resetPw = ""; page.resetPwAgain = ""; page.resetFor = "";
+                                pwProc.start(who, p, "reset");
+                            }
+                        }
+                    }
+                }
+
+                SetRow {
+                    visible: ublock.open && !ublock.isMe
+                    icon: "user-minus"
+                    title: qsTr("Remove %1").arg(ublock.modelData.name)
+                    sub: ublock.removeWhy !== "" ? ublock.removeWhy
+                         : qsTr("Their sign-in is removed · their home folder stays on disk")
+
+                    Row {   // a hidden control takes no room in the row (batch 4)
+                        SetButton {
+                            visible: ublock.removeWhy === "" && (!page.usersBusy
+                                     || (delProc.running && delProc.who === ublock.modelData.name))
+                            text: qsTr("Remove")
+                            icon: "user-minus"
+                            danger: true
+                            confirmText: qsTr("Remove %1 · home folder kept").arg(ublock.modelData.name)
+                            busy: delProc.running && delProc.who === ublock.modelData.name
+                            onClicked: page.removeUser(ublock.modelData)
+                        }
                     }
                 }
             }
         }
 
         SetRow {
-            visible: page.users.length > 0 && page.adminCount <= 1
-            title: qsTr("One administrator")
-            sub: qsTr("The last administrator cannot be removed or demoted, so the computer always has one.")
-        }
+            icon: "user-plus"
+            title: qsTr("Add a person")
+            sub: page.addOpen ? qsTr("Fill in the rows below")
+                 : qsTr("A new sign-in with its own home folder · asks for an administrator password")
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            visible: !page.addOpen
-
-            SetButton {
-                text: qsTr("Add user…")
-                glyph: "\uf234"
-                tone: page.tone
-                enabled: !page.usersBusy
-                onClicked: { page.usersNote = ""; page.resetFor = ""; page.addOpen = true; }
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: !page.usersBusy || page.addOpen
+                    text: page.addOpen ? qsTr("Cancel") : qsTr("Add…")
+                    icon: page.addOpen ? "" : "user-plus"
+                    tone: page.tone
+                    onClicked: {
+                        if (page.addOpen) {
+                            page.addOpen = false;
+                            page.newName = ""; page.newFull = ""; page.newPw = ""; page.newPwAgain = "";
+                            page.newAdmin = false;
+                        } else {
+                            page.usersNote = ""; page.resetFor = ""; page.addOpen = true;
+                        }
+                    }
+                }
             }
         }
 
         // The add form.
         SetRow {
             visible: page.addOpen
+            icon: "user"
             title: qsTr("Login name")
-            sub: page.newName === "" ? qsTr("Lowercase, no spaces — e.g. sam")
+            sub: page.newName === "" ? qsTr("Lowercase, no spaces · for example sam")
                  : (page.userNameProblem(page.newName) !== "" ? page.userNameProblem(page.newName) : qsTr("Available"))
             Field { hint: qsTr("sam"); text: page.newName; onTextChanged: page.newName = text }
         }
         SetRow {
             visible: page.addOpen
+            icon: "pen"
             title: qsTr("Full name")
             sub: qsTr("Shown on the sign-in screen (optional)")
             Field { hint: qsTr("Sam Smith"); text: page.newFull; onTextChanged: page.newFull = text }
         }
         SetRow {
             visible: page.addOpen
+            icon: "key"
             title: qsTr("Password")
             sub: qsTr("They can change it later from their own Settings")
             Field { secret: true; hint: qsTr("Password"); text: page.newPw; onTextChanged: page.newPw = text }
         }
         SetRow {
             visible: page.addOpen
+            icon: "key"
             title: qsTr("Confirm password")
             sub: page.newPw === "" ? qsTr("Type it again")
                  : (page.passwordProblem(page.newPw, page.newPwAgain) !== ""
-                    ? page.passwordProblem(page.newPw, page.newPwAgain) : qsTr("They match."))
+                    ? page.passwordProblem(page.newPw, page.newPwAgain) : qsTr("They match"))
             Field { secret: true; hint: qsTr("Again"); text: page.newPwAgain; onTextChanged: page.newPwAgain = text }
         }
         SetRow {
             visible: page.addOpen
+            icon: "user"
             title: qsTr("Administrator")
-            sub: qsTr("Can install software and change system settings (joins the wheel group)")
+            sub: qsTr("Can install software and change system settings")
             SetSwitch {
                 tone: page.tone
                 checked: page.newAdmin
                 onToggled: function (v) { page.newAdmin = v; }
             }
         }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
+        SetRow {
             visible: page.addOpen
+            icon: "user-plus"
+            title: qsTr("Create the account")
+            sub: page.addProblem !== "" ? page.addProblem : qsTr("Asks for an administrator password")
 
-            SetButton {
-                text: qsTr("Create account")
-                primary: true
-                tone: page.tone
-                busy: addProc.running || (pwProc.running && pwProc.origin === "add")
-                enabled: page.addProblem === "" && !page.usersBusy
-                onClicked: page.addUser()
-            }
-            SetButton {
-                text: qsTr("Cancel")
-                tone: page.tone
-                enabled: !addProc.running
-                onClicked: {
-                    page.addOpen = false;
-                    page.newName = ""; page.newFull = ""; page.newPw = ""; page.newPwAgain = "";
-                    page.newAdmin = false;
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: (page.addProblem === "" && !page.usersBusy)
+                             || addProc.running || (pwProc.running && pwProc.origin === "add")
+                    text: qsTr("Create account")
+                    tone: page.tone
+                    busy: addProc.running || (pwProc.running && pwProc.origin === "add")
+                    onClicked: page.addUser()
                 }
             }
         }
 
-        // Set password for another account (opened by its row's button).
-        SetRow {
-            visible: page.resetFor !== ""
-            glyph: "\uf084"
-            title: qsTr("New password for %1").arg(page.resetFor)
-            sub: qsTr("Replaces their current password. They are not asked for the old one.")
-            Field { secret: true; hint: qsTr("Password"); text: page.resetPw; onTextChanged: page.resetPw = text }
-        }
-        SetRow {
-            visible: page.resetFor !== ""
-            title: qsTr("Confirm password")
-            sub: page.resetPw === "" ? qsTr("Type it again")
-                 : (page.passwordProblem(page.resetPw, page.resetPwAgain) !== ""
-                    ? page.passwordProblem(page.resetPw, page.resetPwAgain) : qsTr("They match."))
-            Field { secret: true; hint: qsTr("Again"); text: page.resetPwAgain; onTextChanged: page.resetPwAgain = text }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
-            visible: page.resetFor !== ""
-
-            SetButton {
-                text: qsTr("Set password")
-                primary: true
-                tone: page.tone
-                enabled: !page.usersBusy && page.passwordProblem(page.resetPw, page.resetPwAgain) === ""
-                onClicked: {
-                    var who = page.resetFor, p = page.resetPw;
-                    page.resetPw = ""; page.resetPwAgain = ""; page.resetFor = "";
-                    pwProc.start(who, p, "reset");
-                }
-            }
-            SetButton {
-                text: qsTr("Cancel")
-                tone: page.tone
-                onClicked: { page.resetFor = ""; page.resetPw = ""; page.resetPwAgain = ""; }
-            }
-        }
-
+        // what the last change to an account did, in the words of its outcome
         SetRow {
             visible: page.usersNote !== ""
-            title: qsTr("Note")
+            icon: page.usersOk ? "check" : "warn"
+            title: page.usersOk ? qsTr("Done") : qsTr("Not changed")
             sub: page.usersNote
         }
     }
 
+    // ══ THIS SESSION ═══════════════════════════════════════════════════
     SetCard {
         heading: qsTr("This session")
         tone: page.tone
-        note: qsTr("Facts from the account you are in now. Administrator rights are changed under Other users.")
+        note: qsTr("Facts about the account you are in now. Administrator rights are changed under Users.")
 
         SetRow {
+            icon: "user"
             title: qsTr("User ID")
-            sub: page.loginShell !== "" ? page.loginShell : qsTr("Login shell unknown")
-            valueText: page.uid !== "" ? page.uid : "—"
+            sub: qsTr("The number the system knows this account by")
+            valueText: page.uid
         }
 
         SetRow {
-            title: qsTr("Role")
-            sub: page.isAdmin
-                 ? qsTr("This account is in wheel or sudo — the first user from install is an administrator, like Windows or Apple.")
-                 : qsTr("Not in wheel or sudo. Administrator actions will ask for another account.")
-            valueText: page.isAdmin ? qsTr("Administrator") : qsTr("Standard")
-        }
-
-        SetRow {
+            icon: "list"
             title: qsTr("Groups")
-            sub: page.groups !== "" ? page.groups : qsTr("None reported")
+            sub: page.groupList.length > 0 ? page.groupList.join(", ") : qsTr("None reported")
         }
 
         SetRow {
+            icon: "key"
             title: qsTr("Disk encryption")
             sub: Number(page.luksCount) > 0
-                 ? qsTr("%1 LUKS volume(s) — a fact, not a switch. Install hid the encrypt checkbox.").arg(page.luksCount)
-                 : qsTr("No LUKS volumes. Turning encryption on is an install-time choice.")
-            valueText: Number(page.luksCount) > 0 ? qsTr("On") : qsTr("Off")
+                 ? page.plural(page.luksCount, qsTr("1 encrypted volume · set when the system was installed"),
+                               qsTr("%1 encrypted volumes · set when the system was installed"))
+                 : qsTr("No encrypted volumes · encryption is chosen at install")
+            valueText: page.luksCount === "" ? "" : (Number(page.luksCount) > 0 ? qsTr("On") : qsTr("Off"))
         }
 
         SetRow {
-            title: qsTr("Failed sign-in")
-            sub: page.failNote !== "" ? page.failNote : qsTr("Not checked yet")
+            // a record, not a warning: the warning glyph stood on it even with no failure recorded
+            icon: "history"
+            title: qsTr("Failed sign-ins")
+            sub: page.failNote !== "" ? page.failNote : qsTr("Checking…")
         }
 
         SetRow {
-            title: qsTr("Session")
-            sub: qsTr("Hyprland + Quickshell — the glass desktop. Windowing and Rooms live under System.")
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Find this machine")
-        tone: page.tone
-        note: qsTr("What this computer can honestly say if it is lost. There is no GPS, no phone ping, and no cloud account. A full Find My needs an owner call.")
-
-        SetRow {
-            title: qsTr("This machine")
-            sub: qsTr("The name already on this page. Not a location.")
-            valueText: page.hostName !== "" ? page.hostName : "—"
-        }
-
-        SetRow {
-            title: qsTr("Last backup")
-            sub: page.backupSummary !== ""
-                 ? page.backupSummary
-                 : (page.backupUnavailable
-                    ? qsTr("Unavailable")
-                    : qsTr("No off-disk backup yet"))
-            valueText: !page.backupProbed
-                     ? qsTr("Not checked")
-                     : (page.backupUnavailable
-                        ? qsTr("Unavailable")
-                        : (page.backupHadRun
-                           ? (page.backupLastOk ? qsTr("Backed up") : qsTr("Last run failed"))
-                           : qsTr("None")))
-        }
-
-        SetRow {
-            title: qsTr("Disk encryption")
-            sub: Number(page.luksCount) > 0
-                 ? qsTr("%1 LUKS volume(s) — the same read-only fact as above.").arg(page.luksCount)
-                 : qsTr("No LUKS volumes. Not a switch.")
-            valueText: Number(page.luksCount) > 0 ? qsTr("On") : qsTr("Off")
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
+            icon: "lock"
+            title: qsTr("Lock this computer")
+            sub: page.lockNote !== "" ? page.lockNote
+                 : qsTr("Anyone at the keyboard needs your password · Super+L does the same")
 
             SetButton {
                 text: qsTr("Lock now")
                 tone: page.tone
                 busy: lockNow.running
-                enabled: !lockNow.running
                 onClicked: lockNow.running = true
             }
         }
-
-        SetRow {
-            visible: page.lockNote !== ""
-            title: qsTr("Note")
-            sub: page.lockNote
-        }
-
-        SetRow {
-            title: qsTr("Security…")
-            sub: qsTr("Fingerprint report, encryption, and firmware")
-            navigates: true
-            onActivated: Bus.openSettings("security")
-        }
     }
 
+    // ══ GUEST ══════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Guest")
         tone: page.tone
-        note: qsTr("A confined second account, not an administrator. The greeter lists passwd users; there is no auto-login and no dedicated Guest button (that would touch the look-seat).")
+        note: qsTr("A limited second account that is not an administrator. It appears in the sign-in list; there is no automatic sign-in.")
 
         SetRow {
-            title: qsTr("Guest")
-            sub: page.guestExists
-                 ? qsTr("Account guest exists. Not wheel. Sign-in is the greeter user list.")
-                 : qsTr("Creates /home/guest with no administrator groups. Polkit will ask.")
-            valueText: page.guestExists ? qsTr("Present") : qsTr("Not created")
-        }
+            icon: "user"
+            title: qsTr("Guest account")
+            sub: page.guestNote !== "" ? page.guestNote
+                 : (page.guestExists
+                    ? qsTr("Sign in to it from the user list")
+                    : qsTr("A limited account for visitors · not an administrator · asks for your password"))
+            valueText: page.guestExists ? qsTr("Created") : ""
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            visible: !page.guestExists
-
-            SetButton {
-                text: qsTr("Create guest account")
-                danger: true
-                confirmText: qsTr("Create guest — not an administrator")
-                busy: guestCreate.running
-                enabled: !guestCreate.running
-                onClicked: guestCreate.running = true
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: !page.guestExists
+                    text: qsTr("Create")
+                    icon: "user-plus"
+                    tone: page.tone
+                    busy: guestCreate.running
+                    onClicked: guestCreate.running = true
+                }
             }
-        }
-
-        SetRow {
-            visible: page.guestNote !== ""
-            title: qsTr("Note")
-            sub: page.guestNote
         }
     }
 
     SetCard {
-        heading: qsTr("Related")
+        heading: qsTr("Also on this machine")
         tone: page.tone
 
         SetRow {
-            title: qsTr("Lock & sign-in")
-            sub: qsTr("Lock now, fingerprint report, encryption and firmware")
+            icon: "shield"
+            title: qsTr("Security")
+            sub: qsTr("Fingerprint report, encryption and firmware")
             navigates: true
             onActivated: Bus.openSettings("security")
         }
 
         SetRow {
+            icon: "lock"
             title: qsTr("Lock screen")
-            sub: qsTr("Earth, moon, and what shows while locked")
+            sub: qsTr("What shows while the screen is locked")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
         }
 
         SetRow {
+            icon: "moon"
             title: qsTr("Keep awake")
-            sub: qsTr("Screensaver and idle lock timers.")
+            sub: qsTr("Screensaver and idle lock timers")
             navigates: true
             onActivated: Bus.openSettings("idle")
         }
 
         SetRow {
+            icon: "clock"
             title: qsTr("Date & time")
+            sub: qsTr("Time zone and clock format")
             navigates: true
             onActivated: Bus.openSettings("datetime")
         }

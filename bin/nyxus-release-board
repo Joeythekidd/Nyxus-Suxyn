@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+# ============================================================================
+#  NYXUS Suxyn — the release board.
+#
+#  Renders docs/RELEASE-CHECKLIST.md as a live terminal board. Leave it open on
+#  a spare workspace and it re-draws whenever the file changes, so ticking a box
+#  in the checklist updates the board without touching this process.
+#
+#  Owner 2026-09-16: "can you put it on my screen somewhere maybe use a terminal
+#  for a todo list page thats live and i can look at it and see what youve done
+#  and not dine".
+#
+#  THE FILE IS THE TRUTH, NOT THIS SCRIPT. Everything shown here is parsed out
+#  of the markdown: the checkbox state, the number, the title, and the severity
+#  emoji. There is no second copy of the list to drift out of step — edit the
+#  markdown, and the board follows on the next redraw.
+#
+#  USAGE:  nyxus-release-board            live, redraws on change
+#          nyxus-release-board --once     print once and exit (for piping)
+# ============================================================================
+import os
+import re
+import sys
+import time
+import shutil
+
+HOME = os.path.expanduser("~")
+CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+CACHE_HOME = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CANDIDATES = [
+    os.path.join(HERE, "..", "docs", "RELEASE-CHECKLIST.md"),
+    os.path.expanduser("~/Nyxus-Suxyn/docs/RELEASE-CHECKLIST.md"),
+    "/usr/share/nyxus/RELEASE-CHECKLIST.md",
+]
+
+# ICE/plum by default; the board flips to ember when the look is magma, so it
+# does not sit on a MAGMA desktop glowing violet. Read once per draw — it is a
+# single small JSON file and the look can change while the board is open.
+SETTINGS = os.path.join(CONFIG_HOME, "nyxus", "settings.json")
+
+# When the agent needs Joseph — a password prompt, a reboot, a decision it is
+# not allowed to make alone — it writes a line here and the board shouts it
+# across the top. The board lives on the TV, so this is the reliable channel;
+# a toast can be missed, a banner on a screen you are already watching cannot.
+ALERT = os.path.join(CACHE_HOME, "nyxus", "release-board.alert")
+
+
+def read_alert():
+    try:
+        with open(ALERT, encoding="utf-8") as f:
+            return [ln.rstrip() for ln in f if ln.strip()]
+    except Exception:
+        return []
+
+
+def look_is_magma():
+    try:
+        import json
+        with open(SETTINGS) as f:
+            return json.load(f).get("look_set") == "magma"
+    except Exception:
+        return False
+
+
+class Ink:
+    def __init__(self, magma):
+        self.reset = "\033[0m"
+        self.dim = "\033[38;5;243m"
+        self.bold = "\033[1m"
+        self.done = "\033[38;5;79m"
+        self.white = "\033[38;5;255m"
+        if magma:
+            self.accent = "\033[38;5;209m"      # ember
+            self.accent_d = "\033[38;5;166m"
+        else:
+            self.accent = "\033[38;5;169m"      # plum
+            self.accent_d = "\033[38;5;133m"
+        self.red = "\033[38;5;203m"
+        self.amber = "\033[38;5;215m"
+        self.grey = "\033[38;5;245m"
+
+
+def find_doc():
+    for p in CANDIDATES:
+        p = os.path.normpath(p)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+ITEM = re.compile(r'^- \[( |x|X|~)\]\s+\*\*(\d+)\.\s*(.+?)\*\*\s*(.*)$')
+PLAIN = re.compile(r'^- \[( |x|X|~)\]\s+(.+)$')
+PART = re.compile(r'^##\s+(.+)$')
+
+
+def parse(path):
+    parts = []
+    cur = None
+    for raw in open(path, encoding="utf-8"):
+        line = raw.rstrip("\n")
+        m = PART.match(line)
+        if m:
+            cur = {"name": m.group(1).strip(), "items": []}
+            parts.append(cur)
+            continue
+        if cur is None:
+            continue
+        m = ITEM.match(line)
+        if m:
+            sev = ""
+            tail = m.group(4)
+            for g in ("\U0001f534", "\U0001f7e0", "\U0001f7e1"):
+                if g in tail or g in m.group(3):
+                    sev = g
+                    break
+            cur["items"].append({
+                "done": m.group(1).lower() == "x",
+                "live": m.group(1) == "~",
+                "n": m.group(2),
+                "title": re.sub(r'\s*[\U0001f534\U0001f7e0\U0001f7e1]\s*$', '',
+                                m.group(3)).strip(),
+                "sev": sev,
+            })
+            continue
+        # An unnumbered note. It used to be dropped whenever it contained bold,
+        # which meant every defect written as `- [ ] **Something.** detail`
+        # vanished from the board entirely — three real ones were invisible.
+        # Numbered items are already claimed by ITEM above, so anything
+        # reaching here is a note and belongs on the board, bold or not.
+        m = PLAIN.match(line)
+        if m:
+            cur["items"].append({
+                "done": m.group(1).lower() == "x",
+                "live": m.group(1) == "~",
+                "n": "",
+                "title": re.sub(r'\s*\(.*?\)\s*$', '',
+                                m.group(2).replace("**", "")).strip(),
+                "sev": "",
+            })
+    return [p for p in parts if p["items"]]
+
+
+def bar(done, total, width, ink):
+    if total == 0:
+        return ""
+    fill = int(round(width * done / total))
+    return (ink.done + "\u2501" * fill + ink.dim
+            + "\u2501" * (width - fill) + ink.reset)
+
+
+def vlen(s):
+    """Printable width — the ANSI runs must not count toward the column."""
+    return len(re.sub(r'\033\[[0-9;?]*[a-zA-Z]', '', s))
+
+
+def pad(s, width):
+    return s + " " * max(0, width - vlen(s))
+
+
+def two_up(lines, rows, gap=4):
+    """Fold one tall column into two side-by-side ones.
+
+    Split at a section break where possible so a part is not sawn in half
+    across the fold; fall back to the midpoint when no break is near it.
+    """
+    half = max(1, (len(lines) + 1) // 2)
+    cut = half
+    for d in range(0, 8):
+        for c in (half - d, half + d):
+            if 0 < c < len(lines) and lines[c].strip() == "":
+                cut = c + 1
+                break
+        else:
+            continue
+        break
+    left, right = lines[:cut], lines[cut:]
+    w = max((vlen(x) for x in left), default=0)
+    out = []
+    for i in range(max(len(left), len(right))):
+        l = left[i] if i < len(left) else ""
+        r = right[i] if i < len(right) else ""
+        out.append((pad(l, w) + " " * gap + r).rstrip())
+    return out
+
+
+def render(path):
+    ink = Ink(look_is_magma())
+    cols, rows = shutil.get_terminal_size((100, 40))
+    parts = parse(path)
+
+    all_items = [i for p in parts for i in p["items"]]
+    # The headline counts the numbered work list, so the board and the
+    # markdown's own progress line can never disagree on the TV. Unnumbered
+    # notes are still listed in their sections and still counted per-part;
+    # they are findings, not planned items, and folding them into the
+    # headline made the total drift every time one was written down.
+    numbered = [i for i in all_items if i["n"]]
+    done = sum(1 for i in numbered if i["done"])
+    total = len(numbered)
+
+    # "blocking" = the parts that must be finished before a release. Named by
+    # prefix so renumbering the parts in the markdown cannot silently change
+    # what counts.
+    blocking = [i for p in parts for i in p["items"]
+                if i["n"] and p["name"].startswith(("Part 1", "Part 2", "Part 3", "Part 4"))]
+    bdone = sum(1 for i in blocking if i["done"])
+
+    # The body is built once, then folded to fit the window: blank lines go
+    # first, and only if it is still too tall does it go two-up. A board that
+    # scrolls is a board nobody reads.
+    def body(spaced):
+        b = []
+        for p in parts:
+            d = sum(1 for i in p["items"] if i["done"])
+            t = len(p["items"])
+            mark = (ink.done + "\u2713" + ink.reset if d == t
+                    else ink.accent + "\u25b6" + ink.reset
+                    if any(i["live"] for i in p["items"])
+                    else ink.dim + "\u00b7" + ink.reset)
+            b.append(f" {mark} {ink.accent_d}{p['name']}{ink.reset} "
+                     f"{ink.dim}{d}/{t}{ink.reset}")
+            for i in p["items"]:
+                if i["done"]:
+                    box = f"{ink.done}\u2714{ink.reset}"
+                    text = f"{ink.dim}{i['title']}{ink.reset}"
+                elif i["live"]:
+                    box = f"{ink.accent}{ink.bold}\u25b6{ink.reset}"
+                    text = f"{ink.accent}{ink.bold}{i['title']}{ink.reset}"
+                else:
+                    box = f"{ink.dim}\u25a2{ink.reset}"
+                    col = (ink.red if i["sev"] == "\U0001f534"
+                           else ink.amber if i["sev"] == "\U0001f7e0"
+                           else ink.grey if i["sev"] == "\U0001f7e1"
+                           else ink.white)
+                    text = f"{col}{i['title']}{ink.reset}"
+                num = f"{ink.dim}{i['n']:>2}{ink.reset}" if i["n"] else "  "
+                b.append(f"   {num} {box} {text}")
+            if spaced:
+                b.append("")
+        while b and b[-1] == "":
+            b.pop()
+        return b
+
+    chrome = 8
+    alert = read_alert()
+    if alert:
+        chrome += len(alert) + 4
+    live = [i for i in all_items if i.get("live")]
+    if live:
+        chrome += 2
+    lines = body(True)
+    if len(lines) + chrome > rows:
+        lines = body(False)
+    if len(lines) + chrome > rows and cols >= 150:
+        lines = two_up(body(True), rows)
+    if len(lines) + chrome > rows and cols >= 150:
+        lines = two_up(body(False), rows)
+
+    width = max([vlen(x) for x in lines] + [60])
+    width = min(width, cols - 2)
+
+    out = []
+    a = ink.accent
+    out.append("")
+    if alert:
+        box = min(cols - 6, max(len(x) for x in alert) + 8, 120)
+        out.append(f"  {ink.red}{ink.bold}{'▄' * box}{ink.reset}")
+        out.append(f"  {ink.red}{ink.bold}  \u25c9  JOSEPH — I NEED YOU{ink.reset}")
+        for ln in alert:
+            out.append(f"  {ink.white}{ink.bold}     {ln}{ink.reset}")
+        out.append(f"  {ink.red}{ink.bold}{'▀' * box}{ink.reset}")
+        out.append("")
+    out.append(f"  {a}{ink.bold}NYXUS SUXYN{ink.reset}{ink.dim}  \u2500  "
+               f"road to release{ink.reset}")
+    out.append("")
+
+    w = max(20, min(70, cols - 30))
+    out.append(f"  {ink.white}everything{ink.reset}   {bar(done, total, w, ink)}  "
+               f"{ink.bold}{done}{ink.reset}{ink.dim}/{total}{ink.reset}")
+    left = len(blocking) - bdone
+    tag = (f"{ink.done}READY TO SHIP{ink.reset}" if left == 0
+           else f"{ink.red}{left} left{ink.reset}")
+    out.append(f"  {ink.white}blocking{ink.reset}     "
+               f"{bar(bdone, len(blocking), w, ink)}  "
+               f"{ink.bold}{bdone}{ink.reset}{ink.dim}/{len(blocking)}{ink.reset}  {tag}")
+    if live:
+        # So the question "what are you doing right now?" never has to be asked.
+        names = ", ".join((f"{i['n']}. " if i["n"] else "") + i["title"]
+                          for i in live)
+        out.append("")
+        out.append(f"  {ink.accent}{ink.bold}\u25b6 working on now{ink.reset}  "
+                   f"{ink.white}{names}{ink.reset}")
+    out.append("")
+    out.extend(lines)
+    out.append("")
+    out.append(f"  {ink.dim}{os.path.basename(path)} \u00b7 "
+               f"updated {time.strftime('%H:%M:%S')} \u00b7 "
+               f"ctrl-c to close{ink.reset}")
+    return "\n".join(out)
+
+
+def main():
+    path = find_doc()
+    if not path:
+        sys.stderr.write("nyxus-release-board: RELEASE-CHECKLIST.md not found\n")
+        return 1
+    once = "--once" in sys.argv
+    if once:
+        print(render(path))
+        return 0
+
+    sys.stdout.write("\033[?1049h")          # alternate screen: leave the
+    sys.stdout.write("\033[?25l")            # scrollback untouched on exit
+    last = None
+    try:
+        while True:
+            def stamp_of(p):
+                try:
+                    return os.stat(p).st_mtime
+                except OSError:
+                    return None
+            # Terminal size is part of the signature: the layout folds to fit,
+            # so a resize has to force a redraw the same way an edit does.
+            stamp = (stamp_of(path), stamp_of(ALERT), stamp_of(SETTINGS),
+                     shutil.get_terminal_size((100, 40)))
+            if stamp != last:
+                last = stamp
+                sys.stdout.write("\033[H\033[2J")
+                sys.stdout.write(render(path))
+                sys.stdout.flush()
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        sys.stdout.write("\033[?25h")
+        sys.stdout.write("\033[?1049l")
+        sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

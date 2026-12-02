@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 // Settings ▸ System ▸ Notes. Live keys the glass Notes window reads.
+import Quickshell
+import Quickshell.Io
 import QtQuick
 
 SetPage {
@@ -9,12 +11,70 @@ SetPage {
     title: qsTr("Notes")
     blurb: qsTr("How the notebook writes, and what it shows.")
 
+    // read-only look at the notebook: how many notes, how many words, edits per day (14 d)
+    property var noteRows: []
+    // batch 5: whether the notebook could be read is said on the summary row (it was a floating amber
+    // line above the first section, outside every row)
+    property bool notesProbed: false
+    property bool notesFailed: false
+    readonly property var editsPerDay: {
+        var b = [];
+        for (var i = 0; i < 14; i++) b.push(0);
+        var now = Math.floor(Date.now() / 1000);
+        for (var k = 0; k < page.noteRows.length; k++) {
+            var age = Math.floor((now - Number(page.noteRows[k].mtime || 0)) / 86400);
+            if (age >= 0 && age < 14) b[13 - age] += 1;
+        }
+        return b;
+    }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        noteList.running = true;
+    }
+
+    Component.onCompleted: noteList.running = true
+    Process {
+        id: noteList
+        running: false
+        command: ["python3", Quickshell.shellPath("notes-io.py"), "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { var r = JSON.parse(String(this.text)); page.noteRows = Array.isArray(r) ? r : []; page.notesFailed = false; }
+                catch (e) { page.noteRows = []; page.notesFailed = true; }
+            }
+        }
+        onExited: function (code) { page.notesProbed = true; if (code !== 0) page.notesFailed = true; }
+    }
+
+    SetInstGeneric {
+        label: qsTr("Notebook")
+        icon: "note"
+        // a count, in a neutral chip (batch 5: the format "Markdown" sat in the green OK chip)
+        status: !page.notesProbed ? qsTr("Reading")
+                : page.notesFailed ? qsTr("Notes unreadable")
+                : (page.noteRows.length === 1 ? qsTr("1 note") : qsTr("%1 notes").arg(page.noteRows.length))
+        level: page.notesProbed && page.notesFailed ? 1 : -1
+        live: qsTr("settings")
+        subtitle: page.notesProbed && page.notesFailed
+                  ? qsTr("Your notes could not be read · these settings still apply")
+                  : ""
+        readouts: [
+            { label: qsTr("Notes"), value: String(page.noteRows.length) },
+            { label: qsTr("Words"), value: String(page.noteRows.reduce(function (t, r) { return t + Number(r.words || 0); }, 0)) },
+            { label: qsTr("Format"), value: String(SettingsStore.value("app_notes_format", "Markdown")) },
+            { label: qsTr("Autosave"), value: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? qsTr("On close") : String(SettingsStore.value("app_notes_autosave_secs", 10)), unit: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? "" : "s" }
+        ]
+        spark: page.editsPerDay
+    }
+
     SetCard {
         heading: qsTr("Editor")
         tone: page.tone
         SetRow {
+            icon: "doc"
             title: qsTr("Write in")
-            sub: qsTr("First line is still the title")
+            sub: qsTr("The first line is still the title")
             SetChoice {
                 key: "app_notes_format"
                 defaultValue: "Markdown"
@@ -22,25 +82,31 @@ SetPage {
             }
         }
         SetRow {
+            icon: "type"
             title: qsTr("Type size")
-            sub: qsTr("Notes window only")
+            sub: qsTr("Size of the writing in the Notes app")
             SetSlider {
                 key: "app_notes_font_size"
                 defaultValue: 13
                 from: 9; to: 28; snap: 1
+                suffix: " px"
             }
         }
         SetRow {
+            icon: "list"
             title: qsTr("Notebook sidebar")
+            sub: qsTr("Shows your list of notes beside the page")
             SetSwitch { key: "app_notes_sidebar"; defaultValue: true }
         }
         SetRow {
-            title: qsTr("Autosave after (seconds)")
-            sub: qsTr("0 writes on close")
+            icon: "save"
+            title: qsTr("Autosave after")
+            sub: qsTr("How long to wait before saving · 0 saves only on close")
             SetSlider {
                 key: "app_notes_autosave_secs"
                 defaultValue: 10
                 from: 0; to: 120; snap: 5
+                suffix: " s"
             }
         }
     }

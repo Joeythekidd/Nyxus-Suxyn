@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-board-tv — put the release board on the television and leave it
+#
+# The board is only useful if it is already on the wall when you look up.
+# Running it by hand in whatever terminal happens to be focused means it
+# dies with that terminal, lands on the laptop panel instead of the TV,
+# and renders at a font size meant for a screen two feet from your face.
+#
+# So this pins the three things that were getting decided by accident:
+#   which monitor   the TV, by name, not by whichever window had focus
+#   how big         readable from a couch, not from a desk chair
+#   how long        detached, so closing this shell does not close it
+#
+#   nyxus-board-tv            put it up (replaces one already there)
+#   nyxus-board-tv --stop     take it down
+#   nyxus-board-tv --here     run it inline in this terminal instead
+#
+# --require-external exits quietly when the only screen is the built-in
+# panel. It is for the autostart entry: this is a board for the TV, and
+# coming back from a logout with no TV attached should be a no-op, not a
+# board stapled over the laptop screen.
+#
+# It floats at 88% of the TV rather than filling it, so the wallpaper
+# still frames it and it reads as a panel on the wall rather than as a
+# machine that has taken the screen over. NYXUS_BOARD_COVER tunes that.
+#
+# Note this BLOCKS if you use --here. That is the whole reason the
+# default detaches.
+#
+# © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -uo pipefail
+
+REPO="${NYXUS_REPO:-$(cd "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}"
+BOARD="${REPO}/bin/nyxus-board-split"
+# Named so the window rule and the stop path agree on what to look for.
+# This has to be reverse-DNS: ghostty passes it to GTK as an application
+# ID, and GTK silently ignores anything without a period in it -- which
+# leaves the window as plain com.mitchellh.ghostty and makes --stop
+# unable to tell the board apart from every other terminal you have open.
+APP_ID="com.nyxus.board"
+MONITOR="${NYXUS_BOARD_MONITOR:-}"
+FONT_SIZE="${NYXUS_BOARD_FONT_SIZE:-20}"
+# How much of the TV the board covers. Deliberately not 1.0 -- the point
+# is to leave the wallpaper visible around it.
+COVER="${NYXUS_BOARD_COVER:-0.88}"
+
+[[ -x "${BOARD}" ]] || { echo "board-tv: no board at ${BOARD}" >&2; exit 1; }
+
+die() { echo "board-tv: $*" >&2; exit 1; }
+
+# Take down whatever board is already up, by app id rather than by name,
+# so this never reaches for an unrelated terminal that happens to be
+# running something similar.
+stop_existing() {
+    local addr
+    if command -v hyprctl >/dev/null 2>&1; then
+        while read -r addr; do
+            [[ -n "${addr}" ]] && hyprctl dispatch closewindow "address:${addr}" >/dev/null 2>&1
+        done < <(hyprctl clients -j 2>/dev/null \
+                 | python3 -c 'import json,sys
+try: cs=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for c in cs:
+    if c.get("class")=="'"${APP_ID}"'": print(c.get("address",""))' 2>/dev/null)
+    fi
+}
+
+if [[ "${1:-}" == "--stop" ]]; then
+    stop_existing
+    echo "board-tv: board closed"
+    exit 0
+fi
+
+if [[ "${1:-}" == "--here" ]]; then
+    exec "${BOARD}"
+fi
+
+REQUIRE_EXTERNAL=0
+[[ "${1:-}" == "--require-external" ]] && REQUIRE_EXTERNAL=1
+
+command -v hyprctl >/dev/null 2>&1 || die "hyprctl not found; try --here"
+command -v ghostty  >/dev/null 2>&1 || die "ghostty not found; try --here"
+
+# Autostart races the compositor: dex fires while outputs are still being
+# brought up, so a TV that is plugged in can still be absent for a second
+# or two. Wait a bounded moment rather than deciding on the first answer.
+if (( REQUIRE_EXTERNAL )); then
+    for _ in $(seq 1 10); do
+        if hyprctl monitors -j 2>/dev/null | grep -q '"name": *"[^e]'; then
+            break
+        fi
+        sleep 1
+    done
+    if ! hyprctl monitors -j 2>/dev/null \
+         | python3 -c 'import json,sys
+try: ms=json.load(sys.stdin)
+except Exception: sys.exit(1)
+sys.exit(0 if [m for m in ms if not m["name"].startswith("eDP")] else 1)' 2>/dev/null; then
+        exit 0
+    fi
+fi
+
+# Pick the TV. Prefer an explicit name, else the widest external output,
+# else whatever is left -- but never silently fall back to the built-in
+# panel when an external one exists, because that is the failure this
+# script is for.
+if [[ -z "${MONITOR}" ]]; then
+    MONITOR="$(hyprctl monitors -j 2>/dev/null | python3 -c '
+import json,sys
+try: ms=json.load(sys.stdin)
+except Exception: sys.exit(0)
+ext=[m for m in ms if not m["name"].startswith("eDP")]
+pick=max(ext or ms, key=lambda m: m.get("width",0)*m.get("height",0), default=None)
+if pick: print(pick["name"])
+' 2>/dev/null)"
+fi
+[[ -n "${MONITOR}" ]] || die "could not identify a monitor"
+
+# Workspace and geometry in one pass. Two Hyprland details matter here:
+# `size` is in logical pixels, so a scaled monitor's raw mode has to be
+# divided by its scale; and `move` is relative to the monitor the window
+# opens on, NOT global layout coordinates -- passing global ones pushes
+# the window off the far edge by exactly the monitor's x offset.
+read -r WS W H X Y < <(hyprctl monitors -j 2>/dev/null | python3 -c '
+import json,sys
+ms=json.load(sys.stdin)
+cover=float("'"${COVER}"'")
+for m in ms:
+    if m["name"]!="'"${MONITOR}"'": continue
+    scale=m.get("scale",1) or 1
+    lw=m["width"]/scale; lh=m["height"]/scale
+    rl,rt,rr,rb=(m.get("reserved") or [0,0,0,0])
+    aw=lw-rl-rr; ah=lh-rt-rb
+    w=int(aw*cover); h=int(ah*cover)
+    x=int(rl+(aw-w)/2); y=int(rt+(ah-h)/2)
+    print(m["activeWorkspace"]["id"],w,h,x,y)
+    break
+' 2>/dev/null)
+
+[[ -n "${WS:-}" && -n "${W:-}" ]] || die "could not read geometry for ${MONITOR}"
+
+stop_existing
+
+# silent: do not drag focus to the TV.
+# float + explicit size/move: a tiled board would fight whatever else is
+# on that workspace, and a fullscreen one hides the wallpaper entirely.
+hyprctl dispatch exec \
+    "[workspace ${WS} silent; float; size ${W} ${H}; move ${X} ${Y}] ghostty --class=${APP_ID} --title=NYXUS-BOARD --font-size=${FONT_SIZE} -e ${BOARD}" \
+    >/dev/null 2>&1 \
+    || die "hyprctl refused to launch the board"
+
+echo "board-tv: board up on ${MONITOR} (workspace ${WS}) at ${W}x${H}+${X}+${Y}, font ${FONT_SIZE}"
+echo "board-tv: take it down with  nyxus-board-tv --stop"

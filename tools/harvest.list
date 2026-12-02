@@ -1,0 +1,75 @@
+# nyxus-harvest allowlist: live -> repo, SYSTEM components only.
+# FILTER  LIVE  REPO  [FLAGS]      (see tools/nyxus-harvest --help)
+# FILTER: raw | unit (/home/<u>/ -> %h/) | sh (/home/<u>/ -> ${HOME}/)
+# FLAGS:  tracked (only files already in the repo), new (copy NEW files on --apply)
+# HOST:path reads a single file from another machine over SSH.
+
+# ── the shell (shared by every machine) ────────────────────────────────────
+raw   ~/.config/quickshell/                    quickshell/
+raw   ~/.config/hypr/                          hypr/                tracked
+raw   ~/.local/bin/                            bin/                 tracked
+raw   /opt/nyxus/                              opt/nyxus/           tracked
+
+# ── generic user units (installed to /etc/systemd/user on the image) ───────
+unit  ~/.config/systemd/user/nyxus-*.service   systemd/user/        new
+unit  ~/.config/systemd/user/nyxus-*.timer     systemd/user/        new
+unit  ~/.config/systemd/user/nyxus-sentry.service.d/        systemd/user/nyxus-sentry.service.d/        new
+unit  ~/.config/systemd/user/nyxus-update-check.service.d/  systemd/user/nyxus-update-check.service.d/  new
+
+# ── generic system units (installed to /etc/systemd/system on the image) ───
+unit  /etc/systemd/system/nyxus-firstboot.service  systemd/system/nyxus-firstboot.service  new
+
+# ── ~/.config/nyxus defaults -> /etc/skel/.config/nyxus ────────────────────
+# Only files with no personal values. NOT harvested: settings.json (widget
+# positions, last song), weather.* (coordinates), wallpaper.conf/json (home
+# paths), secrets.env, notes, *.state/*.done, tape*, arcade-library.conf.
+raw   ~/.config/nyxus/accent.json              skel/nyxus/accent.json              new
+raw   ~/.config/nyxus/theme.json               skel/nyxus/theme.json               new
+raw   ~/.config/nyxus/hotkeys.toml             skel/nyxus/hotkeys.toml             new
+raw   ~/.config/nyxus/quicksettings.toml       skel/nyxus/quicksettings.toml       new
+raw   ~/.config/nyxus/desktop.toml             skel/nyxus/desktop.toml             new
+raw   ~/.config/nyxus/snap.toml                skel/nyxus/snap.toml                new
+raw   ~/.config/nyxus/sound.conf               skel/nyxus/sound.conf               new
+raw   ~/.config/nyxus/pulse.conf               skel/nyxus/pulse.conf               new
+raw   ~/.config/nyxus/pulse-cava.conf          skel/nyxus/pulse-cava.conf          new
+raw   ~/.config/nyxus/bar-cava.conf            skel/nyxus/bar-cava.conf            new
+raw   ~/.config/nyxus/cava-beat.conf           skel/nyxus/cava-beat.conf           new
+raw   ~/.config/nyxus/wallfx.conf              skel/nyxus/wallfx.conf              new
+raw   ~/.config/nyxus/voice.conf               skel/nyxus/voice.conf               new
+raw   ~/.config/nyxus/nyxus-palette.css        skel/nyxus/nyxus-palette.css        new
+raw   ~/.config/nyxus/nyxus_palette.py         skel/nyxus/nyxus_palette.py         new
+raw   ~/.config/nyxus/hardware-profiles.json   skel/nyxus/hardware-profiles.json   new
+raw   ~/.config/nyxus/system_profiles.json     skel/nyxus/system_profiles.json     new
+raw   ~/.config/nyxus/wallpaper-categories.json skel/nyxus/wallpaper-categories.json new
+raw   ~/.config/nyxus/app-prefs.json           skel/nyxus/app-prefs.json           new
+
+# ── machines/alienware (this box; never staged into the ISO) ───────────────
+raw   ~/.config/hypr/nyxus-monitors.conf               machines/alienware/hypr/nyxus-monitors.conf               new
+raw   /etc/mkinitcpio.conf.d/20-nyxus-hardware.conf    machines/alienware/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf  new
+sh    ~/.local/bin/Hyprland                            machines/alienware/local-bin/Hyprland                     new
+sh    ~/.local/bin/hyprctl                             machines/alienware/local-bin/hyprctl                      new
+sh    ~/.local/bin/start-hyprland                      machines/alienware/local-bin/start-hyprland               new
+raw   ~/.local/bin/hyprland                            machines/alienware/local-bin/hyprland                     new
+unit  ~/.config/systemd/user/nyxus-fan-curve.service   machines/alienware/systemd/user/nyxus-fan-curve.service   new
+sh    ~/fan-fix/fan-curve.sh                           machines/alienware/fan-fix/fan-curve.sh                   new
+raw   /etc/udev/rules.d/81-nyxus-nvidia-runtime-pm.rules  machines/alienware/etc/udev/rules.d/81-nyxus-nvidia-runtime-pm.rules  new
+raw   /etc/udev/rules.d/90-nyxus-fan-auto.rules        machines/alienware/etc/udev/rules.d/90-nyxus-fan-auto.rules  new
+raw   /etc/udev/rules.d/90-nyxus-fan-keys.rules        machines/alienware/etc/udev/rules.d/90-nyxus-fan-keys.rules  new
+unit  /etc/systemd/system/nyxus-autoupdate.service     machines/alienware/systemd/system/nyxus-autoupdate.service  new
+unit  /etc/systemd/system/nyxus-autoupdate.timer       machines/alienware/systemd/system/nyxus-autoupdate.timer    new
+raw   /usr/local/sbin/nyxus-autoupdate                 machines/alienware/sbin/nyxus-autoupdate                  new
+
+# ── machines/msi (nyx-cosmic, read over SSH) ───────────────────────────────
+unit  msi:/etc/systemd/system/nyxus-power-cap.service           machines/msi/systemd/system/nyxus-power-cap.service           new
+unit  msi:/etc/systemd/system/nyxus-power-cap-reassert.service  machines/msi/systemd/system/nyxus-power-cap-reassert.service  new
+unit  msi:/etc/systemd/system/nyxus-power-cap-reassert.timer    machines/msi/systemd/system/nyxus-power-cap-reassert.timer    new
+unit  msi:/etc/systemd/system/nyxus-cooler-boost.service        machines/msi/systemd/system/nyxus-cooler-boost.service        new
+raw   msi:/usr/local/bin/nyxus-cooler-boost                     machines/msi/usr-local-bin/nyxus-cooler-boost                 new
+raw   msi:/etc/udev/rules.d/50-tb4-usb-awake.rules              machines/msi/etc/udev/rules.d/50-tb4-usb-awake.rules          new
+raw   msi:/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf         machines/msi/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf     new
+raw   msi:/etc/systemd/logind.conf.d/10-stay-awake.conf         machines/msi/etc/systemd/logind.conf.d/10-stay-awake.conf     new
+raw   msi:/etc/systemd/journald.conf.d/zz-persistent.conf       machines/msi/etc/systemd/journald.conf.d/zz-persistent.conf   new
+raw   msi:~/.config/hypr/nyxus-monitors.conf                    machines/msi/hypr/nyxus-monitors.conf                         new
+sh    msi:~/.local/bin/Hyprland                                 machines/msi/local-bin/Hyprland                               new
+sh    msi:~/.local/bin/hyprctl                                  machines/msi/local-bin/hyprctl                                new
+sh    msi:~/.local/bin/start-hyprland                           machines/msi/local-bin/start-hyprland                         new

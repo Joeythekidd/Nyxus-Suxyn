@@ -60,6 +60,30 @@ import QtQuick.Effects
 PanelWindow {
     id: bar
 
+    // ── Tray icons an app sends badly ───────────────────────────────────
+    // A tray item with no icon name AND no picture (EasyEffects 8 does this)
+    // is drawn by the icon loader as purple-and-black "missing" squares.
+    // Such items get the app's own theme icon instead, found by the item's id
+    // (the -symbolic one first, so it matches the other mono tray glyphs);
+    // the alias list is for apps whose id is not their icon name.
+    readonly property var trayIconAlias: ({ "easyeffects": "com.github.wwmm.easyeffects-symbolic" })
+    function trayIconFor(item) {
+        var raw = String(item && item.icon ? item.icon : "");
+        var id = String(item && item.id ? item.id : "").toLowerCase();
+        var alias = bar.trayIconAlias[id];
+        if (alias && Quickshell.hasThemeIcon(alias))
+            return "image://icon/" + alias;
+        var named = raw.indexOf("image://icon/") === 0 ? raw.substring(13).split("?")[0] : "";
+        var usable = raw !== "" && (named === "" || named.charAt(0) === "/" || Quickshell.hasThemeIcon(named));
+        if (usable && raw.indexOf("image://qspixmap") !== 0)
+            return raw;
+        if (id !== "" && Quickshell.hasThemeIcon(id + "-symbolic"))
+            return "image://icon/" + id + "-symbolic";
+        if (id !== "" && Quickshell.hasThemeIcon(id))
+            return "image://icon/" + id;
+        return usable ? raw : "image://icon/application-x-executable";
+    }
+
     // HDMI TV is the arcade glass. Nyxus chrome stays on the laptop.
     readonly property bool onTv: bar.screen && String(bar.screen.name || "").indexOf("HDMI") === 0
     visible: !bar.onTv && !Prefs.arcadeMode
@@ -125,6 +149,98 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "nyxus-bar"
     property bool zoneLive: false
+
+    // ══ THE QUIET BAR · owner 2026-11-27 ═════════════════════════════════
+    // "could we make it so there not there until we want to use them" — and,
+    // the same day: "i dont want to get rid of anything it already has".
+    //
+    // So NOTHING is removed and nothing moves. At rest the bar shows Start,
+    // the clock, the seam with its living paint, a light for every open app,
+    // and the visualizer + lyrics when music plays. The app tiles, the
+    // desktop strip, the tray and the status icons are still exactly where
+    // they are — at opacity 0 — and come back when:
+    //   · the pointer is in the bar's 84 px (`zoneLive`, the same hover the
+    //     Wake has always used: no new handler, no polling)
+    //   · Start, the side panel, Task View, the power menu, the clock card,
+    //     the drive chip or a menu opened FROM the bar is open
+    //   · something is being dragged over the bar
+    //   · it is held open by key (Bus.barHeld — `qs ipc call nyxus barHold`)
+    //
+    // `bar_quiet`:  "always" = the bar as it was before this block
+    //               "quiet"  = the above (the shipped default, his choice)
+    //               "music"  = quiet only while the analyser side is up
+    //
+    // ⚠ NOTHING HERE CAN STRAND THE ICONS HIDDEN. `barShown` is a BINDING:
+    // (something wants the bar) OR (the 0.6 s grace is running). The only
+    // state is `_quietLinger`, and the one place that sets it true also
+    // starts the one-shot timer that clears it. That timer exists only
+    // inside those 0.6 s; at rest nothing here runs at all.
+    //
+    // The grace is a ONE-SHOT, started and stopped by hand in
+    // `onWantOpenChanged`. Nothing binds its `running`, so there is no
+    // binding for a one-shot to destroy (the reason the flip above needs
+    // `repeat: true`), and each leave starts a full 0.6 s: coming back and
+    // leaving again inside the grace starts it over (tested: 601 / 602 ms).
+    //
+    // ⚠ OPACITY, NOT `visible`. The zones stay in `chromeKeepOut`, so a
+    // lyric lands exactly where it lands today whether the icons are showing
+    // or not (BarSpectrum § THE KEEP-OUT: a keep-out that changes under the
+    // pointer makes the words jump). Same size, same places.
+    readonly property string quietMode: SettingsStore.stringValue("bar_quiet", "quiet")
+
+    // ── the layered-glass inlay (mock/bar-layered 2026-11-30) ─────────────
+    // The tiles are drawn by BarSeam (BarInlay.qml), in the window that owns the paint. This window keeps
+    // every input, the captions, pips, wordmark, clock; it only publishes where its row is.
+    readonly property bool inlayOn: SettingsStore.stringValue("bar_inlay", "on") !== "off"
+    Binding { target: BarGeo; property: "on"; value: bar.inlayOn }
+    Binding { target: BarGeo; property: "reveal"; value: bar.reveal }
+    readonly property bool quietOn: bar.quietMode === "quiet"
+                                    || (bar.quietMode === "music" && bar.musicUp)
+    readonly property bool _barMenuOpen: Menu.open && bar.screen
+                                         && Menu.anchorY >= bar.screen.height - bar.height - 1
+    readonly property bool wantOpen: !bar.quietOn || bar.zoneLive || quietDrop.containsDrag
+                                     || Bus.barHeld || Bus.launcherOpen || Bus.flyoutOpen
+                                     || Bus.taskViewOpen || Bus.powerOpen || Bus.clockOpen
+                                     || Bus.usbDockOpen || bar._barMenuOpen
+    readonly property int quietInMs: Theme.durBase       // 260 ms: quick, no tail
+    readonly property int quietOutMs: 600
+    property bool _quietLinger: false
+    onWantOpenChanged: {
+        if (bar.wantOpen) {
+            quietGrace.stop();
+            bar._quietLinger = false;
+        } else {
+            bar._quietLinger = true;
+            quietGrace.restart();
+        }
+    }
+    Timer {
+        id: quietGrace
+        interval: bar.quietOutMs
+        onTriggered: bar._quietLinger = false
+    }
+    readonly property bool barShown: bar.wantOpen || bar._quietLinger
+    // 0 = at rest, 1 = everything on show. OutCubic lands without overshoot,
+    // and every consumer rounds its travel to whole pixels, so the last frame
+    // of the rise is the resting frame — no half-pixel smear on the icons.
+    property real reveal: bar.barShown ? 1 : 0
+    Behavior on reveal {
+        enabled: !Prefs.reducedMotion
+        NumberAnimation { duration: bar.quietInMs; easing.type: Easing.OutCubic }
+    }
+    // A warning is never hidden: the status icons stay up with it.
+    readonly property real statusReveal: (crest.mode === 1 || crest.mode === 4) ? 1 : bar.reveal
+    // "Wi-Fi lost" means it WAS up in this session and is not now, with the
+    // radio still on. Without `_netSeen` every shell start would cry wolf
+    // for the second it takes the first link read to arrive.
+    property bool _netSeen: false
+    Connections {
+        target: Sys
+        function onNetIfaceChanged() { if (Sys.netIface !== "") bar._netSeen = true; }
+    }
+    Component.onCompleted: if (Sys.netIface !== "") bar._netSeen = true
+    readonly property bool netLost: bar._netSeen && Sys.netIface === "" && Sys.wifiOn
+
     readonly property int zPaint: 1
     readonly property int zChrome: 2
 
@@ -278,6 +394,7 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 6
         z: 999
+        visible: !bar.seamOwnsBody
         color: Theme.lookMagma ? "#0a0404" : "#0d060d"
     }
 
@@ -305,8 +422,12 @@ PanelWindow {
     // The black fade that sat here painted the top of the bar as a slab.
     // Widget glass is panelMid + swell, not a coat of #000. Removed.
 
+    // The glass BODY is owned by BarSeam (GlassBody.qml, one window with the paint + tiles). This window no longer
+    // tints it with a second translucent layer. `bar_body` = legacy brings the old shelf back.
+    readonly property bool seamOwnsBody: bar.inlayOn && SettingsStore.stringValue("bar_body", "own") !== "legacy"
     Rectangle {
         id: shelf
+        visible: !bar.seamOwnsBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
         // Widget look on THIS window is GlassEdge + the glacier[4] seam.
@@ -326,7 +447,7 @@ PanelWindow {
         id: shelfDissolve
         anchors { left: parent.left; right: parent.right; bottom: shelf.top }
         height: bar.dissolveH
-        visible: bar.dissolveH > 0
+        visible: bar.dissolveH > 0 && !bar.seamOwnsBody
         readonly property real a: Theme.shelfTop.a
         gradient: Gradient {
             GradientStop { position: 0.0000; color: Theme.soften(Theme.shelfTop, 0) }
@@ -948,6 +1069,15 @@ PanelWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
 
+    // Something dragged down to the bar brings the icons up (§ THE QUIET
+    // BAR). It only WATCHES: a drop here is refused, exactly as before
+    // this existed, so nothing new can be dropped onto the bar by accident.
+    DropArea {
+        id: quietDrop
+        anchors.fill: parent
+        onDropped: (drop) => { drop.accepted = false; }
+    }
+
     HoverHandler {
         id: wake
         onHoveredChanged: {
@@ -1165,6 +1295,9 @@ PanelWindow {
             id: sigil
             z: bar.zChrome
             clip: false
+            // 2026-11-28 (Joseph): in the Quiet bar Start rests away too, with the icons; only the
+            // clock stays. It rises with everything else (pointer, menus, Super+grave); Super opens Start.
+            opacity: bar.reveal
             anchors {
                 left: parent.left
                 leftMargin: Theme.s7
@@ -1197,14 +1330,19 @@ PanelWindow {
                 }
             }
 
+            Binding { target: BarGeo; property: "sigilX"; value: sigil.x }
+            Binding { target: BarGeo; property: "sigilLit"; value: sigil.lit }
+            Binding { target: BarGeo; property: "sigilEngaged"; value: Bus.launcherOpen }
             Sigil {
                 id: mark
+                visible: !bar.inlayOn
                 anchors.verticalCenter: parent.verticalCenter
                 lit: sigil.lit
                 engaged: Bus.launcherOpen
             }
 
             Text {
+                renderType: Theme.textCrisp
                 id: wordmark
                 anchors {
                     left: mark.right
@@ -1260,12 +1398,14 @@ PanelWindow {
                 gain: 1.35
                 Sigil {
                     id: markMirror
+                    visible: !bar.inlayOn
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     lit: sigil.lit
                     engaged: Bus.launcherOpen
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors {
                         left: markMirror.right
                         leftMargin: Theme.s5
@@ -1279,7 +1419,8 @@ PanelWindow {
                 }
             }
 
-            HoverHandler { id: sigilHover; cursorShape: Qt.PointingHandCursor }
+            HoverHandler { id: sigilHover; cursorShape: Qt.PointingHandCursor
+                onHoveredChanged: if (hovered) bar.tip(qsTr("Start"), sigil) }
             TapHandler { onTapped: Bus.toggleLauncher() }
         }
 
@@ -1295,6 +1436,7 @@ PanelWindow {
             // the mirrored Reflection.
             anchors { left: sigil.right; leftMargin: Theme.s9; bottom: parent.bottom; bottomMargin: 24 }
             height: 26
+            opacity: bar.reveal
             tone: 0.05
             strength: bar.zoneLive ? 0.30 : 0.16
             Behavior on strength { NumberAnimation { duration: Theme.durBase } }
@@ -1328,6 +1470,8 @@ PanelWindow {
             // magnification wave is a function of distance from this, so it lives
             // on the Row rather than in each slot.
             property int hoverIndex: -1
+            Binding { target: BarGeo; property: "rowX"; value: row.x }
+            Binding { target: BarGeo; property: "hover"; value: row.hoverIndex }
 
             function itemAtKey(k) {
                 for (var i = 0; i < children.length; i++)
@@ -1363,6 +1507,15 @@ PanelWindow {
                         : Theme.sweepAt((row.x + x + width / 2) / Math.max(bar.width, 1))
 
                     readonly property bool hovered: row.hoverIndex === slot.index
+                    // § THE QUIET BAR — this tile's share of `bar.reveal`. The
+                    // tiles follow one another left to right (a tenth of the
+                    // run apart, less when there are many), and every one of
+                    // them is at exactly 1 when `reveal` is 1.
+                    readonly property real rv: {
+                        var n = Math.max(1, Tasks.entries.length - 1);
+                        var k = Math.min(0.10, 0.5 / n);
+                        return Math.max(0, Math.min(1, bar.reveal * (1 + k * n) - slot.index * k));
+                    }
                     // The magnification wave. Borrowed from the macOS dock, at a
                     // quarter of its amplitude: the reference bounces to 2×, which
                     // on a 30 px icon inside an 84 px zone has nowhere to go. The
@@ -1397,9 +1550,13 @@ PanelWindow {
                         height: 36
                         tone: slot.tone
                         focusRatio: 0.62
+                        // At rest (§ THE QUIET BAR) the pool is the only thing
+                        // that says "this app is open", so it is turned up
+                        // while the tile above it is away, and eases back to
+                        // the usual hint as the tile arrives.
                         strength: slot.modelData.focused ? 0.95
                                 : (slot.hovered ? 0.42
-                                : (slot.modelData.running ? 0.16 : 0))
+                                : (slot.modelData.running ? 0.16 + 0.34 * (1 - slot.rv) : 0))
                     }
 
                     property real lookX: 0
@@ -1432,6 +1589,7 @@ PanelWindow {
                         width: bar.barIconPx + 12
                         height: bar.barIconPx + 12
                         CrystalGem {
+                            visible: !bar.inlayOn
                             anchors.fill: parent
                             hot: slot.hovered
                             on: slot.modelData.focused || slot.modelData.running
@@ -1440,14 +1598,25 @@ PanelWindow {
                             lookY: slot.lookY
                             iconName: slot.modelData.icon
                             iconPx: Math.round(bar.barIconPx * 0.62)
+                            // § THE QUIET BAR. On the stone, not on `icon`:
+                            // `icon.opacity` has its own Behavior (the idle
+                            // dim), and an animated value chasing an animated
+                            // value is what leaves a tail on the fade.
+                            opacity: slot.rv
                         }
+                        visible: slot.rv > 0.004
                         opacity: (slot.modelData.running || slot.hovered) ? 1.0 : Theme.dockIdle
-                        transform: Scale {
-                            origin.x: icon.width / 2
-                            origin.y: icon.height
-                            xScale: slot.mag
-                            yScale: slot.mag
-                        }
+                        transform: [
+                            Scale {
+                                origin.x: icon.width / 2
+                                origin.y: icon.height
+                                xScale: slot.mag
+                                yScale: slot.mag
+                            },
+                            // The rise: 8 px, in whole pixels, so the last
+                            // frame of it is the resting frame.
+                            Translate { y: Math.round((1 - slot.rv) * 8) }
+                        ]
                         Behavior on y {
                             NumberAnimation {
                                 duration: Theme.durQuick
@@ -1609,6 +1778,15 @@ PanelWindow {
                     TapHandler {
                         onTapped: {
                             bar.tell(row.x + slot.x + slot.width / 2);
+                            if (Tasks.wantsWindowList(slot.modelData)) {
+                                // several windows: a list to pick from, not
+                                // a blind cycle (title + a close button each)
+                                Menu.openAt(row.x + slot.x + slot.width / 2,
+                                            bar.screen.height - bar.height,
+                                            Tasks.windowListFor(slot.modelData),
+                                            bar.screen, slot.modelData.name);
+                                return;
+                            }
                             Tasks.activate(slot.modelData);
                         }
                     }
@@ -1628,6 +1806,7 @@ PanelWindow {
         // window title (Ghostty's title is the command line — that was
         // "the Terminal name is wrong"). Not parked on the shelf.
         Text {
+            renderType: Theme.textCrisp
             id: caption
             z: 20
             property string owner: ""
@@ -1707,6 +1886,7 @@ PanelWindow {
         // ═════════════════════════════════════════════════════════════════
         Item {
             id: desks
+            opacity: bar.reveal          // § THE QUIET BAR
             z: bar.zChrome
             anchors {
                 right: trayRail.left
@@ -1824,12 +2004,18 @@ PanelWindow {
                                 opacity: pip.opacity
                             }
                         }
-                        HoverHandler { id: deskHov; cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: deskHov; cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(qsTr("Desktop %1").arg(desk.modelData.id), desk) }
                         TapHandler {
                             onTapped: {
                                 bar.tell(desks.x + desk.x + desk.width / 2);
-                                Hyprland.dispatch("workspace " + desk.modelData.id);
+                                HyprCompat.dispatch("workspace " + desk.modelData.id);
                             }
+                        }
+                        // Scroll over the dots = previous / next desktop.
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: (event) => bar.scrollDesktop(event.angleDelta.y)
                         }
                     }
                 }
@@ -1911,7 +2097,8 @@ PanelWindow {
                             }
                         }
                     }
-                    HoverHandler { id: tvHov; cursorShape: Qt.PointingHandCursor }
+                    HoverHandler { id: tvHov; cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: if (hovered) bar.tip(qsTr("Task view"), taskBtn) }
                     TapHandler { onTapped: Bus.toggleTaskView() }
                 }
             }
@@ -1919,6 +2106,7 @@ PanelWindow {
 
         Rail {
             id: trayRail
+            opacity: bar.reveal          // § THE QUIET BAR
             z: bar.zChrome
             vertical: true
             anchors { right: tray.left; rightMargin: Theme.s6; bottom: parent.bottom; bottomMargin: 24 }
@@ -1941,6 +2129,7 @@ PanelWindow {
         // ═════════════════════════════════════════════════════════════════
         Row {
             id: tray
+            opacity: bar.reveal          // § THE QUIET BAR
             z: bar.zChrome
             anchors {
                 right: gaugeRail.left
@@ -1959,6 +2148,7 @@ PanelWindow {
                 height: 26
 
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.centerIn: parent
                     // MEASURED 2026-09-08: U+F287 (usb) is NOT in the font this
                     // renders with. `Theme.fIcon` resolves to Font Awesome 7
@@ -2011,6 +2201,7 @@ PanelWindow {
                     required property int index
                     width: bar.barTrayCell
                     height: 26
+                    readonly property string iconSrc: bar.trayIconFor(trayItem.modelData)
 
                     Image {
                         id: trayIcon
@@ -2023,9 +2214,29 @@ PanelWindow {
                         sourceSize.height: bar.barTrayPx
                         smooth: true
                         fillMode: Image.PreserveAspectFit
-                        source: trayItem.modelData.icon
+                        source: trayItem.iconSrc
+                        // QA 2026-11-24: a "-symbolic" tray icon (nm-applet's
+                        // ethernet, KDE Connect's phone, Fcitx) is dark line art
+                        // that the host is meant to recolour. Drawn as-is it is
+                        // near-invisible on the bar, so it read as missing. Those
+                        // are drawn through trayTint below (bar text colour);
+                        // full-colour icons are untouched.
+                        readonly property bool mono: String(trayItem.iconSrc).indexOf("symbolic") >= 0
+                        visible: !trayIcon.mono
                         opacity: trayHov.hovered ? 1.0 : 0.78
                         Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+                    }
+                    MultiEffect {
+                        id: trayTint
+                        anchors.fill: trayIcon
+                        source: trayIcon
+                        visible: trayIcon.mono
+                        // brightness first: colorization follows luminance, so a
+                        // dark glyph would otherwise stay dark.
+                        brightness: 1.0
+                        colorization: 1.0
+                        colorizationColor: Theme.text
+                        opacity: trayIcon.opacity
                     }
                     // The dock icons' mirrored fall, on the tray too — these
                     // were the only icons standing on the Line without it
@@ -2040,12 +2251,22 @@ PanelWindow {
                         height: trayIcon.height
                         strength: trayIcon.opacity
                         Image {
+                            id: trayMirrorImg
                             anchors.fill: parent
                             sourceSize.width: 17
                             sourceSize.height: 17
                             smooth: true
                             fillMode: Image.PreserveAspectFit
                             source: trayIcon.source
+                            visible: !trayIcon.mono
+                        }
+                        MultiEffect {
+                            anchors.fill: trayMirrorImg
+                            source: trayMirrorImg
+                            visible: trayIcon.mono
+                            brightness: 1.0
+                            colorization: 1.0
+                            colorizationColor: Theme.text
                         }
                     }
                     HoverHandler {
@@ -2095,6 +2316,7 @@ PanelWindow {
 
         Rail {
             id: gaugeRail
+            opacity: bar.statusReveal    // § THE QUIET BAR
             z: bar.zChrome
             vertical: true
             anchors { right: gauge.left; rightMargin: Theme.s6; bottom: parent.bottom; bottomMargin: 24 }
@@ -2168,6 +2390,7 @@ PanelWindow {
                     // Priority, highest first. Exactly one of these is on screen.
                     readonly property int mode:
                           (Sys.hasBattery && Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? 1
+                        : bar.netLost ? 4      // § THE QUIET BAR: Wi-Fi was up and is not now
                         : (noticeSummary.length > 0) ? 2
                         : 0
 
@@ -2188,6 +2411,8 @@ PanelWindow {
                                 Bus.openFlyoutAt("notifications");
                             else if (crest.mode === 1)
                                 Bus.openFlyoutAt("battery");
+                            else if (crest.mode === 4)
+                                Bus.openFlyoutAt("wifi");
                             else
                                 Bus.toggleFlyout();
                         }
@@ -2201,20 +2426,25 @@ PanelWindow {
                         spacing: 1
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: crest.mode === 1 ? qsTr("BATTERY LOW")
                                 : crest.mode === 2 ? (crest.noticeApp || "NOTICE").toUpperCase()
+                                : crest.mode === 4 ? qsTr("NO NETWORK")
                                 : crest.mode === 3 ? "NOW PLAYING" : ""
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
                             font.letterSpacing: Theme.trackMicro
-                            color: crest.mode === 1 ? Theme.danger : Theme.textDim
+                            color: crest.mode === 1 ? Theme.danger
+                                 : crest.mode === 4 ? Theme.amberGlow : Theme.textDim
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             id: crestText
                             width: Math.min(implicitWidth, 260)
                             text: crest.mode === 1 ? Sys.batteryPercent + "% remaining"
                                 : crest.mode === 2 ? crest.noticeSummary
+                                : crest.mode === 4 ? qsTr("Wi-Fi is on, not connected")
                                 : crest.mode === 3 ? ((Sys.player.trackTitle || "Unknown track")
                                                       + (Sys.player.trackArtist ? "  ·  " + Sys.player.trackArtist : ""))
                                 : ""
@@ -2230,11 +2460,15 @@ PanelWindow {
                 Item {
                     height: parent.height
                     width: vitalsRow.width
+                    // § THE QUIET BAR — the icons rest; the Crest beside them
+                    // does not, so a warning or a new notice is never hidden.
+                    opacity: bar.statusReveal
 
                     Vitals {
                         id: vitalsRow
                         anchors.verticalCenter: parent.verticalCenter
                         tone: gauge.lit ? Theme.text : Theme.textMuted
+                        onHint: (text, item) => bar.tip(text, item)
                     }
 
                     Reflection {
@@ -2372,6 +2606,7 @@ PanelWindow {
                 visible: !midClock.showNotice && !(midClock.dialEligible && midClock.showDial)
 
                 Text {
+                    renderType: Theme.textCrisp
                     id: midClockTime
                     anchors.horizontalCenter: parent.horizontalCenter
                     // WIP-103. The bar clock follows the user's format
@@ -2411,6 +2646,7 @@ PanelWindow {
                     color: Theme.text
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     id: midClockDate
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Qt.formatDateTime(clock.date, "ddd d MMM").toUpperCase()
@@ -2454,12 +2690,14 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: midClockCol.spacing
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: midClockTime.text
                         font: midClockTime.font
                         color: midClockTime.color
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: midClockDate.text
                         font: midClockDate.font
@@ -2481,6 +2719,7 @@ PanelWindow {
                 Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
 
                 Text {
+                    renderType: Theme.textCrisp
                     id: midNoticeLabel
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("NOW PLAYING")
@@ -2491,6 +2730,7 @@ PanelWindow {
                     color: Theme.textDim
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(implicitWidth, 260)
                     text: (Sys.playerTitle || qsTr("Unknown track"))
@@ -2521,12 +2761,14 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: midNotice.spacing
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: midNoticeLabel.text
                         font: midNoticeLabel.font
                         color: midNoticeLabel.color
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: midNoticeLine.width
                         text: midNoticeLine.text
@@ -2560,6 +2802,7 @@ PanelWindow {
 
                     // previous / skip-back
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
                         text: ""
                         font.family: Theme.fIcon
@@ -2568,7 +2811,8 @@ PanelWindow {
                             ? (prevHover.hovered ? Theme.text : Theme.textMuted)
                             : Theme.textDim
                         opacity: Sys.playerCanGoPrevious ? 1.0 : 0.4
-                        HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(qsTr("Previous track"), parent) }
                         TapHandler { onTapped: Sys.playerPrevious() }
                     }
 
@@ -2576,6 +2820,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 0
                         Text {
+                            renderType: Theme.textCrisp
                             width: 108
                             // The dial only exists while `dialEligible`, which IS
                             // `playerHasTrack` — so the old `|| "Unknown track"`
@@ -2590,6 +2835,7 @@ PanelWindow {
                             color: Theme.text
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             width: 108
                             text: Sys.playerArtist
                             elide: Text.ElideRight
@@ -2636,17 +2882,20 @@ PanelWindow {
                     // play / pause — glacier[0] ice, same as Widgets now-playing
                     // (TRK-968). sweep0 `#0aa2d6` is leftover teal, not a button.
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
                         text: Sys.playerPlaying ? "" : ""
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tHead
                         color: Theme.lookHot
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(Sys.playerPlaying ? qsTr("Pause") : qsTr("Play"), parent) }
                         TapHandler { onTapped: Sys.playerTogglePlaying() }
                     }
 
                     // next / skip-forward
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
                         text: ""
                         font.family: Theme.fIcon
@@ -2655,7 +2904,8 @@ PanelWindow {
                             ? (nextHover.hovered ? Theme.text : Theme.textMuted)
                             : Theme.textDim
                         opacity: Sys.playerCanGoNext ? 1.0 : 0.4
-                        HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) bar.tip(qsTr("Next track"), parent) }
                         TapHandler { onTapped: Sys.playerNext() }
                     }
                 }
@@ -2898,6 +3148,23 @@ PanelWindow {
         return out;
     }
 
+    // The widest stretch of the bar with none of those zones in it (scene x). The in-fog lyric line
+    // (FogMusic, in BarSeam's window) sits there, so it can never run under the icons, clock or tray
+    // whatever the icon alignment is. Published through BarGeo because the fog is another window.
+    readonly property var chromeFreeSpan: {
+        const ks = bar.chromeKeepOut.slice().sort(function (a, b) { return a[0] - b[0]; });
+        let best = [0, 0], edge = 0;
+        for (let i = 0; i <= ks.length; i++) {
+            const b = i < ks.length ? ks[i][0] : bar.width;
+            if (b - edge > best[1] - best[0])
+                best = [edge, b];
+            if (i < ks.length)
+                edge = Math.max(edge, ks[i][1]);
+        }
+        return best;
+    }
+    onChromeFreeSpanChanged: { BarGeo.freeX0 = chromeFreeSpan[0]; BarGeo.freeX1 = chromeFreeSpan[1]; }
+
     // True when (x,y) in bar coordinates falls inside `it`. mapToItem rather
     // than comparing raw x/y: these zones are nested at different depths and
     // their x is relative to their own parent, not to the bar.
@@ -2991,6 +3258,29 @@ PanelWindow {
         }
     }
 
+    // Wheel over the desktop dots. Notched wheels send +/-120 per click; a
+    // touchpad sends many small deltas, so they are summed and one desktop
+    // changes per 120.
+    // A short tooltip for any icon-only control: the same caption the dock
+    // uses for app names (pops in above the bar, drifts up, fades).
+    function tip(text, item) {
+        if (!text || !item || !caption.parent)
+            return;
+        const p = item.mapToItem(caption.parent, item.width / 2, 0);
+        caption.hold(text, p.x, "tip:" + text);
+    }
+
+    property real _deskWheel: 0
+    function scrollDesktop(dy) {
+        bar._deskWheel += dy;
+        while (Math.abs(bar._deskWheel) >= 120) {
+            const up = bar._deskWheel > 0;
+            bar._deskWheel += up ? -120 : 120;
+            // wheel up = previous desktop, like every desktop that has this
+            HyprCompat.dispatch(up ? "workspace e-1" : "workspace e+1");
+        }
+    }
+
     function openZoneMenu(x, y) {
         let title = "Shelf";
         let entries = [];
@@ -3036,10 +3326,11 @@ PanelWindow {
         } else if (bar.inZone(midClock, x, y)) {
             title = "Clock";
             entries = [
+                // Real toggles, same settings keys the Date & time page writes.
                 { label: qsTr("24-hour time"), check: Prefs.clock24h,
-                  cmd: ["nyxus-settings", "datetime"] },
+                  action: function () { SettingsStore.setValue("clock_24h", !Prefs.clock24h); } },
                 { label: qsTr("Show seconds"), check: Prefs.clockShowSeconds,
-                  cmd: ["nyxus-settings", "datetime"] },
+                  action: function () { SettingsStore.setValue("clock_seconds", !Prefs.clockShowSeconds); } },
                 { separator: true },
                 { label: qsTr("Calendar…"), action: function () { Bus.toggleClock(); } },
                 { label: qsTr("Date & time settings…"), cmd: ["nyxus-settings", "datetime"] }
@@ -3097,24 +3388,21 @@ PanelWindow {
                 { label: qsTr("Power…"), action: function () { Bus.togglePower(); } }
             ];
         } else if (bar.inZone(row, x, y)) {
-            title = "Open windows";
+            // The icon UNDER THE POINTER decides what the menu is about:
+            // that app's windows, New window, Close, Minimise, Move to
+            // desktop, Pin / Unpin. Only the gaps between icons fall back to
+            // the generic entries below.
+            const rp = bar.contentItem.mapToItem(row, x, y);
+            const slotHit = row.childAt(rp.x, rp.y);
+            if (slotHit && slotHit.modelData && slotHit.modelData.key !== undefined) {
+                const sy = bar.screen.height - bar.height + y;
+                Menu.openAt(x, sy, Tasks.menuFor(slotHit.modelData,
+                            { x: x, y: sy, screen: bar.screen }),
+                            bar.screen, slotHit.modelData.name);
+                return;
+            }
+            title = "Taskbar";
             entries = [
-                { label: qsTr("Pin this app to the bar"), action: function () {
-                    var e = Tasks.activeEntry();
-                    if (e)
-                        Tasks.pinApp(e.exec || e.key, e.name, e.icon);
-                } },
-                { label: qsTr("Unpin from the bar"), action: function () {
-                    var e = Tasks.activeEntry();
-                    if (e && e.exec)
-                        Tasks.unpinApp(e.exec);
-                } },
-                { label: qsTr("Add this app to the desktop"), action: function () {
-                    var e = Tasks.activeEntry();
-                    if (e)
-                        Bus.addToDesktop(e.name, e.exec || e.key, e.icon);
-                } },
-                { separator: true },
                 { label: qsTr("Task view"), action: function () { Bus.toggleTaskView(); } },
                 { label: qsTr("Taskbar settings…"), action: function () { Bus.openSettings("dock"); } }
             ];
@@ -3123,7 +3411,7 @@ PanelWindow {
             // ends, which is the whole point of hit-testing centrally.
             entries = [
                 { label: qsTr("Shelf settings…"), cmd: ["nyxus-settings", "dock"] },
-                { label: qsTr("Change wallpaper…"), cmd: ["nyxus-wallpaper-studio"] },
+                { label: qsTr("Change wallpaper…"), action: function () { Bus.openSettings("wallpaper"); } },
                 { separator: true },
                 { label: qsTr("Task view"), action: function () { Bus.toggleTaskView(); } },
                 { label: qsTr("Settings…"), cmd: ["nyxus-settings"] },
@@ -3131,7 +3419,7 @@ PanelWindow {
                 // Destructive: it takes down every shell surface for a moment.
                 // Gold label, per the PowerMenu precedent.
                 { label: qsTr("Restart shell"), danger: true,
-                  cmd: ["sh", "-c", "pkill -x qs; sleep 1; exec qs"] }
+                  cmd: ["sh", "-c", "nyxus-shell-restart"] }      // (the one safe way: it refuses while the screen is locked)
             ];
         }
 

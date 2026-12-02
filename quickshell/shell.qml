@@ -142,8 +142,16 @@ ShellRoot {
     // full-screen shader on.
     // Owner 2026-09-19: no living wallpaper in the build. Shader stir and
     // mpvpaper UFO loop both stay off. Do not read livewall_enabled.
-    // Alienware keeps its living wallpaper ON (personal choice; MSI has it off).
-    readonly property bool livingWallpaper: true
+    //
+    // PER-MACHINE (2026-11-24): this used to be a hard-coded true/false that
+    // differed between the Alienware (ON) and the MSI (OFF), so shell.qml could
+    // not be the same file on both. It now reads `living_wallpaper` from the
+    // per-machine ~/.config/nyxus/settings.json (SettingsStore). Absent key =
+    // false = the shipped OFF. Alienware's settings.json carries true.
+    // Until the store has loaded this is false; the Headliner model below also
+    // waits for `SettingsStore.loaded` so a machine with it ON never builds a
+    // throwaway Headliner window during startup.
+    readonly property bool livingWallpaper: SettingsStore.boolValue("living_wallpaper", false)
 
     // ── THE FROST, per screen ────────────────────────────────────────────
     // Every window you are not looking at, blurred so you cannot read it while
@@ -182,6 +190,16 @@ ShellRoot {
         }
     }
 
+    // THE FLOOR — multiplex lobby on HDMI (and every screen in arcadeMode).
+    // Transparent Top so Headliner + MAGMA planet stay the room. ES must
+    // not cover this.
+    Variants {
+        model: Quickshell.screens
+        Floor {
+            required property var modelData
+            screen: modelData
+        }
+    }
 
     // ── the Frame · ON HOLD on the owner's instruction, 2026-08-09 ──────
     // The focused window held in a channel of the same living paint the
@@ -231,6 +249,7 @@ ShellRoot {
         // the wallpaper itself (HeadlinerSky inside the LiveWall delegate
         // below), so this window is not created in that case.
         model: ((shellRoot.skyWantsHeadliner || shellRoot.magmaPlanet)
+                && SettingsStore.loaded
                 && !shellRoot.livingWallpaper)
                ? Quickshell.screens : []
         Headliner {
@@ -292,11 +311,21 @@ ShellRoot {
     // surface down to `WlrLayer.Background`, so this seam sits above the sky
     // because it is on a HIGHER LAYER, not because it happens to map later.
     // The ordering it wanted is now a fact rather than a race.
+    // bar-live-fix 2026-11-30: since b0b62cd this window OWNS the bar's glass body and its icon tiles
+    // (Bar.qml's shelf and its own tiles stand down whenever `bar_inlay` is on and `bar_body` is not
+    // "legacy" - the same test is used here). So it must exist with Living paint OFF as well: gated on
+    // swirl_enabled alone, paint-off removed the seam and left the bar with no body and no app icons
+    // (live grab scratch/bar-live-fix/paintoff-BEFOREFIX.png). The paint inside it already hides on
+    // Prefs.swirlEnabled, and BarSeam drops its air region while paint is off.
     Variants {
-        model: (Prefs.swirlEnabled && !Prefs.arcadeMode) ? shellRoot.barSeamScreens : []
+        model: ((Prefs.swirlEnabled
+                 || (SettingsStore.stringValue("bar_inlay", "on") !== "off"
+                     && SettingsStore.stringValue("bar_body", "own") !== "legacy"))
+                && !Prefs.arcadeMode) ? shellRoot.barSeamScreens : []
         BarSeam {
             required property var modelData
             screen: modelData
+            locked: nyxLock.locked      // bar-fog-perf: the fog stops while the session is locked
         }
     }
 
@@ -372,7 +401,10 @@ ShellRoot {
             required property var modelData
             screen: modelData
             wallEnabled: true
-            interactive: shellRoot.livingWallpaper
+            // 2026-11-28 (Joseph: "my background keeps moving / shakes then stops" on the rose):
+            // the cursor stir was made for galaxy skies; on any other picture it ripples the subject
+            // itself. Stir only galaxy/nebula/starlight walls; every other wallpaper stays still.
+            interactive: shellRoot.livingWallpaper && /galaxy|nebula|starlight/i.test(String(wallpaper))
             // THE SAME STARLIGHT AS THE MSI, ON THE GALAXY (owner, 2026-11-12:
             // "keep the same but use the same ones we built"). One
             // HeadlinerSky — the one star shader, commissioned look — drawn
@@ -519,6 +551,9 @@ ShellRoot {
     Launcher {}
     Clock {}
     UsbDock {}
+    // The quick sheet at the top edge (owner 2026-11-27). Builds nothing
+    // until the first pull; at rest it is one 2 px strip and no timer.
+    PullGlance {}
     PowerMenu {}
     TaskView {}
     Toasts {}
@@ -576,6 +611,7 @@ ShellRoot {
     // no timers running.
     // Widget themes: the faces' ambient motion stands down under the lock.
     Widgets { locked: nyxLock.locked }
+    Binding { target: Bus; property: "screenLocked"; value: nyxLock.locked }
 
     // The Rail (WIP-127). One instance: a single edge-docked surface like the
     // Launcher and the Flyout, shown on the focused output.
@@ -679,6 +715,9 @@ ShellRoot {
         // overlay-bug escape hatch: `qs ipc call nyxus release` closes every
         // popup / menu / grab. String return: `qs ipc call` exits 0 regardless.
         function release(): string { Bus.releaseOverlays(); return "released"; }
+        // HIDDEN-IDLE: `qs ipc call nyxus dpms off|on` — hypridle / the lock guard
+        // tells the shell the panel is dark so every animation clock sleeps.
+        function dpms(state: string): string { Bus.dpmsOff = (state === "off"); return Bus.dpmsOff ? "off" : "on"; }
         function condition(): void { Bus.toggleCondition(); }
         function flyout(): void { Bus.toggleFlyout(); }
         // TRK-2400 — `qs ipc call nyxus flyoutAt sound`. The flyout shows ONE
@@ -705,6 +744,20 @@ ShellRoot {
         }
         function power(): void { Bus.togglePower(); }
         function taskview(): void { Bus.toggleTaskView(); }
+        // Owner 2026-11-27. `barHold` keeps the quiet bar's icons on show
+        // until it is called again, and answers with the state it left.
+        function barHold(): string { Bus.barHeld = !Bus.barHeld; return Bus.barHeld ? "held" : "released"; }
+        // Night Light, the same path as the flyout tile (SettingsStore.setValue ->
+        // HyprApply). on | off | toggle; returns the new state. For a keybind or a test.
+        function nightlight(state: string): string {
+            var on = SettingsStore.boolValue("display_nightlight", false);
+            var want = state === "on" ? true : state === "off" ? false : !on;
+            SettingsStore.setValue("display_nightlight", want);
+            return want ? "on" : "off";
+        }
+        // `pulldown` drops / lifts the quick sheet at the top edge (PullDown.qml)
+        // and answers with the state it left.
+        function pulldown(): string { Bus.togglePullDown(); return Bus.pullDownOpen ? "open" : "closed"; }
         // The clock surface is the fifth overlay and was the only one with no
         // IPC door, so the one thing a person can only reach by CLICKING the
         // bar clock was also the one thing no nested-preview run could ever
@@ -738,8 +791,12 @@ ShellRoot {
         function archive(): string { Bus.openArchive(); return "archive"; }
         function weather(): string { Bus.openWeather(); return "weather"; }
         function clockapp(): string { Bus.openClockApp(); return "clock"; }
+        // close counterparts (the dedicated `calculator dismiss` / `clockapp dismiss` targets exist already)
+        function calculatorClose(): string { Bus.calculatorOpen = false; return "hidden"; }
+        function clockappClose(): string { Bus.clockAppOpen = false; return "hidden"; }
         function screenshot(): string { Bus.openScreenshot(); return "screenshot"; }
         function help(): string { Bus.openHelp(); return "help"; }
+        function keys(): string { Bus.openHelpAt("@keys"); return "help: keyboard shortcuts"; }
         function brain(): string { Bus.openBrain(); return "brain"; }
         function hardware(): string { Bus.openHardware(); return "hardware"; }
         function sysmon(): string { Bus.openSysmon(); return "sysmon"; }

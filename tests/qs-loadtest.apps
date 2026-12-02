@@ -1,0 +1,25 @@
+# System app files loaded one at a time by qs-loadtest.sh (in addition to every SetPage*.qml).
+# Clipboard.qml left out on purpose: dead file, not in qmldir, duplicate id (audit P2-5).
+Archive.qml
+Brain.qml
+Calculator.qml
+CalendarApp.qml
+ClockApp.qml
+Clock.qml
+EmojiPicker.qml
+Files.qml
+Hardware.qml
+Help.qml
+Launcher.qml
+Media.qml
+Notes.qml
+Osd.qml
+PowerMenu.qml
+Reader.qml
+Reminders.qml
+Screenshot.qml
+Store.qml
+Sysmon.qml
+Tasks.qml
+Viewer.qml
+Weather.qml

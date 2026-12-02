@@ -23,30 +23,41 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import nyxus_safe as _safe
+
 STORE = Path(os.path.expanduser("~/.config/nyxus/agenda.json"))
 
 
+#: Plain-words note about the last load/save (a damaged file that was set aside,
+#: a failed save). Callers that talk to the person (calendar-io) pass it on.
+LAST_NOTE = ""
+LAST_SAVE_ERROR = ""
+
+
 def load_agenda() -> list[dict]:
-    try:
-        data = json.loads(STORE.read_text(encoding="utf-8"))
-        return data.get("items", []) if isinstance(data, dict) else []
-    except FileNotFoundError:
-        return []
-    except (json.JSONDecodeError, OSError) as e:
-        print(f"nyxus-agenda: {STORE} unreadable ({e}); starting empty",
-              file=sys.stderr)
-        return []
+    """The items. A damaged agenda.json is never treated as empty-and-overwritable:
+    it is set aside as agenda.json.corrupt-<date> and the newest good backup
+    (agenda.json.bak) is restored (see nyxus_safe)."""
+    global LAST_NOTE
+    data, note = _safe.read_json(
+        STORE, validate=lambda d: isinstance(d, dict) and isinstance(d.get("items", []), list))
+    if note:
+        LAST_NOTE = note
+        print(f"nyxus-agenda: {note}", file=sys.stderr)
+    if isinstance(data, dict):
+        return data.get("items", [])
+    return []
 
 
-def save_agenda(items: list[dict]) -> None:
-    try:
-        STORE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = STORE.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({"items": items}, indent=2) + "\n",
-                       encoding="utf-8")
-        os.replace(tmp, STORE)          # atomic: never a half-written agenda
-    except OSError as e:
-        print(f"nyxus-agenda: could not save: {e}", file=sys.stderr)
+def save_agenda(items: list[dict]) -> str:
+    """Atomic save that keeps the previous copy as agenda.json.bak. Returns ""
+    on success or a plain-words error (also remembered in LAST_SAVE_ERROR)."""
+    global LAST_SAVE_ERROR
+    err = _safe.write_json(STORE, {"items": items}, indent=2)
+    LAST_SAVE_ERROR = err
+    if err:
+        print(f"nyxus-agenda: {err}", file=sys.stderr)
+    return err
 
 
 def add_item(*, kind: str, title: str, due: str | None = None,
@@ -103,8 +114,36 @@ def update_item(item_id: str, **fields) -> None:
     save_agenda(items)
 
 
-def delete_item(item_id: str) -> None:
-    save_agenda([i for i in load_agenda() if i.get("id") != item_id])
+def delete_item(item_id: str) -> str:
+    return save_agenda([i for i in load_agenda() if i.get("id") != item_id])
+
+
+def delete_occurrence(item_id: str, day: str) -> str:
+    """Remove ONE occurrence of a repeating item (it is skipped on `day`)."""
+    items = load_agenda()
+    for i in items:
+        if i.get("id") == item_id:
+            ex = list(i.get("exdates") or [])
+            if day not in ex:
+                ex.append(day)
+            i["exdates"] = ex
+            break
+    return save_agenda(items)
+
+
+def delete_from(item_id: str, day: str) -> str:
+    """Remove `day` and every later occurrence: the series ends the day before.
+    From its first day on, that is the same as deleting the whole series."""
+    items = load_agenda()
+    out = []
+    for i in items:
+        if i.get("id") == item_id:
+            base = _parse(i.get("due"))
+            if base is None or base.date().isoformat() >= day:
+                continue                      # whole series goes
+            i["until"] = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        out.append(i)
+    return save_agenda(out)
 
 
 def set_done(item_id: str, done: bool) -> None:
@@ -170,42 +209,170 @@ def _shift_months(d: datetime, months: int) -> datetime:
     return d.replace(year=y, month=m, day=day)
 
 
+def _nth_weekday(y: int, m: int, weekday: int, nth: int):
+    """The `nth` (1..5, or -1 = last) `weekday` (0 = Monday) of a month, or
+    None when the month has no such day (a 5th Tuesday)."""
+    import calendar as _cal
+    dim = _cal.monthrange(y, m)[1]
+    if nth == -1:
+        last = date(y, m, dim)
+        return last - timedelta(days=(last.weekday() - weekday) % 7)
+    first = date(y, m, 1)
+    d = first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (nth - 1))
+    return d if d.month == m else None
+
+
+def month_nth_of(d) -> int:
+    """Which weekday-of-the-month `d` is: 1..4, or -1 when it is the last one
+    (a 5th Monday is always the last Monday, so it is called that)."""
+    nth = (d.day - 1) // 7 + 1
+    if (d + timedelta(days=7)).month != d.month:
+        return -1
+    return min(nth, 4)
+
+
+def _gen(base: datetime, rep: str, interval: int, wk: list, k0: int, mnth: int = 0):
+    """Occurrences of a rule in order, starting at step k0 (a fast-forward
+    the caller may use when it does not need to count from the beginning)."""
+    k = k0
+    if rep == "monthly" and mnth:
+        # "the 2nd Tuesday" / "the last Friday" of every Nth month
+        while True:
+            total = base.year * 12 + base.month - 1 + k * interval
+            d = _nth_weekday(total // 12, total % 12 + 1, base.weekday(), mnth)
+            if d is not None:
+                dt = datetime.combine(d, base.time())
+                if dt >= base:
+                    yield dt
+            k += 1
+    if rep == "weekly" and wk:
+        mon = base - timedelta(days=base.weekday())
+        while True:
+            wstart = mon + timedelta(weeks=k * interval)
+            for wd in wk:
+                dt = wstart + timedelta(days=wd)
+                if dt >= base:
+                    yield dt
+            k += 1
+    while True:
+        if rep == "daily":
+            yield base + timedelta(days=k * interval)
+        elif rep == "weekly":
+            yield base + timedelta(weeks=k * interval)
+        elif rep == "monthly":
+            # From the ORIGINAL date each time (31 Jan -> 28 Feb -> 31 Mar).
+            yield _shift_months(base, k * interval)
+        elif rep == "yearly":
+            yield _shift_months(base, 12 * k * interval)
+        else:
+            return
+        k += 1
+
+
+def rule_of(item: dict) -> tuple:
+    """(repeat, interval, weekdays[0=Mon], count, until) with safe defaults."""
+    rep = (item.get("repeat") or "none").lower()
+    try:
+        interval = max(1, min(99, int(item.get("interval") or 1)))
+    except (TypeError, ValueError):
+        interval = 1
+    wk = []
+    for x in item.get("weekdays") or []:
+        try:
+            if 0 <= int(x) <= 6 and int(x) not in wk:
+                wk.append(int(x))
+        except (TypeError, ValueError):
+            pass
+    try:
+        count = max(0, int(item.get("count") or 0))
+    except (TypeError, ValueError):
+        count = 0
+    return rep, interval, sorted(wk), count, item.get("until") or ""
+
+
+def month_nth(item: dict) -> int:
+    """The additive `monthNth` rule field (monthly only): 1..4 or -1, else 0."""
+    try:
+        n = int(item.get("monthNth") or 0)
+    except (TypeError, ValueError):
+        return 0
+    return n if n in (1, 2, 3, 4, -1) else 0
+
+
+def span_days(item: dict) -> int:
+    """Whole days an occurrence reaches past its start day (0 = one day)."""
+    b, e = _parse(item.get("due")), _parse(item.get("end"))
+    if not b or not e or e <= b:
+        return 0
+    return max(0, (e.date() - b.date()).days)
+
+
 def occurrences(item: dict, start: date, end: date) -> list[datetime]:
     """Every datetime `item` lands on within [start, end] inclusive.
 
     A non-repeating item yields at most one. A repeating one is expanded
-    lazily and CAPPED -- an unbounded `while` here would hang the UI the
-    first time somebody made a daily event and then scrolled to the year
-    3000, which is exactly the kind of thing a calendar gets asked to do."""
+    lazily and CAPPED. Rules: repeat none|daily|weekly|monthly|yearly, plus
+    the additive `interval` (every N), `weekdays` (weekly: [0..6], Monday=0),
+    `count` (stop after N occurrences) and `until` (last day, ISO)."""
     base = _parse(item.get("due"))
     if base is None:
         return []
-    rep = (item.get("repeat") or "none").lower()
+    rep, interval, wk, count, until = rule_of(item)
     if rep not in REPEATS or rep == "none":
         return [base] if start <= base.date() <= end else []
-
-    out, cur, guard, k = [], base, 0, 0
-    # Fast-forward to the window instead of stepping from the epoch.
-    if rep == "daily" and cur.date() < start:
-        cur += timedelta(days=(start - cur.date()).days)
-    while cur.date() <= end and guard < 4000:
+    ex = set(item.get("exdates") or [])
+    mnth = month_nth(item) if rep == "monthly" else 0
+    k0 = 0
+    if not count and base.date() < start:
+        # Fast-forward (one step short, so nothing in the window is skipped).
+        # Not when counting: the Nth occurrence has to be counted from the start.
+        days = (start - base.date()).days
+        k0 = max(0, {"daily": days // interval, "weekly": days // (7 * interval),
+                     "monthly": days // (31 * interval), "yearly": days // (366 * interval)}[rep] - 1)
+    out, n, guard = [], 0, 0
+    for cur in _gen(base, rep, interval, wk, k0, mnth):
         guard += 1
-        if cur.date() >= start:
-            out.append(cur)
-        k += 1
-        if rep == "daily":
-            cur += timedelta(days=1)
-        elif rep == "weekly":
-            cur += timedelta(weeks=1)
-        elif rep == "monthly":
-            # From the ORIGINAL date each time. Stepping cur by one month
-            # compounds the clamp: 31 Jan -> 28 Feb -> 28 Mar (never 31 Mar).
-            cur = _shift_months(base, k)
-        elif rep == "yearly":
-            cur = _shift_months(base, 12 * k)
-        else:
+        if guard > 20000:
             break
+        if count:
+            n += 1
+            if n > count:
+                break
+        day = cur.date()
+        if day > end or (until and day.isoformat() > until):
+            break
+        if day >= start and day.isoformat() not in ex:
+            out.append(cur)
     return out
+
+
+def count_before(item: dict, day: date) -> int:
+    """How many occurrences the rule generated before `day` (exdates
+    included: COUNT counts the rule's instances, RFC 5545 §3.3.10)."""
+    base = _parse(item.get("due"))
+    if base is None or base.date() >= day:
+        return 0
+    rep, interval, wk, _count, _until = rule_of(item)
+    if rep not in REPEATS or rep == "none":
+        return 1
+    n = 0
+    for cur in _gen(base, rep, interval, wk, 0, month_nth(item) if rep == "monthly" else 0):
+        if cur.date() >= day or n > 20000:
+            break
+        n += 1
+    return n
+
+
+def next_occurrences(item: dict, after: datetime, n: int = 3) -> list[datetime]:
+    """The next `n` occurrence starts strictly after `after` (searching up
+    to about two years ahead)."""
+    out: list[datetime] = []
+    a = after.date()
+    for span in (40, 800):
+        out = [o for o in occurrences(item, a, a + timedelta(days=span)) if o > after]
+        if len(out) >= n:
+            break
+    return out[:n]
 
 
 def items_between(start: date, end: date) -> list[tuple[datetime, dict]]:

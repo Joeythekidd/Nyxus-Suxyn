@@ -71,6 +71,7 @@ Item {
         Repeater {
             model: track._glyphs
             delegate: Text {
+                renderType: Theme.textCrisp
                 required property var modelData
                 required property int index
                 text: modelData

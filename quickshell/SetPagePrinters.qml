@@ -29,14 +29,13 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
     property var entry: null
 
     title: qsTr("Printers & scanners")
-    blurb: qsTr("Add a printer, watch what is printing, and check what it has left.")
+    blurb: qsTr("Add a printer, watch what is printing and check ink levels.")
 
     property var printers: []
     property var jobs: []
@@ -50,6 +49,12 @@ SetPage {
     property string focusPrinter: ""
     readonly property string subject: page.focusPrinter !== ""
                                       ? page.focusPrinter : page.defaultPrinter
+    // the subject's own entry (null while it is not in the list, or nothing is chosen)
+    readonly property var subjectPrinter: {
+        for (let i = 0; i < page.printers.length; i++)
+            if (page.printers[i].name === page.subject) return page.printers[i];
+        return null;
+    }
 
     // ── audit-0908 · TRK-3975 · read the printer, not the store ─────────
     //
@@ -77,6 +82,12 @@ SetPage {
     property string quality: ""
     readonly property bool duplex: page.duplexState === 1
     property bool optionsRead: false
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.gather();
+    }
 
     Component.onCompleted: page.gather()
 
@@ -134,6 +145,7 @@ SetPage {
                     console.warn("Printers: lpoptions — " + m);
             }
         }
+        onExited: function (code) { page.track(code, qsTr("Could not read that printer's options.")); }
     }
 
     function gather() { if (!collector.running) collector.running = true; }
@@ -176,7 +188,7 @@ SetPage {
               id=$(printf '%s' "$j" | awk '{print $1}')
               usr=$(printf '%s' "$j" | awk '{print $2}')
               sz=$(printf '%s' "$j" | awk '{print $3}')
-              when=$(printf '%s' "$j" | cut -d' ' -f4- | sed 's/^ *//')
+              when=$(printf '%s' "$j" | awk '{ $1 = $2 = $3 = ""; sub(/^ +/, ""); print }')
               pr=$(printf '%s' "$id" | sed 's/-[0-9]*$//')
               printf 'J\t%s\t%s\t%s\t%s\t%s\n' "$id" "$pr" "$usr" "$sz" "$when"
             done
@@ -241,7 +253,7 @@ SetPage {
                         break;
                     case "J":
                         J.push({ id: f[1], printer: f[2], user: f[3],
-                                 size: f[4], when: (f[5] || "").trim() });
+                                 size: page.humanBytes(f[4]), when: (f[5] || "").trim() });
                         break;
                     case "D":
                         D.push({ uri: f[1], kind: (f[2] || "").trim() });
@@ -299,6 +311,7 @@ SetPage {
             // this page believes it wrote it.
             page.readOptions();
         }
+        onExited: function (code) { page.track(code, qsTr("The printer command did not work.")); }
     }
 
     function act(tag, argv) {
@@ -316,13 +329,48 @@ SetPage {
         switch (p.state) {
         case "idle":     return "Ready";
         case "printing": return "Printing";
-        case "paused":   return p.why !== "" ? "Paused · " + p.why : "Paused";
+        case "paused":   return p.why !== "" && p.why.toLowerCase() !== "paused" ? "Paused · " + p.why : "Paused";
         default:         return p.why !== "" ? p.why : "Unknown";
         }
     }
 
+    // lpstat gives a job's size in bytes ("104448"); a person reads "102 KB"
+    function humanBytes(v) {
+        var b = Number(v);
+        if (!isFinite(b) || b <= 0) return String(v || "");
+        var u = ["B", "KB", "MB", "GB"], i = 0;
+        while (b >= 1024 && i < u.length - 1) { b /= 1024; ++i; }
+        return (b >= 10 || i === 0 ? Math.round(b) : b.toFixed(1)) + " " + u[i];
+    }
+    // "Office_Laser-12" -> "12": the job's own number (the printer is named in the caption)
+    function jobNumber(id) { var m = /-(\d+)$/.exec(String(id)); return m ? m[1] : String(id); }
+
     function jobsFor(name) {
         return page.jobs.filter(function (j) { return j.printer === name; });
+    }
+
+    // ══ LAYOUT (suxyn batch 3, 2026-11-28) ═════════════════════════════════════════════════
+    // Every control in its own row, as the approved pages draw them (Direction A): the printer's
+    // Pause / Make default / Test page strip, each job's Cancel, Clear queue and each found
+    // printer's Add stood as button strips under the rows; paper size and quality were three faces
+    // side by side ("nothing sits beside anything"). Now each action is the trailing control of a
+    // row, the per-printer actions are rows for the printer the page is about (`subject`, the one
+    // you picked or the default), and paper, both sides and quality are one row each with the
+    // shared choice and switch. Empty states are rows that say what is going on.
+    SetInstGeneric {
+        // "Printing", not "Printer": the PRINTERS section right under it read as the same heading
+        label: qsTr("Printing")
+        icon: "printer"
+        status: !page.gathered ? qsTr("Reading") : (!page.cupsUp ? qsTr("Not running") : (page.printers.length === 0 ? qsTr("None added") : qsTr("Ready")))
+        level: !page.gathered || page.printers.length === 0 ? -1 : (!page.cupsUp ? 2 : 0)
+        live: page.defaultPrinter
+        readouts: [
+            { label: qsTr("Printers"), value: page.gathered ? String(page.printers.length) : "—" },
+            { label: qsTr("Queue"), value: page.gathered ? String(page.jobs.length) : "—", level: page.jobs.length > 0 ? 1 : 0 },
+            { label: qsTr("Supplies"), value: page.markers.length > 0 && page.markers[0].level >= 0 ? String(page.markers[0].level) : "—", unit: page.markers.length > 0 && page.markers[0].level >= 0 ? "%" : "", level: page.markers.length > 0 && page.markers[0].level >= 0 && page.markers[0].level <= 10 ? 2 : 0 }
+        ]
+        pipFrac: page.markers.length > 0 && page.markers[0].level >= 0 ? page.markers[0].level / 100 : -1
+        pipHot: page.markers.length > 0 && page.markers[0].level >= 0 && page.markers[0].level <= 10
     }
 
     // ══ PRINTERS ═══════════════════════════════════════════════════════
@@ -331,90 +379,92 @@ SetPage {
         tone: page.tone
         note: page.lastError !== "" ? page.lastError : ""
 
-        SetIceFace {
+        SetRow {
             visible: !page.cupsUp
-            kicker: "CUPS"
-            caption: qsTr("Printing service is not available")
-            detail: qsTr("CUPS is what discovers printers and holds the queue. Without it ")
-                    + "nothing on this page can work."
+            icon: "warn"
+            title: qsTr("The printing service is not available")
+            sub: qsTr("It finds printers and holds the queue · nothing on this page can work without it")
         }
 
-        SetIceFace {
+        SetRow {
             visible: page.cupsUp && page.gathered && page.printers.length === 0
-            compact: true
-            kicker: qsTr("PRINTERS")
-            caption: qsTr("No printer is set up yet")
-            detail: qsTr("Anything found on the network or over USB is listed under Add a printer below.")
+            icon: "printer"
+            title: qsTr("No printer is set up yet")
+            sub: qsTr("Printers found on the network or by USB are listed under Add a printer")
         }
 
         Repeater {
             model: page.printers
-
-            delegate: ColumnLayout {
+            delegate: SetIceFace {
                 id: pr
                 required property var modelData
                 readonly property bool isDefault: modelData.name === page.defaultPrinter
                 readonly property int queued: page.jobsFor(modelData.name).length
-                Layout.fillWidth: true
-                spacing: Theme.s2
-
-                SetIceFace {
-                    Layout.fillWidth: true
-                    kicker: pr.isDefault ? "DEFAULT" : (pr.modelData.state === "printing" ? qsTr("PRINTING") : qsTr("PRINTER"))
-                    reading: pr.queued > 0 ? String(pr.queued) : ""
-                    caption: pr.modelData.info !== "" ? pr.modelData.info : pr.modelData.name
-                    detail: {
-                        var bits = [page.stateText(pr.modelData)];
-                        if (pr.modelData.location !== "")
-                            bits.push(pr.modelData.location);
-                        if (pr.queued > 0)
-                            bits.push(pr.queued === 1 ? "1 job waiting" : pr.queued + " jobs waiting");
-                        return bits.join(" · ");
-                    }
-                    selected: pr.modelData.name === page.subject
-                    interactive: true
-                    onActivated: page.focusPrinter = pr.modelData.name
+                icon: "printer"
+                kicker: pr.isDefault ? qsTr("DEFAULT") : (pr.modelData.state === "printing" ? qsTr("PRINTING") : qsTr("PRINTER"))
+                reading: pr.queued > 0 ? (pr.queued === 1 ? qsTr("1 job") : qsTr("%1 jobs").arg(pr.queued)) : ""
+                caption: pr.modelData.info !== "" ? pr.modelData.info : pr.modelData.name
+                detail: {
+                    var bits = [page.stateText(pr.modelData)];
+                    if (pr.modelData.location !== "")
+                        bits.push(pr.modelData.location);
+                    return bits.join(" · ");
                 }
+                // the picked printer is named by the section under PRINTERS; no accent stripe on the row
+                // (Direction A rows carry none), and its row keeps the arrow like the others
+                interactive: true
+                onActivated: page.focusPrinter = pr.modelData.name
+            }
+        }
+    }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s4
-                    Layout.rightMargin: Theme.s4
-                    spacing: Theme.s4
+    // the printer the page is about: its actions, one row each (they stood as a button strip under
+    // every printer)
+    SetCard {
+        heading: page.subjectPrinter !== null ? (page.subjectPrinter.info !== "" ? page.subjectPrinter.info : page.subjectPrinter.name) : ""
+        tone: page.tone
+        visible: page.subjectPrinter !== null
 
-                    SetButton {
-                        text: pr.modelData.state === "paused" ? qsTr("Resume") : qsTr("Pause")
-                        glyph: ""
-                        tone: page.tone
-                        busy: page.busyTag === "pause-" + pr.modelData.name
-                        onClicked: page.act("pause-" + pr.modelData.name,
-                            [pr.modelData.state === "paused" ? "cupsenable" : "cupsdisable",
-                             pr.modelData.name])
-                    }
-
-                    SetButton {
-                        text: qsTr("Make default")
-                        glyph: ""
-                        tone: page.tone
-                        enabled: !pr.isDefault
-                        busy: page.busyTag === "def-" + pr.modelData.name
-                        onClicked: page.act("def-" + pr.modelData.name,
-                                            ["lpoptions", "-d", pr.modelData.name])
-                    }
-
-                    SetButton {
-                        text: qsTr("Test page")
-                        glyph: ""
-                        tone: page.tone
-                        busy: page.busyTag === "test-" + pr.modelData.name
-                        onClicked: page.act("test-" + pr.modelData.name, ["sh", "-c",
-                            'for f in /usr/share/cups/data/testprint '
-                          + '/usr/share/cups/data/testprint.ps; do '
-                          + '[ -r "$f" ] && exec lp -d "$1" "$f"; done; '
-                          + 'echo "CUPS test page not found on this system" >&2; exit 1',
-                            "sh", pr.modelData.name])
-                    }
-                }
+        SetRow {
+            readonly property bool paused: page.subjectPrinter !== null && page.subjectPrinter.state === "paused"
+            id: pauseRow
+            icon: pauseRow.paused ? "play" : "pause"
+            title: pauseRow.paused ? qsTr("Resume printing") : qsTr("Pause printing")
+            sub: pauseRow.paused ? qsTr("Jobs wait in the queue until you resume") : qsTr("New jobs wait in the queue")
+            SetButton {
+                text: pauseRow.paused ? qsTr("Resume") : qsTr("Pause")
+                tone: page.tone
+                busy: page.busyTag === "pause-" + page.subject
+                onClicked: page.act("pause-" + page.subject,
+                                    [pauseRow.paused ? "cupsenable" : "cupsdisable", page.subject])
+            }
+        }
+        SetRow {
+            visible: page.subject !== page.defaultPrinter
+            icon: "star"
+            title: qsTr("Make default")
+            sub: qsTr("Apps print here unless you pick another printer")
+            SetButton {
+                text: qsTr("Make default")
+                tone: page.tone
+                busy: page.busyTag === "def-" + page.subject
+                onClicked: page.act("def-" + page.subject, ["lpoptions", "-d", page.subject])
+            }
+        }
+        SetRow {
+            icon: "doc"
+            title: qsTr("Test page")
+            sub: qsTr("Prints the CUPS test page")
+            SetButton {
+                text: qsTr("Print")
+                tone: page.tone
+                busy: page.busyTag === "test-" + page.subject
+                onClicked: page.act("test-" + page.subject, ["sh", "-c",
+                    'for f in /usr/share/cups/data/testprint '
+                  + '/usr/share/cups/data/testprint.ps; do '
+                  + '[ -r "$f" ] && exec lp -d "$1" "$f"; done; '
+                  + 'echo "CUPS test page not found on this system" >&2; exit 1',
+                    "sh", page.subject])
             }
         }
     }
@@ -423,73 +473,47 @@ SetPage {
     SetCard {
         heading: qsTr("Queue")
         tone: page.tone
-        note: qsTr("Cancelling a job cannot un-print pages the printer has already ")
-              + "started. Anything still in its own memory finishes."
+        note: qsTr("Cancelling a job cannot undo pages the printer has already ")
+              + qsTr("started. Anything still in the printer's memory finishes.")
 
-        SetIceFace {
+        SetRow {
             visible: page.jobs.length === 0
-            compact: true
-            kicker: qsTr("QUEUE")
-            caption: page.gathered ? qsTr("Nothing is waiting") : qsTr("Reading the queue…")
-            detail: page.gathered ? qsTr("The queue is empty on every printer.") : ""
+            icon: "list"
+            title: page.gathered ? qsTr("Nothing is waiting") : qsTr("Reading the queue…")
+            sub: page.gathered ? qsTr("The queue is empty on every printer") : ""
         }
 
+        // each job with its own Cancel (it stood under the job, in a strip)
         Repeater {
             model: page.jobs
-
-            delegate: ColumnLayout {
+            delegate: SetRow {
                 id: jb
                 required property var modelData
-                Layout.fillWidth: true
-                spacing: Theme.s2
-
-                SetIceFace {
-                    Layout.fillWidth: true
-                    compact: true
-                    kicker: qsTr("JOB")
-                    caption: jb.modelData.id
-                    detail: jb.modelData.user + " · " + jb.modelData.size
-                            + (jb.modelData.when !== "" ? " · " + jb.modelData.when : "")
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s4
-                    Layout.rightMargin: Theme.s4
-
-                    SetButton {
-                        text: qsTr("Cancel")
-                        glyph: ""
-                        danger: true
-                        confirmText: "Cancel " + jb.modelData.id
-                        tone: page.tone
-                        busy: page.busyTag === "cancel-" + jb.modelData.id
-                        onClicked: page.act("cancel-" + jb.modelData.id,
-                                            ["cancel", jb.modelData.id])
-                    }
+                icon: "doc"
+                title: qsTr("Job %1").arg(page.jobNumber(jb.modelData.id))
+                sub: [jb.modelData.printer, jb.modelData.user, jb.modelData.size, jb.modelData.when]
+                     .filter(function (b) { return String(b || "") !== ""; }).join(" · ")
+                SetButton {
+                    text: qsTr("Cancel")
+                    danger: true
+                    confirmText: qsTr("Cancel %1").arg(jb.modelData.id)
+                    tone: page.tone
+                    busy: page.busyTag === "cancel-" + jb.modelData.id
+                    onClicked: page.act("cancel-" + jb.modelData.id, ["cancel", jb.modelData.id])
                 }
             }
         }
 
-        SetIceFace {
+        SetRow {
             visible: page.jobs.length > 0
-            compact: true
-            kicker: qsTr("CLEAR QUEUE")
-            caption: qsTr("Cancels every job on every printer, including other people's")
-        }
-
-        RowLayout {
-            visible: page.jobs.length > 0
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-
+            icon: "trash"
+            title: qsTr("Clear queue")
+            sub: qsTr("Cancels every job on every printer, including other people's jobs")
             SetButton {
-                text: qsTr("Clear queue")
-                glyph: ""
+                text: qsTr("Clear")
                 danger: true
-                confirmText: page.jobs.length === 1
-                             ? "Cancel 1 job" : "Cancel " + page.jobs.length + " jobs"
+                confirmText: page.jobs.length === 1 ? qsTr("Cancel 1 job") : qsTr("Cancel %1 jobs").arg(page.jobs.length)
+                tone: page.tone
                 busy: page.busyTag === "clear"
                 onClicked: page.act("clear", ["cancel", "-a"])
             }
@@ -502,17 +526,15 @@ SetPage {
         tone: page.tone
         visible: page.subject !== ""
         note: page.subject !== ""
-              ? "Reported by " + page.subject + " over IPP. Printers that do not "
-                + "publish levels show nothing here rather than a guess."
+              ? qsTr("Reported by ") + page.subject + qsTr(". Printers that do not "
+                + "report levels show nothing here rather than a guess.")
               : ""
 
-        SetIceFace {
+        SetRow {
             visible: page.markers.length === 0
-            compact: true
-            kicker: qsTr("SUPPLIES")
-            caption: qsTr("This printer does not report its levels")
-            detail: qsTr("Most USB inkjets do not. Network printers usually do, and the ")
-                    + "figure comes straight from the printer."
+            icon: "drop"
+            title: qsTr("This printer does not report its levels")
+            sub: qsTr("Most USB inkjets do not · network printers usually do")
         }
 
         Repeater {
@@ -520,11 +542,12 @@ SetPage {
 
             delegate: SetIceFace {
                 required property var modelData
+                icon: "drop"
                 kicker: qsTr("INK")
                 reading: modelData.level >= 0 ? modelData.level + "%" : "—"
                 caption: modelData.name
                 detail: modelData.level < 0 ? qsTr("Reported, but not as a percentage")
-                      : modelData.level <= 10 ? "Low — worth ordering a replacement"
+                      : modelData.level <= 10 ? qsTr("Low · worth ordering a replacement")
                       : ""
                 fillPct: modelData.level >= 0 ? modelData.level : -1
             }
@@ -535,73 +558,60 @@ SetPage {
     SetCard {
         heading: qsTr("Add a printer")
         tone: page.tone
-        note: qsTr("Added with the driverless IPP Everywhere profile, which is what ")
-              + "modern printers speak. No driver is downloaded and nothing is "
-              + "fetched from the internet."
+        note: qsTr("Printers are added without a driver, the way modern printers work. ")
+              + qsTr("Nothing is downloaded from the internet.")
 
-        SetIceFace {
-            visible: page.candidates.length === 0
-            compact: true
-            kicker: page.gathered ? qsTr("NONE NEW") : qsTr("LOOKING")
-            caption: page.gathered ? qsTr("Nothing new found") : qsTr("Looking…")
-            detail: page.gathered
-                    ? "Everything CUPS can see is already set up. Network printers "
-                      + "must be switched on and on the same network to be found."
-                    : ""
-        }
-
+        // each printer found, with its own Add (it stood under the row, in a strip)
         Repeater {
             model: page.candidates
 
-            delegate: ColumnLayout {
+            delegate: SetRow {
                 id: cand
                 required property var modelData
+                // A network printer is named by its host ("canon-mf"): the last word of an IPP Everywhere
+                // address is the service ("print", "ipp"), and every such printer was named "print"
+                // (and queued under that one name). A USB printer is its make and model.
                 readonly property string shortName: {
-                    var u = String(cand.modelData.uri);
-                    var tail = u.split("/").pop().split("?")[0];
-                    if (tail === "")
-                        tail = u.replace(/^[a-z]+:\/\//, "").split("/")[0];
-                    return tail.replace(/%20/g, " ");
+                    var u = String(cand.modelData.uri).split("?")[0];
+                    var rest = u.replace(/^[a-z]+:\/\//, "");
+                    var parts = rest.split("/").filter(function (x) { return x !== ""; });
+                    var name = cand.modelData.kind === "direct"
+                               ? parts.join(" ")
+                               : (parts.length > 0 ? parts[0].replace(/\.local\.?$/, "").replace(/:\d+$/, "") : rest);
+                    try { name = decodeURIComponent(name); } catch (e) { /* keep it as written */ }
+                    return String(name).trim();
                 }
                 readonly property string queueName:
                     cand.shortName.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40)
-                Layout.fillWidth: true
-                spacing: Theme.s2
-
-                SetIceFace {
-                    Layout.fillWidth: true
-                    compact: true
-                    kicker: cand.modelData.kind === "direct" ? "USB" : qsTr("NETWORK")
-                    caption: cand.shortName
-                    detail: cand.modelData.uri
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s4
-                    Layout.rightMargin: Theme.s4
-
-                    SetButton {
-                        text: qsTr("Add")
-                        glyph: ""
-                        tone: page.tone
-                        busy: page.busyTag === "add-" + cand.queueName
-                        onClicked: page.act("add-" + cand.queueName,
-                            ["lpadmin", "-p", cand.queueName, "-E",
-                             "-v", cand.modelData.uri, "-m", "everywhere"])
-                    }
+                icon: cand.modelData.kind === "direct" ? "usb" : "sitemap"
+                title: cand.shortName
+                sub: (cand.modelData.kind === "direct" ? "USB" : qsTr("Network")) + " · " + cand.modelData.uri
+                SetButton {
+                    text: qsTr("Add")
+                    tone: page.tone
+                    busy: page.busyTag === "add-" + cand.queueName
+                    onClicked: page.act("add-" + cand.queueName,
+                        ["lpadmin", "-p", cand.queueName, "-E",
+                         "-v", cand.modelData.uri, "-m", "everywhere"])
                 }
             }
         }
 
-        SetIceFace {
-            compact: true
-            kicker: qsTr("LOOK AGAIN")
-            caption: qsTr("Re-reads the printers, the queue and the network")
-            interactive: true
-            // TRK-1781: discovering is BUSY, not switched on.
-            attention: collector.running
-            onActivated: page.gather()
+        // the search, as a row with its command (it was a row with a chevron, as if it opened a page);
+        // when nothing new was found, this row says so
+        SetRow {
+            icon: "refresh"
+            title: !page.gathered || collector.running ? qsTr("Looking…")
+                   : page.candidates.length === 0 ? qsTr("Nothing new found") : qsTr("Look again")
+            sub: page.gathered && page.candidates.length === 0
+                 ? qsTr("Network printers must be switched on and on the same network to be found")
+                 : qsTr("Checks the printers, the queue and the network again")
+            SetButton {
+                text: qsTr("Search")
+                tone: page.tone
+                busy: collector.running
+                onClicked: page.gather()
+            }
         }
     }
 
@@ -613,147 +623,53 @@ SetPage {
         // The note names the printer these apply to AND says the values were
         // read off it, because the previous version of this card could show
         // one printer's settings over another printer's name (TRK-3975).
-        // Until the read-back lands nothing is highlighted and the note says
-        // why, rather than the card defaulting to Letter on a machine nobody
-        // has asked yet.
         note: page.subject === ""
               ? ""
               : (page.optionsRead
-                 ? "Read from " + page.subject + " just now, and applied to it "
-                   + "for every job that does not ask for something else. "
-                   + "Stored by CUPS in your own lpoptions."
-                 : "Reading what " + page.subject + " is currently set to…")
+                 ? qsTr("Read from ") + page.subject + qsTr(" just now, and applied to it "
+                   + "for every job that does not ask for something else.")
+                 : qsTr("Reading what ") + page.subject + qsTr(" is currently set to…"))
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s3
-
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("LETTER")
-                selected: page.paper === "Letter"
-                interactive: true
-                onActivated: {
-                    page.act("paper", ["lpoptions", "-p", page.subject, "-o", "media=Letter"]);
-                }
+        // one row per setting, with the shared choice and switch (the three sizes and the three
+        // qualities were faces side by side). Nothing is chosen until the read-back lands
+        // (TRK-3975), and the row says so.
+        SetRow {
+            icon: "doc"
+            title: qsTr("Paper size")
+            sub: page.optionsRead ? (page.paper === "" ? qsTr("This printer reports another size") : qsTr("Used unless an app asks for another"))
+                                  : qsTr("Reading this printer's setting…")
+            SetChoice {
+                tone: page.tone
+                value: page.paper
+                options: [ { value: "Letter", label: qsTr("Letter") }, { value: "A4", label: "A4" },
+                           { value: "Legal", label: qsTr("Legal") } ]
+                onChosen: function (v) { page.act("paper", ["lpoptions", "-p", page.subject, "-o", "media=" + v]); }
             }
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: "A4"
-                selected: page.paper === "A4"
-                interactive: true
-                onActivated: {
-                    page.act("paper", ["lpoptions", "-p", page.subject, "-o", "media=A4"]);
-                }
-            }
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("LEGAL")
-                selected: page.paper === "Legal"
-                interactive: true
-                onActivated: {
-                    page.act("paper", ["lpoptions", "-p", page.subject, "-o", "media=Legal"]);
+        }
+        SetRow {
+            icon: "copy"
+            title: qsTr("Both sides")
+            sub: page.duplexState < 0 ? qsTr("Reading this printer's setting…") : qsTr("Only works on printers that can do it")
+            SetSwitch {
+                tone: page.tone
+                checked: page.duplex
+                onToggled: function (v) {
+                    page.act("duplex", ["lpoptions", "-p", page.subject, "-o",
+                                        "sides=" + (v ? "two-sided-long-edge" : "one-sided")]);
                 }
             }
         }
-
-        SetIceFace {
-            compact: true
-            kicker: qsTr("BOTH SIDES")
-            // Three states, not two: -1 is "this queue has not been asked
-            // yet", which is not the same as OFF (TRK-3975).
-            reading: page.duplexState < 0 ? qsTr("—")
-                     : (page.duplex ? qsTr("ON") : qsTr("OFF"))
-            caption: page.duplexState < 0
-                     ? qsTr("Reading this printer's setting…")
-                     : qsTr("Only takes effect on printers that can do it")
-            selected: page.duplex
-            interactive: true
-            // TRK-4162 — this also carried
-            //     SettingsStore.setValue("print_duplex", next);
-            // beside the lpoptions call, left behind when this card moved to
-            // CUPS as its source of truth. It wrote ONE GLOBAL value for a
-            // PER-PRINTER setting, which is precisely the bug the migration
-            // was done to remove — see the header note on `paper`.
-            //
-            // All nine buttons on this card did it: three paper, one duplex,
-            // three quality. The migration replaced how the card READS these
-            // (CUPS, per queue) and left every WRITE in place, so each tap
-            // did the right thing through lpoptions and then also stamped a
-            // global that no longer meant anything.
-            //
-            // Nothing read any of them back — `SetIceFace` has no `key`
-            // property at all, so the `property string key: "print_duplex"`
-            // that sat here was inert too, and grepping for the names found
-            // only this file writing them. That is also why the 2026-09-14
-            // audit cleared all three as false positives: the check was a
-            // grep for the NAME, and the name was present — in the write.
-            //
-            // Harmless while unread, but they are stale globals in
-            // settings.json that contradict the model the page now uses, and
-            // the build is meant to go out clean.
-            onActivated: {
-                var next = !page.duplex;
-                page.act("duplex", ["lpoptions", "-p", page.subject, "-o",
-                                    "sides=" + (next ? "two-sided-long-edge" : "one-sided")]);
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s3
-
-            // As with BOTH SIDES above (TRK-4162): the three quality buttons
-            // each wrote a global `print_quality` that nothing read. CUPS
-            // holds this per queue and `readOptions()` reads it back, which
-            // is what `page.quality` below is bound to.
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("DRAFT")
-                selected: page.quality === "3"
-                interactive: true
-                onActivated: {
-                    page.act("quality", ["lpoptions", "-p", page.subject, "-o",
-                                         "print-quality=3"]);
-                }
-            }
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("NORMAL")
-                selected: page.quality === "4"
-                interactive: true
-                onActivated: {
-                    page.act("quality", ["lpoptions", "-p", page.subject, "-o",
-                                         "print-quality=4"]);
-                }
-            }
-            SetIceFace {
-                Layout.fillWidth: true
-                Layout.leftMargin: 0
-                Layout.rightMargin: 0
-                compact: true
-                kicker: qsTr("BEST")
-                selected: page.quality === "5"
-                interactive: true
-                onActivated: {
-                    page.act("quality", ["lpoptions", "-p", page.subject, "-o",
-                                         "print-quality=5"]);
-                }
+        SetRow {
+            icon: "star"
+            title: qsTr("Quality")
+            sub: page.optionsRead ? (page.quality === "" ? qsTr("This printer does not say") : qsTr("Draft saves ink · Best is slowest"))
+                                  : qsTr("Reading this printer's setting…")
+            SetChoice {
+                tone: page.tone
+                value: page.quality
+                options: [ { value: "3", label: qsTr("Draft") }, { value: "4", label: qsTr("Normal") },
+                           { value: "5", label: qsTr("Best") } ]
+                onChosen: function (v) { page.act("quality", ["lpoptions", "-p", page.subject, "-o", "print-quality=" + v]); }
             }
         }
     }
@@ -761,28 +677,29 @@ SetPage {
     SetCard {
         heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Wi-Fi, Bluetooth, sound, displays — the same Devices story.")
+        note: qsTr("Other settings for connecting and using devices.")
 
         SetRow {
             title: qsTr("Wi-Fi")
-            sub: qsTr("Scan, join, forget")
+            sub: qsTr("Scan, join and forget networks")
             navigates: true
             onActivated: Bus.openSettings("network")
         }
         SetRow {
             title: qsTr("Bluetooth")
+            sub: qsTr("Headphones, speakers, keyboards and other nearby devices")
             navigates: true
             onActivated: Bus.openSettings("bluetooth")
         }
         SetRow {
             title: qsTr("Sound")
-            sub: qsTr("Default output — tap a stone, no terminal")
+            sub: qsTr("Choose where sound plays")
             navigates: true
             onActivated: Bus.openSettings("sound")
         }
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Monitors and Night Light")
+            sub: qsTr("Screens and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }

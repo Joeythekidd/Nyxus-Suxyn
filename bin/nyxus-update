@@ -76,6 +76,7 @@ MODE="run"
 CL_JSON=0
 ADOPT=()
 IGNORE_PIN="${NYXUS_IGNORE_PIN:-0}"
+IGNORE_PKGS=""
 ASSUME_YES=0
 SNAPSHOT=1
 VERIFY=1
@@ -98,6 +99,7 @@ while (( $# )); do
     --no-snapshot)  SNAPSHOT=0 ;;
     --no-verify)    VERIFY=0 ;;
     --ignore-pin)   IGNORE_PIN=1 ;;
+    --ignore)       shift; IGNORE_PKGS="${1:-}"; [[ "${IGNORE_PKGS}" =~ ^[a-z0-9@._+-]+(,[a-z0-9@._+-]+)*$ ]] || { printf -- '--ignore needs pkg[,pkg...]\n' >&2; exit 2; } ;;
     --from)         shift; FROM_DIR="${1:-}"; [[ -n "${FROM_DIR}" ]] || { printf -- '--from needs a directory\n' >&2; exit 2; } ;;
     --from=*)       FROM_DIR="${1#--from=}" ;;
     -h|--help)
@@ -118,6 +120,8 @@ Usage: nyxus-update [--check | --json | --changelog [--json]] [--yes] [--no-snap
   --no-snapshot  skip the snapper pre/post update snapshots
   --no-verify    skip the self-check afterwards
   --ignore-pin   update even if nyxus-pin-check says the Hyprland pin would break
+  --ignore <pkg,...>  hold these packages back this run (pacman --ignore); the
+                 timer uses it to hold Qt + quickshell together (nyxus-qt-guard)
   --rollback     undo the LAST nyxus-update transaction: revert between the
                  pre-update/post-update snapshots through nyxus-undo (one
                  transaction, work since survives). --dry-run shows the
@@ -500,7 +504,8 @@ if [[ -z "${FROM_DIR}" ]]; then
       "${ELEV[@]}" pacman-key --populate nyxus >/dev/null 2>&1 || true
     fi
   fi
-  "${ELEV[@]}" pacman -Syu --needed "${NOCONF[@]}" "${_ow[@]}" "${ADOPT[@]}"; _prc=$?
+  _ign=(); [[ -n "${IGNORE_PKGS}" ]] && _ign=(--ignore "${IGNORE_PKGS}")
+  "${ELEV[@]}" pacman -Syu --needed "${NOCONF[@]}" "${_ign[@]}" "${_ow[@]}" "${ADOPT[@]}"; _prc=$?
 else
   printf 'Installing the offline bundle…\n'
   "${ELEV[@]}" pacman -U "${NOCONF[@]}" "${BUNDLE[@]}"; _prc=$?

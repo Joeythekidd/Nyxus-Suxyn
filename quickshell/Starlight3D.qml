@@ -301,7 +301,7 @@ PanelWindow {
         // awake at 165 Hz while this timer ticked at 24.
         Timer {
             id: clock
-            running: root.visible
+            running: root.visible && !Bus.shellIdle
             repeat: true
             interval: Math.max(8, Math.round(1000 / root.targetFps))
             onTriggered: {

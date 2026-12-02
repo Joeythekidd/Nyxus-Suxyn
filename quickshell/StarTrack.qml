@@ -74,6 +74,17 @@ Item {
         return height / 2 + (s ? s.y : 0) * amp;
     }
 
+    // Shared twinkle clock (see the star delegate). Runs only while there is
+    // at least one star to twinkle; stops dead otherwise.
+    property real _clock: 0
+    signal tick(real ms)
+    Timer {
+        interval: 40
+        repeat: true
+        running: track.count > 0 && track.visible && !track.alarmed && !Bus.shellIdle
+        onTriggered: { track._clock += 40; track.tick(track._clock); }
+    }
+
     onAlarmedChanged: if (alarmed) shudder.restart()
     SequentialAnimation {
         id: shudder
@@ -138,12 +149,27 @@ Item {
                 // star's own brightness) and each star has its own period.
                 property real tw: 1
                 opacity: rec.b * tw
-                SequentialAnimation on tw {
-                    loops: Animation.Infinite
-                    running: star.visible && !track.alarmed
-                    PauseAnimation { duration: (star.index * 397) % 900 }
-                    NumberAnimation { to: 0.72; duration: star.rec.rate * 0.5; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1.0;  duration: star.rec.rate * 0.5; easing.type: Easing.InOutSine }
+                // PERF 2026-11-24 · was a per-star infinite SequentialAnimation.
+                // ANY running QML animation makes the window repaint every
+                // vsync (144 Hz here), which on the lock screen re-drew the
+                // full-screen Earth shader for as long as a typed password
+                // sat in the field. Same curve (InOutSine down over rate/2,
+                // back over rate/2, after the same per-star pause, looped),
+                // evaluated from ONE shared ~25 Hz clock instead.
+                property real _t0: 0
+                Component.onCompleted: star._t0 = track._clock
+                function _twAt(ms) {
+                    var pause = (star.index * 397) % 900;
+                    var rate = star.rec.rate;
+                    var u = (ms - star._t0) % (pause + rate);
+                    if (u < pause) return 1.0;
+                    var x = (u - pause) / rate;
+                    return 1.0 - 0.28 * (1.0 - Math.cos(2 * Math.PI * x)) / 2;
+                }
+                Connections {
+                    target: track
+                    enabled: star.visible && !track.alarmed
+                    function onTick(ms) { star.tw = star._twAt(ms); }
                 }
 
                 // arrival: a point does not bloom — it simply appears, the way

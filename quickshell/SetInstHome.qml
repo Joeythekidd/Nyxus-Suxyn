@@ -3,11 +3,15 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
+// GRAMMAR 9 rule 1 (2026-11-28): the three instruments STACK. They were a
+// RowLayout of 420+230+230, which at the wColumn 680 reading measure squeezed
+// every one of them and truncated "Encrypted volumes", "Secure Boot" and
+// "No encrypted volumes on this machine".
 // SetInstHome — HOME's status board (redesign 2026-11-22): a 3-segment
 // protection ring (firewall / encrypted volumes / Secure Boot, read from the
 // same facts the Security page reads), storage as a pip bar, updates as a pill.
 // Read-only; every figure is live or probed once on open.
-RowLayout {
+ColumnLayout {
     id: board
     signal openKey(string key)
     spacing: Theme.s6
@@ -41,7 +45,6 @@ RowLayout {
     // --- protection -----------------------------------------------------
     SetInstrument {
         Layout.fillWidth: true
-        Layout.preferredWidth: 420
         label: qsTr("Protection")
         status: !board.probed ? qsTr("Checking") : board.score === 3 ? qsTr("Secured")
                 : qsTr("%1 of 3 on").arg(board.score)
@@ -71,15 +74,16 @@ RowLayout {
                 }
                 Column {
                     anchors.centerIn: parent
-                    Text {
+                    SetNum {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: board.probed ? board.score + "/3" : "…"
-                        font.family: FaceKit.fTech
-                        font.pixelSize: 26
-                        font.weight: Font.Black
+                        size: Theme.instTRead + 4
+                        weight: Font.Bold
+                        lineHeight: 28
                         color: FaceKit.text
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("PROTECTED")
                         font.family: FaceKit.fNum
@@ -106,10 +110,19 @@ RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
                         implicitHeight: 40
+                        // Keyboard: Tab reaches each line, Enter or Space opens it.
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: li.modelData.t
+                        Keys.onReturnPressed: board.openKey(li.modelData.k)
+                        Keys.onEnterPressed: board.openKey(li.modelData.k)
+                        Keys.onSpacePressed: board.openKey(li.modelData.k)
                         Rectangle {
                             anchors.fill: parent
                             radius: 8
-                            color: FaceKit.a(FaceKit.l5, lh.hovered ? 0.09 : 0)
+                            color: FaceKit.a(FaceKit.l5, (lh.hovered || li.activeFocus) ? 0.09 : 0)
+                            border.width: li.activeFocus ? 2 : 0
+                            border.color: Theme.tokenAccentInteractive
                         }
                         Rectangle {
                             id: dot
@@ -122,12 +135,14 @@ RowLayout {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: li.modelData.t
                                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                 color: FaceKit.text; elide: Text.ElideRight
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 width: parent.width
                                 text: !board.probed ? "" : (li.modelData.on ? li.modelData.a : li.modelData.b)
                                 font.family: FaceKit.fNum; font.pixelSize: Theme.tCaption
@@ -145,16 +160,16 @@ RowLayout {
     // --- storage --------------------------------------------------------
     SetInstrument {
         Layout.fillWidth: true
-        Layout.preferredWidth: 230
         label: qsTr("Storage")
         live: qsTr("this machine")
-        Text {
+        SetNum {
             text: Sys.diskPercent + "%"
-            font.family: FaceKit.fTech; font.pixelSize: 38; font.weight: Font.Black
+            size: Theme.instTNum
             color: Sys.diskPercent >= 90 ? FaceKit.hot : FaceKit.text
         }
         SetPips { Layout.fillWidth: true; frac: Sys.diskPercent / 100; hot: Sys.diskPercent >= 85 }
         Text {
+            renderType: Theme.textCrisp
             text: Sys.diskText !== "" ? Sys.diskText + qsTr(" used") : qsTr("Measuring…")
             font.family: FaceKit.fNum; font.pixelSize: Theme.tLabel; color: FaceKit.muted
         }
@@ -164,17 +179,17 @@ RowLayout {
     // --- updates --------------------------------------------------------
     SetInstrument {
         Layout.fillWidth: true
-        Layout.preferredWidth: 230
         label: qsTr("Updates")
         status: UpdateWatch.count > 0 ? UpdateWatch.label
                 : UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked")
         level: UpdateWatch.count > 0 ? 1 : (UpdateWatch.checkedAt > 0 ? 0 : -1)
-        Text {
-            text: UpdateWatch.count
-            font.family: FaceKit.fTech; font.pixelSize: 38; font.weight: Font.Black
+        SetNum {
+            text: String(UpdateWatch.count)
+            size: Theme.instTNum
             color: UpdateWatch.count > 0 ? FaceKit.warn : FaceKit.text
         }
         Text {
+            renderType: Theme.textCrisp
             text: UpdateWatch.count === 1 ? qsTr("update waiting") : qsTr("updates waiting")
             font.family: FaceKit.fNum; font.pixelSize: Theme.tLabel; color: FaceKit.muted
         }

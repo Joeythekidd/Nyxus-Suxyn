@@ -13,6 +13,7 @@ pragma ComponentBehavior: Bound
 // because a reset that quietly takes the control center's settings with it
 // is a surprise, and two taps are the price of it (SetButton `danger`).
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
@@ -20,7 +21,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Reset")
-    blurb: qsTr("Back to the shipped defaults — one page at a time, or all of it.")
+    blurb: qsTr("Back to the standard settings, one page at a time or all at once.")
 
     readonly property int keyCount: {
         var d = SettingsStore.doc;
@@ -34,54 +35,106 @@ SetPage {
     // Output of the last dry run, one line per change, for the card below.
     property string dryRunText: ""
 
+    // restore points on this disk, read-only (settings-io.py snapshots-list, the Backup page's reader)
+    property int snapCount: -1
+    property string snapNote: ""
+    readonly property string io: decodeURIComponent(
+        String(Qt.resolvedUrl("settings-io.py")).replace(/^file:\/\//, ""))
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        snapProc.running = true;
+    }
+
+    Component.onCompleted: snapProc.running = true
+    Process {
+        id: snapProc
+        running: false
+        command: ["python3", page.io, "snapshots-list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var v = JSON.parse(String(this.text));
+                    page.snapCount = v && v.ok && v.readable ? (v.snapshots || []).length : -1;
+                    if (!(v && v.ok && v.readable))
+                        page.snapNote = qsTr("Snapshots could not be counted here (the list needs permission or snapper is not set up).");
+                } catch (e) { page.snapCount = -1; page.snapNote = qsTr("Could not read the snapshot count."); }
+            }
+        }
+        // a count that cannot be read is simply not given (the Restore points row says what they are);
+        // it was a warning line above the page
+        onExited: function (code) { if (code !== 0) page.snapCount = -1; }
+    }
+
+    // ── what the store says, never printed raw (batch 4: "Version undefined", "vundefined") ──
+    // A value the store does not report is left out of its row, not written as "undefined".
+    readonly property bool loaded: SettingsStore.loaded !== false
+    readonly property bool schemaKnown: typeof SettingsStore.schemaVersion === "number"
+                                        && typeof SettingsStore.schemaCurrent === "number"
+    readonly property string storePath: typeof SettingsStore.path === "string" ? SettingsStore.path : ""
+    readonly property string lastBackup: typeof SettingsStore.lastBackup === "string" ? SettingsStore.lastBackup : ""
+    readonly property bool migrationDue: page.schemaKnown && SettingsStore.schemaVersion < SettingsStore.schemaCurrent
+    function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
+    // each page's own glyph for its row (they all fell back to the refresh glyph through the word "reset")
+    readonly property var pageIcon: ({
+        "display": "display", "sound": "sound", "notifications": "bell", "compositor": "win", "station": "grid",
+        "usb": "usb", "appearance": "brush", "dock": "win", "datetime": "clock", "idle": "moon",
+        "screenlock": "lock", "keyboard": "kb", "mouse": "mouse", "power": "battery", "language": "globe",
+        "fonts": "type", "cursor": "cur", "widgets": "widget", "updates": "refresh", "privacy": "shield",
+        "wallpaper": "img", "background": "img", "access": "access", "network": "wifi", "bluetooth": "bt",
+        "printers": "printer", "apps": "apps", "startup": "play", "shortcuts": "kb", "app-notes": "note",
+        "app-weather": "cloud", "app-calculator": "calc", "app-media": "music", "app-monitor": "log"
+    })
+
     SetCard {
-        heading: qsTr("The settings file")
+        heading: qsTr("Your saved settings")
         tone: page.tone
-        note: qsTr("One file, ~/.config/nyxus/settings.json — the shell and the GTK control center both read and write it. Removing a key puts that setting back to what a fresh install has.")
+        note: qsTr("All your settings are kept in one file. Resetting a setting puts it back to what a fresh install has.")
 
         SetRow {
-            glyph: ""
-            title: qsTr("Where it is")
-            sub: SettingsStore.path
-            valueText: SettingsStore.loaded
-                       ? (SettingsStore.parseError !== "" ? "unreadable"
-                          : (page.keyCount === 0 ? "defaults"
-                             : page.keyCount + (page.keyCount === 1 ? " key" : " keys")))
-                       : "reading…"
+            icon: "folder"
+            title: qsTr("Settings file")
+            sub: page.storePath !== "" ? page.storePath : qsTr("Where Settings keeps your choices")
+            valueText: !page.loaded ? qsTr("Reading…")
+                       : (SettingsStore.parseError !== "" ? qsTr("Unreadable")
+                          : (page.keyCount === 0 ? qsTr("Standard")
+                             : page.plural(page.keyCount, qsTr("1 changed"), qsTr("%1 changed"))))
         }
 
         SetRow {
-            glyph: ""
-            title: qsTr("Schema")
-            sub: SettingsStore.schemaVersion === SettingsStore.schemaCurrent
-                 ? "Version " + SettingsStore.schemaVersion + " — current. Older files are migrated on load, after a backup."
-                 : (SettingsStore.schemaVersion > SettingsStore.schemaCurrent
-                    ? "Version " + SettingsStore.schemaVersion + " is NEWER than this shell's " + SettingsStore.schemaCurrent + ". Left untouched."
-                    : "Version " + SettingsStore.schemaVersion + " — will migrate to " + SettingsStore.schemaCurrent + " on the next load.")
-            valueText: "v" + SettingsStore.schemaVersion
+            visible: page.schemaKnown
+            icon: "code"
+            title: qsTr("File version")
+            sub: !page.schemaKnown ? ""
+                 : (SettingsStore.schemaVersion === SettingsStore.schemaCurrent
+                    ? qsTr("Up to date with this desktop")
+                    : (SettingsStore.schemaVersion > SettingsStore.schemaCurrent
+                       ? qsTr("Newer than this desktop's version %1 · left untouched").arg(SettingsStore.schemaCurrent)
+                       : qsTr("Will be updated to version %1 next time").arg(SettingsStore.schemaCurrent)))
+            valueText: page.schemaKnown ? qsTr("Version %1").arg(SettingsStore.schemaVersion) : ""
         }
 
+        // only when the file is due an update: there is nothing to preview otherwise
         SetRow {
-            glyph: ""
-            title: qsTr("Last backup")
-            sub: SettingsStore.lastBackup === ""
-                 ? "None this session. A backup is written beside the file before any migration or full reset."
-                 : SettingsStore.lastBackup
-        }
-
-        SetRow {
-            glyph: ""
-            title: qsTr("Dry-run the migration")
+            visible: page.migrationDue || page.dryRunText !== ""
+            icon: "eye"
+            title: qsTr("Preview the file update")
             sub: page.dryRunText === ""
-                 ? "Lists what a migration would change in the file now, and changes nothing."
+                 ? qsTr("Lists what the update would change · nothing is changed")
                  : page.dryRunText
 
             SetButton {
                 text: qsTr("Dry run")
-                glyph: ""
                 tone: page.tone
                 onClicked: page.dryRunText = SettingsStore.migrationDryRun()
             }
+        }
+
+        SetRow {
+            icon: "history"
+            title: qsTr("Last backup of this file")
+            sub: page.lastBackup !== "" ? page.lastBackup
+                 : qsTr("None yet · a backup is made before any update or full reset")
         }
     }
 
@@ -89,38 +142,19 @@ SetPage {
         heading: qsTr("One page at a time")
         tone: page.tone
         // ── audit-0908 · TRK-3965 ───────────────────────────────────────
-        // This card used to be five hand-written rows: Accessibility,
-        // Appearance, Background, Notifications, Keep awake. It was wrong in
-        // both directions at the same time, which is the shape of every
-        // hand-copied list here.
-        //
-        //   * On the owner's deployed shell SIXTEEN pages had a Reset row.
-        //     Eleven of them were unreachable from the one page whose whole
-        //     job is to tell you where the resets are.
-        //   * And in this tree the first row named Accessibility, which has
-        //     NO reset row — a link that promises a control that is not
-        //     there, which is worse than an omission.
-        //
-        // There is also no number to correct once and be done: it was 7 on
-        // `main`, 8 on the branch that fixed this and 16 on the live shell in
-        // the same week, because adding the row is a manual per-page step.
-        //
-        // So the card stops naming pages. `SettingsIndex.resetPages` is
-        // generated by `scripts/gen-settings-index.py` from the pages
+        // This card used to be five hand-written rows. `SettingsIndex.resetPages`
+        // is generated by `scripts/gen-settings-index.py` from the pages
         // themselves — a page is in it because it contains a `SetResetRow`
-        // element, the same thing that puts the row on screen — and gate
-        // 13w60 regenerates the index and fails if the committed copy has
-        // drifted. The list here can no longer be wrong without the page
-        // itself being wrong.
+        // element — and gate 13w60 fails if the committed copy has drifted.
         note: SettingsIndex.resetPageCount > 0
-              ? qsTr("Each of these pages has a Reset row at the bottom that clears only its own keys. Counted from the pages, not typed here.")
-              : qsTr("No page in this build carries its own Reset row — everything below resets the whole file.")
+              ? qsTr("Each of these pages has a Reset row at the bottom that resets only that page.")
+              : qsTr("No page has its own Reset row · everything below resets all settings")
 
         Repeater {
             model: SettingsIndex.resetPages
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
+                icon: page.pageIcon[modelData.key] !== undefined ? page.pageIcon[modelData.key] : ""
                 title: modelData.label
                 sub: modelData.sub
                 navigates: true
@@ -132,24 +166,38 @@ SetPage {
     SetCard {
         heading: qsTr("Everything")
         tone: page.tone
-        note: qsTr("Backs the file up beside itself, then writes a fresh one. The GTK control center's settings live in the same file and reset with it. Two taps.")
+        note: qsTr("Saves a backup, then starts again with the standard settings. Takes two taps.")
 
+        // the button is there only when there is something to reset; otherwise the row says so
         SetRow {
-            glyph: ""
+            icon: "undo"
             title: qsTr("Reset all settings")
             sub: page.keyCount === 0
-                 ? "The file already holds nothing but its schema version."
-                 : (page.keyCount === 1 ? "One key" : page.keyCount + " keys")
-                   + " will be removed after a backup to settings.json.bak-reset-<stamp>."
+                 ? qsTr("Nothing has been changed from the standard settings")
+                 : page.plural(page.keyCount, qsTr("1 setting will be reset after a backup is saved · this cannot be undone from here"),
+                               qsTr("%1 settings will be reset after a backup is saved · this cannot be undone from here"))
 
-            SetButton {
-                text: qsTr("Reset all")
-                glyph: ""
-                danger: true
-                enabled: page.keyCount > 0 && SettingsStore.loaded
-                confirmText: qsTr("Reset everything")
-                onClicked: SettingsStore.resetAll()
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.keyCount > 0 && page.loaded
+                    text: qsTr("Reset all")
+                    danger: true
+                    confirmText: qsTr("Reset everything")
+                    onClicked: SettingsStore.resetAll()
+                }
             }
+        }
+
+        // the system's restore points are not settings: a reset leaves them alone
+        SetRow {
+            icon: "disk"
+            title: qsTr("Restore points")
+            sub: page.snapCount >= 0
+                 ? page.plural(page.snapCount, qsTr("1 snapshot of the system · a reset does not touch it"),
+                               qsTr("%1 snapshots of the system · a reset does not touch them"))
+                 : qsTr("Snapshots of the system · a reset does not touch them")
+            navigates: true
+            onActivated: Bus.openSettings("backup")
         }
     }
 }

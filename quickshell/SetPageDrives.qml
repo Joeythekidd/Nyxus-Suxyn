@@ -19,10 +19,17 @@ pragma ComponentBehavior: Bound
 //   3. settings-io.py re-checks everything itself — system paths (/, /home,
 //      /boot, swap), removable-only, nothing mounted, the typed name — so a
 //      stale page or a hand-made call is refused just the same.
+//
+// DIRECTION A (Settings batch 1, 2026-11-28): one column of sections, one row pattern. The
+// summary row is gone (its figures are the first section's chip); the status rows sit under a
+// "Drives" label with Re-read (they were an unlabelled section); a partition's name is its label
+// or its device name, no hand-made indent; a removable disk's row carries Eject only, and Format…
+// is a row of its own; the format form is rows (what goes, the file system, the name, the typed
+// confirmation, the erase button) instead of a tinted box of loose text and fields; the links
+// to Storage and USB are "Also on this machine" (they sat under "About formatting").
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -77,6 +84,12 @@ SetPage {
         if (!listProc.running)
             listProc.running = true;
     }
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+    }
+
     Component.onCompleted: page.reload()
 
     // Plugging something in or pulling it out re-reads the list. UsbWatch
@@ -117,13 +130,13 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 if (!v) {
-                    page.note = qsTr("No readable answer; the list below is re-read as it is.");
+                    page.note = qsTr("No readable answer · the list below is unchanged");
                     page.noteBad = true;
                 } else if (!v.ok) {
                     page.note = String(v.error || qsTr("That did not work."));
                     page.noteBad = true;
                 } else {
-                    page.note = v.dryRun ? qsTr("Test mode — nothing was changed: ")
+                    page.note = v.dryRun ? qsTr("Test mode · nothing was changed: ")
                                            + String(v.output || (v.log || []).join("  ·  "))
                                          : "";
                     page.noteBad = false;
@@ -186,7 +199,7 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 if (!v) {
-                    page.fmtResult = qsTr("No readable answer from the format helper.");
+                    page.fmtResult = qsTr("The formatting tool gave no readable answer.");
                     page.fmtResultBad = true;
                 } else if (!v.ok) {
                     page.fmtResult = (v.refused ? qsTr("Refused: ") : qsTr("Not formatted: "))
@@ -194,7 +207,7 @@ SetPage {
                     page.fmtResultBad = true;
                 } else {
                     page.fmtResult = v.dryRun
-                        ? qsTr("Test mode — nothing was erased. It would run: ") + (v.log || []).join("  ·  ")
+                        ? qsTr("Test mode · nothing was erased. It would run: ") + (v.log || []).join("  ·  ")
                         : (v.image ? qsTr("Formatted the disk image (%1).").arg(page.fsName(page.fmtFs))
                                    : String(v.result || qsTr("Formatted.")));
                     page.fmtResultBad = false;
@@ -219,35 +232,78 @@ SetPage {
     }
 
     // ══ STATUS ═════════════════════════════════════════════════════════
+    readonly property int mountedCount: {
+        var n = 0;
+        for (var i = 0; i < page.disks.length; ++i) {
+            var ps = page.disks[i].parts || [];
+            for (var j = 0; j < ps.length; ++j)
+                if (ps[j].mounted)
+                    ++n;
+        }
+        return n;
+    }
+    readonly property int removableCount: {
+        var n = 0;
+        for (var i = 0; i < page.disks.length; ++i)
+            if (page.disks[i].removable && !page.disks[i].system)
+                ++n;
+        return n;
+    }
+
     SetCard {
-        visible: page.dryRun || page.failed || page.note !== "" || !page.probed
+        heading: qsTr("Drives")
+        summary: !page.probed ? qsTr("Reading") : page.failed ? "" : page.dryRun ? qsTr("Test mode")
+               : (page.disks.length === 1 ? qsTr("1 disk") : qsTr("%1 disks").arg(page.disks.length))
+        summaryTone: page.dryRun ? "warn" : "dim"
         tone: page.tone
+        bare: true
+
         SetRow {
             visible: !page.probed
-            glyph: ""
+            icon: "disk"
             title: qsTr("Reading the drives…")
         }
         SetRow {
             visible: page.failed
-            glyph: ""
+            icon: "warn"
             title: qsTr("Could not read the drives")
-            sub: qsTr("lsblk did not answer. Nothing was changed.")
+            sub: qsTr("The disk list did not answer · nothing was changed")
         }
         SetRow {
             visible: page.dryRun
-            glyph: ""
+            icon: "code"
             title: qsTr("Test mode")
-            sub: qsTr("Mount, eject and format are only described here, never run.")
+            sub: qsTr("Open, eject and format are only described, never run")
+        }
+        // also after a failed read: trying again is the one thing to do then
+        SetRow {
+            visible: page.probed
+            icon: "refresh"
+            title: qsTr("Re-read the drives")
+            sub: page.failed ? qsTr("Try reading the list again")
+                 : page.mountedCount === 1 ? qsTr("1 open · the list also follows plugging in and pulling out")
+                 : qsTr("%1 open · the list also follows plugging in and pulling out").arg(page.mountedCount)
+            SetButton {
+                text: qsTr("Refresh")
+                tone: page.tone
+                busy: listProc.running
+                busyText: qsTr("Reading…")
+                onClicked: page.reload()
+            }
+        }
+        SetBanner {
+            visible: page.note !== "" && page.noteBad
+            text: page.note
         }
         SetRow {
-            visible: page.note !== ""
-            glyph: page.noteBad ? "" : ""
-            title: page.noteBad ? qsTr("That did not happen") : qsTr("Done")
+            visible: page.note !== "" && !page.noteBad
+            icon: "check"
+            title: qsTr("Done")
             sub: page.note
         }
     }
 
-    // ══ ONE CARD PER DISK ══════════════════════════════════════════════
+    // ══ ONE SECTION PER DISK ═══════════════════════════════════════════
     Repeater {
         model: page.disks
 
@@ -255,54 +311,44 @@ SetPage {
             id: diskCard
             required property var modelData
             readonly property var d: modelData
-            readonly property bool formOpen: page.fmtDisk === d.name
+            readonly property bool formOpen: page.fmtDisk === diskCard.d.name
 
-            heading: d.model
+            heading: diskCard.d.model !== "" ? diskCard.d.model : diskCard.d.name
+            summary: diskCard.d.system ? qsTr("System disk") : diskCard.d.removable ? qsTr("Removable") : qsTr("Built in")
+            summaryTone: "dim"
             tone: page.tone
-            note: d.system
-                  ? qsTr("This computer runs from this disk (%1). It cannot be formatted, ejected or unmounted here.")
-                    .arg(d.systemWhy.join(", "))
-                  : (!d.removable ? qsTr("A built-in disk. Its partitions can be opened and closed; only removable drives can be formatted.")
+            bare: true
+            note: diskCard.d.system
+                  ? qsTr("This computer runs from this disk (%1) · it cannot be formatted or ejected here")
+                    .arg(diskCard.d.systemWhy.join(", "))
+                  : (!diskCard.d.removable ? qsTr("A built-in disk · partitions can be opened and closed, but only removable drives can be formatted")
                                   : "")
 
             SetRow {
-                glyph: d.system ? "" : d.removable ? "" : ""
-                title: d.name + (d.tran !== "" ? "  ·  " + d.tran.toUpperCase() : "")
+                icon: diskCard.d.system ? "disk" : diskCard.d.removable ? "usb" : "disk"
+                title: diskCard.d.name + (diskCard.d.tran !== "" ? " · " + diskCard.d.tran.toUpperCase() : "")
                 sub: {
-                    var bits = [];
-                    bits.push(d.system ? qsTr("System disk") : d.removable ? qsTr("Removable") : qsTr("Built in"));
-                    if (d.parts.length === 1 && d.parts[0].name === d.name)
+                    var bits = [diskCard.d.sizeText];
+                    if (diskCard.d.parts.length === 1 && diskCard.d.parts[0].name === diskCard.d.name)
                         bits.push(qsTr("one filesystem, no partition table"));
                     else
-                        bits.push(d.parts.length === 1 ? qsTr("1 partition")
-                                                       : qsTr("%1 partitions").arg(d.parts.length));
-                    if (d.ro)
+                        bits.push(diskCard.d.parts.length === 1 ? qsTr("1 partition")
+                                                       : qsTr("%1 partitions").arg(diskCard.d.parts.length));
+                    if (diskCard.d.ro)
                         bits.push(qsTr("read-only"));
                     return bits.join(" · ");
                 }
-                valueText: d.sizeText
 
-                RowLayout {
-                    spacing: Theme.s4
-                    visible: d.removable && !d.system
-
-                    SetButton {
-                        visible: d.formatOk && !diskCard.formOpen
-                        text: qsTr("Format…")
-                        glyph: ""
-                        tone: page.tone
-                        enabled: !page.fmtRunning && !actProc.running
-                        onClicked: page.openFormat(diskCard.d)
-                    }
-                    SetButton {
-                        text: qsTr("Eject")
-                        glyph: ""
-                        danger: true
-                        confirmText: qsTr("Unmount + power off %1").arg(diskCard.d.name)
-                        busy: page.busyDev === diskCard.d.path
-                        enabled: !page.fmtRunning
-                        onClicked: page.act("disk-eject", diskCard.d.path)
-                    }
+                SetButton {
+                    visible: diskCard.d.removable && !diskCard.d.system
+                    width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
+                    text: qsTr("Eject")
+                    icon: "eject"
+                    danger: true
+                    confirmText: qsTr("Close and power off %1").arg(diskCard.d.name)
+                    busy: page.busyDev === diskCard.d.path
+                    enabled: !page.fmtRunning
+                    onClicked: page.act("disk-eject", diskCard.d.path)
                 }
             }
 
@@ -313,23 +359,27 @@ SetPage {
                     id: partRow
                     required property var modelData
                     readonly property var p: modelData
-                    glyph: p.system ? "" : p.mounted ? "" : ""
-                    title: "   " + p.name + (p.label !== "" ? "  “" + p.label + "”" : "")
+                    readonly property bool openable: !partRow.p.system && partRow.p.fstype !== ""
+                                                     && partRow.p.fstype !== "swap" && partRow.p.fstype !== "crypto_LUKS"
+                    icon: partRow.p.fstype === "crypto_LUKS" ? "lock" : partRow.p.fstype === "swap" ? "layers" : "folder"
+                    title: partRow.p.label !== "" ? partRow.p.label : partRow.p.name
                     sub: {
-                        var bits = [p.fstype !== "" ? p.fstype : qsTr("no filesystem")];
-                        if (p.usedText !== "")
-                            bits.push(qsTr("%1 used").arg(p.usedText));
-                        bits.push(p.mounted ? qsTr("open at %1").arg(p.mounts.join(", "))
-                                            : qsTr("not open"));
+                        var bits = [];
+                        if (partRow.p.label !== "") bits.push(partRow.p.name);
+                        bits.push(partRow.p.fstype !== "" ? partRow.p.fstype : qsTr("no filesystem"));
+                        bits.push(partRow.p.sizeText);
+                        if (partRow.p.usedText !== "")
+                            bits.push(qsTr("%1 used").arg(partRow.p.usedText));
+                        bits.push(partRow.p.mounted ? qsTr("open at %1").arg(partRow.p.mounts.join(", "))
+                                                    : qsTr("not open"));
                         return bits.join(" · ");
                     }
-                    valueText: p.sizeText
 
                     SetButton {
-                        visible: !partRow.p.system && partRow.p.fstype !== ""
-                                 && partRow.p.fstype !== "swap" && partRow.p.fstype !== "crypto_LUKS"
+                        visible: partRow.openable
+                        width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                         text: partRow.p.mounted ? qsTr("Close") : qsTr("Open")
-                        glyph: partRow.p.mounted ? "" : ""
+                        icon: partRow.p.mounted ? "eject" : "folder"
                         tone: page.tone
                         busy: page.busyDev === partRow.p.path
                         enabled: !page.fmtRunning
@@ -340,235 +390,154 @@ SetPage {
 
             SetRow {
                 visible: diskCard.d.parts.length === 0
+                icon: "disk"
                 title: qsTr("No partitions")
                 sub: qsTr("Empty, or not readable as a disk")
             }
 
-            // why this drive cannot be formatted (removable ones only — the
-            // card note already says it for built-in and system disks)
+            // a removable drive: Format… is its own row, or the reason it cannot be formatted now
+            SetRow {
+                visible: diskCard.d.removable && !diskCard.d.system && diskCard.d.formatOk && !diskCard.formOpen
+                icon: "trash"
+                title: qsTr("Format this drive")
+                sub: qsTr("Erases everything on it · it shows you what first")
+                SetButton {
+                    text: qsTr("Format…")
+                    tone: page.tone
+                    enabled: !page.fmtRunning && !actProc.running
+                    onClicked: page.openFormat(diskCard.d)
+                }
+            }
             SetRow {
                 visible: diskCard.d.removable && !diskCard.d.system && !diskCard.d.formatOk
-                glyph: ""
+                icon: "warn"
                 title: qsTr("Can't format this drive now")
                 sub: diskCard.d.formatWhy.join(" · ")
             }
 
-            // ── the format form, inline under the drive it erases ──────
-            Item {
+            // ── the format form, as rows, under the drive it erases ───────
+            SetRow {
                 visible: diskCard.formOpen
-                Layout.fillWidth: true
-                implicitHeight: form.implicitHeight + 2 * Theme.s6
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.paintLayers.magma[5], 0.06)
-                    border.width: 1
-                    border.color: Theme.soften(Theme.paintLayers.magma[5], 0.55)
+                icon: "warn"
+                title: page.fmtResult !== "" && !page.fmtResultBad ? qsTr("Formatted")
+                     : page.plan === null ? qsTr("Checking %1…").arg(diskCard.d.name)
+                     : page.plan.eligible ? qsTr("Format %1").arg(diskCard.d.name)
+                     : qsTr("%1 cannot be formatted").arg(diskCard.d.name)
+                sub: page.fmtResult !== "" && !page.fmtResultBad ? page.fmtResult
+                   : page.plan === null ? qsTr("Reading what is on it")
+                   : page.plan.eligible ? qsTr("This erases all of %1 (%2, %3)").arg(page.plan.disk.name).arg(page.plan.disk.model).arg(page.plan.disk.sizeText)
+                   : page.plan.reasons.join(" · ")
+                SetButton {
+                    text: page.fmtResult !== "" && !page.fmtResultBad ? qsTr("Close") : qsTr("Cancel")
+                    tone: page.tone
+                    enabled: !page.fmtRunning
+                    onClicked: page.closeFormat()
                 }
-
-                ColumnLayout {
-                    id: form
-                    x: Theme.s6
-                    y: Theme.s6
-                    width: parent.width - 2 * Theme.s6
-                    spacing: Theme.s4
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: page.plan === null ? qsTr("Checking %1…").arg(diskCard.d.name)
-                              : page.plan.eligible ? qsTr("Format %1 — this erases everything on it").arg(diskCard.d.name)
-                              : qsTr("%1 cannot be formatted").arg(diskCard.d.name)
-                        color: page.plan !== null && page.plan.eligible ? Theme.paintLayers.magma[0] : Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.WordWrap
-                    }
-
-                    // refusals
-                    Repeater {
-                        model: page.plan !== null && !page.plan.eligible ? page.plan.reasons : []
-                        delegate: Text {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            text: "• " + modelData
-                            color: Theme.warn
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-
-                    // exactly what goes
-                    Text {
-                        visible: page.plan !== null && page.plan.eligible
-                        Layout.fillWidth: true
-                        text: page.plan === null ? ""
-                              : qsTr("Will be erased: the whole of %1 (%2, %3):")
-                                .arg(page.plan.disk.name).arg(page.plan.disk.model).arg(page.plan.disk.sizeText)
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        wrapMode: Text.WordWrap
-                    }
-                    Repeater {
-                        model: page.plan !== null && page.plan.eligible ? page.plan.erase : []
-                        delegate: Text {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.leftMargin: Theme.s4
-                            text: "• " + modelData.text
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                    Text {
-                        visible: page.plan !== null && page.plan.eligible && page.plan.erase.length === 0
-                        Layout.leftMargin: Theme.s4
-                        text: qsTr("• no partitions — the drive looks empty")
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                    }
-
-                    GridLayout {
-                        visible: page.plan !== null && page.plan.eligible
-                        Layout.fillWidth: true
-                        Layout.topMargin: Theme.s3
-                        columns: 2
-                        columnSpacing: Theme.s5
-                        rowSpacing: Theme.s4
-
-                        Text {
-                            text: qsTr("Format as")
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                        }
-                        SetChoice {
-                            options: [
-                                { value: "exfat", label: "exFAT", sub: qsTr("Windows, macOS, Linux, cameras") },
-                                { value: "fat32", label: "FAT32", sub: qsTr("Oldest devices; files up to 4 GB") },
-                                { value: "ext4", label: "ext4", sub: qsTr("Linux only") }
-                            ]
-                            value: page.fmtFs
-                            tone: page.tone
-                            enabled: !page.fmtRunning
-                            onChosen: function (v) { page.fmtFs = v; }
-                        }
-
-                        Text {
-                            text: qsTr("New name")
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            SetField {
-                                Layout.maximumWidth: 320
-                                placeholder: qsTr("Optional, e.g. USB STICK")
-                                text: page.fmtLabel
-                                invalid: page.labelProblem !== ""
-                                maximumLength: 16
-                                onEdited: function (t) { page.fmtLabel = t; }
-                            }
-                            Text {
-                                visible: page.labelProblem !== ""
-                                text: page.labelProblem
-                                color: Theme.warn
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                            }
-                        }
-
-                        Text {
-                            text: qsTr("Type %1").arg(page.plan !== null ? page.plan.confirmWord : "")
-                            color: Theme.paintLayers.magma[0]
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            font.weight: Font.DemiBold
-                        }
-                        SetField {
-                            Layout.maximumWidth: 320
-                            placeholder: qsTr("the device name, to confirm")
-                            text: page.fmtConfirm
-                            invalid: page.fmtConfirm !== "" && !page.confirmMatches
-                            onEdited: function (t) { page.fmtConfirm = t; }
-                            onAccepted: page.runFormat()
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.topMargin: Theme.s3
-                        spacing: Theme.s4
-
-                        SetButton {
-                            visible: page.plan !== null && page.plan.eligible
-                            text: page.confirmMatches ? qsTr("Erase and format %1").arg(diskCard.d.name)
-                                                      : qsTr("Type the name to enable")
-                            glyph: ""
-                            danger: true
-                            confirmText: qsTr("Erase %1 now").arg(diskCard.d.name)
-                            enabled: page.confirmMatches && page.labelProblem === ""
-                            busy: page.fmtRunning
-                            busyText: qsTr("Formatting…")
-                            onClicked: page.runFormat()
-                        }
-                        SetButton {
-                            text: qsTr("Cancel")
-                            tone: page.tone
-                            enabled: !page.fmtRunning
-                            onClicked: page.closeFormat()
-                        }
-                        Item { Layout.fillWidth: true }
-                    }
-
-                    Text {
-                        visible: page.fmtResult !== ""
-                        Layout.fillWidth: true
-                        text: page.fmtResult
-                        color: page.fmtResultBad ? Theme.warn : Theme.ok
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tLabel
-                        wrapMode: Text.WordWrap
-                    }
+            }
+            Repeater {
+                model: diskCard.formOpen && page.plan !== null && page.plan.eligible ? page.plan.erase : []
+                delegate: SetRow {
+                    required property var modelData
+                    icon: "trash"
+                    title: String(modelData.text || "")
+                    sub: qsTr("Erased")
                 }
+            }
+            SetRow {
+                visible: diskCard.formOpen && page.plan !== null && page.plan.eligible && page.plan.erase.length === 0
+                icon: "trash"
+                title: qsTr("No partitions")
+                sub: qsTr("The drive looks empty")
+            }
+            SetRow {
+                visible: diskCard.formOpen && page.plan !== null && page.plan.eligible
+                icon: "disk"
+                title: qsTr("Format as")
+                sub: page.fmtFs === "fat32" ? qsTr("Older devices · files up to 4 GB")
+                   : page.fmtFs === "ext4" ? qsTr("Linux only") : qsTr("Windows, macOS, Linux, cameras")
+                SetChoice {
+                    options: [
+                        { value: "exfat", label: "exFAT", sub: qsTr("Windows, macOS, Linux, cameras") },
+                        { value: "fat32", label: "FAT32", sub: qsTr("Older devices · files up to 4 GB") },
+                        { value: "ext4", label: "ext4", sub: qsTr("Linux only") }
+                    ]
+                    value: page.fmtFs
+                    tone: page.tone
+                    enabled: !page.fmtRunning
+                    onChosen: function (v) { page.fmtFs = v; }
+                }
+            }
+            SetRow {
+                visible: diskCard.formOpen && page.plan !== null && page.plan.eligible
+                icon: "pen"
+                title: qsTr("New name")
+                sub: page.labelProblem !== "" ? page.labelProblem : qsTr("Optional · the name the drive shows")
+                SetField {
+                    width: 200
+                    placeholder: qsTr("e.g. USB STICK")
+                    text: page.fmtLabel
+                    invalid: page.labelProblem !== ""
+                    maximumLength: 16
+                    onEdited: function (t) { page.fmtLabel = t; }
+                }
+            }
+            SetRow {
+                visible: diskCard.formOpen && page.plan !== null && page.plan.eligible
+                icon: "key"
+                title: qsTr("Type %1 to confirm").arg(page.plan !== null ? page.plan.confirmWord : "")
+                sub: page.fmtConfirm !== "" && !page.confirmMatches ? qsTr("That is not the name · check it and try again")
+                                                                   : qsTr("The device name, exactly as shown")
+                SetField {
+                    width: 200
+                    placeholder: page.plan !== null ? page.plan.confirmWord : ""
+                    text: page.fmtConfirm
+                    invalid: page.fmtConfirm !== "" && !page.confirmMatches
+                    onEdited: function (t) { page.fmtConfirm = t; }
+                    onAccepted: page.runFormat()
+                }
+            }
+            SetRow {
+                visible: diskCard.formOpen && page.plan !== null && page.plan.eligible
+                icon: "trash"
+                title: qsTr("Erase and format %1").arg(diskCard.d.name)
+                sub: !page.confirmMatches ? qsTr("Type the name above first")
+                   : page.labelProblem !== "" ? qsTr("Fix the new name first")
+                   : qsTr("Cannot be undone")
+                SetButton {
+                    visible: page.confirmMatches && page.labelProblem === ""
+                    width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
+                    text: qsTr("Erase")
+                    icon: "trash"
+                    danger: true
+                    confirmText: qsTr("Erase %1 now").arg(diskCard.d.name)
+                    busy: page.fmtRunning
+                    busyText: qsTr("Formatting…")
+                    onClicked: page.runFormat()
+                }
+            }
+            SetBanner {
+                visible: diskCard.formOpen && page.fmtResult !== "" && page.fmtResultBad
+                text: page.fmtResult
             }
         }
     }
 
     SetCard {
-        heading: qsTr("About formatting")
+        heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Only removable drives can be formatted here — USB sticks, SD cards, external drives. ")
-              + qsTr("A disk this computer runs from (/, /home, /boot or swap) is always refused, and so is a built-in disk. ")
-              + qsTr("Close everything on the drive first. The drive gets one partition, and you type its device name to confirm.")
+        note: qsTr("Only removable drives can be formatted here: USB sticks, SD cards and external drives. ")
+              + qsTr("A disk this computer runs from is always refused, and so is a built-in disk. ")
+              + qsTr("Close everything on the drive first. The drive gets one partition, and you type its name to confirm. Formatting cannot be undone.")
 
         SetRow {
-            glyph: ""
-            title: qsTr("Re-read the drives")
-            sub: qsTr("The list also follows plugging in and pulling out")
-            SetButton {
-                text: qsTr("Refresh")
-                tone: page.tone
-                busy: listProc.running
-                busyText: qsTr("Reading…")
-                onClicked: page.reload()
-            }
-        }
-        SetRow {
+            icon: "disk"
             title: qsTr("Storage")
-            sub: qsTr("Free space, what is using it, the trash")
+            sub: qsTr("Free space, what is using it and the bin")
             navigates: true
             onActivated: Bus.openSettings("storage")
         }
         SetRow {
+            icon: "usb"
             title: qsTr("USB & removable devices")
             sub: qsTr("What happens when you plug something in")
             navigates: true

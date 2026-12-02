@@ -1,0 +1,13 @@
+[Unit]
+Description=Nyxus home-base beacon (announce this stick's address)
+Wants=network-online.target
+After=network-online.target sshd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/nyxus-homebase-beacon
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

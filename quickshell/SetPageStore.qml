@@ -6,31 +6,71 @@ SetPage {
     id: page
     property var entry: null
 
+    // Stored values stay as they were (Featured / Recommended / Installed / Updates); the Store reads them
+    // case-insensitively and sends Featured/Recommended to Home. Show them as the four pages that exist.
+    readonly property string landingValue: {
+        var s = String(SettingsStore.value("app_store_landing", "Home")).toLowerCase();
+        return (s === "installed" || s === "updates" || s === "history") ? s.charAt(0).toUpperCase() + s.slice(1) : "Home";
+    }
+    readonly property string landingLabel: ({ "Home": qsTr("Home"), "Installed": qsTr("Installed"),
+                                              "Updates": qsTr("Updates"), "History": qsTr("History") })[page.landingValue]
+
     title: qsTr("Store")
-    blurb: qsTr("Which sources the glass Store searches, and how actions run.")
+    blurb: qsTr("Which sources the Store searches, and whether it asks first.")
+
+    SetInstGeneric {
+        label: qsTr("Sources")
+        icon: "bag"
+        status: SettingsStore.value("app_store_confirm_install", true) ? qsTr("Confirms actions") : qsTr("No confirm")
+        level: SettingsStore.value("app_store_confirm_install", true) ? 0 : 1
+        live: qsTr("system packages first")
+        readouts: [
+            { label: qsTr("AUR"), value: SettingsStore.value("app_store_include_aur", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Flatpak"), value: SettingsStore.value("app_store_include_flatpak", true) ? qsTr("On") : qsTr("Off") },
+            { label: qsTr("Opens on"), value: page.landingLabel },
+            { label: qsTr("Updates"), value: UpdateWatch.checkedAt > 0 || UpdateWatch.count > 0 ? String(UpdateWatch.count) : "—",
+              level: UpdateWatch.count > 0 ? 1 : 0 }
+        ]
+    }
 
     SetCard {
         heading: qsTr("Sources")
         tone: page.tone
         SetRow {
+            icon: "box"
             title: qsTr("Include the AUR")
-            sub: qsTr("pacman stays the default")
+            sub: qsTr("Community packages · system packages stay first")
             SetSwitch { key: "app_store_include_aur"; defaultValue: true }
         }
         SetRow {
+            icon: "box"
             title: qsTr("Include Flatpak")
+            sub: qsTr("Also search Flatpak apps")
             SetSwitch { key: "app_store_include_flatpak"; defaultValue: true }
         }
+    }
+
+    // batch 5: "Open on" and "Ask first" are how the Store behaves, not where it looks; they had sat
+    // under SOURCES
+    SetCard {
+        heading: qsTr("Opening and installing")
+        tone: page.tone
         SetRow {
+            icon: "bag"
             title: qsTr("Open on")
+            sub: qsTr("Which page the Store starts on")
             SetChoice {
                 key: "app_store_landing"
-                defaultValue: "Featured"
-                options: ["Featured", "Recommended", "Installed", "Updates"]
+                defaultValue: "Home"
+                value: page.landingValue
+                options: [{ value: "Home", label: qsTr("Home") }, { value: "Installed", label: qsTr("Installed") },
+                          { value: "Updates", label: qsTr("Updates") }, { value: "History", label: qsTr("History") }]
             }
         }
         SetRow {
-            title: qsTr("Confirm before Store actions")
+            icon: "check"
+            title: qsTr("Ask first")
+            sub: qsTr("Confirm before installing or removing anything")
             SetSwitch { key: "app_store_confirm_install"; defaultValue: true }
         }
     }

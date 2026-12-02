@@ -1,0 +1,156 @@
+#!/usr/bin/python3 -I
+# nyxus-kde-look ice|magma
+#
+# Writes ~/.config/kdeglobals so KDE Frameworks / Kirigami / QtQuick-Controls
+# apps (EasyEffects, KDE Connect app, any org.kde.desktop QML app) wear the
+# Nyxus look. Those apps do NOT read qt6ct: Kirigami's colour set and
+# qqc2-desktop-style both read KColorScheme from kdeglobals, and with no
+# kdeglobals they fall back to Breeze LIGHT (white window, blue buttons).
+#
+# Nothing is invented here. Every colour comes from the SAME files the Qt
+# widgets path already uses:
+#   ~/.config/qt6ct/colors/nyxus-galaxy.conf  (ice)   nyxus-magma.conf (magma)
+# - the 21-slot [ColorScheme] active_colors list (Window, Base, Button, Text,
+#   Highlight, Link ...) and the [NyxusTokens] accent block, plus the three
+#   status tokens Theme.qml defines (ok / warn / danger).
+#
+# Called by nyxus-qt-look (which Prefs.qml applyHyprLook() already runs on every
+# look switch and at every login), so the look switch needs no QML change.
+#
+# Only the groups this tool owns are rewritten ([General] ColorScheme/AccentColor,
+# [Icons] Theme, [WM], [Colors:*], [ColorEffects:*]). Any other group or key a
+# KDE app has written into kdeglobals is kept as it is. The file is only
+# replaced when the result differs, so a login with an unchanged look touches
+# nothing.
+import os, re, sys
+
+look = sys.argv[1] if len(sys.argv) > 1 else "ice"
+if look in ("", "ice", "glacier"):
+    look, name, qfile, label = "ice", "nyxus-galaxy", "nyxus-galaxy.conf", "Nyxus Glacier"
+elif look == "magma":
+    name, qfile, label = "nyxus-magma", "nyxus-magma.conf", "Nyxus Magma"
+else:
+    sys.exit("usage: nyxus-kde-look ice|magma")
+
+home = os.environ.get("HOME") or os.path.expanduser("~")
+cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+qdir = os.path.join(cfg, "qt6ct")
+src = os.path.join(qdir, "colors", qfile)
+if not os.path.isfile(src):
+    sys.exit(0)          # not a Nyxus home yet; nothing to follow
+
+# ---- read the palette the Qt widgets already use -------------------------
+active, tokens = None, {}
+for line in open(src, encoding="utf-8"):
+    line = line.strip()
+    if line.startswith("active_colors="):
+        active = [c.strip() for c in line.split("=", 1)[1].split(",")]
+    m = re.match(r"(accent_[a-z_]+)=(#[0-9a-fA-F]{8})$", line)
+    if m:
+        tokens[m.group(1)] = m.group(2)
+if not active or len(active) < 21:
+    sys.exit("nyxus-kde-look: %s has no 21-slot active_colors" % src)
+
+def rgb(c):                       # #AARRGGBB -> "r,g,b"
+    c = c.lstrip("#")[-6:]
+    return "%d,%d,%d" % (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16))
+
+# Qt palette role order (QPalette::ColorRole)
+(WindowText, Button, Light, Midlight, Dark, Mid, Text, BrightText, ButtonText,
+ Base, Window, Shadow, Highlight, HighlightedText, Link, LinkVisited,
+ AlternateBase, NoRole, ToolTipBase, ToolTipText, Placeholder) = [rgb(c) for c in active[:21]]
+
+accent = rgb(tokens.get("accent_interactive", active[12]))
+deep = rgb(tokens.get("accent_deep", active[12]))
+# status tokens from Theme.qml: ok, danger are look-free; warn is `gold`
+POS, NEG = "44,245,151", "255,45,85"
+NEU = "232,160,33" if look == "magma" else "155,98,27"
+
+def colors(bg, alt, fg, inactive=None, dec=None):
+    return [("BackgroundAlternate", alt), ("BackgroundNormal", bg),
+            ("DecorationFocus", dec or accent), ("DecorationHover", dec or accent),
+            ("ForegroundActive", accent), ("ForegroundInactive", inactive or Placeholder),
+            ("ForegroundLink", Link), ("ForegroundNegative", NEG),
+            ("ForegroundNeutral", NEU), ("ForegroundNormal", fg),
+            ("ForegroundPositive", POS), ("ForegroundVisited", LinkVisited)]
+
+groups = {
+ "Colors:Window":        colors(Window, AlternateBase, WindowText),
+ "Colors:View":          colors(Base, AlternateBase, Text),
+ "Colors:Button":        colors(Button, Window, ButtonText),
+ "Colors:Selection":     colors(Highlight, deep, HighlightedText, inactive=HighlightedText),
+ "Colors:Tooltip":       colors(ToolTipBase, Window, ToolTipText),
+ "Colors:Complementary": colors(Window, AlternateBase, WindowText),
+ # Header = same as Window on purpose: toolbar and page are one edgeless surface
+ "Colors:Header":        colors(Window, AlternateBase, WindowText),
+ "Colors:Header][Inactive": colors(Window, AlternateBase, WindowText),
+ "ColorEffects:Disabled": [("Color", "56,56,56"), ("ColorAmount", "0"), ("ColorEffect", "0"),
+                           ("ContrastAmount", "0.65"), ("ContrastEffect", "1"),
+                           ("IntensityAmount", "0.1"), ("IntensityEffect", "2")],
+ # Enable=false: an unfocused window keeps its colours (the Frost handles unfocused windows)
+ "ColorEffects:Inactive": [("ChangeSelectionColor", "false"), ("Color", "112,111,110"),
+                           ("ColorAmount", "0"), ("ColorEffect", "0"), ("ContrastAmount", "0"),
+                           ("ContrastEffect", "0"), ("Enable", "false"),
+                           ("IntensityAmount", "0"), ("IntensityEffect", "0")],
+ "WM": [("activeBackground", Window), ("activeBlend", WindowText), ("activeForeground", WindowText),
+        ("inactiveBackground", Window), ("inactiveBlend", Placeholder), ("inactiveForeground", Placeholder)],
+}
+
+icon = None
+try:
+    for line in open(os.path.join(qdir, "qt6ct.conf"), encoding="utf-8"):
+        if line.startswith("icon_theme="):
+            icon = line.split("=", 1)[1].strip()
+except OSError:
+    pass
+
+general = {"ColorScheme": label.replace(" ", ""), "AccentColor": accent}
+owned_general = set(general)
+
+# ---- merge into the existing kdeglobals ----------------------------------
+path = os.path.join(cfg, "kdeglobals")
+old = ""
+try:
+    old = open(path, encoding="utf-8").read()
+except OSError:
+    pass
+sections, order, cur = {}, [], None
+for line in old.splitlines():
+    m = re.match(r"^\[(.+)$", line)            # header may contain ][ (Inactive groups)
+    if m and line.rstrip().endswith("]"):
+        cur = line.strip()[1:-1]
+        if cur not in sections:
+            sections[cur] = []
+            order.append(cur)
+        continue
+    if cur is not None and line.strip():
+        sections[cur].append(line)
+
+def put(sec, items):
+    if sec not in sections:
+        sections[sec] = []
+        order.append(sec)
+    keys = {k for k, _ in items}
+    kept = [l for l in sections[sec] if l.split("=", 1)[0] not in keys]
+    sections[sec] = kept + ["%s=%s" % kv for kv in items]
+
+put("General", list(general.items()))
+if icon:
+    put("Icons", [("Theme", icon)])
+for sec, items in groups.items():
+    put(sec, sorted(items) if sec.startswith("Colors:") else items)
+
+out = []
+first = ["General"] + [s for s in order if s != "General"]
+for s in first:
+    if s in sections and sections[s]:
+        out.append("[%s]" % s)
+        out.extend(sections[s])
+        out.append("")
+text = "\n".join(out)
+if text != old:
+    os.makedirs(cfg, exist_ok=True)
+    tmp = "%s.nyxus.%d" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)

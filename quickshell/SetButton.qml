@@ -22,7 +22,17 @@
 //
 //   `done`      the action finished. Says so for a moment and returns to rest.
 //               Set it from the process's `onExited`; it clears itself.
+// ── REDESIGN BUILD PHASE 2026-11-28 · the face ──────────────────────────────
+// The button now belongs to the approved control family (the value pill and the segmented chips
+// of .preview-home/shell/StChoice.qml / StSegment.qml): a 32 px rounded pill, a quiet fill, a
+// hairline border. PRIMARY takes the accent the chosen segment takes. DANGER is the same pill in
+// the danger colour, and still asks twice. It replaces the etched, chamfered plate with its glow
+// stack, white top highlight and pressed shadow.
+// The contract and the press / confirm / busy / done logic are untouched (`text`, `icon`, `glyph`,
+// `primary`, `danger`, `ghost`, `small`, `busy`, `clicked()`), so nothing that uses it changed:
+// the Settings pages, and the first-party apps and sheets that share it.
 import QtQuick
+import "SetIcons.js" as SetIcons
 
 Item {
     id: btn
@@ -43,7 +53,16 @@ Item {
     // none: if two controls want it, the page is wrong, not the button.
     // `danger` wins where both are set — a destructive action's warning
     // outranks a page's suggestion, and `_armed` overrides everything.
+    // ROUND 2 (2026-11-28, owner rule "action buttons one style, only the dangerous action
+    // accented"; decided for the owner and logged): `primary` no longer paints anything. It is kept
+    // so the pages that set it do not break, and the face it used to get is the face every button has.
     property bool primary: false
+    // 2026-11-25 instrument family: quiet variant (hairline, no ground) and
+    // the compact size. Both default off, so every existing call is unchanged.
+    // ROUND 2: `ghost` and `small` no longer change the button either (same face, edge, height,
+    // padding, glyph and type as every other button); kept so their callers do not break.
+    property bool ghost: false
+    property bool small: false
     property bool busy: false
     property string busyText: "Working…"
     property string doneText: "Done"
@@ -106,11 +125,8 @@ Item {
     // (glacier[6] × tealGlow 0.30); lip stays glacier[0]. Magma numbers
     // do not move.
     property real tone: 0.35
-    readonly property color markFocus: Theme.stateLayer[0]
-    readonly property color markSeam: Theme.lookSeam
     // TRK-3060 — 5 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
-    readonly property color swirlPeak: Theme.mix(Theme.tokenAccentPeak, Theme.tealGlow, 0.30)
     readonly property color markDanger: Theme.paintLayers.magma[5]
     readonly property color markDangerCap: Theme.paintLayers.magma[0]
 
@@ -128,13 +144,47 @@ Item {
     // acquires an inviting glacier ground by a caller setting both flags.
     readonly property bool _primaryRest: btn.primary && !btn.danger && !btn._armed
 
-    implicitWidth: label.implicitWidth + (glyphText.visible ? glyphText.implicitWidth + Theme.s3 : 0)
-                   + 2 * Theme.s6
-    // TRK-3645: 28 -> 30. The switch is 26 and the choice chips are 26; a 28
-    // px button in a row beside them read as a third, arbitrary height. 30
-    // gives the one control that is a TARGET a deliberate 4 px over the
-    // controls that are merely readouts, instead of an incidental 2.
-    implicitHeight: 30
+    // ── SELECTED (round 2, 2026-11-28) ── a toggle button that is ON. The app toolbars build
+    // toggles as `component Ghost: SetButton { property bool on; ghost: !on }` (AppGhost and the
+    // local Ghost / GhostPill / ToolBtn of Calendar, Clock, Calculator, Files, Notes, Reader, Viewer,
+    // Weather): "on" used to show only as filled-vs-ghost, and one style made both the same face, so
+    // Month / Week / Day, Fit / 1:1, Bookmark, Full screen ... lost their on state. ON is now the
+    // chosen-segment paint of SetChoice (the accent at aRim, its edge at aFocus): a STATE like armed
+    // or focus, not a variant. `checked` is the same thing for callers that want to say it directly;
+    // `on` is read from the subtype that declares it (plain buttons have none, so it stays false).
+    property bool checked: false
+    readonly property bool _on: btn.checked || btn._callerOn()
+    // (looked up by name on purpose: `on` is the subtype's property, not SetButton's)
+    function _callerOn() { var k = "on"; return btn[k] === true; }
+
+    // v2: padding 16 (12 small), glyph 16 (12 small) + gap 8 (4 small); width
+    // rounded UP to the 4 px grid so the neighbours stay on whole device px.
+    property string icon: ""          // NyxIcon name (preferred over `glyph`)
+    // COMPACT (round 2, 2026-11-28): a `small` button in an APP keeps the 24 px compact size its
+    // toolbar or keypad was laid out for (rendered at the apps' own window sizes: at 32 px the
+    // Calculator's memory and scientific rows ran out of its 400 px window). Same face, edge, radius
+    // and ink as every button; only the size is compact. Inside SETTINGS (an ancestor is a SetRow or a
+    // SetPage) every button is the one 32 px size, `small` or not.
+    property bool _inSettings: false
+    function _findContext() {
+        var p = btn.parent, rowKey = "isSetRow", pageKey = "setPageGlyph";
+        while (p) {
+            if (p[rowKey] === true || p[pageKey] !== undefined) { btn._inSettings = true; return; }
+            p = p.parent;
+        }
+        btn._inSettings = false;
+    }
+    Component.onCompleted: btn._findContext()
+    onParentChanged: btn._findContext()
+    readonly property bool _compact: btn.small && !btn._inSettings
+    // the compact glyph is the 12 px it was before round 2 (no Theme token for it yet)
+    readonly property int _glyphPx: btn._compact ? 12 : Theme.iconMenu
+    readonly property real _padX: btn._compact ? Theme.s5 : Theme.s6
+    readonly property real _gap: btn._compact ? Theme.s2 : Theme.s4
+    readonly property bool _hasGlyph: (btn.icon !== "" || btn.glyph !== "") && !btn.busy
+    implicitWidth: Theme.up4(label.implicitWidth + (btn._hasGlyph ? btn._glyphPx + btn._gap : 0)
+                             + (btn.busy ? 12 + btn._gap : 0) + 2 * btn._padX)
+    implicitHeight: btn._compact ? Theme.instBtnHSm : Theme.instBtnH
 
     readonly property string _label: btn.busy ? btn.busyText
                                    : btn._done ? btn.doneText
@@ -183,262 +233,103 @@ Item {
     }
 
     // Confirmation snap — Theme.curveSnap's job. Local scale, not a veil.
-    scale: btn._armed ? 1.04 : 1.0
-    transformOrigin: Item.Center
-    Behavior on scale {
-        NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
-    }
 
-    Rectangle {
+    // ── THE ETCHED PLATE (instrument family, 2026-11-25) ─────────────────
+    // Chamfered (top-left / bottom-right) plate from SetEtch, colours from the
+    // FaceKit instrument roles so both looks follow. Variants:
+    //   secondary (default)  void ground, accent wash, etched edge
+    //   primary              lit accent ground, ink label
+    //   ghost                no ground, hairline edge
+    //   danger               ember family; arms on the first press (unchanged)
+    // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textDim at aWash),
+    // the same edge (Theme.lookSeam at aStrong), the same 32 px height and the same padding, glyph and
+    // type, and differs only in INK: neutral Theme.text for default / primary / ghost, the danger ink
+    // for danger. The states keep their own paint: armed (the ember fill and edge, DemiBold, the
+    // confirm label), focus (the 2 px ring), busy (the dots), done, disabled (face at 0.4).
+    // Press / busy / armed / done logic above is untouched; only paint moved.
+    // HOVER AND PRESS (polish 2026-11-28): one shared treatment, HoverWash, for every variant: a soft
+    // wash and a 1 px sheen on hover, a slight dim under a press. The face no longer changes its own fill,
+    // edge or (danger) label colour on hover or press, so a hovered button has exactly one treatment.
+    // The fills and edges below are the REST values of the ladder above; armed and focus are unchanged.
+    readonly property bool _lit: hov.hovered
+    readonly property bool _down: tap.pressed
+    readonly property bool _off: !btn.enabled
+    readonly property color _dangerInk: Theme.danger
+
+    SmoothRect {
         id: face
         anchors.fill: parent
         radius: Theme.r1
-        opacity: btn.enabled ? 1.0 : 0.4
-        antialiasing: true
-        // TRK-3645 — the primary's GROUND. tokenAccentGround is SetIceFace's
-        // own `grounded` rung, so the page's one committing action is painted
-        // in the language the instrument row at the top already uses.
-        color: btn._armed ? Theme.soften(btn.markDanger, 0.34)
-             : btn._primaryRest ? Theme.tokenAccentGround
-             : Theme.soften(Theme.void_, 0.34)
-        // TRK-3023 — safe idle is a 1 px glacier[4] seam (hairline, never a
-        // fill). Armed keeps magma@0.95. Danger-rest stays width 0; dangerEdge
-        // owns that contour and those alphas do not move.
-        border.width: btn._armed ? 1 : (btn.danger ? 0 : 1)
-        border.color: btn._armed ? Theme.soften(btn.markDanger, 0.95)
-                    : btn.markSeam
-        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+        opacity: btn._off ? 0.4 : 1
+        color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
+             : btn._on ? Theme.soften(Theme.accent, Theme.aRim)
+             : Theme.soften(Theme.textDim, Theme.aWash)
+        border.width: btn.activeFocus && !btn._off ? 2 : 1
+        // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
+        border.color: btn.activeFocus && !btn._off
+                      ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
+                    : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
+                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
-        // ── the swirls ───────────────────────────────────────────────
-        // `SwirlChip` in `bare` mode — the same tuned paint every other
-        // control hosts, never a copy of its constants.
-        //
-        // ⚠ NEVER WHILE ARMED. `_armed` is the destructive-confirm state and
-        // it is magma with a 1 px danger border; a button asking "are you
-        // sure" must not also be doing something decorative, and the swirl
-        // would fight the one colour on it that carries meaning. Gated off,
-        // exactly as StateEdge is.
-        //
-        // A SetButton is momentary — it has no latched ON — which under the
-        // owner's "activate on press or hover, never constantly on" rule is
-        // not a limitation: interaction is the whole trigger, so a plain
-        // button is as valid a host as a toggle.
-        SwirlChip {
-            id: btnSwirl
+        HoverWash {
             anchors.fill: parent
-            z: 0
-            bare: true
-            cornerRadius: Theme.r1
-            enabled: btn.enabled && !btn.busy
-            // ⚠ NEVER ON A DANGER BUTTON EITHER (2026-08-24). Default
-            // paint is PaintMood.ramp (same as the Line). Leaving that on
-            // a magma control still puts two families on one face. The
-            // reason is the same one the armed gate already gives, one
-            // tap earlier.
-            visible: !btn._armed && !btn.danger
-            hostHovered: hov.hovered
-            hostPressed: tap.pressed
-        }
-
-        // ── THE EMBER GROUND · resting danger ────────────────────────
-        // A TINT, never an opaque fill: the same shape as StateEdge's
-        // `fillTint` and as the armed fill above it, one rung weaker. It sits
-        // under the type scrim so the label keeps its bed.
-        Rectangle {
-            id: ember
-            anchors.fill: parent
-            z: 0
-            radius: Theme.r1
-            visible: btn._dangerRest
-            color: Theme.soften(btn.markDanger,
-                                (hov.hovered || tap.pressed) ? 0.20
-                                : btn.activeFocus ? 0.14 : 0.11)
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-        }
-
-        // TRK-3023 — hover glacier[3] wash at 0.18. Safe only. Magma hover
-        // stays ember 0.20; this must not tint a destroy control ice.
-        Rectangle {
-            anchors.fill: parent
-            z: 1
-            radius: Theme.r1
-            visible: !btn._armed && !btn.danger && (hov.hovered || tap.pressed)
-            color: Theme.soften(Theme.paintLayers.glacier[3], 0.08)
-        }
-
-        // Type scrim. Void@0.34 sat ON TOP of the swirl and is why Settings
-        // buttons looked dull next to flyout pills. Match TogglePill's light
-        // veil so the paint stays the signal.
-        Rectangle {
-            anchors.fill: parent
-            z: 1
-            radius: Theme.r1
-            visible: !btn._armed && (hov.hovered || tap.pressed)
-            color: Theme.soften(Theme.void_, 0.06)
-        }
-
-        // TRK-3023 geometry, TRK-3060 colour — inner 5 px sheen along the
-        // TOP of the face (glacier peak × tealGlow 0.30), then a 3 px
-        // glacier[0] lip under it. Straights only, inset by r1 so the band
-        // never enters the corner (GlassEdge TRK-932). Sheen is a sheen,
-        // not a fill. Hidden on danger — one family per control.
-        Rectangle {
-            id: iceSheen
-            visible: !btn._armed && !btn.danger
-            z: 2
-            y: 1
-            // 5 px / 0.55 on a 28 px face was a second plate over the
-            // swirl (same class as SetSwitch's 4 px / 0.92 band). Scale
-            // with height; rest alpha is a rim. Hover can step up.
-            height: Math.min(5, Math.max(2, Math.round(parent.height * 0.14)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            // TRK-3685 — capsule ends. The icon set's brow is a rounded bar
-            // (docs/proof/icons-0901/suite-128.png); a square-ended band inside
-            // a rounded face is what made these crowns read as painted on
-            // rather than built in. One line, four controls, one shape.
-            radius: height / 2
-            color: Theme.soften(btn.swirlPeak,
-                                (hov.hovered || tap.pressed) ? 0.40 : 0.22)
-        }
-
-        Rectangle {
-            id: iceLip
-            visible: !btn._armed && !btn.danger
-            z: 2
-            y: iceSheen.y + iceSheen.height
-            height: Math.min(3, Math.max(2, Math.round(parent.height * 0.10)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            radius: height / 2                     // TRK-3685 — capsule ends
-            color: Theme.soften(btn.markFocus,
-                                (hov.hovered || tap.pressed) ? 0.22 : 0.12)
-        }
-
-        // Five states. Idle seam is the face's glacier[4] hairline, so this
-        // edge is STATE only — hover / press / focus / done. Danger is magma
-        // (palette role), not ice and not Theme.danger (errors) — and since
-        // 2026-08-24 that is true AT REST, not only once armed.
-        StateEdge {
-            z: 2
-            hovered: hov.hovered
-            focusRing: btn.activeFocus
-            pressed: tap.pressed
-            checked: btn._done
-            controlEnabled: btn.enabled && !btn.busy
-            radius: Theme.r1
-            // Gated off for danger as well as for armed: its rungs are
-            // glacier (stateHover `#b7e6f2`, stateFocus `#7fe8ff`) and a
-            // danger control is one family. `dangerEdge` below is this
-            // control's edge ladder while `danger` is set. Hidden at idle so
-            // it cannot paint glacier[0]@0.22 over the glacier[4] seam.
-            visible: !btn._armed && !btn.danger
-                     && (hov.hovered || tap.pressed || btn.activeFocus || btn._done)
-        }
-
-        // ── THE DANGER EDGE · rest / hover / focus, all in family ────
-        // Rest is not a bare seam here. On every other control the resting
-        // edge is a SEAM (`seams.idle._role`) and 1.0–1.4:1 is correct for
-        // it, because the fill and the label are what identify the control.
-        // On this one the edge is carrying STATE — "this action destroys
-        // something" — before any input has happened, so it is held to the
-        // 3:1 component floor like any other state rung: magma[5]@0.60 is
-        // 3.22:1 on the card body, computed above.
-        Rectangle {
-            id: dangerEdge
-            anchors.fill: parent
-            z: 2
-            radius: Theme.r1
-            visible: btn._dangerRest
-            color: "transparent"
-            antialiasing: true
-            // 2 px for focus-visible, 1 px otherwise. The thickness is half
-            // the reason focus cannot be mistaken for hover inside one hue
-            // family; the rung (magma[0] against magma[5]) is the other.
-            border.width: btn.activeFocus ? 2 : 1
-            border.color: btn.activeFocus
-                          ? Theme.soften(btn.markDangerCap, 0.78)
-                          : Theme.soften(btn.markDanger,
-                                         (hov.hovered || tap.pressed) ? 0.80 : 0.60)
-            Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
+            radius: face.radius
+            hovered: btn._lit
+            pressed: btn._down
         }
 
         Row {
-            z: 3
             anchors.centerIn: parent
-            spacing: Theme.s3
-
-            Text {
-                id: glyphText
+            spacing: btn._gap
+            // the shared glyph (SetGlyph: the same drawing, weight and ink as the menus and the rows;
+            // it was NyxIcon's pixel-snapped painter, a second rendering of the same glyphs)
+            SetGlyph {
+                visible: btn.icon !== "" && !btn.busy
                 anchors.verticalCenter: parent.verticalCenter
-                visible: btn.glyph !== "" && !btn.busy
-                text: btn.glyph
-                font.family: Theme.fIcon
-                font.pixelSize: Theme.tLabel
-                color: btn._armed ? btn.markDangerCap
-                     : btn.danger
-                       ? (hov.hovered || tap.pressed || btn.activeFocus
-                          ? btn.markDangerCap : btn.markDanger)
-                       : (hov.hovered || tap.pressed || btn.activeFocus ? btn.markFocus : Theme.textMuted)
-                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                name: btn.icon !== "" ? btn.icon : "gear"
+                size: btn._glyphPx
+                color: label.color
             }
-
-            // The busy mark. One rotating glyph, and it is gated on the
-            // WINDOW being visible, not on `busy` alone: an animation left
-            // running while the window unmaps is the exact shape of the crash
-            // this build already hit once (WIP-245 — a QML item's `visible`
-            // does not follow its window, and the animation timer is global).
-            Text {
+            // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
+            SetGlyph {
+                visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                name: SetIcons.faGlyph(btn.glyph) || "gear"
+                size: btn._glyphPx
+                color: label.color
+            }
+            Row {
                 id: spinner
                 anchors.verticalCenter: parent.verticalCenter
                 visible: btn.busy
-                text: "\uf110"                   // spinner glyph
-                font.family: Theme.fIcon
-                font.pixelSize: Theme.tLabel
-                color: Theme.textMuted
-                RotationAnimator on rotation {
-                    running: spinner.visible
-                             && btn.Window.window !== null
-                             && btn.Window.window.visible
-                    loops: Animation.Infinite
-                    from: 0; to: 360
-                    duration: 900
+                spacing: 3
+                property int step: 0
+                Timer {
+                    interval: 160; repeat: true
+                    running: spinner.visible && btn.Window.window !== null && btn.Window.window.visible
+                    onTriggered: spinner.step = (spinner.step + 1) % 3
+                }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        width: 4; height: 4; radius: 2
+                        color: index === spinner.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
+                    }
                 }
             }
-
             Text {
+                renderType: Theme.textCrisp
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
-                // ── TRK-3645 · AN ACTION IS NEVER QUIETER THAN ITS OWN
-                // DESCRIPTION. The rest colour here was `Theme.textMuted`,
-                // inside a SetRow whose title is `Theme.text` — the button
-                // sat one rung BELOW the sentence explaining it, on every
-                // Settings page. Rest is now `Theme.text`; hover/press/focus
-                // still lift to markFocus, so the interactive step survives.
-                //
-                // The primary's cap is the accent PEAK against its glacier
-                // ground, which is the pairing tokenAccentGround was defined
-                // with — never plain `text` on an accent fill.
-                color: btn._armed ? btn.markDangerCap
-                     : (btn._done ? Theme.text
-                        : btn.danger
-                          ? (hov.hovered || tap.pressed || btn.activeFocus
-                             ? btn.markDangerCap : btn.markDanger)
-                          : btn._primaryRest
-                            ? Theme.tokenAccentPeak
-                            : (hov.hovered || tap.pressed || btn.activeFocus ? btn.markFocus : Theme.text))
+                // focus does not hide danger (round 2): only the armed state (its ember fill) turns the label to text
+                color: btn.danger && !btn._done ? (btn._armed ? Theme.text : btn._dangerInk)
+                                                : Theme.text
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-                // The primary carries its weight too — one card, one action
-                // in DemiBold, so emphasis is not colour alone (which a
-                // colour-blind reader loses entirely).
-                font.weight: btn._armed || btn._primaryRest ? Font.DemiBold : Font.Medium
-                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                font.pixelSize: btn._compact ? Theme.tLabel : Theme.tBody
+                font.weight: btn._armed ? Font.DemiBold : Font.Medium
             }
         }
     }
@@ -453,12 +344,11 @@ Item {
         enabled: btn.enabled && !btn.busy
         onTapped: {
             btn.press();
-            if (!btn.danger && !btn._armed)
-                btnSwirl.ignite();
         }
     }
 
     activeFocusOnTab: btn.enabled
     Keys.onSpacePressed: btn.press()
     Keys.onReturnPressed: btn.press()
+    Keys.onEnterPressed: btn.press()          // the keypad's Enter too (lane 1, KitTest)
 }

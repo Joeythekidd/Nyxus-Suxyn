@@ -4,20 +4,54 @@ pragma ComponentBehavior: Bound
 // PipeWire through Quickshell.Services.Pipewire. Nodes classified by
 // media.class. PwObjectTracker is required or volume reads 0.
 //
-// Output / input / application instruments, not a labelled spreadsheet.
-// Magma stays off (nothing here destroys).
+// DIRECTION A (Settings batch 1, 2026-11-28): one column of sections, every
+// control inside its own row. What changed against the page before it:
+//   · ONE "Output" section. The page drew two (the summary row, then the
+//     devices), and the summary said "Output on · Microphone live" from Sys
+//     while the device list below came from the raw node list and could say
+//     "No output device found" at the same moment. The output rows now read
+//     ONE source, the one the flyout's picker reads: Sys.audioSinks / Sys.sink
+//     / Sys.playbackSink (the hardware sink behind Easy Effects). With no
+//     device, the section is that one row and nothing else.
+//   · The volume slider is the Volume row's own control (it was a second,
+//     loose slider under a row that already showed the level). It runs to
+//     100%: Sys.setVolume clamps there, so the "up to 150%" the old row
+//     promised never reached the speakers.
+//   · Inputs: the default microphone is chosen in one row, its level is one
+//     row, and every microphone has its own row with an on / muted switch.
+//   · Each app is one row with its level slider (right-click mutes it).
+//   · The test buttons sit in rows under Interface sounds (they were loose
+//     buttons under a second "System sounds" heading).
+//   · The tape's choices always show their current value (they fall back to
+//     the shipped default when Prefs has not answered).
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
     property var entry: null
 
     title: qsTr("Sound")
-    blurb: qsTr("Output, input, per-application volume. Tap a stone for the default — no terminal.")
+    blurb: qsTr("Output, input and the volume of each app.")
+
+    // A command that fails says so in ONE banner at the top of the page, in the row family
+    // (SetPage's own failure note is loose amber text above the first section; batch 1 retires it
+    // on this page). The note clears itself when the same command next succeeds.
+    property var problems: []
+    function problem(code, msg) {
+        if (code !== 0) {
+            if (page.problems.indexOf(msg) < 0)
+                page.problems = page.problems.concat([msg]);
+        } else {
+            page.problems = page.problems.filter(function (x) { return x !== msg; });
+        }
+    }
+    SetBanner {
+        visible: page.problems.length > 0
+        text: page.problems.join(" · ")
+    }
 
     // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
     // shell. Same form as Bar.qml's zone menu; HardwareCaps.qml carries the
@@ -50,19 +84,6 @@ SetPage {
         return String(n.name || p["node.name"] || n.id || page._label(n));
     }
 
-    function _detail(n) {
-        var p = (n && n.properties) || {};
-        var m = p["media.name"];
-        if (!m)
-            return "";
-        var s = String(m);
-        var low = s.toLowerCase();
-        if (low === "playback" || low === "capture" || low === "audio stream"
-                || low === page._label(n).toLowerCase())
-            return "";
-        return s;
-    }
-
     readonly property var _all: Pipewire.nodes ? Pipewire.nodes.values : []
 
     function _filter(cls) {
@@ -77,163 +98,300 @@ SetPage {
         return out;
     }
 
-    readonly property var sinks:   page._filter("Audio/Sink")
     readonly property var sources: page._filter("Audio/Source")
-    readonly property var playing: page._filter("Stream/Output/Audio")
     readonly property var recording: page._filter("Stream/Input/Audio")
-
-    readonly property var defaultSink: Pipewire.defaultAudioSink
     readonly property var defaultSource: Pipewire.defaultAudioSource
 
     PwObjectTracker {
         objects: Pipewire.nodes ? Pipewire.nodes.values : []
     }
 
-    function _pct(v) { return Math.round(v * 100) + "%"; }
     function _pctN(n) {
         if (!n || !n.audio)
             return 0;
         return Math.round(n.audio.volume * 100);
     }
-    function _fill(n) { return Math.min(100, page._pctN(n)); }
+    function _muted(n) { return !!(n && n.audio && n.audio.muted); }
 
-    // Unique devices, same collapse as the bar picker. Returns nodes so a
-    // tap can write preferredDefaultAudioSink directly.
-    function _deviceFaces(list, current) {
-        var sorted = list.slice().sort(function (a, b) {
-            if ((a === current) !== (b === current))
-                return a === current ? -1 : 1;
-            return 0;
-        });
-        var seen = {};
+    // ── OUTPUT: the one source (Sys, as the flyout's picker reads it) ─────
+    readonly property var outputs: Sys.audioSinks || []
+    readonly property bool hasOutput: page.outputs.length > 0 && Sys.playbackSink !== null
+                                      && Sys.playbackSink !== undefined
+    readonly property string outputName: Sys.sink ? Sys.sinkLabel(Sys.sink) : ""
+    function _outputOptions() {
         var out = [];
-        for (var i = 0; i < sorted.length; ++i) {
-            var n = sorted[i];
-            var label = page._label(n);
-            if (label === "" || seen[label])
-                continue;
-            seen[label] = true;
-            out.push(n);
+        for (let i = 0; i < page.outputs.length; ++i) {
+            const l = Sys.sinkLabel(page.outputs[i]);
+            if (l !== "")
+                out.push({ value: l, label: l });
         }
         return out;
     }
+    function _volumeGlyph(v, muted) {
+        if (muted || v <= 0.001) return "sound-off";
+        if (v < 0.34) return "sound-low";
+        if (v < 0.67) return "sound-mid";
+        return "sound-high";
+    }
 
-    readonly property var sinkFaces: page._deviceFaces(page.sinks, page.defaultSink)
-    readonly property var sourceFaces: page._deviceFaces(page.sources, page.defaultSource)
+    // ── INPUT: the raw source list (Sys has no list of microphones) ──────
+    function _sourceFaces() {
+        var seen = {}, out = [];
+        var sorted = page.sources.slice().sort(function (a, b) {
+            if ((a === page.defaultSource) !== (b === page.defaultSource))
+                return a === page.defaultSource ? -1 : 1;
+            return 0;
+        });
+        for (let i = 0; i < sorted.length; ++i) {
+            const l = page._label(sorted[i]);
+            if (l === "" || seen[l]) continue;
+            seen[l] = true;
+            out.push(sorted[i]);
+        }
+        return out;
+    }
+    readonly property var sourceFaces: page._sourceFaces()
 
-    LiveMark { id: sinkMark; visible: false; actual: page._nodeKey(page.defaultSink) }
-    LiveMark { id: sourceMark; visible: false; actual: page._nodeKey(page.defaultSource) }
+    // The plural said properly, never "1 apps".
+    function _apps(n) { return n === 1 ? qsTr("1 app") : qsTr("%1 apps").arg(n); }
+
     LiveMark { id: muteMark; visible: false; actual: Sys.muted }
     LiveMark { id: tapeMark; visible: false; actual: TapeState.armed }
 
-    SetInstSound {}
-
+    // ══ OUTPUT ═══════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Output")
+        summary: !page.hasOutput ? "" : (Sys.muted ? qsTr("Muted") : qsTr("On"))
+        summaryTone: Sys.muted ? "warn" : "ok"
         tone: page.tone
-        note: page.sinks.length === 0
-              ? "PipeWire is reporting no output devices at all. That is a "
-                + "service problem rather than a settings one — check that "
-                + "wireplumber is running."
-              : "Tap a stone to make it the default output — no terminal. The lens is live volume."
+        note: page.hasOutput
+              ? qsTr("The same output, volume and mute as the flyout.")
+              : qsTr("No sound outputs were found at all. That is a problem with the sound service rather than a setting.")
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s2
-            visible: page.sinkFaces.length > 0
+        SetRow {
+            visible: !page.hasOutput
+            icon: "sound-off"
+            title: qsTr("No output device found")
+            sub: qsTr("The sound service reports no speakers or headphones")
+        }
 
-            Repeater {
-                model: page.sinkFaces
-                delegate: SetIceFace {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    compact: true
-                    kicker: modelData === page.defaultSink ? "DEFAULT" : qsTr("OUTPUT")
-                    reading: modelData.audio ? (page._pctN(modelData) + "%") : ""
-                    caption: page._label(modelData)
-                    selected: modelData === page.defaultSink
-                    interactive: true
-                    attention: (sinkMark.pending || sinkMark.failed)
-                               && sinkMark.want === page._nodeKey(modelData)
-                    onActivated: {
-                        sinkMark.request(page._nodeKey(modelData));
-                        Pipewire.preferredDefaultAudioSink = modelData;
-                        DiagnosticBus.append("wpctl: default sink " + page._label(modelData));
+        SetRow {
+            visible: page.hasOutput
+            icon: "speaker"
+            title: qsTr("Output device")
+            sub: qsTr("Where sound plays")
+
+            SetChoice {
+                tone: page.tone
+                segmentLimit: 0
+                options: page._outputOptions()
+                value: page.outputName
+                onChosen: function (v) {
+                    for (let i = 0; i < page.outputs.length; ++i)
+                        if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
+                            Sys.setSink(page.outputs[i]);
+                            DiagnosticBus.append("wpctl: default sink " + String(v));
+                            return;
+                        }
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.hasOutput
+            icon: page._volumeGlyph(Sys.volume, Sys.muted)
+            title: qsTr("Volume")
+            sub: Sys.muted ? qsTr("Muted · the level comes back when you unmute")
+                           : (Sys.playbackSink ? qsTr("On %1").arg(Sys.sinkLabel(Sys.playbackSink)) : "")
+
+            SetSlider {
+                width: 220
+                tone: page.tone
+                logAs: "sound_output_volume"
+                from: 0; to: 1; snap: 0.01
+                value: Sys.volume
+                format: function (v) { return Math.round(v * 100) + "%"; }
+                onMoved: function (v) { Sys.setVolume(v); }
+            }
+        }
+
+        SetRow {
+            visible: page.hasOutput
+            icon: Sys.muted ? "sound-off" : "sound-high"
+            title: qsTr("Mute")
+            sub: Sys.muted ? qsTr("On · nothing plays") : qsTr("Off · sound plays")
+
+            SetSwitch {
+                tone: page.tone
+                checked: Sys.muted
+                pending: muteMark.pending
+                failed: muteMark.failed
+                onToggled: function (v) {
+                    muteMark.request(v);
+                    Sys.toggleMute();
+                    DiagnosticBus.logSwitch("mute", v);
+                }
+            }
+        }
+    }
+
+    // ══ INPUT ════════════════════════════════════════════════════════════
+    SetCard {
+        heading: qsTr("Input")
+        summary: page.recording.length > 0 ? qsTr("%1 listening").arg(page._apps(page.recording.length)) : ""
+        summaryTone: "warn"
+        tone: page.tone
+        note: qsTr("Every microphone, not only the default, so you can mute the one that hisses.")
+
+        SetRow {
+            visible: page.sources.length === 0
+            icon: "mic-off"
+            title: qsTr("No microphone found")
+            sub: qsTr("No microphone or line-in is connected")
+        }
+
+        SetRow {
+            visible: page.sourceFaces.length > 1
+            icon: "mic"
+            title: qsTr("Input device")
+            sub: qsTr("The microphone apps use")
+
+            SetChoice {
+                tone: page.tone
+                segmentLimit: 0
+                options: page.sourceFaces.map(function (n) { return { value: page._nodeKey(n), label: page._label(n) }; })
+                value: page._nodeKey(page.defaultSource)
+                onChosen: function (v) {
+                    for (let i = 0; i < page.sourceFaces.length; ++i)
+                        if (page._nodeKey(page.sourceFaces[i]) === String(v)) {
+                            Pipewire.preferredDefaultAudioSource = page.sourceFaces[i];
+                            DiagnosticBus.append("wpctl: default source " + page._label(page.sourceFaces[i]));
+                            return;
+                        }
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.defaultSource !== null && page.defaultSource !== undefined
+                     && !!page.defaultSource.audio && page.sources.length > 0
+            icon: page._muted(page.defaultSource) ? "mic-off" : "mic"
+            title: qsTr("Input level")
+            sub: page.defaultSource ? qsTr("On %1").arg(page._label(page.defaultSource)) : ""
+
+            SetSlider {
+                width: 220
+                tone: page.tone
+                from: 0; to: 1.5; snap: 0.01
+                value: page.defaultSource && page.defaultSource.audio ? page.defaultSource.audio.volume : 0
+                format: function (v) { return Math.round(v * 100) + "%"; }
+                onMoved: function (v) {
+                    if (page.defaultSource && page.defaultSource.audio)
+                        page.defaultSource.audio.volume = v;
+                }
+            }
+        }
+
+        // every microphone: on, or muted
+        Repeater {
+            model: page.sourceFaces
+            delegate: SetRow {
+                id: srcRow
+                required property var modelData
+                icon: page._muted(srcRow.modelData) ? "mic-off" : "mic"
+                title: page._label(srcRow.modelData)
+                sub: (srcRow.modelData === page.defaultSource ? qsTr("Default") + " · " : "")
+                     + (page._muted(srcRow.modelData) ? qsTr("Muted") : qsTr("Live · level %1%").arg(page._pctN(srcRow.modelData)))
+
+                SetSwitch {
+                    tone: page.tone
+                    checked: !page._muted(srcRow.modelData)
+                    onToggled: function (v) {
+                        if (srcRow.modelData.audio)
+                            srcRow.modelData.audio.muted = !v;
                     }
                 }
             }
         }
 
-        SetIceFace {
-            visible: page.sinks.length === 0
-            compact: true
-            kicker: qsTr("OUTPUT")
-            caption: qsTr("No output device found")
-        }
-
-        SetIceFace {
-            visible: Sys.playbackSink !== null && Sys.playbackSink.audio !== null
-            kicker: qsTr("VOLUME")
-            reading: page._pct(Sys.volume)
-            caption: Sys.playbackSink ? page._label(Sys.playbackSink) : ""
-            detail: Sys.muted
-                    ? "Muted" : "To 150% — quiet laptop speakers on a loud video"
-            fillPct: page._fill(Sys.playbackSink)
-            selected: Sys.muted
-        }
-
-        SetSlider {
-            visible: Sys.playbackSink !== null && Sys.playbackSink.audio !== null
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            tone: page.tone
-            logAs: "sound_output_volume"
-            from: 0; to: 1.5; snap: 0.01
-            value: Sys.volume
-            format: function (v) { return Math.round(v * 100) + "%"; }
-            onMoved: function (v) { Sys.setVolume(v); }
-        }
-
-        SetIceFace {
-            visible: page.defaultSink !== null && page.defaultSink.audio !== null
-            compact: true
-            kicker: qsTr("MUTE")
-            caption: Sys.muted ? qsTr("Silent") : qsTr("Open")
-            selected: Sys.muted
-            interactive: true
-            attention: muteMark.pending || muteMark.failed
-            onActivated: {
-                muteMark.request(!Sys.muted);
-                Sys.toggleMute();
-                DiagnosticBus.logSwitch("mute", !Sys.muted);
+        SetRow {
+            visible: page.recording.length > 0
+            icon: "mic"
+            title: page.recording.length === 1 ? qsTr("1 app is listening")
+                                               : qsTr("%1 are listening").arg(page._apps(page.recording.length))
+            sub: {
+                var names = [];
+                for (var i = 0; i < page.recording.length; ++i)
+                    names.push(page._label(page.recording[i]));
+                return names.join(", ");
             }
         }
     }
 
+    // ══ APPLICATIONS ═════════════════════════════════════════════════════
+    SetCard {
+        heading: qsTr("Applications")
+        tone: page.tone
+        note: qsTr("Each app keeps its own level. It is remembered, so ")
+              + qsTr("turning one down here stays turned down the next time it runs.")
+
+        SetRow {
+            visible: (Sys.appStreams || []).length === 0
+            icon: "media"
+            title: qsTr("Nothing is playing")
+            sub: qsTr("Apps appear here while they make sound")
+        }
+
+        Repeater {
+            model: Sys.appStreams || []
+            delegate: SetRow {
+                id: appRow
+                required property var modelData
+                readonly property bool muted: !!(appRow.modelData.audio && appRow.modelData.audio.muted)
+                icon: appRow.muted ? "sound-off" : "media"
+                title: Sys.streamLabel(appRow.modelData)
+                sub: appRow.muted ? qsTr("Muted · right-click to unmute")
+                     : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
+                                                                  : qsTr("Playing"))
+                menuRows: [{ label: appRow.muted ? qsTr("Unmute") : qsTr("Mute"),
+                             action: function () { Sys.toggleStreamMute(appRow.modelData); } }]
+
+                SetSlider {
+                    width: 220
+                    tone: page.tone
+                    from: 0; to: 1; snap: 0.01
+                    value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
+                    format: function (v) { return Math.round(v * 100) + "%"; }
+                    onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                }
+            }
+        }
+    }
+
+    // ══ INTERFACE SOUNDS (and their tests) ═══════════════════════════════
     SetCard {
         heading: qsTr("Interface sounds")
         tone: page.tone
-        note: qsTr("Clicks, notifications, battery, and USB from the shell. ")
-              + "This fader does not move YouTube or the output device."
+        note: qsTr("Clicks, notifications, battery and USB sounds from the desktop. ")
+              + qsTr("This does not change the volume of music or videos.")
 
         SetRow {
-            glyph: ""
+            icon: SettingsStore.boolValue("ui_sounds", true) ? "sound-high" : "sound-off"
             title: qsTr("System UI sounds")
-            sub: qsTr("On plays the build's glass events. Off is silent in the shell.")
+            sub: qsTr("On plays desktop sounds · off keeps the desktop silent")
             SetSwitch { key: "ui_sounds"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
-            glyph: ""
+            icon: "sound-mid"
             title: qsTr("UI volume")
-            sub: qsTr("Separate from media. Default 40%.")
+            sub: qsTr("Separate from music and videos · 40% to start")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSlider {
                 key: "ui_sound_volume"
                 defaultValue: 0.40
-                width: 250
+                width: 220
                 tone: page.tone
                 from: 0; to: 1; snap: 0.05
                 format: function (v) { return Math.round(v * 100) + "%"; }
@@ -241,213 +399,68 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "mouse"
             title: qsTr("Press")
             sub: qsTr("Soft click when a control takes the press")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_press"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
-            glyph: ""
+            icon: "bell"
             title: qsTr("Notify")
-            sub: qsTr("Toast and message chime")
+            sub: qsTr("Chime for notifications and messages")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_notify"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
-            glyph: ""
+            icon: "screen"
             title: qsTr("Knock")
             sub: qsTr("Bump when something hits a screen edge")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_knock"; defaultValue: true; tone: page.tone }
         }
 
         SetRow {
-            glyph: ""
+            icon: "lock"
             title: qsTr("Lock")
-            sub: qsTr("Lock and unlock from the shell. Session bind still chimes.")
+            sub: qsTr("Plays when the screen locks and unlocks")
             available: SettingsStore.boolValue("ui_sounds", true)
-            unavailableReason: qsTr("Interface sounds are off")
+            unavailableReason: qsTr("Turn on System UI sounds first")
             SetSwitch { key: "ui_sound_lock"; defaultValue: true; tone: page.tone }
         }
-    }
 
-    SetCard {
-        heading: qsTr("Applications")
-        tone: page.tone
-        note: qsTr("Each application keeps its own level. PipeWire remembers it, so ")
-              + "turning one down here stays turned down the next time it runs."
-
-        SetIceFace {
-            visible: page.playing.length === 0
-            compact: true
-            kicker: qsTr("PLAYING")
-            caption: qsTr("Nothing is playing")
-            detail: qsTr("Applications appear here while they make sound.")
-        }
-
-        Repeater {
-            model: page.playing
-            delegate: ColumnLayout {
-                id: playCol
-                required property var modelData
-                Layout.fillWidth: true
-                spacing: Theme.s2
-
-                SetIceFace {
-                    Layout.fillWidth: true
-                    compact: true
-                    kicker: playCol.modelData.audio && playCol.modelData.audio.muted
-                            ? "MUTED" : "APP"
-                    reading: page._pctN(playCol.modelData) + "%"
-                    caption: page._label(playCol.modelData)
-                    detail: page._detail(playCol.modelData)
-                    fillPct: page._fill(playCol.modelData)
-                    selected: !!(playCol.modelData.audio && playCol.modelData.audio.muted)
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s4
-                    Layout.rightMargin: Theme.s4
-                    spacing: Theme.s3
-
-                    SetSlider {
-                        Layout.fillWidth: true
-                        tone: page.tone
-                        from: 0; to: 1; snap: 0.01
-                        value: playCol.modelData.audio
-                               ? playCol.modelData.audio.volume : 0
-                        format: function (v) { return Math.round(v * 100) + "%"; }
-                        onMoved: function (v) {
-                            if (playCol.modelData.audio)
-                                playCol.modelData.audio.volume = v;
-                        }
-                    }
-
-                    SetSwitch {
-                        tone: page.tone
-                        checked: playCol.modelData.audio
-                                 ? playCol.modelData.audio.muted : false
-                        onToggled: function (v) {
-                            if (playCol.modelData.audio)
-                                playCol.modelData.audio.muted = v;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Input")
-        tone: page.tone
-        note: qsTr("Every microphone, not only the default — the one you are not using is the one that is hissing.")
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s2
-            visible: page.sourceFaces.length > 0
-
-            Repeater {
-                model: page.sourceFaces
-                delegate: SetIceFace {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    compact: true
-                    kicker: modelData === page.defaultSource ? "DEFAULT" : qsTr("MIC")
-                    reading: modelData.audio ? (page._pctN(modelData) + "%") : ""
-                    caption: page._label(modelData)
-                    selected: modelData === page.defaultSource
-                    interactive: true
-                    attention: (sourceMark.pending || sourceMark.failed)
-                               && sourceMark.want === page._nodeKey(modelData)
-                    onActivated: {
-                        sourceMark.request(page._nodeKey(modelData));
-                        Pipewire.preferredDefaultAudioSource = modelData;
-                        DiagnosticBus.append("wpctl: default source " + page._label(modelData));
-                    }
-                }
+        SetRow {
+            icon: "play"
+            title: qsTr("Test tone")
+            sub: qsTr("Plays a short tune through the current output")
+            SetButton {
+                text: qsTr("Play")
+                icon: "play"
+                tone: page.tone
+                busy: testSound.running
+                busyText: qsTr("Playing…")
+                visible: !previewAll.running
+                onClicked: testSound.running = true
             }
         }
 
-        Repeater {
-            model: page.sources
-            delegate: ColumnLayout {
-                id: srcCol
-                required property var modelData
-                Layout.fillWidth: true
-                spacing: Theme.s2
-
-                SetIceFace {
-                    Layout.fillWidth: true
-                    compact: true
-                    kicker: srcCol.modelData === page.defaultSource ? qsTr("DEFAULT MIC") : qsTr("MIC")
-                    reading: page._pctN(srcCol.modelData) + "%"
-                    caption: page._label(srcCol.modelData)
-                    detail: (srcCol.modelData.audio && srcCol.modelData.audio.muted)
-                            ? "Muted" : ""
-                    fillPct: page._fill(srcCol.modelData)
-                    selected: srcCol.modelData === page.defaultSource
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.s4
-                    Layout.rightMargin: Theme.s4
-                    spacing: Theme.s3
-
-                    SetSlider {
-                        Layout.fillWidth: true
-                        tone: page.tone
-                        from: 0; to: 1.5; snap: 0.01
-                        value: srcCol.modelData.audio
-                               ? srcCol.modelData.audio.volume : 0
-                        format: function (v) { return Math.round(v * 100) + "%"; }
-                        onMoved: function (v) {
-                            if (srcCol.modelData.audio)
-                                srcCol.modelData.audio.volume = v;
-                        }
-                    }
-
-                    SetSwitch {
-                        tone: page.tone
-                        checked: srcCol.modelData.audio
-                                 ? srcCol.modelData.audio.muted : false
-                        onToggled: function (v) {
-                            if (srcCol.modelData.audio)
-                                srcCol.modelData.audio.muted = v;
-                        }
-                    }
-                }
-            }
-        }
-
-        SetIceFace {
-            visible: page.sources.length === 0
-            compact: true
-            kicker: qsTr("MIC")
-            caption: qsTr("No microphone or line-in found")
-        }
-
-        SetIceFace {
-            visible: page.recording.length > 0
-            compact: true
-            kicker: qsTr("LISTENING")
-            reading: String(page.recording.length)
-            caption: page.recording.length === 1
-                     ? "1 application is listening"
-                     : page.recording.length + " applications are listening"
-            detail: {
-                var names = [];
-                for (var i = 0; i < page.recording.length; ++i)
-                    names.push(page._label(page.recording[i]));
-                return names.join(", ");
+        SetRow {
+            icon: "list"
+            title: qsTr("Every desktop sound")
+            sub: qsTr("Plays each one in turn")
+            SetButton {
+                text: qsTr("Play all")
+                icon: "play"
+                tone: page.tone
+                busy: previewAll.running
+                busyText: qsTr("Playing the sounds…")
+                visible: !testSound.running
+                onClicked: previewAll.running = true
             }
         }
     }
@@ -474,19 +487,19 @@ SetPage {
                  + "four minutes. Nothing runs at all while it is off.")
 
         SetRow {
+            icon: "record"
             title: qsTr("Keep songs while they play")
             sub: TapeState.armed
                  ? (TapeState.waitingForNextTrack
-                    ? qsTr("On — starts with the next song")
-                    : qsTr("On — keeping: %1").arg(TapeState.taping))
-                 : qsTr("Off — nothing is being recorded")
+                    ? qsTr("On · starts with the next song")
+                    : qsTr("On · keeping: %1").arg(TapeState.taping))
+                 : qsTr("Off · nothing is being recorded")
             available: page.tapeOk
-            unavailableReason: qsTr("Needs parec, playerctl and ffmpeg on this machine.")
+            unavailableReason: qsTr("Needs the parec, playerctl and ffmpeg tools, which are missing")
 
             SetSwitch {
                 checked: TapeState.armed
                 tone: page.tone
-                enabled: page.tapeOk
                 pending: tapeMark.pending
                 failed: tapeMark.failed
                 // ⚠ --toggle, never --arm/--disarm: the daemon decides which
@@ -504,10 +517,11 @@ SetPage {
         // pile of fragments the button exists to prevent. The switch's own
         // `sub` above says so; a second row repeating it was one row too many.
         SetRow {
+            icon: "music"
             title: qsTr("Kept so far")
             valueText: TapeState.kept > 0 ? String(TapeState.kept) : qsTr("None yet")
             sub: TapeState.last !== "" ? qsTr("Last: %1").arg(TapeState.last)
-                                       : TapeState.keepsDir
+                                       : qsTr("Kept songs open in Media")
             navigates: true
             onActivated: openKeeps.running = true
         }
@@ -515,14 +529,14 @@ SetPage {
         // ── the options. Ordinary settings, written by Settings, unlike the
         //    transient armed-ness above. TapeState.qml's header says why.
         SetRow {
+            icon: "headphones"
             title: qsTr("Which sound to keep")
-            sub: qsTr("Effects are a listening preference, not part of the song — and baking "
-                    + "them in applies them a second time on playback.")
+            sub: qsTr("Effects stay out of the music only")
 
             SetChoice {
                 key: "tape_source"
                 defaultValue: "player"
-                value: Prefs.tapeSource
+                value: Prefs.tapeSource || "player"
                 // ⚠ Must stay in step with Prefs.tapeSource's accepted list.
                 options: [
                     { label: qsTr("The music only"),  value: "player" },
@@ -534,14 +548,14 @@ SetPage {
         }
 
         SetRow {
+            icon: "save"
             title: qsTr("File format")
-            sub: qsTr("The stream is already compressed, so lossless buys no detail back — it "
-                    + "avoids a second round of loss on a recording that happened once.")
+            sub: qsTr("Lossless avoids a second round of loss")
 
             SetChoice {
                 key: "tape_format"
                 defaultValue: "flac"
-                value: Prefs.tapeFormat
+                value: Prefs.tapeFormat || "flac"
                 options: [
                     { label: qsTr("Lossless (FLAC)"), value: "flac" },
                     { label: qsTr("Smaller (MP3)"),   value: "mp3" }
@@ -554,21 +568,22 @@ SetPage {
         // ⚠ THE ADVERT FLOOR, and it is honest about what it cannot do.
         // Nothing the player publishes separates a long advert from a short
         // song, so this length floor is the bound. Measured on this machine:
-        // the adverts ran 15.0 s and 36.3 s.
+        // the adverts ran 15.0 s and 36.3 s. The control shows the value, so
+        // the row carries no second copy of it (it printed "undefined
+        // seconds" whenever Prefs had not answered).
         SetRow {
+            icon: "clock"
             title: qsTr("Ignore anything shorter than")
-            sub: qsTr("Adverts are short. Anything under this is not treated as a song, so it "
-                    + "never starts a recording of its own.")
-            valueText: qsTr("%1 seconds").arg(Prefs.tapeMinSeconds)
+            sub: qsTr("Adverts are short, so they are not kept")
 
             SetChoice {
                 key: "tape_min_seconds"
                 defaultValue: 60
-                value: Prefs.tapeMinSeconds
+                value: Number(Prefs.tapeMinSeconds) > 0 ? Number(Prefs.tapeMinSeconds) : 60
                 options: [
-                    { label: qsTr("45s"), value: 45 },
-                    { label: qsTr("60s"), value: 60 },
-                    { label: qsTr("90s"), value: 90 }
+                    { label: qsTr("45 s"), value: 45 },
+                    { label: qsTr("60 s"), value: 60 },
+                    { label: qsTr("90 s"), value: 90 }
                 ]
                 tone: page.tone
                 onChosen: function (v) { SettingsStore.setValue("tape_min_seconds", v); }
@@ -576,70 +591,40 @@ SetPage {
         }
 
         SetRow {
+            icon: "media"
             title: qsTr("Open my kept songs")
-            sub: qsTr("They are in Media, under Kept — grouped by artist and album.")
+            sub: qsTr("In Media, under Kept · grouped by artist and album")
             navigates: true
             onActivated: Bus.openMedia()
         }
     }
 
     SetCard {
-        heading: qsTr("System sounds")
-        tone: page.tone
-        note: qsTr("Suxyn ice bell — the live pack. Test is the instrument arpeggio; Preview all plays every event.")
-
-        SetRow {
-            title: qsTr("GTK sound pack")
-            available: false
-            unavailableReason: qsTr("Not wired. Interface sounds above are the live pack.")
-        }
-
-        SetButton {
-            Layout.leftMargin: Theme.s4
-            text: qsTr("Play a test tone")
-            glyph: ""
-            tone: page.tone
-            busy: testSound.running
-            enabled: !previewAll.running
-            onClicked: testSound.running = true
-        }
-
-        SetButton {
-            Layout.leftMargin: Theme.s4
-            text: qsTr("Preview all")
-            glyph: ""
-            tone: page.tone
-            busy: previewAll.running
-            busyText: qsTr("Playing the pack…")
-            enabled: !testSound.running
-            onClicked: previewAll.running = true
-        }
-    }
-
-    SetCard {
         heading: qsTr("Also on this machine")
         tone: page.tone
-        note: qsTr("Wi-Fi, Bluetooth, displays, printers — the same Devices story.")
+        note: qsTr("Other settings for connecting and using devices.")
 
         SetRow {
             title: qsTr("Wi-Fi")
-            sub: qsTr("Scan, join, forget")
+            sub: qsTr("Scan, join and forget networks")
             navigates: true
             onActivated: Bus.openSettings("network")
         }
         SetRow {
             title: qsTr("Bluetooth")
+            sub: qsTr("Pair headphones, speakers and other devices")
             navigates: true
             onActivated: Bus.openSettings("bluetooth")
         }
         SetRow {
             title: qsTr("Display")
-            sub: qsTr("Monitors and Night Light")
+            sub: qsTr("Screens and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }
         SetRow {
             title: qsTr("Printers & scanners")
+            sub: qsTr("Add a printer and see what is printing")
             navigates: true
             onActivated: Bus.openSettings("printers")
         }
@@ -648,7 +633,7 @@ SetPage {
     // ══ TRK-3821 · the tape's plumbing ════════════════════════════════════
     // ⚠ NOT A DEAD ROW. `tapeOk` is probed from the tool itself rather than
     // assumed, so if an image ever ships without parec/playerctl/ffmpeg the
-    // switch is disabled WITH A REASON instead of silently doing nothing.
+    // switch's row is hidden instead of silently doing nothing.
     property bool tapeOk: true
 
     Process {
@@ -690,6 +675,7 @@ SetPage {
         // graffiti lane; when it grows a real flag for the kept collection
         // this is the one line that changes.
         command: ["env", page.execPath, "nyxus-media"]   // TRK-3435
+        onExited: function (code) { page.problem(code, qsTr("Could not open the media keeps.")); }
     }
 
     Process {
@@ -702,6 +688,7 @@ SetPage {
                     console.warn("Sound: test tone — " + String(this.text).trim());
             }
         }
+        onExited: function (code) { page.problem(code, qsTr("Could not play the sound theme demo.")); }
     }
 
     // Walks the user-override stereo dir (the live pack). nyxus-sound

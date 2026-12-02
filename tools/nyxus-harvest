@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# nyxus-harvest — pull SYSTEM changes from the live machine(s) back into this
+# repo (live -> repo). The opposite direction is tools/apply-shell.sh.
+#
+# What it reads:
+#   tools/harvest.list     allowlist:  FILTER  LIVE  REPO  [FLAGS]
+#   tools/harvest.exclude  glob patterns skipped inside directory/glob walks
+#
+# Per file it compares the (filtered) live copy with the repo copy:
+#   same      identical content                      -> nothing
+#   UPDATE    differs AND the live file is newer     -> copied with --apply
+#   CONFLICT  differs but the REPO file is newer     -> listed, never copied
+#   NEW       not in the repo yet                    -> copied with --apply only
+#             when the entry has the `new` flag, or with --new
+#
+# Dry-run by default. Nothing is ever deleted from the repo.
+#
+# Usage:
+#   tools/nyxus-harvest                     # dry run, every entry
+#   tools/nyxus-harvest --only systemd/     # restrict to repo paths with this prefix
+#   tools/nyxus-harvest --skip quickshell/  # leave entries with this repo prefix out
+#   tools/nyxus-harvest --apply [...]       # write, then show git diff --stat
+#   tools/nyxus-harvest --new  [...]        # also copy NEW files of entries without `new`
+#   tools/nyxus-harvest -v                  # also print `same` files
+#
+# LIVE may be ~/path, /abs/path, a glob (copied into REPO as a directory), a
+# directory ending in /, or HOST:path for a file on another machine over SSH
+# (explicit files only, e.g. msi:/etc/systemd/system/nyxus-power-cap.service).
+#
+# FILTERS strip the user's home so no username lands in the repo:
+#   raw   byte copy
+#   unit  /home/<user>/ -> %h/        (systemd units)
+#   sh    /home/<user>/ -> ${HOME}/   (shell scripts; double-quoted paths only)
+#
+# FLAGS (comma separated): tracked = only files already in the repo,
+#                          new     = copy NEW files with --apply
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+LIST="${NYXUS_HARVEST_LIST:-$ROOT/tools/harvest.list}"
+EXCL="${NYXUS_HARVEST_EXCLUDE:-$ROOT/tools/harvest.exclude}"
+HOMES_RE='/home/(gowski|cosmic|nyx)/'
+
+APPLY=0 COPY_NEW=0 VERBOSE=0
+ONLY=() SKIP=()
+while (($#)); do
+  case "$1" in
+    --apply) APPLY=1 ;;
+    --new) COPY_NEW=1 ;;
+    --only) ONLY+=("$2"); shift ;;
+    --skip) SKIP+=("$2"); shift ;;
+    -v|--verbose) VERBOSE=1 ;;
+    -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
+    *) printf 'nyxus-harvest: unknown option %s\n' "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+mapfile -t EXCLUDES < <(grep -vE '^[[:space:]]*(#|$)' "$EXCL" | sed 's/[[:space:]]*$//')
+
+n_same=0 n_upd=0 n_conf=0 n_new=0 n_newskip=0 n_err=0
+CONFLICTS=() NEWSKIPPED=()
+
+excluded() {  # $1 = relative path inside a walk
+  local rel="$1" pat part
+  IFS=/ read -ra parts <<<"$rel"
+  for pat in "${EXCLUDES[@]}"; do
+    # shellcheck disable=SC2053
+    [[ $rel == $pat ]] && return 0
+    for part in "${parts[@]}"; do
+      [[ $part == $pat ]] && return 0
+    done
+  done
+  return 1
+}
+
+selected() {  # $1 = repo path
+  local p
+  if ((${#ONLY[@]})); then
+    local hit=0
+    for p in "${ONLY[@]}"; do [[ $1 == "$p"* ]] && hit=1; done
+    ((hit)) || return 1
+  fi
+  for p in "${SKIP[@]}"; do [[ $1 == "$p"* ]] && return 1; done
+  return 0
+}
+
+apply_filter() {  # $1 filter, stdin -> stdout
+  case "$1" in
+    raw) cat ;;
+    unit) sed -E "s#${HOMES_RE}#%h/#g" ;;
+    sh) sed -E "s#${HOMES_RE}#\${HOME}/#g" ;;
+    *) printf 'bad filter %s\n' "$1" >&2; return 1 ;;
+  esac
+}
+
+human_age() { local s=$1; ((s<0)) && s=$((-s)); if ((s>=86400)); then echo "$((s/86400))d"; elif ((s>=3600)); then echo "$((s/3600))h"; else echo "$((s/60))m"; fi; }
+
+# compare_one FILTER FLAGS REPO_REL LIVE_LABEL STAGED_FILE LIVE_MTIME LIVE_MODE
+compare_one() {
+  local filter="$1" flags="$2" rel="$3" label="$4" staged="$5" lmt="$6" lmode="$7"
+  local dest="$ROOT/$rel"
+  if [[ ! -e $dest && ! -L $dest ]]; then
+    [[ ,$flags, == *,tracked,* ]] && return 0
+    if [[ ,$flags, == *,new,* ]] || ((COPY_NEW)); then
+      printf '  NEW       %s  <- %s\n' "$rel" "$label"; n_new=$((n_new+1))
+      write_one "$dest" "$staged" "$lmt" "$lmode"
+    else
+      NEWSKIPPED+=("$rel  <- $label"); n_newskip=$((n_newskip+1))
+    fi
+    return 0
+  fi
+  if cmp -s "$staged" "$dest"; then
+    ((VERBOSE)) && printf '  same      %s\n' "$rel"
+    n_same=$((n_same+1)); return 0
+  fi
+  local rmt; rmt="$(stat -c %Y "$dest")"
+  if ((lmt > rmt)); then
+    printf '  UPDATE    %s  (live newer by %s)\n' "$rel" "$(human_age $((lmt-rmt)))"
+    n_upd=$((n_upd+1))
+    write_one "$dest" "$staged" "$lmt" "$lmode"
+  else
+    CONFLICTS+=("$rel  (repo newer by $(human_age $((rmt-lmt))); live: $label)")
+    n_conf=$((n_conf+1))
+  fi
+}
+
+write_one() {  # dest staged mtime mode
+  ((APPLY)) || return 0
+  mkdir -p "$(dirname "$1")"
+  cp -- "$2" "$1"
+  chmod "$4" "$1"
+  touch -d "@$3" "$1"
+}
+
+exec_mode() { local m="${1: -3}"; (( ${m:0:1} & 1 )) && echo 755 || echo 644; }
+
+stage_local() {  # filter livefile -> sets STAGED LMT LMODE
+  STAGED="$TMP/s.$RANDOM$RANDOM"
+  apply_filter "$1" <"$2" >"$STAGED"
+  LMT="$(stat -c %Y "$2")"
+  LMODE="$(exec_mode "$(stat -c %a "$2")")"
+}
+
+do_local_file() {  # filter flags livefile repo_rel
+  local filter="$1" flags="$2" live="$3" rel="$4"
+  if [[ ! -r $live ]]; then
+    printf '  ERROR     unreadable %s\n' "$live" >&2; n_err=$((n_err+1)); return 0
+  fi
+  if [[ -L $live ]]; then  # keep relative symlinks as symlinks
+    local tgt; tgt="$(readlink "$live")"
+    if [[ $tgt != /* ]]; then
+      if [[ -L $ROOT/$rel && $(readlink "$ROOT/$rel") == "$tgt" ]]; then n_same=$((n_same+1)); return 0; fi
+      if [[ -e $ROOT/$rel || -L $ROOT/$rel ]]; then
+        CONFLICTS+=("$rel  (live is symlink -> $tgt, repo differs)"); n_conf=$((n_conf+1)); return 0
+      fi
+      [[ ,$flags, == *,tracked,* ]] && return 0
+      printf '  NEW       %s  -> %s (symlink)\n' "$rel" "$tgt"; n_new=$((n_new+1))
+      ((APPLY)) && { mkdir -p "$(dirname "$ROOT/$rel")"; ln -s "$tgt" "$ROOT/$rel"; }
+      return 0
+    fi
+  fi
+  stage_local "$filter" "$live"
+  compare_one "$filter" "$flags" "$rel" "$live" "$STAGED" "$LMT" "$LMODE"
+}
+
+do_remote_file() {  # filter flags host path repo_rel
+  local filter="$1" flags="$2" host="$3" path="$4" rel="$5" raw meta
+  local rpath="$path"; [[ $rpath == '~/'* ]] && rpath="\$HOME/${rpath#\~/}"
+  raw="$TMP/r.$RANDOM$RANDOM"
+  if ! ssh -n -o BatchMode=yes -o ConnectTimeout=8 "$host" \
+        "stat -c '%Y %a' -- \"$rpath\" && cat -- \"$rpath\"" >"$raw" 2>"$TMP/err"; then
+    printf '  ERROR     %s:%s (%s)\n' "$host" "$path" "$(head -1 "$TMP/err")" >&2
+    n_err=$((n_err+1)); return 0
+  fi
+  meta="$(head -1 "$raw")"
+  STAGED="$TMP/s.$RANDOM$RANDOM"
+  tail -n +2 "$raw" | apply_filter "$filter" >"$STAGED"
+  LMT="${meta%% *}"; LMODE="$(exec_mode "${meta##* }")"
+  compare_one "$filter" "$flags" "$rel" "$host:$path" "$STAGED" "$LMT" "$LMODE"
+}
+
+process_entry() {  # filter live repo flags
+  local filter="$1" live="$2" repo="$3" flags="${4:-}"
+  selected "$repo" || return 0
+  printf '%s  ->  %s\n' "$live" "$repo"
+  if [[ $live =~ ^[A-Za-z0-9][A-Za-z0-9._-]*: && $live != /* && $live != '~'* ]]; then
+    do_remote_file "$filter" "$flags" "${live%%:*}" "${live#*:}" "$repo"; return 0
+  fi
+  live="${live/#\~/$HOME}"
+  if [[ $live == */ ]]; then
+    [[ -d $live ]] || { printf '  ERROR     missing dir %s\n' "$live" >&2; n_err=$((n_err+1)); return 0; }
+    local f rel
+    while IFS= read -r -d '' f; do
+      rel="${f#"$live"}"
+      excluded "$rel" && continue
+      do_local_file "$filter" "$flags" "$f" "${repo%/}/$rel"
+    done < <(find "$live" \( -name .git -o -name .claude \) -prune -o \( -type f -o -type l \) -print0 | sort -z)
+  elif [[ $live == *[*?[]* ]]; then
+    local f matched=0
+    for f in $live; do
+      [[ -e $f || -L $f ]] || continue
+      matched=1
+      excluded "$(basename "$f")" && continue
+      [[ -f $f ]] || continue
+      do_local_file "$filter" "$flags" "$f" "${repo%/}/$(basename "$f")"
+    done
+    ((matched)) || printf '  (glob matched nothing)\n'
+  else
+    do_local_file "$filter" "$flags" "$live" "$repo"
+  fi
+}
+
+printf 'nyxus-harvest · %s · %s\n' "$( ((APPLY)) && echo APPLY || echo dry-run)" "$ROOT"
+while read -r filter live repo flags _; do
+  [[ -z ${filter:-} || $filter == \#* ]] && continue
+  process_entry "$filter" "$live" "$repo" "${flags:-}"
+done <"$LIST"
+
+if ((${#CONFLICTS[@]})); then
+  printf '\nCONFLICTS — differ, but the repo copy is newer; NOT copied (merge by hand):\n'
+  printf '  %s\n' "${CONFLICTS[@]}"
+fi
+if ((${#NEWSKIPPED[@]})); then
+  printf '\nNEW files not copied (entry lacks `new`; review, then use --new or add to harvest.exclude):\n'
+  printf '  %s\n' "${NEWSKIPPED[@]}"
+fi
+printf '\nsummary: %d update, %d new, %d conflict, %d new-not-copied, %d same, %d error\n' \
+  "$n_upd" "$n_new" "$n_conf" "$n_newskip" "$n_same" "$n_err"
+
+if ((APPLY)); then
+  printf '\n'
+  git -C "$ROOT" diff --stat
+  git -C "$ROOT" status --short --untracked-files=all | grep '^??' || true
+else
+  printf '(dry run — nothing written; rerun with --apply)\n'
+fi
+((n_err == 0))

@@ -105,12 +105,18 @@ Singleton {
     // session, so the first pass must run even when the setting is off — that
     // is what stops a stale wlsunset outliving the switch that started it.
     property string _nightApplied: ""
+    property int _nightRestarts: 0
     property string _iccApplied: ""
-    onNightOnChanged: applier.applyNight()
-    onNightTempChanged: applier.applyNight()
-    onNightWhenChanged: applier.applyNight()
-    onNightStartChanged: applier.applyNight()
-    onNightEndChanged: applier.applyNight()
+    // Qt.callLater, not a direct call (2026-12-01): these handlers can run
+    // BEFORE the `_nightSpec` binding has re-evaluated, so applyNight() saw
+    // the old spec == the applied one and returned — the switch moved and
+    // nothing happened (the Alienware's ON-with-no-wlsunset). Deferred, the
+    // binding has settled; callLater also folds the five into one call.
+    onNightOnChanged: { applier._nightRestarts = 0; Qt.callLater(applier.applyNight); }
+    onNightTempChanged: Qt.callLater(applier.applyNight)
+    onNightWhenChanged: Qt.callLater(applier.applyNight)
+    onNightStartChanged: Qt.callLater(applier.applyNight)
+    onNightEndChanged: Qt.callLater(applier.applyNight)
     onIccOutputChanged: applier.applyIcc()
     onIccProfileChanged: applier.applyIcc()
     Component.onCompleted: Qt.callLater(function () {
@@ -128,6 +134,46 @@ Singleton {
                 var m = String(this.text).trim();
                 if (m !== "")
                     console.warn("HyprApply: night light — " + m);
+            }
+        }
+        // 2026-12-01 (Alienware: Night Light ON, no wlsunset): a change that
+        // lands while this script is still running is bailed out of in
+        // applyNight() and was never retried, so a quick off→on left the
+        // switch ON with nothing warming the screen. Re-check on finish:
+        // applyNight() is a no-op when the applied spec already matches.
+        onRunningChanged: if (!running) Qt.callLater(applier.applyNight)
+    }
+
+    // Watchdog while the warmth should be on: if wlsunset is gone (killed,
+    // crashed, an output reset), forget the applied spec and start it again —
+    // a real OS's night light does not silently switch itself off. One pgrep
+    // every 30 s, only while Night Light is on.
+    Timer {
+        id: nightWatch
+        interval: 30000
+        repeat: true
+        running: applier.nightOn
+        onTriggered: if (!night.running && !nightProbe.running) nightProbe.running = true
+    }
+    Process {
+        id: nightProbe
+        running: false
+        command: ["sh", "-c", "pgrep -x wlsunset >/dev/null && echo up || echo down"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (String(this.text).trim() !== "down") {
+                    applier._nightRestarts = 0;
+                    return;
+                }
+                // Three tries, then stop (a missing or broken wlsunset would
+                // otherwise log a line every 30 s for the whole session).
+                if (applier.nightOn && !night.running && applier._nightRestarts < 3) {
+                    applier._nightRestarts++;
+                    console.warn("HyprApply: night light — wlsunset was not running; starting it again ("
+                                 + applier._nightRestarts + "/3)");
+                    applier._nightApplied = "";
+                    applier.applyNight();
+                }
             }
         }
     }
@@ -175,13 +221,20 @@ Singleton {
           // setsid -f: Quickshell's Process kills its process group when
           // this script exits. `exec … &` was still in that group, so
           // Night Light said ON with no wlsunset (owner 2026-09-10).
+          // wlsunset's own output goes to a log file, not to this Process's
+          // pipe: holding the pipe kept it tied to the shell (a closed read
+          // end is a SIGPIPE on its next line, e.g. an output re-add).
+          + 'lg="${XDG_CACHE_HOME:-$HOME/.cache}/nyxus/wlsunset.log"; '
+          + 'mkdir -p "${lg%/*}"; : > "$lg"; '
           + 'if [ "$when" = "evening" ]; then '
-          + '  setsid -f wlsunset -T 6500 -t "$t" -S 06:00 -s 20:00; '
+          + '  setsid -f wlsunset -T 6500 -t "$t" -S 06:00 -s 20:00 </dev/null >>"$lg" 2>&1; '
           + 'elif [ "$when" = "custom" ]; then '
-          + '  setsid -f wlsunset -T 6500 -t "$t" -S "$5" -s "$4"; '
+          + '  setsid -f wlsunset -T 6500 -t "$t" -S "$5" -s "$4" </dev/null >>"$lg" 2>&1; '
           + 'else '
-          + '  setsid -f wlsunset -T "$((t + 100))" -t "$t" -S 00:00 -s 00:01; '
+          + '  setsid -f wlsunset -T "$((t + 100))" -t "$t" -S 00:00 -s 00:01 </dev/null >>"$lg" 2>&1; '
           + 'fi; '
+          + 'sleep 0.4; '
+          + 'pgrep -x wlsunset >/dev/null || { echo "wlsunset exited at start: $(tail -n 3 "$lg" | tr "\\n" " ")" >&2; exit 1; }; '
           + 'exit 0',
             "sh", applier.nightOn ? "true" : "false",
             String(Math.round(applier.nightTemp)), applier.nightWhen,
@@ -214,12 +267,27 @@ Singleton {
     // is on. Prefs.qml exposes the same key to the panes themselves.
     readonly property bool frostOn: SettingsStore.boolValue("frost_enabled", false)
 
+    // 2026-11-20 · THE 0.57 "FROST" BLUR PRESET — a SETTING-GATED EXCEPTION to the
+    // 2026-08-12 ruling, not a removal of it. The owner approved the Hyprland 0.57
+    // "frost" blur (nyxus-057-extras.lua: variant 1, size 8, passes 2, r6 finish) after
+    // the MSI heat test (+1.0 °C / +1.6 W raw, Hyprland GPU share unchanged). It is ON
+    // only when BOTH hold: the owner switched `frost_lua_preset` on, AND the compositor
+    // is 0.57+ (HyprCompat.lua), so the pinned 0.56 session behaves exactly as before.
+    // `ignore_opacity` stays FALSE under the preset: only genuinely translucent glass
+    // frosts and no opaque window ever reads blurred, which is the ruling's actual point.
+    // The Frost panes (`frost_enabled`, Frost.qml) are untouched.
+    readonly property bool frostLuaPreset: SettingsStore.boolValue("frost_lua_preset", false) && HyprCompat.lua
+
     // ── cursor ──────────────────────────────────────────────────────────
     // Empty theme means "whatever the system already has" — a fresh install
     // must not be forced onto a theme name that may not be installed, which
     // would leave the pointer as an X, or invisible.
     readonly property string cursorTheme: SettingsStore.stringValue("cursor_theme", "")
     readonly property int    cursorSize:  SettingsStore.numberValue("cursor_size", 24)
+    // Phase 10: "Hide while typing" was a dead row ("this desktop cannot do it"). Hyprland CAN:
+    // cursor:hide_on_key_press hides the pointer on any key until the mouse moves. Off by default,
+    // which is Hyprland's own default, so nothing changes until the switch is turned on.
+    readonly property bool   cursorHideTyping: SettingsStore.boolValue("cursor_hide_typing", false)
 
     function _b(v) { return v ? "true" : "false"; }
 
@@ -271,6 +339,8 @@ Singleton {
         if (/^[012]$/.test(applier.vrr))
             k.push("keyword misc:vrr " + applier.vrr);
 
+        k.push("keyword cursor:hide_on_key_press " + applier._b(applier.cursorHideTyping));
+
 
         // ── THE FROST's compositor half (Frost.qml) ─────────────────────
         //
@@ -308,8 +378,8 @@ Singleton {
         // only the `true` would leave the pass on after the user turned the
         // feature off, until the next login, and it would look like the
         // setting did not work.
-        k.push("keyword decoration:blur:enabled " + applier._b(applier.frostOn));
-        k.push("keyword decoration:blur:ignore_opacity " + applier._b(!applier.frostOn));
+        k.push("keyword decoration:blur:enabled " + applier._b(applier.frostOn || applier.frostLuaPreset));
+        k.push("keyword decoration:blur:ignore_opacity " + applier._b(!applier.frostOn && !applier.frostLuaPreset));
         // xray true would make the panes sample the WALLPAPER instead of the
         // window under them — the window disappears and you are back at the
         // transparency defect the frost replaces. hyprland.conf sets it true
@@ -347,7 +417,7 @@ Singleton {
                 var b = applier._batch();
                 if (b !== applier._lastBatch) {
                     applier._lastBatch = b;
-                    batch.command = ["hyprctl", "--batch", b];
+                    batch.command = HyprCompat.batchCommand(b);   // 0.56 keywords or 0.57 Lua (HyprCompat.qml)
                     batch.running = true;
                 }
             }
@@ -385,6 +455,27 @@ Singleton {
         }
     }
 
+    // ── Phase 10: find the pointer by shaking it ─────────────────────────
+    // PointerCursor says `shaken`; the pointer is drawn 2.5x (at most 128 px) for a moment, the way macOS
+    // does it, then goes back. The size change is `setcursor` (no keyword, the same call _applyCursor uses);
+    // a theme left at "system default" is taken from XCURSOR_THEME.
+    property bool _shakeBig: false
+    readonly property string _shakeTheme: applier.cursorTheme !== "" ? applier.cursorTheme : (Quickshell.env("XCURSOR_THEME") || "default")
+    Process { id: shakeProc; running: false }
+    function _setCursorSize(px) {
+        shakeProc.running = false;
+        shakeProc.command = HyprCompat.batchCommand("setcursor " + applier._shakeTheme + " " + Math.round(px));
+        shakeProc.running = true;
+    }
+    Timer { id: shakeBack; interval: 1300; onTriggered: { applier._shakeBig = false; applier._setCursorSize(applier.cursorSize); } }
+    Connections {
+        target: PointerCursor
+        function onShaken() {
+            if (!applier._shakeBig) { applier._shakeBig = true; applier._setCursorSize(Math.min(128, applier.cursorSize * 2.5)); }
+            shakeBack.restart();          // still shaking: stay big
+        }
+    }
+
     property string _lastBatch: ""
     property string _lastCursor: ""
 
@@ -411,10 +502,10 @@ Singleton {
         if (c === applier._lastCursor)
             return;
         applier._lastCursor = c;
-        cursorProc.command = ["hyprctl", "--batch",
+        cursorProc.command = HyprCompat.batchCommand(
             "keyword env XCURSOR_THEME," + applier.cursorTheme
           + " ; keyword env XCURSOR_SIZE," + applier.cursorSize
-          + " ; setcursor " + applier.cursorTheme + " " + applier.cursorSize];
+          + " ; setcursor " + applier.cursorTheme + " " + applier.cursorSize);
         cursorProc.running = true;
     }
 

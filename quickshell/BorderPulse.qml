@@ -179,6 +179,26 @@ Item {
     // all the way without risking the focus floor, and it needs to in order
     // to be visible at all.
     readonly property real strikeMix: root._magma ? 0.95 : 0.72
+    // 2026-11-27 (Joseph: "plum and glacier fading into each other", then 11-28: the GLOW only, keep
+    // the edges): glacier look only, the outer glow drifts glacier[5] <-> Theme.plumGlow. Magma unchanged.
+    // 2026-12-02 (suxyn-glow-follows-look): the GLOW colours are no longer literals. They are read from
+    // Theme, so every window's shadow follows the one live look and re-pushes the moment a token moves.
+    // Cool end = the look's teal glow (the ice/Alien accent), warm end = burnt copper (the warm accent
+    // woven into the one look), strike = the lit copper. The rim/edges below stay the original glacier
+    // pair on purpose (Joseph 11-28: the glow only, never the edges). Theme tokens are opaque, so
+    // "#rrggbb" -> "rrggbb" is exact.
+    function hex6(c): string { return String(c).replace("#", "").slice(-6).toLowerCase(); }
+    readonly property string gCool:   root.hex6(Theme.windowGlowCool)    // ice: glacier #b7e6f2 (approved 11-28)
+    readonly property string gWarm:   root.hex6(Theme.windowGlowWarm)    // ice: plum glow #d765a2
+    readonly property string gStrike: root.hex6(Theme.windowGlowWarm)   // the beat strike lights toward the warm end, as before
+    function glowAt(t: real): string { return mixHex(root.gCool, root.gWarm, t); }
+    onGCoolChanged: root.request()
+    onGWarmChanged: root.request()
+    onGStrikeChanged: root.request()
+    readonly property string cIce:      "7fe8ff"
+    readonly property string cPlum:     "ae206c"
+    readonly property string cIceGlow:  "b7e6f2"
+    readonly property string cPlumGlow: "d765a2"
 
     // Hyprctl write rate. Was 120 ms, chosen when this file only had to
     // carry a 16 s fade and the explicit goal was to not be "the old 50 ms
@@ -350,6 +370,8 @@ Item {
         // glacier[5] → glacier[3] (glow, not a 3:1 state stop).
         const t = Math.max(0, Math.min(1, root.iceT));
         const k = Math.max(0, Math.min(1, root.strike));
+        // The edge (border line) stays the original glacier pair in both looks (Joseph 11-28: the glow,
+        // not the edges). Only the outer glow below drifts ice <-> plum in the glacier look.
         let a = mixHex(root.cLightA, root.cDarkEnd, t);
         let b = mixHex(root.cLightB, root.cDarkEnd, t);
 
@@ -391,10 +413,11 @@ Item {
                         .toString(16).padStart(2, "0");
         const shIn = Math.min(0x66, Math.round(root._restAlphaIn * (1 + t * 0.40 + ki * 0.60)))
                         .toString(16).padStart(2, "0");
-        const shCol = mixHex(mixHex(root.cLightB, root.cHaloDeep, t), root.cStrikeB, k * 0.65);
+        const shBase = root._magma ? mixHex(root.cLightB, root.cHaloDeep, t) : root.glowAt(t);
+        const shCol = mixHex(shBase, root._magma ? root.cStrikeB : root.gStrike, k * 0.65);
         const shColIn = mixHex(root.cDarkEnd, root.cHaloDeep, t);
 
-        Quickshell.execDetached(["hyprctl", "--batch",
+        Quickshell.execDetached(HyprCompat.batchCommand(
             "keyword general:col.active_border " + parts.join(" ") + " 45deg ; "
           + "keyword general:col.inactive_border " + inParts + " 135deg ; "
           // ── border_size: 1, which is what the profile actually declares ──
@@ -437,10 +460,10 @@ Item {
           // untouched above.
           + "keyword general:border_size 2 ; "
           + "keyword decoration:rounding_power 2 ; "
-          + "keyword animation borderangle,0 ; "
+          + (HyprCompat.lua ? "" : "keyword animation borderangle,0 ; ")
           + "keyword decoration:shadow:range " + shRange + " ; "
           + "keyword decoration:shadow:color rgba(" + shCol + shA + ") ; "
-          + "keyword decoration:shadow:color_inactive rgba(" + shColIn + shIn + ")"]);
+          + "keyword decoration:shadow:color_inactive rgba(" + shColIn + shIn + ")"));
     }
 
     // Mix two "rrggbb" hexes by t (0..1). Light glacier t=0; darker t=1.
@@ -455,6 +478,8 @@ Item {
     // On shell start: paint the glacier glow once, then the fade timer
     // keeps it moving. rounding_power 2 so the rim meets at the corners.
     Component.onCompleted: {
+        console.log("BorderPulse glow tokens: cool=" + root.gCool + " warm=" + root.gWarm + " strike=" + root.gStrike
+            + " t0=" + root.glowAt(0) + " t.25=" + root.glowAt(0.25) + " t.5=" + root.glowAt(0.5) + " t.75=" + root.glowAt(0.75) + " t1=" + root.glowAt(1));
         write();
     }
 }

@@ -39,6 +39,7 @@
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Quickshell.Io
 import QtQuick
 
 PanelWindow {
@@ -153,7 +154,73 @@ PanelWindow {
     // The empty region is the resting state and the safe one; it is only given
     // up while the stirring is actually wanted.
     property Region noInput: Region {}
-    mask: root.interactive ? null : root.noInput
+    // The desktop's own clicks (right-click menu, file drops) land HERE, on the
+    // bare wallpaper, so this surface always takes input while it exists. With
+    // `interactive` false it simply does not stir anything: the Swirl's own
+    // `interactive` stays off and only the handlers below listen.
+    mask: null
+
+    // ── THE DESKTOP, AS A REGULAR DESKTOP ────────────────────────────────
+    // Right-click on empty wallpaper opens the desktop menu (New folder, Paste,
+    // Change wallpaper, Display settings, Open in terminal, Sort, ...). The
+    // menu itself is ContextMenu.qml's `menu desktop` IPC handler, the same one
+    // the GTK desktop layer used to ask; this surface asks it the same way.
+    // The desktop layer program (nyxus-desktop) draws the ~/Desktop icons ABOVE
+    // this surface and takes input only over the icons, so an icon is clicked
+    // there and everything else arrives here.
+    //
+    //   right-click  -> the desktop menu, at the pointer
+    //   left-click   -> tell the icon layer to drop its selection
+    //   file drop    -> copy it to ~/Desktop (move, if the source asked for a
+    //                   move); never overwrites, the icon layer shows it
+    //
+    // No visual change: handlers only.
+    Process {
+        id: deskMenu
+        property real px: 0
+        property real py: 0
+        command: ["qs", "ipc", "call", "menu", "desktop",
+                  String(Math.round(px)), String(Math.round(py))]
+    }
+    Process {
+        id: deskClear
+        command: ["sh", "-c",
+                  "s=\"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nyxus-desktop.sock\"; "
+                  + "[ -S \"$s\" ] && printf 'CLEAR\\n' | socat -T1 - UNIX-CONNECT:\"$s\" >/dev/null 2>&1; true"]
+    }
+    Process { id: deskDrop }
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        gesturePolicy: TapHandler.ReleaseWithinBounds
+        onTapped: (point) => {
+            deskMenu.px = point.position.x;
+            deskMenu.py = point.position.y;
+            deskMenu.running = false;
+            deskMenu.running = true;
+        }
+    }
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        onTapped: { deskClear.running = false; deskClear.running = true; }
+    }
+    DropArea {
+        anchors.fill: parent
+        onDropped: (drop) => {
+            if (!drop.hasUrls) return;
+            var files = [];
+            for (var i = 0; i < drop.urls.length; i++) {
+                var u = String(drop.urls[i]);
+                if (u.indexOf("file://") === 0) files.push(u);
+            }
+            if (!files.length) return;
+            var mv = drop.proposedAction === Qt.MoveAction;
+            drop.acceptProposedAction();
+            deskDrop.command = ["nyxus-desktop", "--drop", mv ? "move" : "copy"].concat(files);
+            deskDrop.running = false;
+            deskDrop.running = true;
+        }
+    }
 
     // ── IS ANYTHING ACTUALLY MOVING? ─────────────────────────────────────
     // The single most important property in this file. While the fluid is

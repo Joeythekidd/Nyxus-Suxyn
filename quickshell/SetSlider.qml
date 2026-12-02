@@ -20,6 +20,13 @@ pragma ComponentBehavior: Bound
 // The readout is part of the control, not a label next to it. A slider whose
 // value you cannot read is a guess, and "boring details" is the standard here:
 // a font-size slider that does not say "14 pt" has not done its job.
+// ── REDESIGN BUILD PHASE 2026-11-28 · the face ──────────────────────────────
+// The slider now wears the approved one (.preview-home/shell/FxBar.qml, the volume and brightness
+// bars of the approved flyout render): an 8 px groove, filled in the look's own gradient up to the
+// value, and a 16 px round knob. It replaces the rail of 60-odd lit pips with a white bar for a thumb. The contract and the commit
+// logic below are untouched - `key`, `value`, `from`/`to`/`snap`, `live`, `format`, `suffix`,
+// `moved()`, `released()`, the arrow / Home / End keys - so no page changed.
+// NEW (INTERACTION_GAPS 15): the wheel moves it, one step a notch.
 import QtQuick
 
 Item {
@@ -53,10 +60,6 @@ Item {
     // Kept so SetPage* callers (`tone: page.tone`) do not break. Paint is
     // the SliderRow light-bar: primary fill, interactive cap. Never sweepAt.
     property real tone: 0.35
-    readonly property color markOn: FaceKit.l5
-    readonly property color markFocus: FaceKit.l0
-    readonly property color markPeak: FaceKit.l6
-    readonly property color markHairline: FaceKit.seam
 
     signal moved(real value)
     signal released(real value)
@@ -117,18 +120,16 @@ Item {
 
     // ── the readout ─────────────────────────────────────────────────────
     Text {
+        renderType: Theme.textCrisp
         id: readout
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         text: sld.format(sld._shown) + sld.suffix
-        color: drag.active || hov.hovered || sld.activeFocus ? FaceKit.text : FaceKit.muted
-        font.family: FaceKit.fTech
-        font.weight: Font.Bold
-        font.pixelSize: Theme.tHead
+        color: drag.active || hov.hovered || sld.activeFocus ? Theme.text : Theme.textMuted
+        font.family: Theme.fNum
+        font.pixelSize: Theme.tLabel
         horizontalAlignment: Text.AlignRight
         width: Math.max(34, metrics.width)
-        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
         TextMetrics {
             id: metrics
             font: readout.font
@@ -136,8 +137,6 @@ Item {
         }
     }
 
-    // PIP SLIDER: a strip of 4px pips with 2px gaps; the lit ones are the value;
-    // a tall bar is the thumb.
     Item {
         id: trackArea
         anchors.left: parent.left
@@ -146,70 +145,54 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height
 
-        readonly property int pipN: Math.max(4, Math.floor((width + 2) / 6))
-        readonly property int litN: Math.round(sld._frac * pipN)
-
-        Row {
+        SmoothRect {
             id: rail
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            x: 8; width: parent.width - 16; height: 8; radius: 4
+            color: Theme.soften(Theme.void_, 0.9)
+            border.width: 1; border.color: Theme.soften(Theme.text, Theme.aFaint)
+            Rectangle {
+                x: 1; y: 1; antialiasing: true
+                width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)); height: parent.height - 2
+                radius: height / 2
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.lookLayer[3] }
+                    GradientStop { position: 1; color: Theme.lookLayer[5] }
+                }
+            }
+            // detents, when there are few enough to mean something
             Repeater {
-                model: trackArea.pipN
+                model: (sld.snap > 0 && sld._span / sld.snap <= 12)
+                       ? Math.round(sld._span / sld.snap) + 1 : 0
                 delegate: Rectangle {
                     required property int index
-                    width: Math.max(2, (trackArea.width - (trackArea.pipN - 1) * 2) / trackArea.pipN)
-                    height: 10
-                    color: index < trackArea.litN
-                           ? (drag.active ? sld.markPeak : sld.markOn)
-                           : FaceKit.a(FaceKit.seam, 0.30)
+                    width: 2; height: 2; radius: 1
+                    color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    x: (rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap)))
+                    y: 12
                 }
             }
         }
-
-        Rectangle {
+        SmoothRect {
             id: thumb
-            width: 3
-            height: parent.height - 6
-            radius: 2
+            width: 16; height: 16; radius: 8
             anchors.verticalCenter: parent.verticalCenter
-            x: Math.max(0, Math.min(trackArea.width - width, sld._frac * trackArea.width - width / 2))
-            color: FaceKit.white
-            opacity: sld.enabled ? 1 : 0.5
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width + 6
-                height: parent.height + 4
-                radius: 4
-                color: "transparent"
-                border.width: 2
-                border.color: FaceKit.a(sld.markOn, drag.active || hov.hovered ? 0.30 : 0.14)
-            }
-        }
-
-        Repeater {
-            model: (sld.snap > 0 && sld._span / sld.snap <= 12)
-                   ? Math.round(sld._span / sld.snap) + 1 : 0
-            delegate: Rectangle {
-                required property int index
-                width: 2
-                height: 2
-                radius: 1
-                color: sld.markHairline
-                x: (trackArea.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap)))
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 10
-            }
+            x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
+            color: Theme.text
+            border.width: 1
+            border.color: drag.active || hov.hovered ? Theme.accent : Theme.lookSeam
+            scale: drag.active ? 1.12 : 1.0
+            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
         }
 
         HoverHandler { id: hov; enabled: sld.enabled; cursorShape: Qt.PointingHandCursor }
-
         TapHandler {
             enabled: sld.enabled
             onTapped: function (point) {
-                sld._commit(sld.from + (point.position.x / trackArea.width) * sld._span, true);
+                sld._commit(sld.from + ((point.position.x - rail.x) / rail.width) * sld._span, true);
             }
         }
-
         DragHandler {
             id: drag
             enabled: sld.enabled
@@ -220,10 +203,20 @@ Item {
                 if (!drag.active)
                     return;
                 sld._commit(sld.from
-                            + (drag.centroid.position.x / trackArea.width) * sld._span,
+                            + ((drag.centroid.position.x - rail.x) / rail.width) * sld._span,
                             false);
             }
             onActiveChanged: if (!drag.active) sld._commit(sld._shown, true)
+        }
+        // the wheel: one keyboard step a notch, committed at once
+        WheelHandler {
+            enabled: sld.enabled
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: function (event) {
+                var dir = event.angleDelta.y > 0 ? 1 : (event.angleDelta.y < 0 ? -1 : 0);
+                if (dir !== 0)
+                    sld._commit(sld._shown + dir * sld._kbStep, true);
+            }
         }
     }
 
@@ -231,19 +224,25 @@ Item {
     readonly property real _kbStep: sld.snap > 0 ? sld.snap : sld._span / 100
     Keys.onLeftPressed:  sld._commit(sld._shown - sld._kbStep, true)
     Keys.onRightPressed: sld._commit(sld._shown + sld._kbStep, true)
+    // Up / Down step like Right / Left, PageUp / PageDown move a tenth of the range, as a desktop
+    // slider does (verifier round 2, F5.3: they did nothing)
+    Keys.onUpPressed:   sld._commit(sld._shown + sld._kbStep, true)
+    Keys.onDownPressed: sld._commit(sld._shown - sld._kbStep, true)
     Keys.onPressed: function (e) {
+        var page = Math.max(sld._kbStep, sld._span / 10);
         if (e.key === Qt.Key_Home) { sld._commit(sld.from, true); e.accepted = true; }
         else if (e.key === Qt.Key_End) { sld._commit(sld.to, true); e.accepted = true; }
+        else if (e.key === Qt.Key_PageUp) { sld._commit(sld._shown + page, true); e.accepted = true; }
+        else if (e.key === Qt.Key_PageDown) { sld._commit(sld._shown - page, true); e.accepted = true; }
     }
 
-
-    Rectangle {
+    SmoothRect {
         anchors.fill: parent
         anchors.margins: -2
-        radius: 4
+        radius: Theme.r1
         color: "transparent"
         visible: sld.activeFocus && sld.enabled
         border.width: 2
-        border.color: FaceKit.a(sld.markFocus, 0.8)
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 }

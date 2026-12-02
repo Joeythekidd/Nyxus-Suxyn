@@ -8,7 +8,7 @@ Not a theme pack. Not a dotfiles dump. `quickshell/` is 220 QML files and
 42 GPU fragment shaders; `bin/` and `opt/nyxus/` are ~300 supporting programs;
 `iso-builder/` turns all of it into an image you can hand to someone else.
 
-**Live page:** <https://Joeythekidd.github.io/Nyxus-Suxyn/>
+**Live page:** <https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/>
 
 [![ICE desktop](docs/assets/ice-desktop.jpg)](docs/assets/ice-desktop.jpg)
 
@@ -71,6 +71,10 @@ clips of things a still frame can't show: the dock's live reflections
 ([`flyout.webm`](docs/assets/flyout.webm)), the swirl dye
 ([`swirl.webm`](docs/assets/swirl.webm)), and a live ICE↔MAGMA switch
 ([`themeswitch.webm`](docs/assets/themeswitch.webm)).
+
+*The in-development Floor hub (arcade/theatre/music) wears both theme layers
+at once and has no committed screenshot yet — see
+[`docs/FLOOR-LOOK.md`](docs/FLOOR-LOOK.md).*
 
 ---
 
@@ -157,7 +161,7 @@ For a machine that already has `git` and the
 [stack this expects](DEPENDENCIES.md):
 
 ```bash
-curl -fsSL https://Joeythekidd.github.io/Nyxus-Suxyn/get.sh | bash
+curl -fsSL https://ikswognereisj-ctrl.github.io/Nyxus-Suxyn/get.sh | bash
 ```
 
 That clones to `~/src/Nyxus-Suxyn` and runs a pre-flight diagnostic. To then
@@ -173,7 +177,7 @@ if that directory isn't on your `PATH`.
 Prefer to inspect first? Clone by hand and run the pieces yourself:
 
 ```bash
-git clone --depth 1 https://github.com/Joeythekidd/Nyxus-Suxyn.git ~/src/Nyxus-Suxyn
+git clone --depth 1 https://github.com/ikswognereisj-ctrl/Nyxus-Suxyn.git ~/src/Nyxus-Suxyn
 ~/src/Nyxus-Suxyn/tools/apply-shell.sh --preflight-only   # diagnose, change nothing
 ~/src/Nyxus-Suxyn/tools/apply-shell.sh                    # deploy, with rollback snapshot
 ```
@@ -208,11 +212,12 @@ build host. If something still assumes the author's laptop, that's a bug —
 
 | Path | What it is |
 |---|---|
-| `quickshell/` | The shell itself — bar, dock, Start, lock, flyouts, Settings, greeter, and the QML front ends for the Nyxus apps. 220 `.qml` files, ~105,000 lines, 33 of the repo's 42 fragment shaders. |
+| `quickshell/` | The shell itself — bar, dock, Start, lock, flyouts, Settings, greeter, the in-development Floor hub, and the QML front ends for the Nyxus apps. 220 `.qml` files, ~105,000 lines, 33 of the repo's 42 fragment shaders. |
 | `opt/nyxus/` | The Python application-suite backend behind those apps — 71 modules (files browser, notes, calendar, settings pages, crash reporting, doctor/diagnostics, help). Staged to `/opt/nyxus` on the ISO. |
 | `bin/` | 223 executables, 219 of them `nyxus-*` tools (media, brightness, backup, lyrics, diagnostics, wallpaper, updates, ISO verification, …). Staged to `/usr/local/bin` on the ISO and to `~/.local/bin` by `tools/apply-shell.sh`. |
 | `libexec/` | 11 privileged helpers staged to `/usr/local/libexec` — the actual root/polkit boundary (account, backup, greeter auth, login-config, package installs, parental controls, sound defaults, update, USB watch, Widevine, welcome). |
 | `polkit/` | 17 `.policy` actions authorising the helpers above. |
+| `security/` | PAM policy and tmpfiles config for an experimental PIN-at-greeter unlock. The working implementation — and the two HIGH-severity findings against it — lives on the unmerged `wt/pin` branch; see [`SECURITY-REVIEW.md`](SECURITY-REVIEW.md). What's here on `main` is inert groundwork: not staged by `build-iso.sh` or `apply-shell.sh` (verified). |
 | `engine/` | A standalone C++/Qt6 QML module (`Nyxus.Media`: track library, MPRIS, equaliser, a real spectrum analyser) plus a standalone player, built with CMake. Not yet imported by `quickshell/` and not staged by the ISO build (verified — no reference in `iso-builder/build-iso.sh`). |
 | `desktop/` | One `.desktop` launcher (`nyxus-media.desktop`). Not currently staged by the ISO build or `apply-shell.sh` (verified). |
 | `hypr/` | Hyprland compositor config, `hypridle`/`hyprlock` config, a retired `hyprpaper.conf` (superseded by `awww`/`swww`), and `hypr/walls/` — the shipped wallpaper set. |
@@ -242,8 +247,14 @@ build host. If something still assumes the author's laptop, that's a bug —
 |---|---|
 | [`DEPENDENCIES.md`](DEPENDENCIES.md) | The stack this expects before deploy, and what's enforced vs. assumed |
 | [`docs/ISO.md`](docs/ISO.md) | Building the ISO, verifying a download, tested hardware, where an image can be published |
+| [`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) | Every bundled image, sound and icon — where it came from and its licence |
+| [`docs/FLOOR-LOOK.md`](docs/FLOOR-LOOK.md), [`docs/FLOOR-BUILD.md`](docs/FLOOR-BUILD.md), [`docs/FLOOR-LIBRARY.md`](docs/FLOOR-LIBRARY.md) | Design lock, rendering approach, and library layout for the in-development Floor (arcade/theatre/music) hub |
+| [`docs/ARCADE-CENTER.md`](docs/ARCADE-CENTER.md) | Build plan for a dedicated arcade-cabinet session on top of the same shell |
+| [`docs/AUDIT-20260914.md`](docs/AUDIT-20260914.md) | A full build audit as of one specific revision (`fc08af3`, 2026-09-14) — a snapshot, not a live inventory |
+| [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) | The release engineering log: numbered findings, fixes and verifications on the road to a releasable ISO |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Scope, conventions, and how to adapt or fork it |
 | [`SECURITY.md`](SECURITY.md) | Security model and how to report a vulnerability |
+| [`SECURITY-REVIEW.md`](SECURITY-REVIEW.md) | Findings against the unmerged experimental PIN-unlock branch |
 | [`LICENSE`](LICENSE) | MIT — code, and the first-party artwork catalogued in the asset manifest |
 
 Some of the documents above describe a specific revision rather than the
@@ -281,7 +292,7 @@ to follow.
 Code and first-party artwork are **MIT** — see [`LICENSE`](LICENSE).
 
 MIT is a software licence and says nothing about artwork, so
-`docs/ASSET-MANIFEST.md` traces every bundled
+[`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) traces every bundled
 image, sound and icon to how it was produced (generated by a script in this
 repo, hand-authored, or AI-generated) rather than assuming a bare licence
 file covers all of it. Two things it flags that are worth repeating here:

@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-board-say — tell the release board what is happening right now
+#
+# The checklist is the slow truth: what is done, what is left. It does
+# not move while a twenty-minute bake runs, so a board that only reads
+# the checklist looks frozen exactly when you most want to watch it.
+#
+# This writes the fast truth to a small file the board also watches, so
+# the TV can show the current step and the last few lines of its output
+# without anyone having to go find a terminal.
+#
+#   nyxus-board-say task  "Baking the ISO on the MSI"   # start a step
+#   nyxus-board-say log   "packages: 412 / 700"         # add detail
+#   nyxus-board-say done  "ISO built, 4.9 GB"           # finish a step
+#   nyxus-board-say fail  "bake stopped: bad signature" # stop on error
+#   nyxus-board-say clear                               # nothing running
+#
+# `log` keeps only the last few lines on purpose. The board is a glance,
+# not a log viewer; the real log stays on disk where it can be read in
+# full. Never summarise a log by its tail -- print the count instead.
+#
+# © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -uo pipefail
+
+STATUS="${NYXUS_BOARD_STATUS:-${XDG_RUNTIME_DIR:-/tmp}/nyxus-board-status}"
+KEEP_LINES=6
+
+usage() {
+    sed -n '4,16p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
+    exit "${1:-0}"
+}
+
+verb="${1:-}"
+[[ -z "${verb}" || "${verb}" == -h || "${verb}" == --help ]] && usage 0
+shift || true
+# task/done/fail take a headline as the first argument and optional detail
+# lines, one per argument after it. Joining them all into the headline —
+# which is what "${*}" did — ran the detail into the title and produced a
+# single unreadable run-on line across the television.
+head_text="${1:-}"
+detail=()
+(( $# > 1 )) && detail=( "${@:2}" )
+# log is a single line, so its arguments still join.
+text="${*:-}"
+
+# Written atomically: the board may stat and read this file at any moment,
+# and a half-written headline on a wall-mounted screen reads as a crash.
+write_atomic() {
+    local tmp
+    tmp="$(mktemp "${STATUS}.XXXXXX")" || return 1
+    cat >"${tmp}"
+    chmod 0644 "${tmp}"
+    mv -f "${tmp}" "${STATUS}"
+}
+
+case "${verb}" in
+    task|done|fail)
+        [[ -z "${head_text}" ]] && { echo "board-say: ${verb} needs a description" >&2; exit 2; }
+        {
+            printf 'state=%s\n' "${verb}"
+            printf 'since=%s\n' "$(date +%s)"
+            printf 'head=%s\n' "${head_text}"
+            # Deliberately an if, not `(( n )) && printf ...`. This file runs
+            # under `set -o pipefail`, and `(( 0 ))` exits 1, so as the last
+            # command on the left of the pipe it made the whole pipeline
+            # return 1 on every task/done/fail that had no detail lines --
+            # which is most of them. The board updated correctly the entire
+            # time; only the exit status lied. That is worse than a visible
+            # break: a caller doing `board-say done ... && next-step` silently
+            # stopped, and under `set -e` it took the script with it.
+            if (( ${#detail[@]} )); then
+                printf 'line=%s\n' "${detail[@]}" | tail -n "${KEEP_LINES}"
+            fi
+        } | write_atomic
+        ;;
+    log)
+        [[ -z "${text}" ]] && { echo "board-say: log needs a line" >&2; exit 2; }
+        if [[ ! -f "${STATUS}" ]]; then
+            write_atomic <<EOF
+state=task
+since=$(date +%s)
+head=${text}
+EOF
+            exit 0
+        fi
+        # Rebuild the file rather than appending, so the detail lines stay
+        # capped. An unbounded status file would eventually scroll the
+        # headline off the TV, which defeats the point of having one.
+        {
+            grep -E '^(state|since|head)=' "${STATUS}" 2>/dev/null
+            { grep -E '^line=' "${STATUS}" 2>/dev/null; printf 'line=%s\n' "${text}"; } \
+                | tail -n "${KEEP_LINES}"
+        } | write_atomic
+        ;;
+    clear)
+        rm -f -- "${STATUS}"
+        ;;
+    *)
+        echo "board-say: unknown verb '${verb}'" >&2
+        usage 2
+        ;;
+esac

@@ -1,35 +1,30 @@
 #!/usr/bin/env bash
-# ── THE DESKTOP LAUNCHER (committed copy) ────────────────────────────────────
-# There are TWO of these and they must agree:
+# ── THE DESKTOP LAUNCHER, NOW SUPERVISED ─────────────────────────────────────
+# hyprland's exec-once starts this once at login. Until 2026-11-27 it did
+# `exec python3 nyxus_desktop.py`, so when the desktop layer died (SIGSEGV on
+# 2026-11-24 08:52, a stack overflow inside libgtk-4) nothing started it again
+# and for three days there was no desktop right-click and no icons.
 #
-#   1. this file, which ships in airootfs and is what scripts/suxyn-session puts
-#      on PATH for the preview session (REPO_BIN);
-#   2. the one build-iso.sh generates into ${LBIN} at bake time.
+# This keeps the same preload and app-guard as before and runs the program in a
+# loop: restart with back-off (2 s, 4 s, 8 s ... capped at 5 min), the back-off
+# resets once a run has lasted 2 minutes. A clean exit (status 0: Quit, or a
+# second copy that found the first already running) ends the loop. SIGTERM /
+# SIGINT go through to the child and end the loop. It is not a health check:
+# it sleeps in `wait` while the desktop lives.
 #
-# On 2026-08-08 only (2) was fixed, and this one still read
-# `exec python3 "${NYXUS_APP_DIR:-/opt/nyxus}"/desktop/nyxus_desktop.py`. The
-# result: the ISO was correct and every preview session still reproduced the
-# original bug -- a 200x200 grey Adwaita toplevel floating over the wallpaper --
-# so the harness used to CHECK the fix was the one place the fix had not landed.
+# Everything it does is logged, marked, to ~/.cache/nyxus/desktop-supervisor.log;
+# the program's own Python stack on a native crash goes to desktop-crash.log
+# (faulthandler, see nyxus_desktop.py).
 #
-# WHY THE PRELOAD (see WIP-174): nyxus_desktop.py is a GTK4 layer-shell app, and
-# gtk4-layer-shell has a hard load-order contract -- the library must be in the
-# process BEFORE GTK opens its Wayland connection. From Python that is
-# impossible from inside the script: `from gi.repository import Gtk` initialises
-# GTK at import time, and the layer-shell import necessarily comes after it.
-# Loaded late the library does not raise. `init_for_window()` silently no-ops
-# and the window degrades to an ordinary toplevel.
-#
-# TRIAGE, because this will be hit again: a real layer surface appears in
-# `hyprctl layers` and NEVER in `hyprctl clients`. If `hyprctl clients` lists
-# class com.nyxus.desktop, the preload did not take.
-#
-# The path is resolved at RUNTIME rather than baked, so a soname bump cannot
-# silently disable the desktop, and any existing LD_PRELOAD is preserved.
+# The libgtk4-layer-shell preload contract is unchanged: the library must be in
+# the process BEFORE GTK opens its Wayland connection (WIP-174). Without it the
+# desktop degrades to a plain window; a real layer surface shows in
+# `hyprctl layers` as namespace nyxus-desktop and never in `hyprctl clients`.
 
 _g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
 # shellcheck source=/dev/null
 [ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
+
 _ls_so=""
 for _c in /usr/lib/libgtk4-layer-shell.so /usr/lib64/libgtk4-layer-shell.so \
           /usr/lib/*/libgtk4-layer-shell.so /usr/lib/libgtk4-layer-shell.so.*; do
@@ -37,17 +32,60 @@ for _c in /usr/lib/libgtk4-layer-shell.so /usr/lib64/libgtk4-layer-shell.so \
     _ls_so="$_c"
     break
 done
-
 if [ -n "$_ls_so" ]; then
     export LD_PRELOAD="${_ls_so}${LD_PRELOAD:+:$LD_PRELOAD}"
 else
-    # Fail LOUD. Without the preload the desktop still "runs" -- it just runs as
-    # a grey box on top of everything, which is far harder to diagnose than a
-    # window that never appears.
     echo "nyxus-desktop: libgtk4-layer-shell.so not found; the desktop will" \
          "render as a plain window, not a layer surface. Install" \
          "gtk4-layer-shell." >&2
 fi
 
-nyxus_require_app "${NYXUS_APP_DIR:-/opt/nyxus}/desktop/nyxus_desktop.py" "The NYXUS desktop layer"
-exec python3 "${NYXUS_APP_DIR:-/opt/nyxus}"/desktop/nyxus_desktop.py "$@"
+APP="${NYXUS_APP_DIR:-/opt/nyxus}/desktop/nyxus_desktop.py"
+nyxus_require_app "$APP" "The NYXUS desktop layer"
+
+# one-shot CLI modes of the program (--paste, --drop, --add-shortcut, recents,
+# usb) are not the desktop: run them directly, unsupervised
+case "${1:-}" in
+    --*|recents|usb) exec python3 "$APP" "$@" ;;
+esac
+
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nyxus"
+mkdir -p "$CACHE" 2>/dev/null
+LOG="$CACHE/desktop-supervisor.log"
+say() { printf '%s nyxus-desktop[%s]: %s\n' "$(date '+%F %T')" "$$" "$*" >> "$LOG"; }
+# keep the log small
+if [ -f "$LOG" ] && [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 200000 ]; then
+    tail -n 200 "$LOG" > "$LOG.tmp" 2>/dev/null && mv -f "$LOG.tmp" "$LOG"
+fi
+
+child=0
+stop=0
+on_term() { stop=1; [ "$child" -gt 0 ] && kill -TERM "$child" 2>/dev/null; }
+trap on_term TERM INT HUP
+
+delay=2
+say "supervisor up, starting $APP"
+while [ "$stop" = 0 ]; do
+    started=$SECONDS
+    python3 "$APP" "$@" &
+    child=$!
+    wait "$child"
+    rc=$?
+    # `wait` returns early (>128) when a trapped signal arrives: collect the child
+    if [ "$stop" = 1 ]; then wait "$child" 2>/dev/null; break; fi
+    ran=$((SECONDS - started))
+    child=0
+    if [ "$rc" = 0 ]; then
+        say "exited cleanly after ${ran}s; not restarting"
+        break
+    fi
+    if [ "$ran" -ge 120 ]; then delay=2; fi
+    say "died with status $rc after ${ran}s (>=128 = signal $((rc-128))); restart in ${delay}s"
+    sleep "$delay" &
+    wait $!
+    [ "$stop" = 1 ] && break
+    delay=$((delay * 2))
+    [ "$delay" -gt 300 ] && delay=300
+done
+say "supervisor done"
+exit 0

@@ -51,6 +51,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Shapes
+import "StartCalc.js" as StartCalc
+import "NyxOpen.js" as NyxOpen
 
 PanelWindow {
     id: root
@@ -163,8 +165,8 @@ PanelWindow {
         // 13q13 pins the visible nyxus name as "Media"; do not rename here
         // without migrating that roster.
         { name: qsTr("Media"),          icon: "nyxus-media"      ,        exec: "nyxus-media",             cat: "media"  },
-        { name: qsTr("Video"),          icon: "mpv",                      exec: "nyxus-video",            cat: "media"  },
-        { name: qsTr("Viewer"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
+        { name: qsTr("Video"),          icon: "mpv",                      exec: "nyxus-video", req: "mpv", cat: "media"  },
+        { name: qsTr("Photos"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
         { name: qsTr("Reader"),         icon: "nyxus-reader"   ,          exec: "@reader",                cat: "media"  },
         { name: qsTr("Screenshot"),     icon: "nyxus-screenshot"     ,    exec: "@screenshot",            cat: "media"  },
         // Wallpaper Studio folded 2026-08-12 (WIP-490) — Settings' picker
@@ -184,6 +186,7 @@ PanelWindow {
         // ROSTER must have a tile here — so the next app cannot land the same
         // way this one did.
         { name: qsTr("Help"),           icon: "nyxus-help",               exec: "@help",                  cat: "system" },
+        { name: qsTr("Condition"),      icon: "utilities-system-monitor", exec: "@condition",             cat: "system", keys: "health status problems troubleshoot diagnose what is wrong checks" },
         // TRK-3752 — Brain, the local assistant, commissioned by the owner
         // on 2026-09-06: "i was suppose to have an AI that knew my system
         // and i could ask it whatever with a chat box". Every piece of it
@@ -282,6 +285,10 @@ PanelWindow {
                 continue;
             if (missing[root.execBinary(a.exec)] === true)
                 continue;
+            // 2026-11-27: `req` names the program a wrapper really needs (nyxus-mix ends
+            // in `exec mixxx`), so a tile whose wrapper exists but whose program does not hides too.
+            if (a.req && missing[a.req] === true)
+                continue;
             out.push(a);
         }
         return out;
@@ -322,6 +329,10 @@ PanelWindow {
         for (var k = 0; k < vals.length; k++) {
             var e = vals[k];
             if (!e || e.noDisplay || !e.name)
+                continue;
+            // an entry whose program is not installed (Exec=steam ... with no steam) is a dead tile
+            var c0 = e.command && e.command.length ? String(e.command[0]) : "";
+            if (c0.length && root.missingExecs[c0] === true)
                 continue;
             var nm = String(e.name);
             var id = String(e.id || "");
@@ -371,12 +382,27 @@ PanelWindow {
             return "";
         return e.split(/\s+/)[0];
     }
+    // the first word of every installed entry's Exec (checked by the same probe as the roster)
+    readonly property var deskBins: {
+        var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [];
+        var m = {}, out = [];
+        for (var i = 0; i < vals.length; i++) {
+            var e = vals[i];
+            if (!e || e.noDisplay || !e.command || !e.command.length) continue;
+            var c = String(e.command[0]);
+            if (c.length && !m[c]) { m[c] = true; out.push(c); }
+        }
+        return out;
+    }
     function probeExecs() {
-        var bins = [];
+        var bins = Array.prototype.slice.call(root.deskBins, 0);
         for (var i = 0; i < root.appRoster.length; i++) {
             var b = root.execBinary(root.appRoster[i].exec);
             if (b.length && bins.indexOf(b) < 0)
                 bins.push(b);
+            var rq = String(root.appRoster[i].req || "");
+            if (rq.length && bins.indexOf(rq) < 0)
+                bins.push(rq);
         }
         if (!bins.length)
             return;
@@ -403,6 +429,8 @@ PanelWindow {
         }
     }
     Component.onCompleted: root.probeExecs()
+    // 2026-11-27: and again whenever the installed-app list changes (install / remove)
+    onDeskBinsChanged: root.probeExecs()
 
     // The six that get the big tiles. A curated constant, not a ranking:
     // see the header — there is no usage data in this build and inventing an
@@ -445,16 +473,86 @@ PanelWindow {
         return s.indexOf("calculator") >= 0 || s.indexOf("notes") >= 0;
     }
 
-    readonly property var pinnedExecs: [
-        "@files", "chromium", "thunderbird", "@settings", "ghostty",
-        "@store"
+    // r2: the six pins were written into this file. They are a setting now
+    // (start_pins: the command of each pin, in order); the same six are the default.
+    readonly property int pinCap: 12
+    // Twelve, in the approved order (StartCanon.png: 2 rows of 6). The render's
+    // twelfth is Steam, which is not installed on every machine, and a pin that
+    // resolves to nothing would leave a hole in the grid; Clock (an app and an
+    // icon every install has) takes that slot.
+    // This is only the DEFAULT: `start_pins` in settings.json, once the owner pins
+    // or unpins anything, wins.
+    readonly property var pinDefault: [
+        "@files", "chromium", "thunderbird", "@settings", "ghostty", "@store",
+        "@notes", "@calendar", "@weather", "nyxus-media", "@calculator", "@clockapp"
     ]
+    readonly property var pinnedExecs: {
+        var v = SettingsStore.doc ? SettingsStore.doc.start_pins : undefined;
+        return (v && v.length !== undefined) ? v : root.pinDefault;
+    }
+    function isStartPinned(app) {
+        if (!app) return false;
+        var p = root.pinnedExecs;
+        return p.indexOf(app.exec) >= 0 || (!!app.pinExec && p.indexOf(app.pinExec) >= 0);
+    }
+    function startPin(app) {
+        if (!app || root.isStartPinned(app) || root.pinnedExecs.length >= root.pinCap) return;
+        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
+        a.push(app.exec);
+        SettingsStore.setValue("start_pins", a);
+    }
+    function startUnpin(app) {
+        if (!app) return;
+        var a = [], p = root.pinnedExecs;
+        for (var i = 0; i < p.length; i++)
+            if (p[i] !== app.exec && p[i] !== app.pinExec) a.push(p[i]);
+        SettingsStore.setValue("start_pins", a);
+    }
+    function startPinMove(app, d) {
+        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
+        var i = a.indexOf(app.exec);
+        if (i < 0 && app.pinExec) i = a.indexOf(app.pinExec);
+        var j = i + d;
+        if (i < 0 || j < 0 || j >= a.length) return;
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+        SettingsStore.setValue("start_pins", a);
+    }
+    // Drag re-order (INTERACTION_GAPS 12): the dragged pin takes the slot it was dropped on.
+    // `to` is an index into pinnedApps (what is on screen); start_pins can also hold a
+    // command that resolves to nothing on this machine, so the move is done by command.
+    function startPinMoveTo(app, to) {
+        if (!app || to < 0 || to >= root.pinnedApps.length) return;
+        var dest = root.pinnedApps[to];
+        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
+        var i = a.indexOf(app.exec);
+        if (i < 0 && app.pinExec) i = a.indexOf(app.pinExec);
+        var j = a.indexOf(dest.exec);
+        if (j < 0 && dest.pinExec) j = a.indexOf(dest.pinExec);
+        if (i < 0 || j < 0 || i === j) return;
+        var t = a.splice(i, 1)[0];
+        a.splice(j, 0, t);
+        SettingsStore.setValue("start_pins", a);
+    }
+    // An app dragged out of the Start card and let go: over the bar it is pinned there,
+    // anywhere else it becomes a desktop shortcut. The same two actions as the right-click menu.
+    function dragOut(app, zone) {
+        if (!app) return;
+        var pexec = app.pinExec || app.exec;
+        if (zone === "bar") {
+            if (!Tasks.isPinnedExec(pexec))
+                Tasks.pinApp(pexec, app.name, app.icon);
+        } else if (zone === "desktop") {
+            Bus.addToDesktop(app.name, pexec, app.icon);
+        }
+    }
     readonly property var pinnedApps: {
         var out = [];
-        for (var i = 0; i < root.pinnedExecs.length; i++)
-            for (var j = 0; j < root.allApps.length; j++)
-                if (root.allApps[j].exec === root.pinnedExecs[i]) {
-                    out.push(root.allApps[j]);
+        // r2: any app can be pinned, not only the built-in ones
+        var pool = root.everyApp;
+        for (var i = 0; i < root.pinnedExecs.length && out.length < root.pinCap; i++)
+            for (var j = 0; j < pool.length; j++)
+                if (pool[j].exec === root.pinnedExecs[i] || pool[j].pinExec === root.pinnedExecs[i]) {
+                    out.push(pool[j]);
                     break;
                 }
         return out;
@@ -467,7 +565,7 @@ PanelWindow {
         for (var i = 0; i < root.pinnedExecs.length; i++)
             pin[root.pinnedExecs[i]] = true;
         if (root.searching)
-            return root.filteredApps;
+            return root.resultRows;   // r2: ranked and grouped; Enter takes row 0
         if (root.activeCat === "allapps")
             return root.everyApp;
         var out = [];
@@ -517,11 +615,14 @@ PanelWindow {
         if (h < 21) return "Evening";
         return "Night";
     }
-    // One line, rotated through the hour so it is not always "Welcome back".
-    readonly property string helloLine: {
+    // The greeting NAMES THE TIME OF DAY, the way a person would say it (LAYOUT_GRAMMAR 6b; owner
+    // 2026-11-28: "the time-of-day Caveat greeting ('Late night, cosmic' style), not 'Welcome back'").
+    // Every line is about the hour. The four daytime pools used to end in "Welcome back, %1", which
+    // showed for minutes 40-59 of every hour from 05:00 on and is the one line that says nothing
+    // about the time; it is gone, and no new wording was invented to fill its place: those pools
+    // rotate their two approved lines.
+    function helloAt(h, minute) {
         var n = root.userName;
-        var h = clock.date.getHours();
-        var i = Math.floor(clock.date.getMinutes() / 20) % 3;
         var pool;
         if (h < 5)
             pool = [qsTr("Still up, %1").arg(n),
@@ -529,22 +630,19 @@ PanelWindow {
                     qsTr("Quiet hours, %1").arg(n)];
         else if (h < 12)
             pool = [qsTr("Good morning, %1").arg(n),
-                    qsTr("Morning, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
+                    qsTr("Morning, %1").arg(n)];
         else if (h < 17)
             pool = [qsTr("Good afternoon, %1").arg(n),
-                    qsTr("Afternoon, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
+                    qsTr("Afternoon, %1").arg(n)];
         else if (h < 21)
             pool = [qsTr("Good evening, %1").arg(n),
-                    qsTr("Evening, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
+                    qsTr("Evening, %1").arg(n)];
         else
             pool = [qsTr("Good night, %1").arg(n),
-                    qsTr("Night, %1").arg(n),
-                    qsTr("Welcome back, %1").arg(n)];
-        return pool[i];
+                    qsTr("Night, %1").arg(n)];
+        return pool[Math.floor(minute / 20) % pool.length];
     }
+    readonly property string helloLine: root.helloAt(clock.date.getHours(), clock.date.getMinutes())
 
     // A ring gauge for Daily's vitals rail: full-circle hairline track, the
     // value as an arc of its tone, the number in the middle. Drawn, not a
@@ -592,6 +690,7 @@ PanelWindow {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 text: gauge.readout
                 color: Theme.text
@@ -601,6 +700,7 @@ PanelWindow {
             }
         }
             Text {
+            renderType: Theme.textCrisp
             Layout.alignment: Qt.AlignHCenter
             text: gauge.label
             color: Theme.textDim
@@ -621,7 +721,7 @@ PanelWindow {
 
         MeterRow {
             Layout.fillWidth: true
-            label: meters.compact ? qsTr("CPU") : qsTr("Processor")
+            label: meters.compact ? qsTr("CPU load") : qsTr("Processor")
             value: Sys.cpuPercent / 100
             readout: Sys.cpuPercent + "%"
             warn: Sys.cpuPercent >= 75
@@ -630,7 +730,7 @@ PanelWindow {
         MeterRow {
             Layout.fillWidth: true
             visible: Sys.hasGpu
-            label: meters.compact ? qsTr("GPU") : qsTr("Graphics")
+            label: meters.compact ? qsTr("GPU load") : qsTr("Graphics")
             value: Sys.gpuPercent / 100
             readout: Sys.gpuText
             warn: Sys.gpuPercent >= 75
@@ -639,7 +739,7 @@ PanelWindow {
         TempMeters { Layout.fillWidth: true; compact: meters.compact }
         MeterRow {
             Layout.fillWidth: true
-            label: meters.compact ? qsTr("RAM") : qsTr("Memory")
+            label: meters.compact ? qsTr("RAM used") : qsTr("Memory")
             value: Sys.memPercent / 100
             readout: Sys.memText || (Sys.memPercent + "%")
             warn: Sys.memPercent >= 75
@@ -820,6 +920,7 @@ PanelWindow {
                 lookY: chip.lookY
             }
             Text {
+                renderType: Theme.textCrisp
                 anchors.centerIn: parent
                 text: chip.glyph
                 font.family: Theme.fIcon
@@ -829,6 +930,7 @@ PanelWindow {
             }
         }
         Text {
+            renderType: Theme.textCrisp
             visible: chip.label.length > 0 && !chip.floatName
             anchors.top: cab.bottom
             anchors.topMargin: 4
@@ -897,6 +999,426 @@ PanelWindow {
     // Enter still hands an unmatched query to nyxus-launcher / rofi / wofi.
     property string query: ""
     readonly property bool searching: root.query.trim() !== ""
+    // Run mode: ">" then a command. Enter runs it through sh -c, detached, and remembers it.
+    readonly property bool runMode: root.daily && root.query.trim().charAt(0) === ">"
+    readonly property string runText: root.query.trim().substring(1).trim()
+    property var runHistory: []
+    readonly property string runHistFile: root.homeDir + "/.local/state/nyxus/run-history"
+    Process {
+        id: runHistProc
+        command: ["sh", "-c", "cat \"$1\" 2>/dev/null | head -30", "h", root.runHistFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var a = [], l = String(this.text).split("\n");
+                for (var i = 0; i < l.length; i++) if (l[i].length) a.push(l[i]);
+                root.runHistory = a;
+            }
+        }
+    }
+    function runCommand(cmd) {
+        cmd = String(cmd || "").trim();
+        if (!cmd.length) return;
+        Bus.launcherOpen = false;
+        Quickshell.execDetached(["sh", "-c",
+            "f=\"$2\"; mkdir -p \"$(dirname \"$f\")\"; { printf '%s\\n' \"$1\"; grep -vxF -- \"$1\" \"$f\" 2>/dev/null; } | head -30 > \"$f.new\" && mv \"$f.new\" \"$f\"",
+            "h", cmd, root.runHistFile]);
+        Quickshell.execDetached(["sh", "-c", cmd]);
+        Bus.appLaunched();
+    }
+
+    // ══ r2 2026-11-27 · search answers, ranks and groups ═════════════════════
+    // A sum or a unit question typed in the box is answered in place (StartCalc.js:
+    // plain arithmetic, nothing leaves the machine). Enter copies the result.
+    readonly property var answer: (root.daily && root.searching) ? StartCalc.answer(root.query) : null
+    property bool answerCopied: false
+    function copyAnswer() {
+        if (!root.answer) return;
+        Quickshell.execDetached(["wl-copy", "--", String(root.answer.copy)]);
+        root.answerCopied = true;
+    }
+    // The matches, best first inside three groups (apps, settings, files). A name that
+    // STARTS with what was typed beats a word inside the name, which beats a match on a
+    // keyword. `head` marks the first row of a group so the list can label it.
+    readonly property var resultRows: {
+        if (!root.searching) return [];
+        // Run mode (Win+R): a query that starts with ">" is a command line. Row 0 runs
+        // what was typed; below it the history that starts with it.
+        if (root.runMode) {
+            var cmdq = root.runText;
+            var rr = [];
+            if (cmdq.length)
+                rr.push({ name: cmdq, icon: "utilities-terminal", exec: "@run:" + cmdq, kind: "run",
+                          group: "run", head: true, keys: "" });
+            var hl = root.runHistory;
+            for (var h = 0; h < hl.length; h++) {
+                if (hl[h] === cmdq || (cmdq.length && hl[h].indexOf(cmdq) !== 0)) continue;
+                rr.push({ name: hl[h], icon: "document-open-recent", exec: "@run:" + hl[h], kind: "run",
+                          group: "run", head: rr.length === 0, keys: "" });
+            }
+            return rr;
+        }
+        var q = root.query.trim().toLowerCase();
+        var src = root.filteredApps;
+        var buckets = { apps: [], settings: [], files: [] };
+        for (var i = 0; i < src.length; i++) {
+            var a = src[i];
+            var name = String(a.name || "").toLowerCase();
+            var sc = name.indexOf(q) === 0 ? 0
+                   : ((" " + name).indexOf(" " + q) >= 0 ? 1 : (name.indexOf(q) >= 0 ? 2 : 3));
+            // matched only through an internal "@settings:…" command word: not a match a
+            // person would recognise ("set" used to list Bluetooth and Wi-Fi for that reason)
+            if (sc === 3 && a.kind !== "desk" && a.kind !== "settings" && a.kind !== "file"
+                    && String(a.exec || "").charAt(0) === "@"
+                    && String(a.keys || "").toLowerCase().indexOf(q) < 0)
+                continue;
+            var g = a.kind === "settings" ? "settings" : (a.kind === "file" ? "files" : "apps");
+            buckets[g].push({ sc: sc, i: i, a: a });
+        }
+        var out = [], order = ["apps", "settings", "files"];
+        for (var b = 0; b < order.length; b++) {
+            var arr = buckets[order[b]];
+            arr.sort(function (x, y) { return (x.sc - y.sc) || (x.i - y.i); });
+            for (var k = 0; k < arr.length; k++) {
+                var r = arr[k].a;
+                out.push({ name: r.name, icon: r.icon, exec: r.exec, pinExec: r.pinExec, cat: r.cat,
+                           kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0 });
+            }
+        }
+        return out;
+    }
+    function rowTag(r) {
+        if (!r) return "";
+        if (r.kind === "run") return qsTr("RUN");
+        if (r.kind === "settings") return qsTr("SETTING");
+        if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("FILE") : qsTr("FOLDER");
+        return qsTr("APP");
+    }
+    function groupLabel(g) {
+        if (g === "run") return qsTr("RUN A COMMAND");
+        return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES & FOLDERS") : qsTr("APPS"));
+    }
+
+    // ══ r2 · ALL APPS is an A to Z list ══════════════════════════════════════
+    // Two columns that read DOWN (A at the top left, the alphabet continues in the second
+    // column), the letter beside the first app of each letter, and a strip to jump by.
+    readonly property bool alphaMode: root.daily && root.activeCat === "allapps" && !root.searching
+    readonly property int alphaRows: Math.max(1, Math.ceil(root.rosterApps.length / 2))
+    function alphaLetter(a) {
+        var c = String((a && a.name) || "").trim().charAt(0).toUpperCase();
+        return (c >= "A" && c <= "Z") ? c : "#";
+    }
+    function alphaFirst(i) {
+        var arr = root.rosterApps;
+        return i === 0 || (i < arr.length && root.alphaLetter(arr[i]) !== root.alphaLetter(arr[i - 1]));
+    }
+    readonly property var alphaHas: {
+        var m = {};
+        if (root.alphaMode)
+            for (var i = 0; i < root.rosterApps.length; i++)
+                m[root.alphaLetter(root.rosterApps[i])] = true;
+        return m;
+    }
+    function alphaJump(letter) {
+        var arr = root.rosterApps;
+        for (var i = 0; i < arr.length; i++) {
+            if (root.alphaLetter(arr[i]) !== letter) continue;
+            var it = dStart.alphaRep.itemAt(i);
+            if (it)
+                dStart.dAlphaScroll.contentY = Math.max(0, Math.min(it.y, dStart.dAlphaScroll.contentHeight - dStart.dAlphaScroll.height));
+            return;
+        }
+    }
+
+    // ══ KEYBOARD CURSOR (Start menu) ═════════════════════════════════════
+    // Typing always goes to the search box (it keeps focus). The arrows move
+    // a visible highlight through the pinned tiles, the app tiles and the
+    // search results; Enter launches the highlighted one (and with no
+    // highlight, the first match as before); Tab hops between sections;
+    // Escape clears the search first and closes second.
+    // Daily adds the rest of its card to the same cursor: "more" (the All apps link),
+    // "recent", "places", "foot" (account, Settings, Lock, Power) and "back".
+    property string kbSec: ""        // "pins" | "apps" | "list" | ""  (+ Daily's, above)
+    property int kbIdx: -1
+    function kbIs(sec, i) {
+        return Bus.launcherOpen && root.kbSec === sec && root.kbIdx === i;
+    }
+    function kbReset() {
+        root.kbSec = "";
+        root.kbIdx = -1;
+    }
+    function kbCols(sec) {
+        if (root.daily)
+            return dStart.kbCols(sec);
+        return sec === "pins" ? 6 : (sec === "apps" ? (root.alphaMode ? 2 : 4) : 1);
+    }
+    function kbCount(sec) {
+        if (root.daily) {
+            var c = dStart.kbCount(sec);
+            if (c >= 0)
+                return c;
+        }
+        return sec === "pins" ? root.pinnedApps.length
+             : (sec === "apps" || sec === "list") ? root.rosterApps.length : 0;
+    }
+    // Sections that exist right now and are not empty, in screen order.
+    function kbSections() {
+        var all = root.daily ? dStart.kbSectionList()
+                : root.searching ? ["list"]
+                : (root.activeCat === "all" ? ["pins", "apps"] : ["apps"]);
+        var out = [];
+        for (var i = 0; i < all.length; i++)
+            if (root.kbCount(all[i]) > 0)
+                out.push(all[i]);
+        return out;
+    }
+    function kbApp() {
+        if (root.kbIdx < 0)
+            return null;
+        if (root.kbSec !== "pins" && root.kbSec !== "apps" && root.kbSec !== "list")
+            return null;   // a folder, a recent file, a footer button: not an app
+        var arr = root.kbSec === "pins" ? root.pinnedApps : root.rosterApps;
+        return (root.kbIdx < arr.length) ? arr[root.kbIdx] : null;
+    }
+    function kbItem() {
+        return dStart.kbItemFor(root.kbSec, root.kbIdx);
+    }
+    function kbReveal() {
+        if (root.kbSec === "pins" || root.kbIdx < 0)
+            return;
+        var it = root.kbItem();
+        var fl = dStart.kbFlickFor(root.kbSec);   // null where nothing scrolls
+        if (!it || !fl)
+            return;
+        if (it.y < fl.contentY)
+            fl.contentY = Math.max(0, it.y - Theme.s3);
+        else if (it.y + it.height > fl.contentY + fl.height)
+            fl.contentY = Math.max(0, it.y + it.height - fl.height + Theme.s3);
+    }
+    function kbGo(sec, idx) {
+        root.kbSec = sec;
+        root.kbIdx = idx;
+        root.kbReveal();
+    }
+    function kbMove(dx, dy) {
+        var secs = root.kbSections();
+        if (secs.length === 0)
+            return;
+        if (root.kbSec === "" || root.kbIdx < 0) {
+            if (dy > 0)
+                root.kbGo(secs[0], 0);
+            return;
+        }
+        // Daily, first view: the card is not one grid, so the arrows follow where
+        // things ARE (pinned over two lists side by side over the footer).
+        if (root.daily && dStart.view === "start") {
+            root.kbMoveStart(dx, dy);
+            return;
+        }
+        // Daily, All apps: the "‹ Start" link sits above the list.
+        if (root.daily && root.kbSec === "back") {
+            if (dy > 0 && root.kbCount("apps") > 0) root.kbGo("apps", 0);
+            else if (dy < 0) root.kbReset();
+            return;
+        }
+        // Daily: A to Z is ONE column of rows (the approved All apps), so the
+        // arrows are simply up and down.
+        if (root.daily && root.alphaMode && root.kbSec === "apps") {
+            var dn = root.kbCount("apps"), di = root.kbIdx;
+            if (dy > 0) { if (di + 1 < dn) root.kbGo("apps", di + 1); }
+            else if (dy < 0) { if (di > 0) root.kbGo("apps", di - 1); else root.kbReset(); }
+            return;
+        }
+        // r2: the A to Z list reads down its columns, so Up/Down step by one and
+        // Left/Right hop a whole column.
+        if (root.alphaMode && root.kbSec === "apps") {
+            var an = root.kbCount("apps"), ai = root.kbIdx, ar = root.alphaRows;
+            if (dy > 0) {
+                if (ai + 1 < an) root.kbGo("apps", ai + 1);
+            } else if (dy < 0) {
+                if (ai > 0) root.kbGo("apps", ai - 1); else root.kbReset();
+            } else if (dx !== 0) {
+                var aj = ai + dx * ar;
+                if (aj >= 0 && aj < an) root.kbGo("apps", aj);
+                else if (dx > 0 && ai < ar) root.kbGo("apps", an - 1);
+            }
+            return;
+        }
+        var cols = root.kbCols(root.kbSec);
+        var n = root.kbCount(root.kbSec);
+        var i = root.kbIdx;
+        if (dx !== 0) {
+            root.kbGo(root.kbSec, Math.max(0, Math.min(n - 1, i + dx)));
+            return;
+        }
+        var si = secs.indexOf(root.kbSec);
+        var col = i % cols;
+        if (dy > 0) {
+            if (i + cols < n) {
+                root.kbGo(root.kbSec, i + cols);
+            } else if (Math.floor(i / cols) < Math.floor((n - 1) / cols)) {
+                root.kbGo(root.kbSec, n - 1);              // short last row
+            } else if (si >= 0 && si < secs.length - 1) {
+                var nx = secs[si + 1];
+                root.kbGo(nx, Math.min(col, root.kbCount(nx) - 1));
+            }
+        } else if (dy < 0) {
+            if (i - cols >= 0) {
+                root.kbGo(root.kbSec, i - cols);
+            } else if (si > 0) {
+                var pv = secs[si - 1];
+                var pc = root.kbCols(pv);
+                var pn = root.kbCount(pv);
+                var lastRow = Math.floor((pn - 1) / pc) * pc;
+                root.kbGo(pv, Math.min(lastRow + col, pn - 1));
+            } else {
+                root.kbReset();                            // back to the box
+            }
+        }
+    }
+    // The arrows on Daily's first view. Pinned is a 6-wide grid; under it RECENT
+    // (one column) and QUICK FOLDERS (two columns) sit side by side; the footer
+    // (account, Settings, Lock, Power) is one row. Left/Right cross between the
+    // two lists, Down from the last pinned row lands in whichever list is below
+    // that tile, and Up from the top goes back to the search box.
+    function kbMoveStart(dx, dy) {
+        var s = root.kbSec, i = root.kbIdx;
+        var np = root.kbCount("pins"), nr = root.kbCount("recent");
+        var nf = root.kbCount("places"), nfoot = root.kbCount("foot");
+        var lastPinRow = np > 0 ? Math.floor((np - 1) / 6) * 6 : 0;
+        function below(col) {
+            if (col < 3 && nr > 0) root.kbGo("recent", 0);
+            else if (nf > 0) root.kbGo("places", Math.min(col >= 5 ? 1 : 0, nf - 1));
+            else if (nr > 0) root.kbGo("recent", 0);
+            else root.kbGo("foot", 0);
+        }
+        if (s === "more") {
+            if (dy > 0 || dx < 0) { if (np > 0) root.kbGo("pins", Math.min(5, np - 1)); else below(5); }
+            else if (dy < 0) root.kbReset();
+        } else if (s === "pins") {
+            if (dx !== 0) root.kbGo("pins", Math.max(0, Math.min(np - 1, i + dx)));
+            else if (dy > 0) { if (i + 6 < np) root.kbGo("pins", i + 6); else below(i % 6); }
+            else if (i - 6 >= 0) root.kbGo("pins", i - 6);
+            else root.kbReset();
+        } else if (s === "recent") {
+            if (dx > 0) { if (nf > 0) root.kbGo("places", Math.min(i * 2, nf - 1)); }
+            else if (dx < 0) { /* the left edge */ }
+            else if (dy > 0) { if (i + 1 < nr) root.kbGo("recent", i + 1); else root.kbGo("foot", 0); }
+            else if (i > 0) root.kbGo("recent", i - 1);
+            else if (np > 0) root.kbGo("pins", Math.min(lastPinRow, np - 1));
+            else root.kbReset();
+        } else if (s === "places") {
+            if (dx > 0) { if (i % 2 === 0 && i + 1 < nf) root.kbGo("places", i + 1); }
+            else if (dx < 0) {
+                if (i % 2 === 1) root.kbGo("places", i - 1);
+                else if (nr > 0) root.kbGo("recent", Math.min(Math.floor(i / 2), nr - 1));
+            }
+            else if (dy > 0) { if (i + 2 < nf) root.kbGo("places", i + 2); else root.kbGo("foot", Math.min(1 + (i % 2), nfoot - 1)); }
+            else if (i - 2 >= 0) root.kbGo("places", i - 2);
+            else if (np > 0) root.kbGo("pins", Math.min(lastPinRow + 3 + (i % 2), np - 1));
+            else root.kbReset();
+        } else if (s === "foot") {
+            if (dx !== 0) root.kbGo("foot", Math.max(0, Math.min(nfoot - 1, i + dx)));
+            else if (dy < 0) {
+                if (i === 0 && nr > 0) root.kbGo("recent", nr - 1);
+                else if (nf > 0) root.kbGo("places", nf - 1);
+                else if (nr > 0) root.kbGo("recent", nr - 1);
+                else if (np > 0) root.kbGo("pins", np - 1);
+                else root.kbReset();
+            }
+        }
+    }
+    // Page Up / Page Down: a screenful of the current list. Home / End are in kbKey.
+    function kbPage(dir) {
+        var secs = root.kbSections();
+        if (secs.length === 0)
+            return;
+        if (root.kbSec === "" || root.kbIdx < 0) {
+            if (dir > 0)
+                root.kbGo(secs[0], 0);
+            return;
+        }
+        var n = root.kbCount(root.kbSec);
+        var step = root.daily ? dStart.kbPage(root.kbSec) : 8;
+        root.kbGo(root.kbSec, Math.max(0, Math.min(n - 1, root.kbIdx + dir * step)));
+    }
+    function kbTab(dir) {
+        var secs = root.kbSections();
+        if (secs.length === 0)
+            return;
+        var si = secs.indexOf(root.kbSec);
+        var ni = si < 0 ? (dir > 0 ? 0 : secs.length - 1)
+                        : (si + dir + secs.length) % secs.length;
+        root.kbGo(secs[ni], 0);
+    }
+    function kbActivate() {
+        // a folder, a recent file, a footer button, a link: the card opens those itself
+        if (root.daily && dStart.kbActivate(root.kbSec, root.kbIdx))
+            return;
+        var a = root.kbApp();
+        if (a)
+            root.launch(a.exec);
+    }
+    function kbContext() {
+        if (root.daily && root.kbApp() === null && dStart.kbContext(root.kbSec, root.kbIdx))
+            return;
+        var a = root.kbApp();
+        var it = root.kbItem();
+        if (!a || !it)
+            return;
+        root.openContextFor(it, a, Qt.point(it.width / 2, it.height / 2));
+    }
+    // Escape: clear the search first, close second.
+    function escapeStep() {
+        if (root.query !== "" || dStart.dSearch.text !== "" || search.text !== "") {
+            root.query = "";
+            dStart.dSearch.text = "";
+            search.text = "";
+            root.kbReset();
+            return;
+        }
+        if (root.kbIdx >= 0) {
+            root.kbReset();
+            return;
+        }
+        // Daily: from All apps, Escape steps back to the first view before it closes.
+        if (root.daily && root.activeCat !== "all") {
+            root.activeCat = "all";
+            return;
+        }
+        Bus.launcherOpen = false;
+    }
+    // Returns true when the key was ours.
+    function kbKey(e) {
+        var k = e.key;
+        var has = root.kbSec !== "" && root.kbIdx >= 0;
+        if (k === Qt.Key_Escape) { root.escapeStep(); return true; }
+        if (k === Qt.Key_Down)   { root.kbMove(0, 1);  return true; }
+        if (k === Qt.Key_Up)     { root.kbMove(0, -1); return true; }
+        if (k === Qt.Key_Left && has)  { root.kbMove(-1, 0); return true; }
+        if (k === Qt.Key_Right && has) { root.kbMove(1, 0);  return true; }
+        if (k === Qt.Key_Tab)    { root.kbTab(1);  return true; }
+        if (k === Qt.Key_Backtab) { root.kbTab(-1); return true; }
+        if (has && (k === Qt.Key_Return || k === Qt.Key_Enter)) {
+            root.kbActivate();
+            return true;
+        }
+        if (has && k === Qt.Key_Menu) { root.kbContext(); return true; }
+        // INTERACTION_GAPS 12: Home / End / Page Up / Page Down in the lists. Home and
+        // End stay with the text field until the cursor has left the search box.
+        if (has && k === Qt.Key_Home) { root.kbGo(root.kbSec, 0); return true; }
+        if (has && k === Qt.Key_End)  { root.kbGo(root.kbSec, Math.max(0, root.kbCount(root.kbSec) - 1)); return true; }
+        if (k === Qt.Key_PageDown) { root.kbPage(1);  return true; }
+        if (k === Qt.Key_PageUp)   { root.kbPage(-1); return true; }
+        // Daily: Backspace in an empty box, on All apps, steps back to the first view.
+        if (k === Qt.Key_Backspace && root.daily && !has && root.query === "" && root.activeCat !== "all") {
+            root.activeCat = "all";
+            return true;
+        }
+        return false;
+    }
+    // Whatever changes the lists puts the cursor back in the box.
+    onQueryChanged: { root.kbReset(); root.answerCopied = false; }
+    onActiveCatChanged: root.kbReset()
     function appMatchesQuery(a, q) {
         if (!q)
             return true;
@@ -967,7 +1489,7 @@ PanelWindow {
         return out;
     }
     readonly property string searchCountLabel: {
-        var n = root.filteredApps.length;
+        var n = root.searching ? root.resultRows.length : root.filteredApps.length;
         if (root.searching)
             return n + (n === 1 ? " match" : " matches");
         return n + (n === 1 ? " app" : " apps");
@@ -1019,6 +1541,10 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
+        if (cmd && cmd.indexOf("@run:") === 0) {
+            root.runCommand(cmd.substring(5));
+            return;
+        }
         if (cmd && cmd.indexOf("@flyout:") === 0) {
             Bus.launcherOpen = false;
             Bus.openFlyoutAt(cmd.substring(8));
@@ -1060,7 +1586,7 @@ PanelWindow {
         if (cmd === "@files" || String(cmd || "").indexOf("nyxus-files") !== -1
                 || String(cmd || "").indexOf("nyxus_files") !== -1) {
             Bus.launcherOpen = false;
-            Bus.openFiles();
+            Quickshell.execDetached(["/usr/local/bin/nyxus", "files"]);
             Bus.appLaunched();
             return;
         }
@@ -1148,14 +1674,22 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
+        if (cmd === "@condition") {
+            Bus.launcherOpen = false;
+            Bus.toggleCondition();
+            Bus.appLaunched();
+            return;
+        }
         Quickshell.execDetached(["sh", "-c", cmd]);
         Bus.launcherOpen = false;
         Bus.appLaunched();
     }
     // argv directly, never `sh -c` — filenames contain spaces and quotes and
     // this must not be a shell injection point.
+    // Through nyxus-open, so what Start opens is registered for RECENT (NyxOpen.js;
+    // a folder is simply opened, and without the helper this is plain xdg-open).
     function openPath(p) {
-        Quickshell.execDetached(["xdg-open", p]);
+        Quickshell.execDetached(NyxOpen.open(p));
         Bus.launcherOpen = false;
         Bus.appLaunched();
     }
@@ -1175,46 +1709,159 @@ PanelWindow {
                 return true;
         return false;
     }
-    function fileContextEntries(path) {
+    // Phase 10: a file or folder in Start gets the menu a real OS gives it. Open with and Properties
+    // open the Files app's own sheets (Files IPC `sheet apps|props`), so there is one picker and one
+    // properties view in the system, not a second, thinner copy here.
+    function isImagePath(path) { return /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|heic|svg)$/i.test(String(path || "")); }
+    function filesSheet(kind, path) {
+        Bus.launcherOpen = false;
+        Quickshell.execDetached(["sh", "-c",
+            'qs ipc call files at "$(dirname -- "$2")" >/dev/null 2>&1; exec qs ipc call files sheet "$1" "$2"',
+            "sh", kind, String(path)]);
+    }
+    // Windows' "Remove from list": drops the entry from ~/.local/share/recently-used.xbel (the file GTK and
+    // our apps write) — the file itself is not touched. Only the matching <bookmark> block is cut out of the
+    // text, so nothing else in that file is rewritten; the write is atomic.
+    function forgetRecent(path) {
+        Quickshell.execDetached(["python3", "-c",
+            "import os,re,sys,tempfile,urllib.parse\n"
+            + "import xml.etree.ElementTree as ET\n"
+            + "p=os.path.expanduser('~/.local/share/recently-used.xbel'); f=sys.argv[1]\n"
+            + "raw=open(p,encoding='utf-8').read()\n"
+            + "hs=[b.get('href') for b in ET.fromstring(raw.encode('utf-8')).iter('bookmark') if (b.get('href') or '').startswith('file://') and urllib.parse.unquote(b.get('href')[7:])==f]\n"
+            + "new=raw\n"
+            + "for h in hs: new=re.sub(r'[ \\t]*<bookmark href=\"'+re.escape(h)+r'\".*?</bookmark>[ \\t]*\\n?','',new,flags=re.S)\n"
+            + "if new!=raw:\n"
+            + "    fd,tmp=tempfile.mkstemp(dir=os.path.dirname(p)); os.write(fd,new.encode('utf-8')); os.close(fd)\n"
+            + "    os.chmod(tmp,os.stat(p).st_mode & 0o777); os.replace(tmp,p)\n",
+            String(path)]);
+        var keep = [];
+        for (var i = 0; i < root.recentFiles.length; i++)
+            if (root.recentFiles[i].path !== path) keep.push(root.recentFiles[i]);
+        root.recentFiles = keep;
+        forgetRefresh.restart();
+    }
+    Timer { id: forgetRefresh; interval: 700; onTriggered: { recentsProc.running = false; recentsProc.running = true; } }
+    function fileContextEntries(path, isDir, isRecent) {
         var rows = [
-            { label: qsTr("Open"), action: function () { root.openPath(path); } },
-            { label: qsTr("Open containing folder"), cmd: root.actCmd("open-folder", path) },
-            { label: qsTr("Copy path"), cmd: root.actCmd("copy-path", path) }
+            { label: qsTr("Open"), icon: isDir ? "folder" : "document-open-symbolic", action: function () { root.openPath(path); } },
+            { label: qsTr("Open with…"), icon: "apps", action: function () { root.filesSheet("apps", path); } }
         ];
+        if (isDir)
+            rows.push({ label: qsTr("Open in terminal"), icon: "utilities-terminal-symbolic", cmd: root.actCmd("open-terminal", path) });
+        else
+            rows.push({ label: qsTr("Open containing folder"), icon: "system-file-manager-symbolic", cmd: root.actCmd("open-folder", path) });
+        rows.push({ separator: true },
+                  { label: qsTr("Copy"), icon: "copy", cmd: root.actCmd("copy-file", path) },
+                  { label: qsTr("Copy path"), icon: "code", cmd: root.actCmd("copy-path", path) });
+        if (!isDir && root.isImagePath(path))
+            rows.push({ label: qsTr("Set as wallpaper"), icon: "img", cmd: root.actCmd("wallpaper", path) });
         if (root.isArchivePath(path)) {
-            rows.push({ label: qsTr("Extract here"), cmd: root.actCmd("extract-here", path) });
-            rows.push({ label: qsTr("Extract to folder"), cmd: root.actCmd("extract-to", path) });
+            rows.push({ label: qsTr("Extract here"), icon: "dl", cmd: root.actCmd("extract-here", path) });
+            rows.push({ label: qsTr("Extract to folder"), icon: "box", cmd: root.actCmd("extract-to", path) });
         }
-        rows.push({ label: qsTr("Create archive"), cmd: root.actCmd("create-archive", path) });
+        rows.push({ label: qsTr("Create archive"), icon: "layers", cmd: root.actCmd("create-archive", path) });
+        rows.push({ separator: true });
+        if (isRecent)
+            rows.push({ label: qsTr("Remove from Recent"), icon: "x", action: function () { root.forgetRecent(path); } });
+        rows.push({ label: qsTr("Properties"), icon: "info", hint: "Alt+Enter", action: function () { root.filesSheet("props", path); } });
         return rows;
+    }
+    // Folder holding an app's .desktop file (or the apps folder when the app
+    // is one of the shell's own). Used by "Show in Files".
+    readonly property string showInFilesScript:
+        'id="$1"; for d in "$HOME/.local/share/applications" /usr/local/share/applications '
+        + '/usr/share/applications /var/lib/flatpak/exports/share/applications; do '
+        + '[ -f "$d/$id.desktop" ] && exec qs ipc call files at "$d"; done; '
+        + 'exec qs ipc call files at /usr/share/applications'
+    function appDeskId(app) {
+        var x = String((app && app.exec) || "");
+        if (x.indexOf("@desk:") === 0)
+            return x.substring(6).replace(/\.desktop$/, "");
+        return x.replace(/^@/, "").split(" ")[0];
     }
     function openAppContext(item, app, pos) {
         if (!app || !item)
             return;
         var gp = item.mapToItem(null, pos.x, pos.y);
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
         var pexec = app.pinExec || app.exec;
         var pinned = Tasks.isPinnedExec(pexec);
-        // At the pointer: this layer surface has no global x/y to add.
-        Menu.openAtPointer([
-            { label: qsTr("Open"), action: function () { root.launch(app.exec); } },
-            { separator: true },
-            { label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
+        var plain = String(app.exec || "").indexOf("@") !== 0;   // a real command line
+        var rows = [
+            { label: qsTr("Open"), action: function () { root.launch(app.exec); } }
+        ];
+        if (plain)
+            rows.push({ label: qsTr("Open new window"), action: function () {
+                Bus.launcherOpen = false;
+                Quickshell.execDetached(["sh", "-c", app.exec]);
+                Bus.appLaunched();
+            } });
+        rows.push({ separator: true });
+        // r2: Start's own pins
+        var sp = root.isStartPinned(app);
+        if (sp || root.pinnedExecs.length < root.pinCap)
+            rows.push({ label: sp ? qsTr("Unpin from Start") : qsTr("Pin to Start"),
+                        action: function () { if (sp) root.startUnpin(app); else root.startPin(app); } });
+        if (sp && root.pinnedApps.length > 1) {
+            rows.push({ label: qsTr("Move left"), action: function () { root.startPinMove(app, -1); } });
+            rows.push({ label: qsTr("Move right"), action: function () { root.startPinMove(app, 1); } });
+        }
+        rows.push({ label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
               action: function () {
                   if (pinned)
                       Tasks.unpinApp(pexec);
                   else
                       Tasks.pinApp(pexec, app.name, app.icon);
-              } },
-            { label: qsTr("Add to desktop"), action: function () {
-                Bus.addToDesktop(app.name, pexec, app.icon);
-            } }
-        ], root.screen, app.name || qsTr("App"), gp.x, gp.y);
+              } });
+        rows.push({ label: qsTr("Add to desktop"), action: function () {
+            Bus.addToDesktop(app.name, pexec, app.icon);
+        } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Show in Files"), action: function () {
+            Bus.launcherOpen = false;
+            Quickshell.execDetached(["sh", "-c", root.showInFilesScript, "sh", root.appDeskId(app)]);
+        } });
+        // Only OPENS the Store (on this app). Nothing is removed from here;
+        // the Store asks before it removes anything.
+        rows.push({ label: qsTr("Uninstall…"), action: function () {
+            Bus.launcherOpen = false;
+            // Open the Store on THIS app: its catalog id is the desktop id minus ".desktop" (lowercased);
+            // the Store answers "unknown app" for one it does not list, and then we search by name instead.
+            var sid = root.appDeskId(app).toLowerCase();
+            Quickshell.execDetached(["sh", "-c",
+                'r=$(qs ipc call store at "app:$1" 2>/dev/null); '
+                + 'case "$r" in *unknown*|"") exec qs ipc call store at "search:$2";; esac',
+                "sh", sid, String(app.name || sid)]);
+        } });
+        // At the pointer: this layer surface has no global x/y to add.
+        Menu.openAtPointer(rows, root.screen, app.name || qsTr("App"), gp.x, gp.y);
     }
-    function openFileContext(item, path, pos, title) {
+    function openContextFor(item, app, pos) {
+        // r2: a Settings page is not an app. It used to get Pin to bar / Uninstall.
+        if (app && app.kind === "settings") {
+            var gp = item.mapToItem(null, pos.x, pos.y);
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
+            Menu.openAtPointer([
+                { label: qsTr("Open"), action: function () { root.launch(app.exec); } },
+                { separator: true },
+                { label: qsTr("Add to desktop"), action: function () {
+                      Bus.addToDesktop(app.name, "qs ipc call nyxus settingsAt " + String(app.exec).substring(10), app.icon); } }
+            ], root.screen, app.name || qsTr("Setting"), gp.x, gp.y);
+            return;
+        }
+        if (app && app.kind === "file")
+            root.openFileContext(item, root.filePathFromExec(app.exec), pos, app.name,
+                                 String(app.icon) !== "text-x-generic", String(app.icon) === "text-x-generic");
+        else
+            root.openAppContext(item, app, pos);
+    }
+    function openFileContext(item, path, pos, title, isDir, isRecent) {
         if (!path || !item)
             return;
         var gp = item.mapToItem(null, pos.x, pos.y);
-        Menu.openAtPointer(root.fileContextEntries(path), root.screen,
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
+        Menu.openAtPointer(root.fileContextEntries(path, isDir === true, isRecent === true), root.screen,
                            title || path, gp.x, gp.y);
     }
     // POSIX single-quoting, so a query can never become shell syntax. The
@@ -1225,6 +1872,15 @@ PanelWindow {
         return "'" + String(s).split("'").join("'\\''") + "'";
     }
     function acceptSearch() {
+        // r2: a sum is answered by copying its result; otherwise the best match opens
+        if (root.answer) {
+            root.copyAnswer();
+            return;
+        }
+        if (root.resultRows.length > 0) {
+            root.launch(root.resultRows[0].exec);
+            return;
+        }
         if (root.filteredApps.length > 0) {
             root.launch(root.filteredApps[0].exec);
             return;
@@ -1298,12 +1954,24 @@ PanelWindow {
     // that are on disk right now, so a machine without ~/Music does not get
     // a Music row that opens nothing.
     property var places: []
+    property var startPlaces: []
+    // The machine's name, for the account line in Daily's footer.
+    property string hostName: ""
+    Process {
+        id: hostProc
+        running: true
+        command: ["sh", "-c", "hostname 2>/dev/null || cat /etc/hostname"]
+        stdout: StdioCollector {
+            onStreamFinished: root.hostName = this.text.trim()
+        }
+    }
     Process {
         id: placesProc
         command: ["python3", "-c",
             "import os\n"
-            + "want=[('Home',''),('Documents','Documents'),('Downloads','Downloads'),\n"
-            + "      ('Pictures','Pictures'),('Music','Music'),('Videos','Videos')]\n"
+            + "want=[('Home',''),('Downloads','Downloads'),('Documents','Documents'),\n"
+            + "      ('Pictures','Pictures'),('Projects','Projects'),('Desktop','Desktop'),\n"
+            + "      ('Music','Music'),('Videos','Videos')]\n"
             + "h=os.path.expanduser('~')\n"
             + "for label,sub in want:\n"
             + "    p=os.path.join(h,sub) if sub else h\n"
@@ -1318,10 +1986,48 @@ PanelWindow {
                     if (p.length < 2) continue;
                     out.push({ name: p[0], path: p[1] });
                 }
-                root.places = out;
+                // Daily's QUICK FOLDERS: the approved order (Home, Downloads,
+                // Documents, Pictures, Projects, Desktop), then Music and Videos
+                // as stand-ins on a machine that lacks one of those.
+                root.startPlaces = out;
+                // Classic keeps the list it always had, in the order it had it.
+                var legacy = ["Home", "Documents", "Downloads", "Pictures", "Music", "Videos"], old = [];
+                for (var li = 0; li < legacy.length; li++)
+                    for (var oi = 0; oi < out.length; oi++)
+                        if (out[oi].name === legacy[li])
+                            old.push(out[oi]);
+                root.places = old;
             }
         }
     }
+    // GRAMMAR 9c2: a Quick Folder is a SYSTEM item, so its icon is a ring-less
+    // glyph from the one 88-glyph family that recolours with the look - not a
+    // full-colour themed folder image, which follows the icon theme instead.
+    // (And a full-colour icon must never be tinted: the tint shader discards
+    // the source colour.)
+    // GRAMMAR 9c2: a recent FILE is a system item too - ring-less glyph from
+    // the one family, never a themed full-colour icon.
+    function fileGlyph(n) {
+        var e = (n || "").toLowerCase();
+        if (/\.(png|jpe?g|gif|webp|svg|bmp|avif)$/.test(e)) return "img";
+        if (/\.(mp3|flac|wav|ogg|m4a|opus)$/.test(e))       return "music";
+        if (/\.(mp4|mkv|webm|mov|avi)$/.test(e))            return "cam";
+        if (/\.(pdf|epub|djvu)$/.test(e))                   return "book";
+        if (/\.(zip|tar|gz|xz|7z|rar|zst)$/.test(e))        return "box";
+        if (/\.(sh|py|js|qml|c|h|cpp|rs|go|json|ya?ml|toml)$/.test(e)) return "code";
+        return "note";
+    }
+
+    function placeGlyph(n) {
+        if (n === "Home") return "home";
+        if (n === "Documents") return "note";
+        if (n === "Downloads") return "dl";
+        if (n === "Pictures") return "img";
+        if (n === "Music") return "music";
+        if (n === "Videos") return "cam";
+        return "folder";
+    }
+
     function placeIcon(n) {
         if (n === "Home") return "user-home";
         if (n === "Documents") return "folder-documents";
@@ -1379,10 +2085,13 @@ PanelWindow {
                 // a live session rather than by reading the handler.
                 root.query = "";
                 search.text = "";
-                dSearch.text = "";
+                dStart.dSearch.text = "";
+                root.kbReset();
                 root.activeCat = "all";
                 recentsProc.running = true;
                 placesProc.running = true;
+                runHistProc.running = false;
+                runHistProc.running = true;
                 // WIP-640(d). The avatars ask Sys whether ~/.face exists
                 // rather than pointing an Image at a path that usually does
                 // not; re-asking ON OPEN is what preserves the `cache:false`
@@ -1406,12 +2115,78 @@ PanelWindow {
             if (!Bus.launcherOpen)
                 return;
             if (root.daily)
-                dSearch.forceActiveFocus();
+                dStart.dSearch.forceActiveFocus();
             else
                 search.forceActiveFocus();
         }
     }
 
+    // ── `qs ipc call start …` · the Start card's scripting door ───────────
+    // Build phase 2026-11-28. Phase 0 could not photograph or drive Start past
+    // its first view: there was no door, and a pointer or injected keys are not
+    // allowed on this desktop. These call the SAME functions the keyboard and the
+    // card call (kbKey, acceptSearch, the search box's own text), so a script can
+    // walk every view and state and capture it. Nothing here can do what a key
+    // press could not.
+    function startState() {
+        var a = root.kbApp();
+        return JSON.stringify({
+            open: Bus.launcherOpen, style: root.daily ? "daily" : "classic",
+            view: root.daily ? dStart.view : "", query: root.query, cat: root.activeCat,
+            sec: root.kbSec, idx: root.kbIdx, item: a ? a.name : "",
+            pins: root.pinnedApps.length, recent: root.recentFiles.length,
+            places: root.startPlaces.length, rows: root.rosterApps.length,
+            sections: root.kbSections()
+        });
+    }
+    IpcHandler {
+        target: "start"
+        function state(): string { return root.startState(); }
+        function view(name: string): string {
+            Bus.launcherOpen = true;
+            root.query = "";
+            if (root.daily) dStart.dSearch.text = ""; else search.text = "";
+            root.activeCat = (name === "all") ? "allapps" : "all";
+            root.kbReset();
+            return root.startState();
+        }
+        function run(): string {
+            Bus.launcherOpen = true;
+            if (root.daily) dStart.dSearch.text = "> "; else search.text = "> ";
+            return root.startState();
+        }
+        function search(text: string): string {
+            Bus.launcherOpen = true;
+            if (root.daily) dStart.dSearch.text = text; else search.text = text;
+            return root.startState();
+        }
+        function key(name: string): string {
+            var map = { "Down": Qt.Key_Down, "Up": Qt.Key_Up, "Left": Qt.Key_Left, "Right": Qt.Key_Right,
+                        "Tab": Qt.Key_Tab, "Backtab": Qt.Key_Backtab, "Enter": Qt.Key_Return,
+                        "Escape": Qt.Key_Escape, "Menu": Qt.Key_Menu, "Home": Qt.Key_Home, "End": Qt.Key_End,
+                        "PageDown": Qt.Key_PageDown, "PageUp": Qt.Key_PageUp, "Backspace": Qt.Key_Backspace };
+            if (map[name] === undefined) return "unknown key: " + name;
+            if (!Bus.launcherOpen) return "closed";
+            // Enter with the cursor still in the box is the text field's own `accepted`
+            if (name === "Enter" && (root.kbSec === "" || root.kbIdx < 0)) root.acceptSearch();
+            else root.kbKey({ key: map[name] });
+            return root.startState();
+        }
+        function movePin(from: int, to: int): string {
+            if (from >= 0 && from < root.pinnedApps.length) root.startPinMoveTo(root.pinnedApps[from], to);
+            var names = [];
+            for (var i = 0; i < root.pinnedApps.length; i++) names.push(root.pinnedApps[i].name);
+            return names.join(", ");
+        }
+        function hide(): string { Bus.launcherOpen = false; return root.startState(); }
+        // every greeting the Start can ever show (24 hours x 3 slots), for checks: no input, no state
+        function greetings(): string {
+            var seen = [];
+            for (var h = 0; h < 24; h++)
+                for (var m = 0; m < 60; m += 20) { var g = root.helloAt(h, m); if (seen.indexOf(g) < 0) seen.push(g); }
+            return JSON.stringify({ now: root.helloLine, all: seen });
+        }
+    }
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
@@ -1468,9 +2243,26 @@ PanelWindow {
     // TRK-4145 — the width test used to read `root.daily && !Theme.lookMagma`,
     // which quietly made MAGMA a 760 build with no system panel. See the note
     // at the GlassChip. A palette does not get a different Start menu.
-    readonly property int swellHeight: Math.min(root.daily ? 560 : 760, availH)
+    // r2 2026-11-27: 560 -> 664 for the daily layout. Measured at 560: the middle column
+    // needs 548 px and has 522, so the recent-files row was pushed off the bottom edge and
+    // never seen on the Favourites view, and the side column lost most of QUICK. 664 holds
+    // two full rows of apps, the recent row and all four quick tiles. Still far inside the
+    // screen (the MSI's 1080 leaves 968).
+    readonly property int swellHeight: Math.min(root.daily ? Theme.hStart : 760, availH)
+    // 2026-11-28 — this read `Theme.wStart`, which commit be8bddb deleted from
+    // Theme.qml when it pushed a stale staging copy over the tree. An undefined
+    // token makes Math.min() NaN and the int clamps to 0, so the launcher mapped
+    // a 24 px sliver (`nyxus-launcher xywh 20 312 24 696`) and the Start card was
+    // invisible while `start state` reported it open: a missing token is a silent
+    // zero, not an error.
+    //
+    // The value is 560, and deliberately NOT Theme.wColumn (680): wColumn was
+    // raised for the Settings window, and the approved Start render
+    // (.preview-home/shots/StartCanon.png) is 608 x 672 = 560 + two s8 gutters.
+    // StartCard.qml carries the same token, with the same note, until Theme does.
+    readonly property int startColumn: 560
     readonly property int swellWidth: Math.min(
-        root.daily ? 1040 : 760, availW)
+        root.daily ? root.startColumn + 2 * Theme.s8 : 760, availW)
     readonly property int layerW: swellWidth + Theme.bloomPad
     readonly property int layerH: swellHeight + Theme.bloomPad
 
@@ -1528,15 +2320,18 @@ PanelWindow {
         }
     }
 
+    // Phase 10: the grab steps aside while a right-click menu is up. The menu is its own surface, so a
+    // click on one of its rows cleared the grab and shut Start under "Pin to Start" / "Move left" —
+    // Windows keeps Start open for those. Launching still closes Start (launch() / openPath() do it).
     HyprlandFocusGrab {
         windows: [root]
-        active: Bus.launcherOpen
-        onCleared: Bus.launcherOpen = false
+        active: Bus.launcherOpen && !Menu.open
+        onCleared: if (!Menu.open) Bus.launcherOpen = false
     }
     Shortcut {
         sequence: "Escape"
         enabled: Bus.launcherOpen
-        onActivated: Bus.launcherOpen = false
+        onActivated: root.escapeStep()
     }
 
     // ── the Swell ────────────────────────────────────────────────────────
@@ -1546,7 +2341,8 @@ PanelWindow {
         // away. Item-level visibility inside a live window is ordinary QML —
         // no scene-graph teardown, no posted-event race. The linger keeps it
         // visible through the sink animation so the fade completes on screen.
-        visible: root.contentShown
+        // Build phase 2026-11-28: this card is CLASSIC only now; Daily is `dcard`, below.
+        visible: root.contentShown && !root.daily
         anchors { left: parent.left; bottom: parent.bottom }
         anchors.bottomMargin: Theme.bloomPad
         width: root.swellWidth
@@ -1593,7 +2389,10 @@ PanelWindow {
         SkyBehind {
             z: -1
             anchors.fill: parent
-            live: root.contentShown
+            live: false                // Direction A floor mode "token": no sky crop.
+            visible: false             // The COMPONENT is untouched - the bar and
+                                       // widget lanes still use it. This one surface
+                                       // just no longer uses it as its floor.
             paneScreenX: Theme.s7 + card.x
             paneScreenY: (root.screen ? root.screen.height : 800)
                          - (Theme.chromeH - Theme.bloomPad + root.barGap)
@@ -1602,6 +2401,13 @@ PanelWindow {
             screenH: root.screen ? root.screen.height : 800
             radius: Theme.r3
         }
+
+        // Direction A, floor mode "token" (owner-approved option a): an opaque
+        // ground of Theme.elevated at Theme.floorAlpha, NO sky crop. This is what
+        // stops the wallpaper brushing through the panel. z:-1 puts it under every
+        // painted layer. Widgets keep the no-floor canon; floating surfaces do not.
+        // Daily's own card (`dcard`, below) takes the same floor from StartSlab.
+        SurfaceFloor { cornerRadius: Theme.r3 }
 
         // The rise is a TRANSFORM, not a `y` binding. `y` participates in
         // the window's implicit size, so animating it makes the surface
@@ -1678,7 +2484,7 @@ PanelWindow {
             // in a never-unmapped window (WIP-252) is the segfault this
             // Loader exists to prevent. contentShown holds through the
             // sink linger, then drops; the window itself stays mapped.
-            active: Prefs.swirlEnabled && root.contentShown
+            active: Prefs.swirlEnabled && root.contentShown && !root.daily
             sourceComponent: Swirl {
                 id: cardPaint
                 intensity: Prefs.swirlIntensity
@@ -1931,897 +2737,6 @@ PanelWindow {
             radiusBL: Theme.r3
         }
 
-        // ══ DAILY · Start is how you begin (TRK-957) ═════════════════════
-        // Owner 2026-08-20: a launcher, not a cockpit. Left rail (face,
-        // categories, lock, power), search first, six large pinned tiles
-        // (icon on top, name only), unpinned as an icon grid. Search
-        // results stay a list so PAGE/FILE captions still work. Recents
-        // strip only when recentFiles.length > 0 — never Places. Classic
-        // Atrium keeps the opt-in cockpit. Radii untouched (WIP-348).
-        RowLayout {
-            visible: root.daily
-            anchors.fill: parent
-            clip: true
-            // TRK-1800: one frame on all four sides. The right gutter was s8
-            // (24) against s6 (16) everywhere else, so the deck sat off-centre
-            // in its own card. TRK-2910 keeps that symmetry and states the
-            // frame ONCE for the whole shell: s6 (16) vertical, s7 (20)
-            // horizontal — the `.hub{padding:16px 20px}` the settings mockup
-            // already gives Settings.qml and SetPage.qml's heading. Daily
-            // pays 8 px of deck width for it; Classic, below, gets 24 back.
-            anchors.topMargin: Theme.s6
-            // r3 (22) not s6 (16): the power chip sat in the bottom-left
-            // fillet and the card's rounded clip knifed it.
-            anchors.bottomMargin: Theme.r3
-            anchors.leftMargin: Theme.s7
-            anchors.rightMargin: Theme.s7
-            spacing: Theme.s6
-
-            // ── the rail: who you are, what you're looking at, and out ───
-            ColumnLayout {
-                Layout.fillHeight: true
-                // TRK-1808: the column is exactly as wide as its tiles. A 54
-                // column around 46 px children left 4 px of slack down each
-                // side, so nothing in the rail ever lined up with anything.
-                Layout.preferredWidth: 56
-                Layout.bottomMargin: Theme.s3
-                spacing: Theme.s3
-
-                // The account photo → Settings ▸ Account, same contract as
-                // Classic's identity tile (and the same ~/.face file).
-                Item {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 56
-                    Layout.preferredHeight: 56
-
-                    CrystalGem {
-                        anchors.fill: parent
-                        visible: dFace.status !== Image.Ready
-                        hot: dAvatarHover.hovered
-                        on: false
-                        lookX: dAvatarHover.hovered ? 0.15 : 0
-                        lookY: dAvatarHover.hovered ? -0.10 : 0
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        visible: dFace.status === Image.Ready
-                        radius: width / 2
-                        color: "transparent"
-                    }
-                    Image {
-                        id: dFace
-                        anchors.fill: parent
-                        // WIP-640(d): only when it is really there — see
-                        // Sys.qml § the account picture.
-                        source: Sys.hasFace ? ("file://" + Sys.facePath) : ""
-                        sourceSize.width: 92; sourceSize.height: 92
-                        fillMode: Image.PreserveAspectCrop
-                        cache: false
-                        visible: false
-                    }
-                    MultiEffect {
-                        anchors.fill: dFace
-                        source: dFace
-                        visible: dFace.status === Image.Ready
-                        maskEnabled: true
-                        maskSource: dFaceMask
-                    }
-                    Item {
-                        id: dFaceMask
-                        anchors.fill: parent
-                        layer.enabled: true
-                        visible: false
-                        Rectangle { anchors.fill: parent; radius: width / 2; color: "black" }
-                    }
-                    HoverHandler { id: dAvatarHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: root.openQmlSettings("account")
-                    }
-                }
-
-                Item { Layout.preferredHeight: Theme.s4 }
-
-                Repeater {
-                    model: root.categories
-                    delegate: CrystalChip {
-                        required property var modelData
-                        Layout.alignment: Qt.AlignHCenter
-                        // 44, not 52: ALL APPS made it six chips, and six at 52
-                        // pushed Power off the foot of the rail. 6 x 44 takes
-                        // the same height the old 5 x 52 did.
-                        Layout.preferredWidth: 44
-                        Layout.preferredHeight: 44
-                        Layout.minimumHeight: 44
-                        Layout.fillWidth: false
-                        Layout.fillHeight: false
-                        gemPx: 44
-                        glyph: modelData.glyph
-                        label: modelData.label
-                        floatName: true
-                        on: root.activeCat === modelData.key && !root.searching
-                        onTapped: {
-                            root.activeCat = modelData.key;
-                            root.query = "";
-                            dSearch.text = "";
-                        }
-                    }
-                }
-
-                Item { Layout.fillHeight: true }
-
-                // Lock and power at the foot of the rail — the same two
-                // reach-for-by-mouse acts Classic's masthead carries.
-                Repeater {
-                    model: [
-                        { glyph: "\uf023", act: "lock"  },
-                        { glyph: "\uf011", act: "power" }
-                    ]
-                    delegate: CrystalChip {
-                        required property var modelData
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: 52
-                        Layout.preferredHeight: 52
-                        Layout.minimumHeight: 52
-                        Layout.fillWidth: false
-                        Layout.fillHeight: false
-                        gemPx: 52
-                        glyph: modelData.glyph
-                        label: modelData.act === "power" ? qsTr("Power") : qsTr("Lock")
-                        floatName: true
-                        danger: modelData.act === "power"
-                        onTapped: {
-                            if (modelData.act === "power") Bus.togglePower();
-                            else Quickshell.execDetached(["loginctl", "lock-session"]);
-                        }
-                    }
-                }
-            }
-
-            // ── the rail divider, TAPERED (WIP-340) ─────────────────────────
-            // Owner, 2026-08-11, after the card corners went round: the menu
-            // still read as "square and rounded both". The card was not the
-            // problem by then — this was.
-            //
-            // It was a bare 1px Rectangle with `fillHeight: true` and no
-            // radius, so it ran the FULL height of the content and stopped dead
-            // at both ends, square, a few pixels from corners that had just
-            // been rounded to r3. Every other rule in this build is the `Rail`
-            // component, which tapers and fades at its ends precisely so a
-            // hairline never terminates in a hard edge — this one line had
-            // never been converted, and next to a round corner it is the thing
-            // the eye catches.
-            //
-            // Same treatment, vertically: fade to nothing at both ends so it
-            // resolves into the glass instead of butting into the corner, and
-            // hold it off the card's radius so it cannot reach the curve at
-            // all. `Rail` itself is horizontal-only, so this is its gradient
-            // rather than a rewrite of a shared component other surfaces rely
-            // on.
-            Rectangle {
-                Layout.fillHeight: true
-                Layout.preferredWidth: 1
-                Layout.topMargin: Theme.r3
-                Layout.bottomMargin: Theme.r3
-                radius: width / 2
-                gradient: Gradient {
-                    GradientStop { position: 0.00; color: "transparent" }
-                    GradientStop { position: 0.18; color: root.iceHairline }
-                    GradientStop { position: 0.82; color: root.iceHairline }
-                    GradientStop { position: 1.00; color: "transparent" }
-                }
-            }
-
-            // ── the deck ─────────────────────────────────────────────────
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                spacing: Theme.s5
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.rightMargin: Theme.s6
-                    spacing: 0
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.helloLine
-                        color: Theme.text
-                        font.family: Theme.fScript
-                        font.pixelSize: Math.round(Theme.tDisplay * Theme.scriptScale)
-                        font.letterSpacing: Theme.trackScript
-                        elide: Text.ElideRight
-                        clip: true
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: Qt.formatDate(clock.date, "dddd · d MMMM")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        elide: Text.ElideRight
-                        clip: true
-                    }
-                }
-
-                // ── search first — WidgetChip glass, not a flat ice plate ──
-                GlassChip {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    focusLevel: dSearch.activeFocus ? 1.0 : 0.18
-                    edging: 0.70
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s5
-                        anchors.rightMargin: Theme.s5
-                        spacing: Theme.s4
-
-                        Text {
-                            text: "\uf002"
-                            font.family: Theme.fIcon
-                            font.pixelSize: Theme.tCaption
-                            Layout.alignment: Qt.AlignVCenter
-                            color: dSearch.activeFocus ? root.iceInteractive : Theme.textDim
-                        }
-                        TextInput {
-                            id: dSearch
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            verticalAlignment: TextInput.AlignVCenter
-                            selectByMouse: true
-                            selectionColor: Theme.soften(root.iceInteractive, 0.45)
-                            clip: true
-                            onTextChanged: root.query = text
-                            onAccepted: root.acceptSearch()
-                            focus: root.daily
-                            cursorDelegate: Rectangle {
-                                width: 2
-                                color: root.iceInteractive
-                                SequentialAnimation on opacity {
-                                    running: dSearch.activeFocus
-                                    loops: Animation.Infinite
-                                    NumberAnimation { to: 0; duration: Theme.durBase }
-                                    NumberAnimation { to: 1; duration: Theme.durBase }
-                                }
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: qsTr("Search applications, files and settings…")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tLabel
-                                // Stay until they type. Hiding on focus left
-                                // an empty ice box with no caret (the
-                                // "doesn't look focused" still).
-                                visible: dSearch.text.length === 0
-                            }
-                        }
-                        Text {
-                            text: root.searchCountLabel
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.letterSpacing: Theme.trackMicro
-                        }
-                    }
-                }
-
-                // Pinned tiles, unpinned icon grid, search list, recents strip.
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: Theme.s4
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            visible: !root.searching && root.activeCat === "all"
-                            spacing: Theme.s4
-                            Text {
-                                text: qsTr("PINNED")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.weight: Font.Medium
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                            Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
-                            // TRK-1808: the mockup's section head is label,
-                            // then a hairline that eats the row, then the count
-                            // hard right in mono. The count was missing here
-                            // entirely, so the head trailed off into nothing.
-                            Text {
-                                text: root.pinnedApps.length
-                                color: Theme.soften(Theme.textDim, 0.7)
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tMicro
-                            }
-                        }
-
-                        // ── TRK-2203 · THE PIN SHELF ─────────────────────
-                        // The pinned six were six loose cards on the panel
-                        // ground, at the same weight and the same spacing as
-                        // the app grid twelve pixels below them. The head said
-                        // PINNED; the tiles said nothing. Two rows of squares
-                        // separated only by a hairline is not a tier, and it is
-                        // a large part of why this surface reads as one
-                        // undifferentiated field of icons.
-                        //
-                        // They sit on a PLATE now — the same containing Pane
-                        // the vitals card uses (elevation 1, r2, void 0.55), so
-                        // no new material is invented. The tiles inside step
-                        // DOWN in weight because the plate is now carrying it:
-                        // a tier is a thing you can see the edge of.
-                        // TRK-3370 — a card-sized plate on the Start body
-                        // wears the widgets' stack (SetSlab), not a flat
-                        // soften(void_) fill.
-                        // One row of six. A 3×2 of 132 px prize tiles ate the
-                        // deck and left APPS a 120 px strip at the foot.
-                        GlassChip {
-                            id: pinTray
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            visible: !root.searching && root.activeCat === "all"
-                            implicitHeight: pinDeck.implicitHeight + Theme.s4 * 2
-                            focusLevel: 0.22
-                            edging: 0.85
-                        GridLayout {
-                            id: pinDeck
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: Theme.s4
-                            columns: 6
-                            rowSpacing: Theme.s3
-                            columnSpacing: Theme.s3
-
-                            Repeater {
-                                model: root.pinnedApps
-                                delegate: GlassTile {
-                                    id: pinGlassTile
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 100
-                                    prize: true
-                                    iconName: modelData.icon
-                                    label: modelData.name
-                                    coreTint: root.tileCore(modelData.exec)
-                                    pip: root.tilePip(modelData.exec)
-                                    pipKind: "amber"
-                                    onActivated: root.launch(modelData.exec)
-                                    onContextRequested: function (pos) { root.openAppContext(pinGlassTile, modelData, pos); }
-                                }
-                            }
-                        }
-                        }
-
-                        // ══ the REFLECTION · the deck stands on polished glass ══
-                        // Owner, 2026-08-09: "needs to look more like how the
-                        // bottom bar, where the icons have that mirror look
-                        // underneath them… it should look like a mirror, then
-                        // whatever moves by it you see."
-                        //
-                        // This is Bar.qml's dock-icon recipe, unchanged in
-                        // kind and moved onto the Start Menu's pinned deck:
-                        // a flipped copy of the object, masked by a gradient
-                        // that dies over Theme.reflectH, at Theme.reflectAlpha.
-                        // One source for the whole deck rather than six —
-                        // same picture, one texture instead of six.
-                        //
-                        // It is a LIVE ShaderEffectSource, which is the half
-                        // that answers "whatever moves by it you see": the
-                        // tiles it mirrors sit over the drifting paint, so the
-                        // reflection carries the paint's motion too. What it
-                        // honestly cannot do is mirror other WINDOWS — a
-                        // layer-shell surface cannot sample what the
-                        // compositor draws above it, and no amount of QML
-                        // changes that.
-                        Item {
-                            id: pinMirrorSlot
-                            // TRK-1808 / WIP-659(a) CLOSED BY REMOVAL. This
-                            // reflection samples the bottom 34 px of the pin
-                            // deck. That band used to be tile bottom; with the
-                            // deck at one row of 80 it is now the LABEL band,
-                            // so it mirrored the words "Files / Web Browser /
-                            // Mail ..." upside down under the row. The 08-15 VM
-                            // audit had already filed it as a "clipped phantom
-                            // third row"; the height change made it unmistakable.
-                            // The mockup has no reflection under the pins, so it
-                            // goes rather than gets re-tuned. Invisible in a
-                            // ColumnLayout also surrenders its 34 px.
-                            visible: false
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            // ⚠ WIP-659(a) — WHY THE THREE INNER ITEMS ARE
-                            // LIFTED BY `-lift`. The 08-15 VM audit filed this
-                            // reflection as a defect: "the PINNED grid shows a
-                            // clipped phantom third row — empty tile outlines
-                            // under Settings/Terminal/Store". It is not a
-                            // phantom row and it is not clipped; it is this
-                            // mirror, which the owner asked for by name
-                            // (2026-08-09, see above). What made it READ as a
-                            // third row is that it did not touch the object it
-                            // reflects: the ColumnLayout's own `spacing`
-                            // (Theme.s4) sat between the deck and this slot,
-                            // and the mirrored slice's first 4px are the empty
-                            // band under each tile's Pane — twelve pixels of
-                            // nothing, and then a bright tile edge, which the
-                            // eye reads as the top of a NEW tile rather than
-                            // the bottom of the one above. A reflection that
-                            // is not in contact with its object is a picture
-                            // of a different object.
-                            //
-                            // Nothing is resized and nothing is clipped: the
-                            // three inner items draw `lift` px higher, into
-                            // the layout gap they were separated by, and the
-                            // sourceRect starts at the Pane's real bottom
-                            // edge. The alpha, the mask depth and the owner's
-                            // 1.9× strength are all untouched.
-                            readonly property int lift: Theme.s4
-                            // The empty band under each tile's Pane
-                            // (`anchors.bottomMargin: 6` on the delegate).
-                            readonly property int deckPad: 6
-                            // Closed menu: nothing here renders at all. The
-                            // live-gate below stops the updates; this stops
-                            // the render, and between them the scene graph
-                            // has nothing to walk in an unexposed window.
-                            // TRK-1808 removed this slot by binding `visible: false`
-                            // above; WIP-252's render gate below it then bound `visible`
-                            // a SECOND time on the same object, which QML rejects outright
-                            // ("Property value set multiple times") -> Launcher unavailable
-                            // -> the WHOLE shell failed to load. Kept the removal, dropped
-                            // the stale render gate: an invisible slot needs no render gate.
-
-                            // ⚠ THE FLIP MUST BE BAKED INTO A LAYER (WIP-333).
-                            // Owner, 2026-08-11: "the mirrored look is
-                            // backwards" — and it was not mirrored at all. The
-                            // Scale used to sit on the ShaderEffectSource
-                            // itself, and a ShaderEffectSource that is only
-                            // consumed as `source:` by MultiEffect is SAMPLED,
-                            // not drawn: its own transform never runs, so the
-                            // reflection was a straight copy of the tiles with
-                            // the subtitles still reading right-side-up.
-                            //
-                            // Bar.qml has always been correct and is why the
-                            // owner likes the bar's version: there the flip is
-                            // on an Image INSIDE a `layer.enabled` Item, so it
-                            // is baked into that layer's texture before anything
-                            // samples it. Same structure here — the wrapper is
-                            // the fix, not the Scale.
-                            //
-                            // Not `textureMirroring: NoMirroring` either, which
-                            // also flips: that property exists to correct the
-                            // FBO's y-axis and defaults to MirrorVertically, so
-                            // using it to mean "upside down" reads as a bug to
-                            // the next person and breaks if the default moves.
-                            Item {
-                                id: pinMirror
-                                anchors.fill: parent
-                                anchors.topMargin: -pinMirrorSlot.lift
-                                anchors.bottomMargin: pinMirrorSlot.lift
-                                visible: false
-                                layer.enabled: true
-                                ShaderEffectSource {
-                                    anchors.fill: parent
-                                    // NOT unconditionally live. A ShaderEffectSource
-                                    // that keeps updating inside a window the
-                                    // compositor has never exposed segfaults the
-                                    // scene graph in QQuickItem::update() -- the trap
-                                    // cardSwirl's Loader already documents, which I
-                                    // walked into by leaving these two ungated. It
-                                    // crashed the owner's shell.
-                                    live: Bus.launcherOpen   // WIP-252: stop at close START
-                                    hideSource: false
-                                    sourceItem: pinDeck
-                                    // Only the bottom slice of the deck: a
-                                    // reflection shows the near edge of the object,
-                                    // not the whole of it.
-                                    sourceRect: Qt.rect(0,
-                                        Math.max(0, pinDeck.height - 34 - pinMirrorSlot.deckPad),
-                                        pinDeck.width, 34)
-                                    transform: Scale { origin.y: 17; yScale: -1 }
-                                }
-                            }
-                            Item {
-                                id: pinMirrorMask
-                                anchors.fill: parent
-                                anchors.topMargin: -pinMirrorSlot.lift
-                                anchors.bottomMargin: pinMirrorSlot.lift
-                                visible: false
-                                layer.enabled: true
-                                Rectangle {
-                                    anchors.fill: parent
-                                    gradient: Gradient {
-                                        GradientStop { position: 0.0; color: Theme.soften(Theme.text, 1.0) }
-                                        GradientStop { position: Theme.reflectH; color: Theme.soften(Theme.text, 0.0) }
-                                        GradientStop { position: 1.0; color: Theme.soften(Theme.text, 0.0) }
-                                    }
-                                }
-                            }
-                            MultiEffect {
-                                anchors.fill: parent
-                                anchors.topMargin: -pinMirrorSlot.lift
-                                anchors.bottomMargin: pinMirrorSlot.lift
-                                source: pinMirror
-                                maskEnabled: true
-                                maskSource: pinMirrorMask
-                                // Above the dock icons' own 0.30: the owner
-                                // asked for this one to be MORE visible than
-                                // the bar's ("the mirror needs to be more
-                                // visible"), and a tile is a much larger
-                                // object than a 22 px icon, so the same alpha
-                                // reads as less on it.
-                                opacity: Theme.reflectAlpha * 1.9
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            spacing: Theme.s4
-                            Text {
-                                text: root.searching ? qsTr("RESULTS")
-                                    : root.activeCat === "all" ? "APPS"
-                                    : root.catLabel(root.activeCat)
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.weight: Font.Medium
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                            Rail { Layout.fillWidth: true; tone: 0.3; strength: 0.22; waist: 0.9 }
-                            // TRK-1808: this count used to sit BEFORE the rail,
-                            // so it hung mid-row beside the label and the head
-                            // had no right end. It anchors the right now, in
-                            // fNum — the label already says what is being
-                            // counted, so the number carries itself.
-                            Text {
-                                text: root.searching ? root.filteredApps.length
-                                                     : root.rosterApps.length
-                                color: Theme.soften(Theme.textDim, 0.7)
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tMicro
-                            }
-                        }
-
-                        Flickable {
-                            id: dGridScroll
-                            visible: !root.searching
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.minimumHeight: 220
-                            contentHeight: dAppGrid.implicitHeight
-                            clip: true
-                            // MultiEffect bloom on the gems draws outside the
-                            // item; without a layer, Flickable.clip cannot
-                            // keep a scrolled row inside the Start pane.
-                            layer.enabled: true
-                            boundsBehavior: Flickable.StopAtBounds
-                            ScrollRail { flick: dGridScroll }
-
-                            Rectangle {
-                                y: dGridScroll.contentY + dGridScroll.height - height
-                                width: dGridScroll.width
-                                height: 44
-                                z: 5
-                                visible: dGridScroll.contentHeight > dGridScroll.height + 4
-                                opacity: Math.min(1, Math.max(0,
-                                    (dGridScroll.contentHeight - dGridScroll.height - dGridScroll.contentY) / 40))
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Theme.shelfNone }
-                                    GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
-                                }
-                            }
-
-                            GridLayout {
-                                id: dAppGrid
-                                width: parent.width - Theme.s6
-                                columns: 4
-                                rowSpacing: Theme.s5
-                                columnSpacing: Theme.s5
-
-                                Repeater {
-                                    model: root.rosterApps
-                                    delegate: GlassTile {
-                                        id: appGlassTile
-                                        required property var modelData
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 108
-                                        prize: false
-                                        iconName: modelData.icon
-                                        label: modelData.name
-                                        coreTint: root.tileCore(modelData.exec)
-                                        pip: root.tilePip(modelData.exec)
-                                        pipKind: "amber"
-                                        onActivated: root.launch(modelData.exec)
-                                        onContextRequested: function (pos) { root.openAppContext(appGlassTile, modelData, pos); }
-                                    }
-                                }
-                            }
-                        }
-
-                        Flickable {
-                            id: dListScroll
-                            visible: root.searching
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            contentHeight: dList.implicitHeight
-                            clip: true
-                            layer.enabled: true
-                            boundsBehavior: Flickable.StopAtBounds
-
-                            // WIP-332: the rail. The fade below says "there is
-                            // more"; it cannot say HOW MUCH more or where you
-                            // are in it, which is what a scrollbar is for. Both
-                            // stay — they answer different questions.
-                            ScrollRail { flick: dListScroll }
-
-                            // Same bottom fade as Classic's grid: says "more
-                            // below" without a scrollbar, stops the last row
-                            // being knifed by the clip.
-                            Rectangle {
-                                y: dListScroll.contentY + dListScroll.height - height
-                                width: dListScroll.width
-                                height: 44
-                                z: 5
-                                visible: dListScroll.contentHeight > dListScroll.height + 4
-                                opacity: Math.min(1, Math.max(0,
-                                    (dListScroll.contentHeight - dListScroll.height - dListScroll.contentY) / 40))
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Theme.shelfNone }
-                                    GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.92) }
-                                }
-                            }
-
-                            ColumnLayout {
-                                id: dList
-                                width: parent.width - Theme.s6
-                                spacing: 1
-
-                                Repeater {
-                                    model: root.rosterApps
-                                    delegate: Rectangle {
-                                        id: dRow
-                                        required property var modelData
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 40
-                                        radius: Theme.r1
-                                        // At rest this was "transparent", which
-                                        // was correct while the paint was a dim
-                                        // 96 px strip at the far end of the page
-                                        // and this column sat on plain glass.
-                                        // With the paint filling the card these
-                                        // rows are unboxed type lying directly
-                                        // on a moving light, and HORIZON's rule
-                                        // is that legibility is bought LOCALLY,
-                                        // under the type, never by dimming the
-                                        // paint back to nothing. So each row now
-                                        // carries the faintest body of its own —
-                                        // far too little to read as a box, just
-                                        // enough that a ribbon passing under the
-                                        // list cannot take the words with it.
-                                        color: dRowHover.hovered ? Theme.soften(root.icePrimary, 0.10)
-                                                                 : Theme.soften(Theme.void_, 0.30)
-                                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: Theme.s3
-                                            anchors.rightMargin: Theme.s4
-                                            spacing: Theme.s5
-
-                                            CrystalGem {
-                                                Layout.preferredWidth: 28
-                                                Layout.preferredHeight: 28
-                                                hot: dRowHover.hovered
-                                                iconName: dRow.modelData.icon
-                                            }
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: dRow.modelData.name
-                                                color: dRowHover.hovered ? Theme.text : Theme.textMuted
-                                                font.family: Theme.fUi
-                                                font.pixelSize: Theme.tBody
-                                                elide: Text.ElideRight
-                                                clip: true
-                                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                            }
-                                            Item { Layout.fillWidth: true }
-                                            Text {
-                                                visible: dRow.modelData.kind === "settings"
-                                                      || dRow.modelData.kind === "file"
-                                                text: dRow.modelData.kind === "settings" ? qsTr("PAGE")
-                                                    : dRow.modelData.kind === "file" ? qsTr("FILE") : ""
-                                                color: Theme.textDim
-                                                font.family: Theme.fUi
-                                                font.pixelSize: Theme.tMicro
-                                                font.letterSpacing: Theme.trackMicro
-                                            }
-                                        }
-                                        HoverHandler { id: dRowHover; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler {
-                                            acceptedButtons: Qt.LeftButton
-                                            onTapped: root.launch(dRow.modelData.exec)
-                                        }
-                                        TapHandler {
-                                            acceptedButtons: Qt.RightButton
-                                            onTapped: function (eventPoint) {
-                                                if (dRow.modelData.kind === "file")
-                                                    root.openFileContext(dRow,
-                                                                         root.filePathFromExec(dRow.modelData.exec),
-                                                                         eventPoint.position,
-                                                                         dRow.modelData.name);
-                                                else
-                                                    root.openAppContext(dRow, dRow.modelData, eventPoint.position);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: root.searching && root.filteredApps.length === 0
-                            text: "Nothing matches “" + root.query.trim() + "”.  Press Enter to search everything installed."
-                            color: Theme.textDim
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            wrapMode: Text.WordWrap
-                        }
-
-                        // ── the foot ────────────────────────────────────
-                        // TRK-2302. The mockup's `.foot` is ONE 28 px row:
-                        // "recents + foot share one row: the strip is no
-                        // longer a lone band". It was a 32 px labelled band
-                        // with the edition mark on a second line below it —
-                        // two rows spending ~56 px of a 560 px card on three
-                        // chips and six words. The chips ARE the label now:
-                        // a row of file chips does not need to be told it is
-                        // recent files.
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.rightMargin: Theme.s6
-                            Layout.preferredHeight: 28
-                            spacing: Theme.s4
-
-                            Flickable {
-                                visible: !root.searching && root.recentFiles.length > 0
-                                id: dRecentStrip
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                flickableDirection: Flickable.HorizontalFlick
-                                boundsBehavior: Flickable.StopAtBounds
-                                contentWidth: dRecentRow.implicitWidth
-                                contentHeight: height
-
-                                RowLayout {
-                                    id: dRecentRow
-                                    height: dRecentStrip.height
-                                    spacing: Theme.s2
-
-                                    Repeater {
-                                        model: root.recentFiles
-                                        delegate: Rectangle {
-                                            id: dRecentChip
-                                            required property var modelData
-                                            Layout.preferredHeight: 28
-                                            implicitWidth: dRecentChipRow.implicitWidth + Theme.s5
-                                            radius: Theme.r1
-                                            color: dRecentHov.hovered ? Theme.elevated : Theme.soften(Theme.void_, 0.30)
-                                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                                            RowLayout {
-                                                id: dRecentChipRow
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                anchors.left: parent.left
-                                                anchors.leftMargin: Theme.s3
-                                                spacing: Theme.s3
-                                                Image {
-                                                    Layout.preferredWidth: 16
-                                                    Layout.preferredHeight: 16
-                                                    sourceSize.width: 16
-                                                    sourceSize.height: 16
-                                                    smooth: true
-                                                    fillMode: Image.PreserveAspectFit
-                                                    source: Quickshell.iconPath(root.iconFor(dRecentChip.modelData.name), "folder")
-                                                }
-                                                Text {
-                                                    text: dRecentChip.modelData.name
-                                                    color: Theme.text
-                                                    font.family: Theme.fUi
-                                                    font.pixelSize: Theme.tCaption
-                                                    elide: Text.ElideRight
-                                                    clip: true
-                                                    Layout.maximumWidth: 140
-                                                }
-                                            }
-                                            HoverHandler { id: dRecentHov; cursorShape: Qt.PointingHandCursor }
-                                            TapHandler { onTapped: root.openPath(dRecentChip.modelData.path) }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // `.foot .mark{margin-left:auto}` — pushed to the
-                            // right of the SAME row the chips are on, not a
-                            // line of its own beneath them.
-                            Text {
-                                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-                                text: qsTr("NYXUS  ·  SUXYN EDITION")
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                        }
-                    }
-            }
-
-            // ── the SYSTEM panel (TRK-3364) ──────────────────────────────
-            // The 08-28 mockup's right column: the machine at a glance and
-            // the quick tiles, IN Daily. Nothing here is new instrument —
-            // `SystemMeters` and `QuickToggles` are the same components
-            // Classic's at-a-glance panel already renders, so Daily and
-            // Classic cannot drift apart, and the meters are the same
-            // MeterRow the SYSTEM desktop widget language uses.
-            // TRK-3370 — side column card onto the widgets' stack.
-            // TRK-4145 — this read `visible: !Theme.lookMagma`, and so did
-            // Classic's copy at the other site, and `swellWidth` dropped 1040
-            // back to 760 to match. Nothing recorded why. Every other decision
-            // in this file carries its reason, so the absence is the tell: it
-            // was a hold placed while the ember palette was still landing and
-            // never lifted. The cost was that MAGMA was not a reskin of ICE,
-            // it was a smaller build -- switching looks silently took away the
-            // machine snapshot and the four quick toggles, and the Start menu
-            // shrank 280 px doing it. That is the owner's "the layers didnt
-            // change everything like it should have", found in the one place
-            // a palette switch was never supposed to reach: the feature set.
-            // Turned on and photographed under MAGMA before trusting it -- the
-            // meters take the ember ramp, the toggles take it, nothing clips.
-            // Looks are looks. They do not get to remove functionality.
-            GlassChip {
-                visible: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: 264
-                edging: 0.85
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s5
-                    spacing: Theme.s4
-
-                    Text {
-                        text: qsTr("THIS MACHINE")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: Font.Medium
-                        font.letterSpacing: Theme.trackMicro
-                    }
-
-                    SystemMeters { compact: true }
-
-                    Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
-
-                    Text {
-                        text: qsTr("QUICK")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: Font.Medium
-                        font.letterSpacing: Theme.trackMicro
-                    }
-
-                    QuickToggles {}
-
-                    Item { Layout.fillHeight: true }
-                }
-            }
-        }
 
         // ══ CLASSIC · the Atrium (launcherStyle "classic") ═══════════════
         ColumnLayout {
@@ -2884,6 +2799,7 @@ PanelWindow {
                                 // until a real ~/.face loads (and if the user
                                 // never sets one).
                                 Text {
+                                    renderType: Theme.textCrisp
                                     anchors.centerIn: parent
                                     visible: facePic.status !== Image.Ready
                                     text: (root.userName.length > 0 ? root.userName.charAt(0) : "n").toUpperCase()
@@ -2929,6 +2845,7 @@ PanelWindow {
                         ColumnLayout {
                             spacing: 2
                             Text {
+                                renderType: Theme.textCrisp
                                 text: root.userName
                                 color: Theme.text
                                 font.family: Theme.fUiTitle
@@ -2944,6 +2861,7 @@ PanelWindow {
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                                 Text {
+                                    renderType: Theme.textCrisp
                                     text: Sys.wifiName.toUpperCase()
                                     color: Theme.textDim
                                     font.family: Theme.fUi
@@ -2958,6 +2876,7 @@ PanelWindow {
                                 // until the first vitals sample lands rather
                                 // than showing a made-up zero.
                                 Text {
+                                    renderType: Theme.textCrisp
                                     visible: Sys.uptimeText.length > 0
                                     text: "·  UP " + Sys.uptimeText.toUpperCase()
                                     color: Theme.textDim
@@ -2996,6 +2915,7 @@ PanelWindow {
                             anchors.centerIn: parent
                             spacing: 2
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.alignment: Qt.AlignHCenter
                                 text: idBtn.modelData.glyph
                                 font.family: Theme.fIcon
@@ -3006,6 +2926,7 @@ PanelWindow {
                                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 Layout.alignment: Qt.AlignHCenter
                                 text: idBtn.modelData.label
                                 font.family: Theme.fUi
@@ -3049,6 +2970,7 @@ PanelWindow {
                     spacing: Theme.s5
 
                     Text {
+                        renderType: Theme.textCrisp
                         text: "\uf002"
                         font.family: Theme.fIcon
                         Layout.alignment: Qt.AlignVCenter
@@ -3085,6 +3007,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Search applications, files and settings…")
                             color: Theme.textDim
@@ -3097,6 +3020,7 @@ PanelWindow {
                     // the count of what you are looking at now, which is the
                     // one fact a search field can honestly volunteer.
                     Text {
+                        renderType: Theme.textCrisp
                         text: root.searchCountLabel
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -3135,6 +3059,7 @@ PanelWindow {
                     // is the result list, and a fixed row above it is noise
                     // between you and what you asked for.
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("PINNED")
                         visible: !root.searching
                         color: Theme.textDim
@@ -3203,6 +3128,7 @@ PanelWindow {
                                             }
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             Layout.alignment: Qt.AlignHCenter
                                             Layout.maximumWidth: hero.width - Theme.s5
                                             text: hero.modelData.name
@@ -3266,6 +3192,7 @@ PanelWindow {
                                 Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
 
                                 Text {
+                                    renderType: Theme.textCrisp
                                     id: chipText
                                     anchors.centerIn: parent
                                     text: chip.modelData.label
@@ -3287,6 +3214,7 @@ PanelWindow {
                         }
                         Item { Layout.fillWidth: true }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("All apps  ›")
                             color: root.iceInteractive
                             font.family: Theme.fUi
@@ -3412,6 +3340,7 @@ PanelWindow {
                                     }
 
                                     Text {
+                                        renderType: Theme.textCrisp
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         anchors.top: plate.bottom
                                         anchors.topMargin: Theme.s3
@@ -3426,6 +3355,7 @@ PanelWindow {
                                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                                     }
                                     Text {
+                                        renderType: Theme.textCrisp
                                         visible: tile.modelData.kind === "settings"
                                               || tile.modelData.kind === "file"
                                         anchors.horizontalCenter: parent.horizontalCenter
@@ -3464,6 +3394,7 @@ PanelWindow {
                     // Search that finds nothing has to say so. Without this
                     // the grid simply emptied and the page looked broken.
                     Text {
+                        renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         Layout.bottomMargin: Theme.s6
                         visible: root.searching && root.filteredApps.length === 0
@@ -3497,6 +3428,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             spacing: 0
                             Text {
+                                renderType: Theme.textCrisp
                                 // ⚠ WAS the bare literal `"h:mm"`, which does
                                 // not honour the 12/24-hour setting AT ALL and
                                 // is not even 12-hour: Qt's `h` means 0-23
@@ -3518,6 +3450,7 @@ PanelWindow {
                                 font.features: ({ "tnum": 1 })
                             }
                             Text {
+                                renderType: Theme.textCrisp
                                 text: Qt.formatDateTime(clock.date, "dddd d MMMM").toUpperCase()
                                 color: Theme.textDim
                                 font.family: Theme.fUi
@@ -3530,6 +3463,7 @@ PanelWindow {
                         Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("THIS MACHINE")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3543,6 +3477,7 @@ PanelWindow {
                         Rail { Layout.fillWidth: true; tone: 0.85; strength: 0.20; waist: 0.9 }
 
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("QUICK")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3558,6 +3493,7 @@ PanelWindow {
 
                         // ── places ───────────────────────────────────────
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("PLACES")
                             visible: root.places.length > 0
                             color: Theme.textDim
@@ -3589,15 +3525,16 @@ PanelWindow {
                                         anchors.leftMargin: Theme.s4
                                         anchors.rightMargin: Theme.s3
                                         spacing: Theme.s4
-                                        Image {
-                                            Layout.preferredWidth: 17; Layout.preferredHeight: 17
-                                            sourceSize.width: 17; sourceSize.height: 17
-                                            smooth: true
-                                            fillMode: Image.PreserveAspectFit
-                                            source: Quickshell.iconPath(root.placeIcon(place.modelData.name), "folder")
-                                            opacity: placeHover.hovered ? 1.0 : 0.72
+                                        NyxIcon {
+                                            // 9d SMALL tier: glyph only, no ring, no disc
+                                            Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                            name: root.placeGlyph(place.modelData.name)
+                                            size: 16
+                                            color: placeHover.hovered ? Theme.text : Theme.textMuted
+                                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             Layout.fillWidth: true
                                             text: place.modelData.name
                                             color: placeHover.hovered ? Theme.text : Theme.textMuted
@@ -3627,6 +3564,7 @@ PanelWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
+                                renderType: Theme.textCrisp
                                 text: qsTr("RECENT")
                                 color: Theme.textDim
                                 font.family: Theme.fUi
@@ -3636,6 +3574,7 @@ PanelWindow {
                             }
                             Item { Layout.fillWidth: true }
                             Text {
+                                renderType: Theme.textCrisp
                                 visible: root.recentFiles.length > 0
                                 text: qsTr("More  ›")
                                 color: root.iceInteractive
@@ -3648,6 +3587,7 @@ PanelWindow {
                             }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: root.recentFiles.length === 0
                             wrapMode: Text.WordWrap
@@ -3681,11 +3621,13 @@ PanelWindow {
                                     ColumnLayout {
                                         spacing: 0
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: rec.modelData.name; color: Theme.text
                                             font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true
                                         }
                                         Text {
+                                            renderType: Theme.textCrisp
                                             text: rec.modelData.sub; color: Theme.textDim
                                             font.family: Theme.fUi; font.pixelSize: Theme.tMicro
                                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true
@@ -3704,6 +3646,7 @@ PanelWindow {
                         // in About and the build stamp only. This is one of
                         // those two places.
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("NYXUS  ·  SUXYN EDITION")
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -3716,10 +3659,55 @@ PanelWindow {
         }
     }
 
+    // ══ DAILY · the approved Start card ═══════════════════════════════════
+    // Redesign build phase, 2026-11-28. The Daily branch used to be a 1333-line
+    // RowLayout INSIDE the card above (left rail, six pinned tiles, an APPS
+    // grid, a right-hand panel). The owner approved a different thing: one
+    // 608 x 672 card, no rail, no APPS grid, no side panel
+    // (.preview-home/shots/StartCanon.png). That design is StartCard.qml, a port
+    // of the mockup's own source, and it sits here as a sibling of the Classic
+    // card so each style has its own material: Classic keeps the hand-built
+    // stack above untouched, Daily takes the canonical slab (StartSlab).
+    // OPENING (owner polish, 2026-11-28): fade + rise, ~160 ms, no bounce - the
+    // shared Presence (Theme.durOpen, Theme.openRisePx, curveRise; closing
+    // sinks on curveSink). It replaces the full-height rise (the card climbed
+    // its whole swellHeight over durRise 340 ms behind a durQuick fade). The
+    // rise moves the card INSIDE Presence (its holder's y, openRisePx); `dcard`
+    // itself never moves, so the window's implicit size and the input mask
+    // (card.x/y) do not depend on it. The linger (unmapLinger, 650 ms)
+    // outlasts the 160 ms sink, so the fade completes on screen.
+    Item {
+        id: dcard
+        visible: root.contentShown && root.daily
+        anchors { left: parent.left; bottom: parent.bottom }
+        anchors.bottomMargin: Theme.bloomPad
+        width: root.swellWidth
+        height: root.swellHeight
+
+        Presence {
+            anchors.fill: parent
+            shown: Bus.launcherOpen
+
+            StartCard {
+                id: dStart
+                anchors.fill: parent
+                launcher: root
+                now: clock.date
+                open: Bus.launcherOpen
+                paneScreenX: 0
+                paneScreenY: (root.screen ? root.screen.height : 800)
+                             - Theme.chromeH - root.barGap - Theme.bloomPad - root.swellHeight
+                screenW: root.screen ? root.screen.width : 1280
+                screenH: root.screen ? root.screen.height : 800
+            }
+        }
+    }
+
     // Hovered rail NAME. Same motion as the dock caption: pop in in
     // front of the stone, drift up, fade. Sibling of the card so
     // card.clip cannot bury it behind the gem.
     Text {
+        renderType: Theme.textCrisp
         id: gemCap
         z: 20
         property string owner: ""

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# NYXUS Launcher launcher — Copyright © 2026 Joseph A. Sierengowski
-_g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
-# shellcheck source=/dev/null
-[ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
-nyxus_require_app "${NYXUS_APP_DIR:-/opt/nyxus}/nyxus_launcher.py" "The NYXUS launcher"
-exec python3 "${NYXUS_APP_DIR:-/opt/nyxus}"/nyxus_launcher.py "$@"
+# nyxus-launcher — 2026-11-27: the old GTK launcher (/opt/nyxus/nyxus_launcher.py, "Launcher · Spotlight")
+# is retired; the shell's Start menu and its search replaced it. Anything that still calls `nyxus-launcher`
+# now opens Start instead, and the caller is written to ~/.cache/nyxus/launcher-callers.log so the old path
+# can be found and fixed. The old program itself is kept (not deleted); the previous wrapper is saved as
+# nyxus-launcher.bak-20261127 beside this file.
+mkdir -p "$HOME/.cache/nyxus" 2>/dev/null
+printf '%s caller=%s args=%s\n' "$(date '+%F %T')" \
+    "$(ps -o args= -p "$PPID" 2>/dev/null | cut -c1-200)" "$*" >> "$HOME/.cache/nyxus/launcher-callers.log" 2>/dev/null
+exec qs ipc call nyxus launcher

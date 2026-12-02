@@ -26,7 +26,7 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("Security")
-    blurb: qsTr("Lock this session, see what the firmware reports, and what may reach the machine.")
+    blurb: qsTr("Lock the screen, see what the firmware reports and what may reach this computer.")
 
     readonly property color iceOn: Theme.stateLayer[5]
     readonly property color iceHair: Theme.lookSeam
@@ -57,7 +57,8 @@ SetPage {
         var d = page.posture;
         var h = page.hemera;
         var v = {};
-        v.firewall = d.fw === "on";
+        // counted on only when it is set on AND a firewall service runs (the Firewall page's rule)
+        v.firewall = d.fw === "on" && d.fwRunning === true;
         v.apparmor = d.aa === "on" || d.aaSys === "Y";
         v.snapshots = d.snapKnown === "1" && d.snapLatest !== "";
         var days = d.upgradeDays === "" ? NaN : Number(d.upgradeDays);
@@ -114,6 +115,12 @@ SetPage {
         vaultDo.running = true;
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.refresh();
+    }
+
     Component.onCompleted: page.refresh()
 
     Process {
@@ -126,6 +133,8 @@ SetPage {
           + '  nyxus-secure status 2>/dev/null | while IFS= read -r ln; do\n'
           + '    k=${ln%%=*}; v=${ln#*=}; emit "sec.$k" "$v"; done\n'
           + 'else emit sec.missing 1; fi\n'
+          + 'emit fw.firewalld "$(systemctl is-active firewalld 2>/dev/null)"\n'
+          + 'emit fw.ufw "$(systemctl is-active ufw 2>/dev/null)"\n'
           + 'aa=/sys/module/apparmor/parameters/enabled\n'
           + 'if [ -r "$aa" ]; then emit aa.sysfs "$(tr -d "\\n" < "$aa")"; else emit aa.sysfs n; fi\n'
           + 'if command -v snapper >/dev/null 2>&1; then\n'
@@ -152,7 +161,7 @@ SetPage {
                 var d = {
                     fw: "off", aa: "off", dns: "off", mac: "off",
                     aaSys: "n", snapKnown: "0", snapLatest: "",
-                    upgradeDays: "", tpm: "0", efi: "0", luks: "0", sb: ""
+                    upgradeDays: "", tpm: "0", efi: "0", luks: "0", sb: "", fwRunning: false
                 };
                 var lines = String(this.text).split("\n");
                 for (var i = 0; i < lines.length; ++i) {
@@ -165,6 +174,7 @@ SetPage {
                     else if (k === "sec.dns") d.dns = v;
                     else if (k === "sec.macrandom") d.mac = v;
                     else if (k === "aa.sysfs") d.aaSys = v;
+                    else if ((k === "fw.firewalld" || k === "fw.ufw") && v.trim() === "active") d.fwRunning = true;
                     else if (k === "snap.known") d.snapKnown = v;
                     else if (k === "snap.latest") d.snapLatest = v;
                     else if (k === "tpm") d.tpm = v;
@@ -308,6 +318,8 @@ SetPage {
                 }
             }
         }
+        // an unreadable history is said by its own row (it was also a warning line above the page)
+        onExited: function (code) { if (code !== 0) page.history = []; }
     }
 
     Process {
@@ -316,9 +328,10 @@ SetPage {
         command: ["env", page.execPath,   // TRK-3435
                   "pkexec", "nyxus-secure", "apply", page.applySpec]
         onExited: function (code) {
+            page.lastOk = code === 0;
             page.lastNote = code === 0
                 ? qsTr("Protection updated.")
-                : qsTr("Could not change protection (cancelled or missing helper).");
+                : qsTr("Could not change protection. It was cancelled or a tool is missing.");
             page.refresh();
         }
     }
@@ -328,9 +341,10 @@ SetPage {
         running: false
         command: ["env", page.execPath, "nyxus-hemera", "scan", "quick"]   // TRK-3435
         onExited: function (code) {
+            page.lastOk = code === 0;
             page.lastNote = code === 0
                 ? qsTr("Quick scan finished. Findings, if any, wait in Quarantine.")
-                : qsTr("Quick scan did not run (engine missing, or no definitions yet).");
+                : qsTr("Quick scan did not run. The scanner is missing, or has no virus definitions yet.");
             page.refresh();
         }
     }
@@ -340,9 +354,10 @@ SetPage {
         running: false
         command: ["env", page.execPath, "nyxus-hemera", "defs", "update", "--consent", "--json"]   // TRK-3435
         onExited: function (code) {
+            page.lastOk = code === 0;
             page.lastNote = code === 0
                 ? qsTr("Virus definitions updated.")
-                : qsTr("Definition download did not finish (needs consent, ~300 MB).");
+                : qsTr("The download did not finish. It needs your consent and is about 300 MB.");
             page.refresh();
         }
     }
@@ -353,7 +368,9 @@ SetPage {
         command: ["env", page.execPath,   // TRK-3435
                   "nyxus-hemera", "vault", page.vaultAction, page.vaultId]
         onExited: function (code) {
-            page.lastNote = code === 0 ? qsTr("Vault updated.") : qsTr("Vault action did not complete.");
+            page.lastOk = code === 0;
+            if (code === 0) page.openVault = "";
+            page.lastNote = code === 0 ? qsTr("Quarantine updated.") : qsTr("The quarantine action did not complete.");
             page.refresh();
         }
     }
@@ -363,63 +380,116 @@ SetPage {
         running: false
         command: ["env", page.execPath, "nyxus-lock-guard"]   // TRK-3435
         onExited: function (code) {
-            if (code !== 0)
+            if (code !== 0) {
+                page.lastOk = false;
                 page.lastNote = qsTr("Could not lock (missing or refused).");
+            }
+        }
+    }
+
+    // ══ the page (suxyn batch 4, Direction A) ══════════════════════════
+    // The protection state decides the shield: security-high when (nearly) everything is on,
+    // security-medium when half or more is, security-low below that. Until those drawings land a
+    // name without art falls back to the plain house shield (SetDisc), never the green-check one.
+    readonly property bool postureRead: page.posture.fw !== undefined
+    readonly property string postureDisc: !page.postureRead ? "security-medium"
+        : (page.ringStanding >= page.ringTotal - 1 ? "security-high"
+           : (page.ringStanding >= Math.ceil(page.ringTotal / 2) ? "security-medium" : "security-low"))
+    readonly property var ringOff: page.ringNames.filter(function (r) { return !page.ringOn[r.id]; })
+                                                 .map(function (r) { return r.label.toLowerCase(); })
+    readonly property bool fwOn: page.posture.fw === "on"
+    // the Firewall page's one rule: set on with no firewall service running is "stopped", not on
+    readonly property string fwState: !page.postureRead ? "checking"
+        : (!page.fwOn ? "off" : (page.posture.fwRunning === true ? "on" : "stopped"))
+    readonly property bool shieldOn: page.posture.aa === "on" || page.posture.aaSys === "Y"
+    property bool lastOk: true
+    property string openVault: ""
+    function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
+
+    SetCard {
+        heading: qsTr("Protection")
+        tone: page.tone
+
+        SetRow {
+            disc: page.postureDisc
+            icon: "shield"
+            implicitHeight: Theme.gramRowHero
+            title: !page.postureRead ? qsTr("Reading this computer's protection")
+                 : (page.ringStanding === page.ringTotal ? qsTr("Every protection is on")
+                    : qsTr("%1 of %2 protections are on").arg(page.ringStanding).arg(page.ringTotal))
+            sub: !page.postureRead ? qsTr("Firewall, System Shield, restore points, updates, scan and quarantine")
+                 : (page.ringOff.length === 0 ? qsTr("Firewall, System Shield, restore points, updates, a recent scan and an empty quarantine")
+                    : qsTr("Needs attention: %1").arg(page.ringOff.join(", ")))
+            chip: page.postureRead ? qsTr("%1 of %2").arg(page.ringStanding).arg(page.ringTotal) : ""
+            chipTone: page.ringStanding >= page.ringTotal - 1 ? "ok" : (page.ringStanding >= Math.ceil(page.ringTotal / 2) ? "warn" : "hot")
+        }
+
+        // what the last change here did (one row, named by its outcome)
+        SetRow {
+            visible: page.lastNote !== ""
+            icon: page.lastOk ? "check" : "warn"
+            title: page.lastOk ? qsTr("Done") : qsTr("Not done")
+            sub: page.lastNote
         }
     }
 
     SetCard {
-        heading: qsTr("Sign in & lock")
+        heading: qsTr("Sign-in and lock")
         tone: page.tone
-        note: qsTr("Lock now is the same path as the shelf menu. Super+L too. Idle lock delay lives in Keep awake and calls the same guard.")
+        note: qsTr("Lock now is the same as the menu option. Super+L works too. The idle lock delay is in Keep awake.")
 
         SetRow {
-            title: qsTr("Lock now")
-            sub: qsTr("Anyone at the keyboard needs your password. Fingerprint and face, when present, work on the lock surface itself.")
+            icon: "lock"
+            title: qsTr("Lock the screen")
+            sub: qsTr("Anyone at the keyboard needs your password · a fingerprint works on the lock screen")
 
             SetButton {
                 text: qsTr("Lock now")
                 tone: page.tone
                 busy: lockNow.running
-                enabled: !lockNow.running
                 onClicked: lockNow.running = true
             }
         }
 
         SetRow {
+            icon: "brush"
             title: qsTr("Lock screen look")
-            sub: qsTr("Earth, moon, notifications, and media keys while locked")
+            sub: qsTr("Earth, moon, notifications and media keys while locked")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
         }
 
         SetRow {
+            icon: "moon"
             title: qsTr("Keep awake")
-            sub: qsTr("Screensaver delay. Lock-after is a 10 minute fact, not a live slider.")
+            sub: qsTr("Screensaver and lock delays")
             navigates: true
             onActivated: Bus.openSettings("idle")
         }
 
         SetRow {
+            icon: "key"
             title: qsTr("Fingerprint")
-            sub: page.fpNote !== "" ? page.fpNote : qsTr("Reading this machine…")
+            sub: page.fpNote !== "" ? page.fpNote : qsTr("Checking this computer…")
             valueText: page.fpState === "enrolled" ? qsTr("Enrolled")
                      : (page.fpState === "empty" ? qsTr("None")
                      : (page.fpState === "noreader" ? qsTr("No reader")
-                     : (page.fpState === "" ? "…" : qsTr("No service"))))
+                     : (page.fpState === "" ? "" : qsTr("No service"))))
         }
 
         SetRow {
+            icon: "user"
             title: qsTr("Face")
             sub: page.howdyState === "present"
-                 ? qsTr("On disk but not loaded at sign-in on this image — a report, not a switch")
-                 : qsTr("Not shipped. Password (and fingerprint, if enrolled) sign you in.")
-            valueText: page.howdyState === "present" ? qsTr("Installed") : qsTr("Not on this image")
+                 ? qsTr("Installed, but not used at sign-in")
+                 : qsTr("Your password, or a saved fingerprint, signs you in")
+            valueText: page.howdyState === "present" ? qsTr("Installed") : qsTr("Not available")
         }
 
         SetRow {
+            icon: "user"
             title: qsTr("Your account")
-            sub: qsTr("Who is signed in. Password change is not this page.")
+            sub: qsTr("Who is signed in · change your password there")
             navigates: true
             onActivated: Bus.openSettings("account")
         }
@@ -428,25 +498,28 @@ SetPage {
     SetCard {
         heading: qsTr("This disk")
         tone: page.tone
-        note: qsTr("Encryption is a fact about the volumes, not a form. Turning LUKS on is an install-time choice.")
+        note: qsTr("Disk encryption is set when the system is installed, so it is shown here but cannot be switched.")
 
         SetRow {
+            icon: "key"
             title: qsTr("Encryption")
             sub: Number(page.posture.luks) > 0
-                 ? qsTr("%1 encrypted volume(s) (LUKS)").arg(page.posture.luks)
-                 : qsTr("No encrypted volumes on this machine")
-            valueText: Number(page.posture.luks) > 0 ? qsTr("On") : qsTr("Off")
+                 ? page.plural(page.posture.luks, qsTr("1 encrypted volume"), qsTr("%1 encrypted volumes"))
+                 : qsTr("No encrypted volumes on this computer")
+            valueText: !page.postureRead ? "" : (Number(page.posture.luks) > 0 ? qsTr("On") : qsTr("Off"))
         }
 
         SetRow {
+            icon: "chip"
             title: qsTr("TPM")
             sub: page.posture.tpm === "1"
-                 ? qsTr("A TPM is in sysfs. This page does not enrol keys.")
-                 : qsTr("No TPM in sysfs")
-            valueText: page.posture.tpm === "1" ? qsTr("Present") : qsTr("Not detected")
+                 ? qsTr("A security chip is present · keys are not added from here")
+                 : qsTr("No security chip found")
+            valueText: !page.postureRead ? "" : (page.posture.tpm === "1" ? qsTr("Present") : qsTr("Not found"))
         }
 
         SetRow {
+            icon: "disk"
             title: qsTr("Storage")
             sub: qsTr("Disks, mounts, and what is encrypted")
             navigates: true
@@ -457,24 +530,28 @@ SetPage {
     SetCard {
         heading: qsTr("Firmware")
         tone: page.tone
-        note: qsTr("Read from sysfs. Turning Secure Boot on or off, and enrolling keys, is firmware setup — not a switch here.")
+        note: qsTr("Turning Secure Boot on or off, and adding keys, is done in the firmware setup screen, not here.")
 
         SetRow {
+            disc: page.posture.sb === "1" ? "security-high" : (page.posture.sb === "0" ? "security-low" : "security-medium")
+            icon: "shield"
             title: qsTr("Secure Boot")
             sub: page.sbCaption
             valueText: page.posture.sb === "1" ? qsTr("On")
-                     : (page.posture.sb === "0" ? qsTr("Off") : "—")
+                     : (page.posture.sb === "0" ? qsTr("Off") : "")
         }
 
         SetRow {
+            icon: "chip"
             title: qsTr("Firmware")
             sub: page.posture.efi === "1"
-                 ? qsTr("EFI variables are readable")
-                 : qsTr("Legacy firmware — no Secure Boot variable")
-            valueText: page.posture.efi === "1" ? qsTr("UEFI") : qsTr("Not UEFI")
+                 ? qsTr("The firmware settings can be read")
+                 : qsTr("Older firmware · no Secure Boot setting")
+            valueText: !page.postureRead ? "" : (page.posture.efi === "1" ? qsTr("UEFI") : qsTr("Not UEFI"))
         }
 
         SetRow {
+            icon: "chip"
             title: qsTr("Full firmware report")
             sub: qsTr("The same facts on their own page")
             navigates: true
@@ -485,116 +562,131 @@ SetPage {
     SetCard {
         heading: qsTr("Who may reach this machine")
         tone: page.tone
-        note: qsTr("Same four switches as first-run Protection. Firewall and AppArmor arrived ON from the installer. Encrypted DNS and MAC randomisation stay opt-in. Polkit asks; nothing opens a terminal.")
+        note: qsTr("The same four switches as first-run Protection. Firewall and System Shield come on from the installer. Encrypted DNS and address hiding stay optional. Changes ask for your password.")
 
+        // Turning a protection OFF asks twice (danger), the same row and button the Firewall page has;
+        // turning it on is one tap. (Here it was a plain switch, there a status row plus an action row.)
         SetRow {
-            title: qsTr("Standing")
-            sub: page.ringStanding === page.ringTotal
-                 ? qsTr("Firewall, shield, snapshots, updates, scan, and an empty vault")
-                 : qsTr("Needs attention — rows below, or Scan")
-            valueText: page.ringStanding + "/" + page.ringTotal
-        }
-
-        SetRow {
+            disc: page.fwState === "on" ? "security-high" : (page.fwState === "off" ? "security-low" : "security-medium")
+            icon: "shield"
             title: qsTr("Firewall")
-            sub: page.posture.fw === "on"
-                 ? qsTr("Blocking unsolicited inbound")
-                 : qsTr("Off — inbound is open")
+            sub: page.fwState === "checking" ? qsTr("Checking…")
+                 : page.fwState === "on" ? qsTr("On · blocking unwanted connections")
+                 : page.fwState === "stopped" ? qsTr("Set to on, but no firewall service is running · nothing is being blocked")
+                 : qsTr("Off · connections from outside are allowed")
 
-            SetSwitch {
-                tone: page.tone
-                checked: page.posture.fw === "on"
-                onToggled: function (v) { page.applySecure("firewall=" + (v ? "on" : "off")); }
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.postureRead
+                    text: page.fwState === "on" ? qsTr("Turn off") : (page.fwState === "stopped" ? qsTr("Start") : qsTr("Turn on"))
+                    danger: page.fwState === "on"
+                    confirmText: qsTr("Click again · connections from outside open")
+                    tone: page.tone
+                    busy: secureApply.running && page.applySpec.indexOf("firewall=") === 0
+                    onClicked: page.applySecure("firewall=" + (page.fwState === "on" ? "off" : "on"))
+                }
             }
         }
 
         SetRow {
+            disc: !page.postureRead ? "security-medium" : (page.shieldOn ? "security-high" : "security-low")
+            icon: "shield"
             title: qsTr("System Shield")
-            sub: qsTr("AppArmor — keeps a compromised app inside its own lane")
+            sub: page.shieldOn ? qsTr("On · keeps a compromised app from reaching the rest of the system")
+                               : qsTr("Off · a compromised app could reach the rest of the system")
 
-            SetSwitch {
-                tone: page.tone
-                checked: page.posture.aa === "on" || page.posture.aaSys === "Y"
-                onToggled: function (v) { page.applySecure("apparmor=" + (v ? "on" : "off")); }
+            Row {   // a hidden control takes no room in the row (batch 4)
+                SetButton {
+                    visible: page.postureRead
+                    text: page.shieldOn ? qsTr("Turn off") : qsTr("Turn on")
+                    danger: page.shieldOn
+                    confirmText: qsTr("Click again · apps are no longer kept apart")
+                    tone: page.tone
+                    busy: secureApply.running && page.applySpec.indexOf("apparmor=") === 0
+                    onClicked: page.applySecure("apparmor=" + (page.shieldOn ? "off" : "on"))
+                }
             }
         }
 
         SetRow {
+            icon: "globe"
             title: qsTr("Encrypted DNS")
-            sub: qsTr("Lookups leave the machine encrypted, with DNSSEC. Opt-in.")
+            sub: qsTr("Website lookups are encrypted · optional")
 
             SetSwitch {
                 tone: page.tone
                 checked: page.posture.dns === "on"
+                pending: secureApply.running && page.applySpec.indexOf("dns=") === 0
                 onToggled: function (v) { page.applySecure("dns=" + (v ? "on" : "off")); }
             }
         }
 
         SetRow {
-            title: qsTr("MAC randomisation")
-            sub: qsTr("Networks you walk past cannot recognise this laptop. Opt-in.")
+            icon: "eye-off"
+            title: qsTr("Address hiding")
+            sub: qsTr("Networks you pass cannot recognise this computer · optional")
 
             SetSwitch {
                 tone: page.tone
                 checked: page.posture.mac === "on"
+                pending: secureApply.running && page.applySpec.indexOf("macrandom=") === 0
                 onToggled: function (v) { page.applySecure("macrandom=" + (v ? "on" : "off")); }
             }
         }
 
         SetRow {
-            title: qsTr("Firewall page")
-            sub: qsTr("Inbound policy on its own page")
+            icon: "shield"
+            title: qsTr("Firewall rules")
+            sub: qsTr("What is allowed in, on the Firewall page")
             navigates: true
             onActivated: Bus.openSettings("firewall")
-        }
-
-        SetRow {
-            visible: page.lastNote !== ""
-            title: qsTr("Note")
-            sub: page.lastNote
         }
     }
 
     SetCard {
-        heading: qsTr("Scan & quarantine")
+        heading: qsTr("Scan and quarantine")
         tone: page.tone
         note: page.hemeraPresent
-              ? qsTr("HEMERA — on-demand scanning. Weekly check is a timer, not this button. No real-time daemon. Isolated findings wait here until you Restore, Delete, or Keep.")
-              : qsTr("The scan engine did not answer. Sign-in and firmware above still work.")
+              ? qsTr("HEMERA scans when you ask, plus a weekly check. It does not watch files all the time. Isolated findings wait here until you Restore, Delete or Keep them.")
+              : qsTr("The scanner did not answer. Sign-in and firmware above still work.")
 
+        // without the scanner, one status row says so (it was a row with nothing in it)
         SetRow {
             visible: !page.hemeraPresent
-            title: qsTr("Engine")
-            available: false
-            unavailableReason: qsTr("Unavailable")
-            sub: qsTr("Scan, definitions, and the vault need that service")
+            icon: "search"
+            title: qsTr("Scanner")
+            sub: qsTr("Not running · scanning, definitions and the quarantine need it")
+            valueText: qsTr("Not running")
         }
 
         SetRow {
             visible: page.hemeraPresent
+            icon: "search"
             title: qsTr("Quick scan")
-            sub: qsTr("Downloads, Desktop, and temp. Findings go to Quarantine.")
+            sub: qsTr("Checks Downloads, Desktop and temporary files · findings go to Quarantine")
 
             SetButton {
                 text: qsTr("Scan now")
                 tone: page.tone
                 busy: scanProc.running
-                enabled: page.hemeraPresent && !scanProc.running
+                busyText: qsTr("Scanning…")
                 onClicked: scanProc.running = true
             }
         }
 
         SetRow {
             visible: page.hemeraPresent
+            icon: "history"
             title: qsTr("Last scan")
             sub: {
                 var last = page.hemera.last || {};
                 if (page.hemera.scanDays === null || page.hemera.scanDays === undefined)
-                    return qsTr("No finished scan recorded. Weekly timer is not this button.");
+                    return qsTr("No finished scan recorded · the weekly check runs on its own");
                 var r = last.result || "";
-                if (r)
-                    return qsTr("Last result: %1. Not a realtime daemon.").arg(r);
-                return qsTr("Finished scan on record. Not a realtime daemon.");
+                if (r === "clean") return qsTr("Nothing was found");
+                if (r === "findings") return qsTr("Something was found · it waits in Quarantine below");
+                if (r === "partial") return qsTr("Finished part of the way");
+                return qsTr("Finished");
             }
             valueText: {
                 var d = page.hemera.scanDays;
@@ -602,63 +694,80 @@ SetPage {
                     return qsTr("None");
                 if (Number(d) === 0)
                     return qsTr("Today");
-                return qsTr("%1d").arg(d);
+                return page.plural(d, qsTr("1 day ago"), qsTr("%1 days ago"));
             }
         }
 
         SetRow {
             visible: page.hemeraPresent
-            title: qsTr("Definitions")
+            icon: "dl"
+            title: qsTr("Virus definitions")
             sub: {
                 var d = page.hemera.defs || {};
                 if (d.present)
                     return d.note || qsTr("Definitions are present");
-                return qsTr("No definitions yet — a scan cannot find anything. About 300 MB, asked once.");
+                return qsTr("None yet · a scan cannot find anything without them. About 300 MB, asked once");
             }
 
             SetButton {
-                text: qsTr("Download")
+                text: (page.hemera.defs || {}).present ? qsTr("Update") : qsTr("Download")
                 tone: page.tone
                 busy: defsProc.running
-                enabled: page.hemeraPresent && !defsProc.running
                 onClicked: defsProc.running = true
             }
         }
 
         SetRow {
             visible: page.hemeraPresent && page.vault.length === 0
-            title: qsTr("Vault")
-            sub: qsTr("The vault is empty. A finding waits here until you Restore, Delete, or Keep it.")
+            icon: "box"
+            title: qsTr("Quarantine")
+            sub: qsTr("Empty · a finding waits here until you Restore, Delete or Keep it")
         }
 
+        // one row per finding; opening it shows its three actions, one row each
         Repeater {
             model: page.vault
-            delegate: SetRow {
+            delegate: ColumnLayout {
                 id: vt
                 required property var modelData
-                title: String(vt.modelData.origin || vt.modelData.id || "item")
-                sub: String(vt.modelData.signature || "")
-                valueText: String(vt.modelData.state || qsTr("Held")).toUpperCase()
+                readonly property string vid: String(vt.modelData.id)
+                readonly property bool open: page.openVault === vt.vid
+                Layout.fillWidth: true
+                spacing: Theme.s2
 
-                RowLayout {
-                    spacing: Theme.s4
-
-                    SetButton {
-                        text: qsTr("Restore")
-                        tone: page.tone
-                        onClicked: page.doVault("restore", String(vt.modelData.id))
-                    }
-                    SetButton {
-                        text: qsTr("Keep")
-                        tone: page.tone
-                        onClicked: page.doVault("keep", String(vt.modelData.id))
-                    }
+                SetRow {
+                    icon: "warn"
+                    title: String(vt.modelData.origin || vt.modelData.id || qsTr("Finding"))
+                    sub: String(vt.modelData.signature || "")
+                    valueText: { var t = String(vt.modelData.state || qsTr("held")); return t.charAt(0).toUpperCase() + t.substring(1); }
+                    navigates: true
+                    onActivated: page.openVault = vt.open ? "" : vt.vid
+                }
+                SetRow {
+                    visible: vt.open
+                    icon: "undo"
+                    title: qsTr("Restore it")
+                    sub: qsTr("Puts the file back where it was found")
+                    SetButton { text: qsTr("Restore"); tone: page.tone; onClicked: page.doVault("restore", vt.vid) }
+                }
+                SetRow {
+                    visible: vt.open
+                    icon: "box"
+                    title: qsTr("Keep it here")
+                    sub: qsTr("Leaves it isolated and stops asking")
+                    SetButton { text: qsTr("Keep"); tone: page.tone; onClicked: page.doVault("keep", vt.vid) }
+                }
+                SetRow {
+                    visible: vt.open
+                    icon: "trash"
+                    title: qsTr("Delete it")
+                    sub: qsTr("Removes the file for good")
                     SetButton {
                         text: qsTr("Delete")
                         danger: true
-                        confirmText: qsTr("Delete this file")
+                        confirmText: qsTr("Delete this file for good")
                         tone: page.tone
-                        onClicked: page.doVault("delete", String(vt.modelData.id))
+                        onClicked: page.doVault("delete", vt.vid)
                     }
                 }
             }
@@ -668,25 +777,27 @@ SetPage {
     SetCard {
         heading: qsTr("Protection history")
         tone: page.tone
-        note: qsTr("Every scan and every decision, newest first.")
+        note: qsTr("Every scan and every decision, newest first")
 
         SetRow {
             visible: page.history.length === 0
-            title: qsTr("History")
-            sub: page.hemeraPresent ? qsTr("Nothing has happened yet") : qsTr("History could not be read")
+            icon: "history"
+            title: page.hemeraPresent ? qsTr("Nothing has happened yet") : qsTr("History not available")
+            sub: page.hemeraPresent ? qsTr("Scans and decisions are listed here, newest first")
+                                    : qsTr("The scanner keeps it, and it did not answer")
         }
 
         Repeater {
             model: page.history
             delegate: SetRow {
                 required property var modelData
-                title: String(modelData.event || qsTr("Event")).toUpperCase()
+                icon: "history"
+                title: { var t = String(modelData.event || qsTr("Event")).replace(/_/g, " ").toLowerCase(); return t.charAt(0).toUpperCase() + t.substring(1); }
                 sub: String(modelData.origin || modelData.kind || modelData.reason || "")
                 valueText: {
                     var ts = Number(modelData.ts || 0);
                     if (ts <= 0) return "";
-                    var d = new Date(ts * 1000);
-                    return d.toISOString().slice(0, 16).replace("T", " ");
+                    return Qt.formatDateTime(new Date(ts * 1000), "d MMM yyyy, HH:mm");
                 }
             }
         }

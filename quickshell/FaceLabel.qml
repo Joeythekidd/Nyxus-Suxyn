@@ -6,6 +6,7 @@
 import QtQuick
 
 Text {
+    renderType: Theme.textCrisp
     id: lab
     property real bx: 0
     property real by: 0

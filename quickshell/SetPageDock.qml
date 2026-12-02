@@ -9,16 +9,21 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Taskbar")
-    blurb: qsTr("The Line along the bottom of the screen.")
+    blurb: qsTr("The bar along the bottom of the screen.")
 
+    // Redesign 2026-11-28 (audit L): the summary row was titled "Daily start" with a green "Bottom"
+    // chip (a position is not a status). The page now opens on its one setting. The three links
+    // that sat in "The bar" are in "Also on this machine".
     SetCard {
-        heading: qsTr("The Line")
+        heading: qsTr("The bar")
         tone: page.tone
-        note: qsTr("Right-click a running app on the Line to pin or unpin it. Icon size and dissolve are the taskbar's own settings.")
+        note: qsTr("Right-click a running app on the bar to pin or unpin it. Icon size and fade are the taskbar's own settings.")
 
         SetRow {
+            icon: "apps"
+            minH: 70
             title: qsTr("Start menu style")
-            sub: qsTr("Daily is the launcher; Classic keeps the Atrium")
+            sub: qsTr("Daily is the launcher · Classic is the older layout")
 
             SetChoice {
                 tone: page.tone
@@ -30,38 +35,18 @@ SetPage {
                 ]
             }
         }
-
-        SetRow {
-            title: qsTr("Clock")
-            sub: qsTr("24-hour and seconds are set under Date & time")
-            navigates: true
-            onActivated: Bus.openSettings("datetime")
-        }
-
-        SetRow {
-            title: qsTr("Desktop widgets")
-            sub: qsTr("Six chips on the wallpaper — not this taskbar clock")
-            navigates: true
-            onActivated: Bus.openSettings("widgets")
-        }
-
-        SetRow {
-            title: qsTr("On the bar")
-            sub: qsTr("Swirls, hover, the music visualizer, and lyrics — Appearance")
-            navigates: true
-            onActivated: Bus.openSettings("appearance")
-        }
     }
 
     SetCard {
         heading: qsTr("Pinned apps")
         tone: page.tone
-        note: qsTr("Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The five shipped icons stay; extras you add are listed here.")
+        note: qsTr("Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The five built-in icons stay; extras you add are listed here.")
 
         Repeater {
             model: Tasks.extraPins
             delegate: SetRow {
                 required property var modelData
+                icon: "bookmark"
                 title: modelData.name || modelData.exec
                 sub: modelData.exec
                 SetButton {
@@ -72,10 +57,40 @@ SetPage {
         }
 
         SetRow {
+            icon: "plus"
             title: qsTr("Add an app")
-            sub: qsTr("Opens Start — right-click any app, then Pin to bar or Add to desktop")
+            sub: qsTr("Opens Start · right-click an app, then Pin to bar")
             navigates: true
             onActivated: Bus.toggleLauncher()
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Also on this machine")
+        tone: page.tone
+
+        SetRow {
+            icon: "clock"
+            title: qsTr("Clock")
+            sub: qsTr("24-hour and seconds are in Date & time")
+            navigates: true
+            onActivated: Bus.openSettings("datetime")
+        }
+
+        SetRow {
+            icon: "widget"
+            title: qsTr("Desktop widgets")
+            sub: qsTr("The clock and tiles on the wallpaper")
+            navigates: true
+            onActivated: Bus.openSettings("widgets")
+        }
+
+        SetRow {
+            icon: "brush"
+            title: qsTr("On the bar")
+            sub: qsTr("Swirls, hover, music visualiser and lyrics · in Appearance")
+            navigates: true
+            onActivated: Bus.openSettings("appearance")
         }
     }
 

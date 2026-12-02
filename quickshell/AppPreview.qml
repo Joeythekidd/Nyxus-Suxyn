@@ -24,6 +24,7 @@ ShellRoot {
             spacing: Theme.s5
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("Content slot")
                 color: Theme.text
@@ -35,6 +36,7 @@ ShellRoot {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("Notes, Calculator, Media, and Files drop their layouts here. This window is the chrome only.")
                 color: Theme.textMuted
@@ -50,6 +52,7 @@ ShellRoot {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 // Deliberately longer than the pane: elide must hold.
                 text: "session-20260909-untitled-final-mix-tracking-string-very-long-filename.flac"

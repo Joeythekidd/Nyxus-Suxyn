@@ -27,7 +27,7 @@ if OPT.is_dir() and str(OPT) not in sys.path:
     sys.path.append(str(OPT))
 
 from nyxus_agenda import (  # noqa: E402
-    CATEGORIES, add_item, delete_item, items_between, set_done,
+    CATEGORIES, add_item, delete_item, items_between, occurrences, set_done,
 )
 
 # Legacy only. The Calendar window now takes category colours from Theme
@@ -43,12 +43,16 @@ CAT_COLOUR = {
     "Urgent": "#ff2d55",
 }
 
+import copy  # noqa: E402
+import os  # noqa: E402
 import re  # noqa: E402
 import uuid  # noqa: E402
+from datetime import time  # noqa: E402
 
+import nyxus_calendars as cl  # noqa: E402
 import nyxus_remstore as rs  # noqa: E402
 from nyxus_agenda import _parse, load_agenda, save_agenda  # noqa: E402,F401
-from nyxus_agenda import REPEATS  # noqa: E402
+from nyxus_agenda import REPEATS, count_before, month_nth, next_occurrences, rule_of, span_days  # noqa: E402
 
 
 def _iso_day(d: date) -> str:
@@ -59,46 +63,273 @@ def _hhmm(dt):
     return dt.strftime("%H:%M") if dt else ""
 
 
-def _pack(when: datetime, it: dict) -> dict:
+# ── time zones ───────────────────────────────────────────────────────────
+# An event may carry `tz` (an IANA zone). Its `due`/`end` are then wall times IN
+# THAT ZONE and its rule repeats there (a 09:00 London standup stays 09:00 in
+# London across both clock changes); every row the window gets is converted to
+# this machine's zone. All-day events are floating dates and never carry a zone.
+
+def _zone(tz: str):
+    if not tz:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(tz)
+    except Exception:
+        return None
+
+
+def _tz_of(it: dict) -> str:
+    tz = str(it.get("tz") or "")
+    return tz if (tz and not it.get("all_day") and _zone(tz) is not None) else ""
+
+
+def _local(dt, tz: str):
+    """Event-zone wall time -> this machine's wall time (naive)."""
+    z = _zone(tz)
+    if dt is None or z is None:
+        return dt
+    return dt.replace(tzinfo=z).astimezone().replace(tzinfo=None)
+
+
+def _from_local(dt, tz: str):
+    """This machine's wall time -> the event zone's wall time (naive)."""
+    z = _zone(tz)
+    if dt is None or z is None:
+        return dt
+    return dt.astimezone(z).replace(tzinfo=None)
+
+
+def local_zone_name() -> str:
+    try:
+        t = os.path.realpath("/etc/localtime")
+        if "zoneinfo/" in t:
+            return t.split("zoneinfo/", 1)[1]
+    except OSError:
+        pass
+    return os.environ.get("TZ", "") or "Local"
+
+
+def tz_info(name: str) -> dict:
+    """{name, abbr, offset}: offset = minutes the zone is ahead of this machine, now."""
+    z = _zone(name)
+    if z is None:
+        return {}
+    now = datetime.now().astimezone()
+    there = now.astimezone(z)
+    off = int((there.utcoffset() - now.utcoffset()).total_seconds() // 60)
+    return {"name": name, "abbr": there.tzname() or name, "offset": off,
+            "city": name.split("/")[-1].replace("_", " ")}
+
+
+def _ms(dt: datetime) -> int:
+    return int(dt.timestamp() * 1000)
+
+
+_DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_NTH = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", -1: "last"}
+
+
+def rule_text(it: dict) -> str:
+    """The repeat rule in words: "Every 2 weeks on Mon, Wed, 10 times"."""
+    rep, interval, wk, count, until = rule_of(it)
+    if rep not in ("daily", "weekly", "monthly", "yearly"):
+        return ""
+    base = _parse(it.get("due"))
+    unit = {"daily": "day", "weekly": "week", "monthly": "month", "yearly": "year"}[rep]
+    t = rep.capitalize() if interval == 1 else f"Every {interval} {unit}s"
+    if rep == "weekly":
+        days = wk or ([base.weekday()] if base else [])
+        if days == [0, 1, 2, 3, 4]:
+            t = "Every weekday" if interval == 1 else t + " on weekdays"
+        elif days == [5, 6]:
+            t += " on weekends"
+        elif days and (wk or interval > 1):
+            t += " on " + ", ".join(_DAYS[d] for d in days)
+    elif rep == "monthly" and base:
+        n = month_nth(it)
+        t += (f" on the {_NTH[n]} {base.strftime('%A')}" if n else f" on day {base.day}")
+    elif rep == "yearly" and base:
+        t += " on " + f"{base.day} {base.strftime('%b')}"
+    if count:
+        t += f", {count} times"
+    elif until:
+        try:
+            u = date.fromisoformat(until)
+            t += f", until {u.day} {u.strftime('%b %Y')}"
+        except ValueError:
+            pass
+    return t
+
+
+def _pack(when: datetime, it: dict, cals: dict | None = None, seg: dict | None = None) -> dict:
+    """One ROW: one occurrence of `it` on one day. `when` is the occurrence's
+    start as the rule produced it (event-zone wall time). `seg` says which day
+    of a multi-day occurrence this row draws; without it the row is the whole
+    occurrence on its first day (the old single-row shape)."""
+    cals = cals if cals is not None else cl.by_id(cl.load())
+    cal = cl.resolve(it, cals)
     base = _parse(it.get("due"))
     end = _parse(it.get("end"))
-    occ_end = (when + (end - base)) if (end and base and end >= base) else None
     all_day = bool(it.get("all_day"))
+    tz = "" if all_day else _tz_of(it)
+    dur = (end - base) if (end and base and end > base) else None
+    if seg is None:
+        s0 = _local(when, tz)
+        seg = {"day": s0.date(), "s": s0, "e": _local(when + dur, tz) if dur else None,
+               "idx": 0, "n": 1, "banded": False}
+    s, e = seg.get("s"), seg.get("e")
+    occ_s = seg.get("occS") or s or when
+    occ_e = seg.get("occE", e)
+    rep, interval, wk, count, until = rule_of(it)
+    sd = span_days(it)
+    if all_day:
+        occ_end_iso = (when.date() + timedelta(days=sd)).isoformat()
+    else:
+        occ_end_iso = (occ_e.date() if occ_e else occ_s.date()).isoformat()
     return {
         "id": it.get("id"),
         "title": it.get("title") or "",
         "category": it.get("category") or "General",
         "colour": CAT_COLOUR.get(it.get("category") or "General", "#4f7fa6"),
-        "due": when.isoformat(timespec="minutes"),
-        "iso": when.date().isoformat(),
+        "due": (when if all_day else occ_s).isoformat(timespec="minutes"),
+        "iso": seg["day"].isoformat(),
         "base": base.isoformat(timespec="minutes") if base else when.isoformat(timespec="minutes"),
         "baseDate": base.date().isoformat() if base else when.date().isoformat(),
         "allDay": all_day,
-        "start": "" if all_day else _hhmm(when),
-        "end": "" if (all_day or not occ_end) else occ_end.isoformat(timespec="minutes"),
-        "endTime": "" if (all_day or not occ_end) else _hhmm(occ_end),
+        "start": "" if all_day else _hhmm(s),
+        "end": "" if (all_day or not e) else e.isoformat(timespec="minutes"),
+        "endTime": "" if (all_day or not e) else _hhmm(e),
         "repeat": it.get("repeat") or "none",
         "remind": it.get("remind", -1) if it.get("remind") is not None else -1,
         "done": bool(it.get("done")),
         "notes": it.get("notes") or "",
         "location": it.get("location") or "",
         "kind": it.get("kind") or "event",
+        # ADDITIVE (multi-calendar): every old reader ignores these.
+        "calendar": cal["id"],
+        "calName": cal["name"],
+        "calColour": cal["colour"],
+        "calHidden": not cal["visible"],
+        "calMuted": bool(cal.get("muted")),
+        # ADDITIVE (rules, spans, zones, alerts).
+        "occ": when.date().isoformat(),               # the occurrence's key: its day in the rule's own zone
+        "occStart": occ_s.date().isoformat(),          # where it starts / ends on THIS machine's calendar
+        "occEnd": occ_end_iso,
+        "occStartTime": "" if all_day else _hhmm(occ_s),
+        "occEndTime": "" if (all_day or not occ_e) else _hhmm(occ_e),
+        "baseStart": "" if all_day or not base else _hhmm(base),
+        "baseEnd": "" if all_day or not end else _hhmm(end),
+        "endOffset": sd,
+        "interval": interval, "weekdays": wk, "count": count, "until": until,
+        "monthNth": month_nth(it), "exdates": list(it.get("exdates") or []),
+        "ruleText": rule_text(it),
+        "tz": tz, "tzAbbr": (tz_info(tz).get("abbr", "") if tz else ""),
+        "alerts": cl.alerts_of(it),
+        "spanDays": seg["n"], "dayIndex": seg["idx"],
+        "contPrev": seg["idx"] > 0, "contNext": seg["idx"] < seg["n"] - 1,
+        "banded": bool(seg.get("banded")),
+        "seriesId": it.get("seriesId") or "",
+        "uid": it.get("uid") or "",
     }
 
 
-def cmd_range(a: str, b: str) -> None:
+def _rows(it: dict, a: date, b: date, cals: dict) -> list[dict]:
+    """Every row of `it` on the days [a, b]: an occurrence that runs over several
+    days gives one row per day (flagged contPrev / contNext), an event in another
+    zone lands on this machine's day."""
+    base = _parse(it.get("due"))
+    if base is None:
+        return []
+    end = _parse(it.get("end"))
+    all_day = bool(it.get("all_day"))
+    tz = "" if all_day else _tz_of(it)
+    dur = (end - base) if (end and end > base) else None
+    sd = span_days(it)
+    out = []
+    pad = 1 if tz else 0
+    for when in occurrences(it, a - timedelta(days=sd + pad), b + timedelta(days=pad)):
+        if all_day:
+            n = sd + 1
+            for k in range(n):
+                day = when.date() + timedelta(days=k)
+                if a <= day <= b:
+                    out.append(_pack(when, it, cals, {"day": day, "s": None, "e": None, "idx": k, "n": n,
+                                                      "banded": n > 1}))
+            continue
+        s = _local(when, tz)
+        e = _local(when + dur, tz) if dur else None
+        last = s.date()
+        if e and e.date() > s.date():
+            last = e.date() if e.time() != time(0, 0) else e.date() - timedelta(days=1)
+        n = (last - s.date()).days + 1
+        banded = bool(e) and (e - s) >= timedelta(hours=24)
+        for k in range(n):
+            day = s.date() + timedelta(days=k)
+            if not (a <= day <= b):
+                continue
+            ss = s if k == 0 else datetime.combine(day, time(0, 0))
+            ee = e if (e and e.date() == day) else (datetime.combine(day, time(23, 59)) if e else None)
+            out.append(_pack(when, it, cals, {"day": day, "s": ss, "e": ee, "idx": k, "n": n,
+                                              "banded": banded, "occS": s, "occE": e}))
+    return out
+
+
+def _sort_key(r):
+    return (r["iso"], 0 if (r["allDay"] or r["banded"]) else 1, -r["spanDays"], r["occStart"], r["start"])
+
+
+def cmd_range(a: str, b: str, only_visible: bool = False) -> None:
+    """Events in [a, b], recurrence expanded.
+
+    SHAPE CONTRACT (the Calendar widget reads this through CalendarAgenda.js):
+    every field that was here is still here, unchanged. Added, and ignorable:
+    per-event `calendar` `calName` `calColour` `calHidden` and the rule / span /
+    zone / alert fields of _pack, and top-level `calendars`, `prefs`, `zone`, `tz2`.
+    Events of a hidden calendar are INCLUDED (flagged `calHidden`) unless the
+    caller passes the third argument `visible`. An event that runs over several
+    days gives a row on each of them."""
     start = date.fromisoformat(a)
     end = date.fromisoformat(b)
-    rows = [_pack(when, it) for when, it in items_between(start, end)]
-    rows.sort(key=lambda r: (r["iso"], 0 if r["allDay"] else 1, r["start"]))
+    import nyxus_agenda as _ag
+    import nyxus_safe as _safe
+    store = cl.load()
+    cals = cl.by_id(store)
+    items = load_agenda()
+    rows = []
+    for it in items:
+        rows += _rows(it, start, end, cals)
+    if only_visible:
+        rows = [r for r in rows if not r["calHidden"]]
+    rows.sort(key=_sort_key)
+    notices = _safe.pending_notices([_ag.STORE, Path(rs.store_path()), cl.STORE])
+    n = cl.counts(items, cals)
     json.dump({
         "ok": True,
+        "notices": notices,
         "events": rows,
         "categories": [{"id": c, "colour": CAT_COLOUR[c]} for c in CATEGORIES],
+        "calendars": [{**c, "count": n.get(c["id"], 0)} for c in store["calendars"]],
+        "prefs": store["prefs"],
+        "zone": {"name": local_zone_name(), "abbr": datetime.now().astimezone().tzname() or ""},
+        "tz2": tz_info(store["prefs"].get("tz2") or "") if store["prefs"].get("tz2") else {},
     }, sys.stdout)
 
 
-def cmd_add(title: str, day: str, category: str = "General") -> None:
+def cmd_counts(a: str, b: str) -> None:
+    """Events per day over [a, b] on the SHOWN calendars (the year view's heat)."""
+    start, end = date.fromisoformat(a), date.fromisoformat(b)
+    cals = cl.by_id(cl.load())
+    days: dict[str, int] = {}
+    for it in load_agenda():
+        if not cl.resolve(it, cals)["visible"]:
+            continue
+        for r in _rows(it, start, end, cals):
+            days[r["iso"]] = days.get(r["iso"], 0) + 1
+    _out({"ok": True, "days": days})
+
+
+def cmd_add(title: str, day: str, category: str = "General", calendar: str = "") -> None:
     """Quick add: an ALL-DAY event on `day`, no alert. (It used to be forced
     to 09:00 and mirrored into Reminders at 09:00; timed events and alerts
     now go through `save`.)"""
@@ -106,8 +337,10 @@ def cmd_add(title: str, day: str, category: str = "General") -> None:
     if not title:
         json.dump({"ok": False, "error": "need a title"}, sys.stdout)
         return
-    cmd_save(json.dumps({"title": title, "date": day, "allDay": True,
-                         "category": category}))
+    p = {"title": title, "date": day, "allDay": True, "category": category}
+    if calendar:
+        p["calendar"] = calendar
+    cmd_save(json.dumps(p))
 
 
 def _hm(s):
@@ -118,18 +351,71 @@ def _hm(s):
     return (h, mi) if h < 24 and mi < 60 else None
 
 
-def cmd_save(payload: str) -> None:
-    """Create or edit one event (upsert by `id`).
+RULE_KEYS = ("interval", "weekdays", "count", "until", "monthNth")
 
-    payload (JSON): {id?, title, date: YYYY-MM-DD, allDay, start: HH:MM,
-    end?: HH:MM (same day), category, repeat, remind: minutes|-1, notes,
-    location}. Fields left out keep their stored value on an edit. Editing a
-    repeating event edits the whole series."""
+
+def _rule_fields(p: dict, old: dict | None, rep: str) -> dict:
+    """The additive rule fields for a saved event; None = drop the key."""
+    if rep == "none":
+        return {k: None for k in RULE_KEYS}
+
+    def get(k, d):
+        return p[k] if k in p else (old or {}).get(k, d)
     try:
-        p = json.loads(payload)
-    except (ValueError, TypeError):
-        json.dump({"ok": False, "error": "bad payload"}, sys.stdout)
-        return
+        interval = max(1, min(99, int(get("interval", 1) or 1)))
+    except (TypeError, ValueError):
+        interval = 1
+    wk = []
+    if rep == "weekly":
+        for x in get("weekdays", []) or []:
+            try:
+                x = int(x)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= x <= 6 and x not in wk:
+                wk.append(x)
+    try:
+        count = max(0, min(999, int(get("count", 0) or 0)))
+    except (TypeError, ValueError):
+        count = 0
+    until = str(get("until", "") or "")
+    try:
+        until = date.fromisoformat(until).isoformat() if until else ""
+    except ValueError:
+        until = ""
+    if count:
+        until = ""
+    mn = month_nth({"monthNth": get("monthNth", 0)}) if rep == "monthly" else 0
+    return {"interval": interval if interval > 1 else None, "weekdays": sorted(wk) or None,
+            "count": count or None, "until": until or None, "monthNth": mn or None}
+
+
+def _apply(item: dict, fields: dict) -> None:
+    for k, v in fields.items():
+        if v is None and k in RULE_KEYS + ("tz", "alerts", "end"):
+            if k == "end":
+                item["end"] = None
+            else:
+                item.pop(k, None)
+        else:
+            item[k] = v
+
+
+def save_event(p: dict) -> dict:
+    """Create or edit one event (upsert by `id`). -> result dict.
+
+    payload: {id?, title, date: YYYY-MM-DD, endDate?: YYYY-MM-DD, allDay,
+    start: HH:MM, end?: HH:MM, category, calendar, repeat, interval, weekdays,
+    count, until, monthNth, remind | alerts: [min..], notes, location, tz,
+    local?: true (date/start/end are THIS machine's times; converted to `tz`),
+    scope?: all | one | following, occ?: the occurrence being edited}.
+    Fields left out keep their stored value on an edit.
+
+    A repeating event edited from one of its days: scope "one" detaches that
+    day into an event of its own (the series skips it); "following" ends the
+    series the day before and starts a new one there; "all" edits the series,
+    and a date moved by N days moves the whole series by N days.
+    The reply carries `undo`: {put: [items as they were], drop: [ids made]}."""
     items = load_agenda()
     old = None
     if p.get("id"):
@@ -137,19 +423,36 @@ def cmd_save(payload: str) -> None:
             if i.get("id") == p["id"]:
                 old = i
                 break
+        if old is None:
+            return {"ok": False, "error": "That event no longer exists."}
     title = str(p.get("title", old.get("title") if old else "")).strip()
     if not title:
-        json.dump({"ok": False, "error": "need a title"}, sys.stdout)
-        return
+        return {"ok": False, "error": "need a title"}
     try:
         d = date.fromisoformat(str(p.get("date") or (old or {}).get("due", "")[:10]))
     except ValueError:
-        json.dump({"ok": False, "error": "bad date"}, sys.stdout)
-        return
+        return {"ok": False, "error": "bad date"}
     all_day = bool(p.get("allDay", old.get("all_day") if old else False))
+    tz = str(p.get("tz", (old or {}).get("tz") or "") or "")
+    if tz and not cl.valid_tz(tz):
+        return {"ok": False, "error": "This machine does not know the time zone " + tz + "."}
+    if all_day:
+        tz = ""
+    ed = str(p.get("endDate") or "")
+    try:
+        edd = date.fromisoformat(ed) if ed else None
+    except ValueError:
+        return {"ok": False, "error": "bad end date"}
+    end = None
     if all_day:
         due = datetime(d.year, d.month, d.day, 9, 0)
-        end = None
+        if edd is not None:
+            if edd < d:
+                return {"ok": False, "error": "The last day is before the first."}
+            if edd > d:
+                end = datetime(edd.year, edd.month, edd.day, 9, 0)
+        elif "endDate" not in p and old and old.get("all_day") and span_days(old):
+            end = due + timedelta(days=span_days(old))
     else:
         st = _hm(p.get("start"))
         if st is None and old and old.get("due"):
@@ -158,24 +461,55 @@ def cmd_save(payload: str) -> None:
         if st is None:
             st = (9, 0)
         due = datetime(d.year, d.month, d.day, st[0], st[1])
-        end = None
         en = _hm(p.get("end")) if "end" in p else None
         if en is not None:
-            e = datetime(d.year, d.month, d.day, en[0], en[1])
-            if e > due:
-                end = e
+            e0 = edd or d
+            e = datetime(e0.year, e0.month, e0.day, en[0], en[1])
+            if e < due:
+                if edd is not None:
+                    return {"ok": False, "error": "The end is before the start."}
+                e += timedelta(days=1)                     # 22:00 - 01:00 runs past midnight
+            end = e if e > due else None
         elif "end" not in p and old and old.get("end"):
             oe, ob = _parse(old["end"]), _parse(old.get("due"))
             if oe and ob and oe > ob:
                 end = due + (oe - ob)
+        if p.get("local") and tz:
+            due = _from_local(due, tz)
+            end = _from_local(end, tz) if end else None
     cat = p.get("category", (old or {}).get("category") or "General")
     cat = cat if cat in CATEGORIES else "General"
     rep = str(p.get("repeat", (old or {}).get("repeat") or "none")).lower()
     rep = rep if rep in REPEATS else "none"
-    try:
-        remind = int(p.get("remind", (old or {}).get("remind", -1)))
-    except (TypeError, ValueError):
-        remind = -1
+    if "alerts" in p:
+        alerts = cl.alerts_of({"alerts": p.get("alerts") if isinstance(p.get("alerts"), list) else []})
+    elif "remind" in p:
+        try:
+            r = int(p.get("remind"))
+        except (TypeError, ValueError):
+            r = -1
+        alerts = [r] if r >= 0 else []
+    else:
+        alerts = cl.alerts_of(old or {})
+    cals = cl.by_id(cl.load())
+    cal_id = str(p.get("calendar") or (old or {}).get("calendar") or "")
+    if cal_id and cal_id not in cals:
+        cal_id = cl.DEFAULT_ID
+    scope = str(p.get("scope") or "all")
+    occ = str(p.get("occ") or "")
+    old_rep = bool(old) and (old.get("repeat") or "none") != "none"
+    if old_rep and occ and scope == "all" and p.get("date"):
+        # the window shows an OCCURRENCE: moving its date moves the series by as many days
+        try:
+            shift = due.date() - date.fromisoformat(occ)       # both in the event's own zone
+        except ValueError:
+            shift = timedelta(0)
+        if shift:
+            ob = _parse(old.get("due"))
+            nd = (ob.date() if ob else d) + shift
+            delta = nd - due.date()
+            due += delta
+            end = end + delta if end else None
     fields = {
         "title": title,
         "due": due.isoformat(timespec="minutes"),
@@ -183,36 +517,510 @@ def cmd_save(payload: str) -> None:
         "all_day": all_day,
         "category": cat,
         "repeat": rep,
-        "remind": remind,
+        "remind": alerts[0] if alerts else -1,
+        "alerts": alerts if len(alerts) > 1 or "alerts" in (old or {}) else None,
+        "tz": tz or None,
         "notified": False,
     }
+    fields.update(_rule_fields(p, old, rep))
+    if cal_id:
+        fields["calendar"] = cal_id
     for k in ("notes", "location"):
         if k in p:
             fields[k] = str(p[k] or "")
-    if old is not None:
-        old.update(fields)
+    now = datetime.now().isoformat(timespec="seconds")
+    undo_put = [copy.deepcopy(old)] if old is not None else []
+    made = []
+    if old_rep and occ and scope == "one":
+        new = copy.deepcopy(old)
+        for k in RULE_KEYS + ("exdates", "uid"):
+            new.pop(k, None)
+        _apply(new, fields)
+        new.update(id=uuid.uuid4().hex, repeat="none", seriesId=old["id"], created=now)
+        for k in RULE_KEYS:
+            new.pop(k, None)
+        ex = list(old.get("exdates") or [])
+        if occ not in ex:
+            ex.append(occ)
+        old["exdates"] = ex
+        items.append(new)
+        eid = new["id"]
+        made.append(eid)
+    elif old_rep and occ and scope == "following" and occ > str(old.get("due") or "")[:10]:
+        occd = date.fromisoformat(occ)
+        new = copy.deepcopy(old)
+        new.pop("uid", None)
+        _apply(new, fields)
+        new.update(id=uuid.uuid4().hex, created=now)
+        oc = old.get("count")
+        if oc:
+            before = count_before(old, occd)
+            # the editor sends the series' count back unchanged: the new series gets what is left of it
+            if new.get("count") and int(p.get("count", oc) or 0) == int(oc):
+                new["count"] = max(1, int(oc) - before)
+            old["count"] = max(1, before)
+        else:
+            old["until"] = (occd - timedelta(days=1)).isoformat()
+        ex = list(old.get("exdates") or [])
+        old_ex = [x for x in ex if x < occ]
+        new_ex = [x for x in ex if x >= occ]
+        if old_ex:
+            old["exdates"] = old_ex
+        else:
+            old.pop("exdates", None)
+        if new_ex and new.get("repeat", "none") != "none":
+            new["exdates"] = new_ex
+        else:
+            new.pop("exdates", None)
+        items.append(new)
+        eid = new["id"]
+        made.append(eid)
+    elif old is not None:
+        _apply(old, fields)
+        if rep == "none":
+            old.pop("exdates", None)
         eid = old["id"]
     else:
         eid = uuid.uuid4().hex
-        items.append({
-            "id": eid, "kind": "event", "notes": "", "location": "",
-            "done": False, "created": datetime.now().isoformat(timespec="seconds"),
-            **fields,
-        })
-    save_agenda(items)
-    json.dump({"ok": True, "id": eid, "due": fields["due"],
-               "allDay": all_day, "remind": remind, "repeat": rep,
-               "title": title}, sys.stdout)
+        it = {"id": eid, "kind": "event", "notes": "", "location": "", "done": False, "created": now}
+        _apply(it, fields)
+        items.append(it)
+        made.append(eid)
+        undo_put = []
+    err = save_agenda(items)
+    if err:
+        return {"ok": False, "error": err}
+    saved = next(i for i in items if i.get("id") == eid)
+    return {"ok": True, "id": eid, "due": saved["due"], "allDay": all_day, "remind": saved.get("remind", -1),
+            "alerts": cl.alerts_of(saved), "repeat": saved.get("repeat", "none"), "title": title,
+            "calendar": cal_id or cl.DEFAULT_ID, "scope": scope if old_rep else "all",
+            "undo": {"put": undo_put, "drop": made}}
 
 
-def cmd_delete(eid: str) -> None:
-    delete_item(eid)
-    json.dump({"ok": True}, sys.stdout)
+def cmd_save(payload: str) -> None:
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(save_event(p if isinstance(p, dict) else {}))
+
+
+def cmd_delete(eid: str, mode: str = "all", day: str = "") -> None:
+    """delete ID            -> the whole event / series (and the days detached from it)
+    delete ID one DAY       -> only that day's occurrence of a repeating event
+    delete ID following DAY -> that day and every later one
+    The reply carries `undo` ({put, drop}) and `removed_ids`."""
+    from nyxus_agenda import delete_from, delete_occurrence
+    items = load_agenda()
+    before = [copy.deepcopy(i) for i in items if i.get("id") == eid]
+    if not before:
+        return _out({"ok": False, "error": "That event no longer exists."})
+    removed = []
+    if mode == "one" and day:
+        err = delete_occurrence(eid, day)
+    elif mode == "following" and day:
+        err = delete_from(eid, day)
+        if not err and not any(i.get("id") == eid for i in load_agenda()):
+            removed = [eid]
+    else:
+        kids = [copy.deepcopy(i) for i in items if i.get("seriesId") == eid]
+        before += kids
+        removed = [eid] + [k["id"] for k in kids]
+        err = save_agenda([i for i in items if i.get("id") not in removed])
+    if err:
+        return _out({"ok": False, "error": err})
+    _out({"ok": True, "removed_ids": removed, "undo": {"put": before, "drop": []}})
+
+
+def cmd_restore(payload: str) -> None:
+    """Undo: put items back exactly as they were (replacing by id), drop ids."""
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    put = [i for i in (p.get("put") or []) if isinstance(i, dict) and i.get("id")]
+    drop = {str(x) for x in (p.get("drop") or [])}
+    items = [i for i in load_agenda() if i.get("id") not in drop]
+    pos = {i.get("id"): n for n, i in enumerate(items)}
+    for it in put:
+        if it["id"] in pos:
+            items[pos[it["id"]]] = it
+        else:
+            items.append(it)
+    err = save_agenda(items)
+    _out({"ok": False, "error": err} if err else {"ok": True, "ids": [i["id"] for i in put] + sorted(drop)})
+
+
+# ── alerts ───────────────────────────────────────────────────────────────
+# The alerts themselves live in the shell's ONE reminder store (Reminders.qml),
+# so they fire with the window closed. That store knows plain daily / weekly
+# (+weekdays) / monthly / yearly repeats only, and nothing about skipped days,
+# end dates, counts, "every 2 weeks" or zones. So for each (event, lead):
+#   mode "recur" -- the rule is exactly what the store can repeat: one repeating
+#                   alert, as before (it keeps firing with no help);
+#   mode "once"  -- anything else: the NEXT alert time(s); the window keeps one
+#                   one-off alert armed and moves it on after each firing.
+
+def _alert_text(it: dict) -> str:
+    t = (it.get("title") or "").strip()
+    base = _parse(it.get("due"))
+    if base and not it.get("all_day"):
+        lb = _local(base, _tz_of(it))
+        t += "  ·  " + _hhmm(lb)
+    if it.get("location"):
+        t += "  ·  " + str(it["location"]).strip()
+    return t
+
+
+def alert_plan(now: datetime | None = None) -> dict:
+    import nyxus_agenda as _ag
+    _ag.LAST_NOTE = ""
+    items = load_agenda()
+    complete = not _ag.LAST_NOTE
+    cals = cl.by_id(cl.load())
+    now = now or datetime.now()
+    grace = timedelta(minutes=10)
+    out, ids = [], []
+    for it in items:
+        eid = it.get("id")
+        if not eid:
+            continue
+        ids.append(eid)
+        if it.get("done") or it.get("kind", "event") == "reminder":
+            continue
+        if cl.resolve(it, cals).get("muted"):
+            continue
+        leads = cl.alerts_of(it)
+        base = _parse(it.get("due"))
+        if not leads or base is None:
+            continue
+        tz = _tz_of(it)
+        rep, interval, wk, count, until = rule_of(it)
+        simple = (rep in ("daily", "weekly", "monthly", "yearly") and interval == 1 and not count
+                  and not until and not it.get("exdates") and not tz and not month_nth(it))
+        text = _alert_text(it)
+        for lead in leads:
+            same_day = base.hour * 60 + base.minute >= lead
+            if simple and same_day:
+                out.append({"ref": eid, "lead": lead, "text": text, "mode": "recur", "recur": rep,
+                            "days": wk if rep == "weekly" else [], "ts": _ms(base - timedelta(minutes=lead))})
+                continue
+            after = now - grace + timedelta(minutes=lead)
+            occs = next_occurrences(it, _from_local(after, tz) if tz else after, 3)
+            out.append({"ref": eid, "lead": lead, "text": text, "mode": "once", "recur": "none", "days": [],
+                        "cands": [_ms(_local(o, tz) - timedelta(minutes=lead)) for o in occs]})
+    # how many reminders the store holds ON DISK: a window whose in-memory list is
+    # still empty while the disk is not has not finished loading, and must wait
+    disk = -1
+    try:
+        raw = json.loads(Path(rs.store_path()).read_text(encoding="utf-8"))
+        disk = len(raw) if isinstance(raw, list) else -1
+    except (OSError, ValueError):
+        disk = -1 if not Path(rs.store_path()).exists() else -2
+    return {"ok": True, "complete": complete and len(items) > 0, "ids": ids, "alerts": out, "now": _ms(now),
+            "remDisk": disk}
+
+
+def cmd_alerts() -> None:
+    _out(alert_plan())
 
 
 def cmd_done(eid: str) -> None:
     set_done(eid, True)
     json.dump({"ok": True}, sys.stdout)
+
+
+# ── quick add: one line of plain words ─────────────────────────────────────
+# "Lunch with Sam tomorrow 12:30-1:30pm @Cafe Luna #work"  ->  title, day, times,
+# place, category / calendar. "every weekday 9:30", "dec 20-27", "for 2h",
+# "next fri 6pm", "in 3 days", "12/5", "2026-12-05", "noon", "tonight".
+
+_WD = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
+_WDRX = r"(mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)"
+_MO = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
+_MORX = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+
+
+def _h24(h: int, mi: int, ap: str | None, guess_pm: bool = True):
+    if ap:
+        ap = ap.lower()
+        if h == 12:
+            h = 0
+        if ap.startswith("p"):
+            h += 12
+    elif guess_pm and 1 <= h <= 7:
+        h += 12                                   # "at 3" is 15:00, the way people mean it
+    return (h, mi) if 0 <= h < 24 and 0 <= mi < 60 else None
+
+
+def parse_quick(text: str, base_day: date, today: date | None = None) -> dict:
+    today = today or date.today()
+    s = " " + (text or "").strip() + " "
+    r = {"date": base_day, "endDate": None, "allDay": True, "start": None, "end": None,
+         "category": None, "calendar": None, "repeat": "none", "interval": 1, "weekdays": [],
+         "location": "", "explicitDate": False}
+
+    def take(rx, fn):
+        nonlocal s
+        m = re.search(rx, s, re.I)
+        if not m:
+            return False
+        if fn(m) is False:
+            return False
+        s = s[:m.start()] + " " + s[m.end():]
+        return True
+
+    def year_for(mo, dy, yr):
+        if yr:
+            y = int(yr)
+            return y + 2000 if y < 100 else y
+        y = today.year
+        try:
+            return y + 1 if date(y, mo, dy) < today else y
+        except ValueError:
+            return y
+
+    cals = cl.load()["calendars"]
+    # #tags: a category, else a calendar by name
+    while True:
+        m = re.search(r"(?<!\S)#([\w\-]+)", s)
+        if not m:
+            break
+        tag = m.group(1).casefold().replace("-", "").replace("_", "")
+        hit = next((c for c in CATEGORIES if c.casefold() == tag), None)
+        if hit:
+            r["category"] = hit
+        else:
+            cal = next((c for c in cals if c["name"].casefold().replace(" ", "").replace("-", "") == tag), None)
+            if cal:
+                r["calendar"] = cal["id"]
+        s = s[:m.start()] + " " + s[m.end():]
+    take(r"\ball[\s-]day\b", lambda m: r.update(allDayForced=True))
+    # repeats
+    def rep_fn(m):
+        other, n, what = m.group(1), m.group(2), m.group(3).lower()
+        iv = 2 if other else (int(n) if n else 1)
+        if what.startswith("weekday"):
+            r.update(repeat="weekly", weekdays=[0, 1, 2, 3, 4])
+        elif what.startswith("weekend"):
+            r.update(repeat="weekly", weekdays=[5, 6])
+        elif what.startswith("day"):
+            r.update(repeat="daily")
+        elif what.startswith("week"):
+            r.update(repeat="weekly")
+        elif what.startswith("month"):
+            r.update(repeat="monthly")
+        elif what.startswith("year"):
+            r.update(repeat="yearly")
+        else:
+            days = sorted({_WD[x[:3].lower()] for x in re.findall(_WDRX, what, re.I)})
+            r.update(repeat="weekly", weekdays=days)
+        r["interval"] = max(1, min(99, iv))
+    take(r"\bevery\s+(other\s+)?(?:(\d+)\s+)?(weekdays?|weekends?|days?|weeks?|months?|years?|"
+         + _WDRX + r"(?:\s*(?:,|and|&)\s*" + _WDRX + r")*)\b", rep_fn)
+    for word, rep in (("daily", "daily"), ("weekly", "weekly"), ("monthly", "monthly"), ("yearly", "yearly"), ("annually", "yearly")):
+        take(r"\b" + word + r"\b", lambda m, rep=rep: r.update(repeat=rep))
+    # day ranges: "dec 20-27", "20-27 dec", "dec 20 to dec 27"
+    def drange(mo, d1, d2, yr):
+        y = year_for(mo, d1, yr)
+        try:
+            a, b = date(y, mo, d1), date(y, mo, d2)
+        except ValueError:
+            return False
+        if b < a:
+            return False
+        r.update(date=a, endDate=b, explicitDate=True)
+    take(_MORX + r"\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|–|to|through|thru)\s*(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b",
+         lambda m: drange(_MO[m.group(1)[:3].lower()], int(m.group(2)), int(m.group(3)), m.group(4)))
+    take(r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|–|to)\s*(\d{1,2})(?:st|nd|rd|th)?\s+" + _MORX + r"(?:\s+(\d{4}))?\b",
+         lambda m: drange(_MO[m.group(3)[:3].lower()], int(m.group(1)), int(m.group(2)), m.group(4)))
+    # single days
+    def setd(d):
+        r.update(date=d, explicitDate=True)
+    def dm(mo, dy, yr):
+        try:
+            setd(date(year_for(mo, dy, yr), mo, dy))
+        except ValueError:
+            return False
+    if not r["explicitDate"]:
+        take(r"\b(\d{4})-(\d{2})-(\d{2})\b", lambda m: dm(int(m.group(2)), int(m.group(3)), m.group(1)))
+    if not r["explicitDate"]:
+        take(r"(?:\bon\s+)?\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?" + _MORX + r"(?:,?\s+(\d{4}))?\b",
+             lambda m: dm(_MO[m.group(2)[:3].lower()], int(m.group(1)), m.group(3)))
+    if not r["explicitDate"]:
+        take(r"(?:\bon\s+)?\b" + _MORX + r"\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b",
+             lambda m: dm(_MO[m.group(1)[:3].lower()], int(m.group(2)), m.group(3)))
+    if not r["explicitDate"]:
+        take(r"(?:\bon\s+)?\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b", lambda m: dm(int(m.group(1)), int(m.group(2)), m.group(3)))
+    if not r["explicitDate"]:
+        take(r"\bday after tomorrow\b", lambda m: setd(today + timedelta(days=2)))
+    if not r["explicitDate"]:
+        take(r"\b(tomorrow|tmrw|tmr)\b", lambda m: setd(today + timedelta(days=1)))
+    if not r["explicitDate"]:
+        take(r"\btoday\b", lambda m: setd(today))
+    if not r["explicitDate"]:
+        def tonight(m):
+            setd(today)
+            r["evening"] = True
+        take(r"\btonight\b", tonight)
+    if not r["explicitDate"]:
+        def inn(m):
+            n, u = int(m.group(1)), m.group(2).lower()
+            if u.startswith("day"):
+                setd(today + timedelta(days=n))
+            elif u.startswith("week"):
+                setd(today + timedelta(weeks=n))
+            else:
+                from nyxus_agenda import _shift_months
+                setd(_shift_months(datetime.combine(today, time(9, 0)), n).date())
+        take(r"\bin\s+(\d{1,3})\s+(days?|weeks?|months?)\b", inn)
+    if not r["explicitDate"]:
+        def wday(m):
+            nxt, wd = (m.group(1) or "").lower(), _WD[m.group(2)[:3].lower()]
+            ahead = (wd - today.weekday()) % 7
+            if nxt == "next":
+                ahead = ahead + 7 if ahead else 7
+            elif nxt != "this" and ahead == 0:
+                ahead = 7 if r["repeat"] == "none" else 0
+            setd(today + timedelta(days=ahead))
+        take(r"(?:\bon\s+)?\b(?:(next|this)\s+)?" + _WDRX + r"\b", wday)
+    # times: "3-4pm", "15:00-16:30", "from 3 to 4:30pm", "at 3pm", "15:00", "noon"
+    def trange(m):
+        h1, m1, a1, h2, m2, a2 = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5), m.group(6)
+        if not (a1 or a2 or m1 or m2 or m.group(0).lower().lstrip().startswith("from")):
+            return False
+        a1x = a1 or (a2 if a2 and (int(h1) % 12) <= (int(h2) % 12 or 12) else None)
+        if a2 and not a1 and 12 > int(h1) > int(h2) and a2.lower().startswith("p"):
+            a1x = "am"                                 # "11-1pm" starts in the morning
+        s1 = _h24(int(h1), int(m1 or 0), a1x, guess_pm=not m1)
+        s2 = _h24(int(h2), int(m2 or 0), a2, guess_pm=not m2)
+        if not s1 or not s2:
+            return False
+        r.update(start=s1, end=s2)
+    take(r"(?:\bfrom\s+)?\b(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)?\s*(?:-|–|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)?(?!\w)", trange)
+    if r["start"] is None:
+        def t1(m):
+            t = _h24(int(m.group(1)), int(m.group(2) or 0), m.group(3).replace(".", ""), False)
+            if not t:
+                return False
+            r["start"] = t
+        take(r"(?:\bat\s+)?\b(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)(?!\w)", t1)
+    if r["start"] is None:
+        take(r"(?:\bat\s+)?\b([01]?\d|2[0-3]):([0-5]\d)\b", lambda m: r.update(start=(int(m.group(1)), int(m.group(2)))))
+    if r["start"] is None:
+        take(r"\bat\s+(\d{1,2})\b(?!\s*(?:st|nd|rd|th|/))", lambda m: r.update(start=_h24(int(m.group(1)), 0, None)))
+    if r["start"] is None:
+        for word, hm in (("noon", (12, 0)), ("midday", (12, 0)), ("midnight", (0, 0)), ("morning", (9, 0)),
+                         ("afternoon", (14, 0)), ("evening", (19, 0))):
+            if take(r"\b(?:at\s+|in the\s+|this\s+)?" + word + r"\b", lambda m, hm=hm: r.update(start=hm)):
+                break
+    if r["start"] is None and r.get("evening"):
+        r["start"] = (20, 0)
+    # durations: "for 2h", "for 90 min", "for 3 days"
+    def dur(m):
+        n, u = float(m.group(1)), m.group(2).lower()
+        if u.startswith("d"):
+            r["endDate"] = r["date"] + timedelta(days=max(0, int(n) - 1))
+        else:
+            r["dur"] = int(round(n * 60)) if u.startswith("h") else int(round(n))
+    take(r"\bfor\s+(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?|d|days?)\b", dur)
+    # "@ place" is the rest of the line
+    m = re.search(r"(?<!\S)@\s*(.+)$", s)
+    if m:
+        r["location"] = re.sub(r"\s+", " ", m.group(1)).strip(" ,.-")
+        s = s[:m.start()]
+    title = re.sub(r"\s+", " ", s).strip()
+    title = re.sub(r"(?:\s+\b(?:on|at|from|for|in|and|,|-|–))+$", "", title, flags=re.I).strip(" ,.-–")
+    r["title"] = title
+    if r["start"] is not None and not r.get("allDayForced"):
+        r["allDay"] = False
+        if r["end"] is None:
+            ln = r.get("dur") or int(cl.load()["prefs"].get("defaultLen") or 60)
+            e = datetime.combine(r["date"], time(*r["start"])) + timedelta(minutes=ln)
+            r["end"] = (e.hour, e.minute)
+            if e.date() > r["date"]:
+                r["endDate"] = e.date()
+    if r["repeat"] == "weekly" and r["weekdays"] and not r["explicitDate"]:
+        # the series starts on the first of its days, from the chosen day on
+        d0 = base_day if base_day >= today else today
+        r["date"] = d0 + timedelta(days=min((w - d0.weekday()) % 7 for w in r["weekdays"]))
+    return r
+
+
+def quick_payload(r: dict) -> dict:
+    p = {"title": r["title"], "date": r["date"].isoformat(), "allDay": r["allDay"], "repeat": r["repeat"],
+         "location": r["location"]}
+    if r["endDate"]:
+        p["endDate"] = r["endDate"].isoformat()
+    if not r["allDay"]:
+        p["start"] = "%02d:%02d" % r["start"]
+        p["end"] = "%02d:%02d" % r["end"]
+    if r["category"]:
+        p["category"] = r["category"]
+    if r["calendar"]:
+        p["calendar"] = r["calendar"]
+    if r["repeat"] != "none":
+        p["interval"] = r["interval"]
+        if r["weekdays"]:
+            p["weekdays"] = r["weekdays"]
+    return p
+
+
+def _clock(hm: tuple, ap: bool) -> str:
+    h, m = hm
+    if not ap:
+        return "%02d:%02d" % (h, m)
+    return "%d:%02d %s" % (h % 12 or 12, m, "AM" if h < 12 else "PM")
+
+
+def quick_summary(r: dict, ap: bool = False) -> str:
+    d = r["date"]
+    bits = [f"{d.strftime('%a')} {d.day} {d.strftime('%b')}" + ("" if d.year == date.today().year else f" {d.year}")]
+    if r["endDate"] and r["endDate"] != d and r["allDay"]:
+        e = r["endDate"]
+        bits[0] += f" – {e.strftime('%a')} {e.day} {e.strftime('%b')}"
+    if r["allDay"]:
+        bits.append("all day")
+    else:
+        bits.append(_clock(r["start"], ap) + " – " + _clock(r["end"], ap))
+    if r["repeat"] != "none":
+        bits.append(rule_text({"due": datetime.combine(d, time(9, 0)).isoformat(), "repeat": r["repeat"],
+                               "interval": r["interval"], "weekdays": r["weekdays"]}).lower())
+    if r["location"]:
+        bits.append(r["location"])
+    if r["category"]:
+        bits.append(r["category"])
+    if r["calendar"]:
+        c = cl.by_id(cl.load()).get(r["calendar"])
+        if c:
+            bits.append(c["name"])
+    return "  ·  ".join(bits)
+
+
+def cmd_quick(text: str, day: str = "", commit: str = "", extra: str = "{}") -> None:
+    """quick TEXT [DAY] ['save' [JSON]] -> what the line means (and, with
+    'save', the saved event; JSON adds defaults like the calendar on screen)."""
+    try:
+        base = date.fromisoformat(day) if day else date.today()
+    except ValueError:
+        base = date.today()
+    r = parse_quick(text, base)
+    try:
+        ex = json.loads(extra or "{}")
+    except (ValueError, TypeError):
+        ex = {}
+    ex = ex if isinstance(ex, dict) else {}
+    ap = bool(ex.pop("ap", False))              # the window's clock: 12-hour when it shows AM/PM
+    if not r["title"]:
+        return _out({"ok": False, "error": "Type what it is, then when (e.g. Lunch with Sam tomorrow 12:30)."})
+    p = quick_payload(r)
+    if commit == "save":
+        for k, v in ex.items():
+            p.setdefault(k, v)
+        res = save_event(p)
+        res["summary"] = quick_summary(r, ap)
+        return _out(res)
+    _out({"ok": True, "payload": p, "summary": quick_summary(r, ap), "title": r["title"]})
 
 
 # ── migration ────────────────────────────────────────────────────────
@@ -302,100 +1110,416 @@ def _ics_dt(v: str, params: str):
     return datetime.strptime(v[:15], "%Y%m%dT%H%M%S"), False
 
 
+def _alarm_minutes(trig: str):
+    """VALARM TRIGGER (a duration before the start) -> minutes, or None. An
+    absolute trigger, or one AFTER the start, has no equivalent here."""
+    m = re.fullmatch(r"\s*(-?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?\s*", trig or "")
+    if not m or (not m.group(1) and trig.strip() not in ("PT0S", "P0D", "PT0M")):
+        return None
+    w, d, h, mi, sec = (int(x or 0) for x in m.groups()[1:])
+    return w * 10080 + d * 1440 + h * 60 + mi + (1 if sec >= 30 else 0)
+
+
+def _ics_dates(v: str, params: str) -> list:
+    """An EXDATE value: one or more dates/date-times -> ['YYYY-MM-DD', ...]."""
+    out = []
+    for part in re.split(r"[,\s]+", v.strip()):
+        if re.match(r"\d{8}", part):
+            try:
+                out.append(_ics_dt(part, params)[0].date().isoformat())     # UTC values land on the LOCAL day
+            except ValueError:
+                pass
+    return out
+
+
 def parse_ics(text: str) -> list[dict]:
-    events, cur = [], None
+    """VEVENTs of an .ics text. Properties of a nested component (a VALARM) are
+    kept apart from the event's own, so an alarm's DESCRIPTION can no longer
+    become the event's notes. Repeating `EXDATE` lines accumulate."""
+    events, cur, alarm, calname = [], None, None, ""
     for ln in _unfold(text):
-        if ln.upper() == "BEGIN:VEVENT":
-            cur = {}
-        elif ln.upper() == "END:VEVENT":
+        up = ln.upper()
+        if up == "BEGIN:VEVENT":
+            cur, alarm = {"_ex": []}, None
+        elif up == "END:VEVENT":
             if cur is not None and "DTSTART" in cur:
                 events.append(cur)
-            cur = None
-        elif cur is not None and ":" in ln:
+            cur, alarm = None, None
+        elif up == "BEGIN:VALARM" and cur is not None:
+            alarm = {}
+        elif up == "END:VALARM":
+            if cur is not None and alarm and "TRIGGER" in alarm:
+                cur.setdefault("_alarms", []).append(alarm["TRIGGER"][0])
+            alarm = None
+        elif ":" in ln:
             head, _, val = ln.partition(":")
             name, _, params = head.partition(";")
-            cur.setdefault(name.upper(), (val, params))
+            name = name.upper()
+            if cur is None:
+                if name == "X-WR-CALNAME" and not calname:
+                    calname = _ics_unescape(val)
+            elif alarm is not None:
+                alarm.setdefault(name, (val, params))
+            elif name == "EXDATE":
+                cur["_ex"] += _ics_dates(val, params)
+            else:
+                cur.setdefault(name, (val, params))
     out = []
     for e in events:
         try:
             st, all_day = _ics_dt(*e["DTSTART"])
         except (ValueError, KeyError):
             continue
+        # TZID=<IANA zone>: keep the zone's wall time and the zone (an unknown name,
+        # e.g. a Windows "Eastern Standard Time", reads as this machine's time)
+        tzm = re.search(r"TZID=\"?([^;:\"]+)", e["DTSTART"][1] or "", re.I)
+        tz = tzm.group(1).strip() if (tzm and not all_day and not e["DTSTART"][0].strip().endswith("Z")) else ""
+        if tz and not cl.valid_tz(tz):
+            tz = ""
         en = None
-        if "DTEND" in e and not all_day:
+        if "DTEND" in e:
             try:
                 en = _ics_dt(*e["DTEND"])[0]
             except ValueError:
                 en = None
-        rep = "none"
+        elif "DURATION" in e and not all_day:
+            m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?", e["DURATION"][0].strip().upper())
+            if m and any(m.groups()):
+                d_, h_, mi_ = (int(x or 0) for x in m.groups())
+                en = st + timedelta(days=d_, hours=h_, minutes=mi_)
+        span = 1
+        if all_day and en and en.date() > st.date():
+            span = max(1, min(366, (en.date() - st.date()).days))      # DTEND is exclusive
+        rep, until, interval, wk, count, mnth = "none", "", 1, [], 0, 0
         if "RRULE" in e:
-            m = re.search(r"FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)", e["RRULE"][0].upper())
+            rule = e["RRULE"][0].upper()
+            m = re.search(r"FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)", rule)
             if m:
                 rep = m.group(1).lower()
+            u = re.search(r"UNTIL=(\d{8}(?:T\d{6}Z?)?)", rule)
+            if u:
+                try:
+                    until = _ics_dt(u.group(1), "")[0].date().isoformat()
+                except ValueError:
+                    until = ""
+            m = re.search(r"INTERVAL=(\d+)", rule)
+            interval = max(1, min(99, int(m.group(1)))) if m else 1
+            m = re.search(r"COUNT=(\d+)", rule)
+            count = max(0, min(999, int(m.group(1)))) if m else 0
+            m = re.search(r"BYDAY=([^;]+)", rule)
+            if m:
+                codes = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+                for part in m.group(1).split(","):
+                    mm = re.fullmatch(r"\s*([+-]?\d)?(MO|TU|WE|TH|FR|SA|SU)\s*", part)
+                    if not mm:
+                        continue
+                    if rep == "weekly" and not mm.group(1):
+                        wk.append(codes.index(mm.group(2)))
+                    elif rep == "monthly" and mm.group(1):
+                        n = int(mm.group(1))
+                        mnth = n if n in (1, 2, 3, 4) else (-1 if n in (-1, 5) else 0)
+                wk = sorted(set(wk))
+        cats = _ics_unescape(e.get("CATEGORIES", ("", ""))[0]).split(",")
+        cat = "General"
+        for c in cats:
+            for known in CATEGORIES:
+                if c.strip().casefold() == known.casefold():
+                    cat = known
+                    break
+            if cat != "General":
+                break
         out.append({
             "uid": e.get("UID", ("", ""))[0] or "",
             "title": _ics_unescape(e.get("SUMMARY", ("(no title)", ""))[0]).strip() or "(no title)",
-            "start": st, "end": en if (en and en > st) else None, "allDay": all_day,
-            "repeat": rep,
+            "start": st, "end": en if (en and not all_day and en > st) else None, "allDay": all_day,
+            "span": span,
+            "repeat": rep, "until": until, "exdates": e["_ex"],
+            "interval": interval, "weekdays": wk, "count": count, "monthNth": mnth, "tz": tz,
+            "alerts": sorted({a for a in (_alarm_minutes(t) for t in e.get("_alarms", [])) if a is not None})[:5],
+            "remind": next(iter(sorted({a for a in (_alarm_minutes(t) for t in e.get("_alarms", [])) if a is not None})), None),
+            "category": cat,
             "location": _ics_unescape(e.get("LOCATION", ("", ""))[0]),
             "notes": _ics_unescape(e.get("DESCRIPTION", ("", ""))[0]),
+            "calname": calname,
         })
     return out
 
 
-def cmd_import_ics(path: str) -> None:
+def _read_ics(path: str):
     try:
-        text = Path(path).expanduser().read_text(encoding="utf-8", errors="replace")
+        return parse_ics(Path(path).expanduser().read_text(encoding="utf-8", errors="replace")), None
     except OSError as e:
-        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return None, str(e.strerror or e)
+
+
+def cmd_import_preview(path: str) -> None:
+    """What importing `path` would do, without doing it."""
+    evs, err = _read_ics(path)
+    if err:
+        json.dump({"ok": False, "error": err}, sys.stdout)
         return
+    seen = {i.get("uid") for i in load_agenda() if i.get("uid")}
+    dup = 0
+    for ev in evs:
+        if ev["uid"] and (ev["uid"] in seen or ev["uid"] + "#0" in seen):
+            dup += 1
+    names = [ev["title"] for ev in evs[:3]]
+    json.dump({"ok": True, "count": len(evs), "duplicates": dup, "calname": evs[0]["calname"] if evs else "",
+               "repeating": sum(1 for e in evs if e["repeat"] != "none"),
+               "sample": names}, sys.stdout)
+
+
+def cmd_import_ics(path: str, target: str = "") -> None:
+    """Import an .ics file. `target` is a calendar id, "new" (a calendar named
+    after the file's X-WR-CALNAME, else its file name) or blank (the default
+    calendar). Events already imported (same UID) are skipped."""
+    evs, err = _read_ics(path)
+    if err:
+        json.dump({"ok": False, "error": err}, sys.stdout)
+        return
+    store = cl.load()
+    cals = cl.by_id(store)
+    cal_id, made = cl.DEFAULT_ID, ""
+    if target == "new":
+        label = (evs[0]["calname"] if evs else "") or Path(path).expanduser().stem.replace("_", " ").replace("-", " ")
+        label = label.strip() or "Imported"
+        existing = next((c for c in store["calendars"] if c["name"].casefold() == label.casefold()), None)
+        if existing:
+            cal_id = existing["id"]
+        elif evs:
+            r = cl.upsert({"name": label})
+            if not r.get("ok"):
+                json.dump(r, sys.stdout)
+                return
+            cal_id, made = r["calendar"]["id"], r["calendar"]["name"]
+    elif target in cals:
+        cal_id = target
     items = load_agenda()
     seen = {i.get("uid") for i in items if i.get("uid")}
     added = skipped = 0
-    for ev in parse_ics(text):
-        if ev["uid"] and ev["uid"] in seen:
+    for ev in evs:
+        uid = ev["uid"]
+        if uid and (uid in seen or uid + "#0" in seen):       # "#0": how a multi-day event used to be split
             skipped += 1
             continue
         st = ev["start"]
         due = st.replace(hour=9, minute=0) if ev["allDay"] else st
+        end = ev["end"]
+        if ev["allDay"] and ev["span"] > 1:
+            end = due + timedelta(days=ev["span"] - 1)                 # one event over the days, not one per day
+        alerts = ev["alerts"]
         it = {
             "id": uuid.uuid4().hex, "kind": "event", "title": ev["title"],
             "due": due.isoformat(timespec="minutes"),
-            "end": ev["end"].isoformat(timespec="minutes") if ev["end"] else None,
+            "end": end.isoformat(timespec="minutes") if end else None,
             "all_day": ev["allDay"], "notes": ev["notes"], "location": ev["location"],
             "done": False, "notified": False,
             "created": datetime.now().isoformat(timespec="seconds"),
-            "category": "General", "remind": -1, "repeat": ev["repeat"],
+            "category": ev["category"],
+            "remind": alerts[0] if alerts else -1,
+            "repeat": ev["repeat"], "calendar": cal_id,
         }
-        if ev["uid"]:
-            it["uid"] = ev["uid"]
-            seen.add(ev["uid"])
+        if len(alerts) > 1:
+            it["alerts"] = alerts
+        if ev["tz"]:
+            it["tz"] = ev["tz"]
+        if ev["repeat"] != "none":
+            if ev["until"] and not ev["count"]:
+                it["until"] = ev["until"]
+            if ev["exdates"]:
+                it["exdates"] = list(ev["exdates"])
+            if ev["interval"] > 1:
+                it["interval"] = ev["interval"]
+            if ev["weekdays"]:
+                it["weekdays"] = ev["weekdays"]
+            if ev["count"]:
+                it["count"] = ev["count"]
+            if ev["monthNth"]:
+                it["monthNth"] = ev["monthNth"]
+        if uid:
+            it["uid"] = uid
+            seen.add(uid)
         items.append(it)
         added += 1
     if added:
         from nyxus_agenda import STORE as AGENDA
         rs.backup_once(AGENDA)
-        save_agenda(items)
-    json.dump({"ok": True, "added": added, "skipped": skipped}, sys.stdout)
+        e = save_agenda(items)
+        if e:
+            json.dump({"ok": False, "error": e}, sys.stdout)
+            return
+    json.dump({"ok": True, "added": added, "skipped": skipped, "calendar": cal_id,
+               "created": made}, sys.stdout)
+
+
+# ── calendars, export, search ────────────────────────────────────────
+
+def _out(obj) -> None:
+    json.dump(obj, sys.stdout)
+
+
+def cmd_calendars() -> None:
+    store = cl.load()
+    n = cl.counts(load_agenda(), cl.by_id(store))
+    _out({"ok": True, "default": store["default"], "prefs": store["prefs"],
+          "calendars": [{**c, "count": n.get(c["id"], 0)} for c in store["calendars"]]})
+
+
+def cmd_cal_save(payload: str) -> None:
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.upsert(p))
+
+
+def cmd_cal_show(payload: str) -> None:
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.set_visible(p if isinstance(p, dict) else {}))
+
+
+def cmd_prefs(payload: str) -> None:
+    try:
+        p = json.loads(payload)
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.set_prefs(p if isinstance(p, dict) else {}))
+
+
+def cmd_cal_delete(cid: str, mode: str = "move", target: str = "") -> None:
+    """delete a calendar. mode: move (its events go to `target`, default the
+    default calendar) | delete (its events go with it)."""
+    items = load_agenda()
+    res, new_items = cl.delete(cid, "delete" if mode == "delete" else "move", target, items)
+    if not res.get("ok"):
+        return _out(res)
+    from nyxus_agenda import STORE as AGENDA
+    if res["moved"] or res["removed"]:
+        rs.backup_once(AGENDA)
+        err = save_agenda(new_items)         # events first: if this fails the calendar stays
+        if err:
+            return _out({"ok": False, "error": err})
+    err = cl.forget(cid)
+    if err:
+        return _out({"ok": False, "error": err})
+    _out(res)
+
+
+def cmd_set_calendar(eid: str, cid: str) -> None:
+    """Move one event (a whole series) onto another calendar."""
+    cals = cl.by_id(cl.load())
+    if cid not in cals:
+        return _out({"ok": False, "error": "That calendar no longer exists."})
+    items = load_agenda()
+    for it in items:
+        if it.get("id") == eid:
+            it["calendar"] = cid
+            err = save_agenda(items)
+            return _out({"ok": False, "error": err} if err else {"ok": True, "calendar": cid})
+    _out({"ok": False, "error": "That event no longer exists."})
+
+
+def cmd_export(path: str, payload: str = "{}") -> None:
+    try:
+        opts = json.loads(payload or "{}")
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    _out(cl.export(path, opts if isinstance(opts, dict) else {}, overwrite=bool(opts.get("overwrite"))))
+
+
+def cmd_export_preview(payload: str = "{}") -> None:
+    """How many events an export with these options would carry."""
+    try:
+        opts = json.loads(payload or "{}")
+    except (ValueError, TypeError):
+        return _out({"ok": False, "error": "bad payload"})
+    items, _cals, used, skipped = cl.pick_items(opts if isinstance(opts, dict) else {})
+    _out({"ok": True, "count": len(items), "calendars": [c["name"] for c in used], "skipped": len(skipped)})
+
+
+def cmd_search(query: str, payload: str = "{}") -> None:
+    """Search EVERYTHING, not just the month on screen: title, location, notes,
+    category and calendar name, over the year behind and two ahead. Hidden
+    calendars are searched too (flagged, so the window can say so)."""
+    try:
+        opts = json.loads(payload or "{}")
+    except (ValueError, TypeError):
+        opts = {}
+    q = (query or "").strip().casefold()
+    if not q:
+        return _out({"ok": True, "events": [], "truncated": False})
+    today = date.today()
+    a = date.fromisoformat(opts["from"]) if opts.get("from") else today - timedelta(days=365)
+    b = date.fromisoformat(opts["to"]) if opts.get("to") else today + timedelta(days=730)
+    cals = cl.by_id(cl.load())
+    rows = []
+    for it in load_agenda():
+        cal = cl.resolve(it, cals)
+        hay = " ".join(str(it.get(k) or "") for k in ("title", "location", "notes", "category")) + " " + cal["name"]
+        if q not in hay.casefold():
+            continue
+        for when in occurrences(it, a, b):
+            rows.append(_pack(when, it, cals))
+    rows.sort(key=lambda r: (r["iso"], 0 if r["allDay"] else 1, r["start"]))
+    cap = 400
+    _out({"ok": True, "events": rows[:cap], "truncated": len(rows) > cap, "total": len(rows)})
 
 
 if __name__ == "__main__":
     op = sys.argv[1] if len(sys.argv) > 1 else "range"
     args = sys.argv[2:]
     if op == "range" and len(args) >= 2:
-        cmd_range(args[0], args[1])
+        cmd_range(args[0], args[1], only_visible=len(args) > 2 and args[2] == "visible")
     elif op == "add" and len(args) >= 2:
-        cmd_add(args[0], args[1], args[2] if len(args) > 2 else "General")
+        cmd_add(args[0], args[1], args[2] if len(args) > 2 else "General", args[3] if len(args) > 3 else "")
     elif op == "save" and args:
         cmd_save(args[0])
     elif op == "delete" and args:
-        cmd_delete(args[0])
+        cmd_delete(args[0], args[1] if len(args) > 1 else "all", args[2] if len(args) > 2 else "")
+    elif op == "ack-notices":
+        import nyxus_safe as _safe
+        _safe.ack_notices(args)
+        json.dump({"ok": True}, sys.stdout)
     elif op == "done" and args:
         cmd_done(args[0])
     elif op == "migrate":
         json.dump(migrate(dry="--dry-run" in args), sys.stdout)
     elif op == "import-ics" and args:
-        cmd_import_ics(args[0])
+        cmd_import_ics(args[0], args[1] if len(args) > 1 else "")
+    elif op == "import-preview" and args:
+        cmd_import_preview(args[0])
+    elif op == "calendars":
+        cmd_calendars()
+    elif op == "cal-save" and args:
+        cmd_cal_save(args[0])
+    elif op == "cal-show" and args:
+        cmd_cal_show(args[0])
+    elif op == "cal-delete" and args:
+        cmd_cal_delete(args[0], args[1] if len(args) > 1 else "move", args[2] if len(args) > 2 else "")
+    elif op == "set-calendar" and len(args) >= 2:
+        cmd_set_calendar(args[0], args[1])
+    elif op == "prefs" and args:
+        cmd_prefs(args[0])
+    elif op == "export-ics" and args:
+        cmd_export(args[0], args[1] if len(args) > 1 else "{}")
+    elif op == "export-preview":
+        cmd_export_preview(args[0] if args else "{}")
+    elif op == "search" and args:
+        cmd_search(args[0], args[1] if len(args) > 1 else "{}")
+    elif op == "restore" and args:
+        cmd_restore(args[0])
+    elif op == "alerts":
+        cmd_alerts()
+    elif op == "quick" and args:
+        cmd_quick(args[0], args[1] if len(args) > 1 else "", args[2] if len(args) > 2 else "",
+                  args[3] if len(args) > 3 else "{}")
+    elif op == "counts" and len(args) >= 2:
+        cmd_counts(args[0], args[1])
+    elif op == "tz":
+        _out({"ok": True, "zone": local_zone_name(), "info": [tz_info(z) for z in args if cl.valid_tz(z)]})
     else:
         today = date.today()
         start = today.replace(day=1) - timedelta(days=7)

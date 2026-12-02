@@ -1,12 +1,11 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ Devices ▸ File Sharing.
+// Nyxus Suxyn — Settings ▸ Devices ▸ File sharing.
 // REL-61: browsing someone else's share and serving this machine are different
 // risk profiles. Browsing uses packaged GVFS backends; serving stays off unless
 // Samba exists and the user confirms one named folder.
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -18,8 +17,8 @@ SetPage {
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
 
-    title: qsTr("File Sharing")
-    blurb: qsTr("Open network shares, and see what is missing for serving this computer.")
+    title: qsTr("File sharing")
+    blurb: qsTr("Open shared folders on other computers, and see what is missing to share this one.")
 
     property var shareTools: ({})
     property var sharePackages: ({})
@@ -35,6 +34,12 @@ SetPage {
 
     readonly property string sharePhrase: page.shareName !== "" && page.shareFolder !== ""
         ? "SHARE " + page.shareName + " " + page.shareFolder : ""
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        shareStatus.running = true;
+    }
 
     Component.onCompleted: shareStatus.running = true
 
@@ -105,27 +110,50 @@ SetPage {
         }
     }
 
+    // ══ LAYOUT (suxyn batch 3, 2026-11-28) ═════════════════════════════════════════════════
+    // Every control sits in its own row, as the approved pages draw them (Direction A, set-display):
+    // the address field in the Direct address row with Open on the row under it; the two typed
+    // confirmations in rows of their own, with the action on the row after. They were bare text
+    // inputs with no frame and helper lines floating between rows, and the actions were greyed
+    // buttons under the cards. The serving rows appear only once Samba is there to serve with; a
+    // button appears only when its action can run, and its row says what is still missing.
+    SetInstGeneric {
+        // "File sharing", not "Sharing": the section label, this row and the service row below
+        // all read "Sharing" three times over
+        label: qsTr("File sharing")
+        icon: "share"
+        status: page.servingActive ? qsTr("Sharing") : (page.servingPossible ? qsTr("Off") : qsTr("Not set up"))
+        level: page.servingActive ? 0 : -1
+        readouts: [
+            { label: qsTr("Folders"), value: String(page.shares.length) },
+            { label: qsTr("Sharing"), value: page.servingActive ? qsTr("On") : qsTr("Off"), level: page.servingActive ? 1 : 0 },
+            { label: qsTr("Available"), value: page.servingPossible ? qsTr("Yes") : qsTr("No") }
+        ]
+    }
+
     SetCard {
         heading: qsTr("Browse another computer")
         tone: page.tone
-        note: qsTr("This direction opens a remote SMB, SFTP or NFS location through gio/GVFS. It does not open a port on this machine.")
+        note: qsTr("This opens a shared folder on another computer. It does not open anything on this one.")
 
         SetIceFace {
             compact: true
-            kicker: qsTr("SMB CLIENT")
-            reading: page.sharePackages["gvfs-smb"] ? qsTr("Packaged") : qsTr("Missing")
+            icon: "folder"
+            kicker: qsTr("BROWSING")
+            reading: page.sharePackages["gvfs-smb"] ? qsTr("Installed") : qsTr("Missing")
             caption: page.shareTools.gio
-                     ? qsTr("gio opens network locations in Files")
-                     : qsTr("gio is not on PATH")
+                     ? qsTr("Network folders open in Files")
+                     : qsTr("Browsing needs the gio tool, which is missing")
             detail: page.sharePackages["gvfs-wsdd"] && page.sharePackages["gvfs-dnssd"]
-                    ? qsTr("Windows and mDNS discovery backends are packaged")
-                    : qsTr("Discovery backend is missing")
+                    ? qsTr("Windows and local network discovery are installed")
+                    : qsTr("Network discovery is not installed")
             selected: !!page.sharePackages["gvfs-smb"]
         }
 
         SetRow {
+            icon: "sitemap"    // the machines on the network (it wore the globe, Time & language's glyph)
             title: qsTr("Network browser")
-            sub: qsTr("Show advertised Windows, Mac and NAS shares")
+            sub: qsTr("Shows Windows, Mac and NAS shares that announce themselves")
 
             SetButton {
                 text: qsTr("Open Network")
@@ -137,30 +165,27 @@ SetPage {
 
         SetRow {
             title: qsTr("Direct address")
-            sub: qsTr("Use smb://host/share, sftp://host/ or nfs://host/export")
+            sub: qsTr("Type an address like smb://host/share or sftp://host/")
 
-            TextInput {
-                width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s7
-                height: Theme.s9
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                clip: true
+            SetField {
+                width: 260
+                implicitWidth: 260
+                placeholder: "smb://host/share"
                 text: page.browseUri
-                onTextChanged: page.browseUri = text
+                onEdited: function (t) { page.browseUri = t; }
+                onAccepted: if (page.browseUri !== "") page.browseNetwork(page.browseUri)
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
+        SetRow {
+            icon: "folder"
+            title: qsTr("Open address")
+            sub: page.browseUri !== "" ? page.browseUri : qsTr("Type an address above first")
 
             SetButton {
-                text: qsTr("Open address")
+                visible: page.browseUri !== ""
+                text: qsTr("Open")
                 tone: page.tone
-                enabled: page.browseUri !== "" && !shareAction.running
                 busy: shareAction.running
                 onClicked: page.browseNetwork(page.browseUri)
             }
@@ -170,65 +195,50 @@ SetPage {
     SetCard {
         heading: qsTr("Share from this computer")
         tone: page.tone
-        note: qsTr("Serving opens this machine to the network, so it is off by default and only ever shares one named folder after an exact confirmation.")
+        note: qsTr("Sharing opens this computer to the network, so it is off by default and only shares one named folder after you type an exact confirmation.")
 
         SetIceFace {
             compact: true
-            kicker: qsTr("SAMBA SERVER")
-            reading: page.sharePackages.samba ? qsTr("Packaged") : qsTr("Not packaged")
-            caption: page.sharePackages.samba
-                     ? (!page.shareTools.smbd ? qsTr("Samba is in the ISO list; smbd is not on this host")
-                        : page.servingActive ? qsTr("Samba is running") : qsTr("Samba is installed but serving is off"))
-                     : qsTr("Serving needs the samba package; browsing does not")
-            detail: qsTr("The whole home directory is refused")
+            icon: "share"
+            kicker: qsTr("SAMBA")
+            reading: page.sharePackages.samba ? qsTr("Installed") : qsTr("Not installed")
+            caption: qsTr("Sharing service")
+            detail: page.sharePackages.samba
+                    ? (!page.shareTools.smbd ? qsTr("Part of the system, but its service is not installed")
+                       : page.servingActive ? qsTr("Running") : qsTr("Installed · sharing is off"))
+                    : qsTr("Needs the samba package · browsing does not")
             selected: page.servingActive
         }
 
+        // turning serving on: the typed confirmation, then the action (only while it is off and Samba is there)
         SetRow {
-            title: qsTr("Serving switch")
-            sub: qsTr("Starts Samba and opens the Samba firewall service; no folder is shared until you add one below")
-            available: (page.sharePackages.samba === true)
-            unavailableReason: qsTr("Serving needs the samba package")
-        }
+            visible: page.sharePackages.samba === true && !page.servingActive
+            icon: "key"
+            title: qsTr("Confirm turning sharing on")
+            sub: qsTr("Type exactly: ENABLE FILE SHARING")
 
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            text: qsTr("To turn on serving, type exactly: ENABLE FILE SHARING")
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.WordWrap
+            SetField {
+                width: 260
+                implicitWidth: 260
+                placeholder: "ENABLE FILE SHARING"
+                text: page.enableConfirm
+                onEdited: function (t) { page.enableConfirm = t; }
+            }
         }
-
-        TextInput {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            Layout.preferredHeight: Theme.s9
-            enabled: (page.sharePackages.samba === true) && !page.servingActive
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            clip: true
-            text: page.enableConfirm
-            onTextChanged: page.enableConfirm = text
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
+        SetRow {
+            visible: page.sharePackages.samba === true && !page.servingActive
+            icon: "power"
+            title: qsTr("Turn on sharing")
+            sub: page.enableConfirm === "ENABLE FILE SHARING"
+                 ? qsTr("Starts Samba and opens its firewall port · no folder is shared until you add one")
+                 : qsTr("Type the confirmation above first")
 
             SetButton {
-                text: qsTr("Turn on serving")
+                visible: page.enableConfirm === "ENABLE FILE SHARING" || shareAction.running
+                text: qsTr("Turn on")
                 danger: true
                 confirmText: qsTr("Start Samba")
                 tone: page.tone
-                enabled: (page.sharePackages.samba === true) && page.enableConfirm === "ENABLE FILE SHARING"
-                         && !page.servingActive && !shareAction.running
                 busy: shareAction.running
                 onClicked: page.enableServing()
             }
@@ -236,8 +246,9 @@ SetPage {
 
         SetRow {
             visible: page.shares.length === 0
+            icon: "folder"
             title: qsTr("Shared folders")
-            sub: page.servingActive ? qsTr("No folder is shared") : qsTr("Serving is off")
+            sub: page.servingActive ? qsTr("No folder is shared") : qsTr("Sharing is off")
         }
 
         Repeater {
@@ -245,90 +256,76 @@ SetPage {
             delegate: SetIceFace {
                 required property var modelData
                 compact: true
+                icon: "folder"
                 kicker: qsTr("SHARE")
                 reading: String(modelData.name || "")
                 caption: String(modelData.path || "")
-                detail: qsTr("Read-only SMB usershare")
+                detail: qsTr("Shared read only")
                 selected: true
             }
         }
 
+        // sharing a folder: its name, its path, the typed confirmation, then the action
         SetRow {
             title: qsTr("Share name")
-            sub: qsTr("Letters, numbers, dash or underscore")
+            sub: qsTr("Letters, numbers, dashes or underscores")
             available: page.servingPossible
-            unavailableReason: qsTr("Turn on Samba serving first")
+            unavailableReason: qsTr("Turn on sharing first")
 
-            TextInput {
-                width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s9 + Theme.s8
-                height: Theme.s9
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                clip: true
+            SetField {
+                width: 220
+                implicitWidth: 220
                 text: page.shareName
-                onTextChanged: page.shareName = text
+                onEdited: function (t) { page.shareName = t; }
             }
         }
 
         SetRow {
+            icon: "folder"
             title: qsTr("Folder")
-            sub: qsTr("Use an absolute path; never choose the whole home directory")
+            sub: qsTr("Type the full path · never your whole home folder")
             available: page.servingPossible
-            unavailableReason: qsTr("Turn on Samba serving first")
+            unavailableReason: qsTr("Turn on sharing first")
 
-            TextInput {
-                width: Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s10 + Theme.s7
-                height: Theme.s9
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                clip: true
+            SetField {
+                width: 260
+                implicitWidth: 260
+                placeholder: "/home/you/Public"
                 text: page.shareFolder
-                onTextChanged: page.shareFolder = text
+                onEdited: function (t) { page.shareFolder = t; }
             }
         }
 
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            text: page.sharePhrase !== ""
-                  ? qsTr("To share, type exactly: %1").arg(page.sharePhrase)
-                  : qsTr("Enter one folder and share name to see the confirmation phrase.")
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.WordWrap
+        SetRow {
+            icon: "key"
+            title: qsTr("Confirm sharing this folder")
+            sub: page.sharePhrase !== "" ? qsTr("Type exactly: %1").arg(page.sharePhrase)
+                                         : qsTr("Fill in the share name and folder first")
+            available: page.servingPossible
+
+            SetField {
+                visible: page.sharePhrase !== ""
+                width: 260
+                implicitWidth: 260
+                text: page.shareConfirm
+                onEdited: function (t) { page.shareConfirm = t; }
+            }
         }
 
-        TextInput {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            Layout.preferredHeight: Theme.s9
-            enabled: page.servingPossible
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            clip: true
-            text: page.shareConfirm
-            onTextChanged: page.shareConfirm = text
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
+        SetRow {
+            icon: "share"
+            title: qsTr("Share folder")
+            sub: page.sharePhrase !== "" && page.shareConfirm === page.sharePhrase
+                 ? qsTr("Shares %1 read only as %2").arg(page.shareFolder).arg(page.shareName)
+                 : qsTr("Type the confirmation above first")
+            available: page.servingPossible
 
             SetButton {
-                text: qsTr("Share folder")
+                visible: (page.sharePhrase !== "" && page.shareConfirm === page.sharePhrase) || shareAction.running
+                text: qsTr("Share")
                 danger: true
                 confirmText: qsTr("Share %1").arg(page.shareName)
                 tone: page.tone
-                enabled: page.servingPossible && page.shareConfirm === page.sharePhrase
-                         && !shareAction.running
                 busy: shareAction.running
                 onClicked: page.serveFolder()
             }
@@ -337,6 +334,7 @@ SetPage {
         SetIceFace {
             visible: page.shareNote !== ""
             compact: true
+            icon: "note"       // the house note (the "i" disc draws its ink in an accent, off-family: P4)
             kicker: qsTr("NOTE")
             caption: page.shareNote
         }

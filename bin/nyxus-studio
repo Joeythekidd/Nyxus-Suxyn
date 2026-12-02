@@ -4,6 +4,16 @@ _g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
 # shellcheck source=/dev/null
 [ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
 export NYXUS_STUDIO_HOME="${NYXUS_STUDIO_HOME:-/opt/nyxus-studio}"
+if [[ ! -f "${NYXUS_STUDIO_HOME}/studio/main.py" ]]; then
+  if [[ -f /opt/nyxus-cache/nyxus-studio.tgz ]]; then
+    _m="NYXUS Studio is on this computer but has not been installed yet. The administrator can install it with:  sudo -E bash /opt/nyxus-cache/nyxus_studio_install.sh"
+  else
+    _m="NYXUS Studio is not installed on this computer."
+  fi
+  printf '%s\n' "$_m" >&2
+  command -v notify-send >/dev/null 2>&1 && notify-send -a "NYXUS" "Studio is not installed yet" "$_m"
+  exit 127
+fi
 nyxus_require_app "${NYXUS_STUDIO_HOME}/studio/main.py" "NYXUS Studio"
 export PYTHONPATH="${NYXUS_STUDIO_HOME}:${PYTHONPATH:-}"
 # Same shipping theme as environment.d / hyprland. Adwaita:dark overrode

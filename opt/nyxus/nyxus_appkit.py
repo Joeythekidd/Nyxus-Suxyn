@@ -67,7 +67,7 @@ sys.path.insert(0, os.environ.get("NYXUS_APP_DIR") or "/opt/nyxus")
 # files, and this one already has a home.
 _OS_RELEASE = Path("/etc/os-release")
 PROJECT = "Nyxus Suxyn"
-WEBSITE = "https://github.com/Joeythekidd/Nyxus-Suxyn"
+WEBSITE = "https://github.com/sierengowskisierengowski-cpu/Nyxus-Suxyn"
 COPYRIGHT = "© 2026 Joseph A. Sierengowski"
 LICENSE_HINT = "NYX-J5W-2026-SIERENGOWSKI-LOCKED"
 

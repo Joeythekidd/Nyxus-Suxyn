@@ -32,6 +32,18 @@ Item {
     // glacier/ice, not a different hue per pill.
     property real tone: 0.35
     signal toggled
+    // r2 2026-11-27 · three opt-in extras; with all three left at their defaults the pill
+    // is exactly what it was.
+    //   more     a chevron zone on the right: tapping it emits moreTapped (open the list)
+    //            while the rest of the pill still toggles. Wi-Fi and Bluetooth use it.
+    //   bare     no icon cell, so a short pill has room for its whole word (power profile).
+    //   editMark "" | "shown" | "hidden": the Quick section's edit mode. The pill stops
+    //            toggling and shows whether it is on the panel.
+    property bool more: false
+    signal moreTapped
+    property bool bare: false
+    property string editMark: ""
+    readonly property int moreW: 30
 
     // TRK-2401 · the 2026-08-22 mockup draws `.tpill` at h56 / r14, two lines
     // of 12 + 10 on a 12 px inset. It was 62 with 10 + 9 type, which is why a
@@ -303,8 +315,10 @@ Item {
             // a 148 px half-pill. A floor plus a centred alignment is the
             // 20 px column the mockup draws.
             Text {
+                renderType: Theme.textCrisp
                 Layout.preferredWidth: Theme.s7
                 Layout.minimumWidth: Theme.s7
+                visible: !pill.bare
                 horizontalAlignment: Text.AlignHCenter
                 text: pill.icon
                 font.family: Theme.fIcon
@@ -318,6 +332,7 @@ Item {
                 spacing: 0
 
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: pill.label
                     color: pill.active ? Theme.text : Theme.textMuted
@@ -328,14 +343,62 @@ Item {
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: pill.sub
+                    visible: pill.sub.length > 0
                     color: Theme.textDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption    // TRK-2401 — mockup `.ss` 10
                     elide: Text.ElideRight
                 }
             }
+            // The chevron zone: a hairline and a small arrow. Its own tap, below.
+            Item {
+                visible: pill.more && pill.editMark === ""
+                Layout.preferredWidth: pill.moreW - Theme.s5
+                Layout.fillHeight: true
+                Rectangle {
+                    x: -Theme.s3
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 1
+                    height: 22
+                    color: Theme.soften(pill.markFocus, moreHov.hovered ? 0.55 : 0.22)
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    anchors.centerIn: parent
+                    text: "\uf054"
+                    font.family: Theme.fIcon
+                    font.weight: Font.Black
+                    font.pixelSize: Theme.tCaption
+                    color: moreHov.hovered || moreTap.pressed ? pill.markFocus : Theme.textDim
+                    opacity: moreTap.pressed ? 0.6 : 1.0
+                }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                visible: pill.editMark !== ""
+                text: pill.editMark === "hidden" ? "\uf070" : "\uf06e"
+                font.family: Theme.fIcon
+                font.weight: Font.Black
+                font.pixelSize: Theme.tLabel
+                color: pill.editMark === "hidden" ? Theme.textDim : pill.markFocus
+            }
+        }
+    }
+    // Right-hand zone of a `more` pill. Declared after the Pane so it sits above the
+    // pill's own TapHandler in the event order and takes the tap first.
+    Item {
+        visible: pill.more && pill.enabled && pill.editMark === ""
+        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+        anchors.bottomMargin: 4
+        width: pill.moreW
+        HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler {
+            id: moreTap
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: pill.moreTapped()
         }
     }
 
@@ -347,9 +410,13 @@ Item {
     TapHandler {
         id: tap
         enabled: pill.enabled
-        onTapped: {
+        onTapped: function (pt) {
+            // the chevron zone has its own handler; do not also toggle
+            if (pill.more && pill.editMark === "" && pt.position.x >= pill.width - pill.moreW)
+                return;
             pill.toggled();
-            swirl.ignite();
+            if (pill.editMark === "")
+                swirl.ignite();
         }
     }
 

@@ -207,7 +207,7 @@ Singleton {
     // Master switch — Settings → Appearance → Follow music. Off = no cava,
     // still rims. Living-paint OFF must NOT mute the borders: the 08-09
     // ruling kept Hyprland rims pulsing when the swirl Frame was on hold.
-    property bool enabled: beat._alive && Prefs.swirlMusic
+    property bool enabled: beat._alive && Prefs.swirlMusic && !Bus.shellIdle
 
     // ── beat detection state ─────────────────────────────────────────
     // Spectral-flux onset detector: previous frame per band, plus the flux's
@@ -330,12 +330,25 @@ Singleton {
                 }
                 if (candidate !== beat.haveAudioCandidate) {
                     beat.haveAudioCandidate = candidate;
+                    // PERF 2026-11-24: `proc.running` is declared as a binding,
+                    // but restartCava / _restartAudioFeed assign it
+                    // imperatively, which breaks that binding for the rest of
+                    // the shell's life. cava then never stopped when playback
+                    // did (a 45 fps cava + line parsing for hours with nothing
+                    // playing). Re-establish the declared binding on every
+                    // candidate edge: it stops cava when nothing plays and
+                    // starts it (when the engine is not delivering) when
+                    // something does.
                     if (candidate) {
                         beat._engineWake();
                     } else {
                         beat._zeroReactiveState(true);
                         engineIdle.restart();
                     }
+                    proc.running = Qt.binding(function () {
+                        return beat.enabled && beat.haveAudioCandidate
+                               && beat._liveReady && !beat.engineOk;
+                    });
                 }
                 if (routeChanged) {
                     if (debugLog)
@@ -542,6 +555,25 @@ Singleton {
     readonly property int engineIdleLingerMs: 6000
     property double _lastNeonTelemetryMs: 0
 
+    // 2026-12-01: the forwarder below ran whenever the beat was enabled, so every frame was
+    // JSON.stringify'd on the QML thread and piped to a sender that nobody was listening to
+    // (udp/46781 had no listener on the Alienware). It now runs only while something listens;
+    // a TV visualizer that starts later is picked up within 10 s.
+    property bool _tvListening: false
+    Timer {
+        interval: 10000; repeat: true; triggeredOnStart: true
+        running: beat.enabled
+        onTriggered: if (!tvProbe.running) tvProbe.running = true
+    }
+    Process {
+        id: tvProbe
+        running: false
+        command: ["sh", "-c", "ss -lunH 2>/dev/null | grep -q ':46781 ' && echo yes || echo no"]
+        stdout: StdioCollector {
+            onStreamFinished: beat._tvListening = String(this.text).trim() === "yes"
+        }
+    }
+
     // Forward the already parsed Nyxus beat frame to the optional TV visualizer.
     // This is only a tiny local UDP sender; it does not capture or analyze audio.
     Process {
@@ -552,7 +584,7 @@ Singleton {
                   "for line in sys.stdin.buffer:\n" +
                   " s.sendto(line,('127.0.0.1',46781))\n"]
         stdinEnabled: true
-        running: beat.enabled
+        running: beat.enabled && beat._tvListening
     }
 
     Timer {

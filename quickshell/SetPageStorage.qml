@@ -7,12 +7,24 @@ pragma ComponentBehavior: Bound
 // TRK-4300: "Free up space" (cleanups with sizes shown first) and an
 // on-demand "What is using space" breakdown. See the block above measure.
 //
-// The system disk is an ice instrument (lens + trough), not a "Used on /"
-// spreadsheet row. Volumes are plates, not NAME/SIZE/MOUNT columns.
+// DIRECTION A (Settings batch 1, 2026-11-28). One column, one row pattern:
+//   · the system disk is ONE row (its share as the hairline meter and the value), its state the
+//     section's chip; the summary row that said the same figures again is gone;
+//   · Free up space: each row carries ONE thing on the right, its button when there is something
+//     to remove (the size is in the caption) or the size when there is nothing to do (it showed a
+//     value and a dimmed button side by side, the button greyed with no reason);
+//   · drives are NOT listed a second time (they were listed twice here, as VOLUMES from lsblk with
+//     upper-cased kernel names and again as DISK MANAGEMENT, and a third time on Drives). Opening,
+//     closing, ejecting and formatting are the Drives page's ("All drives" goes there; it shows
+//     what a format erases and asks for the name - this page had a second, weaker format form).
+//     What only this page's tool does stays here, one row per disk or encrypted volume with its one
+//     action inside the row: Check health (SMART) or Unlock. The strip of Mount / Unmount / Unlock /
+//     SMART buttons under a "Selected" pseudo-row is gone;
+//   · Trash is offered once (Free up space), and its section keeps the weekly switch and Open;
+//   · results are the section's chip when they went through, a banner when they did not.
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -26,6 +38,23 @@ SetPage {
     title: qsTr("Storage")
     blurb: qsTr("Disks, free space, and what is mounted.")
 
+    // A command that fails says so in ONE banner at the top of the page, in the row family
+    // (SetPage's own failure note is loose amber text above the first section; batch 1 retires it
+    // on this page). The note clears itself when the same command next succeeds.
+    property var problems: []
+    function problem(code, msg) {
+        if (code !== 0) {
+            if (page.problems.indexOf(msg) < 0)
+                page.problems = page.problems.concat([msg]);
+        } else {
+            page.problems = page.problems.filter(function (x) { return x !== msg; });
+        }
+    }
+    SetBanner {
+        visible: page.problems.length > 0
+        text: page.problems.join(" · ")
+    }
+
     property var disks: []
     property string rootLine: ""
     property string lastNote: ""
@@ -33,11 +62,18 @@ SetPage {
     property string trashNote: ""
     property var managedDisks: []
     property var storageTools: ({})
-    property string selectedDiskPath: ""
     property string diskNote: ""
-    property string smartNote: ""
-    property string formatFs: "exfat"
-    property string formatConfirm: ""
+    property bool diskNoteOk: true
+    property var smartNotes: ({})          // device path -> the last SMART answer for it
+    property string actionPath: ""         // the device the running action is for
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        collector.running = true;
+        diskList.running = true;
+        trashWeeklyProbe.running = true;
+    }
 
     Component.onCompleted: {
         collector.running = true;
@@ -57,6 +93,7 @@ SetPage {
     property bool measured: false
     property var clean: ({})
     property string cleanNote: ""
+    property bool cleanOk: true
     property bool analysed: false
     property var homeRows: []
     property var systemRows: []
@@ -178,8 +215,9 @@ SetPage {
         }
         onExited: function (code) {
             var label = cleaner.what;
+            page.cleanOk = code === 0;
             if (code === 0)
-                page.cleanNote = qsTr("%1: done — sizes below are measured again.").arg(label);
+                page.cleanNote = qsTr("%1: done · sizes below are measured again.").arg(label);
             else if (code === 124 || code === 137)
                 page.cleanNote = qsTr("%1: no answer to the password prompt in time, so nothing was removed.").arg(label);
             else if (code === 126)
@@ -246,42 +284,12 @@ SetPage {
     }
 
 
-    function lookupDisk(path) {
-        for (var i = 0; i < page.managedDisks.length; i++)
-            if (String(page.managedDisks[i].path || "") === path)
-                return page.managedDisks[i];
-        return ({});
-    }
-
-    function selectDisk(d) {
-        page.selectedDiskPath = String(d.path || "");
-        page.formatConfirm = "";
-        page.smartNote = "";
-    }
-
-    readonly property var selectedDisk: page.lookupDisk(page.selectedDiskPath)
-    readonly property string selectedDiskLabel: page.selectedDisk.path
-        ? (String(page.selectedDisk.path) + " · " + String(page.selectedDisk.sizeText || ""))
-        : qsTr("Choose a volume above")
-    readonly property string formatPhrase: page.selectedDisk.path
-        ? ("FORMAT " + page.selectedDisk.path + " " + page.selectedDisk.sizeText)
-        : ""
-
-    function runDiskAction(action) {
-        if (!page.selectedDisk.path || diskAction.running)
+    function runDiskAction(action, path) {
+        if (path === "" || diskAction.running)
             return;
-        diskAction.command = ["env", page.execPath, "nyxus-storage",
-                              action, page.selectedDisk.path];
-        diskAction.running = true;
-    }
-
-    function formatSelected() {
-        if (!page.selectedDisk.path || page.formatConfirm !== page.formatPhrase
-                || diskAction.running)
-            return;
-        diskAction.command = ["env", page.execPath, "nyxus-storage", "format",
-                              page.selectedDisk.path, page.formatFs,
-                              "--confirm", page.formatConfirm];
+        page.actionPath = path;
+        diskAction.action = action;
+        diskAction.command = ["env", page.execPath, "nyxus-storage", action, path];
         diskAction.running = true;
     }
 
@@ -316,7 +324,7 @@ SetPage {
         }
         onExited: function (code) {
             if (code !== 0)
-                page.lastNote = "Could not read disks.";
+                page.lastNote = qsTr("Could not read the disk");
         }
     }
 
@@ -330,21 +338,10 @@ SetPage {
     }
 
     Process {
-        id: trashEmpty
-        running: false
-        command: ["gio", "trash", "--empty"]
-        onExited: function (code) {
-            page.trashNote = code === 0
-                             ? qsTr("Trash emptied")
-                             : qsTr("Could not empty trash");
-            measure.running = true;   // TRK-4300: Free up space re-reads
-        }
-    }
-
-    Process {
         id: trashOpen
         running: false
         command: ["env", page.execPath, "nyxus-files", "trash:///"]   // TRK-3435
+        onExited: function (code) { page.problem(code, qsTr("Could not open the Trash.")); }
     }
 
     Process {
@@ -354,9 +351,7 @@ SetPage {
                   page.trashWeekly ? "disable" : "enable",
                   "--now", "nyxus-trash-empty.timer"]
         onExited: function (code) {
-            page.trashNote = code === 0
-                             ? (page.trashWeekly ? qsTr("Weekly empty off") : qsTr("Weekly empty on"))
-                             : qsTr("Could not change the weekly empty timer");
+            page.trashNote = code === 0 ? "" : qsTr("Could not change the weekly empty timer");
             trashWeeklyProbe.running = true;
         }
     }
@@ -366,8 +361,10 @@ SetPage {
         running: false
         command: ["env", page.execPath, "nyxus-storage", "list"]   // UDisks2/smartctl probe only
         onExited: function (code) {
-            if (code !== 0)
-                page.diskNote = qsTr("Could not read UDisks2 devices.");
+            if (code !== 0) {
+                page.diskNote = qsTr("Could not read the disks");
+                page.diskNoteOk = false;
+            }
         }
         stdout: StdioCollector {
             onStreamFinished: {
@@ -375,11 +372,9 @@ SetPage {
                     var j = JSON.parse(String(this.text || "{}"));
                     page.managedDisks = j.devices || [];
                     page.storageTools = j.tools || ({});
-                    if (page.selectedDiskPath !== ""
-                            && !page.lookupDisk(page.selectedDiskPath).path)
-                        page.selectedDiskPath = "";
                 } catch (e) {
-                    page.diskNote = qsTr("Could not parse disk data.");
+                    page.diskNote = qsTr("The disk tool gave no readable answer");
+                    page.diskNoteOk = false;
                 }
             }
         }
@@ -388,6 +383,7 @@ SetPage {
     Process {
         id: diskAction
         running: false
+        property string action: ""
         command: ["env", page.execPath, "nyxus-storage", "list"]
         onExited: function (_code) {
             diskList.running = true;
@@ -396,11 +392,18 @@ SetPage {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text || "{}"));
-                    page.diskNote = j.note || "";
-                    if (j.smart)
-                        page.smartNote = j.note || qsTr("SMART read complete.");
+                    page.diskNoteOk = j.ok !== false;
+                    if (diskAction.action === "smart") {
+                        var m = Object.assign({}, page.smartNotes);
+                        m[page.actionPath] = String(j.note || qsTr("Health read"));
+                        page.smartNotes = m;
+                        page.diskNote = page.diskNoteOk ? "" : String(j.note || "");
+                    } else {
+                        page.diskNote = String(j.note || "");
+                    }
                 } catch (e) {
-                    page.diskNote = qsTr("Disk action finished.");
+                    page.diskNoteOk = false;
+                    page.diskNote = qsTr("The disk tool gave no readable answer");
                 }
             }
         }
@@ -430,49 +433,106 @@ SetPage {
         return page.rootBits[2] + " free on /";
     }
 
+    readonly property string diskState: page.rootPct < 0 ? "" : page.rootPct >= 95 ? qsTr("Almost full")
+        : page.rootPct >= 85 ? qsTr("Getting full") : qsTr("Healthy")
+    // A size as the rows say it: "None" for nothing, never "0 B" on one row and "0" on the next
+    function sizeOrNone(b) {
+        var n = Number(b);
+        return !(n > 0) ? qsTr("None") : page.fmtBytes(n);
+    }
+    // A drive's name as a person reads it: its label, its model, or what kind of thing it is with
+    // the kernel's own name (lower case, as the system writes it: sda1, not SDA1)
+    function driveTitle(d) {
+        if (d.label) return String(d.label);
+        // a model string as the firmware writes it uses underscores for spaces ("Micron_2400_…")
+        if (d.model && d.type === "disk") return String(d.model).replace(/_/g, " ").trim();
+        var n = String(d.name || "");
+        if (d.type === "part") return qsTr("Partition %1").arg(n);
+        if (d.type === "crypt") return qsTr("Encrypted volume %1").arg(n);
+        if (d.type === "rom") return qsTr("Optical drive %1").arg(n);
+        return qsTr("Disk %1").arg(n);
+    }
+    function driveSub(d) {
+        var bits = [d.system ? qsTr("System disk") : d.removable ? qsTr("Removable") : qsTr("Built in")];
+        if (d.fstype) bits.push(String(d.fstype));
+        if (d.sizeText) bits.push(String(d.sizeText));
+        if (d.type !== "disk")
+            bits.push(d.mounted && d.mounts && d.mounts.length ? qsTr("open at %1").arg(d.mounts.join(", ")) : qsTr("not open"));
+        var sm = page.smartNotes[String(d.path || "")];
+        if (sm) bits.push(sm);
+        return bits.join(" · ");
+    }
+    // What this page does to a drive that the Drives page does not: unlock an encrypted volume,
+    // and read a disk's health. Opening, closing, ejecting and formatting are the Drives page's
+    // (listing every partition here as well made a second list of the same devices).
+    // (zram, loop and ram devices are memory, not disks: they have no health to read)
+    readonly property var healthDrives: page.managedDisks.filter(function (d) {
+        if (/^(zram|loop|ram)\d/.test(String(d.name || ""))) return false;
+        return d.type === "disk" || (d.canUnlock && !d.system);
+    })
+    // the ONE action a drive's row offers; "" = none (the row is a plain fact then)
+    function driveAction(d) {
+        if (d.canUnlock && !d.system && page.storageTools.udisksctl) return "unlock";
+        if (d.canSmart && page.storageTools.smartctl) return "smart";
+        return "";
+    }
+    function driveGlyph(d) {
+        if (d.type === "crypt" || d.fstype === "crypto_LUKS") return "lock";
+        if (d.removable && !d.system) return "usb";
+        return "disk";
+    }
+
     SetCard {
         heading: qsTr("This system")
+        summary: page.diskState
+        summaryTone: page.rootPct >= 95 ? "hot" : page.rootPct >= 85 ? "warn" : "ok"
         tone: page.tone
-        note: qsTr("The root filesystem. Refresh by leaving and returning.")
+        note: qsTr("The disk the system runs from. Leave and return to refresh it.")
 
         SetRow {
+            icon: "disk"
             title: qsTr("System disk")
-            sub: page.rootDetail !== "" ? page.rootCaption + " · " + page.rootDetail
-                                        : page.rootCaption
-            valueText: page.rootReading
-        }
-
-        SetRow {
-            visible: page.lastNote !== ""
-            title: page.lastNote
+            sub: page.lastNote !== "" ? page.lastNote
+                 : page.rootBits.length < 4 ? qsTr("Reading…")
+                 : qsTr("%1 used of %2 · %3 free").arg(page.rootBits[1]).arg(page.rootBits[0]).arg(page.rootBits[2])
+            valueText: page.rootPct >= 0 ? page.rootReading : ""
+            meter: page.rootPct >= 0 ? page.rootPct / 100 : -1
+            meterWarm: true
         }
     }
 
     // ══ FREE UP SPACE ════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Free up space")
+        summary: page.cleanNote !== "" && page.cleanOk ? qsTr("Cleaned") : (!page.measured ? qsTr("Measuring") : "")
+        summaryTone: page.cleanOk && page.cleanNote !== "" ? "ok" : "dim"
         tone: page.tone
+        bare: true
         note: qsTr("Each line shows what it holds now. Removing asks first, and the size is measured again afterwards.")
 
         SetRow {
-            glyph: ""
+            readonly property real can: page.pacOld.bytes + page.pacGone.bytes
+            readonly property int files: page.pacOld.n + page.pacGone.n
+            id: pkgRow
+            icon: "box"
             title: qsTr("Old package downloads")
             sub: !page.measured ? qsTr("Measuring…")
-                 : (page.pacOld.n + page.pacGone.n) === 0
-                   ? qsTr("Keeps the last two versions of each installed package. Nothing to clean now.")
-                   : qsTr("Keeps the last two versions of each installed package. %1 can go.")
-                         .arg(page.fmtBytes(page.pacOld.bytes + page.pacGone.bytes))
-            valueText: page.measured ? page.fmtBytes(page.cleanValue("PKG", "")) : ""
+                 : pkgRow.files === 0
+                   ? qsTr("Keeps the last two versions of each package · nothing to clean now")
+                   : qsTr("Keeps the last two versions of each package · %1 can go").arg(page.fmtBytes(pkgRow.can))
+            valueText: page.measured && pkgRow.files === 0 ? page.sizeOrNone(page.cleanValue("PKG", "")) : ""
             available: !page.measured || (page.hasPaccache && page.hasPkexecTool)
-            unavailableReason: !page.hasPaccache ? qsTr("Needs paccache — install pacman-contrib")
-                                                 : qsTr("Needs pkexec (polkit)")
+            unavailableReason: !page.hasPaccache ? qsTr("Needs the pacman-contrib package, which is not installed")
+                                                 : qsTr("Needs the administrator prompt, which is missing")
 
             SetButton {
+                visible: page.measured && pkgRow.files > 0
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Clean")
                 danger: true
-                confirmText: qsTr("Remove %1 old package files").arg(page.pacOld.n + page.pacGone.n)
+                confirmText: qsTr("Remove %1 old package files").arg(pkgRow.files)
                 tone: page.tone
-                enabled: page.measured && (page.pacOld.n + page.pacGone.n) > 0 && !cleaner.running
+                enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Old package downloads")
                 onClicked: page.runClean(qsTr("Old package downloads"), page.pk(120,
                     ["sh", "-c", "paccache --nocolor -rk2 && paccache --nocolor -ruk0"]))
@@ -480,20 +540,25 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            readonly property real bytes: page.parseHuman(page.cleanValue("JOURNAL", ""))
+            readonly property bool trim: page.measured && logRow.bytes > 200 * 1048576
+            id: logRow
+            icon: "log"
             title: qsTr("System logs")
-            sub: qsTr("Trims the system journal down to its newest 200 MB")
-            valueText: page.measured ? page.fmtBytes(page.parseHuman(page.cleanValue("JOURNAL", ""))) : ""
+            sub: logRow.trim ? qsTr("Trims the system journal down to its newest 200 MB · now %1").arg(page.fmtBytes(logRow.bytes))
+                             : qsTr("Kept at 200 MB or less · nothing to trim now")
+            valueText: page.measured && !logRow.trim ? page.sizeOrNone(logRow.bytes) : ""
             available: !page.measured || page.hasPkexecTool
-            unavailableReason: qsTr("Needs pkexec (polkit)")
+            unavailableReason: qsTr("Needs the administrator prompt, which is missing")
 
             SetButton {
+                visible: logRow.trim
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Trim")
                 danger: true
                 confirmText: qsTr("Trim system logs to 200 MB")
                 tone: page.tone
-                enabled: page.measured && page.parseHuman(page.cleanValue("JOURNAL", "")) > 200 * 1048576
-                         && !cleaner.running
+                enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("System logs")
                 onClicked: page.runClean(qsTr("System logs"),
                     page.pk(120, ["journalctl", "--vacuum-size=200M"]))
@@ -501,42 +566,51 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            readonly property real bytes: Number(page.cleanValue("TRASH", "0"))
+            readonly property bool some: page.measured && trashRow.bytes > 4096
+            id: trashRow
+            icon: "trash"
             title: qsTr("Trash")
-            sub: qsTr("Files you deleted. They cannot be put back after this.")
-            valueText: page.measured ? page.fmtBytes(page.cleanValue("TRASH", "0")) : ""
+            sub: trashRow.some ? qsTr("Files you deleted · %1 · they cannot be put back once emptied").arg(page.fmtBytes(trashRow.bytes))
+                               : qsTr("Files you deleted · the Trash is empty")
+            valueText: page.measured && !trashRow.some ? qsTr("Empty") : ""
 
             SetButton {
+                visible: trashRow.some
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Empty")
                 danger: true
-                confirmText: qsTr("Empty Trash — cannot Put Back after this")
+                confirmText: qsTr("Empty Trash · cannot be undone")
                 tone: page.tone
-                enabled: page.measured && Number(page.cleanValue("TRASH", "0")) > 4096 && !cleaner.running
+                enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Trash")
                 onClicked: page.runClean(qsTr("Trash"), ["gio", "trash", "--empty"])
             }
         }
 
         SetRow {
-            glyph: ""
+            id: orphanRow
+            icon: "box"
             title: qsTr("Unused packages")
             sub: !page.measured ? qsTr("Measuring…")
                  : page.orphans.length === 0
-                   ? qsTr("Nothing installed only as a leftover dependency")
-                   : qsTr("%1 leftover dependencies nothing needs: %2")
-                         .arg(page.orphans.length)
-                         .arg(page.orphans.slice(0, 4).join(", ") + (page.orphans.length > 4 ? "…" : ""))
-            valueText: page.measured && page.orphans.length > 0
-                       ? page.fmtBytes(page.cleanValue("ORPHAN_SIZE", "")) : ""
+                   ? qsTr("No leftover packages")
+                   : [page.orphans.length === 1 ? qsTr("1 package nothing needs") : qsTr("%1 packages nothing needs").arg(page.orphans.length),
+                      Number(page.cleanValue("ORPHAN_SIZE", "0")) > 0 ? page.fmtBytes(page.cleanValue("ORPHAN_SIZE", "0")) : "",
+                      page.orphans.slice(0, 3).join(", ") + (page.orphans.length > 3 ? "…" : "")]
+                     .filter(function (x) { return x !== ""; }).join(" · ")
+            valueText: page.measured && page.orphans.length === 0 ? qsTr("None") : ""
             available: !page.measured || page.hasPkexecTool
-            unavailableReason: qsTr("Needs pkexec (polkit)")
+            unavailableReason: qsTr("Needs the administrator prompt, which is missing")
 
             SetButton {
+                visible: page.measured && page.orphans.length > 0
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Remove")
                 danger: true
                 confirmText: qsTr("Remove %1 unused packages").arg(page.orphans.length)
                 tone: page.tone
-                enabled: page.measured && page.orphans.length > 0 && !cleaner.running
+                enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Unused packages")
                 onClicked: page.runClean(qsTr("Unused packages"),
                     page.pk(300, ["pacman", "-Rns", "--noconfirm", "--"].concat(page.orphans)))
@@ -544,21 +618,24 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "box"
             title: qsTr("Unused Flatpak runtimes")
             sub: page.flatpakUnused > 0
-                 ? qsTr("%1 runtimes no installed app uses").arg(page.flatpakUnused)
-                 : qsTr("Nothing unused")
-            valueText: page.measured && page.hasFlatpak ? String(page.flatpakUnused) : ""
+                 ? (page.flatpakUnused === 1 ? qsTr("1 runtime no installed app uses")
+                                             : qsTr("%1 runtimes no installed app uses").arg(page.flatpakUnused))
+                 : qsTr("Every runtime is in use")
+            valueText: page.measured && page.flatpakUnused === 0 ? qsTr("None") : ""
             available: !page.measured || page.hasFlatpak
             unavailableReason: qsTr("Flatpak is not installed")
 
             SetButton {
+                visible: page.measured && page.flatpakUnused > 0
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Remove")
                 danger: true
                 confirmText: qsTr("Remove %1 unused runtimes").arg(page.flatpakUnused)
                 tone: page.tone
-                enabled: page.measured && page.flatpakUnused > 0 && !cleaner.running
+                enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Unused Flatpak runtimes")
                 onClicked: page.runClean(qsTr("Unused Flatpak runtimes"),
                     ["flatpak", "uninstall", "--unused", "-y", "--noninteractive"])
@@ -566,74 +643,62 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            readonly property real bytes: Number(page.cleanValue("THUMBS", "0"))
+            readonly property bool some: page.measured && thumbRow.bytes > 4096
+            id: thumbRow
+            icon: "img"
             title: qsTr("Thumbnail cache")
-            sub: qsTr("Picture previews. Files makes them again as you browse.")
-            valueText: page.measured ? page.fmtBytes(page.cleanValue("THUMBS", "0")) : ""
+            sub: thumbRow.some ? qsTr("Picture previews · %1 · Files makes them again as you browse").arg(page.fmtBytes(thumbRow.bytes))
+                               : qsTr("Picture previews · nothing cached now")
+            valueText: page.measured && !thumbRow.some ? qsTr("None") : ""
 
             SetButton {
+                visible: thumbRow.some
+                width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Clear")
                 danger: true
                 confirmText: qsTr("Clear the thumbnail cache")
                 tone: page.tone
-                enabled: page.measured && Number(page.cleanValue("THUMBS", "0")) > 4096 && !cleaner.running
+                enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Thumbnail cache")
                 onClicked: page.runClean(qsTr("Thumbnail cache"),
                     ["find", page.thumbsDir, "-mindepth", "1", "-delete"])
             }
         }
 
-        SetRow {
-            visible: page.cleanNote !== ""
-            title: page.cleanNote
+        SetBanner {
+            visible: page.cleanNote !== "" && !page.cleanOk
+            text: page.cleanNote
         }
     }
 
     // ══ WHAT IS USING SPACE ══════════════════════════════════════════════
-    component UsageBar: Item {
-        id: bar
-        property real frac: 0
-        implicitWidth: 180
-        implicitHeight: 6
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Theme.lookSeam
-            opacity: 0.35
-        }
-        Rectangle {
-            width: Math.max(bar.frac > 0 ? 2 : 0, parent.width * Math.min(1, bar.frac))
-            height: parent.height
-            radius: height / 2
-            color: Theme.tealGlow
-        }
-    }
-
     SetCard {
         heading: qsTr("What is using space")
+        summary: page.analysed && !analyser.running ? page.analyseNote : ""
         tone: page.tone
-        note: qsTr("Counting every file takes a minute or so, so it only runs when you ask. It runs at the lowest priority.")
+        note: qsTr("Counting every file takes a minute or so, so it only runs when you ask.")
 
         SetRow {
-            glyph: ""
-            title: qsTr("Analyse")
+            icon: "pie"
+            title: qsTr("Folders and programs by size")
             sub: analyser.running ? qsTr("Counting… this can take a minute")
-                 : page.analysed ? page.analyseNote
-                 : qsTr("Your folders, programs, logs and caches by size")
+                 : page.analysed ? qsTr("Counted · measure again after a big change")
+                 : qsTr("Your folders, programs, logs and caches · takes a minute")
 
             SetButton {
-                text: page.analysed ? qsTr("Again") : qsTr("Analyse")
-                glyph: ""
+                text: page.analysed ? qsTr("Measure again") : qsTr("Measure")
+                icon: "pie"
                 tone: page.tone
                 busy: analyser.running
                 busyText: qsTr("Counting…")
-                enabled: !analyser.running
                 onClicked: page.analyse()
             }
         }
 
         SetRow {
             visible: page.analysed && page.homeTotal > 0
+            icon: "home"
             title: qsTr("Your home folder")
             sub: qsTr("Everything under %1").arg(Quickshell.env("HOME"))
             valueText: page.fmtBytes(page.homeTotal)
@@ -643,41 +708,20 @@ SetPage {
             model: page.analysed ? page.homeRows : []
             delegate: SetRow {
                 required property var modelData
-                glyph: ""
+                icon: "folder"
                 title: modelData.name
+                sub: page.homeTotal > 0 ? qsTr("%1% of your home folder").arg(Math.round(100 * modelData.bytes / page.homeTotal)) : ""
                 valueText: page.fmtBytes(modelData.bytes)
-                UsageBar {
-                    frac: page.homeTotal > 0 ? modelData.bytes / page.homeTotal : 0
-                }
-            }
-        }
-
-        SetRow {
-            visible: page.analysed && page.systemRows.length > 0
-            title: qsTr("Programs and system")
-            sub: qsTr("Outside your home folder. Bars compare these with each other.")
-        }
-
-        Repeater {
-            model: page.analysed ? page.systemRows : []
-            delegate: SetRow {
-                required property var modelData
-                glyph: ""
-                title: modelData.name
-                valueText: page.fmtBytes(modelData.bytes)
-                UsageBar {
-                    frac: page.systemRows.length > 0 && page.systemRows[0].bytes > 0
-                          ? modelData.bytes / page.systemRows[0].bytes : 0
-                }
+                meter: page.homeTotal > 0 ? Math.min(1, modelData.bytes / page.homeTotal) : -1
             }
         }
 
         SetRow {
             visible: page.analysed
-            glyph: ""
+            icon: "history"
             title: qsTr("Snapshots")
             sub: page.rootSnapshots >= 0
-                 ? qsTr("%1 system restore points. They share space with the live system, so their real size needs administrator access.").arg(page.rootSnapshots)
+                 ? qsTr("%1 restore points · their real size needs administrator access").arg(page.rootSnapshots)
                  : qsTr("Not readable without administrator access")
             navigates: true
             onActivated: Bus.openSettings("backup")
@@ -685,240 +729,118 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("Volumes")
+        heading: qsTr("Programs and system")
         tone: page.tone
-        note: qsTr("Encrypted volumes show as crypto_LUKS. Removable eject is USB.")
+        visible: page.analysed && page.systemRows.length > 0
+        note: qsTr("Outside your home folder. The bars compare them with each other.")
 
         Repeater {
-            model: page.disks
+            model: page.analysed ? page.systemRows : []
             delegate: SetRow {
                 required property var modelData
-                title: String(modelData.name || "").toUpperCase()
-                sub: [modelData.fstype, modelData.size, modelData.mountpoint]
-                     .filter(function (x) { return x && x !== ""; }).join(" · ")
-                valueText: modelData.fsavail || modelData.size || ""
+                readonly property string nm: String(modelData.name)
+                icon: /log/i.test(nm) ? "log" : /program/i.test(nm) ? "apps" : "box"
+                title: nm
+                valueText: page.fmtBytes(modelData.bytes)
+                meter: page.systemRows.length > 0 && page.systemRows[0].bytes > 0
+                       ? modelData.bytes / page.systemRows[0].bytes : -1
+            }
+        }
+    }
+
+    // ══ DISKS: health and encryption; everything else is on Drives ══════
+    SetCard {
+        heading: qsTr("Disks")
+        summary: diskAction.running ? qsTr("Working") : (!page.storageTools.smartctl && page.managedDisks.length > 0 ? qsTr("No health tool") : "")
+        summaryTone: "dim"
+        tone: page.tone
+        bare: true
+        note: qsTr("Unlocking asks for your password. Disk health needs the smartmontools package.")
+
+        SetRow {
+            icon: "disk"
+            title: qsTr("All drives")
+            sub: qsTr("Open, close, eject or format · on Drives")
+            navigates: true
+            onActivated: Bus.openSettings("drives")
+        }
+
+        Repeater {
+            model: page.healthDrives
+            delegate: SetRow {
+                id: drv
+                required property var modelData
+                readonly property string act: page.driveAction(drv.modelData)
+                icon: page.driveGlyph(drv.modelData)
+                title: page.driveTitle(drv.modelData)
+                sub: page.driveSub(drv.modelData)
+
+                SetButton {
+                    visible: drv.act !== ""
+                    width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
+                    text: drv.act === "unlock" ? qsTr("Unlock") : qsTr("Check health")
+                    danger: drv.act === "unlock"
+                    confirmText: qsTr("Unlock %1").arg(page.driveTitle(drv.modelData))
+                    tone: page.tone
+                    busy: diskAction.running && page.actionPath === String(drv.modelData.path || "")
+                    onClicked: page.runDiskAction(drv.act, String(drv.modelData.path || ""))
+                }
             }
         }
 
         SetRow {
-            visible: page.disks.length === 0
-            title: qsTr("Volumes")
-            sub: qsTr("No volumes reported")
+            visible: page.managedDisks.length === 0
+            icon: "disk"
+            title: qsTr("Disks")
+            sub: page.diskNote !== "" && !page.diskNoteOk ? qsTr("Not readable · the disk tool did not answer")
+                                                          : qsTr("Reading the drives…")
+        }
+
+        SetBanner {
+            visible: page.diskNote !== "" && !page.diskNoteOk && page.managedDisks.length > 0
+            text: page.diskNote
         }
 
         SetRow {
+            icon: "usb"
             title: qsTr("USB & removable")
-            sub: qsTr("Mount, eject, plug-in notifications")
+            sub: qsTr("Open, eject and plug-in notifications")
             navigates: true
             onActivated: Bus.openSettings("usb")
         }
     }
 
     SetCard {
-        heading: qsTr("Disk management")
-        tone: page.tone
-        note: qsTr("UDisks2 handles mount, unlock and format through polkit. The format path is blocked on the system disk and requires the exact phrase shown below.")
-
-        SetIceFace {
-            compact: true
-            kicker: qsTr("BACKEND")
-            reading: page.storageTools.udisksctl ? qsTr("UDisks2") : qsTr("Missing")
-            caption: page.storageTools.udisksctl
-                     ? qsTr("udisksctl is packaged for mount and unlock")
-                     : qsTr("udisksctl is not on PATH")
-            detail: page.storageTools.smartctl
-                    ? qsTr("smartctl is available for SMART health")
-                    : qsTr("SMART needs smartmontools")
-            selected: !!page.storageTools.udisksctl
-        }
-
-        Repeater {
-            model: page.managedDisks
-            delegate: SetIceFace {
-                required property var modelData
-                compact: true
-                kicker: modelData.system ? qsTr("SYSTEM")
-                        : modelData.removable ? qsTr("REMOVABLE")
-                        : String(modelData.type || "").toUpperCase()
-                reading: modelData.mounted ? qsTr("Mounted")
-                         : (modelData.fstype || qsTr("Unformatted"))
-                caption: String(modelData.path || "") + " · " + String(modelData.sizeText || "")
-                detail: (modelData.mounts && modelData.mounts.length)
-                        ? modelData.mounts.join(", ")
-                        : [modelData.model, modelData.tran].filter(function (x) {
-                            return x && x !== "";
-                        }).join(" · ")
-                selected: String(modelData.path || "") === page.selectedDiskPath
-                interactive: true
-                onActivated: page.selectDisk(modelData)
-            }
-        }
-
-        SetIceFace {
-            visible: page.managedDisks.length === 0
-            compact: true
-            kicker: qsTr("DISKS")
-            caption: qsTr("No block devices reported")
-        }
-
-        SetRow {
-            title: qsTr("Selected")
-            sub: page.selectedDisk.system
-                 ? qsTr("System disk: format, unlock and mount operations are refused")
-                 : page.selectedDiskLabel
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
-
-            SetButton {
-                text: qsTr("Mount")
-                tone: page.tone
-                enabled: !!page.selectedDisk.canMount && !diskAction.running
-                busy: diskAction.running
-                onClicked: page.runDiskAction("mount")
-            }
-            SetButton {
-                text: qsTr("Unmount")
-                tone: page.tone
-                enabled: !!page.selectedDisk.canUnmount && !diskAction.running
-                busy: diskAction.running
-                onClicked: page.runDiskAction("unmount")
-            }
-            SetButton {
-                text: qsTr("Unlock")
-                danger: true
-                confirmText: qsTr("Unlock %1").arg(page.selectedDiskLabel)
-                tone: page.tone
-                enabled: !!page.selectedDisk.canUnlock && !page.selectedDisk.system
-                         && !diskAction.running
-                busy: diskAction.running
-                onClicked: page.runDiskAction("unlock")
-            }
-            SetButton {
-                text: qsTr("SMART")
-                tone: page.tone
-                enabled: !!page.selectedDisk.canSmart && !diskAction.running
-                busy: diskAction.running
-                onClicked: page.runDiskAction("smart")
-            }
-        }
-
-        SetRow {
-            title: qsTr("Format as")
-            sub: page.selectedDisk.canFormat
-                 ? qsTr("Type the confirmation phrase before the destructive button arms")
-                 : qsTr("Only unmounted non-system writable disks can be formatted")
-
-            SetChoice {
-                tone: page.tone
-                defaultValue: page.formatFs
-                options: [
-                    { value: "exfat", label: qsTr("exFAT") },
-                    { value: "vfat",  label: qsTr("FAT32") },
-                    { value: "ext4",  label: qsTr("ext4") }
-                ]
-                onChosen: function (v) { page.formatFs = String(v); }
-            }
-        }
-
-        Text {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            text: page.formatPhrase !== ""
-                  ? qsTr("To format, type exactly: %1").arg(page.formatPhrase)
-                  : qsTr("Select a volume to see the format confirmation phrase.")
-            color: Theme.textDim
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            wrapMode: Text.WordWrap
-        }
-
-        TextInput {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            Layout.preferredHeight: Theme.s9
-            enabled: !!page.selectedDisk.canFormat
-            color: Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tCaption
-            clip: true
-            text: page.formatConfirm
-            onTextChanged: page.formatConfirm = text
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-
-            SetButton {
-                text: qsTr("Format")
-                danger: true
-                confirmText: qsTr("Format %1 as %2").arg(page.selectedDiskLabel).arg(page.formatFs)
-                tone: page.tone
-                enabled: !!page.selectedDisk.canFormat
-                         && page.formatConfirm === page.formatPhrase
-                         && !diskAction.running
-                busy: diskAction.running
-                onClicked: page.formatSelected()
-            }
-        }
-
-        SetIceFace {
-            visible: page.diskNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.diskNote
-            detail: page.smartNote
-        }
-    }
-
-    SetCard {
         heading: qsTr("Trash")
         tone: page.tone
-        note: qsTr("Put Back lives in Files on the Trash view. Empty here does the same thing as the rest of the build.")
+        bare: true
+        note: qsTr("Put Back is in Files, in the Trash view. Emptying is under Free up space.")
 
         SetRow {
-            title: qsTr("Weekly empty")
-            sub: qsTr("Once a week, empty the Trash. Off until you turn it on.")
+            icon: "clock"
+            title: qsTr("Empty every week")
+            sub: page.trashWeekly ? qsTr("On · the Trash empties itself once a week")
+                                  : qsTr("Off · the Trash keeps everything until you empty it")
 
             SetSwitch {
                 tone: page.tone
                 checked: page.trashWeekly
+                enabled: !trashWeeklyWrite.running
                 onToggled: trashWeeklyWrite.running = true
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s4
-
-            SetButton {
-                text: qsTr("Open Trash")
-                tone: page.tone
-                onClicked: trashOpen.running = true
-            }
-            SetButton {
-                text: qsTr("Empty now")
-                danger: true
-                confirmText: qsTr("Empty Trash — cannot Put Back after this")
-                tone: page.tone
-                busy: trashEmpty.running
-                onClicked: trashEmpty.running = true
-            }
+        SetRow {
+            icon: "folder"
+            title: qsTr("Open the Trash")
+            sub: qsTr("See what is in it, and put things back")
+            navigates: true
+            onActivated: trashOpen.running = true
         }
 
-        SetRow {
+        SetBanner {
             visible: page.trashNote !== ""
-            title: page.trashNote
+            text: page.trashNote
         }
     }
 }

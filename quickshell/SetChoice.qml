@@ -71,28 +71,86 @@ Item {
         return out;
     }
 
+    // ... and only when the labels are short enough to sit side by side in a row: a zone list
+    // like "docker · docker0 | libvirt · virbr-detonate … | public · default · wlan0" ran out of
+    // the left side of its card. Long sets become the value pill.
+    // A set of options written all in capitals ("ICE / MAGMA", "SOFT / SHIPPED / BOLD") is shown in
+    // normal case, as the approved pills are ("60 Hz", "100%"). A set of short initialisms stays.
+    readonly property bool _shouts: {
+        var o = choice._opts, long_ = false;
+        if (o.length === 0) return false;
+        for (var i = 0; i < o.length; i++) {
+            var l = String(o[i].label === undefined ? o[i].value : o[i].label);
+            if (l !== l.toUpperCase() || !/[A-Z]/.test(l)) return false;
+            if (l.replace(/[^A-Z]/g, "").length > 3) long_ = true;
+        }
+        return long_;
+    }
+    function shown(l) {
+        var t = String(l);
+        return choice._shouts ? t.charAt(0) + t.substring(1).toLowerCase() : t;
+    }
+    readonly property int _labelChars: {
+        var n = 0, o = choice._opts;
+        for (var i = 0; i < o.length; i++) n += String(o[i].label === undefined ? o[i].value : o[i].label).length;
+        return n;
+    }
     readonly property bool segmented: choice._opts.length > 0
                                       && choice._opts.length <= choice.segmentLimit
+                                      && choice._labelChars <= 44
 
     readonly property string currentLabel: {
         for (var i = 0; i < choice._opts.length; ++i)
             if (choice._opts[i].value === choice.value)
                 return choice._opts[i].label;
+        // nothing chosen yet: say so, instead of a pill holding only its chevron
+        if (choice._opts.length > 0 && String(choice.value) === "") return qsTr("Choose…");
         return choice._opts.length === 0 ? choice.emptyText : String(choice.value);
     }
 
-    implicitWidth: segmented ? segRow.implicitWidth : Math.max(150, btn.implicitWidth)
-    implicitHeight: 28
-    activeFocusOnTab: true
+    implicitWidth: segmented ? segRow.implicitWidth : btn.implicitWidth
+    implicitHeight: Theme.instBtnH
+    // an empty value pill is not a control: no Tab stop, nothing to open (verifier round 2, F5.2); it is
+    // drawn as the plain text of `emptyText` (below), not as a greyed pill
+    activeFocusOnTab: choice._opts.length > 0
     opacity: choice.enabled ? 1.0 : 0.4
-    Keys.onSpacePressed: {
-        if (!choice.segmented && choice._opts.length > 0)
-            menu.open ? menu.close() : menu.show();
+    // THE OPEN LIST IS OPERATED FROM THE KEYBOARD (lane 1, 2026-11-28, "no dead ends"): Space / Enter
+    // opened the list, and then no key could move in it, pick from it or close it; only the pointer
+    // could. Now: Up / Down move the highlight (it starts on the current value), Enter / Space pick
+    // the highlighted option, Esc closes without choosing. With the list closed, Up / Down step the
+    // value as a native drop-down does.
+    function _activate() {
+        if (choice.segmented || choice._opts.length === 0) return;
+        if (menu.open && menu.hi >= 0 && menu.hi < choice._opts.length) choice.select(choice._opts[menu.hi].value);
+        else menu.open ? menu.close() : menu.show();
     }
-    Keys.onReturnPressed: {
-        if (!choice.segmented && choice._opts.length > 0)
-            menu.open ? menu.close() : menu.show();
+    Keys.onSpacePressed: choice._activate()
+    Keys.onReturnPressed: choice._activate()
+    Keys.onEnterPressed: choice._activate()
+    Keys.onUpPressed: function (e) {
+        if (choice.segmented) { e.accepted = false; return; }
+        if (menu.open) menu.hi = Math.max(0, menu.hi - 1); else choice._step(-1);
     }
+    Keys.onDownPressed: function (e) {
+        if (choice.segmented) { e.accepted = false; return; }
+        if (menu.open) menu.hi = Math.min(choice._opts.length - 1, menu.hi + 1); else choice._step(1);
+    }
+    Keys.onEscapePressed: function (e) { if (menu.open) menu.close(); else e.accepted = false; }
+    // Home / End and PageUp / PageDown in the open list (verifier round 2, F5.1: they did nothing). A page
+    // is what the open list shows at once less one row (it holds at most 280 px of 30 px rows), as a
+    // desktop list pages.
+    Keys.onPressed: function (e) {
+        if (choice.segmented || !menu.open) { e.accepted = false; return; }
+        var last = choice._opts.length - 1;
+        var page = Math.max(1, Math.floor(((menu.instance ? menu.instance.menuHeight : 280) - 8) / 30) - 1);
+        if (e.key === Qt.Key_Home) menu.hi = 0;
+        else if (e.key === Qt.Key_End) menu.hi = last;
+        else if (e.key === Qt.Key_PageUp) menu.hi = Math.max(0, menu.hi - page);
+        else if (e.key === Qt.Key_PageDown) menu.hi = Math.min(last, menu.hi + page);
+        else { e.accepted = false; return; }
+        e.accepted = true;
+    }
+    onActiveFocusChanged: if (!choice.activeFocus && menu.open && !menu.pointerInside) menu.close()
     // ── TRK-3730 · THE SEGMENTED FORM COULD BE FOCUSED BUT NOT OPERATED ──
     // `activeFocusOnTab` is true for BOTH renderings, but only the dropdown
     // answered the keyboard (Space/Return open the menu). A segmented choice
@@ -143,195 +201,67 @@ Item {
     // and the selected one is named by a filled ground plus one bright edge
     // — the same two-states-two-treatments rule SetIceFace uses one level up.
 
-    RowLayout {
+    // ── THE DETENT (instrument family, 2026-11-25) ──────────────────────
+    // Mono-caps options in one ruled strip; each option carries a small pip
+    // rule under its label and the chosen one is a lit thumb with glow. The
+    // old per-chip swirl/sheen skin is gone from this form; the menu form
+    // below is untouched. Keyboard: arrows step (see _step above), the ring
+    // is a 2 px bright edge on the strip.
+    // v2: strip 32 tall (24 small), cut 8 TL/BR, dark well; options are
+    // separated by 1-hair rules; the chosen thumb is INSET by a 2-hair dark
+    // ring, with a 3-hair white top highlight. Pips: 3 squares of 2 device px.
+    property bool small: false
+    // ── few options: the segmented chips (approved StSegment) ───────────────
+    // A row of small pills; the chosen one takes the accent. It replaces the etched,
+    // chamfered detent strip with its glow stack and three-pip foot.
+    Row {
         id: segRow
         visible: choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        // TRK-3645: 2 -> 4. With no frame around them the chips need enough
-        // void between them to read as separate objects rather than as one
-        // strip with seams; 4 is `Theme.s6`'s half-step and matches the
-        // switch's 3 px inset family closely enough not to introduce a fifth
-        // spacing value into the page.
-        spacing: 4
+        spacing: Theme.s2
+        height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
 
         Repeater {
             model: choice.segmented ? choice._opts : []
-            delegate: Item {
+            delegate: SmoothRect {
                 id: seg
                 required property var modelData
+                required property int index
                 readonly property bool on: modelData.value === choice.value
-                implicitWidth: segText.implicitWidth + 2 * Theme.s5
-                // TRK-3645: 22 -> 26. The dropdown form of this very control
-                // is already 26 (see `btn` below), and the switch is now 26.
-                // A segmented chip at 22 made the same control two different
-                // heights depending on how many options it happened to have.
-                implicitHeight: 26
-
-                // ── TRK-3685 · THE SEGMENT WAS THE ONE CHIP WITH NO SKIN ────
-                // Everything else in the settings kit is built the same way and
-                // has been since TRK-3023/3029/3060: a body, a 1 px glacier[4]
-                // SEAM, a 5 px peak sheen along the top and a 3 px glacier[0]
-                // lip under it. `btn` — the DROPDOWN FORM OF THIS VERY CONTROL,
-                // 200 lines below in this same file — does exactly that.
-                //
-                // The segment had none of it. No seam, no sheen, no lip: a bare
-                // transparent rectangle whose only contour was StateEdge's idle
-                // seam. Photographed beside the other five on
-                // `docs/proof/controls-0901/before.png` it is the chip made of
-                // different stuff, and the icon set that landed the same day
-                // (`docs/proof/icons-0901/suite-128.png`) says the same thing at
-                // tile scale: ground, rim, a lit band across the top, a glacier
-                // mark. That band is what these controls have been calling a
-                // sheen; the icons made it the identity cue.
-                //
-                // This is the "one surface is right and the rest are wrong"
-                // method applied INSIDE ONE FILE. Nothing is invented here —
-                // every number is lifted from `btn` below, scaled to 26 px by
-                // the same expressions.
-                //
-                // ⚠ AND THE STATE EDGE IS GATED AT IDLE, for the reason `btn`
-                // already records: StateEdge's `seamIdle` is glacier[0]@0.22,
-                // which paints OVER the glacier[4] hairline and replaces a steel
-                // seam with a pale cyan one. `btn` was migrated for that in
-                // TRK-3023; the segment never was. Same defect, same file, two
-                // renderings of one control — which is exactly how a decision
-                // gets applied to half a product.
-                Rectangle {
-                    id: segFace
-                    anchors.fill: parent
-                    radius: Theme.r1 - 2
-                    antialiasing: true
-                    border.width: 1
-                    border.color: choice.iceHairline
-                    // ── TRK-3645 · SELECTED IS A GROUND, NOT ONLY AN EDGE ──
-                    // With the outer frame gone the chips are free-standing
-                    // slabs, so the selected one has to be named by the slab
-                    // itself rather than by its relationship to a container
-                    // that no longer exists. This is SetIceFace's `grounded`
-                    // rung, the same one the new primary button uses.
-                    //
-                    // Behind SwirlChip (z:0), so the owner's 10:18 ruling —
-                    // "selected / latched chips must keep moving or they read
-                    // as OFF" — still holds: the paint runs on top of it.
-                    color: seg.on ? Theme.soften(Theme.tokenAccentGround, 0.55)
-                                  : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                    // ── the swirls ───────────────────────────────────
-                    // Same tuned paint as the flyout pills and the settings
-                    // switches: `SwirlChip` in `bare` mode, never a copy of
-                    // its constants. One material, every host.
-                    //
-                    // Owner 10:18: selected / latched chips must keep
-                    // moving or they read as OFF. StateEdge + DemiBold
-                    // still name which segment is chosen.
-                    SwirlChip {
-                        id: segSwirl
-                        anchors.fill: parent
-                        z: 0
-                        bare: true
-                        cornerRadius: Theme.r1 - 2
-                        active: seg.on
-                        enabled: choice.enabled
-                        hostHovered: segHov.hovered
-                        hostPressed: segTap.pressed
-                        liveWhileLatched: true
-                    }
-
-                    // The type scrim. A segment is 26 px with a centred word
-                    // across it, so there is less room here than on a pill —
-                    // accent.json _swirl rule 5 (colour never goes behind
-                    // text) is the tighter constraint at this size, and the
-                    // scrim is correspondingly heavier.
-                    Rectangle {
-                        anchors.fill: parent
-                        z: 1
-                        radius: Theme.r1 - 2
-                        visible: segHov.hovered || segTap.pressed
-                        color: Theme.soften(Theme.void_, 0.06)
-                    }
-
-                    // TRK-3685 — the crown, `btn`'s numbers scaled to 26 px:
-                    // sheen min(5, round(26 * 0.14)) = 4, lip
-                    // min(3, round(26 * 0.10)) = 3. Straights only, inset by the
-                    // chip's own radius so the band never enters the corner
-                    // (GlassEdge TRK-932), and capsule-ended so it reads as the
-                    // same brow the icon tiles carry rather than as a cut-off
-                    // stripe. Sheen is a sheen, not a fill.
-                    Rectangle {
-                        id: segSheen
-                        z: 2
-                        y: 1
-                        height: Math.min(5, Math.max(2, Math.round(parent.height * 0.14)))
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: Theme.r1 - 2
-                        anchors.rightMargin: Theme.r1 - 2
-                        radius: height / 2
-                        // The crown carries SELECTION as well as hover. That is
-                        // the icon set's own rule read straight across — the lit
-                        // band across the top is what says which tile you are
-                        // looking at — and it means the chosen segment is named
-                        // on TWO axes (ground + crown) plus the DemiBold label,
-                        // never by colour alone.
-                        color: Theme.soften(choice.swirlPeak,
-                                            (segHov.hovered || segTap.pressed) ? 0.40
-                                          : seg.on ? 0.55 : 0.22)
-                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                    }
-
-                    Rectangle {
-                        id: segLip
-                        z: 2
-                        y: segSheen.y + segSheen.height
-                        height: Math.min(3, Math.max(2, Math.round(parent.height * 0.10)))
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: Theme.r1 - 2
-                        anchors.rightMargin: Theme.r1 - 2
-                        radius: height / 2
-                        color: Theme.soften(choice.markFocus,
-                                            (segHov.hovered || segTap.pressed) ? 0.22
-                                          : seg.on ? 0.28 : 0.12)
-                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                    }
-
-                    StateEdge {
-                        z: 2
-                        hovered: segHov.hovered
-                        // TRK-3730 — the keyboard focus lands on the CONTROL,
-                        // and the selected chip is what carries the ring, so
-                        // arrow-stepping (above) has a visible anchor. Teal
-                        // focus rung over the selected chip; hue, not alpha,
-                        // is what keeps it distinct from hover (StateEdge §3).
-                        focusRing: choice.activeFocus && choice.segmented && seg.on
-                        pressed: segTap.pressed
-                        checked: seg.on
-                        controlEnabled: choice.enabled
-                        radius: Theme.r1 - 2
-                        // Idle is the face's glacier[4] seam, not glacier[0]@0.22
-                        // painted over it — `btn`'s TRK-3023 rule, migrated.
-                        visible: segHov.hovered || segTap.pressed || seg.on
-                               || (choice.activeFocus && choice.segmented && seg.on)
-                    }
-                }
-
+                readonly property bool lit: segHov.hovered || segTap.pressed
+                width: 2 * Math.ceil((segText.implicitWidth + (choice.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
+                height: segRow.height
+                radius: Theme.r1
+                color: seg.on ? Theme.soften(Theme.accent, 0.30)
+                              : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
+                border.width: 1
+                border.color: seg.on ? Theme.soften(Theme.accent, 0.9)
+                                     : Theme.soften(Theme.lookSeam, seg.lit ? Theme.aFocus : 0.6)
                 Text {
+                    renderType: Theme.textCrisp
                     id: segText
                     anchors.centerIn: parent
-                    text: seg.modelData.label
-                    color: seg.on || segHov.hovered || segTap.pressed ? Theme.text : Theme.textMuted
-                    font.family: Theme.fUi
+                    text: choice.shown(seg.modelData.label)
+                    color: Theme.text
+                    font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     font.weight: seg.on ? Font.DemiBold : Font.Normal
-                    Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                 }
-
                 HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: segTap; enabled: choice.enabled; onTapped: choice.select(seg.modelData.value) }
             }
         }
+    }
+    // keyboard focus on the segmented form
+    SmoothRect {
+        visible: choice.activeFocus && choice.segmented
+        anchors.fill: segRow
+        anchors.margins: -3
+        radius: Theme.r1 + 3
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
@@ -341,123 +271,51 @@ Item {
     // hover glacier[3]@0.18. Height stays 26. Segmented SwirlChip /
     // StateEdge, popover crown (TRK-3012), delegates, createObject
     // are not this block.
-    Rectangle {
+    // ── many options: the value pill with a chevron (approved StChoice) ─────
+    // It replaces the 26 px glass capsule with its living-paint chip, sheen and lip.
+    SmoothRect {
         id: btn
         visible: !choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: btnText.implicitWidth + chev.implicitWidth + 3 * Theme.s4
-        width: Math.max(implicitWidth, choice.width)
-        height: 26
+        // content-fit, as the approved pill is: the chevron follows the value (no fixed width)
+        implicitWidth: 2 * Math.ceil((Math.min(btnText.implicitWidth, 260) + Theme.s6 * 2 + 12) / 2)
+        width: implicitWidth
+        height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
         radius: Theme.r1
-        antialiasing: true
-        color: Theme.soften(Theme.void_, 0.34)
-        border.width: 1
-        border.color: choice.iceHairline
-
-        SwirlChip {
-            id: btnSwirl
-            anchors.fill: parent
-            anchors.margins: 1
-            z: 0
-            bare: true
-            cornerRadius: Theme.r1
-            enabled: choice.enabled && choice._opts.length > 0
-            hostHovered: btnHov.hovered
-            hostPressed: btnTap.pressed
-        }
-
-        // Hover wash. Typed markWash — never soften(paintLayers.glacier[3]).
-        Rectangle {
-            anchors.fill: parent
-            z: 1
-            radius: Theme.r1
-            visible: btnHov.hovered || btnTap.pressed
-            color: Theme.soften(choice.markWash, 0.06)
-        }
-
-        // TRK-3060 — inner 5 px sheen along the TOP (glacier peak ×
-        // tealGlow 0.30), then a 3 px glacier[0] lip under it. Straights
-        // only, inset by r1 so the band never enters the corner (GlassEdge
-        // TRK-932). Sheen is a sheen, not a fill. Calendar fail: 1 px
-        // is invisible. Segmented / popover / createObject are not this block.
-        Rectangle {
-            id: iceSheen
-            z: 2
-            y: 1
-            height: Math.min(5, Math.max(2, Math.round(parent.height * 0.14)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            // TRK-3685 — capsule ends. The icon tiles' brow is a rounded bar,
-            // not a cut stripe; a square-ended band inside a rounded body is
-            // the one detail that made these read as painted-on rather than
-            // built-in. Same one-line change in SetButton, SetChoice's
-            // segments and TogglePill, so all four crowns are one shape.
-            radius: height / 2
-            color: Theme.soften(choice.swirlPeak,
-                                (btnHov.hovered || btnTap.pressed) ? 0.40 : 0.22)
-        }
-
-        Rectangle {
-            id: iceLip
-            z: 2
-            y: iceSheen.y + iceSheen.height
-            height: Math.min(3, Math.max(2, Math.round(parent.height * 0.10)))
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: Theme.r1
-            anchors.rightMargin: Theme.r1
-            radius: height / 2                     // TRK-3685 — capsule ends
-            color: Theme.soften(choice.markFocus,
-                                (btnHov.hovered || btnTap.pressed) ? 0.22 : 0.12)
-        }
-
-        // Hidden at idle so seams.idle glacier[0]@0.22 cannot cover the
-        // glacier[4] hairline (BTN TRK-3023). Hover / press / focus /
-        // open still get StateEdge.
-        StateEdge {
-            z: 2
-            hovered: btnHov.hovered
-            focusRing: choice.activeFocus
-            pressed: btnTap.pressed
-            checked: menu.open
-            controlEnabled: choice.enabled && choice._opts.length > 0
-            radius: Theme.r1
-            visible: btnHov.hovered || btnTap.pressed
-                     || choice.activeFocus || menu.open
-        }
+        color: choice._opts.length === 0 ? "transparent"
+             : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
+        border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? 2 : 1)
+        border.color: choice.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    : Theme.soften(Theme.lookSeam, (btnHov.hovered || menu.open) ? Theme.aFocus : Theme.aStrong)
 
         Text {
+            renderType: Theme.textCrisp
             id: btnText
-            z: 3
             anchors.left: parent.left
-            anchors.leftMargin: Theme.s4
+            anchors.leftMargin: Theme.s6
             anchors.right: chev.left
-            anchors.rightMargin: Theme.s3
+            anchors.rightMargin: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
-            text: choice.currentLabel
-            color: choice._opts.length === 0 ? Theme.textDim : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tLabel
+            text: choice.shown(choice.currentLabel)
+            color: choice._opts.length === 0 ? Theme.textMuted : Theme.text
+            font.family: Theme.fNum
+            font.pixelSize: Theme.tBody
             elide: Text.ElideRight
         }
-
         Text {
+            renderType: Theme.textCrisp
             id: chev
-            z: 3
             anchors.right: parent.right
-            anchors.rightMargin: Theme.s4
+            anchors.rightMargin: Theme.s4 + 2
             anchors.verticalCenter: parent.verticalCenter
-            text: "\uf078"                       // chevron-down
-            font.family: Theme.fIcon
-            font.pixelSize: Theme.tCaption
-            color: btnHov.hovered || menu.open || choice.activeFocus
-                   ? choice.markFocus : Theme.textMuted
-            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            anchors.verticalCenterOffset: -2
+            text: "⌄"
+            visible: choice._opts.length > 0          // nothing to open: no chevron that promises a list
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tHead
+            color: btnHov.hovered || menu.open || choice.activeFocus ? Theme.text : Theme.textMuted
         }
-
         HoverHandler {
             id: btnHov
             enabled: choice.enabled && choice._opts.length > 0
@@ -466,10 +324,7 @@ Item {
         TapHandler {
             id: btnTap
             enabled: choice.enabled && choice._opts.length > 0
-            onTapped: {
-                menu.open ? menu.close() : menu.show();
-                btnSwirl.ignite();
-            }
+            onTapped: menu.open ? menu.close() : menu.show()
         }
     }
 
@@ -482,6 +337,8 @@ Item {
         id: menu
         property bool open: false
         property var instance: null
+        property int hi: -1                 // the keyboard highlight in the open list
+        property bool pointerInside: false  // a click in the list must not close it through the focus change
 
         function show() {
             if (menu.instance)
@@ -504,7 +361,11 @@ Item {
                 "menuWidth": 240,
                 "menuHeight": wanted
             });
+            menu.hi = 0;
+            for (var i = 0; i < choice._opts.length; ++i)
+                if (choice._opts[i].value === choice.value) { menu.hi = i; break; }
             menu.open = true;
+            choice.forceActiveFocus();
         }
 
         function close() {
@@ -513,6 +374,8 @@ Item {
                 menu.instance = null;
             }
             menu.open = false;
+            menu.hi = -1;
+            menu.pointerInside = false;
         }
     }
 
@@ -543,65 +406,13 @@ Item {
                 TapHandler { onTapped: menu.close() }
             }
 
-            Pane {
+            // the list's card: the canonical floating slab (it sits over the page)
+            StartSlab {
                 anchors.fill: parent
-                elevation: 3
-                radius: Theme.r2
-                // TRK-3370 — the widgets' stack: opaque elevated floor as
-                // the Pane fill, panelMid + swellGround below, body 0 (a
-                // body over the slab is the WIP-259 failure). Supersedes the
-                // soften(void_) wash + body 1 this popover carried.
-                fill: Theme.elevated
-
-                HoverHandler { id: popHov }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r2
-                    color: Theme.panelMid
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.r2
-                    gradient: Gradient {
-                        GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                        GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                        GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-                    }
-                }
-
-                GlassEdge {
-                    anchors.fill: parent
-                    radiusTL: Theme.r2; radiusTR: Theme.r2
-                    radiusBR: Theme.r2; radiusBL: Theme.r2
-                    body: 0
-                    wash: 0
-                    glaze: 0.7
-                    edging: 0.9
-                }
-                // TRK-3012 — ice crown on the popover face. Same 1 px
-                // glacier[6] hairline as Widgets TRK-3003. Not a second
-                // Pane. No Item.scale.
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: Theme.r2
-                    anchors.rightMargin: Theme.r2
-                    y: 1
-                    height: 1
-                    color: Theme.soften(Theme.tokenAccentPeak,
-                                        popHov.hovered ? 0.70 : 0.38)
-                }
-                MirrorEdge {
-                    // TRK-3653 - depth 14 was set and strength was not; 0.62 is what every other depth-12/14 surface runs.
-                    // It had no `strength`, so it took the component default while
-                    // the rest of the build had moved off it. Found by
-                    // docs/proof/audit-0901/glass-consistency.py, not by eye.
-                    strength: 0.62
-                    radiusTL: Theme.r2; radiusTR: Theme.r2
-                    radiusBR: Theme.r2; radiusBL: Theme.r2
-                    depth: 14
-                }
+                cornerRadius: Theme.r2
+                level: 1
+                floorOn: true
+                ground: Theme.elevated
             }
 
             ListView {
@@ -612,11 +423,13 @@ Item {
                 clip: true
                 model: choice._opts
                 boundsBehavior: Flickable.StopAtBounds
-                currentIndex: -1
-
+                currentIndex: menu.hi
+                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+                HoverHandler { onHoveredChanged: menu.pointerInside = hovered }
                 delegate: Item {
                     id: opt
                     required property var modelData
+                    required property int index
                     width: ListView.view.width
                     height: modelData.sub === "" ? 30 : 42
                     readonly property bool on: modelData.value === choice.value
@@ -628,7 +441,7 @@ Item {
                         color: "transparent"
 
                         StateEdge {
-                            hovered: optHov.hovered
+                            hovered: optHov.hovered || opt.index === menu.hi
                             focusRing: false
                             pressed: optTap.pressed
                             checked: opt.on
@@ -644,9 +457,10 @@ Item {
                         spacing: 0
 
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
-                            text: opt.modelData.label
+                            text: choice.shown(opt.modelData.label)
                             color: Theme.text
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
@@ -654,6 +468,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: opt.modelData.sub !== ""
                             text: opt.modelData.sub

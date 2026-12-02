@@ -114,6 +114,7 @@ Item {
                 border.color: face.iceFocus
 
                 Text {
+                    renderType: Theme.textCrisp
                     id: lensTxt
                     anchors.centerIn: parent
                     text: face.reading
@@ -126,6 +127,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             visible: face.caption !== ""
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignHCenter

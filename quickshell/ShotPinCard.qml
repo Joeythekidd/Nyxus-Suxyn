@@ -1,0 +1,121 @@
+pragma ComponentBehavior: Bound
+// ShotPinCard — the face of a pinned picture: the shot, a hairline frame, a hover bar (annotate · copy · unpin),
+// drag to move, wheel to resize, right-click for opacity. A plain Item so it can be rendered on its own; ShotPin
+// puts it in a PanelWindow above everything and turns `dragged` / `zoomed` into the window's position and size.
+import QtQuick
+
+Item {
+    id: pin
+
+    property string path: ""
+    property real fade: 1
+    property real zoom: 1
+    property real natW: 0
+    property real natH: 0
+    readonly property real fitK: Math.min(1, 460 / Math.max(1, Math.max(pin.natW, pin.natH)))
+    signal unpinned()
+    signal annotate(string path)
+    signal copyRequested(string path)
+    signal dragged(real dx, real dy)
+    signal zoomed(real factor)
+    signal faded(real value)
+    signal actualSize()
+
+    function menuRows() {
+        var rows = [];
+        rows.push({ label: qsTr("Annotate"), icon: "pen", action: function () { pin.annotate(pin.path); } });
+        rows.push({ label: qsTr("Copy"), icon: "copy", action: function () { pin.copyRequested(pin.path); } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Opacity 100%"), icon: "eye", action: function () { pin.faded(1); } });
+        rows.push({ label: qsTr("Opacity 70%"), icon: "eye", action: function () { pin.faded(0.7); } });
+        rows.push({ label: qsTr("Opacity 40%"), icon: "eye", action: function () { pin.faded(0.4); } });
+        rows.push({ label: qsTr("Actual size"), icon: "zoom", action: function () { pin.actualSize(); } });
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Unpin"), icon: "x", danger: true, confirm: false, why: "closes-the-pin", action: function () { pin.unpinned(); } });
+        return rows;
+    }
+
+    Item {
+        anchors.fill: parent
+        opacity: pin.fade
+
+        Image {
+            id: img
+            anchors.fill: parent
+            source: pin.path.length ? "file://" + pin.path : ""
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            fillMode: Image.Stretch
+            onStatusChanged: if (status === Image.Ready) { pin.natW = implicitWidth; pin.natH = implicitHeight; }
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            border.width: Theme.hair
+            border.color: pinHov.hovered ? Theme.soften(Theme.copper, 0.9) : Theme.soften(Theme.accent, Theme.aFocus)   // copper weave: warm hover edge
+        }
+
+        // the hover bar
+        SmoothRect {
+            visible: pinHov.hovered
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: Theme.s3
+            width: bar.implicitWidth + 2 * Theme.s3
+            height: 28
+            radius: Theme.r1
+            color: Theme.soften(Theme.void_, 0.82)
+            border.width: Theme.hair
+            border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+            Row {
+                id: bar
+                anchors.centerIn: parent
+                spacing: Theme.s2
+                Repeater {
+                    model: [{ g: "pen", k: "a" }, { g: "copy", k: "c" }, { g: "x", k: "x" }]
+                    delegate: Item {
+                        id: bt
+                        required property var modelData
+                        width: 22; height: 22
+                        SmoothRect {
+                            anchors.fill: parent
+                            radius: Theme.r1 - 2
+                            color: Theme.soften(Theme.textDim, btHov.hovered ? Theme.aRim : 0)
+                        }
+                        SetGlyph { anchors.centerIn: parent; name: bt.modelData.g; size: 16; color: btHov.hovered ? Theme.text : Theme.textMuted }
+                        HoverHandler { id: btHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                if (bt.modelData.k === "x") pin.unpinned();
+                                else if (bt.modelData.k === "a") pin.annotate(pin.path);
+                                else pin.copyRequested(pin.path);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HoverHandler { id: pinHov }
+        MouseArea {
+            id: drag
+            anchors.fill: parent
+            z: -1
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            property real gx: 0
+            property real gy: 0
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: function (m) {
+                if (m.button === Qt.RightButton) { Menu.openAtPointer(pin.menuRows(), null, qsTr("Pinned"), 0, 0); return; }
+                drag.gx = m.x; drag.gy = m.y;
+            }
+            onPositionChanged: function (m) {
+                if (!drag.pressed || (m.buttons & Qt.LeftButton) === 0) return;
+                pin.dragged(m.x - drag.gx, m.y - drag.gy);
+            }
+            onDoubleClicked: pin.unpinned()
+            onWheel: function (w) { pin.zoomed(w.angleDelta.y > 0 ? 1.1 : 1 / 1.1); }
+        }
+    }
+}

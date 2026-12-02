@@ -14,8 +14,8 @@ SetPage {
     id: page
     property var entry: null
 
-    title: qsTr("Screen Sharing")
-    blurb: qsTr("The portal chooser that appears when an app asks to share.")
+    title: qsTr("Screen sharing")
+    blurb: qsTr("The window that appears when an app asks to share your screen.")
 
     property bool checked: false
     property bool ok: false
@@ -23,6 +23,12 @@ SetPage {
     property string portal: ""
     property string interfaces: ""
     property string message: ""
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        check.running = true;
+    }
 
     Component.onCompleted: check.running = true
 
@@ -57,7 +63,7 @@ SetPage {
                     page.message = String(j.summary || "");
                 } catch (e) {
                     page.ok = false;
-                    page.message = qsTr("Could not read portal status.");
+                    page.message = qsTr("Could not check screen sharing.");
                 }
             }
         }
@@ -75,46 +81,70 @@ SetPage {
             if (code !== 0 && page.message === "") {
                 page.checked = true;
                 page.ok = false;
-                page.message = qsTr("nyxus-share-portal-status exited %1").arg(code);
+                page.message = qsTr("The sharing check stopped (error %1)").arg(code);
             }
         }
     }
 
-    SetCard {
-        heading: qsTr("Chooser")
-        tone: page.tone
-        note: qsTr("There is no always-open picker here because portals launch their chooser only when an app requests screen or window sharing. On Hyprland, that real chooser is hyprland-share-picker from xdg-desktop-portal-hyprland.")
+    // ══ the page (suxyn batch 4, Direction A) ══════════════════════════
+    // One summary row says whether sharing will work (it was the summary and the Chooser section's
+    // first row saying the same thing); the check is a row with its button in it; the parts are named
+    // in words, with the file name only at the end of the caption (the captions were bare paths).
+    function base(p) { var t = String(p || ""); return t.substring(t.lastIndexOf("/") + 1); }
+    readonly property bool hasCast: page.interfaces.indexOf("ScreenCast") >= 0
 
-        SetIceFace {
-            kicker: qsTr("PORTAL")
-            reading: page.checked ? (page.ok ? qsTr("READY") : qsTr("MISSING")) : qsTr("CHECKING")
-            caption: page.message !== "" ? page.message : qsTr("Checking the Hyprland portal and picker")
-            selected: page.ok
+    SetCard {
+        heading: qsTr("Screen sharing")
+        tone: page.tone
+        note: qsTr("There is no always-open chooser here. It only appears when an app asks to share a screen or window.")
+
+        SetRow {
+            icon: "screen"
+            implicitHeight: Theme.gramRowHero
+            title: !page.checked ? qsTr("Checking screen sharing")
+                 : (page.ok ? qsTr("Ready to share") : qsTr("Sharing is not set up"))
+            sub: page.message !== "" ? page.message
+                 : qsTr("When an app asks to share your screen, a chooser appears")
+            chip: !page.checked ? qsTr("Checking") : (page.ok ? qsTr("Ready") : qsTr("Missing"))
+            chipTone: !page.checked ? "dim" : (page.ok ? "ok" : "warn")
         }
-        SetButton {
-            text: qsTr("Check again")
-            busy: check.running
-            busyText: qsTr("Checking…")
-            onClicked: page.refresh()
+
+        SetRow {
+            icon: "search"
+            title: qsTr("Check the setup again")
+            sub: qsTr("Reads what is installed · changes nothing")
+
+            SetButton {
+                text: qsTr("Check")
+                tone: page.tone
+                busy: check.running
+                busyText: qsTr("Checking…")
+                onClicked: page.refresh()
+            }
         }
     }
 
     SetCard {
         heading: qsTr("What is installed")
         tone: page.tone
-        note: qsTr("A sharing request should enter xdg-desktop-portal-hyprland's ScreenCast implementation, then show its chooser. If this card says Missing, the chooser would not appear and apps may fail or fall back.")
+        note: qsTr("When an app asks to share, the chooser should appear. If either part is missing, it would not, and apps may fail to share.")
 
-        SetIceFace {
-            kicker: qsTr("PICKER")
-            reading: page.picker !== "" ? qsTr("FOUND") : qsTr("NOT FOUND")
-            caption: page.picker !== "" ? page.picker : qsTr("hyprland-share-picker is not on PATH")
-            selected: page.picker !== ""
+        SetRow {
+            icon: "win"
+            title: qsTr("Chooser")
+            sub: !page.checked ? qsTr("Checking…")
+                 : (page.picker !== "" ? qsTr("The window that asks what to share · %1").arg(page.base(page.picker))
+                                       : qsTr("The window that asks what to share is not installed"))
+            valueText: !page.checked ? "" : (page.picker !== "" ? qsTr("Found") : qsTr("Not found"))
         }
-        SetIceFace {
-            kicker: qsTr("SCREENCAST")
-            reading: page.interfaces.indexOf("ScreenCast") >= 0 ? qsTr("ADVERTISED") : qsTr("ABSENT")
-            caption: page.portal !== "" ? page.portal : qsTr("Hyprland portal file was not found")
-            selected: page.interfaces.indexOf("ScreenCast") >= 0
+
+        SetRow {
+            icon: "video"
+            title: qsTr("Screen capture service")
+            sub: !page.checked ? qsTr("Checking…")
+                 : (page.portal !== "" ? qsTr("Lets apps capture the screen through the desktop · %1").arg(page.base(page.portal))
+                                       : qsTr("The desktop's screen capture service was not found"))
+            valueText: !page.checked ? "" : (page.hasCast ? qsTr("Available") : qsTr("Absent"))
         }
     }
 }

@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""nyxus-open [--register-only] PATH — register PATH in the XDG recent-files registry, then open it.
+
+  nyxus-open PATH                  register, then hand PATH to xdg-open
+  nyxus-open --register-only PATH...  register and stop: for an app that is already showing the
+                                   file (the Nyxus Viewer, Reader, Archive, Notes, Media); several
+                                   paths are registered in one go, the LAST one newest
+  A PATH that is not there is not handed to xdg-open (it would fail silently): nyxus-open says so
+  (a toast when notify-send is there, and stderr) and exits 3.
+
+Why this exists: Start's RECENT reads ~/.local/share/recently-used.xbel, the
+shared registry GTK apps write. On this desktop almost no GTK app is installed,
+and none of the Nyxus apps registered the files they opened, so the list was
+permanently empty while the launcher faithfully read it (2026-11-28).
+
+Honours org.gnome.desktop.privacy remember-recent-files: if the user has turned
+recent tracking OFF, this opens the file and registers nothing.
+
+Writes atomically (temp + os.replace in the same directory), the same discipline
+SetPagePrivacy.qml's "Clear" uses - a missing file and an empty list are not the
+same thing to every reader.
+"""
+import os, sys, subprocess, urllib.parse, datetime, fcntl
+import xml.etree.ElementTree as ET
+
+XBEL = os.path.expanduser("~/.local/share/recently-used.xbel")
+MAX = 60
+
+def tracking_enabled() -> bool:
+    try:
+        out = subprocess.run(["gsettings", "get", "org.gnome.desktop.privacy",
+                              "remember-recent-files"], capture_output=True,
+                             text=True, timeout=5)
+        if out.returncode == 0:
+            return out.stdout.strip() != "false"
+    except Exception:
+        pass
+    return True                      # default on, as GTK does
+
+def _same_file(href: str, path: str) -> bool:
+    # one file, whatever spelling another writer used (GTK leaves !$&'()*+,;=:@ unescaped)
+    return href.startswith("file://") and urllib.parse.unquote(href[7:]) == path
+
+def register(path: str, now: str = "") -> str:
+    path = os.path.abspath(path)
+    if not os.path.isfile(path):
+        return "not a file - nothing registered"
+    # The shell's own pages and assets are not "a file you opened".
+    own = os.path.expanduser("~/.config/quickshell") + os.sep
+    if path.startswith(own):
+        return "the shell's own file - nothing registered"
+    if not tracking_enabled():
+        return "tracking is off (org.gnome.desktop.privacy) - nothing registered"
+
+    href = "file://" + urllib.parse.quote(path)
+    # microseconds, as GLib writes them: two opens in the same second still sort in order, and a
+    # GTK entry and ours compare on the same terms
+    now = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    NS = "http://www.freedesktop.org/standards/desktop-bookmarks"
+    ET.register_namespace("bookmark", NS)
+
+    try:
+        root = ET.parse(XBEL).getroot()
+    except Exception:
+        root = ET.Element("xbel", {"version": "1.0"})
+
+    for b in list(root.findall("bookmark")):
+        if b.get("href") == href or _same_file(b.get("href") or "", path):
+            root.remove(b)           # re-add at the front, refreshed (any spelling of the same file)
+
+    bm = ET.Element("bookmark", {"href": href, "added": now,
+                                 "modified": now, "visited": now})
+    info = ET.SubElement(bm, "info")
+    meta = ET.SubElement(info, "metadata", {"owner": NS})
+    apps = ET.SubElement(meta, "{%s}applications" % NS)
+    ET.SubElement(apps, "{%s}application" % NS,
+                  {"name": "Nyxus", "exec": "'nyxus-open %u'",
+                   "modified": now, "count": "1"})
+    root.insert(0, bm)
+
+    for extra in root.findall("bookmark")[MAX:]:
+        root.remove(extra)
+
+    os.makedirs(os.path.dirname(XBEL), exist_ok=True)
+    tmp = XBEL + ".tmp-%d" % os.getpid()
+    ET.ElementTree(root).write(tmp, encoding="UTF-8", xml_declaration=True)
+    os.replace(tmp, XBEL)            # atomic, same directory
+    return "registered"
+
+def register_locked(paths) -> list:
+    # Several writers can run at once (Files opens a picture: nyxus-open registers it, then the
+    # Viewer's at() registers it again; Media registers a whole pick). The read-modify-write is
+    # serialised on a lock file beside the registry, or one writer's entry is silently lost.
+    os.makedirs(os.path.dirname(XBEL), exist_ok=True)
+    notes = []
+    with open(XBEL + ".lock", "a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        base = datetime.datetime.now(datetime.timezone.utc)
+        for i, p in enumerate(paths):          # in order: the last path is the newest
+            ts = (base + datetime.timedelta(microseconds=i)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+            try:
+                notes.append(register(p, ts))
+            except Exception as e:                   # never block the open
+                notes.append("register failed: %s: %s" % (type(e).__name__, e))
+                print(notes[-1], file=sys.stderr)
+    return notes
+
+def say_missing(path: str) -> None:
+    msg = "%s is no longer there" % (os.path.basename(path.rstrip("/")) or path)
+    print("nyxus-open: " + msg, file=sys.stderr)
+    try:
+        subprocess.run(["notify-send", "-a", "Files", "-i", "dialog-warning", "Can't open", msg],
+                       timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+def main() -> int:
+    args = sys.argv[1:]
+    only = bool(args) and args[0] == "--register-only"
+    if only:
+        args = args[1:]
+    if not args:
+        print("usage: nyxus-open [--register-only] PATH...", file=sys.stderr)
+        return 2
+    if only:
+        notes = register_locked(args)
+        if os.environ.get("NYXUS_OPEN_DEBUG"):
+            print("\n".join(notes), file=sys.stderr)
+        return 0
+    target = args[0]
+    if "://" not in target and not os.path.exists(target):
+        say_missing(target)
+        return 3
+    notes = register_locked([target])
+    if os.environ.get("NYXUS_OPEN_DEBUG"):
+        print("\n".join(notes), file=sys.stderr)
+    os.execvp("xdg-open", ["xdg-open", target])
+
+if __name__ == "__main__":
+    sys.exit(main())

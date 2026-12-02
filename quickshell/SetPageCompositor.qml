@@ -11,10 +11,11 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Windowing")
-    blurb: qsTr("Hyprland — floating by default, snap on drag-to-edge.")
+    blurb: qsTr("How windows behave: floating by default, snapping at the screen edge.")
 
     property string version: ""
     property string lastNote: ""
+    property bool versionFailed: false
 
     // Read through SettingsStore, the same writer the rows below call, so the
     // page can never show a state the file does not hold. Prefs.qml exposes
@@ -24,6 +25,12 @@ SetPage {
     // to find.
     readonly property bool frostOn: SettingsStore.boolValue("frost_enabled", false)
     readonly property real frostStrength: SettingsStore.numberValue("frost_strength", 0.5)
+
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        ver.running = true;
+    }
 
     Component.onCompleted: ver.running = true
 
@@ -37,6 +44,9 @@ SetPage {
                 page.version = line.trim();
             }
         }
+        // said on the Version row itself (it was a loose amber line over the page)
+        // an empty answer counts as no answer (a tool that exits 0 and says nothing)
+        onExited: function (code) { page.versionFailed = code !== 0 || page.version === ""; }
     }
 
     Process {
@@ -44,25 +54,40 @@ SetPage {
         running: false
         command: ["hyprctl", "reload"]
         onExited: function (code) {
-            page.lastNote = code === 0 ? "Compositor config reloaded." : "hyprctl reload did not run.";
+            page.lastNote = code === 0 ? qsTr("Reloaded · your windows stayed open") : qsTr("The reload did not run");
         }
     }
 
+    readonly property string versionShort: {
+        var m = String(page.version).match(/(\d+\.\d+(?:\.\d+)?)/);
+        return m ? m[1] : "—";
+    }
+
+    // DIRECTION A (Settings batch 1, 2026-11-28): the summary row said "Hyprland" over a section
+    // also called Hyprland, with the version and the blur state again; the running state is now the
+    // section's chip and every figure is on its own row. The version row wears the window glyph (the
+    // info glyph drew in amber ink, off the family).
     SetCard {
         heading: qsTr("Hyprland")
+        summary: page.version !== "" ? qsTr("Running") : (page.versionFailed ? qsTr("Not reporting") : "")
+        summaryTone: page.version !== "" ? "ok" : "dim"
         tone: page.tone
-        note: qsTr("Tiling is a keybind, not the default. This page does not pretend to be a full compositor control panel.")
+        note: qsTr("Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.")
 
         SetRow {
+            icon: "win"
             title: qsTr("Version")
-            sub: qsTr("Floating by default, snap on drag-to-edge")
-            valueText: page.version !== "" ? page.version : "—"
+            sub: page.versionFailed && page.version === "" ? qsTr("Could not read it · the window manager is not answering")
+                                                           : qsTr("The window manager this desktop runs on")
+            // the short form ("Hyprland 0.57.2"); the build's branch and commit ran off the card
+            valueText: page.version !== "" ? String(page.version).split(" built")[0] : ""
         }
 
         SetRow {
-            title: qsTr("Reload configuration")
+            icon: "refresh"
+            title: qsTr("Reload settings")
             sub: page.lastNote !== "" ? page.lastNote
-                                      : qsTr("Keeps windows open — the same reload Updates uses")
+                                      : qsTr("Applies changes without closing your windows")
 
             SetButton {
                 text: qsTr("Reload")
@@ -73,8 +98,9 @@ SetPage {
         }
 
         SetRow {
+            icon: "display"
             title: qsTr("Display")
-            sub: qsTr("Resolution, scale, Night Light")
+            sub: qsTr("Resolution, scale and Night light")
             navigates: true
             onActivated: Bus.openSettings("display")
         }
@@ -88,13 +114,14 @@ SetPage {
     SetCard {
         heading: qsTr("Unfocused windows")
         tone: page.tone
-        note: qsTr("Blur is a real GPU pass. It is off until you switch it on, and the strength below is the only part of it that costs nothing to change.")
+        note: qsTr("Blur uses the graphics chip and is off until you switch it on.")
 
         SetRow {
+            icon: "eye-off"
             title: qsTr("Blur unfocused windows")
             sub: page.frostOn
-                 ? qsTr("Text becomes unreadable; the window's shape stays. The focused window is never blurred.")
-                 : qsTr("Every window stays sharp")
+                 ? qsTr("On · text in other windows is hidden, the focused one stays sharp")
+                 : qsTr("Off · every window stays sharp")
 
             SetSwitch {
                 key: "frost_enabled"
@@ -110,10 +137,11 @@ SetPage {
         // control paint's drift: a slider on an effect you cannot see change
         // until you click away from the window is a control nobody can aim.
         SetRow {
+            icon: "layers"
             title: qsTr("Blur strength")
-            sub: qsTr("Blur only, or blur with added shade")
+            sub: qsTr("Plain blur, or blur with a little shade")
             available: page.frostOn
-            unavailableReason: qsTr("Blur is off")
+            unavailableReason: qsTr("Turn on Blur unfocused windows first")
 
             SetChoice {
                 key: "frost_strength"

@@ -39,7 +39,6 @@ pragma ComponentBehavior: Bound
 // ISO ice: named Theme tokens only, no hex. No restructure of any host.
 import Quickshell.Io
 import QtQuick
-import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -57,6 +56,9 @@ SetPage {
                                            ? colourVisionRaw : "off"
     readonly property real colourVisionSeverity: Math.max(0, Math.min(1, SettingsStore.numberValue("colour_vision_severity", 0.70)))
 
+    readonly property int activeAids: (page.reduced ? 1 : 0) + (page.contrast ? 1 : 0)
+        + (page.textScale > 1.001 ? 1 : 0) + (page.colourVision !== "off" ? 1 : 0)
+
     // ── what the probe found ─────────────────────────────────────────────
     property bool probed: false
     property string orcaBin: ""
@@ -68,6 +70,11 @@ SetPage {
     property real zoom: 1.0
     property bool gsettingsHere: false
     property string lastNote: ""
+    // which control the last action came from, so its result is said in THAT row's caption
+    // (it was a title-only notice row of its own: audit P12)
+    property string lastAct: ""
+    property string appsNote: ""
+    property string filterNote: ""
 
     // One sh, one pass, tab-separated facts. pgrep -x is exact-name; the
     // zoom is hyprctl's own JSON so no jq is needed here.
@@ -117,6 +124,12 @@ SetPage {
         }
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        probe.running = true;
+    }
+
     Component.onCompleted: probe.running = true
 
     // Re-probe a beat after an action (a daemon needs a moment to appear
@@ -151,12 +164,17 @@ SetPage {
             }
         }
         onRunningChanged: if (!act.running) reprobe.restart()
+        onExited: function (code) {
+            if (code !== 0 && page.lastNote === "")
+                page.lastNote = qsTr("Could not apply that change");
+        }
     }
 
-    function run(cmd) {
+    function run(cmd, what) {
         if (act.running)
             return;
         page.lastNote = "";
+        page.lastAct = what || "";
         act.command = cmd;
         act.running = true;
     }
@@ -174,7 +192,7 @@ SetPage {
           + 'else '
           + '  pkill -x orca 2>/dev/null || true; '
           + '  if command -v gsettings >/dev/null 2>&1; then gsettings set org.gnome.desktop.interface toolkit-accessibility false 2>/dev/null || true; fi; '
-          + 'fi', "sh", on ? "on" : "off"]);
+          + 'fi', "sh", on ? "on" : "off"], "orca");
     }
 
     // On-screen keyboard. squeekboard rises on its own when a text field
@@ -186,18 +204,18 @@ SetPage {
           + '  pgrep -x squeekboard >/dev/null 2>&1 || setsid -f squeekboard >/dev/null 2>&1 </dev/null; '
           + 'else '
           + '  pkill -x squeekboard 2>/dev/null || true; '
-          + 'fi', "sh", on ? "on" : "off"]);
+          + 'fi', "sh", on ? "on" : "off"], "osk");
     }
     function showOsk() {
         page.run(["busctl", "--user", "call", "sm.puri.OSK0", "/sm/puri/OSK0",
-                  "sm.puri.OSK0", "SetVisible", "b", "true"]);
+                  "sm.puri.OSK0", "SetVisible", "b", "true"], "osk");
     }
 
     // Magnifier: the skel script, by its skel path. Same file the keybinds
     // call, so this page and Super+Alt+scroll cannot disagree.
     function lens(verb) {
         page.run(["sh", "-c", 'exec "$HOME/.config/hypr/scripts/nyxus-lens.sh" "$1"',
-                  "sh", verb]);
+                  "sh", verb], "lens");
     }
 
     // ── apps follow the shell keys ───────────────────────────────────────
@@ -221,6 +239,7 @@ SetPage {
                 page.applyApps();
             }
         }
+        onExited: function (code) { page.appsNote = code === 0 ? "" : qsTr("Apps were not told · gsettings did not answer"); }
     }
     Timer {
         id: applyAgain
@@ -237,9 +256,11 @@ SetPage {
         }
         gsApply.command = ["sh", "-c",
             'command -v gsettings >/dev/null 2>&1 || exit 0; '
-          + 'gsettings set org.gnome.desktop.interface enable-animations "$1" 2>/dev/null || true; '
-          + 'gsettings set org.gnome.desktop.interface text-scaling-factor "$2" 2>/dev/null || true; '
-          + 'gsettings set org.gnome.desktop.a11y.interface high-contrast "$3" 2>/dev/null || true',
+          + 'rc=0; '
+          + 'gsettings set org.gnome.desktop.interface enable-animations "$1" 2>/dev/null || rc=1; '
+          + 'gsettings set org.gnome.desktop.interface text-scaling-factor "$2" 2>/dev/null || rc=1; '
+          + 'gsettings set org.gnome.desktop.a11y.interface high-contrast "$3" 2>/dev/null || rc=1; '
+          + 'exit $rc',
             "sh",
             page.reduced ? "false" : "true",
             String(page.textScale),
@@ -258,7 +279,7 @@ SetPage {
             onStreamFinished: {
                 var m = String(this.text).trim();
                 if (m !== "")
-                    page.lastNote = m.split("\n")[0];
+                    page.filterNote = m.split("\n")[0];
             }
         }
         onRunningChanged: {
@@ -266,6 +287,12 @@ SetPage {
                 shaderApply.pending = false;
                 page.applyColourVision();
             }
+        }
+        onExited: function (code) {
+            if (code !== 0 && page.filterNote === "")
+                page.filterNote = qsTr("Could not apply the colour filter");
+            else if (code === 0)
+                page.filterNote = "";
         }
     }
 
@@ -298,22 +325,36 @@ SetPage {
         }
     }
 
+    // ── OVERVIEW ─────────────────────────────────────────────────────────
+    SetInstGeneric {
+        label: qsTr("Aids")
+        icon: "access"
+        status: page.activeAids > 0 ? qsTr("%1 active").arg(page.activeAids) : qsTr("None active")
+        level: page.activeAids > 0 ? 0 : -1
+        live: qsTr("settings")
+        readouts: [
+            { label: qsTr("Text scale"), value: String(Math.round(page.textScale * 100)), unit: "%" },
+            { label: qsTr("Motion"), value: page.reduced ? qsTr("Reduced") : qsTr("Full") },
+            { label: qsTr("Contrast"), value: page.contrast ? qsTr("High") : qsTr("Normal") },
+            { label: qsTr("Colour"), value: page.colourVision === "off" ? qsTr("Off") : page.colourVision.charAt(0).toUpperCase() + page.colourVision.slice(1) }
+        ]
+    }
+
     // ── MOTION ───────────────────────────────────────────────────────────
     SetCard {
         heading: qsTr("Motion")
         tone: page.tone
-        note: qsTr("Reduce motion stills ambient shell motion: Start and the ")
-              + "flyout snap in place, toasts fade instead of rising, the "
-              + "nameplate and glass drift hold still, the screensaver sky "
-              + "stops twinkling, and the pointer trail is off. Pressed "
-              + "controls keep their tactile state cue. Apps that read "
-              + "enable-animations follow."
+        note: qsTr("Reduce motion keeps Start and the flyout still, fades toasts instead of "
+                   + "sliding them, stops the screensaver twinkling and turns off the pointer "
+                   + "trail. Pressed controls still show a clear change. Apps that follow the "
+                   + "system animation setting follow too.")
 
         SetRow {
-            glyph: ""
+            icon: "wind"
             title: qsTr("Reduce motion")
-            sub: page.reduced ? qsTr("On — the shell holds still")
-                              : "Off — springs, swirls, and origin grows are live"
+            sub: page.appsNote !== "" ? page.appsNote
+                 : page.reduced ? qsTr("On · the desktop holds still")
+                 : qsTr("Off · animations play as usual")
             SetSwitch { key: "reduced_motion"; defaultValue: false; tone: page.tone }
         }
     }
@@ -322,14 +363,13 @@ SetPage {
     SetCard {
         heading: qsTr("Text")
         tone: page.tone
-        note: qsTr("Reaches GTK and libadwaita apps through text-scaling-factor ")
-              + "and the glass shell through Theme's type ramp. Fonts ▸ Scale "
-              + "moves this same key."
+        note: qsTr("Applies to GTK apps and to the desktop itself. "
+                   + "The Scale setting on the Fonts page changes the same value.")
 
         SetRow {
-            glyph: ""
+            icon: "type"
             title: qsTr("Text size")
-            sub: qsTr("Default 1.00 · Large 1.15 · Larger 1.30")
+            sub: qsTr("Make text bigger in apps and Settings")
             SetChoice {
                 key: "font_scale"
                 defaultValue: 1.0
@@ -347,16 +387,14 @@ SetPage {
     SetCard {
         heading: qsTr("Contrast")
         tone: page.tone
-        note: qsTr("Writes high_contrast and the a11y high-contrast setting that ")
-              + "libadwaita apps honour. The shell reads the same key through "
-              + "Theme's derived contrast layer; ICE and MAGMA keep their accent "
-              + "rulings while surfaces and text gain contrast."
+        note: qsTr("Apps that support high contrast switch over, and the desktop "
+                   + "gains contrast too. Both looks keep their accent colours.")
 
         SetRow {
-            glyph: ""
+            icon: "sun"
             title: qsTr("High contrast")
-            sub: page.contrast ? qsTr("On — apps that honour it switch")
-                               : "Off"
+            sub: page.contrast ? qsTr("On · apps that support it switch over")
+                               : qsTr("Off · the usual contrast")
             SetSwitch { key: "high_contrast"; defaultValue: false; tone: page.tone }
         }
     }
@@ -365,19 +403,19 @@ SetPage {
     SetCard {
         heading: qsTr("Colour vision")
         tone: page.tone
-        note: qsTr("A compositor shader corrects the whole screen for ")
-              + "protanopia, deuteranopia or tritanopia. Severity blends the "
-              + "published matrix from clean output to full correction, so "
-              + "partial colour blindness is not over-corrected."
+        note: qsTr("A screen filter corrects colours for protanopia, deuteranopia or "
+                   + "tritanopia. Strength blends from no correction to full correction, "
+                   + "so partial colour blindness is not over-corrected.")
 
         SetRow {
-            glyph: ""
-            title: qsTr("Filter")
-            sub: page.colourVision === "off"
-                 ? qsTr("Off — the screen is not colour-corrected")
-                 : qsTr("Applied by Hyprland's screen shader")
+            icon: "eye"
+            title: qsTr("Colour filter")
+            sub: page.filterNote !== "" ? page.filterNote
+                 : page.colourVision === "off"
+                 ? qsTr("Off · the screen colours are not changed")
+                 : qsTr("On · the whole screen is corrected")
             available: page.shaderHere
-            unavailableReason: page.probed ? qsTr("nyxus-shader is unavailable")
+            unavailableReason: page.probed ? qsTr("Colour filters need the nyxus-shader tool, which is missing")
                                            : qsTr("Looking…")
             SetChoice {
                 key: "colour_vision_filter"
@@ -394,12 +432,11 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
-            title: qsTr("Severity")
-            sub: qsTr("Most colour blindness is partial; stop before the screen looks wrong.")
-            visible: page.colourVision !== "off"
-            available: page.shaderHere
-            unavailableReason: page.probed ? qsTr("nyxus-shader is unavailable")
+            icon: "gauge"
+            title: qsTr("Strength")
+            sub: qsTr("Raise it until colours look right, no further")
+            available: page.shaderHere && page.colourVision !== "off"
+            unavailableReason: page.probed ? qsTr("Colour filters need the nyxus-shader tool, which is missing")
                                            : qsTr("Looking…")
             SetSlider {
                 key: "colour_vision_severity"
@@ -416,129 +453,187 @@ SetPage {
     }
 
     // ── ASSISTIVE TOOLS ──────────────────────────────────────────────────
+    // "Show keyboard now" is a row (it was a bare button under the rows) and an action's result is
+    // the caption of the row it came from (it was a title-only row of its own).
     SetCard {
         heading: qsTr("Assistive tools")
         tone: page.tone
-        note: qsTr("These are the tools this machine actually has. Orca reads the ")
-              + "screen aloud; squeekboard rises when a text field takes focus. "
-              + "Both ship on the ISO; a dev checkout may lack them."
+        note: qsTr("These are the tools this machine actually has. Orca reads the "
+                   + "screen aloud; squeekboard appears when a text field is selected.")
 
         SetRow {
-            glyph: ""
+            icon: "sound-high"
             title: qsTr("Screen reader")
-            sub: page.orcaBin !== ""
-                 ? (page.orcaRunning ? "Orca is running" : "Orca is installed and stopped")
-                 : ""
+            sub: page.lastAct === "orca" && page.lastNote !== "" ? page.lastNote
+                 : page.orcaRunning ? qsTr("Orca is reading the screen aloud") : qsTr("Orca is installed but switched off")
             available: page.orcaBin !== ""
-            unavailableReason: page.probed ? qsTr("Unavailable")
+            unavailableReason: page.probed ? qsTr("The Orca screen reader is not installed")
                                            : qsTr("Looking…")
             SetSwitch {
                 checked: page.orcaRunning
-                enabled: page.orcaBin !== "" && !act.running
+                pending: act.running && page.lastAct === "orca"
+                enabled: !act.running
                 tone: page.tone
                 onToggled: function (v) { page.setOrca(v); }
             }
         }
 
         SetRow {
-            glyph: ""
+            icon: "kb"
             title: qsTr("On-screen keyboard")
-            sub: page.oskBin !== ""
-                 ? (page.oskRunning ? "squeekboard is running — it shows when you tap into a text field"
-                                    : "squeekboard is installed and stopped")
-                 : ""
+            sub: page.lastAct === "osk" && page.lastNote !== "" ? page.lastNote
+                 : page.oskRunning ? qsTr("On · appears when you tap a text field")
+                 : qsTr("Installed but switched off")
             available: page.oskBin !== ""
-            unavailableReason: page.probed ? qsTr("Unavailable")
+            unavailableReason: page.probed ? qsTr("The squeekboard on-screen keyboard is not installed")
                                            : qsTr("Looking…")
             SetSwitch {
                 checked: page.oskRunning
-                enabled: page.oskBin !== "" && !act.running
+                pending: act.running && page.lastAct === "osk"
+                enabled: !act.running
                 tone: page.tone
                 onToggled: function (v) { page.setOsk(v); }
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            visible: page.oskRunning
+        SetRow {
+            icon: "kb"
+            title: qsTr("Show the keyboard now")
+            sub: qsTr("Brings it up before you tap a text field")
+            available: page.oskRunning
             SetButton {
-                text: qsTr("Show keyboard now")
-                glyph: ""
+                text: qsTr("Show")
                 tone: page.tone
-                busy: act.running
+                busy: act.running && page.lastAct === "osk"
                 onClicked: page.showOsk()
             }
-        }
-
-        SetRow {
-            visible: page.lastNote !== ""
-            title: page.lastNote
         }
     }
 
     // ── MAGNIFIER ────────────────────────────────────────────────────────
+    // Shown only when the magnifier exists (an empty Magnifier section still took its share of the
+    // column's spacing: the ~70 px gap the audit found under On-screen keyboard). Zoom in and Zoom
+    // out are one stepper, the row's one control; Reset is a row of its own, shown only while
+    // zoomed in (the three were bare buttons under a title-only row).
     SetCard {
         heading: qsTr("Magnifier")
         tone: page.tone
-        note: qsTr("The compositor's own zoom, following the pointer. Also ")
-              + "Super+Alt+scroll, Super+Alt+= and Super+Alt+-; Super+Alt+middle-click "
-              + "resets. No separate magnifier app is in the repositories this "
-              + "image is built from."
+        visible: page.lensHere
+        note: qsTr("Zoom follows the pointer. You can also use Super+Alt+scroll, "
+                   + "Super+Alt+= and Super+Alt+-; Super+Alt+middle-click resets it.")
 
         SetRow {
-            glyph: ""
+            icon: "zoom"
             title: qsTr("Zoom")
-            valueText: page.zoom.toFixed(2) + "×"
+            sub: page.lastAct === "lens" && page.lastNote !== "" ? page.lastNote
+                 : qsTr("%1× now · Super+Alt+scroll zooms too").arg(page.zoom.toFixed(2))
             available: page.lensHere
-            unavailableReason: page.probed ? qsTr("Unavailable")
+            unavailableReason: page.probed ? qsTr("The screen magnifier is not available on this desktop")
                                            : qsTr("Looking…")
+            Row {
+                spacing: Theme.s2
+                SetButton {
+                    text: qsTr("−")
+                    tone: page.tone
+                    small: true
+                    Accessible.name: qsTr("Zoom out")
+                    onClicked: page.lens("out")
+                }
+                SetButton {
+                    text: qsTr("+")
+                    tone: page.tone
+                    small: true
+                    Accessible.name: qsTr("Zoom in")
+                    onClicked: page.lens("in")
+                }
+            }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Theme.s4
-            Layout.rightMargin: Theme.s4
-            spacing: Theme.s3
-            visible: page.lensHere
-            SetButton {
-                text: qsTr("Zoom in")
-                glyph: ""
-                tone: page.tone
-                busy: act.running
-                onClicked: page.lens("in")
-            }
-            SetButton {
-                text: qsTr("Zoom out")
-                glyph: ""
-                tone: page.tone
-                busy: act.running
-                onClicked: page.lens("out")
-            }
+        SetRow {
+            icon: "undo"
+            title: qsTr("Reset zoom")
+            sub: qsTr("Back to the normal size")
+            available: page.lensHere && page.zoom > 1.001
             SetButton {
                 text: qsTr("Reset")
-                glyph: ""
                 tone: page.tone
-                busy: act.running
                 onClicked: page.lens("reset")
             }
         }
     }
 
     // ── KEYBOARD ONLY ────────────────────────────────────────────────────
+    // A short title and the keys in the caption (audit M: three title-only rows of long
+    // sentences, the third cut off mid-word, with a refresh glyph).
     SetCard {
         heading: qsTr("Keyboard only")
         tone: page.tone
         note: qsTr("Every control in Settings is reachable without a pointer.")
 
-        SetRow { title: qsTr("Tab / Shift+Tab — move between controls; Space or Enter flips a switch or presses a button; arrow keys nudge a slider") }
-        SetRow { title: qsTr("Super+Space — Start · Super+Tab — Task view · Super+Return — terminal") }
-        SetRow { title: qsTr("Super+Ctrl+Alt+L — lock · Super+Shift+E — power menu · Super+1…9 — workspaces") }
+        SetRow {
+            icon: "kb"
+            title: qsTr("Move between controls")
+            sub: qsTr("Tab and Shift+Tab · Space or Enter presses · arrows move a slider")
+        }
+        SetRow {
+            icon: "apps"
+            title: qsTr("Start, Task view and a terminal")
+            sub: qsTr("Super+Space · Super+Tab · Super+Return")
+        }
+        SetRow {
+            icon: "lock"
+            title: qsTr("Lock, power and workspaces")
+            sub: qsTr("Super+Ctrl+Alt+L · Super+Shift+E · Super+1 to 9")
+        }
+    }
+
+    // ── ALSO ON THIS MACHINE ─────────────────────────────────────────────
+    // Pointer size lives on the Mouse pointer page (one key, cursor_size);
+    // this row is the door to it so nobody has to know that. The other two
+    // rows are what a person searches for here ("sticky keys", "mono
+    // audio"). They are real gaps (fix-settings, 2026-11-27):
+    //   · Sticky / slow / bounce keys need the compositor: Hyprland 0.56.2
+    //     (and 0.57) has no AccessX layer (hyprctl descriptions lists none).
+    //   · Mono audio needs a PipeWire down-mix sink in front of the speakers
+    //     and would sit beside the EasyEffects Deep Bass chain, which must
+    //     not change; it has to be built and heard by the owner first.
+    // Grammar 9c hides a row that cannot act, so those two are not drawn; they
+    // stay here so the search words keep landing on this page.
+    SetCard {
+        heading: qsTr("Also on this machine")
+        tone: page.tone
+        // Phase 10: one plain line says what is missing (the rows themselves stay hidden: grammar 9c, no
+        // disabled rows). Shake-to-find is real now and lives on the Mouse pointer page.
+        note: qsTr("Not available on this desktop yet: sticky, slow and bounce keys, and mono audio.")
+
+        SetRow {
+            icon: "cur"
+            title: qsTr("Pointer size and shake to find")
+            sub: qsTr("A bigger arrow, and a pointer that grows when you shake the mouse")
+            navigates: true
+            onActivated: Bus.openSettings("cursor")
+        }
+        SetRow {
+            icon: "type"
+            title: qsTr("Fonts & text size")
+            sub: qsTr("The typeface and its exact size")
+            navigates: true
+            onActivated: Bus.openSettings("fonts")
+        }
+        SetRow {
+            title: qsTr("Sticky keys, slow keys and bounce keys")
+            available: false
+            unavailableReason: qsTr("Not available on this desktop yet")
+        }
+        SetRow {
+            title: qsTr("Mono audio")
+            available: false
+            unavailableReason: qsTr("Not available on this desktop yet")
+        }
     }
 
     SetResetRow {
-        what: "Access"
+        what: qsTr("Accessibility")
         keys: ["reduced_motion", "font_scale", "high_contrast",
                "colour_vision_filter", "colour_vision_severity"]
     }

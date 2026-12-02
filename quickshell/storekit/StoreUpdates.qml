@@ -1,0 +1,379 @@
+// StoreUpdates — what can be updated, and the machine's own update routine.
+//   stats: updates, download, disk change, restart needed, last checked
+//   the daily nyxus-autoupdate.timer: schedule, next run, last runs and their
+//     result (self-check included), a link to Settings ▸ Updates, Undo the
+//     last update. The Store works WITH the timer (same nyxus-update path);
+//     it never changes its schedule.
+//   Arch news since the last full update (manual-intervention items first)
+//   groups: System (Arch repos + the [nyxus] channel; update together — Arch
+//     has no partial upgrades), AUR, Flatpak (each package on its own)
+//   each row opens to its description and release notes
+import ".."
+import "../appkit"
+import QtQuick
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: up
+    property var store: null
+    readonly property var s: up.store
+    property string openId: ""
+    property var notes: ({})
+    spacing: Theme.s5
+
+    readonly property var au: up.s ? up.s.autoupdate : ({})
+    readonly property var runs: up.au && up.au.runs ? up.au.runs : []
+    readonly property var groups: {
+        if (!up.s) return [];
+        var g = { pacman: [], aur: [], flatpak: [] };
+        for (var i = 0; i < up.s.shownUpdates.length; i++) {
+            var u = up.s.shownUpdates[i], k = String(u.source || "pacman");
+            if (k === "flathub") k = "flatpak";
+            (g[k] = g[k] || []).push(u);
+        }
+        var out = [];
+        if (g.pacman.length) out.push({ id: "pacman", label: qsTr("System"), note: qsTr("Arch repositories and the Nyxus channel. These update together: Arch does not support updating one package alone."), rows: g.pacman });
+        if (g.aur.length) out.push({ id: "aur", label: qsTr("AUR"), note: qsTr("Rebuilt from their recipes, one by one or all together."), rows: g.aur });
+        if (g.flatpak.length) out.push({ id: "flatpak", label: qsTr("Flathub"), note: qsTr("Sandboxed apps; each can update on its own."), rows: g.flatpak });
+        return out;
+    }
+    readonly property var flat: {
+        var out = [];
+        for (var i = 0; i < up.groups.length; i++) {
+            out.push({ kind: "group", g: up.groups[i] });
+            for (var j = 0; j < up.groups[i].rows.length; j++) out.push({ kind: "row", u: up.groups[i].rows[j], gid: up.groups[i].id });
+        }
+        return out;
+    }
+    readonly property real diskDelta: {
+        var d = 0;
+        for (var i = 0; i < (up.s ? up.s.shownUpdates.length : 0); i++) {
+            var u = up.s.shownUpdates[i];
+            if (u.instSize && u.oldSize) d += Number(u.instSize) - Number(u.oldSize);
+        }
+        return d;
+    }
+    readonly property var newsSince: {
+        if (!up.s) return [];
+        var out = [];
+        for (var i = 0; i < up.s.news.length; i++)
+            if (up.s.lastFullUpgrade > 0 && up.s.news[i].ts > up.s.lastFullUpgrade) out.push(up.s.news[i]);
+        return out;
+    }
+    function toggle(u) {
+        up.openId = up.openId === u.id ? "" : u.id;
+        if (up.openId.length && up.notes[u.id] === undefined) {
+            var m = Object.assign({}, up.notes); m[u.id] = null; up.notes = m;
+            up.s.runJson(["changelog", u.source === "flatpak" ? "flatpak" : u.source, u.id], function (j) {
+                if (!up) return;
+                var n = Object.assign({}, up.notes); n[u.id] = j || {}; up.notes = n;
+            });
+        }
+    }
+    function runLine(r) {
+        if (!r) return "";
+        var k = r.kind === "OK" ? (r.selfcheck === "failed" ? qsTr("Updated — self-check failed") : qsTr("Updated")) : r.kind === "SKIP" ? qsTr("Skipped") : r.kind === "DRY-RUN" ? qsTr("Test run") : r.kind;
+        return k + ": " + r.text.replace(/\s*Self-check FAILED.*$/, "").replace(/ — see .*$/, "").replace(/; undo with.*$/, "");
+    }
+
+    AppStats {
+        Layout.fillWidth: true
+        model: up.s ? [
+            { label: qsTr("Updates"), value: up.s.updChecking ? "…" : String(up.s.shownUpdates.length), lit: up.s.shownUpdates.length > 0 },
+            { label: qsTr("Download"), value: up.s.fmtBytes(up.s.updDownload) || "0 B" },
+            { label: qsTr("Disk"), value: (up.diskDelta >= 0 ? "+" : "−") + (up.s.fmtBytes(Math.abs(up.diskDelta)) || "0 B") },
+            { label: qsTr("Restart"), value: String(up.s.updRestart), level: up.s.updRestart > 0 ? 1 : 0 },
+            { label: qsTr("Checked"), value: up.s.fmtAgo(up.s.updChecked) },
+            { label: qsTr("Full update"), value: up.s.lastFullUpgrade ? up.s.fmtAgo(up.s.lastFullUpgrade) : "" }
+        ] : []
+    }
+
+    // the routine: timer + actions
+    Item {
+        Layout.fillWidth: true
+        Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
+        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+        RowLayout {
+            id: auCol
+            anchors.fill: parent
+            anchors.margins: Theme.s5
+            spacing: Theme.s6
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                RowLayout {
+                    spacing: Theme.s3
+                    SetGlyph { name: "clock"; size: 14; color: up.au && up.au.enabled === "enabled" ? Theme.accent : Theme.textDim }
+                    Text {
+                        renderType: Theme.textCrisp
+                        text: up.au && up.au.unknown ? qsTr("Could not read the automatic-update timer (systemctl gave no answer).")
+                              : !up.au || !up.au.ok && !up.au.present ? qsTr("Reading the automatic-update timer…")
+                              : !up.au.present ? qsTr("This computer has no automatic updates (nyxus-autoupdate.timer is not installed).")
+                              : up.au.enabled === "enabled"
+                                ? qsTr("Automatic updates every day at %1 · next run %2").arg(up.s.calTime(up.au)).arg(up.au.next ? up.s.fmtIn(up.au.next) : "")
+                                : qsTr("Automatic updates are switched off.")
+                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                    }
+                    StoreChip { visible: up.au && up.au.running === true; text: qsTr("Running now"); tone: Theme.copper; strong: true }
+                }
+                Repeater {
+                    model: up.runs.slice(0, 3)
+                    delegate: RowLayout {
+                        required property var modelData
+                        spacing: Theme.s4
+                        Layout.fillWidth: true
+                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 120; text: up.s.fmtWhen(modelData.ts)
+                               color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                        Text {
+                            renderType: Theme.textCrisp; Layout.fillWidth: true
+                            text: up.runLine(modelData)
+                            color: modelData.selfcheck === "failed" || modelData.kind === "FAIL" ? Theme.warn : Theme.textMuted
+                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
+                        }
+                    }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    visible: up.runs.length > 0 && up.runs[0].selfcheck === "failed"
+                    Layout.fillWidth: true
+                    text: qsTr("The self-check after the last automatic update reported a problem. Its full report is in %1.").arg(up.au.log || "/var/log/nyxus-autoupdate.log")
+                    color: Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                }
+            }
+            ColumnLayout {
+                Layout.alignment: Qt.AlignTop
+                spacing: Theme.s3
+                RowLayout {
+                    spacing: Theme.s3
+                    Layout.alignment: Qt.AlignRight
+                    SetButton { small: true; ghost: true; icon: "refresh"; text: up.s && up.s.updChecking ? qsTr("Checking…") : qsTr("Check now")
+                                busy: up.s && up.s.updChecking; onClicked: up.s.loadUpdates(true) }
+                    SetButton { small: true; primary: true; icon: "dl"; text: qsTr("Update all"); visible: up.s && up.s.shownUpdates.length > 0
+                                enabled: up.s && !(up.s.txCur && up.s.txCur.action === "upgrade"); onClicked: up.s.askUpdateGroup("all") }
+                }
+                RowLayout {
+                    spacing: Theme.s3
+                    Layout.alignment: Qt.AlignRight
+                    SetButton { small: true; ghost: true; icon: "gear"; text: qsTr("Schedule…"); onClicked: up.s.openSettingsUpdates() }
+                    SetButton { small: true; ghost: true; icon: "clock"; text: qsTr("Undo last update…"); onClicked: up.s.askRollback() }
+                }
+            }
+        }
+    }
+
+    // Arch news since the last full update — read BEFORE updating
+    Repeater {
+        model: up.newsSince.slice(0, 2)
+        delegate: Item {
+            required property var modelData
+            Layout.fillWidth: true
+            Layout.preferredHeight: 44
+            SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warn, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warn, 0.5) }
+            RowLayout {
+                anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
+                spacing: Theme.s4
+                SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                Text { renderType: Theme.textCrisp; text: qsTr("Arch news since your last update:"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                SetButton { small: true; ghost: true; text: qsTr("Read"); onClicked: up.s.openUrl(modelData.link) }
+            }
+        }
+    }
+
+    ListView {
+        id: lv
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        model: up.flat
+        spacing: Theme.s1
+        boundsBehavior: Flickable.StopAtBounds
+        activeFocusOnTab: true
+        currentIndex: -1
+        ScrollRail { flick: lv }
+        Keys.onDownPressed: { var i = lv.currentIndex; do { i++; } while (i < up.flat.length && up.flat[i].kind !== "row"); if (i < up.flat.length) lv.currentIndex = i; }
+        Keys.onUpPressed: { var i = lv.currentIndex; do { i--; } while (i >= 0 && up.flat[i].kind !== "row"); if (i >= 0) lv.currentIndex = i; }
+        Keys.onReturnPressed: if (lv.currentIndex >= 0) up.toggle(up.flat[lv.currentIndex].u)
+        Keys.onSpacePressed: if (lv.currentIndex >= 0) up.toggle(up.flat[lv.currentIndex].u)
+        Keys.onMenuPressed: if (lv.currentIndex >= 0) up.s.appMenu(up.flat[lv.currentIndex].u, "updates")
+
+        delegate: Item {
+            id: row
+            required property var modelData
+            required property int index
+            readonly property bool isG: row.modelData.kind === "group"
+            readonly property var u: row.modelData.u
+            readonly property bool open_: !row.isG && up.openId === row.u.id
+            readonly property var nt: !row.isG ? up.notes[row.u.id] : null
+            readonly property bool cur: lv.currentIndex === row.index && lv.activeFocus
+            width: lv.width - Theme.s5
+            height: row.isG ? 58 : (row.open_ ? 50 + detCol.implicitHeight + Theme.s5 : 50)
+
+            // group header
+            RowLayout {
+                visible: row.isG
+                anchors.fill: parent
+                anchors.leftMargin: Theme.s3
+                anchors.topMargin: Theme.s4
+                spacing: Theme.s4
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    RowLayout {
+                        spacing: Theme.s3
+                        AppCap { label: row.isG ? row.modelData.g.label : "" }
+                        Text { renderType: Theme.textCrisp; text: row.isG ? String(row.modelData.g.rows.length) : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                    }
+                    Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: row.isG ? row.modelData.g.note : ""
+                           color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                }
+                SetButton {
+                    visible: row.isG && up.groups.length > 1
+                    small: true; ghost: true; icon: "dl"
+                    text: row.isG ? (row.modelData.g.id === "pacman" ? qsTr("Update system") : qsTr("Update these")) : ""
+                    onClicked: up.s.askUpdateGroup(row.modelData.g.id)
+                }
+            }
+
+            // one update
+            Item {
+                visible: !row.isG
+                anchors.fill: parent
+                SmoothRect {
+                    anchors.fill: parent; radius: Theme.r2
+                    color: row.cur ? Theme.soften(Theme.accent, 0.14) : Theme.soften(Theme.void_, rh.hovered || row.open_ ? 0.44 : 0.24)
+                    border.width: Theme.hair
+                    border.color: row.cur || row.open_ ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+                }
+                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
+                RowLayout {
+                    id: head
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    height: 50
+                    anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
+                    spacing: Theme.s5
+                    SetGlyph { name: row.open_ ? "chevd" : "chev"; size: 12; color: Theme.textDim }
+                    StoreIcon { size: 30; path: row.isG ? "" : (row.u.icon || up.s.iconOf(row.u)); glyph: row.isG ? "box" : (row.u.source === "flatpak" ? "layers" : "box") }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: 0
+                        spacing: 0
+                        RowLayout {
+                            spacing: Theme.s3
+                            Text { renderType: Theme.textCrisp; text: row.isG ? "" : (row.u.label || row.u.name)
+                                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 240 }
+                            Text { renderType: Theme.textCrisp; visible: !row.isG && !!row.u.label && row.u.label !== row.u.name; text: row.isG ? "" : row.u.name
+                                   color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.maximumWidth: 200 }
+                            StoreChip { visible: !row.isG && row.u.restart === true; text: qsTr("Restart"); tone: Theme.copper }
+                            StoreChip { visible: !row.isG && row.u.nyxus === true; text: qsTr("Nyxus"); tone: Theme.plum }
+                        }
+                        Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: row.isG ? "" : (row.u.desc || "")
+                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        text: row.isG ? "" : ((row.u.from || "?") + "  →  " + (row.u.to || "?"))
+                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        Layout.preferredWidth: 230; horizontalAlignment: Text.AlignRight; elide: Text.ElideMiddle
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight
+                        text: row.isG ? "" : up.s.fmtBytes(row.u.dlSize)
+                        color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                    }
+                    Item {
+                        Layout.preferredWidth: 96
+                        Layout.preferredHeight: 20
+                        StoreChip { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.accent : up.s.srcColor(row.u) }
+                    }
+                    SetButton {
+                        visible: !row.isG && row.modelData.gid !== "pacman" && up.s.jobState(row.u) === ""
+                        small: true; icon: "refresh"; text: qsTr("Update")
+                        onClicked: up.s.request(row.u, "update", row.u.source)
+                    }
+                    SetButton {
+                        visible: !row.isG && up.s.jobState(row.u) !== ""
+                        small: true; busy: up.s.jobState(row.u) === "working"; ghost: true
+                        text: up.s.jobState(row.u) === "queued" ? qsTr("Queued") : qsTr("Updating…")
+                    }
+                }
+                ColumnLayout {
+                    id: detCol
+                    visible: row.open_
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom
+                    anchors.leftMargin: Theme.s10 + Theme.s5; anchors.rightMargin: Theme.s6
+                    spacing: Theme.s2
+                    Text {
+                        renderType: Theme.textCrisp; Layout.fillWidth: true
+                        text: row.isG ? "" : [row.u.instSize ? qsTr("%1 on disk after the update").arg(up.s.fmtBytes(row.u.instSize)) : "",
+                                              row.u.oldSize ? qsTr("(%1 now)").arg(up.s.fmtBytes(row.u.oldSize)) : "",
+                                              row.u.repo ? qsTr("from %1").arg(row.u.repo) : ""].filter(function (x) { return x; }).join("  ")
+                        color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                    }
+                    Text {
+                        renderType: Theme.textCrisp; Layout.fillWidth: true
+                        visible: row.nt === null
+                        text: qsTr("Reading release notes…")
+                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                    }
+                    Repeater {
+                        model: row.nt && row.nt.releases ? row.nt.releases.slice(0, 2) : []
+                        delegate: Text {
+                            required property var modelData
+                            renderType: Theme.textCrisp; Layout.fillWidth: true
+                            text: qsTr("Version %1").arg(modelData.version) + (modelData.notes.length ? ":  " + modelData.notes.slice(0, 4).join("  ") : "")
+                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
+                        }
+                    }
+                    Repeater {
+                        model: row.nt && row.nt.commits ? row.nt.commits.slice(0, 3) : []
+                        delegate: Text {
+                            required property var modelData
+                            renderType: Theme.textCrisp; Layout.fillWidth: true
+                            text: String(modelData.date || "").substring(0, 10) + "  " + (modelData.subject || "")
+                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.s3
+                        Repeater {
+                            model: row.nt && row.nt.links ? row.nt.links : []
+                            delegate: SetButton {
+                                required property var modelData
+                                small: true; ghost: true; icon: "globe"; text: modelData.label
+                                onClicked: up.s.openUrl(modelData.url)
+                            }
+                        }
+                    }
+                }
+                HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; up.toggle(row.u); } }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.currentIndex = row.index; up.s.appMenu(row.u, "updates"); } }
+            }
+        }
+
+        // all clear
+        ColumnLayout {
+            anchors.centerIn: parent
+            visible: up.flat.length === 0
+            spacing: Theme.s4
+            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : "check"; size: 32; color: up.s && up.s.updChecking ? Theme.accent : Theme.ok }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.alignment: Qt.AlignHCenter
+                text: up.s && up.s.updChecking ? qsTr("Checking every source for updates…") : qsTr("Everything is up to date")
+                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.alignment: Qt.AlignHCenter
+                text: up.s ? qsTr("Checked %1").arg(up.s.fmtAgo(up.s.updChecked)) : ""
+                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+            }
+        }
+    }
+}

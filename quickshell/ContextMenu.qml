@@ -63,98 +63,43 @@
 // menu's entry point belongs with the menu, and shell.qml already
 // instantiates this component, so routing the desktop here costs no edit in a
 // file another agent may be holding.
-// ── B2-c 2026-08-17 · WHAT EACH PART OF THIS MENU IS, AND WHAT FLOOR IT TAKES
+// ── 2026-11-28 · THE REDESIGN (Direction A, approved FxMenu render) ─────────
 //
-// Classify, then judge — audit item 23's method. The two edge ladders in
-// `_tokens.edges` have different floors and one exemption between them, so
-// naming the wrong ladder is how a value ends up "legal" and wrong at once.
+// The card is no longer drawn here. MenuCard.qml is the card — header, rows,
+// separators, chevrons, the hover/keyboard tint, submenus, and the key logic
+// as functions — ported from the approved mockup (FxMenuPanel / FxRow) onto
+// the canonical floating glass (StartSlab, r3, floor 0.90). This file keeps
+// what only a window can do: be the layer surface, find where the menu goes
+// (at the pointer, flipped, clamped), give the card the keyboard, dismiss on
+// a click outside, and DO what a chosen entry says (`invoke`). The split is
+// what lets the card render and be tested in the sandboxed preview harness,
+// where a layer-shell PanelWindow cannot run.
 //
-//   THE CARD FRAME is a SEAM (`seams.structural`). It divides the menu from
-//   whatever you right-clicked; it carries no state and it is not what
-//   identifies any control — fill, label and position do that. WCAG 1.4.11
-//   therefore EXEMPTS it. The 2.28:1 / 1.14:1 figures below were measured
-//   on `Theme.glassBorder` (#891955, rose[4]). Live chrome is glacier[4]
-//   (`root.iceHairline`) in the same 1px-seam role. Do not lift them.
-//   #891955 in a 1px border was the exact role its demotion permits
-//   ("1px dividers only, never a fill") — so unlike the scrollbar thumb and
-//   swaync's slider, THIS use of the retired rung is not a defect. It was
-//   checked rather than assumed.
-//
-//   THE SEPARATOR is the same seam, and already teal-at-low-alpha, which is
-//   the hue `seams.structural` asks for. 1.21:1, exempt. Unchanged.
-//
-//   A ROW UNDER THE POINTER IS STATE, at the 3:1 floor with NO exemption:
-//   the highlight is the only thing that says which entry will fire, so it is
-//   "visual information required to identify … state" in as many words.
-//
-// AND THAT IS WHERE THIS FILE WAS WRONG. The hover cue was a single field,
-// `soften(teal, 0.13)`, measuring 1.14:1 against the card — the state was
-// announced at a fifth of its floor. It cannot be fixed by raising the alpha:
-// `_findings.teal_alpha_bisection` already proved teal needs alpha >= 0.593 to
-// reach 3:1 on this ground, and I re-measured it against this card's own bed
-// (0.60 -> 3.05:1). A nearly-solid teal row is not what section 4.9 wants —
-// "rows are quiet; only the fill moves", no border, no glow.
-//
-// The resolution is section 4.9's OWN vocabulary. It already defines a 3:1-
-// capable state mark that is neither a border nor a glow — "a 2px left bar in
-// accent-primary" — and assigns it to Selected. So the quiet field stays as the
-// AMBIENT cue and the solid bar becomes the IDENTIFYING one. The field is no
-// longer carrying the requirement alone, so its 1.14:1 is decoration and exempt.
-//
-// FIVE STATES, and the two that did not exist. Idle, hover, disabled and
-// pressed were all here. FOCUS-VISIBLE WAS NOT: this menu had no keyboard
-// navigation at all — `Keys.onEscapePressed` and nothing else, `currentIndex`
-// pinned at -1 — so a menu opened from the keyboard could not be driven from
-// the keyboard, and rev 3 section 3 calls focus-visible "non-negotiable; this
-// is the accessibility floor". Arrow/Home/End/Enter now drive it and the
-// focused row draws a 2px ring.
-//
-// HUE-CODED, NOT BRIGHTNESS-CODED, which is the accessibility requirement
-// `_why_hue_coded` says the old single ladder structurally could not meet.
-// 2026-08-19 owner: drop rose. Live hover is glacier[5] (`root.icePrimary`),
-// live focus is glacier[0] (`root.iceInteractive`). The hexes below are the
-// rose-era measurements that justified hue-coding, not the current stops:
-//
-//   hover  #d765a2  (Theme.accentSolidHalo)  6.12:1 on the card's dark bed
-//   focus  #0aa2d6  (Theme.teal)             6.98:1 on the same bed
-//
-// Those are the owner's ruled rungs. `#ae206c` — which accent.json still
-// records as `state.hover` — is deliberately NOT used: the owner ruled it
-// measures 2.86-3.04:1 on a glass-over-art bed and no fill alpha rescues it,
-// and on this card's bed I measure 3.15:1 dark / 1.57:1 light, so it fails
-// outright wherever the wallpaper is bright. Reported as a divergence between
-// accent.json's `state.hover` and the ruling; accent.json is read-only here.
-//
-// ⚠ THE BED, AND THE PART THIS DOES NOT FIX. A context menu opens over
-// arbitrary content, so it has no fixed ground, and this surface is
-// `nyxus-menu` — `nyxus-hyprland-layerblur.conf:55` sets `blur off` for
-// `^(nyxus.*)$`, so THE BACKDROP IS NOT EVEN AVERAGED. Measured over the
-// darkest and the brightest 248x300 region of all 23 shipped wallpapers,
-// composited through `glassFillStrong`, the bed runs L 0.00121 to L 0.05236.
-// On the bright end #d765a2 is 3.06:1 (it just holds) and #0aa2d6 is 3.49:1;
-// against a single near-white star, with no blur to average it, both fall
-// under. Bisected, the card fill would need alpha >= 0.759 for #d765a2 to hold
-// 3:1 over white and it ships at 0.66. That is a translucency limit, not a
-// colour one, it lives in read-only `Theme.qml`, and it is REPORTED AND OWED
-// rather than tuned here.
+// What changed in behaviour, all owner rulings or INTERACTION_GAPS §14:
+//   * `enabled: false` rows are NOT SHOWN (LAYOUT_GRAMMAR 9c) and separators
+//     are repaired; a menu with nothing left does not open (Menu.qml).
+//   * Submenus are real: `items: […]` opens a second card beside the row
+//     (hover, click, Right/Enter/Space); Left/Esc close it. "Sort icons" is
+//     now one, instead of a second menu replacing the first.
+//   * Left/Right and type-to-find work; Up/Down/Home/End/Enter/Space/Esc and
+//     Delete (a row's second action) work as before.
+//   * Hover and keyboard focus are ONE tint on ONE row (hovering moves the
+//     keyboard there, as before), not the old field + 2 px bar + ring. The
+//     B2-c contrast notes that justified the old three-part cue (glacier field
+//     1.14:1, left bar, focus ring) are in git history; the approved render
+//     replaced that cue with the row tint + hairline border.
+//   * Danger rows are Theme.danger (label and glyph), as SetButton's danger.
+//   * The header can carry the clicked thing's app icon (Menu.titleIcon).
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
-import QtQuick.Layouts
+import "MenuModel.js" as MenuModel
 
 PanelWindow {
     id: root
-
-    // 2026-08-19 · owner palette map: ice rest/hover; magma = danger.
-    // One family per row — a danger row is magma, not ice+gold.
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary:     Theme.stateLayer[5]
-    readonly property color iceHairline:    Theme.lookSeam
-    readonly property color magmaInteractive: Theme.paintLayers.magma[0]
-    readonly property color magmaPrimary:     Theme.paintLayers.magma[5]
 
     // `Menu.open` is the request; the fade animation keeps the surface alive
     // through the close so it does not vanish mid-fade.
@@ -186,6 +131,8 @@ PanelWindow {
     Connections {
         target: Menu
         function onOpenChanged() { if (!Menu.open) lingerT.restart(); }
+        // Re-layout on a fresh open rather than mutating the open one.
+        function onNonceChanged() { card.reset(); }
     }
     // A menu belongs to the moment it was opened in. If a window opens or
     // closes, or the workspace / monitor changes, the thing it was pointing at
@@ -228,22 +175,13 @@ PanelWindow {
     }
 
     // ── geometry ─────────────────────────────────────────────────────
-    readonly property int menuW: 248
-    readonly property int padV: Theme.s3
-    readonly property int rowH: 36
-    readonly property int sepH: 9
-    readonly property int titleH: Menu.title.length > 0 ? 26 : 0
-
-    // Measured from the model rather than from the laid-out column, because
-    // the position has to be known BEFORE the first frame — a menu that lays
-    // out at 0,0 and then jumps to the pointer is visible as a flicker.
-    readonly property int bodyH: {
-        let h = 0;
-        const it = Menu.items || [];
-        for (let i = 0; i < it.length; i++)
-            h += it[i].separator ? root.sepH : root.rowH;
-        return h + 2 * root.padV + root.titleH;
-    }
+    // The card's height comes from the MODEL (MenuCard.fullHeight is computed
+    // from the tidied entries, not from a laid-out column), because the
+    // position has to be known BEFORE the first frame — a menu that lays out
+    // at 0,0 and then jumps to the pointer is visible as a flicker.
+    readonly property int menuW: Theme.wMenu
+    readonly property int edgeGap: Theme.s2
+    readonly property int bodyH: card.height
 
     // Anchor in this surface's coordinates. The surface spans one screen, and
     // Menu carries which screen the click was on.
@@ -257,17 +195,17 @@ PanelWindow {
     // zone) are unchanged.
     readonly property int floorY: root.height - Theme.chromeH - Theme.s5
     readonly property bool flipUp: root.ay + root.bodyH > root.floorY
-    readonly property bool flipLeft: root.ax + root.menuW > root.width - 4
+    readonly property bool flipLeft: root.ax + root.menuW > root.width - root.edgeGap
 
-    readonly property real px: Math.max(4, Math.min(
+    readonly property real px: Math.max(root.edgeGap, Math.min(
         root.flipLeft ? root.ax - root.menuW : root.ax,
-        root.width - root.menuW - 4))
-    readonly property real py: Math.max(4, Math.min(
+        root.width - root.menuW - root.edgeGap))
+    readonly property real py: Math.max(root.edgeGap, Math.min(
         root.flipUp ? root.ay - root.bodyH : root.ay,
         root.floorY - root.bodyH))
 
     // ── dismissal ────────────────────────────────────────────────────
-    // Anywhere outside the card. Accepts every button: right-clicking the
+    // Anywhere outside the cards. Accepts every button: right-clicking the
     // desktop while a menu is open should close this one, not stack a second.
     MouseArea {
         anchors.fill: parent
@@ -276,97 +214,30 @@ PanelWindow {
     }
 
     // ── keyboard ─────────────────────────────────────────────────────
-    // This Item held Escape and nothing else, which is why the menu had no
-    // focus-visible state to style: there was no way to focus a row.
+    // Every key goes to the card (MenuCard.handleKey): Up/Down, Home/End,
+    // Enter/Return/Space, Right/Left (submenus), Esc, Delete (the row's second
+    // action) and letters (type-to-find). The card routes them to an open
+    // submenu itself.
     //
     // `Menu.open` gates `focus` as well as the layershell's keyboardFocus, so
     // the closing fade cannot swallow a keystroke meant for the desktop.
+    //
+    // ⚠ Keys has NO `onHomePressed` / `onEndPressed` — assigning one took the
+    // whole shell down once (see git history). One generic onPressed avoids
+    // the trap entirely.
     Item {
         anchors.fill: parent
         focus: Menu.open
-        Keys.onEscapePressed: Menu.close()
-        Keys.onDownPressed:   root.step(1)
-        Keys.onUpPressed:     root.step(-1)
-        Keys.onReturnPressed: root.activate()
-        Keys.onEnterPressed:  root.activate()
-        Keys.onSpacePressed:  root.activate()
-        // ⚠ Home and End go through the generic handler because `Keys` HAS NO
-        // `onHomePressed` / `onEndPressed`. Qt's attached Keys object publishes
-        // a fixed list of convenience signals (escape, return, enter, space,
-        // the arrows, tab, delete, the digits …) and those two are not on it.
-        //
-        // Worth recording because of HOW it was found: `qmllint -I shell`
-        // reported this file CLEAN with `Keys.onEndPressed` in it, and
-        // Quickshell then refused to load the whole shell —
-        // "Cannot assign to non-existent property onEndPressed", taking
-        // ContextMenu and therefore shell.qml down with it. The lint gate does
-        // not resolve attached-property signal names, so a green qmllint is
-        // not proof the shell starts. Only running it is.
         Keys.onPressed: function (event) {
-            if (event.key === Qt.Key_Home) {
-                root.jump(1);
-                event.accepted = true;
-            } else if (event.key === Qt.Key_End) {
-                root.jump(-1);
-                event.accepted = true;
-            }
+            // isAutoRepeat: a held Enter / Space / Delete must not confirm what its first press armed
+            event.accepted = card.handleKey(event.key, event.text, event.modifiers, event.isAutoRepeat);
         }
     }
 
-    // Separators and disabled entries are SKIPPED rather than merely
-    // unselectable: landing focus on a divider and making the user press Down
-    // again is the same class of defect as a disabled control that still
-    // responds to the pointer (rev 3 section 3).
-    function selectable(e) {
-        return !!e && e.separator !== true && e.enabled !== false;
-    }
-
-    // Wraps. `i < 0` seeds from just outside the range in the direction of
-    // travel, so the first Down lands on the first row and the first Up on the
-    // last one — without that, Up from nothing skips the final entry.
-    function step(dir) {
-        const it = Menu.items || [];
-        if (it.length === 0)
-            return;
-        let i = list.currentIndex;
-        if (i < 0)
-            i = dir > 0 ? -1 : it.length;
-        for (let n = 0; n < it.length; n++) {
-            i = ((i + dir) % it.length + it.length) % it.length;
-            if (root.selectable(it[i])) {
-                list.currentIndex = i;
-                return;
-            }
-        }
-    }
-
-    // Home / End: the first or last selectable entry, found by walking in from
-    // the end rather than by index arithmetic, so a menu that begins or ends
-    // with a separator still behaves.
-    function jump(dir) {
-        const it = Menu.items || [];
-        let i = dir > 0 ? 0 : it.length - 1;
-        while (i >= 0 && i < it.length) {
-            if (root.selectable(it[i])) {
-                list.currentIndex = i;
-                return;
-            }
-            i += dir;
-        }
-    }
-
-    function activate() {
-        const it = Menu.items || [];
-        const i = list.currentIndex;
-        if (i < 0 || i >= it.length || !root.selectable(it[i]))
-            return;
-        root.invoke(it[i]);
-    }
-
-    // ONE implementation, two front ends — the pointer's TapHandler and the
-    // keyboard's activate() both come here. Writing the close-then-dispatch
-    // sequence twice is how the two paths drift, and this repo has shipped that
-    // fault before.
+    // ONE implementation, two front ends — the pointer and the keyboard both
+    // reach it through the card's `picked` signal. Writing the close-then-
+    // dispatch sequence twice is how the two paths drift, and this repo has
+    // shipped that fault before.
     // PATH `nyxus-settings` is NYXUS Panel on this host (`~/.local/bin`,
     // class `io.nyxus.settings`, stars + orbs). Bar.qml still ships
     // `cmd: ["nyxus-settings", …]` (BQ; not edited). Catch it here so every
@@ -393,8 +264,8 @@ PanelWindow {
     }
 
     function invoke(entry) {
-        if (!!entry.items)
-            return;                      // submenu row: nothing to fire yet
+        if (MenuModel.hasKids(entry))
+            return;                      // a submenu row opens its card; the card handles that
         // Close FIRST. An action that opens a window wants the menu already
         // gone, and an action that throws must not leave the menu stuck open
         // over the desktop.
@@ -408,20 +279,28 @@ PanelWindow {
                 Quickshell.execDetached(entry.cmd);
         }
     }
+    // A per-row second action (the x that closes one window in the bar's
+    // window list): close, then run it — never the row's own action.
+    function runTrail(entry) {
+        if (!entry || !entry.trail || typeof entry.trail.action !== "function")
+            return;
+        Menu.close();
+        entry.trail.action();
+    }
 
-    // ── the card ─────────────────────────────────────────────────────
+    // ── the menu: the card and every submenu card ────────────────────
+    // `menuLayer` is the submenus' parent (MenuCard.subLayer): a submenu lies
+    // outside its parent card, and Qt Quick does not deliver the pointer to a
+    // child outside its parent's bounds, so the cards are siblings here. Its
+    // coordinates ARE the surface's, which is what MenuCard's hostX/hostY
+    // placement assumes. The fade lives on the layer so submenus fade with it.
     Item {
-        id: card
-        x: root.px
-        y: root.py
-        width: root.menuW
-        height: root.bodyH
-
+        id: menuLayer
+        anchors.fill: parent
         opacity: Menu.open ? 1 : 0
         Behavior on opacity {
             // The id belongs on the ANIMATION, not the Behavior: a Behavior has
-            // no `running` property, so `fade.running` read undefined and the
-            // `visible` binding never resolved. See the note on `visible`.
+            // no `running` property. See the note on `visible`.
             NumberAnimation {
                 id: fadeAnim
                 duration: Theme.durQuick
@@ -429,178 +308,33 @@ PanelWindow {
             }
         }
 
-        // Grows out of the corner the pointer is at, so the menu reads as
-        // coming FROM the click rather than appearing near it.
-        transform: Scale {
-            origin.x: root.flipLeft ? card.width : 0
-            origin.y: root.flipUp ? card.height : 0
-            xScale: Menu.open ? 1 : 0.94
-            yScale: Menu.open ? 1 : 0.94
-            Behavior on xScale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
-            Behavior on yScale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
-        }
+        MenuCard {
+            id: card
+            x: root.px
+            y: root.py
+            entries: Menu.items
+            title: Menu.title
+            titleIcon: Menu.titleIcon
+            hostX: root.px
+            hostY: root.py
+            boundsW: root.width
+            boundsFloor: root.floorY
+            edgeGap: root.edgeGap
+            maxHeight: root.floorY - 2 * root.edgeGap
+            subLayer: menuLayer
+            onPicked: entry => root.invoke(entry)
+            onTrailPicked: entry => root.runTrail(entry)
+            onDismissRequested: Menu.close()
 
-        // Re-layout on a fresh open rather than mutating the open one.
-        Connections {
-            target: Menu
-            function onNonceChanged() { list.currentIndex = -1; }
-        }
-
-        // ── 0 · THE OPAQUE FLOOR ────────────────────────────────────
-        // TRK-3372. This menu is `WlrLayer.Overlay` — it opens OVER your
-        // windows, and every layer below it was alpha, so it passed the
-        // 10.6% `SetSlab.qml` measures for exactly this stack. The GTK
-        // sheets say the same thing about their own menus in prose ("it
-        // can open over a white PDF") and had the same hole. Nothing
-        // behind a menu reaches the eye now, and the composited colour
-        // does not move — SetSlab carries the arithmetic.
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.elevated
-            antialiasing: true
-        }
-
-        // ── 1 · Start's paint, and 4 · the seam ─────────────────────
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.panelMid
-            border.width: 1
-            border.color: root.iceHairline
-            antialiasing: true
-        }
-        // TRK-3051 — lock (owner 09:40): widgets + right flyout.
-        // swellGround under the edge, same three stops as
-        // Widgets.qml / SidePanel.qml. Not Pane (pane.frag purple,
-        // TRK-2933). Declaration: fill, swell, GlassEdge.
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-            }
-        }
-
-        // Gate 13pu: every layer surface in this shell draws the shared edge.
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r2
-            radiusTR: Theme.r2
-            radiusBR: Theme.r2
-            radiusBL: Theme.r2
-            // Lock: body 0. body 1 on glassFillStrong was double
-            // density vs widgets + flyout (TRK-3048). Density is the
-            // swellGround under this edge, same as SidePanel WIP-265.
-            body: 0
-            wash: 0
-            // TRK-3629 · quieted with the Start menu and the side panel.
-            // `edging` scales the Lip and the Sheen — the layers the owner
-            // saw stacked on the Start menu's edge on 2026-09-01. This
-            // surface had never set it either, so it took the 1.0 default
-            // while SidePanel ran 0.85, the widget chips 0.70/0.85, SetSlab
-            // 0.46/0.66 and Toasts 0.35. 0.85 is SidePanel's value: the same
-            // rung every other floating pane that was actually tuned uses.
-            // Nothing else moves — body stays 0, the swell, ReactiveEdge and
-            // the seam are untouched.
-            edging: 0.85
-        }
-        ReactiveEdge {
-            // TRK-3649 - no resting outer halo. This pane floats over the
-            // desktop, so the always-on 8 px band outside its edge read as a
-            // second edge - the widgets never drew it. The beat bloom stays.
-            haloAtRest: false
-            radiusTL: Theme.r2
-            radiusTR: Theme.r2
-            radiusBR: Theme.r2
-            radiusBL: Theme.r2
-        }
-        // The mirror rim — Launcher.qml § the mirror rim carries the ruling
-        // (2026-08-14, "complete … system wide").
-        //
-        // Z-ROLE (requirement 2, 2026-08-24). This card was wearing SetCard's
-        // INLINE weight (depth 12 / strength 0.62) — the rim of a tile that
-        // sits INSIDE a page. A context menu is not inside anything: it is a
-        // transient interrupt that opens OVER whatever you right-clicked,
-        // including over Task View and the picker, both of which carry a
-        // heavier rim than this did (TaskView 20/1.0, EmojiPicker 14/0.62).
-        // Nothing in the stack said which one was on top.
-        //
-        // These are NOT new numbers. They are SetChoice.qml's — the tree's
-        // other popover modal, the only surface besides PowerMenu at
-        // `Pane { elevation: 3 }` — which draws MirrorEdge at depth 14 and
-        // the component's default strength 1.0. One popover-modal rim weight,
-        // spelled the same in both files.
-        MirrorEdge {
-            radiusTL: Theme.r2; radiusTR: Theme.r2
-            radiusBR: Theme.r2; radiusBL: Theme.r2
-            depth: 14
-            strength: 1.0
-        }
-
-        // Swallow clicks on the card so the dismiss handler behind it does not
-        // fire before a row's own handler does.
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onPressed: mouse => { mouse.accepted = true; }
-        }
-
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.topMargin: root.padV
-            anchors.bottomMargin: root.padV
-            spacing: 0
-
-            // What you right-clicked. The whole premise of the menu is that it
-            // is ABOUT something, and naming that thing is what makes a bar
-            // with eight zones legible.
-            Text {
-                visible: Menu.title.length > 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: root.titleH
-                Layout.leftMargin: Theme.s5
-                Layout.rightMargin: Theme.s5
-                text: Menu.title
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.letterSpacing: Theme.trackMicro
-                font.capitalization: Font.AllUppercase
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-
-            ListView {
-                id: list
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                interactive: contentHeight > height + 1
-                currentIndex: -1
-                model: Menu.items
-                ScrollRail { flick: list }
-
-                delegate: Loader {
-                    required property var modelData
-                    required property int index
-                    width: list.width
-                    height: modelData.separator ? root.sepH : root.rowH
-                    sourceComponent: modelData.separator ? sepC : rowC
-
-                    // Loader does not forward the model to its item, and the
-                    // component cannot reach `modelData` through it either —
-                    // so hand both across explicitly. Getting this wrong is
-                    // silent: the row renders with a blank label.
-                    onLoaded: {
-                        if (!modelData.separator) {
-                            item.entry = modelData;
-                            item.idx = index;
-                        }
-                    }
-                }
+            // Grows out of the corner the pointer is at, so the menu reads as
+            // coming FROM the click rather than appearing near it.
+            transform: Scale {
+                origin.x: root.flipLeft ? card.width : 0
+                origin.y: root.flipUp ? card.height : 0
+                xScale: Menu.open ? 1 : 0.94
+                yScale: Menu.open ? 1 : 0.94
+                Behavior on xScale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+                Behavior on yScale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
             }
         }
     }
@@ -613,66 +347,101 @@ PanelWindow {
     // uniquely-named New Folder", one of "poke the desktop's IPC socket", two
     // front ends. Rewriting them in JS would be a second answer to the same
     // question, and this repo has shipped that fault five times.
+    //
+    // 2026-11-28: every row carries a 16 px ring-less glyph (`icon`): the drawn
+    // small-tier glyph where the approved menu icon study has one
+    // (st-icons/<name>-sm.svg), otherwise a NyxIcon name. Rows doing different
+    // things get different glyphs (LAYOUT_GRAMMAR 9c rule 4).
     readonly property string ctxScript: "nyxus-context-menu.sh"
+
+    // ── Phase 10: the desktop's clipboard, through files-io.py (the Files app's own engine) ──
+    // Copy puts text/uri-list on the clipboard, Cut puts x-special/gnome-copied-files "cut" (what every file
+    // manager reads as a move). Paste is a copy, or for a cut a VERIFIED move (rename on one drive, copy ->
+    // verify -> remove across drives), never overwriting ("name (2)"), one Ctrl+Z step in Files; a cut that
+    // finished empties the clipboard. It used to go through the desktop program's --paste, which the MSI's
+    // installed desktop does not have, so Paste there did nothing.
+    readonly property string filesIo: Quickshell.shellPath("files-io.py")
+    readonly property string desktopDir: (Quickshell.env("XDG_DESKTOP_DIR") || (Quickshell.env("HOME") + "/Desktop"))
+    function clipCmd(op, path) { return ["python3", root.filesIo, "clipset", op, path]; }
+    function pasteToDesktop() {
+        pasteProc.running = false;
+        pasteProc.command = ["sh", "-c", 'mkdir -p "$1" && exec python3 "$2" pasteto "$1"', "sh", root.desktopDir, root.filesIo];
+        pasteProc.running = true;
+    }
+    Process {
+        id: pasteProc
+        command: ["true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).trim().split("\n"), r = null;
+                for (var i = lines.length - 1; i >= 0 && !r; i--) {
+                    try { var j = JSON.parse(lines[i]); if (j.done) r = j; } catch (e) { }
+                }
+                if (!r) return;
+                var n = (r.made || []).length;
+                Quickshell.execDetached(["notify-send", "-a", "Desktop",
+                    r.ok ? (r.op === "move" ? qsTr("Moved to the desktop") : qsTr("Pasted to the desktop")) : qsTr("Paste"),
+                    r.ok ? (n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(n)) + (r.summary ? " — " + r.summary : "") : (r.summary || r.error || qsTr("Nothing was pasted"))]);
+                Quickshell.execDetached(root.actCmd("refresh"));
+            }
+        }
+    }
 
     function actCmd(action, arg) {
         return arg === undefined ? [root.ctxScript, "act", action]
                                  : [root.ctxScript, "act", action, arg];
     }
 
-    // Sort is a menu of its own rather than a submenu: submenus are WIP-126
-    // phase 2 and the row delegate still renders `items` as an inert "›".
-    // Re-opening at the SAME anchor is what the rofi version did (`exec "$0"
-    // sort`) and it reads correctly — the second menu replaces the first
-    // where the first one stood.
+    // Sort is a real submenu now (it used to be a second menu that replaced
+    // the first at the same anchor, because submenus did not exist).
     function sortEntries() {
         return [
-            { label: qsTr("By name"),          cmd: root.actCmd("sort", "name") },
-            { label: qsTr("By kind"),          cmd: root.actCmd("sort", "kind") },
-            { label: qsTr("By date modified"), cmd: root.actCmd("sort", "mtime") },
-            { label: qsTr("By size"),          cmd: root.actCmd("sort", "size") },
+            { label: qsTr("By name"),          icon: "type",   cmd: root.actCmd("sort", "name") },
+            { label: qsTr("By kind"),          icon: "filter", cmd: root.actCmd("sort", "kind") },
+            { label: qsTr("By date modified"), icon: "cal",    cmd: root.actCmd("sort", "mtime") },
+            { label: qsTr("By size"),          icon: "zoom",   cmd: root.actCmd("sort", "size") },
             { separator: true },
-            { label: qsTr("Snap to grid"),     cmd: root.actCmd("sort", "grid") },
-            { label: qsTr("Auto-arrange"),     cmd: root.actCmd("sort", "auto") }
+            { label: qsTr("Snap to grid"),     icon: "applications-all",   cmd: root.actCmd("sort", "grid") },
+            { label: qsTr("Auto-arrange"),     icon: "bolt",   cmd: root.actCmd("sort", "auto") }
         ];
     }
 
     function desktopEntries() {
         return [
-            { label: qsTr("New folder"),        cmd: root.actCmd("new-folder") },
-            { label: qsTr("New text file"),     cmd: root.actCmd("new-text-file") },
-            { label: qsTr("Add app to desktop…"), action: function () {
+            { label: qsTr("New folder"),        icon: "folder",  cmd: root.actCmd("new-folder") },
+            { label: qsTr("New text file"),     icon: "note",  cmd: root.actCmd("new-text-file") },
+            // Paste whatever files are on the clipboard (Files' Copy/Cut, or the icon
+            // menu's "Copy file") onto the desktop. Never overwrites: "name (2)".
+            { label: qsTr("Paste"),             icon: "edit-paste-symbolic", hint: "Ctrl+V", action: function () { root.pasteToDesktop(); } },
+            { label: qsTr("Add app to desktop…"), icon: "list-add-symbolic", action: function () {
                 Bus.launcherOpen = true;
             } },
             { separator: true },
-            { label: qsTr("Open in terminal"),  cmd: root.actCmd("open-terminal") },
-            { label: qsTr("Open Files"),        cmd: root.actCmd("open-files") },
-            { label: qsTr("Recents"),           cmd: root.actCmd("recents") },
-            { label: qsTr("Eject USB"),         cmd: root.actCmd("usb") },
+            { label: qsTr("Open in terminal"),  icon: "utilities-terminal-symbolic",  cmd: root.actCmd("open-terminal") },
+            { label: qsTr("Open Files"),        icon: "home", cmd: root.actCmd("open-files") },
+            { label: qsTr("Recents"),           icon: "clock", cmd: root.actCmd("recents") },
+            { label: qsTr("Eject USB"),         icon: "usb",   cmd: root.actCmd("usb") },
             { separator: true },
-            { label: qsTr("Change wallpaper…"), cmd: ["nyxus-wallpaper-studio"] },
+            { label: qsTr("Change wallpaper…"), icon: "img",   action: function () { Bus.openSettings("wallpaper"); } },
             // QML Settings — do not exec `nyxus-settings`. On this host PATH
             // finds ~/.local/bin/nyxus-settings (NYXUS Panel, stars + orbs).
             // Bus.openSettings is the one choke point (WIP-599 / TRK-923).
-            { label: qsTr("Personalize…"), action: function () {
+            { label: qsTr("Personalize…"), icon: "brush", action: function () {
                 Bus.openSettings("appearance");
             } },
-            { label: qsTr("Display settings"), action: function () {
+            { label: qsTr("Display settings"), icon: "display", action: function () {
                 Bus.openSettings("display");
             } },
-            { label: qsTr("Sort icons…"), action: function () {
-                Menu.openAt(Menu.anchorX, Menu.anchorY, root.sortEntries(),
-                            Menu.anchorScreen, "Sort icons");
-            } },
-            { label: qsTr("Refresh desktop"),   cmd: root.actCmd("refresh") },
+            { label: qsTr("Sort icons"), icon: "list", items: root.sortEntries() },
+            { label: qsTr("Refresh desktop"),   icon: "view-refresh", cmd: root.actCmd("refresh") },
             { separator: true },
-            { label: qsTr("System info"), action: function () {
+            { label: qsTr("System info"), icon: "computer-laptop", action: function () {
                 Bus.openSettings("about");
             } },
             // WIP-114: never lock an account with no password. The guard is
             // the single choke point for every lock route in this build.
-            { label: qsTr("Lock screen"),       cmd: ["nyxus-lock-guard"] },
-            { label: qsTr("Power…"), action: function () { Bus.togglePower(); } }
+            { label: qsTr("Lock screen"),       icon: "system-lock-screen", cmd: ["nyxus-lock-guard"] },
+            { label: qsTr("Power…"), icon: "power", action: function () { Bus.togglePower(); } }
         ];
     }
 
@@ -680,6 +449,21 @@ PanelWindow {
         var s = String(path || "");
         var n = s.lastIndexOf("/");
         return n < 0 ? s : s.slice(n + 1);
+    }
+
+    // The header names what was clicked. A desktop launcher (`*.desktop`) is
+    // named by its file stem — "nyxus-reddit", as the approved render shows —
+    // and carries its app's icon when the launcher's id is an installed app
+    // (exact id only: a guessed icon is a wrong icon).
+    function headTitle(path) {
+        return root.iconTitle(path).replace(/\.desktop$/, "");
+    }
+    function headIcon(path) {
+        var s = String(path || "");
+        if (!/\.desktop$/.test(s))
+            return "";
+        var de = DesktopEntries.byId(root.headTitle(s));
+        return (de && de.icon) ? String(de.icon) : "";
     }
 
     function isArchivePath(path) {
@@ -700,38 +484,47 @@ PanelWindow {
     // wallpaper" lives HERE, not in desktopEntries — that split is what
     // 13q38 now computes (it used to forbid the string anywhere in this file
     // because this file had no per-file mode).
+    // 2026-11-28: grouped by separators as the approved render groups the
+    // first seven rows (open · pin/add | folder · terminal · root | …).
     function iconEntries(path, isImage) {
         var rows = [
-            { label: "Open",                   cmd: root.actCmd("open", path) },
-            { label: "Open with…",             cmd: root.actCmd("open-with", path) },
-            { label: qsTr("Pin to bar"), action: function () {
+            { label: "Open",                   icon: "document-open-symbolic",      cmd: root.actCmd("open", path) },
+            { label: "Open with…",             icon: "document-open-with-symbolic", cmd: root.actCmd("open-with", path) },
+            { label: qsTr("Pin to bar"), icon: "view-pin-symbolic", action: function () {
                 var n = root.iconTitle(path);
                 Tasks.pinApp("xdg-open " + path, n, "folder");
             } },
-            { label: qsTr("Add to desktop"), action: function () {
+            { label: qsTr("Add to desktop"), icon: "list-add-symbolic", action: function () {
                 Bus.addToDesktop(root.iconTitle(path), "xdg-open " + path, "folder");
             } },
-            { label: "Open containing folder", cmd: root.actCmd("open-folder", path) },
-            { label: "Open in terminal",       cmd: root.actCmd("open-terminal", path) },
-            { label: "Open as root",           cmd: root.actCmd("open-root", path) },
-            { label: "Copy path",              cmd: root.actCmd("copy-path", path) },
-            { label: "Copy file",              cmd: root.actCmd("copy-file", path) },
-            { label: "Previous versions",      cmd: root.actCmd("prev-versions", path) }
+            { separator: true },
+            { label: "Open containing folder", icon: "system-file-manager-symbolic", cmd: root.actCmd("open-folder", path) },
+            { label: "Open in terminal",       icon: "utilities-terminal-symbolic",  cmd: root.actCmd("open-terminal", path) },
+            { label: "Open as root",           icon: "dialog-password-symbolic",     cmd: root.actCmd("open-root", path) },
+            { separator: true },
+            { label: qsTr("Cut"),              icon: "cut",   hint: "Ctrl+X", cmd: root.clipCmd("cut", path) },
+            { label: qsTr("Copy"),             icon: "copy",  hint: "Ctrl+C", cmd: root.clipCmd("copy", path) },
+            { label: "Copy path",              icon: "code",  cmd: root.actCmd("copy-path", path) },
+            { label: "Previous versions",      icon: "log",   cmd: root.actCmd("prev-versions", path) },
+            { separator: true }
         ];
         if (root.isArchivePath(path)) {
-            rows.push({ label: "Extract here",      cmd: root.actCmd("extract-here", path) });
-            rows.push({ label: "Extract to folder", cmd: root.actCmd("extract-to", path) });
+            rows.push({ label: "Extract here",      icon: "dl",  cmd: root.actCmd("extract-here", path) });
+            rows.push({ label: "Extract to folder", icon: "box", cmd: root.actCmd("extract-to", path) });
         }
-        rows.push({ label: "Create archive", cmd: root.actCmd("create-archive", path) });
+        rows.push({ label: "Create archive", icon: "layers", cmd: root.actCmd("create-archive", path) });
         if (isImage)
-            rows.push({ label: "Set as wallpaper", cmd: root.actCmd("wallpaper", path) });
+            rows.push({ label: "Set as wallpaper", icon: "star", cmd: root.actCmd("wallpaper", path) });
         rows.push(
-            { label: "Rename…",            cmd: root.actCmd("rename", path) },
-            { label: "Scan with Hemera",   cmd: root.actCmd("scan", path) },
-            { label: "Move to Trash",      cmd: root.actCmd("trash", path) },
-            { label: "Delete permanently", danger: true,
+            { separator: true },
+            { label: "Rename…",            icon: "pen",    cmd: root.actCmd("rename", path) },
+            { label: "Scan with Hemera",   icon: "shield", cmd: root.actCmd("scan", path) },
+            { separator: true },
+            { label: "Move to Trash",      icon: "trash",  cmd: root.actCmd("trash", path) },
+            { label: "Delete permanently", icon: "x", danger: true, confirm: true,
               cmd: root.actCmd("delete", path) },
-            { label: "Properties",         cmd: root.actCmd("properties", path) }
+            { separator: true },
+            { label: "Properties",         icon: "info",   cmd: root.actCmd("properties", path) }
         );
         return rows;
     }
@@ -746,6 +539,31 @@ PanelWindow {
         // matches the OUTPUT, and falls back to the rofi script on anything
         // else — including this handler never having been reached.
         function ready(): string { return "ready"; }
+
+        // ── scripting doors (redesign build phase): close a menu, read what is showing, and send
+        // it a key by name, so the surface can be driven and checked without injecting input into
+        // the session. They change nothing the pointer and keyboard could not.
+        function close(): string { Menu.close(); return "closed"; }
+        function state(): string {
+            var rows = card.rows || [], names = [];
+            for (var i = 0; i < rows.length; i++)
+                names.push(rows[i].separator ? "|" : String(rows[i].label) + ((rows[i].items || rows[i].submenu) ? " >" : ""));
+            var sub = card.sub ? (card.sub.rows || []).map(function (r) { return r.separator ? "|" : String(r.label); }) : [];
+            return JSON.stringify({ open: Menu.open, title: Menu.title, icon: Menu.titleIcon,
+                                    x: Math.round(card.x), y: Math.round(card.y), w: Math.round(card.width), h: Math.round(card.height),
+                                    current: card.currentIndex >= 0 && rows[card.currentIndex] ? String(rows[card.currentIndex].label) : "",
+                                    rows: names, sub: sub, subAt: card.sub ? [Math.round(card.sub.x), Math.round(card.sub.y)] : [] });
+        }
+        function key(name: string): string {
+            var map = { "Down": Qt.Key_Down, "Up": Qt.Key_Up, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Home": Qt.Key_Home,
+                        "End": Qt.Key_End, "Escape": Qt.Key_Escape, "Enter": Qt.Key_Return, "Space": Qt.Key_Space };
+            if (!Menu.open) return "no menu";
+            // this door goes through the same confirm as a key press: two calls in a row inside the
+            // double-click interval do not confirm a danger row (MenuModel.confirmStep)
+            if (map[name] !== undefined) return card.handleKey(map[name], "", 0) ? "handled" : "ignored";
+            if (name.length === 1) return card.handleKey(0, name, 0) ? "handled" : "ignored";
+            return "unknown key";
+        }
 
         // x/y are SCREEN coordinates. The desktop layer spans the whole
         // output at the BOTTOM layer with no margins, so its surface-local
@@ -765,149 +583,8 @@ PanelWindow {
             if (!p.length)
                 return "missing";
             Menu.openAt(x, y, root.iconEntries(p, kind === "image"),
-                        null, root.iconTitle(p));
+                        null, root.headTitle(p), root.headIcon(p));
             return "opened";
-        }
-    }
-
-    // ── a separator ──────────────────────────────────────────────────
-    Component {
-        id: sepC
-        Item {
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width - 2 * Theme.s5
-                height: 1
-                color: root.iceHairline
-            }
-        }
-    }
-
-    // ── a row ────────────────────────────────────────────────────────
-    Component {
-        id: rowC
-        Item {
-            id: rowRoot
-            property var entry: ({})
-            property int idx: -1
-            readonly property bool on: rowRoot.entry.enabled !== false
-            // Pointer hover and keyboard focus are tracked SEPARATELY and drawn
-            // differently. Collapsing them into one "highlighted" flag is what
-            // makes keyboard focus indistinguishable from hover, which rev 3
-            // section 7 forbids outright.
-            readonly property bool hovered: hov.hovered && rowRoot.on
-            readonly property bool focused: list.currentIndex === rowRoot.idx
-                                            && rowRoot.on
-            readonly property bool hot: rowRoot.entry.danger === true
-            readonly property color keyInteractive: rowRoot.hot ? root.magmaInteractive : root.iceInteractive
-            readonly property color keyPrimary: rowRoot.hot ? root.magmaPrimary : root.icePrimary
-
-            Rectangle {
-                id: field
-                anchors.fill: parent
-                anchors.leftMargin: Theme.s2
-                anchors.rightMargin: Theme.s2
-                radius: Theme.r1
-                // A hover FIELD, not a hover glow. §3.5 of the design language
-                // reserves luminance for edges; a filled highlight is what a
-                // list row does everywhere and is the one place a field reads
-                // as correct rather than heavy.
-                //
-                // It is now the AMBIENT half of the cue only — 1.14:1, and no
-                // longer the thing that identifies the state, so it is exempt
-                // decoration rather than a component indicator under its floor.
-                // The `mark` below is what carries the 3:1 requirement.
-                color: tap.pressed
-                       ? Theme.soften(rowRoot.keyPrimary, 0.18)
-                       : (rowRoot.hovered
-                          ? Theme.soften(rowRoot.keyInteractive, 0.13) : "transparent")
-                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-
-                // FOCUS-VISIBLE. A 2px ring, per rev 3 §3, in a DIFFERENT HUE
-                // from hover rather than a brighter one — `_why_hue_coded` is
-                // explicit that a brightness step does not satisfy the
-                // requirement for anyone who cannot compare two intensities of
-                // the same colour side by side. 6.98:1 on this card's dark bed.
-                border.width: rowRoot.focused ? 2 : 0
-                border.color: rowRoot.keyInteractive
-            }
-
-            // THE STATE MARK — §4.9's own 2px left bar, which is the one 3:1-
-            // capable state indicator that section allows on a row (it is not a
-            // border and not a glow). Hover takes the ruled hover rung; focus
-            // takes the ruled focus rung, so the bar agrees with the ring.
-            Rectangle {
-                anchors.left: field.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 2
-                height: parent.height - Theme.s2
-                radius: 1
-                color: rowRoot.focused ? rowRoot.keyInteractive : rowRoot.keyPrimary
-                opacity: (rowRoot.focused || rowRoot.hovered) ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.s5
-                anchors.rightMargin: Theme.s5
-                spacing: Theme.s4
-
-                // The tick column. Always present, so labels align whether or
-                // not a given menu has checkable entries in it.
-                Text {
-                    Layout.preferredWidth: 11
-                    text: rowRoot.entry.check === true ? "✓" : ""
-                    color: root.iceInteractive
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: rowRoot.entry.label || ""
-                    // Danger is MAGMA, and on the LABEL only.
-                    //
-                    // Owner 2026-08-19: destructive = magma family. Gold was
-                    // the old signal (PowerMenu armed seam). Magma is the
-                    // map now; ice chrome stays on ordinary rows. On the
-                    // label and never as a fill — §3.5 still forbids a
-                    // filled accent row.
-                    color: !rowRoot.on ? Theme.textDim
-                           : (rowRoot.hot ? root.magmaInteractive : Theme.text)
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                // Submenu affordance is WIP-126 phase 2. A chevron that does
-                // nothing is a lie; hide it until the row can actually open.
-                Text {
-                    visible: false
-                    text: "›"
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tHead
-                }
-            }
-
-            // Disabled rows are INERT — no hover response at all, which rev 3
-            // §3 calls a bug when it is otherwise.
-            HoverHandler { id: hov; enabled: rowRoot.on }
-
-            // Moving the pointer onto a row takes keyboard focus with it, so the
-            // ring and the pointer can never point at two different entries at
-            // once. Without this, arrowing down and then reaching for the mouse
-            // leaves two rows lit and Enter fires the one you are not touching.
-            onHoveredChanged: if (rowRoot.hovered) list.currentIndex = rowRoot.idx
-
-            TapHandler {
-                id: tap
-                enabled: rowRoot.on && !rowRoot.entry.items
-                onTapped: root.invoke(rowRoot.entry)
-            }
         }
     }
 }

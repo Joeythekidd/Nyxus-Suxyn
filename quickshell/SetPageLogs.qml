@@ -29,7 +29,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Logs")
-    blurb: qsTr("What the system has been saying — errors, warnings and messages from every service.")
+    blurb: qsTr("Errors, warnings and messages from every service.")
 
     property bool thisBoot: true
     // "all" | "warn" | "err"
@@ -113,6 +113,12 @@ SetPage {
         counter.running = true;
     }
 
+    // Re-read when the Settings window is shown again, so nothing here is
+    // a stale answer from before the setting changed elsewhere.
+    onReshown: {
+        page.reload();
+    }
+
     Component.onCompleted: {
         probe.running = true;
         unitsProc.running = true;
@@ -148,6 +154,7 @@ SetPage {
                     p = isFinite(p) ? Math.max(0, Math.min(7, p)) : 6;
                     out.push({
                         t: page.stamp(d.__REALTIME_TIMESTAMP),
+                        us: Number(d.__REALTIME_TIMESTAMP) || 0,
                         p: isFinite(p) ? p : 6,
                         ident: String(d.SYSLOG_IDENTIFIER || d._COMM
                                       || d._SYSTEMD_USER_UNIT || d._SYSTEMD_UNIT || "kernel"),
@@ -163,7 +170,7 @@ SetPage {
             onStreamFinished: {
                 var e = String(this.text).trim();
                 page.readError = /insufficient permissions|No journal files/i.test(e)
-                    ? qsTr("This account cannot read the whole system journal; only its own lines are shown.")
+                    ? qsTr("This account cannot read the whole system log · only its own lines are shown")
                     : (e !== "" ? e.split("\n")[0] : "");
             }
         }
@@ -217,7 +224,7 @@ SetPage {
         running: false
         onExited: function (code) {
             page.copyNote = code === 0 ? qsTr("Copied ") + page.shown.length + qsTr(" lines.")
-                                       : qsTr("Could not copy (wl-copy exit ") + code + ").";
+                                       : qsTr("Could not copy (error ") + code + ").";
         }
     }
 
@@ -230,30 +237,80 @@ SetPage {
         return out.join("\n") + "\n";
     }
 
+    readonly property int warnCount: {
+        var n = 0;
+        for (var i = 0; i < page.rows.length; ++i)
+            if (page.rows[i].p === 4) n++;
+        return n;
+    }
+    // Lines per bucket across the time the loaded lines span (oldest first).
+    readonly property var rateSpark: {
+        var r = page.rows;
+        if (r.length < 4)
+            return [];
+        var lo = Infinity, hi = 0;
+        for (var i = 0; i < r.length; ++i) {
+            if (r[i].us <= 0) continue;
+            lo = Math.min(lo, r[i].us);
+            hi = Math.max(hi, r[i].us);
+        }
+        if (!isFinite(lo) || hi <= lo)
+            return [];
+        var bins = [];
+        for (var b = 0; b < 20; ++b) bins.push(0);
+        for (var j = 0; j < r.length; ++j) {
+            if (r[j].us <= 0) continue;
+            var k = Math.min(19, Math.floor((r[j].us - lo) / (hi - lo) * 20));
+            bins[k]++;
+        }
+        return bins;
+    }
+
+    SetInstGeneric {
+        label: qsTr("Journal")
+        // the chip says what the log holds, never a bare "Read" (batch 5: it was a green "Read")
+        status: !page.hasJournal ? qsTr("No journal")
+                : !page.loaded ? qsTr("Reading…")
+                : page.errorsSinceBoot > 0 ? (page.errorsSinceBoot === 1 ? qsTr("1 error") : qsTr("%1 errors").arg(page.errorsSinceBoot))
+                : page.errorsSinceBoot === 0 ? qsTr("No errors")
+                : (page.shown.length === 1 ? qsTr("1 line") : qsTr("%1 lines").arg(page.shown.length))
+        level: !page.hasJournal || !page.loaded || page.errorsSinceBoot < 0 ? -1 : (page.errorsSinceBoot > 0 ? 1 : 0)
+        live: page.thisBoot ? qsTr("since start-up") : qsTr("everything")
+        readouts: [
+            { label: qsTr("Lines"), value: page.loaded ? String(page.shown.length) : "—" },
+            { label: qsTr("Warnings"), value: page.loaded ? String(page.warnCount) : "—",
+              level: page.warnCount > 0 ? 1 : 0 },
+            { label: qsTr("Errors"), value: page.errorsSinceBoot < 0 ? "—" : String(page.errorsSinceBoot),
+              level: page.errorsSinceBoot > 0 ? 2 : 0 }
+        ]
+        spark: page.rateSpark
+    }
+
     // ══ SUMMARY & FILTERS ══════════════════════════════════════════════
     SetCard {
         heading: qsTr("Journal")
         tone: page.tone
-        note: qsTr("Read-only. The last 300 matching lines, newest first.")
+        note: qsTr("The last 300 matching lines, newest first. Nothing can be changed here.")
 
         SetRow {
-            glyph: ""
-            title: qsTr("Errors since boot")
-            sub: qsTr("Entries at priority error or worse, this boot")
+            icon: "warn"
+            title: qsTr("Errors since start-up")
+            sub: qsTr("Errors and worse since the computer started")
             valueText: page.errorsSinceBoot < 0 ? "—" : String(page.errorsSinceBoot)
             available: page.hasJournal
-            unavailableReason: qsTr("journalctl is not available on this system.")
+            unavailableReason: qsTr("Needs the journalctl tool, which is missing")
         }
 
         SetRow {
-            glyph: ""
+            icon: "clock"
             title: qsTr("Time range")
+            sub: page.thisBoot ? qsTr("Lines written since the computer started") : qsTr("Every line the journal still keeps")
             SetChoice {
                 id: rangeChoice
                 tone: page.tone
                 value: page.thisBoot ? "boot" : "all"
                 options: [
-                    { value: "boot", label: qsTr("This boot") },
+                    { value: "boot", label: qsTr("Since start-up") },
                     { value: "all",  label: qsTr("Everything") }
                 ]
                 onChosen: function (v) {
@@ -265,8 +322,10 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "filter"
             title: qsTr("Priority")
+            sub: page.level === "err" ? qsTr("Errors and worse")
+                 : page.level === "warn" ? qsTr("Warnings, errors and worse") : qsTr("Every message")
             SetChoice {
                 id: levelChoice
                 tone: page.tone
@@ -284,13 +343,16 @@ SetPage {
             }
         }
 
+        // a picker, always (batch 5): with only "All units" known it was drawn as a one-option
+        // segmented control, a single lit chip that looked like a status
         SetRow {
-            glyph: ""
+            icon: "gear"
             title: qsTr("Unit")
-            sub: qsTr("Only services that have written to the journal")
+            sub: qsTr("Only services that have written to the log")
             SetChoice {
                 id: unitChoice
                 tone: page.tone
+                segmentLimit: 0
                 value: page.unitPick
                 options: page.unitOptions
                 onChosen: function (v) {
@@ -302,112 +364,110 @@ SetPage {
         }
 
         SetRow {
-            glyph: ""
+            icon: "search"
             title: qsTr("Text filter")
             sub: qsTr("Matches the message or the program name")
 
-            RowLayout {
-                spacing: Theme.s3
+            SetField {
+                implicitWidth: 220
+                placeholder: qsTr("Filter…")
+                onEdited: function (t) { page.query = t; }
+            }
+        }
 
-                Pane {
-                    implicitWidth: 200
-                    implicitHeight: 28
-                    elevation: 1
-                    radius: Theme.r1
-                    fill: Theme.soften(Theme.void_, 0.50)
-                    focusLevel: textField.activeFocus ? 1.0 : 0.0
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r1
-                        color: "transparent"
-                        border.width: 1
-                        border.color: textField.activeFocus
-                                      ? Theme.paintLayers.glacier[0]
-                                      : Theme.soften(Theme.text, 0.14)
-                    }
-
-                    TextInput {
-                        id: textField
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s4
-                        anchors.rightMargin: Theme.s4
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.text
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tLabel
-                        selectByMouse: true
-                        clip: true
-                        onTextEdited: page.query = text
-                    }
-                }
+        // Refresh and Copy shared one row (two trailing buttons, Copy greyed while there was nothing
+        // to copy). Each is its own row now, and Copy is there only when there are lines to copy.
+        SetRow {
+            icon: "refresh"
+            title: qsTr("Read the log again")
+            sub: page.loaded ? (page.shown.length === 1 ? qsTr("1 line shown") : qsTr("%1 lines shown").arg(page.shown.length))
+                             : qsTr("Reading…")
+            SetButton {
+                text: qsTr("Refresh")
+                icon: "refresh"
+                tone: page.tone
+                busy: reader.running
+                busyText: qsTr("Reading…")
+                onClicked: { page.copyNote = ""; page.reload(); }
             }
         }
 
         SetRow {
-            glyph: ""
-            title: qsTr("Refresh or copy")
-            sub: page.copyNote !== "" ? page.copyNote
-                 : page.loaded ? page.shown.length + qsTr(" lines shown") : qsTr("Reading…")
-
-            RowLayout {
-                spacing: Theme.s3
-                SetButton {
-                    text: qsTr("Refresh")
-                    glyph: ""
-                    tone: page.tone
-                    busy: reader.running
-                    onClicked: { page.copyNote = ""; page.reload(); }
-                }
-                SetButton {
-                    text: qsTr("Copy")
-                    glyph: ""
-                    tone: page.tone
-                    enabled: page.loaded && page.shown.length > 0
-                    busy: copyProc.running
-                    onClicked: {
-                        copyProc.command = ["wl-copy", "--", page.shownText()];
-                        copyProc.running = true;
-                    }
+            visible: (page.loaded && page.shown.length > 0) || page.copyNote !== ""
+            icon: "copy"
+            title: qsTr("Copy these lines")
+            sub: page.copyNote !== "" ? page.copyNote : qsTr("Puts the lines shown on the clipboard, oldest first")
+            SetButton {
+                text: qsTr("Copy")
+                icon: "copy"
+                tone: page.tone
+                busy: copyProc.running
+                busyText: qsTr("Copying…")
+                onClicked: {
+                    copyProc.command = ["wl-copy", "--", page.shownText()];
+                    copyProc.running = true;
                 }
             }
         }
     }
 
     // ══ LINES ══════════════════════════════════════════════════════════
+    // Reading, a read problem and an empty answer are ROWS (batch 5: a warning banner and a centred
+    // hero card), so the section reads like every other one.
     SetCard {
         heading: qsTr("Lines")
         tone: page.tone
 
         SetRow {
             visible: page.readError !== ""
-            title: qsTr("Note")
+            icon: "warn"
+            title: qsTr("Some of the log could not be read")
             sub: page.readError
         }
 
         SetRow {
-            visible: page.loaded && page.shown.length === 0
-            title: qsTr("Nothing matches")
-            sub: page.level === "all" ? qsTr("Try another unit or filter.")
-                                      : qsTr("Nothing at this priority — a quiet log is a good sign.")
+            visible: !page.loaded && page.hasJournal
+            icon: "clock"
+            title: qsTr("Reading the log…")
+            sub: qsTr("Asking the journal for the last %1 matching lines").arg(page.lineCount)
         }
 
-        ColumnLayout {
+        SetRow {
+            visible: page.loaded && page.shown.length === 0
+            icon: "check"
+            title: qsTr("Nothing matches")
+            sub: page.level === "all" ? qsTr("Try another unit or filter")
+                                      : qsTr("Nothing at this level · a quiet log is a good sign")
+        }
+
+        // The viewer: the section draws its card behind it; the lines sit inside with the row's own
+        // padding (batch 5: they ran to the card's top and bottom edge), and the card is as tall as
+        // the lines need, up to 520 (a handful of lines no longer sits in a 520 px box).
+        Item {
+            id: linesBox
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.s6
-            Layout.rightMargin: Theme.s6
-            Layout.topMargin: Theme.s3
-            Layout.bottomMargin: Theme.s4
-            spacing: 2
+            Layout.preferredHeight: Math.max(Theme.gramRowRoomy, Math.min(520, logView.contentHeight + 2 * Theme.s5))
             visible: page.shown.length > 0
 
-            Repeater {
+            ListView {
+                ScrollRail { flick: logView }
+                id: logView
+                anchors.fill: parent
+                anchors.leftMargin: Theme.s6
+                anchors.rightMargin: Theme.s6 + Theme.s4
+                anchors.topMargin: Theme.s5
+                anchors.bottomMargin: Theme.s5
+                clip: true
+                spacing: 2
                 model: page.shown
+                boundsBehavior: Flickable.StopAtBounds
+                reuseItems: true
 
                 delegate: Text {
                     id: line
                     required property var modelData
-                    Layout.fillWidth: true
+                    renderType: Theme.textCrisp
+                    width: logView.width
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
                     maximumLineCount: 4

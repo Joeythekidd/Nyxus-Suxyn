@@ -64,6 +64,11 @@ Singleton {
     readonly property string fUi: Theme.fUi
     readonly property string fNum: Theme.fNum
     readonly property string fTech: Theme.fTech
+    // Orbitron draws its zero slashed; the instrument numerals are clean ovals
+    // (mockup v2), so a plain Text in fTech runs its digits through this (0 -> the
+    // font's own O). SetNum does the same per digit cell.
+    readonly property bool plainZero: String(Theme.fTech).toLowerCase().indexOf("orbitron") >= 0
+    function zero(s) { return plainZero ? String(s).replace(/0/g, "O") : String(s); }
 
     // ── geometry the faces share ────────────────────────────────────
     // A themed card is 336 wide (the 348 layer less a 6 px margin each
@@ -71,6 +76,45 @@ Singleton {
     // + 6, so the mockup's "22" content edge is 16 here, its "326" is 320.
     readonly property int cardW: 336
     readonly property int padX: 16
+
+    // ── instrument roles (redesign 2026-11-25, Phase 0) ─────────────
+    // The design-system roles every Set*/AppInst/WidgetInst part reads, so
+    // one edit here re-tones the whole family in BOTH looks. Mockup names in
+    // brackets. No hexes: everything is a rung of the ladder above.
+    // v2 (2026-11-25): Ice is lit from ABOVE (bright top edge, shadowed foot);
+    // Magma is lit from BELOW (dim top, ember foot + a one-hair ember lip:
+    // heat rises). One edge colour became three, plus highlight / sheen / lip.
+    readonly property color instEdgeTop:  magma ? Qt.rgba(1.000, 0.769, 0.627, 0.30) : Qt.rgba(0.839, 0.957, 1.000, 0.46)
+    readonly property color instEdgeSide: magma ? Qt.rgba(0.745, 0.314, 0.173, 0.36) : Qt.rgba(0.431, 0.667, 0.843, 0.32)
+    readonly property color instEdgeBot:  magma ? Qt.rgba(1.000, 0.502, 0.204, 0.46) : Qt.rgba(0.157, 0.314, 0.471, 0.40)
+    readonly property color instEdge:     magma ? instEdgeSide : instEdgeSide   // [--line-2] single-colour fallback
+    readonly property color instLip:      magma ? Qt.rgba(1.000, 0.471, 0.188, 0.14) : "transparent"
+    readonly property color instHi:       magma ? Qt.rgba(1.000, 0.863, 0.784, 0.05) : Qt.rgba(0.933, 0.988, 1.000, 0.09)
+    readonly property color instSheen:    magma ? Qt.rgba(1.000, 0.627, 0.431, 0.03) : a(l5, 0.055)
+    readonly property color instLine:     magma ? Qt.rgba(0.690, 0.298, 0.165, 0.40) : a(l4, 0.40)   // [--line]
+    readonly property color instLineSoft: magma ? Qt.rgba(0.690, 0.298, 0.165, 0.24) : a(l4, 0.24)   // separators
+    readonly property color instPipOff:   magma ? Qt.rgba(0.588, 0.227, 0.133, 0.42) : a(l4, 0.32)   // [--pip-off]
+    readonly property color instLit:      magma ? "#ffb27a" : l6                                      // peak
+    readonly property color instAcc:      magma ? l6 : l5                                             // [--acc]
+    readonly property color instInk:     Theme.void_    // [--acc-ink] text on a lit surface
+    readonly property color instGlow:    magma ? Qt.rgba(1.0, 0.471, 0.157, 0.36) : a(l0, 0.34)   // [--glow] radius <= 16, lit parts only
+    readonly property color instWash:    magma ? a(l6, 0.08) : a(l5, 0.07)    // secondary button / tile ground tint
+    readonly property color instWashHot: magma ? a(l6, 0.16) : a(l5, 0.14)    // hover
+    readonly property color instScroll:    magma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.718, 0.902, 0.949, 0.26)
+    readonly property color instScrollHot: magma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.718, 0.902, 0.949, 0.48)
+    readonly property color instFocus:   magma ? "#ffb27a" : l0               // focus ring
+    // Tinted (not grey) text for the instrument parts. Theme.textDim/Muted stay
+    // shell-wide as they were; Magma instruments use these.
+    readonly property color instMuted:   magma ? "#dacdc6" : Theme.textMuted
+    readonly property color instDim:     magma ? "#b49f95" : Theme.textDim
+    readonly property color instFaint:   magma ? "#8c776d" : "#7d88aa"
+    // Instrument warn / hot. Gold warn on Magma (the accent is already orange,
+    // so warn must not be). ONE-LINE REVERT: set instGoldWarn to false.
+    readonly property bool instGoldWarn: true
+    readonly property color instWarn:    (magma && instGoldWarn) ? "#f5d76e" : warn
+    readonly property color instHot:     (magma && instGoldWarn) ? "#ff5a36" : hot
+    readonly property color instDanger:  Theme.paintLayers.magma[5]   // danger family (both looks)
+    readonly property color instDangerInk: Theme.paintLayers.magma[0]
 
     // ── colour helpers ──────────────────────────────────────────────
     function c(v) { return (typeof v === "string") ? Qt.color(v) : v; }

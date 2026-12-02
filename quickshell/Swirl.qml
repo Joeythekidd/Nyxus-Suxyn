@@ -443,6 +443,421 @@ Item {
     readonly property real _dissolveFrac:
         height > 0 ? Math.max(0, dissolveH) / height : 0
 
+    // ═════════════════════════════════════════════════════════════════════
+    //  THE OPEN TOP · owner 2026-11-27
+    //
+    //  "what i want is it to in a sense look like there no top edge and when
+    //  the swirls swirls they also swirl freely above and slowly fade away as
+    //  something like that or fog ect would in real like … right now there
+    //  trapped … i want it to seem like there swirl without the look of it
+    //  hitting the top celiing instead slowly fade away … it has to look
+    //  natural and stay the same as how its built now."
+    //
+    //  EVERYTHING IN THIS SECTION DEFAULTS TO OFF, and a host that sets none
+    //  of it does not merely take untaken branches: it loads the same four
+    //  compiled shaders it loaded before this section existed (`_sfx` below).
+    //
+    //  WHY THE PAINT LOOKED TRAPPED. Not a look — a boundary. The solver has
+    //  a wall on all four sides of the item (swirl_divergence.frag mirrors
+    //  the normal velocity at each edge), the item's top edge is the bar's
+    //  top edge, and so the fluid is turned sideways along it. The display
+    //  pass then dims the paint to 18% across the top 26 px, which hides the
+    //  wall and is the dark band along the top of the bar. Both earlier
+    //  attempts at this (`dissolveH` above, 08-28; Bar.qml's reach, 09-07)
+    //  faded the PICTURE. The fluid still hit a wall, so it still looked
+    //  like a fluid hitting a wall, behind a gradient.
+    //
+    //  WHAT THIS DOES INSTEAD.
+    //   1. THE TANK KEEPS ITS SHAPE; AIR IS ADDED ABOVE IT. `headroom` px.
+    //      The item grows by that much, but the rectangle it used to be —
+    //      the TANK — is what the grid fit, the aspect, every stroke and
+    //      every radius are still measured from, so the bar's own field is
+    //      the field it was. (Bar.qml's standing objection to resizing —
+    //      "the seam would not extend; it would become a different field" —
+    //      is answered by carrying each fragment back into tank coordinates
+    //      in swirl_splat.frag rather than by not growing.)
+    //   2. THE LID IS MOVED, NOT REMOVED. It sits at the top of the headroom
+    //      and the air under it absorbs, so nothing ever reaches it. A true
+    //      open pressure boundary was built first and measured: with this
+    //      solver's 22 Jacobi sweeps the whole column falls through the
+    //      floor. swirl_advect.frag keeps the numbers.
+    //   3. WEIGHT REPLACES THE WALL. Fog is heavier than air. `weight` is a
+    //      downward force on paint in proportion to how much paint there
+    //      is, ramped in over `liftFrom`..`liftTo` px above the rim. Clear
+    //      air passes freely; an eddy with momentum overshoots, slows, and
+    //      falls back. That is the entire difference between a ceiling and
+    //      a surface.
+    //   4. IT THINS AS IT RISES, AND THE AIR UP THERE IS STILL. `airThin`,
+    //      `airDrag`. In the field, not in the picture.
+    //   5. FRESH PAINT IS WARM. `heatGain` / `heatLoss` / `lift`: the second
+    //      scalar every smoke solver carries. It is what makes a wisp climb,
+    //      stall and hang instead of merely being thrown.
+    //   6. A DRAUGHT. `wind`: slow divergence-free noise above the rim, so
+    //      the top of the fog rolls instead of lying flat.
+    //
+    //  MEASURED (tools/t-mass.mjs, 3 seeds x 108 s, bar settings): mean dye
+    //  in the visible bar 0.488 with the lid on, 0.506 with it moved; in the
+    //  top quarter of the bar 0.3884 against 0.3890. The bar is as full as
+    //  it was. What rises is surplus, not the bar draining.
+    // ═════════════════════════════════════════════════════════════════════
+    // Px of open air above the tank. THE HOST ADDS THIS TO `height` and
+    // leaves the item's bottom where it was; it must not otherwise resize.
+    property real headroom: 0
+    // 0 = the shipped top edge. 1 = the space above the rim is open air:
+    // the altitude terms in the solver run and the display lets the paint
+    // through the rim instead of dimming it into it.
+    property real openTop: 0
+    // Px above the rim by which the fog is gone. The envelope in the display
+    // pass closes over the top 30% of this; keep it under `headroom` by at
+    // least `spongePx`.
+    property real fogReach: 110
+    // Dye is lost this many times faster at the top of the reach than at the
+    // rim, on a ramp of (height / reach) ^ airThinShape.
+    property real airThin: 0
+    property real airThinShape: 1.0
+    // The same for velocity. Shape under 1: the air is still from just above
+    // the rim (see swirl_advect.frag for the fog bank this prevents).
+    property real airDrag: 0
+    property real airDragShape: 0.5
+    // The absorbing layer under the far lid: strength (1/s) for dye and for
+    // velocity, and its depth in px.
+    property real spongeDye: 0
+    property real spongeVel: 0
+    property real spongePx: 0
+    // Heat. Gain = how quickly laid dye brings a texel to source temperature
+    // (0 = no heat channel); loss = its own cooling rate, 1/s.
+    property real heatGain: 0
+    property real heatLoss: 0
+    // THE BED (owner 2026-11-28: "the whole bottom bar was only those swirls
+    // … all the way across they stay full and swirling without seeing
+    // anything behind it"). Pale dye fed into the whole tank, dye units per
+    // second; the solver's own decay balances it into a steady body of fog
+    // that the stirrers fold and the eddies throw over the rim. 0 = none.
+    // `fogBedTop` is where the feed stops, in tank heights from the rim.
+    // swirl_splat.frag carries the argument.
+    property real fogBed: 0
+    property real fogBedTop: -0.02
+    property real fogBedWobble: 0.08    // how far that limit wanders along the bar
+    // 1 = the fog keeps its full strength into the bar's two ends and foot
+    // (the corner dimming is a plate's treatment; a bar that IS the fog has
+    // no plate there to be the bar instead). Fog renderer only.
+    property real fogEnds: 0
+    // The bed's colour. Dark, where the bar is all fog: swirls only show as
+    // one thing folding through another (swirl_splat.frag).
+    property color fogBedColor: "#d8c4d2"
+    // ── MAKING THE SWIRLS SHOW IN SOLID FOG · owner 2026-11-28 ───────────
+    // "the swirls look too tiny or flat almost like there isn't any i want
+    // them to look like they did when i moved my mouse over them … real
+    // swirls all around." Three things, each off at 0:
+    //   ambientRoam  two more hands, stirring in slow circles as they drift
+    //                along the bar — what his pointer was doing, kept up
+    //                when he is not there (`_roamStep`)
+    //   fogBody      thicker-than-around reads lighter, thinner darker
+    //   fogFolds     the fog banded along its own levels, so every spiral
+    //                the solver winds becomes lines (`fogFoldGain` = how
+    //                strongly); and fogBillow, relief at the scale of the
+    //                big forms. swirl_view.frag argues all three.
+    property real ambientRoam: 0
+    property real fogBody: 0
+    property real fogFolds: 0
+    property real fogFoldGain: 1.0
+    property real fogBillow: 0
+    property var _roam: null
+    // Slots 4 and 5 are the intro's while it plays and nobody's afterwards.
+    function _roamStep() {
+        if (!(ambientRoam > 0) || _introAt >= 0) return;
+        if (_roam === null)
+            _roam = [0, 1].map(i => ({ ph: Math.random() * 6.28, sw: Math.random() * 6.28,
+                                       dir: i ? -1 : 1, has: false, px: 0, py: 0 }));
+        const ts = time, A = _asp;
+        for (let i = 0; i < 2; i++) {
+            const r = _roam[i];
+            const cx = 0.5 + 0.44 * (2 / Math.PI) * Math.asin(Math.sin((i ? 0.047 : 0.036) * ts * 6.28 + r.sw));
+            const a = r.dir * (i ? 4.4 : 3.6) * ts + r.ph;
+            const ry = 0.15 + 0.04 * Math.sin(0.31 * ts + r.ph);
+            const x = cx + (ry / A) * 1.25 * Math.cos(a), y = 0.30 + ry * Math.sin(a);
+            if (r.has)
+                _strokeSlot(4 + i, r.px, r.py, x, y, x - r.px, y - r.py,
+                            { strength: 0.55 * ambientRoam * _rateMul, dyeMul: _dyeMul,
+                              forceMul: 0.9 * pointerForceMul * ambientRoam });
+            r.px = x; r.py = y; r.has = true;
+        }
+    }
+    // ── LIGHTNING · owner 2026-11-28 ─────────────────────────────────────
+    // "when the music plays we could do like how lighting looking behind
+    // clouds at night but to the beat of the music … the clouds light up
+    // bright and with outlines of them."
+    //
+    // `strike(nx, strength)` puts a flash BEHIND the fog at nx (0..1). The
+    // host calls it on a beat; nothing here listens to audio. Two can burn
+    // at once and a third takes the older one's place. A flash is a hard
+    // strike, a gap, a weaker re-strike and an afterglow — one pulse reads
+    // as a lamp. swirl_view.frag draws it and argues the look.
+    //
+    // It is light, not dye and not force (the WIP-648 law: a beat is an
+    // event, and events lay no paint), so a hundred strikes leave the field
+    // exactly as it was and silence is the fog with no flash in it.
+    property color boltColor: Theme.lookPeak
+    property real boltGain: 1.6
+    property real boltReach: 190        // px; each flash draws its own up to ~2x this
+    property var _bolts: [null, null]
+    // ── THINGS INSIDE THE FOG · owner 2026-11-28 ─────────────────────────
+    // "can that actual song notes lyrics itself come through the actual
+    // swirls not layed ontop of it? … as if say i was walking through it
+    // myself." `inlaySource` is any Item in this window, the size of this
+    // one; it is taken as a texture (and hidden) and the fog is drawn with
+    // it standing inside: swirl_view.frag § SOMETHING STANDING IN THE FOG.
+    //   inlayDepth  0 = on the surface (the same picture as laying it on
+    //               top) · ~0.3 = wisps cross it · past 0.5 it sinks into
+    //               the body, 1 = gone. Animate it to bring a thing out of
+    //               the fog and send it back.
+    //   inlayGlow   how much its own light spills onto the fog round it
+    //   inlaySoft   how far the fog in front blurs it (mip levels)
+    //
+    // ⚠ The source is DATA, not a picture: each thing's colour says how deep
+    // it is (red, 0 surface … 1 lost) and which of the three lights below it
+    // is (green = inlayWarm, blue = inlayCool, neither = inlayColor); its
+    // opacity is how much of it there is. FogMusic.qml is the one that
+    // writes it. `inlayDepth` is then the depth of a thing that says 0.
+    property Item inlaySource: null
+    property real inlayAmount: 1.0
+    property real inlayDepth: 0.14
+    property real inlayGlow: 1.3
+    property real inlaySoft: 3.0
+    // where a lyric line runs from and to, 0…1 of this item's width: its
+    // letters form and leave one after another along it
+    property real inlayLineX0: 0.03
+    // ── THE LYRIC'S RIBBON (swirl_view.frag § ribbonLight) ───────────────
+    // A sheaf of glowing strands along the lyric line, from `inlayLineX0` to
+    // `inlayLineX1`. One per layer of `inlaySource`; each follows the stage
+    // of the line in that layer (−1 = no line). `ribbonGain` 0 = none.
+    property real ribbonStage0: -1
+    property real ribbonStage1: -1
+    property real ribbonY: 0.5              // the line's centre, 0…1 of this item's height
+    property real ribbonGain: 0
+    property real ribbonHalf: 15            // px the strands wander either side of the centre
+    property color ribbonFrom: "#5fe0d2"
+    property color ribbonTo: "#ff4638"
+    // px the host has raised this item above its usual seat (BarSeam.barLift):
+    // the screen's bottom edge is that much lower in the tank
+    property real footLift: 0
+    property real inlayLineX1: 0.45
+    // everything in the source at least this deep: 1 = the fog has all of
+    // it. Ease it to bring the whole view out of the fog and to let the fog
+    // take it back (this IS "lyrics off").
+    property real inlayErode: 0
+    // Sheets of the same fog sliding past in front (0 = none), and how fast
+    // each of the two goes, in item widths per second.
+    // 0…1: the glow at the foot lights the billows from below (their
+    // undersides catch it) instead of lifting the whole bank evenly
+    property real fogUnderlight: 0
+    // ── HEAPED CLOUD (swirl_view.frag § HEAPED CLOUD) ────────────────────
+    // 1 = the fog is drawn as three layers of rounded puffs built on the
+    // fluid, lit from low and to the left by `fogGlow`; 0 = the fluid as it is.
+    property real fogCloud: 0
+    property real fogCloudPx: 380           // the near layer's puff tile, px
+    property real fogCloudBulge: 1.5        // how far the heaps raise and lower a layer's top
+    property real fogCloudMist: 0.85        // the mist of `fogGlow` along the foot
+    property color fogCloudBody: "#35143e"  // the cloud's own colour, in shade
+    property real fogCloudHaze: 0.6         // how far the back layers sink into `fogAmb`
+    property color fogCloudCool: "#123f48"  // a second, cool cloud that mixes with the first …
+    property real fogCloudCoolMix: 0        // … this much (0 = none; the music palette raises it)
+    Image { id: puffImg; source: Qt.resolvedUrl("textures/cloud-puff.png"); visible: false; smooth: true; mipmap: true }
+    ShaderEffectSource {
+        id: puffBuf
+        sourceItem: puffImg
+        hideSource: true; live: false; smooth: true; mipmap: true
+        wrapMode: ShaderEffectSource.Repeat
+        textureSize: Qt.size(512, 512)
+        visible: false; width: 1; height: 1
+    }
+    property real fogSheets: 0
+    property real fogSheetSpeedA: 0.011
+    property real fogSheetSpeedB: 0.024
+    // ── THE FOG GOES QUIET BEHIND THE CONTROLS ───────────────────────────
+    // `calmSource`: an Item in this window, the size of this one, whose RED
+    // says where a control stands (soft-edged shapes; 1 = fully calm). The
+    // fog there is read out of focus, flat and a shade darker, and lightning
+    // behind it is held back (swirl_view.frag § BEHIND A CONTROL). `calmGain`
+    // 0 = off. The host draws the islands themselves; this is only the fog's
+    // manners behind them.
+    property Item calmSource: null
+    property real calmGain: 1.0
+    ShaderEffectSource {
+        id: calmBuf
+        sourceItem: root.calmSource
+        // mip-mapped: the fog reads it a few levels down, which is what gives
+        // the quiet its soft edge without a blur pass
+        hideSource: true; live: true; smooth: true; mipmap: true
+        wrapMode: ShaderEffectSource.ClampToEdge
+        visible: false; width: 1; height: 1
+    }
+    property real inlayClear: 0         // how much the fog DARKENS round a thing. 0: "never darker" (owner)
+    property color inlayColor: "#eef6ff"
+    property color inlayWarm: "#ff9a4d"
+    property color inlayCool: "#bfe6ff"
+    ShaderEffectSource {
+        id: inlayBuf
+        sourceItem: root.inlaySource
+        hideSource: true; live: true; mipmap: true; smooth: true
+        wrapMode: ShaderEffectSource.ClampToEdge
+        visible: false; width: 1; height: 1
+    }
+    // Each strike carries its own colour (`color` omitted = `boltColor`), so
+    // two burning at once are two lights and a host can colour the beat.
+    property color _boltC0: boltColor
+    property color _boltC1: boltColor
+    function strike(nx, strength, color) {
+        if (fog <= 0) return;
+        const b = _bolts;
+        const i = (!b[0] || (b[1] && b[0].t0 <= b[1].t0)) ? 0 : 1;
+        if (i === 0) _boltC0 = color === undefined ? boltColor : color;
+        else _boltC1 = color === undefined ? boltColor : color;
+        b[i] = { x: nx, y: 0.10 + 0.25 * Math.random(), t0: time,
+                 // how bright: a small hit is still a flash, only a small one
+                 s: 0.5 + 0.5 * (strength === undefined ? 1 : strength),
+                 // "Bigger hits light more of the cloud" (owner direction §3)
+                 r: boltReach * (0.45 + 2.0 * Math.pow(strength === undefined ? 1 : strength, 2)) * (0.8 + 0.4 * Math.random()),
+                 again: 0.06 + 0.07 * Math.random() };
+        _bolts = b;
+        _boltLive = true;      // a strike puts the solver back on its full rate at once
+    }
+    function _boltStep() {
+        let live = false;
+        for (let i = 0; i < 2; i++) {
+            const b = _bolts[i];
+            let v = Qt.vector4d(0, 0, 0, 1);
+            if (b) {
+                const t = time - b.t0;
+                if (t >= 0 && t <= 1.6) {
+                    const a = b.again;
+                    const k = Math.exp(-t / 0.05) + (t > a ? 0.7 * Math.exp(-(t - a) / 0.07) : 0)
+                            + (t > 2.2 * a ? 0.4 * Math.exp(-(t - 2.2 * a) / 0.24) : 0);
+                    v = Qt.vector4d(b.x, b.y, b.s * k * boltGain, b.r);
+                    live = true;
+                } else {
+                    _bolts[i] = null;
+                }
+            }
+            // straight into the display pass (see PER-STEP UNIFORMS)
+            if (i === 0) view.bolt0 = v; else view.bolt1 = v;
+        }
+        return live;
+    }
+    // Buoyancy, cells/s² per unit heat, and weight, cells/s² per unit of dye
+    // luminance; both ramped in from `liftFrom` to `liftTo` px above the rim
+    // (negative = inside the bar) and zero below that, so the tank's own
+    // motion is given nothing new to fight.
+    property real lift: 0
+    property real weight: 0
+    property real liftFrom: 0
+    property real liftTo: 40
+    // The draught: strength (cells/s²), eddy size (px), drift speed.
+    property real wind: 0
+    property real windPx: 190
+    property real windSpeed: 0.08
+    // SHARP ADVECTION for the dye, 0..1 (MacCormack; swirl_advect.frag).
+    // Costs no pass and — measured on the 780M — no time.
+    property real advectSharp: 0
+    // How much density has evaporated by the top of the reach (dye units),
+    // on a ramp of (height / reach) ^ fogEvapShape, and how far the field is
+    // softened by then (mip levels). These two are what make the fade slow
+    // and its edge ragged; swirl_view.frag argues both.
+    property real fogEvap: 0
+    property real fogEvapShape: 1.0
+    property real fogSoften: 0
+
+    // ═════════════════════════════════════════════════════════════════════
+    //  LIVING FOG · owner 2026-11-27, same evening
+    //
+    //  "can you by any means make the swirls even more real and alive then
+    //  what they are now more in depth more detail more everything in a
+    //  sense as if it were real clouds or fog swirling right in front of you"
+    //
+    //  `fog` = 0 is OFF and the display draws the shipped paint / shadow /
+    //  liquid treatments. Above 0 the SAME solved field is drawn by a volume
+    //  renderer instead of a paint renderer — Beer–Lambert opacity, relief
+    //  modelled by a key light at two scales, cone-traced self-shadow,
+    //  two-octave multiple scattering, a lit thin edge, occluded ambient,
+    //  the seam's own glow, detail carried by the flow, and a second layer
+    //  behind the first made of the half of the tank that hangs below the
+    //  screen. swirl_view.frag's `fogColor()` carries each mechanism and its
+    //  source. It does not need the open top and the open top does not need
+    //  it: the fog renderer may be put on a closed panel.
+    //
+    //  ⚠ CALIBRATED AGAINST THE PAINT, NOT BY EYE. Fog density follows the
+    //  dye's LUMINANCE (`fogDark` 0) with a contrast on it (`fogContrast`),
+    //  so the fog stands where the paint is bright today and the dark two
+    //  thirds of the ramp stay dark. The first cut measured dye by its
+    //  channel max and veiled the whole plate at twice the paint's mean.
+    // ═════════════════════════════════════════════════════════════════════
+    property real fog: 0
+    property real fogSigma: 3.6         // density -> optical depth
+    property real fogContrast: 1.8      // contrast on the density (1 = linear)
+    property real fogDark: 0            // 0 = density by luminance · 1 = by channel max
+    property real fogKeyGain: 2.4
+    property real fogAmbGain: 1.3
+    property real fogShadow: 1.0        // self-shadow strength
+    property real fogRelief: 0.9        // how strongly the forms are modelled
+    property real fogGrain: 1.0         // …and the fine relief on them
+    property real fogEdge: 1.2          // the lit thin edge
+    property real fogVeil: 0.25         // the thin haze around the wisps
+    property real fogTint: 0.35         // how much of the dye's HUE the fog keeps
+    property real fogLadder: 0.85       // how much of the dye's LIGHTNESS
+    property real fogDetail: 0.16       // flow-carried erosion, dye units
+    property real fogDetailPx: 46       // its scale
+    property real fogCarry: 0.9         // seconds it rides the flow before renewing
+    property real fogFar: 0.3           // the layer behind (0 = none)
+    // The three lights. Defaulted from Theme so the fog wears the look and
+    // this file invents no hue: the key is the layer's peak, the ambient is
+    // the chrome's own shade (violet on ICE, the deep ember on MAGMA), and
+    // the seam's glow is the layer's pale.
+    property color fogKey: Theme.lookPeak
+    property color fogAmb: Theme.lookMagma ? Theme.plumDeep : "#521e72"
+    property color fogGlow: Theme.lookPale
+    property real fogGlowGain: 0.5
+    // ── GLOW SHAPE (owner 2026-11-28: "flat, and like something semi-
+    // transparent is laid over the fog") ────────────────────────────────
+    // The glow used to be painted by HEIGHT alone — an even vertical wash
+    // over the whole bar that never went dark. These shape it by the fog's
+    // own density instead, so masses light from inside and the air between
+    // them goes black. `fogGlowShape: 0` is exactly the old wash.
+    property real fogGlowShape: 0       // 0 = the old height-only wash, 1 = full
+    property real fogGlowFootPx: 0      // px along the foot that stay lit regardless
+    property real fogGlowGamma: 1.0     // >1 opens the darks further
+    // Taper the alpha over height and damp the fine relief as the fog thins, so the
+    // top fades into the desktop instead of ending in a lacy crust. 0 = as before.
+    property real fogSoftTop: 0
+    // Rainbow smoke (refs 51-57): hue sweeps along the bar, luminance untouched.
+    property real fogRainbow: 0        // 0 = off
+    property real fogRainbowSpan: 1.0  // turns of the wheel across the bar
+    property real fogRainbowShift: 0   // where the wheel starts
+    property real fogRainbowLean: 0.10 // how much the hue also leans with height
+    property real fogGlowPx: 70         // height over which the seam's glow halves
+    // The direction TO the key light: x, y in the plane of the screen (y is
+    // down), z toward the eye. Up and to the left, a little toward you.
+    property real fogLightX: -0.45
+    property real fogLightY: -1.0
+    property real fogLightZ: 0.6
+
+    // ── which build of the four variant shaders this host loads ──────────
+    // splat, vorticity, advect and view each exist twice: `x.frag.qsb`,
+    // built from the source with NYX_OPEN_TOP unset — the same tokens that
+    // file always compiled from — and `x.open.frag.qsb`, built with it set.
+    // A host that asks for none of the above gets the first, i.e. exactly
+    // what it had. Deliberately not a uniform: see swirl_view.frag's note on
+    // what one untaken branch does to a fluid.
+    readonly property bool _open: headroom > 0 || openTop > 0 || fog > 0
+                                  || advectSharp > 0
+    readonly property string _sfx: _open ? ".open" : ""
+    // The TANK: the item minus its headroom. With no headroom this is the
+    // item, and every expression below that used `height` reads the same
+    // number it read before.
+    readonly property real _tankH: Math.max(height - Math.max(0, headroom), 1)
+    readonly property real _k: height > 0 ? Math.max(height, 1) / _tankH : 1
+    readonly property vector4d _tank: Qt.vector4d(_k, _k - 1, _tankH,
+                                                  openTop > 0 ? 1 : 0)
+
     // ── clock ────────────────────────────────────────────────────────
     property real time: 0
     property real dt: 1 / 60
@@ -461,8 +876,11 @@ Item {
     // through width −2 (a negative aspect). 1 only while degenerate: the
     // moment both sides are real this is the ratio it always was, so no
     // laid-out surface (the 2304 px bar included) computes a different grid.
+    // (`_tankH`, not `height`: the open top adds air above the tank and the
+    // tank is what the field is fitted to. With no headroom `_tankH` IS
+    // `Math.max(height, 1)`, the expression this line had.)
     readonly property real _asp: (width > 0 && height > 0)
-                                 ? width / Math.max(height, 1)
+                                 ? width / _tankH
                                  : 1
     readonly property real _splatRadius: impulseRadius * impulseRadius
     readonly property real _curl: 50.0 * curlAmp
@@ -487,35 +905,29 @@ Item {
         const v = Math.round((wantW ? rw : rh) * s);
         return isFinite(v) ? Math.max(8, v) : 8;
     }
+    // Rows for the whole domain: the tank's own count, scaled by how much
+    // taller the item is than its tank, so a texel is the size it was and a
+    // headroom of 0 returns `n` untouched (`_fit` already floors at 8).
+    function _rows(n) { return Math.max(8, Math.round(n * _k)); }
     readonly property int _simW: _fit(simShort, simCap, true)
-    readonly property int _simH: _fit(simShort, simCap, false)
+    readonly property int _simH: _rows(_fit(simShort, simCap, false))
     readonly property int _dyeW: _fit(dyeShort, dyeCap, true)
-    readonly property int _dyeH: _fit(dyeShort, dyeCap, false)
+    readonly property int _dyeH: _rows(_fit(dyeShort, dyeCap, false))
     readonly property vector4d _texel: Qt.vector4d(1 / _simW, 1 / _simH, 0, 0)
 
     // ── splat slots. 0 = pointer · 1–3 = ambient stirrers · 4–5 = intro ──
     // sA = x0,y0,x1,y1 · sB = n,radius,velX,velY · sC = dyeStrength,seed
-    property vector4d sA0: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sA1: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sA2: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sA3: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sA4: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sA5: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sB0: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sB1: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sB2: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sB3: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sB4: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sB5: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sC0: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sC1: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sC2: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sC3: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sC4: Qt.vector4d(0, 0, 0, 0)
-    property vector4d sC5: Qt.vector4d(0, 0, 0, 0)
-    property vector4d dolA: Qt.vector4d(0, 0, 0, 0)
-    property vector4d dolB: Qt.vector4d(0, 0, 0, 0)
-    property vector4d pls: Qt.vector4d(0, 0, 0, 0)
+    //
+    // ── PER-STEP UNIFORMS ARE WRITTEN, NOT BOUND (bar-fog-perf 2026-12-01) ──
+    // These used to be root properties that both splat passes BOUND to
+    // (`property vector4d sA1: root.sA1` ×2), with `time`, `dt` and the
+    // bolts the same way. Measured on the MSI in the full-shell fence: those
+    // bindings were ~11% of one core on the GUI thread for the bar alone —
+    // re-evaluating a QML binding into a ShaderEffect costs far more than the
+    // write it ends in. The values are now written straight into the passes
+    // by the step (`_setSlot`, `_pushClock`, `_boltStep`): the same numbers
+    // reach the same uniforms in the same frame, and every value that is
+    // static per host is still an ordinary binding below.
 
     // ── wake policy ──────────────────────────────────────────────────
     // THE WINDOW GATE (WIP-245). `visible` on an ITEM does not follow the
@@ -662,8 +1074,70 @@ Item {
     property bool _floorSpent: false
     on_IntroAtChanged: if (_frozen && _introAt < 0) _floorSpent = true
 
-    readonly property bool running: visible && windowExposed
+    // ── NOBODY CAN SEE IT, SO NOTHING RUNS (bar-fog-perf 2026-12-01) ────────
+    // `hold`: the host knows the surface is out of sight (the bar: screen locked,
+    // a true-fullscreen window over it). The field keeps its last frame, exactly
+    // as it does when the linger runs out, and the next step after `hold` lifts
+    // carries on from it.
+    property bool hold: false
+    // `stallGate` (opt-in): the window has stopped presenting frames — a blanked
+    // or powered-off output, a VT switch, a compositor that has stopped sending
+    // this surface frame callbacks because nothing of it is visible. Counted, not
+    // guessed: if the window presented no frame across 16 solver steps the sim
+    // stops, and a probe asks the window for one frame every 400 ms. The first
+    // frame it presents again lifts the gate. Off by default: no other host
+    // listens to its window at all.
+    property bool stallGate: false
+    property bool _stalled: false
+    property var _sw: ({ n: 0, seen: 0, at: 0 })
+    Connections {
+        target: root.stallGate ? root._win : null
+        function onFrameSwapped() {
+            root._sw.n++;
+            if (root._stalled) root._stalled = false;
+        }
+    }
+    Timer {
+        interval: 400; repeat: true
+        running: root._stalled
+        onTriggered: if (root._win) root._win.update()
+    }
+    function _stallCheck() {
+        if (!stallGate) return;
+        const s = _sw;
+        if (_stepCount - s.at < 16) return;
+        if (s.n === s.seen) _stalled = true;
+        s.seen = s.n; s.at = _stepCount;
+    }
+
+    // ── THE RESTING RATE (bar-fog-perf 2026-12-01) ─────────────────────────
+    // `idleStepHz` > 0: with nothing happening — no music, no pointer or event in
+    // the last 2 s, no intro, no lightning, the host not `busy` — the solver
+    // steps at this rate instead of `maxStepHz`. Anything happening puts it back
+    // on `maxStepHz` on the very next frame. 0 (the default) = always
+    // `maxStepHz`: every host that does not set it is unchanged.
+    //
+    // Measured on the MSI: the bar's whole cost — the solver chain, the display
+    // pass, the window's frames, the tiles that sample it — follows the rate the
+    // field is shown at, almost linearly. Dye and the steady current are laid per
+    // STEP, so on a slower step each ambient stroke carries `maxStepHz /
+    // idleStepHz` times both (`_rateMul`) and the field gets the same paint and the
+    // same push per second; the push from a stirrer's own travel is laid per unit
+    // of DISTANCE and needs nothing. Advection, decay, curl, lift, weight and the
+    // bed are all dt-scaled already.
+    property int idleStepHz: 0
+    property bool busy: false
+    property real _lastPoke: -1e9
+    readonly property bool _idleRate: idleStepHz > 0 && maxStepHz > 0 && idleStepHz < maxStepHz
+                                      && !busy && !musicActive && _introAt < 0
+                                      && !_boltLive && !(interactive && hover.hovered)
+    property bool _boltLive: false
+    readonly property real _rateMul: _idleRateNow ? maxStepHz / idleStepHz : 1
+    property bool _idleRateNow: false   // _idleRate, re-checked against the poke clock each step
+
+    readonly property bool running: visible && windowExposed && !Bus.shellIdle
                                     && width > 8 && height > 8
+                                    && !hold && !_stalled
                                     && !(_frozen && _floorSpent)
                                     && ((alwaysAlive && !_saving)
                                         || _stimulus || linger.running)
@@ -744,6 +1218,7 @@ Item {
     // wrong shape for it.
     function feedAt(nx, ny) {
         if (!_stimulus && !linger.running) linger.restart();
+        _lastPoke = time;
         _pxCur = nx; _pyCur = ny; _pHave = true;
     }
 
@@ -753,6 +1228,7 @@ Item {
     // reference fires on pointerdown.
     function dropAt(nx, ny, strength, dirX, dirY) {
         if (!_stimulus && !linger.running) linger.restart();
+        _lastPoke = time;
         const s = strength === undefined ? 0.9 : strength;
         _dolPending = { x: nx, y: ny, s: s, dx: dirX || 0, dy: dirY || 0 };
         _lastPaint = time;
@@ -819,16 +1295,85 @@ Item {
     property real _introT: 3.4
 
     // ── slot plumbing ────────────────────────────────────────────────
+    // Straight into both splat passes (see PER-STEP UNIFORMS above). A slot
+    // that is already clear is not written again, so an idle pointer or a
+    // finished intro costs nothing per step.
+    property var _slotLive: [false, false, false, false, false, false]
     function _setSlot(i, A, B, C) {
-        if (i === 0)      { sA0 = A; sB0 = B; sC0 = C; }
-        else if (i === 1) { sA1 = A; sB1 = B; sC1 = C; }
-        else if (i === 2) { sA2 = A; sB2 = B; sC2 = C; }
-        else if (i === 3) { sA3 = A; sB3 = B; sC3 = C; }
-        else if (i === 4) { sA4 = A; sB4 = B; sC4 = C; }
-        else              { sA5 = A; sB5 = B; sC5 = C; }
+        const v = velSplat, d = dyeSplat;
+        if (i === 0)      { v.sA0 = A; v.sB0 = B; v.sC0 = C; d.sA0 = A; d.sB0 = B; d.sC0 = C; }
+        else if (i === 1) { v.sA1 = A; v.sB1 = B; v.sC1 = C; d.sA1 = A; d.sB1 = B; d.sC1 = C; }
+        else if (i === 2) { v.sA2 = A; v.sB2 = B; v.sC2 = C; d.sA2 = A; d.sB2 = B; d.sC2 = C; }
+        else if (i === 3) { v.sA3 = A; v.sB3 = B; v.sC3 = C; d.sA3 = A; d.sB3 = B; d.sC3 = C; }
+        else if (i === 4) { v.sA4 = A; v.sB4 = B; v.sC4 = C; d.sA4 = A; d.sB4 = B; d.sC4 = C; }
+        else              { v.sA5 = A; v.sB5 = B; v.sC5 = C; d.sA5 = A; d.sB5 = B; d.sC5 = C; }
+        _slotLive[i] = true;
     }
     readonly property vector4d _zero: Qt.vector4d(0, 0, 0, 0)
-    function _clearSlot(i) { _setSlot(i, _zero, _zero, _zero); }
+    function _clearSlot(i) {
+        if (!_slotLive[i]) return;
+        _setSlot(i, _zero, _zero, _zero);
+        _slotLive[i] = false;
+    }
+    // The per-step clock, into every pass that reads it.
+    function _pushClock() {
+        const t = time, d = dt;
+        velSplat.time = t;
+        dyeSplat.time = t;
+        dyeSplat.heat = Qt.vector4d(heatGain, fogBed * d, fogBedTop, fogBedWobble);
+        vortFx.time = _open ? t : 0;
+        vortFx.dt = d;
+        velAdvFx.dt = d;
+        dyeAdvFx.dt = d;
+        view.time = t;
+    }
+    // ── THE OPEN-TOP CHAIN STEPS BY SCHEDULE, NOT BY `live` (bar-fog-perf) ──
+    // The plain build flips `live` on every layer below true on a step frame
+    // and false on the next one. Both flips mark every layer's item dirty, so
+    // the window re-rendered on EVERY frame, step or not: measured in the
+    // fence, the bar's window drew ~150 frames a second to show 72 steps.
+    //
+    // An open-top host leaves `live` false and, on a step, marks every pass
+    // dirty itself (texel.z carries a step counter; no shader reads z) and
+    // asks each layer for exactly one update. That is the same thing a `live`
+    // flip did — QSGRhiLayer::setLive marks the texture dirty, then a live
+    // layer grabs once per frame — so each step still runs the whole chain
+    // once, in the same pull order, and nothing runs between steps: the
+    // window draws only when there is a new step to show. Only `.open` hosts
+    // take this path because the plain clear pass has no texel to carry the
+    // counter, and plain hosts must load byte-identical shaders.
+    property int _stepCount: 0
+    property var _chainFx: []
+    property var _chainBufs: []
+    function _buildChain() {
+        const fx = [curlFx, vortFx, divFx, pClearFx];
+        const bufs = [velSplatBuf, curlBuf, vortBuf, divBuf, pClearBuf];
+        for (let i = 0; i < pChain.count; i++) {
+            const l = pChain.itemAt(i);
+            if (!l) return false;
+            fx.push(l.fx); bufs.push(l.out);
+        }
+        fx.push(gradFx, velAdvFx, dyeAdvFx);
+        bufs.push(gradBuf, velBuf, dyeSplatBuf, dyeBuf);
+        _chainFx = fx; _chainBufs = bufs;
+        return true;
+    }
+    function _kickChain() {
+        if (_chainBufs.length !== pChain.count + 9 && !_buildChain()) return;
+        const tx = Qt.vector4d(1 / _simW, 1 / _simH, _stepCount & 1023, 0);
+        const fx = _chainFx, bufs = _chainBufs;
+        for (let i = 0; i < fx.length; i++) fx[i].texel = tx;
+        for (let j = 0; j < bufs.length; j++) bufs[j].scheduleUpdate();
+    }
+    // Leaving the open top (Settings → off) hands texel back to the binding.
+    on_OpenChanged: {
+        // entering: the plain build's `live` flag must not be left up from its last step
+        if (_open) { _stepNow = false; return; }
+        if (_chainFx.length) {
+            for (let i = 0; i < _chainFx.length; i++) _chainFx[i].texel = Qt.binding(() => root._texel);
+            _chainFx = []; _chainBufs = [];
+        }
+    }
 
     // swirl-live.html `_stroke`, verbatim. The reference turns this into n
     // draw calls; shaders/swirl_splat.frag sums the same n gaussians in one
@@ -866,52 +1411,140 @@ Item {
     // worth of stimulus. ─────────────────────────────────────────────
     FrameAnimation {
         id: frames
-        running: root.running
+        running: root.running && !root._vs
         onRunningChanged: if (!running) { root._acc = 0; root._stepNow = false; }
         onTriggered: {
             const ft = frameTime > 0 ? frameTime : 1 / 60;
             root._acc += ft;
-            if (root.maxStepHz > 0) {
+            // the resting rate (idleStepHz) only while nothing has happened for 2 s
+            const idle = root._idleRate && root.time - root._lastPoke > 2.0;
+            const hz = idle ? root.idleStepHz : root.maxStepHz;
+            if (hz > 0) {
                 // Step when the accumulator is within half a frame of the
                 // budget, so 144 Hz alternates 2 and 3 frames per step (≈58 Hz)
                 // instead of always waiting 3 (48 Hz).
-                if (root._acc < 1 / root.maxStepHz - ft * 0.5) {
-                    root._stepNow = false;
+                if (root._acc < 1 / hz - ft * 0.5) {
+                    // plain build only: an open-top host never sets it
+                    if (root._stepNow) root._stepNow = false;
                     return;
                 }
             }
-            root._stepNow = true;
-            if (root._primeSteps < 2) root._primeSteps++;
             // reference: dt = min(elapsed, 1/30)
-            root.dt = Math.min(root._acc, 1 / 30);
+            const dt = Math.min(root._acc, 1 / 30);
             root._acc = 0;
-            root.time += root.dt;
-
-            // publish, then retire, the one-shot splats
-            if (root._dolPending) {
-                const d = root._dolPending;
-                root.dolA = Qt.vector4d(d.x, d.y, d.s, Math.random() * 97.0);
-                root.dolB = Qt.vector4d(root._splatRadius, d.dx, d.dy, root._dyeMul * d.s);
-                root._dolPending = null;
-                root._dolLive = true;
-            } else if (root._dolLive) {
-                root.dolA = root._zero;
-                root._dolLive = false;
-            }
-            if (root._plsPending) {
-                const p = root._plsPending;
-                root.pls = Qt.vector4d(p.x, p.y, root._dyeMul, root._splatRadius);
-                root._plsPending = null;
-                root._plsLive = true;
-            } else if (root._plsLive) {
-                root.pls = root._zero;
-                root._plsLive = false;
-            }
-
-            root._pointerStep();
-            root._ambientStep();
-            root._introStep();
+            root._doStep(dt, idle);
         }
+    }
+
+    // ── ONE SOLVER STEP (shared by both clocks) ─────────────────────────
+    // Exactly the body the FrameAnimation always ran on a step frame; only
+    // where `dt` comes from differs between the two clocks.
+    function _doStep(dt, idle) {
+        if (!root._open) root._stepNow = true;
+        if (root._primeSteps < 2) root._primeSteps++;
+        root._stepCount++;
+        if (root._idleRateNow !== idle) root._idleRateNow = idle;
+        root._stallCheck();
+        root.dt = dt * root.timeScale;       // timeScale: the host's speed dial (1 = as designed)
+        root.time += root.dt;
+        root._pushClock();
+
+        // publish, then retire, the one-shot splats
+        if (root._dolPending) {
+            const d = root._dolPending;
+            const A = Qt.vector4d(d.x, d.y, d.s, Math.random() * 97.0);
+            const B = Qt.vector4d(root._splatRadius, d.dx, d.dy, root._dyeMul * d.s);
+            velSplat.dolA = A; velSplat.dolB = B; dyeSplat.dolA = A; dyeSplat.dolB = B;
+            root._dolPending = null;
+            root._dolLive = true;
+        } else if (root._dolLive) {
+            velSplat.dolA = root._zero; dyeSplat.dolA = root._zero;
+            root._dolLive = false;
+        }
+        if (root._plsPending) {
+            const p = root._plsPending;
+            const P = Qt.vector4d(p.x, p.y, root._dyeMul, root._splatRadius);
+            velSplat.pls = P; dyeSplat.pls = P;
+            root._plsPending = null;
+            root._plsLive = true;
+        } else if (root._plsLive) {
+            velSplat.pls = root._zero; dyeSplat.pls = root._zero;
+            root._plsLive = false;
+        }
+
+        root._pointerStep();
+        root._ambientStep();
+        root._introStep();
+        root._roamStep();
+        root._boltLive = (root._bolts[0] || root._bolts[1]) ? root._boltStep() : false;
+        if (root._open) root._kickChain();
+    }
+
+    // ── THE VSYNC CADENCE (aw-swirl-lag, owner 2026-12-01: "the swirls look like they're lagging") ──
+    // With more than one window on screen Qt advances animations from a timer of int(1000 / refresh) ms
+    // (6 ms at 144 and 165 Hz), not from the panel, so the FrameAnimation above stepped the solver ~83
+    // times a second on a clock that slides against the panel's frames: some steps were shown for one
+    // frame, some for two, some for three. That uneven cadence is the lag the eye sees, and every one of
+    // those ~166 ticks a second ran its JS. A host that opts in (`vsyncCadence`, the bar) is stepped by
+    // its window's PRESENTED frames instead: one step every N frames, N = max(1, round(panel Hz / rate)),
+    // so every step is on screen for exactly N frames (165 -> 2 = 82.5 Hz, 144 -> 2 = 72, 120 -> 2 = 60,
+    // 60 -> 1). The panel rate is measured from the swaps themselves (median frame interval), so it
+    // follows the real output. dt is N frame periods of real time (real elapsed time if frames stall),
+    // so the flow moves at the same speed per second as before. Between steps a swap does no work beyond
+    // a counter (and asks for the next frame if nothing else has).
+    property bool vsyncCadence: false
+    // Flow speed. Scales the simulated time per step (advection, drift and the shader clock together), so
+    // 0.6 is the same picture moving at 60 % of the speed. Step cadence and deposits are unchanged.
+    property real timeScale: 1.0
+    readonly property bool _vs: vsyncCadence && maxStepHz > 0 && _win !== null
+    readonly property bool _vsRun: _vs && running
+    property int _vsN: 2                 // frames per step (2 until the panel has been measured)
+    property real _vsPeriod: 0           // measured frame period, s
+    property int _vsCount: 0
+    property double _vsLastMs: 0
+    property double _vsStepMs: 0
+    property var _vsIv: []               // recent frame intervals, ms
+    on_VsRunChanged: {
+        root._vsCount = 0; root._vsLastMs = 0; root._vsStepMs = Date.now();
+        if (root._vsRun) { if (root._win) root._win.update(); }
+        else if (!root._open) root._stepNow = false;
+    }
+    Connections {
+        target: root._vsRun ? root._win : null
+        function onFrameSwapped() { root._vsFrame(); }
+    }
+    function _vsFrame() {
+        const now = Date.now();
+        if (_vsLastMs > 0) {
+            const iv = now - _vsLastMs;
+            if (iv > 0 && iv < 50) {
+                const a = _vsIv; a.push(iv); if (a.length > 24) a.shift();
+                if (a.length >= 12 && (_vsCount === 0 || a.length === 24)) {
+                    const srt = a.slice().sort(function (x, y) { return x - y; });
+                    const per = srt[srt.length >> 1] / 1000;
+                    if (Math.abs(per - _vsPeriod) > 0.0004) _vsPeriod = per;
+                }
+            }
+        }
+        _vsLastMs = now;
+        const idle = _idleRate && time - _lastPoke > 2.0;
+        const hz = idle ? idleStepHz : maxStepHz;
+        const fps = _vsPeriod > 0 ? 1 / _vsPeriod : 0;
+        const n = fps > 0 ? Math.max(1, Math.round(fps / hz)) : 2;
+        if (n !== _vsN) _vsN = n;
+        _vsCount++;
+        if (_vsCount < n) {
+            if (!_open && _stepNow) _stepNow = false;
+            if (_win) _win.update();          // keep the frame clock running when nothing else asks
+            return;
+        }
+        _vsCount = 0;
+        const real = (now - _vsStepMs) / 1000;
+        _vsStepMs = now;
+        const ideal = _vsPeriod > 0 ? n * _vsPeriod : real;
+        // even motion: N frame periods; after a stall (a frame took far longer) the real time, as before
+        const dt = Math.min(real > 1.5 * ideal ? real : ideal, 1 / 30);
+        _doStep(dt, idle);
     }
 
     // ── pointer → strokes ────────────────────────────────────────────
@@ -921,7 +1554,8 @@ Item {
         onPointChanged: {
             if (!hovered) return;
             root._pxCur = point.position.x / Math.max(root.width, 1);
-            root._pyCur = point.position.y / Math.max(root.height, 1);
+            // tank coordinates, like every other stroke (0 = the rim)
+            root._pyCur = (point.position.y - Math.max(0, root.headroom)) / root._tankH;
             root._pHave = true;
         }
         onHoveredChanged: if (!hovered) root._pLast = false
@@ -1008,12 +1642,17 @@ Item {
                 // rather than being rotated with them.
                 const vx0 = x - s.px, vy0 = y - s.py;
                 const vxr = -vy0, vyr = vx0;
+                // The current is added once per STEP (the push from the stirrer's own travel is
+                // per unit of distance), so at the resting rate it carries `_rateMul` (1 otherwise):
+                // the same push per second. bar-fog-perf measured it: without this the fog at 48 Hz
+                // moved ~20% less, because on the bar the current is ~15x the stirrer's own push.
                 const vx = (vx0 * (1.0 - ambientVortex) + vxr * ambientVortex)
-                         + ambientCurrentX;
+                         + ambientCurrentX * _rateMul;
                 const vy = (vy0 * (1.0 - ambientVortex) + vyr * ambientVortex)
-                         + ambientCurrentY;
+                         + ambientCurrentY * _rateMul;
                 _strokeSlot(1 + i, s.px, s.py, x, y, vx, vy,
-                            { strength: ambientDye * env,
+                            // × _rateMul: the same dye per SECOND at the resting rate (1 otherwise)
+                            { strength: ambientDye * env * _rateMul,
                               dyeMul: _dyeMul,
                               radiusMul: 1.15,
                               // TRK-3495 — the spectrum term. Sampled at the
@@ -1102,11 +1741,15 @@ Item {
         id: velSplat
         width: root._simW; height: root._simH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_splat.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_splat" + root._sfx + ".frag.qsb")
         property variant uTarget: root._primed ? velBuf : zeroBuf
         property real mode: 0
+        // NYX_OPEN_TOP build only (the plain build has no such uniforms)
+        property vector4d tank: root._tank
+        property vector4d heat: Qt.vector4d(root.heatGain, 0, 0, 0)
+        property vector4d bed: Qt.vector4d(0, 0, 0, 0)
         property real aspect: root._asp
-        property real time: root.time
+        property real time: 0                 // written by _pushClock
         property vector4d sweep: Qt.vector4d(root.sweepLo, root.sweepHi, root.sweepGamma, 0)
         property color r0: root.ramp[0]
         property color r1: root.ramp[1]
@@ -1115,27 +1758,28 @@ Item {
         property color r4: root.ramp[4]
         property color r5: root.ramp[5]
         property color r6: root.ramp[6]
-        property vector4d sA0: root.sA0
-        property vector4d sA1: root.sA1
-        property vector4d sA2: root.sA2
-        property vector4d sA3: root.sA3
-        property vector4d sA4: root.sA4
-        property vector4d sA5: root.sA5
-        property vector4d sB0: root.sB0
-        property vector4d sB1: root.sB1
-        property vector4d sB2: root.sB2
-        property vector4d sB3: root.sB3
-        property vector4d sB4: root.sB4
-        property vector4d sB5: root.sB5
-        property vector4d sC0: root.sC0
-        property vector4d sC1: root.sC1
-        property vector4d sC2: root.sC2
-        property vector4d sC3: root.sC3
-        property vector4d sC4: root.sC4
-        property vector4d sC5: root.sC5
-        property vector4d dolA: root.dolA
-        property vector4d dolB: root.dolB
-        property vector4d pls: root.pls
+        // written by the step (_setSlot / onTriggered), never bound
+        property vector4d sA0: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA1: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA2: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA3: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA4: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA5: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB0: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB1: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB2: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB3: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB4: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB5: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC0: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC1: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC2: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC3: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC4: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC5: Qt.vector4d(0, 0, 0, 0)
+        property vector4d dolA: Qt.vector4d(0, 0, 0, 0)
+        property vector4d dolB: Qt.vector4d(0, 0, 0, 0)
+        property vector4d pls: Qt.vector4d(0, 0, 0, 0)
     }
     ShaderEffectSource {
         id: velSplatBuf
@@ -1167,12 +1811,22 @@ Item {
         id: vortFx
         width: root._simW; height: root._simH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_vorticity.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_vorticity" + root._sfx + ".frag.qsb")
         property variant uVelocity: velSplatBuf
         property variant uCurl: curlBuf
         property real curl: root._curl
-        property real dt: root.dt
+        property real dt: 1 / 60              // written by _pushClock
         property vector4d texel: root._texel
+        // NYX_OPEN_TOP build only. `uDye` is LAST step's dye — dyeBuf is
+        // written at step 10, after this reads it, the same feedback edge
+        // the splat passes use. `time` and `uDye` are parked on constants
+        // for a host on the plain build so that nothing here marks this
+        // item dirty or names a buffer it has no use for.
+        property vector4d tank: root._tank
+        property vector4d lift: Qt.vector4d(root.lift, root.weight, root.liftFrom, root.liftTo)
+        property vector4d wind: Qt.vector4d(root.wind, root.windPx, root.windSpeed, root.width)
+        property real time: 0                 // written by _pushClock (0 on the plain build)
+        property variant uDye: (root._open && root._primed) ? dyeBuf : zeroBuf
     }
     ShaderEffectSource {
         id: vortBuf
@@ -1205,9 +1859,11 @@ Item {
         id: pClearFx
         width: root._simW; height: root._simH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_clear.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_clear" + root._sfx + ".frag.qsb")   // .open: non-finite guard
         property variant uTexture: (root._primed && root._pTail) ? root._pTail.out : divBuf
         property real value: root.pressureScale
+        // .open build: carries the step counter (_kickChain); the plain build has no such uniform
+        property vector4d texel: root._texel
     }
     ShaderEffectSource {
         id: pClearBuf
@@ -1225,6 +1881,7 @@ Item {
             id: link
             required property int index
             readonly property ShaderEffectSource out: pBuf
+            readonly property ShaderEffect fx: pFx
             ShaderEffect {
                 id: pFx
                 width: root._simW; height: root._simH
@@ -1269,12 +1926,17 @@ Item {
         id: velAdvFx
         width: root._simW; height: root._simH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_advect.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_advect" + root._sfx + ".frag.qsb")
         property variant uVelocity: gradBuf
         property variant uSource: gradBuf
-        property real dt: root.dt
+        property real dt: 1 / 60              // written by _pushClock
         property real dissipation: root.velocityDecay
         property vector4d texel: root._texel
+        // NYX_OPEN_TOP build only
+        property vector4d tank: root._tank
+        property vector4d air: Qt.vector4d(root.airDrag, root.fogReach, root.spongeVel, root.spongePx)
+        property vector4d flow: Qt.vector4d(root.airDragShape, 0, 0, 0)
+        property vector4d src: Qt.vector4d(1 / root._simW, 1 / root._simH, root._simW, root._simH)
     }
     ShaderEffectSource {
         id: velBuf
@@ -1289,11 +1951,15 @@ Item {
         id: dyeSplat
         width: root._dyeW; height: root._dyeH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_splat.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_splat" + root._sfx + ".frag.qsb")
         property variant uTarget: root._primed ? dyeBuf : zeroBuf
         property real mode: 1
+        // NYX_OPEN_TOP build only (the plain build has no such uniforms)
+        property vector4d tank: root._tank
+        property vector4d heat: Qt.vector4d(0, 0, 0, 0)   // written by _pushClock (carries dt)
+        property vector4d bed: Qt.vector4d(root.fogBedColor.r, root.fogBedColor.g, root.fogBedColor.b, 0)
         property real aspect: root._asp
-        property real time: root.time
+        property real time: 0                 // written by _pushClock
         property vector4d sweep: Qt.vector4d(root.sweepLo, root.sweepHi, root.sweepGamma, 0)
         property color r0: root.ramp[0]
         property color r1: root.ramp[1]
@@ -1302,27 +1968,28 @@ Item {
         property color r4: root.ramp[4]
         property color r5: root.ramp[5]
         property color r6: root.ramp[6]
-        property vector4d sA0: root.sA0
-        property vector4d sA1: root.sA1
-        property vector4d sA2: root.sA2
-        property vector4d sA3: root.sA3
-        property vector4d sA4: root.sA4
-        property vector4d sA5: root.sA5
-        property vector4d sB0: root.sB0
-        property vector4d sB1: root.sB1
-        property vector4d sB2: root.sB2
-        property vector4d sB3: root.sB3
-        property vector4d sB4: root.sB4
-        property vector4d sB5: root.sB5
-        property vector4d sC0: root.sC0
-        property vector4d sC1: root.sC1
-        property vector4d sC2: root.sC2
-        property vector4d sC3: root.sC3
-        property vector4d sC4: root.sC4
-        property vector4d sC5: root.sC5
-        property vector4d dolA: root.dolA
-        property vector4d dolB: root.dolB
-        property vector4d pls: root.pls
+        // written by the step (_setSlot / onTriggered), never bound
+        property vector4d sA0: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA1: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA2: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA3: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA4: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sA5: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB0: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB1: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB2: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB3: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB4: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sB5: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC0: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC1: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC2: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC3: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC4: Qt.vector4d(0, 0, 0, 0)
+        property vector4d sC5: Qt.vector4d(0, 0, 0, 0)
+        property vector4d dolA: Qt.vector4d(0, 0, 0, 0)
+        property vector4d dolB: Qt.vector4d(0, 0, 0, 0)
+        property vector4d pls: Qt.vector4d(0, 0, 0, 0)
     }
     ShaderEffectSource {
         id: dyeSplatBuf
@@ -1338,13 +2005,18 @@ Item {
         id: dyeAdvFx
         width: root._dyeW; height: root._dyeH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_advect.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_advect" + root._sfx + ".frag.qsb")
         property variant uVelocity: velBuf
         property variant uSource: dyeSplatBuf
-        property real dt: root.dt
+        property real dt: 1 / 60              // written by _pushClock
         property real dissipation: root.decayRate
         // ⚠ the VELOCITY texel, not the dye's — see shaders/swirl_advect.frag
         property vector4d texel: root._texel
+        // NYX_OPEN_TOP build only
+        property vector4d tank: root._tank
+        property vector4d air: Qt.vector4d(root.airThin, root.fogReach, root.spongeDye, root.spongePx)
+        property vector4d flow: Qt.vector4d(root.airThinShape, root.heatLoss, root.advectSharp, 0)
+        property vector4d src: Qt.vector4d(1 / root._dyeW, 1 / root._dyeH, root._dyeW, root._dyeH)
     }
     ShaderEffectSource {
         id: dyeBuf
@@ -1407,10 +2079,53 @@ Item {
             }
         }
 
-        fragmentShader: Qt.resolvedUrl("shaders/swirl_view.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_view" + root._sfx + ".frag.qsb")
 
         property variant dye: root._primed ? dyeBuf : zeroBuf
-        property real time: root.time
+        // ── NYX_OPEN_TOP build only ─────────────────────────────────────
+        // All static per host except `tank`/`fog*` when a host animates
+        // them, which none does: like `dissolve` below, they never mark
+        // this item dirty on their own. `vel` is the solved velocity, for
+        // the fog's flow-carried detail.
+        property vector4d tank: Qt.vector4d(root._k, root._k - 1, root._tankH,
+                                            Math.max(0, Math.min(1, root.openTop)))
+        property vector4d fogA: Qt.vector4d(root.fog, root.fogSigma, root.fogEvap, root.fogReach)
+        property vector4d fogB: Qt.vector4d(root.fogSoften, root.fogKeyGain, root.fogAmbGain, root.fogShadow)
+        property vector4d fogC: Qt.vector4d(root.fogDetail, root.fogDetailPx, root.fogCarry, root.fogFar)
+        property vector4d fogD: Qt.vector4d(root.fogRelief, root.fogEdge, root.fogVeil, root.fogDark)
+        property vector4d fogKey: Qt.vector4d(root.fogKey.r, root.fogKey.g, root.fogKey.b, root.fogLadder)
+        property vector4d fogAmb: Qt.vector4d(root.fogAmb.r, root.fogAmb.g, root.fogAmb.b, root.fogTint)
+        property vector4d fogGlow: Qt.vector4d(root.fogGlow.r * root.fogGlowGain,
+                                               root.fogGlow.g * root.fogGlowGain,
+                                               root.fogGlow.b * root.fogGlowGain, root.fogGlowPx)
+        property vector4d fogLight: Qt.vector4d(root.fogLightX, root.fogLightY, root.fogLightZ, root.fogEvapShape)
+        property vector4d simTx: Qt.vector4d(1 / root._simW, 1 / root._simH, root.fogContrast, root.fogGrain)
+        property vector4d bolt0: Qt.vector4d(0, 0, 0, 1)   // written by _boltStep
+        property vector4d bolt1: Qt.vector4d(0, 0, 0, 1)
+        property vector4d boltCol: Qt.vector4d(root._boltC0.r, root._boltC0.g, root._boltC0.b, root.fogBody)
+        property vector4d boltCol1: Qt.vector4d(root._boltC1.r, root._boltC1.g, root._boltC1.b, 0)
+        property variant inlay: root.inlaySource ? inlayBuf : zeroBuf
+        property vector4d inlayCfg: Qt.vector4d(root.inlaySource ? root.inlayAmount : 0, root.inlayDepth,
+                                                root.inlayGlow, root.inlaySoft)
+        property vector4d inlayC0: Qt.vector4d(root.inlayColor.r, root.inlayColor.g, root.inlayColor.b, root.inlayClear)
+        property vector4d inlayC1: Qt.vector4d(root.inlayWarm.r, root.inlayWarm.g, root.inlayWarm.b, root.inlayErode)
+        property vector4d fogP: Qt.vector4d(root.fogSheets, root.fogSheetSpeedA, root.fogSheetSpeedB,
+                                            root.calmSource ? root.calmGain : 0)
+        property variant calm: root.calmSource ? calmBuf : zeroBuf
+        property vector4d inlayC2: Qt.vector4d(root.inlayCool.r, root.inlayCool.g, root.inlayCool.b, 0)
+        property vector4d inlayBox: Qt.vector4d(root.inlayLineX0, root.inlayLineX1, root.footLift / Math.max(1, root._tankH), 0)
+        property vector4d fogQ: Qt.vector4d(root.fogCloud, root.fogCloudPx, root.fogCloudBulge, root.fogCloudMist)
+        property vector4d fogQ2: Qt.vector4d(root.fogCloudBody.r, root.fogCloudBody.g, root.fogCloudBody.b, root.fogCloudHaze)
+        property vector4d fogQ3: Qt.vector4d(root.fogCloudCool.r, root.fogCloudCool.g, root.fogCloudCool.b, root.fogCloudCoolMix)
+        property vector4d fogR: Qt.vector4d(root.fogGlowShape, root.fogGlowFootPx, root.fogGlowGamma, root.fogSoftTop)
+        property vector4d fogBow: Qt.vector4d(root.fogRainbow, root.fogRainbowSpan, root.fogRainbowShift, root.fogRainbowLean)
+        property vector4d ribbon: Qt.vector4d(root.ribbonStage0, root.ribbonStage1, root.ribbonY, root.inlaySource ? root.ribbonGain : 0)
+        property vector4d ribbonC0: Qt.vector4d(root.ribbonFrom.r, root.ribbonFrom.g, root.ribbonFrom.b, root.ribbonHalf)
+        property vector4d ribbonC1: Qt.vector4d(root.ribbonTo.r, root.ribbonTo.g, root.ribbonTo.b, 0)
+        property variant puff: (root._open && root.fogCloud > 0) ? puffBuf : zeroBuf
+        property vector4d fogE: Qt.vector4d(root.fogFolds, root.fogFoldGain, root.fogBillow, root.fogUnderlight)
+        property variant vel: (root._open && root._primed) ? velBuf : zeroBuf
+        property real time: 0                 // written by _pushClock
         property real cornerRadius: root.cornerRadius
         property vector4d size: Qt.vector4d(root.width, root.height,
                                             1 / root._dyeW, 1 / root._dyeH)
@@ -1481,7 +2196,7 @@ Item {
         // nothing per frame; it is not gated on `windowExposed` because it
         // never animates and so never marks `view` dirty (contrast `audio`
         // above, which does).
-        property vector4d dissolve: Qt.vector4d(root._dissolveFrac, 0, 0, 0)
+        property vector4d dissolve: Qt.vector4d(root._dissolveFrac, root.fogEnds, 0, 0)
         // TRK-3476 — x = 0 is OFF and is the default on every surface, so
         // the compiled path for everybody who does not ask is what it was.
         // Static per host like `dissolve`, so it never marks `view` dirty.

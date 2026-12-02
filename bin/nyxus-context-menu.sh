@@ -567,9 +567,24 @@ _act_extract_here() {
   tar_bin="$(_archive_tool)"
   [[ -n "$tar_bin" ]] || { notify-send "NYXUS" "bsdtar is not installed"; return 1; }
   parent="$(dirname -- "$target")"
-  "$tar_bin" -k -xf "$target" -C "$parent" \
-    && notify-send "NYXUS" "Extracted beside $(basename -- "$target")" \
-    || notify-send "NYXUS" "Extract failed"
+  # Count what is already there first: `-k` keeps existing files (never
+  # overwrites), so the message must say how many were left alone instead of
+  # claiming everything was extracted (fix-files 2026-11-27).
+  local kept=0 total=0 member
+  while IFS= read -r member; do
+    [[ -z "$member" || "$member" == */ ]] && continue
+    total=$((total+1))
+    [[ -e "$parent/$member" || -L "$parent/$member" ]] && kept=$((kept+1))
+  done < <("$tar_bin" -tf "$target" 2>/dev/null)
+  if "$tar_bin" -k -xf "$target" -C "$parent"; then
+    if (( kept > 0 )); then
+      notify-send "NYXUS" "Extracted $((total-kept)) of $total files beside $(basename -- "$target"); $kept already there $( ((kept==1)) && echo was || echo were ) kept, not replaced"
+    else
+      notify-send "NYXUS" "Extracted $total files beside $(basename -- "$target")"
+    fi
+  else
+    notify-send "NYXUS" "Extract failed"
+  fi
 }
 
 _act_extract_to_folder() {
@@ -623,6 +638,13 @@ _act_trash() {
   local target="${1:-}"
   if [[ -z "$target" || ! -e "$target" ]]; then
     notify-send "NYXUS" "Nothing to trash"; return 1
+  fi
+  # Ask first (Joseph's standing rule: anything that removes a thing asks). Nothing is
+  # deleted: the file goes to the Trash and can be restored from there.
+  if _have zenity; then
+    zenity --question --title="Move to Trash" --ok-label="Move to Trash" \
+           --cancel-label="Cancel" \
+           --text="Move $(basename -- "$target") to the Trash?" 2>/dev/null || return 0
   fi
   if _have gio; then gio trash -- "$target" \
     && notify-send "NYXUS" "Moved to Trash" \
@@ -783,7 +805,7 @@ PEOF
           *Hibernate) systemctl hibernate ;;
           *Reboot)    systemctl reboot ;;
           *Shutdown)  systemctl poweroff ;;
-          *"Log out") hyprctl dispatch exit 2>/dev/null || loginctl terminate-session "${XDG_SESSION_ID:-}" ;;
+          *"Log out") hyprctl dispatch exit 2>/dev/null || hyprctl dispatch 'hl.dsp.exit()' 2>/dev/null || loginctl terminate-session "${XDG_SESSION_ID:-}" ;;  # 0.56 form, then 0.57 Lua form
         esac
       fi
       ;;

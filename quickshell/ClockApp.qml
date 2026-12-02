@@ -1,826 +1,1676 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — CLOCK APP. GTK layout (World / Alarms / Stopwatch / Timer),
-// widget glass. Bar clock overlay (Clock.qml) is untouched.
-// Magma: firing alarm / Delete. Ice face for the time.
+// Nyxus Suxyn — CLOCK. Phase 10 deep rebuild (2026-11-30): World clock · Alarms · Timers · Stopwatch · Focus,
+// in the app family (rail + toolbar + rows on the shell's slab), every interaction a real OS clock has.
+// Reference set: Windows Clock, macOS Clock, GNOME Clocks.
 //
-// APPS STEP 2: alarms and timers live in the Reminders singleton, not here.
-// This window only DISPLAYS and edits them; firing (notification, sound,
-// Do Not Disturb) happens in Reminders whether this window is open or not.
-// clock.json keeps just the world-clock zone list. World times are computed
-// here in QML (Intl), so there is no background process polling them.
+// ONE STORE, NOT TWO. Alarms and timers live in the Reminders singleton (Reminders.qml), which fires them
+// whether this window is open or not — the bar clock, the Clock widget, the Calendar and the toasts all read
+// the same items. This window only shows and edits them. Phase 10 added two timer fields to that store
+// (`dur`, `left`) so a timer can be paused, resumed, extended and restarted; everything else is unchanged.
+// clock.json (clock-io.py) keeps what belongs to the window: the world-clock zones (their ORDER is the
+// widget's order too), city labels, saved timer presets, the Focus settings, its daily log and a running
+// Focus session, so a session survives a shell restart.
+//
+// FOCUS chains its phases off `Reminders.fired`: this window object lives as long as the shell (shell.qml
+// instantiates it once), so a work block that ends with the window shut still starts its break.
+//
+// KEYS (also on the ? sheet): Ctrl+1..5 pages · N new (city / alarm / timer) · Up/Down select · Enter open /
+// edit / start · Space toggle / start / pause · Delete remove (with Undo) · Alt+Up/Down reorder cities ·
+// [ ] shift the compare hours, 0 resets · stopwatch: Space start/stop, L lap, R reset, Ctrl+C copy laps ·
+// focus: Space start/pause, S skip · a ringing alarm: Enter dismiss, Z snooze.
+//
+// Sounds are never played here except by the person pressing Preview (Sys.playSound, the UI-sound path).
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
+import "ClockWorld.js" as CW
 
 AppWindow {
     id: win
 
     titleText: qsTr("Clock")
     iconName: "nyxus-clock"
-    subtitleText: win.localTime
+    subtitleText: win.localDateText
     open: Bus.clockAppOpen
     onDismissed: Bus.clockAppOpen = false
-    implicitWidth: 760
-    implicitHeight: 600
-    minimumSize: Qt.size(560, 480)
+    implicitWidth: 980
+    implicitHeight: 640
+    minimumSize: Qt.size(760, 560)
+    sizeKey: "nyxus-clock-980"          // the old key may still hold a 760 x 600 size
 
+    // ══ state ══════════════════════════════════════════════════════════════
     property string page: "world"
-    property var zones: ["UTC", "America/New_York", "Europe/London", "Asia/Tokyo"]
-    property var zoneTimes: []
-    property var zoneBase: []       // [{zone, city, utc}] from clock-io.py
-    property int pollMinute: 0
-    // Reads Reminders.items so the list refreshes on any change to the store
-    // (an alarm added from the bar clock appears here too).
-    readonly property var alarms: (Reminders.items, Reminders.alarmList())
-    readonly property var timers: (Reminders.items, Reminders.timerList())
-    readonly property var ringing: Reminders.ringing
+    readonly property var pageList: [
+        { key: "world", label: qsTr("World clock"), icon: "globe" },
+        { key: "alarms", label: qsTr("Alarms"), icon: "bell" },
+        { key: "timers", label: qsTr("Timers"), icon: "clock" },
+        { key: "stopwatch", label: qsTr("Stopwatch"), icon: "play" },
+        { key: "focus", label: qsTr("Focus"), icon: "bolt" }
+    ]
     property double nowMs: Date.now()
-    property int lastMinute: -1
-    property string localTime: ""
-    property string localDate: ""
-    property string zoneDraft: ""
-    property int alH: 7
-    property int alM: 0
-    property string alLabel: ""
-    property var alDays: []
-    property int alSoundIdx: 0
+    // the MODELS (city rows, the week chart) follow the minute, not the 250 ms face tick, so their delegates
+    // are not rebuilt four times a second (a drag or a hover would be torn down mid-gesture)
+    property double minuteMs: Date.now()
+    readonly property date now: new Date(win.nowMs)
+    readonly property string fmt: Prefs.timeFmt
+    readonly property bool h12: /ap/i.test(win.fmt)
+    readonly property string localDateText: Qt.formatDate(win.now, "dddd d MMMM yyyy")
 
+    // world
+    property var zones: ["UTC", "America/New_York", "Europe/London", "Asia/Tokyo"]
+    property var labels: ({})
+    property var zoneBase: []           // [{zone, city, utc, abbr}] from clock-io.py `times`
+    property var allZones: []           // every IANA zone, for the add-a-city suggestions
+    property int compareMin: 0          // the "compare times" offset, -720 .. +720
+    property int worldSel: -1
+    property string zoneDraft: ""
+    property int sugSel: 0
+    property string localAbbr: ""
+    // alarms + timers (the store)
+    readonly property var alarms: (Reminders.items, Reminders.alarmList())
+    readonly property var timers: (Reminders.items, Reminders.timerList(true))
+    readonly property var runningTimers: win.timers.filter(function (t) { return !t.done; })
+    readonly property var ringing: Reminders.ringing
+    property int alarmSel: -1
+    // the selected timer, held by ID: pausing moves a timer to the end of the list, an index would slide
+    property string timerSelId: ""
+    readonly property int timerSel: { for (var i = 0; i < win.timers.length; i++) if (win.timers[i].id === win.timerSelId) return i; return -1; }
+    property var presets: []            // saved timer presets: [{sec, label}]
+    readonly property var quickPresets: [60, 180, 300, 600, 900, 1500, 1800, 2700, 3600]
+    property int newH: 0
+    property int newM: 5
+    property int newS: 0
+    property string newLabel: ""
+    // stopwatch (in memory: it lives as long as the shell does)
     property bool swRun: false
     property double swBase: 0
     property double swAcc: 0
-    property var laps: []
+    property var laps: []               // [{n, lap, total}] newest first
+    property double swNow: Date.now()
+    // focus
+    property var focus: ({ work: 25, short: 5, long: 15, every: 4, rounds: 4, dnd: true, auto: true })
+    property var focusLog: ({})         // { "2026-11-30": minutes }
+    property var focusRun: null         // { phase: work|short|long, round, rounds, id, dndWas }
+    // removal undo (one level, like a toast's Undo)
+    property var undo: null             // { kind, text, data }
+    property string flash: ""
 
-    property int tmMin: 5
-    property int tmSec: 0
+    // ══ helpers ════════════════════════════════════════════════════════════
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    // the big numerals without the AM/PM (drawn smaller beside them): "6:30" / "21:00"
+    function bigTime(d) { var h = d.getHours(); return win.h12 ? ((h % 12) || 12) + ":" + win.pad(d.getMinutes()) : win.pad(h) + ":" + win.pad(d.getMinutes()); }
+    function clockText(h, m) { return CW.fmtTime(h, m, win.fmt); }
+    function hms(sec) {
+        sec = Math.max(0, Math.round(sec));
+        var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+        return h > 0 ? h + ":" + win.pad(m) + ":" + win.pad(s) : win.pad(m) + ":" + win.pad(s);
+    }
+    function swFmt(ms) {
+        var cs = Math.floor(ms / 10), c = cs % 100, s = Math.floor(cs / 100) % 60, m = Math.floor(cs / 6000) % 60, h = Math.floor(cs / 360000);
+        return (h > 0 ? h + ":" : "") + win.pad(m) + ":" + win.pad(s) + "." + win.pad(c);
+    }
+    function durWords(ms) {
+        var mins = Math.max(0, Math.round(ms / 60000));
+        if (mins < 1) return qsTr("under a minute");
+        var d = Math.floor(mins / 1440), h = Math.floor(mins / 60) % 24, m = mins % 60, out = [];
+        if (d) out.push(qsTr("%1 d").arg(d));
+        if (h) out.push(qsTr("%1 h").arg(h));
+        if (m && !d) out.push(qsTr("%1 min").arg(m));
+        return out.join(" ");
+    }
+    function say(s) { win.flash = s; flashT.restart(); }
+    Timer { id: flashT; interval: 3200; onTriggered: win.flash = "" }
+    function copyText(s) { Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); win.say(qsTr("Copied")); }
+    function dayKey(d) { return d.getFullYear() + "-" + win.pad(d.getMonth() + 1) + "-" + win.pad(d.getDate()); }
 
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
-    readonly property color iceFocus: Theme.stateLayer[0]
-    readonly property color magma: Theme.paintLayers.magma[5]
-    readonly property var dayNames: ["M", "T", "W", "T", "F", "S", "S"]
-
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/clock-io.py"; }
+    // ── persistence (clock.json through clock-io.py; save() merges, so nothing else in the file is lost) ──
+    function io() { return Quickshell.shellPath("clock-io.py"); }
     function persist() {
-        // zones only; alarms are in the Reminders store now
-        var doc = { zones: win.zones };
-        saveProc.command = ["python3", win.io(), "save", JSON.stringify(doc)];
+        saveProc.command = ["python3", win.io(), "save", JSON.stringify({
+            zones: win.zones, labels: win.labels, presets: win.presets, focus: win.focus,
+            focusLog: win.focusLog, focusRun: win.focusRun, page: win.page })];
         saveProc.running = false;
         saveProc.running = true;
     }
-    function load() {
-        loadProc.running = false;
-        loadProc.running = true;     // zones; world times follow only if the window is open
-    }
-    // World times. The zone UTC offsets come from clock-io.py (`times`), once
-    // when the window opens or the zone list changes and then every 10
-    // minutes, only while the window is open. QML itself has no timezone
-    // database (the JS Intl object does not exist in this engine), so the
-    // ticking HH:MM is derived here from those offsets and the system clock.
+    Timer { id: persistSoon; interval: 400; onTriggered: win.persist() }
+    function load() { loadProc.running = false; loadProc.running = true; }
     function refreshTimes() {
-        var cmd = ["python3", win.io(), "times"];
-        for (var i = 0; i < win.zones.length; i++)
-            cmd.push(win.zones[i]);
-        timesProc.command = cmd;
+        timesProc.command = ["python3", win.io(), "times"].concat(win.zones);
         timesProc.running = false;
         timesProc.running = true;
     }
-    function rebuildTimes() {
-        var now = Date.now();
-        var days = [qsTr("Sun"), qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat")];
-        var months = [qsTr("Jan"), qsTr("Feb"), qsTr("Mar"), qsTr("Apr"), qsTr("May"), qsTr("Jun"),
-                      qsTr("Jul"), qsTr("Aug"), qsTr("Sep"), qsTr("Oct"), qsTr("Nov"), qsTr("Dec")];
-        var localOff = -new Date(now).getTimezoneOffset();
-        var out = [];
-        for (var i = 0; i < win.zoneBase.length; i++) {
-            var z = win.zoneBase[i];
-            var d = new Date(now + z.utc * 60000);      // read with the UTC getters
-            var h = d.getUTCHours();
+
+    // ══ WORLD ══════════════════════════════════════════════════════════════
+    readonly property int localOff: -win.now.getTimezoneOffset()
+    readonly property var cities: {
+        var out = [], base = {}, t = win.minuteMs + win.compareMin * 60000;
+        for (var i = 0; i < win.zoneBase.length; i++) base[win.zoneBase[i].zone] = win.zoneBase[i];
+        var here = new Date(t);
+        for (var j = 0; j < win.zones.length; j++) {
+            var z = win.zones[j], b = base[z];
+            if (!b) continue;
+            var d = new Date(t + b.utc * 60000), h = d.getUTCHours(), m = d.getUTCMinutes();
+            var dayDiff = Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+                - Date.UTC(here.getFullYear(), here.getMonth(), here.getDate())) / 86400000);
             out.push({
-                zone: z.zone, city: z.city,
-                time: win.pad(h) + ":" + win.pad(d.getUTCMinutes()),
-                date: days[d.getUTCDay()] + " " + d.getUTCDate() + " " + months[d.getUTCMonth()],
-                offset: z.utc - localOff,
-                band: (h >= 9 && h < 18) ? "day" : (h >= 6 && h < 9) ? "dawn"
-                    : (h >= 18 && h < 22) ? "dusk" : "night"
+                zone: z, city: win.labels[z] || b.city, real: b.city, abbr: b.abbr || "", utc: b.utc,
+                h: h, m: m, time: win.clockText(h, m),
+                rel: dayDiff === 0 ? qsTr("Today") : dayDiff === 1 ? qsTr("Tomorrow") : dayDiff === -1 ? qsTr("Yesterday") : (dayDiff > 0 ? "+" : "") + dayDiff + qsTr(" d"),
+                date: Qt.formatDate(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), "ddd d MMM"),
+                diff: CW.offsetText(b.utc - win.localOff, qsTr("Same time")),
+                utcLabel: CW.utcLabel(b.utc),
+                frac: (h * 60 + m) / 1440,
+                night: h < 6 || h >= 20, dusk: (h >= 18 && h < 20) || (h >= 6 && h < 8)
             });
         }
-        win.zoneTimes = out;
+        return out;
     }
-    function pad(n) { return (n < 10 ? "0" : "") + n; }
-    function swMs() {
-        var acc = win.swAcc;
-        if (win.swRun) acc += Date.now() - win.swBase;
-        return acc;
+    function setZones(z) { win.zones = z; persistSoon.restart(); win.refreshTimes(); }
+    function addZone(z) {
+        z = String(z || "").trim();
+        if (!z.length) return;
+        if (win.zones.indexOf(z) >= 0) { win.say(qsTr("%1 is already on the list").arg(z)); return; }
+        win.setZones(win.zones.concat([z]));
+        win.zoneDraft = ""; zoneField.text = ""; win.sugSel = 0;
+        win.worldSel = win.zones.length - 1;
+        win.say(qsTr("Added %1").arg(z.split("/").pop().replace(/_/g, " ")));
     }
-    function swText() {
-        var ms = win.swMs();
-        var t = Math.floor(ms / 100);
-        var tenths = t % 10;
-        var secs = Math.floor(t / 10) % 60;
-        var mins = Math.floor(t / 600);
-        return win.pad(mins) + ":" + win.pad(secs) + "." + tenths;
+    function removeZone(z) {
+        var i = win.zones.indexOf(z);
+        if (i < 0) return;
+        win.undo = { kind: "zone", text: qsTr("Removed %1").arg((win.labels[z] || z.split("/").pop()).replace(/_/g, " ")), data: { zone: z, at: i } };
+        undoT.restart();
+        win.setZones(win.zones.filter(function (x) { return x !== z; }));
+        win.worldSel = Math.min(win.worldSel, win.zones.length - 1);
     }
-    // The soonest running timer, if any (all of them are listed below the face).
-    readonly property bool tmRun: win.timers.length > 0
-    readonly property int tmLeft: win.tmRun
-        ? Math.max(0, Math.ceil((win.timers[0].ts - win.nowMs) / 1000)) : 0
-    function remainText(ts) {
-        var s = Math.max(0, Math.ceil((ts - win.nowMs) / 1000));
-        return win.pad(Math.floor(s / 60)) + ":" + win.pad(s % 60);
+    function moveZone(from, to) {
+        if (from < 0 || from >= win.zones.length) return;
+        to = Math.max(0, Math.min(win.zones.length - 1, to));
+        if (to === from) return;
+        var z = win.zones.slice(), x = z.splice(from, 1)[0];
+        z.splice(to, 0, x);
+        win.setZones(z);
+        win.worldSel = to;
     }
-    function tmText() {
-        var s = win.tmRun ? win.tmLeft : win.tmMin * 60 + win.tmSec;
-        return win.pad(Math.floor(s / 60)) + ":" + win.pad(s % 60);
+    function renameZone(z, label) {
+        var l = Object.assign({}, win.labels);
+        if (String(label || "").trim().length) l[z] = String(label).trim(); else delete l[z];
+        win.labels = l;
+        persistSoon.restart();
     }
-    function soundName(i) {
-        var k = Reminders.soundChoices[i];
-        return k && k.length ? k : qsTr("default");
-    }
-    function nextSound(i) { return (i + 1) % Reminders.soundChoices.length; }
-    function previewSound(i) {
-        // user-pressed only: plays one chime through the normal UI-sound path
-        var k = Reminders.soundChoices[i];
-        Sys.playSound(k && k.length ? k : "alert");
-    }
-    function alarmDays(a) {
-        var d = a.days || [];
-        if (!d.length)
-            return a.recur === "weekly" ? qsTr("Weekly") : (a.recur === "none" ? qsTr("Once") : qsTr("Every day"));
-        if (d.length === 7) return qsTr("Every day");
+    readonly property var suggestions: {
+        var q = win.zoneDraft.trim().toLowerCase();
+        if (q.length < 2) return [];
         var out = [];
-        var names = [qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat"), qsTr("Sun")];
-        for (var i = 0; i < d.length; i++) out.push(names[d[i]]);
-        return out.join(" ");
+        for (var i = 0; i < win.allZones.length && out.length < 7; i++) {
+            var a = win.allZones[i];
+            if (win.zones.indexOf(a.zone) >= 0) continue;
+            if (a.city.toLowerCase().indexOf(q) === 0) out.push(a);
+        }
+        for (var j = 0; j < win.allZones.length && out.length < 7; j++) {
+            var b = win.allZones[j];
+            if (win.zones.indexOf(b.zone) >= 0 || out.indexOf(b) >= 0) continue;
+            if (b.zone.toLowerCase().replace(/_/g, " ").indexOf(q) >= 0) out.push(b);
+        }
+        return out;
     }
-    // First h:m after now (on one of the chosen weekdays, Mon=0).
-    function nextAlarmTs(h, m, days) {
-        var now = new Date();
+    function cityMenu(c, i) {
+        win.worldSel = i;
+        Menu.openAtPointer([
+            { label: qsTr("Copy time"), icon: "copy", action: function () { win.copyText(c.city + " " + c.time + " (" + c.rel + ", " + c.utcLabel + ")"); } },
+            { label: qsTr("Rename…"), icon: "pen", action: function () { win.askRename("zone", c.zone, win.labels[c.zone] || ""); } },
+            { separator: true },
+            { label: qsTr("Move up"), icon: "up", hint: "Alt+Up", action: function () { win.moveZone(i, i - 1); } },
+            { label: qsTr("Move down"), icon: "down", hint: "Alt+Down", action: function () { win.moveZone(i, i + 1); } },
+            { label: qsTr("Move to top"), icon: "up", action: function () { win.moveZone(i, 0); } },
+            { separator: true },
+            { label: qsTr("Remove"), icon: "trash", hint: "Del", action: function () { win.removeZone(c.zone); } }
+        ].filter(function (r) { return !(r.icon === "up" && i === 0) && !(r.icon === "down" && i === win.zones.length - 1); }),
+        null, c.city, 0, 0);
+    }
+    // drag to reorder: the row being dragged and how far it has moved
+    property int dragFrom: -1
+    property real dragDy: 0
+    readonly property int cityH: 64
+
+    // ══ ALARMS ═════════════════════════════════════════════════════════════
+    // the next ring of an item (honours a skipped occurrence: lastFired in the future)
+    function nextRing(a) {
+        if (!a || a.done) return -1;
+        var bound = Math.max(win.nowMs, a.lastFired ? a.lastFired + 20000 : 0);
+        var o = Reminders._occ(a, bound);
+        if (a.snoozeTs && a.snoozeTs > win.nowMs && (o < 0 || a.snoozeTs < o)) o = a.snoozeTs;
+        return o;
+    }
+    readonly property var nextAlarm: {
+        var best = null, bt = -1;
+        for (var i = 0; i < win.alarms.length; i++) {
+            var t = win.nextRing(win.alarms[i]);
+            if (t >= 0 && (bt < 0 || t < bt)) { bt = t; best = win.alarms[i]; }
+        }
+        return best ? { a: best, ts: bt } : null;
+    }
+    function repeatText(a) {
+        var d = a.days || [];
+        if (a.recur === "none") return qsTr("Once");
+        if (a.recur === "daily" || d.length === 7) return qsTr("Every day");
+        if (a.recur === "weekly" && d.length) {
+            var s = d.slice().sort().join(",");
+            if (s === "0,1,2,3,4") return qsTr("Weekdays");
+            if (s === "5,6") return qsTr("Weekends");
+            var names = [qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat"), qsTr("Sun")];
+            return d.slice().sort().map(function (k) { return names[k]; }).join(" ");
+        }
+        return qsTr("Weekly");
+    }
+    function soundName(k) { return k && k.length ? String(k).replace(/-/g, " ") : qsTr("Default chime"); }
+    function nextAt(h, m, days, once) {
+        var n = new Date(win.nowMs);
         for (var i = 0; i < 9; i++) {
-            var c = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m, 0, 0);
-            if (c.getTime() <= now.getTime()) continue;
-            if (days.length && days.indexOf((c.getDay() + 6) % 7) < 0) continue;
+            var c = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, h, m, 0, 0);
+            if (c.getTime() <= n.getTime()) continue;
+            if (!once && days.length && days.indexOf((c.getDay() + 6) % 7) < 0) continue;
             return c.getTime();
         }
-        return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, h, m, 0, 0).getTime();
+        return new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, h, m, 0, 0).getTime();
     }
-    function addAlarm() {
-        var days = win.alDays.slice().sort();
-        var ts = win.nextAlarmTs(win.alH, win.alM, days);
-        Reminders.add(ts, win.alLabel.trim().length ? win.alLabel : qsTr("Alarm"), "alarm",
-                      days.length ? "weekly" : "daily",
-                      { days: days, sound: Reminders.soundChoices[win.alSoundIdx] });
-        win.alLabel = "";
-        alField.text = "";
+    // the editor (a sheet): id "" = a new alarm
+    property bool edOpen: false
+    property string edId: ""
+    property int edH: 7
+    property int edM: 0
+    property string edLabel: ""
+    property string edRepeat: "daily"   // once | daily | weekdays | weekends | custom
+    property var edDays: []
+    property int edSound: 0
+    function editAlarm(a) {
+        if (a) {
+            var d = new Date(a.ts);
+            win.edId = a.id; win.edH = d.getHours(); win.edM = d.getMinutes(); win.edLabel = a.text || "";
+            var s = (a.days || []).slice().sort().join(",");
+            win.edRepeat = a.recur === "none" ? "once" : (a.recur === "daily" || s === "0,1,2,3,4,5,6") ? "daily"
+                         : s === "0,1,2,3,4" ? "weekdays" : s === "5,6" ? "weekends" : "custom";
+            win.edDays = (a.days || []).slice();
+            win.edSound = Math.max(0, Reminders.soundChoices.indexOf(a.sound || ""));
+        } else {
+            var n = new Date(win.nowMs + 3600000);
+            win.edId = ""; win.edH = n.getHours(); win.edM = 0; win.edLabel = "";
+            win.edRepeat = "daily"; win.edDays = []; win.edSound = 0;
+        }
+        edLabelField.text = win.edLabel;
+        win.edOpen = true;
     }
-    function cycleAlarmSound(a) {
-        var i = Reminders.soundChoices.indexOf(a.sound || "");
-        Reminders.update(a.id, { sound: Reminders.soundChoices[win.nextSound(i < 0 ? 0 : i)] });
+    function edDaysNow() {
+        return win.edRepeat === "weekdays" ? [0, 1, 2, 3, 4] : win.edRepeat === "weekends" ? [5, 6]
+             : win.edRepeat === "custom" ? win.edDays.slice().sort() : [];
     }
-    function addZone() {
-        var z = win.zoneDraft.trim();
-        if (!z.length) return;
-        var next = win.zones.slice();
-        if (next.indexOf(z) < 0) next.push(z);
-        win.zones = next;
-        win.zoneDraft = "";
-        zoneField.text = "";
-        win.persist();
-        win.refreshTimes();
+    function saveAlarm() {
+        var days = win.edDaysNow();
+        var once = win.edRepeat === "once";
+        var recur = once ? "none" : (win.edRepeat === "daily" || days.length === 7 || days.length === 0) ? "daily" : "weekly";
+        if (recur === "daily") days = [];
+        var ts = win.nextAt(win.edH, win.edM, days, once);
+        var text = win.edLabel.trim().length ? win.edLabel.trim() : qsTr("Alarm");
+        var snd = Reminders.soundChoices[win.edSound] || "";
+        if (win.edId.length)
+            Reminders.update(win.edId, { ts: ts, text: text, recur: recur, days: days, sound: snd, done: false });
+        else
+            Reminders.add(ts, text, "alarm", recur, { days: days, sound: snd });
+        win.edOpen = false;
+        win.say(qsTr("Alarm set for %1 — rings in %2").arg(win.clockText(win.edH, win.edM)).arg(win.durWords(ts - win.nowMs)));
     }
-    function dropZone(z) {
-        var next = [];
-        for (var i = 0; i < win.zones.length; i++)
-            if (win.zones[i] !== z) next.push(win.zones[i]);
-        win.zones = next;
-        win.persist();
-        win.refreshTimes();
+    function removeAlarm(a) {
+        win.undo = { kind: "alarm", text: qsTr("Deleted alarm %1").arg(win.clockText(new Date(a.ts).getHours(), new Date(a.ts).getMinutes())), data: a };
+        undoT.restart();
+        Reminders.remove(a.id);
+    }
+    function duplicateAlarm(a) {
+        Reminders.add(a.ts, a.text, "alarm", a.recur, { days: a.days, sound: a.sound, done: a.done });
+        win.say(qsTr("Duplicated"));
+    }
+    function skipNext(a) {
+        if (!a || a.recur === "none" || a.done) { win.say(qsTr("Only a repeating alarm that is on can skip a day")); return; }
+        var o = win.nextRing(a);
+        if (o < 0) return;
+        Reminders.update(a.id, { lastFired: o, snoozeTs: 0 });
+        win.say(qsTr("Skipping %1").arg(Qt.formatDateTime(new Date(o), "ddd " + win.fmt)));
+    }
+    function unskip(a) { Reminders.update(a.id, { lastFired: 0 }); }
+    function skipped(a) { return a && a.recur !== "none" && a.lastFired && a.lastFired > win.nowMs; }
+    function alarmMenu(a, i) {
+        win.alarmSel = i;
+        var rows = [
+            { label: qsTr("Edit…"), icon: "pen", hint: "Enter", action: function () { win.editAlarm(a); } },
+            { label: a.done ? qsTr("Turn on") : qsTr("Turn off"), icon: "bell", hint: "Space", action: function () { Reminders.toggleDone(a.id); } }
+        ];
+        if (!a.done && a.recur !== "none")
+            rows.push(win.skipped(a) ? { label: qsTr("Don't skip"), icon: "refresh", action: function () { win.unskip(a); } }
+                                     : { label: qsTr("Skip next"), icon: "next", hint: "S", action: function () { win.skipNext(a); } });
+        rows.push({ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicateAlarm(a); } },
+                  { separator: true },
+                  { label: qsTr("Delete"), icon: "trash", hint: "Del", action: function () { win.removeAlarm(a); } });
+        Menu.openAtPointer(rows, null, win.clockText(new Date(a.ts).getHours(), new Date(a.ts).getMinutes()), 0, 0);
     }
 
-    onOpenChanged: if (open) win.load()
+    // ══ TIMERS ═════════════════════════════════════════════════════════════
+    function timerLeft(t) { return t.done ? (t.left || 0) : Math.max(0, t.ts - win.nowMs); }
+    function timerFrac(t) { var d = t.dur || 0; return d > 0 ? Math.max(0, Math.min(1, 1 - win.timerLeft(t) / d)) : 0; }
+    function startNew(sec, label) {
+        sec = Math.round(sec);
+        if (sec <= 0) { win.say(qsTr("Set a length first")); return; }
+        var l = String(label || "").trim();
+        Reminders.startTimer(sec, l.length ? l : qsTr("Timer %1").arg(win.hms(sec)));
+        win.say(qsTr("Timer started — %1").arg(win.hms(sec)));
+    }
+    function startComposer() { win.startNew(win.newH * 3600 + win.newM * 60 + win.newS, win.newLabel); newLabelField.text = ""; win.newLabel = ""; }
+    function presetLabel(sec) { return sec >= 3600 && sec % 3600 === 0 ? qsTr("%1 h").arg(sec / 3600) : sec % 60 === 0 ? qsTr("%1 min").arg(sec / 60) : win.hms(sec); }
+    function savePreset() {
+        var sec = win.newH * 3600 + win.newM * 60 + win.newS;
+        if (sec <= 0) return;
+        var p = win.presets.filter(function (x) { return x.sec !== sec || x.label !== win.newLabel.trim(); });
+        p.push({ sec: sec, label: win.newLabel.trim() });
+        win.presets = p.slice(-12);
+        persistSoon.restart();
+        win.say(qsTr("Saved as a preset"));
+    }
+    function removePreset(i) { var p = win.presets.slice(); p.splice(i, 1); win.presets = p; persistSoon.restart(); }
+    function toggleTimer(t) { if (t.done) Reminders.resumeTimer(t.id); else Reminders.pauseTimer(t.id); }
+    function cancelTimer(t) {
+        win.undo = { kind: "timer", text: qsTr("Cancelled %1").arg(t.text || qsTr("timer")), data: { text: t.text, left: win.timerLeft(t), dur: t.dur } };
+        undoT.restart();
+        Reminders.cancelTimer(t.id);
+    }
+    function timerMenu(t, i) {
+        win.timerSelId = t.id;
+        Menu.openAtPointer([
+            { label: t.done ? qsTr("Resume") : qsTr("Pause"), icon: t.done ? "play" : "pause", hint: "Space", action: function () { win.toggleTimer(t); } },
+            { label: qsTr("Add 1 minute"), icon: "plus", hint: "+", action: function () { Reminders.addTimerTime(t.id, 60); } },
+            { label: qsTr("Add 5 minutes"), icon: "plus", action: function () { Reminders.addTimerTime(t.id, 300); } },
+            { label: qsTr("Restart"), icon: "refresh", hint: "R", action: function () { Reminders.restartTimer(t.id); } },
+            { label: qsTr("Rename…"), icon: "pen", action: function () { win.askRename("timer", t.id, t.text); } },
+            { label: qsTr("Save as preset"), icon: "star", action: function () {
+                var sec = Math.round((t.dur || win.timerLeft(t)) / 1000);
+                win.presets = win.presets.concat([{ sec: sec, label: t.text }]).slice(-12); persistSoon.restart(); win.say(qsTr("Saved as a preset")); } },
+            { separator: true },
+            { label: qsTr("Cancel timer"), icon: "x", hint: "Del", action: function () { win.cancelTimer(t); } }
+        ], null, t.text || qsTr("Timer"), 0, 0);
+    }
+
+    // ══ STOPWATCH ══════════════════════════════════════════════════════════
+    function swMs() { return win.swAcc + (win.swRun ? win.swNow - win.swBase : 0); }
+    function swToggle() {
+        if (win.swRun) { win.swAcc += Date.now() - win.swBase; win.swRun = false; }
+        else { win.swBase = Date.now(); win.swNow = win.swBase; win.swRun = true; }
+    }
+    function swLap() {
+        if (!win.swRun && win.swMs() === 0) return;
+        var tot = win.swAcc + (win.swRun ? Date.now() - win.swBase : 0);
+        var prev = win.laps.length ? win.laps[0].total : 0;
+        win.laps = [{ n: win.laps.length + 1, lap: tot - prev, total: tot }].concat(win.laps);
+    }
+    function swReset() { win.swRun = false; win.swAcc = 0; win.laps = []; win.swNow = Date.now(); }
+    readonly property var lapStats: {
+        if (win.laps.length < 2) return { best: -1, worst: -1, avg: win.laps.length ? win.laps[0].lap : 0 };
+        var b = 0, w = 0, sum = 0;
+        for (var i = 0; i < win.laps.length; i++) {
+            sum += win.laps[i].lap;
+            if (win.laps[i].lap < win.laps[b].lap) b = i;
+            if (win.laps[i].lap > win.laps[w].lap) w = i;
+        }
+        return { best: win.laps[b].n, worst: win.laps[w].n, avg: sum / win.laps.length };
+    }
+    function lapsText() {
+        var out = [qsTr("Lap\tLap time\tTotal")];
+        for (var i = win.laps.length - 1; i >= 0; i--)
+            out.push(win.laps[i].n + "\t" + win.swFmt(win.laps[i].lap) + "\t" + win.swFmt(win.laps[i].total));
+        return out.join("\n");
+    }
+
+    // ══ FOCUS ══════════════════════════════════════════════════════════════
+    readonly property var focusTimer: {
+        if (!win.focusRun) return null;
+        for (var i = 0; i < win.timers.length; i++) if (win.timers[i].id === win.focusRun.id) return win.timers[i];
+        return null;
+    }
+    readonly property int todayFocus: win.focusLog[win.dayKey(win.now)] || 0
+    readonly property var weekFocus: {
+        var out = [];
+        for (var i = 6; i >= 0; i--) {
+            var d = new Date(win.minuteMs - i * 86400000);
+            out.push({ day: Qt.formatDate(d, "ddd").slice(0, 2), min: win.focusLog[win.dayKey(d)] || 0, today: i === 0 });
+        }
+        return out;
+    }
+    function phaseMinutes(p) { return p === "work" ? win.focus.work : p === "long" ? win.focus.long : win.focus.short; }
+    function phaseName(p) { return p === "work" ? qsTr("Focus") : p === "long" ? qsTr("Long break") : qsTr("Break"); }
+    function startPhase(phase, round) {
+        var mins = win.phaseMinutes(phase);
+        var label = phase === "work" ? qsTr("Focus · round %1 of %2").arg(round).arg(win.focus.rounds) : qsTr("%1 · %2 min").arg(win.phaseName(phase)).arg(mins);
+        var it = Reminders.startTimer(mins * 60, label);
+        var dndWas = win.focusRun ? win.focusRun.dndWas : Sys.dnd;
+        win.focusRun = { phase: phase, round: round, rounds: win.focus.rounds, id: it ? it.id : "", dndWas: dndWas };
+        if (win.focus.dnd) Sys.dnd = phase === "work" ? true : dndWas;
+        persistSoon.restart();
+    }
+    function focusStart() { win.startPhase("work", 1); win.say(qsTr("Focus started — %1 min").arg(win.focus.work)); }
+    function focusStop(finished) {
+        if (!win.focusRun) return;
+        var ft = win.focusTimer;
+        if (ft && !finished) {
+            // count the minutes already worked in this block
+            if (win.focusRun.phase === "work") win.logFocus(((ft.dur || win.focus.work * 60000) - win.timerLeft(ft)) / 60000);
+            Reminders.cancelTimer(ft.id);
+        }
+        if (win.focus.dnd) Sys.dnd = !!win.focusRun.dndWas;
+        win.focusRun = null;
+        persistSoon.restart();
+    }
+    function focusToggle() {
+        if (!win.focusRun) { win.focusStart(); return; }
+        if (win.focusTimer) win.toggleTimer(win.focusTimer);
+    }
+    function focusSkip() {
+        if (!win.focusRun) return;
+        var r = win.focusRun, ft = win.focusTimer;
+        if (ft) {
+            if (r.phase === "work") win.logFocus(((ft.dur || win.focus.work * 60000) - win.timerLeft(ft)) / 60000);
+            Reminders.cancelTimer(ft.id);
+        }
+        win.advance(r);
+    }
+    function logFocus(mins) {
+        mins = Math.round(mins);
+        if (mins <= 0) return;
+        var l = Object.assign({}, win.focusLog), k = win.dayKey(new Date(win.nowMs));
+        l[k] = (l[k] || 0) + mins;
+        var keys = Object.keys(l).sort();             // keep 90 days
+        while (keys.length > 90) delete l[keys.shift()];
+        win.focusLog = l;
+        persistSoon.restart();
+    }
+    function advance(r) {
+        if (r.phase === "work") {
+            if (r.round >= r.rounds) { win.focusStop(true); win.say(qsTr("Session done — %1 focused today").arg(win.durWords(win.todayFocus * 60000))); return; }
+            win.startPhase(r.round % win.focus.every === 0 ? "long" : "short", r.round);
+        } else {
+            if (win.focus.auto) win.startPhase("work", r.round + 1);
+            else { win.focusRun = Object.assign({}, r, { phase: "ready", id: "", round: r.round + 1 }); persistSoon.restart(); }
+        }
+    }
+    Connections {
+        target: Reminders
+        function onFired(item) {
+            if (!win.focusRun || !item || item.id !== win.focusRun.id) return;
+            var r = win.focusRun;
+            if (r.phase === "work") win.logFocus(win.phaseMinutes("work"));
+            Reminders.dismiss(item.id);        // the toast says it; the banner does not need to
+            win.advance(r);
+        }
+    }
+    function setFocus(k, v) { var f = Object.assign({}, win.focus); f[k] = v; win.focus = f; persistSoon.restart(); }
+
+    // ══ rename sheet (cities and timers) ═══════════════════════════════════
+    property bool rnOpen: false
+    property string rnKind: ""
+    property string rnId: ""
+    function askRename(kind, id, cur) { win.rnKind = kind; win.rnId = id; rnField.text = cur || ""; win.rnOpen = true; }
+    function doRename() {
+        if (win.rnKind === "zone") win.renameZone(win.rnId, rnField.text);
+        else if (win.rnKind === "timer") Reminders.renameTimer(win.rnId, rnField.text);
+        win.rnOpen = false;
+    }
+    property bool keysOpen: false
+
+    // ══ undo ═══════════════════════════════════════════════════════════════
+    Timer { id: undoT; interval: 7000; onTriggered: win.undo = null }
+    function doUndo() {
+        var u = win.undo;
+        if (!u) return;
+        if (u.kind === "zone") { var z = win.zones.slice(); z.splice(Math.min(u.data.at, z.length), 0, u.data.zone); win.setZones(z); }
+        else if (u.kind === "alarm") { var a = u.data; Reminders.add(a.ts, a.text, "alarm", a.recur, { id: a.id, days: a.days, sound: a.sound, done: a.done }); }
+        else if (u.kind === "timer") { var t = Reminders.startTimer(Math.max(1, Math.round(u.data.left / 1000)), u.data.text); }
+        win.undo = null;
+    }
+
+    // ══ keyboard ═══════════════════════════════════════════════════════════
+    function onKey(ev) {
+        var k = ev.key, ctrl = ev.modifiers & Qt.ControlModifier, alt = ev.modifiers & Qt.AltModifier;
+        if (win.ringing.length > 0 && !ctrl) {
+            var r0 = win.ringing[win.ringing.length - 1];
+            if (k === Qt.Key_Return || k === Qt.Key_Enter) { Reminders.dismiss(r0.id); return true; }
+            if (k === Qt.Key_Z) { Reminders.snooze(r0.id, 5); return true; }
+        }
+        if (ctrl && k >= Qt.Key_1 && k <= Qt.Key_5) { win.page = win.pageList[k - Qt.Key_1].key; persistSoon.restart(); return true; }
+        if (ctrl && k === Qt.Key_Z && win.undo) { win.doUndo(); return true; }
+        if (k === Qt.Key_Question || (k === Qt.Key_Slash && (ev.modifiers & Qt.ShiftModifier))) { win.keysOpen = true; return true; }
+        if (win.page === "world") {
+            var n = win.cities.length;
+            if (k === Qt.Key_N || (ctrl && k === Qt.Key_F)) { zoneField.inputItem.forceActiveFocus(); return true; }
+            if (alt && k === Qt.Key_Up) { win.moveZone(win.worldSel, win.worldSel - 1); return true; }
+            if (alt && k === Qt.Key_Down) { win.moveZone(win.worldSel, win.worldSel + 1); return true; }
+            if (k === Qt.Key_Up && n) { win.worldSel = Math.max(0, win.worldSel - 1); return true; }
+            if (k === Qt.Key_Down && n) { win.worldSel = Math.min(n - 1, win.worldSel + 1); return true; }
+            if (k === Qt.Key_Delete && win.worldSel >= 0 && win.worldSel < n) { win.removeZone(win.cities[win.worldSel].zone); return true; }
+            if ((k === Qt.Key_Menu || (k === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) && win.worldSel >= 0 && win.worldSel < n) { win.cityMenu(win.cities[win.worldSel], win.worldSel); return true; }
+            if (k === Qt.Key_BracketLeft) { win.compareMin = Math.max(-720, win.compareMin - 60); return true; }
+            if (k === Qt.Key_BracketRight) { win.compareMin = Math.min(720, win.compareMin + 60); return true; }
+            if (k === Qt.Key_0) { win.compareMin = 0; return true; }
+        } else if (win.page === "alarms") {
+            var na = win.alarms.length, a = win.alarmSel >= 0 && win.alarmSel < na ? win.alarms[win.alarmSel] : null;
+            if (k === Qt.Key_N) { win.editAlarm(null); return true; }
+            if (k === Qt.Key_Up && na) { win.alarmSel = Math.max(0, win.alarmSel - 1); return true; }
+            if (k === Qt.Key_Down && na) { win.alarmSel = Math.min(na - 1, win.alarmSel + 1); return true; }
+            if (a && (k === Qt.Key_Return || k === Qt.Key_Enter)) { win.editAlarm(a); return true; }
+            if (a && k === Qt.Key_Space) { Reminders.toggleDone(a.id); return true; }
+            if (a && k === Qt.Key_S) { win.skipNext(a); return true; }
+            if (a && k === Qt.Key_Delete) { win.removeAlarm(a); return true; }
+            if (a && (k === Qt.Key_Menu || (k === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier)))) { win.alarmMenu(a, win.alarmSel); return true; }
+        } else if (win.page === "timers") {
+            var nt = win.timers.length, t = win.timerSel >= 0 && win.timerSel < nt ? win.timers[win.timerSel] : (nt ? win.timers[0] : null);
+            if (k === Qt.Key_N) { hField0.focusField(); return true; }
+            if (k === Qt.Key_Return || k === Qt.Key_Enter) { win.startComposer(); return true; }
+            if (k === Qt.Key_Up && nt) { win.timerSelId = win.timers[Math.max(0, win.timerSel - 1)].id; return true; }
+            if (k === Qt.Key_Down && nt) { win.timerSelId = win.timers[Math.min(nt - 1, win.timerSel + 1)].id; return true; }
+            if (t && k === Qt.Key_Space) { win.toggleTimer(t); return true; }
+            if (t && (k === Qt.Key_Plus || k === Qt.Key_Equal)) { Reminders.addTimerTime(t.id, 60); return true; }
+            if (t && k === Qt.Key_R) { Reminders.restartTimer(t.id); return true; }
+            if (t && k === Qt.Key_Delete) { win.cancelTimer(t); return true; }
+            if (t && (k === Qt.Key_Menu || (k === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier)))) { win.timerMenu(t, Math.max(0, win.timerSel)); return true; }
+        } else if (win.page === "stopwatch") {
+            if (k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) { win.swToggle(); return true; }
+            if (k === Qt.Key_L) { win.swLap(); return true; }
+            if (k === Qt.Key_R) { win.swReset(); return true; }
+            if (ctrl && k === Qt.Key_C && win.laps.length) { win.copyText(win.lapsText()); return true; }
+        } else if (win.page === "focus") {
+            if (k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) { win.focusToggle(); return true; }
+            if (k === Qt.Key_S) { win.focusSkip(); return true; }
+        }
+        return false;
+    }
+    function takeKeys() { keyHost.forceActiveFocus(); }
+
+    // ══ life cycle ═════════════════════════════════════════════════════════
+    onOpenChanged: if (open) { win.load(); win.nowMs = Date.now(); win.minuteMs = win.nowMs; Qt.callLater(win.takeKeys); }
     Component.onCompleted: win.load()
-
     IpcHandler {
         target: "clockapp"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.clockAppOpen = true; win.load(); return "clock"; }
         function dismiss(): string { Bus.clockAppOpen = false; return "hidden"; }
-    }
-
-    // Display clock. Runs ONLY while the window is open, and does no firing:
-    // alarms/timers are fired by the Reminders singleton.
-    Timer {
-        interval: 200
-        running: Bus.clockAppOpen
-        triggeredOnStart: true
-        repeat: true
-        onTriggered: {
-            var n = new Date();
-            win.nowMs = n.getTime();
-            win.localTime = win.pad(n.getHours()) + ":" + win.pad(n.getMinutes()) + ":" + win.pad(n.getSeconds());
-            win.localDate = Qt.formatDate(n, "dddd d MMMM");
-            if (win.swRun)
-                swLab.text = win.swText();
-            if (n.getMinutes() !== win.lastMinute) {
-                win.lastMinute = n.getMinutes();
-                win.rebuildTimes();      // once a minute, in-process
-                win.pollMinute++;
-                if (win.pollMinute >= 10) {      // DST can only change on a long horizon
-                    win.pollMinute = 0;
-                    win.refreshTimes();
-                }
-            }
+        function page(name: string): string { Bus.clockAppOpen = true; win.page = name; return win.page; }
+        function state(): string {
+            return JSON.stringify({ page: win.page, zones: win.zones, cities: win.cities.length, alarms: win.alarms.length,
+                                    timers: win.timers.length, laps: win.laps.length, sw: win.swRun, focus: win.focusRun,
+                                    todayFocus: win.todayFocus, compare: win.compareMin });
         }
     }
+    // the face ticks only while the window is open; firing is the store's job
+    Timer {
+        interval: 250; running: win.visible; repeat: true; triggeredOnStart: true
+        property int lastMin: -1
+        onTriggered: {
+            win.nowMs = Date.now();
+            var m = new Date(win.nowMs).getMinutes();
+            if (m !== lastMin) { lastMin = m; win.minuteMs = win.nowMs; if (m % 10 === 0) win.refreshTimes(); }
+        }
+    }
+    Timer { interval: 33; repeat: true; running: win.visible && win.swRun && win.page === "stopwatch"; onTriggered: win.swNow = Date.now() }
 
     Process {
         id: loadProc
-        running: false
         command: ["python3", win.io(), "load"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (j.zones && j.zones.length) win.zones = j.zones;
-                    if (Bus.clockAppOpen) win.refreshTimes();
+                    if (j.labels) win.labels = j.labels;
+                    if (j.presets) win.presets = j.presets;
+                    if (j.focus) win.focus = Object.assign({}, win.focus, j.focus);
+                    if (j.focusLog) win.focusLog = j.focusLog;
+                    if (j.focusRun !== undefined) win.focusRun = j.focusRun;
+                    if (j.page && !win.visible) win.page = j.page;
+                    if (win.visible) win.refreshTimes();
+                    if (win.visible && win.allZones.length === 0) { zonesProc.running = false; zonesProc.running = true; }
                 } catch (e) { }
             }
         }
     }
     Process {
         id: timesProc
-        running: false
         command: ["python3", win.io(), "times"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    win.zoneBase = j.times || [];
-                    win.rebuildTimes();
-                } catch (e) { }
+                try { var j = JSON.parse(String(this.text)); win.zoneBase = j.times || []; win.localAbbr = j.local_abbr || ""; } catch (e) { }
             }
         }
     }
-    Process { id: saveProc; running: false; command: ["python3", win.io(), "load"] }
+    Process {
+        id: zonesProc
+        command: ["python3", win.io(), "zones"]
+        stdout: StdioCollector { onStreamFinished: { try { win.allZones = JSON.parse(String(this.text)).zones || []; } catch (e) { } } }
+    }
+    Process { id: saveProc; command: ["true"] }
 
-    component Ghost: Item {
+    // ══ parts ══════════════════════════════════════════════════════════════
+    component Ghost: SetButton {
         id: g
         property string mark: ""
         property bool on: false
-        property bool danger: false
         signal tapped()
-        implicitWidth: Math.max(36, lab.implicitWidth + 18)
-        implicitHeight: 32
-        width: implicitWidth; height: 32
-        scale: gtap.pressed ? 0.985 : (gh.hovered ? 1.012 : 1.0)
-        Behavior on scale {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        text: g.mark
+        small: true
+        ghost: !g.on
+        onClicked: g.tapped()
+    }
+    // the big mono numerals (Theme.fNum with tabular figures: a ticking clock must not jitter)
+    component Big: Text {
+        property int px: 40
+        renderType: Theme.textCrisp
+        color: Theme.text
+        font.family: Theme.fNum
+        font.pixelSize: px
+        font.weight: Font.Light
+        font.features: ({ "tnum": 1 })
+    }
+    component Small: Text {
+        renderType: Theme.textCrisp
+        color: Theme.textMuted
+        font.family: Theme.fUi
+        font.pixelSize: Theme.tCaption + 1
+        elide: Text.ElideRight
+    }
+    // a row card: the shell's slab with hover, selection and the keyboard ring
+    component RowCard: Item {
+        id: rc
+        property bool sel: false
+        property bool lit: false
+        property bool dim: false
+        StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; floorOn: true; ground: Theme.elevated; opacity: rc.dim ? 0.6 : 1 }
+        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rc.lit }
+        SmoothRect {
+            anchors.fill: parent; radius: Theme.r2; color: "transparent"
+            visible: rc.sel; border.width: 1; border.color: Theme.focusRing
         }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r1
-            color: g.on ? Theme.elevated : "transparent"
-            border.width: 1
-            border.color: Theme.soften(g.danger ? win.magma : win.iceHair,
-                                       g.on || gh.hovered ? 0.85 : 0.45)
+    }
+    // a number you can step and type: [-] 07 [+]
+    component Stepper: RowLayout {
+        id: st
+        property int value: 0
+        property int from: 0
+        property int to: 59
+        property int step: 1
+        property bool wrap: true
+        property string unit: ""
+        signal changed(int v)
+        spacing: Theme.s2
+        function focusField() { stf.inputItem.forceActiveFocus(); stf.inputItem.selectAll(); }
+        onValueChanged: stf.text = (st.value < 10 ? "0" : "") + st.value
+        function set(v) {
+            if (st.wrap) { var span = st.to - st.from + 1; v = ((v - st.from) % span + span) % span + st.from; }
+            else v = Math.max(st.from, Math.min(st.to, v));
+            st.changed(v);
         }
-        Text {
-            id: lab
-            anchors.centerIn: parent
-            text: g.mark
-            color: g.danger ? win.magma : Theme.text
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tBody
-            font.weight: Theme.wStrong
+        Ghost { icon: "minus"; onTapped: st.set(st.value - st.step) }
+        SetField {
+            id: stf
+            Layout.fillWidth: false
+            Layout.preferredWidth: 64
+            Layout.maximumWidth: 64
+            numeric: true
+            Component.onCompleted: stf.text = (st.value < 10 ? "0" : "") + st.value
+            onAccepted: { var v = parseInt(text, 10); if (!isNaN(v)) st.set(v); }
+            inputItem.onActiveFocusChanged: if (!inputItem.activeFocus) { var v = parseInt(text, 10); if (!isNaN(v) && v !== st.value) st.set(v); }
+            inputItem.Keys.onUpPressed: st.set(st.value + st.step)
+            inputItem.Keys.onDownPressed: st.set(st.value - st.step)
+            WheelHandler { onWheel: function (e) { st.set(st.value + (e.angleDelta.y > 0 ? st.step : -st.step)); } }
         }
-        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: gtap; onTapped: g.tapped() }
+        Ghost { icon: "plus"; onTapped: st.set(st.value + st.step) }
+        Small { visible: st.unit.length > 0; text: st.unit }
     }
 
+    // ══ the window ═════════════════════════════════════════════════════════
     ColumnLayout {
+        id: keyHost
         anchors.fill: parent
         spacing: Theme.s3
+        focus: true
+        Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev); }
 
-        Row {
-            spacing: Theme.s3
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 7; height: 7; radius: 3.5
-                color: win.magma
-            }
-            Text {
-                text: qsTr("CLOCK")
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                font.weight: Theme.wStrong
-                font.letterSpacing: Theme.trackMicro
-            }
-        }
-        // Things that have gone off (alarm / timer / reminder) and are waiting
-        // for you. Snooze 5/10 re-arms it; Dismiss clears it. The same list is
-        // reachable with `qs ipc call reminders snooze 10` / `dismiss`.
+        // things that are ringing right now
         Repeater {
             model: win.ringing
-            delegate: Rectangle {
+            delegate: Item {
                 id: ringRow
                 required property var modelData
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
-                radius: Theme.r1
-                color: Theme.elevated
-                border.width: 1
-                border.color: win.magma
+                Layout.preferredHeight: 52
+                StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; floorOn: true; ground: Theme.soften(Theme.copper, 0.18) }
+                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.copperGlow }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s3
-                    spacing: Theme.s3
-                    Text {
+                    anchors.leftMargin: Theme.s5
+                    anchors.rightMargin: Theme.s4
+                    spacing: Theme.s4
+                    SetGlyph { name: "bell"; size: 18; color: Theme.copperGlow }
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: ringRow.modelData.text
-                        color: win.magma
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        font.weight: Theme.wStrong
-                        elide: Text.ElideRight
+                        spacing: 0
+                        Text {
+                            renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                            text: ringRow.modelData.text; color: Theme.text
+                            font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                        }
+                        Small { text: (ringRow.modelData.kind === "timer" ? qsTr("Timer") : qsTr("Alarm")) + " · " + Qt.formatTime(new Date(ringRow.modelData.at), win.fmt) + qsTr(" · Enter dismisses, Z snoozes") }
                     }
                     Ghost { mark: qsTr("Snooze 5"); onTapped: Reminders.snooze(ringRow.modelData.id, 5) }
                     Ghost { mark: qsTr("Snooze 10"); onTapped: Reminders.snooze(ringRow.modelData.id, 10) }
-                    Ghost { mark: qsTr("Dismiss"); danger: true; onTapped: Reminders.dismiss(ringRow.modelData.id) }
+                    Ghost { mark: qsTr("Dismiss"); on: true; onTapped: Reminders.dismiss(ringRow.modelData.id) }
                 }
             }
         }
 
-        Row {
-            spacing: 6
-            Ghost { mark: qsTr("World"); on: win.page === "world"; onTapped: win.page = "world" }
-            Ghost { mark: qsTr("Alarms"); on: win.page === "alarms"; onTapped: win.page = "alarms" }
-            Ghost { mark: qsTr("Stopwatch"); on: win.page === "stopwatch"; onTapped: win.page = "stopwatch" }
-            Ghost { mark: qsTr("Timer"); on: win.page === "timer"; onTapped: win.page = "timer" }
+        // ── toolbar: where you are + what this page does ──
+        AppBar {
+            Layout.fillWidth: true
+            Text {
+                renderType: Theme.textCrisp
+                Layout.alignment: Qt.AlignVCenter
+                text: win.pageList.filter(function (p) { return p.key === win.page; })[0].label
+                color: Theme.text
+                font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+            }
+            AppDiv {}
+            Small {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: true
+                text: win.flash.length ? win.flash
+                    : win.page === "world" ? (win.compareMin === 0 ? qsTr("Your time %1 · %2").arg(Qt.formatTime(win.now, win.fmt)).arg(win.localAbbr || CW.utcLabel(win.localOff))
+                                                                   : qsTr("Comparing at %1 your time").arg(Qt.formatTime(new Date(win.nowMs + win.compareMin * 60000), win.fmt)))
+                    : win.page === "alarms" ? (win.nextAlarm ? qsTr("Next alarm in %1").arg(win.durWords(win.nextAlarm.ts - win.nowMs)) : qsTr("No alarm is on"))
+                    : win.page === "timers" ? (win.runningTimers.length ? qsTr("%1 running").arg(win.runningTimers.length) : qsTr("Nothing running"))
+                    : win.page === "stopwatch" ? (win.swRun ? qsTr("Running") : win.swMs() > 0 ? qsTr("Stopped") : qsTr("Ready"))
+                    : (win.focusRun ? qsTr("%1 · round %2 of %3").arg(win.phaseName(win.focusRun.phase)).arg(win.focusRun.round).arg(win.focusRun.rounds) : qsTr("%1 focused today").arg(win.durWords(win.todayFocus * 60000)))
+                color: win.flash.length ? Theme.tokenAccentPrimary : Theme.textMuted
+            }
+            trailing: [
+                Ghost { visible: win.page === "world"; icon: "plus"; mark: qsTr("Add city"); on: true; onTapped: zoneField.inputItem.forceActiveFocus() },
+                Ghost { visible: win.page === "alarms"; icon: "plus"; mark: qsTr("New alarm"); on: true; onTapped: win.editAlarm(null) },
+                Ghost { visible: win.page === "timers"; icon: "play"; mark: qsTr("Start"); on: true; onTapped: win.startComposer() },
+                Ghost { visible: win.page === "stopwatch"; icon: win.swRun ? "pause" : "play"; mark: win.swRun ? qsTr("Stop") : qsTr("Start"); on: true; onTapped: win.swToggle() },
+                Ghost { visible: win.page === "stopwatch"; mark: win.swRun ? qsTr("Lap") : qsTr("Reset"); onTapped: win.swRun ? win.swLap() : win.swReset() },
+                Ghost { visible: win.page === "focus"; icon: win.focusRun && win.focusTimer && !win.focusTimer.done ? "pause" : "play"
+                        mark: !win.focusRun ? qsTr("Start focus") : (win.focusTimer && win.focusTimer.done ? qsTr("Resume") : win.focusTimer ? qsTr("Pause") : qsTr("Continue"))
+                        on: true; onTapped: win.focusRun && !win.focusTimer ? win.startPhase("work", win.focusRun.round) : win.focusToggle() },
+                AppDiv {},
+                Ghost { icon: "help"; onTapped: win.keysOpen = true }
+            ]
         }
 
-        // ── WORLD ──────────────────────────────────────────────────
-        ColumnLayout {
-            visible: win.page === "world"
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Theme.s4
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 120
-                radius: Theme.r2
-                color: Theme.elevated
-                border.width: 1
-                border.color: Theme.soften(win.iceFocus, 0.75)
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 8
-                    width: 10; height: 1
-                    color: Theme.soften(Theme.teal, 0.38)
-                }
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 2
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: win.localTime
-                        color: Theme.text
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.typePx(42)
-                        font.weight: Font.DemiBold
-                        font.features: ({ "tnum": 1 })
-                    }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: win.localDate
-                        color: Theme.textMuted
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                    }
-                }
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: Theme.s3
-                Repeater {
-                    model: win.zoneTimes
-                    Rectangle {
-                        required property var modelData
-                        width: 220; height: 72
-                        radius: Theme.r1
-                        color: Theme.elevated
-                        border.width: 1
-                        border.color: Theme.soften(win.iceHair, 0.45)
-                        Column {
-                            anchors.fill: parent
-                            anchors.margins: Theme.s4
-                            spacing: 2
-                            Text {
-                                text: modelData.city
-                                color: Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                            }
-                            Text {
-                                text: modelData.time
-                                color: Theme.text
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tHead
-                                font.weight: Font.DemiBold
-                                font.features: ({ "tnum": 1 })
-                            }
-                            Text {
-                                text: modelData.band + "  ·  " + modelData.date
-                                color: Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                            }
-                        }
-                        Text {
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: 8
-                            text: qsTr("×")
-                            color: zHov.hovered ? win.magma : Theme.textDim
-                            font.pixelSize: Theme.tCaption
-                            HoverHandler { id: zHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.dropZone(modelData.zone) }
-                        }
-                    }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: zoneField
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        onTextChanged: win.zoneDraft = text
-                        Keys.onReturnPressed: win.addZone()
-                    }
-                    Text {
-                        anchors.fill: zoneField
-                        visible: zoneField.text.length === 0 && !zoneField.activeFocus
-                        text: qsTr("Add a city, e.g. Europe/Berlin")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        enabled: false
-                    }
-                }
-                Ghost { mark: qsTr("Add"); onTapped: win.addZone() }
-            }
-        }
 
-        // ── ALARMS ─────────────────────────────────────────────────
-        ColumnLayout {
-            visible: win.page === "alarms"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: Theme.s3
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                Ghost { mark: "−"; onTapped: win.alH = (win.alH + 23) % 24 }
-                Text {
-                    text: win.pad(win.alH)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    font.features: ({ "tnum": 1 })
-                }
-                Ghost { mark: "+"; onTapped: win.alH = (win.alH + 1) % 24 }
-                Text { text: ":"; color: Theme.textDim; font.pixelSize: Theme.tHead }
-                Ghost { mark: "−"; onTapped: win.alM = (win.alM + 59) % 60 }
-                Text {
-                    text: win.pad(win.alM)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    font.features: ({ "tnum": 1 })
-                }
-                Ghost { mark: "+"; onTapped: win.alM = (win.alM + 1) % 60 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: Theme.soften(win.iceHair, 0.45)
-                    TextInput {
-                        id: alField
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        onTextChanged: win.alLabel = text
-                    }
-                    Text {
-                        anchors.fill: alField
-                        visible: alField.text.length === 0 && !alField.activeFocus
-                        text: qsTr("Label (optional)")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        enabled: false
-                    }
-                }
-                Ghost { mark: qsTr("Add alarm"); onTapped: win.addAlarm() }
-            }
-            Row {
-                spacing: 4
+            // ── the rail: pages with counts, then what is coming up ──
+            AppRail {
+                id: rail
+                narrow: win.width < 1000
                 Repeater {
-                    model: 7
-                    Ghost {
+                    model: win.pageList
+                    delegate: AppNav {
+                        required property var modelData
                         required property int index
-                        mark: win.dayNames[index]
-                        on: win.alDays.indexOf(index) >= 0
-                        onTapped: {
-                            var d = win.alDays.slice();
-                            var i = d.indexOf(index);
-                            if (i >= 0) d.splice(i, 1);
-                            else d.push(index);
-                            win.alDays = d;
+                        icon: modelData.icon
+                        label: modelData.label
+                        current: win.page === modelData.key
+                        count: modelData.key === "world" ? String(win.zones.length)
+                             : modelData.key === "alarms" ? String(win.alarms.filter(function (a) { return !a.done; }).length)
+                             : modelData.key === "timers" ? (win.timers.length ? String(win.timers.length) : "")
+                             : modelData.key === "stopwatch" ? (win.laps.length ? String(win.laps.length) : "")
+                             : (win.todayFocus ? win.todayFocus + "m" : "")
+                        onTapped: { win.page = modelData.key; persistSoon.restart(); win.takeKeys(); }
+                    }
+                }
+                AppNav { cap: qsTr("Coming up") }
+                Item {
+                    Layout.fillWidth: true
+                    implicitHeight: upCol.implicitHeight + Theme.s3
+                    ColumnLayout {
+                        id: upCol
+                        x: Theme.s5; width: parent.width - Theme.s5 - Theme.s3
+                        spacing: Theme.s3
+                        Repeater {
+                            model: win.runningTimers.slice(0, 3)
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Big { px: Theme.tTitle; text: win.hms(win.timerLeft(modelData) / 1000); color: Theme.copperGlow }
+                                Small { Layout.fillWidth: true; text: modelData.text }
+                            }
+                        }
+                        ColumnLayout {
+                            visible: win.nextAlarm !== null
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Big { px: Theme.tTitle; text: win.nextAlarm ? Qt.formatTime(new Date(win.nextAlarm.ts), win.fmt) : "" }
+                            Small { Layout.fillWidth: true; text: win.nextAlarm ? qsTr("%1 · in %2").arg(win.nextAlarm.a.text).arg(win.durWords(win.nextAlarm.ts - win.nowMs)) : "" }
+                        }
+                        Small {
+                            visible: !win.nextAlarm && win.runningTimers.length === 0
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: qsTr("No alarm or timer is set.")
                         }
                     }
                 }
-                Ghost { mark: qsTr("Weekdays"); onTapped: win.alDays = [0, 1, 2, 3, 4] }
-                Ghost { mark: qsTr("Weekend"); onTapped: win.alDays = [5, 6] }
-                Ghost { mark: qsTr("Every day"); onTapped: win.alDays = [] }
             }
-            Row {
-                spacing: Theme.s2
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Sound")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                }
-                Ghost { mark: "‹"; onTapped: win.alSoundIdx = (win.alSoundIdx + Reminders.soundChoices.length - 1) % Reminders.soundChoices.length }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 150
-                    horizontalAlignment: Text.AlignHCenter
-                    text: win.soundName(win.alSoundIdx)
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                }
-                Ghost { mark: "›"; onTapped: win.alSoundIdx = win.nextSound(win.alSoundIdx) }
-                Ghost { mark: qsTr("Preview"); onTapped: win.previewSound(win.alSoundIdx) }
-            }
-            Flickable {
+
+            // ── the page ──
+            Item {
+                id: pageHost
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                clip: true
-                contentWidth: width
-                contentHeight: alCol.height
-                Column {
-                    id: alCol
-                    width: parent.width
-                    spacing: 4
-                    Repeater {
-                        model: win.alarms
-                        delegate: Item {
-                            required property var modelData
-                            required property int index
-                            width: alCol.width
-                            height: 52
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Theme.r1
-                                color: Theme.elevated
-                                border.width: 1
-                                border.color: Theme.soften(win.iceHair, 0.45)
-                            }
+
+                // ═══ WORLD ═══
+                ColumnLayout {
+                    anchors.fill: parent
+                    visible: win.page === "world"
+                    spacing: Theme.s4
+
+                    // your own time, large
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s6
+                        Big { px: 54; text: win.bigTime(new Date(win.nowMs + win.compareMin * 60000)) }
+                        ColumnLayout {
+                            spacing: 0
+                            Layout.alignment: Qt.AlignVCenter
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
-                                anchors.leftMargin: Theme.s5
-                                text: Qt.formatTime(new Date(modelData.ts), "HH:mm")
-                                color: modelData.done ? Theme.textDim : Theme.text
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tHead
-                                font.weight: Font.DemiBold
-                                font.features: ({ "tnum": 1 })
+                                renderType: Theme.textCrisp
+                                text: (win.h12 ? Qt.formatTime(new Date(win.nowMs + win.compareMin * 60000), "AP") + "  ·  " : "")
+                                      + Qt.formatDate(new Date(win.nowMs + win.compareMin * 60000), "dddd d MMMM")
+                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.left: parent.left
-                                anchors.leftMargin: 88
-                                text: (modelData.text || qsTr("Alarm")) + "  ·  " + win.alarmDays(modelData)
-                                      + (modelData.done ? qsTr("  ·  off") : "")
-                                color: Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: toggleMark.left
-                                anchors.rightMargin: Theme.s4
-                                text: "♪ " + (modelData.sound && modelData.sound.length ? modelData.sound : qsTr("default"))
-                                color: sndHov.hovered ? Theme.text : Theme.textDim
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                HoverHandler { id: sndHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.cycleAlarmSound(modelData) }
-                            }
-                            Text {
-                                id: toggleMark
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: delMark.left
-                                anchors.rightMargin: Theme.s4
-                                text: modelData.done ? qsTr("Turn on") : qsTr("Turn off")
-                                color: tgHov.hovered ? Theme.text : win.iceFocus
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                font.weight: Theme.wStrong
-                                HoverHandler { id: tgHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: Reminders.toggleDone(modelData.id) }
-                            }
-                            Text {
-                                id: delMark
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: parent.right
-                                anchors.rightMargin: Theme.s4
-                                text: qsTr("Delete")
-                                color: adHov.hovered ? Theme.paintLayers.magma[0] : win.magma
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                font.weight: Theme.wStrong
-                                HoverHandler { id: adHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: Reminders.remove(modelData.id) }
+                            Small { text: qsTr("Here · %1 · %2").arg(win.localAbbr || "local").arg(CW.utcLabel(win.localOff)) }
+                        }
+                        Item { Layout.fillWidth: true }
+                        // compare: plan a call — shift every clock at once
+                        ColumnLayout {
+                            spacing: Theme.s1
+                            Layout.alignment: Qt.AlignVCenter
+                            Small { Layout.alignment: Qt.AlignRight; text: win.compareMin === 0 ? qsTr("Compare times  ·  [ ]") : qsTr("%1%2 h from now").arg(win.compareMin > 0 ? "+" : "").arg(win.compareMin / 60) }
+                            RowLayout {
+                                spacing: Theme.s2
+                                Ghost { icon: "prev"; onTapped: win.compareMin = Math.max(-720, win.compareMin - 60) }
+                                SetSlider {
+                                    Layout.preferredWidth: 170
+                                    from: -12; to: 12; snap: 0.25; defaultValue: 0
+                                    value: win.compareMin / 60
+                                    suffix: " h"
+                                    onMoved: function (v) { win.compareMin = Math.round(v * 4) * 15; }
+                                }
+                                Ghost { icon: "next"; onTapped: win.compareMin = Math.min(720, win.compareMin + 60) }
+                                Ghost { visible: win.compareMin !== 0; mark: qsTr("Now"); onTapped: win.compareMin = 0 }
                             }
                         }
                     }
-                    Text {
+
+                    // the cities
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Flickable {
+                            id: cityFlick
+                            anchors.fill: parent
+                            anchors.rightMargin: Theme.s4
+                            clip: true
+                            contentWidth: width
+                            contentHeight: cityCol.height
+                            boundsBehavior: Flickable.StopAtBounds
+                            interactive: win.dragFrom < 0
+                            Column {
+                                id: cityCol
+                                width: parent.width
+                                spacing: Theme.s2
+                                Repeater {
+                                    model: win.cities
+                                    delegate: Item {
+                                        id: cy
+                                        required property var modelData
+                                        required property int index
+                                        width: cityCol.width
+                                        height: win.cityH
+                                        z: win.dragFrom === cy.index ? 10 : 0
+                                        readonly property bool dragging: win.dragFrom === cy.index
+                                        Item {
+                                            width: parent.width; height: parent.height
+                                            y: cy.dragging ? win.dragDy : 0
+                                            RowCard {
+                                                anchors.fill: parent
+                                                sel: win.worldSel === cy.index
+                                                lit: cyHov.hovered || cy.dragging
+                                            }
+                                            // grip
+                                            SetGlyph { x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "grid"; size: 12; color: Theme.textDim; opacity: cyHov.hovered ? 1 : 0.35 }
+                                            // day / night
+                                            SetGlyph {
+                                                x: Theme.s7; anchors.verticalCenter: parent.verticalCenter
+                                                name: cy.modelData.night ? "moon" : "sun"; size: 20
+                                                color: cy.modelData.night ? Theme.lookLayer[3] : (cy.modelData.dusk ? Theme.copperGlow : Theme.goldGlow)
+                                            }
+                                            ColumnLayout {
+                                                x: Theme.s7 + 34; anchors.verticalCenter: parent.verticalCenter
+                                                width: parent.width * 0.42
+                                                spacing: 0
+                                                Text {
+                                                    renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                                    text: cy.modelData.city; color: Theme.text
+                                                    font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold
+                                                }
+                                                Small {
+                                                    Layout.fillWidth: true
+                                                    text: cy.modelData.rel + " · " + cy.modelData.diff + " · " + (cy.modelData.abbr || cy.modelData.utcLabel)
+                                                          + (cy.modelData.city !== cy.modelData.real ? " · " + cy.modelData.real : "")
+                                                }
+                                            }
+                                            // the city's day: night shading, the hour it is now
+                                            Item {
+                                                id: dayBar
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                x: parent.width * 0.42 + Theme.s7 + 40
+                                                width: Math.max(60, parent.width - x - 150)
+                                                height: 10
+                                                Rectangle { anchors.fill: parent; radius: 5; color: Theme.soften(Theme.text, 0.06); border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+                                                Rectangle { x: 1; y: 1; height: parent.height - 2; width: (parent.width - 2) * 6 / 24; radius: 4; color: Theme.soften(Theme.void_, 0.55) }
+                                                Rectangle { x: 1 + (parent.width - 2) * 20 / 24; y: 1; height: parent.height - 2; width: (parent.width - 2) * 4 / 24; radius: 4; color: Theme.soften(Theme.void_, 0.55) }
+                                                Rectangle {
+                                                    x: Math.round((parent.width - 4) * cy.modelData.frac); y: -3
+                                                    width: 4; height: parent.height + 6; radius: 2
+                                                    color: cy.modelData.night ? Theme.lookLayer[3] : Theme.copperGlow
+                                                }
+                                            }
+                                            Big {
+                                                anchors.right: parent.right; anchors.rightMargin: Theme.s5
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                px: 28
+                                                text: cy.modelData.time
+                                                color: win.compareMin !== 0 ? Theme.tokenAccentPrimary : Theme.text
+                                            }
+                                        }
+                                        HoverHandler { id: cyHov; cursorShape: win.dragFrom >= 0 ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
+                                        TapHandler { onTapped: { win.worldSel = cy.index; win.takeKeys(); } }
+                                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.cityMenu(cy.modelData, cy.index) }
+                                        DragHandler {
+                                            target: null
+                                            yAxis.enabled: true; xAxis.enabled: false
+                                            onActiveChanged: {
+                                                if (active) { win.dragFrom = cy.index; win.dragDy = 0; win.worldSel = cy.index; }
+                                                else if (win.dragFrom === cy.index) {
+                                                    var to = cy.index + Math.round(win.dragDy / (win.cityH + Theme.s2));
+                                                    win.dragFrom = -1; win.dragDy = 0;
+                                                    win.moveZone(cy.index, to);
+                                                }
+                                            }
+                                            onTranslationChanged: if (active) win.dragDy = translation.y
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        ScrollRail { flick: cityFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        SetEmpty {
+                            visible: win.cities.length === 0
+                            anchors.fill: parent
+                            icon: "globe"
+                            title: win.zoneBase.length === 0 && win.zones.length > 0 ? qsTr("Reading the time zones…") : qsTr("No cities yet")
+                            text: qsTr("Type a city below — Berlin, Tokyo, Los Angeles — and press Enter.")
+                        }
+                    }
+
+                    // add a city, with suggestions from the time-zone database
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: Theme.instBtnH
+                        z: 20
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: Theme.s3
+                            SetField {
+                                id: zoneField
+                                Layout.fillWidth: true
+                                placeholder: qsTr("Add a city — type a name like Berlin or a zone like Asia/Kolkata  (N)")
+                                onEdited: function (t) { win.zoneDraft = t; win.sugSel = 0; }
+                                onAccepted: win.addZone(win.suggestions.length ? win.suggestions[Math.min(win.sugSel, win.suggestions.length - 1)].zone : win.zoneDraft)
+                                inputItem.Keys.onDownPressed: function (e) { win.sugSel = Math.min(win.suggestions.length - 1, win.sugSel + 1); e.accepted = true; }
+                                inputItem.Keys.onUpPressed: function (e) { win.sugSel = Math.max(0, win.sugSel - 1); e.accepted = true; }
+                                inputItem.Keys.onEscapePressed: function (e) {
+                                    if (zoneField.text.length) { zoneField.text = ""; win.zoneDraft = ""; e.accepted = true; }
+                                    else { win.takeKeys(); e.accepted = true; }
+                                }
+                            }
+                            Ghost { icon: "plus"; mark: qsTr("Add"); onTapped: win.addZone(win.suggestions.length ? win.suggestions[0].zone : win.zoneDraft) }
+                        }
+                        // suggestions open UPWARD over the list
+                        Item {
+                            visible: zoneField.editing && win.suggestions.length > 0
+                            x: 0; width: zoneField.width
+                            height: sugCol.implicitHeight + Theme.s4
+                            y: -height - Theme.s2
+                            StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true; ground: Theme.elevated }
+                            Column {
+                                id: sugCol
+                                x: Theme.s2; y: Theme.s2; width: parent.width - Theme.s4
+                                Repeater {
+                                    model: win.suggestions
+                                    delegate: Item {
+                                        id: sg
+                                        required property var modelData
+                                        required property int index
+                                        width: sugCol.width; height: 34
+                                        Rectangle { anchors.fill: parent; radius: Theme.r1; color: win.sugSel === sg.index || sgHov.hovered ? Theme.soften(Theme.accent, 0.18) : "transparent" }
+                                        Text {
+                                            renderType: Theme.textCrisp
+                                            x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                                            text: sg.modelData.city + "  <font color='" + Theme.textMuted + "'>" + sg.modelData.region + " · " + CW.utcLabel(sg.modelData.utc) + "</font>"
+                                            textFormat: Text.StyledText
+                                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                        }
+                                        HoverHandler { id: sgHov; cursorShape: Qt.PointingHandCursor }
+                                        TapHandler { onTapped: win.addZone(sg.modelData.zone) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ═══ ALARMS ═══
+                Item {
+                    anchors.fill: parent
+                    visible: win.page === "alarms"
+                    Flickable {
+                        id: alFlick
+                        anchors.fill: parent
+                        anchors.rightMargin: Theme.s4
+                        clip: true
+                        contentWidth: width
+                        contentHeight: alCol.height
+                        boundsBehavior: Flickable.StopAtBounds
+                        Column {
+                            id: alCol
+                            width: parent.width
+                            spacing: Theme.s2
+                            Repeater {
+                                model: win.alarms
+                                delegate: Item {
+                                    id: al
+                                    required property var modelData
+                                    required property int index
+                                    readonly property var a: al.modelData
+                                    readonly property date at: new Date(al.a.ts)
+                                    readonly property double ring: win.nextRing(al.a)
+                                    width: alCol.width
+                                    height: 74
+                                    RowCard { anchors.fill: parent; sel: win.alarmSel === al.index; lit: alHov.hovered; dim: al.a.done }
+                                    Big {
+                                        x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
+                                        px: 34
+                                        text: win.bigTime(al.at)
+                                        color: al.a.done ? Theme.textDim : Theme.text
+                                        Small { anchors.left: parent.right; anchors.leftMargin: Theme.s2; anchors.baseline: parent.baseline; visible: win.h12; text: Qt.formatTime(al.at, "AP") }
+                                    }
+                                    ColumnLayout {
+                                        x: Theme.s6 + 150; anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - x - 170
+                                        spacing: 1
+                                        Text {
+                                            renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                            text: al.a.text || qsTr("Alarm"); color: al.a.done ? Theme.textMuted : Theme.text
+                                            font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold
+                                        }
+                                        Small {
+                                            Layout.fillWidth: true
+                                            text: win.repeatText(al.a) + " · " + win.soundName(al.a.sound)
+                                        }
+                                        Small {
+                                            Layout.fillWidth: true
+                                            color: al.a.done ? Theme.textDim : (win.skipped(al.a) ? Theme.copperGlow : Theme.tokenAccentPrimary)
+                                            text: al.a.done ? qsTr("Off") : al.ring < 0 ? qsTr("Rang — set it again to reuse")
+                                                : (win.skipped(al.a) ? qsTr("Skipping one · ") : "") + qsTr("Rings in %1 · %2").arg(win.durWords(al.ring - win.nowMs)).arg(Qt.formatDateTime(new Date(al.ring), "ddd " + win.fmt))
+                                        }
+                                    }
+                                    RowLayout {
+                                        anchors.right: parent.right; anchors.rightMargin: Theme.s5
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: Theme.s3
+                                        Ghost { icon: "pen"; onTapped: win.editAlarm(al.a) }
+                                        SetSwitch { checked: !al.a.done; onToggled: function (v) { if (v === al.a.done) Reminders.toggleDone(al.a.id); } }
+                                    }
+                                    HoverHandler { id: alHov; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler {
+                                        onTapped: { win.alarmSel = al.index; win.takeKeys(); }
+                                        onDoubleTapped: win.editAlarm(al.a)
+                                    }
+                                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.alarmMenu(al.a, al.index) }
+                                }
+                            }
+                        }
+                    }
+                    ScrollRail { flick: alFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                    SetEmpty {
                         visible: win.alarms.length === 0
-                        text: qsTr("No alarms. Add one above.")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        topPadding: Theme.s4
+                        anchors.fill: parent
+                        icon: "bell"
+                        title: qsTr("No alarms")
+                        text: qsTr("New alarm (N) sets a time, which days it repeats, a label and its sound. Alarms ring even with this window closed.")
+                    }
+                }
+
+                // ═══ TIMERS ═══
+                ColumnLayout {
+                    anchors.fill: parent
+                    visible: win.page === "timers"
+                    spacing: Theme.s4
+
+                    // the composer: length, label, start / save
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: compCol.implicitHeight + 2 * Theme.s5
+                        StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; floorOn: true; ground: Theme.elevated }
+                        ColumnLayout {
+                            id: compCol
+                            x: Theme.s5; y: Theme.s5; width: parent.width - 2 * Theme.s5
+                            spacing: Theme.s4
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s4
+                                Stepper { id: hField0; value: win.newH; from: 0; to: 23; unit: qsTr("h"); onChanged: function (v) { win.newH = v; } }
+                                Stepper { value: win.newM; from: 0; to: 59; unit: qsTr("min"); onChanged: function (v) { win.newM = v; } }
+                                Stepper { value: win.newS; from: 0; to: 59; step: 5; unit: qsTr("s"); onChanged: function (v) { win.newS = v; } }
+                                Item { Layout.fillWidth: true }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s3
+                                SetField {
+                                    id: newLabelField
+                                    Layout.fillWidth: true
+                                    placeholder: qsTr("Label — Tea, Laundry, Pizza…  (optional)")
+                                    onEdited: function (t) { win.newLabel = t; }
+                                    onAccepted: win.startComposer()
+                                }
+                                Ghost { icon: "star"; mark: qsTr("Save preset"); onTapped: win.savePreset() }
+                                Ghost { icon: "play"; mark: qsTr("Start  %1").arg(win.hms(win.newH * 3600 + win.newM * 60 + win.newS)); on: true; onTapped: win.startComposer() }
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                Repeater {
+                                    model: win.quickPresets
+                                    delegate: Ghost {
+                                        required property int modelData
+                                        mark: win.presetLabel(modelData)
+                                        onTapped: win.startNew(modelData, "")
+                                    }
+                                }
+                                Repeater {
+                                    model: win.presets
+                                    delegate: Ghost {
+                                        id: pz
+                                        required property var modelData
+                                        required property int index
+                                        icon: "star"
+                                        mark: (pz.modelData.label ? pz.modelData.label + " · " : "") + win.presetLabel(pz.modelData.sec)
+                                        onTapped: win.startNew(pz.modelData.sec, pz.modelData.label)
+                                        TapHandler {
+                                            acceptedButtons: Qt.RightButton
+                                            onTapped: Menu.openAtPointer([
+                                                { label: qsTr("Start"), icon: "play", action: function () { win.startNew(pz.modelData.sec, pz.modelData.label); } },
+                                                { label: qsTr("Remove preset"), icon: "x", action: function () { win.removePreset(pz.index); } }
+                                            ], null, pz.mark, 0, 0)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // running and paused timers
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Flickable {
+                            id: tmFlick
+                            anchors.fill: parent
+                            anchors.rightMargin: Theme.s4
+                            clip: true
+                            contentWidth: width
+                            contentHeight: tmCol.height
+                            boundsBehavior: Flickable.StopAtBounds
+                            Column {
+                                id: tmCol
+                                width: parent.width
+                                spacing: Theme.s2
+                                Repeater {
+                                    model: win.timers
+                                    delegate: Item {
+                                        id: tm
+                                        required property var modelData
+                                        required property int index
+                                        readonly property var t: tm.modelData
+                                        readonly property double remain: win.timerLeft(tm.t)
+                                        width: tmCol.width
+                                        height: 76
+                                        RowCard { anchors.fill: parent; sel: win.timerSel === tm.index; lit: tmHov.hovered }
+                                        Big {
+                                            x: Theme.s6; y: Theme.s4
+                                            px: 30
+                                            text: win.hms(tm.remain / 1000)
+                                            color: tm.t.done ? Theme.textMuted : tm.remain < 10000 ? Theme.danger : tm.remain < 60000 ? Theme.copperGlow : Theme.text
+                                        }
+                                        Small {
+                                            x: Theme.s6; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s4
+                                            width: parent.width * 0.5
+                                            text: tm.t.text + " · " + (tm.t.done ? qsTr("Paused") : qsTr("ends %1").arg(Qt.formatTime(new Date(tm.t.ts), win.fmt)))
+                                                  + (tm.t.dur ? " · " + win.hms(tm.t.dur / 1000) : "")
+                                        }
+                                        // progress
+                                        Item {
+                                            anchors.left: parent.left; anchors.leftMargin: Theme.s6 + 160
+                                            anchors.right: tmBtns.left; anchors.rightMargin: Theme.s5
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            height: 6
+                                            Rectangle { anchors.fill: parent; radius: 3; color: Theme.soften(Theme.text, 0.08) }
+                                            Rectangle {
+                                                height: parent.height; radius: 3
+                                                width: parent.width * win.timerFrac(tm.t)
+                                                gradient: Gradient { orientation: Gradient.Horizontal
+                                                    GradientStop { position: 0; color: Theme.lookLayer[3] }
+                                                    GradientStop { position: 1; color: Theme.copperGlow } }
+                                                opacity: tm.t.done ? 0.5 : 1
+                                            }
+                                        }
+                                        RowLayout {
+                                            id: tmBtns
+                                            anchors.right: parent.right; anchors.rightMargin: Theme.s5
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: Theme.s2
+                                            Ghost { icon: tm.t.done ? "play" : "pause"; onTapped: win.toggleTimer(tm.t) }
+                                            Ghost { mark: "+1:00"; onTapped: Reminders.addTimerTime(tm.t.id, 60) }
+                                            Ghost { icon: "refresh"; onTapped: Reminders.restartTimer(tm.t.id) }
+                                            Ghost { icon: "x"; onTapped: win.cancelTimer(tm.t) }
+                                        }
+                                        HoverHandler { id: tmHov }
+                                        TapHandler { onTapped: { win.timerSelId = tm.t.id; win.takeKeys(); } onDoubleTapped: win.toggleTimer(tm.t) }
+                                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.timerMenu(tm.t, tm.index) }
+                                    }
+                                }
+                            }
+                        }
+                        ScrollRail { flick: tmFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        SetEmpty {
+                            visible: win.timers.length === 0
+                            anchors.fill: parent
+                            icon: "clock"
+                            title: qsTr("No timers running")
+                            text: qsTr("Pick a length above or tap a preset. Run as many as you like; each one can be paused, extended and restarted, and they ring with this window closed.")
+                        }
+                    }
+                }
+
+                // ═══ STOPWATCH ═══
+                ColumnLayout {
+                    anchors.fill: parent
+                    visible: win.page === "stopwatch"
+                    spacing: Theme.s4
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: 120
+                        Big {
+                            anchors.centerIn: parent
+                            px: 72
+                            text: win.swFmt(win.swMs())
+                            color: win.swRun ? Theme.text : (win.swMs() > 0 ? Theme.textMuted : Theme.textDim)
+                        }
+                        Small {
+                            anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
+                            text: win.laps.length ? qsTr("Lap %1 · %2").arg(win.laps.length + 1).arg(win.swFmt(win.swMs() - win.laps[0].total))
+                                                  : qsTr("Space starts and stops · L laps · R resets")
+                        }
+                    }
+                    // the lap table
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: win.laps.length > 0
+                        spacing: Theme.s4
+                        AppCap { label: qsTr("Laps"); Layout.fillWidth: true }
+                        Small { text: win.lapStats.best > 0 ? qsTr("Average %1").arg(win.swFmt(win.lapStats.avg)) : "" }
+                        Ghost { icon: "copy"; mark: qsTr("Copy laps"); onTapped: win.copyText(win.lapsText()) }
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        ListView {
+                            id: lapList
+                            anchors.fill: parent
+                            anchors.rightMargin: Theme.s4
+                            clip: true
+                            spacing: Theme.s1
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: win.laps
+                            delegate: Item {
+                                id: lp
+                                required property var modelData
+                                width: lapList.width
+                                height: 36
+                                readonly property bool best: win.lapStats.best === lp.modelData.n
+                                readonly property bool worst: win.lapStats.worst === lp.modelData.n
+                                RowCard { anchors.fill: parent; lit: lpHov.hovered }
+                                Text { renderType: Theme.textCrisp; x: Theme.s5; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Lap %1").arg(lp.modelData.n); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                                Text {
+                                    renderType: Theme.textCrisp; x: parent.width * 0.3; anchors.verticalCenter: parent.verticalCenter
+                                    visible: lp.best || lp.worst
+                                    text: lp.best ? qsTr("FASTEST") : qsTr("SLOWEST")
+                                    color: lp.best ? Theme.tokenAccentPrimary : Theme.copperGlow
+                                    font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
+                                }
+                                Big { x: parent.width * 0.48; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.lap); color: lp.best ? Theme.tokenAccentPrimary : lp.worst ? Theme.copperGlow : Theme.text }
+                                Big { anchors.right: parent.right; anchors.rightMargin: Theme.s5; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.total); color: Theme.textMuted }
+                                HoverHandler { id: lpHov }
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: Menu.openAtPointer([
+                                        { label: qsTr("Copy this lap"), icon: "copy", action: function () { win.copyText(qsTr("Lap %1  %2  (total %3)").arg(lp.modelData.n).arg(win.swFmt(lp.modelData.lap)).arg(win.swFmt(lp.modelData.total))); } },
+                                        { label: qsTr("Copy all laps"), icon: "list", hint: "Ctrl+C", action: function () { win.copyText(win.lapsText()); } }
+                                    ], null, qsTr("Lap %1").arg(lp.modelData.n), 0, 0)
+                                }
+                            }
+                        }
+                        ScrollRail { flick: lapList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                    }
+                }
+
+                // ═══ FOCUS ═══
+                RowLayout {
+                    anchors.fill: parent
+                    visible: win.page === "focus"
+                    spacing: Theme.s6
+
+                    // the ring
+                    Item {
+                        Layout.preferredWidth: Math.min(300, parent.height - 20)
+                        Layout.fillHeight: true
+                        Canvas {
+                            id: ring
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width, parent.height); height: width
+                            property real frac: win.focusTimer ? win.timerFrac(win.focusTimer) : 0
+                            property bool brk: win.focusRun !== null && win.focusRun.phase !== "work"
+                            onFracChanged: requestPaint()
+                            onBrkChanged: requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset();
+                                var c = width / 2, r = c - 10;
+                                g.lineWidth = 10; g.lineCap = "round";
+                                g.strokeStyle = String(Theme.soften(Theme.text, 0.08));
+                                g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
+                                if (frac > 0) {
+                                    g.strokeStyle = String(brk ? Theme.lookLayer[3] : Theme.copperGlow);
+                                    g.beginPath(); g.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); g.stroke();
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            anchors.centerIn: ring
+                            spacing: Theme.s2
+                            Small { Layout.alignment: Qt.AlignHCenter; text: win.focusRun ? win.phaseName(win.focusRun.phase).toUpperCase() : qsTr("READY") }
+                            Big {
+                                Layout.alignment: Qt.AlignHCenter
+                                px: 52
+                                text: win.focusTimer ? win.hms(win.timerLeft(win.focusTimer) / 1000) : win.hms(win.focus.work * 60)
+                                color: win.focusTimer && win.focusTimer.done ? Theme.textMuted : Theme.text
+                            }
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: Theme.s2
+                                Repeater {
+                                    model: win.focus.rounds
+                                    delegate: Rectangle {
+                                        required property int index
+                                        width: 10; height: 10; radius: 5
+                                        color: win.focusRun && (index + 1 < win.focusRun.round || (index + 1 === win.focusRun.round && win.focusRun.phase !== "work"))
+                                               ? Theme.copperGlow : (win.focusRun && index + 1 === win.focusRun.round ? Theme.soften(Theme.copperGlow, 0.45) : Theme.soften(Theme.text, 0.12))
+                                    }
+                                }
+                            }
+                            RowLayout {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: Theme.s2
+                                Ghost { visible: win.focusRun !== null; icon: "next"; mark: qsTr("Skip"); onTapped: win.focusSkip() }
+                                Ghost { visible: win.focusRun !== null; icon: "x"; mark: qsTr("End"); onTapped: win.focusStop(false) }
+                            }
+                        }
+                    }
+
+                    // settings + today
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: Theme.s3
+                        AppCap { label: qsTr("Session") }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Focus") } Stepper { wrap: false; from: 5; to: 120; step: 5; value: win.focus.work; unit: qsTr("min"); onChanged: function (v) { win.setFocus("work", v); } } }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Short break") } Stepper { wrap: false; from: 1; to: 30; value: win.focus.short; unit: qsTr("min"); onChanged: function (v) { win.setFocus("short", v); } } }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Long break") } Stepper { wrap: false; from: 5; to: 60; step: 5; value: win.focus.long; unit: qsTr("min"); onChanged: function (v) { win.setFocus("long", v); } } }
+                        RowLayout { spacing: Theme.s4; Small { Layout.preferredWidth: 110; text: qsTr("Rounds") } Stepper { wrap: false; from: 1; to: 12; value: win.focus.rounds; unit: qsTr("· long break every %1").arg(win.focus.every); onChanged: function (v) { win.setFocus("rounds", v); } } }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s4
+                            Small { Layout.fillWidth: true; text: qsTr("Do Not Disturb while focusing") }
+                            SetSwitch { checked: win.focus.dnd; onToggled: function (v) { win.setFocus("dnd", v); } }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s4
+                            Small { Layout.fillWidth: true; text: qsTr("Start the next round after a break by itself") }
+                            SetSwitch { checked: win.focus.auto; onToggled: function (v) { win.setFocus("auto", v); } }
+                        }
+                        AppCap { label: qsTr("This week"); Layout.topMargin: Theme.s3 }
+                        // seven days of focused minutes
+                        Item {
+                            id: weekBox
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 80
+                            readonly property int mx: Math.max(30, Math.max.apply(null, win.weekFocus.map(function (d) { return d.min; })))
+                            Row {
+                                id: bars
+                                anchors.fill: parent
+                                anchors.bottomMargin: 18
+                                spacing: Theme.s3
+                                Repeater {
+                                    model: win.weekFocus
+                                    delegate: Item {
+                                        required property var modelData
+                                        width: (bars.width - 6 * Theme.s3) / 7
+                                        height: bars.height
+                                        Rectangle {
+                                            anchors.bottom: parent.bottom
+                                            width: parent.width; radius: 4
+                                            height: Math.max(3, (parent.height - 16) * modelData.min / weekBox.mx)
+                                            color: modelData.today ? Theme.copperGlow : Theme.soften(Theme.tokenAccentPrimary, 0.42)
+                                        }
+                                        Text {
+                                            renderType: Theme.textCrisp
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: parent.height - Math.max(3, (parent.height - 16) * modelData.min / weekBox.mx) - 16
+                                            visible: modelData.min > 0
+                                            text: modelData.min + "m"; color: Theme.textMuted
+                                            font.family: Theme.fNum; font.pixelSize: Theme.tMicro
+                                        }
+                                        Text {
+                                            renderType: Theme.textCrisp
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.top: parent.bottom; anchors.topMargin: 2
+                                            text: modelData.day; color: modelData.today ? Theme.text : Theme.textDim
+                                            font.family: Theme.fUi; font.pixelSize: Theme.tMicro
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Small { text: qsTr("Today %1 · this week %2").arg(win.durWords(win.todayFocus * 60000)).arg(win.durWords(win.weekFocus.reduce(function (s, d) { return s + d.min; }, 0) * 60000)) }
+                    }
+                }
+
+                // ── undo bar ──
+                Item {
+                    visible: win.undo !== null
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.s3
+                    width: undoRow.implicitWidth + 2 * Theme.s5
+                    height: 44
+                    z: 30
+                    StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true; ground: Theme.elevated }
+                    RowLayout {
+                        id: undoRow
+                        anchors.centerIn: parent
+                        spacing: Theme.s4
+                        Text { renderType: Theme.textCrisp; text: win.undo ? win.undo.text : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                        Ghost { mark: qsTr("Undo  Ctrl+Z"); on: true; onTapped: win.doUndo() }
                     }
                 }
             }
         }
+    }
 
-        // ── STOPWATCH ──────────────────────────────────────────────
-        ColumnLayout {
-            visible: win.page === "stopwatch"
+    // ══ sheets ═════════════════════════════════════════════════════════════
+    CalSheet {
+        id: edSheet
+        shown: win.edOpen
+        title: win.edId.length ? qsTr("Edit alarm") : qsTr("New alarm")
+        subtitle: qsTr("Rings in %1").arg(win.durWords(win.nextAt(win.edH, win.edM, win.edDaysNow(), win.edRepeat === "once") - win.nowMs))
+        cardW: 520
+        onCancelled: { win.edOpen = false; }
+        onClosed: win.takeKeys()
+        RowLayout {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Item { Layout.fillHeight: true }
-            Text {
-                id: swLab
-                Layout.alignment: Qt.AlignHCenter
-                text: "00:00.0"
-                color: Theme.text
-                font.family: Theme.fNum
-                font.pixelSize: Theme.typePx(48)
-                font.weight: Font.DemiBold
-                font.features: ({ "tnum": 1 })
-            }
-            Row {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: Theme.s3
-                Ghost {
-                    mark: win.swRun ? qsTr("Stop") : qsTr("Start")
-                    on: true
-                    onTapped: {
-                        if (win.swRun) {
-                            win.swAcc += Date.now() - win.swBase;
-                            win.swRun = false;
-                            swLab.text = win.swText();
-                        } else {
-                            win.swBase = Date.now();
-                            win.swRun = true;
-                        }
-                    }
-                }
-                Ghost {
-                    mark: qsTr("Lap")
-                    onTapped: {
-                        var t = win.swText();
-                        win.laps = [t].concat(win.laps);
-                    }
-                }
-                Ghost {
-                    mark: qsTr("Reset")
-                    onTapped: {
-                        win.swRun = false;
-                        win.swAcc = 0;
-                        win.laps = [];
-                        swLab.text = "00:00.0";
-                    }
-                }
-            }
+            spacing: Theme.s4
+            Stepper { value: win.edH; from: 0; to: 23; onChanged: function (v) { win.edH = v; } }
+            Big { px: Theme.tTitle; text: ":" }
+            Stepper { value: win.edM; from: 0; to: 59; onChanged: function (v) { win.edM = v; } }
+            Small { visible: win.h12; text: win.clockText(win.edH, win.edM) }
+        }
+        SetField {
+            id: edLabelField
+            Layout.fillWidth: true
+            placeholder: qsTr("Label — Wake up, Meds, School run…")
+            onEdited: function (t) { win.edLabel = t; }
+            onAccepted: win.saveAlarm()
+        }
+        AppCap { label: qsTr("Repeat") }
+        AppSeg {
+            options: [{ value: "once", label: qsTr("Once") }, { value: "daily", label: qsTr("Every day") },
+                      { value: "weekdays", label: qsTr("Weekdays") }, { value: "weekends", label: qsTr("Weekends") },
+                      { value: "custom", label: qsTr("Pick days") }]
+            value: win.edRepeat
+            onSelected: function (v) { win.edRepeat = v; if (v === "custom" && win.edDays.length === 0) win.edDays = [0, 1, 2, 3, 4]; }
+        }
+        Flow {
+            visible: win.edRepeat === "custom"
+            Layout.fillWidth: true
+            spacing: Theme.s2
             Repeater {
-                model: win.laps
-                Text {
+                model: [qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat"), qsTr("Sun")]
+                delegate: Ghost {
                     required property var modelData
                     required property int index
-                    Layout.alignment: Qt.AlignHCenter
-                    text: (index + 1) + "  ·  " + modelData
-                    color: Theme.textMuted
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tBody
-                    font.features: ({ "tnum": 1 })
-                }
-            }
-            Item { Layout.fillHeight: true }
-        }
-
-        // ── TIMER ──────────────────────────────────────────────────
-        ColumnLayout {
-            visible: win.page === "timer"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Item { Layout.fillHeight: true }
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: win.tmText()
-                color: win.tmRun && win.tmLeft < 10 ? win.magma
-                     : (win.tmRun && win.tmLeft < 60 ? Theme.gold : Theme.text)
-                font.family: Theme.fNum
-                font.pixelSize: Theme.typePx(48)
-                font.weight: Font.DemiBold
-                font.features: ({ "tnum": 1 })
-            }
-            Row {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: Theme.s3
-                Text { text: qsTr("min"); color: Theme.textDim; font.pixelSize: Theme.tCaption; anchors.verticalCenter: parent.verticalCenter }
-                Ghost { mark: "−"; onTapped: win.tmMin = Math.max(0, win.tmMin - 1) }
-                Text {
-                    text: String(win.tmMin)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Ghost { mark: "+"; onTapped: win.tmMin = Math.min(180, win.tmMin + 1) }
-                Text { text: qsTr("sec"); color: Theme.textDim; font.pixelSize: Theme.tCaption; anchors.verticalCenter: parent.verticalCenter }
-                Ghost { mark: "−"; onTapped: win.tmSec = Math.max(0, win.tmSec - 5) }
-                Text {
-                    text: String(win.tmSec)
-                    color: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tHead
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Ghost { mark: "+"; onTapped: win.tmSec = Math.min(55, win.tmSec + 5) }
-            }
-            Row {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: Theme.s3
-                Ghost {
-                    mark: win.tmRun ? qsTr("Add another") : qsTr("Start")
-                    on: true
+                    mark: modelData
+                    on: win.edDays.indexOf(index) >= 0
                     onTapped: {
-                        var sec = win.tmMin * 60 + win.tmSec;
-                        if (sec <= 0) sec = 60;
-                        // Reminders owns the countdown, so it still rings with
-                        // this window closed.
-                        Reminders.startTimer(sec, qsTr("Timer"));
+                        var d = win.edDays.slice(), i = d.indexOf(index);
+                        if (i >= 0) d.splice(i, 1); else d.push(index);
+                        win.edDays = d;
                     }
                 }
-                Ghost { mark: "+1"; onTapped: win.tmMin += 1 }
-                Ghost { mark: "+5"; onTapped: win.tmMin += 5 }
-                Ghost { mark: "+10"; onTapped: win.tmMin += 10 }
             }
-            Repeater {
-                model: win.timers
-                delegate: Row {
-                    id: tmRow
-                    required property var modelData
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: Theme.s3
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: win.remainText(tmRow.modelData.ts)
-                        color: Theme.textMuted
-                        font.family: Theme.fNum
-                        font.pixelSize: Theme.tBody
-                        font.features: ({ "tnum": 1 })
-                    }
-                    Ghost { mark: qsTr("Cancel"); danger: true; onTapped: Reminders.cancelTimer(tmRow.modelData.id) }
-                }
+        }
+        AppCap { label: qsTr("Sound") }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            Ghost { icon: "prev"; onTapped: win.edSound = (win.edSound + Reminders.soundChoices.length - 1) % Reminders.soundChoices.length }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: win.soundName(Reminders.soundChoices[win.edSound])
+                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
             }
-            Item { Layout.fillHeight: true }
+            Ghost { icon: "next"; onTapped: win.edSound = (win.edSound + 1) % Reminders.soundChoices.length }
+            Ghost { icon: "sound"; mark: qsTr("Preview"); onTapped: Sys.playSound(Reminders.soundChoices[win.edSound] || "alert") }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.s3
+            spacing: Theme.s3
+            SetButton {
+                visible: win.edId.length > 0
+                danger: true; icon: "trash"; text: qsTr("Delete")
+                onClicked: { var a = Reminders.get(win.edId); win.edOpen = false; if (a) win.removeAlarm(a); }
+            }
+            Item { Layout.fillWidth: true }
+            SetButton { ghost: true; text: qsTr("Cancel"); onClicked: win.edOpen = false }
+            SetButton { primary: true; icon: "check"; text: qsTr("Save"); onClicked: win.saveAlarm() }
+        }
+    }
+    CalSheet {
+        shown: win.rnOpen
+        title: win.rnKind === "zone" ? qsTr("Name this clock") : qsTr("Rename timer")
+        subtitle: win.rnKind === "zone" ? qsTr("Call it what you think of it as — “Mom”, “Office”. Leave empty for the city's own name.") : ""
+        cardW: 440
+        onCancelled: win.rnOpen = false
+        onClosed: win.takeKeys()
+        SetField { id: rnField; Layout.fillWidth: true; onAccepted: win.doRename() }
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            SetButton { ghost: true; text: qsTr("Cancel"); onClicked: win.rnOpen = false }
+            SetButton { primary: true; text: qsTr("Save"); onClicked: win.doRename() }
+        }
+    }
+    CalSheet {
+        shown: win.keysOpen
+        title: qsTr("Clock shortcuts")
+        cardW: 520
+        onCancelled: win.keysOpen = false
+        onClosed: win.takeKeys()
+        Repeater {
+            model: [
+                [qsTr("Ctrl+1 … 5"), qsTr("World · Alarms · Timers · Stopwatch · Focus")],
+                [qsTr("N"), qsTr("New city, alarm or timer")],
+                [qsTr("Up / Down"), qsTr("Move the selection")],
+                [qsTr("Enter"), qsTr("Edit the alarm · start the timer")],
+                [qsTr("Space"), qsTr("Alarm on/off · pause/resume · stopwatch · focus")],
+                [qsTr("Delete"), qsTr("Remove the selected item (Ctrl+Z undoes)")],
+                [qsTr("Alt+Up / Alt+Down"), qsTr("Reorder cities (or drag them)")],
+                [qsTr("[  ]  0"), qsTr("Compare times an hour back / forward · now")],
+                [qsTr("S"), qsTr("Skip the next alarm · skip a focus phase")],
+                [qsTr("L · R · Ctrl+C"), qsTr("Lap · reset · copy laps")],
+                [qsTr("Enter · Z"), qsTr("While ringing: dismiss · snooze 5 min")],
+                [qsTr("Menu / Shift+F10"), qsTr("The selected item's menu")]
+            ]
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Theme.s4
+                Text { renderType: Theme.textCrisp; Layout.preferredWidth: 150; text: modelData[0]; color: Theme.tokenAccentPrimary; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                Small { Layout.fillWidth: true; text: modelData[1]; wrapMode: Text.WordWrap }
+            }
         }
     }
 }

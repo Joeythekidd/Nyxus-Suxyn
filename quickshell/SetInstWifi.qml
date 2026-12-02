@@ -1,40 +1,152 @@
+// Nyxus Suxyn — SetInstWifi: the WI-FI section (redesign build phase, 2026-11-28).
+// It was the Network page's hero: a jumbo "99%", a pip bar and three read-outs in a bracketed
+// card. The approved Network page opens on a WI-FI section instead (StSettingsNetwork): the radio
+// switch, then the network you are on as a row with a "Connected" chip. Same probes, same figures.
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
-// SetInstWifi — Wi-Fi's opening instrument: connection state, signal as pips,
-// link speed and the network name.
-SetInstrument {
+SetCard {
     id: inst
-    readonly property bool linked: Sys.wifiOn && Sys.wifiName !== ""
-    readonly property real qual: Sys.netWifiQual >= 0 ? Math.min(70, Sys.netWifiQual) / 70 : (linked ? 0.6 : 0)
-    label: qsTr("Connection")
-    status: !Sys.wifiOn ? qsTr("Wi-Fi off") : (linked ? qsTr("Connected") : qsTr("Not connected"))
-    level: !Sys.wifiOn ? -1 : (linked ? 0 : 1)
-    live: Sys.netIface
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.s6
-        Text {
-            text: inst.linked ? Math.round(inst.qual * 100) + "%" : "—"
-            font.family: FaceKit.fTech; font.pixelSize: 42; font.weight: Font.Black
-            color: inst.linked ? FaceKit.text : FaceKit.dim
-            Layout.preferredWidth: 130
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.s3
-            SetPips { Layout.fillWidth: true; pipH: 12; frac: inst.linked ? inst.qual : 0; hot: inst.linked && inst.qual < 0.25 }
-            Text {
-                text: qsTr("SIGNAL")
-                font.family: FaceKit.fNum; font.pixelSize: Theme.tMicro; font.letterSpacing: 1.6; color: FaceKit.dim
+    readonly property bool linked: Sys.wifiOn && Sys.wifiName !== ""
+    // nl80211 link quality is 0..70. Without it (no reading yet), the joined network's own scan
+    // signal, from the same list the page's OTHER NETWORKS rows read (Sys.wifiNetworks), so the
+    // joined row and the list never disagree about the same network; 0.6 only when neither is known.
+    readonly property real qual: Sys.netWifiQual >= 0 ? Math.min(70, Sys.netWifiQual) / 70
+                               : (inst.current ? Sys.wifiPct(inst.current) / 100 : (linked ? 0.6 : 0))
+    // the page says when the joined network carries no route to the internet (its CONNECTION
+    // DETAILS read no default route): this row then says so too, so the page tells one story
+    property bool noInternet: false
+    property int wifiRate: 0
+
+    Process {
+        id: rateProc
+        running: false
+        command: ["nmcli", "-t", "-f", "IN-USE,RATE", "device", "wifi", "list", "--rescan", "no"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var best = 0;
+                var lines = String(this.text || "").split("\n");
+                for (var i = 0; i < lines.length; i++) {
+                    var m = /^\*:(\d+)/.exec(lines[i]);
+                    if (m) best = parseInt(m[1], 10);
+                }
+                inst.wifiRate = best;
             }
         }
     }
-    RowLayout {
-        spacing: Theme.s8
-        SetReadout { label: qsTr("Network"); value: inst.linked ? Sys.wifiName : qsTr("None") }
-        SetReadout { label: qsTr("Link"); value: Sys.netLinkMbps > 0 ? String(Sys.netLinkMbps) : "—"; unit: Sys.netLinkMbps > 0 ? "Mb/s" : "" }
-        SetReadout { label: qsTr("Throughput"); value: Sys.netText }
+    Timer {
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: inst.linked
+        onTriggered: { if (!rateProc.running) rateProc.running = true; }
+    }
+    onLinkedChanged: if (!inst.linked) { inst.wifiRate = 0; inst.open = false; }
+
+    // the page raises its own in-flight mark and flips the radio
+    signal radioToggle()
+    property bool radioPending: false
+    property bool radioFailed: false
+
+    heading: qsTr("Wi-Fi")
+    summary: !Sys.hasWifi ? "" : (!Sys.wifiOn ? qsTr("Off") : (inst.linked ? qsTr("Connected") : qsTr("Not connected")))
+    summaryTone: inst.linked ? "ok" : (Sys.wifiOn ? "warn" : "dim")
+
+    // the radio (approved StSettingsNetwork, first row). No adapter, no switch: the row says so.
+    SetRow {
+        disc: "network-wireless"
+        title: qsTr("Wi-Fi")
+        sub: Sys.hasWifi ? qsTr("Turn the wireless radio on or off") : qsTr("This machine has no wireless adapter")
+        SetSwitch {
+            visible: Sys.hasWifi
+            checked: Sys.wifiOn
+            pending: inst.radioPending
+            failed: inst.radioFailed
+            onToggled: inst.radioToggle()
+        }
+    }
+    // The network you are on. ONLY Wi-Fi figures belong here. The hero this replaces read
+    // Sys.netIface / Sys.netLinkMbps / Sys.netText, which describe the ACTIVE route: with a cable
+    // plugged in it showed the Ethernet link's 2500 Mb/s and "enp47s0" under the Wi-Fi name.
+    readonly property var current: {
+        var n = Sys.wifiNetworks || [];
+        for (var i = 0; i < n.length; i++)
+            if (n[i] && n[i].connected) return n[i];
+        return null;
+    }
+    readonly property string signalWord: inst.qual >= 0.75 ? qsTr("strong signal") : inst.qual >= 0.5 ? qsTr("good signal")
+                                       : inst.qual >= 0.25 ? qsTr("fair signal") : qsTr("weak signal")
+    // the house signal glyphs wifi-1..4, on the same four steps as the words
+    readonly property int signalLevel: inst.qual >= 0.75 ? 4 : inst.qual >= 0.5 ? 3 : inst.qual >= 0.25 ? 2 : 1
+
+    // ONE Wi-Fi network's disc, for this row and every row of the page's OTHER NETWORKS (approved
+    // StSettingsNetwork: a Wi-Fi glyph per network, a lock on the secured ones). The glyph is the
+    // house signal drawing for the network's strength (wifi-1..4, the unreached arcs faint), so a
+    // weak network no longer wears full bars; a secured network adds the house lock (NyxIcons
+    // "lock", ring-less small tier) on the disc's open lower-right, in the status colour of the
+    // approved secured disc (network-wireless-encrypted draws its lock in @OK@). Both drawings are
+    // the house set's own; nothing new is drawn.
+    component WifiDisc: Item {
+        id: wd
+        property int level: 4
+        property bool secured: false
+        implicitWidth: 32; implicitHeight: 32
+        width: 32; height: 32
+        SetDisc { anchors.fill: parent; disc: "wifi-" + Math.max(1, Math.min(4, wd.level)); size: 32 }
+        // 10 px at (20, 19): clear of the inner arc's end, on the ring like the approved VPN disc's lock
+        SetGlyph { visible: wd.secured; name: "lock"; size: 10; color: Theme.ok; x: 20; y: 19 }
+    }
+    SetRow {
+        visible: Sys.hasWifi && Sys.wifiOn
+        // joined: the network's own disc (its strength, and the lock when secured), as every network
+        // row of the page; not joined: the full Wi-Fi drawing with no lock
+        lead: WifiDisc { level: inst.linked ? inst.signalLevel : 4
+                         secured: inst.linked && !(inst.current && Sys.wifiIsOpen(inst.current)) }
+        title: inst.linked ? Sys.wifiName : qsTr("Not connected")
+        sub: {
+            if (!inst.linked) return qsTr("Choose a network below");
+            var out = [];
+            if (inst.current) out.push(Sys.wifiIsOpen(inst.current) ? qsTr("Open") : qsTr("Secured"));
+            out.push(inst.signalWord);
+            if (inst.wifiRate > 0) out.push(qsTr("%1 Mb/s").arg(inst.wifiRate));
+            if (inst.noInternet) out.push(qsTr("no internet"));
+            return out.join(" · ");
+        }
+        chip: inst.linked ? qsTr("Connected") : ""
+        chipTone: "ok"
+        implicitHeight: 64
+        // a tap opens the joined network's own rows (Disconnect, Forget). They were on its second row
+        // under KNOWN NETWORKS; each network is now listed once.
+        navigates: inst.linked
+        chevron: false
+        onActivated: inst.open = !inst.open
+    }
+    property bool open: false
+    SetRow {
+        visible: inst.open && inst.linked
+        icon: "x"
+        title: qsTr("Disconnect")
+        sub: qsTr("Leaves %1 · Wi-Fi stays on").arg(Sys.wifiName)
+        // cutting the live link interrupts what is using it: danger, asked twice (as Bluetooth's Disconnect)
+        SetButton {
+            text: qsTr("Disconnect")
+            danger: true
+            confirmText: qsTr("Disconnect %1").arg(Sys.wifiName)
+            busy: Sys.wifiBusy && Sys.wifiBusyName === String(Sys.wifiName)
+            onClicked: { inst.open = false; Sys.wifiDisconnect(String(Sys.wifiName)); }
+        }
+    }
+    SetRow {
+        visible: inst.open && inst.linked
+        icon: "trash"
+        title: qsTr("Forget %1").arg(Sys.wifiName)
+        sub: qsTr("Disconnects and removes its saved password")
+        SetButton {
+            text: qsTr("Forget")
+            danger: true
+            confirmText: qsTr("Forget %1").arg(Sys.wifiName)
+            busy: Sys.wifiBusy && Sys.wifiBusyKind === "forget"
+            onClicked: { inst.open = false; Sys.wifiForget(String(Sys.wifiName)); }
+        }
     }
 }

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# NYXUS ARCADE — EmulationStation + Blast theme on the HDMI cabinet.
+# Library is mounted, never copied. Optional remote is ~/.config/nyxus/arcade-library.conf
+set -euo pipefail
+
+ROMS="${HOME}/Games/roms"
+THEME="${HOME}/.emulationstation/themes/blast-from-the-past"
+LIB_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/nyxus/arcade-library.conf"
+
+mkdir -p "$ROMS"
+
+if [[ -f "$LIB_CONF" ]]; then
+  SOURCE="" HOST="" REMOTE="" LOCAL=""
+  while IFS='=' read -r k v || [[ -n "${k:-}" ]]; do
+    k="${k%%#*}"; k="${k%"${k##*[![:space:]]}"}"
+    [[ -z "$k" ]] && continue
+    v="${v#"${v%%[![:space:]]*}"}"
+    v="${v%"${v##*[![:space:]]}"}"
+    v="${v#\"}"; v="${v%\"}"
+    case "$k" in
+      SOURCE) SOURCE=$v ;;
+      HOST) HOST=$v ;;
+      REMOTE) REMOTE=$v ;;
+      LOCAL) LOCAL=$v ;;
+    esac
+  done < "$LIB_CONF"
+  if [[ -n "$LOCAL" ]]; then
+    ROMS="${LOCAL/#\~/$HOME}"
+    mkdir -p "$ROMS"
+  fi
+  if [[ "$SOURCE" == "sshfs" && -n "$HOST" && -n "$REMOTE" ]]; then
+    if ! mountpoint -q "$ROMS"; then
+      if ssh -o ConnectTimeout=4 -o BatchMode=yes "$HOST" "test -d $(printf '%q' "$REMOTE")" 2>/dev/null; then
+        echo "Mounting ${HOST}:${REMOTE} → $ROMS"
+        sshfs -o reconnect,idmap=user "${HOST}:${REMOTE}" "$ROMS"
+      else
+        echo "${HOST} not reachable — wheel still loads; lists stay empty until the library is mounted."
+      fi
+    fi
+  fi
+fi
+
+POS="0,0"
+RES_W=1920
+RES_H=1080
+DISP=0
+# Which screen is the cabinet? Asked at runtime rather than assumed.
+#
+# This used to be the literal string HDMI-A-1 in both the keyword below and
+# the geometry scan. `hyprctl keyword monitor` accepts a name that does not
+# exist, returns success and does nothing, so on any machine where the
+# television is not HDMI-A-1 the mode change silently did not happen and the
+# wheel came up at 4K — unreadable from a couch, with no error to explain it.
+if command -v nyxus-arcade-display >/dev/null 2>&1 && command -v hyprctl >/dev/null; then
+  OUT="$(nyxus-arcade-display 2>/dev/null || true)"
+  if [[ -n "$OUT" ]]; then
+    # 4K preferred mode made the wheel unreadably small on the Vizio.
+    hyprctl keyword monitor "${OUT},1920x1080@60,auto,1" >/dev/null 2>&1 || \
+      hyprctl keyword monitor "${OUT},preferred,auto,1" >/dev/null 2>&1 || true
+    sleep 0.4
+  fi
+  mapfile -t geo < <(nyxus-arcade-display --geometry 2>/dev/null || true)
+  if [[ ${#geo[@]} -ge 4 ]]; then
+    POS="${geo[0]}"
+    RES_W="${geo[1]}"
+    RES_H="${geo[2]}"
+    DISP="${geo[3]}"
+    # Cap the wheel at 1080p even if the mode change did not stick.
+    if [[ "$RES_W" -gt 1920 ]]; then
+      RES_W=1920
+      RES_H=1080
+    fi
+  fi
+fi
+
+if ! command -v emulationstation >/dev/null; then
+  echo "EmulationStation is not installed:"
+  echo "  yay -S emulationstation retroarch"
+  echo "Theme expected at: $THEME"
+  exit 1
+fi
+
+export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
+export SDL_VIDEO_WINDOW_POS="${SDL_VIDEO_WINDOW_POS:-$POS}"
+export SDL_VIDEO_FULLSCREEN_DISPLAY="${SDL_VIDEO_FULLSCREEN_DISPLAY:-$DISP}"
+exec emulationstation --resolution "$RES_W" "$RES_H" --windowed

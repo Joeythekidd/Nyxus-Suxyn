@@ -409,6 +409,7 @@ PanelWindow {
                     on: Bus.clockOpen
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("CLOCK")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
@@ -421,6 +422,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: Qt.formatDateTime(clock.date, root.timeFmt)
                 // The desk clock is the one readout in the shell that is
@@ -439,6 +441,7 @@ PanelWindow {
                 color: Theme.text
             }
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: Qt.formatDateTime(clock.date, "dddd d MMMM yyyy")
                 font.family: Theme.fUi
@@ -446,6 +449,7 @@ PanelWindow {
                 color: Theme.textMuted
             }
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 // An empty preference means "follow the system", which is the
                 // honest thing to say rather than inventing a zone name.
@@ -493,6 +497,7 @@ PanelWindow {
             Rail { Layout.fillWidth: true }
 
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("COMING UP")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
@@ -504,6 +509,7 @@ PanelWindow {
             // The join. These are the reminders the CALENDAR wrote — no copy,
             // no sync step, no second list that can disagree.
             Text {
+                renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("Nothing scheduled")
                 color: Theme.textDim
@@ -534,6 +540,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.s3
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Snooze 5")
                             color: snoozeHov.hovered ? root.iceHover : root.iceFocus
                             font.family: Theme.fUi
@@ -542,6 +549,7 @@ PanelWindow {
                             TapHandler { onTapped: Reminders.snooze(upWrap.modelData.id, 5) }
                         }
                         Text {
+                            renderType: Theme.textCrisp
                             text: qsTr("Snooze 10")
                             color: snooze10Hov.hovered ? root.iceHover : root.iceFocus
                             font.family: Theme.fUi
@@ -565,6 +573,7 @@ PanelWindow {
                         { id: "alarm", label: qsTr("Alarm") }
                     ]
                     delegate: Text {
+                        renderType: Theme.textCrisp
                         required property var modelData
                         text: modelData.label
                         color: root.clockPane === modelData.id ? root.iceFocus : Theme.textDim
@@ -583,6 +592,7 @@ PanelWindow {
                 visible: root.clockPane === "timer"
                 spacing: Theme.s2
                 Text {
+                    renderType: Theme.textCrisp
                     text: root.timerLabel()
                     font.family: Theme.fTech
                     font.pixelSize: Theme.tHead
@@ -592,6 +602,7 @@ PanelWindow {
                 RowLayout {
                     spacing: Theme.s3
                     Text {
+                        renderType: Theme.textCrisp
                         text: root.timerRun ? qsTr("Pause") : qsTr("Start")
                         color: root.iceFocus
                         font.pixelSize: Theme.tCaption
@@ -600,6 +611,7 @@ PanelWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("Reset")
                         color: Theme.textMuted
                         font.pixelSize: Theme.tCaption
@@ -608,12 +620,14 @@ PanelWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "+1"
                         color: Theme.textMuted
                         font.pixelSize: Theme.tCaption
                         TapHandler { onTapped: { root.timerSet += 60; if (!root.timerRun) root.timerRemain = root.timerSet; } }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "+5"
                         color: Theme.textMuted
                         font.pixelSize: Theme.tCaption
@@ -629,6 +643,7 @@ PanelWindow {
                 Repeater {
                     model: root.worldCities
                     delegate: Text {
+                        renderType: Theme.textCrisp
                         required property var modelData
                         Layout.fillWidth: true
                         text: root.worldLine(modelData)
@@ -645,6 +660,7 @@ PanelWindow {
                 visible: root.clockPane === "alarm"
                 spacing: Theme.s2
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Next alarm at %1:%2  ·  %3")
                           .arg(root.alarmH < 10 ? "0" + root.alarmH : root.alarmH)
                           .arg(root.alarmM < 10 ? "0" + root.alarmM : root.alarmM)
@@ -658,26 +674,31 @@ PanelWindow {
                 RowLayout {
                     spacing: Theme.s3
                     Text {
+                        renderType: Theme.textCrisp
                         text: "−h"
                         color: root.iceFocus
                         TapHandler { onTapped: root.alarmH = (root.alarmH + 23) % 24 }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "+h"
                         color: root.iceFocus
                         TapHandler { onTapped: root.alarmH = (root.alarmH + 1) % 24 }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "−m"
                         color: root.iceFocus
                         TapHandler { onTapped: root.alarmM = (root.alarmM + 55) % 60 }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: "+m"
                         color: root.iceFocus
                         TapHandler { onTapped: root.alarmM = (root.alarmM + 5) % 60 }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: root.alarmRecur === "none" ? qsTr("Once")
                             : (root.alarmRecur === "daily" ? qsTr("Daily") : qsTr("Weekly"))
                         color: root.iceHover
@@ -687,6 +708,7 @@ PanelWindow {
                         }
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         text: qsTr("Set")
                         color: root.iceFocus
                         font.weight: Font.Medium
@@ -698,6 +720,7 @@ PanelWindow {
             Item { Layout.fillHeight: true }
 
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("Time settings  ›")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
