@@ -18,8 +18,17 @@ Item {
     readonly property bool albums: cards.lib.section === "albums"
     readonly property var model: {
         if (cards.people) return cards.lib.people;
-        if (cards.albums) return [{ create: true }].concat(cards.lib.albums);
+        if (cards.albums) return [{ create: true }].concat(cards.lib.albums, cards.smart);
         return cards.lib.folders;
+    }
+    // smart albums: always current, made from the library itself (never hold pictures of their own)
+    readonly property var smart: {
+        var c = cards.lib.counts || {}, r = [];
+        r.push({ smart: "fav", glyph: "heart", name: qsTr("Favourites"), n: c.fav || 0 });
+        r.push({ smart: "screens", glyph: "screen", name: qsTr("Screenshots"), n: c.screens || 0 });
+        r.push({ smart: "recent", glyph: "history", name: qsTr("Recently Added"), n: c.recent || 0 });
+        r.push({ smart: "videos", glyph: "video", name: qsTr("Videos"), n: c.videos || 0 });
+        return r;
     }
     readonly property int cols: Math.max(2, Math.floor((cards.width + 16) / (cards.people ? 170 : 236)))
     readonly property real cw: (cards.width - 16 * (cards.cols - 1)) / cards.cols
@@ -48,6 +57,7 @@ Item {
             width: cards.cw
             height: cards.ch
             readonly property bool isNew: cd.modelData.create === true
+            readonly property bool isSmart: !!cd.modelData.smart
             readonly property var ths: cd.modelData.th || []
             readonly property var pths: cd.modelData.paths || []
             readonly property bool hot: hov.hovered || drop.containsDrag
@@ -84,7 +94,7 @@ Item {
                 }
                 // albums / folders: one big + a column of three, or a single picture
                 PhotosTile {
-                    visible: !cards.people && !cd.isNew
+                    visible: !cards.people && !cd.isNew && !cd.isSmart
                     x: 0; y: 0
                     width: cd.pths.length > 1 ? Math.round(parent.width * 0.66) - 2 : parent.width
                     height: parent.height
@@ -94,7 +104,7 @@ Item {
                     hovered: cd.hot
                 }
                 Column {
-                    visible: !cards.people && !cd.isNew && cd.pths.length > 1
+                    visible: !cards.people && !cd.isNew && !cd.isSmart && cd.pths.length > 1
                     x: Math.round(parent.width * 0.66) + 2
                     width: parent.width - x
                     spacing: 4
@@ -132,9 +142,26 @@ Item {
                         }
                     }
                 }
+                // a smart album: a glyph card
+                SmoothRect {
+                    visible: cd.isSmart
+                    anchors.fill: parent
+                    radius: Theme.r3
+                    color: Theme.soften(Theme.accent, cd.hot ? 0.14 : 0.07)
+                    border.width: Theme.hair
+                    border.color: Theme.soften(Theme.accent, cd.hot ? 0.7 : 0.35)
+                    SetGlyph { anchors.centerIn: parent; name: cd.modelData.glyph || "layers"; size: 40; color: Theme.accent }
+                    Text {
+                        anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: Theme.s4
+                        text: qsTr("Smart album")
+                        color: Theme.textMuted
+                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        renderType: Theme.textCrisp
+                    }
+                }
                 // an empty album
                 SmoothRect {
-                    visible: !cards.people && !cd.isNew && cd.pths.length === 0
+                    visible: !cards.people && !cd.isNew && !cd.isSmart && cd.pths.length === 0
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.text, 0.05)
@@ -192,7 +219,7 @@ Item {
             DropArea {
                 id: drop
                 anchors.fill: parent
-                enabled: cards.albums && !cd.isNew
+                enabled: cards.albums && !cd.isNew && !cd.isSmart
                 keys: ["text/uri-list"]
                 onDropped: function (d) {
                     var ps = [];
