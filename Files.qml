@@ -2928,6 +2928,11 @@ AppWindow {
                             // the mouse's back / forward buttons step through history.
                             MouseArea {
                                 id: listBg
+                                // UNDER the rows (the grid's gridBg has always had this). Without it this area sat
+                                // on top of every row and took the press, so a press-and-move on a file drew a
+                                // selection band instead of dragging the file (owner 2026-12-01: "trying to drag a
+                                // file, it doesn't seem to be working"; reproduced with a real pointer in the fence).
+                                z: -1
                                 width: listView.width
                                 height: Math.max(listView.height, listView.contentHeight)
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
