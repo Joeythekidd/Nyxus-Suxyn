@@ -226,6 +226,11 @@ AppWindow {
                     hub.selPath = j.path;
                     hub.refresh();
                     if (hub.pref("edit")) { hub.annotateRequested(j.path); return; }
+                } else if (j.ok && j.ocrPath) {
+                    hub.status = qsTr("Reading the text…");
+                    Bus.screenshotOpen = true;
+                    ocrSheet.open(j.ocrPath, "");
+                    return;
                 } else if (j.ok && j.text !== undefined) {
                     hub.status = qsTr("Copied %1 characters of text").arg(j.chars);
                 } else if (j.ok && j.color) {
@@ -277,6 +282,7 @@ AppWindow {
             { label: qsTr("Open in Photos"), icon: "img", hint: "Space", action: function () { hub.viewerRequested(s.path); } },
             { separator: true },
             { label: qsTr("Copy image"), icon: "copy", hint: "Ctrl+C", action: function () { hub.copyShot(s); } },
+            { label: qsTr("Copy text from the picture"), icon: "shot-ocr", action: function () { ocrSheet.open(s.path, ""); } },
             { label: qsTr("Copy path"), icon: "clip", hint: "Ctrl+Shift+C", action: function () { hub.copyPath(s); } },
             { label: qsTr("Pin to screen"), icon: "shot-pin", action: function () { hub.pinRequested(s.path); } },
             { label: qsTr("Share to folder"), icon: "share", action: function () { hub.shareShot(s); } },
@@ -819,6 +825,7 @@ AppWindow {
         }
     }
 
+    OcrSheet { id: ocrSheet; onCopied: hub.status = qsTr("Copied the text"); onClosed: keyHost.forceActiveFocus() }
     AppSheet {
         shown: hub.askTrash !== ""
         title: qsTr("Move to the Trash?")

@@ -227,14 +227,9 @@ def cmd_capture(mode: str) -> None:
         if rc != 0:
             out({"ok": False, "error": err or "grim failed"})
             return
-        rc, txt, err = _run(["tesseract", str(tmp), "-", "--psm", "6"], timeout=90)
-        if rc != 0 or not txt.strip():
-            out({"ok": False, "error": "No text found in that region"})
-            return
-        if have("wl-copy"):
-            _run(["wl-copy"], stdin=txt)
+        # the hub shows the recognised text in an editable sheet (ocr-io.py reads it, off the UI thread)
         shutter(p)
-        out({"ok": True, "text": txt, "chars": len(txt)})
+        out({"ok": True, "ocrPath": str(tmp)})
         return
 
     path = target_path(mode, p)

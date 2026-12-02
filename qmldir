@@ -383,6 +383,7 @@ PhotosGlass     1.0 PhotosGlass.qml
 PhotosBtn       1.0 PhotosBtn.qml
 PhotosSliderRow 1.0 PhotosSliderRow.qml
 AppSheet       1.0 AppSheet.qml
+OcrSheet       1.0 OcrSheet.qml
 Archive       1.0 Archive.qml
 ArchiveCard    1.0 ArchiveCard.qml
 ArchivePreview 1.0 ArchivePreview.qml
