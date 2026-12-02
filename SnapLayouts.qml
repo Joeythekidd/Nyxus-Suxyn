@@ -259,7 +259,7 @@ PanelWindow {
                                     - (cell.modelData[1] > 0 ? cell.g / 2 : 0) - (cell.modelData[1] + cell.modelData[3] < 0.99 ? cell.g / 2 : 0)
                             radius: 5
                             antialiasing: true
-                            color: cell.hot ? Theme.soften(Theme.copper, 0.42) : Theme.soften(Theme.lookPale, 0.16)     // copper weave: the cell you are on
+                            color: cell.hot ? Theme.soften(Theme.copper, 0.30) : Theme.soften(Theme.lookPale, 0.16)     // copper weave: the cell you are on
                             border.width: 1
                             border.color: cell.hot ? Theme.soften(Theme.copper, 0.95) : Theme.soften(Theme.lookPale, 0.42)
                             Behavior on color { ColorAnimation { duration: 90 } }

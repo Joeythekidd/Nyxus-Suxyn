@@ -58,9 +58,9 @@ PanelWindow {
             anchors.fill: parent
             radius: Theme.r3
             antialiasing: true
-            color: Theme.soften(Theme.lookPale, 0.13)
+            color: Theme.soften(Theme.lookPale, 0.16)
             border.width: 1
-            border.color: Theme.soften(Theme.lookPale, 0.62)
+            border.color: Theme.soften(Theme.lookPale, 0.78)
         }
         Rectangle {
             anchors.fill: parent

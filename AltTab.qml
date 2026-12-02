@@ -286,7 +286,17 @@ Scope {
     property real ptrY0: -1
     property bool sawAlt: false
     property bool gotKeys: false        // the key surface has the keyboard (so the modifier state we see is current)
-    onOpenChanged: { root.ptrX0 = -1; root.ptrY0 = -1; if (root.open) keys.forceActiveFocus(); else root.gotKeys = false; }
+    // The switcher surface is mapped only once the keyboard is ours (or 70 ms have passed): the pointer event it
+    // gets as it appears under the pointer then carries the CURRENT modifiers, which is how a tap that was over
+    // before the keyboard arrived is noticed (see the hover handler below).
+    property bool viewUp: false
+    onGotKeysChanged: if (root.gotKeys && root.open) root.viewUp = true
+    onOpenChanged: {
+        root.ptrX0 = -1; root.ptrY0 = -1;
+        if (root.open) { keys.forceActiveFocus(); viewWait.restart(); }
+        else { root.gotKeys = false; root.viewUp = false; viewWait.stop(); }
+    }
+    Timer { id: viewWait; interval: 70; onTriggered: if (root.open) root.viewUp = true }
 
 
     // ── the keyboard ─────────────────────────────────────────────────────
@@ -348,7 +358,7 @@ Scope {
     PanelWindow {
         id: view
         screen: root.targetScreen
-        visible: root.open
+        visible: root.open && root.viewUp
         color: "transparent"
         exclusiveZone: 0
         exclusionMode: ExclusionMode.Ignore
