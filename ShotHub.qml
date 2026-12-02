@@ -419,7 +419,7 @@ AppWindow {
             radius: Theme.r1
             color: Theme.void_
             border.width: cell.on ? 2 : Theme.hair
-            border.color: cell.on ? Theme.accent : Theme.soften(Theme.text, Theme.aWash)
+            border.color: cell.on ? Theme.copper : Theme.soften(Theme.text, Theme.aWash)   // copper weave: the chosen capture's edge
             clip: true
             Image {
                 anchors.fill: parent

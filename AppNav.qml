@@ -80,14 +80,14 @@ Item {
             radius: Theme.r2
             color: n.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
             border.width: n.current ? 1 : 0
-            border.color: Theme.soften(Theme.lookSeam, 0.8)
+            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: the current entry's edge + tick, as in the Settings index
         }
         Rectangle {
             visible: n.current
             x: 0
             anchors.verticalCenter: parent.verticalCenter
             width: 4; height: 20; radius: 2
-            color: Theme.accent
+            color: Theme.copper
         }
         HoverWash {
             anchors.fill: parent

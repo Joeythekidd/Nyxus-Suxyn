@@ -598,7 +598,7 @@ PanelWindow {
                     radius: Theme.r2
                     color: "transparent"
                     border.width: 2
-                    border.color: act.armed ? Theme.danger : root.iceInteractive
+                    border.color: act.armed ? Theme.danger : Theme.copper     // copper weave: the active tile ring is warm
                     visible: act.kbOn
                 }
 
@@ -699,7 +699,7 @@ PanelWindow {
                         borderColor: act.armed
                             ? Theme.danger
                             : Theme.soften(hov.hovered || tap.pressed
-                                           ? root.iceInteractive
+                                           ? Theme.copper            // copper weave: the hover rim is warm
                                            : root.iceHairline,
                                            hov.hovered || tap.pressed ? 0.85 : 0.45)
                         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }

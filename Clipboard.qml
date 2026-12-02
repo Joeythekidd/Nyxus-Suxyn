@@ -479,7 +479,7 @@ AppWindow {
                                     radius: Theme.r1
                                     color: row.chosen ? Theme.soften(Theme.accent, 0.22) : "transparent"
                                     border.width: row.chosen || (row.isCur && body.activeFocus) ? Theme.hair : 0
-                                    border.color: row.chosen ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                                    border.color: row.chosen ? Theme.soften(Theme.copper, 0.7) : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                                 }
                                 SmoothRect {
                                     visible: win.armRef.length > 0 && win.armRef.split("|").indexOf(row.modelData.ref) >= 0
@@ -548,7 +548,7 @@ AppWindow {
                                             renderType: Theme.textCrisp
                                         }
                                     }
-                                    SetGlyph { visible: row.modelData.pinned; name: "star"; size: 14; color: Theme.accent }
+                                    SetGlyph { visible: row.modelData.pinned; name: "star"; size: 14; color: Theme.copperGlow }
                                     Text {
                                         visible: row.index < 9
                                         text: String(row.index + 1)

@@ -73,7 +73,7 @@ SetPage {
             SetChoice {
                 key: "app_calc_start_mode"
                 defaultValue: "Last used"
-                options: ["Last used", "Standard", "Scientific", "Convert"]
+                options: ["Last used", "Standard", "Scientific", "Convert", "Programmer"]
             }
         }
         SetRow {

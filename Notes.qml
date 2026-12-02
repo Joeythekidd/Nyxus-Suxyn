@@ -1526,13 +1526,13 @@ AppWindow {
                             radius: Theme.r2
                             color: row.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
                             border.width: row.current ? Theme.hair : 0
-                            border.color: Theme.soften(Theme.lookSeam, 0.8)
+                            border.color: Theme.soften(Theme.copper, 0.7)
                         }
                         Rectangle {
                             visible: row.current
                             anchors.verticalCenter: parent.verticalCenter
                             width: 4; height: 20; radius: 2
-                            color: Theme.accent
+                            color: Theme.copper
                         }
                         HoverWash {
                             anchors.fill: parent
@@ -1554,7 +1554,7 @@ AppWindow {
                                 spacing: Theme.s3
                                 SetGlyph {
                                     visible: row.n !== undefined && row.n.pinned === true
-                                    name: "star"; size: 12; color: Theme.accent
+                                    name: "star"; size: 12; color: Theme.copperGlow
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                                 SetGlyph {

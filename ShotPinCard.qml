@@ -53,7 +53,7 @@ Item {
             anchors.fill: parent
             color: "transparent"
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.accent, pinHov.hovered ? 0.9 : Theme.aFocus)
+            border.color: pinHov.hovered ? Theme.soften(Theme.copper, 0.9) : Theme.soften(Theme.accent, Theme.aFocus)   // copper weave: warm hover edge
         }
 
         // the hover bar

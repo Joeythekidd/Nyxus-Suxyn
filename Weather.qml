@@ -835,7 +835,7 @@ AppWindow {
             radius: Theme.r1
             color: hc.first ? Theme.soften(Theme.accent, 0.22) : Theme.soften(Theme.text, hcHov.hovered ? Theme.aWash : Theme.aFaint)
             border.width: 1
-            border.color: hc.first ? Theme.soften(Theme.accent, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+            border.color: hc.first ? Theme.soften(Theme.copper, 0.75) : Theme.soften(Theme.text, Theme.aWash)   // copper weave: the live 'now' chip
         }
         ColumnLayout {
             anchors.fill: parent
@@ -1492,7 +1492,7 @@ AppWindow {
                                         radius: Theme.r1
                                         color: dr.sel ? Theme.soften(Theme.accent, 0.20) : (drHov.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent")
                                         border.width: dr.sel ? 1 : 0
-                                        border.color: Theme.soften(Theme.accent, 0.75)
+                                        border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: the chosen day's edge
                                     }
                                     RowLayout {
                                         anchors.fill: parent
@@ -1981,9 +1981,9 @@ AppWindow {
                 ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
             }
             line("feel", Theme.soften(Theme.text, 0.55), [4, 3], 1);
-            line("temp", Theme.accent, [], 2);
+            line("temp", Theme.copperGlow, [], 2);          // copper weave: temperature is the heat line
             // the first point
-            if (h[0].temp !== null) { ctx.beginPath(); ctx.arc(X(0), Y(h[0].temp), 3.5, 0, Math.PI * 2); ctx.fillStyle = Theme.accent; ctx.fill(); }
+            if (h[0].temp !== null) { ctx.beginPath(); ctx.arc(X(0), Y(h[0].temp), 3.5, 0, Math.PI * 2); ctx.fillStyle = Theme.copperGlow; ctx.fill(); }
         }
     }
 

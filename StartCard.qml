@@ -333,7 +333,7 @@ Item {
         radius: Theme.r2
         color: Theme.soften(start.hot0, Theme.aWash)
         border.width: 1
-        border.color: Theme.soften(start.hot0, Theme.aHover)
+        border.color: Theme.soften(Theme.copper, 0.55)     // copper weave: the keyboard cursor's edge is warm
         opacity: lit ? 1 : 0
         visible: opacity > 0.001
         Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
@@ -1116,14 +1116,14 @@ Item {
                             width: Theme.s10; height: Theme.s10; radius: Theme.r2
                             color: Theme.soften(start.hot0, Theme.aFaint)
                             border.width: 1
-                            border.color: fb.accent ? Theme.soften(Theme.tokenAccentInteractive, fb.kb ? Theme.aFocus : Theme.aBorder)
+                            border.color: fb.accent ? Theme.soften(Theme.copper, fb.kb ? 0.9 : 0.7)
                                                     : Theme.soften(fb.kb ? start.hot0 : Theme.lookSeam, Theme.aBorder)
                             HoverWash { anchors.fill: parent; radius: fb.radius
                                 hovered: fbHov.hovered; pressed: fbTap.pressed }
                             SetGlyph { anchors.centerIn: parent
                                 name: fb.modelData.key === "settings" ? "gear" : (fb.modelData.key === "lock" ? "lock" : "power")
                                 size: Theme.iconSmallMax
-                                color: fb.accent ? Theme.tokenAccentInteractive : Theme.textBase
+                                color: fb.accent ? Theme.copperGlow : Theme.textBase
                                 // the drawn lock is two-tone (its keyhole takes SetGlyph's accent):
                                 // only Power is accented, so the keyhole is ink as well
                                 accent: Theme.textBase }
