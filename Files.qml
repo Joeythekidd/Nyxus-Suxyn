@@ -2015,6 +2015,8 @@ AppWindow {
         }
         // the asking app went away or took its request back
         function printstate(): string { return prn.state(); }
+        function askconnect(): string { Bus.filesOpen = true; win.askConnect(); return win.sheet; }
+        function connectstate(): string { return JSON.stringify({ sheet: win.sheet, busy: win.cnBusy, note: win.cnNote, err: win.cnErr, login: win.cnLogin, user: win.cnUser, question: win.cnQuestion }); }
         function printpath(p: string): string { win.printPath(p); return "printing"; }
         function pickcancel(outPath: string): string {
             if (!win.pickMode || (outPath.length && outPath !== win.pickOut)) return "no such dialog";

@@ -137,12 +137,12 @@ AppWindow {
         win.startApplied = true;
         if (m === win.mode) return;
         win.mode = m;
-        if (m === "convert") win.panelOpen = false;
+        if (m === "convert" || m === "date") win.panelOpen = false;
         win.markDirty();
         padFocus.forceActiveFocus();
     }
     function togglePanel(tab) {
-        if (win.mode === "convert") return;
+        if (win.mode === "convert" || win.mode === "date") return;
         if (win.panelOpen && win.panelTab === tab) win.panelOpen = false;
         else { win.panelOpen = true; win.panelTab = tab; }
         padFocus.forceActiveFocus();
@@ -299,6 +299,7 @@ AppWindow {
     function press(k) {
         win.flash(k);
         win.errText = "";
+        if (win.mode === "date") return;
         if (win.mode === "convert") { win.cvPress(k); return; }
         if (win.prog) { win.pgPress(k); return; }
         if (k === "C") { win.expr = ""; win.doneExpr = ""; win.awaiting = false; win.previewText = ""; win.recallIdx = -1; return; }
@@ -968,7 +969,7 @@ AppWindow {
     function applyStartMode() {
         var start = SettingsStore.stringValue("app_calc_start_mode", "Last used");
         win.mode = start === "Standard" ? "standard" : start === "Scientific" ? "scientific"
-                 : start === "Convert" ? "convert" : start === "Programmer" ? "programmer" : win.lastMode;
+                 : start === "Convert" ? "convert" : start === "Programmer" ? "programmer" : start === "Date" ? "date" : win.lastMode;
         win.startApplied = true;
     }
     function readState(text) {
@@ -1034,6 +1035,8 @@ AppWindow {
             return "hidden";
         }
         // test hooks
+        function mode(m: string): string { win.setMode(m); return win.mode; }
+        function datestate(): string { return dateMode.state(); }
         function press(k: string): string { win.press(k); return win.expr + " | " + win.bigText; }
         function back(): string { win.backspace(); return win.expr; }
         function copy(): string { win.copyResult(); return "copied " + win.lastRaw; }
@@ -1274,7 +1277,8 @@ AppWindow {
                         { value: "standard", label: qsTr("Standard") },
                         { value: "scientific", label: qsTr("Sci") },
                         { value: "programmer", label: qsTr("Prog") },
-                        { value: "convert", label: qsTr("Convert") }
+                        { value: "convert", label: qsTr("Convert") },
+                        { value: "date", label: qsTr("Date") }
                     ]
                     value: win.mode
                     onSelected: function (v) { win.setMode(v); }
@@ -1283,7 +1287,7 @@ AppWindow {
                     AppGhost {
                         icon: "history"
                         on: win.panelOpen
-                        enabled: win.mode !== "convert"
+                        enabled: win.mode !== "convert" && win.mode !== "date"
                         onTapped: win.togglePanel("history")
                     }
                 ]
@@ -1294,7 +1298,7 @@ AppWindow {
                 id: display
                 Layout.fillWidth: true
                 Layout.preferredHeight: win.prog ? 92 : win.displayH
-                visible: win.mode !== "convert"
+                visible: win.mode !== "convert" && win.mode !== "date"
 
                 StartSlab {
                     anchors.fill: parent
@@ -1490,7 +1494,7 @@ AppWindow {
                 id: memRow
                 Layout.fillWidth: true
                 Layout.preferredHeight: win.memH
-                visible: win.mode !== "convert" && !win.panelOpen && !win.prog
+                visible: win.mode !== "convert" && win.mode !== "date" && !win.panelOpen && !win.prog
                 KeyGrid {
                     anchors.fill: parent
                     columns: 6
@@ -1520,7 +1524,7 @@ AppWindow {
                 Item {
                     id: keysArea
                     anchors.fill: parent
-                    visible: win.mode !== "convert" && !win.panelOpen && !win.prog
+                    visible: win.mode !== "convert" && win.mode !== "date" && !win.panelOpen && !win.prog
 
                     readonly property bool sci: win.mode === "scientific"
                     // a function key is the shell's one button height (32); in a short window it gives up height
@@ -1743,7 +1747,7 @@ AppWindow {
                 Item {
                     id: panel
                     anchors.fill: parent
-                    visible: win.mode !== "convert" && win.panelOpen
+                    visible: win.mode !== "convert" && win.mode !== "date" && win.panelOpen
 
                     RowLayout {
                         id: panelHead
@@ -1985,6 +1989,9 @@ AppWindow {
                         }
                     }
                 }
+
+                // date calculation (S2)
+                CalcDate { id: dateMode; anchors.fill: parent; visible: win.mode === "date" }
 
                 // converter
                 Item {
