@@ -372,7 +372,7 @@ def _gray(a):
     return (a[:, ::2, :3].astype("int16") @ np.array([77, 150, 29], dtype="int16")) >> 8
 
 
-def scroll_shift(prev, cur, band=40, tol=3.0):
+def scroll_shift(prev, cur, band=40, tol=6.0):
     """How many rows `cur` moved up relative to `prev` (both HxWx3 uint8), or None. 0 = unchanged."""
     import numpy as np
     h = prev.shape[0]
@@ -466,6 +466,12 @@ def cmd_scroll(region: str) -> None:
         out({"ok": False, "error": str(e)})
         return
     # keep the stitched rows incrementally so a long page never holds every frame in memory
+    dbg, n_dbg = None, 0
+    try:     # a developer switch: a folder named in this file keeps every grabbed frame
+        dbg = Path((SCROLL_STOP.with_suffix(".debug")).read_text().strip())
+        dbg.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        dbg = None
     rows = [first]
     prev, used, lost, total = first, 1, 0, first.shape[0]
     t0 = last_move = time.time()
@@ -480,6 +486,9 @@ def cmd_scroll(region: str) -> None:
         except Exception:  # noqa: BLE001
             continue
         sft = scroll_shift(prev, cur)
+        if dbg is not None:
+            n_dbg += 1
+            Image.fromarray(cur).save(dbg / ("f%03d-%s.png" % (n_dbg, "lost" if sft is None else sft)))
         if sft is None:
             lost += 1
             continue

@@ -882,7 +882,8 @@ AppWindow {
     property bool canPicture: win.selectedPath.length > 0 && !win.noteLocked
     function insertMd(md) {
         if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = editor.text.length; }
-        var pos = editor.cursorPosition, t = editor.text;
+        var t = String(editor.text), pos = editor.cursorPosition;
+        if (t.trim() === String(qsTr("Untitled"))) pos = t.length;     // a fresh note: the table / picture goes AFTER the title line
         var pre = (pos > 0 && t.charAt(pos - 1) !== "\n") ? "\n" : "";
         var post = (pos < t.length && t.charAt(pos) !== "\n") ? "\n" : "";
         var chunk = pre + md + "\n" + post;
