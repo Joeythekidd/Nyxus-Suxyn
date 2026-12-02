@@ -1024,6 +1024,7 @@ AppWindow {
             win.xferCount = j.count || win.xferCount;
         }
         if (j.done) {
+            DiskGuardian.checkSoon();          // a big copy is the usual way a disk fills: look again shortly
             win.xferActive = false;
             win.xferShow = false;
             win.xferCancelling = false;

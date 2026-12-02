@@ -517,6 +517,9 @@ Singleton {
 
     // ── firing ───────────────────────────────────────────────────────
     function _fire(it) {
+        // A timer the Focus session owns ("_silent", ClockApp.startPhase) makes no toast, banner or sound of its own:
+        // the Clock app hears `fired` and says the phase change itself (chime through Do Not Disturb, one short toast).
+        if (it.kind === "timer" && it.sound === "_silent") { store.fired(it); return; }
         var alarmish = it.kind === "alarm" || it.kind === "timer";
         var label = it.kind === "alarm" ? qsTr("Alarm")
                   : (it.kind === "timer" ? qsTr("Timer")

@@ -335,7 +335,8 @@ PanelWindow {
         var n = root._lookup(summary, appName);
         return {
             iconSrc: root.iconFor(n),
-            acts: (remId && remId.length) ? root.snoozeActs(remId) : root.actionsFor(n),
+            acts: (remId && remId.indexOf("act:") === 0) ? Bus.toastActsFor(remId)
+                  : (remId && remId.length) ? root.snoozeActs(remId) : root.actionsFor(n),
             defaultAct: root.defaultFor(n)
         };
     }
@@ -353,13 +354,16 @@ PanelWindow {
         function onNotified(summary, body, appName) {
             var pt = Reminders.pendingToast;
             var rid = (pt && pt.summary === summary && pt.body === body) ? String(pt.id) : "";
+            // a card with buttons the shell itself supplied (Bus.announceWith): disk space, "what changed" …
+            var own = Bus.takeToastActs(summary, body);
+            if (own) rid = own.id;
             stack.push({
                 remId: rid,
                 summary: summary,
                 body: body,
                 appName: appName,
                 // An alarm/timer waits for a tap like a critical one.
-                urgency: rid.length ? "critical" : "normal",
+                urgency: (rid.length && !own) || (own && own.sticky) ? "critical" : "normal",
                 // the arrival wall-clock, captured with the signal
                 at: Date.now()
             });
