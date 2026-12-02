@@ -299,6 +299,19 @@ Item {
     property bool dirty: false
     readonly property var watchRoots: (lib.config && lib.config.config && lib.config.config.roots) || []
     property bool watchOn: lib.watchRoots.length > 0
+    // (re)start the watch whenever the list of folders is known or changes
+    property string _watching: ""
+    function startWatch() {
+        var key = lib.watchRoots.join("\n");
+        if (key === lib._watching && watcher.running) return;
+        lib._watching = key;
+        if (watcher.running) watcher.running = false;
+        if (!lib.watchRoots.length) return;
+        watcher.command = ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
+                           "--format", "%e|%w%f"].concat(lib.watchRoots);
+        watcher.running = true;
+    }
+    onWatchRootsChanged: Qt.callLater(lib.startWatch)
     function _changed() {
         lib.dirty = true;
         if (!lib.paused) watchDebounce.restart();
@@ -310,9 +323,7 @@ Item {
     }
     Process {
         id: watcher
-        running: lib.watchOn
-        command: ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q",
-                  "-e", "create,close_write,moved_to,moved_from,delete", "--format", "%e|%w%f"].concat(lib.watchRoots)
+        running: false
         stdout: SplitParser {
             onRead: function (data) {
                 var f = String(data).split("|").slice(1).join("|").toLowerCase();
@@ -323,10 +334,11 @@ Item {
                     lib._changed();
             }
         }
-        onExited: function (code) { console.warn("[Photos] watch ended (" + code + ")"); if (lib.watchOn) watchRestart.restart(); }
+        stderr: StdioCollector { id: watchErr }
+        onExited: function (code) { console.warn("[Photos] watch ended (" + code + "): " + String(watchErr.text).trim().slice(0, 200)); if (lib.watchOn) watchRestart.restart(); }
     }
     // the watch ended (a folder went away, too many watches): try again in a minute; the periodic rescan covers the gap
-    Timer { id: watchRestart; interval: 60000; onTriggered: { if (lib.watchOn && !watcher.running) watcher.running = true; } }
+    Timer { id: watchRestart; interval: 60000; onTriggered: { if (lib.watchOn && !watcher.running) lib.startWatch(); } }
     Timer { id: scanShowT; interval: 1500; onTriggered: if (lib.scanning && lib.scanTotal > 0) lib.scanShown = true }
     Timer { id: liveReloadT; interval: 15000; onTriggered: if (lib.scanning && !lib.scanPaused) lib.reload() }
     // ask the backend for the newest state without the reload's cost when it changes nothing
