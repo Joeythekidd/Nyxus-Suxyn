@@ -1798,7 +1798,15 @@ AppWindow {
         function setView(v: string): string { win.view = v; return win.view; }
         function openExportSheet(scope: string, id: string): string { win.openExport(scope, id, ""); return String(win.exOpen); }
         function openImportSheet(path: string): string { win.openImport(path); return String(win.imOpen); }
-        function openSubSheet(id: string): string { win.openSub(id); return String(win.subSheet); }
+        function openSubSheet(id: string): string {
+            var t = id === "-" ? "" : id;
+            if (id === "first") for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { t = win.calendars[i].id; break; }
+            win.openSub(t); return String(win.subSheet);
+        }
+        function refreshFirstSub(): string {
+            for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].sub) { win.refreshSub(win.calendars[i].id); return win.calendars[i].id; }
+            return "none";
+        }
         function subState(): string { return JSON.stringify(win.calendars.filter(function (c) { return !!c.sub; })); }
         function openCalendarSheet(id: string): string { win.openCalEdit(id); return String(win.calSheet); }
         function openSettings(): string { win.prefSheet = true; return "open"; }

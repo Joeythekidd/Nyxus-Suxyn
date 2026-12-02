@@ -1428,6 +1428,9 @@ def _fetch_ics(url: str, account: str = "") -> tuple[str | None, str]:
     import urllib.error
     import urllib.request
     u = _norm_url(url)
+    if account:                                         # a CalDAV account's calendar (nyxus_accounts)
+        import nyxus_accounts as acc
+        return acc.fetch_caldav(account, u)
     if not re.match(r"^(https?|file)://", u, re.I):
         return None, "Use a web address that starts with https:// or webcal://."
     headers = {"User-Agent": "Nyxus-Calendar", "Accept": "text/calendar, text/plain, */*"}
