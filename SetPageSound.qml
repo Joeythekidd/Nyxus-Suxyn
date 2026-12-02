@@ -351,9 +351,20 @@ SetPage {
         }
 
         SetRow {
+            icon: "clock"
+            title: qsTr("Every hour")
+            sub: qsTr("The time, the weather where your Weather widget is, and how many emails came in")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_hourly", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_hourly", v); }
+            }
+        }
+
+        SetRow {
             icon: "star"
-            title: qsTr("Joke every few hours")
-            sub: qsTr("Around the clock, from NYX's 155,000-joke bank · unrated: dark, dirty, all kinds · never twice")
+            title: qsTr("Jokes")
+            sub: qsTr("2 to 3 an hour, around the clock · NYX's 155,000-joke bank, unrated: dark, dirty, all kinds · never twice")
             SetSwitch {
                 tone: page.tone
                 checked: SettingsStore.boolValue("homepod_voice_jokes", true)
