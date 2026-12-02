@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 # ── WHERE nyxus_agenda COMES FROM ──────────────────────────────────────
@@ -122,6 +122,36 @@ def tz_info(name: str) -> dict:
             "city": name.split("/")[-1].replace("_", " ")}
 
 
+def norm_invitees(v) -> list:
+    """Invitees as [{name, email}]: accepts a list of strings ("Ana <ana@x.org>", "ana@x.org", "Ana") or dicts,
+    or one string split on commas / semicolons / newlines. Dupes (by email, else name) are dropped; max 60."""
+    if isinstance(v, str):
+        v = [x for x in re.split(r"[;,\n]+", v)]
+    out, seen = [], set()
+    for x in v or []:
+        if isinstance(x, dict):
+            name, mail = str(x.get("name") or "").strip(), str(x.get("email") or "").strip()
+        else:
+            t = str(x or "").strip()
+            m = re.match(r"^(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>$", t)
+            if m:
+                name, mail = m.group(1).strip().strip('"'), m.group(2)
+            elif re.match(r"^[^\s@<>]+@[^\s@<>]+$", t):
+                name, mail = "", t
+            else:
+                name, mail = t, ""
+        if not name and not mail:
+            continue
+        if mail and not re.match(r"^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$", mail):
+            name, mail = (name + " " + mail).strip(), ""
+        key = mail.lower() or name.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"name": name[:120], "email": mail[:200]})
+    return out[:60]
+
+
 def _ms(dt: datetime) -> int:
     return int(dt.timestamp() * 1000)
 
@@ -227,6 +257,7 @@ def _pack(when: datetime, it: dict, cals: dict | None = None, seg: dict | None =
         "monthNth": month_nth(it), "exdates": list(it.get("exdates") or []),
         "ruleText": rule_text(it),
         "tz": tz, "tzAbbr": (tz_info(tz).get("abbr", "") if tz else ""),
+        "invitees": norm_invitees(it.get("invitees")),
         "alerts": cl.alerts_of(it),
         "spanDays": seg["n"], "dayIndex": seg["idx"],
         "contPrev": seg["idx"] > 0, "contNext": seg["idx"] < seg["n"] - 1,
@@ -394,7 +425,7 @@ def _rule_fields(p: dict, old: dict | None, rep: str) -> dict:
 
 def _apply(item: dict, fields: dict) -> None:
     for k, v in fields.items():
-        if v is None and k in RULE_KEYS + ("tz", "alerts", "end"):
+        if v is None and k in RULE_KEYS + ("tz", "alerts", "end", "invitees"):
             if k == "end":
                 item["end"] = None
             else:
@@ -534,6 +565,9 @@ def save_event(p: dict) -> dict:
     for k in ("notes", "location"):
         if k in p:
             fields[k] = str(p[k] or "")
+    if "invitees" in p:
+        inv = norm_invitees(p.get("invitees"))
+        fields["invitees"] = inv if inv else None
     now = datetime.now().isoformat(timespec="seconds")
     undo_put = [copy.deepcopy(old)] if old is not None else []
     made = []
@@ -1170,6 +1204,11 @@ def parse_ics(text: str) -> list[dict]:
                 alarm.setdefault(name, (val, params))
             elif name == "EXDATE":
                 cur["_ex"] += _ics_dates(val, params)
+            elif name in ("ATTENDEE", "X-NYXUS-INVITEE"):
+                cn = re.search(r'CN=("([^"]*)"|[^;:]*)', params or "", re.I)
+                nm = (cn.group(2) if cn and cn.group(2) is not None else (cn.group(1) if cn else "")) or ""
+                mail = re.sub(r"^mailto:", "", val.strip(), flags=re.I)
+                cur.setdefault("_att", []).append({"name": _ics_unescape(nm).strip(), "email": mail if "@" in mail else ""})
             else:
                 cur.setdefault(name, (val, params))
     out = []
@@ -1246,6 +1285,7 @@ def parse_ics(text: str) -> list[dict]:
             "alerts": sorted({a for a in (_alarm_minutes(t) for t in e.get("_alarms", [])) if a is not None})[:5],
             "remind": next(iter(sorted({a for a in (_alarm_minutes(t) for t in e.get("_alarms", [])) if a is not None})), None),
             "category": cat,
+            "invitees": norm_invitees(e.get("_att") or []),
             "location": _ics_unescape(e.get("LOCATION", ("", ""))[0]),
             "notes": _ics_unescape(e.get("DESCRIPTION", ("", ""))[0]),
             "calname": calname,
@@ -1300,6 +1340,8 @@ def _ev_item(ev: dict, cal_id: str, item_id: str | None = None) -> dict:
         it["alerts"] = alerts
     if ev["tz"]:
         it["tz"] = ev["tz"]
+    if ev.get("invitees"):
+        it["invitees"] = ev["invitees"]
     if ev["repeat"] != "none":
         if ev["until"] and not ev["count"]:
             it["until"] = ev["until"]
@@ -1709,6 +1751,51 @@ def cmd_search(query: str, payload: str = "{}") -> None:
     _out({"ok": True, "events": rows[:cap], "truncated": len(rows) > cap, "total": len(rows)})
 
 
+def cmd_tzconv(tz: str, day: str, start: str, end: str = "") -> None:
+    """An event's wall time in zone `tz` -> this machine's time: {date, start, end, dayShift, abbrThere, abbrHere}."""
+    if not cl.valid_tz(tz):
+        _out({"ok": False, "error": "unknown zone"})
+        return
+    try:
+        d = date.fromisoformat(day)
+        sh, sm = (int(x) for x in start.split(":"))
+        base = datetime(d.year, d.month, d.day, sh, sm)
+        e = None
+        if end:
+            eh, em = (int(x) for x in end.split(":"))
+            e = datetime(d.year, d.month, d.day, eh, em)
+            if e <= base:
+                e += timedelta(days=1)
+    except (ValueError, TypeError):
+        _out({"ok": False, "error": "bad time"})
+        return
+    s0 = _local(base, tz)
+    e0 = _local(e, tz) if e else None
+    there = base.replace(tzinfo=_zone(tz))
+    _out({"ok": True, "date": s0.date().isoformat(), "start": _hhmm(s0), "end": _hhmm(e0) if e0 else "",
+          "endDate": e0.date().isoformat() if e0 else "", "dayShift": (s0.date() - base.date()).days,
+          "abbrThere": there.tzname() or tz, "abbrHere": s0.astimezone().tzname() or ""})
+
+
+def cmd_tzlist() -> None:
+    """Every zone this machine knows: [{name, city, region, offset (min from UTC now), abbr}] for the zone picker."""
+    try:
+        from zoneinfo import ZoneInfo, available_timezones
+        names = sorted(n for n in available_timezones() if "/" in n and not n.startswith(("Etc/", "SystemV/", "posix", "right")))
+    except Exception:  # noqa: BLE001
+        names = []
+    now = datetime.now(timezone.utc)
+    rows = []
+    for n in ["UTC"] + names:
+        try:
+            z = now.astimezone(ZoneInfo(n))
+        except Exception:  # noqa: BLE001
+            continue
+        rows.append({"name": n, "city": n.split("/")[-1].replace("_", " "), "region": n.split("/")[0] if "/" in n else "",
+                     "offset": int(z.utcoffset().total_seconds() // 60), "abbr": z.tzname() or ""})
+    _out({"ok": True, "zones": rows, "here": local_zone_name()})
+
+
 if __name__ == "__main__":
     op = sys.argv[1] if len(sys.argv) > 1 else "range"
     args = sys.argv[2:]
@@ -1767,6 +1854,10 @@ if __name__ == "__main__":
                   args[3] if len(args) > 3 else "{}")
     elif op == "counts" and len(args) >= 2:
         cmd_counts(args[0], args[1])
+    elif op == "tzconv" and len(args) >= 3:
+        cmd_tzconv(args[0], args[1], args[2], args[3] if len(args) > 3 else "")
+    elif op == "tzlist":
+        cmd_tzlist()
     elif op == "tz":
         _out({"ok": True, "zone": local_zone_name(), "info": [tz_info(z) for z in args if cl.valid_tz(z)]})
     else:

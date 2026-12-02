@@ -384,6 +384,7 @@ PhotosBtn       1.0 PhotosBtn.qml
 PhotosSliderRow 1.0 PhotosSliderRow.qml
 AppSheet       1.0 AppSheet.qml
 OcrSheet       1.0 OcrSheet.qml
+CalZoneSheet   1.0 CalZoneSheet.qml
 NoteTableSheet 1.0 NoteTableSheet.qml
 Archive       1.0 Archive.qml
 ArchiveCard    1.0 ArchiveCard.qml
