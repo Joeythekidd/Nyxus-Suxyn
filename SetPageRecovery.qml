@@ -386,7 +386,7 @@ SetPage {
                 title: page.whenText(modelData) + " · " + modelData.label
                 sub: page.whatText(modelData)
                 chip: modelData.num === page.chosen ? qsTr("Selected") : ""
-                chipTone: "accent"
+                chipTone: "ok"
                 Row {
                     SetButton {
                         visible: pr.modelData.config === "root"
