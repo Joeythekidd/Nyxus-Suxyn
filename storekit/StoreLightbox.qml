@@ -11,6 +11,7 @@ Item {
     readonly property var s: lb.store
     readonly property var shot: lb.s && lb.s.lightboxAt >= 0 && lb.s.lightboxAt < lb.s.detailShots.length ? lb.s.detailShots[lb.s.lightboxAt] : null
     readonly property int n: lb.s ? lb.s.detailShots.length : 0
+    onShotChanged: if (lb.shot && !lb.shot.path && lb.s) lb.s.fetchShot(lb.s.lightboxAt)
     function step(d) { if (lb.n > 0) lb.s.lightboxAt = (lb.s.lightboxAt + d + lb.n) % lb.n; }
 
     Rectangle { anchors.fill: parent; color: Theme.soften(Theme.void_, 0.92) }
@@ -22,7 +23,7 @@ Item {
         anchors.fill: parent
         anchors.margins: Theme.s10
         anchors.bottomMargin: Theme.s10 + 40
-        source: lb.shot ? "file://" + lb.shot.path : ""
+        source: lb.shot && lb.shot.path ? "file://" + lb.shot.path : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         smooth: true
