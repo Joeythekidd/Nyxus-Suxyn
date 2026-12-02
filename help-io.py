@@ -261,11 +261,11 @@ def _say(b: dict) -> tuple[str, str]:
     if d == "togglespecialworkspace":
         return "Show / hide the side desk%s" % ((" “%s”" % a) if a else ""), "Desktops"
     if d == "movefocus":
-        return "Focus the window to the %s" % _DIRS.get(a, a), "Windows"
+        return "Focus the window %s" % {"l": "to the left", "r": "to the right", "u": "above", "d": "below"}.get(a, a), "Windows"
     if d == "movewindow":
         return "Move the window %s" % _DIRS.get(a, a), "Windows"
     if d == "swapwindow":
-        return "Swap with the window to the %s" % _DIRS.get(a, a), "Windows"
+        return "Swap with the window %s" % {"l": "to the left", "r": "to the right", "u": "above", "d": "below"}.get(a, a), "Windows"
     if d == "resizeactive":
         return "Resize the window (%s)" % a, "Windows"
     if d == "mouse":
