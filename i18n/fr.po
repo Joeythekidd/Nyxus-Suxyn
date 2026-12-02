@@ -44,7 +44,7 @@ msgstr "Annuler"
 
 msgctxt "AppWindow|"
 msgid "App"
-msgstr ""
+msgstr "Application"
 
 msgctxt "AppWindow|"
 msgid "Minimise"
@@ -181,7 +181,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Archive"
-msgstr ""
+msgstr "Archives"
 
 msgctxt "Archive|"
 msgid "Open, look inside, unpack and make archives"
@@ -197,7 +197,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Folder"
-msgstr ""
+msgstr "Dossier"
 
 #, qt-format
 msgctxt "Archive|"
@@ -211,7 +211,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 #, qt-format
 msgctxt "Archive|"
@@ -257,11 +257,11 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Files"
-msgstr ""
+msgstr "Fichiers"
 
 msgctxt "Archive|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "Archive|"
 msgid "Unpacked"
@@ -562,7 +562,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Archive|"
 msgid "Open with app"
@@ -578,7 +578,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 msgctxt "Archive|"
 msgid "Extract everything here"
@@ -586,7 +586,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Extract here"
-msgstr ""
+msgstr "Extraire ici"
 
 #, qt-format
 msgctxt "Archive|"
@@ -599,7 +599,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 #, qt-format
 msgctxt "Archive|"
@@ -653,7 +653,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Properties"
-msgstr ""
+msgstr "Propriétés"
 
 msgctxt "Archive|"
 msgid "Open archive…"
@@ -673,7 +673,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Archive|"
 msgid "Copy the archive's path"
@@ -735,7 +735,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Recent"
-msgstr ""
+msgstr "Récents"
 
 msgctxt "Archive|"
 msgid "All files"
@@ -912,7 +912,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Store"
-msgstr ""
+msgstr "Boutique"
 
 msgctxt "Archive|"
 msgid "Fastest"
@@ -924,7 +924,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 msgctxt "Archive|"
 msgid "Maximum"
@@ -952,7 +952,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "Archive|"
 msgid "Save in"
@@ -1183,7 +1183,7 @@ msgstr ""
 
 msgctxt "ArchivePreview|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "ArchivePreview|"
 msgid "Open with app"
@@ -1203,7 +1203,7 @@ msgstr "Annuler"
 
 msgctxt "Bar|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 #, qt-format
 msgctxt "Bar|"
@@ -1377,7 +1377,7 @@ msgstr ""
 
 msgctxt "Brain|"
 msgid "Brain"
-msgstr ""
+msgstr "Cerveau"
 
 msgctxt "Brain|"
 msgid "Ask this machine."
@@ -1400,11 +1400,11 @@ msgstr ""
 
 msgctxt "Brain|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "Brain|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Brain|"
 msgid "Unpin"
@@ -1416,7 +1416,7 @@ msgstr ""
 
 msgctxt "Brain|"
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 msgctxt "Brain|"
 msgid "Copy the title"
@@ -1817,11 +1817,11 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "CalEditor|"
 msgid "Calendar"
-msgstr ""
+msgstr "Calendrier"
 
 msgctxt "CalEditor|"
 msgid "Category"
@@ -1833,7 +1833,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "CalEditor|"
 msgid "Add an alert"
@@ -1910,7 +1910,7 @@ msgstr ""
 
 msgctxt "CalcDate|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "CalcDate|"
 msgid "Subtract"
@@ -1965,7 +1965,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Calculator"
-msgstr ""
+msgstr "Calculatrice"
 
 msgctxt "Calculator|"
 msgid "DEG"
@@ -1990,7 +1990,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "Calculator|"
 msgid "Copy "
@@ -2102,7 +2102,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 msgctxt "Calculator|"
 msgid "Clear history"
@@ -2244,7 +2244,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Calendar"
-msgstr ""
+msgstr "Calendrier"
 
 msgctxt "CalendarApp|"
 msgid "My calendar"
@@ -2381,7 +2381,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "CalendarApp|"
 msgid "Mark not done"
@@ -2499,7 +2499,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "CalendarApp|"
 msgid "Calendar settings…"
@@ -3003,7 +3003,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "CalendarApp|"
 msgid "Show only this one"
@@ -3195,7 +3195,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "today"
-msgstr ""
+msgstr "aujourd'hui"
 
 #, qt-format
 msgctxt "CalendarApp|"
@@ -3273,7 +3273,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "CalendarApp|"
 msgid "Edit calendar"
@@ -3291,7 +3291,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "CalendarApp|"
 msgid "Alerts"
@@ -3299,11 +3299,11 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "CalendarApp|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "CalendarApp|"
 msgid "its events stay on the calendar but never alert"
@@ -3362,7 +3362,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "CalendarApp|"
 msgid "Subscribe"
@@ -3458,7 +3458,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 msgctxt "CalendarApp|"
 msgid "~/Downloads/holidays.ics"
@@ -3603,7 +3603,7 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "CalendarApp|"
 msgid "Previous / next day, week"
@@ -3815,7 +3815,7 @@ msgstr ""
 
 msgctxt "Cards|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Cards|"
 msgid "CARD"
@@ -3843,7 +3843,7 @@ msgstr ""
 
 msgctxt "Cards|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "Cards|"
 msgid "The binder is not here"
@@ -3940,7 +3940,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Pinned"
-msgstr ""
+msgstr "Épinglées"
 
 msgctxt "Clipboard|"
 msgid "Today"
@@ -3956,7 +3956,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Text"
-msgstr ""
+msgstr "Texte"
 
 msgctxt "Clipboard|"
 msgid "Link"
@@ -3968,7 +3968,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "Clipboard|"
 msgid "Picture"
@@ -4033,7 +4033,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Clipboard|"
 msgid "Copy as plain text"
@@ -4083,7 +4083,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "Clipboard|"
 msgid "All"
@@ -4133,7 +4133,7 @@ msgstr ""
 #, qt-format
 msgctxt "Clipboard|"
 msgid "Nothing matches “%1”"
-msgstr ""
+msgstr "Rien ne correspond à « %1 »"
 
 msgctxt "Clipboard|"
 msgid "Nothing of this kind yet"
@@ -4199,7 +4199,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "Clipboard|"
 msgid "Click again to remove"
@@ -4315,11 +4315,11 @@ msgstr ""
 
 msgctxt "Clock|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 msgctxt "Clock|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 #, qt-format
 msgctxt "Clock|"
@@ -4360,7 +4360,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 msgctxt "ClockApp|"
 msgid "World clock"
@@ -4403,7 +4403,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "ClockApp|"
 msgid "Today"
@@ -4450,11 +4450,11 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Move up"
-msgstr ""
+msgstr "Monter"
 
 msgctxt "ClockApp|"
 msgid "Move down"
-msgstr ""
+msgstr "Descendre"
 
 msgctxt "ClockApp|"
 msgid "Move to top"
@@ -4462,7 +4462,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "ClockApp|"
 msgid "Once"
@@ -4695,7 +4695,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 msgctxt "ClockApp|"
 msgid "Back to focus"
@@ -4785,7 +4785,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "ClockApp|"
 msgid "Start focus"
@@ -4844,7 +4844,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "ClockApp|"
 msgid "off"
@@ -4852,7 +4852,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "ClockApp|"
 msgid "Rang — set it again to reuse"
@@ -5071,7 +5071,7 @@ msgstr "Son"
 
 msgctxt "ClockApp|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 msgctxt "ClockApp|"
 msgid "Cancel"
@@ -5193,7 +5193,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Condition"
-msgstr ""
+msgstr "État"
 
 msgctxt "Condition|"
 msgid "just now"
@@ -5216,7 +5216,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "Condition|"
 msgid "thing needs you"
@@ -5331,7 +5331,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Firewall"
-msgstr ""
+msgstr "Pare-feu"
 
 msgctxt "Condition|"
 msgid "Firewall is off"
@@ -5381,7 +5381,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Up to date"
-msgstr ""
+msgstr "À jour"
 
 #, qt-format
 msgctxt "Condition|"
@@ -5606,11 +5606,11 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Health"
-msgstr ""
+msgstr "Santé"
 
 msgctxt "Condition|"
 msgid "Protection"
-msgstr ""
+msgstr "Protection"
 
 msgctxt "Condition|"
 msgid "Reliability"
@@ -5618,7 +5618,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 #, qt-format
 msgctxt "Condition|"
@@ -5667,7 +5667,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Not checked"
-msgstr ""
+msgstr "Non vérifié"
 
 msgctxt "Condition|"
 msgid "Healthy"
@@ -5692,7 +5692,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "Condition|"
 msgid "NEEDS YOU"
@@ -5721,7 +5721,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Condition|"
 msgid "OK"
@@ -5729,7 +5729,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Look"
-msgstr ""
+msgstr "Apparence"
 
 msgctxt "Condition|"
 msgid "Open ›"
@@ -6387,7 +6387,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "Condition|"
 msgid "Close"
@@ -6561,7 +6561,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "Condition|"
 msgid "Copy threat name"
@@ -6671,7 +6671,7 @@ msgstr ""
 
 msgctxt "ContextMenu|"
 msgid "Folder"
-msgstr ""
+msgstr "Dossier"
 
 msgctxt "ContextMenu|"
 msgid "Text document"
@@ -6715,7 +6715,7 @@ msgstr ""
 
 msgctxt "ContextMenu|"
 msgid "Open in terminal"
-msgstr ""
+msgstr "Ouvrir dans le terminal"
 
 msgctxt "ContextMenu|"
 msgid "Open Files"
@@ -6755,7 +6755,7 @@ msgstr ""
 
 msgctxt "ContextMenu|"
 msgid "Lock screen"
-msgstr ""
+msgstr "Écran de verrouillage"
 
 msgctxt "ContextMenu|"
 msgid "Power…"
@@ -6763,11 +6763,11 @@ msgstr ""
 
 msgctxt "ContextMenu|"
 msgid "Pin to bar"
-msgstr ""
+msgstr "Épingler à la barre"
 
 msgctxt "ContextMenu|"
 msgid "Add to desktop"
-msgstr ""
+msgstr "Ajouter au bureau"
 
 msgctxt "ContextMenu|"
 msgid "Cut"
@@ -6775,7 +6775,7 @@ msgstr ""
 
 msgctxt "ContextMenu|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "DiskGuardian|"
 msgid "Disk space is getting low"
@@ -6816,31 +6816,31 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "DropGlance|"
 msgid "Open with…"
-msgstr ""
+msgstr "Ouvrir avec…"
 
 msgctxt "DropGlance|"
 msgid "Open containing folder"
-msgstr ""
+msgstr "Ouvrir le dossier parent"
 
 msgctxt "DropGlance|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "DropGlance|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "DropGlance|"
 msgid "Set as wallpaper"
-msgstr ""
+msgstr "Définir comme fond d'écran"
 
 msgctxt "DropGlance|"
 msgid "Properties"
-msgstr ""
+msgstr "Propriétés"
 
 msgctxt "DropGlance|"
 msgid "Open in the editor"
@@ -6848,7 +6848,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "DropGlance|"
 msgid "Move to Trash"
@@ -6901,7 +6901,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "DropGlance|"
 msgid "Redo"
@@ -6925,7 +6925,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "Run"
-msgstr ""
+msgstr "Exécuter"
 
 msgctxt "DropGlance|"
 msgid "Editor"
@@ -6992,7 +6992,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "RECENT"
-msgstr ""
+msgstr "RÉCENTS"
 
 msgctxt "DropGlance|"
 msgid "Nothing saved yet"
@@ -7045,7 +7045,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "DropGlance|"
 msgid "PIN"
@@ -7086,7 +7086,7 @@ msgstr ""
 
 msgctxt "EmojiPicker|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "EmojiPicker|"
 msgid "Copy name"
@@ -7122,11 +7122,11 @@ msgstr ""
 
 msgctxt "EmojiPicker|"
 msgid "Recent"
-msgstr ""
+msgstr "Récents"
 
 msgctxt "EmojiPicker|"
 msgid "RECENT"
-msgstr ""
+msgstr "RÉCENTS"
 
 #, qt-format
 msgctxt "EmojiPicker|"
@@ -7325,7 +7325,7 @@ msgstr ""
 
 msgctxt "FieldMenu|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "FieldMenu|"
 msgid "Paste"
@@ -7337,7 +7337,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Files"
-msgstr ""
+msgstr "Fichiers"
 
 msgctxt "Files|"
 msgid "Save a file"
@@ -7369,7 +7369,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Files|"
 msgid "Open a folder to save into — this view is not one."
@@ -7402,7 +7402,7 @@ msgstr ""
 #, qt-format
 msgctxt "Files|"
 msgid "Selected: %1"
-msgstr ""
+msgstr "Sélectionné : %1"
 
 #, qt-format
 msgctxt "Files|"
@@ -7425,7 +7425,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Folder"
-msgstr ""
+msgstr "Dossier"
 
 msgctxt "Files|"
 msgid "image"
@@ -7465,7 +7465,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 #, qt-format
 msgctxt "Files|"
@@ -7678,7 +7678,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 msgctxt "Files|"
 msgid "Rename bookmark"
@@ -7738,7 +7738,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Properties"
-msgstr ""
+msgstr "Propriétés"
 
 #, qt-format
 msgctxt "Files|"
@@ -7755,7 +7755,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Archive"
-msgstr ""
+msgstr "Archives"
 
 #, qt-format
 msgctxt "Files|"
@@ -7870,7 +7870,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Open with…"
-msgstr ""
+msgstr "Ouvrir avec…"
 
 msgctxt "Files|"
 msgid "Print…"
@@ -7878,7 +7878,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Set as wallpaper"
-msgstr ""
+msgstr "Définir comme fond d'écran"
 
 msgctxt "Files|"
 msgid "Open terminal here"
@@ -7890,7 +7890,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Files|"
 msgid "Paste into folder"
@@ -7943,11 +7943,11 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Extract here"
-msgstr ""
+msgstr "Extraire ici"
 
 msgctxt "Files|"
 msgid "Extract to folder"
-msgstr ""
+msgstr "Extraire dans un dossier"
 
 msgctxt "Files|"
 msgid "Open in Archive"
@@ -7959,7 +7959,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "Files|"
 msgid "Show in folder"
@@ -8000,11 +8000,11 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Zoom in"
-msgstr ""
+msgstr "Zoomer"
 
 msgctxt "Files|"
 msgid "Zoom out"
-msgstr ""
+msgstr "Dézoomer"
 
 msgctxt "Files|"
 msgid "Normal size"
@@ -8081,7 +8081,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 #, qt-format
 msgctxt "Files|"
@@ -8154,7 +8154,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "Files|"
 msgid "Select one PDF, picture or text file to print."
@@ -8174,7 +8174,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Recent"
-msgstr ""
+msgstr "Récents"
 
 msgctxt "Files|"
 msgid "Starred"
@@ -8182,7 +8182,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "Files|"
 msgid "Computer"
@@ -8232,7 +8232,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Filter"
-msgstr ""
+msgstr "Filtre"
 
 msgctxt "Files|"
 msgid "This folder"
@@ -8244,7 +8244,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "Files|"
 msgid "Pictures"
@@ -8337,7 +8337,7 @@ msgstr ""
 #, qt-format
 msgctxt "Files|"
 msgid "Nothing matches “%1”"
-msgstr ""
+msgstr "Rien ne correspond à « %1 »"
 
 msgctxt "Files|"
 msgid "The Trash is empty"
@@ -8729,7 +8729,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Run"
-msgstr ""
+msgstr "Exécuter"
 
 msgctxt "Files|"
 msgid "(not applied yet)"
@@ -8854,7 +8854,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 #, qt-format
 msgctxt "Files|"
@@ -8905,7 +8905,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Zoom"
-msgstr ""
+msgstr "Zoom"
 
 msgctxt "Files|"
 msgid "Type a path (Tab completes)"
@@ -8913,7 +8913,7 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "Files|"
 msgid "Select all / invert"
@@ -9088,7 +9088,7 @@ msgstr ""
 
 msgctxt "FloorPageMusic|"
 msgid "Mix"
-msgstr ""
+msgstr "Mixage"
 
 msgctxt "FloorPageMusic|"
 msgid "Nothing playing"
@@ -9096,11 +9096,11 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "FlyCard|"
 msgid "Not connected"
-msgstr ""
+msgstr "Non connecté"
 
 msgctxt "FlyCard|"
 msgid "Nothing connected"
@@ -9117,7 +9117,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "FlyCard|"
 msgid "Sound on"
@@ -9178,7 +9178,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Quick"
-msgstr ""
+msgstr "Rapide"
 
 msgctxt "FlyCard|"
 msgid "Sound & Light"
@@ -9274,7 +9274,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "FlyCard|"
 msgid "Looking for networks…"
@@ -9294,7 +9294,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Secured"
-msgstr ""
+msgstr "Sécurisé"
 
 #, qt-format
 msgctxt "FlyCard|"
@@ -9362,7 +9362,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "On · nothing connected"
-msgstr ""
+msgstr "Activé · rien de connecté"
 
 msgctxt "FlyCard|"
 msgid "No devices in range…"
@@ -9391,7 +9391,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "FlyCard|"
 msgid "Clear all? Again"
@@ -9523,7 +9523,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "FlyCard|"
 msgid "Nothing copied yet"
@@ -9543,7 +9543,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Screenshot"
-msgstr ""
+msgstr "Capture d'écran"
 
 msgctxt "FlyCard|"
 msgid "Region, window or screen"
@@ -9551,7 +9551,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Region"
-msgstr ""
+msgstr "Région"
 
 msgctxt "FlyCard|"
 msgid "Window"
@@ -9575,7 +9575,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 msgctxt "FlyCard|"
 msgid "Power"
@@ -9661,7 +9661,7 @@ msgstr ""
 
 msgctxt "Greeter|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "Greeter|"
 msgid "Not that one"
@@ -9693,7 +9693,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Hardware"
-msgstr ""
+msgstr "Matériel"
 
 msgctxt "Hardware|"
 msgid "Overview"
@@ -9713,15 +9713,15 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Graphics"
-msgstr ""
+msgstr "Graphismes"
 
 msgctxt "Hardware|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 msgctxt "Hardware|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "Hardware|"
 msgid "Sensors"
@@ -9741,7 +9741,7 @@ msgstr "Réseau"
 
 msgctxt "Hardware|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "Hardware|"
 msgid "Profiles"
@@ -9820,7 +9820,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "Hardware|"
 msgid "Ethernet"
@@ -9880,7 +9880,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Quiet"
-msgstr ""
+msgstr "Silencieux"
 
 msgctxt "Hardware|"
 msgid "Max"
@@ -9912,7 +9912,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "High"
-msgstr ""
+msgstr "Élevé"
 
 msgctxt "Hardware|"
 msgid "Maximum"
@@ -10074,7 +10074,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "Hardware|"
 msgid "Batteries & power"
@@ -10158,7 +10158,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "Hardware|"
 msgid "SSD (NVMe)"
@@ -10307,7 +10307,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Properties"
-msgstr ""
+msgstr "Propriétés"
 
 msgctxt "Hardware|"
 msgid "Copy name"
@@ -10428,7 +10428,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Processor"
-msgstr ""
+msgstr "Processeur"
 
 msgctxt "Hardware|"
 msgid "Display"
@@ -10456,11 +10456,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Firmware"
-msgstr ""
+msgstr "Micrologiciel"
 
 msgctxt "Hardware|"
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -10514,11 +10514,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Page"
-msgstr ""
+msgstr "Page"
 
 msgctxt "Hardware|"
 msgid "This computer"
-msgstr ""
+msgstr "Cet ordinateur"
 
 msgctxt "Hardware|"
 msgid "needs attention"
@@ -10580,15 +10580,15 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Hardware|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Hardware|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "Hardware|"
 msgid "Re-scanning the hardware…"
@@ -10657,11 +10657,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Hardware|"
 msgid "Health"
-msgstr ""
+msgstr "Santé"
 
 msgctxt "Hardware|"
 msgid "HARDWARE"
@@ -11011,7 +11011,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Drives"
-msgstr ""
+msgstr "Lecteurs"
 
 msgctxt "Hardware|"
 msgid "Registers drivers"
@@ -11173,7 +11173,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 msgctxt "Hardware|"
 msgid "Core clock"
@@ -11416,11 +11416,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Down"
-msgstr ""
+msgstr "Bas"
 
 msgctxt "Hardware|"
 msgid "Up"
-msgstr ""
+msgstr "Haut"
 
 msgctxt "Hardware|"
 msgid "Addresses"
@@ -11472,7 +11472,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Secure Boot"
-msgstr ""
+msgstr "Démarrage sécurisé"
 
 msgctxt "Hardware|"
 msgid "enabled"
@@ -11694,7 +11694,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -11712,7 +11712,7 @@ msgstr ""
 #, qt-format
 msgctxt "Hardware|"
 msgid "Nothing matches “%1”"
-msgstr ""
+msgstr "Rien ne correspond à « %1 »"
 
 msgctxt "Hardware|"
 msgid "Clear"
@@ -11992,7 +11992,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Status"
-msgstr ""
+msgstr "État"
 
 msgctxt "Hardware|"
 msgid "connected"
@@ -12099,7 +12099,7 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Help"
-msgstr ""
+msgstr "Aide"
 
 msgctxt "Help|"
 msgid "The book"
@@ -12107,11 +12107,11 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "Help|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "Help|"
 msgid "Bookmark removed"
@@ -12123,7 +12123,7 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Help|"
 msgid "Copy the whole page"
@@ -12188,7 +12188,7 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Help|"
 msgid "Bookmark"
@@ -12297,7 +12297,7 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 #, qt-format
 msgctxt "Help|"
@@ -12368,31 +12368,31 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "Files"
-msgstr ""
+msgstr "Fichiers"
 
 msgctxt "Launcher|"
 msgid "Web Browser"
-msgstr ""
+msgstr "Navigateur web"
 
 msgctxt "Launcher|"
 msgid "Mail"
-msgstr ""
+msgstr "Courrier"
 
 msgctxt "Launcher|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "Launcher|"
 msgid "Calendar"
-msgstr ""
+msgstr "Calendrier"
 
 msgctxt "Launcher|"
 msgid "Weather"
-msgstr ""
+msgstr "Météo"
 
 msgctxt "Launcher|"
 msgid "Store"
-msgstr ""
+msgstr "Boutique"
 
 msgctxt "Launcher|"
 msgid "Helm"
@@ -12416,15 +12416,15 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "Games on TV"
-msgstr ""
+msgstr "Jeux sur la télé"
 
 msgctxt "Launcher|"
 msgid "Neon Abyss on TV"
-msgstr ""
+msgstr "Neon Abyss sur la télé"
 
 msgctxt "Launcher|"
 msgid "Commands"
-msgstr ""
+msgstr "Commandes"
 
 msgctxt "Launcher|"
 msgid "Pi Zero"
@@ -12432,7 +12432,7 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "Board on TV"
-msgstr ""
+msgstr "Plateau sur la télé"
 
 msgctxt "Launcher|"
 msgid "GSL"
@@ -12440,7 +12440,7 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "AI Cyber Defense Trainer"
-msgstr ""
+msgstr "Entraîneur de cyberdéfense IA"
 
 msgctxt "Launcher|"
 msgid "RedForge"
@@ -12456,19 +12456,19 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "Media"
-msgstr ""
+msgstr "Médias"
 
 msgctxt "Launcher|"
 msgid "Mix"
-msgstr ""
+msgstr "Mixage"
 
 msgctxt "Launcher|"
 msgid "Drums"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "Launcher|"
 msgid "Bass"
-msgstr ""
+msgstr "Basse"
 
 msgctxt "Launcher|"
 msgid "Studio"
@@ -12476,19 +12476,19 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "Video"
-msgstr ""
+msgstr "Vidéo"
 
 msgctxt "Launcher|"
 msgid "Photos"
-msgstr ""
+msgstr "Photos"
 
 msgctxt "Launcher|"
 msgid "Reader"
-msgstr ""
+msgstr "Lecteur"
 
 msgctxt "Launcher|"
 msgid "Screenshot"
-msgstr ""
+msgstr "Capture d'écran"
 
 msgctxt "Launcher|"
 msgid "Settings"
@@ -12496,150 +12496,150 @@ msgstr "Paramètres"
 
 msgctxt "Launcher|"
 msgid "Help"
-msgstr ""
+msgstr "Aide"
 
 msgctxt "Launcher|"
 msgid "Condition"
-msgstr ""
+msgstr "État"
 
 msgctxt "Launcher|"
 msgid "Brain"
-msgstr ""
+msgstr "Cerveau"
 
 msgctxt "Launcher|"
 msgid "Hardware"
-msgstr ""
+msgstr "Matériel"
 
 msgctxt "Launcher|"
 msgid "Disks"
-msgstr ""
+msgstr "Disques"
 
 msgctxt "Launcher|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 msgctxt "Launcher|"
 msgid "System Monitor"
-msgstr ""
+msgstr "Moniteur système"
 
 msgctxt "Launcher|"
 msgid "Terminal"
-msgstr ""
+msgstr "Terminal"
 
 msgctxt "Launcher|"
 msgid "Calculator"
-msgstr ""
+msgstr "Calculatrice"
 
 msgctxt "Launcher|"
 msgid "Archive"
-msgstr ""
+msgstr "Archives"
 
 msgctxt "Launcher|"
 msgid "FAVORITES"
-msgstr ""
+msgstr "FAVORIS"
 
 msgctxt "Launcher|"
 msgid "APPS"
-msgstr ""
+msgstr "APPLICATIONS"
 
 msgctxt "Launcher|"
 msgid "MEDIA"
-msgstr ""
+msgstr "MÉDIAS"
 
 msgctxt "Launcher|"
 msgid "SYSTEM"
-msgstr ""
+msgstr "SYSTÈME"
 
 msgctxt "Launcher|"
 msgid "TOOLS"
-msgstr ""
+msgstr "OUTILS"
 
 msgctxt "Launcher|"
 msgid "ALL APPS"
-msgstr ""
+msgstr "TOUTES LES APPLICATIONS"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Still up, %1"
-msgstr ""
+msgstr "Encore debout, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Late night, %1"
-msgstr ""
+msgstr "Tard dans la nuit, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Quiet hours, %1"
-msgstr ""
+msgstr "Heures calmes, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Good morning, %1"
-msgstr ""
+msgstr "Bonjour, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Morning, %1"
-msgstr ""
+msgstr "Bonne matinée, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Good afternoon, %1"
-msgstr ""
+msgstr "Bon après-midi, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Afternoon, %1"
-msgstr ""
+msgstr "Bon après-midi, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Good evening, %1"
-msgstr ""
+msgstr "Bonsoir, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Evening, %1"
-msgstr ""
+msgstr "Bonne soirée, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Good night, %1"
-msgstr ""
+msgstr "Bonne nuit, %1"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Night, %1"
-msgstr ""
+msgstr "Nuit, %1"
 
 msgctxt "Launcher|"
 msgid "CPU load"
-msgstr ""
+msgstr "Charge CPU"
 
 msgctxt "Launcher|"
 msgid "Processor"
-msgstr ""
+msgstr "Processeur"
 
 msgctxt "Launcher|"
 msgid "GPU load"
-msgstr ""
+msgstr "Charge GPU"
 
 msgctxt "Launcher|"
 msgid "Graphics"
-msgstr ""
+msgstr "Graphismes"
 
 msgctxt "Launcher|"
 msgid "RAM used"
-msgstr ""
+msgstr "RAM utilisée"
 
 msgctxt "Launcher|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 msgctxt "Launcher|"
 msgid "NET"
-msgstr ""
+msgstr "RÉS."
 
 msgctxt "Launcher|"
 msgid "Network"
@@ -12647,51 +12647,51 @@ msgstr "Réseau"
 
 msgctxt "Launcher|"
 msgid "CPU fan"
-msgstr ""
+msgstr "Ventilateur CPU"
 
 msgctxt "Launcher|"
 msgid "GPU fan"
-msgstr ""
+msgstr "Ventilateur GPU"
 
 msgctxt "Launcher|"
 msgid "CHG"
-msgstr ""
+msgstr "CHARGE"
 
 msgctxt "Launcher|"
 msgid "BAT"
-msgstr ""
+msgstr "BAT"
 
 msgctxt "Launcher|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "Launcher|"
 msgid " chg"
-msgstr ""
+msgstr " charg."
 
 msgctxt "Launcher|"
 msgid " full"
-msgstr ""
+msgstr " pleine"
 
 msgctxt "Launcher|"
 msgid " AC"
-msgstr ""
+msgstr " secteur"
 
 msgctxt "Launcher|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "Launcher|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "Launcher|"
 msgid "Quiet"
-msgstr ""
+msgstr "Silencieux"
 
 msgctxt "Launcher|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "Launcher|"
 msgid "Sound"
@@ -12699,172 +12699,172 @@ msgstr "Son"
 
 msgctxt "Launcher|"
 msgid "same time as here"
-msgstr ""
+msgstr "même heure qu'ici"
 
 msgctxt "Launcher|"
 msgid "ahead"
-msgstr ""
+msgstr "en avance"
 
 msgctxt "Launcher|"
 msgid "behind"
-msgstr ""
+msgstr "en retard"
 
 msgctxt "Launcher|"
 msgid "today"
-msgstr ""
+msgstr "aujourd'hui"
 
 msgctxt "Launcher|"
 msgid "tomorrow"
-msgstr ""
+msgstr "demain"
 
 msgctxt "Launcher|"
 msgid "yesterday"
-msgstr ""
+msgstr "hier"
 
 msgctxt "Launcher|"
 msgid "RUN"
-msgstr ""
+msgstr "EXÉCUTER"
 
 msgctxt "Launcher|"
 msgid "SETTING"
-msgstr ""
+msgstr "PARAMÈTRE"
 
 msgctxt "Launcher|"
 msgid "FILES"
-msgstr ""
+msgstr "FICHIERS"
 
 msgctxt "Launcher|"
 msgid "FILE"
-msgstr ""
+msgstr "FICHIER"
 
 msgctxt "Launcher|"
 msgid "FOLDER"
-msgstr ""
+msgstr "DOSSIER"
 
 msgctxt "Launcher|"
 msgid "APP"
-msgstr ""
+msgstr "APPLICATION"
 
 msgctxt "Launcher|"
 msgid "RUN A COMMAND"
-msgstr ""
+msgstr "EXÉCUTER UNE COMMANDE"
 
 msgctxt "Launcher|"
 msgid "SETTINGS"
-msgstr ""
+msgstr "PARAMÈTRES"
 
 msgctxt "Launcher|"
 msgid "FOLDERS"
-msgstr ""
+msgstr "DOSSIERS"
 
 msgctxt "Launcher|"
 msgid "SEARCH"
-msgstr ""
+msgstr "RECHERCHE"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Show all %1 results in Files"
-msgstr ""
+msgstr "Afficher les %1 résultats dans Fichiers"
 
 msgctxt "Launcher|"
 msgid "Show all results in Files"
-msgstr ""
+msgstr "Afficher tous les résultats dans Fichiers"
 
 msgctxt "Launcher|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Launcher|"
 msgid "Open with…"
-msgstr ""
+msgstr "Ouvrir avec…"
 
 msgctxt "Launcher|"
 msgid "Open in terminal"
-msgstr ""
+msgstr "Ouvrir dans le terminal"
 
 msgctxt "Launcher|"
 msgid "Open containing folder"
-msgstr ""
+msgstr "Ouvrir le dossier parent"
 
 msgctxt "Launcher|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Launcher|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "Launcher|"
 msgid "Set as wallpaper"
-msgstr ""
+msgstr "Définir comme fond d'écran"
 
 msgctxt "Launcher|"
 msgid "Extract here"
-msgstr ""
+msgstr "Extraire ici"
 
 msgctxt "Launcher|"
 msgid "Extract to folder"
-msgstr ""
+msgstr "Extraire dans un dossier"
 
 msgctxt "Launcher|"
 msgid "Create archive"
-msgstr ""
+msgstr "Créer une archive"
 
 msgctxt "Launcher|"
 msgid "Remove from Recent"
-msgstr ""
+msgstr "Retirer des récents"
 
 msgctxt "Launcher|"
 msgid "Properties"
-msgstr ""
+msgstr "Propriétés"
 
 msgctxt "Launcher|"
 msgid "Open new window"
-msgstr ""
+msgstr "Ouvrir une nouvelle fenêtre"
 
 msgctxt "Launcher|"
 msgid "Unpin from Start"
-msgstr ""
+msgstr "Détacher de Démarrer"
 
 msgctxt "Launcher|"
 msgid "Pin to Start"
-msgstr ""
+msgstr "Épingler à Démarrer"
 
 msgctxt "Launcher|"
 msgid "Move left"
-msgstr ""
+msgstr "Déplacer vers la gauche"
 
 msgctxt "Launcher|"
 msgid "Move right"
-msgstr ""
+msgstr "Déplacer vers la droite"
 
 msgctxt "Launcher|"
 msgid "Unpin from bar"
-msgstr ""
+msgstr "Détacher de la barre"
 
 msgctxt "Launcher|"
 msgid "Pin to bar"
-msgstr ""
+msgstr "Épingler à la barre"
 
 msgctxt "Launcher|"
 msgid "Add to desktop"
-msgstr ""
+msgstr "Ajouter au bureau"
 
 msgctxt "Launcher|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Launcher|"
 msgid "Uninstall…"
-msgstr ""
+msgstr "Désinstaller…"
 
 msgctxt "Launcher|"
 msgid "App"
-msgstr ""
+msgstr "Application"
 
 msgctxt "Launcher|"
 msgid "Setting"
-msgstr ""
+msgstr "Paramètre"
 
 msgctxt "Launcher|"
 msgid "Lock"
@@ -12876,64 +12876,66 @@ msgstr "Énergie"
 
 msgctxt "Launcher|"
 msgid "Search apps, settings and files"
-msgstr ""
+msgstr "Rechercher des applications, paramètres et fichiers"
 
 #, qt-format
 msgctxt "Launcher|"
 msgid "Selected: %1"
-msgstr ""
+msgstr "Sélectionné : %1"
 
 msgctxt "Launcher|"
 msgid "Search applications, files and settings…"
-msgstr ""
+msgstr "Rechercher des applications, fichiers et paramètres…"
 
 msgctxt "Launcher|"
 msgid "PINNED"
-msgstr ""
+msgstr "ÉPINGLÉES"
 
 msgctxt "Launcher|"
 msgid "All apps  ›"
-msgstr ""
+msgstr "Toutes les applications  ›"
 
 msgctxt "Launcher|"
 msgid "Settings page"
-msgstr ""
+msgstr "Page de paramètres"
 
 msgctxt "Launcher|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 msgctxt "Launcher|"
 msgid "PAGE"
-msgstr ""
+msgstr "PAGE"
 
 msgctxt "Launcher|"
 msgid "THIS MACHINE"
-msgstr ""
+msgstr "CET ORDINATEUR"
 
 msgctxt "Launcher|"
 msgid "QUICK"
-msgstr ""
+msgstr "RAPIDE"
 
 msgctxt "Launcher|"
 msgid "PLACES"
-msgstr ""
+msgstr "LIEUX"
 
 msgctxt "Launcher|"
 msgid "RECENT"
-msgstr ""
+msgstr "RÉCENTS"
 
 msgctxt "Launcher|"
 msgid "More  ›"
-msgstr ""
+msgstr "Plus  ›"
 
 msgctxt "Launcher|"
 msgid "Nothing opened yet. Files you work on will show up here."
 msgstr ""
+"Rien d'ouvert pour l'instant. Les fichiers sur lesquels vous travaillez "
+"apparaîtront ici."
 
 msgctxt "Launcher|"
 msgid "NYXUS  ·  SUXYN EDITION"
-msgstr ""
+msgstr "NYXUS  ·  ÉDITION SUXYN"
 
 msgctxt "LayerLabCard|"
 msgid "  ·  on the bar"
@@ -12969,7 +12971,7 @@ msgstr ""
 
 msgctxt "LinkWatch|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "LinkWatch|"
 msgid "Could not connect"
@@ -13033,7 +13035,7 @@ msgstr ""
 
 msgctxt "MagmaPreview|"
 msgid "Magma"
-msgstr ""
+msgstr "Magma"
 
 msgctxt "MagmaPreview|"
 msgid "August 13 — molten rock, not orange fluid"
@@ -13049,7 +13051,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Media"
-msgstr ""
+msgstr "Médias"
 
 #, qt-format
 msgctxt "Media|"
@@ -13330,7 +13332,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Media|"
 msgid "Copy file path"
@@ -13347,7 +13349,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Media|"
 msgid "Love all"
@@ -13447,7 +13449,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "Media|"
 msgid "No music files found there."
@@ -13507,7 +13509,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "Media|"
 msgid "System output (keeps Sound & EQ)"
@@ -13592,11 +13594,11 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "More"
-msgstr ""
+msgstr "Plus"
 
 msgctxt "Media|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "Media|"
 msgid "Now Playing"
@@ -13648,7 +13650,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "MediaCrest|"
 msgid "Synced lyrics are switched off."
@@ -13936,7 +13938,7 @@ msgstr ""
 
 msgctxt "MediaDetail|"
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 msgctxt "MediaDetail|"
 msgid "Rename playlist"
@@ -14061,7 +14063,7 @@ msgstr ""
 
 msgctxt "MediaGrid|"
 msgid "Mix"
-msgstr ""
+msgstr "Mixage"
 
 msgctxt "MediaHome|"
 msgid "Late night"
@@ -14259,7 +14261,7 @@ msgstr ""
 
 msgctxt "MediaHome|"
 msgid "Best match"
-msgstr ""
+msgstr "Meilleur résultat"
 
 msgctxt "MediaHome|"
 msgid "ARTIST"
@@ -14290,7 +14292,7 @@ msgstr ""
 
 msgctxt "MediaMini|"
 msgid "Media"
-msgstr ""
+msgstr "Médias"
 
 #, qt-format
 msgctxt "MediaMini|"
@@ -14349,7 +14351,7 @@ msgstr ""
 
 msgctxt "MediaNow|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 #, qt-format
 msgctxt "MediaNow|"
@@ -14475,7 +14477,7 @@ msgstr ""
 
 msgctxt "MediaNow|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 msgctxt "MediaNow|"
 msgid "Get info & edit…"
@@ -14483,7 +14485,7 @@ msgstr ""
 
 msgctxt "MediaNow|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "MediaSheets|"
 msgid "Saved in Media — the file itself is unchanged"
@@ -14618,11 +14620,11 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "MediaSheets|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "MediaSheets|"
 msgid "Use the file's tags"
@@ -14654,7 +14656,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Condition"
-msgstr ""
+msgstr "État"
 
 msgctxt "MediaSheets|"
 msgid "Yes"
@@ -14757,7 +14759,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "MediaSheets|"
 msgid "Play / pause"
@@ -14789,7 +14791,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "MediaSheets|"
 msgid "Play the selected song"
@@ -15064,7 +15066,7 @@ msgstr ""
 
 msgctxt "MediaSources|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "MediaSources|"
 msgid "Add a folder…"
@@ -15200,7 +15202,7 @@ msgstr ""
 
 msgctxt "MediaTone|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "MediaTone|"
 msgid "Off — music plays untouched"
@@ -15216,7 +15218,7 @@ msgstr ""
 
 msgctxt "MediaTone|"
 msgid "Bass"
-msgstr ""
+msgstr "Basse"
 
 #, qt-format
 msgctxt "MediaTone|"
@@ -15253,7 +15255,7 @@ msgstr ""
 
 msgctxt "MediaTone|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "MediaTone|"
 msgid "Track"
@@ -15394,7 +15396,7 @@ msgstr ""
 
 msgctxt "MonthCalendar|"
 msgid "today"
-msgstr ""
+msgstr "aujourd'hui"
 
 msgctxt "MonthCalendar|"
 msgid "holiday"
@@ -15414,7 +15416,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "Notes|"
 msgid "Tasks"
@@ -15431,7 +15433,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Unsaved"
-msgstr ""
+msgstr "Non enregistré"
 
 msgctxt "Notes|"
 msgid "notebook"
@@ -15439,7 +15441,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Pinned"
-msgstr ""
+msgstr "Épinglées"
 
 msgctxt "Notes|"
 msgid "A – Z"
@@ -15447,11 +15449,11 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Recent"
-msgstr ""
+msgstr "Récents"
 
 msgctxt "Notes|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "Notes|"
 msgid "All notes"
@@ -15573,7 +15575,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Notes|"
 msgid "Paste"
@@ -15589,11 +15591,11 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Note"
-msgstr ""
+msgstr "Remarque"
 
 msgctxt "Notes|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Notes|"
 msgid "Unpin"
@@ -15714,7 +15716,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Notes|"
 msgid "Copy picture"
@@ -15790,7 +15792,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "Notes|"
 msgid "Folder name, then Enter"
@@ -16016,7 +16018,7 @@ msgstr ""
 
 msgctxt "NotesTasks|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "NotesTasks|"
 msgid "Today"
@@ -16028,7 +16030,7 @@ msgstr ""
 
 msgctxt "NotesTasks|"
 msgid "Pinned"
-msgstr ""
+msgstr "Épinglées"
 
 msgctxt "NotesTasks|"
 msgid "Done"
@@ -16036,7 +16038,7 @@ msgstr ""
 
 msgctxt "NotesTasks|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "NotesTasks|"
 msgid "Complete"
@@ -16048,7 +16050,7 @@ msgstr ""
 
 msgctxt "NotesTasks|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "NotesTasks|"
 msgid "All"
@@ -16489,7 +16491,7 @@ msgstr ""
 
 msgctxt "PhotosLib|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "PhotosLib|"
 msgid "People"
@@ -16509,7 +16511,7 @@ msgstr ""
 
 msgctxt "PhotosLib|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 #, qt-format
 msgctxt "PhotosLib|"
@@ -16724,7 +16726,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 #, qt-format
 msgctxt "PhotosLibrary|"
@@ -16761,7 +16763,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "PhotosLibrary|"
 msgid "Copy picture"
@@ -16774,7 +16776,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "PhotosLibrary|"
 msgid "Export"
@@ -16786,11 +16788,11 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Set as wallpaper"
-msgstr ""
+msgstr "Définir comme fond d'écran"
 
 msgctxt "PhotosLibrary|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "PhotosLibrary|"
 msgid "Unhide"
@@ -16859,7 +16861,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "PhotosLibrary|"
 msgid "Stop showing this folder"
@@ -16949,11 +16951,11 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "More"
-msgstr ""
+msgstr "Plus"
 
 msgctxt "PhotosLibrary|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "PhotosLibrary|"
 msgid "Duplicates"
@@ -16982,11 +16984,11 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Photos"
-msgstr ""
+msgstr "Photos"
 
 msgctxt "PhotosLibrary|"
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 msgctxt "PhotosLibrary|"
 msgid "Delete album"
@@ -17111,7 +17113,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Looking…"
-msgstr ""
+msgstr "Recherche…"
 
 #, qt-format
 msgctxt "PhotosLibrary|"
@@ -17187,7 +17189,7 @@ msgstr ""
 #, qt-format
 msgctxt "PhotosLibrary|"
 msgid "Nothing matches “%1”"
-msgstr ""
+msgstr "Rien ne correspond à « %1 »"
 
 msgctxt "PhotosLibrary|"
 msgid "No pictures yet"
@@ -17438,7 +17440,7 @@ msgstr ""
 
 msgctxt "PhotosTile|"
 msgid "Video"
-msgstr ""
+msgstr "Vidéo"
 
 msgctxt "PhotosTile|"
 msgid "Photo"
@@ -17702,7 +17704,7 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "PrintSheet|"
 msgid "Greyscale"
@@ -17718,7 +17720,7 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "PrintSheet|"
 msgid "Long edge"
@@ -17775,7 +17777,7 @@ msgstr ""
 
 msgctxt "PullDown|"
 msgid "QUICK"
-msgstr ""
+msgstr "RAPIDE"
 
 msgctxt "PullDown|"
 msgid "Nearby"
@@ -17783,7 +17785,7 @@ msgstr ""
 
 msgctxt "PullDown|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "PullDown|"
 msgid "Airplane"
@@ -17791,7 +17793,7 @@ msgstr ""
 
 msgctxt "PullDown|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "PullDown|"
 msgid "Do Not Disturb"
@@ -17807,7 +17809,7 @@ msgstr ""
 
 msgctxt "PullDown|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "PullDown|"
 msgid "FULL PANEL"
@@ -17877,7 +17879,7 @@ msgstr ""
 
 msgctxt "PullGlance|"
 msgid "yesterday"
-msgstr ""
+msgstr "hier"
 
 #, qt-format
 msgctxt "PullGlance|"
@@ -17896,7 +17898,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Reader"
-msgstr ""
+msgstr "Lecteur"
 
 msgctxt "Reader|"
 msgid "Library"
@@ -18027,7 +18029,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "Reader|"
 msgid "Copy text"
@@ -18035,7 +18037,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "Reader|"
 msgid "Go to highlight"
@@ -18106,7 +18108,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Reader|"
 msgid "Mark as not finished"
@@ -18122,15 +18124,15 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Reader|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "Reader|"
 msgid "Properties"
-msgstr ""
+msgstr "Propriétés"
 
 msgctxt "Reader|"
 msgid "Remove from library…"
@@ -18280,7 +18282,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Reader|"
 msgid "Highlight in"
@@ -18309,7 +18311,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Zoom"
-msgstr ""
+msgstr "Zoom"
 
 msgctxt "Reader|"
 msgid "Fit width"
@@ -18325,7 +18327,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Recent"
-msgstr ""
+msgstr "Récents"
 
 msgctxt "Reader|"
 msgid "Title"
@@ -18390,7 +18392,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "More"
-msgstr ""
+msgstr "Plus"
 
 msgctxt "Reader|"
 msgid "Back to the library"
@@ -18434,11 +18436,11 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Zoom out"
-msgstr ""
+msgstr "Dézoomer"
 
 msgctxt "Reader|"
 msgid "Zoom in"
-msgstr ""
+msgstr "Zoomer"
 
 msgctxt "Reader|"
 msgid "Width"
@@ -18446,7 +18448,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Page"
-msgstr ""
+msgstr "Page"
 
 msgctxt "Reader|"
 msgid "Remove the bookmark"
@@ -18530,7 +18532,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Formats"
-msgstr ""
+msgstr "Formats"
 
 msgctxt "Reader|"
 msgid "PDF"
@@ -18546,7 +18548,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "Reader|"
 msgid "Remove from the library"
@@ -18590,7 +18592,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Note"
-msgstr ""
+msgstr "Remarque"
 
 msgctxt "Reader|"
 msgid "Highlight and add a note"
@@ -18626,7 +18628,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "Reader|"
 msgid "That password did not work"
@@ -18689,7 +18691,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 msgctxt "Reader|"
 msgid "Chapters"
@@ -18807,7 +18809,7 @@ msgstr ""
 
 msgctxt "ReaderLook|"
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 msgctxt "ReaderLook|"
 msgid "Sepia"
@@ -18831,7 +18833,7 @@ msgstr ""
 
 msgctxt "ReaderLook|"
 msgid "Zoom"
-msgstr ""
+msgstr "Zoom"
 
 msgctxt "ReaderLook|"
 msgid "Fit width"
@@ -18955,7 +18957,7 @@ msgstr ""
 
 msgctxt "ReaderSide|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "ReaderSide|"
 msgid "Find"
@@ -19184,7 +19186,7 @@ msgstr ""
 
 msgctxt "SetField|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "SetField|"
 msgid "Paste"
@@ -19252,7 +19254,7 @@ msgstr ""
 
 msgctxt "SetHubDock|"
 msgid "Secured"
-msgstr ""
+msgstr "Sécurisé"
 
 msgctxt "SetHubDock|"
 msgid " of 3 on"
@@ -19264,7 +19266,7 @@ msgstr ""
 
 msgctxt "SetHubDock|"
 msgid "Firewall"
-msgstr ""
+msgstr "Pare-feu"
 
 msgctxt "SetHubDock|"
 msgid "on"
@@ -19284,7 +19286,7 @@ msgstr ""
 
 msgctxt "SetHubDock|"
 msgid "Secure Boot"
-msgstr ""
+msgstr "Démarrage sécurisé"
 
 msgctxt "SetHubDock|"
 msgid "not reported"
@@ -19317,7 +19319,7 @@ msgstr ""
 
 msgctxt "SetInstHome|"
 msgid "Protection"
-msgstr ""
+msgstr "Protection"
 
 msgctxt "SetInstHome|"
 msgid "Checking"
@@ -19325,12 +19327,12 @@ msgstr ""
 
 msgctxt "SetInstHome|"
 msgid "Secured"
-msgstr ""
+msgstr "Sécurisé"
 
 #, qt-format
 msgctxt "SetInstHome|"
 msgid "%1 of 3 on"
-msgstr ""
+msgstr "%1 sur 3 activées"
 
 msgctxt "SetInstHome|"
 msgid "PROTECTED"
@@ -19338,7 +19340,7 @@ msgstr ""
 
 msgctxt "SetInstHome|"
 msgid "Firewall"
-msgstr ""
+msgstr "Pare-feu"
 
 msgctxt "SetInstHome|"
 msgid "Blocking unsolicited inbound"
@@ -19362,7 +19364,7 @@ msgstr ""
 
 msgctxt "SetInstHome|"
 msgid "Secure Boot"
-msgstr ""
+msgstr "Démarrage sécurisé"
 
 msgctxt "SetInstHome|"
 msgid "The firmware reports it is on"
@@ -19374,7 +19376,7 @@ msgstr ""
 
 msgctxt "SetInstHome|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "SetInstHome|"
 msgid "this machine"
@@ -19382,7 +19384,7 @@ msgstr ""
 
 msgctxt "SetInstHome|"
 msgid " used"
-msgstr ""
+msgstr " utilisé"
 
 msgctxt "SetInstHome|"
 msgid "Measuring…"
@@ -19398,11 +19400,11 @@ msgstr "Mises à jour"
 
 msgctxt "SetInstHome|"
 msgid "Up to date"
-msgstr ""
+msgstr "À jour"
 
 msgctxt "SetInstHome|"
 msgid "Not checked"
-msgstr ""
+msgstr "Non vérifié"
 
 msgctxt "SetInstHome|"
 msgid "update waiting"
@@ -19422,11 +19424,11 @@ msgstr ""
 
 msgctxt "SetInstLook|"
 msgid "Magma"
-msgstr ""
+msgstr "Magma"
 
 msgctxt "SetInstLook|"
 msgid "Glacier"
-msgstr ""
+msgstr "Glacier"
 
 msgctxt "SetInstLook|"
 msgid "Ember, magma, gold"
@@ -19471,7 +19473,7 @@ msgstr ""
 
 msgctxt "SetInstSound|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "SetInstSound|"
 msgid "Live"
@@ -19483,11 +19485,11 @@ msgstr ""
 
 msgctxt "SetInstWifi|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SetInstWifi|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetInstWifi|"
 msgid "Connected"
@@ -19495,7 +19497,7 @@ msgstr ""
 
 msgctxt "SetInstWifi|"
 msgid "Not connected"
-msgstr ""
+msgstr "Non connecté"
 
 msgctxt "SetInstWifi|"
 msgid "Turn the wireless radio on or off"
@@ -19527,11 +19529,11 @@ msgstr ""
 
 msgctxt "SetInstWifi|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetInstWifi|"
 msgid "Secured"
-msgstr ""
+msgstr "Sécurisé"
 
 #, qt-format
 msgctxt "SetInstWifi|"
@@ -19571,7 +19573,7 @@ msgstr ""
 
 msgctxt "SetNotifyFlyout|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "SetNotifyFlyout|"
 msgid "Allow notifications"
@@ -19579,11 +19581,11 @@ msgstr ""
 
 msgctxt "SetNotifyFlyout|"
 msgid "Quiet"
-msgstr ""
+msgstr "Silencieux"
 
 msgctxt "SetNotifyFlyout|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetNotifyFlyout|"
 msgid "Play sound"
@@ -19591,7 +19593,7 @@ msgstr ""
 
 msgctxt "SetNotifyFlyout|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetNotifyFlyout|"
 msgid "WAITING"
@@ -19620,7 +19622,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "About this system"
-msgstr ""
+msgstr "À propos de ce système"
 
 msgctxt "SetPageAbout|"
 msgid "What this computer is, what it runs and how long it has been on."
@@ -19679,7 +19681,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageAbout|"
 msgid "Could not write the diagnostics file (error "
@@ -19701,19 +19703,19 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Processor"
-msgstr ""
+msgstr "Processeur"
 
 msgctxt "SetPageAbout|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 msgctxt "SetPageAbout|"
 msgid "Graphics"
-msgstr ""
+msgstr "Graphismes"
 
 msgctxt "SetPageAbout|"
 msgid "Firmware"
-msgstr ""
+msgstr "Micrologiciel"
 
 msgctxt "SetPageAbout|"
 msgid "How this computer starts"
@@ -19750,7 +19752,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Look"
-msgstr ""
+msgstr "Apparence"
 
 msgctxt "SetPageAbout|"
 msgid "Magma · ember and copper on the Starlight sky"
@@ -19762,11 +19764,11 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Magma"
-msgstr ""
+msgstr "Magma"
 
 msgctxt "SetPageAbout|"
 msgid "Glacier"
-msgstr ""
+msgstr "Glacier"
 
 msgctxt "SetPageAbout|"
 msgid "Session"
@@ -19815,7 +19817,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Help"
-msgstr ""
+msgstr "Aide"
 
 msgctxt "SetPageAbout|"
 msgid "How Settings is laid out"
@@ -19848,7 +19850,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "SetPageAbout|"
 msgid "Check this system"
@@ -19940,7 +19942,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "SetPageAbout|"
 msgid "Nyxus Suxyn. Horizon layout, Nyxus Glass, glacier/ice accent."
@@ -19970,7 +19972,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Hardware"
-msgstr ""
+msgstr "Matériel"
 
 msgctxt "SetPageAbout|"
 msgid ""
@@ -19990,76 +19992,78 @@ msgstr ""
 
 msgctxt "SetPageAccess|"
 msgid "Accessibility"
-msgstr ""
+msgstr "Accessibilité"
 
 msgctxt "SetPageAccess|"
 msgid "Motion, text size, contrast, and the assistive tools on this machine."
 msgstr ""
+"Animations, taille du texte, contraste et outils d'assistance de cet "
+"ordinateur."
 
 msgctxt "SetPageAccess|"
 msgid "Could not apply that change"
-msgstr ""
+msgstr "Impossible d'appliquer cette modification"
 
 msgctxt "SetPageAccess|"
 msgid "Apps were not told · gsettings did not answer"
-msgstr ""
+msgstr "Les applications n'ont pas été prévenues · gsettings n'a pas répondu"
 
 msgctxt "SetPageAccess|"
 msgid "Could not apply the colour filter"
-msgstr ""
+msgstr "Impossible d'appliquer le filtre de couleur"
 
 msgctxt "SetPageAccess|"
 msgid "Aids"
-msgstr ""
+msgstr "Aides"
 
 #, qt-format
 msgctxt "SetPageAccess|"
 msgid "%1 active"
-msgstr ""
+msgstr "%1 actives"
 
 msgctxt "SetPageAccess|"
 msgid "None active"
-msgstr ""
+msgstr "Aucune active"
 
 msgctxt "SetPageAccess|"
 msgid "settings"
-msgstr ""
+msgstr "paramètres"
 
 msgctxt "SetPageAccess|"
 msgid "Text scale"
-msgstr ""
+msgstr "Échelle du texte"
 
 msgctxt "SetPageAccess|"
 msgid "Motion"
-msgstr ""
+msgstr "Animations"
 
 msgctxt "SetPageAccess|"
 msgid "Reduced"
-msgstr ""
+msgstr "Réduit"
 
 msgctxt "SetPageAccess|"
 msgid "Full"
-msgstr ""
+msgstr "Complet"
 
 msgctxt "SetPageAccess|"
 msgid "Contrast"
-msgstr ""
+msgstr "Contraste"
 
 msgctxt "SetPageAccess|"
 msgid "High"
-msgstr ""
+msgstr "Élevé"
 
 msgctxt "SetPageAccess|"
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 msgctxt "SetPageAccess|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "SetPageAccess|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageAccess|"
 msgid ""
@@ -20068,48 +20072,55 @@ msgid ""
 "trail. Pressed controls still show a clear change. Apps that follow the "
 "system animation setting follow too."
 msgstr ""
+"Réduire les animations fige Démarrer et le panneau latéral, fait disparaître "
+"les notifications en fondu au lieu de les faire glisser, arrête le "
+"scintillement de l'économiseur d'écran et désactive la traînée du pointeur. "
+"Les commandes enfoncées montrent toujours un changement net. Les "
+"applications qui suivent le réglage d'animation du système le suivent aussi."
 
 msgctxt "SetPageAccess|"
 msgid "Reduce motion"
-msgstr ""
+msgstr "Réduire les animations"
 
 msgctxt "SetPageAccess|"
 msgid "On · the desktop holds still"
-msgstr ""
+msgstr "Activé · le bureau reste immobile"
 
 msgctxt "SetPageAccess|"
 msgid "Off · animations play as usual"
-msgstr ""
+msgstr "Désactivé · les animations se jouent comme d'habitude"
 
 msgctxt "SetPageAccess|"
 msgid "Text"
-msgstr ""
+msgstr "Texte"
 
 msgctxt "SetPageAccess|"
 msgid ""
 "Applies to GTK apps and to the desktop itself. The Scale setting on the "
 "Fonts page changes the same value."
 msgstr ""
+"S'applique aux applications GTK et au bureau lui-même. Le réglage Échelle de "
+"la page Polices modifie la même valeur."
 
 msgctxt "SetPageAccess|"
 msgid "Text size"
-msgstr ""
+msgstr "Taille du texte"
 
 msgctxt "SetPageAccess|"
 msgid "Make text bigger in apps and Settings"
-msgstr ""
+msgstr "Agrandir le texte dans les applications et les Paramètres"
 
 msgctxt "SetPageAccess|"
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 msgctxt "SetPageAccess|"
 msgid "Large"
-msgstr ""
+msgstr "Grand"
 
 msgctxt "SetPageAccess|"
 msgid "Larger"
-msgstr ""
+msgstr "Plus grand"
 
 msgctxt "SetPageAccess|"
 msgid ""
@@ -20117,22 +20128,25 @@ msgid ""
 "too (brighter hairlines, a thicker keyboard focus ring). Both looks keep "
 "their accent colours."
 msgstr ""
+"Les applications compatibles avec le contraste élevé basculent, et le bureau "
+"gagne aussi en contraste (filets plus lumineux, anneau de focus clavier plus "
+"épais). Les deux styles gardent leurs couleurs d'accent."
 
 msgctxt "SetPageAccess|"
 msgid "High contrast"
-msgstr ""
+msgstr "Contraste élevé"
 
 msgctxt "SetPageAccess|"
 msgid "On · apps that support it switch over"
-msgstr ""
+msgstr "Activé · les applications compatibles basculent"
 
 msgctxt "SetPageAccess|"
 msgid "Off · the usual contrast"
-msgstr ""
+msgstr "Désactivé · le contraste habituel"
 
 msgctxt "SetPageAccess|"
 msgid "Colour vision"
-msgstr ""
+msgstr "Vision des couleurs"
 
 msgctxt "SetPageAccess|"
 msgid ""
@@ -20140,294 +20154,320 @@ msgid ""
 "Strength blends from no correction to full correction, so partial colour "
 "blindness is not over-corrected."
 msgstr ""
+"Un filtre d'écran corrige les couleurs pour la protanopie, la deutéranopie "
+"ou la tritanopie. L'intensité va de aucune correction à la correction "
+"complète, pour ne pas surcorriger un daltonisme partiel."
 
 msgctxt "SetPageAccess|"
 msgid "Colour filter"
-msgstr ""
+msgstr "Filtre de couleur"
 
 msgctxt "SetPageAccess|"
 msgid "Off · the screen colours are not changed"
-msgstr ""
+msgstr "Désactivé · les couleurs de l'écran ne sont pas modifiées"
 
 msgctxt "SetPageAccess|"
 msgid "On · the whole screen is corrected"
-msgstr ""
+msgstr "Activé · tout l'écran est corrigé"
 
 msgctxt "SetPageAccess|"
 msgid "Colour filters need the nyxus-shader tool, which is missing"
 msgstr ""
+"Les filtres de couleur nécessitent l'outil nyxus-shader, qui est absent"
 
 msgctxt "SetPageAccess|"
 msgid "Looking…"
-msgstr ""
+msgstr "Recherche…"
 
 msgctxt "SetPageAccess|"
 msgid "Protanopia"
-msgstr ""
+msgstr "Protanopie"
 
 msgctxt "SetPageAccess|"
 msgid "Deuteranopia"
-msgstr ""
+msgstr "Deutéranopie"
 
 msgctxt "SetPageAccess|"
 msgid "Tritanopia"
-msgstr ""
+msgstr "Tritanopie"
 
 msgctxt "SetPageAccess|"
 msgid "Strength"
-msgstr ""
+msgstr "Intensité"
 
 msgctxt "SetPageAccess|"
 msgid "Raise it until colours look right, no further"
-msgstr ""
+msgstr "Augmentez jusqu'à ce que les couleurs semblent justes, pas plus"
 
 msgctxt "SetPageAccess|"
 msgid "Assistive tools"
-msgstr ""
+msgstr "Outils d'assistance"
 
 msgctxt "SetPageAccess|"
 msgid ""
 "These are the tools this machine actually has. Orca reads the screen aloud; "
 "squeekboard appears when a text field is selected."
 msgstr ""
+"Voici les outils réellement présents sur cet ordinateur. Orca lit l'écran à "
+"voix haute ; squeekboard apparaît lorsqu'un champ de texte est sélectionné."
 
 msgctxt "SetPageAccess|"
 msgid "Screen reader"
-msgstr ""
+msgstr "Lecteur d'écran"
 
 msgctxt "SetPageAccess|"
 msgid "Orca is reading the screen aloud"
-msgstr ""
+msgstr "Orca lit l'écran à voix haute"
 
 msgctxt "SetPageAccess|"
 msgid "Orca is on · the desktop itself joins after the shell restarts"
 msgstr ""
+"Orca est activé · le bureau lui-même le rejoint après le redémarrage du shell"
 
 msgctxt "SetPageAccess|"
 msgid "Orca is installed but switched off"
-msgstr ""
+msgstr "Orca est installé mais désactivé"
 
 msgctxt "SetPageAccess|"
 msgid "The Orca screen reader is not installed"
-msgstr ""
+msgstr "Le lecteur d'écran Orca n'est pas installé"
 
 msgctxt "SetPageAccess|"
 msgid "On-screen keyboard"
-msgstr ""
+msgstr "Clavier à l'écran"
 
 msgctxt "SetPageAccess|"
 msgid "On · appears when you tap a text field"
-msgstr ""
+msgstr "Activé · apparaît quand vous touchez un champ de texte"
 
 msgctxt "SetPageAccess|"
 msgid "Installed but switched off"
-msgstr ""
+msgstr "Installé mais désactivé"
 
 msgctxt "SetPageAccess|"
 msgid "The squeekboard on-screen keyboard is not installed"
-msgstr ""
+msgstr "Le clavier à l'écran squeekboard n'est pas installé"
 
 msgctxt "SetPageAccess|"
 msgid "Show the keyboard now"
-msgstr ""
+msgstr "Afficher le clavier maintenant"
 
 msgctxt "SetPageAccess|"
 msgid "Brings it up before you tap a text field"
-msgstr ""
+msgstr "L'affiche avant que vous touchiez un champ de texte"
 
 msgctxt "SetPageAccess|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "SetPageAccess|"
 msgid "Magnifier"
-msgstr ""
+msgstr "Loupe"
 
 msgctxt "SetPageAccess|"
 msgid ""
 "Zoom follows the pointer. You can also use Super+Alt+scroll, Super+Alt+= and "
 "Super+Alt+-; Super+Alt+middle-click resets it."
 msgstr ""
+"Le zoom suit le pointeur. Vous pouvez aussi utiliser Super+Alt+molette, "
+"Super+Alt+= et Super+Alt+- ; Super+Alt+clic central le réinitialise."
 
 msgctxt "SetPageAccess|"
 msgid "Zoom"
-msgstr ""
+msgstr "Zoom"
 
 #, qt-format
 msgctxt "SetPageAccess|"
 msgid "%1× now · Super+Alt+scroll zooms too"
-msgstr ""
+msgstr "%1× actuellement · Super+Alt+molette zoome aussi"
 
 msgctxt "SetPageAccess|"
 msgid "The screen magnifier is not available on this desktop"
-msgstr ""
+msgstr "La loupe d'écran n'est pas disponible sur ce bureau"
 
 msgctxt "SetPageAccess|"
 msgid "−"
-msgstr ""
+msgstr "−"
 
 msgctxt "SetPageAccess|"
 msgid "Zoom out"
-msgstr ""
+msgstr "Dézoomer"
 
 msgctxt "SetPageAccess|"
 msgid "+"
-msgstr ""
+msgstr "+"
 
 msgctxt "SetPageAccess|"
 msgid "Zoom in"
-msgstr ""
+msgstr "Zoomer"
 
 msgctxt "SetPageAccess|"
 msgid "Reset zoom"
-msgstr ""
+msgstr "Réinitialiser le zoom"
 
 msgctxt "SetPageAccess|"
 msgid "Back to the normal size"
-msgstr ""
+msgstr "Retour à la taille normale"
 
 msgctxt "SetPageAccess|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "SetPageAccess|"
 msgid "Keyboard only"
-msgstr ""
+msgstr "Clavier seul"
 
 msgctxt "SetPageAccess|"
 msgid "Every control in Settings is reachable without a pointer."
-msgstr ""
+msgstr "Toutes les commandes des Paramètres sont accessibles sans pointeur."
 
 msgctxt "SetPageAccess|"
 msgid "Move between controls"
-msgstr ""
+msgstr "Naviguer entre les commandes"
 
 msgctxt "SetPageAccess|"
 msgid "Tab and Shift+Tab · Space or Enter presses · arrows move a slider"
 msgstr ""
+"Tab et Maj+Tab · Espace ou Entrée valident · les flèches déplacent un curseur"
 
 msgctxt "SetPageAccess|"
 msgid "Start, Task view and a terminal"
-msgstr ""
+msgstr "Démarrer, vue des tâches et un terminal"
 
 msgctxt "SetPageAccess|"
 msgid "Super+Space · Super+Tab · Super+Return"
-msgstr ""
+msgstr "Super+Espace · Super+Tab · Super+Entrée"
 
 msgctxt "SetPageAccess|"
 msgid "Lock, power and workspaces"
-msgstr ""
+msgstr "Verrouillage, alimentation et espaces de travail"
 
 msgctxt "SetPageAccess|"
 msgid "Super+Ctrl+Alt+L · Super+Shift+E · Super+1 to 9"
-msgstr ""
+msgstr "Super+Ctrl+Alt+L · Super+Maj+E · Super+1 à 9"
 
 msgctxt "SetPageAccess|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageAccess|"
 msgid ""
 "Not available on this desktop yet: sticky, slow and bounce keys, and mono "
 "audio."
 msgstr ""
+"Pas encore disponible sur ce bureau : touches rémanentes, lentes et "
+"anti-rebond, et audio mono."
 
 msgctxt "SetPageAccess|"
 msgid "Pointer size and shake to find"
-msgstr ""
+msgstr "Taille du pointeur et secouer pour le trouver"
 
 msgctxt "SetPageAccess|"
 msgid "A bigger arrow, and a pointer that grows when you shake the mouse"
 msgstr ""
+"Une flèche plus grande et un pointeur qui grossit quand vous secouez la "
+"souris"
 
 msgctxt "SetPageAccess|"
 msgid "Fonts & text size"
-msgstr ""
+msgstr "Polices et taille du texte"
 
 msgctxt "SetPageAccess|"
 msgid "The typeface and its exact size"
-msgstr ""
+msgstr "La police et sa taille exacte"
 
 msgctxt "SetPageAccess|"
 msgid "Sticky keys, slow keys and bounce keys"
-msgstr ""
+msgstr "Touches rémanentes, lentes et anti-rebond"
 
 msgctxt "SetPageAccess|"
 msgid "Not available on this desktop yet"
-msgstr ""
+msgstr "Pas encore disponible sur ce bureau"
 
 msgctxt "SetPageAccess|"
 msgid "Mono audio"
-msgstr ""
+msgstr "Audio mono"
 
 msgctxt "SetPageAccess|"
 msgid "Reduce motion stills ambient shell motion: Start and the"
 msgstr ""
+"Réduire les animations fige les animations ambiantes du shell : Démarrer et "
+"le"
 
 msgctxt "SetPageAccess|"
 msgid "Reaches GTK and libadwaita apps through text-scaling-factor"
-msgstr ""
+msgstr "Atteint les applications GTK et libadwaita via text-scaling-factor"
 
 msgctxt "SetPageAccess|"
 msgid "Default 1.00 · Large 1.15 · Larger 1.30"
-msgstr ""
+msgstr "Par défaut 1,00 · Grand 1,15 · Plus grand 1,30"
 
 msgctxt "SetPageAccess|"
 msgid "Writes high_contrast and the a11y high-contrast setting that"
-msgstr ""
+msgstr "Écrit high_contrast et le réglage de contraste élevé a11y que"
 
 msgctxt "SetPageAccess|"
 msgid "These are the tools this machine actually has. Orca reads the"
-msgstr ""
+msgstr "Voici les outils réellement présents sur cet ordinateur. Orca lit l'"
 
 msgctxt "SetPageAccess|"
 msgid "Show keyboard now"
-msgstr ""
+msgstr "Afficher le clavier maintenant"
 
 msgctxt "SetPageAccess|"
 msgid "The compositor's own zoom, following the pointer. Also"
-msgstr ""
+msgstr "Le zoom propre du compositeur, qui suit le pointeur. Aussi"
 
 msgctxt "SetPageAccess|"
 msgid ""
 "Tab / Shift+Tab — move between controls; Space or Enter flips a switch or "
 "presses a button; arrow keys nudge a slider"
 msgstr ""
+"Tab / Maj+Tab — naviguer entre les commandes ; Espace ou Entrée bascule un "
+"interrupteur ou appuie sur un bouton ; les flèches déplacent un curseur"
 
 msgctxt "SetPageAccess|"
 msgid "Super+Space — Start · Super+Tab — Task view · Super+Return — terminal"
 msgstr ""
+"Super+Espace — Démarrer · Super+Tab — vue des tâches · Super+Entrée — "
+"terminal"
 
 msgctxt "SetPageAccess|"
 msgid ""
 "Super+Ctrl+Alt+L — lock · Super+Shift+E — power menu · Super+1…9 — workspaces"
 msgstr ""
+"Super+Ctrl+Alt+L — verrouiller · Super+Maj+E — menu d'alimentation · "
+"Super+1…9 — espaces de travail"
 
 msgctxt "SetPageAccess|"
 msgid "Filter"
-msgstr ""
+msgstr "Filtre"
 
 msgctxt "SetPageAccess|"
 msgid "Severity"
-msgstr ""
+msgstr "Sévérité"
 
 msgctxt "SetPageAccess|"
 msgid "A compositor shader corrects the whole screen for"
-msgstr ""
+msgstr "Un shader du compositeur corrige tout l'écran pour"
 
 msgctxt "SetPageAccess|"
 msgid "Most colour blindness is partial; stop before the screen looks wrong."
 msgstr ""
+"La plupart des daltonismes sont partiels ; arrêtez-vous avant que l'écran ne "
+"paraisse faux."
 
 msgctxt "SetPageAccount|"
 msgid "Your account"
-msgstr ""
+msgstr "Votre compte"
 
 msgctxt "SetPageAccount|"
 msgid ""
 "Who is signed in, your password and picture, and the other people who use "
 "this computer."
 msgstr ""
+"Qui est connecté, votre mot de passe et votre image, et les autres personnes "
+"qui utilisent cet ordinateur."
 
 msgctxt "SetPageAccount|"
 msgid "Administrator"
@@ -20445,6 +20485,8 @@ msgstr ""
 msgctxt "SetPageAccount|"
 msgid "Administrator permission was not granted, so nothing was changed."
 msgstr ""
+"L'autorisation administrateur n'a pas été accordée, rien n'a donc été "
+"modifié."
 
 #, qt-format
 msgctxt "SetPageAccount|"
@@ -20813,7 +20855,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 #, qt-format
 msgctxt "SetPageAccount|"
@@ -20934,11 +20976,11 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageAccount|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageAccount|"
 msgid "Failed sign-ins"
@@ -20946,7 +20988,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageAccount|"
 msgid "Lock this computer"
@@ -20994,11 +21036,11 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageAccount|"
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 msgctxt "SetPageAccount|"
 msgid "Fingerprint report, encryption and firmware"
@@ -21006,7 +21048,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Lock screen"
-msgstr ""
+msgstr "Écran de verrouillage"
 
 msgctxt "SetPageAccount|"
 msgid "What shows while the screen is locked"
@@ -21014,7 +21056,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Keep awake"
-msgstr ""
+msgstr "Rester éveillé"
 
 msgctxt "SetPageAccount|"
 msgid "Screensaver and idle lock timers"
@@ -21022,7 +21064,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Date & time"
-msgstr ""
+msgstr "Date et heure"
 
 msgctxt "SetPageAccount|"
 msgid "Time zone and clock format"
@@ -21116,7 +21158,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 msgctxt "SetPageAccount|"
 msgid ""
@@ -21126,7 +21168,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Note"
-msgstr ""
+msgstr "Remarque"
 
 msgctxt "SetPageAccount|"
 msgid "Role"
@@ -21220,7 +21262,7 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid "Look"
-msgstr ""
+msgstr "Apparence"
 
 msgctxt "SetPageAppearance|"
 msgid "Two complete themes, the mark, and the corners of the shell's panels."
@@ -21343,7 +21385,7 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid "Motion"
-msgstr ""
+msgstr "Animations"
 
 msgctxt "SetPageAppearance|"
 msgid "Only when the pointer is over the bar"
@@ -21677,7 +21719,7 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageAppearance|"
 msgid ""
@@ -21699,7 +21741,7 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid "Layer lab"
-msgstr ""
+msgstr "Labo des couches"
 
 msgctxt "SetPageAppearance|"
 msgid "All paint layers on one page"
@@ -21893,7 +21935,7 @@ msgstr ""
 
 msgctxt "SetPageApps|"
 msgid "Apps & defaults"
-msgstr ""
+msgstr "Applications et valeurs par défaut"
 
 msgctxt "SetPageApps|"
 msgid "Which app opens web pages, photos, mail and files."
@@ -21967,7 +22009,7 @@ msgstr ""
 
 msgctxt "SetPageApps|"
 msgid "Files"
-msgstr ""
+msgstr "Fichiers"
 
 msgctxt "SetPageApps|"
 msgid "Everyday"
@@ -22033,7 +22075,7 @@ msgstr ""
 
 msgctxt "SetPageApps|"
 msgid "Startup apps"
-msgstr ""
+msgstr "Applications au démarrage"
 
 msgctxt "SetPageApps|"
 msgid "What opens by itself when you sign in"
@@ -22089,7 +22131,7 @@ msgstr ""
 
 msgctxt "SetPageBackground|"
 msgid "Wallpaper"
-msgstr ""
+msgstr "Fond d'écran"
 
 msgctxt "SetPageBackground|"
 msgid "Living sky"
@@ -22109,11 +22151,11 @@ msgstr ""
 
 msgctxt "SetPageBackground|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageBackground|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageBackground|"
 msgid ""
@@ -22185,7 +22227,7 @@ msgstr ""
 
 msgctxt "SetPageBackground|"
 msgid "Desktop widgets"
-msgstr ""
+msgstr "Widgets du bureau"
 
 msgctxt "SetPageBackground|"
 msgid "Six chips on the wallpaper — none of them is the bar clock"
@@ -22201,7 +22243,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Backup & rollback"
-msgstr ""
+msgstr "Sauvegarde et retour arrière"
 
 msgctxt "SetPageBackup|"
 msgid "Snapshots on this disk, and the backup that lives off it."
@@ -22471,7 +22513,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "SetPageBackup|"
 msgid "No snapshots yet"
@@ -22631,7 +22673,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "SetPageBackup|"
 msgid "Roll back"
@@ -22886,7 +22928,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Folder"
-msgstr ""
+msgstr "Dossier"
 
 msgctxt "SetPageBackup|"
 msgid "Drive"
@@ -22910,7 +22952,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Looking…"
-msgstr ""
+msgstr "Recherche…"
 
 msgctxt "SetPageBackup|"
 msgid "Drive label"
@@ -22959,7 +23001,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "SetPageBackup|"
 msgid "Restore"
@@ -23009,7 +23051,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 #, qt-format
 msgctxt "SetPageBackup|"
@@ -23231,11 +23273,11 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageBluetooth|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageBluetooth|"
 msgid "scanning"
@@ -23259,7 +23301,7 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "SetPageBluetooth|"
 msgid "No Bluetooth adapter is present on this machine."
@@ -23379,7 +23421,7 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageBluetooth|"
 msgid "Other settings for connecting and using devices."
@@ -23387,7 +23429,7 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SetPageBluetooth|"
 msgid "Scan, join and forget networks"
@@ -23411,7 +23453,7 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Printers & scanners"
-msgstr ""
+msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageBluetooth|"
 msgid "Add a printer and see what is waiting to print"
@@ -23455,7 +23497,7 @@ msgstr ""
 
 msgctxt "SetPageCalculator|"
 msgid "Calculator"
-msgstr ""
+msgstr "Calculatrice"
 
 msgctxt "SetPageCalculator|"
 msgid ""
@@ -23464,7 +23506,7 @@ msgstr ""
 
 msgctxt "SetPageCalculator|"
 msgid "settings"
-msgstr ""
+msgstr "paramètres"
 
 msgctxt "SetPageCalculator|"
 msgid "Angle"
@@ -23480,11 +23522,11 @@ msgstr ""
 
 msgctxt "SetPageCalculator|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageCalculator|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageCalculator|"
 msgid "Copy answer"
@@ -23719,7 +23761,7 @@ msgstr ""
 
 msgctxt "SetPageControl|"
 msgid "Hardware app"
-msgstr ""
+msgstr "Application Matériel"
 
 msgctxt "SetPageControl|"
 msgid "How the Hardware window checks this computer."
@@ -23727,7 +23769,7 @@ msgstr ""
 
 msgctxt "SetPageControl|"
 msgid "Hardware"
-msgstr ""
+msgstr "Matériel"
 
 #, qt-format
 msgctxt "SetPageControl|"
@@ -23804,7 +23846,7 @@ msgstr ""
 
 msgctxt "SetPageCursor|"
 msgid "Mouse pointer"
-msgstr ""
+msgstr "Pointeur de la souris"
 
 msgctxt "SetPageCursor|"
 msgid "How the pointer looks, how big it is, and how easy it is to find."
@@ -23886,7 +23928,7 @@ msgstr ""
 
 msgctxt "SetPageCursor|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 msgctxt "SetPageCursor|"
 msgid "How big the pointer will look"
@@ -23959,7 +24001,7 @@ msgstr ""
 
 msgctxt "SetPageDatetime|"
 msgid "Date & time"
-msgstr ""
+msgstr "Date et heure"
 
 msgctxt "SetPageDatetime|"
 msgid "Time zone, automatic time, and how the bar clock shows the time."
@@ -24015,7 +24057,7 @@ msgstr ""
 
 msgctxt "SetPageDatetime|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 msgctxt "SetPageDatetime|"
 msgid "24-hour"
@@ -24065,7 +24107,7 @@ msgstr ""
 
 msgctxt "SetPageDatetime|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "SetPageDatetime|"
 msgid "Time zone"
@@ -24097,7 +24139,7 @@ msgstr ""
 
 msgctxt "SetPageDatetime|"
 msgid "No match"
-msgstr ""
+msgstr "Aucun résultat"
 
 msgctxt "SetPageDatetime|"
 msgid "Set time automatically"
@@ -24507,7 +24549,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "SetPageDisplay|"
 msgid "Resolution and refresh"
@@ -24732,11 +24774,11 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageDisplay|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageDisplay|"
 msgid "Fullscreen only"
@@ -24797,7 +24839,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "SetPageDisplay|"
 msgid "Mirror displays"
@@ -24840,7 +24882,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "SetPageDisplay|"
 msgid "Mirror"
@@ -24868,7 +24910,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Wallpaper"
-msgstr ""
+msgstr "Fond d'écran"
 
 msgctxt "SetPageDisplay|"
 msgid ""
@@ -24886,7 +24928,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageDisplay|"
 msgid "Other settings for connecting and using devices."
@@ -24894,7 +24936,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SetPageDisplay|"
 msgid "Scan, join and forget networks"
@@ -24902,7 +24944,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "SetPageDisplay|"
 msgid "Pair headphones, speakers and other devices"
@@ -24918,7 +24960,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Printers & scanners"
-msgstr ""
+msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageDisplay|"
 msgid "Add a printer and see what is printing"
@@ -25079,10 +25121,11 @@ msgstr ""
 msgctxt "SetPageDisplay|"
 msgid "Resolution, refresh, brightness, and the paint behind your windows."
 msgstr ""
+"Résolution, fréquence, luminosité et la peinture derrière vos fenêtres."
 
 msgctxt "SetPageDock|"
 msgid "Taskbar"
-msgstr ""
+msgstr "Barre des tâches"
 
 msgctxt "SetPageDock|"
 msgid "The bar along the bottom of the screen."
@@ -25126,7 +25169,7 @@ msgstr ""
 
 msgctxt "SetPageDock|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "SetPageDock|"
 msgid "Add an app"
@@ -25138,11 +25181,11 @@ msgstr ""
 
 msgctxt "SetPageDock|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageDock|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 msgctxt "SetPageDock|"
 msgid "24-hour and seconds are in Date & time"
@@ -25150,7 +25193,7 @@ msgstr ""
 
 msgctxt "SetPageDock|"
 msgid "Desktop widgets"
-msgstr ""
+msgstr "Widgets du bureau"
 
 msgctxt "SetPageDock|"
 msgid "The clock and tiles on the wallpaper"
@@ -25206,7 +25249,7 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "Drives"
-msgstr ""
+msgstr "Lecteurs"
 
 msgctxt "SetPageDrives|"
 msgid ""
@@ -25405,7 +25448,7 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetPageDrives|"
 msgid "No partitions"
@@ -25544,7 +25587,7 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageDrives|"
 msgid ""
@@ -25565,7 +25608,7 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "SetPageDrives|"
 msgid "Free space, what is using it and the bin"
@@ -25573,7 +25616,7 @@ msgstr ""
 
 msgctxt "SetPageDrives|"
 msgid "USB & removable devices"
-msgstr ""
+msgstr "USB et périphériques amovibles"
 
 msgctxt "SetPageDrives|"
 msgid "What happens when you plug something in"
@@ -25623,7 +25666,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "Firewall"
-msgstr ""
+msgstr "Pare-feu"
 
 msgctxt "SetPageFirewall|"
 msgid "Keeps unwanted connections from outside away from this computer."
@@ -25681,7 +25724,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageFirewall|"
 msgid "On · blocking unwanted connections from outside"
@@ -25702,7 +25745,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 msgctxt "SetPageFirewall|"
 msgid "Turn on"
@@ -25817,7 +25860,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "SetPageFirewall|"
 msgid "Click again · remote SSH on this zone stops"
@@ -25847,7 +25890,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "Filter"
-msgstr ""
+msgstr "Filtre"
 
 msgctxt "SetPageFirewall|"
 msgid "Service to allow"
@@ -25868,7 +25911,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "No match"
-msgstr ""
+msgstr "Aucun résultat"
 
 #, qt-format
 msgctxt "SetPageFirewall|"
@@ -25999,7 +26042,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Fonts & text size"
-msgstr ""
+msgstr "Polices et taille du texte"
 
 msgctxt "SetPageFonts|"
 msgid "The typeface the desktop uses, how big it is, and how it is rendered."
@@ -26067,7 +26110,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Text size"
-msgstr ""
+msgstr "Taille du texte"
 
 msgctxt "SetPageFonts|"
 msgid "The basic size apps are asked to use"
@@ -26083,7 +26126,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 #, qt-format
 msgctxt "SetPageFonts|"
@@ -26148,7 +26191,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageFonts|"
 msgid "The install gave no readable answer."
@@ -26234,7 +26277,7 @@ msgstr ""
 
 msgctxt "SetPageFonts|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "SetPageFonts|"
 msgid "Move to Trash"
@@ -26337,7 +26380,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "This machine's hardware"
-msgstr ""
+msgstr "Le matériel de cet ordinateur"
 
 msgctxt "SetPageHardware|"
 msgid "What this computer reports about its hardware, and what it does not."
@@ -26353,7 +26396,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "High"
-msgstr ""
+msgstr "Élevé"
 
 msgctxt "SetPageHardware|"
 msgid "Maximum"
@@ -26393,7 +26436,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 msgctxt "SetPageHardware|"
 msgid "Performance"
@@ -26687,7 +26730,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "SetPageHardware|"
 msgid "Status not reported"
@@ -26800,7 +26843,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Health"
-msgstr ""
+msgstr "Santé"
 
 msgctxt "SetPageHealth|"
 msgid "Whether the desktop is working, and what to do when it is not."
@@ -26960,7 +27003,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageHealth|"
 msgid "Upkeep"
@@ -27040,7 +27083,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Processor"
-msgstr ""
+msgstr "Processeur"
 
 #, qt-format
 msgctxt "SetPageHealth|"
@@ -27049,7 +27092,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 #, qt-format
 msgctxt "SetPageHealth|"
@@ -27309,7 +27352,7 @@ msgstr ""
 
 msgctxt "SetPageIdle|"
 msgid "Keep awake"
-msgstr ""
+msgstr "Rester éveillé"
 
 msgctxt "SetPageIdle|"
 msgid "When the screensaver and the lock screen take over."
@@ -27392,7 +27435,7 @@ msgstr ""
 
 msgctxt "SetPageIdle|"
 msgid "Lock screen"
-msgstr ""
+msgstr "Écran de verrouillage"
 
 msgctxt "SetPageIdle|"
 msgid "What shows while the screen is locked"
@@ -27443,7 +27486,7 @@ msgstr ""
 
 msgctxt "SetPageKeyboard|"
 msgid "Keyboard"
-msgstr ""
+msgstr "Clavier"
 
 msgctxt "SetPageKeyboard|"
 msgid ""
@@ -27569,7 +27612,7 @@ msgstr ""
 
 msgctxt "SetPageKeyboard|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "SetPageKeyboard|"
 msgid "Start, lock, screenshots and Rooms"
@@ -27607,161 +27650,174 @@ msgstr ""
 
 msgctxt "SetPageLanguage|"
 msgid "Language & region"
-msgstr ""
+msgstr "Langue et région"
 
 msgctxt "SetPageLanguage|"
 msgid "The language and formats the system uses, and your keyboard layouts."
 msgstr ""
+"La langue et les formats utilisés par le système, et vos dispositions de "
+"clavier."
 
 msgctxt "SetPageLanguage|"
 msgid "Same as language"
-msgstr ""
+msgstr "Identique à la langue"
 
 msgctxt "SetPageLanguage|"
 msgid "Choose a language…"
-msgstr ""
+msgstr "Choisissez une langue…"
 
 msgctxt "SetPageLanguage|"
 msgid "No answer to the password prompt in time, so nothing was changed."
 msgstr ""
+"Pas de réponse à la demande de mot de passe à temps, rien n'a donc été "
+"modifié."
 
 msgctxt "SetPageLanguage|"
 msgid "Administrator permission was not granted, so nothing was changed."
 msgstr ""
+"L'autorisation administrateur n'a pas été accordée, rien n'a donc été "
+"modifié."
 
 msgctxt "SetPageLanguage|"
 msgid "Choose a layout…"
-msgstr ""
+msgstr "Choisissez une disposition…"
 
 msgctxt "SetPageLanguage|"
 msgid "Saved. Sign out and back in for apps to use it."
 msgstr ""
+"Enregistré. Déconnectez-vous puis reconnectez-vous pour que les applications "
+"l'utilisent."
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Could not change the system language (error %1)."
-msgstr ""
+msgstr "Impossible de changer la langue du système (erreur %1)."
 
 msgctxt "SetPageLanguage|"
 msgid "That language has not been added to this computer yet."
-msgstr ""
+msgstr "Cette langue n'a pas encore été ajoutée à cet ordinateur."
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Could not add that language (error %1)."
-msgstr ""
+msgstr "Impossible d'ajouter cette langue (erreur %1)."
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Added %1. Pick it under Language or Formats."
-msgstr ""
+msgstr "%1 ajouté. Choisissez-le dans Langue ou Formats."
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Adding the language did not finish (error %1)."
-msgstr ""
+msgstr "L'ajout de la langue ne s'est pas terminé (erreur %1)."
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "%1 is not a language this system supports."
-msgstr ""
+msgstr "%1 n'est pas une langue prise en charge par ce système."
 
 msgctxt "SetPageLanguage|"
 msgid "Region"
-msgstr ""
+msgstr "Région"
 
 msgctxt "SetPageLanguage|"
 msgid "Reading the system language…"
-msgstr ""
+msgstr "Lecture de la langue du système…"
 
 msgctxt "SetPageLanguage|"
 msgid "Language settings are not available"
-msgstr ""
+msgstr "Les paramètres de langue ne sont pas disponibles"
 
 msgctxt "SetPageLanguage|"
 msgid "No system language is set"
-msgstr ""
+msgstr "Aucune langue système n'est définie"
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Formats %1"
-msgstr ""
+msgstr "Formats %1"
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Keyboard %1"
-msgstr ""
+msgstr "Clavier %1"
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "%1 keyboard layouts"
-msgstr ""
+msgstr "%1 dispositions de clavier"
 
 msgctxt "SetPageLanguage|"
 msgid "Unsaved"
-msgstr ""
+msgstr "Non enregistré"
 
 msgctxt "SetPageLanguage|"
 msgid "Language and formats"
-msgstr ""
+msgstr "Langue et formats"
 
 msgctxt "SetPageLanguage|"
 msgid ""
 "System-wide: menus in apps that are translated, and how dates, numbers, "
 "money and units are written. Takes effect the next time you sign in."
 msgstr ""
+"Pour tout le système : les menus des applications traduites et la façon "
+"d'écrire les dates, nombres, devises et unités. Prend effet à votre "
+"prochaine connexion."
 
 msgctxt "SetPageLanguage|"
 msgid "Language"
-msgstr ""
+msgstr "Langue"
 
 msgctxt "SetPageLanguage|"
 msgid "The language apps use for their menus"
-msgstr ""
+msgstr "La langue utilisée par les applications dans leurs menus"
 
 msgctxt "SetPageLanguage|"
 msgid "Language settings need the localectl tool, which is missing"
-msgstr ""
+msgstr "Les paramètres de langue nécessitent l'outil localectl, qui est absent"
 
 msgctxt "SetPageLanguage|"
 msgid "No languages have been added yet"
-msgstr ""
+msgstr "Aucune langue n'a encore été ajoutée"
 
 msgctxt "SetPageLanguage|"
 msgid "Formats"
-msgstr ""
+msgstr "Formats"
 
 msgctxt "SetPageLanguage|"
 msgid "Dates, times, numbers, currency and units"
-msgstr ""
+msgstr "Dates, heures, nombres, devises et unités"
 
 msgctxt "SetPageLanguage|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 msgctxt "SetPageLanguage|"
 msgid "Nothing to preview yet"
-msgstr ""
+msgstr "Rien à prévisualiser pour l'instant"
 
 msgctxt "SetPageLanguage|"
 msgid "metric"
-msgstr ""
+msgstr "métrique"
 
 msgctxt "SetPageLanguage|"
 msgid "imperial (UK)"
-msgstr ""
+msgstr "impérial (Royaume-Uni)"
 
 msgctxt "SetPageLanguage|"
 msgid "US customary"
-msgstr ""
+msgstr "unités américaines"
 
 msgctxt "SetPageLanguage|"
 msgid "Apply the change"
-msgstr ""
+msgstr "Appliquer la modification"
 
 msgctxt "SetPageLanguage|"
 msgid "Asks for permission · apps use it after you sign in again"
 msgstr ""
+"Demande l'autorisation · les applications l'utilisent après une nouvelle "
+"connexion"
 
 msgctxt "SetPageLanguage|"
 msgid "Apply"
@@ -27769,84 +27825,88 @@ msgstr "Appliquer"
 
 msgctxt "SetPageLanguage|"
 msgid "Keep the current language"
-msgstr ""
+msgstr "Conserver la langue actuelle"
 
 msgctxt "SetPageLanguage|"
 msgid "Puts both menus back as they were"
-msgstr ""
+msgstr "Remet les deux menus comme ils étaient"
 
 msgctxt "SetPageLanguage|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "SetPageLanguage|"
 msgid "Add a language"
-msgstr ""
+msgstr "Ajouter une langue"
 
 msgctxt "SetPageLanguage|"
 msgid ""
 "A language has to be added before the system can use it. The system asks for "
 "your permission twice."
 msgstr ""
+"Une langue doit être ajoutée avant que le système puisse l'utiliser. Le "
+"système vous demande deux fois l'autorisation."
 
 msgctxt "SetPageLanguage|"
 msgid "Find a language"
-msgstr ""
+msgstr "Trouver une langue"
 
 msgctxt "SetPageLanguage|"
 msgid "Type to narrow the list below"
-msgstr ""
+msgstr "Tapez pour réduire la liste ci-dessous"
 
 msgctxt "SetPageLanguage|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "SetPageLanguage|"
 msgid "Language to add"
-msgstr ""
+msgstr "Langue à ajouter"
 
 msgctxt "SetPageLanguage|"
 msgid "Every supported language is already added"
-msgstr ""
+msgstr "Toutes les langues prises en charge sont déjà ajoutées"
 
 msgctxt "SetPageLanguage|"
 msgid "No language matches that search"
-msgstr ""
+msgstr "Aucune langue ne correspond à cette recherche"
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "%1 more can be added"
-msgstr ""
+msgstr "%1 de plus peuvent être ajoutées"
 
 msgctxt "SetPageLanguage|"
 msgid ""
 "The list of supported languages is missing, so there is nothing to choose"
 msgstr ""
+"La liste des langues prises en charge est absente, il n'y a donc rien à "
+"choisir"
 
 msgctxt "SetPageLanguage|"
 msgid "No match"
-msgstr ""
+msgstr "Aucun résultat"
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Add %1"
-msgstr ""
+msgstr "Ajouter %1"
 
 msgctxt "SetPageLanguage|"
 msgid "Asks for permission twice · then pick it under Language"
-msgstr ""
+msgstr "Demande l'autorisation deux fois · puis choisissez-la dans Langue"
 
 msgctxt "SetPageLanguage|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "SetPageLanguage|"
 msgid "Adding…"
-msgstr ""
+msgstr "Ajout…"
 
 msgctxt "SetPageLanguage|"
 msgid "Keyboard layouts"
-msgstr ""
+msgstr "Dispositions de clavier"
 
 msgctxt "SetPageLanguage|"
 msgid ""
@@ -27854,130 +27914,137 @@ msgid ""
 "are the same setting as Layout in Keyboard. Right-click a layout to move it "
 "up or down the list."
 msgstr ""
+"La première disposition est celle avec laquelle vous démarrez. Les "
+"modifications s'appliquent immédiatement et correspondent au même réglage "
+"que Disposition dans Clavier. Faites un clic droit sur une disposition pour "
+"la monter ou la descendre dans la liste."
 
 msgctxt "SetPageLanguage|"
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Layout %1"
-msgstr ""
+msgstr "Disposition %1"
 
 msgctxt "SetPageLanguage|"
 msgid "Move up"
-msgstr ""
+msgstr "Monter"
 
 msgctxt "SetPageLanguage|"
 msgid "Move down"
-msgstr ""
+msgstr "Descendre"
 
 msgctxt "SetPageLanguage|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "SetPageLanguage|"
 msgid "Start with"
-msgstr ""
+msgstr "Démarrer avec"
 
 msgctxt "SetPageLanguage|"
 msgid "The layout the keyboard uses when you sign in"
-msgstr ""
+msgstr "La disposition utilisée par le clavier à l'ouverture de session"
 
 msgctxt "SetPageLanguage|"
 msgid "Find a layout"
-msgstr ""
+msgstr "Trouver une disposition"
 
 msgctxt "SetPageLanguage|"
 msgid "Add a layout"
-msgstr ""
+msgstr "Ajouter une disposition"
 
 msgctxt "SetPageLanguage|"
 msgid "No layout matches that search"
-msgstr ""
+msgstr "Aucune disposition ne correspond à cette recherche"
 
 msgctxt "SetPageLanguage|"
 msgid "Up to four layouts · picking one adds it"
-msgstr ""
+msgstr "Jusqu'à quatre dispositions · en choisir une l'ajoute"
 
 msgctxt "SetPageLanguage|"
 msgid "The list of keyboard layouts could not be read"
-msgstr ""
+msgstr "Impossible de lire la liste des dispositions de clavier"
 
 msgctxt "SetPageLanguage|"
 msgid "Switch layout"
-msgstr ""
+msgstr "Changer de disposition"
 
 #, qt-format
 msgctxt "SetPageLanguage|"
 msgid "Typing with %1"
-msgstr ""
+msgstr "Saisie avec %1"
 
 msgctxt "SetPageLanguage|"
 msgid "Moves to the next layout · the current one could not be read"
 msgstr ""
+"Passe à la disposition suivante · la disposition actuelle n'a pas pu être lue"
 
 msgctxt "SetPageLanguage|"
 msgid "Moves to the next layout in the list"
-msgstr ""
+msgstr "Passe à la disposition suivante de la liste"
 
 msgctxt "SetPageLanguage|"
 msgid "Next layout"
-msgstr ""
+msgstr "Disposition suivante"
 
 msgctxt "SetPageLanguage|"
 msgid "Switch shortcut"
-msgstr ""
+msgstr "Raccourci de changement"
 
 msgctxt "SetPageLanguage|"
 msgid "Not available yet · use Next layout above"
-msgstr ""
+msgstr "Pas encore disponible · utilisez Disposition suivante ci-dessus"
 
 msgctxt "SetPageLanguage|"
 msgid "Input method"
-msgstr ""
+msgstr "Méthode de saisie"
 
 msgctxt "SetPageLanguage|"
 msgid ""
 "For typing languages a keyboard layout cannot cover, such as Chinese, "
 "Japanese or Korean."
 msgstr ""
+"Pour saisir des langues qu'une disposition de clavier ne couvre pas, comme "
+"le chinois, le japonais ou le coréen."
 
 msgctxt "SetPageLanguage|"
 msgid "Input method settings"
-msgstr ""
+msgstr "Paramètres de la méthode de saisie"
 
 msgctxt "SetPageLanguage|"
 msgid "Opens the Fcitx 5 settings"
-msgstr ""
+msgstr "Ouvre les paramètres de Fcitx 5"
 
 msgctxt "SetPageLanguage|"
 msgid "Needs the Fcitx 5 settings tool, which is not installed"
-msgstr ""
+msgstr "Nécessite l'outil de paramètres de Fcitx 5, qui n'est pas installé"
 
 msgctxt "SetPageLanguage|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetPageLanguage|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageLanguage|"
 msgid "Keyboard"
-msgstr ""
+msgstr "Clavier"
 
 msgctxt "SetPageLanguage|"
 msgid "Repeat rate, variant and Number Lock"
-msgstr ""
+msgstr "Vitesse de répétition, variante et Verr. num."
 
 msgctxt "SetPageLanguage|"
 msgid "Date & time"
-msgstr ""
+msgstr "Date et heure"
 
 msgctxt "SetPageLanguage|"
 msgid "Time zone and the bar clock"
-msgstr ""
+msgstr "Fuseau horaire et horloge de la barre"
 
 msgctxt "SetPageLanguage|"
 msgid ""
@@ -27985,40 +28052,46 @@ msgid ""
 "line to /etc/locale.gen and runs locale-gen; the system asks for permission "
 "twice."
 msgstr ""
+"Une langue doit être générée avant que le système puisse l'utiliser. Cela "
+"ajoute sa ligne à /etc/locale.gen et exécute locale-gen ; le système demande "
+"deux fois l'autorisation."
 
 msgctxt "SetPageLanguage|"
 msgid ""
 "The first layout is the one you start with. Changes apply immediately — the "
 "same setting as Keyboard ▸ Layout."
 msgstr ""
+"La première disposition est celle avec laquelle vous démarrez. Les "
+"modifications s'appliquent immédiatement — le même réglage que Clavier ▸ "
+"Disposition."
 
 msgctxt "SetPageLanguage|"
 msgid "Note"
-msgstr ""
+msgstr "Remarque"
 
 msgctxt "SetPageLanguage|"
 msgid "Opens the Fcitx 5 configuration tool"
-msgstr ""
+msgstr "Ouvre l'outil de configuration de Fcitx 5"
 
 msgctxt "SetPageLanguage|"
 msgid "Keyboard settings"
-msgstr ""
+msgstr "Paramètres du clavier"
 
 msgctxt "SetPageLanguage|"
 msgid "Undo changes"
-msgstr ""
+msgstr "Annuler les modifications"
 
 msgctxt "SetPageLanguage|"
 msgid "Up"
-msgstr ""
+msgstr "Haut"
 
 msgctxt "SetPageLanguage|"
 msgid "Down"
-msgstr ""
+msgstr "Bas"
 
 msgctxt "SetPageLayerLab|"
 msgid "Layer lab"
-msgstr ""
+msgstr "Labo des couches"
 
 msgctxt "SetPageLayerLab|"
 msgid ""
@@ -28053,15 +28126,15 @@ msgstr ""
 
 msgctxt "SetPageLayerLab|"
 msgid "Look"
-msgstr ""
+msgstr "Apparence"
 
 msgctxt "SetPageLayerLab|"
 msgid "Magma"
-msgstr ""
+msgstr "Magma"
 
 msgctxt "SetPageLayerLab|"
 msgid "Glacier"
-msgstr ""
+msgstr "Glacier"
 
 msgctxt "SetPageLayerLab|"
 msgid "On the bar now"
@@ -28119,7 +28192,7 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "Logs"
-msgstr ""
+msgstr "Journaux"
 
 msgctxt "SetPageLogs|"
 msgid "Errors, warnings and messages from every service."
@@ -28136,7 +28209,7 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "SetPageLogs|"
 msgid "Mine"
@@ -28311,7 +28384,7 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "SetPageLogs|"
 msgid "Copying…"
@@ -28364,7 +28437,7 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "Note"
-msgstr ""
+msgstr "Remarque"
 
 msgctxt "SetPageLogs|"
 msgid "This boot"
@@ -28372,7 +28445,7 @@ msgstr ""
 
 msgctxt "SetPageMedia|"
 msgid "Media"
-msgstr ""
+msgstr "Médias"
 
 msgctxt "SetPageMedia|"
 msgid "Auto mixes, resume and repeat for the Media app."
@@ -28413,11 +28486,11 @@ msgstr ""
 
 msgctxt "SetPageMedia|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageMedia|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageMedia|"
 msgid "Resume"
@@ -28479,7 +28552,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Monitor"
-msgstr ""
+msgstr "Moniteur"
 
 msgctxt "SetPageMonitor|"
 msgid "How System Monitor checks this computer."
@@ -28496,7 +28569,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "System Monitor"
-msgstr ""
+msgstr "Moniteur système"
 
 msgctxt "SetPageMonitor|"
 msgid "% CPU"
@@ -28516,11 +28589,11 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageMonitor|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageMonitor|"
 msgid "Network"
@@ -28660,11 +28733,11 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 msgctxt "SetPageMonitor|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "SetPageMonitor|"
 msgid "GPU"
@@ -28684,7 +28757,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Services"
-msgstr ""
+msgstr "Services"
 
 msgctxt "SetPageMonitor|"
 msgid "Refresh every (seconds)"
@@ -28704,7 +28777,7 @@ msgstr ""
 
 msgctxt "SetPageMouse|"
 msgid "Mouse & touchpad"
-msgstr ""
+msgstr "Souris et pavé tactile"
 
 msgctxt "SetPageMouse|"
 msgid "How the pointer moves, how it scrolls, and which buttons do what."
@@ -28748,11 +28821,11 @@ msgstr ""
 
 msgctxt "SetPageMouse|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageMouse|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageMouse|"
 msgid "No mouse is connected. These settings still apply to any you plug in."
@@ -28768,7 +28841,7 @@ msgstr ""
 
 msgctxt "SetPageMouse|"
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 msgctxt "SetPageMouse|"
 msgid "Acceleration"
@@ -28910,7 +28983,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SetPageNetwork|"
 msgid ""
@@ -29157,11 +29230,11 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetPageNetwork|"
 msgid "Secured"
-msgstr ""
+msgstr "Sécurisé"
 
 msgctxt "SetPageNetwork|"
 msgid "saved"
@@ -29289,7 +29362,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Not connected"
-msgstr ""
+msgstr "Non connecté"
 
 msgctxt "SetPageNetwork|"
 msgid "No wired port was found on this computer"
@@ -29350,7 +29423,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "SetPageNetwork|"
 msgid "Click again to delete this VPN"
@@ -29468,7 +29541,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageNetwork|"
 msgid "Manual"
@@ -29658,7 +29731,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "SetPageNetwork|"
 msgid "Connection settings"
@@ -29772,7 +29845,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "SetPageNetwork|"
 msgid "Mobile hotspot"
@@ -29852,11 +29925,11 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageNetwork|"
 msgid "Firewall"
-msgstr ""
+msgstr "Pare-feu"
 
 msgctxt "SetPageNetwork|"
 msgid "Blocks unwanted connections · same switch as in Security"
@@ -29864,7 +29937,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "SetPageNetwork|"
 msgid "Headphones, speakers, keyboards and other nearby devices"
@@ -29896,7 +29969,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Printers & scanners"
-msgstr ""
+msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageNetwork|"
 msgid "Add a printer and see what is waiting to print"
@@ -30118,7 +30191,7 @@ msgstr ""
 
 msgctxt "SetPageNotes|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "SetPageNotes|"
 msgid "How the notebook writes, and what it shows."
@@ -30147,7 +30220,7 @@ msgstr ""
 
 msgctxt "SetPageNotes|"
 msgid "settings"
-msgstr ""
+msgstr "paramètres"
 
 msgctxt "SetPageNotes|"
 msgid "Your notes could not be read · these settings still apply"
@@ -30223,7 +30296,7 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "SetPageNotifications|"
 msgid "What is allowed to interrupt you, where it appears, and for how long."
@@ -30340,7 +30413,7 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Lock screen"
-msgstr ""
+msgstr "Écran de verrouillage"
 
 msgctxt "SetPageNotifications|"
 msgid "Notifications and media while locked · the switches are in Privacy"
@@ -30460,7 +30533,7 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Motion"
-msgstr ""
+msgstr "Animations"
 
 msgctxt "SetPageNotifications|"
 msgid "Reduce motion is on · cards appear and go without animating"
@@ -30495,7 +30568,7 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SetPageNotifications|"
 msgid "When you join a network, leave it, or a join fails"
@@ -30511,7 +30584,7 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "SetPageNotifications|"
 msgid "When a device connects or disconnects, such as headphones"
@@ -30519,7 +30592,7 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "SetPageNotifications|"
 msgid "At 20%, at 10%, and when the charger is unplugged"
@@ -30632,7 +30705,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "Online accounts"
-msgstr ""
+msgstr "Comptes en ligne"
 
 msgctxt "SetPageOnline|"
 msgid ""
@@ -30667,7 +30740,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "Adding…"
-msgstr ""
+msgstr "Ajout…"
 
 msgctxt "SetPageOnline|"
 msgid "Added. Its calendar is now in Calendar."
@@ -30707,7 +30780,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "Accounts"
-msgstr ""
+msgstr "Comptes"
 
 msgctxt "SetPageOnline|"
 msgid "Calendars"
@@ -30736,7 +30809,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "SetPageOnline|"
 msgid "Add a calendar account"
@@ -30826,7 +30899,7 @@ msgstr ""
 
 msgctxt "SetPagePending|"
 msgid "Page"
-msgstr ""
+msgstr "Page"
 
 msgctxt "SetPagePending|"
 msgid "State"
@@ -30876,7 +30949,7 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "Phone"
-msgstr ""
+msgstr "Téléphone"
 
 msgctxt "SetPagePhone|"
 msgid ""
@@ -30913,7 +30986,7 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "SetPagePhone|"
 msgid "Signal"
@@ -30921,15 +30994,15 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "SetPagePhone|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPagePhone|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPagePhone|"
 msgid "Paired"
@@ -31001,7 +31074,7 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetPagePhone|"
 msgid "Phones"
@@ -31417,7 +31490,7 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Full"
-msgstr ""
+msgstr "Complet"
 
 msgctxt "SetPagePower|"
 msgid "Plugged in"
@@ -31429,7 +31502,7 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "SetPagePower|"
 msgid "The same battery reading as the bar."
@@ -31612,7 +31685,7 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 #, qt-format
 msgctxt "SetPagePower|"
@@ -31649,7 +31722,7 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Keep awake"
-msgstr ""
+msgstr "Rester éveillé"
 
 msgctxt "SetPagePower|"
 msgid "When the screen blanks and when it locks"
@@ -31705,7 +31778,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Printers & scanners"
-msgstr ""
+msgstr "Imprimantes et scanners"
 
 msgctxt "SetPagePrinters|"
 msgid "Add a printer, watch what is printing and check ink levels."
@@ -31940,11 +32013,11 @@ msgstr "Réseau"
 
 msgctxt "SetPagePrinters|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "SetPagePrinters|"
 msgid "Looking…"
-msgstr ""
+msgstr "Recherche…"
 
 msgctxt "SetPagePrinters|"
 msgid "Nothing new found"
@@ -31965,7 +32038,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "SetPagePrinters|"
 msgid "Printing defaults"
@@ -32039,7 +32112,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 msgctxt "SetPagePrinters|"
 msgid "Best"
@@ -32047,7 +32120,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPagePrinters|"
 msgid "Other settings for connecting and using devices."
@@ -32055,7 +32128,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SetPagePrinters|"
 msgid "Scan, join and forget networks"
@@ -32063,7 +32136,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "SetPagePrinters|"
 msgid "Headphones, speakers, keyboards and other nearby devices"
@@ -32189,7 +32262,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Privacy"
-msgstr ""
+msgstr "Confidentialité"
 
 msgctxt "SetPagePrivacy|"
 msgid "What this desktop remembers, and what shows on a locked screen."
@@ -32217,7 +32290,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Screen sharing"
-msgstr ""
+msgstr "Partage d'écran"
 
 msgctxt "SetPagePrivacy|"
 msgid "Remote desktop"
@@ -32229,7 +32302,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "SetPagePrivacy|"
 msgid "Set wallpaper"
@@ -32237,7 +32310,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Keep awake"
-msgstr ""
+msgstr "Rester éveillé"
 
 msgctxt "SetPagePrivacy|"
 msgid "allowed"
@@ -32265,7 +32338,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "SetPagePrivacy|"
 msgid "Live"
@@ -32499,7 +32572,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "SetPagePrivacy|"
 msgid "Click again · resets all of its permissions"
@@ -32570,7 +32643,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 msgctxt "SetPagePrivacy|"
 msgid "Lock now, fingerprint, encryption"
@@ -32698,7 +32771,7 @@ msgstr ""
 
 msgctxt "SetPageReset|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "SetPageReset|"
 msgid "Back to the standard settings, one page at a time or all at once."
@@ -32903,7 +32976,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "Lock screen"
-msgstr ""
+msgstr "Écran de verrouillage"
 
 msgctxt "SetPageScreenlock|"
 msgid "Lock this session, then choose what is visible while it is locked."
@@ -33043,7 +33116,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 msgctxt "SetPageScreenlock|"
 msgid "The lock screen with these settings"
@@ -33083,7 +33156,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "Large"
-msgstr ""
+msgstr "Grand"
 
 msgctxt "SetPageScreenlock|"
 msgid "Earth position"
@@ -33143,7 +33216,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "SetPageScreenlock|"
 msgid "Show notifications while locked"
@@ -33175,7 +33248,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageScreenlock|"
 msgid "Sign-in & encryption"
@@ -33187,7 +33260,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "Keep awake"
-msgstr ""
+msgstr "Rester éveillé"
 
 msgctxt "SetPageScreenlock|"
 msgid "Screensaver and idle lock timers"
@@ -33248,7 +33321,7 @@ msgstr ""
 
 msgctxt "SetPageScreenshare|"
 msgid "Screen sharing"
-msgstr ""
+msgstr "Partage d'écran"
 
 msgctxt "SetPageScreenshare|"
 msgid "The window that appears when an app asks to share your screen."
@@ -33311,7 +33384,7 @@ msgstr ""
 
 msgctxt "SetPageScreenshare|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageScreenshare|"
 msgid "What is installed"
@@ -33401,7 +33474,7 @@ msgstr ""
 
 msgctxt "SetPageSecboot|"
 msgid "Secure Boot"
-msgstr ""
+msgstr "Démarrage sécurisé"
 
 msgctxt "SetPageSecboot|"
 msgid ""
@@ -33441,11 +33514,11 @@ msgstr ""
 
 msgctxt "SetPageSecboot|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageSecboot|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageSecboot|"
 msgid "Unknown"
@@ -33453,7 +33526,7 @@ msgstr ""
 
 msgctxt "SetPageSecboot|"
 msgid "Firmware"
-msgstr ""
+msgstr "Micrologiciel"
 
 msgctxt "SetPageSecboot|"
 msgid "Firmware type"
@@ -33497,7 +33570,7 @@ msgstr ""
 
 msgctxt "SetPageSecboot|"
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 msgctxt "SetPageSecboot|"
 msgid "Lock now, encryption and firewall"
@@ -33513,7 +33586,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 msgctxt "SetPageSecurity|"
 msgid ""
@@ -33523,7 +33596,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Firewall"
-msgstr ""
+msgstr "Pare-feu"
 
 msgctxt "SetPageSecurity|"
 msgid "System Shield"
@@ -33601,7 +33674,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Protection"
-msgstr ""
+msgstr "Protection"
 
 msgctxt "SetPageSecurity|"
 msgid "Reading this computer's protection"
@@ -33678,7 +33751,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Keep awake"
-msgstr ""
+msgstr "Rester éveillé"
 
 msgctxt "SetPageSecurity|"
 msgid "Screensaver and lock delays"
@@ -33730,7 +33803,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Your account"
-msgstr ""
+msgstr "Votre compte"
 
 msgctxt "SetPageSecurity|"
 msgid "Who is signed in · change your password there"
@@ -33765,11 +33838,11 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageSecurity|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageSecurity|"
 msgid "TPM"
@@ -33793,7 +33866,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "SetPageSecurity|"
 msgid "Disks, mounts, and what is encrypted"
@@ -33801,7 +33874,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Firmware"
-msgstr ""
+msgstr "Micrologiciel"
 
 msgctxt "SetPageSecurity|"
 msgid ""
@@ -33811,7 +33884,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Secure Boot"
-msgstr ""
+msgstr "Démarrage sécurisé"
 
 msgctxt "SetPageSecurity|"
 msgid "The firmware settings can be read"
@@ -33850,7 +33923,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageSecurity|"
 msgid "On · blocking unwanted connections"
@@ -33871,7 +33944,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 msgctxt "SetPageSecurity|"
 msgid "Turn on"
@@ -34173,7 +34246,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Note"
-msgstr ""
+msgstr "Remarque"
 
 msgctxt "SetPageSecurity|"
 msgid "Engine"
@@ -34223,7 +34296,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Services"
-msgstr ""
+msgstr "Services"
 
 msgctxt "SetPageServices|"
 msgid ""
@@ -34279,6 +34352,8 @@ msgstr ""
 msgctxt "SetPageServices|"
 msgid "Administrator permission was not granted, so nothing was changed."
 msgstr ""
+"L'autorisation administrateur n'a pas été accordée, rien n'a donc été "
+"modifié."
 
 msgctxt "SetPageServices|"
 msgid "The change ("
@@ -34290,7 +34365,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageServices|"
 msgid "Running"
@@ -34403,11 +34478,11 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "SetPageServices|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "SetPageServices|"
 msgid "Reading the list"
@@ -34432,7 +34507,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Filter"
-msgstr ""
+msgstr "Filtre"
 
 msgctxt "SetPageServices|"
 msgid "Matches the name or the description"
@@ -34492,7 +34567,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 msgctxt "SetPageServices|"
 msgid "Starting…"
@@ -34658,7 +34733,7 @@ msgstr ""
 
 msgctxt "SetPageSessions|"
 msgid "Session Layouts"
-msgstr ""
+msgstr "Dispositions de session"
 
 msgctxt "SetPageSessions|"
 msgid "Save and restore Work or Gaming window layouts."
@@ -34824,7 +34899,7 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "File sharing"
-msgstr ""
+msgstr "Partage de fichiers"
 
 msgctxt "SetPageSharing|"
 msgid ""
@@ -34842,11 +34917,11 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "Sharing"
-msgstr ""
+msgstr "Partage"
 
 msgctxt "SetPageSharing|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageSharing|"
 msgid "Not set up"
@@ -34854,11 +34929,11 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "SetPageSharing|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageSharing|"
 msgid "Available"
@@ -34940,7 +35015,7 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetPageSharing|"
 msgid "Share from this computer"
@@ -35044,7 +35119,7 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "Folder"
-msgstr ""
+msgstr "Dossier"
 
 msgctxt "SetPageSharing|"
 msgid "Type the full path · never your whole home folder"
@@ -35153,7 +35228,7 @@ msgstr ""
 
 msgctxt "SetPageShortcuts|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "SetPageShortcuts|"
 msgid ""
@@ -35415,7 +35490,7 @@ msgstr ""
 
 msgctxt "SetPageShortcuts|"
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 msgctxt "SetPageShortcuts|"
 msgid "New shortcut"
@@ -35459,7 +35534,7 @@ msgstr ""
 
 msgctxt "SetPageShortcuts|"
 msgid "Command"
-msgstr ""
+msgstr "Commande"
 
 msgctxt "SetPageShortcuts|"
 msgid "Workspace"
@@ -35508,7 +35583,7 @@ msgstr ""
 
 msgctxt "SetPageShortcuts|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "SetPageShortcuts|"
 msgid "By key, by what it does, or by group"
@@ -35551,15 +35626,15 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageShortcuts|"
 msgid "Nothing matches “%1”"
-msgstr ""
+msgstr "Rien ne correspond à « %1 »"
 
 msgctxt "SetPageShortcuts|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageShortcuts|"
 msgid "Keyboard"
-msgstr ""
+msgstr "Clavier"
 
 msgctxt "SetPageShortcuts|"
 msgid "Layout and repeat"
@@ -35626,11 +35701,11 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "SetPageSound|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageSound|"
 msgid "The same output, volume and mute as the flyout."
@@ -35685,7 +35760,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Input"
-msgstr ""
+msgstr "Saisie"
 
 #, qt-format
 msgctxt "SetPageSound|"
@@ -35719,7 +35794,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 #, qt-format
 msgctxt "SetPageSound|"
@@ -35737,7 +35812,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Applications"
-msgstr ""
+msgstr "Applications"
 
 msgctxt "SetPageSound|"
 msgid "Each app keeps its own level. It is remembered, so "
@@ -35976,7 +36051,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Also on this machine"
-msgstr ""
+msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageSound|"
 msgid "Other settings for connecting and using devices."
@@ -35984,7 +36059,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SetPageSound|"
 msgid "Scan, join and forget networks"
@@ -35992,7 +36067,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "SetPageSound|"
 msgid "Pair headphones, speakers and other devices"
@@ -36008,7 +36083,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Printers & scanners"
-msgstr ""
+msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageSound|"
 msgid "Add a printer and see what is printing"
@@ -36159,11 +36234,11 @@ msgstr ""
 
 msgctxt "SetPageStartup|"
 msgid "Startup apps"
-msgstr ""
+msgstr "Applications au démarrage"
 
 msgctxt "SetPageStartup|"
 msgid "What opens by itself when you sign in."
-msgstr ""
+msgstr "Ce qui s'ouvre tout seul à la connexion."
 
 msgctxt "SetPageStartup|"
 msgid ""
@@ -36212,11 +36287,11 @@ msgstr ""
 
 msgctxt "SetPageStartup|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageStartup|"
 msgid "Desktop"
-msgstr ""
+msgstr "Bureau"
 
 msgctxt "SetPageStartup|"
 msgid "Start-up tool"
@@ -36338,7 +36413,7 @@ msgstr ""
 
 msgctxt "SetPageStartup|"
 msgid "Adding…"
-msgstr ""
+msgstr "Ajout…"
 
 msgctxt "SetPageStartup|"
 msgid "Started by the desktop itself"
@@ -36394,7 +36469,7 @@ msgstr ""
 
 msgctxt "SetPageStation|"
 msgid "Rooms"
-msgstr ""
+msgstr "Pièces"
 
 msgctxt "SetPageStation|"
 msgid "Walk your workspaces as a grid · up, down and side to side."
@@ -36505,7 +36580,7 @@ msgstr ""
 
 msgctxt "SetPageStation|"
 msgid "Default"
-msgstr ""
+msgstr "Par défaut"
 
 msgctxt "SetPageStation|"
 msgid "The grid"
@@ -36588,7 +36663,7 @@ msgstr ""
 
 msgctxt "SetPageStation|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageStation|"
 msgid "Auto-fade"
@@ -36733,7 +36808,7 @@ msgstr ""
 
 msgctxt "SetPageStation|"
 msgid "Wallpaper"
-msgstr ""
+msgstr "Fond d'écran"
 
 msgctxt "SetPageStation|"
 msgid "The main one · type a path and press Enter"
@@ -36869,7 +36944,7 @@ msgstr ""
 
 msgctxt "SetPageStation|"
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 msgctxt "SetPageStation|"
 msgid "WALLPAPER"
@@ -36928,7 +37003,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "SetPageStorage|"
 msgid "Disks, free space, and what is mounted."
@@ -37243,7 +37318,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 msgctxt "SetPageStorage|"
 msgid "Move to Trash"
@@ -37273,7 +37348,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 #, qt-format
 msgctxt "SetPageStorage|"
@@ -37379,7 +37454,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetPageStorage|"
 msgid "Snapshots"
@@ -37404,7 +37479,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Disks"
-msgstr ""
+msgstr "Disques"
 
 msgctxt "SetPageStorage|"
 msgid "Working"
@@ -37614,7 +37689,7 @@ msgstr ""
 
 msgctxt "SetPageStore|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "SetPageStore|"
 msgid "Installed"
@@ -37630,7 +37705,7 @@ msgstr ""
 
 msgctxt "SetPageStore|"
 msgid "Store"
-msgstr ""
+msgstr "Boutique"
 
 msgctxt "SetPageStore|"
 msgid "Which sources the Store searches, and whether it asks first."
@@ -37658,11 +37733,11 @@ msgstr ""
 
 msgctxt "SetPageStore|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageStore|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageStore|"
 msgid "Flatpak"
@@ -37732,7 +37807,7 @@ msgstr ""
 
 msgctxt "SetPageStoreSearch|"
 msgid "Find & install apps"
-msgstr ""
+msgstr "Trouver et installer des applications"
 
 msgctxt "SetPageStoreSearch|"
 msgid "Search everything the Store can install, and install it from here."
@@ -37805,7 +37880,7 @@ msgstr ""
 
 msgctxt "SetPageStoreSearch|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "SetPageStoreSearch|"
 msgid "Installing"
@@ -37838,11 +37913,11 @@ msgstr ""
 
 msgctxt "SetPageStoreSearch|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageStoreSearch|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageStoreSearch|"
 msgid "Flatpak"
@@ -38093,11 +38168,11 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Not checked"
-msgstr ""
+msgstr "Non vérifié"
 
 msgctxt "SetPageUpdates|"
 msgid "Up to date"
-msgstr ""
+msgstr "À jour"
 
 #, qt-format
 msgctxt "SetPageUpdates|"
@@ -38122,7 +38197,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "SetPageUpdates|"
 msgid "Install updates"
@@ -38424,7 +38499,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 #, qt-format
 msgctxt "SetPageUpdates|"
@@ -38501,7 +38576,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Firmware"
-msgstr ""
+msgstr "Micrologiciel"
 
 msgctxt "SetPageUpdates|"
 msgid "Firmware updates come from the maker of your hardware. They install "
@@ -38564,7 +38639,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Backup & rollback"
-msgstr ""
+msgstr "Sauvegarde et retour arrière"
 
 msgctxt "SetPageUpdates|"
 msgid "Snapshots on this disk"
@@ -38744,7 +38819,7 @@ msgstr ""
 
 msgctxt "SetPageUsb|"
 msgid "USB & removable devices"
-msgstr ""
+msgstr "USB et périphériques amovibles"
 
 msgctxt "SetPageUsb|"
 msgid "What's plugged in, and what happens when you connect something."
@@ -38777,11 +38852,11 @@ msgstr ""
 
 msgctxt "SetPageUsb|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageUsb|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageUsb|"
 msgid "Notify"
@@ -38813,7 +38888,7 @@ msgstr ""
 
 msgctxt "SetPageUsb|"
 msgid "Looking…"
-msgstr ""
+msgstr "Recherche…"
 
 msgctxt "SetPageUsb|"
 msgid "Disc image"
@@ -38842,7 +38917,7 @@ msgstr ""
 
 msgctxt "SetPageUsb|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetPageUsb|"
 msgid "When you plug something in"
@@ -38952,7 +39027,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "Wallpaper"
-msgstr ""
+msgstr "Fond d'écran"
 
 msgctxt "SetPageWallpaper|"
 msgid "Pick a picture, see it, set it."
@@ -38972,7 +39047,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "SetPageWallpaper|"
 msgid "Could not set the wallpaper."
@@ -38989,7 +39064,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "Preview"
-msgstr ""
+msgstr "Aperçu"
 
 msgctxt "SetPageWallpaper|"
 msgid "On your desktop"
@@ -39140,7 +39215,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageWallpaper|"
 msgid "Change every"
@@ -39241,7 +39316,7 @@ msgstr ""
 
 msgctxt "SetPageWeather|"
 msgid "Weather"
-msgstr ""
+msgstr "Météo"
 
 msgctxt "SetPageWeather|"
 msgid "Units, the sky picture and how often the weather updates."
@@ -39291,11 +39366,11 @@ msgstr ""
 
 msgctxt "SetPageWeather|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SetPageWeather|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageWeather|"
 msgid "Changing…"
@@ -39343,7 +39418,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Desktop widgets"
-msgstr ""
+msgstr "Widgets du bureau"
 
 msgctxt "SetPageWidgets|"
 msgid "Small widgets on the wallpaper. None of them is the bar clock."
@@ -39377,7 +39452,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 msgctxt "SetPageWidgets|"
 msgid "A big clock on the wallpaper · not the taskbar clock"
@@ -39427,7 +39502,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Calendar"
-msgstr ""
+msgstr "Calendrier"
 
 msgctxt "SetPageWidgets|"
 msgid "A glimpse of the month · not the Calendar app"
@@ -39435,7 +39510,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Weather"
-msgstr ""
+msgstr "Météo"
 
 msgctxt "SetPageWidgets|"
 msgid "Now, the next 24 hours, ten days and official alerts"
@@ -39478,7 +39553,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "SetPageWidgets|"
 msgid "Colours"
@@ -39490,11 +39565,11 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Magma"
-msgstr ""
+msgstr "Magma"
 
 msgctxt "SetPageWidgets|"
 msgid "Glacier"
-msgstr ""
+msgstr "Glacier"
 
 msgctxt "SetPageWidgets|"
 msgid "Weather alerts"
@@ -39540,7 +39615,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Note"
-msgstr ""
+msgstr "Remarque"
 
 msgctxt "SetPageWidgets|"
 msgid "All follow style"
@@ -39634,7 +39709,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "SetPageWidgets|"
 msgid "Follow style"
@@ -39654,11 +39729,11 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "today"
-msgstr ""
+msgstr "aujourd'hui"
 
 msgctxt "SetResetRow|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 #, qt-format
 msgctxt "SetResetRow|"
@@ -39685,15 +39760,15 @@ msgstr ""
 
 msgctxt "SetRow|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SetRow|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Settings|"
 msgid "Settings — "
-msgstr ""
+msgstr "Paramètres — "
 
 msgctxt "Settings|"
 msgid "Settings"
@@ -39701,127 +39776,129 @@ msgstr "Paramètres"
 
 msgctxt "Settings|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "Settings|"
 msgid "Find a setting"
-msgstr ""
+msgstr "Rechercher un paramètre"
 
 msgctxt "Settings|"
 msgid "SETTINGS"
-msgstr ""
+msgstr "PARAMÈTRES"
 
 msgctxt "Settings|"
 msgid "settings.json is unreadable — showing defaults, nothing overwritten"
 msgstr ""
+"settings.json est illisible — valeurs par défaut affichées, rien n'a été "
+"écrasé"
 
 msgctxt "Settings|"
 msgid "This page could not be loaded.\n"
-msgstr ""
+msgstr "Cette page n'a pas pu être chargée.\n"
 
 #, qt-format
 msgctxt "Settings|"
 msgid "Nothing matches “%1”"
-msgstr ""
+msgstr "Rien ne correspond à « %1 »"
 
 #, qt-format
 msgctxt "Settings|"
 msgid "%1 RESULTS"
-msgstr ""
+msgstr "%1 RÉSULTATS"
 
 msgctxt "Settings|"
 msgid "Setting"
-msgstr ""
+msgstr "Paramètre"
 
 msgctxt "Settings|"
 msgid "Page"
-msgstr ""
+msgstr "Page"
 
 #, qt-format
 msgctxt "Settings|"
 msgid "+%1 more · "
-msgstr ""
+msgstr "+%1 de plus · "
 
 msgctxt "Settings|"
 msgid "↑ ↓ to move · Enter to open · Esc to clear"
-msgstr ""
+msgstr "↑ ↓ pour naviguer · Entrée pour ouvrir · Échap pour effacer"
 
 msgctxt "Settings|"
 msgid "Account"
-msgstr ""
+msgstr "Compte"
 
 msgctxt "Settings|"
 msgid "Your account"
-msgstr ""
+msgstr "Votre compte"
 
 msgctxt "Settings|"
 msgid "Local account · Administrator"
-msgstr ""
+msgstr "Compte local · Administrateur"
 
 msgctxt "Settings|"
 msgid "Local account"
-msgstr ""
+msgstr "Compte local"
 
 msgctxt "Settings|"
 msgid "This computer"
-msgstr ""
+msgstr "Cet ordinateur"
 
 msgctxt "Settings|"
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 msgctxt "Settings|"
 msgid "Status"
-msgstr ""
+msgstr "État"
 
 msgctxt "Settings|"
 msgid "Protection"
-msgstr ""
+msgstr "Protection"
 
 msgctxt "Settings|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "Settings|"
 msgid "Firewall on"
-msgstr ""
+msgstr "Pare-feu activé"
 
 msgctxt "Settings|"
 msgid "Firewall off"
-msgstr ""
+msgstr "Pare-feu désactivé"
 
 msgctxt "Settings|"
 msgid "Encrypted volume"
-msgstr ""
+msgstr "Volume chiffré"
 
 msgctxt "Settings|"
 msgid "No encrypted volume"
-msgstr ""
+msgstr "Aucun volume chiffré"
 
 msgctxt "Settings|"
 msgid "Secure Boot on"
-msgstr ""
+msgstr "Démarrage sécurisé activé"
 
 msgctxt "Settings|"
 msgid "Secure Boot off"
-msgstr ""
+msgstr "Démarrage sécurisé désactivé"
 
 msgctxt "Settings|"
 msgid "Secured"
-msgstr ""
+msgstr "Sécurisé"
 
 #, qt-format
 msgctxt "Settings|"
 msgid "%1 of 3 on"
-msgstr ""
+msgstr "%1 sur 3 activées"
 
 msgctxt "Settings|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "Settings|"
 msgid " used"
-msgstr ""
+msgstr " utilisé"
 
 msgctxt "Settings|"
 msgid "Updates"
@@ -39829,212 +39906,213 @@ msgstr "Mises à jour"
 
 msgctxt "Settings|"
 msgid "Up to date"
-msgstr ""
+msgstr "À jour"
 
 msgctxt "Settings|"
 msgid "Not checked"
-msgstr ""
+msgstr "Non vérifié"
 
 msgctxt "Settings|"
 msgid "Quick"
-msgstr ""
+msgstr "Rapide"
 
 msgctxt "Settings|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "Settings|"
 msgid "The wireless radio is off"
-msgstr ""
+msgstr "La radio sans fil est désactivée"
 
 msgctxt "Settings|"
 msgid "Not connected"
-msgstr ""
+msgstr "Non connecté"
 
 msgctxt "Settings|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "Settings|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "Settings|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 #, qt-format
 msgctxt "Settings|"
 msgid "On · %1 connected"
-msgstr ""
+msgstr "Activé · %1 connectés"
 
 msgctxt "Settings|"
 msgid "On · nothing connected"
-msgstr ""
+msgstr "Activé · rien de connecté"
 
 msgctxt "Settings|"
 msgid "Look"
-msgstr ""
+msgstr "Apparence"
 
 msgctxt "Settings|"
 msgid "Magma"
-msgstr ""
+msgstr "Magma"
 
 msgctxt "Settings|"
 msgid "Glacier"
-msgstr ""
+msgstr "Glacier"
 
 msgctxt "Settings|"
 msgid "Rooms"
-msgstr ""
+msgstr "Pièces"
 
 msgctxt "Settings|"
 msgid "Display, sound, notifications, power and more"
-msgstr ""
+msgstr "Écran, son, notifications, alimentation et plus"
 
 msgctxt "SettingsCatalog|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "SettingsCatalog|"
 msgid "Display, sound, notifications, power and storage"
-msgstr ""
+msgstr "Écran, son, notifications, alimentation et stockage"
 
 msgctxt "SettingsCatalog|"
 msgid "Windows & workspaces"
-msgstr ""
+msgstr "Fenêtres et espaces de travail"
 
 msgctxt "SettingsCatalog|"
 msgid "Health"
-msgstr ""
+msgstr "Santé"
 
 msgctxt "SettingsCatalog|"
 msgid "Bluetooth & devices"
-msgstr ""
+msgstr "Bluetooth et périphériques"
 
 msgctxt "SettingsCatalog|"
 msgid "Bluetooth, phone, printers, USB, mouse and keyboard"
-msgstr ""
+msgstr "Bluetooth, téléphone, imprimantes, USB, souris et clavier"
 
 msgctxt "SettingsCatalog|"
 msgid "Input"
-msgstr ""
+msgstr "Saisie"
 
 msgctxt "SettingsCatalog|"
 msgid "Network & internet"
-msgstr ""
+msgstr "Réseau et internet"
 
 msgctxt "SettingsCatalog|"
 msgid "Wi-Fi, wired, VPN and sharing on your network"
-msgstr ""
+msgstr "Wi-Fi, filaire, VPN et partage sur votre réseau"
 
 msgctxt "SettingsCatalog|"
 msgid "Personalization"
-msgstr ""
+msgstr "Personnalisation"
 
 msgctxt "SettingsCatalog|"
 msgid "Look, background, lock screen, fonts and the desktop"
-msgstr ""
+msgstr "Apparence, arrière-plan, écran de verrouillage, polices et bureau"
 
 msgctxt "SettingsCatalog|"
 msgid "Text & pointer"
-msgstr ""
+msgstr "Texte et pointeur"
 
 msgctxt "SettingsCatalog|"
 msgid "Desktop"
-msgstr ""
+msgstr "Bureau"
 
 msgctxt "SettingsCatalog|"
 msgid "Apps"
-msgstr ""
+msgstr "Applications"
 
 msgctxt "SettingsCatalog|"
 msgid "Installed apps, defaults, the Store and Nyxus apps"
 msgstr ""
+"Applications installées, par défaut, la Boutique et les applications Nyxus"
 
 msgctxt "SettingsCatalog|"
 msgid "Nyxus apps"
-msgstr ""
+msgstr "Applications Nyxus"
 
 msgctxt "SettingsCatalog|"
 msgid "Accounts"
-msgstr ""
+msgstr "Comptes"
 
 msgctxt "SettingsCatalog|"
 msgid "Your account and who else uses this machine"
-msgstr ""
+msgstr "Votre compte et les autres utilisateurs de cet ordinateur"
 
 msgctxt "SettingsCatalog|"
 msgid "Time & language"
-msgstr ""
+msgstr "Heure et langue"
 
 msgctxt "SettingsCatalog|"
 msgid "Date, time zone, language and region"
-msgstr ""
+msgstr "Date, fuseau horaire, langue et région"
 
 msgctxt "SettingsCatalog|"
 msgid "Accessibility"
-msgstr ""
+msgstr "Accessibilité"
 
 msgctxt "SettingsCatalog|"
 msgid "Vision, motion, hearing and interaction"
-msgstr ""
+msgstr "Vision, mouvement, audition et interaction"
 
 msgctxt "SettingsCatalog|"
 msgid "Privacy & security"
-msgstr ""
+msgstr "Confidentialité et sécurité"
 
 msgctxt "SettingsCatalog|"
 msgid "Sign-in, protection, firewall and permissions"
-msgstr ""
+msgstr "Connexion, protection, pare-feu et autorisations"
 
 msgctxt "SettingsCatalog|"
 msgid "Sharing"
-msgstr ""
+msgstr "Partage"
 
 msgctxt "SettingsCatalog|"
 msgid "Firmware"
-msgstr ""
+msgstr "Micrologiciel"
 
 msgctxt "SettingsCatalog|"
 msgid "Updates & backup"
-msgstr ""
+msgstr "Mises à jour et sauvegarde"
 
 msgctxt "SettingsCatalog|"
 msgid "System updates, backups, snapshots and recovery"
-msgstr ""
+msgstr "Mises à jour du système, sauvegardes, instantanés et récupération"
 
 msgctxt "SettingsCatalog|"
 msgid "Recovery"
-msgstr ""
+msgstr "Récupération"
 
 msgctxt "SettingsCatalog|"
 msgid "About"
-msgstr ""
+msgstr "À propos"
 
 msgctxt "SettingsCatalog|"
 msgid "This machine, its hardware and its system"
-msgstr ""
+msgstr "Cet ordinateur, son matériel et son système"
 
 msgctxt "SettingsCatalog|"
 msgid "Developer"
-msgstr ""
+msgstr "Développeur"
 
 msgctxt "SettingsCatalog|"
 msgid "Test benches and system internals"
-msgstr ""
+msgstr "Bancs d'essai et éléments internes du système"
 
 msgctxt "SettingsCatalog|"
 msgid "Test benches"
-msgstr ""
+msgstr "Bancs d'essai"
 
 msgctxt "SettingsCatalog|"
 msgid "Condition"
-msgstr ""
+msgstr "État"
 
 msgctxt "SettingsCatalog|"
 msgid "What is happening to the machine, rather than what you set"
-msgstr ""
+msgstr "Ce qui arrive à l'ordinateur, plutôt que ce que vous réglez"
 
 msgctxt "SettingsCatalog|"
 msgid "Display"
@@ -40043,6 +40121,7 @@ msgstr "Affichage"
 msgctxt "SettingsCatalog|"
 msgid "Resolution, refresh, brightness, and the paint behind your windows."
 msgstr ""
+"Résolution, fréquence, luminosité et la peinture derrière vos fenêtres."
 
 msgctxt "SettingsCatalog|"
 msgid "Sound"
@@ -40051,86 +40130,89 @@ msgstr "Son"
 msgctxt "SettingsCatalog|"
 msgid "Output and input devices, volume, per-app volume, sound effects"
 msgstr ""
+"Périphériques de sortie et d'entrée, volume, volume par application, effets "
+"sonores"
 
 msgctxt "SettingsCatalog|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "SettingsCatalog|"
 msgid "What may interrupt you, Do Not Disturb, toast placement"
-msgstr ""
+msgstr "Ce qui peut vous interrompre, Ne pas déranger, emplacement des alertes"
 
 msgctxt "SettingsCatalog|"
 msgid "Apps & defaults"
-msgstr ""
+msgstr "Applications et valeurs par défaut"
 
 msgctxt "SettingsCatalog|"
 msgid "Browser, photos, mail, files — which app opens what"
-msgstr ""
+msgstr "Navigateur, photos, courrier, fichiers — quelle application ouvre quoi"
 
 msgctxt "SettingsCatalog|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "SettingsCatalog|"
 msgid "Notebook type size, sidebar, autosave"
-msgstr ""
+msgstr "Taille du texte du carnet, barre latérale, enregistrement automatique"
 
 msgctxt "SettingsCatalog|"
 msgid "Calculator"
-msgstr ""
+msgstr "Calculatrice"
 
 msgctxt "SettingsCatalog|"
 msgid "Degrees, grouping, precision, history, which window opens"
-msgstr ""
+msgstr "Degrés, regroupement, précision, historique, quelle fenêtre s'ouvre"
 
 msgctxt "SettingsCatalog|"
 msgid "Store"
-msgstr ""
+msgstr "Boutique"
 
 msgctxt "SettingsCatalog|"
 msgid "AUR, Flatpak, uninstall, transaction progress"
-msgstr ""
+msgstr "AUR, Flatpak, désinstallation, progression des transactions"
 
 msgctxt "SettingsCatalog|"
 msgid "Find & install apps"
-msgstr ""
+msgstr "Trouver et installer des applications"
 
 msgctxt "SettingsCatalog|"
 msgid "Search every app the Store can install, and install it"
 msgstr ""
+"Recherchez toute application que la Boutique peut installer, et installez-la"
 
 msgctxt "SettingsCatalog|"
 msgid "Media"
-msgstr ""
+msgstr "Médias"
 
 msgctxt "SettingsCatalog|"
 msgid "Waveform, resume and repeat in the Media app"
-msgstr ""
+msgstr "Forme d'onde, reprise et répétition dans l'application Médias"
 
 msgctxt "SettingsCatalog|"
 msgid "Weather"
-msgstr ""
+msgstr "Météo"
 
 msgctxt "SettingsCatalog|"
 msgid "Units, location and the live sky"
-msgstr ""
+msgstr "Unités, position et ciel en direct"
 
 msgctxt "SettingsCatalog|"
 msgid "Hardware app"
-msgstr ""
+msgstr "Application Matériel"
 
 msgctxt "SettingsCatalog|"
 msgid "Poll, temperature unit, warn point, landing tab"
-msgstr ""
+msgstr "Interrogation, unité de température, seuil d'alerte, onglet d'accueil"
 
 msgctxt "SettingsCatalog|"
 msgid "Monitor"
-msgstr ""
+msgstr "Moniteur"
 
 msgctxt "SettingsCatalog|"
 msgid "Refresh, graph span, per-core, network units"
-msgstr ""
+msgstr "Actualisation, durée du graphique, par cœur, unités réseau"
 
 msgctxt "SettingsCatalog|"
 msgid "Power"
@@ -40138,23 +40220,23 @@ msgstr "Énergie"
 
 msgctxt "SettingsCatalog|"
 msgid "Saver, Balanced, Performance, and the battery"
-msgstr ""
+msgstr "Économie, Équilibré, Performance et la batterie"
 
 msgctxt "SettingsCatalog|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "SettingsCatalog|"
 msgid "Disks, free space, and what is mounted"
-msgstr ""
+msgstr "Disques, espace libre et ce qui est monté"
 
 msgctxt "SettingsCatalog|"
 msgid "Drives"
-msgstr ""
+msgstr "Lecteurs"
 
 msgctxt "SettingsCatalog|"
 msgid "Disks and partitions, mount and eject, format a USB stick"
-msgstr ""
+msgstr "Disques et partitions, monter et éjecter, formater une clé USB"
 
 msgctxt "SettingsCatalog|"
 msgid "Updates"
@@ -40163,157 +40245,176 @@ msgstr "Mises à jour"
 msgctxt "SettingsCatalog|"
 msgid "Install updates, see history, undo the last update"
 msgstr ""
+"Installer les mises à jour, voir l'historique, annuler la dernière mise à "
+"jour"
 
 msgctxt "SettingsCatalog|"
 msgid "System checks, failed services and a report you can share"
-msgstr ""
+msgstr "Vérifications du système, services en échec et rapport partageable"
 
 msgctxt "SettingsCatalog|"
 msgid "About this system"
-msgstr ""
+msgstr "À propos de ce système"
 
 msgctxt "SettingsCatalog|"
 msgid "Edition, device name, kernel and hardware"
-msgstr ""
+msgstr "Édition, nom de l'appareil, noyau et matériel"
 
 msgctxt "SettingsCatalog|"
 msgid "Multitasking"
-msgstr ""
+msgstr "Multitâche"
 
 msgctxt "SettingsCatalog|"
 msgid "Window behaviour, gaps, snapping and effects"
-msgstr ""
+msgstr "Comportement des fenêtres, espacements, ancrage et effets"
 
 msgctxt "SettingsCatalog|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "Shipped defaults — one page's settings, or every setting, after a backup"
 msgstr ""
+"Valeurs d'usine — les réglages d'une page, ou tous, après une sauvegarde"
 
 msgctxt "SettingsCatalog|"
 msgid "Rooms"
-msgstr ""
+msgstr "Pièces"
 
 msgctxt "SettingsCatalog|"
 msgid "Workspaces as a grid of rooms, and what each room holds"
 msgstr ""
+"Espaces de travail en grille de pièces, et ce que contient chaque pièce"
 
 msgctxt "SettingsCatalog|"
 msgid "Session Layouts"
-msgstr ""
+msgstr "Dispositions de session"
 
 msgctxt "SettingsCatalog|"
 msgid "Save and restore Work or Gaming window layouts"
-msgstr ""
+msgstr "Enregistrer et restaurer les dispositions de fenêtres Travail ou Jeux"
 
 msgctxt "SettingsCatalog|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "SettingsCatalog|"
 msgid "Wireless networks — scan, join, forget"
-msgstr ""
+msgstr "Réseaux sans fil — rechercher, rejoindre, oublier"
 
 msgctxt "SettingsCatalog|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "SettingsCatalog|"
 msgid "Pair, connect, forget devices and see battery where reported"
 msgstr ""
+"Associer, connecter, oublier des appareils et voir la batterie quand elle "
+"est signalée"
 
 msgctxt "SettingsCatalog|"
 msgid "Phone"
-msgstr ""
+msgstr "Téléphone"
 
 msgctxt "SettingsCatalog|"
 msgid "KDE Connect devices, pairing, file send and find-my-phone"
 msgstr ""
+"Appareils KDE Connect, association, envoi de fichiers et localisation du "
+"téléphone"
 
 msgctxt "SettingsCatalog|"
 msgid "File sharing"
-msgstr ""
+msgstr "Partage de fichiers"
 
 msgctxt "SettingsCatalog|"
 msgid "Browse network shares and guarded local folder sharing"
 msgstr ""
+"Parcourez les partages réseau et partagez des dossiers locaux de façon "
+"protégée"
 
 msgctxt "SettingsCatalog|"
 msgid "USB & removable devices"
-msgstr ""
+msgstr "USB et périphériques amovibles"
 
 msgctxt "SettingsCatalog|"
 msgid "What is plugged in, mount and eject, plug-in notifications"
-msgstr ""
+msgstr "Ce qui est branché, monter et éjecter, notifications de branchement"
 
 msgctxt "SettingsCatalog|"
 msgid "Printers & scanners"
-msgstr ""
+msgstr "Imprimantes et scanners"
 
 msgctxt "SettingsCatalog|"
 msgid "Discover printers, watch the queue, check ink and paper"
 msgstr ""
+"Découvrir les imprimantes, suivre la file, vérifier l'encre et le papier"
 
 msgctxt "SettingsCatalog|"
 msgid "Mouse & touchpad"
-msgstr ""
+msgstr "Souris et pavé tactile"
 
 msgctxt "SettingsCatalog|"
 msgid "Pointer speed, acceleration profile, scrolling, polling rate"
 msgstr ""
+"Vitesse du pointeur, profil d'accélération, défilement, fréquence "
+"d'interrogation"
 
 msgctxt "SettingsCatalog|"
 msgid "Keyboard"
-msgstr ""
+msgstr "Clavier"
 
 msgctxt "SettingsCatalog|"
 msgid "Layout, repeat rate and delay, num lock at sign-in"
-msgstr ""
+msgstr "Disposition, vitesse et délai de répétition, Verr. num. à la connexion"
 
 msgctxt "SettingsCatalog|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "SettingsCatalog|"
 msgid "Every shortcut Hyprland has, and your own to add or change"
-msgstr ""
+msgstr "Tous les raccourcis de Hyprland, et les vôtres à ajouter ou modifier"
 
 msgctxt "SettingsCatalog|"
 msgid "This machine's hardware"
-msgstr ""
+msgstr "Le matériel de cet ordinateur"
 
 msgctxt "SettingsCatalog|"
 msgid "Fans, temperatures, performance mode and battery charge limit"
 msgstr ""
+"Ventilateurs, températures, mode performance et limite de charge de la "
+"batterie"
 
 msgctxt "SettingsCatalog|"
 msgid "Wallpaper"
-msgstr ""
+msgstr "Fond d'écran"
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "Pick, preview and set the desktop picture; slideshow and per-workspace "
 "pictures"
 msgstr ""
+"Choisissez, prévisualisez et définissez l'image du bureau ; diaporama et "
+"images par espace de travail"
 
 msgctxt "SettingsCatalog|"
 msgid "Fonts & text size"
-msgstr ""
+msgstr "Polices et taille du texte"
 
 msgctxt "SettingsCatalog|"
 msgid "System font family, interface text size, weight and rendering"
 msgstr ""
+"Famille de police du système, taille du texte de l'interface, graisse et "
+"rendu"
 
 msgctxt "SettingsCatalog|"
 msgid "Mouse pointer"
-msgstr ""
+msgstr "Pointeur de la souris"
 
 msgctxt "SettingsCatalog|"
 msgid "Cursor theme, cursor size, and visibility aids"
-msgstr ""
+msgstr "Thème du curseur, taille du curseur et aides à la visibilité"
 
 msgctxt "SettingsCatalog|"
 msgid "Appearance"
@@ -40322,177 +40423,201 @@ msgstr "Apparence"
 msgctxt "SettingsCatalog|"
 msgid "Look, panel corners, living paint, music visualiser and lyrics"
 msgstr ""
+"Apparence, coins des panneaux, peinture vivante, visualiseur musical et "
+"paroles"
 
 msgctxt "SettingsCatalog|"
 msgid "Layer lab"
-msgstr ""
+msgstr "Labo des couches"
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "Try glacier, rose, magma, violet and wine on the swirls, a widget, and a "
 "stone"
 msgstr ""
+"Essayez glacier, rose, magma, violet et vin sur les volutes, un widget et "
+"une pierre"
 
 msgctxt "SettingsCatalog|"
 msgid "Taskbar"
-msgstr ""
+msgstr "Barre des tâches"
 
 msgctxt "SettingsCatalog|"
 msgid "Start button style and pinned apps"
-msgstr ""
+msgstr "Style du bouton Démarrer et applications épinglées"
 
 msgctxt "SettingsCatalog|"
 msgid "Desktop widgets"
-msgstr ""
+msgstr "Widgets du bureau"
 
 msgctxt "SettingsCatalog|"
 msgid "Clock, weather, calendar and other widgets on the desktop"
-msgstr ""
+msgstr "Horloge, météo, calendrier et autres widgets sur le bureau"
 
 msgctxt "SettingsCatalog|"
 msgid "Your account"
-msgstr ""
+msgstr "Votre compte"
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "Who is signed in, your password and picture, and the other people who use "
 "this computer."
 msgstr ""
+"Qui est connecté, votre mot de passe et votre image, et les autres personnes "
+"qui utilisent cet ordinateur."
 
 msgctxt "SettingsCatalog|"
 msgid "Online accounts"
-msgstr ""
+msgstr "Comptes en ligne"
 
 msgctxt "SettingsCatalog|"
 msgid "Sign in to a calendar server so its calendars show up in Calendar"
 msgstr ""
+"Connectez-vous à un serveur de calendriers pour que ses calendriers "
+"apparaissent dans Calendrier"
 
 msgctxt "SettingsCatalog|"
 msgid "Backup & rollback"
-msgstr ""
+msgstr "Sauvegarde et retour arrière"
 
 msgctxt "SettingsCatalog|"
 msgid "Snapshots on this disk, and the backup that lives off it"
 msgstr ""
+"Instantanés sur ce disque et la sauvegarde qui se trouve hors de celui-ci"
 
 msgctxt "SettingsCatalog|"
 msgid "Date & time"
-msgstr ""
+msgstr "Date et heure"
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "Time zone, automatic time, and how the clock on the Line writes the time."
 msgstr ""
+"Fuseau horaire, heure automatique et façon dont l'horloge de la Ligne écrit "
+"l'heure."
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "Reduce motion, text size, contrast, screen reader, on-screen keyboard, "
 "magnifier"
 msgstr ""
+"Réduire les animations, taille du texte, contraste, lecteur d'écran, clavier "
+"à l'écran, loupe"
 
 msgctxt "SettingsCatalog|"
 msgid "Keep awake"
-msgstr ""
+msgstr "Rester éveillé"
 
 msgctxt "SettingsCatalog|"
 msgid "When the screensaver and the lock take over"
-msgstr ""
+msgstr "Quand l'économiseur d'écran et le verrouillage prennent le relais"
 
 msgctxt "SettingsCatalog|"
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 msgctxt "SettingsCatalog|"
 msgid "Lock now, sign-in facts, encryption, and what may reach the machine"
 msgstr ""
+"Verrouiller maintenant, informations de connexion, chiffrement et ce qui "
+"peut atteindre l'ordinateur"
 
 msgctxt "SettingsCatalog|"
 msgid "Screen sharing"
-msgstr ""
+msgstr "Partage d'écran"
 
 msgctxt "SettingsCatalog|"
 msgid "What happens when an app asks to share your screen"
-msgstr ""
+msgstr "Ce qui se passe quand une application demande à partager votre écran"
 
 msgctxt "SettingsCatalog|"
 msgid "Lock screen"
-msgstr ""
+msgstr "Écran de verrouillage"
 
 msgctxt "SettingsCatalog|"
 msgid "What shows while locked, and whether media keys work"
 msgstr ""
+"Ce qui s'affiche pendant le verrouillage et si les touches multimédias "
+"fonctionnent"
 
 msgctxt "SettingsCatalog|"
 msgid "Privacy"
-msgstr ""
+msgstr "Confidentialité"
 
 msgctxt "SettingsCatalog|"
 msgid "Clipboard history and what shows while locked"
 msgstr ""
+"Historique du presse-papiers et ce qui s'affiche pendant le verrouillage"
 
 msgctxt "SettingsCatalog|"
 msgid "Firewall"
-msgstr ""
+msgstr "Pare-feu"
 
 msgctxt "SettingsCatalog|"
 msgid "Block incoming connections and choose what is allowed in"
-msgstr ""
+msgstr "Bloquez les connexions entrantes et choisissez ce qui est autorisé"
 
 msgctxt "SettingsCatalog|"
 msgid "Secure Boot"
-msgstr ""
+msgstr "Démarrage sécurisé"
 
 msgctxt "SettingsCatalog|"
 msgid "Whether Secure Boot is on, from the firmware"
-msgstr ""
+msgstr "Si le démarrage sécurisé est activé, d'après le micrologiciel"
 
 msgctxt "SettingsCatalog|"
 msgid "Language & region"
-msgstr ""
+msgstr "Langue et région"
 
 msgctxt "SettingsCatalog|"
 msgid "The language and formats the system uses, and your keyboard layouts."
 msgstr ""
+"La langue et les formats utilisés par le système, et vos dispositions de "
+"clavier."
 
 msgctxt "SettingsCatalog|"
 msgid "Startup apps"
-msgstr ""
+msgstr "Applications au démarrage"
 
 msgctxt "SettingsCatalog|"
 msgid "What opens by itself when you sign in."
-msgstr ""
+msgstr "Ce qui s'ouvre tout seul à la connexion."
 
 msgctxt "SettingsCatalog|"
 msgid "Services"
-msgstr ""
+msgstr "Services"
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "Background services — what is running, what failed, and what starts with the "
 "computer."
 msgstr ""
+"Services en arrière-plan — ce qui s'exécute, ce qui a échoué et ce qui "
+"démarre avec l'ordinateur."
 
 msgctxt "SettingsCatalog|"
 msgid "Logs"
-msgstr ""
+msgstr "Journaux"
 
 msgctxt "SettingsCatalog|"
 msgid ""
 "What the system has been saying — errors, warnings and messages from every "
 "service."
 msgstr ""
+"Ce que le système a dit — erreurs, avertissements et messages de chaque "
+"service."
 
 msgctxt "SettingsCatalog|"
 msgid "Missing page"
-msgstr ""
+msgstr "Page manquante"
 
 msgctxt "SettingsCatalog|"
 msgid "What Settings shows for a page that has not been built yet."
-msgstr ""
+msgstr "Ce que les Paramètres affichent pour une page pas encore créée."
 
 msgctxt "SettingsCatalog|"
 msgid "More"
-msgstr ""
+msgstr "Plus"
 
 msgctxt "ShotCountdownCard|"
 msgid "Click to cancel"
@@ -40558,7 +40683,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "ShotEditor|"
 msgid "Share to the quick-share folder"
@@ -40570,7 +40695,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "ShotEditor|"
 msgid "Reset crop"
@@ -40594,7 +40719,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 msgctxt "ShotEditor|"
 msgid "Redo"
@@ -40675,7 +40800,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "ShotEditor|"
 msgid "Pin to the screen"
@@ -40744,7 +40869,7 @@ msgstr "Appliquer"
 
 msgctxt "ShotEditor|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "ShotEditor|"
 msgid "Duplicate   Ctrl+D"
@@ -40806,7 +40931,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Screenshot"
-msgstr ""
+msgstr "Capture d'écran"
 
 msgctxt "ShotHub|"
 msgid "Region · window · screen"
@@ -40841,7 +40966,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Region"
-msgstr ""
+msgstr "Région"
 
 msgctxt "ShotHub|"
 msgid "Window"
@@ -40857,11 +40982,11 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Text"
-msgstr ""
+msgstr "Texte"
 
 msgctxt "ShotHub|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "ShotHub|"
 msgid "Cancelled."
@@ -40930,7 +41055,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "ShotHub|"
 msgid "Pin to screen"
@@ -40942,11 +41067,11 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "ShotHub|"
 msgid "Set as wallpaper"
-msgstr ""
+msgstr "Définir comme fond d'écran"
 
 msgctxt "ShotHub|"
 msgid "Wallpaper set"
@@ -41026,7 +41151,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "ShotHub|"
 msgid "After a capture"
@@ -41064,7 +41189,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Folder"
-msgstr ""
+msgstr "Dossier"
 
 msgctxt "ShotHub|"
 msgid "No shots today"
@@ -41080,7 +41205,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "ShotHub|"
 msgid "Pin"
@@ -41158,7 +41283,7 @@ msgstr ""
 
 msgctxt "ShotPinCard|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "ShotPinCard|"
 msgid "Opacity 100%"
@@ -41182,11 +41307,11 @@ msgstr ""
 
 msgctxt "ShotPinCard|"
 msgid "Pinned"
-msgstr ""
+msgstr "Épinglées"
 
 msgctxt "SidePanel|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 #, qt-format
 msgctxt "SidePanel|"
@@ -41195,7 +41320,7 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 msgctxt "SidePanel|"
 msgid "Do Not Disturb"
@@ -41235,7 +41360,7 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Muted"
-msgstr ""
+msgstr "Muet"
 
 msgctxt "SidePanel|"
 msgid "No profile"
@@ -41251,11 +41376,11 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Sharing"
-msgstr ""
+msgstr "Partage"
 
 msgctxt "SidePanel|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "SidePanel|"
 msgid "Duplicate"
@@ -41295,7 +41420,7 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "On-screen keyboard"
-msgstr ""
+msgstr "Clavier à l'écran"
 
 msgctxt "SidePanel|"
 msgid "Accessibility settings…"
@@ -41303,7 +41428,7 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Accessibility"
-msgstr ""
+msgstr "Accessibilité"
 
 #, qt-format
 msgctxt "SidePanel|"
@@ -41325,7 +41450,7 @@ msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Quick"
-msgstr ""
+msgstr "Rapide"
 
 msgctxt "SidePanel|"
 msgid "Sound"
@@ -41333,7 +41458,7 @@ msgstr "Son"
 
 msgctxt "SidePanel|"
 msgid "Notifications"
-msgstr ""
+msgstr "Notifications"
 
 msgctxt "SidePanel|"
 msgid "Clipboard"
@@ -41361,134 +41486,141 @@ msgstr "Énergie"
 
 msgctxt "StartCard|"
 msgid "Command"
-msgstr ""
+msgstr "Commande"
 
 msgctxt "StartCard|"
 msgid "Setting"
-msgstr ""
+msgstr "Paramètre"
 
 msgctxt "StartCard|"
 msgid "Files"
-msgstr ""
+msgstr "Fichiers"
 
 msgctxt "StartCard|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 msgctxt "StartCard|"
 msgid "Folder"
-msgstr ""
+msgstr "Dossier"
 
 msgctxt "StartCard|"
 msgid "Application"
-msgstr ""
+msgstr "Application"
 
 msgctxt "StartCard|"
 msgid "Run"
-msgstr ""
+msgstr "Exécuter"
 
 msgctxt "StartCard|"
 msgid "Folders"
-msgstr ""
+msgstr "Dossiers"
 
 msgctxt "StartCard|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "StartCard|"
 msgid "Applications"
-msgstr ""
+msgstr "Applications"
 
 msgctxt "StartCard|"
 msgid "Release to pin to the bar"
-msgstr ""
+msgstr "Relâchez pour épingler à la barre"
 
 msgctxt "StartCard|"
 msgid "Release to add to the desktop"
-msgstr ""
+msgstr "Relâchez pour ajouter au bureau"
 
 msgctxt "StartCard|"
 msgid "Start"
-msgstr ""
+msgstr "Démarrer"
 
 msgctxt "StartCard|"
 msgid "All apps"
-msgstr ""
+msgstr "Toutes les applications"
 
 msgctxt "StartCard|"
 msgid "apps"
-msgstr ""
+msgstr "applications"
 
 msgctxt "StartCard|"
 msgid "A to Z"
-msgstr ""
+msgstr "De A à Z"
 
 msgctxt "StartCard|"
 msgid "Search applications, files and settings…"
-msgstr ""
+msgstr "Rechercher des applications, fichiers et paramètres…"
 
 msgctxt "StartCard|"
 msgid "Pinned"
-msgstr ""
+msgstr "Épinglées"
 
 msgctxt "StartCard|"
 msgid "Nothing pinned yet. Right-click any app and choose Pin to Start."
 msgstr ""
+"Rien d'épinglé pour l'instant. Faites un clic droit sur une application et "
+"choisissez Épingler à Démarrer."
 
 msgctxt "StartCard|"
 msgid "Recent"
-msgstr ""
+msgstr "Récents"
 
 msgctxt "StartCard|"
 msgid "Files you open will show up here."
-msgstr ""
+msgstr "Les fichiers que vous ouvrez apparaîtront ici."
 
 msgctxt "StartCard|"
 msgid "Quick folders"
-msgstr ""
+msgstr "Dossiers rapides"
 
 msgctxt "StartCard|"
 msgid "Answer"
-msgstr ""
+msgstr "Réponse"
 
 msgctxt "StartCard|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgctxt "StartCard|"
 msgid "Copy  ·  Enter"
-msgstr ""
+msgstr "Copier  ·  Entrée"
 
 msgctxt "StartCard|"
 msgid "Best match"
-msgstr ""
+msgstr "Meilleur résultat"
 
 msgctxt "StartCard|"
 msgid "results"
-msgstr ""
+msgstr "résultats"
 
 msgctxt "StartCard|"
 msgid "Open  ·  Enter"
-msgstr ""
+msgstr "Ouvrir  ·  Entrée"
 
 msgctxt "StartCard|"
 msgid "Run  ·  Enter"
-msgstr ""
+msgstr "Exécuter  ·  Entrée"
 
 msgctxt "StartCard|"
 msgid "Launch  ·  Enter"
-msgstr ""
+msgstr "Lancer  ·  Entrée"
 
 msgctxt "StartCard|"
 msgid ""
 "There is no dictionary on this computer, so words cannot be looked up here. "
 "Press Enter to search everything installed."
 msgstr ""
+"Il n'y a pas de dictionnaire sur cet ordinateur, les mots ne peuvent donc "
+"pas être recherchés ici. Appuyez sur Entrée pour chercher dans tout ce qui "
+"est installé."
 
 #, qt-format
 msgctxt "StartCard|"
 msgid "Nothing matches “%1”. Press Enter to search everything installed."
 msgstr ""
+"Rien ne correspond à « %1 ». Appuyez sur Entrée pour chercher dans tout ce "
+"qui est installé."
 
 msgctxt "Station|"
 msgid "ROOMS"
@@ -41508,11 +41640,11 @@ msgstr ""
 
 msgctxt "StickyNote|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "StickyNote|"
 msgid "Text size"
-msgstr ""
+msgstr "Taille du texte"
 
 msgctxt "StickyNote|"
 msgid "Small"
@@ -41524,7 +41656,7 @@ msgstr ""
 
 msgctxt "StickyNote|"
 msgid "Large"
-msgstr ""
+msgstr "Grand"
 
 msgctxt "StickyNote|"
 msgid "Float on top of windows"
@@ -41604,11 +41736,11 @@ msgstr ""
 
 msgctxt "StickyNote|"
 msgid "Move up"
-msgstr ""
+msgstr "Monter"
 
 msgctxt "StickyNote|"
 msgid "Move down"
-msgstr ""
+msgstr "Descendre"
 
 msgctxt "StickyNote|"
 msgid "Move to note"
@@ -41661,7 +41793,7 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Store"
-msgstr ""
+msgstr "Boutique"
 
 msgctxt "Store|"
 msgid "Install apps"
@@ -41712,7 +41844,7 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "yesterday"
-msgstr ""
+msgstr "hier"
 
 #, qt-format
 msgctxt "Store|"
@@ -41910,7 +42042,7 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "Store|"
 msgid "Install"
@@ -42311,7 +42443,7 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Store|"
 msgid "Details"
@@ -42392,7 +42524,7 @@ msgstr ""
 
 msgctxt "StoreAction|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "StoreAction|"
 msgid "Queued"
@@ -42416,7 +42548,7 @@ msgstr ""
 
 msgctxt "StoreAction|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "StoreAction|"
 msgid "Update"
@@ -42424,7 +42556,7 @@ msgstr ""
 
 msgctxt "StoreAction|"
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 msgctxt "StoreAction|"
 msgid "Install"
@@ -42517,7 +42649,7 @@ msgstr ""
 
 msgctxt "StoreDetail|"
 msgid "Developer"
-msgstr ""
+msgstr "Développeur"
 
 msgctxt "StoreDetail|"
 msgid "Licence"
@@ -42659,7 +42791,7 @@ msgstr ""
 
 msgctxt "StoreDetail|"
 msgid "About"
-msgstr ""
+msgstr "À propos"
 
 msgctxt "StoreDetail|"
 msgid "What's new"
@@ -42759,11 +42891,11 @@ msgstr ""
 
 msgctxt "StoreHeader|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "StoreHeader|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "StoreHeader|"
 msgid "Installed"
@@ -42819,7 +42951,7 @@ msgstr ""
 
 msgctxt "StoreHistory|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 #, qt-format
 msgctxt "StoreHistory|"
@@ -42896,7 +43028,7 @@ msgstr ""
 
 msgctxt "StoreHome|"
 msgid "This computer"
-msgstr ""
+msgstr "Cet ordinateur"
 
 msgctxt "StoreHome|"
 msgid "Checking for updates…"
@@ -42913,7 +43045,7 @@ msgstr ""
 
 msgctxt "StoreHome|"
 msgid "Up to date"
-msgstr ""
+msgstr "À jour"
 
 #, qt-format
 msgctxt "StoreHome|"
@@ -43020,7 +43152,7 @@ msgstr ""
 
 msgctxt "StoreInstalled|"
 msgid "Apps"
-msgstr ""
+msgstr "Applications"
 
 msgctxt "StoreInstalled|"
 msgid "Packages"
@@ -43127,7 +43259,7 @@ msgstr ""
 
 msgctxt "StoreRail|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "StoreRail|"
 msgid "Library"
@@ -43233,7 +43365,7 @@ msgstr ""
 
 msgctxt "StoreSearch|"
 msgid "Best match"
-msgstr ""
+msgstr "Meilleur résultat"
 
 msgctxt "StoreSearch|"
 msgid "A–Z"
@@ -43398,7 +43530,7 @@ msgstr ""
 
 msgctxt "StoreSources|"
 msgid "Home"
-msgstr ""
+msgstr "Accueil"
 
 msgctxt "StoreSources|"
 msgid "Installed"
@@ -43528,7 +43660,7 @@ msgstr "Annuler"
 
 msgctxt "StoreUpdates|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "StoreUpdates|"
 msgid ""
@@ -43628,7 +43760,7 @@ msgstr ""
 
 msgctxt "StoreUpdates|"
 msgid "Checking…"
-msgstr ""
+msgstr "Vérification…"
 
 msgctxt "StoreUpdates|"
 msgid "Check now"
@@ -43787,7 +43919,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Monitor"
-msgstr ""
+msgstr "Moniteur"
 
 msgctxt "Sysmon|"
 msgid "System activity"
@@ -43855,11 +43987,11 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "High"
-msgstr ""
+msgstr "Élevé"
 
 msgctxt "Sysmon|"
 msgid "Normal"
-msgstr ""
+msgstr "Normal"
 
 msgctxt "Sysmon|"
 msgid "Low"
@@ -43871,7 +44003,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -43892,11 +44024,11 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 msgctxt "Sysmon|"
 msgid "Storage"
-msgstr ""
+msgstr "Stockage"
 
 msgctxt "Sysmon|"
 msgid "Network"
@@ -43920,7 +44052,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Services"
-msgstr ""
+msgstr "Services"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -43978,7 +44110,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "Sysmon|"
 msgid "Nice"
@@ -44030,7 +44162,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Status"
-msgstr ""
+msgstr "État"
 
 msgctxt "Sysmon|"
 msgid "Running, sleeping, waiting for disk, paused…"
@@ -44342,7 +44474,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Properties"
-msgstr ""
+msgstr "Propriétés"
 
 msgctxt "Sysmon|"
 msgid "Enter"
@@ -44358,7 +44490,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Sysmon|"
 msgid "Row (tab-separated)"
@@ -44557,11 +44689,11 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Down"
-msgstr ""
+msgstr "Bas"
 
 msgctxt "Sysmon|"
 msgid "Up"
-msgstr ""
+msgstr "Haut"
 
 msgctxt "Sysmon|"
 msgid "no network counters"
@@ -44615,7 +44747,7 @@ msgstr ""
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 active"
-msgstr ""
+msgstr "%1 actives"
 
 msgctxt "Sysmon|"
 msgid "all clear"
@@ -44635,7 +44767,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "SYSTEM"
-msgstr ""
+msgstr "SYSTÈME"
 
 msgctxt "Sysmon|"
 msgid "Up for"
@@ -44647,7 +44779,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "Sysmon|"
 msgid "none"
@@ -45142,7 +45274,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "Sysmon|"
 msgid "Copy device"
@@ -45308,7 +45440,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -45440,7 +45572,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Health"
-msgstr ""
+msgstr "Santé"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -45547,11 +45679,11 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Off"
-msgstr ""
+msgstr "Désactivé"
 
 msgctxt "Sysmon|"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -45647,7 +45779,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Sysmon|"
 msgid "Service"
@@ -45757,7 +45889,7 @@ msgstr ""
 
 msgctxt "Sysmon|"
 msgid "Reset"
-msgstr ""
+msgstr "Réinitialiser"
 
 msgctxt "Sysmon|"
 msgid "Clear log"
@@ -45845,15 +45977,15 @@ msgstr ""
 
 msgctxt "Tasks|"
 msgid "Files"
-msgstr ""
+msgstr "Fichiers"
 
 msgctxt "Tasks|"
 msgid "Terminal"
-msgstr ""
+msgstr "Terminal"
 
 msgctxt "Tasks|"
 msgid "Media"
-msgstr ""
+msgstr "Médias"
 
 msgctxt "Tasks|"
 msgid "Settings"
@@ -45878,7 +46010,7 @@ msgstr ""
 
 msgctxt "Tasks|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "Tasks|"
 msgid "Restore all"
@@ -45937,11 +46069,11 @@ msgstr ""
 
 msgctxt "Tasks|"
 msgid "Move left"
-msgstr ""
+msgstr "Déplacer vers la gauche"
 
 msgctxt "Tasks|"
 msgid "Move right"
-msgstr ""
+msgstr "Déplacer vers la droite"
 
 msgctxt "Tasks|"
 msgid "Pin to the bar"
@@ -46108,7 +46240,7 @@ msgstr ""
 
 msgctxt "UsbDock|"
 msgid "Open"
-msgstr ""
+msgstr "Ouvrir"
 
 msgctxt "UsbDock|"
 msgid "Mount"
@@ -46124,7 +46256,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Photos"
-msgstr ""
+msgstr "Photos"
 
 msgctxt "Viewer|"
 msgid "Open a picture to begin."
@@ -46136,7 +46268,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "Viewer|"
 msgid "Print…"
@@ -46168,7 +46300,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Set as wallpaper"
-msgstr ""
+msgstr "Définir comme fond d'écran"
 
 msgctxt "Viewer|"
 msgid "Setting wallpaper…"
@@ -46176,11 +46308,11 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Open containing folder"
-msgstr ""
+msgstr "Ouvrir le dossier parent"
 
 msgctxt "Viewer|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "Viewer|"
 msgid "Move to Recently Deleted"
@@ -46188,15 +46320,15 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Extract here"
-msgstr ""
+msgstr "Extraire ici"
 
 msgctxt "Viewer|"
 msgid "Extract to folder"
-msgstr ""
+msgstr "Extraire dans un dossier"
 
 msgctxt "Viewer|"
 msgid "Create archive"
-msgstr ""
+msgstr "Créer une archive"
 
 msgctxt "Viewer|"
 msgid "Library"
@@ -46216,7 +46348,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "Viewer|"
 msgid "Save the turned picture as a copy"
@@ -46244,7 +46376,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Keyboard shortcuts"
-msgstr ""
+msgstr "Raccourcis clavier"
 
 msgctxt "Viewer|"
 msgid "Fit to window"
@@ -46256,7 +46388,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Zoom"
-msgstr ""
+msgstr "Zoom"
 
 msgctxt "Viewer|"
 msgid "Viewer"
@@ -46682,7 +46814,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "More"
-msgstr ""
+msgstr "Plus"
 
 msgctxt "Viewer|"
 msgid "Full screen (F)"
@@ -46820,7 +46952,7 @@ msgstr ""
 
 msgctxt "ViewerEdit|"
 msgid "Contrast"
-msgstr ""
+msgstr "Contraste"
 
 msgctxt "ViewerEdit|"
 msgid "Saturation"
@@ -46893,7 +47025,7 @@ msgstr ""
 
 msgctxt "ViewerEdit|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "ViewerEdit|"
 msgid "Effects"
@@ -46943,7 +47075,7 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "ViewerHelp|"
 msgid "Favourite"
@@ -46975,7 +47107,7 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "Look"
-msgstr ""
+msgstr "Apparence"
 
 msgctxt "ViewerHelp|"
 msgid "Next / previous"
@@ -47115,7 +47247,7 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 msgctxt "ViewerHelp|"
 msgid "Open a file…"
@@ -47127,11 +47259,11 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "Show in Files"
-msgstr ""
+msgstr "Afficher dans Fichiers"
 
 msgctxt "ViewerHelp|"
 msgid "Keyboard"
-msgstr ""
+msgstr "Clavier"
 
 msgctxt "ViewerInfo|"
 msgid "None embedded · read as sRGB"
@@ -47160,7 +47292,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 msgctxt "ViewerInfo|"
 msgid "Resolution"
@@ -47257,7 +47389,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgctxt "ViewerInfo|"
 msgid "Position"
@@ -47296,7 +47428,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Copy path"
-msgstr ""
+msgstr "Copier le chemin"
 
 msgctxt "ViewerInfo|"
 msgid "Reveal"
@@ -47370,11 +47502,11 @@ msgstr ""
 
 msgctxt "Vitals|"
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgctxt "Vitals|"
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgctxt "Vitals|"
 msgid "Sound (muted)"
@@ -47386,11 +47518,11 @@ msgstr ""
 
 msgctxt "Vitals|"
 msgid "Battery"
-msgstr ""
+msgstr "Batterie"
 
 msgctxt "Weather|"
 msgid "Weather"
-msgstr ""
+msgstr "Météo"
 
 msgctxt "Weather|"
 msgid "Search for a city"
@@ -47418,7 +47550,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "High"
-msgstr ""
+msgstr "Élevé"
 
 msgctxt "Weather|"
 msgid "Very high"
@@ -47776,7 +47908,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "Weather|"
 msgid "Units"
@@ -47843,7 +47975,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "More"
-msgstr ""
+msgstr "Plus"
 
 msgctxt "Weather|"
 msgid "Where are you?"
@@ -48230,27 +48362,27 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Clock"
-msgstr ""
+msgstr "Horloge"
 
 msgctxt "WidgetColumn|"
 msgid "Hardware"
-msgstr ""
+msgstr "Matériel"
 
 msgctxt "WidgetColumn|"
 msgid "Notes"
-msgstr ""
+msgstr "Notes"
 
 msgctxt "WidgetColumn|"
 msgid "Calendar"
-msgstr ""
+msgstr "Calendrier"
 
 msgctxt "WidgetColumn|"
 msgid "Weather"
-msgstr ""
+msgstr "Météo"
 
 msgctxt "WidgetColumn|"
 msgid "Media"
-msgstr ""
+msgstr "Médias"
 
 msgctxt "WidgetColumn|"
 msgid "Copy time"
@@ -48295,7 +48427,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Copy"
-msgstr ""
+msgstr "Copier"
 
 msgctxt "WidgetColumn|"
 msgid "Refresh"
@@ -48333,11 +48465,11 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Move up"
-msgstr ""
+msgstr "Monter"
 
 msgctxt "WidgetColumn|"
 msgid "Move down"
-msgstr ""
+msgstr "Descendre"
 
 msgctxt "WidgetColumn|"
 msgid "Reset order"
@@ -48400,11 +48532,11 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Processor"
-msgstr ""
+msgstr "Processeur"
 
 msgctxt "WidgetColumn|"
 msgid "Memory"
-msgstr ""
+msgstr "Mémoire"
 
 msgctxt "WidgetColumn|"
 msgid "Reading processes…"
@@ -48416,7 +48548,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "System"
-msgstr ""
+msgstr "Système"
 
 msgctxt "WidgetColumn|"
 msgid "Fewer"
@@ -48501,11 +48633,11 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Move left"
-msgstr ""
+msgstr "Déplacer vers la gauche"
 
 msgctxt "WidgetColumn|"
 msgid "Move right"
-msgstr ""
+msgstr "Déplacer vers la droite"
 
 msgctxt "WidgetColumn|"
 msgid "Delete note"
@@ -48841,23 +48973,23 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "NET"
-msgstr ""
+msgstr "RÉS."
 
 msgctxt "Widgets|"
 msgid "CPU fan"
-msgstr ""
+msgstr "Ventilateur CPU"
 
 msgctxt "Widgets|"
 msgid "GPU fan"
-msgstr ""
+msgstr "Ventilateur GPU"
 
 msgctxt "Widgets|"
 msgid "CHG"
-msgstr ""
+msgstr "CHARGE"
 
 msgctxt "Widgets|"
 msgid "BAT"
-msgstr ""
+msgstr "BAT"
 
 msgctxt "Widgets|"
 msgid "CPU temp"
