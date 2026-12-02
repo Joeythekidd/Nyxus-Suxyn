@@ -759,7 +759,7 @@ Item {
                                 // focused: the house lit focus ring (FocusRing, as the Start search), on focus,
                                 // not on typing; it replaces the accent border the field drew itself
                                 FocusRing { anchors.fill: parent; radius: Theme.r2; active: passIn.activeFocus }
-                                TextInput { id: passIn
+                                TextInput { renderType: Theme.textCrisp; id: passIn
                                     anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
                                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody

@@ -43,6 +43,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: face.md && face.md.displayTitle.length > 0 ? face.md.displayTitle : qsTr("Nothing playing")
                     elide: Text.ElideRight
@@ -51,6 +52,7 @@ Item {
                     color: FaceKit.text
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: (face.md ? face.md.displaySubtitle : "")
                           + (face.timeline && face.host ? "  ·  " + face.host.fmt(face.host.posSec) + " / " + face.host.fmt(face.host.lenSec) : "")
@@ -84,6 +86,7 @@ Item {
                 TapHandler { enabled: face.md !== null && face.md.canGoNext; onTapped: face.md.next() } }
             Item { Layout.fillWidth: true; implicitHeight: 1 }
             Text {
+                renderType: Theme.textCrisp
                 visible: face.timeline && face.host !== null
                 text: face.host ? "−" + face.host.fmt(Math.max(0, face.host.lenSec - face.host.posSec)) : ""
                 font.family: FaceKit.fNum; font.pixelSize: 12; color: FaceKit.instMuted

@@ -156,6 +156,7 @@ Item {
             border.color: face.iceFocus
 
             Text {
+                renderType: Theme.textCrisp
                 id: whenTxt
                 anchors.centerIn: parent
                 text: face.when
@@ -168,6 +169,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
             text: face.armed ? qsTr("Delete this reminder? Press again") : face.caption
@@ -179,6 +181,7 @@ Item {
         }
 
         Text {
+            renderType: Theme.textCrisp
             visible: face.canRemove
             Layout.alignment: Qt.AlignVCenter
             text: "×"

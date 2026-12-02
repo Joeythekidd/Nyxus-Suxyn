@@ -475,6 +475,7 @@ Item {
                         Repeater {
                             model: row.modelData[3].slice().reverse()
                             Text {
+                                renderType: Theme.textCrisp
                                 required property var modelData
                                 y: row.by - baselineOffset
                                 text: modelData[0]

@@ -63,6 +63,7 @@ Item {
                         border.width: sw.on ? 2 : 1
                         border.color: sw.on ? Theme.tokenAccentPrimary : Theme.soften(Theme.lookSeam, swHov.hovered ? Theme.aFocus : 0.8)
                         Text {
+                            renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: "Aa"
                             color: sw.t.ink

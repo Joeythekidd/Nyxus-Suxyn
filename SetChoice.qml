@@ -304,6 +304,7 @@ Item {
             elide: Text.ElideRight
         }
         Text {
+            renderType: Theme.textCrisp
             id: chev
             anchors.right: parent.right
             anchors.rightMargin: Theme.s4 + 2
