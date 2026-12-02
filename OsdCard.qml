@@ -115,7 +115,7 @@ Item {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: card.silenced ? Theme.soften(card.markHot, Theme.aRule) : Theme.lookLayer[3] }
-                    GradientStop { position: 1; color: card.silenced ? card.markHot : Theme.lookLayer[5] }
+                    GradientStop { position: 1; color: card.silenced ? card.markHot : Theme.copperGlow }   // copper weave: the lit end of the meter
                 }
                 Behavior on width { NumberAnimation { duration: card.ms(Theme.durBase); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
             }
