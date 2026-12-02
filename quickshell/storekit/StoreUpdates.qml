@@ -361,17 +361,19 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: up.flat.length === 0
             spacing: Theme.s4
-            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : "check"; size: 32; color: up.s && up.s.updChecking ? Theme.accent : Theme.ok }
+            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : (up.s && up.s.updError ? "warn" : "check"); size: 32; color: up.s && up.s.updChecking ? Theme.accent : (up.s && up.s.updError ? Theme.warn : Theme.ok) }
             Text {
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignHCenter
-                text: up.s && up.s.updChecking ? qsTr("Checking every source for updates…") : qsTr("Everything is up to date")
+                text: up.s && up.s.updChecking ? qsTr("Checking every source for updates…")
+                      : up.s && up.s.updError ? qsTr("Couldn't check for updates — %1").arg(up.s.updError) : qsTr("Everything is up to date")
+                wrapMode: Text.WordWrap; Layout.maximumWidth: 520; horizontalAlignment: Text.AlignHCenter
                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
             }
             Text {
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignHCenter
-                text: up.s ? qsTr("Checked %1").arg(up.s.fmtAgo(up.s.updChecked)) : ""
+                text: up.s ? (up.s.updError ? qsTr("Press Check again to retry. Last good check: %1").arg(up.s.updChecked ? up.s.fmtAgo(up.s.updChecked) : qsTr("never")) : qsTr("Checked %1").arg(up.s.fmtAgo(up.s.updChecked))) : ""
                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
         }

@@ -74,7 +74,8 @@ def bytes_path(raw) -> str:
         if isinstance(raw, str):
             return raw
         return bytes(raw).split(b"\x00", 1)[0].decode("utf-8", "surrogateescape")
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        log("could not read a path option:", e)
         return ""
 
 

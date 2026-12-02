@@ -244,9 +244,11 @@ PanelWindow {
         case "airplane":
             // unchanged from the original pill: all radios, then the adapter
             var goingOn = !root.tileActive("airplane");
-            Quickshell.execDetached(["sh", "-c", "nmcli radio all " + (goingOn ? "off" : "on")]);
-            if (Sys.btAdapter)
-                Sys.btAdapter.enabled = !goingOn;
+Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
+                                    if (Sys.btAdapter) Sys.btAdapter.enabled = !goingOn;   // only after the radios really changed
+                                }, function (why) {
+                                    Sys.announce(qsTr("Airplane mode did not change"), qsTr("Couldn't switch the radios — %1").arg(why), "Nyxus", "notification", true);
+                                });
             break;
         case "keepawake": idle.running = !idle.running; break;
         case "vpn": root.toggleVpn(); break;
@@ -665,8 +667,10 @@ PanelWindow {
     function clipReload() { clip.reload(); }
     readonly property string profileCurrent: profile.current
     function setProfile(id) {
-        Quickshell.execDetached(["powerprofilesctl", "set", id]);
-        profileSettle.restart();
+        Run.cmd(["powerprofilesctl", "set", id], function () { profileSettle.restart(); }, function (why) {
+            profileSettle.restart();   // re-read the real profile so the tile stops lying
+            Sys.announce(qsTr("Power profile did not change"), qsTr("Couldn't set the profile — %1").arg(why), "Nyxus", "notification", true);
+        });
     }
     function profileNext() {
         var ids = ["power-saver", "balanced", "performance"];

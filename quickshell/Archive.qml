@@ -609,15 +609,17 @@ AppWindow {
         win.useMembers("copy", ms, win.commonBase(ms));
     }
     function putOnClipboard(uris, n) {
-        Quickshell.execDetached(["wl-copy", "--type", "text/uri-list", "--", uris.join("\r\n") + "\r\n"]);
-        win.say(n === 1 ? qsTr("Copied 1 item. Paste it in Files or on the desktop.")
-                        : qsTr("Copied %1 items. Paste them in Files or on the desktop.").arg(n), false, "");
+        Run.cmd(["wl-copy", "--type", "text/uri-list", "--", uris.join("\r\n") + "\r\n"], function () {
+            win.say(n === 1 ? qsTr("Copied 1 item. Paste it in Files or on the desktop.")
+                            : qsTr("Copied %1 items. Paste them in Files or on the desktop.").arg(n), false, "");
+        }, function (why) { win.say(qsTr("Couldn't copy — %1").arg(why), true, ""); });
     }
     function copyNames() {
         var n = win.chosen();
         if (!n.length) return;
-        Quickshell.execDetached(["wl-copy", "--", n.map(function (m) { return win.leaf(m); }).join("\n")]);
-        win.say(n.length === 1 ? qsTr("Copied the name") : qsTr("Copied %1 names").arg(n.length), false, "");
+        Run.cmd(["wl-copy", "--", n.map(function (m) { return win.leaf(m); }).join("\n")], function () {
+            win.say(n.length === 1 ? qsTr("Copied the name") : qsTr("Copied %1 names").arg(n.length), false, "");
+        }, function (why) { win.say(qsTr("Couldn't copy — %1").arg(why), true, ""); });
     }
     function stageKeyNow() { return String(win.arch.path || "") + "|" + win.picked.join("\n"); }
     function prestage() {
@@ -917,7 +919,8 @@ AppWindow {
             if (!win.nested) {
                 out.push({ label: qsTr("Show in Files"), icon: "folder", action: function () { win.reveal(win.arch.dir); } });
                 out.push({ label: qsTr("Copy the archive's path"), icon: "code", action: function () {
-                    Quickshell.execDetached(["wl-copy", "--", win.arch.path]); win.say(qsTr("Copied the path"), false, ""); } });
+                    Run.cmd(["wl-copy", "--", win.arch.path], function () { win.say(qsTr("Copied the path"), false, ""); },
+                            function (why) { win.say(qsTr("Couldn't copy the path — %1").arg(why), true, ""); }); } });
             }
             out.push({ label: qsTr("Reload"), icon: "refresh", hint: "F5", action: function () { win.reload(); } });
             out.push({ separator: true });

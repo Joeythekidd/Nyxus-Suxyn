@@ -20,6 +20,7 @@ module nyxus
 singleton Theme 1.0 Theme.qml
 singleton ArcadeLibrary 1.0 ArcadeLibrary.qml
 singleton Bus   1.0 Bus.qml
+singleton Run   1.0 Run.qml
 singleton Sys   1.0 Sys.qml
 singleton Beat  1.0 Beat.qml
 singleton Prefs 1.0 Prefs.qml
@@ -453,6 +454,7 @@ PxSnap          1.0 PxSnap.qml
 SetNum          1.0 SetNum.qml
 SetPill         1.0 SetPill.qml
 NyxIcon         1.0 NyxIcon.qml
+KitTip          1.0 KitTip.qml
 SetTooltip      1.0 SetTooltip.qml
 SetEmpty        1.0 SetEmpty.qml
 SetBanner       1.0 SetBanner.qml

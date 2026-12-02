@@ -95,50 +95,77 @@ Singleton {
     // where the pointer is (one `hyprctl` call per right-click, nothing
     // polls) and open there, in the coordinates of the monitor under it.
     // fbX/fbY are used only if that answer never comes back.
+    // B-F4 (2026-12-02): requests QUEUE (first in, first out) instead of overwriting one slot, so two quick
+    // right-clicks can no longer open the first menu with the second one's entries. The compositor is asked with
+    // ONE `hyprctl --batch` call, with no `sh` in front of it.
+    //
+    // A surface that DOES know where it sits on its monitor (the Start menu: anchored, with margins) skips the
+    // compositor altogether: it passes the click's own monitor-local coordinates and `direct = true`, and the
+    // menu opens that same frame, at the click (fbX/fbY are then the click point, not a fallback).
+    property var _ptrQueue: []
     property var _ptrReq: null
-    function openAtPointer(entries, screen, label, fbX, fbY, icon) {
+    function openAtPointer(entries, screen, label, fbX, fbY, icon, direct) {
         if (!entries || MenuModel.actionable(entries) === 0)
             return;
-        root._ptrReq = { entries: entries, screen: screen || null,
-                         label: label || "", x: fbX || 0, y: fbY || 0,
-                         icon: icon || "" };
-        ptrProc.running = false;
+        if (direct === true) {
+            root.openAt(fbX || 0, fbY || 0, entries, screen, label, icon);
+            return;
+        }
+        root._ptrQueue.push({ entries: entries, screen: screen || null,
+                              label: label || "", x: fbX || 0, y: fbY || 0,
+                              icon: icon || "" });
+        root._ptrNext();
+    }
+    function _ptrNext() {
+        if (ptrProc.running || root._ptrQueue.length === 0)
+            return;
+        root._ptrReq = root._ptrQueue.shift();
         ptrProc.running = true;
     }
     Process {
         id: ptrProc
-        command: ["sh", "-c", "hyprctl -j cursorpos; echo; hyprctl -j monitors"]
+        command: ["hyprctl", "--batch", "j/cursorpos ; j/monitors"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const req = root._ptrReq;
                 root._ptrReq = null;
-                if (!req)
-                    return;
-                let x = req.x, y = req.y;
-                try {
-                    const t = this.text;
-                    const mx = /"x"\s*:\s*(-?[0-9.]+)/.exec(t);
-                    const my = /"y"\s*:\s*(-?[0-9.]+)/.exec(t);
-                    if (mx && my) {
-                        x = Number(mx[1]);
-                        y = Number(my[1]);
-                        const i = t.indexOf("[");
-                        const mons = i >= 0 ? JSON.parse(t.slice(i)) : [];
-                        for (const m of mons) {
-                            const sc = m.scale || 1;
-                            const w = m.width / sc, h = m.height / sc;
-                            if (x >= m.x && x < m.x + w && y >= m.y && y < m.y + h) {
-                                x -= m.x;
-                                y -= m.y;
-                                break;
+                if (req) {
+                    let x = req.x, y = req.y;
+                    try {
+                        const t = this.text;
+                        const mx = /"x"\s*:\s*(-?[0-9.]+)/.exec(t);
+                        const my = /"y"\s*:\s*(-?[0-9.]+)/.exec(t);
+                        if (mx && my) {
+                            x = Number(mx[1]);
+                            y = Number(my[1]);
+                            const i = t.indexOf("[");
+                            const mons = i >= 0 ? JSON.parse(t.slice(i)) : [];
+                            for (const m of mons) {
+                                const sc = m.scale || 1;
+                                const w = m.width / sc, h = m.height / sc;
+                                if (x >= m.x && x < m.x + w && y >= m.y && y < m.y + h) {
+                                    x -= m.x;
+                                    y -= m.y;
+                                    break;
+                                }
                             }
                         }
+                    } catch (e) {
+                        console.warn("[Menu] pointer lookup failed:", e);
                     }
-                } catch (e) {
-                    console.warn("[Menu] pointer lookup failed:", e);
+                    root.openAt(x, y, req.entries, req.screen, req.label, req.icon);
                 }
-                root.openAt(x, y, req.entries, req.screen, req.label, req.icon);
+                root._ptrNext();
             }
+        }
+        // hyprctl missing or failing: still open at the caller's fallback point, and keep the queue moving
+        onExited: function (code) {
+            if (code !== 0 && root._ptrReq) {
+                const req = root._ptrReq;
+                root._ptrReq = null;
+                root.openAt(req.x, req.y, req.entries, req.screen, req.label, req.icon);
+            }
+            Qt.callLater(root._ptrNext);
         }
     }
 

@@ -29,6 +29,13 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from nyxus_safe import log_exc
+except Exception:
+    def log_exc(where, exc=None):
+        return ""
+
 HOME = Path.home()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
@@ -224,7 +231,8 @@ def _dims(path: str) -> str:
         from PIL import Image  # noqa: PLC0415
         with Image.open(path) as im:
             return f"{im.width} × {im.height}"
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        log_exc("clipboard image size (python-pillow missing or bad image)", e)
         return ""
 
 

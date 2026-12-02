@@ -151,7 +151,7 @@ AppWindow {
     property int recall: -1
     property bool _stopped: false
     readonly property var asked: win.messages.filter(function (m) { return m.who === "you"; }).map(function (m) { return m.text; })
-    function copy(s) { Quickshell.execDetached(["wl-copy", "-n", "--", String(s)]); win.status = qsTr("Copied."); }
+    function copy(s) { Run.copy(s, function () { win.status = qsTr("Copied."); }, function (why) { win.status = qsTr("Couldn't copy — %1").arg(why); }); }
     function transcript() {
         return win.messages.map(function (m) { return (m.who === "you" ? "**You:** " : "**Brain:** ") + m.text; }).join("\n\n");
     }

@@ -298,7 +298,9 @@ fi
 
 if [[ "${MODE}" == "json" ]]; then
   list_pending; _rc=$?
-  _cu=true; (( _rc == 2 )) && _cu=false
+  # a failed listing (checkupdates missing / database refresh failed) is an ERROR, not "nothing to update"
+  if (( _rc == 1 )); then echo '{"error":"checkupdates failed (could not refresh the package databases)"}'; exit 1; fi
+  _cu=true
   _ch=false; channel_configured && _ch=true
   _cl='{}'
   if channel_configured && nyxus_pending_count | grep -qv '^0$'; then

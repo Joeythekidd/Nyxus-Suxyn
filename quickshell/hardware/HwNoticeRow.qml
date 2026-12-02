@@ -1,0 +1,48 @@
+import ".."
+import "../appkit"
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+// A health notice: a glyph tinted by level, the sentence, a chevron if it leads somewhere.
+Item {
+    required property var win
+    id: nr
+    property var nt: ({})
+    Layout.fillWidth: true
+    implicitHeight: Math.max(24, nrText.implicitHeight + 8)
+    HoverHandler { id: nrHov; cursorShape: (nr.nt.go || "").length ? Qt.PointingHandCursor : Qt.ArrowCursor }
+    TapHandler { onTapped: win.goNotice(nr.nt) }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy"), icon: "clip", action: function () { win.copyText(nr.nt.text); } }], null, qsTr("Health"), 0, 0) }
+    Rectangle {
+        anchors.fill: parent
+        anchors.leftMargin: -Theme.s2
+        anchors.rightMargin: -Theme.s2
+        radius: 4
+        color: nrHov.hovered && (nr.nt.go || "").length ? FaceKit.instWash : "transparent"
+    }
+    GlyphIcon {
+        id: nrIcon
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.topMargin: 5
+        size: 14
+        name: nr.nt.icon || "info"
+        color: nr.nt.level === 2 ? Theme.danger : (nr.nt.level === 1 ? win.heat : (nr.nt.level === 0 ? Theme.ok : FaceKit.instDim))
+    }
+    Text {
+        renderType: Theme.textCrisp
+        id: nrText
+        anchors.left: nrIcon.right
+        anchors.leftMargin: Theme.s3
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.topMargin: 4
+        text: nr.nt.text || ""
+        color: nr.nt.level >= 1 ? Theme.text : FaceKit.instMuted
+        font.family: Theme.fUi
+        font.pixelSize: Theme.tCaption
+        wrapMode: Text.Wrap
+    }
+}

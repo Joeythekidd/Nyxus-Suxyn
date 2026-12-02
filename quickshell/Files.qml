@@ -793,6 +793,7 @@ AppWindow {
         try {
             if (cb) cb(r);
             else if (!r.ok && r.error) win.say(r.error);
+            if (r.ok && r.undoNote) win.say((win.notice ? win.notice + " — " : "") + r.undoNote);   // journal/fsync trouble: say it
         } catch (e2) { console.warn("[Files] op callback: " + e2); }
         Qt.callLater(win.pumpOps);
     }
@@ -1041,6 +1042,7 @@ AppWindow {
             else if (j.ok) win.say(j.op === "move" ? (n === 1 ? qsTr("Moved 1 item") : qsTr("Moved %1 items").arg(n))
                                                    : (n === 1 ? qsTr("Copied 1 item") : qsTr("Copied %1 items").arg(n)), !!j.undoable);
             else win.say(j.error || qsTr("Something could not be copied"));
+            if (j.ok && j.undoNote) win.say((win.notice ? win.notice + " — " : "") + j.undoNote);
             win.refreshAll();
             Qt.callLater(win.nextQueued);
         }
@@ -3428,6 +3430,11 @@ AppWindow {
                                 readonly property string thumbSrc: win.thumbFor(rowItem.modelData)
                                 readonly property bool compact: pn.viewMode === "columns"
                                 opacity: win.isCut(rowItem.modelData.path) ? 0.5 : 1
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: rowItem.modelData.name + ((rowItem.modelData.dir) ? ", " + qsTr("folder") : "")
+                                Accessible.selectable: true
+                                Accessible.selected: rowItem.chosen
+                                Accessible.focusable: true
                                 SmoothRect {
                                     anchors.fill: parent
                                     anchors.topMargin: 1
@@ -3713,6 +3720,11 @@ AppWindow {
                                 readonly property string thumbSrc: win.thumbFor(cell.modelData)
                                 readonly property int tile: pn.cellBase - 28
                                 opacity: win.isCut(cell.modelData.path) ? 0.5 : 1
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: cell.modelData.name + ((cell.modelData.dir) ? ", " + qsTr("folder") : "")
+                                Accessible.selectable: true
+                                Accessible.selected: cell.chosen
+                                Accessible.focusable: true
                                 SmoothRect {
                                     anchors.fill: parent
                                     anchors.margins: 4

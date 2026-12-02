@@ -2189,7 +2189,7 @@ AppWindow {
                                 }
                             }
                             PhotosBtn { icon: "play"; tip: qsTr("Slideshow of these"); onTapped: win.startShow(win.picks.slice(), 0) }
-                            PhotosBtn { icon: "code"; tip: qsTr("Copy their paths"); onTapped: { Quickshell.execDetached(["wl-copy", win.picks.join("\n")]); win.say(qsTr("Paths copied")); } }
+                            PhotosBtn { icon: "code"; tip: qsTr("Copy their paths"); onTapped: { Run.cmd(["wl-copy", "--", win.picks.join("\n")], function () { win.say(qsTr("Paths copied")); }, function (why) { win.say(qsTr("Couldn't copy — %1").arg(why)); }); } }
                             PhotosBtn { icon: "trash"; tip: qsTr("Move to Recently Deleted"); onTapped: win.askManyTrash = true }
                             PhotosBtn { icon: "x"; tip: qsTr("Untick (Esc)"); onTapped: win.picks = [] }
                         }

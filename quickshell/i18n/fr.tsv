@@ -1,0 +1,2670 @@
+# source<TAB>translation. \n \t escaped. Plural forms separated by ' ¦ '.
+Network	Réseau
+Power	Énergie
+Settings	Paramètres
+Appearance	Apparence
+Apply	Appliquer
+Display	Affichage
+Cancel	Annuler
+Updates	Mises à jour
+Sound	Son
+Privacy & Security	Confidentialité et sécurité
+Files	Fichiers
+Web Browser	Navigateur web
+Mail	Courrier
+Notes	Notes
+Calendar	Calendrier
+Weather	Météo
+Store	Boutique
+Games on TV	Jeux sur la télé
+Neon Abyss on TV	Neon Abyss sur la télé
+Commands	Commandes
+Board on TV	Plateau sur la télé
+AI Cyber Defense Trainer	Entraîneur de cyberdéfense IA
+Media	Médias
+Mix	Mixage
+Drums	Batterie
+Bass	Basse
+Video	Vidéo
+Photos	Photos
+Reader	Lecteur
+Screenshot	Capture d'écran
+Help	Aide
+Condition	État
+Brain	Cerveau
+Hardware	Matériel
+Disks	Disques
+Clock	Horloge
+System Monitor	Moniteur système
+Terminal	Terminal
+Calculator	Calculatrice
+Archive	Archives
+FAVORITES	FAVORIS
+APPS	APPLICATIONS
+MEDIA	MÉDIAS
+SYSTEM	SYSTÈME
+TOOLS	OUTILS
+ALL APPS	TOUTES LES APPLICATIONS
+Still up, %1	Encore debout, %1
+Late night, %1	Tard dans la nuit, %1
+Quiet hours, %1	Heures calmes, %1
+Good morning, %1	Bonjour, %1
+Morning, %1	Bonne matinée, %1
+Good afternoon, %1	Bon après-midi, %1
+Afternoon, %1	Bon après-midi, %1
+Good evening, %1	Bonsoir, %1
+Evening, %1	Bonne soirée, %1
+Good night, %1	Bonne nuit, %1
+Night, %1	Nuit, %1
+CPU load	Charge CPU
+Processor	Processeur
+GPU load	Charge GPU
+Graphics	Graphismes
+RAM used	RAM utilisée
+Memory	Mémoire
+NET	RÉS.
+CPU fan	Ventilateur CPU
+GPU fan	Ventilateur GPU
+CHG	CHARGE
+BAT	BAT
+Battery	Batterie
+ chg	 charg.
+ full	 pleine
+ AC	 secteur
+Wi-Fi	Wi-Fi
+Bluetooth	Bluetooth
+Quiet	Silencieux
+Muted	Muet
+same time as here	même heure qu'ici
+ahead	en avance
+behind	en retard
+today	aujourd'hui
+tomorrow	demain
+yesterday	hier
+RUN	EXÉCUTER
+SETTING	PARAMÈTRE
+FILES	FICHIERS
+FILE	FICHIER
+FOLDER	DOSSIER
+APP	APPLICATION
+RUN A COMMAND	EXÉCUTER UNE COMMANDE
+SETTINGS	PARAMÈTRES
+FOLDERS	DOSSIERS
+SEARCH	RECHERCHE
+Show all %1 results in Files	Afficher les %1 résultats dans Fichiers
+Show all results in Files	Afficher tous les résultats dans Fichiers
+Open	Ouvrir
+Open with…	Ouvrir avec…
+Open in terminal	Ouvrir dans le terminal
+Open containing folder	Ouvrir le dossier parent
+Copy	Copier
+Copy path	Copier le chemin
+Set as wallpaper	Définir comme fond d'écran
+Extract here	Extraire ici
+Extract to folder	Extraire dans un dossier
+Create archive	Créer une archive
+Remove from Recent	Retirer des récents
+Properties	Propriétés
+Open new window	Ouvrir une nouvelle fenêtre
+Unpin from Start	Détacher de Démarrer
+Pin to Start	Épingler à Démarrer
+Move left	Déplacer vers la gauche
+Move right	Déplacer vers la droite
+Unpin from bar	Détacher de la barre
+Pin to bar	Épingler à la barre
+Add to desktop	Ajouter au bureau
+Show in Files	Afficher dans Fichiers
+Uninstall…	Désinstaller…
+App	Application
+Setting	Paramètre
+Search apps, settings and files	Rechercher des applications, paramètres et fichiers
+Selected: %1	Sélectionné : %1
+Search applications, files and settings…	Rechercher des applications, fichiers et paramètres…
+PINNED	ÉPINGLÉES
+All apps  ›	Toutes les applications  ›
+Settings page	Page de paramètres
+File	Fichier
+PAGE	PAGE
+THIS MACHINE	CET ORDINATEUR
+QUICK	RAPIDE
+PLACES	LIEUX
+RECENT	RÉCENTS
+More  ›	Plus  ›
+Nothing opened yet. Files you work on will show up here.	Rien d'ouvert pour l'instant. Les fichiers sur lesquels vous travaillez apparaîtront ici.
+NYXUS  ·  SUXYN EDITION	NYXUS  ·  ÉDITION SUXYN
+Accessibility	Accessibilité
+Motion, text size, contrast, and the assistive tools on this machine.	Animations, taille du texte, contraste et outils d'assistance de cet ordinateur.
+Could not apply that change	Impossible d'appliquer cette modification
+Apps were not told · gsettings did not answer	Les applications n'ont pas été prévenues · gsettings n'a pas répondu
+Could not apply the colour filter	Impossible d'appliquer le filtre de couleur
+Aids	Aides
+%1 active	%1 actives
+None active	Aucune active
+settings	paramètres
+Text scale	Échelle du texte
+Motion	Animations
+Reduced	Réduit
+Full	Complet
+Contrast	Contraste
+High	Élevé
+Normal	Normal
+Colour	Couleur
+Off	Désactivé
+Reduce motion keeps Start and the flyout still, fades toasts instead of sliding them, stops the screensaver twinkling and turns off the pointer trail. Pressed controls still show a clear change. Apps that follow the system animation setting follow too.	Réduire les animations fige Démarrer et le panneau latéral, fait disparaître les notifications en fondu au lieu de les faire glisser, arrête le scintillement de l'économiseur d'écran et désactive la traînée du pointeur. Les commandes enfoncées montrent toujours un changement net. Les applications qui suivent le réglage d'animation du système le suivent aussi.
+Reduce motion	Réduire les animations
+On · the desktop holds still	Activé · le bureau reste immobile
+Off · animations play as usual	Désactivé · les animations se jouent comme d'habitude
+Text	Texte
+Applies to GTK apps and to the desktop itself. The Scale setting on the Fonts page changes the same value.	S'applique aux applications GTK et au bureau lui-même. Le réglage Échelle de la page Polices modifie la même valeur.
+Text size	Taille du texte
+Make text bigger in apps and Settings	Agrandir le texte dans les applications et les Paramètres
+Default	Par défaut
+Large	Grand
+Larger	Plus grand
+Apps that support high contrast switch over, and the desktop gains contrast too (brighter hairlines, a thicker keyboard focus ring). Both looks keep their accent colours.	Les applications compatibles avec le contraste élevé basculent, et le bureau gagne aussi en contraste (filets plus lumineux, anneau de focus clavier plus épais). Les deux styles gardent leurs couleurs d'accent.
+High contrast	Contraste élevé
+On · apps that support it switch over	Activé · les applications compatibles basculent
+Off · the usual contrast	Désactivé · le contraste habituel
+Colour vision	Vision des couleurs
+A screen filter corrects colours for protanopia, deuteranopia or tritanopia. Strength blends from no correction to full correction, so partial colour blindness is not over-corrected.	Un filtre d'écran corrige les couleurs pour la protanopie, la deutéranopie ou la tritanopie. L'intensité va de aucune correction à la correction complète, pour ne pas surcorriger un daltonisme partiel.
+Colour filter	Filtre de couleur
+Off · the screen colours are not changed	Désactivé · les couleurs de l'écran ne sont pas modifiées
+On · the whole screen is corrected	Activé · tout l'écran est corrigé
+Colour filters need the nyxus-shader tool, which is missing	Les filtres de couleur nécessitent l'outil nyxus-shader, qui est absent
+Looking…	Recherche…
+Protanopia	Protanopie
+Deuteranopia	Deutéranopie
+Tritanopia	Tritanopie
+Strength	Intensité
+Raise it until colours look right, no further	Augmentez jusqu'à ce que les couleurs semblent justes, pas plus
+Assistive tools	Outils d'assistance
+These are the tools this machine actually has. Orca reads the screen aloud; squeekboard appears when a text field is selected.	Voici les outils réellement présents sur cet ordinateur. Orca lit l'écran à voix haute ; squeekboard apparaît lorsqu'un champ de texte est sélectionné.
+Screen reader	Lecteur d'écran
+Orca is reading the screen aloud	Orca lit l'écran à voix haute
+Orca is on · the desktop itself joins after the shell restarts	Orca est activé · le bureau lui-même le rejoint après le redémarrage du shell
+Orca is installed but switched off	Orca est installé mais désactivé
+The Orca screen reader is not installed	Le lecteur d'écran Orca n'est pas installé
+On-screen keyboard	Clavier à l'écran
+On · appears when you tap a text field	Activé · apparaît quand vous touchez un champ de texte
+Installed but switched off	Installé mais désactivé
+The squeekboard on-screen keyboard is not installed	Le clavier à l'écran squeekboard n'est pas installé
+Show the keyboard now	Afficher le clavier maintenant
+Brings it up before you tap a text field	L'affiche avant que vous touchiez un champ de texte
+Show	Afficher
+Magnifier	Loupe
+Zoom follows the pointer. You can also use Super+Alt+scroll, Super+Alt+= and Super+Alt+-; Super+Alt+middle-click resets it.	Le zoom suit le pointeur. Vous pouvez aussi utiliser Super+Alt+molette, Super+Alt+= et Super+Alt+- ; Super+Alt+clic central le réinitialise.
+Zoom	Zoom
+%1× now · Super+Alt+scroll zooms too	%1× actuellement · Super+Alt+molette zoome aussi
+The screen magnifier is not available on this desktop	La loupe d'écran n'est pas disponible sur ce bureau
+−	−
+Zoom out	Dézoomer
++	+
+Zoom in	Zoomer
+Reset zoom	Réinitialiser le zoom
+Back to the normal size	Retour à la taille normale
+Reset	Réinitialiser
+Keyboard only	Clavier seul
+Every control in Settings is reachable without a pointer.	Toutes les commandes des Paramètres sont accessibles sans pointeur.
+Move between controls	Naviguer entre les commandes
+Tab and Shift+Tab · Space or Enter presses · arrows move a slider	Tab et Maj+Tab · Espace ou Entrée valident · les flèches déplacent un curseur
+Start, Task view and a terminal	Démarrer, vue des tâches et un terminal
+Super+Space · Super+Tab · Super+Return	Super+Espace · Super+Tab · Super+Entrée
+Lock, power and workspaces	Verrouillage, alimentation et espaces de travail
+Super+Ctrl+Alt+L · Super+Shift+E · Super+1 to 9	Super+Ctrl+Alt+L · Super+Maj+E · Super+1 à 9
+Also on this machine	Aussi sur cet ordinateur
+Not available on this desktop yet: sticky, slow and bounce keys, and mono audio.	Pas encore disponible sur ce bureau : touches rémanentes, lentes et anti-rebond, et audio mono.
+Pointer size and shake to find	Taille du pointeur et secouer pour le trouver
+A bigger arrow, and a pointer that grows when you shake the mouse	Une flèche plus grande et un pointeur qui grossit quand vous secouez la souris
+Fonts & text size	Polices et taille du texte
+The typeface and its exact size	La police et sa taille exacte
+Sticky keys, slow keys and bounce keys	Touches rémanentes, lentes et anti-rebond
+Not available on this desktop yet	Pas encore disponible sur ce bureau
+Mono audio	Audio mono
+Reduce motion stills ambient shell motion: Start and the	Réduire les animations fige les animations ambiantes du shell : Démarrer et le
+Reaches GTK and libadwaita apps through text-scaling-factor	Atteint les applications GTK et libadwaita via text-scaling-factor
+Default 1.00 · Large 1.15 · Larger 1.30	Par défaut 1,00 · Grand 1,15 · Plus grand 1,30
+Writes high_contrast and the a11y high-contrast setting that	Écrit high_contrast et le réglage de contraste élevé a11y que
+These are the tools this machine actually has. Orca reads the	Voici les outils réellement présents sur cet ordinateur. Orca lit l'
+Show keyboard now	Afficher le clavier maintenant
+The compositor's own zoom, following the pointer. Also	Le zoom propre du compositeur, qui suit le pointeur. Aussi
+Tab / Shift+Tab — move between controls; Space or Enter flips a switch or presses a button; arrow keys nudge a slider	Tab / Maj+Tab — naviguer entre les commandes ; Espace ou Entrée bascule un interrupteur ou appuie sur un bouton ; les flèches déplacent un curseur
+Super+Space — Start · Super+Tab — Task view · Super+Return — terminal	Super+Espace — Démarrer · Super+Tab — vue des tâches · Super+Entrée — terminal
+Super+Ctrl+Alt+L — lock · Super+Shift+E — power menu · Super+1…9 — workspaces	Super+Ctrl+Alt+L — verrouiller · Super+Maj+E — menu d'alimentation · Super+1…9 — espaces de travail
+Filter	Filtre
+Severity	Sévérité
+A compositor shader corrects the whole screen for	Un shader du compositeur corrige tout l'écran pour
+Most colour blindness is partial; stop before the screen looks wrong.	La plupart des daltonismes sont partiels ; arrêtez-vous avant que l'écran ne paraisse faux.
+Language & region	Langue et région
+The language and formats the system uses, and your keyboard layouts.	La langue et les formats utilisés par le système, et vos dispositions de clavier.
+Same as language	Identique à la langue
+Choose a language…	Choisissez une langue…
+No answer to the password prompt in time, so nothing was changed.	Pas de réponse à la demande de mot de passe à temps, rien n'a donc été modifié.
+Administrator permission was not granted, so nothing was changed.	L'autorisation administrateur n'a pas été accordée, rien n'a donc été modifié.
+Choose a layout…	Choisissez une disposition…
+Saved. Sign out and back in for apps to use it.	Enregistré. Déconnectez-vous puis reconnectez-vous pour que les applications l'utilisent.
+Could not change the system language (error %1).	Impossible de changer la langue du système (erreur %1).
+That language has not been added to this computer yet.	Cette langue n'a pas encore été ajoutée à cet ordinateur.
+Could not add that language (error %1).	Impossible d'ajouter cette langue (erreur %1).
+Added %1. Pick it under Language or Formats.	%1 ajouté. Choisissez-le dans Langue ou Formats.
+Adding the language did not finish (error %1).	L'ajout de la langue ne s'est pas terminé (erreur %1).
+%1 is not a language this system supports.	%1 n'est pas une langue prise en charge par ce système.
+Region	Région
+Reading the system language…	Lecture de la langue du système…
+Language settings are not available	Les paramètres de langue ne sont pas disponibles
+No system language is set	Aucune langue système n'est définie
+Formats %1	Formats %1
+Keyboard %1	Clavier %1
+%1 keyboard layouts	%1 dispositions de clavier
+Unsaved	Non enregistré
+Language and formats	Langue et formats
+System-wide: menus in apps that are translated, and how dates, numbers, money and units are written. Takes effect the next time you sign in.	Pour tout le système : les menus des applications traduites et la façon d'écrire les dates, nombres, devises et unités. Prend effet à votre prochaine connexion.
+Language	Langue
+The language apps use for their menus	La langue utilisée par les applications dans leurs menus
+Language settings need the localectl tool, which is missing	Les paramètres de langue nécessitent l'outil localectl, qui est absent
+No languages have been added yet	Aucune langue n'a encore été ajoutée
+Formats	Formats
+Dates, times, numbers, currency and units	Dates, heures, nombres, devises et unités
+Preview	Aperçu
+Nothing to preview yet	Rien à prévisualiser pour l'instant
+metric	métrique
+imperial (UK)	impérial (Royaume-Uni)
+US customary	unités américaines
+Apply the change	Appliquer la modification
+Asks for permission · apps use it after you sign in again	Demande l'autorisation · les applications l'utilisent après une nouvelle connexion
+Keep the current language	Conserver la langue actuelle
+Puts both menus back as they were	Remet les deux menus comme ils étaient
+Undo	Annuler
+Add a language	Ajouter une langue
+A language has to be added before the system can use it. The system asks for your permission twice.	Une langue doit être ajoutée avant que le système puisse l'utiliser. Le système vous demande deux fois l'autorisation.
+Find a language	Trouver une langue
+Type to narrow the list below	Tapez pour réduire la liste ci-dessous
+Search	Rechercher
+Language to add	Langue à ajouter
+Every supported language is already added	Toutes les langues prises en charge sont déjà ajoutées
+No language matches that search	Aucune langue ne correspond à cette recherche
+%1 more can be added	%1 de plus peuvent être ajoutées
+The list of supported languages is missing, so there is nothing to choose	La liste des langues prises en charge est absente, il n'y a donc rien à choisir
+No match	Aucun résultat
+Add %1	Ajouter %1
+Asks for permission twice · then pick it under Language	Demande l'autorisation deux fois · puis choisissez-la dans Langue
+Add	Ajouter
+Adding…	Ajout…
+Keyboard layouts	Dispositions de clavier
+The first layout is the one you start with. Changes apply straight away, and are the same setting as Layout in Keyboard. Right-click a layout to move it up or down the list.	La première disposition est celle avec laquelle vous démarrez. Les modifications s'appliquent immédiatement et correspondent au même réglage que Disposition dans Clavier. Faites un clic droit sur une disposition pour la monter ou la descendre dans la liste.
+Layout %1	Disposition %1
+Move up	Monter
+Move down	Descendre
+Remove	Retirer
+Start with	Démarrer avec
+The layout the keyboard uses when you sign in	La disposition utilisée par le clavier à l'ouverture de session
+Find a layout	Trouver une disposition
+Add a layout	Ajouter une disposition
+No layout matches that search	Aucune disposition ne correspond à cette recherche
+Up to four layouts · picking one adds it	Jusqu'à quatre dispositions · en choisir une l'ajoute
+The list of keyboard layouts could not be read	Impossible de lire la liste des dispositions de clavier
+Switch layout	Changer de disposition
+Typing with %1	Saisie avec %1
+Moves to the next layout · the current one could not be read	Passe à la disposition suivante · la disposition actuelle n'a pas pu être lue
+Moves to the next layout in the list	Passe à la disposition suivante de la liste
+Next layout	Disposition suivante
+Switch shortcut	Raccourci de changement
+Not available yet · use Next layout above	Pas encore disponible · utilisez Disposition suivante ci-dessus
+Input method	Méthode de saisie
+For typing languages a keyboard layout cannot cover, such as Chinese, Japanese or Korean.	Pour saisir des langues qu'une disposition de clavier ne couvre pas, comme le chinois, le japonais ou le coréen.
+Input method settings	Paramètres de la méthode de saisie
+Opens the Fcitx 5 settings	Ouvre les paramètres de Fcitx 5
+Needs the Fcitx 5 settings tool, which is not installed	Nécessite l'outil de paramètres de Fcitx 5, qui n'est pas installé
+Keyboard	Clavier
+Repeat rate, variant and Number Lock	Vitesse de répétition, variante et Verr. num.
+Date & time	Date et heure
+Time zone and the bar clock	Fuseau horaire et horloge de la barre
+A language has to be generated before the system can use it. This adds its line to /etc/locale.gen and runs locale-gen; the system asks for permission twice.	Une langue doit être générée avant que le système puisse l'utiliser. Cela ajoute sa ligne à /etc/locale.gen et exécute locale-gen ; le système demande deux fois l'autorisation.
+The first layout is the one you start with. Changes apply immediately — the same setting as Keyboard ▸ Layout.	La première disposition est celle avec laquelle vous démarrez. Les modifications s'appliquent immédiatement — le même réglage que Clavier ▸ Disposition.
+Note	Remarque
+Opens the Fcitx 5 configuration tool	Ouvre l'outil de configuration de Fcitx 5
+Keyboard settings	Paramètres du clavier
+Undo changes	Annuler les modifications
+Up	Haut
+Down	Bas
+Settings — 	Paramètres — 
+Home	Accueil
+Find a setting	Rechercher un paramètre
+settings.json is unreadable — showing defaults, nothing overwritten	settings.json est illisible — valeurs par défaut affichées, rien n'a été écrasé
+This page could not be loaded.\n	Cette page n'a pas pu être chargée.\n
+Nothing matches “%1”	Rien ne correspond à « %1 »
+%1 RESULTS	%1 RÉSULTATS
+Page	Page
++%1 more · 	+%1 de plus · 
+↑ ↓ to move · Enter to open · Esc to clear	↑ ↓ pour naviguer · Entrée pour ouvrir · Échap pour effacer
+Account	Compte
+Your account	Votre compte
+Local account · Administrator	Compte local · Administrateur
+Local account	Compte local
+This computer	Cet ordinateur
+Rename	Renommer
+Status	État
+Protection	Protection
+Checking…	Vérification…
+Firewall on	Pare-feu activé
+Firewall off	Pare-feu désactivé
+Encrypted volume	Volume chiffré
+No encrypted volume	Aucun volume chiffré
+Secure Boot on	Démarrage sécurisé activé
+Secure Boot off	Démarrage sécurisé désactivé
+Secured	Sécurisé
+%1 of 3 on	%1 sur 3 activées
+Storage	Stockage
+ used	 utilisé
+Up to date	À jour
+Not checked	Non vérifié
+Quick	Rapide
+The wireless radio is off	La radio sans fil est désactivée
+Not connected	Non connecté
+On	Activé
+On · %1 connected	Activé · %1 connectés
+On · nothing connected	Activé · rien de connecté
+Look	Apparence
+Magma	Magma
+Glacier	Glacier
+Rooms	Pièces
+Display, sound, notifications, power and more	Écran, son, notifications, alimentation et plus
+System	Système
+Display, sound, notifications, power and storage	Écran, son, notifications, alimentation et stockage
+Windows & workspaces	Fenêtres et espaces de travail
+Health	Santé
+Bluetooth & devices	Bluetooth et périphériques
+Bluetooth, phone, printers, USB, mouse and keyboard	Bluetooth, téléphone, imprimantes, USB, souris et clavier
+Input	Saisie
+Network & internet	Réseau et internet
+Wi-Fi, wired, VPN and sharing on your network	Wi-Fi, filaire, VPN et partage sur votre réseau
+Personalization	Personnalisation
+Look, background, lock screen, fonts and the desktop	Apparence, arrière-plan, écran de verrouillage, polices et bureau
+Text & pointer	Texte et pointeur
+Desktop	Bureau
+Apps	Applications
+Installed apps, defaults, the Store and Nyxus apps	Applications installées, par défaut, la Boutique et les applications Nyxus
+Nyxus apps	Applications Nyxus
+Accounts	Comptes
+Your account and who else uses this machine	Votre compte et les autres utilisateurs de cet ordinateur
+Time & language	Heure et langue
+Date, time zone, language and region	Date, fuseau horaire, langue et région
+Vision, motion, hearing and interaction	Vision, mouvement, audition et interaction
+Privacy & security	Confidentialité et sécurité
+Sign-in, protection, firewall and permissions	Connexion, protection, pare-feu et autorisations
+Sharing	Partage
+Firmware	Micrologiciel
+Updates & backup	Mises à jour et sauvegarde
+System updates, backups, snapshots and recovery	Mises à jour du système, sauvegardes, instantanés et récupération
+Recovery	Récupération
+About	À propos
+This machine, its hardware and its system	Cet ordinateur, son matériel et son système
+Developer	Développeur
+Test benches and system internals	Bancs d'essai et éléments internes du système
+Test benches	Bancs d'essai
+What is happening to the machine, rather than what you set	Ce qui arrive à l'ordinateur, plutôt que ce que vous réglez
+Resolution, refresh, brightness, and the paint behind your windows.	Résolution, fréquence, luminosité et la peinture derrière vos fenêtres.
+Output and input devices, volume, per-app volume, sound effects	Périphériques de sortie et d'entrée, volume, volume par application, effets sonores
+Notifications	Notifications
+What may interrupt you, Do Not Disturb, toast placement	Ce qui peut vous interrompre, Ne pas déranger, emplacement des alertes
+Apps & defaults	Applications et valeurs par défaut
+Browser, photos, mail, files — which app opens what	Navigateur, photos, courrier, fichiers — quelle application ouvre quoi
+Notebook type size, sidebar, autosave	Taille du texte du carnet, barre latérale, enregistrement automatique
+Degrees, grouping, precision, history, which window opens	Degrés, regroupement, précision, historique, quelle fenêtre s'ouvre
+AUR, Flatpak, uninstall, transaction progress	AUR, Flatpak, désinstallation, progression des transactions
+Find & install apps	Trouver et installer des applications
+Search every app the Store can install, and install it	Recherchez toute application que la Boutique peut installer, et installez-la
+Waveform, resume and repeat in the Media app	Forme d'onde, reprise et répétition dans l'application Médias
+Units, location and the live sky	Unités, position et ciel en direct
+Hardware app	Application Matériel
+Poll, temperature unit, warn point, landing tab	Interrogation, unité de température, seuil d'alerte, onglet d'accueil
+Monitor	Moniteur
+Refresh, graph span, per-core, network units	Actualisation, durée du graphique, par cœur, unités réseau
+Saver, Balanced, Performance, and the battery	Économie, Équilibré, Performance et la batterie
+Disks, free space, and what is mounted	Disques, espace libre et ce qui est monté
+Drives	Lecteurs
+Disks and partitions, mount and eject, format a USB stick	Disques et partitions, monter et éjecter, formater une clé USB
+Install updates, see history, undo the last update	Installer les mises à jour, voir l'historique, annuler la dernière mise à jour
+System checks, failed services and a report you can share	Vérifications du système, services en échec et rapport partageable
+About this system	À propos de ce système
+Edition, device name, kernel and hardware	Édition, nom de l'appareil, noyau et matériel
+Multitasking	Multitâche
+Window behaviour, gaps, snapping and effects	Comportement des fenêtres, espacements, ancrage et effets
+Shipped defaults — one page's settings, or every setting, after a backup	Valeurs d'usine — les réglages d'une page, ou tous, après une sauvegarde
+Workspaces as a grid of rooms, and what each room holds	Espaces de travail en grille de pièces, et ce que contient chaque pièce
+Session Layouts	Dispositions de session
+Save and restore Work or Gaming window layouts	Enregistrer et restaurer les dispositions de fenêtres Travail ou Jeux
+Wireless networks — scan, join, forget	Réseaux sans fil — rechercher, rejoindre, oublier
+Pair, connect, forget devices and see battery where reported	Associer, connecter, oublier des appareils et voir la batterie quand elle est signalée
+Phone	Téléphone
+KDE Connect devices, pairing, file send and find-my-phone	Appareils KDE Connect, association, envoi de fichiers et localisation du téléphone
+File sharing	Partage de fichiers
+Browse network shares and guarded local folder sharing	Parcourez les partages réseau et partagez des dossiers locaux de façon protégée
+USB & removable devices	USB et périphériques amovibles
+What is plugged in, mount and eject, plug-in notifications	Ce qui est branché, monter et éjecter, notifications de branchement
+Printers & scanners	Imprimantes et scanners
+Discover printers, watch the queue, check ink and paper	Découvrir les imprimantes, suivre la file, vérifier l'encre et le papier
+Mouse & touchpad	Souris et pavé tactile
+Pointer speed, acceleration profile, scrolling, polling rate	Vitesse du pointeur, profil d'accélération, défilement, fréquence d'interrogation
+Layout, repeat rate and delay, num lock at sign-in	Disposition, vitesse et délai de répétition, Verr. num. à la connexion
+Keyboard shortcuts	Raccourcis clavier
+Every shortcut Hyprland has, and your own to add or change	Tous les raccourcis de Hyprland, et les vôtres à ajouter ou modifier
+This machine's hardware	Le matériel de cet ordinateur
+Fans, temperatures, performance mode and battery charge limit	Ventilateurs, températures, mode performance et limite de charge de la batterie
+Wallpaper	Fond d'écran
+Pick, preview and set the desktop picture; slideshow and per-workspace pictures	Choisissez, prévisualisez et définissez l'image du bureau ; diaporama et images par espace de travail
+System font family, interface text size, weight and rendering	Famille de police du système, taille du texte de l'interface, graisse et rendu
+Mouse pointer	Pointeur de la souris
+Cursor theme, cursor size, and visibility aids	Thème du curseur, taille du curseur et aides à la visibilité
+Look, panel corners, living paint, music visualiser and lyrics	Apparence, coins des panneaux, peinture vivante, visualiseur musical et paroles
+Layer lab	Labo des couches
+Try glacier, rose, magma, violet and wine on the swirls, a widget, and a stone	Essayez glacier, rose, magma, violet et vin sur les volutes, un widget et une pierre
+Taskbar	Barre des tâches
+Start button style and pinned apps	Style du bouton Démarrer et applications épinglées
+Desktop widgets	Widgets du bureau
+Clock, weather, calendar and other widgets on the desktop	Horloge, météo, calendrier et autres widgets sur le bureau
+Who is signed in, your password and picture, and the other people who use this computer.	Qui est connecté, votre mot de passe et votre image, et les autres personnes qui utilisent cet ordinateur.
+Online accounts	Comptes en ligne
+Sign in to a calendar server so its calendars show up in Calendar	Connectez-vous à un serveur de calendriers pour que ses calendriers apparaissent dans Calendrier
+Backup & rollback	Sauvegarde et retour arrière
+Snapshots on this disk, and the backup that lives off it	Instantanés sur ce disque et la sauvegarde qui se trouve hors de celui-ci
+Time zone, automatic time, and how the clock on the Line writes the time.	Fuseau horaire, heure automatique et façon dont l'horloge de la Ligne écrit l'heure.
+Reduce motion, text size, contrast, screen reader, on-screen keyboard, magnifier	Réduire les animations, taille du texte, contraste, lecteur d'écran, clavier à l'écran, loupe
+Keep awake	Rester éveillé
+When the screensaver and the lock take over	Quand l'économiseur d'écran et le verrouillage prennent le relais
+Security	Sécurité
+Lock now, sign-in facts, encryption, and what may reach the machine	Verrouiller maintenant, informations de connexion, chiffrement et ce qui peut atteindre l'ordinateur
+Screen sharing	Partage d'écran
+What happens when an app asks to share your screen	Ce qui se passe quand une application demande à partager votre écran
+Lock screen	Écran de verrouillage
+What shows while locked, and whether media keys work	Ce qui s'affiche pendant le verrouillage et si les touches multimédias fonctionnent
+Privacy	Confidentialité
+Clipboard history and what shows while locked	Historique du presse-papiers et ce qui s'affiche pendant le verrouillage
+Firewall	Pare-feu
+Block incoming connections and choose what is allowed in	Bloquez les connexions entrantes et choisissez ce qui est autorisé
+Secure Boot	Démarrage sécurisé
+Whether Secure Boot is on, from the firmware	Si le démarrage sécurisé est activé, d'après le micrologiciel
+Startup apps	Applications au démarrage
+What opens by itself when you sign in.	Ce qui s'ouvre tout seul à la connexion.
+Services	Services
+Background services — what is running, what failed, and what starts with the computer.	Services en arrière-plan — ce qui s'exécute, ce qui a échoué et ce qui démarre avec l'ordinateur.
+Logs	Journaux
+What the system has been saying — errors, warnings and messages from every service.	Ce que le système a dit — erreurs, avertissements et messages de chaque service.
+Missing page	Page manquante
+What Settings shows for a page that has not been built yet.	Ce que les Paramètres affichent pour une page pas encore créée.
+More	Plus
+Command	Commande
+Folder	Dossier
+Application	Application
+Run	Exécuter
+Folders	Dossiers
+Applications	Applications
+Release to pin to the bar	Relâchez pour épingler à la barre
+Release to add to the desktop	Relâchez pour ajouter au bureau
+Start	Démarrer
+All apps	Toutes les applications
+apps	applications
+A to Z	De A à Z
+Pinned	Épinglées
+Nothing pinned yet. Right-click any app and choose Pin to Start.	Rien d'épinglé pour l'instant. Faites un clic droit sur une application et choisissez Épingler à Démarrer.
+Recent	Récents
+Files you open will show up here.	Les fichiers que vous ouvrez apparaîtront ici.
+Quick folders	Dossiers rapides
+Answer	Réponse
+Copied	Copié
+Copy  ·  Enter	Copier  ·  Entrée
+Best match	Meilleur résultat
+results	résultats
+Open  ·  Enter	Ouvrir  ·  Entrée
+Run  ·  Enter	Exécuter  ·  Entrée
+Launch  ·  Enter	Lancer  ·  Entrée
+There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.	Il n'y a pas de dictionnaire sur cet ordinateur, les mots ne peuvent donc pas être recherchés ici. Appuyez sur Entrée pour chercher dans tout ce qui est installé.
+Nothing matches “%1”. Press Enter to search everything installed.	Rien ne correspond à « %1 ». Appuyez sur Entrée pour chercher dans tout ce qui est installé.
+Follow language	Selon la langue
+holiday	jour férié
+outside this month	hors de ce mois
+folder	dossier
+locked	verrouillée
+playing	en lecture
+installed	installée
+update available	mise à jour disponible
+favourite	favori
+selected	sélectionné
+video	vidéo
+Photo	Photo
+%n event(s)	%n événement ¦ %n événements
+%n reminder(s)	%n rappel ¦ %n rappels
+Save a file	Enregistrer un fichier
+Choose a folder	Choisir un dossier
+Open files	Ouvrir des fichiers
+Open a file	Ouvrir un fichier
+Replace	Remplacer
+Save	Enregistrer
+Choose this folder	Choisir ce dossier
+Open a folder to save into — this view is not one.	Ouvrez un dossier où enregistrer — cette vue n'en est pas un.
+“%1” is already in %2. Saving replaces it.	« %1 » existe déjà dans %2. L'enregistrement le remplacera.
+Saves “%1” into %2	Enregistre « %1 » dans %2
+Type a name. It is saved into %1	Saisissez un nom. Il sera enregistré dans %1
+Open the folder you want, then choose it. Now: %1	Ouvrez le dossier voulu, puis choisissez-le. Actuellement : %1
+Open a folder — this view is not one.	Ouvrez un dossier — cette vue n'en est pas un.
+%1 files selected	%1 fichiers sélectionnés
+Click files to select them (click again to drop one). Double-click opens one straight away.	Cliquez sur des fichiers pour les sélectionner (cliquez à nouveau pour en retirer un). Un double-clic en ouvre un immédiatement.
+Click a file to select it, or double-click to open it straight away.	Cliquez sur un fichier pour le sélectionner, ou double-cliquez pour l'ouvrir immédiatement.
+Folder link	Lien vers un dossier
+image	image
+audio	audio
+archive	archive
+source	code source
+text	texte
+document	document
+PDF document	Document PDF
+file	fichier
+%1 s	%1 s
+%1 min	%1 min
+%1 h %2 min	%1 h %2 min
+Done	Terminé
+That did not work	Cela n'a pas fonctionné
+No closed tab to reopen	Aucun onglet fermé à rouvrir
+Restore it first to open it	Restaurez-le d'abord pour l'ouvrir
+Type a name for the file	Saisissez un nom pour le fichier
+Open a folder to save into first	Ouvrez d'abord un dossier où enregistrer
+That is not a place to save into	On ne peut pas enregistrer à cet endroit
+The folder “%1” does not exist	Le dossier « %1 » n'existe pas
+All files	Tous les fichiers
+That did not work. Please try again.	Cela n'a pas fonctionné. Veuillez réessayer.
+Undid: %1	Annulé : %1
+Could not undo	Impossible d'annuler
+Redid: %1	Rétabli : %1
+Could not redo	Impossible de rétablir
+Moved to Trash	Déplacé dans la corbeille
+Moved %1 items to Trash	%1 éléments déplacés dans la corbeille
+Select something in the Trash to restore	Sélectionnez un élément de la corbeille à restaurer
+Restored 1 item	1 élément restauré
+Restored %1 items	%1 éléments restaurés
+Empty the Trash?	Vider la corbeille ?
+Trash emptied	Corbeille vidée
+Delete permanently?	Supprimer définitivement ?
+Deleted permanently	Supprimé définitivement
+Deleted %1 items permanently	%1 éléments supprimés définitivement
+Deleted %1. 	%1 supprimé. 
+Could not delete	Impossible de supprimer
+Cut %1 — paste to move	%1 coupé — collez pour déplacer
+%1 items	%1 éléments
+Copied %1	%1 copié
+Open a folder to paste into	Ouvrez un dossier où coller
+Nothing to paste	Rien à coller
+Queued: %1 %2 after the current one	En attente : %1 %2 après l'opération en cours
+move	déplacer
+copy	copier
+“%1” already exists	« %1 » existe déjà
+Nothing was copied	Rien n'a été copié
+Moved 1 item	1 élément déplacé
+Moved %1 items	%1 éléments déplacés
+Copied 1 item	1 élément copié
+Copied %1 items	%1 éléments copiés
+Something could not be copied	Un élément n'a pas pu être copié
+Open a folder first	Ouvrez d'abord un dossier
+New folder	Nouveau dossier
+New empty file	Nouveau fichier vide
+New file.txt	Nouveau fichier.txt
+Rename bookmark	Renommer le favori
+Connect to server	Se connecter à un serveur
+Connected.	Connecté.
+This server asks you to sign in.	Ce serveur demande de vous connecter.
+Could not connect.	Connexion impossible.
+Could not rename it	Impossible de renommer
+A name cannot contain “/”	Un nom ne peut pas contenir « / »
+Renamed to “%1”	Renommé en « %1 »
+Folder “%1” made	Dossier « %1 » créé
+File “%1” made	Fichier « %1 » créé
+Rename %1 items	Renommer %1 éléments
+Nothing was renamed	Rien n'a été renommé
+Properties of %1 items	Propriétés de %1 éléments
+Open with	Ouvrir avec
+Could not open	Impossible d'ouvrir
+Compress “%1”	Compresser « %1 »
+Compress %1 items	Compresser %1 éléments
+Compressing…	Compression…
+Extracting…	Extraction…
+Some files are already here	Certains fichiers sont déjà ici
+Opening in Archive…	Ouverture dans Archives…
+Made “%1”	« %1 » créé
+Setting wallpaper…	Application du fond d'écran…
+Could not add it to the sidebar	Impossible de l'ajouter à la barre latérale
+Could not remove it	Impossible de le retirer
+That place cannot be opened from here	Cet emplacement ne peut pas être ouvert d'ici
+Mounting “%1”…	Montage de « %1 »…
+It could not be mounted.	Le montage a échoué.
+Mounted.	Monté.
+Unmounted.	Démonté.
+It could not be unmounted.	Le démontage a échoué.
+Files cannot print this kind of file yet. Open it in an app that can.	Fichiers ne peut pas encore imprimer ce type de fichier. Ouvrez-le dans une application qui le peut.
+Restore %1 items	Restaurer %1 éléments
+Restore	Restaurer
+Delete %1 items permanently…	Supprimer définitivement %1 éléments…
+Delete permanently…	Supprimer définitivement…
+Empty Trash…	Vider la corbeille…
+Open %1 items	Ouvrir %1 éléments
+Open in new tab	Ouvrir dans un nouvel onglet
+Open in other pane	Ouvrir dans l'autre panneau
+Open in split view	Ouvrir en vue partagée
+Print…	Imprimer…
+Open terminal here	Ouvrir un terminal ici
+Cut	Couper
+Paste into folder	Coller dans le dossier
+Duplicate	Dupliquer
+Copy to other pane	Copier vers l'autre panneau
+Move to other pane	Déplacer vers l'autre panneau
+Rename %1 items…	Renommer %1 éléments…
+Rename…	Renommer…
+Remove from Starred	Retirer des favoris
+Add to Starred	Ajouter aux favoris
+Add to sidebar	Ajouter à la barre latérale
+Make links	Créer des liens
+Make link	Créer un lien
+Compress…	Compresser…
+Open in Archive	Ouvrir dans Archives
+Copy paths	Copier les chemins
+Show in folder	Afficher dans le dossier
+Move %1 items to Trash	Déplacer %1 éléments dans la corbeille
+Move to Trash	Déplacer dans la corbeille
+Empty file	Fichier vide
+Open Templates folder	Ouvrir le dossier Modèles
+Templates: put files in ~/Templates	Modèles : placez des fichiers dans ~/Templates
+List	Liste
+Grid	Grille
+Columns	Colonnes
+Normal size	Taille normale
+Name	Nom
+Modified	Modifié
+Size	Taille
+Type	Type
+Descending	Décroissant
+Folders first	Dossiers d'abord
+Restore all	Tout restaurer
+New	Nouveau
+Paste	Coller
+Select all	Tout sélectionner
+Invert selection	Inverser la sélection
+View	Affichage
+Sort by	Trier par
+Show hidden files	Afficher les fichiers cachés
+Preview pane	Volet d'aperçu
+Split view	Vue partagée
+Undo: %1	Annuler : %1
+Redo: %1	Rétablir : %1
+Redo	Rétablir
+Add this folder to sidebar	Ajouter ce dossier à la barre latérale
+Search in this folder	Rechercher dans ce dossier
+Refresh	Actualiser
+Mount	Monter
+Rename bookmark…	Renommer le favori…
+Remove from sidebar	Retirer de la barre latérale
+Disconnect	Déconnecter
+Eject	Éjecter
+Unmount	Démonter
+New tab	Nouvel onglet
+Duplicate tab	Dupliquer l'onglet
+Reopen closed tab	Rouvrir l'onglet fermé
+Close other tabs	Fermer les autres onglets
+Close tab	Fermer l'onglet
+Connect to server…	Se connecter à un serveur…
+Select one PDF, picture or text file to print.	Sélectionnez un PDF, une image ou un fichier texte à imprimer.
+The copy stopped unexpectedly. Check the folder for unfinished files.	La copie s'est arrêtée de façon inattendue. Vérifiez le dossier : des fichiers peuvent être incomplets.
+Could not read the file	Impossible de lire le fichier
+Trash	Corbeille
+Starred	Favoris
+Computer	Ordinateur
+Jump to: %1	Aller à : %1
+Nothing starts with “%1”	Rien ne commence par « %1 »
+First %1 results — narrow the search	%1 premiers résultats — affinez la recherche
+Stopped after a while — %1 results so far	Arrêtée après un moment — %1 résultats pour l'instant
+1 result	1 résultat
+%1 results	%1 résultats
+That place does not exist	Cet emplacement n'existe pas
+· search	· recherche
+Search %1…	Rechercher dans %1…
+This folder	Ce dossier
+Any kind	Tout type
+Pictures	Images
+Documents	Documents
+Music	Musique
+Videos	Vidéos
+Archives	Archives
+Code	Code
+Any time	Toute date
+7 days	7 jours
+30 days	30 jours
+Year	Année
+Search inside files	Rechercher dans les fichiers
+Reading…	Lecture…
+Original location	Emplacement d'origine
+Location	Emplacement
+Kind	Genre
+Deleted	Supprimé
+Last used	Dernière utilisation
+text match	correspondance de texte
+Searching…	Recherche…
+No results	Aucun résultat
+The Trash is empty	La corbeille est vide
+Nothing opened recently	Rien d'ouvert récemment
+Nothing starred yet	Aucun favori pour l'instant
+This folder is empty	Ce dossier est vide
+Press Esc to clear the filter.	Appuyez sur Esc pour effacer le filtre.
+Right-click a file or folder and choose Add to Starred.	Faites un clic droit sur un fichier ou un dossier et choisissez Ajouter aux favoris.
+Drop files here, paste with Ctrl+V, or right-click for New.	Déposez des fichiers ici, collez avec Ctrl+V, ou faites un clic droit pour créer un élément.
+Reading this folder…	Lecture de ce dossier…
+Search: %1	Recherche : %1
+Loading…	Chargement…
+Tab	Onglet
+%1 files, %2 folders	%1 fichiers, %2 dossiers
+Inside · %1 entries	Contenu · %1 entrées
+Locked with a password — open it in Archive to look inside.	Protégé par mot de passe — ouvrez-le dans Archives pour voir son contenu.
+Details	Détails
+folders	dossiers
+Kinds	Genres
+Dimensions	Dimensions
+Length	Durée
+Contains	Contient
+1 item	1 élément
+Opened	Ouvert
+Link to	Lien vers
+missing	introuvable
+Access	Accès
+Owner	Propriétaire
+Disk	Disque
+%1 of %2	%1 sur %2
+Places	Emplacements
+Bookmarks	Favoris
+Devices	Appareils
+mount	monter
+Cols	Col.
+Checking the copy of	Vérification de la copie de
+Moving	Déplacement de
+Copying	Copie de
+of	sur
+verifying before the original is removed	vérification avant la suppression de l'original
+about %1 left	environ %1 restant
+%1 more queued	%1 de plus en attente
+Stopping…	Arrêt…
+Searching… %1 found	Recherche… %1 trouvés
+Type at least two letters, or pick a kind or date	Saisissez au moins deux lettres, ou choisissez un genre ou une date
+1 folder	1 dossier
+%1 folders	%1 dossiers
+1 file	1 fichier
+%1 files	%1 fichiers
+%1 shown	%1 affichés
+%1 selected	%1 sélectionnés
+%1 hidden	%1 cachés
+%1 queued	%1 en attente
+Delete…	Supprimer…
+Empty Trash	Vider la corbeille
+File name	Nom du fichier
+File type	Type de fichier
+Press again to replace	Appuyez à nouveau pour remplacer
+Click the picture to see it full size  ·  arrow keys step to the next file  ·  Enter opens  ·  Space or Esc closes	Cliquez sur l'image pour l'afficher en taille réelle  ·  les flèches passent au fichier suivant  ·  Entrée ouvre  ·  Espace ou Échap ferme
+Close	Fermer
+smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or davs://host/path. Leave the name and password empty to try the server without signing in; if it asks, the sign-in fields below are used.	smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host ou davs://host/path. Laissez le nom et le mot de passe vides pour essayer le serveur sans vous connecter ; s'il le demande, les champs de connexion ci-dessous sont utilisés.
+User name	Nom d'utilisateur
+optional	facultatif
+Password	Mot de passe
+Domain	Domaine
+WORKGROUP	WORKGROUP
+Remember this password in the keyring	Mémoriser ce mot de passe dans le trousseau
+Format	Format
+Made next to the first item. An existing archive is never replaced — a free name is picked.	Créée à côté du premier élément. Une archive existante n'est jamais remplacée — un nom libre est choisi.
+“%1”	« %1 »
+These %1 items	Ces %1 éléments
+ will be deleted for good, not moved to the Trash. This cannot be undone.	 seront supprimés définitivement, et non déplacés dans la corbeille. Cette action est irréversible.
+The 1 item in the Trash	L'unique élément de la corbeille
+All %1 items in the Trash	Les %1 éléments de la corbeille
+Everything in the Trash	Tout le contenu de la corbeille
+ will be deleted for good. This cannot be undone.	 sera supprimé définitivement. Cette action est irréversible.
+Selection	Sélection
+General	Général
+Measuring…	Calcul en cours…
+Problem	Problème
+Items	Éléments
+Total size	Taille totale
+the target is missing	la cible est introuvable
+Opens with	S'ouvre avec
+Accessed	Dernier accès
+Changed	Changé
+Permissions	Permissions
+Group	Groupe
+Others	Autres
+Read	Lecture
+Write	Écriture
+(not applied yet)	(pas encore appliqué)
+Apply permissions	Appliquer les permissions
+Checksum	Somme de contrôle
+Reading the whole file…	Lecture du fichier complet…
+Looking for apps…	Recherche d'applications…
+No app is registered for %1	Aucune application n'est enregistrée pour %1
+this file	ce fichier
+default	par défaut
+Always use this app for %1	Toujours utiliser cette application pour %1
+this type of file	ce type de fichier
+A folder with this name is already in %1.	Un dossier portant ce nom existe déjà dans %1.
+A file with this name is already in %1.	Un fichier portant ce nom existe déjà dans %1.
+Replace moves the old one to the Trash first, so nothing is lost.	Remplacer place d'abord l'ancien dans la corbeille : rien n'est perdu.
+Already there	Déjà présent
+Moving in	Déplacement vers
+Copying in	Copie vers
+newer	plus récent
+Do this for all %1 that already exist	Faire de même pour les %1 qui existent déjà
+%1 of the files in “%2” already exist here (%3). Keep both renames the new ones; Skip leaves the existing ones and adds the rest. Nothing is overwritten.	%1 des fichiers de « %2 » existent déjà ici (%3). Garder les deux renomme les nouveaux ; Ignorer laisse les existants et ajoute le reste. Rien n'est écrasé.
+Find & replace	Rechercher et remplacer
+Numbered	Numéroté
+Change case	Changer la casse
+Find	Rechercher
+Replace with	Remplacer par
+Keep extension	Conserver l'extension
+lowercase	minuscules
+UPPERCASE	MAJUSCULES
+Title Case	Casse Titre
+%1 new names clash or are empty — fix them first. Nothing is renamed until every name is free.	%1 nouveaux noms sont en conflit ou vides — corrigez-les d'abord. Rien n'est renommé tant que tous les noms ne sont pas libres.
+Open folder in new tab	Ouvrir le dossier dans un nouvel onglet
+Quick look	Aperçu rapide
+Rename (many: batch)	Renommer (plusieurs : par lot)
+Trash / delete for good	Corbeille / supprimer définitivement
+Copy / cut / paste	Copier / couper / coller
+Undo / redo	Annuler / rétablir
+New / close tab	Nouvel onglet / fermer
+Next tab	Onglet suivant
+Split view / other pane	Vue partagée / autre panneau
+List / grid / columns	Liste / grille / colonnes
+Type a path (Tab completes)	Saisir un chemin (Tab complète)
+Select all / invert	Tout sélectionner / inverser
+Hidden files	Fichiers cachés
+Context menu	Menu contextuel
+Back / forward / up	Précédent / suivant / dossier parent
+Bookmark folder	Ajouter le dossier aux favoris
+Other application…	Autre application…
+Skip	Ignorer
+Keep both	Garder les deux
+Skip existing	Ignorer les existants
+Connect	Se connecter
+Create	Créer
+Connecting…	Connexion…
+Compress	Compresser
+Rename %1	Renommer %1
+Delete permanently	Supprimer définitivement
+Click again to delete %1	Cliquez à nouveau pour supprimer %1
+it	cet élément
+all	tout
+Click again to empty	Cliquez à nouveau pour vider
+My calendar	Mon calendrier
+Never	Jamais
+Daily	Tous les jours
+Weekly	Toutes les semaines
+Monthly	Tous les mois
+Yearly	Tous les ans
+None	Aucun
+At time	À l'heure prévue
+10 min	10 min
+1 hour	1 heure
+1 day	1 jour
+All day · day %1 of %2	Toute la journée · jour %1 sur %2
+All day	Toute la journée
+From %1	À partir de %1
+Today	Aujourd'hui
+Selected	Sélectionné
+This month	Ce mois-ci
+Next 7 days	7 prochains jours
+Booked today	Occupé aujourd'hui
+Next up	À suivre
+Calendars	Calendriers
+Timed	Horaires
+Week	Semaine
+Reminders	Rappels
+Nothing on this day	Rien ce jour-là
+1 event on this day	1 événement ce jour-là
+%1 events on this day	%1 événements ce jour-là
+%1 h booked	%1 h occupées
+next at %1	prochain à %1
+Reminder moved	Rappel déplacé
+Move a repeating event	Déplacer un événement récurrent
+Mark not done	Marquer comme non fait
+Mark done	Marquer comme fait
+Marked not done	Marqué comme non fait
+Marked done	Marqué comme fait
+Copy details	Copier les détails
+Export event…	Exporter l'événement…
+Move to %1	Déplacer vers %1
+Delete	Supprimer
+New event here	Nouvel événement ici
+New all-day event	Nouvel événement sur la journée
+New reminder here	Nouveau rappel ici
+Quick add…	Ajout rapide…
+Go to today	Aller à aujourd'hui
+Week view	Vue semaine
+Day view	Vue jour
+Event	Événement
+Agenda from %1	Agenda à partir du %1
+New reminder	Nouveau rappel
+Import .ics… 	Importer un .ics…
+Subscribe to a calendar…	S'abonner à un calendrier…
+Export .ics…	Exporter en .ics…
+Hide holidays	Masquer les jours fériés
+Show holidays	Afficher les jours fériés
+Hide week numbers	Masquer les numéros de semaine
+Show week numbers	Afficher les numéros de semaine
+Calendar settings…	Paramètres du calendrier…
+Added: %1	Ajouté : %1
+Could not add it.	Impossible de l'ajouter.
+this item	cet élément
+Keep it	Le garder
+Delete this reminder?	Supprimer ce rappel ?
+It repeats. Deleting removes every repeat of it.	Il est récurrent. La suppression retire toutes ses occurrences.
+It is removed from your list. You can undo it for a few seconds.	Il est retiré de votre liste. Vous pouvez annuler pendant quelques secondes.
+Delete a repeating event	Supprimer un événement récurrent
+This event repeats. Which ones do you want to delete?	Cet événement est récurrent. Lesquels voulez-vous supprimer ?
+This event	Cet événement
+This and following	Celui-ci et les suivants
+All events	Tous les événements
+Delete this event?	Supprimer cet événement ?
+It is removed from your calendar. You can undo it for a few seconds.	Il est retiré de votre calendrier. Vous pouvez annuler pendant quelques secondes.
+Reminder deleted	Rappel supprimé
+Deleted this day of “%1”	Ce jour de « %1 » a été supprimé
+Deleted “%1”	« %1 » supprimé
+No answer from the calendar helper.	L'assistant du calendrier ne répond pas.
+The event is still on your calendar.	L'événement est toujours dans votre calendrier.
+Got it	Compris
+Remind me later	Me le rappeler plus tard
+OK	OK
+A saved file was damaged	Un fichier enregistré était endommagé
+Discard your changes?	Abandonner vos modifications ?
+You changed this event but have not saved it.	Vous avez modifié cet événement sans l'enregistrer.
+Discard changes	Abandonner les modifications
+Keep editing	Continuer à modifier
+ends before it starts	se termine avant de commencer
+one day	un jour
+%1 days	%1 jours
+%1 days %2 h	%1 jours %2 h
+first %1	premier %1
+second %1	deuxième %1
+third %1	troisième %1
+fourth %1	quatrième %1
+last %1	dernier %1
+day	jour
+week	semaine
+month	mois
+year	an
+days	jours
+weeks	semaines
+months	mois
+years	ans
+Every %1 %2	Tous les %1 %2
+Every weekday	Chaque jour ouvré
+ on weekdays	 en semaine
+ on weekends	 le week-end
+ on 	 le 
+ on the %1	 le %1
+ on day %1	 le jour %1
+ on %1	 le %1
+, once	, une fois
+, %1 times	, %1 fois
+, until %1	, jusqu'au %1
+repeating, opened on %1	récurrent, ouvert le %1
+ time	 fois
+Local time	Heure locale
+Local time (%1)	Heure locale (%1)
+this machine	cet ordinateur
+Time zone	Fuseau horaire
+At the time	À l'heure
+1 week before	1 semaine avant
+%1 weeks before	%1 semaines avant
+1 day before	1 jour avant
+%1 days before	%1 jours avant
+1 hour before	1 heure avant
+%1 hours before	%1 heures avant
+%1 min before	%1 min avant
+Alert	Alerte
+On the subscribed calendar “%1”. Subscribed calendars are read-only; choose Duplicate to keep a copy of your own.	Dans le calendrier auquel vous êtes abonné « %1 ». Ces calendriers sont en lecture seule ; choisissez Dupliquer pour en garder une copie à vous.
+Give it a title.	Donnez-lui un titre.
+Reminder changed	Rappel modifié
+Reminder added	Rappel ajouté
+The end is before the start.	La fin précède le début.
+Save a repeating event	Enregistrer un événement récurrent
+This day changed	Ce jour a été modifié
+Event saved	Événement enregistré
+Event added	Événement ajouté
+Could not save.	Enregistrement impossible.
+Could not save	Enregistrement impossible
+The event is as it was.	L'événement est resté tel quel.
+You changed how it repeats, so it applies from this day on, or to the whole series.	Vous avez modifié la récurrence : elle s'applique à partir de ce jour, ou à toute la série.
+This event repeats. Change only this one, this one and the ones after it, or all of them?	Cet événement est récurrent. Modifier seulement celui-ci, celui-ci et les suivants, ou tous ?
+ (copy)	 (copie)
+Give the calendar a name.	Donnez un nom au calendrier.
+Could not save the calendar.	Impossible d'enregistrer le calendrier.
+Delete the calendar “%1”?	Supprimer le calendrier « %1 » ?
+It has no events.	Il ne contient aucun événement.
+It holds %1. Keep them by moving them to My calendar, or delete them with it.	Il contient %1. Conservez-les en les déplaçant vers Mon calendrier, ou supprimez-les avec lui.
+1 event	1 événement
+%1 events	%1 événements
+Delete the calendar	Supprimer le calendrier
+Move events to My calendar, then delete	Déplacer les événements vers Mon calendrier, puis supprimer
+Delete the calendar and its events	Supprimer le calendrier et ses événements
+The calendar is still there.	Le calendrier est toujours là.
+Hourly	Toutes les heures
+6 hours	6 heures
+12 hours	12 heures
+Could not update: %1	Mise à jour impossible : %1
+Showing the copy from %1.	Affichage de la copie du %1.
+Updated %1  ·  %2	Mis à jour %1  ·  %2
+Not updated yet	Pas encore mis à jour
+Paste the calendar's web address.	Collez l'adresse web du calendrier.
+Could not subscribe.	Abonnement impossible.
+Could not update “%1”	Impossible de mettre à jour « %1 »
+The last copy is still shown.	La dernière copie reste affichée.
+Unsubscribe from “%1”?	Se désabonner de « %1 » ?
+Its events leave this calendar. Your own events are not touched, and you can subscribe again with the same address.	Ses événements quittent ce calendrier. Vos propres événements ne sont pas touchés, et vous pouvez vous réabonner avec la même adresse.
+Unsubscribe	Se désabonner
+Could not unsubscribe	Désabonnement impossible
+Hide	Masquer
+Show only this one	Afficher uniquement celui-ci
+Refresh now	Actualiser maintenant
+Subscription settings…	Paramètres de l'abonnement…
+Unsubscribe…	Se désabonner…
+Turn alerts on	Activer les alertes
+Mute alerts	Couper les alertes
+Rename or recolour…	Renommer ou changer la couleur…
+Export as .ics…	Exporter en .ics…
+Moved to %1	Déplacé vers %1
+event	événement
+calendar	calendrier
+Nyxus calendar	Calendrier Nyxus
+Visible calendars	Calendriers visibles
+Choose where to save the file.	Choisissez où enregistrer le fichier.
+Dates must read YYYY-MM-DD, and the first cannot be after the last.	Les dates doivent être au format AAAA-MM-JJ, et la première ne peut pas suivre la dernière.
+Saved 1 event to %1	1 événement enregistré dans %1
+Saved %1 events to %2	%1 événements enregistrés dans %2
+%1 is already there.	%1 existe déjà.
+Could not save the file.	Impossible d'enregistrer le fichier.
+That file could not be read.	Ce fichier n'a pas pu être lu.
+Nothing new: all %1 were already in your calendar.	Rien de nouveau : les %1 étaient déjà dans votre calendrier.
+Imported %1%2.	%1 importés%2.
+, skipped %1 already there	, %1 ignorés car déjà présents
+New calendar: %1.	Nouveau calendrier : %1.
+Import failed.	Échec de l'importation.
+Imported %1, skipped %2	%1 importés, %2 ignorés
+Show only %1	Afficher uniquement %1
+Show every category	Afficher toutes les catégories
+Tomorrow	Demain
+Reminder	Rappel
+1 today	1 aujourd'hui
+%1 today	%1 aujourd'hui
+W%1	S%1
+Day	Jour
+Month	Mois
+Agenda	Agenda
+Search all events	Rechercher dans tous les événements
+My calendars	Mes calendriers
+New calendar	Nouveau calendrier
+Subscribe…	S'abonner…
+Categories	Catégories
+Wk	Sem
++%1 more	+%1 de plus
+New event at %1	Nouvel événement à %1
+1 result for “%1”	1 résultat pour « %1 »
+%1 results for “%2”	%1 résultats pour « %2 »
+showing the first %1	affichage des %1 premiers
+Clear	Effacer
+No events match.	Aucun événement ne correspond.
+Nothing in the next three months.	Rien dans les trois prochains mois.
+Title, place, notes, category and calendar name are searched, hidden calendars included.	La recherche porte sur le titre, le lieu, les notes, la catégorie et le nom du calendrier, calendriers masqués inclus.
+Press N for a new event, or Q to type one in plain words.	Appuyez sur N pour un nouvel événement, ou sur Q pour en saisir un en langage courant.
+Add: Lunch tomorrow 12:30 #work	Ajouter : Déjeuner demain 12:30 #travail
+Nothing on this day. Double-click it, press N, or type above.	Rien ce jour-là. Double-cliquez, appuyez sur N ou saisissez ci-dessus.
+Upcoming	À venir
+Edit calendar	Modifier le calendrier
+Keep work, family and travel apart: each has its own colour and can be shown or hidden.	Séparez travail, famille et voyages : chacun a sa couleur et peut être affiché ou masqué.
+Calendar name	Nom du calendrier
+Alerts	Alertes
+its events stay on the calendar but never alert	ses événements restent au calendrier mais n'alertent jamais
+its events alert as they are set	ses événements alertent comme configuré
+an event looks like this	voici l'aspect d'un événement
+Subscription	Abonnement
+Subscribe to a calendar	S'abonner à un calendrier
+Holidays, a team's fixtures, a shared calendar: paste its web address (webcal:// or https://, ending in .ics). Its events show here, read-only, and stay current.	Jours fériés, matchs d'une équipe, calendrier partagé : collez son adresse web (webcal:// ou https://, se terminant par .ics). Ses événements s'affichent ici en lecture seule et restent à jour.
+Web address	Adresse web
+webcal://example.com/holidays.ics	webcal://example.com/holidays.ics
+Taken from the calendar if left empty	Repris du calendrier si laissé vide
+Subscribe	S'abonner
+Export event	Exporter l'événement
+Export as .ics	Exporter en .ics
+A standard calendar file. Google Calendar, Apple Calendar, Outlook and Thunderbird all open it.	Un fichier de calendrier standard. Google Agenda, Apple Calendar, Outlook et Thunderbird l'ouvrent tous.
+What	Quoi
+One calendar	Un calendrier
+Shown calendars	Calendriers affichés
+Everything	Tout
+When	Quand
+All dates	Toutes les dates
+Choose dates	Choisir des dates
+From  YYYY-MM-DD	Du  AAAA-MM-JJ
+To  YYYY-MM-DD	Au  AAAA-MM-JJ
+Nothing to export for this choice.	Rien à exporter pour ce choix.
+Save to	Enregistrer dans
+~/Downloads/calendar.ics	~/Downloads/calendar.ics
+Replace it	Le remplacer
+Saving…	Enregistrement…
+Export	Exporter
+Import a calendar file	Importer un fichier de calendrier
+Choose an .ics file, or drop one on this window. Events already imported are skipped, so importing twice is safe.	Choisissez un fichier .ics ou déposez-le sur cette fenêtre. Les événements déjà importés sont ignorés : importer deux fois est sans risque.
+~/Downloads/holidays.ics	~/Downloads/holidays.ics
+%1 already here	%1 déjà présents
+%1 repeat	%1 récurrents
+Add them to	Les ajouter à
+New: %1	Nouveau : %1
+A new calendar	Un nouveau calendrier
+Importing…	Importation…
+Import	Importer
+Calendar settings	Paramètres du calendrier
+Week starts on	La semaine commence le
+Monday	Lundi
+Sunday	Dimanche
+Colour events by	Colorer les événements par
+Automatic	Automatique
+Category	Catégorie
+Week numbers	Numéros de semaine
+Completed reminders	Rappels terminés
+Days of note	Jours remarquables
+holidays, clock changes, seasons	jours fériés, changements d'heure, saisons
+Second time zone	Deuxième fuseau horaire
+beside the hours in Week and Day	à côté des heures dans Semaine et Jour
+New events alert	Alerte des nouveaux événements
+No alert	Aucune alerte
+Default alert	Alerte par défaut
+New events last	Durée des nouveaux événements
+Week and day open at	Semaine et jour s'ouvrent à
+This machine's time zone: %1%2. The window reopens on the view you leave it on.	Fuseau horaire de cet ordinateur : %1%2. La fenêtre se rouvre sur la vue où vous l'avez laissée.
+Quick add	Ajout rapide
+Type it the way you would say it: “Dentist fri 3pm @Main St #health”, “Standup every weekday 9:30”, “Ski trip jan 10-14”.	Saisissez-le comme vous le diriez : « Dentiste ven 15h @Rue Principale #santé », « Point d'équipe chaque jour ouvré 9h30 », « Séjour au ski 10-14 janv. ».
+What, when, @where, #category	Quoi, quand, @où, #catégorie
+On %1 unless you say a day.	Le %1, sauf si vous indiquez un jour.
+Open in editor	Ouvrir dans l'éditeur
+Previous / next day, week	Jour ou semaine précédent / suivant
+Month back / on (Shift: year)	Mois précédent / suivant (Maj : année)
+Day, Week, Month, Year, Agenda	Jour, Semaine, Mois, Année, Agenda
+New event / open chosen	Nouvel événement / ouvrir celui choisi
+Quick add in plain words	Ajout rapide en langage courant
+Walk the day's events	Parcourir les événements du jour
+Delete the chosen event	Supprimer l'événement choisi
+Duplicate the chosen event	Dupliquer l'événement choisi
+Undo the last change	Annuler la dernière modification
+Import / export .ics	Importer / exporter .ics
+Menu for the day or event	Menu du jour ou de l'événement
+Save in the editor	Enregistrer dans l'éditeur
+Close the editor or a sheet	Fermer l'éditeur ou une feuille
+This list	Cette liste
+Print	Imprimer
+Import .ics…	Importer un .ics…
+System activity	Activité du système
+source did not report a reason	la source n'a donné aucune raison
+unavailable — %1	indisponible — %1
+%1 h	%1 h
+Running	En cours
+Sleeping	En veille
+Waiting (disk)	En attente (disque)
+Zombie	Zombie
+Paused	En pause
+Traced	Tracé
+Idle	Inactif
+Dead	Mort
+Very high	Très élevée
+Low	Basse
+Very low	Très basse
+Couldn't copy — %1	Copie impossible — %1
+Opened %1 in Files	%1 ouvert dans Fichiers
+Overview	Vue d'ensemble
+Processes	Processus
+CPU	CPU
+GPU	GPU
+Thermal	Thermique
+Startup	Démarrage
+CPU at %1%	CPU à %1 %
+Memory at %1%	Mémoire à %1 %
+Swap at %1%	Swap à %1 %
+%1 is %2% full	%1 est plein à %2 %
+Storage stalls %1%	Blocages du stockage %1 %
+%1 at %2 °C	%1 à %2 °C
+Battery at %1%	Batterie à %1 %
+Monitor: %1	Moniteur : %1
+Held for %1 s	Maintenu pendant %1 s
+%1 — back to normal	%1 — retour à la normale
+User	Utilisateur
+Nice	Nice
+I/O wait	Attente E/S
+IRQ	IRQ
+Programs	Programmes
+Cache	Cache
+Buffers	Tampons
+Free	Libre
+Program name. In the tree view its children sit under it.	Nom du programme. En vue arborescente, ses enfants sont placés dessous.
+PID	PID
+Process ID	ID du processus
+Who owns the process	Propriétaire du processus
+Running, sleeping, waiting for disk, paused…	En cours, en veille, en attente du disque, en pause…
+Share of one core over the last refresh (100% = one core busy)	Part d'un cœur lors de la dernière actualisation (100 % = un cœur occupé)
+Resident memory (RSS)	Mémoire résidente (RSS)
+Read + write rate. Other users' processes are not readable without administrator rights.	Débit de lecture + écriture. Les processus des autres utilisateurs ne sont pas lisibles sans droits d'administrateur.
+Net	Réseau
+Open network connections. Per-process bandwidth needs administrator rights on Linux.	Connexions réseau ouvertes. Le débit par processus nécessite des droits d'administrateur sous Linux.
+GPU engine use (Intel/AMD from the kernel's per-client stats, NVIDIA from the driver)	Utilisation du moteur GPU (Intel/AMD d'après les statistiques par client du noyau, NVIDIA d'après le pilote)
+Threads	Threads
+Thread count	Nombre de threads
+Priority	Priorité
+Scheduling priority (nice value)	Priorité d'ordonnancement (valeur nice)
+CPU time	Temps CPU
+Total processor time used since it started	Temps processeur total utilisé depuis son démarrage
+Started	Démarré
+When it started	Heure de démarrage
+Command line	Ligne de commande
+Full command line	Ligne de commande complète
+Reset columns	Réinitialiser les colonnes
+ (%1 processes)	 (%1 processus)
+ — done	 — terminé
+ — not allowed: it belongs to another user (needs administrator rights)	 — non autorisé : il appartient à un autre utilisateur (droits d'administrateur requis)
+ — it had already exited	 — il s'était déjà arrêté
+failed	échec
+ — no response	 — aucune réponse
+ — not changed (authentication cancelled or refused)	 — inchangé (authentification annulée ou refusée)
+Keep running	Laisser tourner
+End this task?	Terminer cette tâche ?
+It will be asked to close. Unsaved work in it may be lost. If it does not respond you can Force quit it afterwards.	Il lui sera demandé de se fermer. Le travail non enregistré peut être perdu. S'il ne répond pas, vous pourrez ensuite le forcer à quitter.
+End task	Terminer la tâche
+Force quit	Forcer à quitter
+Force quit this task?	Forcer cette tâche à quitter ?
+It is stopped immediately and cannot save anything. Use End task first if you can.	Elle est arrêtée immédiatement et ne peut rien enregistrer. Utilisez d'abord Terminer la tâche si possible.
+End this task and everything it started?	Terminer cette tâche et tout ce qu'elle a lancé ?
+%1 and its child processes (%2 direct) will be asked to close, the children first. Unsaved work in any of them may be lost.	Il sera demandé à %1 et à ses processus enfants (%2 directs) de se fermer, enfants en premier. Le travail non enregistré de chacun peut être perdu.
+End process tree	Terminer l'arborescence de processus
+Force quit tree	Forcer l'arborescence à quitter
+Send a reload signal?	Envoyer un signal de rechargement ?
+HUP asks the program to re-read its settings. Some programs quit instead.	HUP demande au programme de relire sa configuration. Certains programmes se ferment à la place.
+Send reload	Envoyer le rechargement
+Pause this task?	Mettre cette tâche en pause ?
+It freezes where it is and uses no processor until you resume it. A paused window stops responding until then.	Elle se fige là où elle est et n'utilise plus le processeur jusqu'à sa reprise. Une fenêtre en pause ne répond plus d'ici là.
+Pause	Mettre en pause
+Resumed %1	%1 repris
+Set priority to %1?	Définir la priorité sur %1 ?
+Raising priority needs administrator rights; you will be asked to authenticate. It will get the processor ahead of normal programs.	Augmenter la priorité nécessite des droits d'administrateur ; une authentification vous sera demandée. Il passera avant les programmes normaux pour le processeur.
+It will yield to other programs when the processor is busy, so it may run slower.	Il cédera la place aux autres programmes quand le processeur est occupé, et peut donc être plus lent.
+Change priority	Changer la priorité
+This is part of your running desktop. Ending or pausing it can freeze or close every window or log you out.	Cela fait partie de votre bureau en cours d'exécution. Le terminer ou le mettre en pause peut figer ou fermer toutes les fenêtres, ou vous déconnecter.
+Priority of %1	Priorité de %1
+Priority of %1 set to %2	Priorité de %1 définie sur %2
+Force quit tree of %1	Forcer l'arborescence de %1 à quitter
+End process tree sent to %1	Fin de l'arborescence envoyée à %1
+Paused %1	%1 mis en pause
+Force quit %1	Forcer %1 à quitter
+Reload sent to %1	Rechargement envoyé à %1
+End task sent to %1	Fin de tâche envoyée à %1
+Really do this to %1?	Vraiment faire cela à %1 ?
+This runs your desktop. If it stops, windows close and you may have to sign in again.	Ceci fait fonctionner votre bureau. S'il s'arrête, les fenêtres se ferment et vous devrez peut-être vous reconnecter.
+This cannot be undone.	Cette action est irréversible.
+Yes, do it	Oui, le faire
+No, keep it running	Non, le laisser tourner
+Del	Suppr
+Shift+Del	Maj+Suppr
+Resume	Reprendre
+Reload (HUP)	Recharger (HUP)
+Set CPU affinity…	Définir l'affinité CPU…
+Enter	Entrée
+Open file location	Ouvrir l'emplacement du fichier
+Go to parent	Aller au parent
+Row (tab-separated)	Ligne (séparée par des tabulations)
+No file location — %1	Aucun emplacement de fichier — %1
+unknown	inconnu
+No file location	Aucun emplacement de fichier
+Pick at least one processor	Choisissez au moins un processeur
+%1 may now run on %2 of %3 processors	%1 peut désormais s'exécuter sur %2 processeurs sur %3
+%1 will start when you sign in	%1 démarrera à l'ouverture de session
+%1 will no longer start when you sign in	%1 ne démarrera plus à l'ouverture de session
+Could not change %1 — %2	Impossible de modifier %1 — %2
+Saved %1	%1 enregistré
+Export failed — %1	Échec de l'exportation — %1
+Saved %1 (%2 samples)	%1 enregistré (%2 échantillons)
+No history yet	Pas encore d'historique
+Full snapshot (JSON)	Instantané complet (JSON)
+Process list (CSV)	Liste des processus (CSV)
+Graph history (CSV)	Historique des graphiques (CSV)
+Open Downloads	Ouvrir Téléchargements
+gathering…	collecte en cours…
+paused	en pause
+now	maintenant
+ · desktop vitals	 · constantes du bureau
+1 min	1 min
+5 min	5 min
+1 h	1 h
+This machine	Cet ordinateur
+Hot	Chaud
+Live	En direct
+up %1 · %2 processes	allumé depuis %1 · %2 processus
+connecting…	connexion…
+Updates paused · Ctrl+P resumes	Mises à jour en pause · Ctrl+P reprend
+every %1 s · %2 samples · %3 kept	toutes les %1 s · %2 échantillons · %3 conservés
+%1 · load %2	%1 · charge %2
+waiting for the first sample	en attente du premier échantillon
+%1 GHz · %2 threads	%1 GHz · %2 threads
+%1 threads	%1 threads
+MEMORY	MÉMOIRE
+DISK	DISQUE
+% busy	% occupé
+R %1 · W %2	L %1 · É %2
+NETWORK	RÉSEAU
+down · up %1	réception · envoi %1
+no network counters	aucun compteur réseau
+ asleep	 en veille
+no GPU counter	aucun compteur GPU
+THERMAL	THERMIQUE
+fans %1 rpm	ventilateurs %1 tr/min
+ACTIVITY	ACTIVITÉ
+THROUGHPUT	DÉBIT
+Disk read	Lecture disque
+Disk write	Écriture disque
+TOP CONSUMERS	PRINCIPAUX CONSOMMATEURS
+Nothing is using a GPU you can measure right now.	Rien n'utilise actuellement un GPU mesurable.
+ALERTS	ALERTES
+all clear	tout est normal
+Rules	Règles
+No alerts this session. Monitor watches CPU above %1%, memory above %2%, disks above %3% full, temperatures above %4 °C and a low battery, each held for %5 s.	Aucune alerte durant cette session. Moniteur surveille le CPU au-dessus de %1 %, la mémoire au-dessus de %2 %, les disques pleins à plus de %3 %, les températures au-dessus de %4 °C et une batterie faible, chacun maintenu pendant %5 s.
+Up for	Allumé depuis
+Load 1·5·15	Charge 1·5·15
+none	aucun
+on AC	sur secteur
+on battery	sur batterie
+cap %1 W	limite %1 W
+Swap	Swap
+Kernel	Noyau
+%1 running · %2 shown	%1 en cours · %2 affichés
+sampling…	échantillonnage…
+Search name, PID, user or command  (Ctrl+F)	Rechercher nom, PID, utilisateur ou commande  (Ctrl+F)
+All	Tous
+Mine	Les miens
+Active	Actifs
+Tree	Arborescence
+No process matches “%1”	Aucun processus ne correspond à « %1 »
+No processes in this view	Aucun processus dans cette vue
+Process %1	Processus %1
+PID %1 · has exited	PID %1 · s'est arrêté
+PID %1 · %2 · %3	PID %1 · %2 · %3
+RESOURCES	RESSOURCES
+%1 total	%1 au total
+Memory (RSS)	Mémoire (RSS)
+peak %1	pic %1
+Proportional	Proportionnelle
+PSS, shared pages split	PSS, pages partagées réparties
+Virtual	Virtuelle
+swap %1	swap %1
+Disk I/O	E/S disque
+read %1 · wrote %2	lu %1 · écrit %2
+not readable	illisible
+%1 / %2 switches	%1 / %2 changements de contexte
+%1 (nice %2)	%1 (nice %2)
+Affinity	Affinité
+all %1 processors	les %1 processeurs
+OOM score	Score OOM
+higher = ended first if memory runs out	plus élevé = terminé en premier si la mémoire manque
+PROGRAM	PROGRAMME
+Executable	Exécutable
+Working dir	Dossier de travail
+Unit	Unité
+FAMILY	FAMILLE
+Parent: %1 (%2)	Parent : %1 (%2)
+CONNECTIONS · %1	CONNEXIONS · %1
+  listening	  en écoute
+OPEN FILES · %1	FICHIERS OUVERTS · %1
+%1 · PID %2 · %3 · started %4	%1 · PID %2 · %3 · démarré %4
+Select a process. Enter shows details, Delete ends it (you are always asked first), right-click for more.	Sélectionnez un processus. Entrée affiche les détails, Suppr le termine (une confirmation est toujours demandée), clic droit pour plus d'options.
+%1 · %2	%1 · %2
+UTILISATION	UTILISATION
+Total	Total
+PROCESSOR	PROCESSEUR
+Model	Modèle
+Cores	Cœurs
+%1 cores · %2 threads	%1 cœurs · %2 threads
+Speed	Vitesse
+%1 GHz avg	%1 GHz en moyenne
+max %1 GHz	max. %1 GHz
+Governor	Régulateur
+Power cap	Limite de puissance
+%1 W (PL1)	%1 W (PL1)
+Switches	Changements de contexte
+%1 irq/s	%1 irq/s
+New processes	Nouveaux processus
+Waiting (PSI)	Attente (PSI)
+time something waited for a CPU	temps passé à attendre un CPU
+LOGICAL PROCESSORS	PROCESSEURS LOGIQUES
+LOAD AVERAGE	CHARGE MOYENNE
+cpu%1	cpu%1
+1 min load	charge à 1 min
+%1 of %2 in use · %3 available	%1 sur %2 utilisés · %3 disponibles
+USAGE	UTILISATION
+TOP MEMORY USERS	PRINCIPAUX CONSOMMATEURS DE MÉMOIRE
+BREAKDOWN	DÉTAIL
+from /proc/meminfo	d'après /proc/meminfo
+In use	Utilisée
+Available	Disponible
+Cached	En cache
+reclaimable	récupérable
+Shared	Partagée
+Committed	Engagée
+of %1 limit	sur une limite de %1
+Active / inactive	Active / inactive
+ inactive	 inactive
+Kernel slab	Slab du noyau
+%1 pinned	%1 verrouillées
+Page tables	Tables de pages
+stacks %1	piles %1
+Dirty / writeback	Modifiée / écriture différée
+Mapped files	Fichiers mappés
+of %1	sur %1
+Swap cached	Swap en cache
+zram	zram
+%1 · %2× ratio	%1 · ratio %2×
+Huge pages	Pages énormes
+%1 of %2 free	%1 sur %2 libres
+Memory stalls	Blocages mémoire
+PSI, 10 s	PSI, 10 s
+Anonymous	Anonyme
+program data	données des programmes
+read %1 · write %2	lecture %1 · écriture %2
+hard disk	disque dur
+removable	amovible
+%1 / %2 IOPS · %3% busy	%1 / %2 IOPS · %3 % occupé
+FILESYSTEMS	SYSTÈMES DE FICHIERS
+double-click to open in Files	double-cliquez pour ouvrir dans Fichiers
+Mounted at	Monté sur
+Device	Appareil
+Used	Utilisé
+Inodes	Inodes
+n/a	n/d
+Open in Files	Ouvrir dans Fichiers
+Copy device	Copier l'appareil
+down %1 · up %2	réception %1 · envoi %2
+up	active
+down	inactive
+virtual	virtuelle
+wired	filaire
+ · signal %1%	 · signal %1 %
+no IPv4	pas d'IPv4
+since boot ↓ %1  ↑ %2	depuis le démarrage ↓ %1  ↑ %2
+ · %1 errors	 · %1 erreurs
+Copy IP address	Copier l'adresse IP
+Copy MAC address	Copier l'adresse MAC
+Copy all addresses	Copier toutes les adresses
+CONNECTIONS	CONNEXIONS
+%1 sockets · owners shown for your own programs	%1 sockets · propriétaires affichés pour vos propres programmes
+reading…	lecture…
+Connected	Connecté
+Listening	En écoute
+Proto	Proto
+Local	Local
+Remote	Distant
+State	État
+Process	Processus
+(other user)	(autre utilisateur)
+Go to process	Aller au processus
+Copy remote address	Copier l'adresse distante
+Copy local address	Copier l'adresse locale
+%1 GPU%2	%1 GPU%2
+no readable GPU counters	aucun compteur GPU lisible
+asleep — powered down, no work	en veille — éteint, aucune charge
+no reading — %1	aucune mesure — %1
+Busy	Occupé
+No reading from this GPU — %1	Aucune mesure de ce GPU — %1
+asleep	en veille
+%1 / %2 MiB	%1 / %2 Mio
+shared	partagée
+Temperature	Température
+limit %1 W	limite %1 W
+max %1 MHz	max. %1 MHz
+Bus	Bus
+NO GPU COUNTERS	AUCUN COMPTEUR GPU
+PROCESSES USING A GPU	PROCESSUS UTILISANT UN GPU
+NVIDIA asleep · Intel per-client stats	NVIDIA en veille · statistiques par client Intel
+kernel per-client stats + NVIDIA driver	statistiques par client du noyau + pilote NVIDIA
+VRAM	VRAM
+No program of yours is using a GPU right now.	Aucun de vos programmes n'utilise de GPU actuellement.
+hottest: %1 at %2	le plus chaud : %1 à %2
+TEMPERATURES	TEMPÉRATURES
+Hottest	Le plus chaud
+FANS	VENTILATEURS
+%1 tachometers	%1 tachymètres
+none readable	aucun lisible
+Fan %1	Ventilateur %1
+stopped	à l'arrêt
+SENSORS	CAPTEURS
+%1 readings · alert at %2 °C	%1 mesures · alerte à %2 °C
+plugged in	branché
+BATTERY	BATTERIE
+no battery	pas de batterie
+full in %1	pleine dans %1
+%1 left	%1 restant
+Charge	Charge
+no battery in this machine	aucune batterie dans cet ordinateur
+Rate	Débit
+charging	en charge
+drawing	en décharge
+Energy	Énergie
+of %1 Wh	sur %1 Wh
+design %1 Wh	capacité d'origine %1 Wh
+Cycles	Cycles
+POWER DRAW	CONSOMMATION ÉLECTRIQUE
+NVIDIA GPU	GPU NVIDIA
+CPU package	Package CPU
+No readable power draw right now: the battery is %1 (no current flowing) and the CPU energy counter is root-only.	Aucune consommation lisible actuellement : la batterie est %1 (aucun courant) et le compteur d'énergie du CPU est réservé à root.
+Adapter	Adaptateur
+ online	 connecté
+ offline	 déconnecté
+Profile	Profil
+firmware: %1	firmware : %1
+CPU power cap	Limite de puissance du CPU
+sustained limit (PL1)	limite soutenue (PL1)
+unavailable	indisponible
+energy counter is root-only	le compteur d'énergie est réservé à root
+Battery maker	Fabricant de la batterie
+%1 apps start when you sign in · %2 started by the desktop	%1 applications démarrent à l'ouverture de session · %2 lancées par le bureau
+APPS THAT START WHEN YOU SIGN IN	APPLICATIONS LANCÉES À L'OUVERTURE DE SESSION
+off writes your own override	la désactivation crée votre propre dérogation
+Open folder	Ouvrir le dossier
+%1 only	%1 uniquement
+other desktops	autres bureaux
+yours	les vôtres
+system	système
+not on %1	pas sur %1
+Don't start at sign-in	Ne pas lancer à l'ouverture de session
+Start at sign-in	Lancer à l'ouverture de session
+Copy command	Copier la commande
+STARTED BY THE DESKTOP SESSION	LANCÉ PAR LA SESSION DU BUREAU
+Hyprland Lua config · read-only	Configuration Lua de Hyprland · lecture seule
+hyprland.conf · read-only	hyprland.conf · lecture seule
+Show config file in Files	Afficher le fichier de configuration dans Fichiers
+USER SERVICES	SERVICES UTILISATEUR
+start at sign-in · read-only	lancés à l'ouverture de session · lecture seule
+%1 running · %2 failed · read-only overview	%1 en cours · %2 en échec · aperçu en lecture seule
+Search services	Rechercher des services
+Failed	En échec
+Stopped	Arrêtés
+Both	Les deux
+mine	à moi
+Copy name	Copier le nom
+Copy status command	Copier la commande d'état
+Copy log command	Copier la commande des journaux
+No service matches	Aucun service ne correspond
+reading services…	lecture des services…
+Services are shown read-only. Starting and stopping them is an administrator task; right-click a service to copy its status or log command.	Les services sont affichés en lecture seule. Les démarrer et les arrêter est une tâche d'administrateur ; faites un clic droit sur un service pour copier sa commande d'état ou de journaux.
+Service	Service
+Description	Description
+At boot	Au démarrage
+Scope	Portée
+Processor affinity	Affinité de processeur
+Choose which processors %1 may run on. Programs normally run on all of them; limiting one keeps it off cores you want free.	Choisissez sur quels processeurs %1 peut s'exécuter. Les programmes utilisent normalement tous les cœurs ; en limiter un le tient à l'écart de ceux que vous voulez libres.
+this process	ce processus
+CPU %1	CPU %1
+Alert rules	Règles d'alerte
+Monitor raises an alert when a reading stays past its limit for the hold time. Alerts show on the Overview, in the side rail, and in the log.	Moniteur déclenche une alerte quand une mesure dépasse sa limite pendant la durée de maintien. Les alertes apparaissent dans la Vue d'ensemble, dans le panneau latéral et dans le journal.
+Processor busy	Processeur occupé
+total CPU use	utilisation totale du CPU
+Memory in use	Mémoire utilisée
+Swap in use	Swap utilisé
+Disk full	Disque plein
+any mounted filesystem	tout système de fichiers monté
+hottest sensor	capteur le plus chaud
+Battery low	Batterie faible
+while discharging	pendant la décharge
+Hold for	Maintenir pendant
+how long it must last before it counts	durée requise avant que cela compte
+Send a desktop notification	Envoyer une notification de bureau
+while Monitor is open	tant que Moniteur est ouvert
+Clear log	Effacer le journal
+What this computer is, what it runs and how long it has been on.	Ce qu'est cet ordinateur, ce qu'il exécute et depuis combien de temps il est allumé.
+Renamed to 	Renommé en 
+. New shells and the login screen will use it.	. Les nouveaux shells et l'écran de connexion l'utiliseront.
+The system accepted the change, but the name still reads 	Le système a accepté la modification, mais le nom reste 
+.	.
+Copied. Paste it wherever you need it.	Copié. Collez-le où vous voulez.
+Could not copy (error 	Copie impossible (erreur 
+Give the computer a name.	Donnez un nom à l'ordinateur.
+Keep it to 63 characters.	63 caractères au maximum.
+Letters, numbers and hyphens only, starting and ending with a letter or number.	Lettres, chiffres et tirets uniquement, en commençant et en terminant par une lettre ou un chiffre.
+No answer to the password prompt within a minute, so nothing was changed.	Aucune réponse à la demande de mot de passe en une minute : rien n'a été modifié.
+Administrator permission was not granted, so the name was not changed.	L'autorisation d'administrateur n'a pas été accordée : le nom n'a pas été modifié.
+The rename did not go through (error 	Le renommage n'a pas abouti (erreur 
+Could not write the diagnostics file (error 	Impossible d'écrire le fichier de diagnostic (erreur 
+Nyxus Suxyn is the name of this edition. The details below describe this computer.	Nyxus Suxyn est le nom de cette édition. Les détails ci-dessous décrivent cet ordinateur.
+Nyxus Suxyn	Nyxus Suxyn
+How this computer starts	Comment cet ordinateur démarre
+Build	Version de build
+as of %1	au %1
+Since the last start	Depuis le dernier démarrage
+The desktop	Le bureau
+Magma · ember and copper on the Starlight sky	Magma · braise et cuivre sur le ciel Starlight
+Glacier · cyan and violet	Glacier · cyan et violet
+Session	Session
+The kind of session you signed in to	Le type de session ouverte
+This session did not report its kind	Cette session n'a pas indiqué son type
+Compositor	Compositeur
+Hyprland · windows, workspaces and input	Hyprland · fenêtres, espaces de travail et saisie
+Hyprland · its version was not reported	Hyprland · sa version n'a pas été indiquée
+Shell	Shell
+Quickshell · the taskbar, Start, panels and this window	Quickshell · la barre des tâches, Démarrer, les panneaux et cette fenêtre
+revision %1	révision %1
+Wayland display	Affichage Wayland
+The display this session draws on	L'affichage sur lequel cette session dessine
+How Settings is laid out	Organisation des Paramètres
+Where each thing lives, and the keys that get you there	Où se trouve chaque chose, et les touches pour y accéder
+Report	Rapport
+The report is copied to the clipboard, like every other copy button here.	Le rapport est copié dans le presse-papiers, comme avec tous les autres boutons de copie.
+Copy system report	Copier le rapport système
+Everything on this page, as plain text, for a support message	Tout le contenu de cette page, en texte brut, pour un message d'assistance
+Copying needs the wl-clipboard package, which is not installed	La copie nécessite le paquet wl-clipboard, qui n'est pas installé
+Check this system	Vérifier ce système
+Checks sound, network, disk, sign-in and background services	Vérifie le son, le réseau, le disque, la connexion et les services en arrière-plan
+Read the system again	Relire le système
+Last read at %1	Dernière lecture à %1
+Computer name	Nom de l'ordinateur
+How this computer is known on the network. The name changes only when you press Apply, and Settings shows the name the system reads back afterwards.	Le nom sous lequel cet ordinateur est connu sur le réseau. Il ne change qu'après un clic sur Appliquer, et les Paramètres affichent ensuite le nom relu par le système.
+Letters, numbers and hyphens, up to 63 characters	Lettres, chiffres et tirets, 63 caractères au maximum
+Rename to %1	Renommer en %1
+Asks for an administrator password · new shells and the sign-in screen use it	Demande un mot de passe administrateur · les nouveaux shells et l'écran de connexion l'utilisent
+Waiting…	En attente…
+Asking for administrator permission…	Demande de l'autorisation d'administrateur…
+Diagnostics	Diagnostic
+A plain-text file for a support request: system, hardware, failed services and this start-up's errors. It is written on this computer and never uploaded. Health has the fuller bundle, with a preview.	Un fichier texte pour une demande d'assistance : système, matériel, services en échec et erreurs de ce démarrage. Il est écrit sur cet ordinateur et n'est jamais envoyé. Santé propose le paquet complet, avec aperçu.
+Export diagnostics	Exporter le diagnostic
+Saves a text file to Desktop and opens its folder · nothing is uploaded	Enregistre un fichier texte sur le Bureau et ouvre son dossier · rien n'est envoyé
+Writing…	Écriture…
+Saved	Enregistré
+Nyxus Suxyn. Horizon layout, Nyxus Glass, glacier/ice accent.	Nyxus Suxyn. Disposition Horizon, Nyxus Glass, accent glacier/glace.
+Horizon layout, Nyxus Glass, glacier/ice chrome	Disposition Horizon, Nyxus Glass, finition glacier/glace
+Hyprland — windows, workspaces, input and the border	Hyprland — fenêtres, espaces de travail, saisie et bordure
+Quickshell — the taskbar, Start menu, panels and this window	Quickshell — la barre des tâches, le menu Démarrer, les panneaux et cette fenêtre
+The copy goes to the Wayland clipboard through wl-copy, which is	La copie va dans le presse-papiers Wayland via wl-copy, qui est
+nyxus doctor — portals, keyring, polkit, audio, network, disk, units — and the off switches	nyxus doctor — portails, trousseau, polkit, audio, réseau, disque, unités — et les interrupteurs de désactivation
+A plain-text file for a support request: OS, kernel, hardware, failed services, this boot's errors and the compositor version. It is written on this computer and never uploaded. Health has the fuller, previewed bundle.	Un fichier texte pour une demande d'assistance : système, noyau, matériel, services en échec, erreurs de ce démarrage et version du compositeur. Il est écrit sur cet ordinateur et n'est jamais envoyé. Santé propose le paquet complet avec aperçu.
+Rename this computer	Renommer cet ordinateur
+Nyxus Suxyn — this machine, this installation, Horizon glass, ice accent.	Nyxus Suxyn — cet ordinateur, cette installation, verre Horizon, accent glace.
+Administrator	Administrateur
+Standard	Standard
+It did not go through (exit %1).	L'opération n'a pas abouti (code de sortie %1).
+Type the new password twice.	Saisissez deux fois le nouveau mot de passe.
+A password cannot contain a line break.	Un mot de passe ne peut pas contenir de retour à la ligne.
+Type it again to confirm.	Saisissez-le à nouveau pour confirmer.
+The two passwords do not match.	Les deux mots de passe ne correspondent pas.
+Give the account a login name.	Donnez un identifiant de connexion au compte.
+Lowercase letters, numbers, - and _ only; start with a letter. Up to 31 characters.	Minuscules, chiffres, - et _ uniquement ; commencez par une lettre. 31 caractères au maximum.
+That name is reserved.	Ce nom est réservé.
+There is already an account called %1.	Un compte nommé %1 existe déjà.
+The full name cannot contain a colon, comma or line break.	Le nom complet ne peut pas contenir de deux-points, de virgule ni de retour à la ligne.
+Password changed. Use it the next time you sign in or unlock.	Mot de passe modifié. Utilisez-le à votre prochaine connexion ou déverrouillage.
+Password set for %1.	Mot de passe défini pour %1.
+Account %1 was created, but its password was not set: %2 It cannot sign in until it has one · use Set password on its row.	Le compte %1 a été créé, mais son mot de passe n'a pas été défini : %2 Il ne peut pas se connecter tant qu'il n'en a pas · utilisez Définir le mot de passe sur sa ligne.
+Account %1 created. Setting its password…	Compte %1 créé. Définition de son mot de passe…
+Removed %1. The home folder is still on disk.	%1 supprimé. Le dossier personnel est toujours sur le disque.
+%1 is now an administrator. It applies from their next sign-in.	%1 est maintenant administrateur. Cela s'applique à sa prochaine connexion.
+%1 is no longer an administrator. It applies from their next sign-in.	%1 n'est plus administrateur. Cela s'applique à sa prochaine connexion.
+You cannot remove the account you are signed in with.	Vous ne pouvez pas supprimer le compte avec lequel vous êtes connecté.
+This is the only administrator. Make someone else an administrator first.	C'est le seul administrateur. Nommez d'abord un autre administrateur.
+You cannot take administrator away from yourself here · ask another administrator.	Vous ne pouvez pas vous retirer le rôle d'administrateur ici · demandez à un autre administrateur.
+This is the only administrator. The computer must keep one.	C'est le seul administrateur. L'ordinateur doit en conserver un.
+Choose an account picture	Choisir une image de compte
+Images	Images
+The file chooser did not open (exit %1).	Le sélecteur de fichiers ne s'est pas ouvert (code de sortie %1).
+Could not copy the picture: %1	Impossible de copier l'image : %1
+Picture set. Start and the flyout use it now.	Image définie. Démarrer et le panneau déroulant l'utilisent maintenant.
+Could not set the picture: %1	Impossible de définir l'image : %1
+Pick a PNG, JPEG or WebP picture.	Choisissez une image PNG, JPEG ou WebP.
+Could not lock this session.	Impossible de verrouiller cette session.
+No failed sign-in recorded for this user in faillock this boot	Aucune connexion échouée enregistrée pour cet utilisateur dans faillock depuis ce démarrage
+The journal mentions a failed sign-in this boot (count not readable without extra rights)	Le journal mentionne une connexion échouée depuis ce démarrage (nombre illisible sans droits supplémentaires)
+1 failed attempt recorded this boot	1 tentative échouée enregistrée depuis ce démarrage
+%1 failed attempts recorded this boot	%1 tentatives échouées enregistrées depuis ce démarrage
+Signed in	Connecté
+Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in screens.	Votre nom, votre image et le nom de l'ordinateur. L'enregistrement des empreintes reste sur les écrans de verrouillage et de connexion.
+Reading this account	Lecture de ce compte
+Local account · %1 · signed in as %2	Compte local · %1 · connecté en tant que %2
+Account picture	Image du compte
+Browse for one, or pick a recent picture below	Parcourez les fichiers, ou choisissez une image récente ci-dessous
+Start and the flyout show this picture	Démarrer et le panneau déroulant affichent cette image
+Pick one of your recent pictures below	Choisissez une de vos images récentes ci-dessous
+Put a picture in your Pictures folder to choose it here	Placez une image dans votre dossier Images pour la choisir ici
+Browse…	Parcourir…
+Use this picture	Utiliser cette image
+How this computer is known on the network · renamed in About	Le nom de cet ordinateur sur le réseau · se renomme dans À propos
+The system asks for an administrator password before it changes yours. The new password is never shown in a command line.	Le système demande un mot de passe administrateur avant de changer le vôtre. Le nouveau mot de passe n'apparaît jamais dans une ligne de commande.
+New password	Nouveau mot de passe
+Used to sign in, unlock and approve changes	Sert à se connecter, déverrouiller et approuver les modifications
+Confirm new password	Confirmer le nouveau mot de passe
+Type it again	Saisissez-le à nouveau
+The two passwords do not match	Les deux mots de passe ne correspondent pas
+They match · 8 or more characters is safer	Ils correspondent · 8 caractères ou plus est plus sûr
+They match	Ils correspondent
+Again	Encore
+Change password	Changer le mot de passe
+Asks for an administrator password, then the new one is used to sign in and unlock	Demande un mot de passe administrateur, puis le nouveau sert à se connecter et déverrouiller
+Change	Modifier
+Users	Utilisateurs
+1 account	1 compte
+%1 accounts	%1 comptes
+Everyone with a sign-in on this computer. Administrators can install software and change system settings. Removing an account keeps its home folder on disk.	Toutes les personnes ayant un compte sur cet ordinateur. Les administrateurs peuvent installer des logiciels et modifier les paramètres système. Supprimer un compte conserve son dossier personnel sur le disque.
+No accounts found	Aucun compte trouvé
+No one with a sign-in was found on this computer	Aucune personne avec un compte n'a été trouvée sur cet ordinateur
+ (you)	 (vous)
+Can install software and change system settings · applies from their next sign-in	Peut installer des logiciels et modifier les paramètres système · s'applique à sa prochaine connexion
+Off · can use the computer, but system changes ask an administrator	Désactivé · peut utiliser l'ordinateur, mais les modifications système demandent un administrateur
+Yes	Oui
+No	Non
+Type the new password twice below	Saisissez deux fois le nouveau mot de passe ci-dessous
+Give %1 a new password without asking for the old one	Donner à %1 un nouveau mot de passe sans demander l'ancien
+Set password…	Définir le mot de passe…
+New password for %1	Nouveau mot de passe pour %1
+Replaces their current password	Remplace son mot de passe actuel
+Confirm password	Confirmer le mot de passe
+Set the new password	Définir le nouveau mot de passe
+Asks for an administrator password	Demande un mot de passe administrateur
+Set password	Définir le mot de passe
+Remove %1	Supprimer %1
+Their sign-in is removed · their home folder stays on disk	Son compte est supprimé · son dossier personnel reste sur le disque
+Remove %1 · home folder kept	Supprimer %1 · dossier personnel conservé
+Add a person	Ajouter une personne
+Fill in the rows below	Remplissez les champs ci-dessous
+A new sign-in with its own home folder · asks for an administrator password	Un nouveau compte avec son propre dossier personnel · demande un mot de passe administrateur
+Add…	Ajouter…
+Login name	Identifiant
+Lowercase, no spaces · for example sam	Minuscules, sans espaces · par exemple sam
+sam	sam
+Full name	Nom complet
+Shown on the sign-in screen (optional)	Affiché sur l'écran de connexion (facultatif)
+Sam Smith	Sam Smith
+They can change it later from their own Settings	Elle ou il pourra le modifier plus tard depuis ses propres Paramètres
+Can install software and change system settings	Peut installer des logiciels et modifier les paramètres système
+Create the account	Créer le compte
+Create account	Créer le compte
+Not changed	Non modifié
+This session	Cette session
+Facts about the account you are in now. Administrator rights are changed under Users.	Informations sur le compte actuel. Les droits d'administrateur se modifient dans Utilisateurs.
+User ID	ID utilisateur
+The number the system knows this account by	Le numéro par lequel le système identifie ce compte
+Groups	Groupes
+None reported	Aucun signalé
+Disk encryption	Chiffrement du disque
+1 encrypted volume · set when the system was installed	1 volume chiffré · défini à l'installation du système
+%1 encrypted volumes · set when the system was installed	%1 volumes chiffrés · défini à l'installation du système
+No encrypted volumes · encryption is chosen at install	Aucun volume chiffré · le chiffrement se choisit à l'installation
+Failed sign-ins	Connexions échouées
+Lock this computer	Verrouiller cet ordinateur
+Anyone at the keyboard needs your password · Super+L does the same	Toute personne au clavier a besoin de votre mot de passe · Super+L fait de même
+Lock now	Verrouiller maintenant
+Guest	Invité
+A limited second account that is not an administrator. It appears in the sign-in list; there is no automatic sign-in.	Un second compte limité, non administrateur. Il apparaît dans la liste de connexion ; il n'y a pas de connexion automatique.
+Guest account	Compte invité
+Sign in to it from the user list	Connectez-vous-y depuis la liste des utilisateurs
+A limited account for visitors · not an administrator · asks for your password	Un compte limité pour les visiteurs · non administrateur · demande votre mot de passe
+Created	Créé
+Fingerprint report, encryption and firmware	Rapport d'empreintes, chiffrement et firmware
+What shows while the screen is locked	Ce qui s'affiche quand l'écran est verrouillé
+Screensaver and idle lock timers	Écran de veille et minuteurs de verrouillage en cas d'inactivité
+Time zone and clock format	Fuseau horaire et format de l'heure
+Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in surfaces.	Votre nom, votre image et le nom de l'ordinateur. L'enregistrement des empreintes reste sur les écrans de verrouillage et de connexion.
+Rename this machine	Renommer cet ordinateur
+Facts from the account you are in now. Administrator rights are changed under Other users.	Informations sur le compte actuel. Les droits d'administrateur se modifient dans Autres utilisateurs.
+Find this machine	Localiser cet ordinateur
+What this computer can honestly say if it is lost. There is no GPS, no phone ping, and no cloud account. A full Find My needs an owner call.	Ce que cet ordinateur peut dire honnêtement s'il est perdu. Pas de GPS, pas de signal vers le téléphone, pas de compte cloud. Un « Localiser » complet requiert la décision du propriétaire.
+Security…	Sécurité…
+Fingerprint report, encryption, and firmware	Rapport d'empreintes, chiffrement et firmware
+A confined second account, not an administrator. The greeter lists passwd users; there is no auto-login and no dedicated Guest button (that would touch the look-seat).	Un second compte confiné, non administrateur. L'écran d'accueil liste les utilisateurs de passwd ; pas de connexion automatique ni de bouton Invité dédié (cela toucherait au siège du look).
+Create guest account	Créer un compte invité
+Related	Liés
+Lock & sign-in	Verrouillage et connexion
+Lock now, fingerprint report, encryption and firmware	Verrouiller maintenant, rapport d'empreintes, chiffrement et firmware
+Earth, moon, and what shows while locked	Terre, lune et ce qui s'affiche pendant le verrouillage
+Screensaver and idle lock timers.	Écran de veille et minuteurs de verrouillage en cas d'inactivité.
+Machine name	Nom de l'ordinateur
+Letters, numbers, and hyphens — used on the network and by other machines	Lettres, chiffres et tirets — utilisé sur le réseau et par les autres ordinateurs
+You	Vous
+The name already on this page. Not a location.	Le nom déjà affiché sur cette page. Pas un emplacement.
+An administrator has to rename this machine. This account is not in wheel or sudo.	Un administrateur doit renommer cet ordinateur. Ce compte n'est ni dans wheel ni dans sudo.
+Role	Rôle
+Failed sign-in	Connexion échouée
+Hyprland + Quickshell — the glass desktop. Windowing and Rooms live under System.	Hyprland + Quickshell — le bureau de verre. Les fenêtres et les Salles se trouvent sous Système.
+Last backup	Dernière sauvegarde
+Other users	Autres utilisateurs
+Browse for a picture	Parcourir pour une image
+getent passwd returned no people with a login shell	getent passwd n'a renvoyé aucune personne avec un shell de connexion
+One administrator	Un administrateur
+The last administrator cannot be removed or demoted, so the computer always has one.	Le dernier administrateur ne peut être ni supprimé ni rétrogradé : l'ordinateur en a donc toujours un.
+Can install software and change system settings (joins the wheel group)	Peut installer des logiciels et modifier les paramètres système (rejoint le groupe wheel)
+Replaces their current password. They are not asked for the old one.	Remplace son mot de passe actuel. L'ancien n'est pas demandé.
+Browse for a picture…	Parcourir pour une image…
+Add user…	Ajouter un utilisateur…
+Admin	Admin
+Host name (hostname, then hostnamectl, then /etc/hostname)	Nom d'hôte (hostname, puis hostnamectl, puis /etc/hostname)
+The system asks for an administrator password before it changes yours. The new password goes to chpasswd on its input, never on a command line.	Le système demande un mot de passe administrateur avant de changer le vôtre. Le nouveau mot de passe est transmis à chpasswd par son entrée, jamais dans une ligne de commande.
+Bar swirls, hover, the music visualizer, lyrics, and the player card.	Volutes de la barre, survol, visualiseur de musique, paroles et carte du lecteur.
+Could not update the terminal colours to match the look.	Impossible de mettre à jour les couleurs du terminal pour qu'elles suivent le style.
+Could not switch the sound theme.	Impossible de changer le thème sonore.
+Two complete themes, the mark, and the corners of the shell's panels.	Deux thèmes complets, l'emblème et les coins des panneaux du shell.
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est une teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part · pas une photo des deux aplaties ensemble.
+NYXUS is the default. This switch moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.	NYXUS est le choix par défaut. Ce réglage ne change que cinq choses : l'emblème de la barre, le repli de verrouillage, l'écran de connexion, les sons système et le masque du mot de passe. La peinture du bureau et les widgets relèvent du thème de bureau ci-dessous.
+Cut corners instead of round ones, the way the login card is. It applies to the desktop’s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.	Des coins coupés plutôt qu'arrondis, comme la carte de connexion. Cela s'applique aux panneaux du bureau lui-même, les surfaces sur lesquelles tout repose. Les fenêtres d'applications gardent leurs coins arrondis car le compositeur ne sait pas dessiner de coins coupés. Les interrupteurs, curseurs et lignes restent arrondis volontairement : un coin coupé désigne une surface, un coin arrondi un contrôle. Arrondi est l'aspect standard et rien ne change tant que vous ne choisissez pas Coupé.
+Theme	Thème
+Hot magma colours and the Starlight sky	Couleurs de magma brûlant et ciel Starlight
+Cool glacier and plum	Glacier frais et prune
+ICE	ICE
+MAGMA	MAGMA
+Mark	Emblème
+The etched mark and the Ocular	L'emblème gravé et l'Oculaire
+The medallion and the Earth	Le médaillon et la Terre
+NYXUS	NYXUS
+ALIEN	ALIEN
+Panel corners	Coins des panneaux
+Machined, like the login card	Taillés, comme la carte de connexion
+Soft rounded corners	Coins arrondis et doux
+ROUNDED	ARRONDI
+CUT	COUPÉ
+Living paint	Peinture vivante
+Swirls on the bar: on or off, always or on hover, following music, the visualiser and lyrics. PAINT is the look's own colour: pale glacier on ICE, ember on MAGMA. BLACK SHADOW is the optional black-filament look.	Volutes sur la barre : activées ou non, toujours ou au survol, suivant la musique, le visualiseur et les paroles. PAINT est la couleur propre du style : glacier pâle sur ICE, braise sur MAGMA. BLACK SHADOW est le style optionnel à filaments noirs.
+The MAGMA look brings its own ember colours, so the swirl colour is not offered while it is on. Switch back to ICE in Look to choose one.	Le style MAGMA apporte ses propres couleurs de braise : la couleur des volutes n'est donc pas proposée tant qu'il est actif. Repassez à ICE dans Style pour en choisir une.
+Swirl colour is a preview: picking a colour turns PAINT on so you can see it. Put GLACIER back when you are done.	La couleur des volutes est un aperçu : choisir une couleur active PAINT pour la voir. Remettez GLACIER quand vous avez terminé.
+Swirls on the bar	Volutes sur la barre
+Off · no swirls on the bar	Désactivé · aucune volute sur la barre
+Only when the pointer is over the bar	Seulement quand le pointeur survole la barre
+Always moving, even at rest	Toujours en mouvement, même au repos
+ALWAYS	TOUJOURS
+ON HOVER	AU SURVOL
+Paint strength	Intensité de la peinture
+Least paint	Peinture minimale
+The standard amount of paint	La quantité de peinture standard
+Most paint · heavier colour	Peinture maximale · couleur plus dense
+SOFT	DOUX
+STANDARD	STANDARD
+BOLD	INTENSE
+Swirl speed	Vitesse des volutes
+Slow, drifting	Lente, à la dérive
+Gentle	Douce
+The standard speed	La vitesse standard
+SLOW	LENTE
+GENTLE	DOUCE
+Filaments	Filaments
+Black filaments with a faint glow	Filaments noirs avec une légère lueur
+Same look, a little darker	Même style, un peu plus sombre
+The darkest setting	Le réglage le plus sombre
+Ember filaments in the look's own colours	Filaments de braise aux couleurs propres du style
+Pale glacier filaments	Filaments de glacier pâle
+PAINT	PAINT
+BLACK SHADOW	BLACK SHADOW
+DIMMER	PLUS TERNE
+DARKEST	LE PLUS SOMBRE
+Swirl colour	Couleur des volutes
+Teal into plum	De sarcelle à prune
+Ember and hot orange	Braise et orange vif
+Orchid and plum	Orchidée et prune
+Dusty rose	Rose poudré
+The standard pale ice	La glace pâle standard
+The MAGMA look has its own colours · switch back to ICE in Look to choose	Le style MAGMA a ses propres couleurs · repassez à ICE dans Style pour choisir
+GLACIER	GLACIER
+ROSE	ROSE
+VIOLET	VIOLET
+WINE	VIN
+Desktop sky	Ciel du bureau
+Sky	Ciel
+Starlight · a sky of fine stars	Starlight · un ciel de fines étoiles
+Layers · the picture, cut so widgets sit in it	Couches · l'image, découpée pour que les widgets s'y logent
+Picture · chosen in Wallpaper Studio	Image · choisie dans Wallpaper Studio
+Starlight	Starlight
+Picture	Image
+Layers	Couches
+Lava planet	Planète de lave
+On · the planet sits in front of the stars	Activé · la planète se place devant les étoiles
+Off · just the Starlight sky	Désactivé · seulement le ciel Starlight
+Paint in controls	Peinture dans les contrôles
+Toggles, switches and buttons can carry the same living paint as the bar, just a lot smaller. Big controls hold the picture well; a narrow switch is too small for it, so if the small ones look like a smudge, this switch turns them off.	Les boutons à bascule, interrupteurs et boutons peuvent porter la même peinture vivante que la barre, en bien plus petit. Les grands contrôles la rendent bien ; un interrupteur étroit est trop petit : si les petits ressemblent à une tache, ce réglage les désactive.
+Toggles and buttons carry the paint	Les boutons à bascule et boutons portent la peinture
+Off · controls stay plain, the bar is unchanged	Désactivé · les contrôles restent unis, la barre est inchangée
+Slowest · barely moves at rest	La plus lente · bouge à peine au repos
+Standard · a calm, steady pace	Standard · un rythme calme et régulier
+Fastest · same pace as the bar	La plus rapide · même rythme que la barre
+STEADY	RÉGULIER
+LIVELY	VIF
+Music and visualiser	Musique et visualiseur
+Follow music	Suivre la musique
+Window edges and filaments move to the beat	Les bords des fenêtres et les filaments bougent en rythme
+Music visualiser	Visualiseur de musique
+The bar becomes a full-width spectrum while audio plays	La barre devient un spectre pleine largeur pendant la lecture audio
+Turn on Follow music first	Activez d'abord Suivre la musique
+Lyrics and player card	Paroles et carte du lecteur
+When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same place a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app. Synced lyrics send only the artist, title and length of the playing track to lrclib.net, and each track is asked about once.	Quand quelque chose est lu (YouTube Music, Nyxus Media, un navigateur), une carte de lecteur apparaît au-dessus de la barre. Le chevron l'ancre à droite de la barre, au même endroit qu'une notification. Cliquez sur cette ligne pour relever la carte. L'horloge reste l'horloge. Ouvrir Média est une application distincte. Les paroles synchronisées envoient seulement l'artiste, le titre et la durée du morceau à lrclib.net, et chaque morceau n'est interrogé qu'une fois.
+Synced lyrics	Paroles synchronisées
+On · the song and artist are sent to lrclib.net	Activé · le morceau et l'artiste sont envoyés à lrclib.net
+Off · nothing leaves this computer	Désactivé · rien ne quitte cet ordinateur
+Lyrics need a helper that is not installed	Les paroles nécessitent un assistant qui n'est pas installé
+…	…
+Card on the bar	Carte sur la barre
+A player card above the bar while something plays	Une carte de lecteur au-dessus de la barre pendant la lecture
+Help text	Texte d'aide
+Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card shows its full note at once.	Chaque carte de paramètres peut s'expliquer elle-même. Désactivé, une carte affiche une ligne et garde le reste derrière le ? à côté de son titre ; activé, toutes affichent leur note complète.
+Full help text	Texte d'aide complet
+On · every section shows its whole note	Activé · chaque section affiche sa note complète
+Off · sections show their settings only	Désactivé · les sections n'affichent que leurs réglages
+How Start opens is picked on Taskbar, where the bar is set. Layer lab shows every paint layer on one page.	La façon d'ouvrir Démarrer se choisit dans Barre des tâches, où la barre se règle. Layer lab affiche toutes les couches de peinture sur une page.
+Start menu	Menu Démarrer
+Classic layout · set on Taskbar	Disposition classique · réglée dans Barre des tâches
+Daily layout · set on Taskbar	Disposition quotidienne · réglée dans Barre des tâches
+All paint layers on one page	Toutes les couches de peinture sur une page
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer — not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est une teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part — pas une photo des deux aplaties ensemble.
+The medallion, and the Earth	Le médaillon et la Terre
+The etched mark, and the Ocular	L'emblème gravé et l'Oculaire
+Cut corners instead of round ones, the way the login card is. It applies to the shell’s own PANELS — the surfaces things sit on. App windows keep their rounded corners: the compositor cannot draw a cut one (measured 2026-09-06). Switches, sliders, pills and rows stay round on purpose too — a cut corner means “this is a surface”, a round one means “this is a control”. Rounded is the shipped look and nothing changes until you pick Cut.	Des coins coupés plutôt qu'arrondis, comme la carte de connexion. Cela s'applique aux PANNEAUX du shell lui-même, les surfaces sur lesquelles tout repose. Les fenêtres d'applications gardent leurs coins arrondis : le compositeur ne sait pas en dessiner un coupé (mesuré le 2026-09-06). Les interrupteurs, curseurs, pastilles et lignes restent aussi arrondis volontairement : un coin coupé signifie « ceci est une surface », un coin arrondi « ceci est un contrôle ». Arrondi est l'aspect livré et rien ne change tant que vous ne choisissez pas Coupé.
+The shipped look	L'aspect livré
+On the bar: swirls on/off, always vs hover, follow music, the visualizer, and lyrics. The filaments stay BQ. PAINT is pale glacier. BLACK SHADOW is the optional black-filament look. Rose, magma and violet are not a pick — magma is still destroy/record, violet is still unread/DND.	Sur la barre : volutes oui/non, toujours ou au survol, suivre la musique, le visualiseur et les paroles. Les filaments restent BQ. PAINT est glacier pâle. BLACK SHADOW est le style optionnel à filaments noirs. Rose, magma et violet ne sont pas un choix : le magma reste détruire/enregistrer, le violet reste non lu/Ne pas déranger.
+Motion even at rest	Mouvement même au repos
+Only when the pointer is over the Line	Seulement quand le pointeur survole la Ligne
+Shipped — pale glacier filaments	Livré — filaments de glacier pâle
+Filaments go black and block a faint glow	Les filaments deviennent noirs et bloquent une légère lueur
+The lowest of the four rungs	Le plus bas des quatre échelons
+Least paint per stroke	Peinture minimale par trait
+SHIPPED	LIVRÉ
+The strength the Line is tuned at	L'intensité pour laquelle la Ligne est réglée
+Most paint — the dye reads heavier	Peinture maximale — la teinte paraît plus dense
+Toggles, switches and buttons can carry the same living paint the Line does. It is the same solver and the same colours, just a lot smaller. Big controls hold the picture well; a narrow switch track cannot fit a filament with dark either side of it, so if the small ones read as a smudge, this is the switch that turns them off.	Les boutons à bascule, interrupteurs et boutons peuvent porter la même peinture vivante que la Ligne. C'est le même solveur et les mêmes couleurs, en bien plus petit. Les grands contrôles rendent bien l'image ; la piste étroite d'un interrupteur ne peut pas contenir un filament avec du sombre de chaque côté : si les petits ressemblent à une tache, ce réglage les désactive.
+DRIFT	DÉRIVE
+Slowest — barely moves at rest	La plus lente — bouge à peine au repos
+CALM	CALME
+Shipped — the Line's pace at this size	Livré — le rythme de la Ligne à cette taille
+Fastest — the Line's own numbers, unscaled	La plus rapide — les valeurs propres de la Ligne, sans mise à l'échelle
+Elsewhere	Ailleurs
+The desktop sky is picked on Background, beside the stills it shows. How Start opens is picked on Taskbar, where the Line is set.	Le ciel du bureau se choisit dans Arrière-plan, à côté des images qu'il affiche. La façon d'ouvrir Démarrer se choisit dans Barre des tâches, où la Ligne se règle.
+Swirl preview	Aperçu des volutes
+Look only. Tapping a colour turns PAINT on so you can see the dye. For widgets + stones + the bar on one page, open Layer lab from Personalization. Put GLACIER back when you are done.	Aspect uniquement. Toucher une couleur active PAINT pour voir la teinte. Pour voir widgets + pierres + barre sur une page, ouvrez Layer lab depuis Personnalisation. Remettez GLACIER quand vous avez terminé.
+Glacier + plum	Glacier + prune
+Live magma + Starlight	Magma vivant + Starlight
+House — pale ice	Maison — glace pâle
+Ember / hot	Braise / brûlant
+Orchid / plum	Orchidée / prune
+New dusty rose	Nouveau rose poudré
+Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card on every page shows its full note at once.	Chaque carte de paramètres peut s'expliquer elle-même. Désactivé, une carte affiche une ligne et garde le reste derrière le ? à côté de son titre ; activé, toutes les cartes de toutes les pages affichent leur note complète.
+Music & visualiser	Musique et visualiseur
+Lyrics & player card	Paroles et carte du lecteur
+When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same slot a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app.	Quand quelque chose est lu (YouTube Music, Nyxus Media, un navigateur), une carte de lecteur apparaît au-dessus de la barre. Le chevron l'ancre à droite de la barre, dans le même emplacement qu'une notification. Cliquez sur cette ligne pour relever la carte. L'horloge reste l'horloge. Ouvrir Média est une application distincte.
+All layers on one page	Toutes les couches sur une page
+Beat from the playing sink — window rims and filaments	Rythme de la sortie en lecture — bords des fenêtres et filaments
+The bar turns over into a full-width spectrum while audio is playing	La barre se transforme en spectre pleine largeur pendant la lecture audio
+Player card above the Line while something is playing	Carte de lecteur au-dessus de la Ligne pendant la lecture
+Which app opens web pages, photos, mail and files.	Quelle application ouvre les pages web, photos, courriels et fichiers.
+%1 now opens this type.	%1 ouvre désormais ce type.
+%1 now opens all %2 types it supports here.	%1 ouvre désormais les %2 types qu'il prend en charge ici.
+Only %1 of %2 types changed: %3	Seuls %1 types sur %2 ont changé : %3
+No default set	Aucune application par défaut
+Opens with %1 · %2 of %3 types it supports	S'ouvre avec %1 · %2 types sur %3 pris en charge
+Opens with %1	S'ouvre avec %1
+Defaults	Par défaut
+Reading	Lecture
+Unreadable	Illisible
+Change failed	Échec du changement
+%1 partial	%1 partiel
+Set	Définie
+default apps	applications par défaut
+Roles	Rôles
+Browser	Navigateur
+Everyday	Au quotidien
+Folders open in Files. Choosing an app here sets it for every kind of file it can open, not just one.	Les dossiers s'ouvrent dans Fichiers. Choisir une application ici la définit pour tous les types de fichiers qu'elle peut ouvrir, pas un seul.
+Unavailable	Indisponible
+The default apps could not be read	Impossible de lire les applications par défaut
+The helper that lists them gave no answer · Settings asks again when it reopens	L'assistant qui les liste n'a pas répondu · les Paramètres redemandent à la réouverture
+Photos & media	Photos et médias
+Music opens in Media and photos open in Photos. The bar popup is unchanged.	La musique s'ouvre dans Média et les photos dans Photos. La fenêtre contextuelle de la barre est inchangée.
+Plain text opens in Notes and PDFs open in Reader.	Le texte brut s'ouvre dans Notes et les PDF dans Lecteur.
+Last change	Dernière modification
+The change did not fully take	La modification n'a pas été entièrement appliquée
+Default changed	Application par défaut modifiée
+The change gave no readable answer · the list above shows what is set now	Le changement n'a donné aucune réponse lisible · la liste ci-dessus montre ce qui est défini
+Starting with the desktop	Au démarrage du bureau
+What opens by itself when you sign in	Ce qui s'ouvre tout seul à la connexion
+Music opens Media. Photos open in Photos — the glass gallery. The bar popup is unchanged.	La musique ouvre Média. Les photos s'ouvrent dans Photos, la galerie de verre. La fenêtre contextuelle de la barre est inchangée.
+Folders open Files — the glass file manager. Choosing an app here gives it every type of that kind it can open, not just one.	Les dossiers ouvrent Fichiers, le gestionnaire de fichiers de verre. Choisir une application ici lui attribue tous les types de ce genre qu'elle peut ouvrir, pas un seul.
+Plain text opens Notes. PDFs open Reader — the glass viewer.	Le texte brut ouvre Notes. Les PDF ouvrent Lecteur, la visionneuse de verre.
+Which app opens the browser, photos, mail, and files.	Quelle application ouvre le navigateur, les photos, le courrier et les fichiers.
+Background	Arrière-plan
+Starlight, or pick a numbered still.	Starlight, ou choisissez une image numérotée.
+Layered picture	Image en couches
+Voyage	Voyage
+Could not apply the wallpaper.	Impossible d'appliquer le fond d'écran.
+Living sky	Ciel vivant
+Source	Source
+Starlight is the live ground. A still sits under it until you pick Picture.	Starlight est le fond vivant. Une image fixe se place dessous jusqu'à ce que vous choisissiez Image.
+This picture is split: far plate behind the chips, near veil in front of the void.	Cette image est scindée : plaque lointaine derrière les puces, voile proche devant le vide.
+This is the still on the desktop.	Voici l'image fixe du bureau.
+Starlight — fibre stars, the one you use	Starlight — étoiles de fibre, celle que vous utilisez
+Layers — this still, cut so the chips sit in it	Couches — cette image, découpée pour que les puces s'y logent
+Picture — the still you pick below	Image — l'image fixe que vous choisissez ci-dessous
+The world sits over the stars. Turn it off for bare Starlight.	Le monde se place par-dessus les étoiles. Désactivez-le pour un Starlight nu.
+Off — Starlight alone, nothing in front of it.	Désactivé — Starlight seul, rien devant.
+On the desktop	Sur le bureau
+Nothing applied yet	Rien d'appliqué pour l'instant
+No stills on this machine.	Aucune image fixe sur cet ordinateur.
+%1 stills, numbered.	%1 images fixes, numérotées.
+Also	Aussi
+Six chips on the wallpaper — none of them is the bar clock	Six puces sur le fond d'écran — aucune n'est l'horloge de la barre
+Living paint on chrome, and how Start opens	Peinture vivante sur le chrome, et façon d'ouvrir Démarrer
+Snapshots on this disk, and the backup that lives off it.	Instantanés de ce disque, et sauvegarde hors de celui-ci.
+No backup destination is reachable · plug in the drive you set up, or add one below.	Aucune destination de sauvegarde n'est accessible · branchez le lecteur configuré, ou ajoutez-en une ci-dessous.
+The drive this destination points at is not plugged in.	Le lecteur visé par cette destination n'est pas branché.
+The drive is plugged in but not mounted, so nothing can be written to it.	Le lecteur est branché mais non monté : rien ne peut y être écrit.
+That folder holds no NYXUS backup · there is no NyxusBackup directory inside it.	Ce dossier ne contient aucune sauvegarde NYXUS · il n'y a pas de dossier NyxusBackup à l'intérieur.
+That destination has no backups on it yet.	Cette destination ne contient pas encore de sauvegardes.
+That destination folder does not exist right now.	Ce dossier de destination n'existe pas actuellement.
+That destination is on the same disk as your home folder, so it would not survive that disk failing. Pick somewhere else.	Cette destination est sur le même disque que votre dossier personnel : elle ne survivrait pas à une panne de ce disque. Choisissez un autre emplacement.
+There is no snapshot on that destination to restore from.	Il n'y a aucun instantané sur cette destination à restaurer.
+The copying tool rsync is not installed, so backups cannot run on this computer.	L'outil de copie rsync n'est pas installé : les sauvegardes ne peuvent pas s'exécuter sur cet ordinateur.
+The copy stopped part-way. The backup tool reported: %1	La copie s'est arrêtée en cours de route. L'outil de sauvegarde a indiqué : %1
+The backup tool reported: %1	L'outil de sauvegarde a indiqué : %1
+Snapshots can only be listed by an administrator. The button below asks for a password and shows them.	Seul un administrateur peut lister les instantanés. Le bouton ci-dessous demande un mot de passe et les affiche.
+Snapshots could not be listed. The snapshot tool may be missing, or this disk does not support them.	Impossible de lister les instantanés. L'outil d'instantanés est peut-être absent, ou ce disque ne les prend pas en charge.
+Could not read the snapshot list even with a password.	Impossible de lire la liste des instantanés, même avec un mot de passe.
+Snapshot taken.	Instantané créé.
+The password prompt was cancelled, so no snapshot was taken.	La demande de mot de passe a été annulée : aucun instantané n'a été créé.
+Could not take a snapshot.	Impossible de créer un instantané.
+Package change: %1	Modification de paquets : %1
+package manager	gestionnaire de paquets
+Hourly restore point	Point de restauration horaire
+Restore point	Point de restauration
+Package change	Modification de paquets
+Before update	Avant la mise à jour
+No answer in time · either the password prompt was not answered or the work ran past its limit. Nothing was changed.	Pas de réponse à temps · la demande de mot de passe est restée sans réponse ou le travail a dépassé sa limite. Rien n'a été modifié.
+The password prompt was cancelled or refused, so nothing was changed.	La demande de mot de passe a été annulée ou refusée : rien n'a été modifié.
+The undo tool is not installed, so nothing can be put back from here.	L'outil d'annulation n'est pas installé : rien ne peut être rétabli d'ici.
+%1 · snapshots #%2 → #%3 · %4 · %5 would change back	%1 · instantanés #%2 → #%3 · %4 · %5 seraient rétablis
+1 package	1 paquet
+%1 packages	%1 paquets
+Undoing this would revert: %1	Annuler ceci rétablirait : %1
+Rolling back would put the system back to #%1	Le retour en arrière remettrait le système à #%1
+Could not check what would change	Impossible de vérifier ce qui changerait
+The undo tool stopped (%1) without a readable answer.	L'outil d'annulation s'est arrêté (%1) sans réponse lisible.
+The change did not report back	La modification n'a pas répondu
+Files did not open (exit %1). The snapshot is at %2	Fichiers ne s'est pas ouvert (code de sortie %1). L'instantané se trouve dans %2
+Could not restart the computer · restart it from the power menu	Impossible de redémarrer l'ordinateur · redémarrez-le depuis le menu d'alimentation
+Backup	Sauvegarde
+Daily on	Quotidienne activée
+Not set up	Non configurée
+Manual	Manuelle
+Local only	Local uniquement
+next run %1	prochaine exécution %1
+Last	Dernière
+Kept	Conservées
+Restore points	Points de restauration
+Snapshots of the system on this disk: one every hour, and a pair around every package change. Your home folder is not part of them. Off-disk copies of your files are further down.	Instantanés du système sur ce disque : un toutes les heures et une paire autour de chaque modification de paquets. Votre dossier personnel n'en fait pas partie. Les copies de vos fichiers hors du disque sont plus bas.
+Restore points need an administrator	Les points de restauration nécessitent un administrateur
+Restore points could not be listed	Impossible de lister les points de restauration
+They are on this disk, but only an administrator can list them	Ils sont sur ce disque, mais seul un administrateur peut les lister
+The snapshot tool may be missing, or this disk does not support snapshots	L'outil d'instantanés est peut-être absent, ou ce disque ne les prend pas en charge
+Show restore points	Afficher les points de restauration
+Asks for your password once and lists them	Demande votre mot de passe une fois et les liste
+No snapshots yet	Pas encore d'instantanés
+1 restore point on this disk	1 point de restauration sur ce disque
+%1 restore points on this disk	%1 points de restauration sur ce disque
+Newest %1	Plus récent %1
+ · also in the start-up menu	 · aussi dans le menu de démarrage
+ (pair #%1)	 (paire #%1)
+ · kept longer	 · conservé plus longtemps
+Showing all %1	Affichage des %1
+1 more	1 de plus
+%1 more	%1 de plus
+Show fewer	Afficher moins
+Show all	Tout afficher
+Take a snapshot now	Créer un instantané maintenant
+Asks for your password · no terminal opens	Demande votre mot de passe · aucun terminal ne s'ouvre
+Snapshot	Instantané
+Restore from a snapshot	Restaurer depuis un instantané
+Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act. Both ask for your password.	Parcourir ne change rien. Annuler et Revenir en arrière montrent d'abord ce qui changerait, créent un nouveau point de restauration, puis seulement agissent. Les deux demandent votre mot de passe.
+#%1 · can also be started from the start-up menu	#%1 · peut aussi être démarré depuis le menu de démarrage
+Restore files from this snapshot	Restaurer des fichiers depuis cet instantané
+Opens it in Files, read only · copy back what you need	S'ouvre dans Fichiers, en lecture seule · recopiez ce dont vous avez besoin
+This snapshot's files are not readable from this account	Les fichiers de cet instantané ne sont pas lisibles depuis ce compte
+Browse files	Parcourir les fichiers
+Undo just this package change	Annuler seulement cette modification de paquets
+Puts back what this change altered · later work is kept	Rétablit ce que cette modification a changé · le travail ultérieur est conservé
+Check first	Vérifier d'abord
+Waiting for password…	En attente du mot de passe…
+Roll back the system to this snapshot	Ramener le système à cet instantané
+This is the newest snapshot · nothing to roll back to	C'est l'instantané le plus récent · rien à restaurer
+System files changed since #%1 go back · your home folder is not touched · finishes on restart	Les fichiers système modifiés depuis #%1 sont rétablis · votre dossier personnel n'est pas touché · se termine au redémarrage
+1 more package	1 paquet de plus
+%1 more packages	%1 paquets de plus
+Undo this change	Annuler cette modification
+Roll back now	Revenir en arrière maintenant
+A restore point is taken first, so this can be undone too	Un point de restauration est créé d'abord : cette action peut donc aussi être annulée
+A restore point is taken first. Changes made after #%1 are kept. Restart when it finishes; open programs keep the newer files until then.	Un point de restauration est créé d'abord. Les modifications faites après #%1 sont conservées. Redémarrez à la fin ; les programmes ouverts gardent les fichiers plus récents jusque-là.
+Roll back	Revenir en arrière
+Undo now · #%1 to #%2	Annuler maintenant · #%1 à #%2
+Roll back to #%1 · restart after	Revenir à #%1 · redémarrer ensuite
+Working · do not turn off…	En cours · n'éteignez pas…
+Restart to finish	Redémarrer pour terminer
+Save your work first · the system restarts with the older files	Enregistrez d'abord votre travail · le système redémarre avec les anciens fichiers
+Restart now	Redémarrer maintenant
+Restart now · open apps close	Redémarrer maintenant · les applications ouvertes se ferment
+Just want to look?	Juste envie de regarder ?
+Restart and pick the snapshots entry in the start-up menu to try an older system	Redémarrez et choisissez l'entrée des instantanés dans le menu de démarrage pour essayer un système plus ancien
+Backup status could not be read.	Impossible de lire l'état de la sauvegarde.
+The destination's contents could not be read.	Impossible de lire le contenu de la destination.
+The destination could not be added.	Impossible d'ajouter la destination.
+Added %1 · reachable now (%2, %3 mode).	%1 ajouté · accessible maintenant (%2, mode %3).
+Added %1 · not reachable right now: %2	%1 ajouté · inaccessible pour le moment : %2
+Give the destination a name and a place.	Donnez un nom et un emplacement à la destination.
+The destination could not be removed.	Impossible de supprimer la destination.
+Removed %1. The files already on it are untouched.	%1 retiré. Les fichiers qu'il contient déjà ne sont pas touchés.
+The backup produced no readable report.	La sauvegarde n'a produit aucun rapport lisible.
+Nothing ran · %1: %2	Rien n'a été exécuté · %1 : %2
+Nothing ran · no destination was reachable.	Rien n'a été exécuté · aucune destination n'était accessible.
+Dry run: 1 file would be copied. Nothing was written.	Simulation : 1 fichier serait copié. Rien n'a été écrit.
+Dry run: %1 files would be copied. Nothing was written.	Simulation : %1 fichiers seraient copiés. Rien n'a été écrit.
+Backup finished: 1 file copied.	Sauvegarde terminée : 1 fichier copié.
+Backup finished: %1 files copied.	Sauvegarde terminée : %1 fichiers copiés.
+Backup had a problem. Details are in the backup log.	La sauvegarde a rencontré un problème. Les détails figurent dans le journal de sauvegarde.
+Working out what would copy…	Calcul de ce qui serait copié…
+Copying…	Copie en cours…
+The schedule could not be changed.	Impossible de modifier la planification.
+Daily backup is on.	La sauvegarde quotidienne est activée.
+Daily backup is off.	La sauvegarde quotidienne est désactivée.
+The restore produced no readable report.	La restauration n'a produit aucun rapport lisible.
+%1 in the manifest, %2 not installed here.	%1 dans le manifeste, %2 non installés ici.
+Would restore %1 from snapshot %2 into %3.	%1 serait restauré depuis l'instantané %2 dans %3.
+Restored %1 from snapshot %2. Log out and back in so the desktop re-reads its settings.	%1 restauré depuis l'instantané %2. Déconnectez-vous puis reconnectez-vous pour que le bureau relise ses paramètres.
+Restore failed: %1	Échec de la restauration : %1
+Working out what would change…	Calcul de ce qui changerait…
+Bringing files back…	Restauration des fichiers…
+Off this disk	Hors de ce disque
+Snapshots above live on this drive and are lost with it. Off-disk backup is a separate tool.	Les instantanés ci-dessus vivent sur ce disque et sont perdus avec lui. La sauvegarde hors disque est un outil distinct.
+Off-disk backup	Sauvegarde hors disque
+The backup tool is not installed, so nothing can be copied off this disk	L'outil de sauvegarde n'est pas installé : rien ne peut être copié hors de ce disque
+Not installed	Non installé
+Where backups go	Où vont les sauvegardes
+A second drive, a network folder, or a USB stick named by its filesystem label. A stick can be read back on any machine, including a fresh install.	Un second disque, un dossier réseau ou une clé USB identifiée par l'étiquette de son système de fichiers. Une clé peut être relue sur n'importe quel ordinateur, y compris après une nouvelle installation.
+No backup drive chosen yet	Aucun lecteur de sauvegarde choisi pour l'instant
+Plug in a USB drive or second disk, then add it below	Branchez une clé USB ou un second disque, puis ajoutez-le ci-dessous
+Ready	Prête
+Not here	Absente
+Drive labelled %1	Lecteur nommé %1
+plugged in (%1)	branché (%1)
+Forget	Oublier
+Click again · the files on it stay	Cliquez à nouveau · les fichiers qu'il contient restent
+Add a backup place	Ajouter un emplacement de sauvegarde
+A USB drive is found by its label, so any port works	Un lecteur USB est trouvé par son étiquette : n'importe quel port convient
+A folder that is already connected	Un dossier déjà connecté
+USB drive	Clé USB
+Drive	Lecteur
+Drives plugged in now, apart from the system disk	Lecteurs branchés actuellement, hors disque système
+Could not look for drives · try again	Impossible de chercher des lecteurs · réessayez
+No other drive with a label is plugged in	Aucun autre lecteur étiqueté n'est branché
+Look again	Chercher à nouveau
+Drive label	Étiquette du lecteur
+Filled in when you pick a drive; type it if it is not listed	Remplie quand vous choisissez un lecteur ; saisissez-la s'il n'est pas listé
+For example /run/media/you/Backup	Par exemple /run/media/vous/Backup
+BACKUP	BACKUP
+/run/media/you/Backup	/run/media/vous/Backup
+A short name you will recognise	Un nom court que vous reconnaîtrez
+Blue stick	Clé bleue
+Use this place for backups	Utiliser cet emplacement pour les sauvegardes
+%1 → %2	%1 → %2
+Pick a drive or folder and give it a name first	Choisissez d'abord un lecteur ou un dossier et donnez-lui un nom
+Preview shows what would change without writing anything. Restore writes files back only after that preview and a second tap. A saved USB stick offers a restore when you plug it in.	Aperçu montre ce qui changerait sans rien écrire. Restaurer réécrit les fichiers seulement après cet aperçu et un second appui. Une clé USB enregistrée propose une restauration quand vous la branchez.
+Backups could not be read	Impossible de lire les sauvegardes
+SET	JEU
+newest: %1	plus récente : %1
+nothing backed up yet	rien de sauvegardé pour l'instant
+1 copy	1 copie
+%1 copies	%1 copies
+Preview restoring %1	Aperçu de la restauration de %1
+Shows what would change · writes nothing	Montre ce qui changerait · n'écrit rien
+Restore %1	Restaurer %1
+Preview first · nothing is written until you have seen what would change	Aperçu d'abord · rien n'est écrit tant que vous n'avez pas vu ce qui changerait
+Nothing would change · this computer already matches the backup	Rien ne changerait · cet ordinateur correspond déjà à la sauvegarde
+Writes the files listed above back	Réécrit les fichiers listés ci-dessus
+Restore now · writes these files back	Restaurer maintenant · réécrit ces fichiers
+Back up now	Sauvegarder maintenant
+Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing.	Vos fichiers, les paramètres de votre bureau et la liste des paquets installés volontairement. Une simulation n'écrit rien.
+Add a backup place above first	Ajoutez d'abord un emplacement de sauvegarde ci-dessus
+Back up every day	Sauvegarder chaque jour
+Off · no daily backup runs	Désactivé · aucune sauvegarde quotidienne
+On · next run %1 · skipped if the drive is not plugged in	Activé · prochaine exécution %1 · ignorée si le lecteur n'est pas branché
+On · a backup runs every day	Activé · une sauvegarde s'exécute chaque jour
+On · starts at your next sign-in	Activé · démarre à votre prochaine connexion
+Dry run	Simulation
+Shows what would be copied · writes nothing	Montre ce qui serait copié · n'écrit rien
+Copies to every backup place that is plugged in	Copie vers tous les emplacements de sauvegarde branchés
+Back up	Sauvegarder
+SNAPSHOTS	INSTANTANÉS
+NOTE	NOTE
+Snapshots above live on this drive and die with it. The off-disk backup is a separate tool.	Les instantanés ci-dessus vivent sur ce disque et disparaissent avec lui. La sauvegarde hors disque est un outil distinct.
+NOT INSTALLED	NON INSTALLÉ
+nyxus-backup is not on this system	nyxus-backup n'est pas présent sur ce système
+Add destination	Ajouter une destination
+The product act. Preview is rsync's own dry run; Restore writes only after that preview and a second tap. A registered USB stick toasts through nyxus-backup offer — the same tool, not a second copy.	L'action produit. Aperçu est la simulation propre de rsync ; Restaurer n'écrit qu'après cet aperçu et un second appui. Une clé USB enregistrée notifie via nyxus-backup offer — le même outil, pas une seconde copie.
+DESTINATION	DESTINATION
+Preview restore	Aperçu de la restauration
+WOULD CHANGE	CHANGERAIT
+Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing. What each run copied is recorded, and is not shown on this page.	Vos fichiers, les paramètres de votre bureau et la liste des paquets installés volontairement. Une simulation n'écrit rien. Ce que chaque exécution a copié est enregistré, mais n'est pas affiché sur cette page.
+ITEM	ÉLÉMENT
+Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act — and both ask for your password.	Parcourir ne change rien. Annuler et Revenir en arrière montrent d'abord ce qui changerait, créent un nouveau point de restauration, puis seulement agissent — et les deux demandent votre mot de passe.
+Polkit will ask. Nothing opens a terminal.	Polkit demandera. Aucun terminal ne s'ouvre.
+Opens it read-only in Files. Copy back what you need; nothing else changes.	S'ouvre dans Fichiers en lecture seule. Recopiez ce dont vous avez besoin ; rien d'autre ne change.
+Puts back what this one change altered. Everything you did since is kept.	Rétablit ce que cette seule modification a changé. Tout ce que vous avez fait depuis est conservé.
+And %1 more packages	Et %1 paquets de plus
+Save your work first. The system starts up with the rolled-back files.	Enregistrez d'abord votre travail. Le système démarre avec les fichiers rétablis.
+Restart and pick the snapshots entry in the start-up menu to try an older system without changing this one.	Redémarrez et choisissez l'entrée des instantanés dans le menu de démarrage pour essayer un système plus ancien sans modifier celui-ci.
+Plug in a USB drive or second disk, then pick it below.	Branchez une clé USB ou un second disque, puis choisissez-le ci-dessous.
+Add a backup drive	Ajouter un lecteur de sauvegarde
+A short name you will recognise, like Blue stick	Un nom court que vous reconnaîtrez, comme Clé bleue
+Nothing on this half of the page can run without it.	Rien dans cette moitié de la page ne peut fonctionner sans lui.
+Pair, connect and forget devices, and see what is in range.	Associez, connectez et oubliez des appareils, et voyez ce qui est à portée.
+A2DP	A2DP
+Headset	Casque micro
+Audio	Audio
+Audio quality not reported	Qualité audio non indiquée
+Audio format %1	Format audio %1
+Audio format not reported	Format audio non indiqué
+No adapter	Aucun adaptateur
+scanning	recherche
+Paired	Associé
+Visible	Visible
+Nearby	À proximité
+No Bluetooth adapter is present on this machine.	Cet ordinateur ne possède aucun adaptateur Bluetooth.
+This computer can connect to devices	Cet ordinateur peut se connecter à des appareils
+No Bluetooth adapter was found	Aucun adaptateur Bluetooth trouvé
+Visible to other devices	Visible par les autres appareils
+Lets nearby phones find this computer · turn off after pairing	Permet aux téléphones proches de trouver cet ordinateur · désactivez après l'association
+Bluetooth is off	Le Bluetooth est désactivé
+Your devices	Vos appareils
+Paired devices	Appareils associés
+Nothing is paired yet · scan below to find a device	Rien n'est encore associé · lancez la recherche ci-dessous pour trouver un appareil
+Disconnect %1	Déconnecter %1
+Forget %1	Oublier %1
+Removes the pairing · pair it again to use it	Supprime l'association · associez-le à nouveau pour l'utiliser
+Audio profile	Profil audio
+Switching profile…	Changement de profil…
+This device does not offer other audio modes	Cet appareil ne propose pas d'autres modes audio
+Scanning stops on its own after thirty seconds, so the list does not keep moving while you read it.	La recherche s'arrête d'elle-même après trente secondes, pour que la liste ne bouge pas pendant que vous la lisez.
+Looking for devices	Recherche d'appareils
+Find new devices	Trouver de nouveaux appareils
+Put the device into pairing mode now	Mettez maintenant l'appareil en mode association
+Finds devices in range that can be paired	Trouve les appareils à portée qui peuvent être associés
+Stop	Arrêter
+Scan	Rechercher
+In range	À portée
+Nothing found · put the device in pairing mode, then Scan	Rien trouvé · mettez l'appareil en mode association, puis lancez la recherche
+Pair	Associer
+Other settings for connecting and using devices.	Autres paramètres pour connecter et utiliser des appareils.
+Scan, join and forget networks	Rechercher, rejoindre et oublier des réseaux
+Choose where sound plays	Choisir où le son est lu
+Screens and Night light	Écrans et Éclairage nocturne
+Add a printer and see what is waiting to print	Ajouter une imprimante et voir ce qui attend d'être imprimé
+Scanning stops on its own after thirty seconds — it costs radio	La recherche s'arrête d'elle-même après trente secondes — elle consomme de la radio
+Scan, join, forget	Rechercher, rejoindre, oublier
+Default output — tap a stone, no terminal	Sortie par défaut — touchez une pierre, sans terminal
+Monitors and Night Light	Écrans et Éclairage nocturne
+Wi-Fi, sound, displays, printers — the same Devices story.	Wi-Fi, son, écrans, imprimantes — la même histoire que Appareils.
+Lets phones nearby find this machine. Turn it off once pairing is done.	Permet aux téléphones proches de trouver cet ordinateur. Désactivez-le une fois l'association terminée.
+Nothing advertising. Put the device in pairing mode, then Scan.	Rien ne se signale. Mettez l'appareil en mode association, puis lancez la recherche.
+PipeWire did not expose A2DP/HFP profiles for this device.	PipeWire n'a pas exposé de profils A2DP/HFP pour cet appareil.
+Angle units, digits, number grouping, history and the window it opens on.	Unités d'angle, chiffres, groupement des nombres, historique et fenêtre d'ouverture.
+Angle	Angle
+Digits	Chiffres
+Grouping	Groupement
+Copy answer	Copier le résultat
+History	Historique
+Opens on	S'ouvre sur
+Numbers	Nombres
+Angle units	Unités d'angle
+Used for sine, cosine and tangent	Utilisées pour le sinus, le cosinus et la tangente
+Group thousands	Grouper les milliers
+Show 1,000,000 instead of 1000000	Afficher 1 000 000 au lieu de 1000000
+Digits shown	Chiffres affichés
+How many digits an answer keeps	Nombre de chiffres conservés dans un résultat
+Copy the answer	Copier le résultat
+Copies the result each time you press equals	Copie le résultat à chaque appui sur égal
+History and memory	Historique et mémoire
+The window the Calculator starts in	La fenêtre avec laquelle la Calculatrice démarre
+Keep history between sessions	Conserver l'historique entre les sessions
+Answers stay on the tape after the window closes. Memory is always kept.	Les résultats restent sur le ruban après la fermeture de la fenêtre. La mémoire est toujours conservée.
+Answers kept on the tape	Résultats conservés sur le ruban
+The oldest are dropped first	Les plus anciens sont supprimés en premier
+Trigonometry in	Trigonométrie en
+Significant digits	Chiffres significatifs
+Copy the answer on =	Copier le résultat avec =
+Precision, angle, grouping, history, memory and units.	Précision, angle, groupement, historique, mémoire et unités.
+Windowing	Fenêtrage
+How windows behave: floating by default, snapping at the screen edge.	Comportement des fenêtres : flottantes par défaut, avec ancrage au bord de l'écran.
+Reloaded · your windows stayed open	Rechargé · vos fenêtres sont restées ouvertes
+The reload did not run	Le rechargement ne s'est pas exécuté
+Hyprland	Hyprland
+Not reporting	Ne répond pas
+Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.	Le mosaïque est un raccourci clavier, pas le comportement par défaut. Cette page ne couvre que les bases de Hyprland.
+Version	Version
+Could not read it · the window manager is not answering	Lecture impossible · le gestionnaire de fenêtres ne répond pas
+The window manager this desktop runs on	Le gestionnaire de fenêtres sur lequel ce bureau fonctionne
+Reload settings	Recharger les paramètres
+Applies changes without closing your windows	Applique les modifications sans fermer vos fenêtres
+Reload	Recharger
+Resolution, scale and Night light	Résolution, échelle et Éclairage nocturne
+Unfocused windows	Fenêtres inactives
+Blur uses the graphics chip and is off until you switch it on.	Le flou utilise la puce graphique et reste désactivé tant que vous ne l'activez pas.
+Blur unfocused windows	Flouter les fenêtres inactives
+On · text in other windows is hidden, the focused one stays sharp	Activé · le texte des autres fenêtres est masqué, celle au premier plan reste nette
+Off · every window stays sharp	Désactivé · toutes les fenêtres restent nettes
+Blur strength	Intensité du flou
+Plain blur, or blur with a little shade	Flou simple, ou flou avec un peu d'ombre
+Turn on Blur unfocused windows first	Activez d'abord Flouter les fenêtres inactives
+Light	Léger
+Medium	Moyen
+Heavy	Fort
+Tiling is a keybind, not the default. This page does not pretend to be a full compositor control panel.	Le mosaïque est un raccourci clavier, pas le comportement par défaut. Cette page ne prétend pas être un panneau de contrôle complet du compositeur.
+Blur is a real GPU pass. It is off until you switch it on, and the strength below is the only part of it that costs nothing to change.	Le flou est une vraie passe GPU. Il est désactivé tant que vous ne l'activez pas, et l'intensité ci-dessous est la seule partie dont le changement ne coûte rien.
+Floating by default, snap on drag-to-edge	Flottantes par défaut, ancrage en glissant vers le bord
+Reload configuration	Recharger la configuration
+Blur only, or blur with added shade	Flou seul, ou flou avec ombre ajoutée
+Resolution, scale, Night Light	Résolution, échelle, Éclairage nocturne
+Hyprland — floating by default, snap on drag-to-edge.	Hyprland — flottantes par défaut, ancrage en glissant vers le bord.
+How the Hardware window checks this computer.	Comment la fenêtre Matériel vérifie cet ordinateur.
+Every %1 s	Toutes les %1 s
+this computer	cet ordinateur
+°C CPU	°C CPU
+Check	Vérifier
+Warn above	Avertir au-dessus de
+Monitoring	Surveillance
+Check every	Vérifier toutes les
+How often the readings refresh	Fréquence d'actualisation des mesures
+Temperature unit	Unité de température
+Show temperatures in Celsius or Fahrenheit	Afficher les températures en Celsius ou en Fahrenheit
+The CPU temperature at which its reading turns hot	La température du CPU à partir de laquelle la mesure passe en « chaud »
+Open on	Ouvrir sur
+Which tab the Hardware window starts on	Onglet sur lequel la fenêtre Matériel démarre
+Poll every (seconds)	Interroger toutes les (secondes)
+Warn above (degrees)	Avertir au-dessus de (degrés)
+How the Hardware window polls this machine.	Comment la fenêtre Matériel interroge cet ordinateur.
+How the pointer looks, how big it is, and how easy it is to find.	L'aspect du pointeur, sa taille et la facilité à le repérer.
+ shapes · the rest come from the default	 formes · le reste vient du thème par défaut
+ shapes	 formes
+System default	Défaut du système
+Could not set the pointer for other apps.	Impossible de définir le pointeur pour les autres applications.
+Pointer	Pointeur
+System default pointer	Pointeur par défaut du système
+%1 px · %2 themes installed	%1 px · %2 thèmes installés
+%1 px · 1 theme installed	%1 px · 1 thème installé
+%1 px · no other themes installed	%1 px · aucun autre thème installé
+%1 px	%1 px
+Pointer theme	Thème du pointeur
+No pointer themes are installed besides the built-in one. An installed theme appears in this list.	Aucun thème de pointeur n'est installé en dehors de celui intégré. Un thème installé apparaîtra dans cette liste.
+Apps that are already open keep the old pointer until they restart.	Les applications déjà ouvertes gardent l'ancien pointeur jusqu'à leur redémarrage.
+The pointer's shape and colours	La forme et les couleurs du pointeur
+Bigger pointers are easier to follow	Un pointeur plus grand est plus facile à suivre
+How big the pointer will look	La taille que le pointeur aura
+While you work	Pendant que vous travaillez
+Hide while typing	Masquer pendant la saisie
+The pointer disappears when you type and comes back when the mouse moves	Le pointeur disparaît quand vous tapez et revient quand la souris bouge
+Find the pointer by shaking it	Trouver le pointeur en le secouant
+Shake the mouse quickly left and right and the pointer grows for a moment	Secouez rapidement la souris de gauche à droite et le pointeur grossit un instant
+Apply again	Appliquer à nouveau
+For a program that still shows the old pointer	Pour un programme qui affiche encore l'ancien pointeur
+Finding the pointer	Repérer le pointeur
+Saved for later — nothing on this build can act on these two yet, so nothing changes on screen until support is added.	Enregistré pour plus tard — rien dans cette version ne peut encore appliquer ces deux réglages : rien ne change à l'écran tant que la prise en charge n'est pas ajoutée.
+Enlarge on shake	Agrandir en secouant
+Exactly how many pixels the pointer will take up	Le nombre exact de pixels que le pointeur occupera
+Bigger pointers are easier to follow on a large or high-resolution screen	Les pointeurs plus grands sont plus faciles à suivre sur un grand écran ou un écran haute résolution
+Re-apply	Réappliquer
+Pushes the theme and size to the compositor again	Renvoie le thème et la taille au compositeur
+Time zone, automatic time, and how the bar clock shows the time.	Fuseau horaire, heure automatique et façon dont l'horloge de la barre affiche l'heure.
+Time zone set to %1.	Fuseau horaire défini sur %1.
+Could not change the time zone (error %1).	Impossible de changer le fuseau horaire (erreur %1).
+Automatic time zone off	Fuseau horaire automatique désactivé
+Automatic time zone on	Fuseau horaire automatique activé
+Needs an administrator · nothing changed	Nécessite un administrateur · rien n'a changé
+Zone is now %1	Le fuseau est maintenant %1
+Could not find your location · clock unchanged	Impossible de trouver votre position · horloge inchangée
+Time is now set automatically from the network.	L'heure est maintenant réglée automatiquement depuis le réseau.
+Automatic time is off.	L'heure automatique est désactivée.
+Could not change network time · permission was refused	Impossible de modifier l'heure réseau · autorisation refusée
+24-hour	24 heures
+12-hour	12 heures
+automatic time could not be read	impossible de lire l'heure automatique
+Not readable	Illisible
+Synced	Synchronisée
+Time zone and time	Fuseau horaire et heure
+The whole computer's time zone and clock. The system asks for permission before it changes either.	Le fuseau horaire et l'horloge de tout l'ordinateur. Le système demande l'autorisation avant de modifier l'un ou l'autre.
+Find a zone	Trouver un fuseau
+Type a city or region to narrow the list	Saisissez une ville ou une région pour restreindre la liste
+Waiting for permission…	En attente de l'autorisation…
+Chosen automatically from your location	Choisi automatiquement d'après votre position
+The current zone could not be read	Impossible de lire le fuseau actuel
+The list of zones could not be read	Impossible de lire la liste des fuseaux
+What the system clock uses	Ce que l'horloge système utilise
+No zone matches that search	Aucun fuseau ne correspond à cette recherche
+Set time automatically	Régler l'heure automatiquement
+Keeps the clock in step with internet time servers	Garde l'horloge synchronisée avec les serveurs de temps d'internet
+The system clock could not be read	Impossible de lire l'horloge système
+Automatic time zone	Fuseau horaire automatique
+Opt-in. Reads location through the system location service and picks the nearest zone. Coarse near borders. While it is on, the time zone picker above is locked so the two never disagree.	Sur option. Lit la position via le service de localisation du système et choisit le fuseau le plus proche. Peu précis près des frontières. Tant qu'il est activé, le sélecteur de fuseau ci-dessus est verrouillé pour que les deux ne divergent jamais.
+The automatic time zone tool is not installed. The clock stays as you set it.	L'outil de fuseau horaire automatique n'est pas installé. L'horloge reste telle que vous l'avez réglée.
+Your location may set the time zone	Votre position peut définir le fuseau horaire
+Off · nothing is reading your location	Désactivé · rien ne lit votre position
+Check location now	Vérifier la position maintenant
+Looks up the zone for where you are	Cherche le fuseau de l'endroit où vous êtes
+Focus timer	Minuteur de concentration
+Start it from the Clock app or the quick panel. Do Not Disturb is on while a focus block runs and goes back to how it was afterwards.	Lancez-le depuis l'application Horloge ou le panneau rapide. Ne pas déranger est activé pendant un bloc de concentration puis revient à son état précédent.
+Focus block	Bloc de concentration
+How long one stretch of work lasts	Durée d'une période de travail
+15 min	15 min
+20 min	20 min
+25 min	25 min
+30 min	30 min
+45 min	45 min
+50 min	50 min
+60 min	60 min
+90 min	90 min
+Short break	Pause courte
+Between blocks	Entre les blocs
+3 min	3 min
+Long break	Pause longue
+After every fourth block	Après chaque quatrième bloc
+Blocks per session	Blocs par session
+The session ends after this many	La session se termine après ce nombre
+2 blocks	2 blocs
+3 blocks	3 blocs
+4 blocks	4 blocs
+5 blocks	5 blocs
+6 blocks	6 blocs
+8 blocks	8 blocs
+Do Not Disturb while focusing	Ne pas déranger pendant la concentration
+Notifications wait until the block ends	Les notifications attendent la fin du bloc
+Start the next block by itself	Démarrer le bloc suivant automatiquement
+After a break, without asking	Après une pause, sans demander
+Chime when a block ends	Carillon à la fin d'un bloc
+Plays even while Do Not Disturb is on · follows the interface sounds switch	Retentit même quand Ne pas déranger est activé · suit l'interrupteur des sons de l'interface
+Bar clock	Horloge de la barre
+These settings change the bar clock straight away. The clock itself has no format switch.	Ces réglages modifient immédiatement l'horloge de la barre. L'horloge elle-même n'a pas de bouton de format.
+24-hour clock	Horloge 24 heures
+How the bar clock writes the hour	Comment l'horloge de la barre écrit l'heure
+Show seconds	Afficher les secondes
+The bar clock ticks every second	L'horloge de la barre avance chaque seconde
+Bar clock zone	Fuseau de l'horloge de la barre
+Follows the system · %1	Suit le système · %1
+Follows the system	Suit le système
+Its own zone %1 · the system uses %2	Fuseau propre %1 · le système utilise %2
+Its own zone %1	Fuseau propre %1
+Use system	Utiliser celui du système
+The bar clock reads these keys live. No format switch lives on the clock itself.	L'horloge de la barre lit ces clés en direct. Aucun bouton de format n'existe sur l'horloge elle-même.
+24-HOUR	24 HEURES
+How the Line writes the hour	Comment la Ligne écrit l'heure
+SECONDS	SECONDES
+Show the ticking second	Afficher la trotteuse
+TIME ZONE	FUSEAU HORAIRE
+AUTO ZONE	FUSEAU AUTO
+Current zone	Fuseau actuel
+How the clock on the Line writes the time.	Comment l'horloge de la Ligne écrit l'heure.
+Resolution, refresh rate, brightness and Night light.	Résolution, fréquence de rafraîchissement, luminosité et Éclairage nocturne.
+Could not read the list of screens.	Impossible de lire la liste des écrans.
+The screen change was not accepted.	Le changement d'écran n'a pas été accepté.
+Extend normally	Étendre normalement
+Each screen has its own desktop	Chaque écran a son propre bureau
+Mirror %1	Dupliquer %1
+Mirroring needs two connected outputs.	La duplication nécessite deux sorties connectées.
+Pick the output that should become the duplicate.	Choisissez la sortie qui doit devenir le doublon.
+This output stays extended, with its own desktop area.	Cette sortie reste étendue, avec sa propre zone de bureau.
+Use the screen's own colours	Utiliser les couleurs propres de l'écran
+display layout	disposition des écrans
+display mirror	duplication d'écran
+Could not save the screen layout for the next sign-in.	Impossible d'enregistrer la disposition des écrans pour la prochaine connexion.
+Displays	Écrans
+1 display	1 écran
+%1 displays	%1 écrans
+scale %1×	échelle %1×
+Primary	Principal
+No display found	Aucun écran trouvé
+No screen answered · the desktop may not be running under Hyprland	Aucun écran n'a répondu · le bureau ne tourne peut-être pas sous Hyprland
+Keep this display setting?	Conserver ce réglage d'affichage ?
+If you cannot read this, wait. The previous setting comes back on its own.	Si vous ne pouvez pas lire ceci, attendez. Le réglage précédent revient tout seul.
+Going back in 	Retour dans 
+ second	 seconde
+ seconds	 secondes
+The new 	Nouveau réglage : 
+ is in use · keep it or undo	 en cours d'utilisation · conserver ou annuler
+Keep	Conserver
+Resolution and refresh	Résolution et fréquence
+Only the modes your display supports are offered. A change is undone automatically if you do not confirm it.	Seuls les modes pris en charge par votre écran sont proposés. Un changement est annulé automatiquement si vous ne le confirmez pas.
+Resolution	Résolution
+Size of the picture on %1	Taille de l'image sur %1
+Refresh rate	Fréquence de rafraîchissement
+How often the screen redraws	Fréquence de redessin de l'écran
+Scale	Échelle
+Make text and apps larger or smaller	Agrandit ou réduit le texte et les applications
+Colour and comfort	Couleur et confort
+Night light warms the screen colours. It is the same switch as in the flyout.	L'éclairage nocturne réchauffe les couleurs de l'écran. C'est le même interrupteur que dans le panneau déroulant.
+Night light needs the wlsunset package. Without it the switch stays off.	L'éclairage nocturne nécessite le paquet wlsunset. Sans lui, l'interrupteur reste désactivé.
+Brightness	Luminosité
+How bright the built-in screen is	Luminosité de l'écran intégré
+This machine reports no backlight	Cet ordinateur ne signale aucun rétroéclairage
+This computer has no controllable backlight	Cet ordinateur n'a pas de rétroéclairage contrôlable
+Night light	Éclairage nocturne
+Warmer colours in the evening	Couleurs plus chaudes le soir
+on	activé
+off	désactivé
+Night light needs the wlsunset package	L'éclairage nocturne nécessite le paquet wlsunset
+Warmth	Chaleur
+Lower is warmer · 6500 K is daylight, 4000 K is a warm room	Plus bas = plus chaud · 6500 K est la lumière du jour, 4000 K une pièce chaleureuse
+Turn on Night light first	Activez d'abord l'Éclairage nocturne
+Evenings run 8 pm to 6 am · Custom uses your own hours	Les soirées vont de 20 h à 6 h · Personnalisé utilise vos propres horaires
+Until sign-out	Jusqu'à la déconnexion
+Evenings	Soirées
+Custom	Personnalisé
+Warm from	Chaud à partir de
+When the warmer colours start	Quand les couleurs plus chaudes commencent
+Cool again	Retour au froid
+When the colours go back to normal	Quand les couleurs redeviennent normales
+ICC display	Écran ICC
+Which screen gets the profile	Quel écran reçoit le profil
+Colour profiles need the colormgr package, which is missing	Les profils de couleur nécessitent le paquet colormgr, qui est absent
+ICC profile	Profil ICC
+Colour profiles found on this computer	Profils de couleur trouvés sur cet ordinateur
+No colour profile files were found	Aucun fichier de profil de couleur trouvé
+Apply ICC	Appliquer l'ICC
+System default switches it off · a profile is applied again at sign-in	Défaut du système le désactive · un profil est réappliqué à la connexion
+Apply profile	Appliquer le profil
+Ten-Foot Mode	Mode Ten-Foot
+Turns a TV screen into a full-screen media browser · off keeps it an ordinary desktop	Transforme un écran de télévision en navigateur multimédia plein écran · désactivé, il reste un bureau ordinaire
+Orientation and sync	Orientation et synchronisation
+Sync	Synchronisation
+A rotation asks you to keep or undo it, just like a resolution change, in case the screen becomes unreadable.	Une rotation vous demande de la conserver ou de l'annuler, comme un changement de résolution, au cas où l'écran deviendrait illisible.
+Orientation	Orientation
+Landscape	Paysage
+Portrait	Portrait
+Landscape flipped	Paysage inversé
+Portrait flipped	Portrait inversé
+Adaptive sync	Synchronisation adaptative
+Smoother in games · if the desktop flickers, use Fullscreen only	Plus fluide dans les jeux · si le bureau scintille, utilisez Plein écran uniquement
+Fullscreen only	Plein écran uniquement
+Arrange displays	Organiser les écrans
+Drag each output to match the desk. The command is staged and then confirmed, exactly like a resolution change, so a bad layout rolls back instead of becoming the next boot.	Faites glisser chaque sortie pour qu'elle corresponde à votre bureau. La commande est préparée puis confirmée, comme un changement de résolution : une mauvaise disposition est annulée au lieu de devenir celle du prochain démarrage.
+Screen %1. Arrow keys move it.	Écran %1. Les flèches le déplacent.
+Selected output	Sortie sélectionnée
+Placed at %1 · click or drag a screen, then apply	Placé en %1 · cliquez ou faites glisser un écran, puis appliquez
+Click or drag a screen, then apply the layout	Cliquez ou faites glisser un écran, puis appliquez la disposition
+Layout	Disposition
+Ready to apply · you can undo it for 15 seconds	Prêt à appliquer · annulable pendant 15 secondes
+Matches the current layout	Correspond à la disposition actuelle
+Apply layout	Appliquer la disposition
+Start over	Recommencer
+Puts the screens back where they are now	Remet les écrans là où ils sont actuellement
+Mirror displays	Dupliquer les écrans
+Show one screen on another. Like resolution changes, it can be undone for fifteen seconds.	Affiche un écran sur un autre. Comme les changements de résolution, c'est annulable pendant quinze secondes.
+MIRROR	DUPLIQUER
+Needs two	Nécessite deux écrans
+Connect a second screen to mirror	Connectez un second écran pour dupliquer
+Mirror screen	Dupliquer l'écran
+Shows a copy of another · now %1	Affiche une copie d'un autre · actuellement %1
+The screen that shows a copy of another	L'écran qui affiche une copie d'un autre
+Needs a second display connected	Nécessite un second écran connecté
+Mirror	Dupliquer
+Matches the current mirroring	Correspond à la duplication actuelle
+Apply mirror	Appliquer la duplication
+Keeps the mirroring as it is now	Conserve la duplication telle qu'elle est maintenant
+Could not list colour profiles.	Impossible de lister les profils de couleur.
+Could not change the brightness.	Impossible de modifier la luminosité.
+Living wallpaper, Starlight and the 3D sky are set on Appearance, beside the paint they share.	Le fond d'écran vivant, Starlight et le ciel 3D se règlent dans Apparence, à côté de la peinture qu'ils partagent.
+Starlight, Layers, or a picture	Starlight, Couches ou une image
+Pair headphones, speakers and other devices	Associez casques, enceintes et autres appareils
+Add a printer and see what is printing	Ajouter une imprimante et voir ce qui s'imprime
+If you cannot read this, wait — the previous setting comes back	Si vous ne pouvez pas lire ceci, attendez — le réglage précédent revient
+Click or drag a rectangle, then apply the staged layout.	Cliquez ou faites glisser un rectangle, puis appliquez la disposition préparée.
+Layout command	Commande de disposition
+Reset draft	Réinitialiser le brouillon
+Duplicate one output onto another with Hyprland's mirror monitor keyword. This uses the same fifteen-second Keep/Undo path as resolution and arrangement changes.	Duplique une sortie sur une autre avec le mot-clé de moniteur miroir de Hyprland. Utilise le même parcours Conserver/Annuler de quinze secondes que les changements de résolution et de disposition.
+Mirror output	Sortie dupliquée
+The screen that stops being an independent desktop.	L'écran qui cesse d'être un bureau indépendant.
+Mirror command	Commande de duplication
+Connect a second output before offering a duplicate display.	Connectez une seconde sortie avant de proposer un écran dupliqué.
+Reset mirror	Réinitialiser la duplication
+Do not duplicate another output	Ne pas dupliquer une autre sortie
+DISPLAY	ÉCRAN
+Hyprland is not reporting any monitor	Hyprland ne signale aucun moniteur
+Orientation & sync	Orientation et synchronisation
+A rotation goes through the same confirm-or-revert as a mode	Une rotation passe par le même confirmer-ou-annuler qu'un mode
+Lets the display match its refresh rate to what is being drawn.	Permet à l'écran d'adapter sa fréquence de rafraîchissement à ce qui est affiché.
+Brightness & colour	Luminosité et couleur
+Night Light	Éclairage nocturne
+Warms the whole screen. Same switch as the flyout — not a second pill.	Réchauffe tout l'écran. Même interrupteur que le panneau déroulant — pas une seconde pastille.
+Lower is warmer. 6500 K is daylight; 4000 K is a warm room.	Plus bas = plus chaud. 6500 K est la lumière du jour ; 4000 K, une pièce chaleureuse.
+Evenings are 8pm–6am. Custom lets this machine keep its own hours.	Les soirées vont de 20 h à 6 h. Personnalisé permet à cet ordinateur d'avoir ses propres horaires.
+Start of the custom Night Light window.	Début de la plage personnalisée de l'Éclairage nocturne.
+End of the custom Night Light window.	Fin de la plage personnalisée de l'Éclairage nocturne.
+The output that receives the profile.	La sortie qui reçoit le profil.
+Turn off the ICC override for this output	Désactiver le remplacement ICC pour cette sortie
+System default turns the override off; a profile is re-applied at login.	Défaut du système désactive le remplacement ; un profil est réappliqué à la connexion.
+The painted desktop	Le bureau peint
+Living wallpaper, Starlight and the 3D sky are set on Background, beside the sky they paint.	Le fond d'écran vivant, Starlight et le ciel 3D se règlent dans Arrière-plan, à côté du ciel qu'ils peignent.
+Starlight, or a numbered still	Starlight ou une image numérotée
+Wi-Fi, Bluetooth, sound, printers — the same Devices story.	Wi-Fi, Bluetooth, son, imprimantes — la même histoire que Appareils.
+Makes everything larger without changing the resolution.	Agrandit tout sans changer la résolution.
+Turns an HDMI screen into a full-screen media browser you drive from the couch. Off leaves it an ordinary desktop.	Transforme un écran HDMI en navigateur multimédia plein écran que l'on pilote depuis le canapé. Désactivé, il reste un bureau ordinaire.
+That normally means this shell is not running under Hyprland.	Cela signifie normalement que ce shell ne tourne pas sous Hyprland.
+The bar along the bottom of the screen.	La barre en bas de l'écran.
+The bar	La barre
+Right-click a running app on the bar to pin or unpin it. Icon size and fade are the taskbar's own settings.	Faites un clic droit sur une application en cours dans la barre pour l'épingler ou la désépingler. La taille des icônes et le fondu sont des réglages propres à la barre des tâches.
+Start menu style	Style du menu Démarrer
+Daily is the launcher · Classic is the older layout	Quotidien est le lanceur · Classique est l'ancienne disposition
+Classic	Classique
+Pinned apps	Applications épinglées
+Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The five built-in icons stay; extras you add are listed here.	Faites un clic droit sur une application dans Démarrer ou sur la barre : Épingler à la barre, Ajouter au bureau. Les cinq icônes intégrées restent ; les ajouts figurent ici.
+Add an app	Ajouter une application
+Opens Start · right-click an app, then Pin to bar	Ouvre Démarrer · faites un clic droit sur une application, puis Épingler à la barre
+24-hour and seconds are in Date & time	Le format 24 heures et les secondes sont dans Date et heure
+The clock and tiles on the wallpaper	L'horloge et les tuiles sur le fond d'écran
+On the bar	Sur la barre
+Swirls, hover, music visualiser and lyrics · in Appearance	Volutes, survol, visualiseur de musique et paroles · dans Apparence
+The Line	La Ligne
+Right-click a running app on the Line to pin or unpin it. Icon size and dissolve are the taskbar's own settings.	Faites un clic droit sur une application en cours dans la Ligne pour l'épingler ou la désépingler. La taille des icônes et la dissolution sont des réglages propres à la barre des tâches.
+Swirls, hover, the music visualizer, and lyrics — Appearance	Volutes, survol, visualiseur de musique et paroles — Apparence
+Daily is the launcher; Classic keeps the Atrium	Quotidien est le lanceur ; Classique conserve l'Atrium
+24-hour and seconds are set under Date & time	Le format 24 heures et les secondes se règlent dans Date et heure
+Six chips on the wallpaper — not this taskbar clock	Six puces sur le fond d'écran — pas cette horloge de la barre des tâches
+Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The five shipped icons stay; extras you add are listed here.	Faites un clic droit sur une application dans Démarrer ou sur la barre : Épingler à la barre, Ajouter au bureau. Les cinq icônes livrées restent ; les ajouts figurent ici.
+Opens Start — right-click any app, then Pin to bar or Add to desktop	Ouvre Démarrer — faites un clic droit sur une application, puis Épingler à la barre ou Ajouter au bureau

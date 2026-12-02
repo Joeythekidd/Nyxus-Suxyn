@@ -257,6 +257,12 @@ Item {
             readonly property int rating: tbl.app.ratingOf(row.t)
             width: lv.width
             height: tbl.rowH
+            Accessible.role: Accessible.ListItem
+            Accessible.name: String(row.t.title || row.t.name || "") + (row.t.artist ? ", " + row.t.artist : "")
+                + (row.playing ? ", " + qsTr("playing") : "")
+            Accessible.selectable: true
+            Accessible.selected: row.chosen
+            Accessible.focusable: true
 
             Rectangle {
                 anchors.fill: parent

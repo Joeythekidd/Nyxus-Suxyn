@@ -397,7 +397,7 @@ Item {
     }
 
     // ── the door ─────────────────────────────────────────────────────────────
-    // `qs ipc call screensaver show|hide|state`. Every function returns a
+    // `qs ipc call screensaver engage|hide|state` (not `show`: see below). Every function returns a
     // STRING for `IpcHandler`'s recorded reason: `qs ipc call` exits 0 even
     // when the target does not exist — it prints "Target not found." and
     // reports success — so a caller can only tell "it answered" from "there is

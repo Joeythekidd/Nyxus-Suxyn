@@ -17,6 +17,11 @@ import sys
 import time as _time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nyxus_rootbin import ROOT_PATH, RootBinError, rootbin  # noqa: E402
+try:
+    from nyxus_safe import log_exc  # noqa: E402
+except Exception:                   # a Store without the helper still works, just without the log
+    def log_exc(where, exc=None):
+        return f"{type(exc).__name__}: {exc}" if exc else "unknown error"
 from pathlib import Path
 
 CATALOG = Path.home() / ".config/nyxus/store-catalog.json"
@@ -184,7 +189,8 @@ def _run(cmd: list[str], timeout: int = 20) -> str:
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, errors="replace")
         return r.stdout or ""
-    except Exception:
+    except Exception as _e:
+        log_exc("store run", _e)
         return ""
 
 
@@ -219,7 +225,8 @@ def _appstream():
             return None
         _AS = appstream
         return _AS
-    except Exception:
+    except Exception as _e:
+        log_exc("store appstream", _e)
         _AS = False
         return None
 
@@ -271,14 +278,16 @@ def _art_for(pkg: str) -> tuple[str, str, str]:
                 stem = pkg.split("-")[0]
                 if stem != pkg:
                     info = cat.get(stem)
-        except Exception:
+        except Exception as _e:
+            log_exc("store appstream info", _e)
             info = None
     if info is not None:
         try:
             ip = info.icon_path()
             if ip is not None:
                 icon = str(ip)
-        except Exception:
+        except Exception as _e:
+            log_exc("store appstream", _e)
             pass
         urls = list(getattr(info, "screenshots", None) or [])
         if urls:
@@ -286,7 +295,8 @@ def _art_for(pkg: str) -> tuple[str, str, str]:
                 cached = mod.cached_screenshot(urls[0])
                 if cached is not None:
                     shot = str(cached)
-            except Exception:
+            except Exception as _e:
+                log_exc("store appstream shot", _e)
                 pass
     # The AppStream catalog on this machine ships ONLY .jxl icons, which Qt cannot decode, so
     # every card drew blank. Skip those and fall back to the theme's PNG/SVG icon.
@@ -307,7 +317,8 @@ def _appstream_repo(pkg: str) -> str:
         if info is None:
             return ""
         return str(getattr(info, "repo", "") or "")
-    except Exception:
+    except Exception as _e:
+        log_exc("store appstream repo", _e)
         return ""
 
 
@@ -344,6 +355,9 @@ def _decorate(app: dict, inst: dict[str, str], fp_inst: dict[str, str] | None = 
     return app
 
 
+INSTALLED_ERR = ""      # why the installed-apps map is empty, shown by the Store
+
+
 def _installed() -> dict[str, str]:
     if MOCK:
         base = dict(_fix().get("installed") or {})
@@ -352,16 +366,24 @@ def _installed() -> dict[str, str]:
         for n in ov.get("del") or []:
             base.pop(n, None)
         return base
+    global INSTALLED_ERR
     try:
-        r = subprocess.run(["pacman", "-Q"], capture_output=True, text=True, timeout=8)
+        r = subprocess.run(["pacman", "-Q"], capture_output=True, text=True, timeout=20)
+        if r.returncode != 0 and not (r.stdout or "").strip():
+            raise RuntimeError((r.stderr or "").strip().splitlines()[-1] if (r.stderr or "").strip() else f"pacman exited {r.returncode}")
         out: dict[str, str] = {}
         for line in r.stdout.splitlines():
             parts = line.split()
             if parts:
                 out[parts[0]] = parts[1] if len(parts) > 1 else ""
+        INSTALLED_ERR = ""
         return out
-    except Exception:
-        return {}
+    except subprocess.TimeoutExpired as e:
+        log_exc("store installed-map", e)
+        INSTALLED_ERR = "pacman did not answer in time (it may be busy with an update)"
+    except Exception as e:
+        INSTALLED_ERR = log_exc("store installed-map", e).split(": ", 1)[-1]
+    return {}
 
 
 def _flatpak_installed() -> dict[str, str]:
@@ -577,6 +599,7 @@ def cmd_catalog(include_aur: bool, include_flatpak: bool) -> None:
         "includeFlatpak": include_flatpak,
         "hasAurHelper": bool(AUR_HELPER),
         "hasFlatpak": HAS_FLATPAK,
+        "installedError": INSTALLED_ERR,
     }, sys.stdout)
 
 
@@ -605,7 +628,32 @@ def _needs_restart(name: str) -> bool:
     return n.startswith("linux") and not n.startswith("linux-api") or n.startswith("nvidia")
 
 
+def _list_cmd(cmd: list[str], timeout: int, label: str, errors: list[str], ok_codes=(0, 1, 2)) -> list[str]:
+    """Run an update-listing command. Returns its lines; a timeout, a missing tool or an error
+    exit is logged and appended to `errors` in plain words, never turned into an empty list."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=dict(os.environ, LC_ALL="C"))
+    except subprocess.TimeoutExpired as e:
+        log_exc(f"store updates {label}", e)
+        errors.append(f"{label} did not answer in {timeout} seconds")
+        return []
+    except OSError as e:
+        errors.append(f"{label}: {log_exc(f'store updates {label}', e)}")
+        return []
+    err = (r.stderr or "").strip()
+    out = (r.stdout or "").strip()
+    # checkupdates / pacman -Qu / paru -Qua exit 1 or 2 with no output for "nothing to update";
+    # an exit with no output AND a message on stderr is a real failure
+    if r.returncode not in ok_codes or (r.returncode != 0 and not out and err):
+        why = err.splitlines()[-1] if err else f"exit code {r.returncode}"
+        log_exc(f"store updates {label}", RuntimeError(why))
+        errors.append(f"{label}: {why}")
+        return []
+    return (r.stdout or "").splitlines()
+
+
 def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
+    errors: list[str] = []
     rows = []
     if MOCK:
         rows = [dict(r) for r in (_fix().get("updates") or []) if r.get("id") not in (_overlay().get("upd") or [])]
@@ -626,20 +674,20 @@ def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
                 nyx_names.add(u.get("name", ""))
             rows = [r for r in rows if r["id"]]
             got = "arch" in j
-        except (json.JSONDecodeError, AttributeError):
+            if j.get("error"):          # nyxus-update could not list the pending updates: say so, never "up to date"
+                errors.append(str(j["error"]))
+                got = True
+        except (json.JSONDecodeError, AttributeError) as e:
+            log_exc("store updates nyxus-update", e)
             got = False
     if not got:
         cmd = ["checkupdates"] if shutil.which("checkupdates") else ["pacman", "-Qu"]
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=40, env=dict(os.environ, LC_ALL="C"))
-            for line in (r.stdout or "").splitlines():
-                parts = line.split()
-                if len(parts) >= 4 and "->" in parts:
-                    rows.append(_upd_row(parts[0], parts[1], parts[3], "pacman", "pacman"))
-                elif len(parts) >= 1:
-                    rows.append(_upd_row(parts[0], "", "", "pacman", "pacman"))
-        except Exception:
-            pass
+        for line in _list_cmd(cmd, 40, "pacman", errors):
+            parts = line.split()
+            if len(parts) >= 4 and "->" in parts:
+                rows.append(_upd_row(parts[0], parts[1], parts[3], "pacman", "pacman"))
+            elif len(parts) >= 1:
+                rows.append(_upd_row(parts[0], "", "", "pacman", "pacman"))
     # sizes and the repo each came from, in one query
     meta = _repo_meta([r["id"] for r in rows if r["source"] == "pacman"])
     inst_sz = {}
@@ -663,36 +711,28 @@ def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
             r["isApp"] = True
             r["icon"] = d.get("iconPath") or ""
     if include_aur and AUR_HELPER:
-        try:
-            r = subprocess.run([AUR_HELPER, "-Qua"], capture_output=True, text=True, timeout=30)
-            for line in (r.stdout or "").splitlines():
-                parts = line.split()
-                if len(parts) >= 4 and "->" in parts:
-                    rows.append(_upd_row(parts[0], parts[1], parts[3], "aur", "AUR"))
-                elif len(parts) >= 1:
-                    rows.append(_upd_row(parts[0], "", "", "aur", "AUR"))
-        except Exception:
-            pass
+        for line in _list_cmd([AUR_HELPER, "-Qua"], 30, "AUR", errors):
+            parts = line.split()
+            if len(parts) >= 4 and "->" in parts:
+                rows.append(_upd_row(parts[0], parts[1], parts[3], "aur", "AUR"))
+            elif len(parts) >= 1:
+                rows.append(_upd_row(parts[0], "", "", "aur", "AUR"))
     if include_flatpak and HAS_FLATPAK:
-        try:
-            r = subprocess.run(
-                ["flatpak", "remote-ls", "--updates", "--columns=application,name,version,download-size,installed-size"],
-                capture_output=True, text=True, timeout=30,
-            )
-            for line in (r.stdout or "").splitlines():
-                c = line.split("\t")
-                if not c or not c[0].strip():
-                    continue
-                row = _upd_row(c[0].strip(), "", c[2].strip() if len(c) > 2 else "", "flatpak", "flatpak")
-                row["label"] = c[1].strip() if len(c) > 1 else ""
-                row["dlSize"] = _bytes(c[3]) if len(c) > 3 else 0
-                row["instSize"] = _bytes(c[4]) if len(c) > 4 else 0
-                rows.append(row)
-        except Exception:
-            pass
+        for line in _list_cmd(["flatpak", "remote-ls", "--updates", "--columns=application,name,version,download-size,installed-size"],
+                              30, "Flathub", errors, ok_codes=(0,)):
+            c = line.split("\t")
+            if not c or not c[0].strip():
+                continue
+            row = _upd_row(c[0].strip(), "", c[2].strip() if len(c) > 2 else "", "flatpak", "flatpak")
+            row["label"] = c[1].strip() if len(c) > 1 else ""
+            row["dlSize"] = _bytes(c[3]) if len(c) > 3 else 0
+            row["instSize"] = _bytes(c[4]) if len(c) > 4 else 0
+            rows.append(row)
     now = int(_time.time())
-    _set_state(checked=now)
-    json.dump({"updates": rows, "checked": now, "totalDownload": sum(r.get("dlSize", 0) for r in rows)}, sys.stdout)
+    if not errors:               # a check that failed is not a check: do not stamp "last checked"
+        _set_state(checked=now)
+    json.dump({"updates": rows, "checked": now, "errors": errors, "ok": not errors,
+               "totalDownload": sum(r.get("dlSize", 0) for r in rows)}, sys.stdout)
 
 
 def _bad_pkg(p: str) -> bool:
@@ -1238,7 +1278,8 @@ def cmd_desktop(source: str, pkgs: list[str]) -> None:
                     break
             if found:
                 break
-    except Exception:
+    except Exception as _e:
+        log_exc("store desktop", _e)
         found = ""
     json.dump({"desktop": found}, sys.stdout)
 
@@ -1939,7 +1980,8 @@ def cmd_news() -> None:
                 items, fetched = new[:10], int(_time.time())
                 STATE_DIR.mkdir(parents=True, exist_ok=True)
                 cache.write_text(json.dumps({"items": items, "fetched": fetched}))
-        except Exception:
+        except Exception as _e:
+            log_exc("store news", _e)
             stale = True
     json.dump({"ok": True, "items": items, "fetched": fetched, "stale": stale}, sys.stdout)
 

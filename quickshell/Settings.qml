@@ -596,7 +596,9 @@ FloatingWindow {
         }
     }
 
+    Timer { id: pageKeep; interval: 30000 }
     onVisibleChanged: {
+        if (win.visible) pageKeep.stop(); else pageKeep.restart();
         // Closed from outside (WM close, Super+Q): bring the flag back in line
         // so the next open is a real false -> true edge, not a no-op.
         if (!win.visible && Bus.settingsOpen)
@@ -1020,7 +1022,10 @@ FloatingWindow {
                     Loader {
                         id: pageLoader
                         anchors.fill: parent
-                        asynchronous: false
+                        // B-F3/F9: pages build off the UI thread (a busy mark shows meanwhile) and are unloaded
+                        // 30 s after the window is hidden, so a hidden Settings keeps no page (and no page timers) alive.
+                        asynchronous: true
+                        active: win.visible || pageKeep.running
                         visible: win.currentKey !== ""
 
                         function load() {
@@ -1050,6 +1055,28 @@ FloatingWindow {
                                 console.warn("Settings: page failed to load for key '"
                                              + win.currentKey + "' ("
                                              + pageLoader.source + ")");
+                        }
+                    }
+
+                    // busy state while a page builds
+                    Row {
+                        id: pageBusy
+                        anchors.centerIn: parent
+                        spacing: Theme.s3
+                        visible: win.currentKey !== "" && pageLoader.status === Loader.Loading
+                        property int step: 0
+                        Timer {
+                            interval: 160; repeat: true
+                            running: pageBusy.visible && win.visible
+                            onTriggered: pageBusy.step = (pageBusy.step + 1) % 3
+                        }
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                required property int index
+                                width: 6; height: 6; radius: 3
+                                color: index === pageBusy.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
+                            }
                         }
                     }
 

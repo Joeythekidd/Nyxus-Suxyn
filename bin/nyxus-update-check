@@ -149,7 +149,15 @@ def pretty(names: list[str]) -> list[str]:
 def load_state() -> dict:
     try:
         return json.loads(STATE.read_text(encoding="utf-8"))
-    except Exception:
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        # unreadable state: keep the damaged copy and say so, instead of silently forgetting what was notified
+        print("nyxus-update-check: state file unreadable (%s); kept as %s.corrupt" % (e, STATE), file=sys.stderr)
+        try:
+            os.replace(STATE, str(STATE) + ".corrupt")
+        except OSError:
+            pass
         return {}
 
 

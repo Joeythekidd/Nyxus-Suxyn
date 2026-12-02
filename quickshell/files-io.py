@@ -79,6 +79,13 @@ import time
 import urllib.parse
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from nyxus_safe import log_exc as _log_exc
+except Exception:
+    def _log_exc(where, exc=None):
+        return ""
+
 warnings.filterwarnings("ignore")      # gi deprecation chatter must not reach the window
 HOME = Path.home()
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or (HOME / ".local/share"))
@@ -106,7 +113,17 @@ def gio():
     return _Gio
 
 
+FSYNC_FAILED: list = []     # files whose data could not be flushed to the drive (USB stick pulled, full, ...)
+UNDO_NOTE = ""      # set when the undo journal could not be written; added to the reply so Files can say so
+
+
 def out(obj) -> None:
+    if isinstance(obj, dict) and obj.get("ok") and (UNDO_NOTE or FSYNC_FAILED):
+        if UNDO_NOTE:
+            obj["undoNote"] = UNDO_NOTE
+            obj["undoable"] = False
+        if FSYNC_FAILED:
+            obj["undoNote"] = (obj.get("undoNote", "") + " Some files may not be fully written to the drive — check it before removing it.").strip()
     sys.stdout.write(json.dumps(obj) + "\n")
     sys.stdout.flush()
 
@@ -1152,8 +1169,9 @@ def _fsync_tree(p: Path) -> None:
                 os.fsync(fd)
             finally:
                 os.close(fd)
-        except OSError:
-            pass
+        except OSError as e:
+            _log_exc("files fsync after copy", e)
+            FSYNC_FAILED.append(os.path.basename(t))
 
 
 def _same_bytes(a: str, b: str, prog: _Progress) -> bool:
@@ -1462,7 +1480,8 @@ def cmd_clipset(op: str, paths: list[str]) -> None:
                          start_new_session=True).communicate(data.encode(), timeout=3)
         out({"ok": True, "op": op, "count": len(paths), "type": mime})
     except (OSError, subprocess.TimeoutExpired) as e:
-        out({"ok": False, "error": str(e)})
+        _log_exc("files wl-copy", e)
+        out({"ok": False, "error": "Couldn't copy to the clipboard — wl-copy is not available."})
 
 
 def cmd_clipclear() -> None:
@@ -1470,7 +1489,8 @@ def cmd_clipclear() -> None:
         subprocess.run(["wl-copy", "--clear"], timeout=3, capture_output=True)
         out({"ok": True})
     except (OSError, subprocess.TimeoutExpired) as e:
-        out({"ok": False, "error": str(e)})
+        _log_exc("files wl-copy --clear", e)
+        out({"ok": False, "error": "Couldn't clear the clipboard — wl-copy is not available."})
 
 
 def cmd_pasteto(dest_raw: str) -> None:
@@ -1486,8 +1506,8 @@ def cmd_pasteto(dest_raw: str) -> None:
     if op == "move" and res.get("ok"):
         try:
             subprocess.run(["wl-copy", "--clear"], timeout=3, capture_output=True)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+        except (OSError, subprocess.TimeoutExpired) as e:
+            _log_exc("files wl-copy --clear after move", e)
 
 
 def _parse_uris(text: str) -> list[str]:
@@ -1521,8 +1541,8 @@ def _clip_read() -> tuple:
         r = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=1.5)
         types = r.stdout
         _CLIP_KNOWN = r.returncode == 0 or "nothing is copied" in (r.stderr or "").lower()
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+    except (OSError, subprocess.TimeoutExpired) as e:
+        _log_exc("files wl-paste --list-types", e)
     op, paths = "copy", []
     for mime in ("x-special/gnome-copied-files", "text/uri-list", "text/plain"):
         if mime not in types.split():
@@ -2304,10 +2324,13 @@ def journal_add(entry: dict, label: str = None) -> None:
     def add(undo, redo):
         undo.append(entry)
         redo.clear()
+    global UNDO_NOTE
     try:
         _journal_edit(add)
-    except OSError:
-        pass
+    except (OSError, ValueError) as e:
+        # the action itself worked; the person must be told Undo will not be there
+        _log_exc("files undo journal", e)
+        UNDO_NOTE = "Undo not available for this action."
 
 
 def _short(names: list) -> str:
