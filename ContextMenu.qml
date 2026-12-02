@@ -406,10 +406,30 @@ PanelWindow {
         ];
     }
 
+    // New ▸ (audit K2): a folder and a few ready documents. Each is made on the desktop under a free name
+    // ("Name", "Name (2)" ...), never over an existing file, then the desktop is refreshed.
+    function newDoc(name, ext, body) {
+        Quickshell.execDetached(["python3", "-c",
+            "import os,sys,subprocess\nd=os.path.expanduser('~/Desktop');os.makedirs(d,exist_ok=True)\n"
+            + "n,e,b=sys.argv[1:4];p=os.path.join(d,n+e);k=1\n"
+            + "while os.path.exists(p):\n k+=1;p=os.path.join(d,'%s (%d)%s'%(n,k,e))\n"
+            + "open(p,'w').write(b)\nsubprocess.run([sys.argv[4],'act','refresh'])",
+            name, ext, body, root.ctxScript]);
+    }
+    function newEntries() {
+        return [
+            { label: qsTr("Folder"),            icon: "folder", cmd: root.actCmd("new-folder") },
+            { separator: true },
+            { label: qsTr("Text document"),     icon: "note",   cmd: root.actCmd("new-text-file") },
+            { label: qsTr("Markdown note"),     icon: "note",   action: function () { root.newDoc(qsTr("New note"), ".md", "# " + qsTr("Untitled") + "\n\n"); } },
+            { label: qsTr("Spreadsheet (CSV)"), icon: "grid",   action: function () { root.newDoc(qsTr("New spreadsheet"), ".csv", ",,\n"); } },
+            { label: qsTr("Shell script"),      icon: "code",   action: function () { root.newDoc(qsTr("New script"), ".sh", "#!/bin/sh\n\n"); } }
+        ];
+    }
+
     function desktopEntries() {
         return [
-            { label: qsTr("New folder"),        icon: "folder",  cmd: root.actCmd("new-folder") },
-            { label: qsTr("New text file"),     icon: "note",  cmd: root.actCmd("new-text-file") },
+            { label: qsTr("New"), icon: "plus", items: root.newEntries() },
             // Paste whatever files are on the clipboard (Files' Copy/Cut, or the icon
             // menu's "Copy file") onto the desktop. Never overwrites: "name (2)".
             { label: qsTr("Paste"),             icon: "edit-paste-symbolic", hint: "Ctrl+V", action: function () { root.pasteToDesktop(); } },

@@ -23,6 +23,8 @@ BAK = Path.home() / ".config/nyxus/notes-backup"
 LOCK = "NYXUS-NOTE-LOCK-v1\n"
 MEDIA = "_media"
 DEFAULT_BOOK = "Notes"
+IMG_LINE = re.compile(r"^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$")
+IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".avif", ".heic"}
 
 
 def _title_snip(path: Path) -> tuple[str, str, int, bool]:
@@ -37,7 +39,7 @@ def _title_snip(path: Path) -> tuple[str, str, int, bool]:
     body: list[str] = []
     got = False
     for ln in lines:
-        s = ln.lstrip("#").strip()
+        s = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: "[picture]" if not m.group(1) else "[" + m.group(1) + "]", ln.lstrip("#").strip())
         if not s:
             continue
         if not got:
@@ -489,6 +491,10 @@ def _blocks(text: str) -> list[tuple]:
         if not ln.strip():
             out.append(("gap", 0, ""))
             continue
+        im = IMG_LINE.match(ln)
+        if im and not first:
+            out.append(("img", 0, im.group(1), im.group(2)))
+            continue
         m = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", ln)
         if first:
             out.append(("h", 1, _plain_inline(m.group(2) if m else ln.strip())))
@@ -534,6 +540,8 @@ def _to_txt(text: str) -> str:
             lines.append("  | " + b[2])
         elif k == "code":
             lines.append("    " + b[2])
+        elif k == "img":
+            lines.append("[picture: %s]" % (b[2] or Path(b[3]).name))
         else:
             lines.append(b[2])
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n") + "\n"
@@ -661,6 +669,103 @@ def _to_pdf(text: str, title: str) -> bytes:
     return bytes(out)
 
 
+def _media_file(rel: str) -> "Path | None":
+    """A picture a note points at: only ever from inside the notes folder (nothing outside it is read)."""
+    try:
+        p = (ROOT / rel).resolve()
+        p.relative_to(ROOT.resolve())
+    except (ValueError, OSError):
+        return None
+    return p if p.is_file() else None
+
+
+def _pdf_with_pictures(text: str, title: str, out: Path) -> bool:
+    """A note with pictures becomes a PDF through the print backend (reportlab). False = fall back to the plain writer."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("nyxus_print_io", Path(__file__).with_name("print-io.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        blocks, buf = [], []
+        for ln in text.replace("\r", "").split("\n"):
+            m = IMG_LINE.match(ln)
+            f = _media_file(m.group(2)) if m else None
+            if f:
+                if buf:
+                    blocks.append({"t": "text", "text": "\n".join(buf)})
+                    buf = []
+                blocks.append({"t": "image", "path": str(f)})
+            else:
+                buf.append(ln)
+        if buf:
+            blocks.append({"t": "text", "text": "\n".join(buf)})
+        # the first line is the title: the print writer draws it as the heading, so take it out of the body
+        if blocks and blocks[0].get("t") == "text":
+            parts = blocks[0]["text"].split("\n", 1)
+            blocks[0]["text"] = parts[1] if len(parts) > 1 else ""
+        mod._build_pdf({"kind": "note", "title": title, "blocks": blocks}, "A4", "portrait", out)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def cmd_addimage(note: str, src: str) -> None:
+    """A picture goes into the note's folder of pictures (notes/_media), under a new name; the original is not touched.
+    Prints {"ok", "rel", "md"}: the Markdown line to put in the note."""
+    _inside(note)
+    f = Path(src).expanduser()
+    if not f.is_file():
+        return json.dump({"ok": False, "error": "That file is not there any more."}, sys.stdout)
+    if f.suffix.lower() not in IMG_EXT:
+        return json.dump({"ok": False, "error": "That is not a picture Notes can show (png, jpg, gif, webp, bmp, tiff)."}, sys.stdout)
+    if f.stat().st_size > 60 * 1024 * 1024:
+        return json.dump({"ok": False, "error": "That picture is over 60 MB."}, sys.stdout)
+    r = subprocess.run(["identify", "-format", "%w %h", str(f) + "[0]"], capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        return json.dump({"ok": False, "error": "That file could not be read as a picture."}, sys.stdout)
+    return _store_image(f.read_bytes(), f.suffix.lower(), f.stem)
+
+
+def _store_image(data: bytes, ext: str, name: str) -> None:
+    d = ROOT / MEDIA
+    d.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-.")[:40] or "picture"
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dst = d / f"{stamp}-{slug}{ext}"
+    n = 0
+    while dst.exists():
+        n += 1
+        dst = d / f"{stamp}-{slug}-{n}{ext}"
+    dst.write_bytes(data)
+    rel = f"{MEDIA}/{dst.name}"
+    alt = re.sub(r"[\[\]]", "", name)[:60]
+    json.dump({"ok": True, "rel": rel, "md": f"![{alt}]({rel})"}, sys.stdout)
+
+
+def cmd_pasteimage(note: str) -> None:
+    """The clipboard's picture, if it holds one (a screenshot, a copied image) or a single copied picture file."""
+    _inside(note)
+    try:
+        t = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=5)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return json.dump({"ok": False, "none": True}, sys.stdout)
+    types = t.stdout.split() if t.returncode == 0 else []
+    for mt, ext in (("image/png", ".png"), ("image/jpeg", ".jpg"), ("image/webp", ".webp"), ("image/gif", ".gif"), ("image/bmp", ".bmp")):
+        if mt in types:
+            r = subprocess.run(["wl-paste", "-t", mt], capture_output=True, timeout=20)
+            if r.returncode == 0 and r.stdout:
+                return _store_image(r.stdout, ext, "pasted")
+    if "text/uri-list" in types:
+        r = subprocess.run(["wl-paste", "-t", "text/uri-list"], capture_output=True, text=True, timeout=5)
+        uris = [u for u in r.stdout.split("\n") if u.strip() and not u.startswith("#")]
+        if len(uris) == 1 and uris[0].startswith("file://"):
+            p = urllib.parse.unquote(uris[0].strip()[7:])
+            if Path(p).suffix.lower() in IMG_EXT:
+                return cmd_addimage(note, p)
+    json.dump({"ok": False, "none": True}, sys.stdout)
+
+
+
 def _export_dir() -> Path:
     try:
         r = subprocess.run(["xdg-user-dir", "DOCUMENTS"], capture_output=True, text=True, timeout=5)
@@ -698,10 +803,32 @@ def cmd_export(path: str, fmt: str, dest: str = "") -> None:
         while out.exists():
             n += 1
             out = d / f"{slug}-{n}.{fmt}"
+        pics = [m for m in (IMG_LINE.match(x) for x in text.split("\n")) if m]
         if fmt == "md":
-            out.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+            body = text if text.endswith("\n") else text + "\n"
+            if pics:
+                # the pictures travel with the note: copied beside it, the links rewritten to point there
+                fdir = d / (out.stem + "-files")
+                fdir.mkdir(exist_ok=True)
+
+                def move(m: "re.Match[str]") -> str:
+                    srcf = _media_file(m.group(2))
+                    if not srcf:
+                        return m.group(0)
+                    dst = fdir / srcf.name
+                    k = 0
+                    while dst.exists():
+                        k += 1
+                        dst = fdir / ("%s-%d%s" % (srcf.stem, k, srcf.suffix))
+                    shutil.copy2(srcf, dst)
+                    return "![%s](%s/%s)" % (m.group(1), fdir.name, dst.name)
+                body = re.sub(r"(?m)^(\s*)!\[([^\]]*)\]\(([^)\s]+)\)(\s*)$",
+                              lambda m: m.group(1) + move(re.match(r"!\[([^\]]*)\]\(([^)\s]+)\)", m.group(0).strip())) + m.group(4), body)
+            out.write_text(body, encoding="utf-8")
         elif fmt == "txt":
             out.write_text(_to_txt(text), encoding="utf-8")
+        elif pics and _pdf_with_pictures(text, title, out):
+            pass
         else:
             out.write_bytes(_to_pdf(text, title))
         json.dump({"ok": True, "path": str(out), "bytes": out.stat().st_size}, sys.stdout)
@@ -753,6 +880,12 @@ def main() -> int:
         return 0
     if op == "trash" and len(sys.argv) > 2:
         cmd_trash(sys.argv[2])
+        return 0
+    if op == "addimage" and len(sys.argv) > 3:
+        cmd_addimage(sys.argv[2], sys.argv[3])
+        return 0
+    if op == "pasteimage" and len(sys.argv) > 2:
+        cmd_pasteimage(sys.argv[2])
         return 0
     if op == "backup" and len(sys.argv) > 2:
         cmd_backup(sys.argv[2])

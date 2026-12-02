@@ -648,6 +648,46 @@ AppWindow {
         Menu.openAtPointer(win.dayMenu(y, m, d), null, d + " " + win.monthNames[m] + " " + y, 0, 0);
     }
     // the toolbar's ⋯ menu: everything that is not a view
+    // ── PRINT (shared sheet): what is on screen, as a page: the month grid, the week, the day or the agenda ──
+    function printDayRec(y, m, d, withLabel, inMonth) {
+        var evs = win.eventsOn(y, m, d), out = [];
+        for (var i = 0; i < evs.length; i++) {
+            var ev = evs[i];
+            out.push({ time: ev.allDay ? "" : String(win.rowTime(ev)).replace(/\s+\(.*$/, ""), title: String(ev.title || ""),
+                       where: String(ev.location || ""), note: String(ev.notes || "").split("\n")[0] });
+        }
+        var dt = new Date(y, m, d);
+        return { label: withLabel === "num" ? String(d) : Qt.formatDate(dt, "dddd d MMMM"), inMonth: inMonth !== false, events: out };
+    }
+    function printView() {
+        var v = win.view, days = [], spec = { kind: "calendar", title: win.rangeText, mode: v };
+        if (v === "year") v = spec.mode = "month";
+        if (v === "month") {
+            spec.title = win.monthNames[win.viewMonth] + " " + win.viewYear;
+            var first = (new Date(win.viewYear, win.viewMonth, 1).getDay() - win.weekStart + 7) % 7;
+            var n = CL.weeksIn(win.viewYear, win.viewMonth, win.weekStart) * 7;
+            var names = [];
+            for (var w = 0; w < 7; w++) names.push(Qt.locale().dayName((win.weekStart + w) % 7, Locale.LongFormat));
+            spec.weekdays = names;
+            for (var i = 0; i < n; i++) {
+                var x = new Date(win.viewYear, win.viewMonth, 1 - first + i);
+                days.push(win.printDayRec(x.getFullYear(), x.getMonth(), x.getDate(), "num", x.getMonth() === win.viewMonth));
+            }
+        } else if (v === "week") {
+            var wd = win.weekDays;
+            for (var k = 0; k < wd.length; k++) days.push(win.printDayRec(wd[k].y, wd[k].m, wd[k].d, "long"));
+        } else if (v === "day") {
+            days.push(win.printDayRec(win.selYear, win.selMonth, win.selDay, "long"));
+        } else {                                   // agenda: the next 30 days from the selected one
+            spec.title = qsTr("Agenda from %1").arg(Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "d MMMM yyyy"));
+            for (var a = 0; a < 30; a++) {
+                var y2 = new Date(win.selYear, win.selMonth, win.selDay + a);
+                days.push(win.printDayRec(y2.getFullYear(), y2.getMonth(), y2.getDate(), "long"));
+            }
+        }
+        spec.days = days;
+        prn.open(spec);
+    }
     function moreMenu() {
         return [{ label: qsTr("Quick add…"), icon: "pen", hint: "Q", action: function () { win.openQuick(); } },
                 { label: qsTr("New reminder"), icon: "bell", action: function () { win.openNew(); win.edSource = "reminder"; win.edSnap = win.snapEd(); } },
@@ -655,6 +695,7 @@ AppWindow {
                 { label: qsTr("Import .ics…"), icon: "dl", hint: "Ctrl+I", action: function () { win.openImport(""); } },
                 { label: qsTr("Subscribe to a calendar…"), icon: "globe", action: function () { win.openSub(""); } },
                 { label: qsTr("Export .ics…"), icon: "share", hint: "Ctrl+E", action: function () { win.openExport("visible", "", ""); } },
+                { label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printView(); } },
                 { separator: true },
                 { label: win.prefs.holidays ? qsTr("Hide holidays") : qsTr("Show holidays"), icon: "star", action: function () { win.savePrefs({ holidays: !win.prefs.holidays }); } },
                 { label: win.prefs.weekNums ? qsTr("Hide week numbers") : qsTr("Show week numbers"), icon: "list", action: function () { win.savePrefs({ weekNums: !win.prefs.weekNums }); } },
@@ -718,6 +759,7 @@ AppWindow {
         case Qt.Key_F: if (ctrl) { searchField.forceActiveFocus(); return true; } return false;
         case Qt.Key_Slash: searchField.forceActiveFocus(); return true;
         case Qt.Key_Question: win.keysSheet = true; return true;
+        case Qt.Key_P: if (ctrl) { win.printView(); return true; } return false;
         case Qt.Key_E: if (ctrl) { win.openExport("visible", "", ""); return true; } return false;
         case Qt.Key_I: if (ctrl) { win.openImport(""); return true; } return false;
         case Qt.Key_Delete:
@@ -1760,6 +1802,7 @@ AppWindow {
             return "no such event";
         }
         function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+        function printstate(): string { return prn.state(); }
         function state(): string { return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none") + " events=" + win.events.length; }
 
         // ── scripting doors (redesign build phase): where the calendar is, its keys by name, and
@@ -3604,4 +3647,7 @@ AppWindow {
     property alias askSheet: ask             // the question sheet, for the harness test (CalDeepTest)
     AskSheet { id: ask; anchors.fill: parent; z: 90
         onShownChanged: if (!ask.shown && win.dlg) editor.forceActiveFocus() }
+    PrintSheet { id: prn; anchors.fill: parent; z: 91
+        onPrinted: function (m) { Quickshell.execDetached(["notify-send", "-a", "Calendar", qsTr("Print"), m]); win.takeKeys(); }
+        onCancelled: win.takeKeys() }
 }

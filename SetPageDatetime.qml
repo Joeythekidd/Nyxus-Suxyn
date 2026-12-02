@@ -381,6 +381,76 @@ SetPage {
         }
     }
 
+    // ══ FOCUS TIMER (the Clock app's Focus page, flyout row) ═══════════════════
+    SetCard {
+        heading: qsTr("Focus timer")
+        tone: page.tone
+        note: qsTr("Start it from the Clock app or the quick panel. Do Not Disturb is on while a focus block runs and goes back to how it was afterwards.")
+
+        SetRow {
+            icon: "bolt"
+            title: qsTr("Focus block")
+            sub: qsTr("How long one stretch of work lasts")
+            SetChoice {
+                key: "focus_work"
+                defaultValue: 25
+                tone: page.tone
+                options: [{ value: 15, label: qsTr("15 min") }, { value: 20, label: qsTr("20 min") }, { value: 25, label: qsTr("25 min") }, { value: 30, label: qsTr("30 min") }, { value: 45, label: qsTr("45 min") }, { value: 50, label: qsTr("50 min") }, { value: 60, label: qsTr("60 min") }, { value: 90, label: qsTr("90 min") }]
+            }
+        }
+        SetRow {
+            icon: "clock"
+            title: qsTr("Short break")
+            sub: qsTr("Between blocks")
+            SetChoice {
+                key: "focus_short"
+                defaultValue: 5
+                tone: page.tone
+                options: [{ value: 3, label: qsTr("3 min") }, { value: 5, label: qsTr("5 min") }, { value: 10, label: qsTr("10 min") }, { value: 15, label: qsTr("15 min") }]
+            }
+        }
+        SetRow {
+            icon: "clock"
+            title: qsTr("Long break")
+            sub: qsTr("After every fourth block")
+            SetChoice {
+                key: "focus_long"
+                defaultValue: 15
+                tone: page.tone
+                options: [{ value: 10, label: qsTr("10 min") }, { value: 15, label: qsTr("15 min") }, { value: 20, label: qsTr("20 min") }, { value: 30, label: qsTr("30 min") }]
+            }
+        }
+        SetRow {
+            icon: "history"
+            title: qsTr("Blocks per session")
+            sub: qsTr("The session ends after this many")
+            SetChoice {
+                key: "focus_rounds"
+                defaultValue: 4
+                tone: page.tone
+                options: [{ value: 2, label: qsTr("2 blocks") }, { value: 3, label: qsTr("3 blocks") }, { value: 4, label: qsTr("4 blocks") }, { value: 5, label: qsTr("5 blocks") }, { value: 6, label: qsTr("6 blocks") }, { value: 8, label: qsTr("8 blocks") }]
+            }
+        }
+        SetRow {
+            icon: "bell-off"
+            title: qsTr("Do Not Disturb while focusing")
+            sub: qsTr("Notifications wait until the block ends")
+            SetSwitch { key: "focus_dnd"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "next"
+            title: qsTr("Start the next block by itself")
+            sub: qsTr("After a break, without asking")
+            SetSwitch { key: "focus_auto"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "sound-high"
+            title: qsTr("Chime when a block ends")
+            sub: qsTr("Plays even while Do Not Disturb is on · follows the interface sounds switch")
+            SetSwitch { key: "focus_chime"; defaultValue: true; tone: page.tone }
+        }
+    }
+
     // ══ BAR CLOCK ══════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Bar clock")
@@ -440,6 +510,6 @@ SetPage {
     // the system, which is what the card already says an empty zone means.
     SetResetRow {
         what: qsTr("Date & time")
-        keys: ["clock_24h", "clock_seconds", "clock_timezone"]
+        keys: ["clock_24h", "clock_seconds", "clock_timezone", "focus_work", "focus_short", "focus_long", "focus_rounds", "focus_dnd", "focus_auto", "focus_chime"]
     }
 }

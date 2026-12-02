@@ -27,6 +27,7 @@
 // cursor and every action; this file only shows them and calls back.
 // CutRectFine: the approved render's own anti-aliased shape (see CutRectFine.qml). The shared
 // CutRect has hard, stepped edges, which showed as a dotted outline round the app plates.
+import "StartCalc.js" as StartCalc
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -1050,7 +1051,9 @@ Item {
                         Text {
                             visible: launcher.searching && launcher.resultRows.length === 0 && launcher.answer === null
                             width: body.colW; wrapMode: Text.WordWrap
-                            text: qsTr("Nothing matches “%1”. Press Enter to search everything installed.").arg(String(launcher.query).trim())
+                            text: StartCalc.isDefineQuery(launcher.query)
+                                  ? qsTr("There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.")
+                                  : qsTr("Nothing matches “%1”. Press Enter to search everything installed.").arg(String(launcher.query).trim())
                             color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
                         }

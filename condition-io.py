@@ -144,6 +144,68 @@ def history(days: int = 60) -> dict:
             "total_upgraded": sum(len(t["upgraded"]) for t in tx)}
 
 
+_NOTABLE = [
+    (re.compile(r"^linux(-lts|-zen|-hardened)?$"), "Kernel"), (re.compile(r"^nvidia.*"), "NVIDIA driver"),
+    (re.compile(r"^(lib32-)?mesa$"), "Mesa graphics"), (re.compile(r"^quickshell.*"), "Quickshell"),
+    (re.compile(r"^hyprland$"), "Hyprland"), (re.compile(r"^(systemd|glibc)$"), "System core"),
+    (re.compile(r"^(pipewire|wireplumber)$"), "Sound"), (re.compile(r"^qt6-base$"), "Qt"),
+    (re.compile(r"^(linux-firmware|amd-ucode|intel-ucode)$"), "Firmware"), (re.compile(r"^(firefox|chromium|thunderbird)$"), "Browser / mail"),
+    (re.compile(r"^nyxus.*"), "Nyxus"),
+]
+
+
+def lastupdate(log: str = "/var/log/pacman.log", gap_min: int = 60) -> dict:
+    """The newest update as ONE card: the latest pacman transaction that upgraded something plus any that
+    ran in the hour before it (the nightly run does Nyxus first and Arch second). Read-only."""
+    since = (datetime.now() - timedelta(days=45)).isoformat(timespec="minutes")
+    try:
+        lines = Path(log).read_text(errors="replace").splitlines()
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    tx, cur = [], None
+    for line in lines:
+        m = re.match(r"^\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})[^\]]*\] \[(\w+)\] (.*)$", line)
+        if not m or m.group(1) < since:
+            continue
+        src, msg = m.group(2), m.group(3)
+        if src == "ALPM" and msg == "transaction started":
+            cur = {"when": m.group(1), "up": [], "new": [], "gone": []}
+        elif src == "ALPM" and msg in ("transaction completed", "transaction failed"):
+            if cur and msg == "transaction completed" and (cur["up"] or cur["new"]):
+                tx.append(cur)
+            cur = None
+        elif src == "ALPM" and cur is not None:
+            a = re.match(r"^(upgraded|installed|removed) (\S+) \((.*)\)$", msg)
+            if a:
+                key = {"upgraded": "up", "installed": "new", "removed": "gone"}[a.group(1)]
+                v = a.group(3).split(" -> ")
+                cur[key].append({"name": a.group(2), "from": v[0] if len(v) > 1 else "", "to": v[-1]})
+    ups = [t for t in tx if t["up"]]
+    if not ups:
+        return {"ok": True, "found": False}
+    last = ups[-1]
+    cutoff = datetime.fromisoformat(last["when"]) - timedelta(minutes=gap_min)
+    group = [t for t in ups if datetime.fromisoformat(t["when"]) >= cutoff]
+    pk = {}
+    for t in group:
+        for p_ in t["up"]:
+            pk.setdefault(p_["name"], p_)
+    pkgs = list(pk.values())
+    notable = []
+    for p_ in pkgs:
+        for rx, why in _NOTABLE:
+            if rx.match(p_["name"]):
+                notable.append({"name": p_["name"], "from": p_["from"], "to": p_["to"], "why": why})
+                break
+    restart = [p_["name"] for p_ in pkgs if _RESTART.match(p_["name"])]
+    rel = os.uname().release
+    kernel_pending = any(re.match(r"^linux(-lts|-zen|-hardened)?$", p_["name"]) for p_ in pkgs) and \
+        not Path("/usr/lib/modules/%s/modules.dep" % rel).exists()
+    return {"ok": True, "found": True, "when": last["when"], "count": len(pkgs), "installed": sum(len(t["new"]) for t in group),
+            "removed": sum(len(t["gone"]) for t in group), "packages": pkgs, "notable": notable,
+            "restart_needed": bool(restart), "restart_for": restart[:8], "kernel_restart_pending": kernel_pending}
+
+
 def health(full: bool) -> dict:
     cmd = ["nyxus-doctor", "--json"] + ([] if full else ["--fast"])
     doc, err = _json_of(cmd, timeout=180 if full else 60)
@@ -380,6 +442,8 @@ def main(argv) -> int:
     arg = argv[2] if len(argv) > 2 else ""
     if cmd == "updates":
         _out(updates())
+    elif cmd == "lastupdate":
+        _out(lastupdate(arg) if arg else lastupdate())
     elif cmd == "history":
         _out(history(int(arg) if arg.isdigit() else 60))
     elif cmd == "health":
