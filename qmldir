@@ -393,6 +393,8 @@ Weather       1.0 Weather.qml
 ClockApp      1.0 ClockApp.qml
 Screenshot    1.0 Screenshot.qml
 Help          1.0 Help.qml
+Welcome       1.0 Welcome.qml
+Tour          1.0 Tour.qml
 Brain         1.0 Brain.qml
 Hardware      1.0 Hardware.qml
 Sysmon        1.0 Sysmon.qml
