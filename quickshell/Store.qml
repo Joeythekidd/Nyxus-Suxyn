@@ -572,6 +572,23 @@ AppWindow {
             win.detailChangelog = j || {};
         });
     }
+    // Screenshots arrive as {url, path, caption}: `path` is set once the picture is in the cache. The page asks for
+    // each missing one only when its tile is built (the list is lazy), one helper job each.
+    property var shotBusy: ({})
+    function fetchShot(i) {
+        var t = win.detailToken, it = win.detailShots[i];
+        if (!it || it.path || !it.url || win.shotBusy[it.url]) return;
+        var b = Object.assign({}, win.shotBusy); b[it.url] = 1; win.shotBusy = b;
+        win.runJson(["shot", it.url], function (j) {
+            var b2 = Object.assign({}, win.shotBusy); delete b2[it.url]; win.shotBusy = b2;
+            if (t !== win.detailToken) return;
+            var arr = win.detailShots.slice();
+            for (var k = 0; k < arr.length; k++) if (arr[k].url === it.url) {
+                arr[k] = Object.assign({}, arr[k], j && j.ok ? { path: j.path } : { failed: true });
+            }
+            win.detailShots = arr;
+        });
+    }
     function closeDetail() {
         win.detailApp = null;
         win.lightboxAt = -1;

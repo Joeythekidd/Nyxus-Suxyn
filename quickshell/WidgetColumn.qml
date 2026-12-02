@@ -243,6 +243,8 @@ Flickable {
         if (slug === "nowplaying" && col.h("mpCanToggle", false))
             e.push({ label: col.h("mpPlaying", false) ? qsTr("Pause") : qsTr("Play"), icon: col.h("mpPlaying", false) ? "pause" : "play",
                      action: function () { col.call("mpToggle"); } });
+        e.push({ separator: true });
+        e.push(col.sizeMenu(slug));
         var s = col.shownNow(), i = s.indexOf(slug);
         var moves = [];
         if (i > 0) moves.push({ label: qsTr("Move up"), icon: "up", action: function () { col.moveBy(slug, -1); } });
@@ -251,9 +253,18 @@ Flickable {
                                                       action: function () { col.call("resetOrder"); } });
         if (moves.length > 0) { e.push({ separator: true }); e = e.concat(moves); }
         e.push({ separator: true });
+        e.push({ label: qsTr("Add widgets..."), icon: "plus", action: function () { col.call("openGallery"); } });
         e.push({ label: qsTr("Hide this widget"), icon: "eye", action: function () { col.call("hide", slug); } });
         e.push({ label: qsTr("Widget settings"), icon: "gear", action: function () { col.call("openSettings"); } });
         return e;
+    }
+    // SIZE: 0 small, 1 medium (the card as it always was), 2 large. The host keeps it per widget.
+    function sz(slug) { return col.h("sz" + slug.charAt(0).toUpperCase() + slug.slice(1), 1); }
+    function sizeMenu(slug) {
+        var cur = col.sz(slug), names = [qsTr("Small"), qsTr("Medium"), qsTr("Large")], items = [];
+        for (var k = 0; k < 3; k++) items.push({ label: names[k], icon: k === cur ? "check" : "",
+                                                 action: (function (n) { return function () { col.call("setSize", slug, n); }; })(k) });
+        return { label: qsTr("Size: %1").arg(names[cur]), icon: "layers", items: items };
     }
     function openMenuFor(slug) {
         col.lastMenu = col.menuFor(slug);
@@ -595,7 +606,8 @@ Flickable {
         id: clockFace
         Item {
             id: cf
-            readonly property int minH: 235
+            readonly property int minH: cf.sz === 0 ? 0 : 235
+            readonly property int sz: col.sz("clock")
             readonly property var zones: col.h("clockZones", [])
             readonly property var agenda: col.h("clockAgenda", [])
             readonly property var ringing: col.h("clockRinging", [])
@@ -620,11 +632,11 @@ Flickable {
                 Item {
                     id: bigWrap
                     visible: cf.hasNew && col.h("clockBare", "") !== ""
-                    width: parent.width; height: 50
+                    width: parent.width; height: cf.sz === 2 ? 64 : 50
                     // the numeral and its seconds/AM column centre together as one group (D5: 56 -> 44)
                     readonly property real grpW: bigT.width + Theme.s4 + Math.ceil(apCol.implicitWidth)
                     T { id: bigT; x: Math.max(0, col.mid(bigWrap.width, bigWrap.grpW))
-                        text: col.h("clockBare", ""); mono: false; font.pixelSize: 44; font.weight: Font.Light; lineHeight: 50 }
+                        text: col.h("clockBare", ""); mono: false; font.pixelSize: cf.sz === 2 ? 58 : 44; font.weight: Font.Light; lineHeight: cf.sz === 2 ? 64 : 50 }
                     Column {
                         id: apCol
                         anchors { left: bigT.right; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s2 }
@@ -634,9 +646,9 @@ Flickable {
                 }
                 T { anchors.horizontalCenter: parent.horizontalCenter
                     text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
-                T { visible: text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
+                T { visible: cf.sz > 0 && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: cf.hasNew ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
-                T { visible: cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
+                T { visible: cf.sz > 0 && cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
                 // how much of today has gone
                 Item {
@@ -648,12 +660,12 @@ Flickable {
                 }
 
                 // the world clock: ClockApp's own zone list, so a zone added there shows up here
-                Rectangle { visible: cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair
+                Rectangle { visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
                         GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 Item {
-                    visible: cf.hasNew && cf.zones.length > 0
+                    visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0
                     width: parent.width; height: Theme.lhLabel
                     Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("World clock") }
                     T { visible: col.h("clockZonesMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -661,7 +673,7 @@ Flickable {
                         color: Theme.textDim; lineHeight: Theme.lhLabel }
                 }
                 Column {
-                    visible: cf.hasNew && cf.zones.length > 0
+                    visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0
                     width: parent.width
                     Repeater {
                         model: cf.zones
@@ -686,12 +698,12 @@ Flickable {
                     }
                 }
                 // alarms, timers and what is ringing
-                Rectangle { visible: cf.hasNew; width: parent.width; height: Theme.hair
+                Rectangle { visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0); width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
                         GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 Item {
-                    visible: cf.hasNew
+                    visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0)
                     width: parent.width; height: Theme.lhLabel
                     Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Next") }
                     T { visible: col.h("clockAgendaMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -713,7 +725,7 @@ Flickable {
                     }
                 }
                 Repeater {
-                    model: cf.hasNew ? cf.agenda : []
+                    model: cf.hasNew && cf.sz > 0 ? cf.agenda : []
                     delegate: Item {
                         id: ag
                         required property var modelData
@@ -734,7 +746,7 @@ Flickable {
                             color: ag.modelData.kind === "timer" ? Theme.lookHot : Theme.textDim }
                     }
                 }
-                T { visible: cf.hasNew && cf.agenda.length === 0 && cf.ringing.length === 0; text: qsTr("No alarm, timer or reminder set"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                T { visible: cf.sz > 0 && cf.hasNew && cf.agenda.length === 0 && cf.ringing.length === 0; text: qsTr("No alarm, timer or reminder set"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
                 // a host that predates the fuller card still gets its one "next" line
                 T { visible: !cf.hasNew && text !== ""; text: col.h("clockNext", ""); font.pixelSize: Theme.tCaption; color: Theme.lookHot }
             }
@@ -753,9 +765,11 @@ Flickable {
             // the mockup's 756 was this card's FLOOR; after the density pass the content is shorter than
             // that, and a floor above the content would put the saving straight back. 320 is the family's
             // smallest card, so Vitals still never collapses while a reading is missing.
-            readonly property int minH: 320
+            readonly property int minH: vf.sz === 0 ? 0 : 320
             readonly property var view: col.h("vitView", null)
             readonly property bool hasView: vf.view !== null
+            readonly property int sz: col.sz("vitals")
+            readonly property bool sec: vf.hasView && vf.sz > 0
             readonly property var graphs: vf.hasView ? vf.view.graphs : []
             readonly property var statsList: vf.hasView ? vf.view.stats : []
             readonly property var rowsList: vf.hasView ? vf.view.rows : []
@@ -765,7 +779,7 @@ Flickable {
             implicitHeight: vCol.implicitHeight + 2 * col.padCard
             // D6: the SYSTEM facts are a long tail of small readings. Six are always on show and the rest
             // are one tap away on the section's own link. Nothing is dropped.
-            property bool statsAll: false
+            property bool statsAll: vf.sz === 2
             readonly property int statsShown: vf.statsAll ? vf.statsList.length : Math.min(6, vf.statsList.length)
 
             // a series' colour: the line token, the look's pale rung, a quiet text tone for the third
@@ -882,14 +896,14 @@ Flickable {
                         }
                     }
                 }
-                Rectangle { width: parent.width; height: Theme.hair
+                Rectangle { visible: vf.sz > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
                         GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
 
                 // ── the live graphs ──
                 Item {
-                    visible: vf.hasView
+                    visible: vf.sec
                     width: parent.width; height: Theme.lhLabel
                     Label { text: qsTr("Live") }
                     T { anchors.right: parent.right; text: qsTr("last 72 s"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
@@ -897,7 +911,7 @@ Flickable {
                 // D8: the chart is 24 px and the cores strip 14 (they were 36 and 20); the title/legend strip
                 // keeps its own line, at the label's own height rather than in a 20 px slot.
                 Column {
-                    visible: vf.hasView
+                    visible: vf.sec
                     width: parent.width
                     spacing: Theme.s2
                     Repeater {
@@ -966,13 +980,13 @@ Flickable {
                 }
 
                 // ── who is using it: the top three by processor and by memory, same-named processes summed ──
-                Rectangle { visible: vf.hasView; width: parent.width; height: Theme.hair
+                Rectangle { visible: vf.sec; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
                         GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
-                Label { visible: vf.hasView; text: qsTr("Top consumers") }
+                Label { visible: vf.sec; text: qsTr("Top consumers") }
                 Row {
-                    visible: vf.hasView
+                    visible: vf.sec
                     width: parent.width
                     spacing: Theme.s5
                     Repeater {
@@ -1006,13 +1020,13 @@ Flickable {
                 }
 
                 // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
-                Rectangle { visible: vf.hasView && vf.rowsList.length > 0; width: parent.width; height: Theme.hair
+                Rectangle { visible: vf.sec && vf.rowsList.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
                         GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
-                Label { visible: vf.hasView && vf.rowsList.length > 0; text: qsTr("Machine") }
+                Label { visible: vf.sec && vf.rowsList.length > 0; text: qsTr("Machine") }
                 Grid {
-                    visible: vf.hasView && vf.rowsList.length > 0
+                    visible: vf.sec && vf.rowsList.length > 0
                     width: parent.width
                     columns: 2
                     columnSpacing: Theme.s5
@@ -1042,14 +1056,14 @@ Flickable {
                 }
 
                 // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
-                Rectangle { visible: vf.hasView && vf.statsList.length > 0; width: parent.width; height: Theme.hair
+                Rectangle { visible: vf.sec && vf.statsList.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
                         GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 // D3/D6: six facts on show, the rest one tap away on the header's own link. Every reading the
                 // card ever had is still here - the card just does not open at its tallest.
                 Item {
-                    visible: vf.hasView && vf.statsList.length > 0
+                    visible: vf.sec && vf.statsList.length > 0
                     width: parent.width; height: Theme.lhLabel
                     Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("System") }
                     Link { visible: vf.statsList.length > 6; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -1057,7 +1071,7 @@ Flickable {
                         onTapped: vf.statsAll = !vf.statsAll }
                 }
                 Grid {
-                    visible: vf.hasView && vf.statsList.length > 0
+                    visible: vf.sec && vf.statsList.length > 0
                     width: parent.width
                     columns: 2
                     columnSpacing: Theme.s5
@@ -1133,9 +1147,10 @@ Flickable {
         id: stickyFace
         Item {
             id: sf
-            readonly property int minH: 300
+            readonly property int sz: col.sz("sticky")
+            readonly property int minH: sf.sz === 1 ? 300 : 0
             readonly property int pitch: Theme.s9 + Theme.s4          // a ruled row and the gap under it
-            readonly property int maxRows: 10                         // more than this folds behind "Show N more"
+            readonly property int maxRows: sf.sz === 0 ? 4 : (sf.sz === 2 ? 16 : 10)                         // more than this folds behind "Show N more"
             readonly property int tabsY: Theme.s6 + Theme.lhLabel + Theme.s4
             readonly property int tabsH: 28
             readonly property int barY: sf.tabsY + sf.tabsH + Theme.s3
@@ -1148,7 +1163,7 @@ Flickable {
             readonly property int shown: sf.expanded ? sf.items.length : Math.min(sf.items.length, sf.maxRows)
             readonly property int hidden: sf.items.length - sf.shown
             readonly property int addSlot: sf.shown + (sf.items.length > sf.maxRows ? 1 : 0)
-            readonly property int rows: Math.max(5, sf.addSlot + 1)
+            readonly property int rows: Math.max(sf.sz === 1 ? 5 : 1, sf.addSlot + 1)
             property alias field: addField
             // inline editing: a line (its place in the file) or a note's name (-1 = a new note, >= 0 = rename)
             property int editIdx: -1
@@ -1684,7 +1699,8 @@ Flickable {
         id: calendarFace
         Item {
             id: cf
-            readonly property int minH: 320   // the mockup's 399 floor is taller than the compressed month
+            readonly property int sz: col.sz("calendar")
+            readonly property int minH: cf.sz === 0 ? 0 : 320   // the mockup's 399 floor is taller than the compressed month
             readonly property int year: col.h("calYear", 2026)
             readonly property int month: col.h("calMonth", 0)
             readonly property int offset: new Date(cf.year, cf.month, 1).getDay()   // Sunday-first, as approved
@@ -1695,7 +1711,7 @@ Flickable {
             readonly property var dots: cf.ag ? cf.ag.dots : ({})
             // D6: two of what is coming up, the rest on the section's own link. `upHidden` counts both the
             // rows held back here and the ones beyond what the host loaded, so the count is never a lie.
-            property bool upAll: false
+            property bool upAll: cf.sz === 2
             readonly property var upList: !cf.ag ? [] : (cf.upAll ? cf.ag.up : cf.ag.up.slice(0, 2))
             readonly property int upHidden: !cf.ag ? 0 : Math.max(0, cf.ag.up.length - cf.upList.length) + cf.ag.upMore
                         function dayItem(d) { return dayRep.itemAt(d - 1 + cf.offset); }
@@ -1809,7 +1825,7 @@ Flickable {
 
                 // ── the picked day's schedule (today's until a day is tapped) ──
                 Column {
-                    visible: !!cf.ag
+                    visible: cf.sz > 0 && !!cf.ag
                     width: parent.width
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
@@ -1869,7 +1885,7 @@ Flickable {
 
                 // ── what is coming up ──
                 Column {
-                    visible: !!cf.ag
+                    visible: cf.sz > 0 && !!cf.ag
                     width: parent.width
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
@@ -1904,7 +1920,7 @@ Flickable {
 
                 // ── the categories this month uses (its own rule, but no section gap of its own: D2) ──
                 Column {
-                    visible: !!cf.ag && cf.ag.cats.length > 0
+                    visible: cf.sz > 0 && !!cf.ag && cf.ag.cats.length > 0
                     width: parent.width
                     spacing: Theme.s1
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
@@ -1938,7 +1954,8 @@ Flickable {
         id: weatherFace
         Item {
             id: wf
-            readonly property int minH: 302
+            readonly property int sz: col.sz("weather")
+            readonly property int minH: wf.sz === 1 ? 302 : 0
             readonly property var alert: col.h("wxAlert", null)
             readonly property var v: col.h("wxView", null)
             readonly property bool rich: wf.v !== null && wf.v !== undefined && wf.v.has === true
@@ -1947,7 +1964,7 @@ Flickable {
             readonly property bool week: col.h("wxWeek", false)
             // D6: the detail tiles (wind, gusts, humidity, UV, rain, daylight ...) were a two-row block.
             // The first three are always on show; the rest open in place on the section's own link.
-            property bool tilesAll: false
+            property bool tilesAll: wf.sz === 2
             readonly property var tiles: wf.rich ? wf.v.detail.tiles : []
             readonly property var tilesShown: wf.tilesAll ? wf.tiles : wf.tiles.slice(0, 3)
             readonly property string alertNote: wf.alert && wf.alert.note !== undefined && wf.alert.note !== null
@@ -1985,7 +2002,7 @@ Flickable {
 
                 // the cities saved in Weather: tap one to see it here; + opens Weather to add another
                 Flow {
-                    visible: wf.rich && wf.v.cities.length > 0
+                    visible: wf.sz > 0 && wf.rich && wf.v.cities.length > 0
                     width: parent.width
                     spacing: Theme.s2
                     Repeater {
@@ -2085,7 +2102,7 @@ Flickable {
                 // the two faces of the forecast area, as on the approved card: Today (the next 24 hours and
                 // daylight) and the ten days. The choice is remembered (`widget_weather_week`).
                 Item {
-                    visible: wf.rich
+                    visible: wf.sz > 0 && wf.rich
                     width: parent.width; height: Theme.lhLabel
                     // `wf.v` is null until forecast.json has been read, and this binding runs before then:
                     // the unguarded wf.v.days.length threw "Cannot read property 'length' of undefined" on
@@ -2096,7 +2113,7 @@ Flickable {
                         onTapped: col.call("wxToggleWeek") }
                 }
                 Column {
-                    visible: wf.rich && !wf.week
+                    visible: wf.sz > 0 && wf.rich && !wf.week
                     width: parent.width
                     spacing: Theme.s3
                     // the next six hours
@@ -2205,7 +2222,7 @@ Flickable {
                 // DAYS: label, sky, chance of rain, low, the range on the ten days' scale, high. A tap picks the day for
                 // the details below; a second tap on it goes back to right now.
                 Column {
-                    visible: wf.rich && wf.week && wf.v.days.length > 0
+                    visible: wf.sz > 0 && wf.rich && wf.week && wf.v.days.length > 0
                     width: parent.width
                     spacing: 0
                     Repeater {
@@ -2254,7 +2271,7 @@ Flickable {
 
                 // the details: right now, or the day picked above
                 Column {
-                    visible: wf.rich && wf.v.detail.tiles.length > 0
+                    visible: wf.sz > 0 && wf.rich && wf.v.detail.tiles.length > 0
                     width: parent.width
                     spacing: Theme.s2
                     Item {
@@ -2300,7 +2317,7 @@ Flickable {
 
                 // the ten-day face has no meter: the day's sunrise and sunset, as the meter's two ends
                 Item {
-                    visible: wf.rich && wf.week && (wf.v.detail.rise !== "" || wf.v.detail.set !== "")
+                    visible: wf.sz > 0 && wf.rich && wf.week && (wf.v.detail.rise !== "" || wf.v.detail.set !== "")
                     width: parent.width; height: Theme.lhLabel
                     T { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.rise : ""
                         color: Theme.textMuted; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel }
@@ -2314,7 +2331,7 @@ Flickable {
                         GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
                 T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
-                T { visible: wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
+                T { visible: wf.sz > 0 && wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
                     lineHeight: 14; color: Theme.textDim }
             }
         }
@@ -2330,6 +2347,7 @@ Flickable {
         Item {
             id: np
             readonly property int minH: 0
+            readonly property int sz: col.sz("nowplaying")
             implicitHeight: mpCol.implicitHeight + 2 * col.padCard
             readonly property bool has: col.h("mpHasPlayer", false)
             readonly property bool playing: col.h("mpPlaying", false)
@@ -2340,7 +2358,7 @@ Flickable {
             readonly property var queue: col.h("mpQueue", [])
             readonly property var others: col.h("mpOthers", [])
             readonly property string repeatMode: col.h("mpRepeat", "Off")
-            readonly property int artSize: 76
+            readonly property int artSize: np.sz === 0 ? 56 : (np.sz === 2 ? 116 : 76)
             // scrubbing: the groove follows the pointer while it is down; the seek is sent on release
             property bool scrubbing: false
             property real scrubFrac: 0
@@ -2399,7 +2417,7 @@ Flickable {
 
                 // the line being sung, when synced lyrics are on and found
                 Item {
-                    visible: np.has && col.h("mpLyric", "") !== ""
+                    visible: np.sz > 0 && np.has && col.h("mpLyric", "") !== ""
                     width: parent.width; height: Theme.lhLabel
                     NyxIcon { id: lyIcon; name: "music"; size: 12; color: Theme.lookHot; anchors.verticalCenter: parent.verticalCenter }
                     T { anchors { left: lyIcon.right; leftMargin: Theme.s4; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -2488,7 +2506,7 @@ Flickable {
                 // QUEUE PEEK: what is next, where the player says (the media app's own queue); otherwise
                 // it says so plainly instead of leaving a blank
                 Column {
-                    visible: np.has
+                    visible: np.sz > 0 && np.has
                     width: parent.width
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
@@ -2519,7 +2537,7 @@ Flickable {
 
                 // OTHER PLAYERS that are open; a press plays or pauses that one
                 Column {
-                    visible: np.others.length > 0
+                    visible: np.sz > 0 && np.others.length > 0
                     width: parent.width
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }

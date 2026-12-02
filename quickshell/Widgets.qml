@@ -81,6 +81,22 @@ Scope {
     // Hide writes the same `widget_<slug>` switch Settings > Desktop widgets owns, so the two agree.
     function hide(slug) { SettingsStore.setValue("widget_" + slug, false); }
     function openSettings() { Bus.openSettings("widgets"); }
+    function openGallery() { Bus.openSettings("widgets"); }
+
+    // ══ SIZES (2026-12-02) ══ each card is Small / Medium / Large, from its right-click menu or the gallery in
+    // Settings > Desktop widgets. Medium is exactly the card as it always was. Kept as `widget_size_<slug>` =
+    // "s" | "m" | "l" (absent = m). The faces read szClock ... szNowplaying (0 / 1 / 2).
+    function sizeOf(slug) {
+        var v = SettingsStore.stringValue("widget_size_" + slug, "m");
+        return v === "s" ? 0 : (v === "l" ? 2 : 1);
+    }
+    function setSize(slug, n) { SettingsStore.setValue("widget_size_" + slug, n <= 0 ? "s" : (n >= 2 ? "l" : "m")); }
+    readonly property int szClock: root.sizeOf("clock")
+    readonly property int szVitals: root.sizeOf("vitals")
+    readonly property int szSticky: root.sizeOf("sticky")
+    readonly property int szCalendar: root.sizeOf("calendar")
+    readonly property int szWeather: root.sizeOf("weather")
+    readonly property int szNowplaying: root.sizeOf("nowplaying")
     function openMenu(entries, title) { Menu.openAtPointer(entries, win.screen, title, 0, 0); }
 
     // A click on a card opens the surface that owns its subject. Each is a real destination.
@@ -185,7 +201,7 @@ Scope {
     // Density pass (owner 2026-11-29, D6): the card shows THREE zones, not five, and says "+N more in
     // Clock" for the rest on the section header. Nothing is dropped — ClockApp still lists every zone,
     // and the count is the link to it.
-    readonly property int clockZoneCap: 3
+    readonly property int clockZoneCap: root.szClock === 2 ? 6 : 3
     readonly property var clockZones: root.clockZoneRows.slice(0, root.clockZoneCap)
     readonly property int clockZonesMore: Math.max(0, root.clockZoneRows.length - root.clockZoneCap)
     // The numeral, its seconds and AM/PM come from ONE one-second tick that runs only while the card is shown, so
@@ -202,7 +218,7 @@ Scope {
     // Density pass (D6): TWO agenda rows on the card (it was three); `clockAgendaMore` is what is waiting
     // beyond them and rides on the "Next" header as "+N more in Clock". The timers and alarms themselves
     // are untouched — this is only how many the card draws before it points at the app.
-    readonly property int clockAgendaCap: 2
+    readonly property int clockAgendaCap: root.szClock === 2 ? 5 : 2
     readonly property var clockAgendaAll: {
         Reminders.items;
         return ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(4), root.clockTickMs, Prefs.timeFmt, root.clockWords, 6);
@@ -589,6 +605,11 @@ Scope {
             var hi = Math.max(-Theme.s6, column.contentHeight - column.height + Theme.s6);
             column.contentY = Math.max(-Theme.s6, Math.min(hi, y));
             return String(Math.round(column.contentY));
+        }
+        // Harness door: the size a menu row would set ("clock" "s" | "m" | "l")
+        function size(slug: string, v: string): string {
+            root.setSize(slug, v === "s" ? 0 : (v === "l" ? 2 : 1));
+            return String(root.sizeOf(slug));
         }
         function menuRows(slug: string): string {
             var m = column.menuFor(slug), out = [];

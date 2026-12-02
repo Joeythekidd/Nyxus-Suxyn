@@ -392,7 +392,7 @@ function blocksOf(text) {
     var firstSeen = false;
     function isSpecial(l, nx) {
         return IMG_RE.test(l) || HEAD_RE.test(l) || HR_RE.test(l) || FENCE_RE.test(l) || /^\s*>/.test(l) || TASK_RE.test(l)
-            || BULLET_RE.test(l) || ORDER_RE.test(l) || (l.indexOf("|") >= 0 && nx !== undefined && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(nx));
+            || BULLET_RE.test(l) || ORDER_RE.test(l) || (l.indexOf("|") >= 0 && nx !== undefined && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(nx));
     }
     while (i < lines.length) {
         var l = lines[i], m;
@@ -431,11 +431,10 @@ function blocksOf(text) {
             out.push({ type: "li", ordered: true, num: parseInt(m[2], 10), text: m[3], indent: Math.floor(m[1].length / 2), line: i });
             i++; continue;
         }
-        if (l.indexOf("|") >= 0 && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
-            var cells = function (r) { return r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); }); };
-            var head = cells(l), rows = [], j3 = i + 2;
-            while (j3 < lines.length && lines[j3].indexOf("|") >= 0 && lines[j3].trim() !== "") { rows.push(cells(lines[j3])); j3++; }
-            out.push({ type: "table", head: head, rows: rows, line: i });
+        if (l.indexOf("|") >= 0 && i + 1 < lines.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+            var head = tableCells(l), rows = [], j3 = i + 2;
+            while (j3 < lines.length && lines[j3].indexOf("|") >= 0 && lines[j3].trim() !== "") { rows.push(tableCells(lines[j3])); j3++; }
+            out.push({ type: "table", head: head, rows: rows, align: tableAligns(lines[i + 1], head.length), line: i, endLine: j3 - 1 });
             i = j3; continue;
         }
         var para = [l.trim()], j4 = i + 1;
@@ -536,4 +535,147 @@ function groupTasks(notes, now, showDone) {
         groups[groups.length - 1].rows.push(rows[i]);
     }
     return groups;
+}
+
+
+// ══ TABLES ═══════════════════════════════════════════════════════════════════════════════════════
+// A table is a Markdown pipe table in the note's text (header row, `|---|:-:|--:|` rule, body rows), so any
+// editor shows it. These functions find the table the caret is in and rebuild it after a structural edit
+// (add / delete a row or column, align a column, tidy). `\|` is a literal pipe inside a cell.
+
+var TABLE_SEP_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+function tableCells(row) {
+    var r = String(row).trim();
+    if (r.charAt(0) === "|") r = r.substring(1);
+    if (r.length && r.charAt(r.length - 1) === "|" && r.charAt(r.length - 2) !== "\\") r = r.substring(0, r.length - 1);
+    var out = [], cur = "";
+    for (var i = 0; i < r.length; i++) {
+        var ch = r.charAt(i);
+        if (ch === "\\" && r.charAt(i + 1) === "|") { cur += "|"; i++; }
+        else if (ch === "|") { out.push(cur.trim()); cur = ""; }
+        else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+}
+function tableAligns(sep, n) {
+    var cs = tableCells(sep), out = [];
+    for (var i = 0; i < n; i++) {
+        var c = (cs[i] || "").trim();
+        out.push(c.charAt(0) === ":" && c.charAt(c.length - 1) === ":" && c.length > 1 ? "center" : c.charAt(c.length - 1) === ":" ? "right" : "left");
+    }
+    return out;
+}
+function tableEsc(c) { return String(c).replace(/\|/g, "\\|"); }
+
+// the table the caret (a character offset) is in: { a, b (char range, b exclusive of the final newline),
+// head, rows, align, row (0 = header, k = body row k), col, ok }  — or null
+function tableFind(text, pos) {
+    var lines = String(text).split("\n"), offs = [], o = 0, i;
+    for (i = 0; i < lines.length; i++) { offs.push(o); o += lines[i].length + 1; }
+    var L = 0;
+    for (i = 0; i < lines.length; i++) if (offs[i] <= pos) L = i;
+    var s = -1;
+    for (i = L; i >= 0 && i >= L - 400; i--) {
+        if (lines[i].indexOf("|") < 0 || lines[i].trim() === "") break;
+        if (i + 1 < lines.length && lines[i].indexOf("|") >= 0 && TABLE_SEP_RE.test(lines[i + 1]) && L >= i) s = i;
+    }
+    if (s < 0) return null;
+    var e = s + 1;
+    while (e + 1 < lines.length && lines[e + 1].indexOf("|") >= 0 && lines[e + 1].trim() !== "") e++;
+    if (L > e) return null;
+    var head = tableCells(lines[s]), n = head.length, rows = [];
+    for (i = s + 2; i <= e; i++) { var c = tableCells(lines[i]); while (c.length < n) c.push(""); rows.push(c.slice(0, n)); }
+    var row = L <= s + 1 ? 0 : L - s - 1;
+    var lineStart = offs[L], seg = lines[L].substring(0, Math.max(0, pos - lineStart)), col = 0;
+    var t = seg.replace(/\\\|/g, "  ");
+    if (t.trim().charAt(0) === "|") t = t.replace(/^\s*\|/, "");
+    col = Math.min(n - 1, (t.match(/\|/g) || []).length);
+    return { a: offs[s], b: offs[e] + lines[e].length, head: head, rows: rows, align: tableAligns(lines[s + 1], n), row: row, col: col, startLine: s, endLine: e };
+}
+
+// the table as aligned Markdown (columns padded to their widest cell, so it also reads well as plain text)
+function tableFormat(head, rows, align) {
+    var n = head.length, wid = [], i, r;
+    for (i = 0; i < n; i++) {
+        var w = Math.max(3, tableEsc(head[i]).length);
+        for (r = 0; r < rows.length; r++) w = Math.max(w, tableEsc(rows[r][i] || "").length);
+        wid.push(w);
+    }
+    function pad(v, k) {
+        v = tableEsc(v);
+        var a = align[k] || "left", gap = wid[k] - v.length;
+        if (a === "right") return new Array(gap + 1).join(" ") + v;
+        if (a === "center") { var l = Math.floor(gap / 2); return new Array(l + 1).join(" ") + v + new Array(gap - l + 1).join(" "); }
+        return v + new Array(gap + 1).join(" ");
+    }
+    function line(cs) { var o = []; for (var k = 0; k < n; k++) o.push(pad(cs[k] || "", k)); return "| " + o.join(" | ") + " |"; }
+    var sep = [];
+    for (i = 0; i < n; i++) {
+        var a = align[i] || "left", d = new Array(wid[i] + 1).join("-");
+        sep.push(a === "center" ? ":" + d.substring(2) + ":" : a === "right" ? d.substring(1) + ":" : d);
+    }
+    var out = [line(head), "| " + sep.join(" | ") + " |"];
+    for (r = 0; r < rows.length; r++) out.push(line(rows[r]));
+    return out.join("\n");
+}
+function tableNew(nr, nc) {
+    var head = [], rows = [], al = [], i, r;
+    for (i = 0; i < nc; i++) { head.push(qsTrCol(i)); al.push("left"); }
+    for (r = 0; r < nr - 1; r++) { var row = []; for (i = 0; i < nc; i++) row.push(""); rows.push(row); }
+    return tableFormat(head, rows, al);
+}
+function qsTrCol(i) { return "Column " + (i + 1); }
+
+// the char offset of a cell's text inside tableFormat()'s output
+function tableCellPos(head, rows, align, row, col) {
+    var txt = tableFormat(head, rows, align).split("\n"), li = row === 0 ? 0 : row + 1;
+    var off = 0, i;
+    for (i = 0; i < li; i++) off += txt[i].length + 1;
+    var line = txt[li], k = 0, at = 0;
+    for (i = 0; i < line.length; i++) {
+        if (line.charAt(i) === "|" && line.charAt(i - 1) !== "\\") { if (k === col + 1) { at = i; break; } k++; }
+        else if (i === line.length - 1) at = i;
+    }
+    // at = the pipe closing this cell; start of the cell text = the pipe before it + 2
+    var start = line.lastIndexOf("|", Math.max(0, at - 1)) + 2;
+    var cell = line.substring(start, at).replace(/\s+$/, "");
+    return { start: off + start, end: off + start + cell.length };
+}
+
+// the structural edits. Returns { head, rows, align, row, col } (the caret's new cell) or null when it cannot
+function tableApply(t, op) {
+    var head = t.head.slice(), rows = t.rows.map(function (r) { return r.slice(); }), al = t.align.slice();
+    var row = t.row, col = t.col, n = head.length, i, empty;
+    function blank() { var r = []; for (var k = 0; k < head.length; k++) r.push(""); return r; }
+    switch (op) {
+    case "rowBelow": rows.splice(row === 0 ? 0 : row, 0, blank()); row = row + 1; break;
+    case "rowAbove": if (row === 0) { rows.splice(0, 0, blank()); row = 1; } else { rows.splice(row - 1, 0, blank()); } break;
+    case "rowDel": if (row === 0 || rows.length < 1) return null; rows.splice(row - 1, 1); row = Math.min(row, rows.length); break;
+    case "colRight": head.splice(col + 1, 0, "Column " + (n + 1)); al.splice(col + 1, 0, "left"); rows.forEach(function (r) { r.splice(col + 1, 0, ""); }); col = col + 1; break;
+    case "colLeft": head.splice(col, 0, "Column " + (n + 1)); al.splice(col, 0, "left"); rows.forEach(function (r) { r.splice(col, 0, ""); }); break;
+    case "colDel": if (n < 2) return null; head.splice(col, 1); al.splice(col, 1); rows.forEach(function (r) { r.splice(col, 1); }); col = Math.min(col, head.length - 1); break;
+    case "alignLeft": al[col] = "left"; break;
+    case "alignCenter": al[col] = "center"; break;
+    case "alignRight": al[col] = "right"; break;
+    case "moveColLeft": if (col < 1) return null; [head, al].concat(rows).forEach(function (r) { var x = r[col]; r[col] = r[col - 1]; r[col - 1] = x; }); col--; break;
+    case "moveColRight": if (col > n - 2) return null; [head, al].concat(rows).forEach(function (r) { var x = r[col]; r[col] = r[col + 1]; r[col + 1] = x; }); col++; break;
+    case "moveRowUp": if (row < 2) return null; var u = rows[row - 1]; rows[row - 1] = rows[row - 2]; rows[row - 2] = u; row--; break;
+    case "moveRowDown": if (row < 1 || row > rows.length - 1) return null; var d = rows[row - 1]; rows[row - 1] = rows[row]; rows[row] = d; row++; break;
+    case "tidy": break;
+    default: return null;
+    }
+    return { head: head, rows: rows, align: al, row: row, col: col };
+}
+// Tab / Shift+Tab: the next / previous cell; Tab past the last cell adds a row
+function tableStep(t, dir) {
+    var n = t.head.length, row = t.row, col = t.col + dir;
+    var res = { head: t.head, rows: t.rows.map(function (r) { return r.slice(); }), align: t.align };
+    if (col >= n) { col = 0; row++; }
+    if (col < 0) { col = n - 1; row--; }
+    if (row < 0) { row = 0; col = 0; }
+    if (row > t.rows.length) { res.rows.push(t.head.map(function () { return ""; })); }
+    res.row = row; res.col = col;
+    return res;
 }

@@ -50,7 +50,7 @@ def load_tsv(lang):
     if os.path.exists(p):
         for line in open(p, encoding="utf-8"):
             line = line.rstrip("\n")
-            if not line or line.startswith("#") or "\t" not in line:
+            if not line or line.startswith("#! ") or "\t" not in line:
                 continue
             a, b = line.split("\t", 1)
             d[unesc(a)] = unesc(b)

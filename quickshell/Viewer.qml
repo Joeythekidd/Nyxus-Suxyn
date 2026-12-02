@@ -1940,6 +1940,8 @@ AppWindow {
                             PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0; icon: "pen"; mark: qsTr("Edit"); tip: qsTr("Edit (E)"); onTapped: win.setMode("edit") }
                             PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0 && win.files.length > 1; icon: "compare"; tip: qsTr("Compare (C)"); onTapped: win.setMode("compare") }
                             PhotosBtn { visible: win.mode === "view" && win.files.length > 1; icon: "play"; tip: qsTr("Slideshow (Space)"); onTapped: win.startShow(win.files, win.index) }
+                            PhotosBtn { id: shareBtn; visible: win.mode === "view"; icon: "share"; tip: qsTr("Share")
+                                        onTapped: { plib.loadPhones(); library.menuUnder(shareBtn, library.shareEntries([win.current]), qsTr("Share")); } }
                             PhotosBtn { visible: win.mode === "view"; icon: "copy"; tip: qsTr("Copy (Ctrl+C)"); onTapped: win.isVideo ? plib.share([win.current]) : win.copyCurrent() }
                             PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0; icon: "printer"; tip: qsTr("Print (Ctrl+P)"); onTapped: win.printCurrent() }
                             PhotosBtn { visible: win.mode === "view"; icon: "trash"; tip: qsTr("Move to Recently Deleted (Del)"); onTapped: win.askDelete() }

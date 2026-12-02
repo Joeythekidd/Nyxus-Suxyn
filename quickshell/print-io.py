@@ -382,6 +382,76 @@ def _build_pdf(src: dict, paper: str, orient: str, dest: Path) -> int:
         except Exception:  # noqa: BLE001
             flow.append(Paragraph(_esc("[picture could not be read: %s]" % os.path.basename(path)), base))
 
+    def struct_block(b: dict) -> None:
+        """A note block already parsed by Notes (notes-io): heading, paragraph, list item, task, quote, code, rule, table."""
+        from reportlab.platypus import HRFlowable
+        t = b.get("t")
+        if t == "gap":
+            flow.append(Spacer(1, 5))
+        elif t == "h":
+            flow.append(Paragraph(_esc(b.get("text") or ""), {1: h1, 2: h2}.get(int(b.get("level") or 3), h3)))
+        elif t == "p":
+            flow.append(Paragraph(_esc(b.get("text") or ""), base))
+        elif t == "li":
+            ind = 12 + 14 * int(b.get("indent") or 0)
+            st = ParagraphStyle("li", parent=base, leftIndent=ind + 12, bulletIndent=ind, bulletFontName=f["sans"])
+            flow.append(Paragraph(_esc(b.get("text") or ""), st, bulletText=(str(b["num"]) + ".") if b.get("num") else "\u2022"))
+        elif t == "task":
+            ind = 12 + 14 * int(b.get("indent") or 0)
+            st = ParagraphStyle("tk", parent=base, leftIndent=ind + 16, bulletIndent=ind, bulletFontName=f["sans"], bulletFontSize=12,
+                                textColor=colors.HexColor("#777777") if b.get("done") else colors.black)
+            body = _esc(b.get("text") or "")
+            if b.get("done"):
+                body = "<strike>" + body + "</strike>"
+            if b.get("due"):
+                body += "  <font color='#9a6a00' size='9'>due %s</font>" % _esc(str(b["due"]))
+            flow.append(Paragraph(body, st, bulletText="\u2611" if b.get("done") else "\u2610"))
+        elif t == "quote":
+            st = ParagraphStyle("q", parent=base, leftIndent=14, textColor=colors.HexColor("#555555"), borderPadding=(0, 0, 0, 6))
+            flow.append(Paragraph(_esc(b.get("text") or ""), st))
+        elif t == "code":
+            cols = max(20, int(avail_w / (8.5 * 0.6)))
+            lines = []
+            for ln in (b.get("text") or "").expandtabs(4).split("\n"):
+                lines.extend(textwrap.wrap(ln, cols, drop_whitespace=False, replace_whitespace=False) or [""])
+            flow.append(Preformatted("\n".join(lines), ParagraphStyle("cb", parent=mono, backColor=colors.HexColor("#f1f1f1"),
+                                                                       borderPadding=4, spaceBefore=4, spaceAfter=6)))
+        elif t == "hr":
+            flow.append(Spacer(1, 4))
+            flow.append(HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#999999")))
+            flow.append(Spacer(1, 4))
+        elif t == "table":
+            head = [str(c) for c in (b.get("head") or [])]
+            n = max(1, len(head))
+            aligns = (list(b.get("align") or []) + ["left"] * n)[:n]
+            ali = {"left": 0, "center": 1, "right": 2}
+            cell = ParagraphStyle("tc", parent=base, fontSize=9.5, leading=12.5, spaceAfter=0)
+            cellh = ParagraphStyle("th", parent=cell, fontName=f["bold"])
+
+            def para(txt: str, i: int, header: bool) -> "Paragraph":
+                st = ParagraphStyle("c%d%d" % (i, header), parent=cellh if header else cell, alignment=ali.get(aligns[i], 0))
+                return Paragraph(_esc(txt).replace("\n", "<br/>"), st)
+            rows = [[para(head[i], i, True) for i in range(n)]]
+            for r in b.get("rows") or []:
+                r = (list(r) + [""] * n)[:n]
+                rows.append([para(str(r[i]), i, False) for i in range(n)])
+            # column widths from the longest word and the longest cell, shared out over the page
+            lens = [max([len(head[i])] + [len(str((r + [""] * n)[i])) for r in (b.get("rows") or [])] + [3]) for i in range(n)]
+            tot = float(sum(min(max(l_, 4), 40) for l_ in lens))
+            cw = [avail_w * min(max(l_, 4), 40) / tot for l_ in lens]
+            tbl = Table(rows, colWidths=cw, repeatRows=1)
+            style = [("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#b8b8c4")),
+                     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e6e3f2")),
+                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                     ("LEFTPADDING", (0, 0), (-1, -1), 6), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                     ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]
+            for ri in range(2, len(rows), 2):
+                style.append(("BACKGROUND", (0, ri), (-1, ri), colors.HexColor("#f6f5fa")))
+            tbl.setStyle(TableStyle(style))
+            flow.append(Spacer(1, 3))
+            flow.append(tbl)
+            flow.append(Spacer(1, 8))
+
     if kind == "file":
         p = Path(src["path"])
         ext = p.suffix.lower()
@@ -402,8 +472,11 @@ def _build_pdf(src: dict, paper: str, orient: str, dest: Path) -> int:
         if title:
             flow.append(Paragraph(_esc(title), h1))
         for b in src.get("blocks") or []:
-            if b.get("t") == "image":
+            t = b.get("t")
+            if t == "image":
                 add_image(b.get("path", ""))
+            elif t in ("h", "p", "li", "task", "quote", "code", "hr", "table", "gap"):
+                struct_block(b)
             else:
                 text_flow(b.get("text") or "", False, True)
     elif kind == "calendar":

@@ -727,7 +727,7 @@ Item {
                                 title: Sys.sinkLabel(sk.modelData)
                                 slotInset: Theme.s6
                                 onTapped: Sys.setSink(sk.modelData)
-                                menuRows: function () { return [{ label: qsTr("Copy name"), action: function () { Quickshell.execDetached(["wl-copy", "--", Sys.sinkLabel(sk.modelData)]); } }]; }
+                                menuRows: function () { return [{ label: qsTr("Copy name"), action: function () { Run.copy(Sys.sinkLabel(sk.modelData)); } }]; }
                                 // the output the sound goes to now: the house status chip, as the Network page's
                                 // "Connected"
                                 SetChip { visible: sk.cur; text: qsTr("Active"); tone: "ok" } } }
@@ -858,7 +858,7 @@ Item {
                                                 if (wn.on || (wn.modelData && wn.modelData.known))
                                                     rows.push({ label: qsTr("Forget this network"), danger: true, action: function () { Sys.wifiForget(wn.ssid); } });
                                                 rows.push({ separator: true });
-                                                rows.push({ label: qsTr("Copy name"), action: function () { Quickshell.execDetached(["wl-copy", "--", wn.ssid]); } });
+                                                rows.push({ label: qsTr("Copy name"), action: function () { Run.copy(wn.ssid); } });
                                                 return rows;
                                             } }
                                         Item { visible: wn.on && Sys.wifiExpanded === wn.ssid; width: parent.width; height: 28
@@ -912,7 +912,7 @@ Item {
                                             return [
                                                 { label: bd.modelData.connected ? qsTr("Disconnect") : qsTr("Connect"), action: function () { Sys.btActivate(bd.modelData); } },
                                                 { separator: true },
-                                                { label: qsTr("Copy name"), action: function () { Quickshell.execDetached(["wl-copy", "--", Sys.btLabel(bd.modelData)]); } }
+                                                { label: qsTr("Copy name"), action: function () { Run.copy(Sys.btLabel(bd.modelData)); } }
                                             ];
                                         } } }
                             } }
@@ -1056,8 +1056,8 @@ Item {
                             ? (fly.armedPower === "clip-wipe" ? qsTr("Clear all? Again") : qsTr("Clear history")) : ""
                     onActionTapped: {
                         if (!fly.confirmStep("clip-wipe")) return;
-                        Quickshell.execDetached(["sh", "-c", "cliphist wipe"]);
-                        if (fly.host && fly.host.clipReload) fly.host.clipReload();
+                        var reload = function () { if (fly.host && fly.host.clipReload) fly.host.clipReload(); };
+                        Run.cmd(["cliphist", "wipe"], reload, function (why) { console.warn("[FlyCard] clipboard wipe failed: " + why); reload(); });
                     } }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: "paste"; title: qsTr("Clipboard history"); sub: qsTr("Recent copies")
@@ -1074,15 +1074,17 @@ Item {
                                 icon: ce.isPicture ? "image" : "paste"; rowH: 44
                                 title: ce.shown
                                 function put() {
-                                    Quickshell.execDetached(["sh", "-c", "printf '%s' " + JSON.stringify(String(ce.modelData.id)) + " | cliphist decode | wl-copy"]);
+                                    Run.cmd(["sh", "-c", "printf '%s' " + JSON.stringify(String(ce.modelData.id)) + " | cliphist decode | wl-copy"], null,
+                                            function (why) { console.warn("[FlyCard] clipboard copy failed: " + why); });
                                 }
                                 onTapped: { ce.put(); fly.collapse(); }
                                 menuRows: function () {
                                     return [
                                         { label: qsTr("Copy again"), action: function () { ce.put(); } },
                                         { label: qsTr("Delete from history"), danger: true, action: function () {
-                                            Quickshell.execDetached(["sh", "-c", "printf '%s' " + JSON.stringify(String(ce.modelData.id)) + " | cliphist delete"]);
-                                            if (fly.host && fly.host.clipReload) fly.host.clipReload(); } }
+                                            var reload = function () { if (fly.host && fly.host.clipReload) fly.host.clipReload(); };
+                                            Run.cmd(["sh", "-c", "printf '%s' " + JSON.stringify(String(ce.modelData.id)) + " | cliphist delete"], reload,
+                                                    function (why) { console.warn("[FlyCard] clipboard delete failed: " + why); reload(); }); } }
                                     ];
                                 }
                                 // drag a text entry out into another window (INTERACTION_GAPS §13)

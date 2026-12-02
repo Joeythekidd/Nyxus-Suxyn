@@ -16,7 +16,7 @@ for lang in ("es", "fr"):
     p = os.path.join(ROOT, "i18n", lang + ".tsv")
     if not os.path.exists(p): continue
     for i, line in enumerate(open(p, encoding="utf-8"), 1):
-        if not line.strip() or line.startswith("#") or "\t" not in line: continue
+        if not line.strip() or line.startswith("#! ") or "\t" not in line: continue
         a, b = line.rstrip("\n").split("\t", 1)
         forms = b.split(" ¦ ")
         if b and any(toks(a) != toks(f) for f in forms if "%n" not in a or True) and not all(toks(a) == toks(f) for f in forms):

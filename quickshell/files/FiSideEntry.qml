@@ -1,0 +1,140 @@
+import ".."
+import "../appkit"
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+// ── one rail row: AppNav's paint + count, usage meter, eject, menu, drop ──
+Item {
+    id: se
+    required property var win
+    property string icon: "folder"
+    property string label: ""
+    property string count: ""
+    property string path: ""
+    property var info: ({})
+    property string section: "place"
+    property bool dimmed: false
+    property bool ejectable: false
+    property real meter: -1
+    property bool action: false             // a command row ("Connect to server…"), not a place
+    signal activated()
+    readonly property bool current: se.path.length > 0 && !!win.ap && (win.ap.searchMode ? win.ap.searchRoot : win.ap.currentPath) === se.path
+    readonly property bool hot: seHov.hovered && !se.current
+    Layout.fillWidth: true
+    implicitWidth: 200
+    implicitHeight: Theme.gramRowCompact + 4 + (se.meter >= 0 ? 6 : 0)
+    opacity: se.dimmed ? 0.55 : 1
+    SmoothRect {
+        anchors.fill: parent
+        radius: Theme.r2
+        color: seDrop.containsDrag ? Theme.soften(Theme.accent, 0.30) : (se.current ? Theme.soften(Theme.accent, 0.20) : "transparent")
+        border.width: se.current || seDrop.containsDrag ? 1 : 0
+        border.color: Theme.soften(seDrop.containsDrag ? Theme.accent : Theme.lookSeam, 0.8)
+    }
+    Rectangle {
+        visible: se.current
+        x: 0
+        anchors.verticalCenter: parent.verticalCenter
+        width: 4; height: 20; radius: 2
+        color: Theme.accent
+    }
+    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: se.hot; pressed: seTap.pressed && !se.current }
+    RowLayout {
+        id: seRow
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: Theme.gramRowCompact + 4
+        anchors.leftMargin: Theme.s5
+        anchors.rightMargin: se.ejectable ? Theme.s2 : Theme.s5
+        spacing: Theme.s4
+        SetGlyph {
+            name: se.icon
+            size: 16
+            color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
+        }
+        Text {
+            Layout.fillWidth: true
+            text: se.label
+            color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tBody
+            font.weight: se.current ? Font.DemiBold : Font.Normal
+            elide: Text.ElideRight
+            renderType: Theme.textCrisp
+        }
+        Text {
+            visible: se.count.length > 0
+            text: se.count
+            color: Theme.textDim
+            font.family: Theme.fNum
+            font.pixelSize: Theme.tLabel
+            renderType: Theme.textCrisp
+        }
+        Item {
+            visible: se.ejectable
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 26
+            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: ejHov.hovered }
+            SetGlyph {
+                anchors.centerIn: parent
+                name: "eject"
+                size: 14
+                color: ejHov.hovered ? Theme.text : Theme.textMuted
+            }
+            HoverHandler { id: ejHov; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: win.unmountDev(se.info) }
+        }
+    }
+    // drive usage: a hairline meter under the label
+    Item {
+        visible: se.meter >= 0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: Theme.s5 + 16 + Theme.s4
+        anchors.rightMargin: Theme.s5
+        anchors.bottomMargin: Theme.s3
+        height: 3
+        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.textDim, 0.18) }
+        Rectangle {
+            width: Math.max(2, Math.round(parent.width * Math.min(1, se.meter)))
+            height: parent.height
+            radius: 1.5
+            color: se.meter > 0.9 ? Theme.danger : (se.meter > 0.75 ? Theme.warn : Theme.accent)
+        }
+    }
+    HoverHandler { id: seHov; cursorShape: Qt.PointingHandCursor }
+    TapHandler {
+        id: seTap
+        acceptedButtons: Qt.LeftButton
+        onTapped: {
+            if (se.action) { se.activated(); return; }
+            if (se.info && se.info.label !== undefined && (se.section === "device" || se.section === "network")) win.sideOpen(se.info);
+            else win.go(se.path);
+            body.forceActiveFocus();
+        }
+    }
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton | Qt.MiddleButton
+        onClicked: function (mouse) {
+            if (se.action) return;
+            if (mouse.button === Qt.MiddleButton) { if (se.path.length) win.newTab(se.path, false); return; }
+            var inf = se.info && se.info.label !== undefined ? se.info : { "label": se.label, "path": se.path };
+            win.openMenuAt(se, Qt.point(mouse.x, mouse.y), win.sideEntries(inf, se.section), se.label);
+        }
+    }
+    DropArea {
+        id: seDrop
+        anchors.fill: parent
+        enabled: !se.action && se.path.length > 0 && se.path !== "/" && se.path !== "recent:///" && se.path !== "starred:///"
+        onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
+        onDropped: function (drop) {
+            if (se.path === "trash:///") win.dropToTrash(drop);
+            else win.dropUrls(drop, se.path);
+        }
+    }
+}

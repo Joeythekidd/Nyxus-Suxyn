@@ -14,7 +14,7 @@ Item {
     signal closed()
 
     readonly property bool isPdf: lk.rd ? lk.rd.isPdf : false
-    readonly property var pr: lk.rd ? lk.rd.prefs : ({})
+    readonly property var pr: lk.rd ? lk.rd.eprefs : ({})
     function set(k, v) { lk.rd.setPref(k, v); }
 
     visible: opacity > 0
@@ -40,6 +40,14 @@ Item {
         y: Theme.s6
         width: parent.width - 2 * Theme.s6
         spacing: Theme.s4
+
+        AppCap { label: qsTr("Remember page colour for") }
+        AppSeg {
+            small: true
+            options: [{ value: false, label: qsTr("Every document") }, { value: true, label: qsTr("This document") }]
+            value: lk.rd ? lk.rd.lookPerDoc : false
+            onSelected: function (v) { lk.rd.setLookScope(v); }
+        }
 
         // ── books ──────────────────────────────────────────────────────────────────────────
         AppCap { visible: !lk.isPdf; label: qsTr("Page colour") }

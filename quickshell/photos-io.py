@@ -1052,7 +1052,10 @@ def cmd_album(args):
         base, k = name, 2
         while con.execute("SELECT 1 FROM albums WHERE name=?", (name,)).fetchone():
             name = f"{base} {k}"; k += 1
-        cur = con.execute("INSERT INTO albums(name,created) VALUES(?,?)", (name, time.time()))
+        try:
+            cur = con.execute("INSERT INTO albums(name,created) VALUES(?,?)", (name, time.time()))
+        except sqlite3.IntegrityError:        # the same name made twice at once (a double Enter): the first one stands
+            con.close(); out({"ok": False, "error": "That album already exists."}); return
         aid = cur.lastrowid
         for p in args[2:]:
             con.execute("INSERT OR IGNORE INTO album_items VALUES(?,?,?)", (aid, p, time.time()))
@@ -1587,6 +1590,37 @@ def cmd_share(args):
         out({"ok": r.returncode == 0, "n": len(args)})
     except Exception as e:  # noqa: BLE001
         out({"ok": False, "error": str(e)})
+
+
+def _phone_tool():
+    return shutil.which("nyxus-phone") or str(HOME / ".local" / "bin" / "nyxus-phone")
+
+
+def cmd_phones(args):
+    """paired, reachable phones (KDE Connect through nyxus-phone) that can take a file"""
+    try:
+        r = subprocess.run([_phone_tool(), "status"], capture_output=True, text=True, timeout=15)
+        j = json.loads(r.stdout or "{}")
+    except Exception:  # noqa: BLE001
+        return out({"ok": False, "phones": [], "error": "KDE Connect is not running."})
+    ph = [{"id": d["id"], "name": d.get("name") or d["id"]} for d in j.get("devices", [])
+          if d.get("paired") and d.get("reachable") and (d.get("capabilities") or {}).get("share", True)]
+    paired = [d for d in j.get("devices", []) if d.get("paired")]
+    out({"ok": bool(j.get("ok")), "phones": ph, "pairedOffline": max(0, len(paired) - len(ph)),
+         "error": "" if j.get("ok") else (j.get("note") or "KDE Connect is not running.")})
+
+
+def cmd_sendphone(args):
+    """send files to a phone: sendphone <device-id> <path>..."""
+    dev, files = args[0], args[1:]
+    sent = 0
+    for f in files:
+        try:
+            r = subprocess.run([_phone_tool(), "send-file", dev, f], capture_output=True, text=True, timeout=90)
+            sent += 1 if r.returncode == 0 else 0
+        except Exception:  # noqa: BLE001
+            pass
+    out({"ok": sent == len(files) and sent > 0, "sent": sent, "of": len(files)})
 
 
 def cmd_poster(args):

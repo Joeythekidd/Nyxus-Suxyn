@@ -242,6 +242,23 @@ FocusScope {
                             }
                         }
 
+                        // the zoned event, on THIS machine's clock
+                        RowLayout {
+                            visible: ed.isEvent && !ed.app.edAllDay && ed.app.edTz.length > 0 && ed.app.edTzNote.length > 0
+                            spacing: Theme.s3
+                            Item { Layout.preferredWidth: 52; implicitHeight: 1 }
+                            Text {
+                                objectName: "tzNote"
+                                Layout.fillWidth: true
+                                renderType: Theme.textCrisp
+                                text: ed.app.edTzNote
+                                color: Theme.copper
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption + 1
+                                elide: Text.ElideRight
+                            }
+                        }
+
                         // ── repeat ──
                         RowLayout {
                             Layout.topMargin: Theme.s3
@@ -368,6 +385,43 @@ FocusScope {
                             FieldMenu { target: parent.inputItem }
                             onEdited: function (t) { ed.app.edLocation = t; }
                             Connections { target: ed.app; function onDlgChanged() { if (ed.app.dlg) locField.text = ed.app.edLocation; } }
+                        }
+                        SetField {
+                            id: invField
+                            objectName: "inviteesField"
+                            Layout.fillWidth: true
+                            visible: ed.isEvent
+                            placeholder: qsTr("Invitees: names or emails, separated by commas")
+                            text: ed.app.edInvitees
+                            FieldMenu { target: parent.inputItem }
+                            onEdited: function (t) { ed.app.edInvitees = t; }
+                            Connections { target: ed.app; function onDlgChanged() { if (ed.app.dlg) invField.text = ed.app.edInvitees; } }
+                        }
+                        Flow {
+                            visible: ed.isEvent && ed.app.inviteesParsed(ed.app.edInvitees).length > 0
+                            Layout.fillWidth: true
+                            spacing: Theme.s2
+                            Repeater {
+                                model: ed.app.inviteesParsed(ed.app.edInvitees)
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    width: chipT.implicitWidth + 2 * Theme.s4
+                                    height: 22
+                                    radius: 11
+                                    color: Theme.soften(modelData.mail ? Theme.accent : Theme.text, modelData.mail ? 0.18 : 0.08)
+                                    border.width: Theme.hair
+                                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                                    Text {
+                                        id: chipT
+                                        anchors.centerIn: parent
+                                        renderType: Theme.textCrisp
+                                        text: modelData.label
+                                        color: Theme.text
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tCaption + 1
+                                    }
+                                }
+                            }
                         }
                         SetField {
                             id: notesField

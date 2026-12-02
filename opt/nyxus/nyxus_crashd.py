@@ -51,6 +51,33 @@ log.addHandler(_h)
 COREDUMP_MSG_ID = "fc2e22bc6ee647b6b90729ab34a250b1"
 
 
+# 2026-12-02: crashes of AGENT TEST processes (nested Hyprland, fence shells,
+# harness apps) must not toast Joseph's real screen. Anything whose command
+# line, working directory or executable is under ~/.nyxus/agent-state/ is logged
+# quietly and gets a digest, but no notification.
+AGENT_ROOT = str(HOME / ".nyxus" / "agent-state")
+
+
+def _is_agent_test(payload: dict) -> bool:
+    """True when the crashed process belongs to agent work under agent-state."""
+    hay = []
+    for k in ("COREDUMP_CMDLINE", "COREDUMP_CWD", "COREDUMP_EXE",
+              "COREDUMP_ROOT"):
+        v = payload.get(k)
+        if isinstance(v, list):  # journald encodes non-UTF8 as a byte array
+            try:
+                v = bytes(v).decode("utf-8", "replace")
+            except Exception:
+                v = ""
+        if v:
+            hay.append(str(v))
+    for root in (AGENT_ROOT, "~/.nyxus/agent-state"):
+        for h in hay:
+            if root in h:
+                return True
+    return False
+
+
 def have(cmd: str) -> str | None:
     return shutil.which(cmd)
 
@@ -65,6 +92,13 @@ def _crash_time(digest_path: Path) -> str:
     return time.strftime("%I:%M %p", t).lstrip("0")
 
 
+# 2026-11-18 tuning (see ~/system-audit-2026-11-18/opt-nyxus.md P3)
+NOTIFY_WAIT_S = 600          # was 12 h per waiting notify-send
+NOTIFY_DEDUPE_S = 60
+_LAST_NOTIFY: dict = {}
+_NOTIFY_SLOTS = threading.BoundedSemaphore(4)
+
+
 def _notify(comm: str, pid: str, digest_path: Path) -> None:
     """Notify, then WAIT for the click and act on it.
 
@@ -76,6 +110,17 @@ def _notify(comm: str, pid: str, digest_path: Path) -> None:
     the report (nyxus-crash-view). The crash TIME is in the text because a
     queued notification can reach the screen long after the crash."""
     if not have("notify-send"):
+        return
+    # 2026-11-18: one card per program per minute (a crash storm made 15
+    # cards ~2 s apart), and at most a few waiting notify-send processes.
+    now = time.monotonic()
+    key = comm or "?"
+    if now - _LAST_NOTIFY.get(key, -1e9) < NOTIFY_DEDUPE_S:
+        log.info("suppressed duplicate notification for %s pid=%s", comm, pid)
+        return
+    _LAST_NOTIFY[key] = now
+    if not _NOTIFY_SLOTS.acquire(blocking=False):
+        log.info("too many open crash notifications; skipped %s pid=%s", comm, pid)
         return
     when = _crash_time(digest_path)
     viewer = have("nyxus-crash-view") or os.path.expanduser("~/.local/bin/nyxus-crash-view")
@@ -92,13 +137,18 @@ def _notify(comm: str, pid: str, digest_path: Path) -> None:
                 "--action=dismiss=Dismiss",
                 f"{comm or 'A program'} crashed",
                 f"Crashed at {when} · PID {pid}. Click to open the crash report.",
-            ], capture_output=True, text=True, timeout=12 * 3600).stdout.strip()
+            ], capture_output=True, text=True, timeout=NOTIFY_WAIT_S).stdout.strip()
             if out in ("default", "view"):
                 subprocess.Popen([viewer, str(digest_path)], start_new_session=True,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 log.info("opened report for %s pid=%s", comm, pid)
+        except subprocess.TimeoutExpired:
+            log.info("crash notification for %s pid=%s not clicked within %ds",
+                     comm, pid, NOTIFY_WAIT_S)
         except Exception as e:
             log.warning("notify failed: %s", e)
+        finally:
+            _NOTIFY_SLOTS.release()
 
     threading.Thread(target=_run, daemon=True).start()
     log.info("notified for %s pid=%s digest=%s", comm, pid, digest_path)
@@ -149,10 +199,14 @@ def main() -> int:
     proc = subprocess.Popen(
         ["journalctl", "-f", "--lines=0",
          "--identifier=systemd-coredump", "--output=json"],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        text=True)
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     assert proc.stdout is not None
     fd = proc.stdout.fileno()
+    # 2026-11-18: raw os.read + our own line split. select() on the fd with a
+    # buffered readline() left a second record stuck in Python's buffer until
+    # journalctl wrote again.
+    buf = b""
+    rc = 0
 
     try:
         while not stop_requested["flag"]:
@@ -162,30 +216,44 @@ def main() -> int:
             if DISABLE_FLAG.exists():
                 log.info("disable flag present — exiting")
                 break
-            if proc.poll() is not None:
-                log.warning("journalctl exited (rc=%s)", proc.returncode)
-                break
             if not ready:
+                if proc.poll() is not None:
+                    if not stop_requested["flag"]:
+                        # Non-zero so Restart=on-failure brings us back
+                        # (it used to return 0 and stay dead).
+                        log.warning("journalctl exited (rc=%s) — exiting 1 for restart",
+                                    proc.returncode)
+                        rc = 1
+                    break
                 continue
-            line = proc.stdout.readline()
-            if not line:
-                # EOF on stdout; treat as journalctl exit.
-                time.sleep(0.5)
-                continue
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            mid = payload.get("MESSAGE_ID")
-            if mid and mid.lower() == COREDUMP_MSG_ID:
-                digest = _record(payload)
-                _notify(
-                    payload.get("COREDUMP_COMM", "Application"),
-                    str(payload.get("COREDUMP_PID", "?")),
-                    digest)
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                if not stop_requested["flag"]:
+                    log.warning("journalctl closed its output — exiting 1 for restart")
+                    rc = 1
+                break
+            buf += chunk
+            *lines, buf = buf.split(b"\n")
+            for raw in lines:
+                raw = raw.strip()
+                if not raw:
+                    continue
+                try:
+                    payload = json.loads(raw)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    continue
+                mid = payload.get("MESSAGE_ID")
+                if mid and str(mid).lower() == COREDUMP_MSG_ID:
+                    digest = _record(payload)
+                    if _is_agent_test(payload):
+                        log.info("agent test crash (quiet, no toast): %s pid=%s digest=%s",
+                                 payload.get("COREDUMP_COMM"),
+                                 payload.get("COREDUMP_PID"), digest)
+                        continue
+                    _notify(
+                        payload.get("COREDUMP_COMM", "Application"),
+                        str(payload.get("COREDUMP_PID", "?")),
+                        digest)
     finally:
         try: proc.terminate()
         except Exception: pass
@@ -193,7 +261,7 @@ def main() -> int:
         except Exception:
             try: proc.kill()
             except Exception: pass
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

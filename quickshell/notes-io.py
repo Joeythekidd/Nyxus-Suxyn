@@ -475,12 +475,48 @@ def _plain_inline(s: str) -> str:
     return s
 
 
+TABLE_SEP = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
+
+
+def _cells(row: str) -> list[str]:
+    """The cells of one pipe-table row; `\\|` is a literal pipe inside a cell."""
+    r = row.strip()
+    if r.startswith("|"):
+        r = r[1:]
+    if r.endswith("|") and not r.endswith("\\|"):
+        r = r[:-1]
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", r)]
+
+
+def _aligns(sep: str, n: int) -> list[str]:
+    out_ = []
+    for c in _cells(sep):
+        c = c.strip()
+        out_.append("center" if c.startswith(":") and c.endswith(":") else "right" if c.endswith(":") else "left")
+    return (out_ + ["left"] * n)[:n]
+
+
 def _blocks(text: str) -> list[tuple]:
-    """A small markdown reader for the exports: (kind, indent, text[, extra])."""
+    """A small markdown reader for the exports: (kind, indent, text[, extra]). A pipe table is
+    ("table", 0, "", {"head": [...], "rows": [[...]], "align": [...]})."""
     out: list[tuple] = []
     first = True
     fence = ""
-    for ln in text.replace("\r", "").split("\n"):
+    lines_ = text.replace("\r", "").split("\n")
+    skip = 0
+    for li, ln in enumerate(lines_):
+        if skip:
+            skip -= 1
+            continue
+        if not fence and not first and "|" in ln and li + 1 < len(lines_) and TABLE_SEP.match(lines_[li + 1]):
+            head = _cells(ln)
+            rows, j = [], li + 2
+            while j < len(lines_) and "|" in lines_[j] and lines_[j].strip():
+                rows.append((_cells(lines_[j]) + [""] * len(head))[:len(head)])
+                j += 1
+            out.append(("table", 0, "", {"head": head, "rows": rows, "align": _aligns(lines_[li + 1], len(head))}))
+            skip = j - li - 1
+            continue
         f = re.match(r"^\s*(```|~~~)", ln)
         if f and (not fence or f.group(1) == fence):
             fence = "" if fence else f.group(1)
@@ -520,6 +556,23 @@ def _blocks(text: str) -> list[tuple]:
     return out
 
 
+def _table_text(t: dict) -> list[str]:
+    """A table as aligned plain text (also what the dependency-free PDF writer draws in Courier)."""
+    allrows = [t["head"]] + t["rows"]
+    n = len(t["head"])
+    wid = [max(len(_plain_inline(r[i])) for r in allrows) for i in range(n)]
+
+    def fmt(r: list[str]) -> str:
+        cells = []
+        for i in range(n):
+            v = _plain_inline(r[i])
+            a = t["align"][i]
+            cells.append(v.rjust(wid[i]) if a == "right" else v.center(wid[i]) if a == "center" else v.ljust(wid[i]))
+        return "| " + " | ".join(cells) + " |"
+    sep = "|-" + "-|-".join("-" * w for w in wid) + "-|"
+    return [fmt(t["head"]), sep] + [fmt(r) for r in t["rows"]]
+
+
 def _to_txt(text: str) -> str:
     lines = []
     for b in _blocks(text):
@@ -542,6 +595,8 @@ def _to_txt(text: str) -> str:
             lines.append("    " + b[2])
         elif k == "img":
             lines.append("[picture: %s]" % (b[2] or Path(b[3]).name))
+        elif k == "table":
+            lines.extend(_table_text(b[3]))
         else:
             lines.append(b[2])
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n") + "\n"
@@ -606,6 +661,13 @@ def _to_pdf(text: str, title: str) -> bytes:
             room(10)
             pages[-1].append(b"0.6 g %.2f %.2f %.2f 0.6 re f" % (M, y[0] - 3, W - 2 * M))
             y[0] -= 12
+            continue
+        if k == "table":
+            for tl in _table_text(b[3]):
+                room(11)
+                y[0] -= 11
+                put("F3", 8.5, M, tl, 0.1)
+            y[0] -= 4
             continue
         size, font, indent, prefix, grey = 10.5, "F1", 0.0, "", 0.1
         body = b[2]
@@ -705,6 +767,58 @@ def _pdf_with_pictures(text: str, title: str, out: Path) -> bool:
             blocks[0]["text"] = parts[1] if len(parts) > 1 else ""
         mod._build_pdf({"kind": "note", "title": title, "blocks": blocks}, "A4", "portrait", out)
         return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _pdf_reportlab(text: str, title: str, out: Path) -> bool:
+    """Every note PDF goes through the print backend (reportlab, the Print sheet's own writer): real headings,
+    lists, checkboxes, quotes, code, tables, and the pictures embedded. False = fall back to the plain writer."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("nyxus_print_io", Path(__file__).with_name("print-io.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        blocks: list[dict] = []
+        code: list[str] = []
+
+        def flush_code() -> None:
+            if code:
+                blocks.append({"t": "code", "text": "\n".join(code)})
+                code.clear()
+        first_h = True
+        for b in _blocks(text):
+            k = b[0]
+            if k != "code":
+                flush_code()
+            if k == "code":
+                code.append(b[2])
+            elif k == "gap":
+                blocks.append({"t": "gap"})
+            elif k == "h":
+                if first_h and b[1] == 1:
+                    first_h = False     # the first line is the title: the writer draws it as the heading
+                    continue
+                first_h = False
+                blocks.append({"t": "h", "level": b[1], "text": b[2]})
+            elif k == "hr":
+                blocks.append({"t": "hr"})
+            elif k == "task":
+                blocks.append({"t": "task", "indent": b[1], "text": b[2], "done": bool(b[3][0]), "due": b[3][1]})
+            elif k == "li":
+                blocks.append({"t": "li", "indent": b[1], "text": b[2], "num": b[3]})
+            elif k == "quote":
+                blocks.append({"t": "quote", "text": b[2]})
+            elif k == "img":
+                f = _media_file(b[3])
+                blocks.append({"t": "image", "path": str(f)} if f else {"t": "p", "text": "[picture: %s]" % (b[2] or Path(b[3]).name)})
+            elif k == "table":
+                blocks.append({"t": "table", **b[3]})
+            else:
+                blocks.append({"t": "p", "text": b[2]})
+        flush_code()
+        mod._build_pdf({"kind": "note", "title": title, "blocks": blocks}, "A4", "portrait", out)
+        return out.is_file() and out.stat().st_size > 0
     except Exception:  # noqa: BLE001
         return False
 
@@ -827,6 +941,8 @@ def cmd_export(path: str, fmt: str, dest: str = "") -> None:
             out.write_text(body, encoding="utf-8")
         elif fmt == "txt":
             out.write_text(_to_txt(text), encoding="utf-8")
+        elif _pdf_reportlab(text, title, out):
+            pass
         elif pics and _pdf_with_pictures(text, title, out):
             pass
         else:

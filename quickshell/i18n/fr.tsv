@@ -1,4 +1,4 @@
-# source<TAB>translation. \n \t escaped. Plural forms separated by ' ¦ '.
+#! source<TAB>translation. \n \t escaped. Plural forms separated by ' ¦ '.
 Network	Réseau
 Power	Énergie
 Settings	Paramètres
@@ -2668,3 +2668,803 @@ Daily is the launcher; Classic keeps the Atrium	Quotidien est le lanceur ; Class
 Six chips on the wallpaper — not this taskbar clock	Six puces sur le fond d'écran — pas cette horloge de la barre des tâches
 Right-click an app in Start or on the bar: Pin to bar, Add to desktop. The five shipped icons stay; extras you add are listed here.	Faites un clic droit sur une application dans Démarrer ou sur la barre : Épingler à la barre, Ajouter au bureau. Les cinq icônes livrées restent ; les ajouts figurent ici.
 Opens Start — right-click any app, then Pin to bar or Add to desktop	Ouvre Démarrer — faites un clic droit sur une application, puis Épingler à la barre ou Ajouter au bureau
+The Line along the bottom of the screen.	La ligne en bas de l'écran.
+Every disk in this computer. Open, close or eject a drive, or format a USB stick or SD card.	Tous les disques de cet ordinateur. Ouvrez, fermez ou éjectez un lecteur, ou formatez une clé USB ou une carte SD.
+At most %1 characters for %2	%1 caractères maximum pour %2
+FAT32 names cannot use * ? . , ; : /  | + = < > [ ] " or accents	Les noms FAT32 ne peuvent pas contenir * ? . , ; : /  | + = < > [ ] " ni accents
+exFAT names cannot use * ? /  | < > : "	Les noms exFAT ne peuvent pas contenir * ? /  | < > : "
+No readable answer · the list below is unchanged	Aucune réponse lisible · la liste ci-dessous est inchangée
+That did not work.	Cela n'a pas fonctionné.
+Test mode · nothing was changed: 	Mode test · rien n'a été modifié : 
+No readable answer	Aucune réponse lisible
+The formatting tool gave no readable answer.	L'outil de formatage n'a donné aucune réponse lisible.
+Refused: 	Refusé : 
+Not formatted: 	Non formaté : 
+Test mode · nothing was erased. It would run: 	Mode test · rien n'a été effacé. Cette commande serait exécutée : 
+Formatted the disk image (%1).	L'image disque (%1) a été formatée.
+Formatted.	Formaté.
+Test mode	Mode test
+1 disk	1 disque
+%1 disks	%1 disques
+Reading the drives…	Lecture des lecteurs…
+Could not read the drives	Impossible de lire les lecteurs
+The disk list did not answer · nothing was changed	La liste des disques n'a pas répondu · rien n'a été modifié
+Open, eject and format are only described, never run	Ouvrir, éjecter et formater sont seulement décrits, jamais exécutés
+Re-read the drives	Relire les lecteurs
+Try reading the list again	Essayer de relire la liste
+1 open · the list also follows plugging in and pulling out	1 ouverte · la liste suit aussi les branchements et débranchements
+%1 open · the list also follows plugging in and pulling out	%1 ouvertes · la liste suit aussi les branchements et débranchements
+System disk	Disque système
+Removable	Amovible
+Built in	Intégré
+This computer runs from this disk (%1) · it cannot be formatted or ejected here	Cet ordinateur fonctionne depuis ce disque (%1) · il ne peut pas être formaté ni éjecté ici
+A built-in disk · partitions can be opened and closed, but only removable drives can be formatted	Un disque intégré · ses partitions peuvent être ouvertes et fermées, mais seuls les lecteurs amovibles peuvent être formatés
+one filesystem, no partition table	un système de fichiers, sans table de partitions
+1 partition	1 partition
+%1 partitions	%1 partitions
+read-only	lecture seule
+Close and power off %1	Fermer et éteindre %1
+no filesystem	aucun système de fichiers
+%1 used	%1 utilisé
+open at %1	ouvert dans %1
+not open	non ouvert
+No partitions	Aucune partition
+Empty, or not readable as a disk	Vide, ou illisible en tant que disque
+Format this drive	Formater ce lecteur
+Erases everything on it · it shows you what first	Efface tout son contenu · vous montre d'abord quoi
+Format…	Formater…
+Can't format this drive now	Impossible de formater ce lecteur pour le moment
+Formatted	Formaté
+Checking %1…	Vérification de %1…
+Format %1	Formater %1
+%1 cannot be formatted	%1 ne peut pas être formaté
+Reading what is on it	Lecture de son contenu
+This erases all of %1 (%2, %3)	Cela efface tout %1 (%2, %3)
+Erased	Effacé
+The drive looks empty	Le lecteur semble vide
+Format as	Formater en
+Older devices · files up to 4 GB	Appareils anciens · fichiers jusqu'à 4 Go
+Linux only	Linux uniquement
+Windows, macOS, Linux, cameras	Windows, macOS, Linux, appareils photo
+New name	Nouveau nom
+Optional · the name the drive shows	Facultatif · le nom affiché par le lecteur
+e.g. USB STICK	p. ex. CLÉ USB
+Type %1 to confirm	Saisissez %1 pour confirmer
+That is not the name · check it and try again	Ce n'est pas le bon nom · vérifiez-le et réessayez
+The device name, exactly as shown	Le nom de l'appareil, exactement comme affiché
+Erase and format %1	Effacer et formater %1
+Type the name above first	Saisissez d'abord le nom ci-dessus
+Fix the new name first	Corrigez d'abord le nouveau nom
+Cannot be undone	Irréversible
+Erase	Effacer
+Erase %1 now	Effacer %1 maintenant
+Formatting…	Formatage…
+Only removable drives can be formatted here: USB sticks, SD cards and external drives. 	Seuls les lecteurs amovibles peuvent être formatés ici : clés USB, cartes SD et disques externes. 
+A disk this computer runs from is always refused, and so is a built-in disk. 	Un disque depuis lequel cet ordinateur fonctionne est toujours refusé, tout comme un disque intégré. 
+Close everything on the drive first. The drive gets one partition, and you type its name to confirm. Formatting cannot be undone.	Fermez d'abord tout ce qui se trouve sur le lecteur. Le lecteur reçoit une seule partition et vous saisissez son nom pour confirmer. Le formatage est irréversible.
+Free space, what is using it and the bin	Espace libre, ce qui l'utilise et la corbeille
+What happens when you plug something in	Ce qui se passe quand vous branchez quelque chose
+About formatting	À propos du formatage
+Only removable drives can be formatted here — USB sticks, SD cards, external drives.	Seuls les lecteurs amovibles peuvent être formatés ici : clés USB, cartes SD, disques externes.
+The list also follows plugging in and pulling out	La liste suit aussi les branchements et débranchements
+lsblk did not answer. Nothing was changed.	lsblk n'a pas répondu. Rien n'a été modifié.
+Mount, eject and format are only described here, never run.	Monter, éjecter et formater sont seulement décrits ici, jamais exécutés.
+Free space, what is using it, the trash	Espace libre, ce qui l'utilise, la corbeille
+Oldest devices; files up to 4 GB	Appareils plus anciens ; fichiers jusqu'à 4 Go
+Optional, e.g. USB STICK	Facultatif, p. ex. CLÉ USB
+the device name, to confirm	le nom de l'appareil, pour confirmer
+• no partitions — the drive looks empty	• aucune partition : le lecteur semble vide
+Keeps unwanted connections from outside away from this computer.	Empêche les connexions extérieures indésirables d'atteindre cet ordinateur.
+Pick a service	Choisissez un service
+firewall-cmd refused the change (exit %1).	firewall-cmd a refusé la modification (code %1).
+Firewall updated.	Pare-feu mis à jour.
+Could not change the firewall · it was cancelled or a tool is missing.	Impossible de modifier le pare-feu · opération annulée ou outil manquant.
+%1 · saved and applied. The lists below show the new rules.	%1 · enregistré et appliqué. Les listes ci-dessous affichent les nouvelles règles.
+Saved, but applying it did not run: %1	Enregistré, mais l'application n'a pas eu lieu : %1
+Incoming	Entrant
+The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.	Le pare-feu bloque par défaut les connexions extérieures indésirables. Le modifier peut demander votre mot de passe.
+On · blocking unwanted connections from outside	Activé · blocage des connexions extérieures indésirables
+Set to on, but no firewall service is running · nothing is being blocked	Activé, mais aucun service de pare-feu n'est en cours d'exécution · rien n'est bloqué
+Off · connections from outside are allowed	Désactivé · les connexions extérieures sont autorisées
+Turn off	Désactiver
+Turn on	Activer
+Click again · connections from outside open	Cliquez à nouveau · les connexions extérieures s'ouvrent
+More protections	Plus de protections
+System Shield, private DNS and address hiding are in Security	System Shield, le DNS privé et le masquage d'adresse se trouvent dans Sécurité
+Allowed services and ports	Services et ports autorisés
+Everything not listed here is blocked from outside. Changes are saved for good, and you are asked for your password once.	Tout ce qui n'est pas listé ici est bloqué depuis l'extérieur. Les modifications sont enregistrées définitivement et votre mot de passe vous est demandé une seule fois.
+Read from firewalld · everything not listed is blocked	Lu depuis firewalld · tout ce qui n'est pas listé est bloqué
+ufw is running · this page edits only firewalld rules	ufw est en cours d'exécution · cette page ne modifie que les règles de firewalld
+No supported firewall is installed	Aucun pare-feu compatible n'est installé
+The firewall service is not running · its rules can be edited once it runs	Le service de pare-feu n'est pas en cours d'exécution · ses règles pourront être modifiées une fois lancé
+The firewall is off · turn it on above to edit its rules	Le pare-feu est désactivé · activez-le ci-dessus pour modifier ses règles
+Zone	Zone
+Rules apply per zone · your connection: %1	Les règles s'appliquent par zone · votre connexion : %1
+Rules apply per zone	Les règles s'appliquent par zone
+Needs firewalld running	Nécessite que firewalld soit en cours d'exécution
+Rules not readable	Règles illisibles
+Could not read the saved rules for this zone	Impossible de lire les règles enregistrées de cette zone
+Trusted zone	Zone de confiance
+This zone lets every connection in · nothing is blocked on its interfaces, so there is nothing to allow here	Cette zone laisse entrer toutes les connexions · rien n'est bloqué sur ses interfaces, il n'y a donc rien à autoriser ici
+Nothing is let in	Rien n'est autorisé à entrer
+No service or port is allowed in this zone	Aucun service ni port n'est autorisé dans cette zone
+Service · %1	Service · %1
+Let in from other devices on this zone	Autoriser depuis les autres appareils de cette zone
+Click again · remote SSH on this zone stops	Cliquez à nouveau · le SSH distant dans cette zone s'arrête
+Click again to block it	Cliquez à nouveau pour le bloquer
+Removed %1	%1 retiré
+Port · %1	Port · %1
+Find a service	Rechercher un service
+Type part of a name (for example ssh, http, samba), then pick it below	Saisissez une partie du nom (par exemple ssh, http, samba), puis choisissez-le ci-dessous
+Service to allow	Service à autoriser
+More than 60 known services match	Plus de 60 services connus correspondent
+1 known service matches	1 service connu correspond
+%1 known services match	%1 services connus correspondent
+Allow %1	Autoriser %1
+Let in on zone %1 · asks for your password	Autoriser dans la zone %1 · demande le mot de passe
+Allow	Autoriser
+Allowed %1	%1 autorisé
+Port to allow	Port à autoriser
+A number from 1 to 65535, or a range like 8000-8010	Un nombre de 1 à 65535, ou une plage comme 8000-8010
+A valid port	Un port valide
+That is not a valid port or range	Ce n'est pas un port ni une plage valide
+Port	Port
+Protocol	Protocole
+TCP for most services · UDP for games, calls and streaming	TCP pour la plupart des services · UDP pour les jeux, les appels et le streaming
+Allow %1/%2	Autoriser %1/%2
+Waiting for the password prompt…	En attente de la demande de mot de passe…
+Reloading the firewall…	Rechargement du pare-feu…
+App confinement, encrypted DNS, and MAC randomisation live on Security	Le confinement des applications, le DNS chiffré et l'aléatoire d'adresse MAC se trouvent dans Sécurité
+Everything not listed here is blocked from outside. Changes are saved permanently and the firewall reloads; it asks for your password once.	Tout ce qui n'est pas listé ici est bloqué depuis l'extérieur. Les modifications sont enregistrées définitivement et le pare-feu se recharge ; votre mot de passe vous est demandé une seule fois.
+Firewall backend	Moteur du pare-feu
+Type part of a name (for example ssh, http, samba), then pick it.	Saisissez une partie du nom (par exemple ssh, http, samba), puis choisissez-le.
+Allow a service	Autoriser un service
+Allow a port	Autoriser un port
+ZONE	ZONE
+TRUSTED	DE CONFIANCE
+This zone lets every connection in	Cette zone laisse entrer toutes les connexions
+ALLOWED	AUTORISÉ
+Nothing is allowed in this zone	Rien n'est autorisé dans cette zone
+Nothing is blocked on its interfaces, so there is nothing to allow here.	Rien n'est bloqué sur ses interfaces, il n'y a donc rien à autoriser ici.
+Unsolicited inbound stays out unless you opt out.	Le trafic entrant non sollicité reste bloqué, sauf si vous le désactivez.
+filter	filtre
+port	port
+The typeface the desktop uses, how big it is, and how it is rendered.	La police utilisée par le bureau, sa taille et son rendu.
+Could not apply the font change	Impossible d'appliquer le changement de police
+%1 · %2 pt	%1 · %2 pt
+Monospace %1 · scale %2%	Chasse fixe %1 · échelle %2 %
+Typeface	Police
+No fonts were listed. That usually means the font list tool is missing, not that the computer has no fonts.	Aucune police n'a été listée. Cela signifie généralement que l'outil de liste des polices est absent, pas que l'ordinateur n'a pas de polices.
+Applies to apps straight away. Some apps pick it up the next time they start.	S'applique immédiatement aux applications. Certaines le prennent en compte à leur prochain démarrage.
+Interface	Interface
+Menus, labels and buttons	Menus, libellés et boutons
+Monospace	Chasse fixe
+Terminals and code	Terminaux et code
+Text size and scale do the same job from two directions: size is the basic point size, and scale enlarges text on the desktop and in apps. Change size first. Text size in Accessibility changes the same scale.	La taille et l'échelle du texte font le même travail de deux façons : la taille est la taille de base en points, et l'échelle agrandit le texte sur le bureau et dans les applications. Modifiez d'abord la taille. La taille du texte dans Accessibilité modifie la même échelle.
+The basic size apps are asked to use	La taille de base demandée aux applications
+Enlarges text and the space around it	Agrandit le texte et l'espace qui l'entoure
+%1 at %2 pt	%1 à %2 pt
+The quick brown fox	Portez ce vieux whisky au juge blond qui fume
+Useful after installing a new font	Utile après l'installation d'une nouvelle police
+Rendering	Rendu
+These settings apply to every app on this computer.	Ces réglages s'appliquent à toutes les applications de cet ordinateur.
+Hinting	Hinting
+Snaps letters to the pixel grid · sharper on low-resolution screens	Aligne les lettres sur la grille de pixels · plus net sur les écrans basse résolution
+Subpixel order	Ordre des sous-pixels
+For screens with the colour stripes reversed	Pour les écrans dont les bandes de couleur sont inversées
+Off · no colour fringing	Désactivé · pas de franges colorées
+Right for almost every screen	Convient à presque tous les écrans
+RGB	RVB
+BGR	BVR
+The install gave no readable answer.	L'installation n'a donné aucune réponse lisible.
+Installed %1	%1 installée
+skipped %1	%1 ignorée
+Could not install that font	Impossible d'installer cette police
+%1 moved to the Trash.	%1 a été déplacée dans la corbeille.
+Not removed: %1	Non supprimée : %1
+Could not move that font to the Trash	Impossible de déplacer cette police dans la corbeille
+Your fonts	Vos polices
+Fonts you add yourself are available to every app straight away. Fonts that came with the system are not listed here.	Les polices que vous ajoutez sont immédiatement disponibles pour toutes les applications. Les polices fournies avec le système ne sont pas listées ici.
+Install fonts	Installer des polices
+Pick .ttf or .otf files · the originals are left where they are	Choisissez des fichiers .ttf ou .otf · les originaux restent là où ils sont
+Needs the fontconfig package to pick up new fonts, which is missing	Le paquet fontconfig est nécessaire pour détecter les nouvelles polices, et il est absent
+Choose files…	Choisir des fichiers…
+Waiting for your choice…	En attente de votre choix…
+Your fonts could not be listed	Impossible de lister vos polices
+The font list helper did not answer	L'assistant de la liste des polices n'a pas répondu
+No fonts added yet	Aucune police ajoutée pour l'instant
+Fonts you install appear here	Les polices que vous installerez apparaîtront ici
+Needs the gio tool to move fonts to the Trash, which is missing	L'outil gio, nécessaire pour déplacer des polices dans la corbeille, est absent
+INTERFACE	INTERFACE
+MONOSPACE	CHASSE FIXE
+Text size and scale do the same job from two directions: size is	La taille et l'échelle du texte font le même travail de deux façons : la taille est
+TEXT SIZE	TAILLE DU TEXTE
+The base point size applications are asked to use	La taille de base en points demandée aux applications
+SCALE	ÉCHELLE
+Scales text and the space around it together, for readability rather than for taste	Met à l'échelle le texte et l'espace qui l'entoure, pour la lisibilité plutôt que pour le goût
+PREVIEW	APERÇU
+The quick brown fox jumps	Portez ce vieux whisky au juge blond
+RE-APPLY	RÉAPPLIQUER
+Writes the settings out again — useful after installing a new font	Réécrit les réglages · utile après l'installation d'une nouvelle police
+Written to ~/.config/fontconfig/fonts.conf, which applies to every	Écrit dans ~/.config/fontconfig/fonts.conf, qui s'applique à toutes
+HINTING	HINTING
+Snaps letter shapes to the pixel grid. Sharper on low-resolution screens, slightly less faithful to the typeface.	Aligne la forme des lettres sur la grille de pixels. Plus net sur les écrans basse résolution, un peu moins fidèle à la police.
+OFF	NON
+No subpixel	Sans sous-pixels
+Almost always right	Presque toujours le bon choix
+Menus, labels and buttons across the desktop	Menus, libellés et boutons de tout le bureau
+Fonts you add yourself go in ~/.local/share/fonts and are available to every app straight away. Fonts that came with the system are not listed here.	Les polices que vous ajoutez sont placées dans ~/.local/share/fonts et sont immédiatement disponibles pour toutes les applications. Les polices fournies avec le système ne sont pas listées ici.
+Pick .ttf or .otf files — they are copied in, the original stays where it is	Choisissez des fichiers .ttf ou .otf : ils sont copiés, l'original reste là où il est
+You have not added any fonts yet	Vous n'avez encore ajouté aucune police
+Terminals, code, and anything that lines up in columns	Terminaux, code et tout ce qui s'aligne en colonnes
+What this computer reports about its hardware, and what it does not.	Ce que cet ordinateur indique sur son matériel, et ce qu'il n'indique pas.
+Maximum	Maximum
+Screen brightness	Luminosité de l'écran
+Fan speeds	Vitesses des ventilateurs
+Fan control	Contrôle des ventilateurs
+Processor speed	Vitesse du processeur
+Battery charge limit	Limite de charge de la batterie
+Temperatures	Températures
+Keyboard light	Rétroéclairage du clavier
+Performance mode	Mode de performance
+Performance	Performances
+Balanced, faster	Équilibré, plus rapide
+Balanced, cooler	Équilibré, plus frais
+Power saver	Économie d'énergie
+Scheduler	Ordonnanceur
+On demand	À la demande
+Gradual	Progressif
+Everything on this page was read from this computer just now. Nothing here is looked up in a list of models.	Tout ce qui figure sur cette page vient d'être lu sur cet ordinateur. Rien n'est cherché dans une liste de modèles.
+Reading what this machine exposes…	Lecture de ce que cette machine expose…
+Board %1	Carte mère %1
+BIOS %1	BIOS %1
+Hardware detection	Détection du matériel
+Hardware detection is not available here	La détection du matériel n'est pas disponible ici
+Through the %1 driver · set it in Display or with the brightness keys	Via le pilote %1 · réglez-le dans Affichage ou avec les touches de luminosité
+Through the %1 driver	Via le pilote %1
+Maker drivers loaded automatically	Pilotes du fabricant chargés automatiquement
+ · matched automatically at start-up, nothing extra installed	 · détectés automatiquement au démarrage, rien de plus installé
+None · only the standard drivers are in use, and the list below is what they offer	Aucun · seuls les pilotes standard sont utilisés, et la liste ci-dessous montre ce qu'ils proposent
+Performance and power	Performances et énergie
+Three different controls. Which ones exist depends on the 	Trois commandes distinctes. Lesquelles existent dépend du 
+firmware and the processor, so this card shows only the ones this computer actually has.	firmware et du processeur, donc cette carte n'affiche que celles que cet ordinateur possède réellement.
+Firmware performance mode	Mode de performance du firmware
+Set in the firmware · quiet, balanced or performance	Réglé dans le firmware · silencieux, équilibré ou performances
+The hardware helper tool is missing	L'outil auxiliaire matériel est absent
+Shown, but this firmware does not let you change it	Affiché, mais ce firmware ne permet pas de le modifier
+This firmware offers no performance mode	Ce firmware ne propose pas de mode de performance
+Energy preference	Préférence énergétique
+A hint to the processor · applies to all %1 cores together	Une indication donnée au processeur · s'applique aux %1 cœurs à la fois
+A hint to the processor	Une indication donnée au processeur
+Shown, but it cannot be changed	Affiché, mais impossible à modifier
+This processor offers no energy preference	Ce processeur ne propose pas de préférence énergétique
+Processor speed policy	Politique de vitesse du processeur
+Performance keeps the processor fast · Power saver lets it slow down	Performances garde le processeur rapide · Économie d'énergie le laisse ralentir
+This computer offers no speed policy	Cet ordinateur ne propose pas de politique de vitesse
+Power profiles	Profils d'alimentation
+Power saver, Balanced or Performance	Économie d'énergie, Équilibré ou Performances
+Fans and heat	Ventilateurs et chaleur
+Read straight from the sensors, and refreshed while this page is open.	Lu directement depuis les capteurs et actualisé tant que cette page est ouverte.
+No fan speed is reported. The computer may have no fans, or the firmware keeps them to itself. Both look the same from here.	Aucune vitesse de ventilateur n'est signalée. L'ordinateur n'a peut-être pas de ventilateurs, ou le firmware les garde pour lui. Les deux cas se ressemblent d'ici.
+Hottest sensor	Capteur le plus chaud
+1 temperature sensor in this computer	1 capteur de température dans cet ordinateur
+%1 temperature sensors in this computer	%1 capteurs de température dans cet ordinateur
+Fan 	Ventilateur 
+Fan	Ventilateur
+Stopped · resting, not missing	Arrêté · au repos, pas absent
+Spinning	En rotation
+Fan speed control	Contrôle de la vitesse du ventilateur
+The fans are under manual control at a speed this page did not set. Automatic hands them back to the firmware.	Les ventilateurs sont en contrôle manuel à une vitesse non définie par cette page. Automatique les rend au firmware.
+Automatic leaves the fans to the firmware. Measured here: 	Automatique laisse les ventilateurs au firmware. Mesuré ici : 
+ rpm · 	 tr/min · 
+ rpm.	 tr/min.
+Automatic leaves the fans to the firmware · the other three are the real speed steps	Automatique laisse les ventilateurs au firmware · les trois autres sont les vrais paliers de vitesse
+The fan controls cannot be changed · the firmware owns the fans	Les contrôles des ventilateurs ne peuvent pas être modifiés · le firmware gère les ventilateurs
+This hardware offers no fan control · the readings above are all it shares	Ce matériel ne propose aucun contrôle des ventilateurs · les relevés ci-dessus sont tout ce qu'il partage
+Only keyboard lights the system can see can be controlled here. 	Seuls les rétroéclairages de clavier que le système voit peuvent être contrôlés ici. 
+Per-key colours on most gaming laptops use a separate maker protocol this desktop does not include, so no colour wheel is shown.	Les couleurs par touche de la plupart des portables de jeu utilisent un protocole propriétaire du fabricant que ce bureau n'inclut pas, c'est pourquoi aucune roue de couleurs n'est affichée.
+Backlight level	Niveau de rétroéclairage
+This light can be read but not changed	Ce rétroéclairage peut être lu mais pas modifié
+This computer has no controllable keyboard light	Cet ordinateur n'a pas de rétroéclairage de clavier contrôlable
+Stopping the charge short of full is the biggest thing 	Arrêter la charge avant le maximum est la chose la plus importante 
+you can do for a battery that stays plugged in. It works only if the firmware offers it.	que vous puissiez faire pour une batterie qui reste branchée. Cela ne fonctionne que si le firmware le propose.
+ Setting it asks for an administrator password, and the value is checked on the battery afterwards, so a refused change cannot look like a success.	 Le modifier demande un mot de passe administrateur, puis la valeur est vérifiée sur la batterie, afin qu'une modification refusée ne puisse pas passer pour un succès.
+Battery %1	Batterie %1
+Status not reported	État non signalé
+reported as %1	signalé comme %1
+Stop charging at	Arrêter la charge à
+No limit is set · 80% suits a laptop that stays plugged in	Aucune limite définie · 80 % convient à un portable qui reste branché
+100% means no limit · 80% suits a laptop that stays plugged in	100 % signifie aucune limite · 80 % convient à un portable qui reste branché
+The limit cannot be changed · the firmware decides	La limite ne peut pas être modifiée · c'est le firmware qui décide
+This battery has no charge limit	Cette batterie n'a pas de limite de charge
+Detection	Détection
+Read this machine again	Relire cet ordinateur
+Everything above is read from this computer, not from a list of models · reading changes nothing	Tout ce qui précède est lu sur cet ordinateur, pas dans une liste de modèles · la lecture ne modifie rien
+Re-detect	Détecter à nouveau
+Three different mechanisms. Which of them exists is up to the	Trois mécanismes distincts. Lesquels existent dépend du
+Only lights the kernel exposes as an LED device can be driven	Seuls les rétroéclairages que le noyau expose comme périphérique LED peuvent être pilotés
+Stopping the charge short of full is the single biggest thing	Arrêter la charge avant le maximum est la chose la plus importante
+About this page	À propos de cette page
+Unavailable on this system	Indisponible sur ce système
+Vendor drivers the kernel loaded by itself	Pilotes du fabricant que le noyau a chargés de lui-même
+CPU governor	Gouverneur du processeur
+Saver / Balanced / Performance, through power-profiles-daemon	Économie / Équilibré / Performances, via power-profiles-daemon
+This battery reports a threshold of 0	Cette batterie signale un seuil de 0
+Which its driver means as "no limit", not as "stop at zero".	Que son pilote interprète comme « aucune limite », et non comme « arrêter à zéro ».
+Detected, not looked up	Détecté, pas recherché
+Everything above is read from this machine directly — there is no list of models behind it.	Tout ce qui précède est lu directement sur cette machine : aucune liste de modèles n'est utilisée.
+Provides	Propose
+What this laptop actually exposes — and what it does not.	Ce que ce portable expose réellement, et ce qu'il n'expose pas.
+Whether the desktop is working, and what to do when it is not.	Si le bureau fonctionne et que faire quand ce n'est pas le cas.
+Warning	Avertissement
+Starting	Démarrage
+Stopping	Arrêt
+Not running	Non exécuté
+%1% processor	%1 % du processeur
+%1 memory	%1 de mémoire
+restarted once	redémarré une fois
+restarted %1 times	redémarré %1 fois
+Do this: %1	À faire : %1
+If you wait: %1	Si vous attendez : %1
+The system checks did not answer · check again in a moment	Les vérifications du système n'ont pas répondu · réessayez dans un instant
+Checking this computer…	Vérification de cet ordinateur…
+1 passed	1 réussie
+%1 passed	%1 réussies
+1 warning	1 avertissement
+%1 warnings	%1 avertissements
+1 failed	1 échouée
+%1 failed	%1 échouées
+checked at %1	vérifié à %1
+Collected by %1	Collecté par %1
+private details removed	détails privés supprimés
+Could not copy to the clipboard.	Impossible de copier dans le presse-papiers.
+No answer	Pas de réponse
+Checking	Vérification
+Failing	En échec
+Warnings	Avertissements
+All passing	Tout est en ordre
+This machine, right now	Cet ordinateur, en ce moment
+Every row is checked on this computer; nothing here uses the internet. 	Chaque ligne est vérifiée sur cet ordinateur ; rien ici n'utilise Internet. 
+A warning is a note, a failure names what is broken and the line under it is the fix.	Un avertissement est une remarque ; un échec indique ce qui est cassé et la ligne en dessous donne le correctif.
+Check again	Revérifier
+Upkeep	Entretien
+Upkeep reminders from the same checks. 	Rappels d'entretien issus des mêmes vérifications. 
+Every number is measured on this computer. A missing tool says unavailable, never zero.	Chaque nombre est mesuré sur cet ordinateur. Un outil absent indique « indisponible », jamais zéro.
+Upkeep reminders	Rappels d'entretien
+Not available · the system checks did not answer	Indisponible · les vérifications du système n'ont pas répondu
+Checking disk, backup, updates, memory, network and heat…	Vérification du disque, de la sauvegarde, des mises à jour, de la mémoire, du réseau et de la température…
+Nothing waiting	Rien en attente
+Disk, backup, updates, memory, network and heat are fine or not available	Disque, sauvegarde, mises à jour, mémoire, réseau et température sont corrects ou indisponibles
+Battery remaining	Batterie restante
+On the charger	Sur secteur
+On battery · if you wait, it will sleep, then switch off	Sur batterie · si vous attendez, l'ordinateur se mettra en veille puis s'éteindra
+On battery	Sur batterie
+%1%	%1 %
+Screen time	Temps d'écran
+Since start-up · the whole session, not per app	Depuis le démarrage · toute la session, pas par application
+Collecting samples · the line appears in a few seconds	Collecte d'échantillons · la courbe apparaît dans quelques secondes
+Recent trend	Tendance récente
+Processor, memory, temperature and network, updated every few seconds.	Processeur, mémoire, température et réseau, actualisés toutes les quelques secondes.
+%1% busy now	%1 % occupé actuellement
+%1% in use now	%1 % utilisé actuellement
+%1 °C now	%1 °C actuellement
+%1 now	%1 actuellement
+Traffic over the last few minutes	Trafic des dernières minutes
+First-login hardware checklist	Liste de vérification matérielle de la première connexion
+The first sign-in runs this once and keeps the result. Check again runs the same checks without changing anything.	La première connexion l'exécute une fois et conserve le résultat. Revérifier relance les mêmes vérifications sans rien modifier.
+Hardware checklist	Liste de vérification matérielle
+Not available · the checklist tool could not run	Indisponible · l'outil de la liste n'a pas pu s'exécuter
+Reading the hardware…	Lecture du matériel…
+Fix: 	Correctif : 
+System checks	Vérifications du système
+Not available · the system check tool did not answer on this computer	Indisponible · l'outil de vérification du système n'a pas répondu sur cet ordinateur
+Units and timers	Unités et minuteurs
+The Nyxus background services can be switched off here and back on. 	Les services d'arrière-plan de Nyxus peuvent être désactivés ici puis réactivés. 
+Sound, the permission prompts and the other core services are listed so you can see them, but they cannot be switched off because the desktop does not work without them.	Le son, les demandes d'autorisation et les autres services essentiels sont listés pour que vous les voyiez, mais ils ne peuvent pas être désactivés car le bureau ne fonctionne pas sans eux.
+Background services	Services d'arrière-plan
+Not available · the service list did not answer	Indisponible · la liste des services n'a pas répondu
+No Nyxus background services are installed	Aucun service d'arrière-plan Nyxus n'est installé
+Listing services…	Liste des services…
+Session processes	Processus de la session
+What the desktop starts at sign-in: the shell, the wallpaper, the keyring, the clipboard and the Nyxus background services. 	Ce que le bureau lance à l'ouverture de session : le shell, le fond d'écran, le trousseau, le presse-papiers et les services d'arrière-plan Nyxus. 
+An inactive row is something that should have started and has not; the checks above say whether that matters.	Une ligne inactive est quelque chose qui aurait dû démarrer et ne l'a pas fait ; les vérifications ci-dessus indiquent si cela importe.
+Diagnostic bundle	Lot de diagnostic
+Nothing is collected until this preview is visible. The archive contains only the files listed here, and private details are removed before it is written.	Rien n'est collecté tant que cet aperçu n'est pas visible. L'archive contient uniquement les fichiers listés ici, et les détails privés sont supprimés avant son écriture.
+What the bundle holds	Contenu du lot
+Not available · the bundle tool is not installed	Indisponible · l'outil du lot n'est pas installé
+Building the preview…	Préparation de l'aperçu…
+Create diagnostic bundle	Créer le lot de diagnostic
+Saved to %1 · the path is copied	Enregistré dans %1 · le chemin est copié
+Saves the files above to Downloads and copies where	Enregistre les fichiers ci-dessus dans Téléchargements et copie où
+In a terminal	Dans un terminal
+nyxus doctor runs the full check · nyxus status lists the services	nyxus doctor lance la vérification complète · nyxus status liste les services
+Removed before saving	Supprimé avant l'enregistrement
+Never collected	Jamais collecté
+Every row is computed by `nyxus doctor` on this machine; nothing here calls out.	Chaque ligne est calculée par `nyxus doctor` sur cette machine ; rien ici ne contacte l'extérieur.
+Run the checks again	Relancer les vérifications
+Oil-change reminders from the same doctor as the checks.	Rappels d'entretien issus du même doctor que les vérifications.
+Disk, SMART, backup, updates age, RAM, NIC and thermal are OK or unavailable.	Disque, SMART, sauvegarde, ancienneté des mises à jour, RAM, carte réseau et température sont corrects ou indisponibles.
+Waiting for the doctor…	En attente du doctor…
+Live trend	Tendance en direct
+Same 5 s ambient tick as the desktop (never a second poll). Processor, memory, temperature, network.	Même cycle ambiant de 5 s que le bureau (jamais une seconde interrogation). Processeur, mémoire, température, réseau.
+Checks	Vérifications
+The nyxus-* user units can be switched off here (disable + stop) and back on.	Les unités utilisateur nyxus-* peuvent être désactivées ici (disable + stop) puis réactivées.
+What Hyprland starts at login — the shell and its supervisor, the wallpaper engine, the keyring,	Ce que Hyprland lance à l'ouverture de session : le shell et son superviseur, le moteur de fond d'écran, le trousseau,
+Nothing is collected until this preview is visible. The archive contains only the files listed here, and each payload is passed through the same redactor before it is written.	Rien n'est collecté tant que cet aperçu n'est pas visible. L'archive contient uniquement les fichiers listés ici, et chaque contenu passe par le même masqueur avant d'être écrit.
+Create bundle	Créer le lot
+`nyxus doctor` (full, with the update check) · `nyxus status` · `nyxus status --off <unit>`	`nyxus doctor` (complet, avec vérification des mises à jour) · `nyxus status` · `nyxus status --off <unit>`
+Redacted before writing	Masqué avant l'écriture
+The first login runs this once and stores the result. Refresh re-runs the same checks without changing hardware.	La première connexion l'exécute une fois et conserve le résultat. Actualiser relance les mêmes vérifications sans modifier le matériel.
+What the desktop leans on, whether it is up, and what to do when it is not.	Ce sur quoi le bureau s'appuie, s'il est actif et que faire quand il ne l'est pas.
+When the screensaver and the lock screen take over.	Quand l'économiseur d'écran et l'écran de verrouillage prennent le relais.
+Screensaver	Économiseur d'écran
+Five minutes to the screensaver, ten to the lock, unless you change it. The Keep awake switch in the flyout pauses both for one session.	Cinq minutes avant l'économiseur d'écran, dix avant le verrouillage, sauf si vous les modifiez. L'interrupteur Rester éveillé du volet met les deux en pause pour une session.
+On · appears after %1 idle	Activé · apparaît après %1 d'inactivité
+Off · the screen stays as it is	Désactivé · l'écran reste tel quel
+Start after	Démarrer après
+How long the computer sits idle first	Combien de temps l'ordinateur reste inactif d'abord
+Turn on the screensaver first	Activez d'abord l'économiseur d'écran
+Lock automatically	Verrouiller automatiquement
+On · locks after %1 idle	Activé · se verrouille après %1 d'inactivité
+Off · the screen locks only when you lock it	Désactivé · l'écran ne se verrouille que lorsque vous le verrouillez
+Lock after	Verrouiller après
+How long the computer sits idle before it locks	Combien de temps l'ordinateur reste inactif avant de se verrouiller
+Turn on Lock automatically first	Activez d'abord Verrouiller automatiquement
+Five minutes to the screensaver, ten to the lock, unless you change it. The shell reads these timers live; locking still goes through nyxus-lock-guard. The flyout Keep Awake switch inhibits this for one session.	Cinq minutes avant l'économiseur d'écran, dix avant le verrouillage, sauf si vous les modifiez. Le shell lit ces minuteurs en direct ; le verrouillage passe toujours par nyxus-lock-guard. L'interrupteur Rester éveillé du volet les inhibe pour une session.
+Wait	Attente
+Idle time before the screensaver appears	Temps d'inactivité avant l'apparition de l'économiseur d'écran
+Idle time before the lock screen takes over	Temps d'inactivité avant que l'écran de verrouillage prenne le relais
+Shows after the machine sits idle	S'affiche quand l'ordinateur est inactif
+Lock the screen after the machine sits idle	Verrouiller l'écran quand l'ordinateur est inactif
+Auto lock	Verrouillage automatique
+When the screensaver and the lock take over.	Quand l'économiseur d'écran et le verrouillage prennent le relais.
+Layout, how keys repeat when held, and what the keyboard does at sign-in.	Disposition, répétition des touches maintenues et comportement du clavier à l'ouverture de session.
+Delay	Délai
+Layouts	Dispositions
+Changing this takes effect straight away. If you pick a layout you cannot type on, the keys to get back here are still where they were on your old layout.	La modification s'applique immédiatement. Si vous choisissez une disposition avec laquelle vous ne pouvez pas taper, les touches pour revenir ici restent là où elles étaient dans votre ancienne disposition.
+The layout every app uses	La disposition utilisée par toutes les applications
+Several layouts are set · change them in Language & region	Plusieurs dispositions sont configurées · modifiez-les dans Langue et région
+Variant	Variante
+Leave on Standard unless you want Dvorak, Colemak or International	Laissez Standard sauf si vous voulez Dvorak, Colemak ou International
+International	International
+Dvorak	Dvorak
+Colemak	Colemak
+Repeat	Répétition
+Repeat delay	Délai de répétition
+How long a key is held before it starts repeating	Durée pendant laquelle une touche est maintenue avant de se répéter
+Repeat rate	Vitesse de répétition
+Characters per second once it starts	Caractères par seconde une fois la répétition lancée
+Try it	Essayez
+Hold a key down to test the settings above	Maintenez une touche enfoncée pour tester les réglages ci-dessus
+Hold a key…	Maintenez une touche…
+At login	À l'ouverture de session
+The sign-in screen has its own number lock. This one is for the desktop after you are in.	L'écran de connexion a son propre verrouillage numérique. Celui-ci concerne le bureau une fois connecté.
+Number Lock	Verr. num.
+Turns the numeric keypad on when the desktop starts	Active le pavé numérique au démarrage du bureau
+Insert emoji into the app	Insérer l'emoji dans l'application
+Super+. types it where you were. Off: it only copies	Super+. le saisit là où vous étiez. Désactivé : il est seulement copié
+Start, lock, screenshots and Rooms	Démarrer, verrouillage, captures d'écran et Salles
+Changing this takes effect immediately. If you pick a layout you	La modification s'applique immédiatement. Si vous choisissez une disposition avec
+The login screen has its own number lock. This one is for the desktop after you are in.	L'écran de connexion a son propre verrouillage numérique. Celui-ci concerne le bureau une fois connecté.
+Search Start, lock, screenshot, rooms	Rechercher Démarrer, verrouillage, capture d'écran, salles
+Leave Standard unless you want Dvorak, Colemak, or International	Laissez Standard sauf si vous voulez Dvorak, Colemak ou International
+Hold a key down — the settings above are already live	Maintenez une touche enfoncée : les réglages ci-dessus sont déjà actifs
+The layout every application uses	La disposition utilisée par toutes les applications
+Layout, how keys repeat when held, and what the keyboard does at login.	Disposition, répétition des touches maintenues et comportement du clavier à la connexion.
+The same seven shades in different colours. Watch the bar and a widget together. Wear one to try it; Glacier puts the standard colours back.	Les mêmes sept teintes dans différentes couleurs. Observez la barre et un widget ensemble. Essayez-en une ; Glacier rétablit les couleurs standard.
+Ladder	Échelle
+Wearing %1	Porte %1
+seven shades	sept teintes
+Dye	Teinte
+Stops	Repères
+On the bar now	Sur la barre actuellement
+The strip shows the living paint in this colour. Wearing Magma also switches the whole look. Wearing Glacier puts ice back.	La bande montre la peinture vivante dans cette couleur. Porter Magma change aussi tout l'aspect. Porter Glacier ramène la glace.
+The standard ice colours	Les couleurs de glace standard
+Rose	Rose
+Teal into plum · the colour the widgets use	Du bleu sarcelle au prune · la couleur utilisée par les widgets
+Violet	Violet
+Orchid	Orchidée
+Wine	Vin
+The strip is the living paint at this dye. Wear Magma also switches the complete look (ember rims and seams). Wear Glacier puts ice back.	La bande est la peinture vivante avec cette teinte. Porter Magma change aussi l'aspect complet (bords et coutures de braise). Porter Glacier ramène la glace.
+Same 7-stop ladder, different hues. Watch the bar, a widget, and a stone together. Wear one to try it; Glacier puts the house back.	La même échelle à 7 repères, des teintes différentes. Observez la barre, un widget et une pierre ensemble. Essayez-en une ; Glacier rétablit la maison.
+Errors, warnings and messages from every service.	Erreurs, avertissements et messages de tous les services.
+All units	Toutes les unités
+This account cannot read the whole system log · only its own lines are shown	Ce compte ne peut pas lire tout le journal système · seules ses propres lignes sont affichées
+Copied 	Copié 
+ lines.	 lignes.
+Journal	Journal
+No journal	Aucun journal
+1 error	1 erreur
+%1 errors	%1 erreurs
+No errors	Aucune erreur
+1 line	1 ligne
+%1 lines	%1 lignes
+since start-up	depuis le démarrage
+everything	tout
+Lines	Lignes
+Errors	Erreurs
+The last 300 matching lines, newest first. Nothing can be changed here.	Les 300 dernières lignes correspondantes, les plus récentes en premier. Rien ne peut être modifié ici.
+Errors since start-up	Erreurs depuis le démarrage
+Errors and worse since the computer started	Erreurs et pire depuis le démarrage de l'ordinateur
+Needs the journalctl tool, which is missing	L'outil journalctl, nécessaire, est absent
+Time range	Plage de temps
+Lines written since the computer started	Lignes écrites depuis le démarrage de l'ordinateur
+Every line the journal still keeps	Toutes les lignes que le journal conserve encore
+Since start-up	Depuis le démarrage
+Errors and worse	Erreurs et pire
+Warnings, errors and worse	Avertissements, erreurs et pire
+Every message	Tous les messages
+Errors + warnings	Erreurs + avertissements
+Only services that have written to the log	Uniquement les services qui ont écrit dans le journal
+Text filter	Filtre de texte
+Matches the message or the program name	Correspond au message ou au nom du programme
+Filter…	Filtrer…
+Read the log again	Relire le journal
+1 line shown	1 ligne affichée
+%1 lines shown	%1 lignes affichées
+Copy these lines	Copier ces lignes
+Puts the lines shown on the clipboard, oldest first	Place les lignes affichées dans le presse-papiers, les plus anciennes en premier
+Some of the log could not be read	Une partie du journal n'a pas pu être lue
+Reading the log…	Lecture du journal…
+Asking the journal for the last %1 matching lines	Demande au journal des %1 dernières lignes correspondantes
+Nothing matches	Aucune correspondance
+Try another unit or filter	Essayez une autre unité ou un autre filtre
+Nothing at this level · a quiet log is a good sign	Rien à ce niveau · un journal calme est bon signe
+Read-only. The last 300 matching lines, newest first.	Lecture seule. Les 300 dernières lignes correspondantes, les plus récentes en premier.
+Errors since boot	Erreurs depuis le démarrage
+Entries at priority error or worse, this boot	Entrées de priorité erreur ou pire, depuis ce démarrage
+Only services that have written to the journal	Uniquement les services qui ont écrit dans le journal
+Refresh or copy	Actualiser ou copier
+This boot	Ce démarrage
+Auto mixes, resume and repeat for the Media app.	Mix automatiques, reprise et répétition pour l'application Média.
+Library	Bibliothèque
+Now playing: %1	En lecture : %1
+Nothing is playing	Aucune lecture en cours
+Auto mixes on	Mix automatiques activés
+Auto mixes off	Mix automatiques désactivés
+nothing playing	aucune lecture
+% played	% lu
+Mixes	Mix
+Auto mixes	Mix automatiques
+Makes mixes like Recently Added and by genre	Crée des mix comme Ajoutés récemment et par genre
+Resume where playback stopped	Reprendre là où la lecture s'est arrêtée
+Picks a track up from where you left off	Reprend un morceau là où vous l'avez laissé
+Off, all tracks or one track on repeat	Désactivée, tous les morceaux ou un morceau en boucle
+Build Recently Added, Kept, A–Z, and genre mixes from this library	Crée les mix Ajoutés récemment, Conservés, A–Z et par genre à partir de cette bibliothèque
+Seeks back to the saved spot when the same track opens at the start	Revient au point enregistré quand le même morceau s'ouvre depuis le début
+Applied to the playing source as MPRIS LoopStatus	Appliqué à la source en cours de lecture comme LoopStatus MPRIS
+Library order, auto mixes, resume. No visualizer. The bar crest is not this page.	Ordre de la bibliothèque, mix automatiques, reprise. Pas de visualiseur. La crête de la barre n'est pas cette page.
+How System Monitor checks this computer.	Comment le Moniteur système surveille cet ordinateur.
+Sampling	Échantillonnage
+% CPU	% CPU
+Per core	Par cœur
+Bits/s	Bits/s
+Bytes/s	Octets/s
+Refresh every	Actualiser toutes les
+How often the numbers update	Fréquence de mise à jour des chiffres
+Graph history	Historique des graphiques
+How far back the graphs reach	Jusqu'où les graphiques remontent dans le temps
+Show every CPU core	Afficher tous les cœurs du processeur
+One bar per core instead of a single total	Une barre par cœur au lieu d'un total unique
+Network speed in	Vitesse du réseau en
+Bytes or bits per second	Octets ou bits par seconde
+Alert when total CPU use stays above this	Alerter quand l'utilisation totale du processeur reste au-dessus de cette valeur
+Alert above this share of memory	Alerter au-dessus de cette part de la mémoire
+Alert above this share of swap	Alerter au-dessus de cette part du swap
+Any mounted filesystem	N'importe quel système de fichiers monté
+While discharging	Pendant la décharge
+How long a reading must stay past its limit before it counts	Durée pendant laquelle une mesure doit dépasser sa limite pour compter
+Desktop notification	Notification du bureau
+Also notify when an alert fires, while Monitor is open	Notifier aussi quand une alerte se déclenche, tant que le Moniteur est ouvert
+Opening	Ouverture
+Which tab System Monitor starts on	Onglet sur lequel le Moniteur système démarre
+Refresh every (seconds)	Actualiser toutes les (secondes)
+Graph history (seconds)	Historique des graphiques (secondes)
+Network rate in	Débit réseau en
+How System Monitor samples this machine.	Comment le Moniteur système échantillonne cette machine.
+How the pointer moves, how it scrolls, and which buttons do what.	Déplacement du pointeur, défilement et fonction de chaque bouton.
+The list of mice and touchpads could not be read	Impossible de lire la liste des souris et pavés tactiles
+No device	Aucun appareil
+Mice	Souris
+Touchpads	Pavés tactiles
+Focus follows	Le focus suit
+No mouse is connected. These settings still apply to any you plug in.	Aucune souris n'est connectée. Ces réglages s'appliqueront à toute souris que vous brancherez.
+How far the pointer travels for the same movement of your hand	Distance parcourue par le pointeur pour un même mouvement de votre main
+Acceleration	Accélération
+Adaptive goes further when you move quickly · Flat is one to one	Adaptative va plus loin si vous bougez vite · Plate est du un pour un
+Adaptive	Adaptative
+Flat	Plate
+Natural scrolling	Défilement naturel
+Content follows your fingers instead of the wheel	Le contenu suit vos doigts plutôt que la molette
+Scroll speed	Vitesse de défilement
+Lines moved per notch of the wheel	Lignes parcourues par cran de molette
+Swap buttons	Inverser les boutons
+Left-handed layout · the right button becomes the main one	Disposition pour gaucher · le bouton droit devient le principal
+Focus follows pointer	Le focus suit le pointeur
+Windows become active when the pointer moves over them	Les fenêtres deviennent actives quand le pointeur passe dessus
+Touchpad	Pavé tactile
+Detected: %1	Détecté : %1
+Tap to click	Toucher pour cliquer
+A tap counts as a click, without pressing the pad down	Un effleurement compte comme un clic, sans appuyer sur le pavé
+Content follows your fingers	Le contenu suit vos doigts
+Ignore while typing	Ignorer pendant la frappe
+Stops the cursor jumping when your palm brushes the pad mid-sentence	Évite que le curseur saute quand la paume effleure le pavé en pleine phrase
+Touchpad scroll speed	Vitesse de défilement du pavé tactile
+Attached devices	Appareils connectés
+Mice and touchpads	Souris et pavés tactiles
+The list could not be read, so attached devices cannot be shown	La liste n'a pas pu être lue, les appareils connectés ne peuvent donc pas être affichés
+No mouse or touchpad is reported	Aucune souris ni aucun pavé tactile détecté
+Pointing device	Périphérique de pointage
+Mouse	Souris
+Default speed %1	Vitesse par défaut %1
+Polling rate	Fréquence d'interrogation
+Reported by the device	Signalée par l'appareil
+No USB pointing device is reporting a rate	Aucun périphérique de pointage USB ne signale de fréquence
+Adaptive travels further when you move quickly; Flat is one-to-one	Adaptative va plus loin si vous bougez vite ; Plate est du un pour un
+Windows become active when the pointer moves over them, without a click	Les fenêtres deviennent actives quand le pointeur passe dessus, sans clic
+Left-handed layout — the right button becomes the primary one	Disposition pour gaucher : le bouton droit devient le principal
+No pointing device reported	Aucun périphérique de pointage détecté
+Scan, join and forget Wi-Fi networks. Wired connections are shown here too.	Recherchez, rejoignez et oubliez des réseaux Wi-Fi. Les connexions filaires sont aussi affichées ici.
+ · connected	 · connecté
+Ethernet	Ethernet
+Pick a saved connection first	Choisissez d'abord une connexion enregistrée
+DNS servers must be IPv4 addresses, separated by commas	Les serveurs DNS doivent être des adresses IPv4, séparées par des virgules
+Enter an IPv4 address such as 192.168.1.50	Saisissez une adresse IPv4 comme 192.168.1.50
+Prefix is a number from 1 to 32 (24 = 255.255.255.0)	Le préfixe est un nombre de 1 à 32 (24 = 255.255.255.0)
+Gateway must be an IPv4 address	La passerelle doit être une adresse IPv4
+Manual setup needs at least one DNS server	La configuration manuelle nécessite au moins un serveur DNS
+Choose the file in the Files window…	Choisissez le fichier dans la fenêtre Fichiers…
+On this machine now	Sur cet ordinateur actuellement
+strong signal	signal fort
+good signal	bon signal
+fair signal	signal moyen
+weak signal	signal faible
+Wired	Filaire
+Unplugged	Débranché
+Connected to %1	Connecté à %1
+Could not join · wrong password, or NetworkManager refused.	Connexion impossible · mot de passe incorrect ou refus de NetworkManager.
+Forgot %1	%1 oublié
+Could not forget that network.	Impossible d'oublier ce réseau.
+Connected to %1.	Connecté à %1.
+Could not join that network (error %1).	Impossible de rejoindre ce réseau (erreur %1).
+The scan did not run. There is no Wi-Fi device, or it was refused.	La recherche n'a pas été lancée. Il n'y a pas d'appareil Wi-Fi, ou elle a été refusée.
+Opened the sign-in page	Page de connexion ouverte
+Could not open the sign-in page	Impossible d'ouvrir la page de connexion
+Could not read proxy settings.	Impossible de lire les réglages du proxy.
+Proxy update finished.	Mise à jour du proxy terminée.
+The radio change was refused: %1	Le changement de la radio a été refusé : %1
+A radio is still on · a hardware switch or another app may be holding it	Une radio est toujours activée · un interrupteur matériel ou une autre application la retient peut-être
+A radio is still off · check for a Wi-Fi switch or key	Une radio est toujours désactivée · cherchez un interrupteur ou une touche Wi-Fi
+Could not read the VPN list.	Impossible de lire la liste des VPN.
+Import cancelled.	Importation annulée.
+The Files picker did not open, so nothing was imported.	Le sélecteur de Fichiers ne s'est pas ouvert, rien n'a donc été importé.
+A WireGuard file ends in .conf · %1 was not imported.	Un fichier WireGuard se termine par .conf · %1 n'a pas été importé.
+An OpenVPN file ends in .ovpn · %1 was not imported.	Un fichier OpenVPN se termine par .ovpn · %1 n'a pas été importé.
+Importing %1…	Importation de %1…
+Imported. It is listed below · connect when you are ready.	Importé. Il figure dans la liste ci-dessous · connectez-vous quand vous voulez.
+Import failed: %1	Échec de l'importation : %1
+ (WireGuard uses the file name, so it must be short, like wg0.conf.)	 (WireGuard utilise le nom du fichier, qui doit donc être court, comme wg0.conf.)
+NetworkManager refused the change: %1	NetworkManager a refusé la modification : %1
+Saved. Reconnecting…	Enregistré. Reconnexion…
+Saved. It takes effect the next time this connection is used.	Enregistré. Ce sera pris en compte la prochaine fois que cette connexion sera utilisée.
+Saved and reconnected with the new settings.	Enregistré et reconnecté avec les nouveaux réglages.
+Saved, but reconnecting failed: %1	Enregistré, mais la reconnexion a échoué : %1
+No password is saved for this network. It may be open.	Aucun mot de passe n'est enregistré pour ce réseau. Il est peut-être ouvert.
+The password could not be shown: %1	Impossible d'afficher le mot de passe : %1
+Hotspot is on. Use Show password below to see what other devices need.	Le point d'accès est activé. Utilisez Afficher le mot de passe ci-dessous pour voir ce dont les autres appareils ont besoin.
+The hotspot did not start: %1	Le point d'accès n'a pas démarré : %1
+Hotspot stopped. Wi-Fi will rejoin a saved network on its own.	Point d'accès arrêté. Le Wi-Fi rejoindra de lui-même un réseau enregistré.
+Could not stop the hotspot: %1	Impossible d'arrêter le point d'accès : %1
+Other networks	Autres réseaux
+%1 in range	%1 à portée
+A new network asks for its password here, and it is remembered for next time.	Un nouveau réseau demande son mot de passe ici, qui est mémorisé pour la prochaine fois.
+saved	enregistré
+Scan again	Rechercher à nouveau
+Connect to %1	Se connecter à %1
+Its password is saved	Son mot de passe est enregistré
+Removes its saved password · it asks again next time	Supprime son mot de passe enregistré · il sera redemandé la prochaine fois
+Looking for networks…	Recherche de réseaux…
+Scanning now	Recherche en cours
+Nothing has answered the scan yet	Rien n'a encore répondu à la recherche
+No other networks in range	Aucun autre réseau à portée
+Only the network you are on answered the scan	Seul le réseau auquel vous êtes connecté a répondu à la recherche
+Join a hidden network	Rejoindre un réseau masqué
+Type the name yourself	Saisissez le nom vous-même
+Join a network	Rejoindre un réseau
+The password stays in this window.	Le mot de passe reste dans cette fenêtre.
+JOIN	REJOINDRE
+A hidden network	Un réseau masqué
+Its name, then its password · leave the password empty for an open network	Son nom puis son mot de passe · laissez le mot de passe vide pour un réseau ouvert
+Network password	Mot de passe du réseau
+Network name	Nom du réseau
+The name (SSID), exactly	Le nom (SSID), exactement
+Type the network's name first	Saisissez d'abord le nom du réseau
+Type the password first	Saisissez d'abord le mot de passe
+Joins %1 and remembers it	Rejoint %1 et le mémorise
+No wired port was found on this computer	Aucun port filaire n'a été trouvé sur cet ordinateur
+Ethernet · %1	Ethernet · %1
+Connected · %1	Connecté · %1
+No cable plugged in	Aucun câble branché
+Not managed by the system	Non géré par le système
+Cable in, not connected	Câble branché, non connecté
+VPN	VPN
+WireGuard and OpenVPN connections. Import the file your VPN provider gave you.	Connexions WireGuard et OpenVPN. Importez le fichier fourni par votre fournisseur de VPN.
+VPN needs the Nyxus VPN helper, which is not installed	Le VPN nécessite l'assistant VPN de Nyxus, qui n'est pas installé
+No VPN set up	Aucun VPN configuré
+Deletes this VPN connection · the file you imported is left in place	Supprime cette connexion VPN · le fichier importé reste en place
+Click again to delete this VPN	Cliquez à nouveau pour supprimer ce VPN
+Import a WireGuard file	Importer un fichier WireGuard
+The .conf file your provider gave you · the original is left in place	Le fichier .conf fourni par votre fournisseur · l'original reste en place
+Import an OpenVPN file	Importer un fichier OpenVPN
+The .ovpn file your provider gave you · the original is left in place	Le fichier .ovpn fourni par votre fournisseur · l'original reste en place
+Airplane mode	Mode avion
+Turns off Wi-Fi and Bluetooth together, like the flyout switch. Turning it off brings both back.	Désactive le Wi-Fi et le Bluetooth ensemble, comme l'interrupteur du volet. En le désactivant, les deux reviennent.
+Turns off Wi-Fi and Bluetooth together · %1	Désactive le Wi-Fi et le Bluetooth ensemble · %1
+This computer has no Wi-Fi or Bluetooth	Cet ordinateur n'a ni Wi-Fi ni Bluetooth
+Sign in to this network	Se connecter à ce réseau
+Hotel and cafe Wi-Fi can look connected until you sign in on a page. This opens that page. It never opens a browser by itself.	Le Wi-Fi des hôtels et cafés peut sembler connecté tant que vous ne vous identifiez pas sur une page. Ceci ouvre cette page. Un navigateur ne s'ouvre jamais tout seul.
+SIGN-IN	CONNEXION
+This network is waiting for a sign-in	Ce réseau attend une connexion
+Sign in…	Se connecter…
+Network sign-in check	Vérification de la connexion au réseau
+Whether you can reach the internet comes from the system's own connection check.	L'accès à Internet est déterminé par la vérification de connexion propre au système.
+CONNECTION CHECK	VÉRIFICATION DE LA CONNEXION
+Unknown	Inconnu
+Internet checking is on	La vérification d'Internet est activée
+Internet checking is off or not available	La vérification d'Internet est désactivée ou indisponible
+Proxy	Proxy
+Sets the system proxy for apps you open from now on. Apps that are already running need a restart, and apps that ignore the system proxy need their own setting.	Définit le proxy système pour les applications que vous ouvrirez à partir de maintenant. Celles déjà lancées doivent être redémarrées, et celles qui ignorent le proxy système ont besoin de leur propre réglage.
+Mode	Mode
+For offices and hotels that require a proxy	Pour les bureaux et hôtels qui exigent un proxy
+HTTP host	Hôte HTTP
+For example proxy.office.local	Par exemple proxy.office.local
+Set Mode to Manual first	Réglez d'abord le Mode sur Manuel
+HTTP port	Port HTTP
+Used for web traffic unless set otherwise	Utilisé pour le trafic web sauf indication contraire
+HTTPS host	Hôte HTTPS
+Leave blank to use the HTTP proxy	Laissez vide pour utiliser le proxy HTTP
+HTTPS port	Port HTTPS
+Leave blank to use the HTTP port	Laissez vide pour utiliser le port HTTP
+Ignore hosts	Ignorer les hôtes
+Addresses that skip the proxy, separated by commas	Adresses qui contournent le proxy, séparées par des virgules
+Type the HTTP host and port first	Saisissez d'abord l'hôte et le port HTTP
+Use these proxy settings from now on	Utiliser ces réglages de proxy à partir de maintenant
+Apply proxy	Appliquer le proxy
+Known networks	Réseaux connus
+Saved networks that are not in range now. Forget removes the saved password.	Réseaux enregistrés actuellement hors de portée. Oublier supprime le mot de passe enregistré.
+Saved · not in range now	Enregistré · hors de portée actuellement
+Connection details	Détails de la connexion
+Facts about the connection your internet goes through. Nothing can be changed here.	Informations sur la connexion par laquelle passe votre Internet. Rien ne peut être modifié ici.
+Internet	Internet
+Joined %1, but it has given this computer no route to the internet	%1 a été rejoint, mais il n'a donné à cet ordinateur aucune route vers Internet
+Nothing is connected, so no traffic reaches the internet	Rien n'est connecté, aucun trafic n'atteint donc Internet
+No internet	Pas d'Internet
+Offline	Hors ligne
+Connection	Connexion
+IP address	Adresse IP
+IPv6 %1	IPv6 %1
+No global IPv6 address	Aucune adresse IPv6 globale
+Gateway	Passerelle
+Where traffic leaves this network	Par où le trafic quitte ce réseau
+DNS servers	Serveurs DNS
+They turn names into addresses	Ils transforment les noms en adresses
+Hardware address (MAC)	Adresse matérielle (MAC)
+Can differ for each network when address hiding is on	Peut différer d'un réseau à l'autre quand le masquage d'adresse est activé
+Link speed	Débit de la liaison
+Current transmit rate · signal %1	Débit d'émission actuel · signal %1
+Current transmit rate	Débit d'émission actuel
+Negotiated with the switch or router	Négocié avec le commutateur ou le routeur
+Wi-Fi password	Mot de passe du Wi-Fi
+Hidden · Show may ask for your password first	Masqué · Afficher peut d'abord demander votre mot de passe
+Connection settings	Réglages de la connexion
+IP address, DNS and metered use for one saved network. Nothing changes until you press Apply.	Adresse IP, DNS et connexion limitée pour un réseau enregistré. Rien ne change tant que vous n'avez pas appuyé sur Appliquer.
+Network to edit	Réseau à modifier
+Connected now	Connecté actuellement
+Saved, not connected	Enregistré, non connecté
+No saved Wi-Fi or Ethernet connections	Aucune connexion Wi-Fi ou Ethernet enregistrée
+IP settings	Réglages IP
+You type the address, gateway and DNS	Vous saisissez l'adresse, la passerelle et le DNS
+The router gives out the address	Le routeur attribue l'adresse
+Pick a network first	Choisissez d'abord un réseau
+Address and prefix	Adresse et préfixe
+Prefix 24 means 255.255.255.0	Le préfixe 24 signifie 255.255.255.0

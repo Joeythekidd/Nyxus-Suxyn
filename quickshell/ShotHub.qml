@@ -147,7 +147,7 @@ AppWindow {
     property int total: 0
     readonly property var modeNames: ({
         region: qsTr("Region"), window: qsTr("Window"), fullscreen: qsTr("Screen"),
-        lastregion: qsTr("Last region"), text: qsTr("Text"), eyedrop: qsTr("Colour")
+        lastregion: qsTr("Last region"), text: qsTr("Text"), eyedrop: qsTr("Colour"), scroll: qsTr("Scrolling")
     })
     readonly property bool busy: hub.pending.length > 0
 
@@ -181,6 +181,13 @@ AppWindow {
         id: hideTimer
         interval: 220
         onTriggered: {
+            if (hub.pending === "scroll") {
+                scrollProc.command = ["python3", hub.io(), "scroll"].concat(hub.scrollRegion !== "" ? [hub.scrollRegion] : []);
+                hub.scrollRegion = "";
+                scrollProc.running = false;
+                scrollProc.running = true;
+                return;
+            }
             capProc.command = ["python3", hub.io(), hub.pending === "eyedrop" ? "eyedrop" : hub.pending];
             capProc.running = false;
             capProc.running = true;
@@ -217,25 +224,54 @@ AppWindow {
         command: ["true"]
         stdout: StdioCollector {
             onStreamFinished: {
-                var mode = hub.pending;
-                hub.pending = "";
                 var j = {};
                 try { j = JSON.parse(String(this.text)); } catch (e) { j = { ok: false, error: qsTr("Capture did not finish.") }; }
-                if (j.ok && j.path) {
-                    hub.status = qsTr("Saved %1").arg(j.path.replace(/^.*\//, "")) + (hub.pref("copy") ? qsTr("  ·  copied") : "");
-                    hub.selPath = j.path;
-                    hub.refresh();
-                    if (hub.pref("edit")) { hub.annotateRequested(j.path); return; }
-                } else if (j.ok && j.text !== undefined) {
-                    hub.status = qsTr("Copied %1 characters of text").arg(j.chars);
-                } else if (j.ok && j.color) {
-                    hub.status = qsTr("Colour %1 copied").arg(j.color);
-                } else if (j.error === "cancelled") hub.status = qsTr("Cancelled.");
-                else hub.status = j.error || qsTr("Capture did not finish.");
-                Bus.screenshotOpen = true;
-                hub.refresh();
+                hub.capDone(j);
             }
         }
+    }
+    // the scrolling capture streams {"progress":…} lines and ends with the result
+    property bool scrolling: false
+    property var scrollInfo: ({ frames: 0, height: 0, region: "" })
+    property string scrollRegion: ""
+    function ocrOpen(path) { Bus.screenshotOpen = true; ocrSheet.open(path, ""); }
+    function scrollStop() { Quickshell.execDetached(["python3", hub.io(), "scrollstop"]); hub.status = qsTr("Stitching…"); }
+    Process {
+        id: scrollProc
+        running: false
+        command: ["true"]
+        stdout: SplitParser {
+            onRead: function (line) {
+                var j;
+                try { j = JSON.parse(line); } catch (e) { return; }
+                if (j.progress) { hub.scrolling = true; hub.scrollInfo = j.progress; if (j.progress.region) hub.scrollGeom = j.progress.region; }
+                else { hub.scrolling = false; hub.capDone(j); }
+            }
+        }
+        onExited: if (hub.scrolling) { hub.scrolling = false; hub.pending = ""; Bus.screenshotOpen = true; }
+    }
+    property string scrollGeom: ""
+    function capDone(j) {
+        var mode = hub.pending;
+        hub.pending = "";
+        if (j.ok && j.path) {
+            hub.status = qsTr("Saved %1").arg(j.path.replace(/^.*\//, "")) + (j.frames ? qsTr("  ·  %1 frames, %2 px tall").arg(j.frames).arg(j.h) : "") + (hub.pref("copy") ? qsTr("  ·  copied") : "");
+            hub.selPath = j.path;
+            hub.refresh();
+            if (hub.pref("edit")) { hub.annotateRequested(j.path); return; }
+        } else if (j.ok && j.ocrPath) {
+            hub.status = qsTr("Reading the text…");
+            Bus.screenshotOpen = true;
+            ocrSheet.open(j.ocrPath, "");
+            return;
+        } else if (j.ok && j.text !== undefined) {
+            hub.status = qsTr("Copied %1 characters of text").arg(j.chars);
+        } else if (j.ok && j.color) {
+            hub.status = qsTr("Colour %1 copied").arg(j.color);
+        } else if (j.error === "cancelled") hub.status = qsTr("Cancelled.");
+        else hub.status = j.error || qsTr("Capture did not finish.");
+        Bus.screenshotOpen = true;
+        hub.refresh();
     }
     Process { id: recCmd; running: false; command: ["true"] }
 
@@ -277,6 +313,7 @@ AppWindow {
             { label: qsTr("Open in Photos"), icon: "img", hint: "Space", action: function () { hub.viewerRequested(s.path); } },
             { separator: true },
             { label: qsTr("Copy image"), icon: "copy", hint: "Ctrl+C", action: function () { hub.copyShot(s); } },
+            { label: qsTr("Copy text from the picture"), icon: "shot-ocr", action: function () { ocrSheet.open(s.path, ""); } },
             { label: qsTr("Copy path"), icon: "clip", hint: "Ctrl+Shift+C", action: function () { hub.copyPath(s); } },
             { label: qsTr("Pin to screen"), icon: "shot-pin", action: function () { hub.pinRequested(s.path); } },
             { label: qsTr("Share to folder"), icon: "share", action: function () { hub.shareShot(s); } },
@@ -288,7 +325,7 @@ AppWindow {
     }
 
     // ── Phase 10: the keyboard, everywhere in the hub ─────────────────
-    // Capture page: R region · W window · S screen · L last region · T copy text · C colour.
+    // Capture page: R region · W window · S screen · L last region · T copy text · P scrolling page · C colour.
     // Recents: arrows move (three across), Home/End, Enter annotates, Space opens in Photos, Ctrl+C copies the
     // image, Ctrl+Shift+C the path, Delete asks to trash, Menu / Shift+F10 the shot's menu. Ctrl+1..3 pages.
     function moveSel(d) {
@@ -303,7 +340,7 @@ AppWindow {
         var k = ev.key, ctrl = ev.modifiers & Qt.ControlModifier, shift = ev.modifiers & Qt.ShiftModifier;
         if (ctrl && k >= Qt.Key_1 && k <= Qt.Key_3) { hub.page = ["capture", "recents", "options"][k - Qt.Key_1]; return true; }
         if (hub.page === "capture" && !ctrl && !hub.busy) {
-            var m = { "R": "region", "W": "window", "S": "fullscreen", "L": "lastregion", "T": "text", "C": "eyedrop" }[String(ev.text || "").toUpperCase()];
+            var m = { "R": "region", "W": "window", "S": "fullscreen", "L": "lastregion", "T": "text", "C": "eyedrop", "P": "scroll" }[String(ev.text || "").toUpperCase()];
             if (m) { hub.shoot(m); return true; }
         }
         if (hub.page !== "recents") return false;
@@ -570,6 +607,7 @@ AppWindow {
                             spacing: Theme.s4
                             MiniTile { mode: "lastregion"; glyph: "shot-lastregion"; label: qsTr("Last region") }
                             MiniTile { mode: "text"; glyph: "shot-ocr"; label: qsTr("Copy text") }
+                            MiniTile { mode: "scroll"; glyph: "shot-scroll"; label: qsTr("Scrolling") }
                             MiniTile { mode: "eyedrop"; glyph: "brush"; label: qsTr("Colour") }
                         }
 
@@ -819,6 +857,7 @@ AppWindow {
         }
     }
 
+    OcrSheet { id: ocrSheet; onCopied: hub.status = qsTr("Copied the text"); onClosed: keyHost.forceActiveFocus() }
     AppSheet {
         shown: hub.askTrash !== ""
         title: qsTr("Move to the Trash?")

@@ -322,6 +322,7 @@ var EXTRA = {
     "shot-front":      ["R 4 4 11 11 0", "R 9 9 11 11 0"],
     "shot-region":     ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15"],
     "shot-lastregion": ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15", "D 12 12"],
+    "shot-scroll":     ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 12,8 12,19", "P 8,15 12,19 16,15", "P 4,20 20,20"],
     "shot-ocr":        ["P 4,9 4,4 9,4", "P 15,4 20,4 20,9", "P 20,15 20,20 15,20", "P 9,20 4,20 4,15", "P 9,10 15,10", "P 12,10 12,16"],
     // the Viewer's edit tools (lane suxyn-app-viewer): crop, mirror either way, turn either way, the level, the
     // adjust sliders, two panes side by side, a histogram, the keyboard. House weight, house 24 box, no fills.

@@ -80,35 +80,47 @@ SetPage {
         }
     }
 
+    // THE GALLERY (2026-12-02): every widget as a tile with a preview, its size and Add / Remove. The same
+    // `widget_<slug>` switches and `widget_size_<slug>` keys the right-click menu uses; this replaces the
+    // plain list of six switches.
     SetCard {
-        heading: qsTr("Which widgets")
+        heading: qsTr("Add widgets")
         tone: page.tone
-        note: qsTr("The first five are on to start with. Now Playing is off to start with and hides itself when nothing is playing.")
+        bare: true
+        note: qsTr("Add or remove a widget, and pick how big it is: Small, Medium (as it has always been) or Large. The same size is in each widget's right-click menu. Now Playing is off to start with and hides itself when nothing is playing.")
 
-        SetRow {
-            icon: "clock"
-            title: qsTr("Clock")
-            sub: qsTr("A big clock on the wallpaper · not the taskbar clock")
-            available: page.master
-            unavailableReason: qsTr("Turn on Desktop widgets first")
-            SetSwitch { key: "widget_clock"; defaultValue: true; tone: page.tone }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width >= 700 ? 3 : (width >= 460 ? 2 : 1)
+            columnSpacing: Theme.s5
+            rowSpacing: Theme.s5
+            Repeater {
+                model: [
+                    { slug: "clock", title: qsTr("Clock"), sub: qsTr("A big clock with the date, the world clock and what rings next"), on: true },
+                    { slug: "vitals", title: qsTr("Vitals"), sub: qsTr("Processor, graphics, memory, temperatures and the busiest programs"), on: true },
+                    { slug: "sticky", title: qsTr("Sticky note"), sub: qsTr("A short list on the wallpaper. Drag a note off it onto the desktop."), on: true },
+                    { slug: "calendar", title: qsTr("Calendar"), sub: qsTr("The month, today's schedule and what is coming up"), on: true },
+                    { slug: "weather", title: qsTr("Weather"), sub: qsTr("Now, the next 24 hours, ten days and official alerts"), on: true },
+                    { slug: "nowplaying", title: qsTr("Now Playing"), sub: qsTr("Play, pause and skip, the queue and the lyric line"), on: false }
+                ]
+                delegate: WidgetGalleryTile {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    slug: modelData.slug
+                    title: modelData.title
+                    sub: modelData.sub
+                    defaultOn: modelData.on
+                    master: page.master
+                    tone: page.tone
+                }
+            }
         }
-        SetRow {
-            icon: "gauge"
-            title: qsTr("Vitals")
-            sub: qsTr("Processor, graphics, memory and temperatures")
-            available: page.master
-            unavailableReason: qsTr("Turn on Desktop widgets first")
-            SetSwitch { key: "widget_vitals"; defaultValue: true; tone: page.tone }
-        }
-        SetRow {
-            icon: "note"
-            title: qsTr("Sticky note")
-            sub: qsTr("A short list on the wallpaper · drag a note off it onto the desktop")
-            available: page.master
-            unavailableReason: qsTr("Turn on Desktop widgets first")
-            SetSwitch { key: "widget_sticky"; defaultValue: true; tone: page.tone }
-        }
+    }
+
+    SetCard {
+        heading: qsTr("Notes on the desktop")
+        tone: page.tone
         // the notes that were dragged off the Sticky pad and sit on the desktop (2026-12-01)
         SetRow {
             icon: "layers"
@@ -122,30 +134,6 @@ SetPage {
                 enabled: page.deskCount > 0
                 onClicked: deskFile.setText("{\n \"notes\": []\n}\n")     // the notes go back on the pad; their words are not touched
             }
-        }
-        SetRow {
-            icon: "cal"
-            title: qsTr("Calendar")
-            sub: qsTr("A glimpse of the month · not the Calendar app")
-            available: page.master
-            unavailableReason: qsTr("Turn on Desktop widgets first")
-            SetSwitch { key: "widget_calendar"; defaultValue: true; tone: page.tone }
-        }
-        SetRow {
-            icon: "cloud"
-            title: qsTr("Weather")
-            sub: qsTr("Now, the next 24 hours, ten days and official alerts")
-            available: page.master
-            unavailableReason: qsTr("Turn on Desktop widgets first")
-            SetSwitch { key: "widget_weather"; defaultValue: true; tone: page.tone }
-        }
-        SetRow {
-            icon: "music"
-            title: qsTr("Now Playing")
-            sub: qsTr("Play, pause and skip for the current track")
-            available: page.master
-            unavailableReason: qsTr("Turn on Desktop widgets first")
-            SetSwitch { key: "widget_nowplaying"; defaultValue: false; tone: page.tone }
         }
     }
 
@@ -191,6 +179,7 @@ SetPage {
         what: qsTr("Desktop widgets")
         keys: ["widgets_enabled", "widget_clock", "widget_vitals", "widget_sticky",
                "widget_calendar", "widget_weather", "widget_nowplaying",
+               "widget_size_clock", "widget_size_vitals", "widget_size_sticky", "widget_size_calendar", "widget_size_weather", "widget_size_nowplaying",
                "calendar_days_of_note", "widget_weather_alerts", "widget_note_show_done", "widget_order"]
     }
 }

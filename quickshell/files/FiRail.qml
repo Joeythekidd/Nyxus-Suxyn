@@ -1,0 +1,96 @@
+import ".."
+import "../appkit"
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+// ── the rail ─────────────────────────────────────────────
+AppRail {
+    id: rail
+    required property var win
+    required property var body
+    AppNav { cap: qsTr("Places") }
+    FiSideEntry { win: body.win;
+        icon: "clock"; label: qsTr("Recent"); path: "recent:///"
+        count: win.recentCount > 0 ? String(win.recentCount) : ""
+    }
+    FiSideEntry { win: body.win;
+        icon: "star"; label: qsTr("Starred"); path: "starred:///"
+        count: win.starredCount > 0 ? String(win.starredCount) : ""
+    }
+    Repeater {
+        model: win.places.filter(function (p) { return p.kind === "place"; })
+        delegate: FiSideEntry { win: body.win;
+            required property var modelData
+            icon: ({ "Home": "home", "Desktop": "display", "Documents": "doc", "Downloads": "dl",
+                     "Pictures": "img", "Music": "music", "Videos": "film" })[modelData.label] || "folder"
+            label: modelData.label === "Home" ? qsTr("Home") : modelData.label
+            path: modelData.path
+            info: modelData
+            meter: modelData.label === "Home" && win.computer.usedFrac !== undefined ? -1 : -1
+        }
+    }
+    FiSideEntry { win: body.win;
+        icon: "trash"; label: qsTr("Trash"); path: "trash:///"
+        count: win.trashCount > 0 ? String(win.trashCount) : ""
+        info: ({ "label": "Trash", "path": "trash:///" })
+    }
+    AppNav { cap: qsTr("Bookmarks"); visible: win.bookmarks.length > 0 }
+    Repeater {
+        model: win.bookmarks
+        delegate: FiSideEntry { win: body.win;
+            required property var modelData
+            icon: "bookmark"
+            label: modelData.label
+            path: modelData.path
+            info: modelData
+            section: "bookmark"
+        }
+    }
+    AppNav { cap: qsTr("Devices") }
+    FiSideEntry { win: body.win;
+        icon: "disk"
+        label: qsTr("Computer")
+        path: "/"
+        info: win.computer
+        section: "computer"
+        count: win.computer.freeText ? String(win.computer.freeText).replace(" free", "") : ""
+        meter: win.computer.usedFrac !== undefined ? win.computer.usedFrac : -1
+    }
+    Repeater {
+        model: win.devices
+        delegate: FiSideEntry { win: body.win;
+            required property var modelData
+            icon: modelData.kind === "phone" ? "phone" : (modelData.removable ? "usb" : "disk")
+            label: modelData.label
+            path: modelData.path || ""
+            info: modelData
+            section: "device"
+            dimmed: modelData.state === "unmounted"
+            ejectable: modelData.state !== "unmounted"
+            count: modelData.state === "unmounted" ? qsTr("mount") : (modelData.freeText ? String(modelData.freeText).replace(" free", "") : "")
+            meter: modelData.usedFrac !== undefined ? modelData.usedFrac : -1
+        }
+    }
+    AppNav { cap: qsTr("Network") }
+    Repeater {
+        model: win.network
+        delegate: FiSideEntry { win: body.win;
+            required property var modelData
+            icon: "globe"
+            label: modelData.label
+            path: modelData.path || ""
+            info: modelData
+            section: "network"
+            ejectable: true
+        }
+    }
+    FiSideEntry { win: body.win;
+        icon: "plus"
+        label: qsTr("Connect to server…")
+        action: true
+        onActivated: win.askConnect()
+    }
+    Item { Layout.fillHeight: true; implicitHeight: Theme.s4 }
+}

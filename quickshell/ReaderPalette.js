@@ -26,6 +26,7 @@ var desk = { light: "#0B0D11", dark: "#050608" };
 var paperShadow = "#000000";
 // the blank page before poppler's picture arrives, per tone, and the page number shown on it
 var pagePaper = { none: "#FFFFFF", sepia: "#F1E4C9", night: "#1C1C1F" };
+var formInk = { light: "#1A1814", dark: "#E8E4DA" };   // text typed into a PDF form field
 var pageNum = { light: "#B9B3A8", dark: "#55555A" };
 
 // Highlight colours: the five markers. `fill` is drawn under the words; alpha is chosen for the

@@ -81,7 +81,11 @@ AppWindow {
                            layout: "scroll", pdfLayout: "scroll", pdfTone: "none", spreadCover: true, paraSpace: true,
                            sidebar: true, shelfView: "grid", shelfSort: "recent" })
     readonly property string pdfLayout: win.prefs.pdfLayout || "scroll"
-    readonly property string pdfTone: win.prefs.pdfTone || "none"
+    // page colour / PDF tone can be remembered for THIS document only (state.look) or for every document
+    property var docLook: ({})
+    readonly property bool lookPerDoc: Object.keys(win.docLook || {}).length > 0
+    readonly property var eprefs: win.lookPerDoc ? Object.assign({}, win.prefs, win.docLook) : win.prefs
+    readonly property string pdfTone: win.eprefs.pdfTone || "none"
     property bool sidebar: true
     property string sidePage: "toc"
     property bool lookOpen: false
@@ -210,6 +214,13 @@ AppWindow {
         win.pageW = j.width || 612;
         win.pageH = j.height || 792;
         win.sizes = j.sizes || [];
+        win.formFields = []; win.formVals = ({}); win.formMode = false; win.formBusy = false;
+        if (j.kind === "pdf") {
+            formsProc.environment = ({ READER_PW: win.pw || infoProc.pwTry || "" });
+            formsProc.command = ["python3", win.io(), "forms", infoProc.wantPath];
+            formsProc.running = false; formsProc.running = true;
+        }
+        win.docLook = (st.look && typeof st.look === "object") ? st.look : ({});
         win.marks = (st.marks || []).map(function (m) { return typeof m === "number" ? { page: m, label: qsTr("Page %1").arg(m) } : m; });
         win.highlights = st.highlights || [];
         win.marksRev++; win.hlRev++;
@@ -258,6 +269,60 @@ AppWindow {
             }
         }
     }
+    // ── PDF form fill ──
+    property var formFields: []
+    property var formVals: ({})          // field id -> value the reader typed
+    property bool formMode: false
+    property bool formBusy: false
+    readonly property bool hasForm: win.isPdf && win.formFields.length > 0
+    readonly property int formEdits: Object.keys(win.formVals).length
+    function formValue(f) { return win.formVals[f.id] !== undefined ? win.formVals[f.id] : f.value; }
+    function formSet(f, v) {
+        var m = Object.assign({}, win.formVals);
+        if (f.type === "radio" && v) {            // one on per group
+            win.formFields.forEach(function (g) { if (g.type === "radio" && g.name === f.name && g.id !== f.id) m[g.id] = false; });
+        }
+        m[f.id] = v;
+        win.formVals = m;
+    }
+    function formSave() {
+        if (!win.hasForm || win.formBusy) return;
+        win.formBusy = true;
+        formFillProc.command = ["python3", win.io(), "formfill", win.docPath, "-"];
+        formFillProc.blob = JSON.stringify(win.formVals);
+        formFillProc.environment = ({ READER_PW: win.pw || "" });
+        formFillProc.running = false; formFillProc.running = true;
+    }
+    Process {
+        id: formsProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.ok && j.fields && j.fields.length) {
+                        win.formFields = j.fields;
+                        win.say(qsTr("This PDF is a form: %1 fields. Fill it with the form button.").arg(j.fields.length));
+                    }
+                } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: formFillProc
+        property string blob: "{}"
+        stdinEnabled: true
+        onStarted: { formFillProc.write(formFillProc.blob); formFillProc.stdinEnabled = false; }
+        onExited: formFillProc.stdinEnabled = true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                win.formBusy = false;
+                var j = {};
+                try { j = JSON.parse(String(this.text)); } catch (e) { j = { ok: false }; }
+                if (j.ok) { win.formVals = ({}); win.formMode = false; win.say(qsTr("Saved a filled copy: %1").arg(String(j.dest).split("/").pop())); win.openPath(j.dest, win.pw); }
+                else win.say(j.error || qsTr("The filled copy could not be saved."));
+            }
+        }
+    }
     property string pwPath: ""
     property bool pwWrong: false
     Process {
@@ -272,6 +337,7 @@ AppWindow {
     // ══ SAVING ═════════════════════════════════════════════════════════════════════════════════
     function stateBlob() {
         var s = { marks: win.marks, highlights: win.highlights, progress: Math.round(win.progress * 10000) / 10000, sidePage: win.sidePage };
+        s.look = win.docLook || {};
         if (win.isPdf) { s.page = win.page; s.zoom = win.zoom; s.zoomMul = win.zoomMul; s.rot = win.rot; }
         else if (flowView.ch >= 0) s.pos = { ch: flowView.ch, off: flowView.off };
         return JSON.stringify(s);
@@ -294,7 +360,19 @@ AppWindow {
         onStarted: { saveProc.write(saveProc.blob); saveProc.stdinEnabled = false; }
         onExited: saveProc.stdinEnabled = true
     }
+    // "Remember for": this document only / every document (theme + PDF tone)
+    function setLookScope(perDoc) {
+        if (perDoc === win.lookPerDoc) return;
+        win.docLook = perDoc ? { theme: win.prefs.theme || "paper", pdfTone: win.prefs.pdfTone || "none" } : ({});
+        win.persistNow();
+        win.say(perDoc ? qsTr("This document keeps its own page colour.") : qsTr("Page colour is the same for every document."));
+    }
     function setPref(k, v) {
+        if (win.lookPerDoc && (k === "theme" || k === "pdfTone")) {
+            var dl = Object.assign({}, win.docLook); dl[k] = v; win.docLook = dl;
+            win.persistNow();
+            return;
+        }
         var p = Object.assign({}, win.prefs);
         p[k] = v;
         win.prefs = p;
@@ -307,6 +385,7 @@ AppWindow {
                   paraSpace: true, pdfLayout: "scroll", pdfTone: "none", spreadCover: true };
         var p = Object.assign({}, win.prefs, d);
         win.prefs = p;
+        win.docLook = ({});
         Quickshell.execDetached(["python3", win.io(), "setprefs", JSON.stringify(d)]);
         win.setZoom("width");
         win.say(qsTr("Back to the standard look."));
@@ -399,8 +478,10 @@ AppWindow {
     }
     function copyPageText(n) {
         if (!win.isPdf) return false;
-        Quickshell.execDetached(["sh", "-c", 'pdftotext -q -f "$2" -l "$2" -layout "$1" - | wl-copy', "sh", win.docPath, String(n || win.page)]);
-        win.say(qsTr("Copied the text of page %1").arg(n || win.page));
+        var pg = n || win.page;
+        Run.cmd(["sh", "-c", 'pdftotext -q -f "$2" -l "$2" -layout "$1" - | wl-copy', "sh", win.docPath, String(pg)],
+                function () { win.say(qsTr("Copied the text of page %1").arg(pg)); },
+                function (why) { win.say(qsTr("Couldn't copy the text of page %1 — %2").arg(pg).arg(why)); });
         return true;
     }
     // Print: the shared sheet (appkit/PrintSheet): printer, copies, pages, orientation, paper, colour, preview.
@@ -1235,6 +1316,8 @@ AppWindow {
             return path;
         }
         function dismiss(): string { Bus.readerOpen = false; return "hidden"; }
+        function formsave(): string { win.formSave(); return win.formEdits + " edits"; }
+        function formstate(): string { return JSON.stringify({ hasForm: win.hasForm, mode: win.formMode, vals: win.formVals, look: win.docLook }); }
         function library(): string { Bus.readerOpen = true; win.toLibrary(); return "library"; }
         function printstate(): string { return prn.state(); }
         // ── scripting doors: read the reader, press a key by name, list a menu's rows ──
@@ -1391,6 +1474,7 @@ AppWindow {
                 onSelected: function (v) { win.setZoom(v); }
             }
             trailing: [
+                Tool { visible: win.hasForm; icon: "task"; mark: qsTr("Form"); on: win.formMode; tip: win.formMode ? qsTr("Stop filling the form") : qsTr("Fill in this form"); onTapped: win.formMode = !win.formMode },
                 Tool { icon: "star"; on: win.markedHere; tip: win.markedHere ? qsTr("Remove the bookmark") : qsTr("Bookmark this place"); keys: "Ctrl+B"; onTapped: win.toggleMark() },
                 Tool { icon: "pen"; tip: win.hasSel ? qsTr("Highlight the selection") : qsTr("Select text to highlight it"); keys: "Ctrl+H"
                        onTapped: { if (win.hasSel) win.addHighlight(win.lastColor); else { win.sidePage = "notes"; win.sidebar = true; win.say(qsTr("Select some text, then highlight it.")); } } },
@@ -1562,6 +1646,10 @@ AppWindow {
                     layout: win.pdfLayout
                     spreadCover: win.prefs.spreadCover !== false
                     tone: win.pdfTone
+                    formFields: win.formFields
+                    formVals: win.formVals
+                    formMode: win.formMode
+                    onFormEdit: function (f, v) { win.formSet(f, v); }
                     highlights: win.highlights
                     hlRev: win.hlRev
                     hits: win.isPdf ? win.findHits : []
@@ -1583,7 +1671,7 @@ AppWindow {
                     io: win.io()
                     path: win.isBook ? win.docPath : ""
                     chapters: win.chapters
-                    prefs: win.prefs
+                    prefs: win.eprefs
                     highlights: win.highlights
                     hlRev: win.hlRev
                     findQuery: win.isBook ? win.lastQuery : ""
@@ -1608,6 +1696,31 @@ AppWindow {
                     error: win.openError.length > 0
                 }
 
+                // the form bar: shown while a PDF form is being filled
+                Item {
+                    id: formBar
+                    visible: win.formMode && win.hasForm && win.mode === "read"
+                    z: 21
+                    width: formRow.implicitWidth + 2 * Theme.s4
+                    height: 40
+                    x: Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2))
+                    y: Theme.s4
+                    StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; floorOn: true; floorAlpha: Theme.floorAlpha; seam: true }
+                    RowLayout {
+                        id: formRow
+                        anchors.centerIn: parent
+                        spacing: Theme.s3
+                        Text {
+                            text: win.formEdits ? qsTr("Filling the form  ·  %1 changed").arg(win.formEdits) : qsTr("Filling the form: click a field and type")
+                            color: Theme.textMuted
+                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            renderType: Theme.textCrisp
+                        }
+                        AppDiv { }
+                        Tool { icon: "dl"; mark: win.formBusy ? qsTr("Saving…") : qsTr("Save a filled copy"); tip: qsTr("Saves a copy next to the original; the original is never changed"); onTapped: win.formSave() }
+                        Tool { icon: "x"; mark: qsTr("Done"); tip: qsTr("Stop filling in the form"); onTapped: win.formMode = false }
+                    }
+                }
                 // the selection bar: what to do with the words you picked
                 Item {
                     id: selBar

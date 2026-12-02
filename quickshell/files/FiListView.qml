@@ -1,0 +1,300 @@
+import ".."
+import "../appkit"
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+ListView {
+    id: listView
+    required property var win
+    required property var headerItem
+    required property var paneDrag
+    required property var pn
+    anchors.top: headerItem.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    anchors.margins: Theme.s2
+    visible: pn.viewMode !== "grid"
+    clip: true
+    cacheBuffer: 400
+    spacing: 0
+    model: pn.viewMode === "grid" ? [] : pn.shown
+    interactive: false              // a press-and-drag on a row is a FILE drag
+    boundsBehavior: Flickable.StopAtBounds
+
+    WheelHandler {
+        target: null
+        onWheel: function (ev) {
+            if (ev.modifiers & Qt.ControlModifier) {
+                pn.setZoom(pn.zoom + (ev.angleDelta.y > 0 ? 1 : -1));
+                return;
+            }
+            var dy = ev.pixelDelta.y !== 0 ? ev.pixelDelta.y : ev.angleDelta.y / 120 * 66;
+            var maxY = Math.max(0, listView.contentHeight - listView.height);
+            listView.contentY = Math.max(0, Math.min(maxY, listView.contentY - dy));
+        }
+    }
+    // Empty space: click clears, a drag draws a band, right-click is the folder menu,
+    // the mouse's back / forward buttons step through history.
+    MouseArea {
+        id: listBg
+        // UNDER the rows (the grid's gridBg has always had this). Without it this area sat
+        // on top of every row and took the press, so a press-and-move on a file drew a
+        // selection band instead of dragging the file (owner 2026-12-01: "trying to drag a
+        // file, it doesn't seem to be working"; reproduced with a real pointer in the fence).
+        z: -1
+        width: listView.width
+        height: Math.max(listView.height, listView.contentHeight)
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
+        property real ax: 0
+        property real ay: 0
+        property real bx: 0
+        property real by: 0
+        property bool banding: false
+        property var base: ({})
+        onPressed: function (mouse) {
+            win.focusPane(pn);
+            body.forceActiveFocus();
+            if (mouse.button === Qt.BackButton) { pn.back(); return; }
+            if (mouse.button === Qt.ForwardButton) { pn.forward(); return; }
+            var held = (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0;
+            if (!held) pn.sel = ({});
+            if (mouse.button === Qt.RightButton) { win.openViewMenu(pn, listBg, Qt.point(mouse.x, mouse.y)); return; }
+            listBg.base = held ? Object.assign({}, pn.sel) : ({});
+            listBg.ax = listBg.bx = mouse.x;
+            listBg.ay = listBg.by = mouse.y;
+            listBg.banding = false;
+        }
+        onPositionChanged: function (mouse) {
+            if (!(mouse.buttons & Qt.LeftButton) || win.pickMode) return;
+            listBg.bx = Math.max(0, Math.min(listView.width, mouse.x));
+            listBg.by = Math.max(0, Math.min(listBg.height, mouse.y));
+            if (!listBg.banding && (Math.abs(listBg.bx - listBg.ax) > 4 || Math.abs(listBg.by - listBg.ay) > 4))
+                listBg.banding = true;
+            if (listBg.banding)
+                pn.bandSelectList(Math.min(listBg.ay, listBg.by), Math.max(listBg.ay, listBg.by), listBg.base);
+        }
+        onReleased: listBg.banding = false
+        onCanceled: listBg.banding = false
+    }
+    Rectangle {
+        z: 20
+        visible: listBg.banding
+        x: Math.min(listBg.ax, listBg.bx)
+        y: Math.min(listBg.ay, listBg.by)
+        width: Math.abs(listBg.bx - listBg.ax)
+        height: Math.abs(listBg.by - listBg.ay)
+        color: Theme.soften(Theme.accent, 0.16)
+        border.width: Theme.hair
+        border.color: Theme.soften(Theme.accent, 0.85)
+    }
+
+    delegate: Item {
+        id: rowItem
+        required property var modelData
+        required property int index
+        width: listView.width
+        height: pn.rowH
+        readonly property bool chosen: pn.isSel(rowItem.modelData.path) || (win.pickMode && win.isPicked(rowItem.modelData.path))
+        readonly property string thumbSrc: win.thumbFor(rowItem.modelData)
+        readonly property bool compact: pn.viewMode === "columns"
+        opacity: win.isCut(rowItem.modelData.path) ? 0.5 : 1
+        Accessible.role: Accessible.ListItem
+        Accessible.name: rowItem.modelData.name + ((rowItem.modelData.dir) ? ", " + qsTr("folder") : "")
+        Accessible.selectable: true
+        Accessible.selected: rowItem.chosen
+        Accessible.focusable: true
+        SmoothRect {
+            anchors.fill: parent
+            anchors.topMargin: 1
+            anchors.bottomMargin: 1
+            radius: Theme.r1
+            color: rowItem.chosen || rowDrop.containsDrag ? Theme.soften(Theme.accent, pn.isActive ? 0.22 : 0.12) : "transparent"
+            border.width: rowItem.chosen || rowDrop.containsDrag ? Theme.hair : 0
+            border.color: Theme.soften(rowDrop.containsDrag ? Theme.accent : Theme.lookSeam, 0.8)
+        }
+        SmoothRect {
+            visible: pn.isActive && rowItem.index === pn.cursorIdx && !rowItem.chosen && body.activeFocus
+            anchors.fill: parent
+            anchors.topMargin: 1
+            anchors.bottomMargin: 1
+            radius: Theme.r1
+            color: "transparent"
+            border.width: Theme.hair
+            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        }
+        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !rowItem.chosen }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Theme.s4
+            anchors.rightMargin: Theme.s5
+            spacing: Theme.s4
+            Item {
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: Math.min(28, pn.rowH - 6)
+                SetGlyph {
+                    anchors.centerIn: parent
+                    visible: !rowThumb.visible
+                    name: win.glyphName(rowItem.modelData)
+                    size: pn.rowH >= 44 ? 20 : 16
+                    color: rowItem.modelData.dir ? Theme.accent : (rowItem.modelData.hidden ? Theme.textDim : Theme.textMuted)
+                }
+                Image {
+                    id: rowThumb
+                    anchors.fill: parent
+                    visible: pn.rowH >= 36 && rowItem.thumbSrc.length > 0 && status === Image.Ready
+                    source: rowItem.thumbSrc.length && pn.rowH >= 36 ? "file://" + rowItem.thumbSrc : ""
+                    sourceSize.width: 64
+                    sourceSize.height: 64
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    smooth: true
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 96
+                text: rowItem.modelData.name
+                color: rowItem.modelData.hidden ? Theme.textMuted : Theme.text
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tBody
+                font.weight: rowItem.chosen ? Font.Medium : Font.Normal
+                elide: Text.ElideMiddle
+                renderType: Theme.textCrisp
+            }
+            SetGlyph {
+                visible: !!rowItem.modelData.starred
+                name: "star"
+                size: 12
+                color: Theme.accent
+            }
+            SetGlyph {
+                visible: !!rowItem.modelData.link && !rowItem.compact
+                name: "share"
+                size: 12
+                color: Theme.textDim
+            }
+            Text {
+                visible: rowItem.modelData.via === "contents" && !rowItem.compact
+                text: qsTr("text match")
+                color: Theme.accent
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                renderType: Theme.textCrisp
+            }
+            Text {
+                visible: pn.showWhere && !rowItem.compact
+                Layout.preferredWidth: 190
+                text: pn.inTrash ? win.tildify(rowItem.modelData.orig || "") : (rowItem.modelData.where || "")
+                color: Theme.textDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                elide: Text.ElideMiddle
+                renderType: Theme.textCrisp
+            }
+            Text {
+                visible: !rowItem.compact && pn.showSize
+                Layout.preferredWidth: 84
+                horizontalAlignment: Text.AlignRight
+                text: rowItem.modelData.sizeText || ""
+                color: Theme.textDim
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+                font.features: ({ "tnum": 1 })
+                renderType: Theme.textCrisp
+            }
+            Text {
+                visible: pn.wide && !rowItem.compact
+                Layout.preferredWidth: 112
+                Layout.leftMargin: Theme.s5
+                text: win.kindText(rowItem.modelData)
+                color: Theme.textDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                elide: Text.ElideRight
+                renderType: Theme.textCrisp
+            }
+            Text {
+                visible: !rowItem.compact && pn.showDate
+                Layout.preferredWidth: 128
+                horizontalAlignment: Text.AlignRight
+                text: rowItem.modelData.mtimeText || ""
+                color: Theme.textDim
+                font.family: Theme.fNum
+                font.pixelSize: Theme.tCaption
+                font.features: ({ "tnum": 1 })
+                renderType: Theme.textCrisp
+            }
+            SetGlyph {
+                visible: rowItem.compact && rowItem.modelData.dir
+                name: "chev"
+                size: 12
+                color: Theme.textDim
+            }
+        }
+        HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
+        // dragged OUT through the pane's one drag source (paneDrag, in Pane)
+        MouseArea {
+            id: rowMouse
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
+            drag.target: pn.inTrash ? null : paneDrag
+            drag.threshold: 10
+            drag.onActiveChanged: if (rowMouse.drag.active) pn.startFileDrag(
+                rowItem.chosen && !win.pickMode ? pn.selPaths : [rowItem.modelData.path],
+                rowItem.thumbSrc.length ? "file://" + rowItem.thumbSrc
+                    : Quickshell.iconPath(rowItem.modelData.dir ? "folder" : "text-x-generic", true))
+            onPressed: function (mouse) {
+                win.focusPane(pn);
+                body.forceActiveFocus();
+                if (mouse.button === Qt.BackButton) { pn.back(); return; }
+                if (mouse.button === Qt.ForwardButton) { pn.forward(); return; }
+                if (win.pickMode || mouse.button !== Qt.LeftButton) return;
+                if (!rowItem.chosen && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
+                    pn.selectOnly(rowItem.modelData.path, rowItem.index);
+            }
+            onClicked: function (mouse) {
+                if (mouse.button === Qt.MiddleButton) {
+                    if (rowItem.modelData.dir && !pn.inTrash) win.newTab(rowItem.modelData.path, false);
+                    return;
+                }
+                if (mouse.button === Qt.RightButton) {
+                    if (win.pickMode) return;
+                    if (!rowItem.chosen) pn.selectOnly(rowItem.modelData.path, rowItem.index);
+                    win.openFileContext(pn, rowItem, rowItem.modelData.path, rowItem.modelData.dir,
+                                        Qt.point(mouse.x, mouse.y),
+                                        pn.selPaths.length > 1 ? qsTr("%1 items").arg(pn.selPaths.length) : rowItem.modelData.name);
+                    return;
+                }
+                if (mouse.button !== Qt.LeftButton) return;
+                if (win.pickMode) { win.openEntry(pn, rowItem.modelData); return; }
+                pn.clickRow(rowItem.index, rowItem.modelData, mouse.modifiers);
+                if (rowItem.compact && rowItem.modelData.dir && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
+                    colOpen.restart();
+            }
+            onDoubleClicked: function (mouse) {
+                if (mouse.button !== Qt.LeftButton) return;
+                colOpen.stop();
+                if (win.pickMode) { win.pickDouble(pn, rowItem.modelData); return; }
+                win.openEntry(pn, rowItem.modelData);
+            }
+        }
+        // columns view: a single click on a folder opens its column (after the double-click window)
+        Timer { id: colOpen; interval: 260; onTriggered: pn.go(rowItem.modelData.path) }
+        DropArea {
+            id: rowDrop
+            anchors.fill: parent
+            enabled: rowItem.modelData.dir && !pn.virtualView
+            onEntered: function (drag) {
+                if (!drag.hasUrls || (win.ownDrag && rowItem.chosen)) { drag.accepted = false; return; }
+                spring.restart();
+            }
+            onExited: spring.stop()
+            onDropped: function (drop) { spring.stop(); win.dropUrls(drop, rowItem.modelData.path); }
+        }
+        // spring-loaded folder: hold a drag over it and it opens
+        Timer { id: spring; interval: 1100; onTriggered: if (rowDrop.containsDrag) pn.go(rowItem.modelData.path) }
+    }
+}

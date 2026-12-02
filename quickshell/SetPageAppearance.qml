@@ -687,6 +687,22 @@ SetPage {
                 onToggled: function (v) { SettingsStore.setValue("bar_spectrum", !page.spectrumOn); }
             }
         }
+
+        // Owner 2026-12-02: "make the visualizer be seen more". Same lines, colours and motion; this only
+        // scales how strongly they are drawn. 100% is the look as it was; the default is a touch stronger.
+        SetRow {
+            icon: "eye"
+            title: qsTr("Visualizer strength")
+            sub: qsTr("How boldly the spectrum is drawn - 100% is the original look")
+            available: page.musicOn && page.spectrumOn
+            unavailableReason: qsTr("Turn on the music visualiser first")
+            SetSlider {
+                key: "bar_viz_strength"
+                tone: page.tone
+                from: 0.5; to: 2.0; snap: 0.05; defaultValue: 1.35
+                format: function (v) { return Math.round(v * 100) + "%"; }
+            }
+        }
     }
 
     // ══ LYRICS AND PLAYER CARD ═════════════════════════════════════════
@@ -825,7 +841,7 @@ SetPage {
         what: qsTr("Appearance")
         keys: ["panel_chamfer", "mark_theme", "look_set",
                "swirl_enabled", "swirl_motion", "swirl_music", "swirl_mode",
-               "swirl_intensity", "bar_spectrum", "lyrics_online",
+               "swirl_intensity", "bar_spectrum", "bar_viz_strength", "lyrics_online",
                "swirl_controls", "swirl_control_speed",
                "media_bar_pop", "settings_help"]
         onCleared: {

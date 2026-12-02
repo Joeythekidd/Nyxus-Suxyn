@@ -889,6 +889,105 @@ DESKTOP_DIR = HOME / "Desktop"
 INPUT_MODE = os.environ.get("NYXUS_DESKTOP_INPUT", "icons")
 ICON_STATE_FILE = CFG_DIR / "desktop-icons.json"
 
+# ---------- VIEW state, icon sizes and the undo journal (2026-12-02) ----------
+# The desktop menu's View / Sort by / Undo rows (shell ContextMenu.qml) write VIEW commands to this
+# program's socket; the state lives in desktop-icons.json beside `sort`, `snap_to_grid`, `positions`:
+#   icon_size    small | medium | large        (medium = the icons as they always were)
+#   auto_arrange true: the icons are always laid out in order and saved places are ignored
+#   hide_icons   true: the icons are not drawn (the files are untouched)
+# UNDO: the last few moves, renames, new items, moves to the Trash and arrangements are kept in
+# desktop-undo.json (newest last); Undo takes the newest one back. Nothing is ever deleted: undoing a
+# "new item" moves it to the Trash, undoing a Trash puts the file back where it was.
+UNDO_FILE = HOME / ".local" / "state" / "nyxus" / "desktop-undo.json"
+UNDO_MAX = 20
+ICON_SIZES = {"small": (76, 40), "medium": (96, 56), "large": (128, 84)}   # cell side, picture size
+ICON_IMG = 56
+
+
+def read_state() -> dict:
+    try:
+        d = json.loads(ICON_STATE_FILE.read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def write_state(data: dict) -> None:
+    try:
+        tmp = ICON_STATE_FILE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2))
+        os.replace(tmp, ICON_STATE_FILE)
+    except Exception as e:
+        log.warning("icon state write failed: %s", e)
+
+
+def apply_icon_size(name: str) -> None:
+    global ICON_W, ICON_H, ICON_GRID_W, ICON_GRID_H, ICON_IMG
+    side, img = ICON_SIZES.get(name, ICON_SIZES["medium"])
+    ICON_W = ICON_H = side
+    ICON_IMG = img
+    ICON_GRID_W = ICON_W + ICON_PAD_X
+    ICON_GRID_H = ICON_H + ICON_PAD_Y
+
+
+def undo_load() -> list:
+    try:
+        d = json.loads(UNDO_FILE.read_text())
+        return d if isinstance(d, list) else []
+    except Exception:
+        return []
+
+
+def undo_save(items: list) -> None:
+    try:
+        UNDO_FILE.parent.mkdir(parents=True, exist_ok=True)
+        UNDO_FILE.write_text(json.dumps(items[-UNDO_MAX:], indent=1))
+    except Exception as e:
+        log.warning("undo journal write failed: %s", e)
+
+
+def undo_push(kind: str, label: str, data: dict) -> None:
+    items = undo_load()
+    items.append({"kind": kind, "label": label, "data": data, "at": time.time()})
+    undo_save(items)
+
+
+def trash_restore(orig: Path) -> bool:
+    """Put a file the desktop moved to the Trash back where it was (the newest trashinfo for that path)."""
+    base = Path(os.environ.get("XDG_DATA_HOME", str(HOME / ".local" / "share"))) / "Trash"
+    best = None
+    try:
+        for info in (base / "info").glob("*.trashinfo"):
+            try:
+                txt = info.read_text(errors="replace")
+            except Exception:
+                continue
+            path = date = None
+            for line in txt.splitlines():
+                if line.startswith("Path="):
+                    path = unquote(line[5:].strip())
+                elif line.startswith("DeletionDate="):
+                    date = line[13:].strip()
+            if path == str(orig) and (best is None or (date or "") > best[1]):
+                best = (info, date or "")
+    except Exception as e:
+        log.warning("trash scan failed: %s", e)
+        return False
+    if best is None:
+        return False
+    info = best[0]
+    src = base / "files" / info.name[:-len(".trashinfo")]
+    if not src.exists() or orig.exists():
+        return False
+    try:
+        orig.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(orig))
+        info.unlink()
+        return True
+    except Exception as e:
+        log.warning("trash restore failed: %s", e)
+        return False
+
 
 def sort_entries(paths: "list[Path]", mode: str = "name") -> "list[Path]":
     """Order for the auto-laid-out icons. The desktop menu's Sort icons writes
@@ -1191,7 +1290,7 @@ class IconWidget(Gtk.Box):
 
         # icon image — thumbnail if available, else themed icon
         self.image = Gtk.Image()
-        self.image.set_pixel_size(56)
+        self.image.set_pixel_size(ICON_IMG)
         self.image.set_halign(Gtk.Align.CENTER)
         thumb = None
         if entry.icon_file:
@@ -1727,6 +1826,12 @@ class DesktopSurface(Gtk.ApplicationWindow):
                 ico.set_selected(True)
             return True
         sel = [i for i in self.icons if i.is_selected]
+        if (state & Gdk.ModifierType.CONTROL_MASK) and keyval in (Gdk.KEY_z, Gdk.KEY_Z) and _APP is not None:
+            GLib.idle_add(_APP.undo_last)          # Ctrl+Z: take the last desktop change back
+            return True
+        if keyval == Gdk.KEY_F5 and _APP is not None:
+            GLib.idle_add(_APP.refresh_all)
+            return True
         if keyval == Gdk.KEY_Escape:
             self._clear_selection()
             return True
@@ -1822,6 +1927,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
                     sy = max(0, min(sy, self.monitor.get_geometry().height - ICON_H))
                     for ico in self.icons:
                         if ico.entry.path.resolve() == src.resolve():
+                            self._drag_from = {str(ico.entry.path): list(getattr(ico, "_pos", (sx, sy)))}
                             self.icon_layer.move(ico, sx, sy)
                             ico._pos = (sx, sy)
                             self._persist_position(ico.entry.path, sx, sy)
@@ -1881,8 +1987,17 @@ class DesktopSurface(Gtk.ApplicationWindow):
         threading.Thread(target=work, name="ask-trash", daemon=True).start()
 
     def _do_trash(self, paths: "list[Path]") -> bool:
+        done = []
         for p in paths:
             self._trash_path(p)
+            if not p.exists():
+                done.append(str(p))
+        if done:
+            if _APP is not None:
+                for d in done:
+                    _APP.expect(Path(d))
+            names = Path(done[0]).name + (f" and {len(done) - 1} more" if len(done) > 1 else "")
+            undo_push("trash", f"Undo delete of {names}", {"paths": done})
         return False
 
     def _trash_path(self, path: Path) -> None:
@@ -2043,7 +2158,13 @@ class DesktopSurface(Gtk.ApplicationWindow):
             self.icon_layer.remove(ico)
         self.icons.clear()
 
-        positions = self._load_positions()
+        state = read_state()
+        apply_icon_size(state.get("icon_size", "medium"))
+        if state.get("hide_icons") is True:
+            log.info("icons hidden (View > Show desktop icons)")
+            self._queue_region()
+            return
+        positions = {} if state.get("auto_arrange") is True else self._load_positions()
         # auto-grid: row-major then column-wrap, leaving margin for top bar
         grid_x = 16
         grid_y = 48
@@ -2111,6 +2232,37 @@ class DesktopSurface(Gtk.ApplicationWindow):
     def refresh_icons(self) -> None:
         """Public hook called by DesktopApp when ~/Desktop changes."""
         self._populate_icons()
+
+    def align_icons(self) -> bool:
+        """View > Align icons to grid: every icon goes to its nearest free cell (nothing overlaps)."""
+        gx, gy = 16, 48
+        geom = self.monitor.get_geometry()
+        max_rows = max(1, (geom.height - gy - 16) // ICON_GRID_H)
+        max_cols = max(1, (geom.width - gx - 16) // ICON_GRID_W)
+        taken: set = set()
+        before = self._load_positions()
+        after = {}
+        for ico in sorted(self.icons, key=lambda i: (getattr(i, "_pos", (0, 0))[0], getattr(i, "_pos", (0, 0))[1])):
+            x, y = getattr(ico, "_pos", (gx, gy))
+            c = min(max_cols - 1, max(0, round((x - gx) / ICON_GRID_W)))
+            r = min(max_rows - 1, max(0, round((y - gy) / ICON_GRID_H)))
+            best = None
+            for rr in range(max_rows):
+                for cc in range(max_cols):
+                    if (cc, rr) in taken:
+                        continue
+                    d = abs(cc - c) + abs(rr - r)
+                    if best is None or d < best[0]:
+                        best = (d, cc, rr)
+            if best is None:
+                continue
+            taken.add((best[1], best[2]))
+            after[str(ico.entry.path)] = [gx + best[1] * ICON_GRID_W, gy + best[2] * ICON_GRID_H]
+        merged = dict(before)
+        merged.update(after)
+        self._save_positions(merged)
+        self.refresh_icons()
+        return True
 
     def _open_entry(self, entry: DesktopEntry) -> None:
         entry.launch()
@@ -2189,6 +2341,8 @@ class DesktopSurface(Gtk.ApplicationWindow):
             self._on_icon_drag_end_inner(ico)
         finally:
             self._queue_region()
+        if read_state().get("auto_arrange") is True:
+            GLib.idle_add(lambda: (self.refresh_icons(), False)[1])   # the order wins: the icon returns to its slot
 
     def _on_icon_drag_end_inner(self, ico: IconWidget) -> None:
         # When an icon was dragged but landed back on the desktop (no other
@@ -2207,6 +2361,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
             x, y = self._snap(int(px - ICON_W // 2), int(py - ICON_H // 2))
             x = max(0, min(x, self.monitor.get_geometry().width - ICON_W))
             y = max(0, min(y, self.monitor.get_geometry().height - ICON_H))
+            self._drag_from = {str(ico.entry.path): list(getattr(ico, "_pos", (x, y)))}
             self.icon_layer.move(ico, x, y)
             ico._pos = (x, y)
             self._persist_position(ico.entry.path, x, y)
@@ -2216,6 +2371,11 @@ class DesktopSurface(Gtk.ApplicationWindow):
 
     def _persist_position(self, path: Path, x: int, y: int) -> None:
         positions = self._load_positions()
+        old = positions.get(str(path))
+        if old is None:
+            old = list(getattr(self, "_drag_from", {}).get(str(path), [])) or None
+        if old != [x, y]:
+            undo_push("move", f"Undo move of {path.name}", {"path": str(path), "old": old})
         positions[str(path)] = [x, y]
         self._save_positions(positions)
 
@@ -2233,6 +2393,13 @@ class DesktopSurface(Gtk.ApplicationWindow):
             gfile = Gio.File.new_for_path(str(old))
             gfile.set_display_name(new_name, None)
             log.info("renamed %s → %s", old.name, new_name)
+            if _APP is not None:
+                _APP.expect(new)
+            pos = self._load_positions()
+            if str(old) in pos:                      # the icon keeps its place under the new name
+                pos[str(new)] = pos.pop(str(old))
+                self._save_positions(pos)
+            undo_push("rename", f"Undo rename of {old.name}", {"old": str(old), "new": str(new)})
         except Exception as e:
             log.error("rename failed: %s", e)
 
@@ -2298,6 +2465,15 @@ class IPCServer(threading.Thread):
             else:
                 conn.sendall(f"ERR {msg}\n".encode())
             return
+        if data.startswith("VIEW "):
+            parts = data.split(None, 2)
+            ok = self.app.view_command(parts[1] if len(parts) > 1 else "", parts[2].strip() if len(parts) > 2 else "")
+            conn.sendall(b"OK\n" if ok else b"ERR bad view command\n")
+            return
+        if data == "UNDO":
+            GLib.idle_add(self.app.undo_last)
+            conn.sendall(b"OK\n")
+            return
         if data == "CLEAR":
             GLib.idle_add(self.app.clear_selection_all)
             conn.sendall(b"OK\n")
@@ -2319,6 +2495,7 @@ class IPCServer(threading.Thread):
 
 
 # ---------- application ----------
+_APP: "Optional[DesktopApp]" = None
 CSS = b"""
 .nyxus-desktop-icons { background: transparent; }
 
@@ -2478,6 +2655,129 @@ class DesktopApp(Gtk.Application):
         self._refresh_pending = False
         self._refresh_source_id: int = 0
         self._ice: list[Gtk.Window] = []
+        # names on the desktop as of the last scan, to notice a NEW item (Undo > moves it to the Trash)
+        self._known: Optional[set] = None
+        self._expected: set = set()
+        global _APP
+        _APP = self
+
+    def expect(self, path: Path) -> None:
+        """A change the desktop made itself (rename, trash, undo): not a 'new item'."""
+        self._expected.add(path.name)
+
+    def _scan_new(self) -> None:
+        try:
+            now = {p.name: p for p in DESKTOP_DIR.iterdir() if not p.name.startswith(".")}
+        except Exception:
+            return
+        if self._known is None:
+            self._known = set(now)
+            return
+        fresh = [n for n in now if n not in self._known and n not in self._expected]
+        self._known = set(now)
+        self._expected.clear()
+        made = []
+        t = time.time()
+        for n in fresh:
+            p = now[n]
+            try:
+                st = p.lstat()
+                if n.endswith((".part", ".crdownload", ".tmp")) or t - st.st_mtime > 5:
+                    continue
+                if p.is_dir() or st.st_size <= 65536:
+                    made.append(str(p))
+            except Exception:
+                continue
+        if made:
+            names = Path(made[0]).name + (f" and {len(made) - 1} more" if len(made) > 1 else "")
+            undo_push("create", f"Undo new {names}", {"paths": made})
+
+    def view_command(self, key: str, value: str) -> bool:
+        """VIEW <key> <value>: icon_size small|medium|large · sort name|kind|mtime|size · auto_arrange on|off|toggle
+        · hide_icons on|off|toggle · snap_to_grid on|off|toggle · align · refresh. Changes are kept for Undo."""
+        st = read_state()
+        before = {k: st.get(k) for k in ("icon_size", "sort", "auto_arrange", "hide_icons", "snap_to_grid", "positions")}
+        label = None
+        def flag(cur):
+            return (not cur) if value in ("toggle", "") else value in ("on", "true", "1")
+        if key == "icon_size" and value in ICON_SIZES:
+            st["icon_size"] = value; label = "Undo icon size"
+        elif key == "sort" and value in ("name", "kind", "mtime", "size"):
+            st["sort"] = value; st.pop("positions", None); label = "Undo sort"
+        elif key == "auto_arrange":
+            st["auto_arrange"] = flag(st.get("auto_arrange") is True)
+            if st["auto_arrange"]:
+                st.pop("positions", None)
+            label = "Undo auto-arrange"
+        elif key == "hide_icons":
+            st["hide_icons"] = flag(st.get("hide_icons") is True); label = "Undo show/hide icons"
+        elif key == "snap_to_grid":
+            st["snap_to_grid"] = flag(st.get("snap_to_grid") is True); label = "Undo grid setting"
+        elif key == "align":
+            if st.get("auto_arrange") is True or st.get("hide_icons") is True:
+                return True
+            GLib.idle_add(self._align_all, before)
+            return True
+        elif key == "refresh":
+            GLib.idle_add(self.refresh_all)
+            return True
+        else:
+            return False
+        write_state(st)
+        undo_push("state", label, {"before": before})
+        GLib.idle_add(self.refresh_all)
+        return True
+
+    def _align_all(self, before: dict) -> bool:
+        for win in self.windows_by_monitor.values():
+            win.align_icons()
+        undo_push("state", "Undo align to grid", {"before": before})
+        return False
+
+    def undo_last(self) -> bool:
+        items = undo_load()
+        if not items:
+            return False
+        it = items.pop()
+        undo_save(items)
+        kind, d = it.get("kind"), it.get("data", {})
+        try:
+            if kind == "move":
+                st = read_state(); pos = st.get("positions", {})
+                if d.get("old"):
+                    pos[d["path"]] = d["old"]
+                else:
+                    pos.pop(d["path"], None)
+                st["positions"] = pos; write_state(st)
+            elif kind == "rename":
+                old, new = Path(d["old"]), Path(d["new"])
+                if new.exists() and not old.exists():
+                    new.rename(old)
+                    self.expect(old)
+                    st = read_state(); pos = st.get("positions", {})
+                    if str(new) in pos:
+                        pos[str(old)] = pos.pop(str(new)); st["positions"] = pos; write_state(st)
+            elif kind == "trash":
+                for p in d.get("paths", []):
+                    self.expect(Path(p))
+                    trash_restore(Path(p))
+            elif kind == "create":
+                for p in d.get("paths", []):
+                    if Path(p).exists():
+                        self.expect(Path(p))
+                        subprocess.run(["gio", "trash", "--", p], check=False)
+            elif kind == "state":
+                st = read_state()
+                for k, v in d.get("before", {}).items():
+                    if v is None:
+                        st.pop(k, None)
+                    else:
+                        st[k] = v
+                write_state(st)
+        except Exception as e:
+            log.warning("undo %s failed: %s", kind, e)
+        self.refresh_all()
+        return False
 
     def do_startup(self) -> None:  # type: ignore[override]
         Gtk.Application.do_startup(self)
@@ -2500,6 +2800,7 @@ class DesktopApp(Gtk.Application):
         monitors.connect("items-changed", self._on_monitors_changed, display)
         # one shared filesystem watcher for ~/Desktop, fans out to surfaces
         self._start_desktop_watch()
+        self._scan_new()          # what is on the desktop now, so a later new item is noticed (Undo)
         # ipc
         IPCServer(self).start()
         # keep this surface above later background-layer surfaces
@@ -2601,6 +2902,7 @@ class DesktopApp(Gtk.Application):
 
     def _do_debounced_refresh(self) -> bool:
         self._refresh_source_id = 0
+        self._scan_new()
         for win in self.windows_by_monitor.values():
             try:
                 win.refresh_icons()

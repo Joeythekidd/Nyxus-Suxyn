@@ -45,7 +45,23 @@ Item {
                 { label: qsTr("JPEG, 2048 px…"), icon: "img", action: function () { lv.lib.exportTo(paths, "jpeg", 2048); } },
                 { label: qsTr("JPEG, 1080 px (for sharing)…"), icon: "img", action: function () { lv.lib.exportTo(paths, "jpeg", 1080); } }];
     }
+    function shareEntries(paths) {
+        var one = paths.length === 1, p = paths[0], rows = [];
+        rows.push({ label: one ? qsTr("Copy") : qsTr("Copy %1 files").arg(paths.length), icon: "copy", hint: "Ctrl+C", action: function () { lv.lib.share(paths); } });
+        if (one) rows.push({ label: qsTr("Open with…"), icon: "apps", cmd: ["nyxus-context-menu.sh", "act", "open-with", p] });
+        if (one) rows.push({ label: qsTr("Show in Files"), icon: "folder", hint: "Ctrl+R", cmd: ["nyxus-context-menu.sh", "act", "open-folder", p] });
+        rows.push({ separator: true });
+        var ph = lv.lib.phones || [];
+        for (var i = 0; i < ph.length; i++)
+            rows.push({ label: qsTr("Send to %1").arg(ph[i].name), icon: "phone",
+                        action: (function (d) { return function () { lv.lib.sendToPhone(d.id, d.name, paths); }; })(ph[i]) });
+        if (!ph.length)
+            rows.push({ label: lv.lib.phonesOffline ? qsTr("Phone out of reach: try again") : qsTr("Pair a phone in Settings"),
+                        icon: "phone", action: function () { lv.lib.loadPhones(); lv.lib.notice(qsTr("Looking for your phone…")); } });
+        return rows;
+    }
     function verbsFor(paths, index) {
+        lv.lib.loadPhones();
         var one = paths.length === 1, p = paths[0], rows = [];
         var it = lv.lib.itemOf(p), video = it && it[4] === "video";
         if (lv.lib.section === "trash") {
@@ -69,6 +85,7 @@ Item {
         if (lv.lib.section === "album")
             rows.push({ label: qsTr("Remove from this album"), icon: "minus", action: function () { lv.lib.removeFromAlbum(paths); } });
         rows.push({ separator: true });
+        rows.push({ label: qsTr("Share"), icon: "share", items: lv.shareEntries(paths) });
         rows.push({ label: one ? (video ? qsTr("Copy") : qsTr("Copy picture")) : qsTr("Copy %1 files").arg(paths.length), icon: "copy", hint: "Ctrl+C",
                     action: function () { lv.lib.share(paths); } });
         if (one) rows.push({ label: qsTr("Copy path"), icon: "code", cmd: ["nyxus-context-menu.sh", "act", "copy-path", p] });
@@ -450,13 +467,15 @@ Item {
                         sourceComponent: PhotosCards {
                             lib: lv.lib
                             onPicked: function (c) {
-                                if (lv.lib.section === "albums") lv.lib.open("album", { album: c.id, name: c.name });
+                                if (lv.lib.section === "albums" && c.smart) lv.lib.open(c.smart);
+                                else if (lv.lib.section === "albums") lv.lib.open("album", { album: c.id, name: c.name });
                                 else if (lv.lib.section === "folders") lv.lib.open("folder", { folder: c.folder, name: c.name });
                                 else lv.lib.open("person", { person: c.id, name: c.name });
                             }
                             onCreate: lv.askName("new", [])
                             onContext: function (c, x, y) {
-                                if (lv.lib.section === "albums") lv.menuAt(lv.albumMenu(c), c.name, x, y);
+                                if (lv.lib.section === "albums" && c.smart) lv.menuAt([{ label: qsTr("Open"), icon: "grid", action: function () { lv.lib.open(c.smart); } }], c.name, x, y);
+                                else if (lv.lib.section === "albums") lv.menuAt(lv.albumMenu(c), c.name, x, y);
                                 else if (lv.lib.section === "folders")
                                     lv.menuAt([{ label: qsTr("Open"), icon: "folder", action: function () { lv.lib.open("folder", { folder: c.folder, name: c.name }); } },
                                               { label: qsTr("Show in Files"), icon: "folder", cmd: ["nyxus-context-menu.sh", "act", "open-folder", c.folder] },

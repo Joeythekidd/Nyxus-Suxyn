@@ -77,6 +77,8 @@ AppWindow {
     property string edTitle: ""
     property string edLocation: ""
     property string edNotes: ""
+    property string edInvitees: ""                  // "Ana <ana@x.org>, bob@x.org, Carol": names and/or emails
+    property string edTzNote: ""                    // "= 17:30 – 18:30 your time · Thu 10 Dec" for a zoned event
     property int edY: new Date().getFullYear()
     property int edM: new Date().getMonth()
     property int edD: new Date().getDate()
@@ -593,7 +595,7 @@ AppWindow {
     }
     function copyDetails(ev) {
         var t = String(ev.title || "") + "\n" + Qt.formatDate(new Date(ev.iso + "T00:00"), "dddd d MMMM yyyy")
-              + (ev.allDay ? "" : "  " + win.rowTime(ev)) + (ev.location ? "\n" + ev.location : "") + (ev.notes ? "\n" + ev.notes : "");
+              + (ev.allDay ? "" : "  " + win.rowTime(ev)) + (ev.location ? "\n" + ev.location : "") + (ev.invitees && ev.invitees.length ? "\n" + qsTr("With: %1").arg(win.inviteeNames(ev.invitees).join(", ")) : "") + (ev.notes ? "\n" + ev.notes : "");
         copyProc.command = ["wl-copy", t];
         copyProc.running = false; copyProc.running = true;
     }
@@ -989,7 +991,7 @@ AppWindow {
     // when there are unsaved edits (never the whole window).
     property string edSnap: ""
     function snapEd() {
-        return JSON.stringify([win.edSource, win.edTitle, win.edLocation, win.edNotes, win.edY, win.edM, win.edD,
+        return JSON.stringify([win.edSource, win.edTitle, win.edLocation, win.edNotes, win.edInvitees, win.edY, win.edM, win.edD,
                                win.edEY, win.edEMo, win.edED, win.edAllDay, win.edSH, win.edSM, win.edEH, win.edEM,
                                win.edCat, win.edCal, win.edRepeat, win.edAlerts, win.edInterval, win.edWeekdays,
                                win.edMonthNth, win.edEnds, win.edUntil, win.edCount, win.edTz, win.edDone]);
@@ -1125,6 +1127,47 @@ AppWindow {
         "Asia/Kolkata", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul",
         "Australia/Perth", "Australia/Sydney", "Pacific/Auckland"]
     function tzCity(z) { return String(z || "").split("/").pop().replace(/_/g, " "); }
+    // ── invitees: stored on the event as [{name, email}], written in the editor as one line ──
+    function inviteesText(list) {
+        var o = [];
+        for (var i = 0; i < (list || []).length; i++) {
+            var w = list[i];
+            o.push(w.email ? (w.name ? w.name + " <" + w.email + ">" : w.email) : w.name);
+        }
+        return o.join(", ");
+    }
+    function inviteeNames(list) {
+        var o = [];
+        for (var i = 0; i < (list || []).length; i++) o.push(list[i].name || list[i].email);
+        return o;
+    }
+    // the chips under the field: what the helper will keep (same split as its norm_invitees)
+    function inviteesParsed(text) {
+        var parts = String(text || "").split(/[;,\n]+/), out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var t = parts[i].trim();
+            if (!t.length) continue;
+            var m = t.match(/^(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>$/);
+            if (m) out.push({ label: m[1].replace(/^"|"$/g, "") || m[2], mail: true });
+            else out.push({ label: t, mail: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(t) });
+        }
+        return out;
+    }
+    // the zoned event's time on THIS machine, asked of the helper once the fields settle
+    readonly property string edTzKey: win.edTz + "|" + win.edAllDay + "|" + win.edY + "-" + win.edM + "-" + win.edD + "|" + win.edSH + ":" + win.edSM + "|" + win.edEH + ":" + win.edEM
+    onEdTzKeyChanged: tzConvT.restart()
+    Timer {
+        id: tzConvT
+        interval: 220
+        onTriggered: {
+            if (!win.dlg || win.edTz === "" || win.edAllDay) { win.edTzNote = ""; return; }
+            win.job(["tzconv", win.edTz, win.iso(win.edY, win.edM, win.edD), win.hm(win.edSH, win.edSM), win.hm(win.edEH, win.edEM)], function (j) {
+                if (!j || !j.ok) { win.edTzNote = ""; return; }
+                var p = win.isoParts(j.date), d = new Date(p[0], p[1], p[2]);
+                win.edTzNote = qsTr("= %1 your time (%2)  ·  %3").arg(j.start + (j.end ? " – " + j.end : "")).arg(j.abbrHere || win.zone.abbr).arg(Qt.formatDate(d, "ddd d MMM"));
+            });
+        }
+    }
     function tzLabel(z) { return z && z !== win.zone.name ? win.tzCity(z) + qsTr(" time") : qsTr("Local time"); }
     function openTzMenu() {
         var rows = [{ label: qsTr("Local time (%1)").arg(win.tzCity(win.zone.name) || qsTr("this machine")), icon: "home",
@@ -1134,6 +1177,8 @@ AppWindow {
             rows.push({ label: win.tzCity(win.zones[i]) + "  ·  " + win.zones[i].split("/")[0], icon: "globe",
                         action: (function (z) { return function () { win.edTz = z; }; })(win.zones[i]) });
         }
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("All zones…"), icon: "search", action: function () { zoneSheet.open(); } });
         Menu.openAtPointer(rows, null, qsTr("Time zone"), 0, 0);
     }
     // ── alerts ──
@@ -1163,7 +1208,7 @@ AppWindow {
     // ── open the editor ──
     function blankEditor() {
         win.edId = ""; win.edSource = "event";
-        win.edTitle = ""; win.edLocation = ""; win.edNotes = "";
+        win.edTitle = ""; win.edLocation = ""; win.edNotes = ""; win.edInvitees = "";
         win.edAllDay = false; win.edCat = "General"; win.edRepeat = "none";
         win.edInterval = 1; win.edWeekdays = []; win.edMonthNth = 0; win.edEnds = "never"; win.edUntil = ""; win.edCount = 10;
         win.edTz = ""; win.edDone = false; win.edError = "";
@@ -1209,6 +1254,7 @@ AppWindow {
         var lines = [when];
         if (ev.location) lines.push(ev.location);
         if (ev.ruleText && ev.repeat && ev.repeat !== "none") lines.push(ev.ruleText);
+        if (ev.invitees && ev.invitees.length) lines.push(qsTr("With: %1").arg(win.inviteeNames(ev.invitees).join(", ")));
         if (ev.notes) lines.push("", ev.notes);
         lines.push("", qsTr("On the subscribed calendar “%1”. Subscribed calendars are read-only; choose Duplicate to keep a copy of your own.").arg(ev.calName || ""));
         win.tell(String(ev.title || qsTr("Event")), lines.join("\n"), null);
@@ -1259,6 +1305,7 @@ AppWindow {
             win.edAlerts = (ev.alerts && ev.alerts.length) ? ev.alerts.slice() : (ev.remind >= 0 ? [ev.remind] : []);
             win.edTz = ev.tz || "";
             win.edLocation = ev.location || ""; win.edNotes = ev.notes || "";
+            win.edInvitees = win.inviteesText(ev.invitees);
         }
         win.dlg = true;
     }
@@ -1276,7 +1323,8 @@ AppWindow {
             interval: win.edInterval, weekdays: win.edRepeat === "weekly" ? win.edWeekdays : [],
             monthNth: win.edRepeat === "monthly" ? win.edMonthNth : 0,
             count: win.edEnds === "count" ? win.edCount : 0, until: win.edEnds === "until" ? win.edUntil : "",
-            tz: win.edAllDay ? "" : win.edTz, location: win.edLocation, notes: win.edNotes
+            tz: win.edAllDay ? "" : win.edTz, location: win.edLocation, notes: win.edNotes,
+            invitees: win.edInvitees
         };
         if (win.edId.length) p.id = win.edId;
         return p;
@@ -1795,6 +1843,7 @@ AppWindow {
         function dismiss(): string { Bus.calendarOpen = false; return "hidden"; }
         function importIcs(path: string): string { win.importIcs(path); return "importing"; }
         // test hooks
+        function zones(): string { zoneSheet.open(); return String(zoneSheet.shown); }
         function newEvent(title: string): string { win.draft = title; win.openNew(); return String(win.dlg); }
         function setTitle(t: string): string { win.edTitle = t; return win.edTitle; }
         function esc(): string { win.closeDialog(); return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none"); }
@@ -2991,6 +3040,7 @@ AppWindow {
 
     // ── THE EDITOR (CalEditor.qml): every field of an event or reminder ──
     CalEditor { id: editor; app: win }
+    CalZoneSheet { id: zoneSheet; app: win; onClosed: win.takeKeys() }
 
     // ══ SHEETS ═══════════════════════════════════════════════════════════
     // CALENDAR: make one, rename it, recolour it, delete it

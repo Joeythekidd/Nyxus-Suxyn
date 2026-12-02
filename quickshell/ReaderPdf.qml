@@ -39,6 +39,10 @@ Item {
     property var hits: []               // find: [{page, rects}]
     property int hitAt: -1
     property int page: 1
+    property var formFields: []         // fillable AcroForm fields (reader-io forms)
+    property var formVals: ({})         // id -> the value typed so far
+    property bool formMode: false
+    signal formEdit(var f, var v)
 
     signal pageSeen(int n)
     signal contextAt(int n, real gx, real gy, var info)
@@ -623,6 +627,125 @@ Item {
                     highlight: pv.highlightAt(pg.n, p[0], p[1]),
                     inSel: pv.hasSel && pv.sel.page === pg.n
                 });
+            }
+        }
+        // fillable form fields: drawn over the page, editable while form mode is on
+        Repeater {
+            model: pv.formFields.length ? pv.formFields.filter(function (f) { return f.page === pg.n; }) : []
+            delegate: Item {
+                id: ff
+                required property var modelData
+                readonly property var f: ff.modelData
+                readonly property var d: pv.disp(ff.f.rect)
+                readonly property var val: { var v = pv.formVals[ff.f.id]; return v === undefined ? ff.f.value : v; }
+                readonly property bool live: pv.formMode && !ff.f.ro
+                x: d[0] * pg.width; y: d[1] * pg.height
+                width: d[2] * pg.width; height: d[3] * pg.height
+                property bool open: false
+                // the page picture already shows the saved values; only a field being filled (or changed and
+                // not yet saved) is drawn over it, on an opaque ground so the old value does not show through
+                readonly property bool edited: pv.formVals[ff.f.id] !== undefined
+                visible: ff.live || ff.edited
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 2
+                    color: Qt.tint(pv.paperColor, Qt.alpha(Theme.tokenAccentPrimary, inp.activeFocus ? 0.28 : 0.16))
+                    border.width: ff.live ? 1 : 0
+                    border.color: inp.activeFocus ? Theme.tokenAccentPrimary : Qt.alpha(Theme.tokenAccentPrimary, 0.6)
+                }
+                // text
+                TextInput {
+                    id: inp
+                    visible: ff.f.type === "text"
+                    anchors.fill: parent
+                    anchors.leftMargin: 3; anchors.rightMargin: 3
+                    verticalAlignment: ff.f.multi ? TextInput.AlignTop : TextInput.AlignVCenter
+                    readOnly: !ff.live
+                    enabled: ff.live
+                    text: ff.f.type === "text" ? String(ff.val) : ""
+                    echoMode: ff.f.password ? TextInput.Password : TextInput.Normal
+                    maximumLength: ff.f.maxlen > 0 ? ff.f.maxlen : 32767
+                    color: pv.tone === "night" ? Pal.formInk.dark : Pal.formInk.light
+                    selectionColor: Theme.tokenAccentPrimary
+                    font.family: Theme.fUi
+                    font.pixelSize: Math.max(8, Math.min(ff.height * 0.62, 28))
+                    clip: true
+                    onTextEdited: pv.formEdit(ff.f, inp.text)
+                    onActiveFocusChanged: if (!activeFocus && !pv.formMode) pv.focusWanted()
+                }
+                // check / radio
+                Item {
+                    visible: ff.f.type === "check" || ff.f.type === "radio"
+                    anchors.fill: parent
+                    Rectangle {
+                        visible: ff.val === true
+                        anchors.centerIn: parent
+                        width: ff.f.type === "radio" ? Math.min(parent.width, parent.height) * 0.5 : Math.min(parent.width, parent.height) * 0.7
+                        height: width
+                        radius: ff.f.type === "radio" ? width / 2 : 2
+                        color: Theme.tokenAccentPrimary
+                    }
+                    TapHandler {
+                        enabled: ff.live
+                        onTapped: pv.formEdit(ff.f, ff.f.type === "radio" ? true : !(ff.val === true))
+                    }
+                }
+                // combo / list: shows the value; a tap opens the choices
+                Item {
+                    visible: ff.f.type === "combo" || ff.f.type === "list"
+                    anchors.fill: parent
+                    Text {
+                        anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 14
+                        verticalAlignment: Text.AlignVCenter
+                        text: String(ff.val)
+                        elide: Text.ElideRight
+                        color: pv.tone === "night" ? Pal.formInk.dark : Pal.formInk.light
+                        font.family: Theme.fUi
+                        font.pixelSize: Math.max(8, Math.min(ff.height * 0.62, 28))
+                        renderType: Theme.textCrisp
+                    }
+                    Text {
+                        visible: ff.live
+                        anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter
+                        text: "\u25BE"
+                        color: Theme.tokenAccentPrimary
+                        font.pixelSize: Math.max(8, ff.height * 0.5)
+                    }
+                    TapHandler { enabled: ff.live; onTapped: ff.open = !ff.open }
+                }
+                Rectangle {
+                    visible: ff.open && ff.live
+                    z: 50
+                    y: ff.height + 2
+                    width: Math.max(ff.width, 120)
+                    height: ch.implicitHeight + 8
+                    radius: 4
+                    color: Theme.tokenAccentDeep
+                    border.width: 1
+                    border.color: Theme.tokenAccentPrimary
+                    Column {
+                        id: ch
+                        x: 4; y: 4; width: parent.width - 8
+                        Repeater {
+                            model: ff.f.items || []
+                            delegate: Rectangle {
+                                id: opt
+                                required property string modelData
+                                width: ch.width; height: 24; radius: 3
+                                color: oh.hovered ? Qt.alpha(Theme.tokenAccentPrimary, 0.25) : "transparent"
+                                Text {
+                                    x: 6; anchors.verticalCenter: parent.verticalCenter
+                                    text: opt.modelData
+                                    color: Theme.text
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                    renderType: Theme.textCrisp
+                                }
+                                HoverHandler { id: oh }
+                                TapHandler { onTapped: { pv.formEdit(ff.f, opt.modelData); ff.open = false; } }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

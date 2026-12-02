@@ -193,18 +193,32 @@ Flickable {
                         border.width: Theme.hair
                         border.color: shh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
                     }
+                    Component.onCompleted: if (dt.s && !sh.modelData.path) dt.s.fetchShot(sh.index)
                     Image {
+                        id: shImg
                         anchors.fill: parent
                         anchors.margins: Theme.s2
-                        source: "file://" + sh.modelData.path
+                        source: sh.modelData.path ? "file://" + sh.modelData.path : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true
                         mipmap: true
                         sourceSize.width: 900
+                        opacity: status === Image.Ready ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 180 } }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        anchors.centerIn: parent
+                        width: parent.width - 2 * Theme.s5
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        visible: shImg.status !== Image.Ready
+                        text: sh.modelData.failed ? qsTr("Could not load (offline?)") : qsTr("Loading…")
+                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                     HoverHandler { id: shh; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: dt.s.lightboxAt = sh.index }
+                    TapHandler { enabled: !!sh.modelData.path; onTapped: dt.s.lightboxAt = sh.index }
                 }
                 ScrollRail { flick: shots; visible: false }
             }

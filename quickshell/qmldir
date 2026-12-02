@@ -373,6 +373,9 @@ PhotosGlass     1.0 PhotosGlass.qml
 PhotosBtn       1.0 PhotosBtn.qml
 PhotosSliderRow 1.0 PhotosSliderRow.qml
 AppSheet       1.0 AppSheet.qml
+OcrSheet       1.0 OcrSheet.qml
+CalZoneSheet   1.0 CalZoneSheet.qml
+NoteTableSheet 1.0 NoteTableSheet.qml
 Archive       1.0 Archive.qml
 ArchiveCard    1.0 ArchiveCard.qml
 ArchivePreview 1.0 ArchivePreview.qml
@@ -453,6 +456,7 @@ WidgetInst      1.0 WidgetInst.qml
 PxSnap          1.0 PxSnap.qml
 SetNum          1.0 SetNum.qml
 SetPill         1.0 SetPill.qml
+WidgetGalleryTile 1.0 WidgetGalleryTile.qml
 NyxIcon         1.0 NyxIcon.qml
 KitTip          1.0 KitTip.qml
 SetTooltip      1.0 SetTooltip.qml
@@ -502,6 +506,7 @@ ShotHub 1.0 ShotHub.qml
 ShotEditor 1.0 ShotEditor.qml
 ShotPin 1.0 ShotPin.qml
 ShotCountdown 1.0 ShotCountdown.qml
+ShotScroll 1.0 ShotScroll.qml
 ShotPinCard 1.0 ShotPinCard.qml
 ShotCountdownCard 1.0 ShotCountdownCard.qml
 NoteRender      1.0 NoteRender.qml

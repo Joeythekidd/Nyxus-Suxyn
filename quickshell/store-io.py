@@ -2065,36 +2065,106 @@ def cmd_sources(include_aur: bool, include_flatpak: bool) -> None:
                "autoupdate": _autoupdate(), "nyxusUpdate": bool(NYXUS_UPDATE), "lastChecked": _state().get("checked", 0), "paccache": bool(shutil.which("paccache"))}, sys.stdout)
 
 
+def _shot_file(u: str) -> Path:
+    import hashlib
+    ext = os.path.splitext(u.split("?")[0])[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp"):
+        ext = ".png"
+    return STATE_DIR / "store-shots" / (hashlib.sha1(u.encode()).hexdigest()[:20] + ext)
+
+
+def _flathub_shots(app_id: str) -> list[dict]:
+    """Flathub's own screenshot list for an app id (online; the answer is kept a week, so a second look is offline)."""
+    import time
+    import urllib.request
+    if not _re.match(r"^[A-Za-z0-9_.-]+\.[A-Za-z0-9_.-]+$", app_id or ""):
+        return []
+    d = STATE_DIR / "store-shots"
+    f = d / ("api-" + app_id + ".json")
+    data = None
+    try:
+        if f.exists() and time.time() - f.stat().st_mtime < 7 * 86400:
+            data = json.loads(f.read_text())
+    except (OSError, ValueError):
+        data = None
+    if data is None:
+        try:
+            req = urllib.request.Request("https://flathub.org/api/v2/appstream/" + app_id, headers={"User-Agent": "nyxus-store"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                data = json.loads(r.read(4 * 1024 * 1024))
+            d.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps({"screenshots": data.get("screenshots") or []}))
+        except Exception as _e:
+            log_exc("store flathub api", _e)
+            try:
+                data = json.loads(f.read_text())          # stale beats nothing
+            except (OSError, ValueError):
+                return []
+    out = []
+    for sh in (data.get("screenshots") or [])[:8]:
+        cands = []
+        for sz in sh.get("sizes") or []:
+            try:
+                w = int(sz.get("width") or 0)
+            except (TypeError, ValueError):
+                w = 0
+            u = str(sz.get("src") or "")
+            if u.startswith("https://"):
+                cands.append((w, u))
+        ok_ = [c for c in cands if 0 < c[0] <= 1400]
+        best = max(ok_)[1] if ok_ else (min(cands)[1] if cands else "")
+        if best:
+            out.append({"url": best, "caption": str(sh.get("caption") or "")})
+    return out
+
+
 def cmd_shots(source: str, pkg: str) -> None:
-    """Screenshots: AppStream URLs, cached to disk the first time they are asked for."""
-    a = _as_for(pkg, (source or "pacman").lower())
-    shots = []
+    """The screenshots to show: AppStream's (offline, from the catalogue on disk), else Flathub's list when online.
+    Nothing is downloaded here: each entry carries {url, path} where `path` is set only when the picture is already
+    cached, and the page asks for the rest one at a time (`shot <url>`) as they scroll into view."""
+    src = (source or "pacman").lower()
     if MOCK:
         shots = list((_fix().get("shots") or {}).get(pkg) or [])
         json.dump({"ok": True, "shots": shots}, sys.stdout)
         return
-    import hashlib
+    a = _as_for(pkg, src)
+    found = [x for x in (a.get("screenshots") or [])[:8] if str(x.get("url", "")).startswith("https://")]
+    origin = "appstream"
+    if not found and (src in ("flatpak", "flathub") or "." in pkg):
+        found = _flathub_shots(pkg)
+        origin = "flathub"
+    shots = []
+    for x in found:
+        f = _shot_file(x["url"])
+        shots.append({"url": x["url"], "path": str(f) if f.exists() else "", "caption": x.get("caption", "")})
+    json.dump({"ok": True, "shots": shots, "origin": origin if shots else ""}, sys.stdout)
+
+
+def cmd_shot(url: str) -> None:
+    """Download ONE screenshot into the cache (https only, 8 MB cap, must really be an image). -> {ok, path}"""
     import urllib.request
-    d = STATE_DIR / "store-shots"
-    for s in (a.get("screenshots") or [])[:6]:
-        u = s["url"]
-        if not u.startswith("https://"):
-            continue
-        ext = os.path.splitext(u.split("?")[0])[1].lower()
-        if ext not in (".png", ".jpg", ".jpeg", ".webp"):
-            ext = ".png"
-        f = d / (hashlib.sha1(u.encode()).hexdigest()[:20] + ext)
-        if not f.exists():
-            try:
-                d.mkdir(parents=True, exist_ok=True)
-                req = urllib.request.Request(u, headers={"User-Agent": "nyxus-store"})
-                with urllib.request.urlopen(req, timeout=8) as r:
-                    data = r.read(8 * 1024 * 1024)
-                f.write_bytes(data)
-            except Exception:
-                continue
-        shots.append({"path": str(f), "caption": s.get("caption", "")})
-    json.dump({"ok": True, "shots": shots}, sys.stdout)
+    if not url.startswith("https://") or len(url) > 600:
+        json.dump({"ok": False, "error": "not an https address"}, sys.stdout)
+        return
+    f = _shot_file(url)
+    if not f.exists():
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            req = urllib.request.Request(url, headers={"User-Agent": "nyxus-store"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                data = r.read(8 * 1024 * 1024 + 1)
+            if len(data) > 8 * 1024 * 1024:
+                raise ValueError("too large")
+            if not (data[:8] == b"\x89PNG\r\n\x1a\n" or data[:2] == b"\xff\xd8" or (data[:4] == b"RIFF" and data[8:12] == b"WEBP")):
+                raise ValueError("not a picture")
+            tmp = f.with_suffix(f.suffix + ".part")
+            tmp.write_bytes(data)
+            os.replace(tmp, f)
+        except Exception as _e:
+            log_exc("store shot", _e)
+            json.dump({"ok": False, "error": "could not load the picture"}, sys.stdout)
+            return
+    json.dump({"ok": True, "path": str(f)}, sys.stdout)
 
 
 def cmd_pkgbuild(pkg: str) -> None:
@@ -2183,6 +2253,8 @@ if __name__ == "__main__":
         cmd_sources(include_aur, include_flatpak)
     elif op == "shots":
         cmd_shots(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
+    elif op == "shot":
+        cmd_shot(argv[1] if len(argv) > 1 else "")
     elif op == "changelog":
         cmd_changelog(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
     elif op == "autoupdate":

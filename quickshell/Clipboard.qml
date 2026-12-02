@@ -240,6 +240,11 @@ AppWindow {
     function openLink() { var e = win.curEntry; if (e && e.url) Quickshell.execDetached(["xdg-open", e.url]); }
     function setRecording(on) { win.runOp(["recording", on ? "on" : "off"], function (r) { win.recording = !!r.recording; win.say(r.message); }); }
 
+    function ocrImage(e) {
+        var en = e || win.curEntry;
+        if (!en || en.kind !== "image" || !en.imagePath) { win.say(qsTr("Select a picture first")); return; }
+        ocrSheet.open(en.imagePath, "");
+    }
     function rowMenu(e) {
         var many = win.sel[e.ref] && win.selRefs.length > 1;
         var n = win.selRefs.length;
@@ -250,6 +255,8 @@ AppWindow {
             rows.push({ label: qsTr("Copy as plain text"), icon: "note", action: function () { win.copyRef(e.ref, true, false); } });
             rows.push({ label: qsTr("Paste into the last window"), icon: "clip", hint: "Shift+Enter", action: function () { win.pasteCurrent(); } });
         }
+        if (!many && e.kind === "image" && e.imagePath)
+            rows.push({ label: qsTr("Copy text from image"), icon: "shot-ocr", hint: "Ctrl+E", action: function () { win.ocrImage(e); } });
         if (!many && e.url) rows.push({ label: qsTr("Open link"), icon: "globe", action: function () { Quickshell.execDetached(["xdg-open", e.url]); } });
         rows.push({ separator: true });
         rows.push({ label: e.pinned ? qsTr("Unpin") : (many ? qsTr("Pin %1").arg(n) : qsTr("Pin")), icon: "star", hint: "P",
@@ -275,6 +282,8 @@ AppWindow {
     function handleKey(ev) {
         var ctrl = (ev.modifiers & Qt.ControlModifier) !== 0, shift = (ev.modifiers & Qt.ShiftModifier) !== 0;
         if (win.askClear) { if (ev.key === Qt.Key_Escape) { win.askClear = false; return true; } return false; }
+        if (ocrSheet.shown) return false;
+        if (ctrl && ev.key === Qt.Key_E) { win.ocrImage(null); return true; }
         switch (ev.key) {
         case Qt.Key_Up: win.step(-1); return true;
         case Qt.Key_Down: win.step(1); return true;
@@ -722,6 +731,7 @@ AppWindow {
                                 SetButton { primary: true; small: true; text: win.edited ? qsTr("Copy edited") : qsTr("Copy"); onClicked: win.copyCurrent(false) }
                                 SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Paste"); onClicked: win.pasteCurrent() }
                                 SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Plain text"); onClicked: win.copyRef(win.cur, true, false) }
+                                SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind === "image"; text: qsTr("Copy text"); onClicked: win.ocrImage(null) }
                                 SetButton { small: true; visible: !!win.curEntry && !!win.curEntry.url; text: qsTr("Open link"); onClicked: win.openLink() }
                                 SetButton { small: true; text: win.curEntry && win.curEntry.pinned ? qsTr("Unpin") : qsTr("Pin"); onClicked: win.pinToggle() }
                                 SetButton { small: true; text: qsTr("Save"); onClicked: win.saveCurrent() }
@@ -784,6 +794,8 @@ AppWindow {
             }
         }
     }
+
+    OcrSheet { id: ocrSheet; onCopied: win.say(qsTr("Copied the text from the picture")); onClosed: body.forceActiveFocus() }
 
     // ── the in-window context menu ───────────────────────────────────
     Item {

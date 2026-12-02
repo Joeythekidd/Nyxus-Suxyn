@@ -1,0 +1,208 @@
+pragma ComponentBehavior: Bound
+// Nyxus Suxyn — one tile of the widget gallery (Settings > Desktop widgets, 2026-12-02): a small drawn
+// preview of the widget, its name and what it does, its size (Small / Medium / Large, the same
+// `widget_size_<slug>` key the widget's right-click menu writes) and Add / Remove (the same
+// `widget_<slug>` switch the rest of the page has always used). The preview is a still sketch in the
+// look's own tokens; it reads no data and starts nothing.
+import QtQuick
+import QtQuick.Layouts
+
+Item {
+    id: tile
+
+    property string slug: ""
+    property string title: ""
+    property string sub: ""
+    property bool defaultOn: true
+    property bool master: true
+    property real tone: 0.35
+
+    readonly property bool on: SettingsStore.boolValue("widget_" + tile.slug, tile.defaultOn)
+
+    implicitHeight: body.implicitHeight + 2 * Theme.s5
+    implicitWidth: 300
+
+    // the card
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.r2
+        color: Theme.soften(Theme.text, tile.on ? 0.06 : 0.035)
+        border.width: Theme.hair
+        border.color: tile.on ? Theme.soften(Theme.copper, 0.55) : Theme.soften(Theme.text, 0.12)
+        antialiasing: true
+    }
+
+    ColumnLayout {
+        id: body
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s5 }
+        spacing: Theme.s4
+
+        // ── the preview ──
+        Rectangle {
+            id: pv
+            Layout.fillWidth: true
+            Layout.preferredHeight: 112
+            radius: Theme.r1
+            color: Theme.soften(Theme.void_, 0.55)
+            border.width: Theme.hair
+            border.color: Theme.soften(Theme.lookSeam, 0.35)
+            clip: true
+            opacity: tile.on ? 1 : 0.62
+            antialiasing: true
+            Loader {
+                anchors.fill: parent
+                anchors.margins: Theme.s4
+                sourceComponent: tile.slug === "clock" ? pvClock
+                               : tile.slug === "vitals" ? pvVitals
+                               : tile.slug === "sticky" ? pvSticky
+                               : tile.slug === "calendar" ? pvCalendar
+                               : tile.slug === "weather" ? pvWeather
+                               : tile.slug === "nowplaying" ? pvPlaying : null
+            }
+            // the On chip
+            Rectangle {
+                visible: tile.on
+                anchors { right: parent.right; top: parent.top; margins: Theme.s3 }
+                height: 18; width: onT.implicitWidth + 2 * Theme.s4; radius: 9
+                color: Theme.soften(Theme.copper, 0.28)
+                Text { id: onT; anchors.centerIn: parent; text: qsTr("ON DESKTOP"); font.pixelSize: 9; font.letterSpacing: 1.2
+                       font.family: FaceKit.fNum; color: Theme.copperGlow; renderType: Theme.textCrisp }
+            }
+        }
+
+        // ── name and what it does ──
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            Text { Layout.fillWidth: true; text: tile.title; color: Theme.text; font.pixelSize: Theme.tHead
+                   font.family: Theme.fUiTitle; font.weight: Font.Medium; elide: Text.ElideRight; renderType: Theme.textCrisp }
+            Text { Layout.fillWidth: true; text: tile.sub; color: Theme.textMuted; font.pixelSize: Theme.tCaption
+                   wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; renderType: Theme.textCrisp
+                   Layout.preferredHeight: Math.ceil(Theme.tCaption * 1.4) * 2; verticalAlignment: Text.AlignTop }
+        }
+
+        // ── size + add / remove ──
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s4
+            SetChoice {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 32
+                key: "widget_size_" + tile.slug
+                defaultValue: "m"
+                options: [{ value: "s", label: qsTr("Small") }, { value: "m", label: qsTr("Medium") }, { value: "l", label: qsTr("Large") }]
+                tone: tile.tone
+            }
+            SetButton {
+                text: tile.on ? qsTr("Remove") : qsTr("Add")
+                icon: tile.on ? "minus" : "plus"
+                enabled: tile.master
+                onClicked: SettingsStore.setValue("widget_" + tile.slug, !tile.on)
+            }
+        }
+    }
+
+    // ══ the sketches ══
+    component Dim: Text { color: Theme.textDim; font.pixelSize: 9; font.family: FaceKit.fNum; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
+
+    Component {
+        id: pvClock
+        Item {
+            Dim { text: qsTr("CLOCK") }
+            Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -6; text: "10:42"; color: Theme.text; font.pixelSize: 40
+                   font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
+            Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 }
+                   text: qsTr("TUESDAY 2 DECEMBER"); color: Theme.textMuted; font.pixelSize: 10; font.letterSpacing: 1.4; renderType: Theme.textCrisp }
+            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3; radius: 1.5; color: Theme.soften(Theme.text, 0.10)
+                Rectangle { width: parent.width * 0.44; height: parent.height; radius: 1.5; color: Theme.copper } }
+        }
+    }
+    Component {
+        id: pvVitals
+        Item {
+            Dim { text: qsTr("VITALS") }
+            Row {
+                anchors.centerIn: parent; anchors.verticalCenterOffset: 6; spacing: Theme.s7
+                SetRing { size: 64; frac: 0.38; value: "38"; unit: "CPU" }
+                SetRing { size: 64; frac: 0.61; value: "61"; unit: "GPU"; hot: false }
+            }
+        }
+    }
+    Component {
+        id: pvSticky
+        Item {
+            Dim { text: qsTr("STICKY") }
+            Column {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 8 }
+                spacing: 9
+                Repeater {
+                    model: [{ t: qsTr("Call the plumber"), d: true }, { t: qsTr("Buy milk"), d: false }, { t: qsTr("Back up photos"), d: false }]
+                    delegate: Row {
+                        required property var modelData
+                        spacing: Theme.s4
+                        Rectangle { width: 11; height: 11; radius: 3; color: modelData.d ? Theme.copper : "transparent"
+                            border.width: Theme.hair; border.color: modelData.d ? Theme.copper : Theme.textDim }
+                        Text { text: modelData.t; color: modelData.d ? Theme.textDim : Theme.text; font.pixelSize: 11
+                               font.strikeout: modelData.d; renderType: Theme.textCrisp }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: pvCalendar
+        Item {
+            Dim { text: qsTr("DECEMBER") }
+            Grid {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                columns: 7; spacing: 6
+                Repeater {
+                    model: 21
+                    delegate: Rectangle {
+                        required property int index
+                        width: 14; height: 14; radius: 7
+                        color: index === 8 ? Theme.copper : "transparent"
+                        border.width: index === 8 ? 0 : Theme.hair; border.color: Theme.soften(Theme.text, 0.14)
+                        Rectangle { visible: index === 3 || index === 12 || index === 16; width: 3; height: 3; radius: 1.5
+                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 } color: Theme.teal }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: pvWeather
+        Item {
+            Dim { text: qsTr("WEATHER") }
+            Row {
+                anchors.centerIn: parent; anchors.verticalCenterOffset: 4; spacing: Theme.s5
+                Text { text: "21°"; color: Theme.text; font.pixelSize: 38; font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
+                NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: "sun"; size: 30; color: Theme.goldGlow }
+            }
+            Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+                   text: qsTr("Clear  ·  feels 19°  ·  H 24 L 12"); color: Theme.textMuted; font.pixelSize: 10; renderType: Theme.textCrisp }
+        }
+    }
+    Component {
+        id: pvPlaying
+        Item {
+            Dim { text: qsTr("NOW PLAYING") }
+            Row {
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter; verticalCenterOffset: 8 }
+                spacing: Theme.s5
+                Rectangle { width: 54; height: 54; radius: 6; gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.soften(Theme.copper, 0.75) }
+                    GradientStop { position: 1; color: Theme.soften(Theme.lookSeam, 0.55) } } }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter; spacing: 5
+                    Text { text: qsTr("Midnight Drive"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Neon Harbor"); color: Theme.textMuted; font.pixelSize: 10; renderType: Theme.textCrisp }
+                    Row { spacing: Theme.s5
+                        NyxIcon { name: "prev"; size: 12; color: Theme.textMuted }
+                        NyxIcon { name: "play"; size: 12; color: Theme.lookHot }
+                        NyxIcon { name: "next"; size: 12; color: Theme.textMuted } }
+                }
+            }
+        }
+    }
+}

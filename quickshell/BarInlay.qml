@@ -35,7 +35,7 @@ Item {
     // bottom-anchored: the window grows UPWARD with the open-top fog, the bar does not, so y is measured from the bottom
     readonly property real seamH: inlay.height
     readonly property real paintY: inlay.paintItem ? inlay.paintItem.y : 0
-    readonly property real tileCy: seamH - 55              // centre of the old gem: 28 px above the screen edge, 54 px box
+    readonly property real tileCy: seamH - (16 + Theme.barHeight / 2)   // the Start sigil's centre line (was seamH - 55: 13 px high)
     visible: BarGeo.on
     anchors.fill: parent
 

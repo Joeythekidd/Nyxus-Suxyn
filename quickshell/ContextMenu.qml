@@ -427,7 +427,54 @@ PanelWindow {
         ];
     }
 
+    // ── the desktop layer's view state (read when the menu opens), and the way to command it ──
+    readonly property string deskStatePath: Quickshell.env("HOME") + "/.config/nyxus/desktop-icons.json"
+    readonly property string deskUndoPath: Quickshell.env("HOME") + "/.local/state/nyxus/desktop-undo.json"
+    FileView { id: stateFile; path: root.deskStatePath; blockLoading: true; printErrors: false }
+    FileView { id: undoFile;  path: root.deskUndoPath;  blockLoading: true; printErrors: false }
+    function readJson(fv, fallback) {
+        try { fv.reload(); var t = fv.text(); return t ? JSON.parse(t) : fallback; } catch (e) { return fallback; }
+    }
+    function deskSend(line) {
+        Quickshell.execDetached(["python3", "-c",
+            "import socket,os,sys\ns=socket.socket(socket.AF_UNIX);s.settimeout(2)\n"
+            + "s.connect(os.path.join(os.environ.get('XDG_RUNTIME_DIR','/tmp'),'nyxus-desktop.sock'))\n"
+            + "s.sendall((sys.argv[1]+'\\n').encode());s.recv(64)", line]);
+    }
+    function undoText() {
+        var j = root.readJson(undoFile, []);
+        return (j && j.length > 0 && j[j.length - 1].label) ? String(j[j.length - 1].label) : "";
+    }
+    function mark(on) { return on ? "check" : ""; }
+    function viewEntries(st) {
+        var sz = st.icon_size || "medium";
+        return [
+            { label: qsTr("Icon size"), icon: "zoom", items: [
+                { label: qsTr("Small icons"),  icon: root.mark(sz === "small"),  action: function () { root.deskSend("VIEW icon_size small"); } },
+                { label: qsTr("Medium icons"), icon: root.mark(sz === "medium"), action: function () { root.deskSend("VIEW icon_size medium"); } },
+                { label: qsTr("Large icons"),  icon: root.mark(sz === "large"),  action: function () { root.deskSend("VIEW icon_size large"); } } ] },
+            { separator: true },
+            { label: qsTr("Auto-arrange icons"), icon: root.mark(st.auto_arrange === true), action: function () { root.deskSend("VIEW auto_arrange toggle"); } },
+            { label: qsTr("Align icons to grid"), icon: "applications-all", enabled: st.auto_arrange !== true && st.hide_icons !== true,
+              action: function () { root.deskSend("VIEW align"); } },
+            { label: qsTr("Snap icons to grid"), icon: root.mark(st.snap_to_grid === true), action: function () { root.deskSend("VIEW snap_to_grid toggle"); } },
+            { separator: true },
+            { label: qsTr("Show desktop icons"), icon: root.mark(st.hide_icons !== true), action: function () { root.deskSend("VIEW hide_icons toggle"); } }
+        ];
+    }
+    function sortByEntries(st) {
+        var m = st.sort || "name";
+        return [
+            { label: qsTr("Name"),          icon: root.mark(m === "name"),  action: function () { root.deskSend("VIEW sort name"); } },
+            { label: qsTr("Type"),          icon: root.mark(m === "kind"),  action: function () { root.deskSend("VIEW sort kind"); } },
+            { label: qsTr("Date modified"), icon: root.mark(m === "mtime"), action: function () { root.deskSend("VIEW sort mtime"); } },
+            { label: qsTr("Size"),          icon: root.mark(m === "size"),  action: function () { root.deskSend("VIEW sort size"); } }
+        ];
+    }
+
     function desktopEntries() {
+        var st = root.readJson(stateFile, {});
+        var undoLabel = root.undoText();
         return [
             { label: qsTr("New"), icon: "plus", items: root.newEntries() },
             // Paste whatever files are on the clipboard (Files' Copy/Cut, or the icon
@@ -452,8 +499,13 @@ PanelWindow {
             { label: qsTr("Display settings"), icon: "display", action: function () {
                 Bus.openSettings("display");
             } },
-            { label: qsTr("Sort icons"), icon: "list", items: root.sortEntries() },
-            { label: qsTr("Refresh desktop"),   icon: "view-refresh", cmd: root.actCmd("refresh") },
+            // 2026-12-02: View / Sort by / Refresh / Undo, as on Windows and macOS. They talk to the desktop layer
+            // over its socket (VIEW ... / UNDO); the state is desktop-icons.json, the undo steps desktop-undo.json.
+            { label: qsTr("View"), icon: "grid", items: root.viewEntries(st) },
+            { label: qsTr("Sort by"), icon: "list", items: root.sortByEntries(st) },
+            { label: qsTr("Refresh"), icon: "view-refresh", hint: "F5", action: function () { root.deskSend("VIEW refresh"); } },
+            { label: undoLabel !== "" ? undoLabel : qsTr("Undo"), icon: "prev", hint: "Ctrl+Z", enabled: undoLabel !== "",
+              action: function () { root.deskSend("UNDO"); } },
             { separator: true },
             { label: qsTr("System info"), icon: "computer-laptop", action: function () {
                 Bus.openSettings("about");

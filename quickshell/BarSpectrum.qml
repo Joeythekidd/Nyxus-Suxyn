@@ -953,6 +953,8 @@ Item {
                                            Theme.spectrumRampU[7])
         property vector4d rU2: Qt.vector4d(Theme.spectrumRampU[8],
                                            Theme.spectrumRampU[9], 0, 0)
+        // Settings > Appearance > Visualizer strength (bar_viz_strength, 0.5..2.0; 1.0 is the look before 2026-12-02)
+        property vector4d viz: Qt.vector4d(Prefs.barVizStrength, 0, 0, 0)
 
     }
 

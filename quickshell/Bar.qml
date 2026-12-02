@@ -132,6 +132,9 @@ PanelWindow {
     // Air above the chrome so the dock name can pop up like a lyric
     // and not sit inside the stone. Exclusive zone stays chromeH.
     readonly property int captionAir: 22
+    // Owner 2026-12-02: the launcher tiles sat 13 px above the Start sigil / clock / tray centre line. The tile row
+    // (BarInlay tileCy, this slot's icon, the caption anchor) drops by this much onto the sigil's centre.
+    readonly property int dockDrop: 13
     // Same air between every icon and its fall. s4 (8px) is the gap the
     // ICE bar shipped with — s5 butted the fall into the stone.
     // TRK-4125 — s4 (8) -> 6. The bar bottom is the screen bottom, so every
@@ -1588,7 +1591,7 @@ PanelWindow {
                         // and both falls start from it. That is also what
                         // buys the reflection the room it needs: see the
                         // `depth` note on the Reflection below.
-                        y: slot.height - 28 - height - (slot.hovered ? Theme.dockLift : 0)
+                        y: slot.height - (28 - bar.dockDrop) - height - (slot.hovered ? Theme.dockLift : 0)
                         width: bar.barIconPx + 12
                         height: bar.barIconPx + 12
                         CrystalGem {
