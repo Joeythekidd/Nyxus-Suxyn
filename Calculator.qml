@@ -1079,6 +1079,7 @@ AppWindow {
         property bool on: false
         property bool lit: false                    // a keyboard press lit this key
         property bool dim: false
+        property bool cu: false                     // programmer: the chosen state is a thin copper accent, not the accent fill
         property int fontPx: Theme.typePx(22)
         signal tapped()
 
@@ -1095,12 +1096,14 @@ AppWindow {
             anchors.fill: parent
             radius: key.rad
             visible: !key.flat
-            color: key.prize || key.on ? Theme.soften(Theme.accent, 0.30)
+            color: key.cu && key.on ? Theme.soften(Theme.copper, 0.14)
+                 : key.prize || key.on ? Theme.soften(Theme.accent, 0.30)
                  : key.soft ? Theme.soften(Theme.text, Theme.aFaint)
                  : key.role === "chip" ? Theme.soften(Theme.textDim, 0.08)
                  : Theme.soften(Theme.textDim, Theme.aWash)
             border.width: key.bw
-            border.color: key.prize || key.on ? Theme.soften(Theme.accent, 0.9)
+            border.color: key.cu && key.on ? Theme.copper
+                        : key.prize || key.on ? Theme.soften(Theme.accent, 0.9)
                         : key.soft ? Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aRule)
                         : Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aStrong)
             opacity: key.dim ? 0.4 : 1
@@ -1114,7 +1117,8 @@ AppWindow {
         Text {
             anchors.centerIn: parent
             text: key.caption
-            color: key.role === "op" ? Theme.accent
+            color: key.cu && key.on ? Theme.copperGlow
+                 : key.role === "op" ? Theme.accent
                  : key.flat ? (key.dim ? Theme.textDim : Theme.textMuted)
                  : key.role === "aux" ? Theme.textMuted
                  : Theme.text
@@ -1178,6 +1182,7 @@ AppWindow {
                 caption: modelData.e.cap !== undefined ? modelData.e.cap : modelData.e.k
                 role: modelData.e.role || "digit"
                 on: modelData.e.on === true
+                cu: modelData.e.cu === true
                 dim: modelData.e.dim === true
                 fontPx: modelData.e.px !== undefined ? modelData.e.px : Theme.typePx(22)
                 lit: kg.lit !== "" && kg.lit === modelData.e.k
@@ -1408,7 +1413,7 @@ AppWindow {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: brow.picked ? Theme.soften(Theme.accent, Theme.aHover) : "transparent"
+                                color: brow.picked ? Theme.soften(Theme.copper, 0.10) : "transparent"
                                 HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
                             }
                             Rectangle {
@@ -1418,14 +1423,14 @@ AppWindow {
                                 width: 3
                                 height: parent.height - 8
                                 radius: 1.5
-                                color: Theme.accent
+                                color: Theme.copper
                             }
                             Text {
                                 x: Theme.s5
                                 y: 0
                                 height: parent.height
                                 text: brow.modelData.name
-                                color: brow.picked ? Theme.accent : Theme.textMuted
+                                color: brow.picked ? Theme.copperGlow : Theme.textMuted
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.weight: brow.picked ? Font.DemiBold : Font.Medium
@@ -1471,11 +1476,11 @@ AppWindow {
                 gap: Theme.s3
                 lit: win.flashKey
                 model: [
-                    { k: "w64", cap: "QWORD", role: "chip", on: win.pgWord === 64 },
-                    { k: "w32", cap: "DWORD", role: "chip", on: win.pgWord === 32 },
-                    { k: "w16", cap: "WORD", role: "chip", on: win.pgWord === 16 },
-                    { k: "w8", cap: "BYTE", role: "chip", on: win.pgWord === 8 },
-                    { k: "bits", cap: "BITS", role: "chip", on: win.pgBits }
+                    { k: "w64", cap: "QWORD", role: "chip", on: win.pgWord === 64, cu: true },
+                    { k: "w32", cap: "DWORD", role: "chip", on: win.pgWord === 32, cu: true },
+                    { k: "w16", cap: "WORD", role: "chip", on: win.pgWord === 16, cu: true },
+                    { k: "w8", cap: "BYTE", role: "chip", on: win.pgWord === 8, cu: true },
+                    { k: "bits", cap: "BITS", role: "chip", on: win.pgBits, cu: true }
                 ]
                 onPressed: function (k) { win.press(k); padFocus.forceActiveFocus(); }
             }
@@ -1617,10 +1622,10 @@ AppWindow {
                         gap: Theme.s3
                         lit: win.flashKey
                         model: [
-                            { k: "sarith", cap: qsTr("ARITH"), role: "chip", on: win.pgShift === "arith" },
-                            { k: "slogic", cap: qsTr("LOGIC"), role: "chip", on: win.pgShift === "logic" },
-                            { k: "srot", cap: qsTr("ROTATE"), role: "chip", on: win.pgShift === "rot" },
-                            { k: "srotc", cap: qsTr("ROT+C"), role: "chip", on: win.pgShift === "rotc" }
+                            { k: "sarith", cap: qsTr("ARITH"), role: "chip", on: win.pgShift === "arith", cu: true },
+                            { k: "slogic", cap: qsTr("LOGIC"), role: "chip", on: win.pgShift === "logic", cu: true },
+                            { k: "srot", cap: qsTr("ROTATE"), role: "chip", on: win.pgShift === "rot", cu: true },
+                            { k: "srotc", cap: qsTr("ROT+C"), role: "chip", on: win.pgShift === "rotc", cu: true }
                         ]
                         onPressed: function (k) { win.press(k); padFocus.forceActiveFocus(); }
                     }
@@ -1712,6 +1717,7 @@ AppWindow {
                                     height: parent.height - bitPad.labelH
                                     role: "chip"
                                     caption: String(Pg.bit(win.pgShown, bcell.bitNo))
+                                    cu: true
                                     on: Pg.bit(win.pgShown, bcell.bitNo) === 1
                                     dim: bcell.bitNo >= win.pgWord
                                     onTapped: win.pgFlip(bcell.bitNo)
@@ -1836,7 +1842,7 @@ AppWindow {
                                 anchors.rightMargin: Theme.s4
                                 y: parent.height - height - Theme.s4 - 2
                                 text: trow.modelData.pg ? Pg.baseName(trow.modelData.pg.base) + " \u00B7 " + Pg.wordName(trow.modelData.pg.word) : ""
-                                color: Theme.accent
+                                color: Theme.copper
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tCaption
                                 font.letterSpacing: Theme.trackLabel * 0.5
