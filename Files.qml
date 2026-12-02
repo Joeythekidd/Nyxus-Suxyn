@@ -770,15 +770,22 @@ AppWindow {
         var j = win.opQueue[0];
         win.opQueue = win.opQueue.slice(1);
         win.opCb = j.cb;
+        win.opVerb = String(j.args[0] || "");
         win.opBusy = true;
         opProc.command = ["python3", win.io()].concat(j.args);
         opProc.running = true;
     }
+    property string opVerb: ""
+    // Start's whole-home file index follows what changes here (it is rebuilt at most once a minute, in the background)
+    readonly property var indexVerbs: ["mkdir", "touch", "rename", "trash", "restore", "emptytrash", "transfer", "xfer", "delperm",
+                                       "archive", "extract", "renames", "newfrom", "link", "compress", "pasteto", "undo", "redo"]
     function opDone(text) {
         var t = String(text || "").trim();
         var lines = t.split("\n");
         var r = { "ok": false, "error": qsTr("That did not work. Please try again.") };
         try { r = JSON.parse(lines[lines.length - 1]); } catch (e) { }
+        if (r.ok && win.indexVerbs.indexOf(win.opVerb) >= 0)
+            Quickshell.execDetached(["python3", Quickshell.shellPath("startfind.py"), "ensure", "60"]);
         var cb = win.opCb;
         win.opCb = null;
         win.opBusy = false;
@@ -1946,6 +1953,17 @@ AppWindow {
             else if (/^[0-9]+$/.test(path)) win.switchTab(parseInt(path, 10));
             else win.newTab(path.length ? path : win.homePath);
             return String(win.tabs.length);
+        }
+        // Start's "Show all results in Files": the whole-home search for a name, in the search bar
+        function search(q: string): string {
+            Bus.filesOpen = true;
+            win.firstOpen();
+            if (win.ap) {
+                if (win.ap.currentPath.length === 0) win.ap.go(win.homePath);
+                win.ap.sScope = "home";
+                win.ap.searchFor(q);
+            }
+            return q;
         }
         function dismiss(): string { Bus.filesOpen = false; return "hidden"; }
         // The full picker: spec is JSON { dir, kind: open|save|folder, multiple, name, title, accept,
