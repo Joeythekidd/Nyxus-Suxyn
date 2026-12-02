@@ -1973,19 +1973,33 @@ PanelWindow {
                 "sh", sid, String(app.name || sid)]);
         } });
         // At the pointer: this layer surface has no global x/y to add.
-        Menu.openAtPointer(rows, root.screen, app.name || qsTr("App"), gp.x, gp.y);
+        root.openMenuAt(rows, gp, app.name || qsTr("App"));
+    }
+    // Monitor-local point of a click made inside this surface. The Start menu is anchored bottom-left with fixed
+    // margins, so its own coordinates plus those margins ARE the monitor coordinates: the context menu opens
+    // there directly (Menu.openAtPointer ... direct) with no round trip to the compositor (B-F4).
+    function monitorPt(gp) {
+        const sh = root.screen ? root.screen.height : 0;
+        if (sh <= 0 || root.height <= 0)
+            return null;
+        return Qt.point(Theme.s7 + gp.x, sh - (Theme.chromeH - Theme.bloomPad + root.barGap) - root.height + gp.y);
+    }
+    function openMenuAt(rows, gp, title) {
+        const mp = root.monitorPt(gp);
+        if (mp) Menu.openAtPointer(rows, root.screen, title, Math.round(mp.x), Math.round(mp.y), "", true);
+        else Menu.openAtPointer(rows, root.screen, title, gp.x, gp.y);
     }
     function openContextFor(item, app, pos) {
         // r2: a Settings page is not an app. It used to get Pin to bar / Uninstall.
         if (app && app.kind === "settings") {
             var gp = item.mapToItem(null, pos.x, pos.y);
         gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
-            Menu.openAtPointer([
+            root.openMenuAt([
                 { label: qsTr("Open"), action: function () { root.launch(app.exec); } },
                 { separator: true },
                 { label: qsTr("Add to desktop"), action: function () {
                       Bus.addToDesktop(app.name, "qs ipc call nyxus settingsAt " + String(app.exec).substring(10), app.icon); } }
-            ], root.screen, app.name || qsTr("Setting"), gp.x, gp.y);
+            ], gp, app.name || qsTr("Setting"));
             return;
         }
         if (app && app.kind === "file")
@@ -1999,8 +2013,7 @@ PanelWindow {
             return;
         var gp = item.mapToItem(null, pos.x, pos.y);
         gp = Qt.point(Math.round(gp.x), Math.round(gp.y));   // r2 polish: whole pixels
-        Menu.openAtPointer(root.fileContextEntries(path, isDir === true, isRecent === true), root.screen,
-                           title || path, gp.x, gp.y);
+        root.openMenuAt(root.fileContextEntries(path, isDir === true, isRecent === true), gp, title || path);
     }
     // POSIX single-quoting, so a query can never become shell syntax. The
     // handoff below is the one place in this file where USER INPUT reaches a
