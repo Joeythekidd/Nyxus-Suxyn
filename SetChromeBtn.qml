@@ -13,6 +13,8 @@ Item {
     property bool active: false
     property bool pip: false
     property string tip: ""
+    property string keys: ""
+    property bool alignEnd: false
     signal tapped()
 
     Layout.preferredWidth: 32
@@ -44,6 +46,7 @@ Item {
         width: 4; height: 4
         color: FaceKit.instLit
     }
+    KitTip { hovered: hh.hovered; text: cb.tip; kbd: cb.keys; alignEnd: cb.alignEnd }
     Keys.onReturnPressed: cb.tapped()
     Keys.onSpacePressed: cb.tapped()
     HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }

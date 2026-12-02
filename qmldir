@@ -463,6 +463,7 @@ PxSnap          1.0 PxSnap.qml
 SetNum          1.0 SetNum.qml
 SetPill         1.0 SetPill.qml
 NyxIcon         1.0 NyxIcon.qml
+KitTip          1.0 KitTip.qml
 SetTooltip      1.0 SetTooltip.qml
 SetEmpty        1.0 SetEmpty.qml
 SetBanner       1.0 SetBanner.qml
