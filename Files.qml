@@ -39,11 +39,13 @@ AppWindow {
 
     titleText: qsTr("Files")
     iconName: "nyxus-files"
-    subtitleText: win.ap ? win.ap.crumb : ""
+    subtitleText: win.pickMode ? win.pickHeadline : (win.ap ? win.ap.crumb : "")
     open: Bus.filesOpen
     onDismissed: {
-        if (win.pickMode)
+        if (win.pickMode) {                        // a dialog: Cancel, and his own window comes back as it was
             win.finishPick(false);
+            return;
+        }
         Bus.filesOpen = false;
     }
     implicitWidth: 1180
@@ -88,6 +90,125 @@ AppWindow {
     property bool pickMultiple: true
     property string pickOut: ""
     property var picked: []
+    // ── the system file picker (2026-12-01) ──────────────────────────────
+    // Another app's Open / Save dialog is this window (xdg-desktop-portal -> nyxus-portal-filechooser ->
+    // `files pickx`). It used to do Open only, so Save dialogs fell to the plain GTK chooser — a different
+    // file manager with a different look (owner 2026-12-01). kind: open | save | folder.
+    property string pickKind: "open"
+    property string pickTitle: ""
+    property string pickAccept: ""
+    property string pickName: ""              // save: the name in the box
+    property string pickNameSeed: ""          // save: the name the asking app suggested
+    property var pickFilters: []              // [{ name, globs: ["*.png", …] }] — [] or globs [] = everything
+    property int pickFilterAt: 0
+    property string pickClashSeen: ""         // save: a full path the helper found already there (hidden, or not listed yet)
+    property string pickLastDir: ""           // where the last dialog was answered (this session)
+    property real pickNavAt: 0
+    property var pickTab: null                // the dialog's own tab; his tabs are left exactly as they were
+    property int pickBackTab: -1
+    property bool pickWasOpen: false
+    // A file-type filter is a list of shell globs (`*.png`, `*.[jJ][pP][gG]`, `report-??.txt`); case is ignored,
+    // as in every other file dialog. `*` alone (or `*.*`) means everything.
+    function globRx(glob) {
+        var g = String(glob), out = "^";
+        for (var i = 0; i < g.length; i++) {
+            var c = g.charAt(i);
+            if (c === "*") out += ".*";
+            else if (c === "?") out += ".";
+            else if (c === "[") {
+                var j = g.indexOf("]", i + 2);
+                if (j < 0) { out += "\\["; continue; }
+                var body = g.substring(i + 1, j).replace(/\\/g, "\\\\");
+                if (body.charAt(0) === "!") body = "^" + body.substring(1);
+                out += "[" + body + "]";
+                i = j;
+            } else out += c.replace(/[.+^${}()|\]\\\/]/g, "\\$&");
+        }
+        try { return new RegExp(out + "$", "i"); } catch (e) { return null; }
+    }
+    readonly property var pickRx: {
+        var f = win.pickFilters[win.pickFilterAt], out = [];
+        if (!win.pickMode || !f || !f.globs)
+            return out;
+        for (var i = 0; i < f.globs.length; i++) {
+            var g = String(f.globs[i]);
+            if (g === "*" || g === "*.*" || !g.length)
+                return [];
+            var rx = win.globRx(g);
+            if (rx) out.push(rx);
+        }
+        return out;
+    }
+    function pickMatches(name) {
+        var rx = win.pickRx;
+        if (!rx.length)
+            return true;
+        for (var i = 0; i < rx.length; i++)
+            if (rx[i].test(name))
+                return true;
+        return false;
+    }
+    // the folder the dialog is looking at, "" while it shows Recent / Starred / Trash / a search (not places to save into)
+    readonly property string pickDir: (win.pickMode && win.ap && !win.ap.virtualView && win.ap.currentPath.length
+                                       && win.ap.currentPath.indexOf(":///") < 0) ? win.ap.currentPath : ""
+    function pickJoin(dir, name) { return (dir === "/" ? "" : dir) + "/" + name; }
+    // save: the name in the box is already a file in this folder — said BEFORE the button is pressed, and the
+    // button then asks once more (the kit's own two-press confirm). Nothing is ever replaced silently.
+    readonly property bool pickClash: {
+        if (!win.pickMode || win.pickKind !== "save" || !win.pickDir.length)
+            return false;
+        var nm = win.pickName.trim();
+        if (!nm.length || nm.indexOf("/") >= 0)
+            return false;
+        var full = win.pickJoin(win.pickDir, nm);
+        if (win.pickClashSeen === full)
+            return true;
+        var e = win.ap.entryOf(full);
+        return !!e && !e.dir;
+    }
+    readonly property bool pickReady: {
+        if (!win.pickMode)
+            return false;
+        if (win.pickKind === "save")
+            return win.pickName.trim().length > 0 && win.pickDir.length > 0;
+        if (win.pickKind === "folder")
+            return win.pickDir.length > 0;
+        return win.picked.length > 0;
+    }
+    readonly property string pickHeadline: win.pickTitle.length ? win.pickTitle
+        : (win.pickKind === "save" ? qsTr("Save a file") : (win.pickKind === "folder" ? qsTr("Choose a folder")
+           : (win.pickMultiple ? qsTr("Open files") : qsTr("Open a file"))))
+    readonly property string pickButton: win.pickClash ? qsTr("Replace")
+        : win.pickAccept.length ? win.pickAccept.replace(/_(.)/g, "$1")
+        : (win.pickKind === "save" ? qsTr("Save") : (win.pickKind === "folder" ? qsTr("Choose this folder") : qsTr("Open")))
+    // what the dialog says under the list
+    readonly property string pickHint: {
+        var where = win.pickDir.length ? win.tildify(win.pickDir) : "";
+        if (win.pickKind === "save") {
+            if (!where.length)
+                return qsTr("Open a folder to save into — this view is not one.");
+            if (win.pickClash)
+                return qsTr("“%1” is already in %2. Saving replaces it.").arg(win.pickName.trim()).arg(where);
+            return win.pickName.trim().length ? qsTr("Saves “%1” into %2").arg(win.pickName.trim()).arg(where)
+                                              : qsTr("Type a name. It is saved into %1").arg(where);
+        }
+        if (win.pickKind === "folder")
+            return where.length ? qsTr("Open the folder you want, then choose it. Now: %1").arg(where)
+                                : qsTr("Open a folder — this view is not one.");
+        if (win.picked.length)
+            return win.picked.length === 1 ? qsTr("Selected: %1").arg(win.baseName(win.picked[0]))
+                                           : qsTr("%1 files selected").arg(win.picked.length);
+        return win.pickMultiple ? qsTr("Click files to select them (click again to drop one). Double-click opens one straight away.")
+                                : qsTr("Click a file to select it, or double-click to open it straight away.");
+    }
+    onPickNameChanged: win.pickClashSeen = ""
+    // another file type: a file that is no longer listed is no longer part of the answer
+    // (one event later: the filter's patterns are rebuilt from the same change)
+    onPickFilterAtChanged: Qt.callLater(win.pickPrune)
+    function pickPrune() {
+        if (win.pickMode && win.pickKind === "open" && win.picked.length)
+            win.picked = win.picked.filter(function (p) { return win.pickMatches(win.baseName(p)); });
+    }
 
     // ── clipboard / notices / thumbnails / drag ──────────────────────
     property var clipPaths: []
@@ -425,7 +546,14 @@ AppWindow {
     // ── open ─────────────────────────────────────────────────────────
     function openEntry(pn, ent) {
         if (!ent) return;
-        if (ent.dir && !pn.inTrash) { pn.go(ent.path); return; }
+        if (ent.dir && !pn.inTrash) {
+            if (win.pickMode) {
+                if (Date.now() - win.pickNavAt < 450) return;
+                win.pickNavAt = Date.now();
+            }
+            pn.go(ent.path);
+            return;
+        }
         if (win.pickMode) { win.togglePick(ent.path); return; }
         if (pn.inTrash) { win.say(qsTr("Restore it first to open it")); return; }
         win.runOp(["open", ent.path], null);
@@ -450,6 +578,15 @@ AppWindow {
     function isPicked(path) { return (win.picked || []).indexOf(path) >= 0; }
     function togglePick(path) {
         if (!path) return;
+        if (Date.now() - win.pickNavAt < 450) return;     // the second click of a double-click that opened a folder
+        if (win.ap) win.ap.sel = ({});
+        if (win.pickKind === "save") {          // like every save dialog: click a file to take its name
+            win.pickName = win.baseName(path);
+            win.picked = [path];
+            return;
+        }
+        if (win.pickKind === "folder")
+            return;
         var a = (win.picked || []).slice();
         var i = a.indexOf(path);
         if (i >= 0) a.splice(i, 1);
@@ -457,17 +594,155 @@ AppWindow {
         else a = [path];
         win.picked = a;
     }
-    function finishPick(ok) {
-        var dest = win.pickOut;
-        var lines = ok ? ((win.picked || []).join("\n")) : "__CANCEL__";
+    // open: what the dialog would send now — the clicked files plus the files chosen with the keyboard
+    readonly property var pickList: {
+        var out = (win.picked || []).slice();
+        if (!win.pickMode || win.pickKind !== "open" || !win.ap)
+            return out;
+        var sp = win.ap.selPaths;
+        for (var i = 0; i < sp.length; i++) {
+            var e = win.ap.entryOf(sp[i]);
+            if (e && !e.dir && out.indexOf(sp[i]) < 0) out.push(sp[i]);
+        }
+        return win.pickMultiple || out.length < 2 ? out : [out[out.length - 1]];
+    }
+    // a double-click in a dialog: a file is the answer straight away (save: its name, then the replace question)
+    function pickDouble(pn, ent) {
+        if (!ent || !win.pickMode) return;
+        if (ent.dir) { if (!pn.inTrash && pn.currentPath !== ent.path) { win.pickNavAt = Date.now(); pn.go(ent.path); } return; }
+        if (win.pickKind === "folder") return;
+        if (win.pickKind === "save") { win.pickName = ent.name; win.picked = [ent.path]; }
+        else if (!win.isPicked(ent.path)) win.picked = win.pickMultiple ? win.picked.concat([ent.path]) : [ent.path];
+        pickAcceptBtn.press();
+    }
+    // Enter in a dialog: a highlighted folder opens; anything else presses the dialog's button
+    function pickEnter(pn) {
+        var p = pn ? pn.selPaths : [];
+        if (p.length === 1) {
+            var e = pn.entryOf(p[0]);
+            if (e && e.dir) { pn.go(e.path); return; }
+            if (e && win.pickKind === "save") win.pickName = e.name;
+        }
+        pickAcceptBtn.press();
+    }
+    // the dialog's button (confirmed = it was the red Replace, pressed twice)
+    function pickAccepted(confirmed) {
+        if (!win.pickMode) return;
+        if (win.pickKind === "save") { win.pickSave(confirmed === true); return; }
+        if (!win.pickReady) return;
+        win.finishPick(true);
+    }
+    // save: the helper says what the name in the box IS — a folder (go there), a file that is already
+    // there (ask before replacing), or a free name in a folder that exists (the answer). A path typed
+    // into the box (~/Pictures/x.png, ../x.png) works the way it does in the path bar.
+    function pickSave(confirmed) {
+        var nm = win.pickName.trim(), dir = win.pickDir;
+        if (!nm.length) { win.say(qsTr("Type a name for the file")); return; }
+        if (!dir.length) { win.say(qsTr("Open a folder to save into first")); return; }
+        win.runOp(["resolve", nm, dir], function (r) {
+            if (!win.pickMode || win.pickKind !== "save") return;
+            if (r.kind === "dir") {
+                win.ap.go(r.path);
+                win.pickName = win.pickNameSeed;
+                return;
+            }
+            var full = String(r.path || "");
+            if (r.kind === "trash" || full.charAt(0) !== "/") { win.say(r.error || qsTr("That is not a place to save into")); return; }
+            var parent = r.kind === "file" ? String(r.parent) : (full.substring(0, full.lastIndexOf("/")) || "/");
+            if (r.kind === "missing" && r.nearest !== parent) {
+                win.say(qsTr("The folder “%1” does not exist").arg(win.tildify(parent)));
+                return;
+            }
+            if (parent !== dir) {                 // a path was typed: show that folder, the bare name stays in the box
+                win.ap.go(parent);
+                win.pickName = win.baseName(full);
+            }
+            if (r.kind === "file" && !(confirmed && parent === dir)) {
+                win.pickClashSeen = full;         // the button now reads Replace, and asks once more
+                return;
+            }
+            win.finishPick(true, full);
+        });
+    }
+    function finishPick(ok, savePath) {
+        if (!win.pickMode) return;
+        var dest = win.pickOut, lines = "__CANCEL__";
+        if (ok) {
+            if (win.pickKind === "folder") {
+                if (!win.pickDir.length) return;         // Recent / Trash / Starred are not folders to save into
+                lines = win.pickDir;
+            } else if (win.pickKind === "save") {
+                if (!savePath || !String(savePath).length) { win.pickAccepted(false); return; }
+                lines = String(savePath);
+            } else {
+                if (!win.pickList.length) return;
+                lines = win.pickList.join("\n");
+            }
+            if (win.pickFilters.length) lines += "\n# filter " + win.pickFilterAt;
+            if (win.pickDir.length) win.pickLastDir = win.pickDir;
+        }
         if (dest && dest.length) {
             finishProc.command = ["python3", win.io(), "writepick", dest, lines];
             finishProc.running = false;
             finishProc.running = true;
         }
+        var tab = win.pickTab, back = win.pickBackTab, wasOpen = win.pickWasOpen;
         win.pickMode = false;
         win.pickOut = "";
         win.picked = [];
+        win.pickKind = "open"; win.pickTitle = ""; win.pickAccept = ""; win.pickName = ""; win.pickNameSeed = "";
+        win.pickFilters = []; win.pickFilterAt = 0; win.pickClashSeen = "";
+        win.pickTab = null; win.pickBackTab = -1; win.pickWasOpen = false;
+        // the dialog's own tab goes; his tabs and his window come back exactly as they were
+        var i = tab ? win.tabs.indexOf(tab) : -1;
+        if (i >= 0 && win.tabs.length > 1) {
+            var n = win.closedTabs.length;
+            win.closeTab(i);
+            win.closedTabs = win.closedTabs.slice(0, n);          // not a tab he closed (Ctrl+Shift+T)
+            if (back >= 0 && back < win.tabs.length && back !== win.tabIndex) win.switchTab(back);
+        }
+        Bus.filesOpen = wasOpen;
+    }
+    // A dialog starts (IPC pickx / pick). o: { dir, kind, multiple, name, title, accept, filters, filter, fallback }
+    function startPick(outPath, o) {
+        if (win.pickMode) { Bus.filesOpen = true; return "busy"; }      // one dialog at a time: show the one that is up
+        if (!outPath || !String(outPath).length) return "no answer file";
+        win.firstOpen();
+        win.pickWasOpen = Bus.filesOpen;
+        win.pickBackTab = win.tabIndex;
+        win.pickKind = o.kind === "save" || o.kind === "folder" ? o.kind : "open";
+        win.pickMultiple = win.pickKind === "open" && o.multiple === true;
+        win.pickTitle = String(o.title || "");
+        win.pickAccept = String(o.accept || "");
+        var fl = [];
+        if (Array.isArray(o.filters))
+            for (var i = 0; i < o.filters.length; i++) {
+                var f = o.filters[i];
+                if (f && Array.isArray(f.globs))
+                    fl.push({ "name": String(f.name || f.globs.join(", ") || qsTr("All files")), "globs": f.globs.map(String) });
+            }
+        win.pickFilters = fl;
+        win.pickFilterAt = Math.max(0, Math.min(fl.length - 1, Math.round(Number(o.filter)) || 0));
+        win.pickNameSeed = win.baseName(String(o.name || ""));
+        win.pickName = win.pickNameSeed;
+        win.pickClashSeen = "";
+        win.picked = [];
+        var dir = String(o.dir || "");
+        if (!dir.length) dir = win.pickLastDir.length ? win.pickLastDir : String(o.fallback || "");
+        win.newTab(dir.length ? dir : win.homePath);          // its own tab (newTab refuses once pickMode is on)
+        win.pickTab = win.tabs[win.tabIndex];
+        win.pickOut = String(outPath);
+        win.pickMode = true;
+        Bus.filesOpen = true;
+        if (win.pickKind === "save") Qt.callLater(win.pickFocusName);
+        return "pick " + win.pickKind;
+    }
+    // save: the caret goes to the name, with the part before the extension selected (type to rename, the extension stays)
+    function pickFocusName() {
+        if (!win.pickMode || win.pickKind !== "save") return;
+        pickNameField.focusField();
+        var t = pickNameField.inputItem, dot = win.pickName.lastIndexOf(".");
+        if (dot > 0) t.select(0, dot); else t.selectAll();
     }
     function loadPlaces() { placeProc.running = false; placeProc.running = true; }
 
@@ -1473,6 +1748,23 @@ AppWindow {
             return true;
         }
         if (!pn) return false;
+        if (win.pickMode) {                                  // a dialog: Enter answers, Escape cancels
+            switch (ev.key) {
+            case Qt.Key_Escape:
+                if (pn.searchMode) { pn.exitSearch(); return true; }
+                if (pn.filter.length) { pn.clearFilter(); return true; }
+                win.finishPick(false);
+                return true;
+            case Qt.Key_Return: case Qt.Key_Enter: win.pickEnter(pn); return true;
+            case Qt.Key_W: if (ctrl) { win.finishPick(false); return true; } break;
+            case Qt.Key_T: case Qt.Key_F3: case Qt.Key_Delete: case Qt.Key_F2: return true;   // no tabs, split, delete or rename in a dialog
+            case Qt.Key_V: case Qt.Key_X: case Qt.Key_Z: case Qt.Key_Y: case Qt.Key_M: if (ctrl) return true; break;
+            case Qt.Key_N: if (ctrl && !shift) return true; break;                 // Ctrl+Shift+N (new folder) stays
+            case Qt.Key_Tab: case Qt.Key_Backtab: case Qt.Key_PageUp: case Qt.Key_PageDown: if (ctrl) return true; break;
+            case Qt.Key_1: case Qt.Key_2: case Qt.Key_3: case Qt.Key_4: case Qt.Key_5:
+            case Qt.Key_6: case Qt.Key_7: case Qt.Key_8: case Qt.Key_9: if (alt) return true; break;
+            }
+        }
         var g = pn.viewMode === "grid";
         var cols = pn.viewMode === "columns";
         switch (ev.key) {
@@ -1581,7 +1873,7 @@ AppWindow {
         case Qt.Key_Forward: pn.forward(); return true;
         }
         // Printable letters jump to the first matching name (no Ctrl+F needed).
-        if (!ctrl && !alt && !win.pickMode && ev.text && ev.text.length === 1 && ev.text.charCodeAt(0) >= 32) {
+        if (!ctrl && !alt && ev.text && ev.text.length === 1 && ev.text.charCodeAt(0) >= 32) {
             pn.typeAhead(ev.text);
             return true;
         }
@@ -1597,33 +1889,36 @@ AppWindow {
             win.relayout();
         }
     }
-    onOpenChanged: if (open) {
+    onOpenChanged: if (!open) {
+        // hidden while a dialog is up (the bar icon, `files dismiss`): the asking app gets its Cancel
+        Qt.callLater(function () { if (!win.open && win.pickMode) win.finishPick(false); });
+    } else {
         win.firstOpen();
         win.loadPlaces();
         if (!win.prefsLoaded) win.loadPrefs();
         win.runOp(["templates"], function (r) { win.templates = r.templates || []; });
         win.runOp(["formats"], function (r) { if (r.formats && r.formats.length) win.formats = r.formats; });
         win.loadUndoLabels();
-        if (win.ap && win.ap.currentPath.length === 0 && !win.pickMode) win.ap.go(win.homePath);
+        if (win.ap && win.ap.currentPath.length === 0 && !win.ap.listing && !win.pickMode) win.ap.go(win.homePath);
         body.forceActiveFocus();
     }
     onVisibleChanged: if (visible) {
         win.firstOpen();
-        if (win.ap && win.ap.currentPath.length === 0) win.ap.go(win.homePath);
+        // (not while a folder is already being read: a dialog asks for its folder BEFORE the window shows)
+        if (win.ap && win.ap.currentPath.length === 0 && !win.ap.listing) win.ap.go(win.homePath);
     }
 
     IpcHandler {
         target: "files"
         function ready(): string { return "ready"; }
         function engage(): string {
-            win.pickMode = false; win.pickOut = ""; win.picked = [];
+            if (win.pickMode) { Bus.filesOpen = true; return "dialog"; }
             Bus.filesOpen = true;
             win.firstOpen();
             if (win.ap && win.ap.currentPath.length === 0) win.ap.go(win.homePath);
             return "files";
         }
         function at(path: string): string {
-            win.pickMode = false; win.pickOut = ""; win.picked = [];
             Bus.filesOpen = true;
             win.firstOpen();
             win.ap.go(path);
@@ -1639,16 +1934,33 @@ AppWindow {
             return String(win.tabs.length);
         }
         function dismiss(): string { Bus.filesOpen = false; return "hidden"; }
+        // The full picker: spec is JSON { dir, kind: open|save|folder, multiple, name, title, accept,
+        // filters: [{ name, globs }], filter, fallback }. The answer is written to outPath: the chosen
+        // path(s), one a line (then `# filter N` when filters were offered), or __CANCEL__.
+        function pickx(outPath: string, spec: string): string {
+            var o = ({});
+            try { o = JSON.parse(spec); } catch (e) { return "bad spec"; }
+            if (!o || typeof o !== "object") return "bad spec";
+            return win.startPick(outPath, o);
+        }
         function pick(outPath: string, startDir: string, multiple: string): string {
-            win.pickMode = true;
-            win.pickMultiple = multiple !== "0";
-            win.pickOut = outPath;
-            win.picked = [];
-            Bus.filesOpen = true;
-            win.firstOpen();
-            if (win.split) win.toggleSplit();
-            win.ap.go(startDir && startDir.length ? startDir : win.homePath);
-            return "pick";
+            var r = win.startPick(outPath, { "dir": startDir, "multiple": multiple !== "0" });
+            return r.indexOf("pick") === 0 ? "pick" : r;
+        }
+        // the asking app went away or took its request back
+        function pickcancel(outPath: string): string {
+            if (!win.pickMode || (outPath.length && outPath !== win.pickOut)) return "no such dialog";
+            win.finishPick(false);
+            return "cancelled";
+        }
+        function pickstate(): string {
+            return JSON.stringify({ "on": win.pickMode, "kind": win.pickKind, "multiple": win.pickMultiple, "dir": win.pickDir,
+                                    "name": win.pickName, "list": win.pickList, "ready": win.pickReady, "clash": win.pickClash,
+                                    "button": win.pickButton, "headline": win.pickHeadline, "hint": win.pickHint,
+                                    "filters": win.pickFilters.map(function (f) { return f.name; }), "filter": win.pickFilterAt,
+                                    "shown": win.ap ? win.ap.shown.map(function (e) { return e.name; }) : [],
+                                    "tabs": win.tabs.length, "tab": win.tabIndex, "open": Bus.filesOpen,
+                                    "nameFocus": pickNameField.editing, "nameSel": pickNameField.inputItem.selectedText });
         }
         function state(): string {
             var pn = win.ap;
@@ -2026,8 +2338,12 @@ AppWindow {
         readonly property var shown: {
             var q = pn.searchMode ? "" : pn.filter.trim().toLowerCase();
             var src = pn.entries, out = [];
-            for (var i = 0; i < src.length; i++)
+            var pk = win.pickMode && win.pickRx.length > 0;
+            for (var i = 0; i < src.length; i++) {
+                if (pk && !src[i].dir && !win.pickMatches(String(src[i].name)))
+                    continue;
                 if (!q.length || String(src[i].name).toLowerCase().indexOf(q) >= 0) out.push(src[i]);
+            }
             return pn.sorted(out);
         }
         readonly property var selPaths: {
@@ -2868,7 +3184,7 @@ AppWindow {
                                                     if (e.dir) pn.go(e.path);
                                                     else pn.showInFolder(e.path);
                                                 }
-                                                onDoubleClicked: { if (!colRowItem.modelData.dir) win.runOp(["open", colRowItem.modelData.path], null); }
+                                                onDoubleClicked: { if (!colRowItem.modelData.dir && !win.pickMode) win.runOp(["open", colRowItem.modelData.path], null); }
                                             }
                                             DropArea {
                                                 id: colRowDrop
@@ -3019,7 +3335,7 @@ AppWindow {
                                 required property int index
                                 width: listView.width
                                 height: pn.rowH
-                                readonly property bool chosen: win.pickMode ? win.isPicked(rowItem.modelData.path) : pn.isSel(rowItem.modelData.path)
+                                readonly property bool chosen: pn.isSel(rowItem.modelData.path) || (win.pickMode && win.isPicked(rowItem.modelData.path))
                                 readonly property string thumbSrc: win.thumbFor(rowItem.modelData)
                                 readonly property bool compact: pn.viewMode === "columns"
                                 opacity: win.isCut(rowItem.modelData.path) ? 0.5 : 1
@@ -3192,8 +3508,9 @@ AppWindow {
                                             colOpen.restart();
                                     }
                                     onDoubleClicked: function (mouse) {
-                                        if (mouse.button !== Qt.LeftButton || win.pickMode) return;
+                                        if (mouse.button !== Qt.LeftButton) return;
                                         colOpen.stop();
+                                        if (win.pickMode) { win.pickDouble(pn, rowItem.modelData); return; }
                                         win.openEntry(pn, rowItem.modelData);
                                     }
                                 }
@@ -3303,7 +3620,7 @@ AppWindow {
                                 required property int index
                                 width: gridView.cellWidth
                                 height: gridView.cellHeight
-                                readonly property bool chosen: win.pickMode ? win.isPicked(cell.modelData.path) : pn.isSel(cell.modelData.path)
+                                readonly property bool chosen: pn.isSel(cell.modelData.path) || (win.pickMode && win.isPicked(cell.modelData.path))
                                 readonly property string thumbSrc: win.thumbFor(cell.modelData)
                                 readonly property int tile: pn.cellBase - 28
                                 opacity: win.isCut(cell.modelData.path) ? 0.5 : 1
@@ -3404,7 +3721,8 @@ AppWindow {
                                         pn.clickRow(cell.index, cell.modelData, mouse.modifiers);
                                     }
                                     onDoubleClicked: function (mouse) {
-                                        if (mouse.button !== Qt.LeftButton || win.pickMode) return;
+                                        if (mouse.button !== Qt.LeftButton) return;
+                                        if (win.pickMode) { win.pickDouble(pn, cell.modelData); return; }
                                         win.openEntry(pn, cell.modelData);
                                     }
                                 }
@@ -4092,7 +4410,7 @@ AppWindow {
                 // tabs (shown once there is more than one)
                 Item {
                     id: tabStrip
-                    visible: win.tabs.length > 1
+                    visible: win.tabs.length > 1 && !win.pickMode       // a dialog shows one folder view, not his tabs
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
                     Row {
@@ -4355,24 +4673,78 @@ AppWindow {
                         onTapped: win.askEmptyTrash()
                     }
                 }
-                // pick mode (another app asked for files)
+                // the system file picker's bar (another app asked to open or save)
+                RowLayout {
+                    visible: win.pickMode && win.pickKind === "save"
+                    Layout.fillWidth: true
+                    spacing: Theme.s3
+                    Text {
+                        text: qsTr("Name")
+                        color: Theme.textMuted
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                        renderType: Theme.textCrisp
+                    }
+                    SetField {
+                        id: pickNameField
+                        Layout.fillWidth: true
+                        placeholder: qsTr("File name")
+                        text: win.pickName
+                        invalid: win.pickMode && win.pickKind === "save" && win.pickName.indexOf("\n") >= 0
+                        onEdited: function (t) { win.pickName = t; }
+                        onAccepted: pickAcceptBtn.press()
+                    }
+                }
                 RowLayout {
                     visible: win.pickMode
                     Layout.fillWidth: true
                     spacing: Theme.s3
                     Text {
                         Layout.fillWidth: true
-                        text: win.picked.length
-                              ? qsTr("%1 selected — Attach sends them to the app that asked.").arg(win.picked.length)
-                              : qsTr("Click files to select, then Attach. Folders still open as usual.")
-                        color: Theme.textMuted
+                        text: win.pickHint
+                        color: win.pickClash ? Theme.copperGlow : Theme.textMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
                         renderType: Theme.textCrisp
                     }
+                    SetButton {
+                        id: pickTypeBtn
+                        visible: win.pickFilters.length > 0
+                        icon: "filter"
+                        text: win.pickFilters[win.pickFilterAt] ? String(win.pickFilters[win.pickFilterAt].name) : qsTr("All files")
+                        onClicked: {
+                            var rows = [];
+                            for (var i = 0; i < win.pickFilters.length; i++)
+                                (function (n) {
+                                    var f = win.pickFilters[n];
+                                    rows.push({ label: String(f.name), check: n === win.pickFilterAt,
+                                                hint: f.globs.length && f.globs.length <= 3 ? f.globs.join(" ") : "",
+                                                action: function () { win.pickFilterAt = n; } });
+                                })(i);
+                            win.openMenuAt(pickTypeBtn, Qt.point(0, -8), rows, qsTr("File type"));
+                        }
+                    }
+                    SetButton {
+                        visible: win.pickKind !== "open"
+                        enabled: win.pickDir.length > 0
+                        icon: "plus"
+                        text: qsTr("New folder")
+                        onClicked: win.askNew("mkdir")
+                    }
                     SetButton { text: qsTr("Cancel"); onClicked: win.finishPick(false) }
-                    SetButton { text: qsTr("Attach"); primary: true; enabled: win.picked.length > 0; onClicked: win.finishPick(true) }
+                    SetButton {
+                        id: pickAcceptBtn
+                        text: win.pickButton
+                        primary: true
+                        // the name is already a file here: the red two-press button (the second press is the Yes)
+                        danger: win.pickClash
+                        confirmText: qsTr("Press again to replace")
+                        enabled: win.pickReady
+                        onClicked: win.pickAccepted(pickAcceptBtn.danger)
+                    }
                 }
             }
         }
