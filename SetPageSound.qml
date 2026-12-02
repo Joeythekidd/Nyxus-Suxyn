@@ -279,6 +279,63 @@ SetPage {
         }
     }
 
+    // ══ HOMEPOD VOICE ════════════════════════════════════════════════════
+    // nyxus-homepod-voice (systemd --user): desktop alerts spoken on the AirPlay HomePod (Joseph 2026-12-02).
+    SetCard {
+        heading: qsTr("HomePod voice")
+        tone: page.tone
+        note: qsTr("Your alerts are read out on the HomePod by the Nyxus voice, made on this laptop. Music on the HomePod dips while it talks.")
+
+        SetRow {
+            icon: "speaker"
+            title: qsTr("Speak my alerts")
+            sub: SettingsStore.boolValue("homepod_voice_on", true)
+                 ? qsTr("On · low-priority alerts and music cards stay silent")
+                 : qsTr("Off · alerts only show on screen")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_on", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_on", v); }
+            }
+        }
+
+        SetRow {
+            icon: "moon"
+            title: qsTr("Quiet at night")
+            sub: qsTr("10 PM to 8 AM only priority alerts speak · Do Not Disturb silences it too")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_night", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_night", v); }
+            }
+        }
+
+        SetRow {
+            icon: "list"
+            title: qsTr("Read the details")
+            sub: qsTr("Off reads just the title (\"3 new emails\"); on also reads what is under it")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_detail", false)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_detail", v); }
+            }
+        }
+
+        SetRow {
+            icon: "play"
+            title: qsTr("Test the voice")
+            sub: qsTr("Says a line on the HomePod now")
+            SetButton {
+                text: qsTr("Test")
+                icon: "play"
+                tone: page.tone
+                busy: hpVoiceTest.running
+                busyText: qsTr("Speaking…")
+                onClicked: hpVoiceTest.running = true
+            }
+        }
+    }
+
     // ══ INPUT ════════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Input")
@@ -720,6 +777,18 @@ SetPage {
         // this is the one line that changes.
         command: ["env", page.execPath, "nyxus-media"]   // TRK-3435
         onExited: function (code) { page.problem(code, qsTr("Could not open the media keeps.")); }
+    }
+
+    Process {
+        id: hpVoiceTest
+        running: false
+        command: ["env", page.execPath, "nyxus-homepod-voice", "test"]
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (String(this.text).trim() !== "")
+                    console.warn("Sound: HomePod voice test — " + String(this.text).trim());
+            }
+        }
     }
 
     Process {
