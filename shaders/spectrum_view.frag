@@ -148,6 +148,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 rU0;     // stop positions 0..3
     vec4 rU1;     // stop positions 4..7
     vec4 rU2;     // x,y = stop positions 8,9 · z,w spare
+    vec4 viz;     // x = VISUALIZER STRENGTH (Settings > Appearance, bar_viz_strength); 1.0 = the look as it was
 };
 layout(binding = 1) uniform sampler2D spec;
 
@@ -585,6 +586,13 @@ void main() {
     // that put a column at 64% ink were solved against an UNDAMPED field.
     // Those measurements only describe the surface again now.
 
+    // VISUALIZER STRENGTH: the same picture, seen more. Premultiplied colour and coverage scale together;
+    // the colour keeps its hue when it would overflow (rescaled, never clipped per channel).
+    colr *= viz.x;
+    float vm = max(colr.r, max(colr.g, colr.b));
+    if (vm > 1.0) colr /= vm;
+    a = min(a * viz.x, 1.0);
+    colr = min(colr, vec3(a));
     a = clamp(a, 0.0, 1.0);
     fragColor = vec4(colr, a) * qt_Opacity;
 }

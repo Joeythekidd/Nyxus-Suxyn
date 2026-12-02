@@ -95,6 +95,7 @@ AppWindow {
     property var draft: null
     property int draftRev: 0
     property var cropDraft: null
+    property var ocrDraft: null          // the region being dragged for "Copy text"
     property string hint: ""
 
     // sizes scale with the picture so a stroke is as visible on a 4K shot as on a 1280 one
@@ -400,6 +401,8 @@ AppWindow {
             var k = Doc.topHit(ed.items, x, y, 4 * ed.px1);
             if (k >= 0 && ed.items[k].type === "text") { ed.sel = k; ed.beginText(0, 0, k); }
             else ed.beginText(x, y, -1);
+        } else if (t === "ocr") {
+            ed.drag = "ocr-new"; ed.ocrDraft = { x: x, y: y, w: 0, h: 0 };
         } else if (t === "crop") {
             var ch = ed.cropHandleAt(x, y);
             if (ch !== "") { ed.drag = "crop-h"; ed.dragHandleId = ch; }
@@ -443,6 +446,8 @@ AppWindow {
             }
             Doc.dragHandle(s, ed.dragHandleId, hx, hy);
             ed.dirty = true; ed.rev++;
+        } else if (ed.drag === "ocr-new" && ed.ocrDraft) {
+            ed.ocrDraft = { x: Math.min(ed.dx0, x), y: Math.min(ed.dy0, y), w: Math.abs(x - ed.dx0), h: Math.abs(y - ed.dy0) };
         } else if (ed.drag === "crop-new" && ed.cropDraft) {
             var cd = ed.cropDraft;
             cd.x = Math.min(ed.dx0, x); cd.y = Math.min(ed.dy0, y); cd.w = Math.abs(x - ed.dx0); cd.h = Math.abs(y - ed.dy0);
@@ -464,6 +469,13 @@ AppWindow {
 
     function releaseAt() {
         var d = ed.draft;
+        if (ed.drag === "ocr-new") {
+            var o = ed.ocrDraft;
+            ed.ocrDraft = null; ed.drag = "";
+            if (o && o.w >= 8 * ed.px1 && o.h >= 8 * ed.px1) ed.copyText(o);
+            else ed.note = qsTr("Drag a box around the words you want.");
+            return;
+        }
         if (ed.drag === "draw" && d) {
             ed.draft = null;
             var ok = Doc.isFree(d.type) ? (d.pts.length > 2 || ed.moved)
@@ -557,6 +569,13 @@ AppWindow {
         var p = ed.outPath !== "" ? ed.outPath : ed.path;
         pyMisc.call(["copytext", p], function (j) { ed.note = j.ok ? qsTr("Path copied") : (j.error || qsTr("Copy failed")); });
     }
+    // "Copy text from picture": the original picture, optionally one region of it (the sheet reads it off the UI thread)
+    function copyText(r) {
+        var reg = "";
+        if (r) reg = Math.round(r.x) + "," + Math.round(r.y) + " " + Math.round(r.w) + "x" + Math.round(r.h);
+        else if (ed.crop) reg = Math.round(ed.crop.x) + "," + Math.round(ed.crop.y) + " " + Math.round(ed.crop.w) + "x" + Math.round(ed.crop.h);
+        ocr.open(ed.path, reg);
+    }
     function pinImage() { ed.withFile("pin", function (p) { ed.pinRequested(p); ed.note = qsTr("Pinned to the screen"); }); }
     function shareImage() {
         ed.withFile("share", function (p) {
@@ -571,6 +590,7 @@ AppWindow {
     function moreEntries() {
         var rows = [];
         rows.push({ label: qsTr("Save as a new copy"), icon: "dl", hint: "Ctrl+Shift+S", action: function () { ed.save(true); } });
+        rows.push({ label: qsTr("Copy text from the picture"), icon: "shot-ocr", hint: "Ctrl+E", action: function () { ed.copyText(null); } });
         rows.push({ label: qsTr("Copy path"), icon: "clip", action: function () { ed.copyPath(); } });
         rows.push({ label: qsTr("Share to the quick-share folder"), icon: "share", action: function () { ed.shareImage(); } });
         rows.push({ label: qsTr("Open in Viewer"), icon: "img", action: function () { ed.viewImage(); } });
@@ -593,6 +613,7 @@ AppWindow {
         rows.push({ label: qsTr("Redo"), icon: "shot-redo", hint: "Ctrl+Shift+Z", action: function () { ed.redo(); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("Copy to clipboard"), icon: "copy", hint: "Ctrl+C", action: function () { ed.copyImage(); } });
+        rows.push({ label: qsTr("Copy text from the picture"), icon: "shot-ocr", hint: "Ctrl+E", action: function () { ed.copyText(null); } });
         rows.push({ label: qsTr("Pin to screen"), icon: "shot-pin", action: function () { ed.pinImage(); } });
         return rows;
     }
@@ -607,6 +628,7 @@ AppWindow {
             if (k === Qt.Key_S) { ed.save(shift); return true; }
             if (k === Qt.Key_C) { ed.copyImage(); return true; }
             if (k === Qt.Key_D) { ed.duplicateSel(); return true; }
+            if (k === Qt.Key_E) { ed.copyText(null); return true; }
             if (k === Qt.Key_0) { ed.zoomMode = "fit"; return true; }
             if (k === Qt.Key_1) { ed.zoomMode = "actual"; return true; }
             if (k === Qt.Key_Plus || k === Qt.Key_Equal) { ed.zoomBy(1.25); return true; }
@@ -624,7 +646,7 @@ AppWindow {
         if ((k === Qt.Key_Return || k === Qt.Key_Enter) && ed.tool === "crop") { ed.applyCrop(); ed.pickTool("select"); return true; }
         var map = {}; map[Qt.Key_V] = "select"; map[Qt.Key_P] = "pen"; map[Qt.Key_H] = "hl"; map[Qt.Key_L] = "line";
         map[Qt.Key_A] = "arrow"; map[Qt.Key_R] = "rect"; map[Qt.Key_O] = "ellipse"; map[Qt.Key_N] = "step";
-        map[Qt.Key_T] = "text"; map[Qt.Key_B] = "blur"; map[Qt.Key_X] = "pixel"; map[Qt.Key_C] = "crop";
+        map[Qt.Key_T] = "text"; map[Qt.Key_B] = "blur"; map[Qt.Key_X] = "pixel"; map[Qt.Key_C] = "crop"; map[Qt.Key_E] = "ocr";
         if (map[k] !== undefined) { ed.pickTool(map[k]); return true; }
         if (k === Qt.Key_BracketLeft) { ed.setWidthIdx(Math.max(0, ed.curWidthIdx - 1)); return true; }
         if (k === Qt.Key_BracketRight) { ed.setWidthIdx(Math.min(3, ed.curWidthIdx + 1)); return true; }
@@ -646,6 +668,7 @@ AppWindow {
         "text": qsTr("Text — click, type, Enter to place (Shift+Enter for a new line)"),
         "blur": qsTr("Blur — drag over what to hide"),
         "pixel": qsTr("Pixelate — drag over what to hide"),
+        "ocr": qsTr("Copy text — drag a box around the words to read them (Ctrl+E reads the whole picture)"),
         "crop": qsTr("Crop — drag a frame, then Enter or Apply")
     })
 
@@ -863,6 +886,11 @@ AppWindow {
                     spacing: Theme.s2
                     ToolBtn { glyph: "shot-crop"; tip: ed.toolHints.crop + "   C"; on: ed.tool === "crop"; onTapped: ed.pickTool("crop") }
                 }
+                AppDiv {}
+                RowLayout {
+                    spacing: Theme.s2
+                    ToolBtn { glyph: "shot-ocr"; tip: ed.toolHints.ocr + "   E"; on: ed.tool === "ocr"; onTapped: ed.pickTool("ocr") }
+                }
 
                 trailing: [
                     RowLayout {
@@ -875,6 +903,7 @@ AppWindow {
                         spacing: Theme.s2
                         ToolBtn { glyph: "copy"; tip: qsTr("Copy to clipboard   Ctrl+C"); visible: bar1.compact; onTapped: ed.copyImage() }
                         AppGhost { visible: !bar1.compact; text: qsTr("Copy"); icon: "copy"; ghost: true; onClicked: ed.copyImage() }
+                        ToolBtn { glyph: "shot-ocr"; objectName: "ocrWhole"; tip: qsTr("Copy text from the whole picture   Ctrl+E"); onTapped: ed.copyText(null) }
                         ToolBtn { glyph: "shot-pin"; tip: qsTr("Pin to the screen"); onTapped: ed.pinImage() }
                         ToolBtn { glyph: "more"; tip: qsTr("More: save a copy, share, open in Viewer"); onTapped: Menu.openAtPointer(ed.moreEntries(), null, qsTr("Picture"), 0, 0) }
                     },
@@ -1165,6 +1194,16 @@ AppWindow {
                                         }
                                     }
 
+                                    // copy-text region
+                                    Rectangle {
+                                        visible: ed.ocrDraft !== null
+                                        x: ed.ocrDraft ? ed.ocrDraft.x : 0; y: ed.ocrDraft ? ed.ocrDraft.y : 0
+                                        width: ed.ocrDraft ? ed.ocrDraft.w : 0; height: ed.ocrDraft ? ed.ocrDraft.h : 0
+                                        color: Theme.soften(Theme.copper, 0.14)
+                                        border.width: 2 * ed.px1
+                                        border.color: Theme.copper
+                                    }
+
                                     // caret box + editor
                                     Rectangle {
                                         visible: ed.textEditing
@@ -1298,6 +1337,7 @@ AppWindow {
             }
         }
 
+        OcrSheet { id: ocr; onClosed: keys.forceActiveFocus() }
         AppSheet {
             shown: ed.askDiscard
             title: qsTr("Close without saving?")

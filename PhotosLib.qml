@@ -501,6 +501,25 @@ Item {
                                  : qsTr("Could not copy"));
         });
     }
+    // phones that can take a file (KDE Connect), refreshed whenever a Share menu opens
+    property var phones: []
+    property int phonesOffline: 0
+    property string phoneErr: ""
+    Timer { interval: 1500; running: true; onTriggered: lib.loadPhones() }
+    function loadPhones() {
+        lib.call(["phones"], function (j) {
+            lib.phones = (j && j.phones) ? j.phones : [];
+            lib.phonesOffline = (j && j.pairedOffline) || 0;
+            lib.phoneErr = (j && j.error) || "";
+        });
+    }
+    function sendToPhone(dev, name, paths) {
+        lib.notice(qsTr("Sending to %1…").arg(name));
+        lib.call(["sendphone", dev].concat(paths), function (j) {
+            lib.notice(j && j.ok ? (paths.length === 1 ? qsTr("Sent to %1").arg(name) : qsTr("%1 pictures sent to %2").arg(paths.length).arg(name))
+                                 : qsTr("Could not send to %1 — is the phone awake and nearby?").arg(name));
+        });
+    }
     function wallpaper(path) {
         lib.call(["wallpaper", path], function (j) { lib.notice(j && j.ok ? qsTr("Wallpaper set") : qsTr("The wallpaper could not be changed")); });
     }
