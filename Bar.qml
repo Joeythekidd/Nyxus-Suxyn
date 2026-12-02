@@ -946,7 +946,6 @@ PanelWindow {
     // edge. This is what an idle desktop looks like, and it is still
     // unmistakably this build.
     Repeater {
-        visible: bar.flipAngle < 90   // see BarUnderlay
         model: [
             { h: Theme.seamH, a: 0.72 },
             { h: 7,           a: 0.15 },
@@ -955,6 +954,7 @@ PanelWindow {
         delegate: Rectangle {
             id: hairline
             required property var modelData
+            visible: bar.flipAngle < 90   // a Repeater's own `visible` does not reach its delegates; see BarUnderlay
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: hairline.modelData.h
             gradient: Gradient {
