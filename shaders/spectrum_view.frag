@@ -148,7 +148,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 rU0;     // stop positions 0..3
     vec4 rU1;     // stop positions 4..7
     vec4 rU2;     // x,y = stop positions 8,9 · z,w spare
-    vec4 viz;     // x = VISUALIZER STRENGTH (Settings > Appearance, bar_viz_strength); 1.0 = the look as it was
+    vec4 viz;     // x = VISUALIZER STRENGTH (bar_viz_strength); y = height reach from Visualizer size (bar_viz_size); 1.0 = as it was
 };
 layout(binding = 1) uniform sampler2D spec;
 
@@ -242,7 +242,12 @@ void main() {
     lv += 0.06 * exp(-music.z * 4.0) * cos(d * 30.0 - music.z * 22.0)
           * (0.35 + 0.65 * lv);
 
-    lv = clamp(lv, 0.0, 1.0) * live;
+    // Visualizer size (viz.y): a SOFT height gain — lifts quiet and mid levels toward the top without
+    // slamming loud ones into a flat wall (1 maps to 1). viz.y <= 1 (or unset) = the look as it was.
+    lv = clamp(lv, 0.0, 1.0);
+    float g = max(viz.y, 1.0);
+    lv = lv * g / (1.0 + (g - 1.0) * lv);
+    lv = lv * live;
     pk = clamp(max(pk, lv), 0.0, 1.0) * live;
 
     // ── geometry · a SEGMENTED LED METER, mirrored off the centre spine ─
