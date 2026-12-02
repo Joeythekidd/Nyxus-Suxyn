@@ -353,7 +353,7 @@ SetPage {
         SetRow {
             icon: "star"
             title: qsTr("Joke every few hours")
-            sub: qsTr("Around the clock, from NYX's joke bank · dark humor and all kinds, never the same one twice")
+            sub: qsTr("Around the clock, from NYX's 155,000-joke bank · unrated: dark, dirty, all kinds · never twice")
             SetSwitch {
                 tone: page.tone
                 checked: SettingsStore.boolValue("homepod_voice_jokes", true)
@@ -380,6 +380,13 @@ SetPage {
                 busy: hpJoke.running && hpJoke.kind === "dark"
                 busyText: qsTr("Telling…")
                 onClicked: { hpJoke.kind = "dark"; hpJoke.running = true; }
+            }
+            SetButton {
+                text: qsTr("Dirty")
+                tone: page.tone
+                busy: hpJoke.running && hpJoke.kind === "dirty"
+                busyText: qsTr("Telling…")
+                onClicked: { hpJoke.kind = "dirty"; hpJoke.running = true; }
             }
             }
         }
