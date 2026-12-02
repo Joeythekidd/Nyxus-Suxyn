@@ -1138,7 +1138,7 @@ def cmd_find(path: str, query: str, case: str = "0") -> None:
 # ── state ───────────────────────────────────────────────────────────────────────────────────────
 
 STATE_KEYS = {"page", "zoom", "zoomMul", "rot", "sidebar", "sidePage", "marks", "highlights", "pos",
-              "progress", "layout", "finished", "status", "tone", "spreadCover"}
+              "progress", "layout", "finished", "status", "tone", "spreadCover", "look"}
 
 
 def cmd_save(path: str, blob: str, *legacy) -> None:
@@ -1528,6 +1528,104 @@ def cmd_export(path: str, dest: str) -> None:
     out({"ok": True, "dest": str(dest_p)})
 
 
+# ── PDF form fill (poppler-glib: AcroForm text / check / radio / combo / list fields) ─────────────
+
+def _poppler_doc(path: str):
+    import gi
+    gi.require_version("Poppler", "0.18")
+    from gi.repository import Poppler
+    return Poppler, Poppler.Document.new_from_file(Path(path).resolve().as_uri(), os.environ.get("READER_PW") or None)
+
+
+def cmd_forms(path: str) -> None:
+    """Every fillable field of a PDF: {id, page, type, name, rect (fractions of the page, top-left), value, ...}."""
+    try:
+        P, doc = _poppler_doc(path)
+    except Exception:  # noqa: BLE001 - no poppler-glib, or a document it cannot open
+        return out({"ok": True, "fields": [], "supported": False})
+    fields = []
+    T = P.FormFieldType
+    for pi in range(doc.get_n_pages()):
+        pg = doc.get_page(pi)
+        w, h = pg.get_size()
+        for m in pg.get_form_field_mapping() or []:
+            f, a = m.field, m.area
+            ft = f.get_field_type()
+            d = {"id": f.get_id(), "page": pi + 1, "name": f.get_name() or "", "ro": bool(f.is_read_only()),
+                 "tip": f.get_alternate_ui_name() or "",
+                 "rect": [a.x1 / w, 1 - a.y2 / h, (a.x2 - a.x1) / w, (a.y2 - a.y1) / h]}
+            if ft == T.TEXT:
+                d.update(type="text", value=f.text_get_text() or "", maxlen=f.text_get_max_len(),
+                         multi=f.text_get_text_type() == P.FormTextType.MULTILINE, password=bool(f.text_is_password()))
+            elif ft == T.BUTTON:
+                bt = f.button_get_button_type()
+                if bt == P.FormButtonType.PUSH:
+                    continue
+                d.update(type="radio" if bt == P.FormButtonType.RADIO else "check", value=bool(f.button_get_state()))
+            elif ft == T.CHOICE:
+                items = [f.choice_get_item(i) for i in range(f.choice_get_n_items())]
+                sel = [i for i in range(len(items)) if f.choice_is_item_selected(i)]
+                d.update(type="combo" if f.choice_get_choice_type() == P.FormChoiceType.COMBO else "list",
+                         items=items, value=items[sel[0]] if sel else (f.choice_get_text() or ""))
+            else:
+                continue                      # signatures are not filled here
+            fields.append(d)
+    out({"ok": True, "fields": fields, "supported": True})
+
+
+def cmd_formfill(path: str, blob: str) -> None:
+    """Set values {id: value} and write a COPY ("<name> (filled).pdf" beside the original); never overwrites."""
+    if blob == "-":
+        blob = sys.stdin.read()
+    try:
+        vals = json.loads(blob)
+        P, doc = _poppler_doc(path)
+    except Exception:  # noqa: BLE001
+        return out({"ok": False, "error": "The form could not be read."})
+    T = P.FormFieldType
+    n = 0
+    radios: dict = {}
+    for pi in range(doc.get_n_pages()):
+        for m in doc.get_page(pi).get_form_field_mapping() or []:
+            f = m.field
+            k = str(f.get_id())
+            if k not in vals or f.is_read_only():
+                continue
+            v, ft = vals[k], f.get_field_type()
+            if ft == T.TEXT:
+                f.text_set_text(str(v)); n += 1
+            elif ft == T.BUTTON and f.button_get_button_type() == P.FormButtonType.RADIO:
+                radios.setdefault(f.get_name(), []).append((f, bool(v)))
+            elif ft == T.BUTTON:
+                f.button_set_state(bool(v)); n += 1
+            elif ft == T.CHOICE:
+                items = [f.choice_get_item(i) for i in range(f.choice_get_n_items())]
+                f.choice_unselect_all()
+                if str(v) in items:
+                    f.choice_select_item(items.index(str(v)))
+                elif f.choice_is_editable():
+                    f.choice_set_text(str(v))
+                n += 1
+    for grp in radios.values():
+        for f, on in grp:                      # turn the group off, then the chosen one on
+            f.button_set_state(False)
+        for f, on in grp:
+            if on:
+                f.button_set_state(True); n += 1
+    src = Path(path).resolve()
+    dest = src.with_name("%s (filled).pdf" % src.stem)
+    i = 2
+    while dest.exists():
+        dest = src.with_name("%s (filled %d).pdf" % (src.stem, i)); i += 1
+    try:
+        ok = doc.save(dest.as_uri())
+    except Exception:  # noqa: BLE001
+        ok = False
+    if not ok or not dest.exists():
+        return out({"ok": False, "error": "The filled copy could not be saved here."})
+    out({"ok": True, "dest": str(dest), "count": n})
+
+
 # ── printing / pickers ──────────────────────────────────────────────────────────────────────────
 
 def cmd_print(path: str) -> None:
@@ -1630,6 +1728,10 @@ if __name__ == "__main__":
             cmd_notes(a[0])
         elif op == "export" and a:
             cmd_export(a[0], a[1] if len(a) > 1 else "-")
+        elif op == "forms" and a:
+            cmd_forms(a[0])
+        elif op == "formfill" and len(a) >= 2:
+            cmd_formfill(a[0], a[1])
         elif op == "pick":
             cmd_pick()
         elif op == "pickdir":
