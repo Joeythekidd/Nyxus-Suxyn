@@ -2042,3 +2042,333 @@ This is the still on the desktop.	Esta es la imagen fija del escritorio.
 Starlight — fibre stars, the one you use	Starlight: estrellas de fibra, la que usas
 Layers — this still, cut so the chips sit in it	Capas: esta imagen, recortada para que las fichas queden dentro
 Picture — the still you pick below	Imagen: la imagen fija que eliges abajo
+The world sits over the stars. Turn it off for bare Starlight.	El mundo queda sobre las estrellas. Desactívalo para ver solo Starlight.
+Off — Starlight alone, nothing in front of it.	Desactivado: solo Starlight, sin nada delante.
+On the desktop	En el escritorio
+Nothing applied yet	Aún no se ha aplicado nada
+No stills on this machine.	No hay imágenes fijas en este equipo.
+%1 stills, numbered.	%1 imágenes fijas, numeradas.
+Also	También
+Six chips on the wallpaper — none of them is the bar clock	Seis fichas sobre el fondo de pantalla; ninguna es el reloj de la barra
+Living paint on chrome, and how Start opens	Pintura viva en los marcos y cómo se abre Inicio
+Snapshots on this disk, and the backup that lives off it.	Instantáneas de este disco y la copia de seguridad que vive fuera de él.
+No backup destination is reachable · plug in the drive you set up, or add one below.	No hay ningún destino de copia accesible · conecta la unidad que configuraste o añade uno abajo.
+The drive this destination points at is not plugged in.	La unidad a la que apunta este destino no está conectada.
+The drive is plugged in but not mounted, so nothing can be written to it.	La unidad está conectada pero no montada, así que no se puede escribir en ella.
+That folder holds no NYXUS backup · there is no NyxusBackup directory inside it.	Esa carpeta no contiene ninguna copia de NYXUS · no hay un directorio NyxusBackup dentro.
+That destination has no backups on it yet.	Ese destino aún no tiene copias de seguridad.
+That destination folder does not exist right now.	Esa carpeta de destino no existe ahora mismo.
+That destination is on the same disk as your home folder, so it would not survive that disk failing. Pick somewhere else.	Ese destino está en el mismo disco que tu carpeta personal, así que no sobreviviría si el disco falla. Elige otro lugar.
+There is no snapshot on that destination to restore from.	No hay ninguna instantánea en ese destino desde la que restaurar.
+The copying tool rsync is not installed, so backups cannot run on this computer.	La herramienta de copia rsync no está instalada, así que no se pueden hacer copias de seguridad en este equipo.
+The copy stopped part-way. The backup tool reported: %1	La copia se detuvo a medias. La herramienta de copia indicó: %1
+The backup tool reported: %1	La herramienta de copia indicó: %1
+Snapshots can only be listed by an administrator. The button below asks for a password and shows them.	Solo un administrador puede listar las instantáneas. El botón de abajo pide una contraseña y las muestra.
+Snapshots could not be listed. The snapshot tool may be missing, or this disk does not support them.	No se pudieron listar las instantáneas. Puede que falte la herramienta de instantáneas o que este disco no las admita.
+Could not read the snapshot list even with a password.	No se pudo leer la lista de instantáneas ni con contraseña.
+Snapshot taken.	Instantánea creada.
+The password prompt was cancelled, so no snapshot was taken.	Se canceló la petición de contraseña, así que no se creó ninguna instantánea.
+Could not take a snapshot.	No se pudo crear una instantánea.
+Package change: %1	Cambio de paquetes: %1
+package manager	gestor de paquetes
+Hourly restore point	Punto de restauración por hora
+Restore point	Punto de restauración
+Package change	Cambio de paquetes
+Before update	Antes de actualizar
+No answer in time · either the password prompt was not answered or the work ran past its limit. Nothing was changed.	Sin respuesta a tiempo · no se respondió a la petición de contraseña o el trabajo superó su límite. No se cambió nada.
+The password prompt was cancelled or refused, so nothing was changed.	Se canceló o rechazó la petición de contraseña, así que no se cambió nada.
+The undo tool is not installed, so nothing can be put back from here.	La herramienta de deshacer no está instalada, así que no se puede restaurar nada desde aquí.
+%1 · snapshots #%2 → #%3 · %4 · %5 would change back	%1 · instantáneas #%2 → #%3 · %4 · %5 volverían atrás
+1 package	1 paquete
+%1 packages	%1 paquetes
+Undoing this would revert: %1	Deshacer esto revertiría: %1
+Rolling back would put the system back to #%1	Revertir devolvería el sistema a #%1
+Could not check what would change	No se pudo comprobar qué cambiaría
+The undo tool stopped (%1) without a readable answer.	La herramienta de deshacer se detuvo (%1) sin una respuesta legible.
+The change did not report back	El cambio no devolvió respuesta
+Files did not open (exit %1). The snapshot is at %2	Archivos no se abrió (salida %1). La instantánea está en %2
+Could not restart the computer · restart it from the power menu	No se pudo reiniciar el equipo · reinícialo desde el menú de energía
+Backup	Copia de seguridad
+Daily on	Diaria activada
+Not set up	Sin configurar
+Manual	Manual
+Local only	Solo local
+next run %1	próxima ejecución %1
+Last	Última
+Kept	Conservadas
+Restore points	Puntos de restauración
+Snapshots of the system on this disk: one every hour, and a pair around every package change. Your home folder is not part of them. Off-disk copies of your files are further down.	Instantáneas del sistema en este disco: una cada hora y un par alrededor de cada cambio de paquetes. Tu carpeta personal no forma parte de ellas. Las copias de tus archivos fuera del disco están más abajo.
+Restore points need an administrator	Los puntos de restauración requieren un administrador
+Restore points could not be listed	No se pudieron listar los puntos de restauración
+They are on this disk, but only an administrator can list them	Están en este disco, pero solo un administrador puede listarlos
+The snapshot tool may be missing, or this disk does not support snapshots	Puede que falte la herramienta de instantáneas o que este disco no las admita
+Show restore points	Mostrar puntos de restauración
+Asks for your password once and lists them	Pide tu contraseña una vez y los lista
+No snapshots yet	Aún no hay instantáneas
+1 restore point on this disk	1 punto de restauración en este disco
+%1 restore points on this disk	%1 puntos de restauración en este disco
+Newest %1	Más reciente %1
+ · also in the start-up menu	 · también en el menú de arranque
+ (pair #%1)	 (par #%1)
+ · kept longer	 · se conserva más tiempo
+Showing all %1	Mostrando los %1
+1 more	1 más
+%1 more	%1 más
+Show fewer	Mostrar menos
+Show all	Mostrar todo
+Take a snapshot now	Crear una instantánea ahora
+Asks for your password · no terminal opens	Pide tu contraseña · no se abre ningún terminal
+Snapshot	Instantánea
+Restore from a snapshot	Restaurar desde una instantánea
+Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act. Both ask for your password.	Explorar no cambia nada. Deshacer y Revertir te muestran primero qué cambiaría, crean un punto de restauración nuevo y solo entonces actúan. Ambos piden tu contraseña.
+#%1 · can also be started from the start-up menu	#%1 · también se puede iniciar desde el menú de arranque
+Restore files from this snapshot	Restaurar archivos de esta instantánea
+Opens it in Files, read only · copy back what you need	Se abre en Archivos, solo lectura · copia de vuelta lo que necesites
+This snapshot's files are not readable from this account	Los archivos de esta instantánea no se pueden leer desde esta cuenta
+Browse files	Explorar archivos
+Undo just this package change	Deshacer solo este cambio de paquetes
+Puts back what this change altered · later work is kept	Devuelve lo que alteró este cambio · el trabajo posterior se conserva
+Check first	Comprobar primero
+Waiting for password…	Esperando la contraseña…
+Roll back the system to this snapshot	Revertir el sistema a esta instantánea
+This is the newest snapshot · nothing to roll back to	Es la instantánea más reciente · no hay nada a lo que volver
+System files changed since #%1 go back · your home folder is not touched · finishes on restart	Los archivos del sistema cambiados desde #%1 vuelven atrás · tu carpeta personal no se toca · termina al reiniciar
+1 more package	1 paquete más
+%1 more packages	%1 paquetes más
+Undo this change	Deshacer este cambio
+Roll back now	Revertir ahora
+A restore point is taken first, so this can be undone too	Primero se crea un punto de restauración, así que esto también se puede deshacer
+A restore point is taken first. Changes made after #%1 are kept. Restart when it finishes; open programs keep the newer files until then.	Primero se crea un punto de restauración. Los cambios hechos después de #%1 se conservan. Reinicia cuando termine; los programas abiertos conservan los archivos más nuevos hasta entonces.
+Roll back	Revertir
+Undo now · #%1 to #%2	Deshacer ahora · #%1 a #%2
+Roll back to #%1 · restart after	Revertir a #%1 · reiniciar después
+Working · do not turn off…	Trabajando · no apagues…
+Restart to finish	Reiniciar para terminar
+Save your work first · the system restarts with the older files	Guarda tu trabajo antes · el sistema se reinicia con los archivos anteriores
+Restart now	Reiniciar ahora
+Restart now · open apps close	Reiniciar ahora · las aplicaciones abiertas se cierran
+Just want to look?	¿Solo quieres echar un vistazo?
+Restart and pick the snapshots entry in the start-up menu to try an older system	Reinicia y elige la entrada de instantáneas en el menú de arranque para probar un sistema anterior
+Backup status could not be read.	No se pudo leer el estado de la copia de seguridad.
+The destination's contents could not be read.	No se pudo leer el contenido del destino.
+The destination could not be added.	No se pudo añadir el destino.
+Added %1 · reachable now (%2, %3 mode).	%1 añadido · accesible ahora (%2, modo %3).
+Added %1 · not reachable right now: %2	%1 añadido · no accesible ahora: %2
+Give the destination a name and a place.	Dale al destino un nombre y un lugar.
+The destination could not be removed.	No se pudo quitar el destino.
+Removed %1. The files already on it are untouched.	%1 quitado. Los archivos que ya contiene no se tocan.
+The backup produced no readable report.	La copia de seguridad no generó ningún informe legible.
+Nothing ran · %1: %2	No se ejecutó nada · %1: %2
+Nothing ran · no destination was reachable.	No se ejecutó nada · ningún destino era accesible.
+Dry run: 1 file would be copied. Nothing was written.	Prueba: se copiaría 1 archivo. No se escribió nada.
+Dry run: %1 files would be copied. Nothing was written.	Prueba: se copiarían %1 archivos. No se escribió nada.
+Backup finished: 1 file copied.	Copia terminada: 1 archivo copiado.
+Backup finished: %1 files copied.	Copia terminada: %1 archivos copiados.
+Backup had a problem. Details are in the backup log.	La copia tuvo un problema. Los detalles están en el registro de copias.
+Working out what would copy…	Calculando qué se copiaría…
+Copying…	Copiando…
+The schedule could not be changed.	No se pudo cambiar la programación.
+Daily backup is on.	La copia diaria está activada.
+Daily backup is off.	La copia diaria está desactivada.
+The restore produced no readable report.	La restauración no generó ningún informe legible.
+%1 in the manifest, %2 not installed here.	%1 en el manifiesto, %2 sin instalar aquí.
+Would restore %1 from snapshot %2 into %3.	Se restauraría %1 desde la instantánea %2 en %3.
+Restored %1 from snapshot %2. Log out and back in so the desktop re-reads its settings.	%1 restaurado desde la instantánea %2. Cierra sesión y vuelve a entrar para que el escritorio relea sus ajustes.
+Restore failed: %1	Error al restaurar: %1
+Working out what would change…	Calculando qué cambiaría…
+Bringing files back…	Recuperando archivos…
+Off this disk	Fuera de este disco
+Snapshots above live on this drive and are lost with it. Off-disk backup is a separate tool.	Las instantáneas de arriba viven en esta unidad y se pierden con ella. La copia fuera del disco es otra herramienta.
+Off-disk backup	Copia fuera del disco
+The backup tool is not installed, so nothing can be copied off this disk	La herramienta de copia no está instalada, así que no se puede copiar nada fuera de este disco
+Not installed	No instalada
+Where backups go	Adónde van las copias
+A second drive, a network folder, or a USB stick named by its filesystem label. A stick can be read back on any machine, including a fresh install.	Una segunda unidad, una carpeta de red o una memoria USB identificada por la etiqueta de su sistema de archivos. Una memoria se puede leer en cualquier equipo, incluida una instalación nueva.
+No backup drive chosen yet	Aún no se ha elegido ninguna unidad de copia
+Plug in a USB drive or second disk, then add it below	Conecta una unidad USB o un segundo disco y añádelo abajo
+Ready	Lista
+Not here	No está aquí
+Drive labelled %1	Unidad con etiqueta %1
+plugged in (%1)	conectada (%1)
+Forget	Olvidar
+Click again · the files on it stay	Haz clic de nuevo · los archivos que contiene se quedan
+Add a backup place	Añadir un lugar de copia
+A USB drive is found by its label, so any port works	Una unidad USB se encuentra por su etiqueta, así que sirve cualquier puerto
+A folder that is already connected	Una carpeta que ya está conectada
+USB drive	Unidad USB
+Drive	Unidad
+Drives plugged in now, apart from the system disk	Unidades conectadas ahora, aparte del disco del sistema
+Could not look for drives · try again	No se pudieron buscar unidades · inténtalo de nuevo
+No other drive with a label is plugged in	No hay conectada ninguna otra unidad con etiqueta
+Look again	Buscar de nuevo
+Drive label	Etiqueta de la unidad
+Filled in when you pick a drive; type it if it is not listed	Se rellena al elegir una unidad; escríbela si no aparece
+For example /run/media/you/Backup	Por ejemplo /run/media/tu/Backup
+BACKUP	BACKUP
+/run/media/you/Backup	/run/media/tu/Backup
+A short name you will recognise	Un nombre corto que reconozcas
+Blue stick	Memoria azul
+Use this place for backups	Usar este lugar para copias de seguridad
+%1 → %2	%1 → %2
+Pick a drive or folder and give it a name first	Elige antes una unidad o carpeta y ponle un nombre
+Preview shows what would change without writing anything. Restore writes files back only after that preview and a second tap. A saved USB stick offers a restore when you plug it in.	Vista previa muestra qué cambiaría sin escribir nada. Restaurar escribe los archivos de vuelta solo tras esa vista previa y una segunda pulsación. Una memoria USB guardada ofrece restaurar al conectarla.
+Backups could not be read	No se pudieron leer las copias de seguridad
+SET	JUEGO
+newest: %1	más reciente: %1
+nothing backed up yet	aún no hay nada copiado
+1 copy	1 copia
+%1 copies	%1 copias
+Preview restoring %1	Vista previa de restaurar %1
+Shows what would change · writes nothing	Muestra qué cambiaría · no escribe nada
+Restore %1	Restaurar %1
+Preview first · nothing is written until you have seen what would change	Primero la vista previa · no se escribe nada hasta que veas qué cambiaría
+Nothing would change · this computer already matches the backup	No cambiaría nada · este equipo ya coincide con la copia
+Writes the files listed above back	Escribe de vuelta los archivos listados arriba
+Restore now · writes these files back	Restaurar ahora · escribe estos archivos de vuelta
+Back up now	Hacer copia ahora
+Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing.	Tus archivos, los ajustes de tu escritorio y una lista de los paquetes que instalaste a propósito. Una prueba no escribe nada.
+Add a backup place above first	Añade antes un lugar de copia arriba
+Back up every day	Copia diaria
+Off · no daily backup runs	Desactivado · no se hace copia diaria
+On · next run %1 · skipped if the drive is not plugged in	Activado · próxima ejecución %1 · se omite si la unidad no está conectada
+On · a backup runs every day	Activado · se hace una copia cada día
+On · starts at your next sign-in	Activado · empieza en tu próximo inicio de sesión
+Dry run	Prueba
+Shows what would be copied · writes nothing	Muestra qué se copiaría · no escribe nada
+Copies to every backup place that is plugged in	Copia en todos los lugares de copia conectados
+Back up	Copiar
+SNAPSHOTS	INSTANTÁNEAS
+NOTE	NOTA
+Snapshots above live on this drive and die with it. The off-disk backup is a separate tool.	Las instantáneas de arriba viven en esta unidad y mueren con ella. La copia fuera del disco es otra herramienta.
+NOT INSTALLED	NO INSTALADA
+nyxus-backup is not on this system	nyxus-backup no está en este sistema
+Add destination	Añadir destino
+The product act. Preview is rsync's own dry run; Restore writes only after that preview and a second tap. A registered USB stick toasts through nyxus-backup offer — the same tool, not a second copy.	La acción del producto. Vista previa es la propia prueba de rsync; Restaurar escribe solo tras esa vista previa y una segunda pulsación. Una memoria USB registrada avisa mediante nyxus-backup offer: la misma herramienta, no una segunda copia.
+DESTINATION	DESTINO
+Preview restore	Vista previa de la restauración
+WOULD CHANGE	CAMBIARÍA
+Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing. What each run copied is recorded, and is not shown on this page.	Tus archivos, los ajustes de tu escritorio y una lista de los paquetes que instalaste a propósito. Una prueba no escribe nada. Lo que copió cada ejecución queda registrado y no se muestra en esta página.
+ITEM	ELEMENTO
+Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act — and both ask for your password.	Explorar no cambia nada. Deshacer y Revertir te muestran primero qué cambiaría, crean un punto de restauración nuevo y solo entonces actúan, y ambos piden tu contraseña.
+Polkit will ask. Nothing opens a terminal.	Polkit lo pedirá. No se abre ningún terminal.
+Opens it read-only in Files. Copy back what you need; nothing else changes.	Se abre en Archivos en solo lectura. Copia de vuelta lo que necesites; no cambia nada más.
+Puts back what this one change altered. Everything you did since is kept.	Devuelve lo que alteró este cambio. Todo lo que hiciste después se conserva.
+And %1 more packages	Y %1 paquetes más
+Save your work first. The system starts up with the rolled-back files.	Guarda tu trabajo antes. El sistema arranca con los archivos revertidos.
+Restart and pick the snapshots entry in the start-up menu to try an older system without changing this one.	Reinicia y elige la entrada de instantáneas en el menú de arranque para probar un sistema anterior sin cambiar este.
+Plug in a USB drive or second disk, then pick it below.	Conecta una unidad USB o un segundo disco y elígelo abajo.
+Add a backup drive	Añadir una unidad de copia
+A short name you will recognise, like Blue stick	Un nombre corto que reconozcas, como Memoria azul
+Nothing on this half of the page can run without it.	Nada de esta mitad de la página puede funcionar sin ella.
+Pair, connect and forget devices, and see what is in range.	Empareja, conecta y olvida dispositivos, y mira qué hay al alcance.
+A2DP	A2DP
+Headset	Auriculares con micrófono
+Audio	Audio
+Audio quality not reported	Calidad de audio no indicada
+Audio format %1	Formato de audio %1
+Audio format not reported	Formato de audio no indicado
+No adapter	Sin adaptador
+scanning	buscando
+Paired	Emparejado
+Visible	Visible
+Nearby	Cerca
+No Bluetooth adapter is present on this machine.	Este equipo no tiene ningún adaptador Bluetooth.
+This computer can connect to devices	Este equipo puede conectarse a dispositivos
+No Bluetooth adapter was found	No se encontró ningún adaptador Bluetooth
+Visible to other devices	Visible para otros dispositivos
+Lets nearby phones find this computer · turn off after pairing	Permite que los teléfonos cercanos encuentren este equipo · desactívalo tras emparejar
+Bluetooth is off	Bluetooth está desactivado
+Your devices	Tus dispositivos
+Paired devices	Dispositivos emparejados
+Nothing is paired yet · scan below to find a device	Aún no hay nada emparejado · busca abajo para encontrar un dispositivo
+Disconnect %1	Desconectar %1
+Forget %1	Olvidar %1
+Removes the pairing · pair it again to use it	Quita el emparejamiento · empareja de nuevo para usarlo
+Audio profile	Perfil de audio
+Switching profile…	Cambiando de perfil…
+This device does not offer other audio modes	Este dispositivo no ofrece otros modos de audio
+Scanning stops on its own after thirty seconds, so the list does not keep moving while you read it.	La búsqueda se detiene sola a los treinta segundos, para que la lista no se mueva mientras la lees.
+Looking for devices	Buscando dispositivos
+Find new devices	Buscar dispositivos nuevos
+Put the device into pairing mode now	Pon ahora el dispositivo en modo de emparejamiento
+Finds devices in range that can be paired	Encuentra dispositivos al alcance que se pueden emparejar
+Stop	Detener
+Scan	Buscar
+In range	Al alcance
+Nothing found · put the device in pairing mode, then Scan	No se encontró nada · pon el dispositivo en modo de emparejamiento y pulsa Buscar
+Pair	Emparejar
+Other settings for connecting and using devices.	Otros ajustes para conectar y usar dispositivos.
+Scan, join and forget networks	Busca, únete y olvida redes
+Choose where sound plays	Elige dónde suena el sonido
+Screens and Night light	Pantallas y Luz nocturna
+Add a printer and see what is waiting to print	Añade una impresora y mira qué espera para imprimirse
+Scanning stops on its own after thirty seconds — it costs radio	La búsqueda se detiene sola a los treinta segundos: gasta radio
+Scan, join, forget	Buscar, unirse, olvidar
+Default output — tap a stone, no terminal	Salida predeterminada: toca una piedra, sin terminal
+Monitors and Night Light	Monitores y Luz nocturna
+Wi-Fi, sound, displays, printers — the same Devices story.	Wi-Fi, sonido, pantallas, impresoras: la misma historia de Dispositivos.
+Lets phones nearby find this machine. Turn it off once pairing is done.	Permite que los teléfonos cercanos encuentren este equipo. Desactívalo cuando termine el emparejamiento.
+Nothing advertising. Put the device in pairing mode, then Scan.	Nada se anuncia. Pon el dispositivo en modo de emparejamiento y pulsa Buscar.
+PipeWire did not expose A2DP/HFP profiles for this device.	PipeWire no expuso perfiles A2DP/HFP para este dispositivo.
+Angle units, digits, number grouping, history and the window it opens on.	Unidades de ángulo, dígitos, agrupación de cifras, historial y la ventana con la que se abre.
+Angle	Ángulo
+Digits	Dígitos
+Grouping	Agrupación
+Copy answer	Copiar resultado
+History	Historial
+Opens on	Se abre en
+Numbers	Números
+Angle units	Unidades de ángulo
+Used for sine, cosine and tangent	Se usan para seno, coseno y tangente
+Group thousands	Agrupar miles
+Show 1,000,000 instead of 1000000	Mostrar 1.000.000 en lugar de 1000000
+Digits shown	Dígitos mostrados
+How many digits an answer keeps	Cuántos dígitos conserva un resultado
+Copy the answer	Copiar el resultado
+Copies the result each time you press equals	Copia el resultado cada vez que pulsas igual
+History and memory	Historial y memoria
+The window the Calculator starts in	La ventana con la que se inicia la Calculadora
+Keep history between sessions	Conservar el historial entre sesiones
+Answers stay on the tape after the window closes. Memory is always kept.	Los resultados permanecen en la cinta al cerrar la ventana. La memoria siempre se conserva.
+Answers kept on the tape	Resultados guardados en la cinta
+The oldest are dropped first	Los más antiguos se descartan primero
+Trigonometry in	Trigonometría en
+Significant digits	Cifras significativas
+Copy the answer on =	Copiar el resultado con =
+Precision, angle, grouping, history, memory and units.	Precisión, ángulo, agrupación, historial, memoria y unidades.
+Windowing	Ventanas
+How windows behave: floating by default, snapping at the screen edge.	Cómo se comportan las ventanas: flotantes por defecto, con ajuste en el borde de la pantalla.
+Reloaded · your windows stayed open	Recargado · tus ventanas siguen abiertas
+The reload did not run	La recarga no se ejecutó
+Hyprland	Hyprland
+Not reporting	Sin informar
+Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.	El mosaico es un atajo de teclado, no lo predeterminado. Esta página cubre solo lo básico de Hyprland.
+Version	Versión
+Could not read it · the window manager is not answering	No se pudo leer · el gestor de ventanas no responde
+The window manager this desktop runs on	El gestor de ventanas sobre el que funciona este escritorio
+Reload settings	Recargar ajustes
+Applies changes without closing your windows	Aplica los cambios sin cerrar tus ventanas
+Reload	Recargar
+Resolution, scale and Night light	Resolución, escala y Luz nocturna
+Unfocused windows	Ventanas sin foco
+Blur uses the graphics chip and is off until you switch it on.	El desenfoque usa el chip gráfico y está desactivado hasta que lo actives.
+Blur unfocused windows	Desenfocar ventanas sin foco
+On · text in other windows is hidden, the focused one stays sharp	Activado · el texto de otras ventanas se oculta, la enfocada se ve nítida
+Off · every window stays sharp	Desactivado · todas las ventanas se ven nítidas
+Blur strength	Intensidad del desenfoque
+Plain blur, or blur with a little shade	Desenfoque simple o con un poco de sombra
+Turn on Blur unfocused windows first	Activa antes Desenfocar ventanas sin foco
+Light	Ligero
+Medium	Medio
+Heavy	Fuerte
+Tiling is a keybind, not the default. This page does not pretend to be a full compositor control panel.	El mosaico es un atajo de teclado, no lo predeterminado. Esta página no pretende ser un panel de control completo del compositor.
+Blur is a real GPU pass. It is off until you switch it on, and the strength below is the only part of it that costs nothing to change.	El desenfoque es un pase real de la GPU. Está desactivado hasta que lo actives, y la intensidad de abajo es lo único que no cuesta nada cambiar.
+Floating by default, snap on drag-to-edge	Flotantes por defecto, con ajuste al arrastrar al borde
+Reload configuration	Recargar configuración
+Blur only, or blur with added shade	Solo desenfoque, o desenfoque con sombra añadida
+Resolution, scale, Night Light	Resolución, escala, Luz nocturna
+Hyprland — floating by default, snap on drag-to-edge.	Hyprland: flotantes por defecto, con ajuste al arrastrar al borde.
+How the Hardware window checks this computer.	Cómo comprueba este equipo la ventana de Hardware.
+Every %1 s	Cada %1 s
+this computer	este equipo
+°C CPU	°C CPU

@@ -1846,7 +1846,7 @@ Bar swirls, hover, the music visualizer, lyrics, and the player card.	Volutes de
 Could not update the terminal colours to match the look.	Impossible de mettre à jour les couleurs du terminal pour qu'elles suivent le style.
 Could not switch the sound theme.	Impossible de changer le thème sonore.
 Two complete themes, the mark, and the corners of the shell's panels.	Deux thèmes complets, l'emblème et les coins des panneaux du shell.
-Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est un teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part · pas une photo des deux aplaties ensemble.
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est une teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part · pas une photo des deux aplaties ensemble.
 NYXUS is the default. This switch moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.	NYXUS est le choix par défaut. Ce réglage ne change que cinq choses : l'emblème de la barre, le repli de verrouillage, l'écran de connexion, les sons système et le masque du mot de passe. La peinture du bureau et les widgets relèvent du thème de bureau ci-dessous.
 Cut corners instead of round ones, the way the login card is. It applies to the desktop’s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.	Des coins coupés plutôt qu'arrondis, comme la carte de connexion. Cela s'applique aux panneaux du bureau lui-même, les surfaces sur lesquelles tout repose. Les fenêtres d'applications gardent leurs coins arrondis car le compositeur ne sait pas dessiner de coins coupés. Les interrupteurs, curseurs et lignes restent arrondis volontairement : un coin coupé désigne une surface, un coin arrondi un contrôle. Arrondi est l'aspect standard et rien ne change tant que vous ne choisissez pas Coupé.
 Theme	Thème
@@ -1953,7 +1953,7 @@ Start menu	Menu Démarrer
 Classic layout · set on Taskbar	Disposition classique · réglée dans Barre des tâches
 Daily layout · set on Taskbar	Disposition quotidienne · réglée dans Barre des tâches
 All paint layers on one page	Toutes les couches de peinture sur une page
-Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer — not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est un teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part — pas une photo des deux aplaties ensemble.
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer — not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est une teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part — pas une photo des deux aplaties ensemble.
 The medallion, and the Earth	Le médaillon et la Terre
 The etched mark, and the Ocular	L'emblème gravé et l'Oculaire
 Cut corners instead of round ones, the way the login card is. It applies to the shell’s own PANELS — the surfaces things sit on. App windows keep their rounded corners: the compositor cannot draw a cut one (measured 2026-09-06). Switches, sliders, pills and rows stay round on purpose too — a cut corner means “this is a surface”, a round one means “this is a control”. Rounded is the shipped look and nothing changes until you pick Cut.	Des coins coupés plutôt qu'arrondis, comme la carte de connexion. Cela s'applique aux PANNEAUX du shell lui-même, les surfaces sur lesquelles tout repose. Les fenêtres d'applications gardent leurs coins arrondis : le compositeur ne sait pas en dessiner un coupé (mesuré le 2026-09-06). Les interrupteurs, curseurs, pastilles et lignes restent aussi arrondis volontairement : un coin coupé signifie « ceci est une surface », un coin arrondi « ceci est un contrôle ». Arrondi est l'aspect livré et rien ne change tant que vous ne choisissez pas Coupé.
@@ -2039,3 +2039,333 @@ This is the still on the desktop.	Voici l'image fixe du bureau.
 Starlight — fibre stars, the one you use	Starlight — étoiles de fibre, celle que vous utilisez
 Layers — this still, cut so the chips sit in it	Couches — cette image, découpée pour que les puces s'y logent
 Picture — the still you pick below	Image — l'image fixe que vous choisissez ci-dessous
+The world sits over the stars. Turn it off for bare Starlight.	Le monde se place par-dessus les étoiles. Désactivez-le pour un Starlight nu.
+Off — Starlight alone, nothing in front of it.	Désactivé — Starlight seul, rien devant.
+On the desktop	Sur le bureau
+Nothing applied yet	Rien d'appliqué pour l'instant
+No stills on this machine.	Aucune image fixe sur cet ordinateur.
+%1 stills, numbered.	%1 images fixes, numérotées.
+Also	Aussi
+Six chips on the wallpaper — none of them is the bar clock	Six puces sur le fond d'écran — aucune n'est l'horloge de la barre
+Living paint on chrome, and how Start opens	Peinture vivante sur le chrome, et façon d'ouvrir Démarrer
+Snapshots on this disk, and the backup that lives off it.	Instantanés de ce disque, et sauvegarde hors de celui-ci.
+No backup destination is reachable · plug in the drive you set up, or add one below.	Aucune destination de sauvegarde n'est accessible · branchez le lecteur configuré, ou ajoutez-en une ci-dessous.
+The drive this destination points at is not plugged in.	Le lecteur visé par cette destination n'est pas branché.
+The drive is plugged in but not mounted, so nothing can be written to it.	Le lecteur est branché mais non monté : rien ne peut y être écrit.
+That folder holds no NYXUS backup · there is no NyxusBackup directory inside it.	Ce dossier ne contient aucune sauvegarde NYXUS · il n'y a pas de dossier NyxusBackup à l'intérieur.
+That destination has no backups on it yet.	Cette destination ne contient pas encore de sauvegardes.
+That destination folder does not exist right now.	Ce dossier de destination n'existe pas actuellement.
+That destination is on the same disk as your home folder, so it would not survive that disk failing. Pick somewhere else.	Cette destination est sur le même disque que votre dossier personnel : elle ne survivrait pas à une panne de ce disque. Choisissez un autre emplacement.
+There is no snapshot on that destination to restore from.	Il n'y a aucun instantané sur cette destination à restaurer.
+The copying tool rsync is not installed, so backups cannot run on this computer.	L'outil de copie rsync n'est pas installé : les sauvegardes ne peuvent pas s'exécuter sur cet ordinateur.
+The copy stopped part-way. The backup tool reported: %1	La copie s'est arrêtée en cours de route. L'outil de sauvegarde a indiqué : %1
+The backup tool reported: %1	L'outil de sauvegarde a indiqué : %1
+Snapshots can only be listed by an administrator. The button below asks for a password and shows them.	Seul un administrateur peut lister les instantanés. Le bouton ci-dessous demande un mot de passe et les affiche.
+Snapshots could not be listed. The snapshot tool may be missing, or this disk does not support them.	Impossible de lister les instantanés. L'outil d'instantanés est peut-être absent, ou ce disque ne les prend pas en charge.
+Could not read the snapshot list even with a password.	Impossible de lire la liste des instantanés, même avec un mot de passe.
+Snapshot taken.	Instantané créé.
+The password prompt was cancelled, so no snapshot was taken.	La demande de mot de passe a été annulée : aucun instantané n'a été créé.
+Could not take a snapshot.	Impossible de créer un instantané.
+Package change: %1	Modification de paquets : %1
+package manager	gestionnaire de paquets
+Hourly restore point	Point de restauration horaire
+Restore point	Point de restauration
+Package change	Modification de paquets
+Before update	Avant la mise à jour
+No answer in time · either the password prompt was not answered or the work ran past its limit. Nothing was changed.	Pas de réponse à temps · la demande de mot de passe est restée sans réponse ou le travail a dépassé sa limite. Rien n'a été modifié.
+The password prompt was cancelled or refused, so nothing was changed.	La demande de mot de passe a été annulée ou refusée : rien n'a été modifié.
+The undo tool is not installed, so nothing can be put back from here.	L'outil d'annulation n'est pas installé : rien ne peut être rétabli d'ici.
+%1 · snapshots #%2 → #%3 · %4 · %5 would change back	%1 · instantanés #%2 → #%3 · %4 · %5 seraient rétablis
+1 package	1 paquet
+%1 packages	%1 paquets
+Undoing this would revert: %1	Annuler ceci rétablirait : %1
+Rolling back would put the system back to #%1	Le retour en arrière remettrait le système à #%1
+Could not check what would change	Impossible de vérifier ce qui changerait
+The undo tool stopped (%1) without a readable answer.	L'outil d'annulation s'est arrêté (%1) sans réponse lisible.
+The change did not report back	La modification n'a pas répondu
+Files did not open (exit %1). The snapshot is at %2	Fichiers ne s'est pas ouvert (code de sortie %1). L'instantané se trouve dans %2
+Could not restart the computer · restart it from the power menu	Impossible de redémarrer l'ordinateur · redémarrez-le depuis le menu d'alimentation
+Backup	Sauvegarde
+Daily on	Quotidienne activée
+Not set up	Non configurée
+Manual	Manuelle
+Local only	Local uniquement
+next run %1	prochaine exécution %1
+Last	Dernière
+Kept	Conservées
+Restore points	Points de restauration
+Snapshots of the system on this disk: one every hour, and a pair around every package change. Your home folder is not part of them. Off-disk copies of your files are further down.	Instantanés du système sur ce disque : un toutes les heures et une paire autour de chaque modification de paquets. Votre dossier personnel n'en fait pas partie. Les copies de vos fichiers hors du disque sont plus bas.
+Restore points need an administrator	Les points de restauration nécessitent un administrateur
+Restore points could not be listed	Impossible de lister les points de restauration
+They are on this disk, but only an administrator can list them	Ils sont sur ce disque, mais seul un administrateur peut les lister
+The snapshot tool may be missing, or this disk does not support snapshots	L'outil d'instantanés est peut-être absent, ou ce disque ne les prend pas en charge
+Show restore points	Afficher les points de restauration
+Asks for your password once and lists them	Demande votre mot de passe une fois et les liste
+No snapshots yet	Pas encore d'instantanés
+1 restore point on this disk	1 point de restauration sur ce disque
+%1 restore points on this disk	%1 points de restauration sur ce disque
+Newest %1	Plus récent %1
+ · also in the start-up menu	 · aussi dans le menu de démarrage
+ (pair #%1)	 (paire #%1)
+ · kept longer	 · conservé plus longtemps
+Showing all %1	Affichage des %1
+1 more	1 de plus
+%1 more	%1 de plus
+Show fewer	Afficher moins
+Show all	Tout afficher
+Take a snapshot now	Créer un instantané maintenant
+Asks for your password · no terminal opens	Demande votre mot de passe · aucun terminal ne s'ouvre
+Snapshot	Instantané
+Restore from a snapshot	Restaurer depuis un instantané
+Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act. Both ask for your password.	Parcourir ne change rien. Annuler et Revenir en arrière montrent d'abord ce qui changerait, créent un nouveau point de restauration, puis seulement agissent. Les deux demandent votre mot de passe.
+#%1 · can also be started from the start-up menu	#%1 · peut aussi être démarré depuis le menu de démarrage
+Restore files from this snapshot	Restaurer des fichiers depuis cet instantané
+Opens it in Files, read only · copy back what you need	S'ouvre dans Fichiers, en lecture seule · recopiez ce dont vous avez besoin
+This snapshot's files are not readable from this account	Les fichiers de cet instantané ne sont pas lisibles depuis ce compte
+Browse files	Parcourir les fichiers
+Undo just this package change	Annuler seulement cette modification de paquets
+Puts back what this change altered · later work is kept	Rétablit ce que cette modification a changé · le travail ultérieur est conservé
+Check first	Vérifier d'abord
+Waiting for password…	En attente du mot de passe…
+Roll back the system to this snapshot	Ramener le système à cet instantané
+This is the newest snapshot · nothing to roll back to	C'est l'instantané le plus récent · rien à restaurer
+System files changed since #%1 go back · your home folder is not touched · finishes on restart	Les fichiers système modifiés depuis #%1 sont rétablis · votre dossier personnel n'est pas touché · se termine au redémarrage
+1 more package	1 paquet de plus
+%1 more packages	%1 paquets de plus
+Undo this change	Annuler cette modification
+Roll back now	Revenir en arrière maintenant
+A restore point is taken first, so this can be undone too	Un point de restauration est créé d'abord : cette action peut donc aussi être annulée
+A restore point is taken first. Changes made after #%1 are kept. Restart when it finishes; open programs keep the newer files until then.	Un point de restauration est créé d'abord. Les modifications faites après #%1 sont conservées. Redémarrez à la fin ; les programmes ouverts gardent les fichiers plus récents jusque-là.
+Roll back	Revenir en arrière
+Undo now · #%1 to #%2	Annuler maintenant · #%1 à #%2
+Roll back to #%1 · restart after	Revenir à #%1 · redémarrer ensuite
+Working · do not turn off…	En cours · n'éteignez pas…
+Restart to finish	Redémarrer pour terminer
+Save your work first · the system restarts with the older files	Enregistrez d'abord votre travail · le système redémarre avec les anciens fichiers
+Restart now	Redémarrer maintenant
+Restart now · open apps close	Redémarrer maintenant · les applications ouvertes se ferment
+Just want to look?	Juste envie de regarder ?
+Restart and pick the snapshots entry in the start-up menu to try an older system	Redémarrez et choisissez l'entrée des instantanés dans le menu de démarrage pour essayer un système plus ancien
+Backup status could not be read.	Impossible de lire l'état de la sauvegarde.
+The destination's contents could not be read.	Impossible de lire le contenu de la destination.
+The destination could not be added.	Impossible d'ajouter la destination.
+Added %1 · reachable now (%2, %3 mode).	%1 ajouté · accessible maintenant (%2, mode %3).
+Added %1 · not reachable right now: %2	%1 ajouté · inaccessible pour le moment : %2
+Give the destination a name and a place.	Donnez un nom et un emplacement à la destination.
+The destination could not be removed.	Impossible de supprimer la destination.
+Removed %1. The files already on it are untouched.	%1 retiré. Les fichiers qu'il contient déjà ne sont pas touchés.
+The backup produced no readable report.	La sauvegarde n'a produit aucun rapport lisible.
+Nothing ran · %1: %2	Rien n'a été exécuté · %1 : %2
+Nothing ran · no destination was reachable.	Rien n'a été exécuté · aucune destination n'était accessible.
+Dry run: 1 file would be copied. Nothing was written.	Simulation : 1 fichier serait copié. Rien n'a été écrit.
+Dry run: %1 files would be copied. Nothing was written.	Simulation : %1 fichiers seraient copiés. Rien n'a été écrit.
+Backup finished: 1 file copied.	Sauvegarde terminée : 1 fichier copié.
+Backup finished: %1 files copied.	Sauvegarde terminée : %1 fichiers copiés.
+Backup had a problem. Details are in the backup log.	La sauvegarde a rencontré un problème. Les détails figurent dans le journal de sauvegarde.
+Working out what would copy…	Calcul de ce qui serait copié…
+Copying…	Copie en cours…
+The schedule could not be changed.	Impossible de modifier la planification.
+Daily backup is on.	La sauvegarde quotidienne est activée.
+Daily backup is off.	La sauvegarde quotidienne est désactivée.
+The restore produced no readable report.	La restauration n'a produit aucun rapport lisible.
+%1 in the manifest, %2 not installed here.	%1 dans le manifeste, %2 non installés ici.
+Would restore %1 from snapshot %2 into %3.	%1 serait restauré depuis l'instantané %2 dans %3.
+Restored %1 from snapshot %2. Log out and back in so the desktop re-reads its settings.	%1 restauré depuis l'instantané %2. Déconnectez-vous puis reconnectez-vous pour que le bureau relise ses paramètres.
+Restore failed: %1	Échec de la restauration : %1
+Working out what would change…	Calcul de ce qui changerait…
+Bringing files back…	Restauration des fichiers…
+Off this disk	Hors de ce disque
+Snapshots above live on this drive and are lost with it. Off-disk backup is a separate tool.	Les instantanés ci-dessus vivent sur ce disque et sont perdus avec lui. La sauvegarde hors disque est un outil distinct.
+Off-disk backup	Sauvegarde hors disque
+The backup tool is not installed, so nothing can be copied off this disk	L'outil de sauvegarde n'est pas installé : rien ne peut être copié hors de ce disque
+Not installed	Non installé
+Where backups go	Où vont les sauvegardes
+A second drive, a network folder, or a USB stick named by its filesystem label. A stick can be read back on any machine, including a fresh install.	Un second disque, un dossier réseau ou une clé USB identifiée par l'étiquette de son système de fichiers. Une clé peut être relue sur n'importe quel ordinateur, y compris après une nouvelle installation.
+No backup drive chosen yet	Aucun lecteur de sauvegarde choisi pour l'instant
+Plug in a USB drive or second disk, then add it below	Branchez une clé USB ou un second disque, puis ajoutez-le ci-dessous
+Ready	Prête
+Not here	Absente
+Drive labelled %1	Lecteur nommé %1
+plugged in (%1)	branché (%1)
+Forget	Oublier
+Click again · the files on it stay	Cliquez à nouveau · les fichiers qu'il contient restent
+Add a backup place	Ajouter un emplacement de sauvegarde
+A USB drive is found by its label, so any port works	Un lecteur USB est trouvé par son étiquette : n'importe quel port convient
+A folder that is already connected	Un dossier déjà connecté
+USB drive	Clé USB
+Drive	Lecteur
+Drives plugged in now, apart from the system disk	Lecteurs branchés actuellement, hors disque système
+Could not look for drives · try again	Impossible de chercher des lecteurs · réessayez
+No other drive with a label is plugged in	Aucun autre lecteur étiqueté n'est branché
+Look again	Chercher à nouveau
+Drive label	Étiquette du lecteur
+Filled in when you pick a drive; type it if it is not listed	Remplie quand vous choisissez un lecteur ; saisissez-la s'il n'est pas listé
+For example /run/media/you/Backup	Par exemple /run/media/vous/Backup
+BACKUP	BACKUP
+/run/media/you/Backup	/run/media/vous/Backup
+A short name you will recognise	Un nom court que vous reconnaîtrez
+Blue stick	Clé bleue
+Use this place for backups	Utiliser cet emplacement pour les sauvegardes
+%1 → %2	%1 → %2
+Pick a drive or folder and give it a name first	Choisissez d'abord un lecteur ou un dossier et donnez-lui un nom
+Preview shows what would change without writing anything. Restore writes files back only after that preview and a second tap. A saved USB stick offers a restore when you plug it in.	Aperçu montre ce qui changerait sans rien écrire. Restaurer réécrit les fichiers seulement après cet aperçu et un second appui. Une clé USB enregistrée propose une restauration quand vous la branchez.
+Backups could not be read	Impossible de lire les sauvegardes
+SET	JEU
+newest: %1	plus récente : %1
+nothing backed up yet	rien de sauvegardé pour l'instant
+1 copy	1 copie
+%1 copies	%1 copies
+Preview restoring %1	Aperçu de la restauration de %1
+Shows what would change · writes nothing	Montre ce qui changerait · n'écrit rien
+Restore %1	Restaurer %1
+Preview first · nothing is written until you have seen what would change	Aperçu d'abord · rien n'est écrit tant que vous n'avez pas vu ce qui changerait
+Nothing would change · this computer already matches the backup	Rien ne changerait · cet ordinateur correspond déjà à la sauvegarde
+Writes the files listed above back	Réécrit les fichiers listés ci-dessus
+Restore now · writes these files back	Restaurer maintenant · réécrit ces fichiers
+Back up now	Sauvegarder maintenant
+Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing.	Vos fichiers, les paramètres de votre bureau et la liste des paquets installés volontairement. Une simulation n'écrit rien.
+Add a backup place above first	Ajoutez d'abord un emplacement de sauvegarde ci-dessus
+Back up every day	Sauvegarder chaque jour
+Off · no daily backup runs	Désactivé · aucune sauvegarde quotidienne
+On · next run %1 · skipped if the drive is not plugged in	Activé · prochaine exécution %1 · ignorée si le lecteur n'est pas branché
+On · a backup runs every day	Activé · une sauvegarde s'exécute chaque jour
+On · starts at your next sign-in	Activé · démarre à votre prochaine connexion
+Dry run	Simulation
+Shows what would be copied · writes nothing	Montre ce qui serait copié · n'écrit rien
+Copies to every backup place that is plugged in	Copie vers tous les emplacements de sauvegarde branchés
+Back up	Sauvegarder
+SNAPSHOTS	INSTANTANÉS
+NOTE	NOTE
+Snapshots above live on this drive and die with it. The off-disk backup is a separate tool.	Les instantanés ci-dessus vivent sur ce disque et disparaissent avec lui. La sauvegarde hors disque est un outil distinct.
+NOT INSTALLED	NON INSTALLÉ
+nyxus-backup is not on this system	nyxus-backup n'est pas présent sur ce système
+Add destination	Ajouter une destination
+The product act. Preview is rsync's own dry run; Restore writes only after that preview and a second tap. A registered USB stick toasts through nyxus-backup offer — the same tool, not a second copy.	L'action produit. Aperçu est la simulation propre de rsync ; Restaurer n'écrit qu'après cet aperçu et un second appui. Une clé USB enregistrée notifie via nyxus-backup offer — le même outil, pas une seconde copie.
+DESTINATION	DESTINATION
+Preview restore	Aperçu de la restauration
+WOULD CHANGE	CHANGERAIT
+Your files, your desktop settings, and a list of the packages you installed on purpose. A dry run writes nothing. What each run copied is recorded, and is not shown on this page.	Vos fichiers, les paramètres de votre bureau et la liste des paquets installés volontairement. Une simulation n'écrit rien. Ce que chaque exécution a copié est enregistré, mais n'est pas affiché sur cette page.
+ITEM	ÉLÉMENT
+Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act — and both ask for your password.	Parcourir ne change rien. Annuler et Revenir en arrière montrent d'abord ce qui changerait, créent un nouveau point de restauration, puis seulement agissent — et les deux demandent votre mot de passe.
+Polkit will ask. Nothing opens a terminal.	Polkit demandera. Aucun terminal ne s'ouvre.
+Opens it read-only in Files. Copy back what you need; nothing else changes.	S'ouvre dans Fichiers en lecture seule. Recopiez ce dont vous avez besoin ; rien d'autre ne change.
+Puts back what this one change altered. Everything you did since is kept.	Rétablit ce que cette seule modification a changé. Tout ce que vous avez fait depuis est conservé.
+And %1 more packages	Et %1 paquets de plus
+Save your work first. The system starts up with the rolled-back files.	Enregistrez d'abord votre travail. Le système démarre avec les fichiers rétablis.
+Restart and pick the snapshots entry in the start-up menu to try an older system without changing this one.	Redémarrez et choisissez l'entrée des instantanés dans le menu de démarrage pour essayer un système plus ancien sans modifier celui-ci.
+Plug in a USB drive or second disk, then pick it below.	Branchez une clé USB ou un second disque, puis choisissez-le ci-dessous.
+Add a backup drive	Ajouter un lecteur de sauvegarde
+A short name you will recognise, like Blue stick	Un nom court que vous reconnaîtrez, comme Clé bleue
+Nothing on this half of the page can run without it.	Rien dans cette moitié de la page ne peut fonctionner sans lui.
+Pair, connect and forget devices, and see what is in range.	Associez, connectez et oubliez des appareils, et voyez ce qui est à portée.
+A2DP	A2DP
+Headset	Casque micro
+Audio	Audio
+Audio quality not reported	Qualité audio non indiquée
+Audio format %1	Format audio %1
+Audio format not reported	Format audio non indiqué
+No adapter	Aucun adaptateur
+scanning	recherche
+Paired	Associé
+Visible	Visible
+Nearby	À proximité
+No Bluetooth adapter is present on this machine.	Cet ordinateur ne possède aucun adaptateur Bluetooth.
+This computer can connect to devices	Cet ordinateur peut se connecter à des appareils
+No Bluetooth adapter was found	Aucun adaptateur Bluetooth trouvé
+Visible to other devices	Visible par les autres appareils
+Lets nearby phones find this computer · turn off after pairing	Permet aux téléphones proches de trouver cet ordinateur · désactivez après l'association
+Bluetooth is off	Le Bluetooth est désactivé
+Your devices	Vos appareils
+Paired devices	Appareils associés
+Nothing is paired yet · scan below to find a device	Rien n'est encore associé · lancez la recherche ci-dessous pour trouver un appareil
+Disconnect %1	Déconnecter %1
+Forget %1	Oublier %1
+Removes the pairing · pair it again to use it	Supprime l'association · associez-le à nouveau pour l'utiliser
+Audio profile	Profil audio
+Switching profile…	Changement de profil…
+This device does not offer other audio modes	Cet appareil ne propose pas d'autres modes audio
+Scanning stops on its own after thirty seconds, so the list does not keep moving while you read it.	La recherche s'arrête d'elle-même après trente secondes, pour que la liste ne bouge pas pendant que vous la lisez.
+Looking for devices	Recherche d'appareils
+Find new devices	Trouver de nouveaux appareils
+Put the device into pairing mode now	Mettez maintenant l'appareil en mode association
+Finds devices in range that can be paired	Trouve les appareils à portée qui peuvent être associés
+Stop	Arrêter
+Scan	Rechercher
+In range	À portée
+Nothing found · put the device in pairing mode, then Scan	Rien trouvé · mettez l'appareil en mode association, puis lancez la recherche
+Pair	Associer
+Other settings for connecting and using devices.	Autres paramètres pour connecter et utiliser des appareils.
+Scan, join and forget networks	Rechercher, rejoindre et oublier des réseaux
+Choose where sound plays	Choisir où le son est lu
+Screens and Night light	Écrans et Éclairage nocturne
+Add a printer and see what is waiting to print	Ajouter une imprimante et voir ce qui attend d'être imprimé
+Scanning stops on its own after thirty seconds — it costs radio	La recherche s'arrête d'elle-même après trente secondes — elle consomme de la radio
+Scan, join, forget	Rechercher, rejoindre, oublier
+Default output — tap a stone, no terminal	Sortie par défaut — touchez une pierre, sans terminal
+Monitors and Night Light	Écrans et Éclairage nocturne
+Wi-Fi, sound, displays, printers — the same Devices story.	Wi-Fi, son, écrans, imprimantes — la même histoire que Appareils.
+Lets phones nearby find this machine. Turn it off once pairing is done.	Permet aux téléphones proches de trouver cet ordinateur. Désactivez-le une fois l'association terminée.
+Nothing advertising. Put the device in pairing mode, then Scan.	Rien ne se signale. Mettez l'appareil en mode association, puis lancez la recherche.
+PipeWire did not expose A2DP/HFP profiles for this device.	PipeWire n'a pas exposé de profils A2DP/HFP pour cet appareil.
+Angle units, digits, number grouping, history and the window it opens on.	Unités d'angle, chiffres, groupement des nombres, historique et fenêtre d'ouverture.
+Angle	Angle
+Digits	Chiffres
+Grouping	Groupement
+Copy answer	Copier le résultat
+History	Historique
+Opens on	S'ouvre sur
+Numbers	Nombres
+Angle units	Unités d'angle
+Used for sine, cosine and tangent	Utilisées pour le sinus, le cosinus et la tangente
+Group thousands	Grouper les milliers
+Show 1,000,000 instead of 1000000	Afficher 1 000 000 au lieu de 1000000
+Digits shown	Chiffres affichés
+How many digits an answer keeps	Nombre de chiffres conservés dans un résultat
+Copy the answer	Copier le résultat
+Copies the result each time you press equals	Copie le résultat à chaque appui sur égal
+History and memory	Historique et mémoire
+The window the Calculator starts in	La fenêtre avec laquelle la Calculatrice démarre
+Keep history between sessions	Conserver l'historique entre les sessions
+Answers stay on the tape after the window closes. Memory is always kept.	Les résultats restent sur le ruban après la fermeture de la fenêtre. La mémoire est toujours conservée.
+Answers kept on the tape	Résultats conservés sur le ruban
+The oldest are dropped first	Les plus anciens sont supprimés en premier
+Trigonometry in	Trigonométrie en
+Significant digits	Chiffres significatifs
+Copy the answer on =	Copier le résultat avec =
+Precision, angle, grouping, history, memory and units.	Précision, angle, groupement, historique, mémoire et unités.
+Windowing	Fenêtrage
+How windows behave: floating by default, snapping at the screen edge.	Comportement des fenêtres : flottantes par défaut, avec ancrage au bord de l'écran.
+Reloaded · your windows stayed open	Rechargé · vos fenêtres sont restées ouvertes
+The reload did not run	Le rechargement ne s'est pas exécuté
+Hyprland	Hyprland
+Not reporting	Ne répond pas
+Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.	Le mosaïque est un raccourci clavier, pas le comportement par défaut. Cette page ne couvre que les bases de Hyprland.
+Version	Version
+Could not read it · the window manager is not answering	Lecture impossible · le gestionnaire de fenêtres ne répond pas
+The window manager this desktop runs on	Le gestionnaire de fenêtres sur lequel ce bureau fonctionne
+Reload settings	Recharger les paramètres
+Applies changes without closing your windows	Applique les modifications sans fermer vos fenêtres
+Reload	Recharger
+Resolution, scale and Night light	Résolution, échelle et Éclairage nocturne
+Unfocused windows	Fenêtres inactives
+Blur uses the graphics chip and is off until you switch it on.	Le flou utilise la puce graphique et reste désactivé tant que vous ne l'activez pas.
+Blur unfocused windows	Flouter les fenêtres inactives
+On · text in other windows is hidden, the focused one stays sharp	Activé · le texte des autres fenêtres est masqué, celle au premier plan reste nette
+Off · every window stays sharp	Désactivé · toutes les fenêtres restent nettes
+Blur strength	Intensité du flou
+Plain blur, or blur with a little shade	Flou simple, ou flou avec un peu d'ombre
+Turn on Blur unfocused windows first	Activez d'abord Flouter les fenêtres inactives
+Light	Léger
+Medium	Moyen
+Heavy	Fort
+Tiling is a keybind, not the default. This page does not pretend to be a full compositor control panel.	Le mosaïque est un raccourci clavier, pas le comportement par défaut. Cette page ne prétend pas être un panneau de contrôle complet du compositeur.
+Blur is a real GPU pass. It is off until you switch it on, and the strength below is the only part of it that costs nothing to change.	Le flou est une vraie passe GPU. Il est désactivé tant que vous ne l'activez pas, et l'intensité ci-dessous est la seule partie dont le changement ne coûte rien.
+Floating by default, snap on drag-to-edge	Flottantes par défaut, ancrage en glissant vers le bord
+Reload configuration	Recharger la configuration
+Blur only, or blur with added shade	Flou seul, ou flou avec ombre ajoutée
+Resolution, scale, Night Light	Résolution, échelle, Éclairage nocturne
+Hyprland — floating by default, snap on drag-to-edge.	Hyprland — flottantes par défaut, ancrage en glissant vers le bord.
+How the Hardware window checks this computer.	Comment la fenêtre Matériel vérifie cet ordinateur.
+Every %1 s	Toutes les %1 s
+this computer	cet ordinateur
+°C CPU	°C CPU

@@ -567,7 +567,7 @@ msgstr "« %1 » créé"
 #, qt-format
 msgctxt "Archive|"
 msgid "%1 → %2"
-msgstr ""
+msgstr "%1 → %2"
 
 msgctxt "Archive|"
 msgid "Open"
@@ -699,7 +699,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Reload"
-msgstr ""
+msgstr "Recharger"
 
 msgctxt "Archive|"
 msgid "Close archive"
@@ -1512,7 +1512,7 @@ msgstr ""
 
 msgctxt "Brain|"
 msgid "Copy answer"
-msgstr ""
+msgstr "Copier le résultat"
 
 msgctxt "Brain|"
 msgid "Copy the conversation"
@@ -1610,7 +1610,7 @@ msgstr ""
 
 msgctxt "Brain|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "Brain|"
 msgid "local only"
@@ -1660,7 +1660,7 @@ msgstr ""
 
 msgctxt "Brain|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "CalAgenda|"
 msgid "Nothing here."
@@ -2086,7 +2086,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Copy the answer"
-msgstr ""
+msgstr "Copier le résultat"
 
 msgctxt "Calculator|"
 msgid "Copy the sum"
@@ -2122,7 +2122,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "Calculator|"
 msgid "Memory"
@@ -4826,7 +4826,7 @@ msgstr "Arrêtés"
 
 msgctxt "ClockApp|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 #, qt-format
 msgctxt "ClockApp|"
@@ -4843,7 +4843,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "ClockApp|"
 msgid "Lap"
@@ -5372,7 +5372,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Backup"
-msgstr ""
+msgstr "Sauvegarde"
 
 msgctxt "Condition|"
 msgid "The last backup failed"
@@ -5465,7 +5465,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "BACKUP"
-msgstr ""
+msgstr "BACKUP"
 
 msgctxt "Condition|"
 msgid "Backed up"
@@ -6040,7 +6040,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "SNAPSHOTS"
-msgstr ""
+msgstr "INSTANTANÉS"
 
 #, qt-format
 msgctxt "Condition|"
@@ -7054,7 +7054,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "DropGlance|"
 msgid "RECENT"
@@ -9161,7 +9161,7 @@ msgstr ""
 
 msgctxt "FloorPageMusic|"
 msgid "Kept"
-msgstr ""
+msgstr "Conservées"
 
 msgctxt "FloorPageMusic|"
 msgid "Tone"
@@ -9426,7 +9426,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Forget"
-msgstr ""
+msgstr "Oublier"
 
 msgctxt "FlyCard|"
 msgid "Yes, forget"
@@ -9468,7 +9468,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Nearby"
-msgstr ""
+msgstr "À proximité"
 
 #, qt-format
 msgctxt "FlyCard|"
@@ -9477,7 +9477,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Scan"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "FlyCard|"
 msgid "Bluetooth settings"
@@ -9665,7 +9665,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "FlyCard|"
 msgid "Start"
@@ -9994,7 +9994,7 @@ msgstr "Douce"
 
 msgctxt "Hardware|"
 msgid "Manual"
-msgstr ""
+msgstr "Manuelle"
 
 msgctxt "Hardware|"
 msgid "Automatic"
@@ -10196,7 +10196,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Drive"
-msgstr ""
+msgstr "Lecteur"
 
 msgctxt "Hardware|"
 msgid "Memory module"
@@ -17707,7 +17707,7 @@ msgstr "Occupé"
 
 msgctxt "PrintSheet|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "PrintSheet|"
 msgid "Copies"
@@ -17832,7 +17832,7 @@ msgstr "RAPIDE"
 
 msgctxt "PullDown|"
 msgid "Nearby"
-msgstr ""
+msgstr "À proximité"
 
 msgctxt "PullDown|"
 msgid "Off"
@@ -19156,7 +19156,7 @@ msgstr ""
 
 msgctxt "RecordHud|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "ReminderFace|"
 msgid "Mark not done"
@@ -19354,7 +19354,7 @@ msgstr "Zoom"
 
 msgctxt "SetButton|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "SetChoice|"
 msgid "None found"
@@ -19740,12 +19740,12 @@ msgstr ""
 #, qt-format
 msgctxt "SetInstWifi|"
 msgid "Disconnect %1"
-msgstr ""
+msgstr "Déconnecter %1"
 
 #, qt-format
 msgctxt "SetInstWifi|"
 msgid "Forget %1"
-msgstr ""
+msgstr "Oublier %1"
 
 msgctxt "SetInstWifi|"
 msgid "Disconnects and removes its saved password"
@@ -19753,7 +19753,7 @@ msgstr ""
 
 msgctxt "SetInstWifi|"
 msgid "Forget"
-msgstr ""
+msgstr "Oublier"
 
 msgctxt "SetNotifyFlyout|"
 msgid "Notifications"
@@ -21565,8 +21565,8 @@ msgid ""
 "layer · not a photo of the two flattened together."
 msgstr ""
 "Deux thèmes complets. ICE est une peinture vivante glacier, prune et "
-"Starlight. MAGMA est un teinte de magma à noir, le même ciel Starlight et le "
-"monde de lave en couche à part · pas une photo des deux aplaties ensemble."
+"Starlight. MAGMA est une teinte de magma à noir, le même ciel Starlight et "
+"le monde de lave en couche à part · pas une photo des deux aplaties ensemble."
 
 msgctxt "SetPageAppearance|"
 msgid ""
@@ -22085,8 +22085,8 @@ msgid ""
 "layer — not a photo of the two flattened together."
 msgstr ""
 "Deux thèmes complets. ICE est une peinture vivante glacier, prune et "
-"Starlight. MAGMA est un teinte de magma à noir, le même ciel Starlight et le "
-"monde de lave en couche à part — pas une photo des deux aplaties ensemble."
+"Starlight. MAGMA est une teinte de magma à noir, le même ciel Starlight et "
+"le monde de lave en couche à part — pas une photo des deux aplaties ensemble."
 
 msgctxt "SetPageAppearance|"
 msgid "The medallion, and the Earth"
@@ -22588,31 +22588,32 @@ msgstr "Planète de lave"
 msgctxt "SetPageBackground|"
 msgid "The world sits over the stars. Turn it off for bare Starlight."
 msgstr ""
+"Le monde se place par-dessus les étoiles. Désactivez-le pour un Starlight nu."
 
 msgctxt "SetPageBackground|"
 msgid "Off — Starlight alone, nothing in front of it."
-msgstr ""
+msgstr "Désactivé — Starlight seul, rien devant."
 
 msgctxt "SetPageBackground|"
 msgid "On the desktop"
-msgstr ""
+msgstr "Sur le bureau"
 
 msgctxt "SetPageBackground|"
 msgid "Nothing applied yet"
-msgstr ""
+msgstr "Rien d'appliqué pour l'instant"
 
 msgctxt "SetPageBackground|"
 msgid "No stills on this machine."
-msgstr ""
+msgstr "Aucune image fixe sur cet ordinateur."
 
 #, qt-format
 msgctxt "SetPageBackground|"
 msgid "%1 stills, numbered."
-msgstr ""
+msgstr "%1 images fixes, numérotées."
 
 msgctxt "SetPageBackground|"
 msgid "Also"
-msgstr ""
+msgstr "Aussi"
 
 msgctxt "SetPageBackground|"
 msgid "Desktop widgets"
@@ -22620,7 +22621,7 @@ msgstr "Widgets du bureau"
 
 msgctxt "SetPageBackground|"
 msgid "Six chips on the wallpaper — none of them is the bar clock"
-msgstr ""
+msgstr "Six puces sur le fond d'écran — aucune n'est l'horloge de la barre"
 
 msgctxt "SetPageBackground|"
 msgid "Appearance"
@@ -22628,7 +22629,7 @@ msgstr "Apparence"
 
 msgctxt "SetPageBackground|"
 msgid "Living paint on chrome, and how Start opens"
-msgstr ""
+msgstr "Peinture vivante sur le chrome, et façon d'ouvrir Démarrer"
 
 msgctxt "SetPageBackup|"
 msgid "Backup & rollback"
@@ -22636,111 +22637,127 @@ msgstr "Sauvegarde et retour arrière"
 
 msgctxt "SetPageBackup|"
 msgid "Snapshots on this disk, and the backup that lives off it."
-msgstr ""
+msgstr "Instantanés de ce disque, et sauvegarde hors de celui-ci."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "No backup destination is reachable · plug in the drive you set up, or add "
 "one below."
 msgstr ""
+"Aucune destination de sauvegarde n'est accessible · branchez le lecteur "
+"configuré, ou ajoutez-en une ci-dessous."
 
 msgctxt "SetPageBackup|"
 msgid "The drive this destination points at is not plugged in."
-msgstr ""
+msgstr "Le lecteur visé par cette destination n'est pas branché."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "The drive is plugged in but not mounted, so nothing can be written to it."
-msgstr ""
+msgstr "Le lecteur est branché mais non monté : rien ne peut y être écrit."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "That folder holds no NYXUS backup · there is no NyxusBackup directory inside "
 "it."
 msgstr ""
+"Ce dossier ne contient aucune sauvegarde NYXUS · il n'y a pas de dossier "
+"NyxusBackup à l'intérieur."
 
 msgctxt "SetPageBackup|"
 msgid "That destination has no backups on it yet."
-msgstr ""
+msgstr "Cette destination ne contient pas encore de sauvegardes."
 
 msgctxt "SetPageBackup|"
 msgid "That destination folder does not exist right now."
-msgstr ""
+msgstr "Ce dossier de destination n'existe pas actuellement."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "That destination is on the same disk as your home folder, so it would not "
 "survive that disk failing. Pick somewhere else."
 msgstr ""
+"Cette destination est sur le même disque que votre dossier personnel : elle "
+"ne survivrait pas à une panne de ce disque. Choisissez un autre emplacement."
 
 msgctxt "SetPageBackup|"
 msgid "There is no snapshot on that destination to restore from."
-msgstr ""
+msgstr "Il n'y a aucun instantané sur cette destination à restaurer."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "The copying tool rsync is not installed, so backups cannot run on this "
 "computer."
 msgstr ""
+"L'outil de copie rsync n'est pas installé : les sauvegardes ne peuvent pas "
+"s'exécuter sur cet ordinateur."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "The copy stopped part-way. The backup tool reported: %1"
 msgstr ""
+"La copie s'est arrêtée en cours de route. L'outil de sauvegarde a indiqué : "
+"%1"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "The backup tool reported: %1"
-msgstr ""
+msgstr "L'outil de sauvegarde a indiqué : %1"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Snapshots can only be listed by an administrator. The button below asks for "
 "a password and shows them."
 msgstr ""
+"Seul un administrateur peut lister les instantanés. Le bouton ci-dessous "
+"demande un mot de passe et les affiche."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Snapshots could not be listed. The snapshot tool may be missing, or this "
 "disk does not support them."
 msgstr ""
+"Impossible de lister les instantanés. L'outil d'instantanés est peut-être "
+"absent, ou ce disque ne les prend pas en charge."
 
 msgctxt "SetPageBackup|"
 msgid "Could not read the snapshot list even with a password."
 msgstr ""
+"Impossible de lire la liste des instantanés, même avec un mot de passe."
 
 msgctxt "SetPageBackup|"
 msgid "Snapshot taken."
-msgstr ""
+msgstr "Instantané créé."
 
 msgctxt "SetPageBackup|"
 msgid "The password prompt was cancelled, so no snapshot was taken."
 msgstr ""
+"La demande de mot de passe a été annulée : aucun instantané n'a été créé."
 
 msgctxt "SetPageBackup|"
 msgid "Could not take a snapshot."
-msgstr ""
+msgstr "Impossible de créer un instantané."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Package change: %1"
-msgstr ""
+msgstr "Modification de paquets : %1"
 
 msgctxt "SetPageBackup|"
 msgid "package manager"
-msgstr ""
+msgstr "gestionnaire de paquets"
 
 msgctxt "SetPageBackup|"
 msgid "Hourly restore point"
-msgstr ""
+msgstr "Point de restauration horaire"
 
 msgctxt "SetPageBackup|"
 msgid "Restore point"
-msgstr ""
+msgstr "Point de restauration"
 
 msgctxt "SetPageBackup|"
 msgid "Package change"
-msgstr ""
+msgstr "Modification de paquets"
 
 msgctxt "SetPageBackup|"
 msgid "Automatic"
@@ -22748,7 +22765,7 @@ msgstr "Automatique"
 
 msgctxt "SetPageBackup|"
 msgid "Before update"
-msgstr ""
+msgstr "Avant la mise à jour"
 
 msgctxt "SetPageBackup|"
 msgid "Saved"
@@ -22759,28 +22776,32 @@ msgid ""
 "No answer in time · either the password prompt was not answered or the work "
 "ran past its limit. Nothing was changed."
 msgstr ""
+"Pas de réponse à temps · la demande de mot de passe est restée sans réponse "
+"ou le travail a dépassé sa limite. Rien n'a été modifié."
 
 msgctxt "SetPageBackup|"
 msgid "The password prompt was cancelled or refused, so nothing was changed."
 msgstr ""
+"La demande de mot de passe a été annulée ou refusée : rien n'a été modifié."
 
 msgctxt "SetPageBackup|"
 msgid "The undo tool is not installed, so nothing can be put back from here."
 msgstr ""
+"L'outil d'annulation n'est pas installé : rien ne peut être rétabli d'ici."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 · snapshots #%2 → #%3 · %4 · %5 would change back"
-msgstr ""
+msgstr "%1 · instantanés #%2 → #%3 · %4 · %5 seraient rétablis"
 
 msgctxt "SetPageBackup|"
 msgid "1 package"
-msgstr ""
+msgstr "1 paquet"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 packages"
-msgstr ""
+msgstr "%1 paquets"
 
 msgctxt "SetPageBackup|"
 msgid "1 file"
@@ -22794,54 +22815,58 @@ msgstr "%1 fichiers"
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Undoing this would revert: %1"
-msgstr ""
+msgstr "Annuler ceci rétablirait : %1"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Rolling back would put the system back to #%1"
-msgstr ""
+msgstr "Le retour en arrière remettrait le système à #%1"
 
 msgctxt "SetPageBackup|"
 msgid "Could not check what would change"
-msgstr ""
+msgstr "Impossible de vérifier ce qui changerait"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "The undo tool stopped (%1) without a readable answer."
-msgstr ""
+msgstr "L'outil d'annulation s'est arrêté (%1) sans réponse lisible."
 
 msgctxt "SetPageBackup|"
 msgid "The change did not report back"
-msgstr ""
+msgstr "La modification n'a pas répondu"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Files did not open (exit %1). The snapshot is at %2"
 msgstr ""
+"Fichiers ne s'est pas ouvert (code de sortie %1). L'instantané se trouve "
+"dans %2"
 
 msgctxt "SetPageBackup|"
 msgid "Could not restart the computer · restart it from the power menu"
 msgstr ""
+"Impossible de redémarrer l'ordinateur · redémarrez-le depuis le menu "
+"d'alimentation"
 
 msgctxt "SetPageBackup|"
 msgid "Backup"
-msgstr ""
+msgstr "Sauvegarde"
 
 msgctxt "SetPageBackup|"
 msgid "Daily on"
-msgstr ""
+msgstr "Quotidienne activée"
 
 msgctxt "SetPageBackup|"
 msgid "Not set up"
-msgstr ""
+msgstr "Non configurée"
 
 msgctxt "SetPageBackup|"
 msgid "Manual"
-msgstr ""
+msgstr "Manuelle"
 
 msgctxt "SetPageBackup|"
 msgid "Local only"
-msgstr ""
+msgstr "Local uniquement"
 
 msgctxt "SetPageBackup|"
 msgid "Reading…"
@@ -22850,11 +22875,11 @@ msgstr "Lecture…"
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "next run %1"
-msgstr ""
+msgstr "prochaine exécution %1"
 
 msgctxt "SetPageBackup|"
 msgid "Last"
-msgstr ""
+msgstr "Dernière"
 
 msgctxt "SetPageBackup|"
 msgid "Size"
@@ -22862,11 +22887,11 @@ msgstr "Taille"
 
 msgctxt "SetPageBackup|"
 msgid "Kept"
-msgstr ""
+msgstr "Conservées"
 
 msgctxt "SetPageBackup|"
 msgid "Restore points"
-msgstr ""
+msgstr "Points de restauration"
 
 msgctxt "SetPageBackup|"
 msgid ""
@@ -22874,31 +22899,36 @@ msgid ""
 "every package change. Your home folder is not part of them. Off-disk copies "
 "of your files are further down."
 msgstr ""
+"Instantanés du système sur ce disque : un toutes les heures et une paire "
+"autour de chaque modification de paquets. Votre dossier personnel n'en fait "
+"pas partie. Les copies de vos fichiers hors du disque sont plus bas."
 
 msgctxt "SetPageBackup|"
 msgid "Restore points need an administrator"
-msgstr ""
+msgstr "Les points de restauration nécessitent un administrateur"
 
 msgctxt "SetPageBackup|"
 msgid "Restore points could not be listed"
-msgstr ""
+msgstr "Impossible de lister les points de restauration"
 
 msgctxt "SetPageBackup|"
 msgid "They are on this disk, but only an administrator can list them"
-msgstr ""
+msgstr "Ils sont sur ce disque, mais seul un administrateur peut les lister"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "The snapshot tool may be missing, or this disk does not support snapshots"
 msgstr ""
+"L'outil d'instantanés est peut-être absent, ou ce disque ne les prend pas en "
+"charge"
 
 msgctxt "SetPageBackup|"
 msgid "Show restore points"
-msgstr ""
+msgstr "Afficher les points de restauration"
 
 msgctxt "SetPageBackup|"
 msgid "Asks for your password once and lists them"
-msgstr ""
+msgstr "Demande votre mot de passe une fois et les liste"
 
 msgctxt "SetPageBackup|"
 msgid "Show"
@@ -22906,72 +22936,72 @@ msgstr "Afficher"
 
 msgctxt "SetPageBackup|"
 msgid "No snapshots yet"
-msgstr ""
+msgstr "Pas encore d'instantanés"
 
 msgctxt "SetPageBackup|"
 msgid "1 restore point on this disk"
-msgstr ""
+msgstr "1 point de restauration sur ce disque"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 restore points on this disk"
-msgstr ""
+msgstr "%1 points de restauration sur ce disque"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Newest %1"
-msgstr ""
+msgstr "Plus récent %1"
 
 msgctxt "SetPageBackup|"
 msgid " · also in the start-up menu"
-msgstr ""
+msgstr " · aussi dans le menu de démarrage"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid " (pair #%1)"
-msgstr ""
+msgstr " (paire #%1)"
 
 msgctxt "SetPageBackup|"
 msgid " · kept longer"
-msgstr ""
+msgstr " · conservé plus longtemps"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Showing all %1"
-msgstr ""
+msgstr "Affichage des %1"
 
 msgctxt "SetPageBackup|"
 msgid "1 more"
-msgstr ""
+msgstr "1 de plus"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 more"
-msgstr ""
+msgstr "%1 de plus"
 
 msgctxt "SetPageBackup|"
 msgid "Show fewer"
-msgstr ""
+msgstr "Afficher moins"
 
 msgctxt "SetPageBackup|"
 msgid "Show all"
-msgstr ""
+msgstr "Tout afficher"
 
 msgctxt "SetPageBackup|"
 msgid "Take a snapshot now"
-msgstr ""
+msgstr "Créer un instantané maintenant"
 
 msgctxt "SetPageBackup|"
 msgid "Asks for your password · no terminal opens"
-msgstr ""
+msgstr "Demande votre mot de passe · aucun terminal ne s'ouvre"
 
 msgctxt "SetPageBackup|"
 msgid "Snapshot"
-msgstr ""
+msgstr "Instantané"
 
 msgctxt "SetPageBackup|"
 msgid "Restore from a snapshot"
-msgstr ""
+msgstr "Restaurer depuis un instantané"
 
 msgctxt "SetPageBackup|"
 msgid ""
@@ -22979,6 +23009,9 @@ msgid ""
 "first, take a fresh restore point, and only then act. Both ask for your "
 "password."
 msgstr ""
+"Parcourir ne change rien. Annuler et Revenir en arrière montrent d'abord ce "
+"qui changerait, créent un nouveau point de restauration, puis seulement "
+"agissent. Les deux demandent votre mot de passe."
 
 #, qt-format
 msgctxt "SetPageBackup|"
@@ -22987,43 +23020,46 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Restore files from this snapshot"
-msgstr ""
+msgstr "Restaurer des fichiers depuis cet instantané"
 
 msgctxt "SetPageBackup|"
 msgid "Opens it in Files, read only · copy back what you need"
 msgstr ""
+"S'ouvre dans Fichiers, en lecture seule · recopiez ce dont vous avez besoin"
 
 msgctxt "SetPageBackup|"
 msgid "This snapshot's files are not readable from this account"
-msgstr ""
+msgstr "Les fichiers de cet instantané ne sont pas lisibles depuis ce compte"
 
 msgctxt "SetPageBackup|"
 msgid "Browse files"
-msgstr ""
+msgstr "Parcourir les fichiers"
 
 msgctxt "SetPageBackup|"
 msgid "Undo just this package change"
-msgstr ""
+msgstr "Annuler seulement cette modification de paquets"
 
 msgctxt "SetPageBackup|"
 msgid "Puts back what this change altered · later work is kept"
 msgstr ""
+"Rétablit ce que cette modification a changé · le travail ultérieur est "
+"conservé"
 
 msgctxt "SetPageBackup|"
 msgid "Check first"
-msgstr ""
+msgstr "Vérifier d'abord"
 
 msgctxt "SetPageBackup|"
 msgid "Waiting for password…"
-msgstr ""
+msgstr "En attente du mot de passe…"
 
 msgctxt "SetPageBackup|"
 msgid "Roll back the system to this snapshot"
-msgstr ""
+msgstr "Ramener le système à cet instantané"
 
 msgctxt "SetPageBackup|"
 msgid "This is the newest snapshot · nothing to roll back to"
-msgstr ""
+msgstr "C'est l'instantané le plus récent · rien à restaurer"
 
 #, qt-format
 msgctxt "SetPageBackup|"
@@ -23031,27 +23067,31 @@ msgid ""
 "System files changed since #%1 go back · your home folder is not touched · "
 "finishes on restart"
 msgstr ""
+"Les fichiers système modifiés depuis #%1 sont rétablis · votre dossier "
+"personnel n'est pas touché · se termine au redémarrage"
 
 msgctxt "SetPageBackup|"
 msgid "1 more package"
-msgstr ""
+msgstr "1 paquet de plus"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 more packages"
-msgstr ""
+msgstr "%1 paquets de plus"
 
 msgctxt "SetPageBackup|"
 msgid "Undo this change"
-msgstr ""
+msgstr "Annuler cette modification"
 
 msgctxt "SetPageBackup|"
 msgid "Roll back now"
-msgstr ""
+msgstr "Revenir en arrière maintenant"
 
 msgctxt "SetPageBackup|"
 msgid "A restore point is taken first, so this can be undone too"
 msgstr ""
+"Un point de restauration est créé d'abord : cette action peut donc aussi "
+"être annulée"
 
 #, qt-format
 msgctxt "SetPageBackup|"
@@ -23059,6 +23099,9 @@ msgid ""
 "A restore point is taken first. Changes made after #%1 are kept. Restart "
 "when it finishes; open programs keep the newer files until then."
 msgstr ""
+"Un point de restauration est créé d'abord. Les modifications faites après "
+"#%1 sont conservées. Redémarrez à la fin ; les programmes ouverts gardent "
+"les fichiers plus récents jusque-là."
 
 msgctxt "SetPageBackup|"
 msgid "Undo"
@@ -23066,151 +23109,157 @@ msgstr "Annuler"
 
 msgctxt "SetPageBackup|"
 msgid "Roll back"
-msgstr ""
+msgstr "Revenir en arrière"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Undo now · #%1 to #%2"
-msgstr ""
+msgstr "Annuler maintenant · #%1 à #%2"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Roll back to #%1 · restart after"
-msgstr ""
+msgstr "Revenir à #%1 · redémarrer ensuite"
 
 msgctxt "SetPageBackup|"
 msgid "Working · do not turn off…"
-msgstr ""
+msgstr "En cours · n'éteignez pas…"
 
 msgctxt "SetPageBackup|"
 msgid "Restart to finish"
-msgstr ""
+msgstr "Redémarrer pour terminer"
 
 msgctxt "SetPageBackup|"
 msgid "Save your work first · the system restarts with the older files"
 msgstr ""
+"Enregistrez d'abord votre travail · le système redémarre avec les anciens "
+"fichiers"
 
 msgctxt "SetPageBackup|"
 msgid "Restart now"
-msgstr ""
+msgstr "Redémarrer maintenant"
 
 msgctxt "SetPageBackup|"
 msgid "Restart now · open apps close"
-msgstr ""
+msgstr "Redémarrer maintenant · les applications ouvertes se ferment"
 
 msgctxt "SetPageBackup|"
 msgid "Just want to look?"
-msgstr ""
+msgstr "Juste envie de regarder ?"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Restart and pick the snapshots entry in the start-up menu to try an older "
 "system"
 msgstr ""
+"Redémarrez et choisissez l'entrée des instantanés dans le menu de démarrage "
+"pour essayer un système plus ancien"
 
 msgctxt "SetPageBackup|"
 msgid "Backup status could not be read."
-msgstr ""
+msgstr "Impossible de lire l'état de la sauvegarde."
 
 msgctxt "SetPageBackup|"
 msgid "The destination's contents could not be read."
-msgstr ""
+msgstr "Impossible de lire le contenu de la destination."
 
 msgctxt "SetPageBackup|"
 msgid "The destination could not be added."
-msgstr ""
+msgstr "Impossible d'ajouter la destination."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Added %1 · reachable now (%2, %3 mode)."
-msgstr ""
+msgstr "%1 ajouté · accessible maintenant (%2, mode %3)."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Added %1 · not reachable right now: %2"
-msgstr ""
+msgstr "%1 ajouté · inaccessible pour le moment : %2"
 
 msgctxt "SetPageBackup|"
 msgid "Give the destination a name and a place."
-msgstr ""
+msgstr "Donnez un nom et un emplacement à la destination."
 
 msgctxt "SetPageBackup|"
 msgid "The destination could not be removed."
-msgstr ""
+msgstr "Impossible de supprimer la destination."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Removed %1. The files already on it are untouched."
-msgstr ""
+msgstr "%1 retiré. Les fichiers qu'il contient déjà ne sont pas touchés."
 
 msgctxt "SetPageBackup|"
 msgid "The backup produced no readable report."
-msgstr ""
+msgstr "La sauvegarde n'a produit aucun rapport lisible."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Nothing ran · %1: %2"
-msgstr ""
+msgstr "Rien n'a été exécuté · %1 : %2"
 
 msgctxt "SetPageBackup|"
 msgid "Nothing ran · no destination was reachable."
-msgstr ""
+msgstr "Rien n'a été exécuté · aucune destination n'était accessible."
 
 msgctxt "SetPageBackup|"
 msgid "Dry run: 1 file would be copied. Nothing was written."
-msgstr ""
+msgstr "Simulation : 1 fichier serait copié. Rien n'a été écrit."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Dry run: %1 files would be copied. Nothing was written."
-msgstr ""
+msgstr "Simulation : %1 fichiers seraient copiés. Rien n'a été écrit."
 
 msgctxt "SetPageBackup|"
 msgid "Backup finished: 1 file copied."
-msgstr ""
+msgstr "Sauvegarde terminée : 1 fichier copié."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Backup finished: %1 files copied."
-msgstr ""
+msgstr "Sauvegarde terminée : %1 fichiers copiés."
 
 msgctxt "SetPageBackup|"
 msgid "Backup had a problem. Details are in the backup log."
 msgstr ""
+"La sauvegarde a rencontré un problème. Les détails figurent dans le journal "
+"de sauvegarde."
 
 msgctxt "SetPageBackup|"
 msgid "Working out what would copy…"
-msgstr ""
+msgstr "Calcul de ce qui serait copié…"
 
 msgctxt "SetPageBackup|"
 msgid "Copying…"
-msgstr ""
+msgstr "Copie en cours…"
 
 msgctxt "SetPageBackup|"
 msgid "The schedule could not be changed."
-msgstr ""
+msgstr "Impossible de modifier la planification."
 
 msgctxt "SetPageBackup|"
 msgid "Daily backup is on."
-msgstr ""
+msgstr "La sauvegarde quotidienne est activée."
 
 msgctxt "SetPageBackup|"
 msgid "Daily backup is off."
-msgstr ""
+msgstr "La sauvegarde quotidienne est désactivée."
 
 msgctxt "SetPageBackup|"
 msgid "The restore produced no readable report."
-msgstr ""
+msgstr "La restauration n'a produit aucun rapport lisible."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 in the manifest, %2 not installed here."
-msgstr ""
+msgstr "%1 dans le manifeste, %2 non installés ici."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Would restore %1 from snapshot %2 into %3."
-msgstr ""
+msgstr "%1 serait restauré depuis l'instantané %2 dans %3."
 
 #, qt-format
 msgctxt "SetPageBackup|"
@@ -23218,102 +23267,112 @@ msgid ""
 "Restored %1 from snapshot %2. Log out and back in so the desktop re-reads "
 "its settings."
 msgstr ""
+"%1 restauré depuis l'instantané %2. Déconnectez-vous puis reconnectez-vous "
+"pour que le bureau relise ses paramètres."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Restore failed: %1"
-msgstr ""
+msgstr "Échec de la restauration : %1"
 
 msgctxt "SetPageBackup|"
 msgid "Working out what would change…"
-msgstr ""
+msgstr "Calcul de ce qui changerait…"
 
 msgctxt "SetPageBackup|"
 msgid "Bringing files back…"
-msgstr ""
+msgstr "Restauration des fichiers…"
 
 msgctxt "SetPageBackup|"
 msgid "Off this disk"
-msgstr ""
+msgstr "Hors de ce disque"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Snapshots above live on this drive and are lost with it. Off-disk backup is "
 "a separate tool."
 msgstr ""
+"Les instantanés ci-dessus vivent sur ce disque et sont perdus avec lui. La "
+"sauvegarde hors disque est un outil distinct."
 
 msgctxt "SetPageBackup|"
 msgid "Off-disk backup"
-msgstr ""
+msgstr "Sauvegarde hors disque"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "The backup tool is not installed, so nothing can be copied off this disk"
 msgstr ""
+"L'outil de sauvegarde n'est pas installé : rien ne peut être copié hors de "
+"ce disque"
 
 msgctxt "SetPageBackup|"
 msgid "Not installed"
-msgstr ""
+msgstr "Non installé"
 
 msgctxt "SetPageBackup|"
 msgid "Where backups go"
-msgstr ""
+msgstr "Où vont les sauvegardes"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "A second drive, a network folder, or a USB stick named by its filesystem "
 "label. A stick can be read back on any machine, including a fresh install."
 msgstr ""
+"Un second disque, un dossier réseau ou une clé USB identifiée par "
+"l'étiquette de son système de fichiers. Une clé peut être relue sur "
+"n'importe quel ordinateur, y compris après une nouvelle installation."
 
 msgctxt "SetPageBackup|"
 msgid "No backup drive chosen yet"
-msgstr ""
+msgstr "Aucun lecteur de sauvegarde choisi pour l'instant"
 
 msgctxt "SetPageBackup|"
 msgid "Plug in a USB drive or second disk, then add it below"
-msgstr ""
+msgstr "Branchez une clé USB ou un second disque, puis ajoutez-le ci-dessous"
 
 msgctxt "SetPageBackup|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "SetPageBackup|"
 msgid "Not here"
-msgstr ""
+msgstr "Absente"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Drive labelled %1"
-msgstr ""
+msgstr "Lecteur nommé %1"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "plugged in (%1)"
-msgstr ""
+msgstr "branché (%1)"
 
 msgctxt "SetPageBackup|"
 msgid "Forget"
-msgstr ""
+msgstr "Oublier"
 
 msgctxt "SetPageBackup|"
 msgid "Click again · the files on it stay"
-msgstr ""
+msgstr "Cliquez à nouveau · les fichiers qu'il contient restent"
 
 msgctxt "SetPageBackup|"
 msgid "Add a backup place"
-msgstr ""
+msgstr "Ajouter un emplacement de sauvegarde"
 
 msgctxt "SetPageBackup|"
 msgid "A USB drive is found by its label, so any port works"
 msgstr ""
+"Un lecteur USB est trouvé par son étiquette : n'importe quel port convient"
 
 msgctxt "SetPageBackup|"
 msgid "A folder that is already connected"
-msgstr ""
+msgstr "Un dossier déjà connecté"
 
 msgctxt "SetPageBackup|"
 msgid "USB drive"
-msgstr ""
+msgstr "Clé USB"
 
 msgctxt "SetPageBackup|"
 msgid "Folder"
@@ -23321,23 +23380,23 @@ msgstr "Dossier"
 
 msgctxt "SetPageBackup|"
 msgid "Drive"
-msgstr ""
+msgstr "Lecteur"
 
 msgctxt "SetPageBackup|"
 msgid "Drives plugged in now, apart from the system disk"
-msgstr ""
+msgstr "Lecteurs branchés actuellement, hors disque système"
 
 msgctxt "SetPageBackup|"
 msgid "Could not look for drives · try again"
-msgstr ""
+msgstr "Impossible de chercher des lecteurs · réessayez"
 
 msgctxt "SetPageBackup|"
 msgid "No other drive with a label is plugged in"
-msgstr ""
+msgstr "Aucun autre lecteur étiqueté n'est branché"
 
 msgctxt "SetPageBackup|"
 msgid "Look again"
-msgstr ""
+msgstr "Chercher à nouveau"
 
 msgctxt "SetPageBackup|"
 msgid "Looking…"
@@ -23345,23 +23404,24 @@ msgstr "Recherche…"
 
 msgctxt "SetPageBackup|"
 msgid "Drive label"
-msgstr ""
+msgstr "Étiquette du lecteur"
 
 msgctxt "SetPageBackup|"
 msgid "Filled in when you pick a drive; type it if it is not listed"
 msgstr ""
+"Remplie quand vous choisissez un lecteur ; saisissez-la s'il n'est pas listé"
 
 msgctxt "SetPageBackup|"
 msgid "For example /run/media/you/Backup"
-msgstr ""
+msgstr "Par exemple /run/media/vous/Backup"
 
 msgctxt "SetPageBackup|"
 msgid "BACKUP"
-msgstr ""
+msgstr "BACKUP"
 
 msgctxt "SetPageBackup|"
 msgid "/run/media/you/Backup"
-msgstr ""
+msgstr "/run/media/vous/Backup"
 
 msgctxt "SetPageBackup|"
 msgid "Name"
@@ -23369,24 +23429,24 @@ msgstr "Nom"
 
 msgctxt "SetPageBackup|"
 msgid "A short name you will recognise"
-msgstr ""
+msgstr "Un nom court que vous reconnaîtrez"
 
 msgctxt "SetPageBackup|"
 msgid "Blue stick"
-msgstr ""
+msgstr "Clé bleue"
 
 msgctxt "SetPageBackup|"
 msgid "Use this place for backups"
-msgstr ""
+msgstr "Utiliser cet emplacement pour les sauvegardes"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 → %2"
-msgstr ""
+msgstr "%1 → %2"
 
 msgctxt "SetPageBackup|"
 msgid "Pick a drive or folder and give it a name first"
-msgstr ""
+msgstr "Choisissez d'abord un lecteur ou un dossier et donnez-lui un nom"
 
 msgctxt "SetPageBackup|"
 msgid "Add"
@@ -23402,41 +23462,44 @@ msgid ""
 "files back only after that preview and a second tap. A saved USB stick "
 "offers a restore when you plug it in."
 msgstr ""
+"Aperçu montre ce qui changerait sans rien écrire. Restaurer réécrit les "
+"fichiers seulement après cet aperçu et un second appui. Une clé USB "
+"enregistrée propose une restauration quand vous la branchez."
 
 msgctxt "SetPageBackup|"
 msgid "Backups could not be read"
-msgstr ""
+msgstr "Impossible de lire les sauvegardes"
 
 msgctxt "SetPageBackup|"
 msgid "SET"
-msgstr ""
+msgstr "JEU"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "newest: %1"
-msgstr ""
+msgstr "plus récente : %1"
 
 msgctxt "SetPageBackup|"
 msgid "nothing backed up yet"
-msgstr ""
+msgstr "rien de sauvegardé pour l'instant"
 
 msgctxt "SetPageBackup|"
 msgid "1 copy"
-msgstr ""
+msgstr "1 copie"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "%1 copies"
-msgstr ""
+msgstr "%1 copies"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Preview restoring %1"
-msgstr ""
+msgstr "Aperçu de la restauration de %1"
 
 msgctxt "SetPageBackup|"
 msgid "Shows what would change · writes nothing"
-msgstr ""
+msgstr "Montre ce qui changerait · n'écrit rien"
 
 msgctxt "SetPageBackup|"
 msgid "Preview"
@@ -23445,101 +23508,108 @@ msgstr "Aperçu"
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "Restore %1"
-msgstr ""
+msgstr "Restaurer %1"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Preview first · nothing is written until you have seen what would change"
 msgstr ""
+"Aperçu d'abord · rien n'est écrit tant que vous n'avez pas vu ce qui "
+"changerait"
 
 msgctxt "SetPageBackup|"
 msgid "Nothing would change · this computer already matches the backup"
-msgstr ""
+msgstr "Rien ne changerait · cet ordinateur correspond déjà à la sauvegarde"
 
 msgctxt "SetPageBackup|"
 msgid "Writes the files listed above back"
-msgstr ""
+msgstr "Réécrit les fichiers listés ci-dessus"
 
 msgctxt "SetPageBackup|"
 msgid "Restore now · writes these files back"
-msgstr ""
+msgstr "Restaurer maintenant · réécrit ces fichiers"
 
 msgctxt "SetPageBackup|"
 msgid "Back up now"
-msgstr ""
+msgstr "Sauvegarder maintenant"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Your files, your desktop settings, and a list of the packages you installed "
 "on purpose. A dry run writes nothing."
 msgstr ""
+"Vos fichiers, les paramètres de votre bureau et la liste des paquets "
+"installés volontairement. Une simulation n'écrit rien."
 
 msgctxt "SetPageBackup|"
 msgid "Add a backup place above first"
-msgstr ""
+msgstr "Ajoutez d'abord un emplacement de sauvegarde ci-dessus"
 
 msgctxt "SetPageBackup|"
 msgid "Back up every day"
-msgstr ""
+msgstr "Sauvegarder chaque jour"
 
 msgctxt "SetPageBackup|"
 msgid "Off · no daily backup runs"
-msgstr ""
+msgstr "Désactivé · aucune sauvegarde quotidienne"
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "On · next run %1 · skipped if the drive is not plugged in"
 msgstr ""
+"Activé · prochaine exécution %1 · ignorée si le lecteur n'est pas branché"
 
 msgctxt "SetPageBackup|"
 msgid "On · a backup runs every day"
-msgstr ""
+msgstr "Activé · une sauvegarde s'exécute chaque jour"
 
 msgctxt "SetPageBackup|"
 msgid "On · starts at your next sign-in"
-msgstr ""
+msgstr "Activé · démarre à votre prochaine connexion"
 
 msgctxt "SetPageBackup|"
 msgid "Dry run"
-msgstr ""
+msgstr "Simulation"
 
 msgctxt "SetPageBackup|"
 msgid "Shows what would be copied · writes nothing"
-msgstr ""
+msgstr "Montre ce qui serait copié · n'écrit rien"
 
 msgctxt "SetPageBackup|"
 msgid "Copies to every backup place that is plugged in"
-msgstr ""
+msgstr "Copie vers tous les emplacements de sauvegarde branchés"
 
 msgctxt "SetPageBackup|"
 msgid "Back up"
-msgstr ""
+msgstr "Sauvegarder"
 
 msgctxt "SetPageBackup|"
 msgid "SNAPSHOTS"
-msgstr ""
+msgstr "INSTANTANÉS"
 
 msgctxt "SetPageBackup|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Snapshots above live on this drive and die with it. The off-disk backup is a "
 "separate tool."
 msgstr ""
+"Les instantanés ci-dessus vivent sur ce disque et disparaissent avec lui. La "
+"sauvegarde hors disque est un outil distinct."
 
 msgctxt "SetPageBackup|"
 msgid "NOT INSTALLED"
-msgstr ""
+msgstr "NON INSTALLÉ"
 
 msgctxt "SetPageBackup|"
 msgid "nyxus-backup is not on this system"
-msgstr ""
+msgstr "nyxus-backup n'est pas présent sur ce système"
 
 msgctxt "SetPageBackup|"
 msgid "Add destination"
-msgstr ""
+msgstr "Ajouter une destination"
 
 msgctxt "SetPageBackup|"
 msgid ""
@@ -23547,18 +23617,21 @@ msgid ""
 "that preview and a second tap. A registered USB stick toasts through "
 "nyxus-backup offer — the same tool, not a second copy."
 msgstr ""
+"L'action produit. Aperçu est la simulation propre de rsync ; Restaurer "
+"n'écrit qu'après cet aperçu et un second appui. Une clé USB enregistrée "
+"notifie via nyxus-backup offer — le même outil, pas une seconde copie."
 
 msgctxt "SetPageBackup|"
 msgid "DESTINATION"
-msgstr ""
+msgstr "DESTINATION"
 
 msgctxt "SetPageBackup|"
 msgid "Preview restore"
-msgstr ""
+msgstr "Aperçu de la restauration"
 
 msgctxt "SetPageBackup|"
 msgid "WOULD CHANGE"
-msgstr ""
+msgstr "CHANGERAIT"
 
 msgctxt "SetPageBackup|"
 msgid ""
@@ -23566,10 +23639,13 @@ msgid ""
 "on purpose. A dry run writes nothing. What each run copied is recorded, and "
 "is not shown on this page."
 msgstr ""
+"Vos fichiers, les paramètres de votre bureau et la liste des paquets "
+"installés volontairement. Une simulation n'écrit rien. Ce que chaque "
+"exécution a copié est enregistré, mais n'est pas affiché sur cette page."
 
 msgctxt "SetPageBackup|"
 msgid "ITEM"
-msgstr ""
+msgstr "ÉLÉMENT"
 
 msgctxt "SetPageBackup|"
 msgid ""
@@ -23577,80 +23653,93 @@ msgid ""
 "first, take a fresh restore point, and only then act — and both ask for your "
 "password."
 msgstr ""
+"Parcourir ne change rien. Annuler et Revenir en arrière montrent d'abord ce "
+"qui changerait, créent un nouveau point de restauration, puis seulement "
+"agissent — et les deux demandent votre mot de passe."
 
 msgctxt "SetPageBackup|"
 msgid "Polkit will ask. Nothing opens a terminal."
-msgstr ""
+msgstr "Polkit demandera. Aucun terminal ne s'ouvre."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Opens it read-only in Files. Copy back what you need; nothing else changes."
 msgstr ""
+"S'ouvre dans Fichiers en lecture seule. Recopiez ce dont vous avez besoin ; "
+"rien d'autre ne change."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Puts back what this one change altered. Everything you did since is kept."
 msgstr ""
+"Rétablit ce que cette seule modification a changé. Tout ce que vous avez "
+"fait depuis est conservé."
 
 #, qt-format
 msgctxt "SetPageBackup|"
 msgid "And %1 more packages"
-msgstr ""
+msgstr "Et %1 paquets de plus"
 
 msgctxt "SetPageBackup|"
 msgid "Save your work first. The system starts up with the rolled-back files."
 msgstr ""
+"Enregistrez d'abord votre travail. Le système démarre avec les fichiers "
+"rétablis."
 
 msgctxt "SetPageBackup|"
 msgid ""
 "Restart and pick the snapshots entry in the start-up menu to try an older "
 "system without changing this one."
 msgstr ""
+"Redémarrez et choisissez l'entrée des instantanés dans le menu de démarrage "
+"pour essayer un système plus ancien sans modifier celui-ci."
 
 msgctxt "SetPageBackup|"
 msgid "Plug in a USB drive or second disk, then pick it below."
 msgstr ""
+"Branchez une clé USB ou un second disque, puis choisissez-le ci-dessous."
 
 msgctxt "SetPageBackup|"
 msgid "Add a backup drive"
-msgstr ""
+msgstr "Ajouter un lecteur de sauvegarde"
 
 msgctxt "SetPageBackup|"
 msgid "A short name you will recognise, like Blue stick"
-msgstr ""
+msgstr "Un nom court que vous reconnaîtrez, comme Clé bleue"
 
 msgctxt "SetPageBackup|"
 msgid "Nothing on this half of the page can run without it."
-msgstr ""
+msgstr "Rien dans cette moitié de la page ne peut fonctionner sans lui."
 
 msgctxt "SetPageBluetooth|"
 msgid "Pair, connect and forget devices, and see what is in range."
 msgstr ""
+"Associez, connectez et oubliez des appareils, et voyez ce qui est à portée."
 
 msgctxt "SetPageBluetooth|"
 msgid "A2DP"
-msgstr ""
+msgstr "A2DP"
 
 msgctxt "SetPageBluetooth|"
 msgid "Headset"
-msgstr ""
+msgstr "Casque micro"
 
 msgctxt "SetPageBluetooth|"
 msgid "Audio"
-msgstr ""
+msgstr "Audio"
 
 msgctxt "SetPageBluetooth|"
 msgid "Audio quality not reported"
-msgstr ""
+msgstr "Qualité audio non indiquée"
 
 #, qt-format
 msgctxt "SetPageBluetooth|"
 msgid "Audio format %1"
-msgstr ""
+msgstr "Format audio %1"
 
 msgctxt "SetPageBluetooth|"
 msgid "Audio format not reported"
-msgstr ""
+msgstr "Format audio non indiqué"
 
 msgctxt "SetPageBluetooth|"
 msgid "Adapter"
@@ -23658,7 +23747,7 @@ msgstr "Adaptateur"
 
 msgctxt "SetPageBluetooth|"
 msgid "No adapter"
-msgstr ""
+msgstr "Aucun adaptateur"
 
 msgctxt "SetPageBluetooth|"
 msgid "On"
@@ -23670,11 +23759,11 @@ msgstr "Désactivé"
 
 msgctxt "SetPageBluetooth|"
 msgid "scanning"
-msgstr ""
+msgstr "recherche"
 
 msgctxt "SetPageBluetooth|"
 msgid "Paired"
-msgstr ""
+msgstr "Associé"
 
 msgctxt "SetPageBluetooth|"
 msgid "Connected"
@@ -23682,11 +23771,11 @@ msgstr "Connecté"
 
 msgctxt "SetPageBluetooth|"
 msgid "Visible"
-msgstr ""
+msgstr "Visible"
 
 msgctxt "SetPageBluetooth|"
 msgid "Nearby"
-msgstr ""
+msgstr "À proximité"
 
 msgctxt "SetPageBluetooth|"
 msgid "Bluetooth"
@@ -23694,39 +23783,43 @@ msgstr "Bluetooth"
 
 msgctxt "SetPageBluetooth|"
 msgid "No Bluetooth adapter is present on this machine."
-msgstr ""
+msgstr "Cet ordinateur ne possède aucun adaptateur Bluetooth."
 
 msgctxt "SetPageBluetooth|"
 msgid "This computer can connect to devices"
-msgstr ""
+msgstr "Cet ordinateur peut se connecter à des appareils"
 
 msgctxt "SetPageBluetooth|"
 msgid "No Bluetooth adapter was found"
-msgstr ""
+msgstr "Aucun adaptateur Bluetooth trouvé"
 
 msgctxt "SetPageBluetooth|"
 msgid "Visible to other devices"
-msgstr ""
+msgstr "Visible par les autres appareils"
 
 msgctxt "SetPageBluetooth|"
 msgid "Lets nearby phones find this computer · turn off after pairing"
 msgstr ""
+"Permet aux téléphones proches de trouver cet ordinateur · désactivez après "
+"l'association"
 
 msgctxt "SetPageBluetooth|"
 msgid "Bluetooth is off"
-msgstr ""
+msgstr "Le Bluetooth est désactivé"
 
 msgctxt "SetPageBluetooth|"
 msgid "Your devices"
-msgstr ""
+msgstr "Vos appareils"
 
 msgctxt "SetPageBluetooth|"
 msgid "Paired devices"
-msgstr ""
+msgstr "Appareils associés"
 
 msgctxt "SetPageBluetooth|"
 msgid "Nothing is paired yet · scan below to find a device"
 msgstr ""
+"Rien n'est encore associé · lancez la recherche ci-dessous pour trouver un "
+"appareil"
 
 msgctxt "SetPageBluetooth|"
 msgid "Disconnect"
@@ -23739,74 +23832,77 @@ msgstr "Se connecter"
 #, qt-format
 msgctxt "SetPageBluetooth|"
 msgid "Disconnect %1"
-msgstr ""
+msgstr "Déconnecter %1"
 
 #, qt-format
 msgctxt "SetPageBluetooth|"
 msgid "Forget %1"
-msgstr ""
+msgstr "Oublier %1"
 
 msgctxt "SetPageBluetooth|"
 msgid "Removes the pairing · pair it again to use it"
-msgstr ""
+msgstr "Supprime l'association · associez-le à nouveau pour l'utiliser"
 
 msgctxt "SetPageBluetooth|"
 msgid "Forget"
-msgstr ""
+msgstr "Oublier"
 
 msgctxt "SetPageBluetooth|"
 msgid "Audio profile"
-msgstr ""
+msgstr "Profil audio"
 
 msgctxt "SetPageBluetooth|"
 msgid "Switching profile…"
-msgstr ""
+msgstr "Changement de profil…"
 
 msgctxt "SetPageBluetooth|"
 msgid "This device does not offer other audio modes"
-msgstr ""
+msgstr "Cet appareil ne propose pas d'autres modes audio"
 
 msgctxt "SetPageBluetooth|"
 msgid ""
 "Scanning stops on its own after thirty seconds, so the list does not keep "
 "moving while you read it."
 msgstr ""
+"La recherche s'arrête d'elle-même après trente secondes, pour que la liste "
+"ne bouge pas pendant que vous la lisez."
 
 msgctxt "SetPageBluetooth|"
 msgid "Looking for devices"
-msgstr ""
+msgstr "Recherche d'appareils"
 
 msgctxt "SetPageBluetooth|"
 msgid "Find new devices"
-msgstr ""
+msgstr "Trouver de nouveaux appareils"
 
 msgctxt "SetPageBluetooth|"
 msgid "Put the device into pairing mode now"
-msgstr ""
+msgstr "Mettez maintenant l'appareil en mode association"
 
 msgctxt "SetPageBluetooth|"
 msgid "Finds devices in range that can be paired"
-msgstr ""
+msgstr "Trouve les appareils à portée qui peuvent être associés"
 
 msgctxt "SetPageBluetooth|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "SetPageBluetooth|"
 msgid "Scan"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "SetPageBluetooth|"
 msgid "In range"
-msgstr ""
+msgstr "À portée"
 
 msgctxt "SetPageBluetooth|"
 msgid "Nothing found · put the device in pairing mode, then Scan"
 msgstr ""
+"Rien trouvé · mettez l'appareil en mode association, puis lancez la recherche"
 
 msgctxt "SetPageBluetooth|"
 msgid "Pair"
-msgstr ""
+msgstr "Associer"
 
 msgctxt "SetPageBluetooth|"
 msgid "Also on this machine"
@@ -23814,7 +23910,7 @@ msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageBluetooth|"
 msgid "Other settings for connecting and using devices."
-msgstr ""
+msgstr "Autres paramètres pour connecter et utiliser des appareils."
 
 msgctxt "SetPageBluetooth|"
 msgid "Wi-Fi"
@@ -23822,7 +23918,7 @@ msgstr "Wi-Fi"
 
 msgctxt "SetPageBluetooth|"
 msgid "Scan, join and forget networks"
-msgstr ""
+msgstr "Rechercher, rejoindre et oublier des réseaux"
 
 msgctxt "SetPageBluetooth|"
 msgid "Sound"
@@ -23830,7 +23926,7 @@ msgstr "Son"
 
 msgctxt "SetPageBluetooth|"
 msgid "Choose where sound plays"
-msgstr ""
+msgstr "Choisir où le son est lu"
 
 msgctxt "SetPageBluetooth|"
 msgid "Display"
@@ -23838,7 +23934,7 @@ msgstr "Affichage"
 
 msgctxt "SetPageBluetooth|"
 msgid "Screens and Night light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPageBluetooth|"
 msgid "Printers & scanners"
@@ -23846,23 +23942,25 @@ msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageBluetooth|"
 msgid "Add a printer and see what is waiting to print"
-msgstr ""
+msgstr "Ajouter une imprimante et voir ce qui attend d'être imprimé"
 
 msgctxt "SetPageBluetooth|"
 msgid "Scanning stops on its own after thirty seconds — it costs radio"
 msgstr ""
+"La recherche s'arrête d'elle-même après trente secondes — elle consomme de "
+"la radio"
 
 msgctxt "SetPageBluetooth|"
 msgid "Scan, join, forget"
-msgstr ""
+msgstr "Rechercher, rejoindre, oublier"
 
 msgctxt "SetPageBluetooth|"
 msgid "Default output — tap a stone, no terminal"
-msgstr ""
+msgstr "Sortie par défaut — touchez une pierre, sans terminal"
 
 msgctxt "SetPageBluetooth|"
 msgid "Monitors and Night Light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPageBluetooth|"
 msgid "Devices"
@@ -23870,19 +23968,23 @@ msgstr "Appareils"
 
 msgctxt "SetPageBluetooth|"
 msgid "Wi-Fi, sound, displays, printers — the same Devices story."
-msgstr ""
+msgstr "Wi-Fi, son, écrans, imprimantes — la même histoire que Appareils."
 
 msgctxt "SetPageBluetooth|"
 msgid "Lets phones nearby find this machine. Turn it off once pairing is done."
 msgstr ""
+"Permet aux téléphones proches de trouver cet ordinateur. Désactivez-le une "
+"fois l'association terminée."
 
 msgctxt "SetPageBluetooth|"
 msgid "Nothing advertising. Put the device in pairing mode, then Scan."
 msgstr ""
+"Rien ne se signale. Mettez l'appareil en mode association, puis lancez la "
+"recherche."
 
 msgctxt "SetPageBluetooth|"
 msgid "PipeWire did not expose A2DP/HFP profiles for this device."
-msgstr ""
+msgstr "PipeWire n'a pas exposé de profils A2DP/HFP pour cet appareil."
 
 msgctxt "SetPageCalculator|"
 msgid "Calculator"
@@ -23892,6 +23994,8 @@ msgctxt "SetPageCalculator|"
 msgid ""
 "Angle units, digits, number grouping, history and the window it opens on."
 msgstr ""
+"Unités d'angle, chiffres, groupement des nombres, historique et fenêtre "
+"d'ouverture."
 
 msgctxt "SetPageCalculator|"
 msgid "settings"
@@ -23899,15 +24003,15 @@ msgstr "paramètres"
 
 msgctxt "SetPageCalculator|"
 msgid "Angle"
-msgstr ""
+msgstr "Angle"
 
 msgctxt "SetPageCalculator|"
 msgid "Digits"
-msgstr ""
+msgstr "Chiffres"
 
 msgctxt "SetPageCalculator|"
 msgid "Grouping"
-msgstr ""
+msgstr "Groupement"
 
 msgctxt "SetPageCalculator|"
 msgid "On"
@@ -23919,112 +24023,116 @@ msgstr "Désactivé"
 
 msgctxt "SetPageCalculator|"
 msgid "Copy answer"
-msgstr ""
+msgstr "Copier le résultat"
 
 msgctxt "SetPageCalculator|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "SetPageCalculator|"
 msgid "Opens on"
-msgstr ""
+msgstr "S'ouvre sur"
 
 msgctxt "SetPageCalculator|"
 msgid "Numbers"
-msgstr ""
+msgstr "Nombres"
 
 msgctxt "SetPageCalculator|"
 msgid "Angle units"
-msgstr ""
+msgstr "Unités d'angle"
 
 msgctxt "SetPageCalculator|"
 msgid "Used for sine, cosine and tangent"
-msgstr ""
+msgstr "Utilisées pour le sinus, le cosinus et la tangente"
 
 msgctxt "SetPageCalculator|"
 msgid "Group thousands"
-msgstr ""
+msgstr "Grouper les milliers"
 
 msgctxt "SetPageCalculator|"
 msgid "Show 1,000,000 instead of 1000000"
-msgstr ""
+msgstr "Afficher 1 000 000 au lieu de 1000000"
 
 msgctxt "SetPageCalculator|"
 msgid "Digits shown"
-msgstr ""
+msgstr "Chiffres affichés"
 
 msgctxt "SetPageCalculator|"
 msgid "How many digits an answer keeps"
-msgstr ""
+msgstr "Nombre de chiffres conservés dans un résultat"
 
 msgctxt "SetPageCalculator|"
 msgid "Copy the answer"
-msgstr ""
+msgstr "Copier le résultat"
 
 msgctxt "SetPageCalculator|"
 msgid "Copies the result each time you press equals"
-msgstr ""
+msgstr "Copie le résultat à chaque appui sur égal"
 
 msgctxt "SetPageCalculator|"
 msgid "History and memory"
-msgstr ""
+msgstr "Historique et mémoire"
 
 msgctxt "SetPageCalculator|"
 msgid "The window the Calculator starts in"
-msgstr ""
+msgstr "La fenêtre avec laquelle la Calculatrice démarre"
 
 msgctxt "SetPageCalculator|"
 msgid "Keep history between sessions"
-msgstr ""
+msgstr "Conserver l'historique entre les sessions"
 
 msgctxt "SetPageCalculator|"
 msgid ""
 "Answers stay on the tape after the window closes. Memory is always kept."
 msgstr ""
+"Les résultats restent sur le ruban après la fermeture de la fenêtre. La "
+"mémoire est toujours conservée."
 
 msgctxt "SetPageCalculator|"
 msgid "Answers kept on the tape"
-msgstr ""
+msgstr "Résultats conservés sur le ruban"
 
 msgctxt "SetPageCalculator|"
 msgid "The oldest are dropped first"
-msgstr ""
+msgstr "Les plus anciens sont supprimés en premier"
 
 msgctxt "SetPageCalculator|"
 msgid "Trigonometry in"
-msgstr ""
+msgstr "Trigonométrie en"
 
 msgctxt "SetPageCalculator|"
 msgid "Significant digits"
-msgstr ""
+msgstr "Chiffres significatifs"
 
 msgctxt "SetPageCalculator|"
 msgid "Copy the answer on ="
-msgstr ""
+msgstr "Copier le résultat avec ="
 
 msgctxt "SetPageCalculator|"
 msgid "Precision, angle, grouping, history, memory and units."
-msgstr ""
+msgstr "Précision, angle, groupement, historique, mémoire et unités."
 
 msgctxt "SetPageCompositor|"
 msgid "Windowing"
-msgstr ""
+msgstr "Fenêtrage"
 
 msgctxt "SetPageCompositor|"
 msgid "How windows behave: floating by default, snapping at the screen edge."
 msgstr ""
+"Comportement des fenêtres : flottantes par défaut, avec ancrage au bord de "
+"l'écran."
 
 msgctxt "SetPageCompositor|"
 msgid "Reloaded · your windows stayed open"
-msgstr ""
+msgstr "Rechargé · vos fenêtres sont restées ouvertes"
 
 msgctxt "SetPageCompositor|"
 msgid "The reload did not run"
-msgstr ""
+msgstr "Le rechargement ne s'est pas exécuté"
 
 msgctxt "SetPageCompositor|"
 msgid "Hyprland"
-msgstr ""
+msgstr "Hyprland"
 
 msgctxt "SetPageCompositor|"
 msgid "Running"
@@ -24032,37 +24140,39 @@ msgstr "En cours"
 
 msgctxt "SetPageCompositor|"
 msgid "Not reporting"
-msgstr ""
+msgstr "Ne répond pas"
 
 msgctxt "SetPageCompositor|"
 msgid ""
 "Tiling is a keyboard shortcut, not the default. This page covers only the "
 "basics of Hyprland."
 msgstr ""
+"Le mosaïque est un raccourci clavier, pas le comportement par défaut. Cette "
+"page ne couvre que les bases de Hyprland."
 
 msgctxt "SetPageCompositor|"
 msgid "Version"
-msgstr ""
+msgstr "Version"
 
 msgctxt "SetPageCompositor|"
 msgid "Could not read it · the window manager is not answering"
-msgstr ""
+msgstr "Lecture impossible · le gestionnaire de fenêtres ne répond pas"
 
 msgctxt "SetPageCompositor|"
 msgid "The window manager this desktop runs on"
-msgstr ""
+msgstr "Le gestionnaire de fenêtres sur lequel ce bureau fonctionne"
 
 msgctxt "SetPageCompositor|"
 msgid "Reload settings"
-msgstr ""
+msgstr "Recharger les paramètres"
 
 msgctxt "SetPageCompositor|"
 msgid "Applies changes without closing your windows"
-msgstr ""
+msgstr "Applique les modifications sans fermer vos fenêtres"
 
 msgctxt "SetPageCompositor|"
 msgid "Reload"
-msgstr ""
+msgstr "Recharger"
 
 msgctxt "SetPageCompositor|"
 msgid "Display"
@@ -24070,83 +24180,92 @@ msgstr "Affichage"
 
 msgctxt "SetPageCompositor|"
 msgid "Resolution, scale and Night light"
-msgstr ""
+msgstr "Résolution, échelle et Éclairage nocturne"
 
 msgctxt "SetPageCompositor|"
 msgid "Unfocused windows"
-msgstr ""
+msgstr "Fenêtres inactives"
 
 msgctxt "SetPageCompositor|"
 msgid "Blur uses the graphics chip and is off until you switch it on."
 msgstr ""
+"Le flou utilise la puce graphique et reste désactivé tant que vous ne "
+"l'activez pas."
 
 msgctxt "SetPageCompositor|"
 msgid "Blur unfocused windows"
-msgstr ""
+msgstr "Flouter les fenêtres inactives"
 
 msgctxt "SetPageCompositor|"
 msgid "On · text in other windows is hidden, the focused one stays sharp"
 msgstr ""
+"Activé · le texte des autres fenêtres est masqué, celle au premier plan "
+"reste nette"
 
 msgctxt "SetPageCompositor|"
 msgid "Off · every window stays sharp"
-msgstr ""
+msgstr "Désactivé · toutes les fenêtres restent nettes"
 
 msgctxt "SetPageCompositor|"
 msgid "Blur strength"
-msgstr ""
+msgstr "Intensité du flou"
 
 msgctxt "SetPageCompositor|"
 msgid "Plain blur, or blur with a little shade"
-msgstr ""
+msgstr "Flou simple, ou flou avec un peu d'ombre"
 
 msgctxt "SetPageCompositor|"
 msgid "Turn on Blur unfocused windows first"
-msgstr ""
+msgstr "Activez d'abord Flouter les fenêtres inactives"
 
 msgctxt "SetPageCompositor|"
 msgid "Light"
-msgstr ""
+msgstr "Léger"
 
 msgctxt "SetPageCompositor|"
 msgid "Medium"
-msgstr ""
+msgstr "Moyen"
 
 msgctxt "SetPageCompositor|"
 msgid "Heavy"
-msgstr ""
+msgstr "Fort"
 
 msgctxt "SetPageCompositor|"
 msgid ""
 "Tiling is a keybind, not the default. This page does not pretend to be a "
 "full compositor control panel."
 msgstr ""
+"Le mosaïque est un raccourci clavier, pas le comportement par défaut. Cette "
+"page ne prétend pas être un panneau de contrôle complet du compositeur."
 
 msgctxt "SetPageCompositor|"
 msgid ""
 "Blur is a real GPU pass. It is off until you switch it on, and the strength "
 "below is the only part of it that costs nothing to change."
 msgstr ""
+"Le flou est une vraie passe GPU. Il est désactivé tant que vous ne l'activez "
+"pas, et l'intensité ci-dessous est la seule partie dont le changement ne "
+"coûte rien."
 
 msgctxt "SetPageCompositor|"
 msgid "Floating by default, snap on drag-to-edge"
-msgstr ""
+msgstr "Flottantes par défaut, ancrage en glissant vers le bord"
 
 msgctxt "SetPageCompositor|"
 msgid "Reload configuration"
-msgstr ""
+msgstr "Recharger la configuration"
 
 msgctxt "SetPageCompositor|"
 msgid "Blur only, or blur with added shade"
-msgstr ""
+msgstr "Flou seul, ou flou avec ombre ajoutée"
 
 msgctxt "SetPageCompositor|"
 msgid "Resolution, scale, Night Light"
-msgstr ""
+msgstr "Résolution, échelle, Éclairage nocturne"
 
 msgctxt "SetPageCompositor|"
 msgid "Hyprland — floating by default, snap on drag-to-edge."
-msgstr ""
+msgstr "Hyprland — flottantes par défaut, ancrage en glissant vers le bord."
 
 msgctxt "SetPageControl|"
 msgid "Hardware app"
@@ -24154,7 +24273,7 @@ msgstr "Application Matériel"
 
 msgctxt "SetPageControl|"
 msgid "How the Hardware window checks this computer."
-msgstr ""
+msgstr "Comment la fenêtre Matériel vérifie cet ordinateur."
 
 msgctxt "SetPageControl|"
 msgid "Hardware"
@@ -24163,15 +24282,15 @@ msgstr "Matériel"
 #, qt-format
 msgctxt "SetPageControl|"
 msgid "Every %1 s"
-msgstr ""
+msgstr "Toutes les %1 s"
 
 msgctxt "SetPageControl|"
 msgid "this computer"
-msgstr ""
+msgstr "cet ordinateur"
 
 msgctxt "SetPageControl|"
 msgid "°C CPU"
-msgstr ""
+msgstr "°C CPU"
 
 msgctxt "SetPageControl|"
 msgid "Check"
@@ -24187,7 +24306,7 @@ msgstr "Unité"
 
 msgctxt "SetPageControl|"
 msgid "Opens on"
-msgstr ""
+msgstr "S'ouvre sur"
 
 msgctxt "SetPageControl|"
 msgid "Monitoring"
@@ -24476,7 +24595,7 @@ msgstr ""
 
 msgctxt "SetPageDatetime|"
 msgid "Manual"
-msgstr ""
+msgstr "Manuelle"
 
 msgctxt "SetPageDatetime|"
 msgid "Time zone and time"
@@ -24800,7 +24919,7 @@ msgstr ""
 
 msgctxt "SetPageDatetime|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPageDatetime|"
 msgid "Current zone"
@@ -25323,7 +25442,7 @@ msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageDisplay|"
 msgid "Other settings for connecting and using devices."
-msgstr ""
+msgstr "Autres paramètres pour connecter et utiliser des appareils."
 
 msgctxt "SetPageDisplay|"
 msgid "Wi-Fi"
@@ -25331,7 +25450,7 @@ msgstr "Wi-Fi"
 
 msgctxt "SetPageDisplay|"
 msgid "Scan, join and forget networks"
-msgstr ""
+msgstr "Rechercher, rejoindre et oublier des réseaux"
 
 msgctxt "SetPageDisplay|"
 msgid "Bluetooth"
@@ -25347,7 +25466,7 @@ msgstr "Son"
 
 msgctxt "SetPageDisplay|"
 msgid "Choose where sound plays"
-msgstr ""
+msgstr "Choisir où le son est lu"
 
 msgctxt "SetPageDisplay|"
 msgid "Printers & scanners"
@@ -25489,11 +25608,11 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Scan, join, forget"
-msgstr ""
+msgstr "Rechercher, rejoindre, oublier"
 
 msgctxt "SetPageDisplay|"
 msgid "Default output — tap a stone, no terminal"
-msgstr ""
+msgstr "Sortie par défaut — touchez une pierre, sans terminal"
 
 msgctxt "SetPageDisplay|"
 msgid "Makes everything larger without changing the resolution."
@@ -26081,6 +26200,7 @@ msgstr ""
 msgctxt "SetPageFirewall|"
 msgid "The password prompt was cancelled or refused, so nothing was changed."
 msgstr ""
+"La demande de mot de passe a été annulée ou refusée : rien n'a été modifié."
 
 #, qt-format
 msgctxt "SetPageFirewall|"
@@ -26414,7 +26534,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPageFirewall|"
 msgid ""
@@ -26861,7 +26981,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "Manual"
-msgstr ""
+msgstr "Manuelle"
 
 msgctxt "SetPageHardware|"
 msgid "This machine"
@@ -28783,7 +28903,7 @@ msgstr "Copier"
 
 msgctxt "SetPageLogs|"
 msgid "Copying…"
-msgstr ""
+msgstr "Copie en cours…"
 
 msgctxt "SetPageLogs|"
 msgid "Some of the log could not be read"
@@ -28960,7 +29080,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageMonitor|"
 msgid "Every %1 s"
-msgstr ""
+msgstr "Toutes les %1 s"
 
 msgctxt "SetPageMonitor|"
 msgid "System Monitor"
@@ -28976,7 +29096,7 @@ msgstr "Actualiser"
 
 msgctxt "SetPageMonitor|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "SetPageMonitor|"
 msgid "Per core"
@@ -29196,7 +29316,7 @@ msgstr ""
 
 msgctxt "SetPageMouse|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "SetPageMouse|"
 msgid "No device"
@@ -29655,7 +29775,7 @@ msgstr "Se connecter"
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Forget %1"
-msgstr ""
+msgstr "Oublier %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Removes its saved password · it asks again next time"
@@ -29663,7 +29783,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Forget"
-msgstr ""
+msgstr "Oublier"
 
 msgctxt "SetPageNetwork|"
 msgid "Looking for networks…"
@@ -29679,7 +29799,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Scan"
-msgstr ""
+msgstr "Rechercher"
 
 msgctxt "SetPageNetwork|"
 msgid "No other networks in range"
@@ -29699,7 +29819,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPageNetwork|"
 msgid "Join a network"
@@ -29940,7 +30060,7 @@ msgstr "Désactivé"
 
 msgctxt "SetPageNetwork|"
 msgid "Manual"
-msgstr ""
+msgstr "Manuelle"
 
 msgctxt "SetPageNetwork|"
 msgid "HTTP host"
@@ -30344,7 +30464,7 @@ msgstr "Son"
 
 msgctxt "SetPageNetwork|"
 msgid "Choose where sound plays"
-msgstr ""
+msgstr "Choisir où le son est lu"
 
 msgctxt "SetPageNetwork|"
 msgid "Display"
@@ -30352,7 +30472,7 @@ msgstr "Affichage"
 
 msgctxt "SetPageNetwork|"
 msgid "Screens and Night light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPageNetwork|"
 msgid "USB & removable"
@@ -30368,7 +30488,7 @@ msgstr "Imprimantes et scanners"
 
 msgctxt "SetPageNetwork|"
 msgid "Add a printer and see what is waiting to print"
-msgstr ""
+msgstr "Ajouter une imprimante et voir ce qui attend d'être imprimé"
 
 msgctxt "SetPageNetwork|"
 msgid "Captive portal"
@@ -30485,11 +30605,11 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Default output — tap a stone, no terminal"
-msgstr ""
+msgstr "Sortie par défaut — touchez une pierre, sans terminal"
 
 msgctxt "SetPageNetwork|"
 msgid "Monitors and Night Light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPageNetwork|"
 msgid "Mount, eject, automount"
@@ -31401,7 +31521,7 @@ msgstr "Désactivé"
 
 msgctxt "SetPagePhone|"
 msgid "Paired"
-msgstr ""
+msgstr "Associé"
 
 msgctxt "SetPagePhone|"
 msgid "KDE Connect"
@@ -31419,7 +31539,7 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "SetPagePhone|"
 msgid "Missing"
@@ -31705,7 +31825,7 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPagePhone|"
 msgid "Refresh phones"
@@ -32099,7 +32219,7 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Restart now"
-msgstr ""
+msgstr "Redémarrer maintenant"
 
 msgctxt "SetPagePower|"
 msgid "Closes every app and turns the computer off"
@@ -32207,7 +32327,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "SetPagePrinters|"
 msgid "Printers"
@@ -32422,7 +32542,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Look again"
-msgstr ""
+msgstr "Chercher à nouveau"
 
 msgctxt "SetPagePrinters|"
 msgid ""
@@ -32521,7 +32641,7 @@ msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPagePrinters|"
 msgid "Other settings for connecting and using devices."
-msgstr ""
+msgstr "Autres paramètres pour connecter et utiliser des appareils."
 
 msgctxt "SetPagePrinters|"
 msgid "Wi-Fi"
@@ -32529,7 +32649,7 @@ msgstr "Wi-Fi"
 
 msgctxt "SetPagePrinters|"
 msgid "Scan, join and forget networks"
-msgstr ""
+msgstr "Rechercher, rejoindre et oublier des réseaux"
 
 msgctxt "SetPagePrinters|"
 msgid "Bluetooth"
@@ -32545,7 +32665,7 @@ msgstr "Son"
 
 msgctxt "SetPagePrinters|"
 msgid "Choose where sound plays"
-msgstr ""
+msgstr "Choisir où le son est lu"
 
 msgctxt "SetPagePrinters|"
 msgid "Display"
@@ -32553,7 +32673,7 @@ msgstr "Affichage"
 
 msgctxt "SetPagePrinters|"
 msgid "Screens and Night light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPagePrinters|"
 msgid "Cancelling a job cannot un-print pages the printer has already"
@@ -32617,15 +32737,15 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Scan, join, forget"
-msgstr ""
+msgstr "Rechercher, rejoindre, oublier"
 
 msgctxt "SetPagePrinters|"
 msgid "Default output — tap a stone, no terminal"
-msgstr ""
+msgstr "Sortie par défaut — touchez une pierre, sans terminal"
 
 msgctxt "SetPagePrinters|"
 msgid "Monitors and Night Light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPagePrinters|"
 msgid "PRINTERS"
@@ -33054,7 +33174,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPagePrivacy|"
 msgid ""
@@ -33256,7 +33376,7 @@ msgstr ""
 
 msgctxt "SetPageReset|"
 msgid "Dry run"
-msgstr ""
+msgstr "Simulation"
 
 msgctxt "SetPageReset|"
 msgid "Last backup of this file"
@@ -33319,7 +33439,7 @@ msgstr ""
 
 msgctxt "SetPageReset|"
 msgid "Restore points"
-msgstr ""
+msgstr "Points de restauration"
 
 msgctxt "SetPageReset|"
 msgid "1 snapshot of the system · a reset does not touch it"
@@ -33549,7 +33669,7 @@ msgstr ""
 
 msgctxt "SetPageScreenlock|"
 msgid "Medium"
-msgstr ""
+msgstr "Moyen"
 
 msgctxt "SetPageScreenlock|"
 msgid "Large"
@@ -33761,7 +33881,7 @@ msgstr ""
 
 msgctxt "SetPageScreenshare|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "SetPageScreenshare|"
 msgid "Missing"
@@ -34001,7 +34121,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Restore points"
-msgstr ""
+msgstr "Points de restauration"
 
 msgctxt "SetPageSecurity|"
 msgid "Updates"
@@ -34673,7 +34793,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "SetPageSecurity|"
 msgid ""
@@ -34982,7 +35102,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "SetPageServices|"
 msgid "Click again to stop"
@@ -35324,7 +35444,7 @@ msgstr "Désactivé"
 
 msgctxt "SetPageSharing|"
 msgid "Not set up"
-msgstr ""
+msgstr "Non configurée"
 
 msgctxt "SetPageSharing|"
 msgid "Folders"
@@ -35432,7 +35552,7 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "Not installed"
-msgstr ""
+msgstr "Non installé"
 
 msgctxt "SetPageSharing|"
 msgid "Sharing service"
@@ -35557,7 +35677,7 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPageSharing|"
 msgid ""
@@ -36454,7 +36574,7 @@ msgstr "Aussi sur cet ordinateur"
 
 msgctxt "SetPageSound|"
 msgid "Other settings for connecting and using devices."
-msgstr ""
+msgstr "Autres paramètres pour connecter et utiliser des appareils."
 
 msgctxt "SetPageSound|"
 msgid "Wi-Fi"
@@ -36462,7 +36582,7 @@ msgstr "Wi-Fi"
 
 msgctxt "SetPageSound|"
 msgid "Scan, join and forget networks"
-msgstr ""
+msgstr "Rechercher, rejoindre et oublier des réseaux"
 
 msgctxt "SetPageSound|"
 msgid "Bluetooth"
@@ -36478,7 +36598,7 @@ msgstr "Affichage"
 
 msgctxt "SetPageSound|"
 msgid "Screens and Night light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPageSound|"
 msgid "Printers & scanners"
@@ -36582,11 +36702,11 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Scan, join, forget"
-msgstr ""
+msgstr "Rechercher, rejoindre, oublier"
 
 msgctxt "SetPageSound|"
 msgid "Monitors and Night Light"
-msgstr ""
+msgstr "Écrans et Éclairage nocturne"
 
 msgctxt "SetPageSound|"
 msgid "45s"
@@ -37145,7 +37265,7 @@ msgstr ""
 
 msgctxt "SetPageStation|"
 msgid "Not installed"
-msgstr ""
+msgstr "Non installé"
 
 msgctxt "SetPageStation|"
 msgid "Rooms and their shelves"
@@ -37988,7 +38108,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "NOTE"
-msgstr ""
+msgstr "NOTE"
 
 msgctxt "SetPageStorage|"
 msgid "Mount"
@@ -38100,7 +38220,7 @@ msgstr "Mises à jour"
 
 msgctxt "SetPageStore|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "SetPageStore|"
 msgid "Store"
@@ -38144,7 +38264,7 @@ msgstr ""
 
 msgctxt "SetPageStore|"
 msgid "Opens on"
-msgstr ""
+msgstr "S'ouvre sur"
 
 msgctxt "SetPageStore|"
 msgid "Include the AUR"
@@ -38296,7 +38416,7 @@ msgstr ""
 
 msgctxt "SetPageStoreSearch|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "SetPageStoreSearch|"
 msgid "package sources"
@@ -38645,12 +38765,12 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "1 more package"
-msgstr ""
+msgstr "1 paquet de plus"
 
 #, qt-format
 msgctxt "SetPageUpdates|"
 msgid "%1 more packages"
-msgstr ""
+msgstr "%1 paquets de plus"
 
 msgctxt "SetPageUpdates|"
 msgid "The full list is in the installer's output once the update runs"
@@ -38802,16 +38922,16 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageUpdates|"
 msgid "%1 · snapshots #%2 → #%3 · %4 · %5 would change back"
-msgstr ""
+msgstr "%1 · instantanés #%2 → #%3 · %4 · %5 seraient rétablis"
 
 msgctxt "SetPageUpdates|"
 msgid "1 package"
-msgstr ""
+msgstr "1 paquet"
 
 #, qt-format
 msgctxt "SetPageUpdates|"
 msgid "%1 packages"
-msgstr ""
+msgstr "%1 paquets"
 
 msgctxt "SetPageUpdates|"
 msgid "1 file"
@@ -38827,10 +38947,13 @@ msgid ""
 "No answer in time · either the password prompt was not answered or the work "
 "ran past its limit. Nothing was changed."
 msgstr ""
+"Pas de réponse à temps · la demande de mot de passe est restée sans réponse "
+"ou le travail a dépassé sa limite. Rien n'a été modifié."
 
 msgctxt "SetPageUpdates|"
 msgid "The password prompt was cancelled or refused, so nothing was changed."
 msgstr ""
+"La demande de mot de passe a été annulée ou refusée : rien n'a été modifié."
 
 msgctxt "SetPageUpdates|"
 msgid "The undo tool is not installed, so updates cannot be undone from here."
@@ -38843,7 +38966,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageUpdates|"
 msgid "The undo tool stopped (%1) without a readable answer."
-msgstr ""
+msgstr "L'outil d'annulation s'est arrêté (%1) sans réponse lisible."
 
 msgctxt "SetPageUpdates|"
 msgid "The undo did not report back"
@@ -38875,15 +38998,15 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Check first"
-msgstr ""
+msgstr "Vérifier d'abord"
 
 msgctxt "SetPageUpdates|"
 msgid "Waiting for password…"
-msgstr ""
+msgstr "En attente du mot de passe…"
 
 msgctxt "SetPageUpdates|"
 msgid "Undo this change"
-msgstr ""
+msgstr "Annuler cette modification"
 
 msgctxt "SetPageUpdates|"
 msgid ""
@@ -38959,11 +39082,11 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Show fewer"
-msgstr ""
+msgstr "Afficher moins"
 
 msgctxt "SetPageUpdates|"
 msgid "Show all"
-msgstr ""
+msgstr "Tout afficher"
 
 msgctxt "SetPageUpdates|"
 msgid "Output"
@@ -39068,7 +39191,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Reload"
-msgstr ""
+msgstr "Recharger"
 
 msgctxt "SetPageUpdates|"
 msgid "Reload now · this window will blink"
@@ -39194,7 +39317,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageUpdates|"
 msgid "And %1 more packages"
-msgstr ""
+msgstr "Et %1 paquets de plus"
 
 msgctxt "SetPageUpdates|"
 msgid "Check what it would undo"
@@ -39735,7 +39858,7 @@ msgstr ""
 
 msgctxt "SetPageWeather|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "SetPageWeather|"
 msgid "weather"
@@ -41223,7 +41346,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Medium"
-msgstr ""
+msgstr "Moyen"
 
 msgctxt "ShotEditor|"
 msgid "Strong"
@@ -41534,7 +41657,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Ready"
-msgstr ""
+msgstr "Prête"
 
 msgctxt "ShotHub|"
 msgid "Cancel"
@@ -41570,7 +41693,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "ShotHub|"
 msgid "All"
@@ -42069,7 +42192,7 @@ msgstr ""
 
 msgctxt "StickyNote|"
 msgid "Medium"
-msgstr ""
+msgstr "Moyen"
 
 msgctxt "StickyNote|"
 msgid "Large"
@@ -42594,7 +42717,7 @@ msgstr ""
 #, qt-format
 msgctxt "Store|"
 msgid "%1 packages"
-msgstr ""
+msgstr "%1 paquets"
 
 msgctxt "Store|"
 msgid "Download Flathub's app catalog?"
@@ -43026,7 +43149,7 @@ msgstr "Tous"
 
 msgctxt "StoreBrowse|"
 msgid "Not installed"
-msgstr ""
+msgstr "Non installé"
 
 msgctxt "StoreBrowse|"
 msgid "Installed"
@@ -43151,7 +43274,7 @@ msgstr ""
 
 msgctxt "StoreDetail|"
 msgid "Version"
-msgstr ""
+msgstr "Version"
 
 msgctxt "StoreDetail|"
 msgid "Update"
@@ -43341,7 +43464,7 @@ msgstr "Mises à jour"
 
 msgctxt "StoreHeader|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "StoreHeader|"
 msgid "Sources & upkeep"
@@ -43709,7 +43832,7 @@ msgstr "Mises à jour"
 
 msgctxt "StoreRail|"
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 msgctxt "StoreRail|"
 msgid "Categories"
@@ -43791,7 +43914,7 @@ msgstr ""
 
 msgctxt "StoreSearch|"
 msgid "Not installed"
-msgstr ""
+msgstr "Non installé"
 
 msgctxt "StoreSearch|"
 msgid "Installed"
@@ -43861,7 +43984,7 @@ msgstr ""
 #, qt-format
 msgctxt "StoreSources|"
 msgid "%1 packages"
-msgstr ""
+msgstr "%1 paquets"
 
 #, qt-format
 msgctxt "StoreSources|"
@@ -46686,7 +46809,7 @@ msgstr ""
 #, qt-format
 msgctxt "UpdateReport|"
 msgid "%1 packages"
-msgstr ""
+msgstr "%1 paquets"
 
 msgctxt "UpdateReport|"
 msgid "restart needed"
@@ -47523,7 +47646,7 @@ msgstr ""
 
 msgctxt "ViewerEdit|"
 msgid "Light"
-msgstr ""
+msgstr "Léger"
 
 msgctxt "ViewerEdit|"
 msgid "Auto"
@@ -47689,7 +47812,7 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "Stop"
-msgstr ""
+msgstr "Arrêter"
 
 msgctxt "ViewerHelp|"
 msgid "Turn and mirror"
@@ -48072,7 +48195,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Light"
-msgstr ""
+msgstr "Léger"
 
 msgctxt "Weather|"
 msgid "Breezy"
@@ -49195,7 +49318,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Show fewer"
-msgstr ""
+msgstr "Afficher moins"
 
 #, qt-format
 msgctxt "WidgetColumn|"
