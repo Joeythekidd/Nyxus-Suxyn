@@ -28,6 +28,7 @@ Item {
     property var choices: []
     property string defaultId: ""
     property var _cb: null
+    property var _back: null
     property string cancelLabel: qsTr("Cancel")
     signal chosen(string id)
 
@@ -45,13 +46,39 @@ Item {
         sh.defaultId = spec.defaultId || "";
         sh.cancelLabel = spec.cancelLabel || qsTr("Cancel");
         sh._cb = cb || null;
+        // what had the keyboard when the question came up (2026-12-01): it gets it back with the answer.
+        // Before, the keyboard stayed with the hidden sheet: after "Keep running" in Monitor the list no longer
+        // answered Delete or the arrows until it was clicked again (found by real keys in the test fence).
+        if (!sh.shown) {
+            var w = sh.Window.window;
+            sh._back = w && w.activeFocusItem && w.activeFocusItem !== keyCatch ? w.activeFocusItem : null;
+        }
         sh.shown = true;
+        var bs = sh.buttons();                      // no button keeps the focus from the last question
+        for (var i = 0; i < bs.length; i++) bs[i].focus = false;
         keyCatch.forceActiveFocus();
     }
+    // the buttons as drawn, left to right: Cancel first, then the choices (the row is laid out right to left)
+    function buttons() {
+        var out = [];
+        for (var i = btnRow.children.length - 1; i >= 0; i--) {
+            var c = btnRow.children[i];
+            if (c && c.visible && c.enabled && typeof c.press === "function") out.push(c);
+        }
+        return out;
+    }
+    function focusStep(d) {
+        var b = sh.buttons(), at = -1;
+        if (!b.length) return;
+        for (var i = 0; i < b.length; i++) if (b[i].activeFocus) at = i;
+        b[at < 0 ? (d > 0 ? 0 : b.length - 1) : (at + d + b.length) % b.length].forceActiveFocus();
+    }
     function pick(id) {
-        var cb = sh._cb;
+        var cb = sh._cb, back = sh._back;
         sh._cb = null;
+        sh._back = null;
         sh.shown = false;
+        try { if (back && back.visible && back.enabled) back.forceActiveFocus(); } catch (e) { }
         sh.chosen(id);
         if (cb) cb(id);
     }
@@ -69,8 +96,14 @@ Item {
         Keys.onEscapePressed: function (ev) { sh.pick(""); ev.accepted = true; }
         Keys.onReturnPressed: function (ev) { if (sh.defaultId.length) sh.pick(sh.defaultId); ev.accepted = true; }
         Keys.onEnterPressed: function (ev) { if (sh.defaultId.length) sh.pick(sh.defaultId); ev.accepted = true; }
-        Keys.onPressed: function (ev) { ev.accepted = true; }   // a modal swallows every other key
-    }
+        // Tab / Shift+Tab and the arrows walk the buttons, left to right as drawn (2026-12-01): a question whose
+        // only way forward is a red choice (Delete, Force quit — no default on purpose) could not be answered from
+        // the keyboard at all. A focused button takes Enter / Space itself; a red one still asks for the second press.
+        Keys.onPressed: function (ev) {
+            if (ev.key === Qt.Key_Tab || ev.key === Qt.Key_Right || ev.key === Qt.Key_Down) sh.focusStep(1);
+            else if (ev.key === Qt.Key_Backtab || ev.key === Qt.Key_Left || ev.key === Qt.Key_Up) sh.focusStep(-1);
+            ev.accepted = true;                                 // a modal swallows every other key
+        }
     Item {
         id: card
         anchors.centerIn: parent
@@ -129,6 +162,7 @@ Item {
                 wrapMode: Text.Wrap
             }
             Flow {
+                id: btnRow
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s2
                 spacing: Theme.s4
@@ -143,10 +177,20 @@ Item {
                         danger: modelData.danger === true   // only the dangerous choice is accented
                         // a safe choice is the plain button; the default (Enter) is still `defaultId`
                         onClicked: sh.pick(modelData.id)
+                        // Tab stays INSIDE the question: a focused button would otherwise hand Tab to the window's
+                        // own chain, and the keyboard would start working the app behind the sheet
+                        Keys.onTabPressed: function (ev) { sh.focusStep(1); ev.accepted = true; }
+                        Keys.onBacktabPressed: function (ev) { sh.focusStep(-1); ev.accepted = true; }
                     }
                 }
-                SetButton { text: sh.cancelLabel; small: true; ghost: true; onClicked: sh.pick("") }
+                SetButton {
+                    text: sh.cancelLabel; small: true; ghost: true
+                    onClicked: sh.pick("")
+                    Keys.onTabPressed: function (ev) { sh.focusStep(1); ev.accepted = true; }
+                    Keys.onBacktabPressed: function (ev) { sh.focusStep(-1); ev.accepted = true; }
+                }
             }
         }
+    }
     }
 }
