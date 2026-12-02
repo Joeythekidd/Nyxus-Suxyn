@@ -1024,6 +1024,8 @@ AppWindow {
                                         width: cityCol.width
                                         height: win.cityH
                                         z: win.dragFrom === cy.index ? 10 : 0
+                                        Accessible.role: Accessible.ListItem
+                                        Accessible.name: cy.modelData.city + ", " + cy.modelData.rel + ", " + cy.modelData.diff
                                         readonly property bool dragging: win.dragFrom === cy.index
                                         Item {
                                             width: parent.width; height: parent.height
@@ -1194,6 +1196,9 @@ AppWindow {
                                     readonly property double ring: win.nextRing(al.a)
                                     width: alCol.width
                                     height: 74
+                                    Accessible.role: Accessible.ListItem
+                                    Accessible.name: (al.a.text || qsTr("Alarm")) + ", " + Qt.formatTime(al.at, win.fmt)
+                                        + (al.a.done ? ", " + qsTr("off") : "")
                                     RowCard { anchors.fill: parent; sel: win.alarmSel === al.index; lit: alHov.hovered; dim: al.a.done }
                                     Big {
                                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
@@ -1344,6 +1349,9 @@ AppWindow {
                                         readonly property double remain: win.timerLeft(tm.t)
                                         width: tmCol.width
                                         height: 76
+                                        Accessible.role: Accessible.ListItem
+                                        Accessible.name: (tm.t.text || qsTr("Timer")) + ", " + win.hms(tm.remain / 1000)
+                                            + (tm.t.done ? ", " + qsTr("Paused") : "")
                                         RowCard { anchors.fill: parent; sel: win.timerSel === tm.index; lit: tmHov.hovered }
                                         Big {
                                             x: Theme.s6; y: Theme.s4

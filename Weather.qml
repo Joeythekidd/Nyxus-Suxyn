@@ -1271,6 +1271,8 @@ AppWindow {
                                     id: wkRow
                                     required property var modelData
                                     required property int index
+                                    Accessible.role: Accessible.ListItem
+                                    Accessible.name: win.dayText(wkRow.modelData, wkRow.index)
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     spacing: Theme.s4
@@ -1484,6 +1486,9 @@ AppWindow {
                                     id: dr
                                     required property var modelData
                                     required property int index
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: win.dayText(dr.modelData, dr.index)
+                                    Accessible.onPressAction: win.selDay = dr.index
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 44
                                     readonly property bool sel: dr.index === win.selDay
