@@ -557,6 +557,8 @@ ShellRoot {
     PowerMenu {}
     // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
     SessionEnd {}
+    // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
+    PolkitSheet {}
     TaskView {}
     Toasts {}
     // Volume / mic / brightness OSD. Self-driving: Pipewire for volume+mic,
