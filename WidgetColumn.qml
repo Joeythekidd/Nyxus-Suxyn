@@ -1955,7 +1955,7 @@ Flickable {
         Item {
             id: wf
             readonly property int sz: col.sz("weather")
-            readonly property int minH: wf.sz === 0 ? 0 : 302
+            readonly property int minH: wf.sz === 1 ? 302 : 0
             readonly property var alert: col.h("wxAlert", null)
             readonly property var v: col.h("wxView", null)
             readonly property bool rich: wf.v !== null && wf.v !== undefined && wf.v.has === true
