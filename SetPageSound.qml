@@ -329,10 +329,12 @@ SetPage {
         SetRow {
             icon: "moon"
             title: qsTr("Quiet at night")
-            sub: qsTr("10 PM to 8 AM only priority alerts speak · Do Not Disturb silences it too")
+            sub: SettingsStore.boolValue("homepod_voice_night", false)
+                 ? qsTr("On · 10 PM to 8 AM only urgent alerts speak")
+                 : qsTr("Off · speaks around the clock")
             SetSwitch {
                 tone: page.tone
-                checked: SettingsStore.boolValue("homepod_voice_night", true)
+                checked: SettingsStore.boolValue("homepod_voice_night", false)
                 onToggled: function (v) { SettingsStore.setValue("homepod_voice_night", v); }
             }
         }
@@ -351,7 +353,7 @@ SetPage {
         SetRow {
             icon: "star"
             title: qsTr("Joke every few hours")
-            sub: qsTr("10 AM to 9 PM, from NYX's joke bank · dark humor and all kinds, never the same one twice")
+            sub: qsTr("Around the clock, from NYX's joke bank · dark humor and all kinds, never the same one twice")
             SetSwitch {
                 tone: page.tone
                 checked: SettingsStore.boolValue("homepod_voice_jokes", true)
@@ -363,6 +365,8 @@ SetPage {
             icon: "star"
             title: qsTr("Tell me a joke")
             sub: qsTr("One now, on the HomePod")
+            Row {
+            spacing: 8
             SetButton {
                 text: qsTr("Any")
                 tone: page.tone
@@ -376,6 +380,7 @@ SetPage {
                 busy: hpJoke.running && hpJoke.kind === "dark"
                 busyText: qsTr("Telling…")
                 onClicked: { hpJoke.kind = "dark"; hpJoke.running = true; }
+            }
             }
         }
 
