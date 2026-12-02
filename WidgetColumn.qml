@@ -765,7 +765,7 @@ Flickable {
             // the mockup's 756 was this card's FLOOR; after the density pass the content is shorter than
             // that, and a floor above the content would put the saving straight back. 320 is the family's
             // smallest card, so Vitals still never collapses while a reading is missing.
-            readonly property int minH: vf.sz === 0 ? 150 : 320
+            readonly property int minH: vf.sz === 0 ? 0 : 320
             readonly property var view: col.h("vitView", null)
             readonly property bool hasView: vf.view !== null
             readonly property int sz: col.sz("vitals")
