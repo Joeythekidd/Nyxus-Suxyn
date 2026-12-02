@@ -36,7 +36,7 @@ msgstr "Contraseña"
 
 msgctxt "AppSheet|"
 msgid "OK"
-msgstr ""
+msgstr "Aceptar"
 
 msgctxt "AppSheet|"
 msgid "Cancel"
@@ -197,7 +197,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "Archive|"
 msgid "Folder"
@@ -394,7 +394,7 @@ msgstr ""
 #, qt-format
 msgctxt "Archive|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 msgctxt "Archive|"
 msgid "Copied the name"
@@ -460,7 +460,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "This cannot be undone."
-msgstr ""
+msgstr "No se puede deshacer."
 
 msgctxt "Archive|"
 msgid "Remove from archive"
@@ -617,7 +617,7 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "Copy name"
-msgstr ""
+msgstr "Copiar nombre"
 
 msgctxt "Archive|"
 msgid "Copy names"
@@ -1028,11 +1028,11 @@ msgstr ""
 
 msgctxt "Archive|"
 msgid "What"
-msgstr ""
+msgstr "Qué"
 
 msgctxt "Archive|"
 msgid "Everything"
-msgstr ""
+msgstr "Todo"
 
 #, qt-format
 msgctxt "Archive|"
@@ -1258,7 +1258,7 @@ msgstr ""
 
 msgctxt "Bar|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "Bar|"
 msgid "Play"
@@ -1483,7 +1483,7 @@ msgstr ""
 #, qt-format
 msgctxt "Brain|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 msgctxt "Brain|"
 msgid "New conversation."
@@ -1630,7 +1630,7 @@ msgstr ""
 
 msgctxt "Brain|"
 msgid "this machine"
-msgstr ""
+msgstr "este equipo"
 
 msgctxt "Brain|"
 msgid "Name this conversation"
@@ -1677,7 +1677,7 @@ msgstr ""
 
 msgctxt "CalAgenda|"
 msgid "All day"
-msgstr ""
+msgstr "Todo el día"
 
 #, qt-format
 msgctxt "CalAgenda|"
@@ -1691,24 +1691,24 @@ msgstr ""
 
 msgctxt "CalAgenda|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "CalAgenda|"
 msgid "Tomorrow"
-msgstr ""
+msgstr "Mañana"
 
 msgctxt "CalAgenda|"
 msgid "1 event"
-msgstr ""
+msgstr "1 evento"
 
 #, qt-format
 msgctxt "CalAgenda|"
 msgid "%1 events"
-msgstr ""
+msgstr "%1 eventos"
 
 msgctxt "CalAgenda|"
 msgid "Reminder"
-msgstr ""
+msgstr "Recordatorio"
 
 msgctxt "CalEditor|"
 msgid "Edit reminder"
@@ -1716,7 +1716,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "New reminder"
-msgstr ""
+msgstr "Recordatorio nuevo"
 
 msgctxt "CalEditor|"
 msgid "New event"
@@ -1733,11 +1733,11 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Event"
-msgstr ""
+msgstr "Evento"
 
 msgctxt "CalEditor|"
 msgid "Reminder"
-msgstr ""
+msgstr "Recordatorio"
 
 msgctxt "CalEditor|"
 msgid "Title"
@@ -1753,7 +1753,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "When"
-msgstr ""
+msgstr "Cuándo"
 
 msgctxt "CalEditor|"
 msgid "Ends"
@@ -1761,7 +1761,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "All day"
-msgstr ""
+msgstr "Todo el día"
 
 msgctxt "CalEditor|"
 msgid "Repeat"
@@ -1769,23 +1769,23 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Never"
-msgstr ""
+msgstr "Nunca"
 
 msgctxt "CalEditor|"
 msgid "Daily"
-msgstr ""
+msgstr "Diariamente"
 
 msgctxt "CalEditor|"
 msgid "Weekly"
-msgstr ""
+msgstr "Semanalmente"
 
 msgctxt "CalEditor|"
 msgid "Monthly"
-msgstr ""
+msgstr "Mensualmente"
 
 msgctxt "CalEditor|"
 msgid "Yearly"
-msgstr ""
+msgstr "Anualmente"
 
 msgctxt "CalEditor|"
 msgid "Every"
@@ -1828,7 +1828,7 @@ msgstr "Hecho"
 
 msgctxt "CalEditor|"
 msgid "Mark done"
-msgstr ""
+msgstr "Marcar como hecho"
 
 msgctxt "CalEditor|"
 msgid "Location"
@@ -1844,11 +1844,11 @@ msgstr "Calendario"
 
 msgctxt "CalEditor|"
 msgid "Category"
-msgstr ""
+msgstr "Categoría"
 
 msgctxt "CalEditor|"
 msgid "Alerts"
-msgstr ""
+msgstr "Alertas"
 
 msgctxt "CalEditor|"
 msgid "Add"
@@ -1860,7 +1860,7 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 msgctxt "CalEditor|"
 msgid "Duplicate"
@@ -1885,7 +1885,7 @@ msgstr ""
 #, qt-format
 msgctxt "CalTimeGrid|"
 msgid "+%1 more"
-msgstr ""
+msgstr "+%1 más"
 
 msgctxt "CalcDate|"
 msgid "DD"
@@ -1901,7 +1901,7 @@ msgstr ""
 
 msgctxt "CalcDate|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "CalcDate|"
 msgid "Difference"
@@ -2014,7 +2014,7 @@ msgstr "Copiado"
 #, qt-format
 msgctxt "Calculator|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 msgctxt "Calculator|"
 msgid "Copy "
@@ -2042,7 +2042,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Total"
-msgstr ""
+msgstr "Total"
 
 msgctxt "Calculator|"
 msgid "Entries"
@@ -2231,7 +2231,7 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Never"
-msgstr ""
+msgstr "Nunca"
 
 msgctxt "Calculator|"
 msgid "Getting today's exchange rates…"
@@ -2272,132 +2272,132 @@ msgstr "Calendario"
 
 msgctxt "CalendarApp|"
 msgid "My calendar"
-msgstr ""
+msgstr "Mi calendario"
 
 msgctxt "CalendarApp|"
 msgid "Never"
-msgstr ""
+msgstr "Nunca"
 
 msgctxt "CalendarApp|"
 msgid "Daily"
-msgstr ""
+msgstr "Diariamente"
 
 msgctxt "CalendarApp|"
 msgid "Weekly"
-msgstr ""
+msgstr "Semanalmente"
 
 msgctxt "CalendarApp|"
 msgid "Monthly"
-msgstr ""
+msgstr "Mensualmente"
 
 msgctxt "CalendarApp|"
 msgid "Yearly"
-msgstr ""
+msgstr "Anualmente"
 
 msgctxt "CalendarApp|"
 msgid "None"
-msgstr ""
+msgstr "Ninguno"
 
 msgctxt "CalendarApp|"
 msgid "At time"
-msgstr ""
+msgstr "A la hora"
 
 msgctxt "CalendarApp|"
 msgid "10 min"
-msgstr ""
+msgstr "10 min"
 
 msgctxt "CalendarApp|"
 msgid "1 hour"
-msgstr ""
+msgstr "1 hora"
 
 msgctxt "CalendarApp|"
 msgid "1 day"
-msgstr ""
+msgstr "1 día"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "All day · day %1 of %2"
-msgstr ""
+msgstr "Todo el día · día %1 de %2"
 
 msgctxt "CalendarApp|"
 msgid "All day"
-msgstr ""
+msgstr "Todo el día"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "From %1"
-msgstr ""
+msgstr "Desde %1"
 
 msgctxt "CalendarApp|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "CalendarApp|"
 msgid "Selected"
-msgstr ""
+msgstr "Seleccionado"
 
 msgctxt "CalendarApp|"
 msgid "This month"
-msgstr ""
+msgstr "Este mes"
 
 msgctxt "CalendarApp|"
 msgid "Next 7 days"
-msgstr ""
+msgstr "Próximos 7 días"
 
 msgctxt "CalendarApp|"
 msgid "Booked today"
-msgstr ""
+msgstr "Ocupado hoy"
 
 msgctxt "CalendarApp|"
 msgid "Next up"
-msgstr ""
+msgstr "Siguiente"
 
 msgctxt "CalendarApp|"
 msgid "Calendars"
-msgstr ""
+msgstr "Calendarios"
 
 msgctxt "CalendarApp|"
 msgid "Timed"
-msgstr ""
+msgstr "Con hora"
 
 msgctxt "CalendarApp|"
 msgid "Week"
-msgstr ""
+msgstr "Semana"
 
 msgctxt "CalendarApp|"
 msgid "Reminders"
-msgstr ""
+msgstr "Recordatorios"
 
 msgctxt "CalendarApp|"
 msgid "Nothing on this day"
-msgstr ""
+msgstr "Nada este día"
 
 msgctxt "CalendarApp|"
 msgid "1 event on this day"
-msgstr ""
+msgstr "1 evento este día"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 events on this day"
-msgstr ""
+msgstr "%1 eventos este día"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 h booked"
-msgstr ""
+msgstr "%1 h ocupadas"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "next at %1"
-msgstr ""
+msgstr "siguiente a las %1"
 
 msgctxt "CalendarApp|"
 msgid "Reminder moved"
-msgstr ""
+msgstr "Recordatorio movido"
 
 msgctxt "CalendarApp|"
 msgid "Move a repeating event"
-msgstr ""
+msgstr "Mover un evento repetido"
 
 msgctxt "CalendarApp|"
 msgid "Details"
@@ -2409,19 +2409,19 @@ msgstr "Abrir"
 
 msgctxt "CalendarApp|"
 msgid "Mark not done"
-msgstr ""
+msgstr "Marcar como pendiente"
 
 msgctxt "CalendarApp|"
 msgid "Mark done"
-msgstr ""
+msgstr "Marcar como hecho"
 
 msgctxt "CalendarApp|"
 msgid "Marked not done"
-msgstr ""
+msgstr "Marcado como pendiente"
 
 msgctxt "CalendarApp|"
 msgid "Marked done"
-msgstr ""
+msgstr "Marcado como hecho"
 
 msgctxt "CalendarApp|"
 msgid "Duplicate"
@@ -2429,16 +2429,16 @@ msgstr "Duplicar"
 
 msgctxt "CalendarApp|"
 msgid "Copy details"
-msgstr ""
+msgstr "Copiar detalles"
 
 msgctxt "CalendarApp|"
 msgid "Export event…"
-msgstr ""
+msgstr "Exportar evento…"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Move to %1"
-msgstr ""
+msgstr "Mover a %1"
 
 msgctxt "CalendarApp|"
 msgid "Delete…"
@@ -2446,60 +2446,60 @@ msgstr "Eliminar…"
 
 msgctxt "CalendarApp|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 msgctxt "CalendarApp|"
 msgid "New event here"
-msgstr ""
+msgstr "Evento nuevo aquí"
 
 msgctxt "CalendarApp|"
 msgid "New all-day event"
-msgstr ""
+msgstr "Evento de todo el día nuevo"
 
 msgctxt "CalendarApp|"
 msgid "New reminder here"
-msgstr ""
+msgstr "Recordatorio nuevo aquí"
 
 msgctxt "CalendarApp|"
 msgid "Quick add…"
-msgstr ""
+msgstr "Añadir rápido…"
 
 msgctxt "CalendarApp|"
 msgid "Go to today"
-msgstr ""
+msgstr "Ir a hoy"
 
 msgctxt "CalendarApp|"
 msgid "Week view"
-msgstr ""
+msgstr "Vista semanal"
 
 msgctxt "CalendarApp|"
 msgid "Day view"
-msgstr ""
+msgstr "Vista diaria"
 
 msgctxt "CalendarApp|"
 msgid "Event"
-msgstr ""
+msgstr "Evento"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Agenda from %1"
-msgstr ""
+msgstr "Agenda desde %1"
 
 msgctxt "CalendarApp|"
 msgid "New reminder"
-msgstr ""
+msgstr "Recordatorio nuevo"
 
 msgctxt "CalendarApp|"
 msgid "Import .ics…"
-msgstr ""
+msgstr "Importar .ics…"
 
 msgctxt "CalendarApp|"
 msgid "Subscribe to a calendar…"
-msgstr ""
+msgstr "Suscribirse a un calendario…"
 
 msgctxt "CalendarApp|"
 msgid "Export .ics…"
-msgstr ""
+msgstr "Exportar .ics…"
 
 msgctxt "CalendarApp|"
 msgid "Print…"
@@ -2507,19 +2507,19 @@ msgstr "Imprimir…"
 
 msgctxt "CalendarApp|"
 msgid "Hide holidays"
-msgstr ""
+msgstr "Ocultar festivos"
 
 msgctxt "CalendarApp|"
 msgid "Show holidays"
-msgstr ""
+msgstr "Mostrar festivos"
 
 msgctxt "CalendarApp|"
 msgid "Hide week numbers"
-msgstr ""
+msgstr "Ocultar números de semana"
 
 msgctxt "CalendarApp|"
 msgid "Show week numbers"
-msgstr ""
+msgstr "Mostrar números de semana"
 
 msgctxt "CalendarApp|"
 msgid "Keyboard shortcuts"
@@ -2527,78 +2527,78 @@ msgstr "Atajos de teclado"
 
 msgctxt "CalendarApp|"
 msgid "Calendar settings…"
-msgstr ""
+msgstr "Ajustes del calendario…"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Added: %1"
-msgstr ""
+msgstr "Añadido: %1"
 
 msgctxt "CalendarApp|"
 msgid "Could not add it."
-msgstr ""
+msgstr "No se pudo añadir."
 
 msgctxt "CalendarApp|"
 msgid "this item"
-msgstr ""
+msgstr "este elemento"
 
 msgctxt "CalendarApp|"
 msgid "Keep it"
-msgstr ""
+msgstr "Conservar"
 
 msgctxt "CalendarApp|"
 msgid "Delete this reminder?"
-msgstr ""
+msgstr "¿Eliminar este recordatorio?"
 
 msgctxt "CalendarApp|"
 msgid "It repeats. Deleting removes every repeat of it."
-msgstr ""
+msgstr "Es repetitivo. Al eliminarlo se quitan todas sus repeticiones."
 
 msgctxt "CalendarApp|"
 msgid "It is removed from your list. You can undo it for a few seconds."
-msgstr ""
+msgstr "Se quita de tu lista. Puedes deshacerlo durante unos segundos."
 
 msgctxt "CalendarApp|"
 msgid "Delete a repeating event"
-msgstr ""
+msgstr "Eliminar un evento repetido"
 
 msgctxt "CalendarApp|"
 msgid "This event repeats. Which ones do you want to delete?"
-msgstr ""
+msgstr "Este evento se repite. ¿Cuáles quieres eliminar?"
 
 msgctxt "CalendarApp|"
 msgid "This event"
-msgstr ""
+msgstr "Este evento"
 
 msgctxt "CalendarApp|"
 msgid "This and following"
-msgstr ""
+msgstr "Este y los siguientes"
 
 msgctxt "CalendarApp|"
 msgid "All events"
-msgstr ""
+msgstr "Todos los eventos"
 
 msgctxt "CalendarApp|"
 msgid "Delete this event?"
-msgstr ""
+msgstr "¿Eliminar este evento?"
 
 msgctxt "CalendarApp|"
 msgid "It is removed from your calendar. You can undo it for a few seconds."
-msgstr ""
+msgstr "Se quita de tu calendario. Puedes deshacerlo durante unos segundos."
 
 msgctxt "CalendarApp|"
 msgid "Reminder deleted"
-msgstr ""
+msgstr "Recordatorio eliminado"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Deleted this day of “%1”"
-msgstr ""
+msgstr "Se eliminó este día de «%1»"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Deleted “%1”"
-msgstr ""
+msgstr "«%1» eliminado"
 
 msgctxt "CalendarApp|"
 msgid "Could not delete"
@@ -2606,234 +2606,234 @@ msgstr "No se pudo eliminar"
 
 msgctxt "CalendarApp|"
 msgid "No answer from the calendar helper."
-msgstr ""
+msgstr "El asistente del calendario no responde."
 
 msgctxt "CalendarApp|"
 msgid "The event is still on your calendar."
-msgstr ""
+msgstr "El evento sigue en tu calendario."
 
 msgctxt "CalendarApp|"
 msgid "Got it"
-msgstr ""
+msgstr "Entendido"
 
 msgctxt "CalendarApp|"
 msgid "Remind me later"
-msgstr ""
+msgstr "Recordármelo más tarde"
 
 msgctxt "CalendarApp|"
 msgid "OK"
-msgstr ""
+msgstr "Aceptar"
 
 msgctxt "CalendarApp|"
 msgid "A saved file was damaged"
-msgstr ""
+msgstr "Un archivo guardado estaba dañado"
 
 msgctxt "CalendarApp|"
 msgid "Discard your changes?"
-msgstr ""
+msgstr "¿Descartar los cambios?"
 
 msgctxt "CalendarApp|"
 msgid "You changed this event but have not saved it."
-msgstr ""
+msgstr "Has cambiado este evento pero no lo has guardado."
 
 msgctxt "CalendarApp|"
 msgid "Discard changes"
-msgstr ""
+msgstr "Descartar cambios"
 
 msgctxt "CalendarApp|"
 msgid "Keep editing"
-msgstr ""
+msgstr "Seguir editando"
 
 msgctxt "CalendarApp|"
 msgid "ends before it starts"
-msgstr ""
+msgstr "termina antes de empezar"
 
 msgctxt "CalendarApp|"
 msgid "one day"
-msgstr ""
+msgstr "un día"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 days"
-msgstr ""
+msgstr "%1 días"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 days %2 h"
-msgstr ""
+msgstr "%1 días %2 h"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "first %1"
-msgstr ""
+msgstr "primer %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "second %1"
-msgstr ""
+msgstr "segundo %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "third %1"
-msgstr ""
+msgstr "tercer %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "fourth %1"
-msgstr ""
+msgstr "cuarto %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "last %1"
-msgstr ""
+msgstr "último %1"
 
 msgctxt "CalendarApp|"
 msgid "day"
-msgstr ""
+msgstr "día"
 
 msgctxt "CalendarApp|"
 msgid "week"
-msgstr ""
+msgstr "semana"
 
 msgctxt "CalendarApp|"
 msgid "month"
-msgstr ""
+msgstr "mes"
 
 msgctxt "CalendarApp|"
 msgid "year"
-msgstr ""
+msgstr "año"
 
 msgctxt "CalendarApp|"
 msgid "days"
-msgstr ""
+msgstr "días"
 
 msgctxt "CalendarApp|"
 msgid "weeks"
-msgstr ""
+msgstr "semanas"
 
 msgctxt "CalendarApp|"
 msgid "months"
-msgstr ""
+msgstr "meses"
 
 msgctxt "CalendarApp|"
 msgid "years"
-msgstr ""
+msgstr "años"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Every %1 %2"
-msgstr ""
+msgstr "Cada %1 %2"
 
 msgctxt "CalendarApp|"
 msgid "Every weekday"
-msgstr ""
+msgstr "Cada día laborable"
 
 msgctxt "CalendarApp|"
 msgid " on weekdays"
-msgstr ""
+msgstr " en días laborables"
 
 msgctxt "CalendarApp|"
 msgid " on weekends"
-msgstr ""
+msgstr " en fines de semana"
 
 msgctxt "CalendarApp|"
 msgid " on "
-msgstr ""
+msgstr " el "
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid " on the %1"
-msgstr ""
+msgstr " el %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid " on day %1"
-msgstr ""
+msgstr " el día %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid " on %1"
-msgstr ""
+msgstr " el %1"
 
 msgctxt "CalendarApp|"
 msgid ", once"
-msgstr ""
+msgstr ", una vez"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid ", %1 times"
-msgstr ""
+msgstr ", %1 veces"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid ", until %1"
-msgstr ""
+msgstr ", hasta el %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "repeating, opened on %1"
-msgstr ""
+msgstr "repetido, abierto el %1"
 
 msgctxt "CalendarApp|"
 msgid " time"
-msgstr ""
+msgstr " vez"
 
 msgctxt "CalendarApp|"
 msgid "Local time"
-msgstr ""
+msgstr "Hora local"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Local time (%1)"
-msgstr ""
+msgstr "Hora local (%1)"
 
 msgctxt "CalendarApp|"
 msgid "this machine"
-msgstr ""
+msgstr "este equipo"
 
 msgctxt "CalendarApp|"
 msgid "Time zone"
-msgstr ""
+msgstr "Zona horaria"
 
 msgctxt "CalendarApp|"
 msgid "At the time"
-msgstr ""
+msgstr "A la hora"
 
 msgctxt "CalendarApp|"
 msgid "1 week before"
-msgstr ""
+msgstr "1 semana antes"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 weeks before"
-msgstr ""
+msgstr "%1 semanas antes"
 
 msgctxt "CalendarApp|"
 msgid "1 day before"
-msgstr ""
+msgstr "1 día antes"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 days before"
-msgstr ""
+msgstr "%1 días antes"
 
 msgctxt "CalendarApp|"
 msgid "1 hour before"
-msgstr ""
+msgstr "1 hora antes"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 hours before"
-msgstr ""
+msgstr "%1 horas antes"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 min before"
-msgstr ""
+msgstr "%1 min antes"
 
 msgctxt "CalendarApp|"
 msgid "Alert"
-msgstr ""
+msgstr "Alerta"
 
 #, qt-format
 msgctxt "CalendarApp|"
@@ -2841,62 +2841,67 @@ msgid ""
 "On the subscribed calendar “%1”. Subscribed calendars are read-only; choose "
 "Duplicate to keep a copy of your own."
 msgstr ""
+"Está en el calendario suscrito «%1». Los calendarios suscritos son de solo "
+"lectura; elige Duplicar para conservar una copia propia."
 
 msgctxt "CalendarApp|"
 msgid "Give it a title."
-msgstr ""
+msgstr "Ponle un título."
 
 msgctxt "CalendarApp|"
 msgid "Reminder changed"
-msgstr ""
+msgstr "Recordatorio modificado"
 
 msgctxt "CalendarApp|"
 msgid "Reminder added"
-msgstr ""
+msgstr "Recordatorio añadido"
 
 msgctxt "CalendarApp|"
 msgid "The end is before the start."
-msgstr ""
+msgstr "El final es anterior al inicio."
 
 msgctxt "CalendarApp|"
 msgid "Save a repeating event"
-msgstr ""
+msgstr "Guardar un evento repetido"
 
 msgctxt "CalendarApp|"
 msgid "This day changed"
-msgstr ""
+msgstr "Este día ha cambiado"
 
 msgctxt "CalendarApp|"
 msgid "Event saved"
-msgstr ""
+msgstr "Evento guardado"
 
 msgctxt "CalendarApp|"
 msgid "Event added"
-msgstr ""
+msgstr "Evento añadido"
 
 msgctxt "CalendarApp|"
 msgid "Could not save."
-msgstr ""
+msgstr "No se pudo guardar."
 
 msgctxt "CalendarApp|"
 msgid "Could not save"
-msgstr ""
+msgstr "No se pudo guardar"
 
 msgctxt "CalendarApp|"
 msgid "The event is as it was."
-msgstr ""
+msgstr "El evento queda como estaba."
 
 msgctxt "CalendarApp|"
 msgid ""
 "You changed how it repeats, so it applies from this day on, or to the whole "
 "series."
 msgstr ""
+"Has cambiado cómo se repite, así que se aplica desde este día en adelante o "
+"a toda la serie."
 
 msgctxt "CalendarApp|"
 msgid ""
 "This event repeats. Change only this one, this one and the ones after it, or "
 "all of them?"
 msgstr ""
+"Este evento se repite. ¿Cambiar solo este, este y los siguientes, o todos?"
 
 msgctxt "CalendarApp|"
 msgid "Cancel"
@@ -2904,126 +2909,129 @@ msgstr "Cancelar"
 
 msgctxt "CalendarApp|"
 msgid " (copy)"
-msgstr ""
+msgstr " (copia)"
 
 msgctxt "CalendarApp|"
 msgid "Give the calendar a name."
-msgstr ""
+msgstr "Ponle un nombre al calendario."
 
 msgctxt "CalendarApp|"
 msgid "Could not save the calendar."
-msgstr ""
+msgstr "No se pudo guardar el calendario."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Delete the calendar “%1”?"
-msgstr ""
+msgstr "¿Eliminar el calendario «%1»?"
 
 msgctxt "CalendarApp|"
 msgid "It has no events."
-msgstr ""
+msgstr "No tiene eventos."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid ""
 "It holds %1. Keep them by moving them to My calendar, or delete them with it."
 msgstr ""
+"Contiene %1. Consérvalos moviéndolos a Mi calendario, o elimínalos con él."
 
 msgctxt "CalendarApp|"
 msgid "1 event"
-msgstr ""
+msgstr "1 evento"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 events"
-msgstr ""
+msgstr "%1 eventos"
 
 msgctxt "CalendarApp|"
 msgid "Delete the calendar"
-msgstr ""
+msgstr "Eliminar el calendario"
 
 msgctxt "CalendarApp|"
 msgid "Move events to My calendar, then delete"
-msgstr ""
+msgstr "Mover eventos a Mi calendario y eliminar"
 
 msgctxt "CalendarApp|"
 msgid "Delete the calendar and its events"
-msgstr ""
+msgstr "Eliminar el calendario y sus eventos"
 
 msgctxt "CalendarApp|"
 msgid "The calendar is still there."
-msgstr ""
+msgstr "El calendario sigue ahí."
 
 msgctxt "CalendarApp|"
 msgid "Hourly"
-msgstr ""
+msgstr "Cada hora"
 
 msgctxt "CalendarApp|"
 msgid "6 hours"
-msgstr ""
+msgstr "6 horas"
 
 msgctxt "CalendarApp|"
 msgid "12 hours"
-msgstr ""
+msgstr "12 horas"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Could not update: %1"
-msgstr ""
+msgstr "No se pudo actualizar: %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Showing the copy from %1."
-msgstr ""
+msgstr "Se muestra la copia del %1."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Updated %1  ·  %2"
-msgstr ""
+msgstr "Actualizado %1  ·  %2"
 
 msgctxt "CalendarApp|"
 msgid "Not updated yet"
-msgstr ""
+msgstr "Aún sin actualizar"
 
 msgctxt "CalendarApp|"
 msgid "Paste the calendar's web address."
-msgstr ""
+msgstr "Pega la dirección web del calendario."
 
 msgctxt "CalendarApp|"
 msgid "Could not subscribe."
-msgstr ""
+msgstr "No se pudo suscribir."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Could not update “%1”"
-msgstr ""
+msgstr "No se pudo actualizar «%1»"
 
 msgctxt "CalendarApp|"
 msgid "The last copy is still shown."
-msgstr ""
+msgstr "Se sigue mostrando la última copia."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Unsubscribe from “%1”?"
-msgstr ""
+msgstr "¿Cancelar la suscripción a «%1»?"
 
 msgctxt "CalendarApp|"
 msgid ""
 "Its events leave this calendar. Your own events are not touched, and you can "
 "subscribe again with the same address."
 msgstr ""
+"Sus eventos desaparecen de este calendario. Tus propios eventos no se tocan "
+"y puedes volver a suscribirte con la misma dirección."
 
 msgctxt "CalendarApp|"
 msgid "Unsubscribe"
-msgstr ""
+msgstr "Cancelar suscripción"
 
 msgctxt "CalendarApp|"
 msgid "Could not unsubscribe"
-msgstr ""
+msgstr "No se pudo cancelar la suscripción"
 
 msgctxt "CalendarApp|"
 msgid "Hide"
-msgstr ""
+msgstr "Ocultar"
 
 msgctxt "CalendarApp|"
 msgid "Show"
@@ -3031,155 +3039,157 @@ msgstr "Mostrar"
 
 msgctxt "CalendarApp|"
 msgid "Show only this one"
-msgstr ""
+msgstr "Mostrar solo este"
 
 msgctxt "CalendarApp|"
 msgid "Refresh now"
-msgstr ""
+msgstr "Actualizar ahora"
 
 msgctxt "CalendarApp|"
 msgid "Subscription settings…"
-msgstr ""
+msgstr "Ajustes de la suscripción…"
 
 msgctxt "CalendarApp|"
 msgid "Unsubscribe…"
-msgstr ""
+msgstr "Cancelar suscripción…"
 
 msgctxt "CalendarApp|"
 msgid "Turn alerts on"
-msgstr ""
+msgstr "Activar alertas"
 
 msgctxt "CalendarApp|"
 msgid "Mute alerts"
-msgstr ""
+msgstr "Silenciar alertas"
 
 msgctxt "CalendarApp|"
 msgid "Rename or recolour…"
-msgstr ""
+msgstr "Renombrar o cambiar color…"
 
 msgctxt "CalendarApp|"
 msgid "Export as .ics…"
-msgstr ""
+msgstr "Exportar como .ics…"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Moved to %1"
-msgstr ""
+msgstr "Movido a %1"
 
 msgctxt "CalendarApp|"
 msgid "event"
-msgstr ""
+msgstr "evento"
 
 msgctxt "CalendarApp|"
 msgid "calendar"
-msgstr ""
+msgstr "calendario"
 
 msgctxt "CalendarApp|"
 msgid "Nyxus calendar"
-msgstr ""
+msgstr "Calendario de Nyxus"
 
 msgctxt "CalendarApp|"
 msgid "Visible calendars"
-msgstr ""
+msgstr "Calendarios visibles"
 
 msgctxt "CalendarApp|"
 msgid "Choose where to save the file."
-msgstr ""
+msgstr "Elige dónde guardar el archivo."
 
 msgctxt "CalendarApp|"
 msgid "Dates must read YYYY-MM-DD, and the first cannot be after the last."
 msgstr ""
+"Las fechas deben tener el formato AAAA-MM-DD, y la primera no puede ser "
+"posterior a la última."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Saved 1 event to %1"
-msgstr ""
+msgstr "1 evento guardado en %1"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Saved %1 events to %2"
-msgstr ""
+msgstr "%1 eventos guardados en %2"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 is already there."
-msgstr ""
+msgstr "%1 ya existe."
 
 msgctxt "CalendarApp|"
 msgid "Could not save the file."
-msgstr ""
+msgstr "No se pudo guardar el archivo."
 
 msgctxt "CalendarApp|"
 msgid "That file could not be read."
-msgstr ""
+msgstr "No se pudo leer ese archivo."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Nothing new: all %1 were already in your calendar."
-msgstr ""
+msgstr "Nada nuevo: los %1 ya estaban en tu calendario."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Imported %1%2."
-msgstr ""
+msgstr "%1 importados%2."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid ", skipped %1 already there"
-msgstr ""
+msgstr ", %1 omitidos por ya existir"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "New calendar: %1."
-msgstr ""
+msgstr "Calendario nuevo: %1."
 
 msgctxt "CalendarApp|"
 msgid "Import failed."
-msgstr ""
+msgstr "Error al importar."
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Imported %1, skipped %2"
-msgstr ""
+msgstr "%1 importados, %2 omitidos"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Show only %1"
-msgstr ""
+msgstr "Mostrar solo %1"
 
 msgctxt "CalendarApp|"
 msgid "Show every category"
-msgstr ""
+msgstr "Mostrar todas las categorías"
 
 msgctxt "CalendarApp|"
 msgid "Tomorrow"
-msgstr ""
+msgstr "Mañana"
 
 msgctxt "CalendarApp|"
 msgid "Reminder"
-msgstr ""
+msgstr "Recordatorio"
 
 msgctxt "CalendarApp|"
 msgid "1 today"
-msgstr ""
+msgstr "1 hoy"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 today"
-msgstr ""
+msgstr "%1 hoy"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "W%1"
-msgstr ""
+msgstr "S%1"
 
 msgctxt "CalendarApp|"
 msgid "Day"
-msgstr ""
+msgstr "Día"
 
 msgctxt "CalendarApp|"
 msgid "Month"
-msgstr ""
+msgstr "Mes"
 
 msgctxt "CalendarApp|"
 msgid "Year"
@@ -3187,7 +3197,7 @@ msgstr "Año"
 
 msgctxt "CalendarApp|"
 msgid "Agenda"
-msgstr ""
+msgstr "Agenda"
 
 msgctxt "CalendarApp|"
 msgid "New"
@@ -3195,27 +3205,27 @@ msgstr "Nuevo"
 
 msgctxt "CalendarApp|"
 msgid "Search all events"
-msgstr ""
+msgstr "Buscar en todos los eventos"
 
 msgctxt "CalendarApp|"
 msgid "My calendars"
-msgstr ""
+msgstr "Mis calendarios"
 
 msgctxt "CalendarApp|"
 msgid "New calendar"
-msgstr ""
+msgstr "Calendario nuevo"
 
 msgctxt "CalendarApp|"
 msgid "Subscribe…"
-msgstr ""
+msgstr "Suscribirse…"
 
 msgctxt "CalendarApp|"
 msgid "Categories"
-msgstr ""
+msgstr "Categorías"
 
 msgctxt "CalendarApp|"
 msgid "Wk"
-msgstr ""
+msgstr "Sem"
 
 msgctxt "CalendarApp|"
 msgid "today"
@@ -3235,12 +3245,12 @@ msgstr "fuera de este mes"
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "+%1 more"
-msgstr ""
+msgstr "+%1 más"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "New event at %1"
-msgstr ""
+msgstr "Evento nuevo a las %1"
 
 msgctxt "CalendarApp|"
 msgid "Searching…"
@@ -3249,51 +3259,53 @@ msgstr "Buscando…"
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "1 result for “%1”"
-msgstr ""
+msgstr "1 resultado para «%1»"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 results for “%2”"
-msgstr ""
+msgstr "%1 resultados para «%2»"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "showing the first %1"
-msgstr ""
+msgstr "se muestran los primeros %1"
 
 msgctxt "CalendarApp|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "CalendarApp|"
 msgid "No events match."
-msgstr ""
+msgstr "Ningún evento coincide."
 
 msgctxt "CalendarApp|"
 msgid "Nothing in the next three months."
-msgstr ""
+msgstr "Nada en los próximos tres meses."
 
 msgctxt "CalendarApp|"
 msgid ""
 "Title, place, notes, category and calendar name are searched, hidden "
 "calendars included."
 msgstr ""
+"Se busca en título, lugar, notas, categoría y nombre del calendario, "
+"incluidos los calendarios ocultos."
 
 msgctxt "CalendarApp|"
 msgid "Press N for a new event, or Q to type one in plain words."
-msgstr ""
+msgstr "Pulsa N para un evento nuevo, o Q para escribirlo con tus palabras."
 
 msgctxt "CalendarApp|"
 msgid "Add: Lunch tomorrow 12:30 #work"
-msgstr ""
+msgstr "Añadir: Comida mañana 12:30 #trabajo"
 
 msgctxt "CalendarApp|"
 msgid "Nothing on this day. Double-click it, press N, or type above."
-msgstr ""
+msgstr "Nada este día. Haz doble clic, pulsa N o escribe arriba."
 
 msgctxt "CalendarApp|"
 msgid "Upcoming"
-msgstr ""
+msgstr "Próximos"
 
 msgctxt "CalendarApp|"
 msgid "Undo"
@@ -3301,17 +3313,19 @@ msgstr "Deshacer"
 
 msgctxt "CalendarApp|"
 msgid "Edit calendar"
-msgstr ""
+msgstr "Editar calendario"
 
 msgctxt "CalendarApp|"
 msgid ""
 "Keep work, family and travel apart: each has its own colour and can be shown "
 "or hidden."
 msgstr ""
+"Separa trabajo, familia y viajes: cada uno tiene su color y se puede mostrar "
+"u ocultar."
 
 msgctxt "CalendarApp|"
 msgid "Calendar name"
-msgstr ""
+msgstr "Nombre del calendario"
 
 msgctxt "CalendarApp|"
 msgid "Colour"
@@ -3319,7 +3333,7 @@ msgstr "Color"
 
 msgctxt "CalendarApp|"
 msgid "Alerts"
-msgstr ""
+msgstr "Alertas"
 
 msgctxt "CalendarApp|"
 msgid "On"
@@ -3331,15 +3345,15 @@ msgstr "Silenciado"
 
 msgctxt "CalendarApp|"
 msgid "its events stay on the calendar but never alert"
-msgstr ""
+msgstr "sus eventos siguen en el calendario pero nunca avisan"
 
 msgctxt "CalendarApp|"
 msgid "its events alert as they are set"
-msgstr ""
+msgstr "sus eventos avisan según lo configurado"
 
 msgctxt "CalendarApp|"
 msgid "an event looks like this"
-msgstr ""
+msgstr "así se ve un evento"
 
 msgctxt "CalendarApp|"
 msgid "Save"
@@ -3351,11 +3365,11 @@ msgstr "Crear"
 
 msgctxt "CalendarApp|"
 msgid "Subscription"
-msgstr ""
+msgstr "Suscripción"
 
 msgctxt "CalendarApp|"
 msgid "Subscribe to a calendar"
-msgstr ""
+msgstr "Suscribirse a un calendario"
 
 msgctxt "CalendarApp|"
 msgid ""
@@ -3363,14 +3377,17 @@ msgid ""
 "(webcal:// or https://, ending in .ics). Its events show here, read-only, "
 "and stay current."
 msgstr ""
+"Festivos, los partidos de un equipo, un calendario compartido: pega su "
+"dirección web (webcal:// o https://, terminada en .ics). Sus eventos se "
+"muestran aquí, de solo lectura, y se mantienen al día."
 
 msgctxt "CalendarApp|"
 msgid "Web address"
-msgstr ""
+msgstr "Dirección web"
 
 msgctxt "CalendarApp|"
 msgid "webcal://example.com/holidays.ics"
-msgstr ""
+msgstr "webcal://example.com/holidays.ics"
 
 msgctxt "CalendarApp|"
 msgid "Name"
@@ -3378,7 +3395,7 @@ msgstr "Nombre"
 
 msgctxt "CalendarApp|"
 msgid "Taken from the calendar if left empty"
-msgstr ""
+msgstr "Se toma del calendario si se deja vacío"
 
 msgctxt "CalendarApp|"
 msgid "Refresh"
@@ -3390,69 +3407,71 @@ msgstr "Comprobando…"
 
 msgctxt "CalendarApp|"
 msgid "Subscribe"
-msgstr ""
+msgstr "Suscribirse"
 
 msgctxt "CalendarApp|"
 msgid "Export event"
-msgstr ""
+msgstr "Exportar evento"
 
 msgctxt "CalendarApp|"
 msgid "Export as .ics"
-msgstr ""
+msgstr "Exportar como .ics"
 
 msgctxt "CalendarApp|"
 msgid ""
 "A standard calendar file. Google Calendar, Apple Calendar, Outlook and "
 "Thunderbird all open it."
 msgstr ""
+"Un archivo de calendario estándar. Lo abren Google Calendar, Apple Calendar, "
+"Outlook y Thunderbird."
 
 msgctxt "CalendarApp|"
 msgid "What"
-msgstr ""
+msgstr "Qué"
 
 msgctxt "CalendarApp|"
 msgid "One calendar"
-msgstr ""
+msgstr "Un calendario"
 
 msgctxt "CalendarApp|"
 msgid "Shown calendars"
-msgstr ""
+msgstr "Calendarios mostrados"
 
 msgctxt "CalendarApp|"
 msgid "Everything"
-msgstr ""
+msgstr "Todo"
 
 msgctxt "CalendarApp|"
 msgid "When"
-msgstr ""
+msgstr "Cuándo"
 
 msgctxt "CalendarApp|"
 msgid "All dates"
-msgstr ""
+msgstr "Todas las fechas"
 
 msgctxt "CalendarApp|"
 msgid "Choose dates"
-msgstr ""
+msgstr "Elegir fechas"
 
 msgctxt "CalendarApp|"
 msgid "From  YYYY-MM-DD"
-msgstr ""
+msgstr "Desde  AAAA-MM-DD"
 
 msgctxt "CalendarApp|"
 msgid "To  YYYY-MM-DD"
-msgstr ""
+msgstr "Hasta  AAAA-MM-DD"
 
 msgctxt "CalendarApp|"
 msgid "Nothing to export for this choice."
-msgstr ""
+msgstr "Nada que exportar con esta selección."
 
 msgctxt "CalendarApp|"
 msgid "Save to"
-msgstr ""
+msgstr "Guardar en"
 
 msgctxt "CalendarApp|"
 msgid "~/Downloads/calendar.ics"
-msgstr ""
+msgstr "~/Downloads/calendar.ics"
 
 msgctxt "CalendarApp|"
 msgid "Close"
@@ -3460,25 +3479,27 @@ msgstr "Cerrar"
 
 msgctxt "CalendarApp|"
 msgid "Replace it"
-msgstr ""
+msgstr "Reemplazarlo"
 
 msgctxt "CalendarApp|"
 msgid "Saving…"
-msgstr ""
+msgstr "Guardando…"
 
 msgctxt "CalendarApp|"
 msgid "Export"
-msgstr ""
+msgstr "Exportar"
 
 msgctxt "CalendarApp|"
 msgid "Import a calendar file"
-msgstr ""
+msgstr "Importar un archivo de calendario"
 
 msgctxt "CalendarApp|"
 msgid ""
 "Choose an .ics file, or drop one on this window. Events already imported are "
 "skipped, so importing twice is safe."
 msgstr ""
+"Elige un archivo .ics o suéltalo en esta ventana. Los eventos ya importados "
+"se omiten, así que importar dos veces es seguro."
 
 msgctxt "CalendarApp|"
 msgid "File"
@@ -3486,46 +3507,46 @@ msgstr "Archivo"
 
 msgctxt "CalendarApp|"
 msgid "~/Downloads/holidays.ics"
-msgstr ""
+msgstr "~/Downloads/holidays.ics"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 already here"
-msgstr ""
+msgstr "%1 ya existen"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 repeat"
-msgstr ""
+msgstr "%1 se repiten"
 
 msgctxt "CalendarApp|"
 msgid "Add them to"
-msgstr ""
+msgstr "Añadirlos a"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "New: %1"
-msgstr ""
+msgstr "Nuevo: %1"
 
 msgctxt "CalendarApp|"
 msgid "A new calendar"
-msgstr ""
+msgstr "Un calendario nuevo"
 
 msgctxt "CalendarApp|"
 msgid "Importing…"
-msgstr ""
+msgstr "Importando…"
 
 msgctxt "CalendarApp|"
 msgid "Import"
-msgstr ""
+msgstr "Importar"
 
 msgctxt "CalendarApp|"
 msgid "Calendar settings"
-msgstr ""
+msgstr "Ajustes del calendario"
 
 msgctxt "CalendarApp|"
 msgid "Week starts on"
-msgstr ""
+msgstr "La semana empieza el"
 
 msgctxt "CalendarApp|"
 msgid "Follow language"
@@ -3533,67 +3554,67 @@ msgstr "Según el idioma"
 
 msgctxt "CalendarApp|"
 msgid "Monday"
-msgstr ""
+msgstr "Lunes"
 
 msgctxt "CalendarApp|"
 msgid "Sunday"
-msgstr ""
+msgstr "Domingo"
 
 msgctxt "CalendarApp|"
 msgid "Colour events by"
-msgstr ""
+msgstr "Colorear eventos por"
 
 msgctxt "CalendarApp|"
 msgid "Automatic"
-msgstr ""
+msgstr "Automático"
 
 msgctxt "CalendarApp|"
 msgid "Category"
-msgstr ""
+msgstr "Categoría"
 
 msgctxt "CalendarApp|"
 msgid "Week numbers"
-msgstr ""
+msgstr "Números de semana"
 
 msgctxt "CalendarApp|"
 msgid "Completed reminders"
-msgstr ""
+msgstr "Recordatorios completados"
 
 msgctxt "CalendarApp|"
 msgid "Days of note"
-msgstr ""
+msgstr "Días destacados"
 
 msgctxt "CalendarApp|"
 msgid "holidays, clock changes, seasons"
-msgstr ""
+msgstr "festivos, cambios de hora, estaciones"
 
 msgctxt "CalendarApp|"
 msgid "Second time zone"
-msgstr ""
+msgstr "Segunda zona horaria"
 
 msgctxt "CalendarApp|"
 msgid "beside the hours in Week and Day"
-msgstr ""
+msgstr "junto a las horas en Semana y Día"
 
 msgctxt "CalendarApp|"
 msgid "New events alert"
-msgstr ""
+msgstr "Alerta de eventos nuevos"
 
 msgctxt "CalendarApp|"
 msgid "No alert"
-msgstr ""
+msgstr "Sin alerta"
 
 msgctxt "CalendarApp|"
 msgid "Default alert"
-msgstr ""
+msgstr "Alerta predeterminada"
 
 msgctxt "CalendarApp|"
 msgid "New events last"
-msgstr ""
+msgstr "Duración de eventos nuevos"
 
 msgctxt "CalendarApp|"
 msgid "Week and day open at"
-msgstr ""
+msgstr "Semana y día se abren a las"
 
 #, qt-format
 msgctxt "CalendarApp|"
@@ -3601,6 +3622,8 @@ msgid ""
 "This machine's time zone: %1%2. The window reopens on the view you leave it "
 "on."
 msgstr ""
+"Zona horaria de este equipo: %1%2. La ventana se reabre en la vista en que "
+"la dejes."
 
 msgctxt "CalendarApp|"
 msgid "Done"
@@ -3608,26 +3631,28 @@ msgstr "Hecho"
 
 msgctxt "CalendarApp|"
 msgid "Quick add"
-msgstr ""
+msgstr "Añadir rápido"
 
 msgctxt "CalendarApp|"
 msgid ""
 "Type it the way you would say it: “Dentist fri 3pm @Main St #health”, "
 "“Standup every weekday 9:30”, “Ski trip jan 10-14”."
 msgstr ""
+"Escríbelo como lo dirías: «Dentista vie 15:00 @Calle Mayor #salud», «Reunión "
+"cada día laborable 9:30», «Viaje de esquí 10-14 ene»."
 
 msgctxt "CalendarApp|"
 msgid "What, when, @where, #category"
-msgstr ""
+msgstr "Qué, cuándo, @dónde, #categoría"
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "On %1 unless you say a day."
-msgstr ""
+msgstr "El %1, salvo que indiques un día."
 
 msgctxt "CalendarApp|"
 msgid "Open in editor"
-msgstr ""
+msgstr "Abrir en el editor"
 
 msgctxt "CalendarApp|"
 msgid "Add"
@@ -3635,63 +3660,63 @@ msgstr "Añadir"
 
 msgctxt "CalendarApp|"
 msgid "Previous / next day, week"
-msgstr ""
+msgstr "Día o semana anterior / siguiente"
 
 msgctxt "CalendarApp|"
 msgid "Month back / on (Shift: year)"
-msgstr ""
+msgstr "Mes atrás / adelante (Shift: año)"
 
 msgctxt "CalendarApp|"
 msgid "Day, Week, Month, Year, Agenda"
-msgstr ""
+msgstr "Día, Semana, Mes, Año, Agenda"
 
 msgctxt "CalendarApp|"
 msgid "New event / open chosen"
-msgstr ""
+msgstr "Evento nuevo / abrir el elegido"
 
 msgctxt "CalendarApp|"
 msgid "Quick add in plain words"
-msgstr ""
+msgstr "Añadir rápido con tus palabras"
 
 msgctxt "CalendarApp|"
 msgid "Walk the day's events"
-msgstr ""
+msgstr "Recorrer los eventos del día"
 
 msgctxt "CalendarApp|"
 msgid "Delete the chosen event"
-msgstr ""
+msgstr "Eliminar el evento elegido"
 
 msgctxt "CalendarApp|"
 msgid "Duplicate the chosen event"
-msgstr ""
+msgstr "Duplicar el evento elegido"
 
 msgctxt "CalendarApp|"
 msgid "Undo the last change"
-msgstr ""
+msgstr "Deshacer el último cambio"
 
 msgctxt "CalendarApp|"
 msgid "Import / export .ics"
-msgstr ""
+msgstr "Importar / exportar .ics"
 
 msgctxt "CalendarApp|"
 msgid "Menu for the day or event"
-msgstr ""
+msgstr "Menú del día o evento"
 
 msgctxt "CalendarApp|"
 msgid "Save in the editor"
-msgstr ""
+msgstr "Guardar en el editor"
 
 msgctxt "CalendarApp|"
 msgid "Close the editor or a sheet"
-msgstr ""
+msgstr "Cerrar el editor o una hoja"
 
 msgctxt "CalendarApp|"
 msgid "This list"
-msgstr ""
+msgstr "Esta lista"
 
 msgctxt "CalendarApp|"
 msgid "Print"
-msgstr ""
+msgstr "Imprimir"
 
 msgctxt "Cards|"
 msgid "Cards"
@@ -3753,7 +3778,7 @@ msgstr ""
 
 msgctxt "Cards|"
 msgid "Copy name"
-msgstr ""
+msgstr "Copiar nombre"
 
 msgctxt "Cards|"
 msgid "Copy name, set and number"
@@ -3770,7 +3795,7 @@ msgstr ""
 #, qt-format
 msgctxt "Cards|"
 msgid "Show only %1"
-msgstr ""
+msgstr "Mostrar solo %1"
 
 msgctxt "Cards|"
 msgid "Show all cards"
@@ -3972,7 +3997,7 @@ msgstr "Ancladas"
 
 msgctxt "Clipboard|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "Clipboard|"
 msgid "Yesterday"
@@ -4115,7 +4140,7 @@ msgstr "Mostrar"
 
 msgctxt "Clipboard|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "Clipboard|"
 msgid "Links"
@@ -4135,7 +4160,7 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "Paused"
-msgstr ""
+msgstr "En pausa"
 
 msgctxt "Clipboard|"
 msgid "on"
@@ -4331,7 +4356,7 @@ msgstr ""
 
 msgctxt "Clock|"
 msgid "Agenda"
-msgstr ""
+msgstr "Agenda"
 
 msgctxt "Clock|"
 msgid "World"
@@ -4339,7 +4364,7 @@ msgstr ""
 
 msgctxt "Clock|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "Clock|"
 msgid "Start"
@@ -4372,11 +4397,11 @@ msgstr ""
 
 msgctxt "Clock|"
 msgid "Daily"
-msgstr ""
+msgstr "Diariamente"
 
 msgctxt "Clock|"
 msgid "Weekly"
-msgstr ""
+msgstr "Semanalmente"
 
 msgctxt "Clock|"
 msgid "Set"
@@ -4422,7 +4447,7 @@ msgstr ""
 #, qt-format
 msgctxt "ClockApp|"
 msgid "%1 h"
-msgstr ""
+msgstr "%1 h"
 
 #, qt-format
 msgctxt "ClockApp|"
@@ -4436,15 +4461,15 @@ msgstr "Copiado"
 #, qt-format
 msgctxt "ClockApp|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 msgctxt "ClockApp|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "ClockApp|"
 msgid "Tomorrow"
-msgstr ""
+msgstr "Mañana"
 
 msgctxt "ClockApp|"
 msgid "Yesterday"
@@ -4543,7 +4568,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Weekly"
-msgstr ""
+msgstr "Semanalmente"
 
 msgctxt "ClockApp|"
 msgid "Default chime"
@@ -4602,7 +4627,7 @@ msgstr "Duplicar"
 
 msgctxt "ClockApp|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 msgctxt "ClockApp|"
 msgid "Set a length first"
@@ -4633,11 +4658,11 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "ClockApp|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "ClockApp|"
 msgid "Add 1 minute"
@@ -4785,11 +4810,11 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Running"
-msgstr ""
+msgstr "En ejecución"
 
 msgctxt "ClockApp|"
 msgid "Stopped"
-msgstr ""
+msgstr "Detenidos"
 
 msgctxt "ClockApp|"
 msgid "Ready"
@@ -4941,7 +4966,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Paused"
-msgstr ""
+msgstr "En pausa"
 
 #, qt-format
 msgctxt "ClockApp|"
@@ -5158,7 +5183,7 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Enter"
-msgstr ""
+msgstr "Enter"
 
 msgctxt "ClockApp|"
 msgid "Edit the alarm · start the timer"
@@ -5331,7 +5356,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Service"
-msgstr ""
+msgstr "Servicio"
 
 msgctxt "Condition|"
 msgid "If you wait: "
@@ -5380,7 +5405,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "unavailable"
-msgstr ""
+msgstr "no disponible"
 
 #, qt-format
 msgctxt "Condition|"
@@ -5389,7 +5414,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Active"
-msgstr ""
+msgstr "Activos"
 
 msgctxt "Condition|"
 msgid "No definitions"
@@ -5449,7 +5474,7 @@ msgstr ""
 #, qt-format
 msgctxt "Condition|"
 msgid "%1 · %2"
-msgstr ""
+msgstr "%1 · %2"
 
 msgctxt "Condition|"
 msgid "No off-disk backup yet"
@@ -5586,11 +5611,11 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "This cannot be undone."
-msgstr ""
+msgstr "No se puede deshacer."
 
 msgctxt "Condition|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 #, qt-format
 msgctxt "Condition|"
@@ -5635,7 +5660,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Overview"
-msgstr ""
+msgstr "Resumen"
 
 msgctxt "Condition|"
 msgid "Health"
@@ -5758,7 +5783,7 @@ msgstr "Copiar"
 
 msgctxt "Condition|"
 msgid "OK"
-msgstr ""
+msgstr "Aceptar"
 
 msgctxt "Condition|"
 msgid "Look"
@@ -5925,7 +5950,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "Condition|"
 msgid "Problems"
@@ -6201,7 +6226,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "event"
-msgstr ""
+msgstr "evento"
 
 msgctxt "Condition|"
 msgid "events"
@@ -6336,7 +6361,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "failed"
-msgstr ""
+msgstr "falló"
 
 msgctxt "Condition|"
 msgid "Health checks"
@@ -6443,7 +6468,7 @@ msgstr "%1 h %2 min"
 
 msgctxt "Condition|"
 msgid "Copy name"
-msgstr ""
+msgstr "Copiar nombre"
 
 msgctxt "Condition|"
 msgid "Copy name and versions"
@@ -6537,7 +6562,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "unknown"
-msgstr ""
+msgstr "desconocido"
 
 #, qt-format
 msgctxt "Condition|"
@@ -6651,7 +6676,7 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Event"
-msgstr ""
+msgstr "Evento"
 
 msgctxt "ContextMenu|"
 msgid "Moved to the desktop"
@@ -6966,7 +6991,7 @@ msgstr ""
 
 msgctxt "DropGlance|"
 msgid "now"
-msgstr ""
+msgstr "ahora"
 
 #, qt-format
 msgctxt "DropGlance|"
@@ -7123,7 +7148,7 @@ msgstr "Copiar"
 
 msgctxt "EmojiPicker|"
 msgid "Copy name"
-msgstr ""
+msgstr "Copiar nombre"
 
 msgctxt "EmojiPicker|"
 msgid "Copy code point"
@@ -7151,7 +7176,7 @@ msgstr ""
 
 msgctxt "EmojiPicker|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "EmojiPicker|"
 msgid "Recent"
@@ -7176,7 +7201,7 @@ msgstr ""
 
 msgctxt "FaceKit|"
 msgid "PROCESSOR"
-msgstr ""
+msgstr "PROCESADOR"
 
 msgctxt "FaceKit|"
 msgid "GRAPHICS"
@@ -7184,7 +7209,7 @@ msgstr ""
 
 msgctxt "FaceKit|"
 msgid "MEMORY"
-msgstr ""
+msgstr "MEMORIA"
 
 msgctxt "FaceKit|"
 msgid "STORAGE"
@@ -7216,11 +7241,11 @@ msgstr ""
 
 msgctxt "FaceKit|"
 msgid "BATTERY"
-msgstr ""
+msgstr "BATERÍA"
 
 msgctxt "FaceKit|"
 msgid "down"
-msgstr ""
+msgstr "inactiva"
 
 msgctxt "FaceKit|"
 msgid "Wired"
@@ -7228,11 +7253,11 @@ msgstr ""
 
 msgctxt "FaceKit|"
 msgid "unavailable"
-msgstr ""
+msgstr "no disponible"
 
 msgctxt "FaceKit|"
 msgid "charging"
-msgstr ""
+msgstr "cargando"
 
 #, qt-format
 msgctxt "FaceKit|"
@@ -7326,11 +7351,11 @@ msgstr ""
 
 msgctxt "FaceKit|"
 msgid "Sunday"
-msgstr ""
+msgstr "Domingo"
 
 msgctxt "FaceKit|"
 msgid "Monday"
-msgstr ""
+msgstr "Lunes"
 
 msgctxt "FaceKit|"
 msgid "Tuesday"
@@ -8317,7 +8342,7 @@ msgstr "Cualquier fecha"
 
 msgctxt "Files|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "Files|"
 msgid "7 days"
@@ -9208,7 +9233,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "FlyCard|"
 msgid "Player"
@@ -9220,7 +9245,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Paused"
-msgstr ""
+msgstr "En pausa"
 
 msgctxt "FlyCard|"
 msgid "Open Media"
@@ -9265,11 +9290,11 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Copy name"
-msgstr ""
+msgstr "Copiar nombre"
 
 msgctxt "FlyCard|"
 msgid "Active"
-msgstr ""
+msgstr "Activos"
 
 msgctxt "FlyCard|"
 msgid "Headphones"
@@ -9285,7 +9310,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Connected"
-msgstr ""
+msgstr "Conectado"
 
 msgctxt "FlyCard|"
 msgid "Choose a network"
@@ -9329,7 +9354,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Hide"
-msgstr ""
+msgstr "Ocultar"
 
 msgctxt "FlyCard|"
 msgid "Show"
@@ -9517,7 +9542,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "FlyCard|"
 msgid "Skip to the next part"
@@ -9545,7 +9570,7 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "FlyCard|"
 msgid "Notification"
@@ -9756,7 +9781,7 @@ msgstr "Hardware"
 
 msgctxt "Hardware|"
 msgid "Overview"
-msgstr ""
+msgstr "Resumen"
 
 msgctxt "Hardware|"
 msgid "Devices"
@@ -9768,7 +9793,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "CPU"
-msgstr ""
+msgstr "CPU"
 
 msgctxt "Hardware|"
 msgid "Graphics"
@@ -9812,7 +9837,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Processes"
-msgstr ""
+msgstr "Procesos"
 
 msgctxt "Hardware|"
 msgid ""
@@ -9891,7 +9916,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Virtual"
-msgstr ""
+msgstr "Virtual"
 
 msgctxt "Hardware|"
 msgid "Interface"
@@ -9907,7 +9932,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "not readable"
-msgstr ""
+msgstr "no legible"
 
 msgctxt "Hardware|"
 msgid "passed"
@@ -9963,11 +9988,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Automatic"
-msgstr ""
+msgstr "Automático"
 
 msgctxt "Hardware|"
 msgid "Low"
-msgstr ""
+msgstr "Baja"
 
 msgctxt "Hardware|"
 msgid "High"
@@ -10026,7 +10051,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Profile"
-msgstr ""
+msgstr "Perfil"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -10205,7 +10230,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "CPU package"
-msgstr ""
+msgstr "Paquete de CPU"
 
 msgctxt "Hardware|"
 msgid "Ethernet adapter"
@@ -10262,7 +10287,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Temperature"
-msgstr ""
+msgstr "Temperatura"
 
 msgctxt "Hardware|"
 msgid "Package"
@@ -10370,7 +10395,7 @@ msgstr "Propiedades"
 
 msgctxt "Hardware|"
 msgid "Copy name"
-msgstr ""
+msgstr "Copiar nombre"
 
 msgctxt "Hardware|"
 msgid "Copy all properties"
@@ -10405,7 +10430,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Copy details"
-msgstr ""
+msgstr "Copiar detalles"
 
 msgctxt "Hardware|"
 msgid "Show the device it drives"
@@ -10426,11 +10451,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "Hardware|"
 msgid "GPU"
-msgstr ""
+msgstr "GPU"
 
 msgctxt "Hardware|"
 msgid "temperature"
@@ -10483,7 +10508,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Model"
-msgstr ""
+msgstr "Modelo"
 
 msgctxt "Hardware|"
 msgid "Processor"
@@ -10507,7 +10532,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Kernel"
-msgstr ""
+msgstr "Kernel"
 
 msgctxt "Hardware|"
 msgid " · restart pending"
@@ -10635,7 +10660,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Export"
-msgstr ""
+msgstr "Exportar"
 
 msgctxt "Hardware|"
 msgid "Open"
@@ -10769,7 +10794,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "PROCESSOR"
-msgstr ""
+msgstr "PROCESADOR"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -10791,7 +10816,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "MEMORY"
-msgstr ""
+msgstr "MEMORIA"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -10827,7 +10852,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "BATTERY"
-msgstr ""
+msgstr "BATERÍA"
 
 msgctxt "Hardware|"
 msgid "AC"
@@ -10835,7 +10860,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "no battery"
-msgstr ""
+msgstr "sin batería"
 
 msgctxt "Hardware|"
 msgid "THIS COMPUTER"
@@ -10843,7 +10868,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "reading…"
-msgstr ""
+msgstr "leyendo…"
 
 msgctxt "Hardware|"
 msgid "VOLUMES"
@@ -10877,7 +10902,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "all clear"
-msgstr ""
+msgstr "todo en orden"
 
 msgctxt "Hardware|"
 msgid ""
@@ -10934,7 +10959,7 @@ msgstr ""
 #, qt-format
 msgctxt "Hardware|"
 msgid "Show only %1"
-msgstr ""
+msgstr "Mostrar solo %1"
 
 msgctxt "Hardware|"
 msgid "Every device has a driver in use."
@@ -11062,11 +11087,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Bus"
-msgstr ""
+msgstr "Bus"
 
 msgctxt "Hardware|"
 msgid "State"
-msgstr ""
+msgstr "Estado"
 
 msgctxt "Hardware|"
 msgid "Drives"
@@ -11095,7 +11120,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "UTILISATION"
-msgstr ""
+msgstr "USO"
 
 #, qt-format
 msgctxt "Hardware|"
@@ -11220,15 +11245,15 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Active"
-msgstr ""
+msgstr "Activos"
 
 msgctxt "Hardware|"
 msgid "Busy"
-msgstr ""
+msgstr "Ocupada"
 
 msgctxt "Hardware|"
 msgid "VRAM"
-msgstr ""
+msgstr "VRAM"
 
 msgctxt "Hardware|"
 msgid "Clock"
@@ -11288,7 +11313,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "% busy"
-msgstr ""
+msgstr "% ocupado"
 
 msgctxt "Hardware|"
 msgid "0% · asleep"
@@ -11335,7 +11360,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "reclaimable"
-msgstr ""
+msgstr "recuperable"
 
 msgctxt "Hardware|"
 msgid "CACHE"
@@ -11352,11 +11377,11 @@ msgstr ""
 #, qt-format
 msgctxt "Hardware|"
 msgid "of %1"
-msgstr ""
+msgstr "de %1"
 
 msgctxt "Hardware|"
 msgid "none"
-msgstr ""
+msgstr "ninguno"
 
 msgctxt "Hardware|"
 msgid "COMPOSITION"
@@ -11364,35 +11389,35 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "In use"
-msgstr ""
+msgstr "En uso"
 
 msgctxt "Hardware|"
 msgid "Cache"
-msgstr ""
+msgstr "Caché"
 
 msgctxt "Hardware|"
 msgid "Free"
-msgstr ""
+msgstr "Libre"
 
 msgctxt "Hardware|"
 msgid "Total"
-msgstr ""
+msgstr "Total"
 
 msgctxt "Hardware|"
 msgid "Cached"
-msgstr ""
+msgstr "En caché"
 
 msgctxt "Hardware|"
 msgid "Buffers"
-msgstr ""
+msgstr "Búferes"
 
 msgctxt "Hardware|"
 msgid "Shared"
-msgstr ""
+msgstr "Compartida"
 
 msgctxt "Hardware|"
 msgid "Available"
-msgstr ""
+msgstr "Disponible"
 
 msgctxt "Hardware|"
 msgid "SWAP & COMPRESSION"
@@ -11455,7 +11480,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "FILESYSTEMS"
-msgstr ""
+msgstr "SISTEMAS DE ARCHIVOS"
 
 msgctxt "Hardware|"
 msgid "STATE NOT REPORTED"
@@ -11543,7 +11568,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "unavailable"
-msgstr ""
+msgstr "no disponible"
 
 msgctxt "Hardware|"
 msgid "TPM"
@@ -11775,11 +11800,11 @@ msgstr "Nada coincide con “%1”"
 
 msgctxt "Hardware|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "Hardware|"
 msgid "Device"
-msgstr ""
+msgstr "Dispositivo"
 
 msgctxt "Hardware|"
 msgid ""
@@ -11829,7 +11854,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 msgctxt "Hardware|"
 msgid "What it is for — e.g. quiet for calls"
@@ -12031,7 +12056,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Cycles"
-msgstr ""
+msgstr "Ciclos"
 
 msgctxt "Hardware|"
 msgid "Charge now"
@@ -12059,7 +12084,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "on battery"
-msgstr ""
+msgstr "con batería"
 
 msgctxt "Hardware|"
 msgid "Draw"
@@ -12085,11 +12110,11 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "End task"
-msgstr ""
+msgstr "Finalizar tarea"
 
 msgctxt "Hardware|"
 msgid "End this task?"
-msgstr ""
+msgstr "¿Finalizar esta tarea?"
 
 msgctxt "Hardware|"
 msgid ""
@@ -12099,7 +12124,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Keep running"
-msgstr ""
+msgstr "Mantener en ejecución"
 
 msgctxt "Hardware|"
 msgid "Filter processes…"
@@ -12115,7 +12140,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "PID"
-msgstr ""
+msgstr "PID"
 
 msgctxt "Hardware|"
 msgid "RSS"
@@ -12969,7 +12994,7 @@ msgstr ""
 
 msgctxt "LinkWatch|"
 msgid "Connected"
-msgstr ""
+msgstr "Conectado"
 
 msgctxt "LinkWatch|"
 msgid "Unplugged"
@@ -13155,7 +13180,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "1 hour"
-msgstr ""
+msgstr "1 hora"
 
 msgctxt "Media|"
 msgid "90 minutes"
@@ -13224,12 +13249,12 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Keep it"
-msgstr ""
+msgstr "Conservar"
 
 #, qt-format
 msgctxt "Media|"
 msgid "Deleted “%1”"
-msgstr ""
+msgstr "«%1» eliminado"
 
 #, qt-format
 msgctxt "Media|"
@@ -13252,7 +13277,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 msgctxt "Media|"
 msgid "Save Up Next as a playlist"
@@ -13912,11 +13937,11 @@ msgstr ""
 
 msgctxt "MediaDetail|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "MediaDetail|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "MediaDetail|"
 msgid "Play next"
@@ -13932,7 +13957,7 @@ msgstr ""
 
 msgctxt "MediaDetail|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "MediaDetail|"
 msgid "Save as playlist"
@@ -14165,11 +14190,11 @@ msgstr ""
 
 msgctxt "MediaHome|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "MediaHome|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "MediaHome|"
 msgid "Play"
@@ -14678,7 +14703,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "days"
-msgstr ""
+msgstr "días"
 
 msgctxt "MediaSheets|"
 msgid "value"
@@ -14854,7 +14879,7 @@ msgstr ""
 
 msgctxt "MediaSheets|"
 msgid "This list"
-msgstr ""
+msgstr "Esta lista"
 
 msgctxt "MediaSheets|"
 msgid "Close"
@@ -15019,7 +15044,7 @@ msgstr ""
 
 msgctxt "MediaSources|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "MediaSources|"
 msgid "Play"
@@ -15285,7 +15310,7 @@ msgstr ""
 
 msgctxt "MediaTone|"
 msgid "Speed"
-msgstr ""
+msgstr "Velocidad"
 
 msgctxt "MediaTone|"
 msgid ""
@@ -15439,7 +15464,7 @@ msgstr ""
 #, qt-format
 msgctxt "Notes|"
 msgid "Saved %1"
-msgstr ""
+msgstr "%1 guardado"
 
 msgctxt "Notes|"
 msgid "Unsaved"
@@ -15622,7 +15647,7 @@ msgstr ""
 #, qt-format
 msgctxt "Notes|"
 msgid "Move to %1"
-msgstr ""
+msgstr "Mover a %1"
 
 msgctxt "Notes|"
 msgid "Unlock"
@@ -15674,7 +15699,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Export"
-msgstr ""
+msgstr "Exportar"
 
 msgctxt "Notes|"
 msgid "Duplicate"
@@ -15751,7 +15776,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "now"
-msgstr ""
+msgstr "ahora"
 
 #, qt-format
 msgctxt "Notes|"
@@ -15780,7 +15805,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "OK"
-msgstr ""
+msgstr "Aceptar"
 
 msgctxt "Notes|"
 msgid "Could not lock or unlock the note"
@@ -15951,7 +15976,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 #, qt-format
 msgctxt "Notes|"
@@ -16029,7 +16054,7 @@ msgstr ""
 
 msgctxt "NotesTasks|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "NotesTasks|"
 msgid "Open"
@@ -16037,7 +16062,7 @@ msgstr "Abrir"
 
 msgctxt "NotesTasks|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "NotesTasks|"
 msgid "This week"
@@ -16069,7 +16094,7 @@ msgstr "Añadir"
 
 msgctxt "NotesTasks|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "NotesTasks|"
 msgid "No date"
@@ -16219,11 +16244,11 @@ msgstr ""
 
 msgctxt "PhotosGrid|"
 msgid "Sunday"
-msgstr ""
+msgstr "Domingo"
 
 msgctxt "PhotosGrid|"
 msgid "Monday"
-msgstr ""
+msgstr "Lunes"
 
 msgctxt "PhotosGrid|"
 msgid "Tuesday"
@@ -16295,7 +16320,7 @@ msgstr ""
 
 msgctxt "PhotosGrid|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "PhotosGrid|"
 msgid "Yesterday"
@@ -16356,11 +16381,11 @@ msgstr ""
 
 msgctxt "PhotosInfo|"
 msgid "Sunday"
-msgstr ""
+msgstr "Domingo"
 
 msgctxt "PhotosInfo|"
 msgid "Monday"
-msgstr ""
+msgstr "Lunes"
 
 msgctxt "PhotosInfo|"
 msgid "Tuesday"
@@ -16795,7 +16820,7 @@ msgstr "Copiar ruta"
 
 msgctxt "PhotosLibrary|"
 msgid "Export"
-msgstr ""
+msgstr "Exportar"
 
 msgctxt "PhotosLibrary|"
 msgid "Print…"
@@ -16815,7 +16840,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Hide"
-msgstr ""
+msgstr "Ocultar"
 
 msgctxt "PhotosLibrary|"
 msgid "Move to Recently Deleted"
@@ -16893,7 +16918,7 @@ msgstr ""
 #, qt-format
 msgctxt "PhotosLibrary|"
 msgid "From %1"
-msgstr ""
+msgstr "Desde %1"
 
 msgctxt "PhotosLibrary|"
 msgid "No camera or phone connected"
@@ -16995,7 +17020,7 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Import"
-msgstr ""
+msgstr "Importar"
 
 msgctxt "PhotosLibrary|"
 msgid "Photos"
@@ -17499,7 +17524,7 @@ msgstr ""
 
 msgctxt "PhotosVideo|"
 msgid "Speed"
-msgstr ""
+msgstr "Velocidad"
 
 msgctxt "PhotosVideo|"
 msgid "Loop is on"
@@ -17606,7 +17631,7 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Print"
-msgstr ""
+msgstr "Imprimir"
 
 #, qt-format
 msgctxt "PrintSheet|"
@@ -17663,11 +17688,11 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Paused"
-msgstr ""
+msgstr "En pausa"
 
 msgctxt "PrintSheet|"
 msgid "Busy"
-msgstr ""
+msgstr "Ocupada"
 
 msgctxt "PrintSheet|"
 msgid "Ready"
@@ -17683,7 +17708,7 @@ msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "PrintSheet|"
 msgid "Range"
@@ -17957,7 +17982,7 @@ msgstr "%1 h %2 min"
 #, qt-format
 msgctxt "Reader|"
 msgid "%1 h"
-msgstr ""
+msgstr "%1 h"
 
 #, qt-format
 msgctxt "Reader|"
@@ -18099,7 +18124,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "None"
-msgstr ""
+msgstr "Ninguno"
 
 msgctxt "Reader|"
 msgid "Books"
@@ -18637,7 +18662,7 @@ msgstr ""
 #, qt-format
 msgctxt "Reader|"
 msgid "%1 left"
-msgstr ""
+msgstr "quedan %1"
 
 #, qt-format
 msgctxt "Reader|"
@@ -18707,7 +18732,7 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "Never"
-msgstr ""
+msgstr "Nunca"
 
 msgctxt "Reader|"
 msgid "File size"
@@ -18918,7 +18943,7 @@ msgstr "Nuevo"
 
 msgctxt "ReaderShelf|"
 msgid "Never"
-msgstr ""
+msgstr "Nunca"
 
 msgctxt "ReaderShelf|"
 msgid "Just now"
@@ -18945,7 +18970,7 @@ msgstr ""
 
 msgctxt "ReaderShelf|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "ReaderShelf|"
 msgid "Title"
@@ -19059,7 +19084,7 @@ msgstr ""
 
 msgctxt "ReaderSide|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "ReaderSide|"
 msgid "No highlights yet"
@@ -19124,11 +19149,11 @@ msgstr ""
 
 msgctxt "ReminderFace|"
 msgid "Mark not done"
-msgstr ""
+msgstr "Marcar como pendiente"
 
 msgctxt "ReminderFace|"
 msgid "Mark done"
-msgstr ""
+msgstr "Marcar como hecho"
 
 msgctxt "ReminderFace|"
 msgid "Delete this reminder? Press again"
@@ -19152,7 +19177,7 @@ msgstr ""
 
 msgctxt "Reminders|"
 msgid "Reminder"
-msgstr ""
+msgstr "Recordatorio"
 
 msgctxt "Reminders|"
 msgid "Time's up."
@@ -19222,7 +19247,7 @@ msgstr "Actualizar"
 
 msgctxt "SetButton|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 msgctxt "SetButton|"
 msgid "Save"
@@ -19286,11 +19311,11 @@ msgstr ""
 
 msgctxt "SetButton|"
 msgid "Print"
-msgstr ""
+msgstr "Imprimir"
 
 msgctxt "SetButton|"
 msgid "Open folder"
-msgstr ""
+msgstr "Abrir carpeta"
 
 msgctxt "SetButton|"
 msgid "Filter"
@@ -19298,7 +19323,7 @@ msgstr "Filtro"
 
 msgctxt "SetButton|"
 msgid "Swap"
-msgstr ""
+msgstr "Swap"
 
 msgctxt "SetButton|"
 msgid "Done"
@@ -19422,7 +19447,7 @@ msgstr ""
 
 msgctxt "SetHubDock|"
 msgid "unknown"
-msgstr ""
+msgstr "desconocido"
 
 msgctxt "SetHubDock|"
 msgid "off"
@@ -19463,7 +19488,7 @@ msgstr ""
 
 msgctxt "SetInstGeneric|"
 msgid "Overview"
-msgstr ""
+msgstr "Resumen"
 
 msgctxt "SetInstHome|"
 msgid "Protection"
@@ -19528,7 +19553,7 @@ msgstr "Almacenamiento"
 
 msgctxt "SetInstHome|"
 msgid "this machine"
-msgstr ""
+msgstr "este equipo"
 
 msgctxt "SetInstHome|"
 msgid " used"
@@ -19625,7 +19650,7 @@ msgstr "Silenciado"
 
 msgctxt "SetInstSound|"
 msgid "Live"
-msgstr ""
+msgstr "En vivo"
 
 msgctxt "SetInstSound|"
 msgid "No device"
@@ -19641,7 +19666,7 @@ msgstr "Desactivado"
 
 msgctxt "SetInstWifi|"
 msgid "Connected"
-msgstr ""
+msgstr "Conectado"
 
 msgctxt "SetInstWifi|"
 msgid "Not connected"
@@ -19837,7 +19862,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "This machine"
-msgstr ""
+msgstr "Este equipo"
 
 msgctxt "SetPageAbout|"
 msgid ""
@@ -19871,7 +19896,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Kernel"
-msgstr ""
+msgstr "Kernel"
 
 msgctxt "SetPageAbout|"
 msgid "Build"
@@ -19888,7 +19913,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Up for"
-msgstr ""
+msgstr "Activo desde hace"
 
 msgctxt "SetPageAbout|"
 msgid "Since the last start"
@@ -20078,7 +20103,7 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Export"
-msgstr ""
+msgstr "Exportar"
 
 msgctxt "SetPageAbout|"
 msgid "Writing…"
@@ -21031,7 +21056,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "Available"
-msgstr ""
+msgstr "Disponible"
 
 msgctxt "SetPageAccount|"
 msgid "sam"
@@ -21292,7 +21317,7 @@ msgstr ""
 
 msgctxt "SetPageAccount|"
 msgid "This machine"
-msgstr ""
+msgstr "Este equipo"
 
 msgctxt "SetPageAccount|"
 msgid "The name already on this page. Not a location."
@@ -21748,7 +21773,7 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid "Speed"
-msgstr ""
+msgstr "Velocidad"
 
 msgctxt "SetPageAppearance|"
 msgid "Slowest · barely moves at rest"
@@ -22497,7 +22522,7 @@ msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Automatic"
-msgstr ""
+msgstr "Automático"
 
 msgctxt "SetPageBackup|"
 msgid "Before update"
@@ -23407,7 +23432,7 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Adapter"
-msgstr ""
+msgstr "Adaptador"
 
 msgctxt "SetPageBluetooth|"
 msgid "No adapter"
@@ -23431,7 +23456,7 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Connected"
-msgstr ""
+msgstr "Conectado"
 
 msgctxt "SetPageBluetooth|"
 msgid "Visible"
@@ -23781,7 +23806,7 @@ msgstr ""
 
 msgctxt "SetPageCompositor|"
 msgid "Running"
-msgstr ""
+msgstr "En ejecución"
 
 msgctxt "SetPageCompositor|"
 msgid "Not reporting"
@@ -23936,7 +23961,7 @@ msgstr ""
 
 msgctxt "SetPageControl|"
 msgid "Unit"
-msgstr ""
+msgstr "Unidad"
 
 msgctxt "SetPageControl|"
 msgid "Opens on"
@@ -24253,7 +24278,7 @@ msgstr "Buscar"
 
 msgctxt "SetPageDatetime|"
 msgid "Time zone"
-msgstr ""
+msgstr "Zona horaria"
 
 msgctxt "SetPageDatetime|"
 msgid "Waiting for permission…"
@@ -24395,11 +24420,11 @@ msgstr ""
 
 msgctxt "SetPageDatetime|"
 msgid "5 min"
-msgstr ""
+msgstr "5 min"
 
 msgctxt "SetPageDatetime|"
 msgid "10 min"
-msgstr ""
+msgstr "10 min"
 
 msgctxt "SetPageDatetime|"
 msgid "Long break"
@@ -24642,7 +24667,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Selected"
-msgstr ""
+msgstr "Seleccionado"
 
 msgctxt "SetPageDisplay|"
 msgid "Primary"
@@ -24792,7 +24817,7 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "When"
-msgstr ""
+msgstr "Cuándo"
 
 msgctxt "SetPageDisplay|"
 msgid "Evenings run 8 pm to 6 am · Custom uses your own hours"
@@ -25292,7 +25317,7 @@ msgstr ""
 
 msgctxt "SetPageDock|"
 msgid "Daily"
-msgstr ""
+msgstr "Diariamente"
 
 msgctxt "SetPageDock|"
 msgid "Classic"
@@ -25924,7 +25949,7 @@ msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "Rules"
-msgstr ""
+msgstr "Reglas"
 
 msgctxt "SetPageFirewall|"
 msgid "Read from firewalld · everything not listed is blocked"
@@ -26529,11 +26554,11 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "Automatic"
-msgstr ""
+msgstr "Automático"
 
 msgctxt "SetPageHardware|"
 msgid "Low"
-msgstr ""
+msgstr "Baja"
 
 msgctxt "SetPageHardware|"
 msgid "High"
@@ -26613,7 +26638,7 @@ msgstr ""
 
 msgctxt "SetPageHardware|"
 msgid "This machine"
-msgstr ""
+msgstr "Este equipo"
 
 msgctxt "SetPageHardware|"
 msgid ""
@@ -26992,7 +27017,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "OK"
-msgstr ""
+msgstr "Aceptar"
 
 msgctxt "SetPageHealth|"
 msgid "Warning"
@@ -27000,11 +27025,11 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Failed"
-msgstr ""
+msgstr "Con error"
 
 msgctxt "SetPageHealth|"
 msgid "Running"
-msgstr ""
+msgstr "En ejecución"
 
 msgctxt "SetPageHealth|"
 msgid "Starting"
@@ -27242,7 +27267,7 @@ msgstr ""
 
 msgctxt "SetPageHealth|"
 msgid "Temperature"
-msgstr ""
+msgstr "Temperatura"
 
 #, qt-format
 msgctxt "SetPageHealth|"
@@ -27419,7 +27444,7 @@ msgstr "Actualizar"
 
 msgctxt "SetPageHealth|"
 msgid "Service"
-msgstr ""
+msgstr "Servicio"
 
 msgctxt "SetPageHealth|"
 msgid "Oil-change reminders from the same doctor as the checks."
@@ -27507,7 +27532,7 @@ msgstr "%1 min"
 #, qt-format
 msgctxt "SetPageIdle|"
 msgid "%1 h"
-msgstr ""
+msgstr "%1 h"
 
 #, qt-format
 msgctxt "SetPageIdle|"
@@ -27584,7 +27609,7 @@ msgstr ""
 
 msgctxt "SetPageIdle|"
 msgid "Idle"
-msgstr ""
+msgstr "Inactivo"
 
 msgctxt "SetPageIdle|"
 msgid ""
@@ -27640,7 +27665,7 @@ msgstr ""
 
 msgctxt "SetPageKeyboard|"
 msgid "Active"
-msgstr ""
+msgstr "Activos"
 
 msgctxt "SetPageKeyboard|"
 msgid "Delay"
@@ -27648,7 +27673,7 @@ msgstr ""
 
 msgctxt "SetPageKeyboard|"
 msgid "Rate"
-msgstr ""
+msgstr "Ritmo"
 
 msgctxt "SetPageKeyboard|"
 msgid "Layouts"
@@ -28343,7 +28368,7 @@ msgstr "Sistema"
 
 msgctxt "SetPageLogs|"
 msgid "Mine"
-msgstr ""
+msgstr "Míos"
 
 msgctxt "SetPageLogs|"
 msgid "Copied "
@@ -28445,11 +28470,11 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "Everything"
-msgstr ""
+msgstr "Todo"
 
 msgctxt "SetPageLogs|"
 msgid "Priority"
-msgstr ""
+msgstr "Prioridad"
 
 msgctxt "SetPageLogs|"
 msgid "Errors and worse"
@@ -28469,7 +28494,7 @@ msgstr ""
 
 msgctxt "SetPageLogs|"
 msgid "Unit"
-msgstr ""
+msgstr "Unidad"
 
 msgctxt "SetPageLogs|"
 msgid "Only services that have written to the log"
@@ -28624,7 +28649,7 @@ msgstr "Desactivado"
 
 msgctxt "SetPageMedia|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "SetPageMedia|"
 msgid "Repeat"
@@ -28670,15 +28695,15 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "1 min"
-msgstr ""
+msgstr "1 min"
 
 msgctxt "SetPageMonitor|"
 msgid "5 min"
-msgstr ""
+msgstr "5 min"
 
 msgctxt "SetPageMonitor|"
 msgid "1 h"
-msgstr ""
+msgstr "1 h"
 
 msgctxt "SetPageMonitor|"
 msgid "Monitor"
@@ -28771,11 +28796,11 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Alerts"
-msgstr ""
+msgstr "Alertas"
 
 msgctxt "SetPageMonitor|"
 msgid "Processor busy"
-msgstr ""
+msgstr "Procesador ocupado"
 
 msgctxt "SetPageMonitor|"
 msgid "Alert when total CPU use stays above this"
@@ -28783,7 +28808,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Memory in use"
-msgstr ""
+msgstr "Memoria en uso"
 
 msgctxt "SetPageMonitor|"
 msgid "Alert above this share of memory"
@@ -28791,7 +28816,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Swap in use"
-msgstr ""
+msgstr "Swap en uso"
 
 msgctxt "SetPageMonitor|"
 msgid "Alert above this share of swap"
@@ -28799,7 +28824,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Disk full"
-msgstr ""
+msgstr "Disco lleno"
 
 msgctxt "SetPageMonitor|"
 msgid "Any mounted filesystem"
@@ -28807,7 +28832,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Temperature"
-msgstr ""
+msgstr "Temperatura"
 
 msgctxt "SetPageMonitor|"
 msgid "Hottest sensor"
@@ -28815,7 +28840,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Battery low"
-msgstr ""
+msgstr "Batería baja"
 
 msgctxt "SetPageMonitor|"
 msgid "While discharging"
@@ -28823,7 +28848,7 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Hold for"
-msgstr ""
+msgstr "Mantener durante"
 
 msgctxt "SetPageMonitor|"
 msgid "How long a reading must stay past its limit before it counts"
@@ -28851,15 +28876,15 @@ msgstr ""
 
 msgctxt "SetPageMonitor|"
 msgid "Overview"
-msgstr ""
+msgstr "Resumen"
 
 msgctxt "SetPageMonitor|"
 msgid "Processes"
-msgstr ""
+msgstr "Procesos"
 
 msgctxt "SetPageMonitor|"
 msgid "CPU"
-msgstr ""
+msgstr "CPU"
 
 msgctxt "SetPageMonitor|"
 msgid "Memory"
@@ -28871,11 +28896,11 @@ msgstr "Almacenamiento"
 
 msgctxt "SetPageMonitor|"
 msgid "GPU"
-msgstr ""
+msgstr "GPU"
 
 msgctxt "SetPageMonitor|"
 msgid "Thermal"
-msgstr ""
+msgstr "Temperatura"
 
 msgctxt "SetPageMonitor|"
 msgid "Power"
@@ -28883,7 +28908,7 @@ msgstr "Energía"
 
 msgctxt "SetPageMonitor|"
 msgid "Startup"
-msgstr ""
+msgstr "Inicio"
 
 msgctxt "SetPageMonitor|"
 msgid "Services"
@@ -28963,7 +28988,7 @@ msgstr ""
 
 msgctxt "SetPageMouse|"
 msgid "Speed"
-msgstr ""
+msgstr "Velocidad"
 
 msgctxt "SetPageMouse|"
 msgid "How far the pointer travels for the same movement of your hand"
@@ -29182,7 +29207,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Connected"
-msgstr ""
+msgstr "Conectado"
 
 msgctxt "SetPageNetwork|"
 msgid "Unplugged"
@@ -29257,7 +29282,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "%1 · %2"
-msgstr ""
+msgstr "%1 · %2"
 
 msgctxt "SetPageNetwork|"
 msgid "Import cancelled."
@@ -29540,7 +29565,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "None"
-msgstr ""
+msgstr "Ninguno"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
@@ -29800,7 +29825,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "none"
-msgstr ""
+msgstr "ninguno"
 
 msgctxt "SetPageNetwork|"
 msgid "Gateway"
@@ -29828,7 +29853,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "unknown"
-msgstr ""
+msgstr "desconocido"
 
 msgctxt "SetPageNetwork|"
 msgid "Link speed"
@@ -29857,7 +29882,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Hide"
-msgstr ""
+msgstr "Ocultar"
 
 msgctxt "SetPageNetwork|"
 msgid "Show"
@@ -29907,7 +29932,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Automatic"
-msgstr ""
+msgstr "Automático"
 
 msgctxt "SetPageNetwork|"
 msgid "Address and prefix"
@@ -30156,7 +30181,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "This machine"
-msgstr ""
+msgstr "Este equipo"
 
 msgctxt "SetPageNetwork|"
 msgid "ETHERNET"
@@ -30190,7 +30215,7 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Available"
-msgstr ""
+msgstr "Disponible"
 
 msgctxt "SetPageNetwork|"
 msgid ""
@@ -30897,7 +30922,7 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid "None"
-msgstr ""
+msgstr "Ninguno"
 
 msgctxt "SetPageOnline|"
 msgid "1 account"
@@ -30914,7 +30939,7 @@ msgstr "Cuentas"
 
 msgctxt "SetPageOnline|"
 msgid "Calendars"
-msgstr ""
+msgstr "Calendarios"
 
 msgctxt "SetPageOnline|"
 msgid "Password kept in"
@@ -31033,7 +31058,7 @@ msgstr "Página"
 
 msgctxt "SetPagePending|"
 msgid "State"
-msgstr ""
+msgstr "Estado"
 
 msgctxt "SetPagePending|"
 msgid "Missing"
@@ -31100,11 +31125,11 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "Selected"
-msgstr ""
+msgstr "Seleccionado"
 
 msgctxt "SetPagePhone|"
 msgid "Available"
-msgstr ""
+msgstr "Disponible"
 
 msgctxt "SetPagePhone|"
 msgid "None seen"
@@ -31112,7 +31137,7 @@ msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "charging"
-msgstr ""
+msgstr "cargando"
 
 msgctxt "SetPagePhone|"
 msgid "Battery"
@@ -31864,7 +31889,7 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Profile"
-msgstr ""
+msgstr "Perfil"
 
 msgctxt "SetPagePower|"
 msgid "Full clocks, more heat"
@@ -32011,11 +32036,11 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "SetPagePrinters|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "SetPagePrinters|"
 msgid "Make default"
@@ -32035,7 +32060,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Print"
-msgstr ""
+msgstr "Imprimir"
 
 msgctxt "SetPagePrinters|"
 msgid "Cancelling a job cannot undo pages the printer has already "
@@ -32081,7 +32106,7 @@ msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "SetPagePrinters|"
 msgid "Cancel 1 job"
@@ -32472,7 +32497,7 @@ msgstr "Silenciado"
 
 msgctxt "SetPagePrivacy|"
 msgid "Live"
-msgstr ""
+msgstr "En vivo"
 
 msgctxt "SetPagePrivacy|"
 msgid "Unknown"
@@ -32548,7 +32573,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "In use"
-msgstr ""
+msgstr "En uso"
 
 msgctxt "SetPagePrivacy|"
 msgid "Not in use"
@@ -32623,7 +32648,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "SetPagePrivacy|"
 msgid "Clear all clips"
@@ -32731,7 +32756,7 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "None"
-msgstr ""
+msgstr "Ninguno"
 
 msgctxt "SetPagePrivacy|"
 msgid "What else remembers"
@@ -33014,7 +33039,7 @@ msgstr ""
 
 msgctxt "SetPageReset|"
 msgid "Everything"
-msgstr ""
+msgstr "Todo"
 
 msgctxt "SetPageReset|"
 msgid ""
@@ -33562,7 +33587,7 @@ msgstr ""
 
 msgctxt "SetPageScreenshare|"
 msgid "Available"
-msgstr ""
+msgstr "Disponible"
 
 msgctxt "SetPageScreenshare|"
 msgid "Absent"
@@ -33901,7 +33926,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "None"
-msgstr ""
+msgstr "Ninguno"
 
 msgctxt "SetPageSecurity|"
 msgid "No reader"
@@ -34189,7 +34214,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "SetPageSecurity|"
 msgid "1 day ago"
@@ -34267,7 +34292,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 msgctxt "SetPageSecurity|"
 msgid "Delete this file for good"
@@ -34299,7 +34324,7 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Event"
-msgstr ""
+msgstr "Evento"
 
 msgctxt "SetPageSecurity|"
 msgid "Sign in & lock"
@@ -34497,19 +34522,19 @@ msgstr "Comprobando…"
 
 msgctxt "SetPageServices|"
 msgid "Running"
-msgstr ""
+msgstr "En ejecución"
 
 msgctxt "SetPageServices|"
 msgid "Active"
-msgstr ""
+msgstr "Activos"
 
 msgctxt "SetPageServices|"
 msgid "Failed"
-msgstr ""
+msgstr "Con error"
 
 msgctxt "SetPageServices|"
 msgid "Stopped"
-msgstr ""
+msgstr "Detenidos"
 
 msgctxt "SetPageServices|"
 msgid "Starting"
@@ -34602,7 +34627,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Mine"
-msgstr ""
+msgstr "Míos"
 
 msgctxt "SetPageServices|"
 msgid "System"
@@ -34631,7 +34656,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "SetPageServices|"
 msgid "Filter"
@@ -34834,7 +34859,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "No service matches"
-msgstr ""
+msgstr "Ningún servicio coincide"
 
 msgctxt "SetPageServices|"
 msgid "Try another filter, or show All"
@@ -34922,7 +34947,7 @@ msgstr "Guardar"
 
 msgctxt "SetPageSessions|"
 msgid "Saving…"
-msgstr ""
+msgstr "Guardando…"
 
 msgctxt "SetPageSessions|"
 msgid "Restore this layout"
@@ -35065,7 +35090,7 @@ msgstr "Activado"
 
 msgctxt "SetPageSharing|"
 msgid "Available"
-msgstr ""
+msgstr "Disponible"
 
 msgctxt "SetPageSharing|"
 msgid "Yes"
@@ -35173,7 +35198,7 @@ msgstr ""
 
 msgctxt "SetPageSharing|"
 msgid "Running"
-msgstr ""
+msgstr "En ejecución"
 
 msgctxt "SetPageSharing|"
 msgid "Installed · sharing is off"
@@ -35699,7 +35724,7 @@ msgstr "Guardar"
 
 msgctxt "SetPageShortcuts|"
 msgid "Saving…"
-msgstr ""
+msgstr "Guardando…"
 
 msgctxt "SetPageShortcuts|"
 msgid "Cancel"
@@ -36386,7 +36411,7 @@ msgstr ""
 
 msgctxt "SetPageStartup|"
 msgid "Startup"
-msgstr ""
+msgstr "Inicio"
 
 msgctxt "SetPageStartup|"
 msgid "Reading"
@@ -36427,7 +36452,7 @@ msgstr ""
 
 msgctxt "SetPageStartup|"
 msgid "Active"
-msgstr ""
+msgstr "Activos"
 
 msgctxt "SetPageStartup|"
 msgid "Missing"
@@ -36479,7 +36504,7 @@ msgstr ""
 
 msgctxt "SetPageStartup|"
 msgid "system"
-msgstr ""
+msgstr "sistema"
 
 msgctxt "SetPageStartup|"
 msgid "system, changed by you"
@@ -36487,7 +36512,7 @@ msgstr ""
 
 msgctxt "SetPageStartup|"
 msgid "yours"
-msgstr ""
+msgstr "tuyas"
 
 msgctxt "SetPageStartup|"
 msgid "Add an app"
@@ -36915,7 +36940,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageStation|"
 msgid "%1 pinned"
-msgstr ""
+msgstr "%1 fijadas"
 
 msgctxt "SetPageStation|"
 msgid "No rooms yet"
@@ -37209,7 +37234,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "None"
-msgstr ""
+msgstr "Ninguno"
 
 #, qt-format
 msgctxt "SetPageStorage|"
@@ -37524,7 +37549,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "SetPageStorage|"
 msgid "Clear the thumbnail cache"
@@ -37697,7 +37722,7 @@ msgstr ""
 
 msgctxt "SetPageStorage|"
 msgid "Selected"
-msgstr ""
+msgstr "Seleccionado"
 
 msgctxt "SetPageStorage|"
 msgid "Format as"
@@ -38066,7 +38091,7 @@ msgstr "Buscando…"
 #, qt-format
 msgctxt "SetPageStoreSearch|"
 msgid "%1 results for “%2”"
-msgstr ""
+msgstr "%1 resultados para «%2»"
 
 msgctxt "SetPageStoreSearch|"
 msgid "Find an app"
@@ -38662,7 +38687,7 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Hide"
-msgstr ""
+msgstr "Ocultar"
 
 msgctxt "SetPageUpdates|"
 msgid "Details"
@@ -39222,7 +39247,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "In use"
-msgstr ""
+msgstr "En uso"
 
 msgctxt "SetPageWallpaper|"
 msgid ""
@@ -39295,7 +39320,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 #, qt-format
 msgctxt "SetPageWallpaper|"
@@ -39355,7 +39380,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "5 min"
-msgstr ""
+msgstr "5 min"
 
 msgctxt "SetPageWallpaper|"
 msgid "15 min"
@@ -39367,11 +39392,11 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "1 hour"
-msgstr ""
+msgstr "1 hora"
 
 msgctxt "SetPageWallpaper|"
 msgid "6 hours"
-msgstr ""
+msgstr "6 horas"
 
 msgctxt "SetPageWallpaper|"
 msgid "Next picture now"
@@ -39388,7 +39413,7 @@ msgstr ""
 #, qt-format
 msgctxt "SetPageWallpaper|"
 msgid "%1 h"
-msgstr ""
+msgstr "%1 h"
 
 #, qt-format
 msgctxt "SetPageWallpaper|"
@@ -39432,7 +39457,7 @@ msgstr ""
 
 msgctxt "SetPageWallpaper|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "SetPageWallpaper|"
 msgid "Show fewer workspaces"
@@ -39665,7 +39690,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "Days of note"
-msgstr ""
+msgstr "Días destacados"
 
 msgctxt "SetPageWidgets|"
 msgid "Holidays, clock changes and seasons"
@@ -39673,7 +39698,7 @@ msgstr ""
 
 msgctxt "SetPageWidgets|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "SetPageWidgets|"
 msgid "Holidays"
@@ -40759,7 +40784,7 @@ msgstr ""
 #, qt-format
 msgctxt "ShotEditor|"
 msgid "Saved %1"
-msgstr ""
+msgstr "%1 guardado"
 
 msgctxt "ShotEditor|"
 msgid "Could not write the picture."
@@ -40840,7 +40865,7 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Delete"
-msgstr ""
+msgstr "Eliminar"
 
 msgctxt "ShotEditor|"
 msgid "Undo"
@@ -41064,7 +41089,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "ShotHub|"
 msgid "Yesterday"
@@ -41132,7 +41157,7 @@ msgstr ""
 #, qt-format
 msgctxt "ShotHub|"
 msgid "Saved %1"
-msgstr ""
+msgstr "%1 guardado"
 
 msgctxt "ShotHub|"
 msgid "  ·  copied"
@@ -41300,7 +41325,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 #, qt-format
 msgctxt "ShotHub|"
@@ -41346,7 +41371,7 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Save to"
-msgstr ""
+msgstr "Guardar en"
 
 msgctxt "ShotHub|"
 msgid "File name"
@@ -41567,12 +41592,12 @@ msgstr "Accesibilidad"
 #, qt-format
 msgctxt "SidePanel|"
 msgid "full in %1"
-msgstr ""
+msgstr "carga completa en %1"
 
 #, qt-format
 msgctxt "SidePanel|"
 msgid "%1 left"
-msgstr ""
+msgstr "quedan %1"
 
 msgctxt "SidePanel|"
 msgid "Other"
@@ -41832,11 +41857,11 @@ msgstr ""
 
 msgctxt "StickyNote|"
 msgid "Mark not done"
-msgstr ""
+msgstr "Marcar como pendiente"
 
 msgctxt "StickyNote|"
 msgid "Mark done"
-msgstr ""
+msgstr "Marcar como hecho"
 
 msgctxt "StickyNote|"
 msgid "Unpin"
@@ -41852,11 +41877,11 @@ msgstr ""
 
 msgctxt "StickyNote|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "StickyNote|"
 msgid "Tomorrow"
-msgstr ""
+msgstr "Mañana"
 
 msgctxt "StickyNote|"
 msgid "In a week"
@@ -41921,7 +41946,7 @@ msgstr ""
 #, qt-format
 msgctxt "StickyNote|"
 msgid "Saved %1"
-msgstr ""
+msgstr "%1 guardado"
 
 msgctxt "StickyNote|"
 msgid "Saved"
@@ -42427,7 +42452,7 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "That file could not be read."
-msgstr ""
+msgstr "No se pudo leer ese archivo."
 
 #, qt-format
 msgctxt "Store|"
@@ -42596,7 +42621,7 @@ msgstr ""
 #, qt-format
 msgctxt "Store|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 msgctxt "Store|"
 msgid "Open"
@@ -42745,7 +42770,7 @@ msgstr ""
 
 msgctxt "StoreBrowse|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "StoreBrowse|"
 msgid "Not installed"
@@ -43076,7 +43101,7 @@ msgstr ""
 
 msgctxt "StoreHistory|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "StoreHistory|"
 msgid "Yesterday"
@@ -43113,7 +43138,7 @@ msgstr "Copiar"
 #, qt-format
 msgctxt "StoreHistory|"
 msgid "Show only %1"
-msgstr ""
+msgstr "Mostrar solo %1"
 
 msgctxt "StoreHistory|"
 msgid "Installed · 30 d"
@@ -43137,7 +43162,7 @@ msgstr ""
 
 msgctxt "StoreHistory|"
 msgid "Everything"
-msgstr ""
+msgstr "Todo"
 
 msgctxt "StoreHistory|"
 msgid "7 days"
@@ -43149,7 +43174,7 @@ msgstr "30 días"
 
 msgctxt "StoreHistory|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "StoreHistory|"
 msgid "Find a package"
@@ -43370,7 +43395,7 @@ msgstr ""
 
 msgctxt "StoreInstalled|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 #, qt-format
 msgctxt "StoreInstalled|"
@@ -43436,7 +43461,7 @@ msgstr ""
 
 msgctxt "StoreRail|"
 msgid "Categories"
-msgstr ""
+msgstr "Categorías"
 
 msgctxt "StoreRail|"
 msgid "Sources"
@@ -43482,11 +43507,11 @@ msgstr ""
 #, qt-format
 msgctxt "StoreSearch|"
 msgid "%1 results for “%2”"
-msgstr ""
+msgstr "%1 resultados para «%2»"
 
 msgctxt "StoreSearch|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 #, qt-format
 msgctxt "StoreSearch|"
@@ -44020,7 +44045,7 @@ msgstr ""
 
 msgctxt "Sys|"
 msgid "charging"
-msgstr ""
+msgstr "cargando"
 
 msgctxt "Sys|"
 msgid "full"
@@ -44028,7 +44053,7 @@ msgstr ""
 
 msgctxt "Sys|"
 msgid "plugged in"
-msgstr ""
+msgstr "conectado a la corriente"
 
 msgctxt "Sys|"
 msgid ""
@@ -44094,21 +44119,21 @@ msgstr "Monitor"
 
 msgctxt "Sysmon|"
 msgid "System activity"
-msgstr ""
+msgstr "Actividad del sistema"
 
 msgctxt "Sysmon|"
 msgid "source did not report a reason"
-msgstr ""
+msgstr "la fuente no indicó el motivo"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "unavailable — %1"
-msgstr ""
+msgstr "no disponible: %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 h"
-msgstr ""
+msgstr "%1 h"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -44122,39 +44147,39 @@ msgstr "%1 s"
 
 msgctxt "Sysmon|"
 msgid "Running"
-msgstr ""
+msgstr "En ejecución"
 
 msgctxt "Sysmon|"
 msgid "Sleeping"
-msgstr ""
+msgstr "Suspendido"
 
 msgctxt "Sysmon|"
 msgid "Waiting (disk)"
-msgstr ""
+msgstr "Esperando (disco)"
 
 msgctxt "Sysmon|"
 msgid "Zombie"
-msgstr ""
+msgstr "Zombi"
 
 msgctxt "Sysmon|"
 msgid "Paused"
-msgstr ""
+msgstr "En pausa"
 
 msgctxt "Sysmon|"
 msgid "Traced"
-msgstr ""
+msgstr "Rastreado"
 
 msgctxt "Sysmon|"
 msgid "Idle"
-msgstr ""
+msgstr "Inactivo"
 
 msgctxt "Sysmon|"
 msgid "Dead"
-msgstr ""
+msgstr "Terminado"
 
 msgctxt "Sysmon|"
 msgid "Very high"
-msgstr ""
+msgstr "Muy alta"
 
 msgctxt "Sysmon|"
 msgid "High"
@@ -44166,11 +44191,11 @@ msgstr "Normal"
 
 msgctxt "Sysmon|"
 msgid "Low"
-msgstr ""
+msgstr "Baja"
 
 msgctxt "Sysmon|"
 msgid "Very low"
-msgstr ""
+msgstr "Muy baja"
 
 msgctxt "Sysmon|"
 msgid "Copied"
@@ -44179,24 +44204,24 @@ msgstr "Copiado"
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Opened %1 in Files"
-msgstr ""
+msgstr "%1 abierto en Archivos"
 
 msgctxt "Sysmon|"
 msgid "Overview"
-msgstr ""
+msgstr "Resumen"
 
 msgctxt "Sysmon|"
 msgid "Processes"
-msgstr ""
+msgstr "Procesos"
 
 msgctxt "Sysmon|"
 msgid "CPU"
-msgstr ""
+msgstr "CPU"
 
 msgctxt "Sysmon|"
 msgid "Memory"
@@ -44212,11 +44237,11 @@ msgstr "Red"
 
 msgctxt "Sysmon|"
 msgid "GPU"
-msgstr ""
+msgstr "GPU"
 
 msgctxt "Sysmon|"
 msgid "Thermal"
-msgstr ""
+msgstr "Temperatura"
 
 msgctxt "Sysmon|"
 msgid "Power"
@@ -44224,7 +44249,7 @@ msgstr "Energía"
 
 msgctxt "Sysmon|"
 msgid "Startup"
-msgstr ""
+msgstr "Inicio"
 
 msgctxt "Sysmon|"
 msgid "Services"
@@ -44233,56 +44258,56 @@ msgstr "Servicios"
 #, qt-format
 msgctxt "Sysmon|"
 msgid "CPU at %1%"
-msgstr ""
+msgstr "CPU al %1 %"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Memory at %1%"
-msgstr ""
+msgstr "Memoria al %1 %"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Swap at %1%"
-msgstr ""
+msgstr "Swap al %1 %"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 is %2% full"
-msgstr ""
+msgstr "%1 está lleno al %2 %"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Storage stalls %1%"
-msgstr ""
+msgstr "Bloqueos de almacenamiento %1 %"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 at %2 °C"
-msgstr ""
+msgstr "%1 a %2 °C"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Battery at %1%"
-msgstr ""
+msgstr "Batería al %1 %"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Monitor: %1"
-msgstr ""
+msgstr "Monitor: %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Held for %1 s"
-msgstr ""
+msgstr "Mantenido durante %1 s"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 — back to normal"
-msgstr ""
+msgstr "%1: vuelve a la normalidad"
 
 msgctxt "Sysmon|"
 msgid "User"
-msgstr ""
+msgstr "Usuario"
 
 msgctxt "Sysmon|"
 msgid "System"
@@ -44290,31 +44315,31 @@ msgstr "Sistema"
 
 msgctxt "Sysmon|"
 msgid "Nice"
-msgstr ""
+msgstr "Nice"
 
 msgctxt "Sysmon|"
 msgid "I/O wait"
-msgstr ""
+msgstr "Espera de E/S"
 
 msgctxt "Sysmon|"
 msgid "IRQ"
-msgstr ""
+msgstr "IRQ"
 
 msgctxt "Sysmon|"
 msgid "Programs"
-msgstr ""
+msgstr "Programas"
 
 msgctxt "Sysmon|"
 msgid "Cache"
-msgstr ""
+msgstr "Caché"
 
 msgctxt "Sysmon|"
 msgid "Buffers"
-msgstr ""
+msgstr "Búferes"
 
 msgctxt "Sysmon|"
 msgid "Free"
-msgstr ""
+msgstr "Libre"
 
 msgctxt "Sysmon|"
 msgid "Name"
@@ -44322,19 +44347,19 @@ msgstr "Nombre"
 
 msgctxt "Sysmon|"
 msgid "Program name. In the tree view its children sit under it."
-msgstr ""
+msgstr "Nombre del programa. En la vista de árbol, sus hijos aparecen debajo."
 
 msgctxt "Sysmon|"
 msgid "PID"
-msgstr ""
+msgstr "PID"
 
 msgctxt "Sysmon|"
 msgid "Process ID"
-msgstr ""
+msgstr "ID del proceso"
 
 msgctxt "Sysmon|"
 msgid "Who owns the process"
-msgstr ""
+msgstr "Propietario del proceso"
 
 msgctxt "Sysmon|"
 msgid "Status"
@@ -44342,15 +44367,16 @@ msgstr "Estado"
 
 msgctxt "Sysmon|"
 msgid "Running, sleeping, waiting for disk, paused…"
-msgstr ""
+msgstr "En ejecución, suspendido, esperando al disco, en pausa…"
 
 msgctxt "Sysmon|"
 msgid "Share of one core over the last refresh (100% = one core busy)"
 msgstr ""
+"Parte de un núcleo en la última actualización (100 % = un núcleo ocupado)"
 
 msgctxt "Sysmon|"
 msgid "Resident memory (RSS)"
-msgstr ""
+msgstr "Memoria residente (RSS)"
 
 msgctxt "Sysmon|"
 msgid "Disk"
@@ -44361,66 +44387,72 @@ msgid ""
 "Read + write rate. Other users' processes are not readable without "
 "administrator rights."
 msgstr ""
+"Velocidad de lectura + escritura. Los procesos de otros usuarios no se "
+"pueden leer sin permisos de administrador."
 
 msgctxt "Sysmon|"
 msgid "Net"
-msgstr ""
+msgstr "Red"
 
 msgctxt "Sysmon|"
 msgid ""
 "Open network connections. Per-process bandwidth needs administrator rights "
 "on Linux."
 msgstr ""
+"Conexiones de red abiertas. El ancho de banda por proceso requiere permisos "
+"de administrador en Linux."
 
 msgctxt "Sysmon|"
 msgid ""
 "GPU engine use (Intel/AMD from the kernel's per-client stats, NVIDIA from "
 "the driver)"
 msgstr ""
+"Uso del motor de la GPU (Intel/AMD según las estadísticas por cliente del "
+"kernel, NVIDIA según el controlador)"
 
 msgctxt "Sysmon|"
 msgid "Threads"
-msgstr ""
+msgstr "Hilos"
 
 msgctxt "Sysmon|"
 msgid "Thread count"
-msgstr ""
+msgstr "Número de hilos"
 
 msgctxt "Sysmon|"
 msgid "Priority"
-msgstr ""
+msgstr "Prioridad"
 
 msgctxt "Sysmon|"
 msgid "Scheduling priority (nice value)"
-msgstr ""
+msgstr "Prioridad de planificación (valor nice)"
 
 msgctxt "Sysmon|"
 msgid "CPU time"
-msgstr ""
+msgstr "Tiempo de CPU"
 
 msgctxt "Sysmon|"
 msgid "Total processor time used since it started"
-msgstr ""
+msgstr "Tiempo total de procesador usado desde que se inició"
 
 msgctxt "Sysmon|"
 msgid "Started"
-msgstr ""
+msgstr "Iniciado"
 
 msgctxt "Sysmon|"
 msgid "When it started"
-msgstr ""
+msgstr "Cuándo se inició"
 
 msgctxt "Sysmon|"
 msgid "Command line"
-msgstr ""
+msgstr "Línea de comandos"
 
 msgctxt "Sysmon|"
 msgid "Full command line"
-msgstr ""
+msgstr "Línea de comandos completa"
 
 msgctxt "Sysmon|"
 msgid "Reset columns"
-msgstr ""
+msgstr "Restablecer columnas"
 
 msgctxt "Sysmon|"
 msgid "Columns"
@@ -44429,67 +44461,73 @@ msgstr "Columnas"
 #, qt-format
 msgctxt "Sysmon|"
 msgid " (%1 processes)"
-msgstr ""
+msgstr " (%1 procesos)"
 
 msgctxt "Sysmon|"
 msgid " — done"
-msgstr ""
+msgstr " — hecho"
 
 msgctxt "Sysmon|"
 msgid " — not allowed: it belongs to another user (needs administrator rights)"
 msgstr ""
+" — no permitido: pertenece a otro usuario (requiere permisos de "
+"administrador)"
 
 msgctxt "Sysmon|"
 msgid " — it had already exited"
-msgstr ""
+msgstr " — ya había terminado"
 
 msgctxt "Sysmon|"
 msgid "failed"
-msgstr ""
+msgstr "falló"
 
 msgctxt "Sysmon|"
 msgid " — no response"
-msgstr ""
+msgstr " — sin respuesta"
 
 msgctxt "Sysmon|"
 msgid " — not changed (authentication cancelled or refused)"
-msgstr ""
+msgstr " — sin cambios (autenticación cancelada o rechazada)"
 
 msgctxt "Sysmon|"
 msgid "Keep running"
-msgstr ""
+msgstr "Mantener en ejecución"
 
 msgctxt "Sysmon|"
 msgid "End this task?"
-msgstr ""
+msgstr "¿Finalizar esta tarea?"
 
 msgctxt "Sysmon|"
 msgid ""
 "It will be asked to close. Unsaved work in it may be lost. If it does not "
 "respond you can Force quit it afterwards."
 msgstr ""
+"Se le pedirá que se cierre. Es posible que se pierda el trabajo sin guardar. "
+"Si no responde, puedes forzar su cierre después."
 
 msgctxt "Sysmon|"
 msgid "End task"
-msgstr ""
+msgstr "Finalizar tarea"
 
 msgctxt "Sysmon|"
 msgid "Force quit"
-msgstr ""
+msgstr "Forzar cierre"
 
 msgctxt "Sysmon|"
 msgid "Force quit this task?"
-msgstr ""
+msgstr "¿Forzar el cierre de esta tarea?"
 
 msgctxt "Sysmon|"
 msgid ""
 "It is stopped immediately and cannot save anything. Use End task first if "
 "you can."
 msgstr ""
+"Se detiene al instante y no puede guardar nada. Usa antes Finalizar tarea si "
+"puedes."
 
 msgctxt "Sysmon|"
 msgid "End this task and everything it started?"
-msgstr ""
+msgstr "¿Finalizar esta tarea y todo lo que inició?"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -44497,156 +44535,171 @@ msgid ""
 "%1 and its child processes (%2 direct) will be asked to close, the children "
 "first. Unsaved work in any of them may be lost."
 msgstr ""
+"Se pedirá a %1 y a sus procesos hijos (%2 directos) que se cierren, "
+"empezando por los hijos. Es posible que se pierda el trabajo sin guardar en "
+"cualquiera de ellos."
 
 msgctxt "Sysmon|"
 msgid "End process tree"
-msgstr ""
+msgstr "Finalizar árbol de procesos"
 
 msgctxt "Sysmon|"
 msgid "Force quit tree"
-msgstr ""
+msgstr "Forzar cierre del árbol"
 
 msgctxt "Sysmon|"
 msgid "Send a reload signal?"
-msgstr ""
+msgstr "¿Enviar una señal de recarga?"
 
 msgctxt "Sysmon|"
 msgid ""
 "HUP asks the program to re-read its settings. Some programs quit instead."
 msgstr ""
+"HUP pide al programa que vuelva a leer su configuración. Algunos programas "
+"se cierran en su lugar."
 
 msgctxt "Sysmon|"
 msgid "Send reload"
-msgstr ""
+msgstr "Enviar recarga"
 
 msgctxt "Sysmon|"
 msgid "Pause this task?"
-msgstr ""
+msgstr "¿Pausar esta tarea?"
 
 msgctxt "Sysmon|"
 msgid ""
 "It freezes where it is and uses no processor until you resume it. A paused "
 "window stops responding until then."
 msgstr ""
+"Se congela donde está y no usa procesador hasta que la reanudes. Una ventana "
+"en pausa deja de responder hasta entonces."
 
 msgctxt "Sysmon|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Resumed %1"
-msgstr ""
+msgstr "%1 reanudado"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Set priority to %1?"
-msgstr ""
+msgstr "¿Cambiar la prioridad a %1?"
 
 msgctxt "Sysmon|"
 msgid ""
 "Raising priority needs administrator rights; you will be asked to "
 "authenticate. It will get the processor ahead of normal programs."
 msgstr ""
+"Subir la prioridad requiere permisos de administrador; se te pedirá "
+"autenticarte. Tendrá el procesador antes que los programas normales."
 
 msgctxt "Sysmon|"
 msgid ""
 "It will yield to other programs when the processor is busy, so it may run "
 "slower."
 msgstr ""
+"Cederá el paso a otros programas cuando el procesador esté ocupado, así que "
+"puede ir más lento."
 
 msgctxt "Sysmon|"
 msgid "Change priority"
-msgstr ""
+msgstr "Cambiar prioridad"
 
 msgctxt "Sysmon|"
 msgid ""
 "This is part of your running desktop. Ending or pausing it can freeze or "
 "close every window or log you out."
 msgstr ""
+"Forma parte de tu escritorio en ejecución. Finalizarlo o pausarlo puede "
+"congelar o cerrar todas las ventanas o cerrar tu sesión."
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Priority of %1"
-msgstr ""
+msgstr "Prioridad de %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Priority of %1 set to %2"
-msgstr ""
+msgstr "Prioridad de %1 cambiada a %2"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Force quit tree of %1"
-msgstr ""
+msgstr "Forzar cierre del árbol de %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "End process tree sent to %1"
-msgstr ""
+msgstr "Finalización del árbol de procesos enviada a %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Paused %1"
-msgstr ""
+msgstr "%1 en pausa"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Force quit %1"
-msgstr ""
+msgstr "Forzar cierre de %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Reload sent to %1"
-msgstr ""
+msgstr "Recarga enviada a %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "End task sent to %1"
-msgstr ""
+msgstr "Finalización de tarea enviada a %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Really do this to %1?"
-msgstr ""
+msgstr "¿Seguro que quieres hacer esto con %1?"
 
 msgctxt "Sysmon|"
 msgid ""
 "This runs your desktop. If it stops, windows close and you may have to sign "
 "in again."
 msgstr ""
+"Esto hace funcionar tu escritorio. Si se detiene, las ventanas se cierran y "
+"puede que tengas que iniciar sesión de nuevo."
 
 msgctxt "Sysmon|"
 msgid "This cannot be undone."
-msgstr ""
+msgstr "No se puede deshacer."
 
 msgctxt "Sysmon|"
 msgid "Yes, do it"
-msgstr ""
+msgstr "Sí, hazlo"
 
 msgctxt "Sysmon|"
 msgid "No, keep it running"
-msgstr ""
+msgstr "No, dejarlo en ejecución"
 
 msgctxt "Sysmon|"
 msgid "Del"
-msgstr ""
+msgstr "Supr"
 
 msgctxt "Sysmon|"
 msgid "Shift+Del"
-msgstr ""
+msgstr "Shift+Supr"
 
 msgctxt "Sysmon|"
 msgid "Resume"
-msgstr ""
+msgstr "Reanudar"
 
 msgctxt "Sysmon|"
 msgid "Reload (HUP)"
-msgstr ""
+msgstr "Recargar (HUP)"
 
 msgctxt "Sysmon|"
 msgid "Set CPU affinity…"
-msgstr ""
+msgstr "Definir afinidad de CPU…"
 
 msgctxt "Sysmon|"
 msgid "Properties"
@@ -44654,15 +44707,15 @@ msgstr "Propiedades"
 
 msgctxt "Sysmon|"
 msgid "Enter"
-msgstr ""
+msgstr "Enter"
 
 msgctxt "Sysmon|"
 msgid "Open file location"
-msgstr ""
+msgstr "Abrir ubicación del archivo"
 
 msgctxt "Sysmon|"
 msgid "Go to parent"
-msgstr ""
+msgstr "Ir al proceso padre"
 
 msgctxt "Sysmon|"
 msgid "Copy"
@@ -44670,181 +44723,181 @@ msgstr "Copiar"
 
 msgctxt "Sysmon|"
 msgid "Row (tab-separated)"
-msgstr ""
+msgstr "Fila (separada por tabuladores)"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "No file location — %1"
-msgstr ""
+msgstr "Sin ubicación de archivo: %1"
 
 msgctxt "Sysmon|"
 msgid "unknown"
-msgstr ""
+msgstr "desconocido"
 
 msgctxt "Sysmon|"
 msgid "No file location"
-msgstr ""
+msgstr "Sin ubicación de archivo"
 
 msgctxt "Sysmon|"
 msgid "Pick at least one processor"
-msgstr ""
+msgstr "Elige al menos un procesador"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 may now run on %2 of %3 processors"
-msgstr ""
+msgstr "%1 ahora puede ejecutarse en %2 de %3 procesadores"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 will start when you sign in"
-msgstr ""
+msgstr "%1 se iniciará al iniciar sesión"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 will no longer start when you sign in"
-msgstr ""
+msgstr "%1 ya no se iniciará al iniciar sesión"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Could not change %1 — %2"
-msgstr ""
+msgstr "No se pudo cambiar %1: %2"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Saved %1"
-msgstr ""
+msgstr "%1 guardado"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Export failed — %1"
-msgstr ""
+msgstr "Error al exportar: %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Saved %1 (%2 samples)"
-msgstr ""
+msgstr "%1 guardado (%2 muestras)"
 
 msgctxt "Sysmon|"
 msgid "No history yet"
-msgstr ""
+msgstr "Aún no hay historial"
 
 msgctxt "Sysmon|"
 msgid "Full snapshot (JSON)"
-msgstr ""
+msgstr "Instantánea completa (JSON)"
 
 msgctxt "Sysmon|"
 msgid "Process list (CSV)"
-msgstr ""
+msgstr "Lista de procesos (CSV)"
 
 msgctxt "Sysmon|"
 msgid "Graph history (CSV)"
-msgstr ""
+msgstr "Historial de gráficos (CSV)"
 
 msgctxt "Sysmon|"
 msgid "Open Downloads"
-msgstr ""
+msgstr "Abrir Descargas"
 
 msgctxt "Sysmon|"
 msgid "Export"
-msgstr ""
+msgstr "Exportar"
 
 msgctxt "Sysmon|"
 msgid "gathering…"
-msgstr ""
+msgstr "recopilando…"
 
 msgctxt "Sysmon|"
 msgid "paused"
-msgstr ""
+msgstr "en pausa"
 
 msgctxt "Sysmon|"
 msgid "now"
-msgstr ""
+msgstr "ahora"
 
 msgctxt "Sysmon|"
 msgid " · desktop vitals"
-msgstr ""
+msgstr " · constantes del escritorio"
 
 msgctxt "Sysmon|"
 msgid "1 min"
-msgstr ""
+msgstr "1 min"
 
 msgctxt "Sysmon|"
 msgid "5 min"
-msgstr ""
+msgstr "5 min"
 
 msgctxt "Sysmon|"
 msgid "1 h"
-msgstr ""
+msgstr "1 h"
 
 msgctxt "Sysmon|"
 msgid "This machine"
-msgstr ""
+msgstr "Este equipo"
 
 msgctxt "Sysmon|"
 msgid "Hot"
-msgstr ""
+msgstr "Caliente"
 
 msgctxt "Sysmon|"
 msgid "Alert"
-msgstr ""
+msgstr "Alerta"
 
 msgctxt "Sysmon|"
 msgid "Live"
-msgstr ""
+msgstr "En vivo"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "up %1 · %2 processes"
-msgstr ""
+msgstr "activo %1 · %2 procesos"
 
 msgctxt "Sysmon|"
 msgid "connecting…"
-msgstr ""
+msgstr "conectando…"
 
 msgctxt "Sysmon|"
 msgid "Updates paused · Ctrl+P resumes"
-msgstr ""
+msgstr "Actualizaciones en pausa · Ctrl+P reanuda"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "every %1 s · %2 samples · %3 kept"
-msgstr ""
+msgstr "cada %1 s · %2 muestras · %3 conservadas"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 · load %2"
-msgstr ""
+msgstr "%1 · carga %2"
 
 msgctxt "Sysmon|"
 msgid "waiting for the first sample"
-msgstr ""
+msgstr "esperando la primera muestra"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 GHz · %2 threads"
-msgstr ""
+msgstr "%1 GHz · %2 hilos"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 threads"
-msgstr ""
+msgstr "%1 hilos"
 
 msgctxt "Sysmon|"
 msgid "MEMORY"
-msgstr ""
+msgstr "MEMORIA"
 
 msgctxt "Sysmon|"
 msgid "DISK"
-msgstr ""
+msgstr "DISCO"
 
 msgctxt "Sysmon|"
 msgid "% busy"
-msgstr ""
+msgstr "% ocupado"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "R %1 · W %2"
-msgstr ""
+msgstr "L %1 · E %2"
 
 msgctxt "Sysmon|"
 msgid "Read"
@@ -44856,12 +44909,12 @@ msgstr "Escritura"
 
 msgctxt "Sysmon|"
 msgid "NETWORK"
-msgstr ""
+msgstr "RED"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "down · up %1"
-msgstr ""
+msgstr "bajada · subida %1"
 
 msgctxt "Sysmon|"
 msgid "Down"
@@ -44873,52 +44926,52 @@ msgstr "Arriba"
 
 msgctxt "Sysmon|"
 msgid "no network counters"
-msgstr ""
+msgstr "sin contadores de red"
 
 msgctxt "Sysmon|"
 msgid " asleep"
-msgstr ""
+msgstr " en reposo"
 
 msgctxt "Sysmon|"
 msgid "no GPU counter"
-msgstr ""
+msgstr "sin contador de GPU"
 
 msgctxt "Sysmon|"
 msgid "THERMAL"
-msgstr ""
+msgstr "TEMPERATURA"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "fans %1 rpm"
-msgstr ""
+msgstr "ventiladores %1 rpm"
 
 msgctxt "Sysmon|"
 msgid "ACTIVITY"
-msgstr ""
+msgstr "ACTIVIDAD"
 
 msgctxt "Sysmon|"
 msgid "THROUGHPUT"
-msgstr ""
+msgstr "RENDIMIENTO"
 
 msgctxt "Sysmon|"
 msgid "Disk read"
-msgstr ""
+msgstr "Lectura de disco"
 
 msgctxt "Sysmon|"
 msgid "Disk write"
-msgstr ""
+msgstr "Escritura de disco"
 
 msgctxt "Sysmon|"
 msgid "TOP CONSUMERS"
-msgstr ""
+msgstr "MAYORES CONSUMIDORES"
 
 msgctxt "Sysmon|"
 msgid "Nothing is using a GPU you can measure right now."
-msgstr ""
+msgstr "Nada usa ahora una GPU que se pueda medir."
 
 msgctxt "Sysmon|"
 msgid "ALERTS"
-msgstr ""
+msgstr "ALERTAS"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -44927,11 +44980,11 @@ msgstr "%1 activas"
 
 msgctxt "Sysmon|"
 msgid "all clear"
-msgstr ""
+msgstr "todo en orden"
 
 msgctxt "Sysmon|"
 msgid "Rules"
-msgstr ""
+msgstr "Reglas"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -44940,6 +44993,9 @@ msgid ""
 "disks above %3% full, temperatures above %4 °C and a low battery, each held "
 "for %5 s."
 msgstr ""
+"Sin alertas en esta sesión. Monitor vigila CPU por encima del %1 %, memoria "
+"por encima del %2 %, discos llenos por encima del %3 %, temperaturas por "
+"encima de %4 °C y batería baja, cada uno mantenido durante %5 s."
 
 msgctxt "Sysmon|"
 msgid "SYSTEM"
@@ -44947,11 +45003,11 @@ msgstr "SISTEMA"
 
 msgctxt "Sysmon|"
 msgid "Up for"
-msgstr ""
+msgstr "Activo desde hace"
 
 msgctxt "Sysmon|"
 msgid "Load 1·5·15"
-msgstr ""
+msgstr "Carga 1·5·15"
 
 msgctxt "Sysmon|"
 msgid "Battery"
@@ -44959,53 +45015,53 @@ msgstr "Batería"
 
 msgctxt "Sysmon|"
 msgid "none"
-msgstr ""
+msgstr "ninguno"
 
 msgctxt "Sysmon|"
 msgid "on AC"
-msgstr ""
+msgstr "con corriente"
 
 msgctxt "Sysmon|"
 msgid "on battery"
-msgstr ""
+msgstr "con batería"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "cap %1 W"
-msgstr ""
+msgstr "límite %1 W"
 
 msgctxt "Sysmon|"
 msgid "Swap"
-msgstr ""
+msgstr "Swap"
 
 msgctxt "Sysmon|"
 msgid "Kernel"
-msgstr ""
+msgstr "Kernel"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 running · %2 shown"
-msgstr ""
+msgstr "%1 en ejecución · %2 mostrados"
 
 msgctxt "Sysmon|"
 msgid "sampling…"
-msgstr ""
+msgstr "muestreando…"
 
 msgctxt "Sysmon|"
 msgid "Search name, PID, user or command  (Ctrl+F)"
-msgstr ""
+msgstr "Buscar nombre, PID, usuario o comando  (Ctrl+F)"
 
 msgctxt "Sysmon|"
 msgid "All"
-msgstr ""
+msgstr "Todos"
 
 msgctxt "Sysmon|"
 msgid "Mine"
-msgstr ""
+msgstr "Míos"
 
 msgctxt "Sysmon|"
 msgid "Active"
-msgstr ""
+msgstr "Activos"
 
 msgctxt "Sysmon|"
 msgid "List"
@@ -45013,156 +45069,158 @@ msgstr "Lista"
 
 msgctxt "Sysmon|"
 msgid "Tree"
-msgstr ""
+msgstr "Árbol"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "No process matches “%1”"
-msgstr ""
+msgstr "Ningún proceso coincide con «%1»"
 
 msgctxt "Sysmon|"
 msgid "No processes in this view"
-msgstr ""
+msgstr "No hay procesos en esta vista"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Process %1"
-msgstr ""
+msgstr "Proceso %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "PID %1 · has exited"
-msgstr ""
+msgstr "PID %1 · ha terminado"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "PID %1 · %2 · %3"
-msgstr ""
+msgstr "PID %1 · %2 · %3"
 
 msgctxt "Sysmon|"
 msgid "RESOURCES"
-msgstr ""
+msgstr "RECURSOS"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 total"
-msgstr ""
+msgstr "%1 en total"
 
 msgctxt "Sysmon|"
 msgid "Memory (RSS)"
-msgstr ""
+msgstr "Memoria (RSS)"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "peak %1"
-msgstr ""
+msgstr "máx. %1"
 
 msgctxt "Sysmon|"
 msgid "Proportional"
-msgstr ""
+msgstr "Proporcional"
 
 msgctxt "Sysmon|"
 msgid "PSS, shared pages split"
-msgstr ""
+msgstr "PSS, páginas compartidas repartidas"
 
 msgctxt "Sysmon|"
 msgid "Virtual"
-msgstr ""
+msgstr "Virtual"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "swap %1"
-msgstr ""
+msgstr "swap %1"
 
 msgctxt "Sysmon|"
 msgid "Disk I/O"
-msgstr ""
+msgstr "E/S de disco"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "read %1 · wrote %2"
-msgstr ""
+msgstr "leído %1 · escrito %2"
 
 msgctxt "Sysmon|"
 msgid "not readable"
-msgstr ""
+msgstr "no legible"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 / %2 switches"
-msgstr ""
+msgstr "%1 / %2 cambios de contexto"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 (nice %2)"
-msgstr ""
+msgstr "%1 (nice %2)"
 
 msgctxt "Sysmon|"
 msgid "Affinity"
-msgstr ""
+msgstr "Afinidad"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "all %1 processors"
-msgstr ""
+msgstr "los %1 procesadores"
 
 msgctxt "Sysmon|"
 msgid "OOM score"
-msgstr ""
+msgstr "Puntuación OOM"
 
 msgctxt "Sysmon|"
 msgid "higher = ended first if memory runs out"
-msgstr ""
+msgstr "más alta = se finaliza antes si se agota la memoria"
 
 msgctxt "Sysmon|"
 msgid "PROGRAM"
-msgstr ""
+msgstr "PROGRAMA"
 
 msgctxt "Sysmon|"
 msgid "Executable"
-msgstr ""
+msgstr "Ejecutable"
 
 msgctxt "Sysmon|"
 msgid "Working dir"
-msgstr ""
+msgstr "Directorio de trabajo"
 
 msgctxt "Sysmon|"
 msgid "Unit"
-msgstr ""
+msgstr "Unidad"
 
 msgctxt "Sysmon|"
 msgid "FAMILY"
-msgstr ""
+msgstr "FAMILIA"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Parent: %1 (%2)"
-msgstr ""
+msgstr "Padre: %1 (%2)"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "CONNECTIONS · %1"
-msgstr ""
+msgstr "CONEXIONES · %1"
 
 msgctxt "Sysmon|"
 msgid "  listening"
-msgstr ""
+msgstr "  a la escucha"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "OPEN FILES · %1"
-msgstr ""
+msgstr "ARCHIVOS ABIERTOS · %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 · PID %2 · %3 · started %4"
-msgstr ""
+msgstr "%1 · PID %2 · %3 · iniciado %4"
 
 msgctxt "Sysmon|"
 msgid ""
 "Select a process. Enter shows details, Delete ends it (you are always asked "
 "first), right-click for more."
 msgstr ""
+"Selecciona un proceso. Enter muestra detalles, Supr lo finaliza (siempre se "
+"te pregunta antes), clic derecho para más."
 
 msgctxt "Sysmon|"
 msgid "Details"
@@ -45171,258 +45229,258 @@ msgstr "Detalles"
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 · %2"
-msgstr ""
+msgstr "%1 · %2"
 
 msgctxt "Sysmon|"
 msgid "UTILISATION"
-msgstr ""
+msgstr "USO"
 
 msgctxt "Sysmon|"
 msgid "Total"
-msgstr ""
+msgstr "Total"
 
 msgctxt "Sysmon|"
 msgid "PROCESSOR"
-msgstr ""
+msgstr "PROCESADOR"
 
 msgctxt "Sysmon|"
 msgid "Model"
-msgstr ""
+msgstr "Modelo"
 
 msgctxt "Sysmon|"
 msgid "Cores"
-msgstr ""
+msgstr "Núcleos"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 cores · %2 threads"
-msgstr ""
+msgstr "%1 núcleos · %2 hilos"
 
 msgctxt "Sysmon|"
 msgid "Speed"
-msgstr ""
+msgstr "Velocidad"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 GHz avg"
-msgstr ""
+msgstr "%1 GHz de media"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "max %1 GHz"
-msgstr ""
+msgstr "máx. %1 GHz"
 
 msgctxt "Sysmon|"
 msgid "Governor"
-msgstr ""
+msgstr "Gobernador"
 
 msgctxt "Sysmon|"
 msgid "Power cap"
-msgstr ""
+msgstr "Límite de potencia"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 W (PL1)"
-msgstr ""
+msgstr "%1 W (PL1)"
 
 msgctxt "Sysmon|"
 msgid "Switches"
-msgstr ""
+msgstr "Cambios de contexto"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 irq/s"
-msgstr ""
+msgstr "%1 irq/s"
 
 msgctxt "Sysmon|"
 msgid "New processes"
-msgstr ""
+msgstr "Procesos nuevos"
 
 msgctxt "Sysmon|"
 msgid "Waiting (PSI)"
-msgstr ""
+msgstr "Espera (PSI)"
 
 msgctxt "Sysmon|"
 msgid "time something waited for a CPU"
-msgstr ""
+msgstr "tiempo que algo esperó a una CPU"
 
 msgctxt "Sysmon|"
 msgid "LOGICAL PROCESSORS"
-msgstr ""
+msgstr "PROCESADORES LÓGICOS"
 
 msgctxt "Sysmon|"
 msgid "LOAD AVERAGE"
-msgstr ""
+msgstr "CARGA MEDIA"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "cpu%1"
-msgstr ""
+msgstr "cpu%1"
 
 msgctxt "Sysmon|"
 msgid "1 min load"
-msgstr ""
+msgstr "carga a 1 min"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 of %2 in use · %3 available"
-msgstr ""
+msgstr "%1 de %2 en uso · %3 disponibles"
 
 msgctxt "Sysmon|"
 msgid "USAGE"
-msgstr ""
+msgstr "USO"
 
 msgctxt "Sysmon|"
 msgid "TOP MEMORY USERS"
-msgstr ""
+msgstr "MAYORES USUARIOS DE MEMORIA"
 
 msgctxt "Sysmon|"
 msgid "BREAKDOWN"
-msgstr ""
+msgstr "DESGLOSE"
 
 msgctxt "Sysmon|"
 msgid "from /proc/meminfo"
-msgstr ""
+msgstr "de /proc/meminfo"
 
 msgctxt "Sysmon|"
 msgid "In use"
-msgstr ""
+msgstr "En uso"
 
 msgctxt "Sysmon|"
 msgid "Available"
-msgstr ""
+msgstr "Disponible"
 
 msgctxt "Sysmon|"
 msgid "Cached"
-msgstr ""
+msgstr "En caché"
 
 msgctxt "Sysmon|"
 msgid "reclaimable"
-msgstr ""
+msgstr "recuperable"
 
 msgctxt "Sysmon|"
 msgid "Shared"
-msgstr ""
+msgstr "Compartida"
 
 msgctxt "Sysmon|"
 msgid "Committed"
-msgstr ""
+msgstr "Comprometida"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "of %1 limit"
-msgstr ""
+msgstr "de un límite de %1"
 
 msgctxt "Sysmon|"
 msgid "Active / inactive"
-msgstr ""
+msgstr "Activa / inactiva"
 
 msgctxt "Sysmon|"
 msgid " inactive"
-msgstr ""
+msgstr " inactiva"
 
 msgctxt "Sysmon|"
 msgid "Kernel slab"
-msgstr ""
+msgstr "Slab del kernel"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 pinned"
-msgstr ""
+msgstr "%1 fijadas"
 
 msgctxt "Sysmon|"
 msgid "Page tables"
-msgstr ""
+msgstr "Tablas de páginas"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "stacks %1"
-msgstr ""
+msgstr "pilas %1"
 
 msgctxt "Sysmon|"
 msgid "Dirty / writeback"
-msgstr ""
+msgstr "Sucia / escritura diferida"
 
 msgctxt "Sysmon|"
 msgid "Mapped files"
-msgstr ""
+msgstr "Archivos mapeados"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "of %1"
-msgstr ""
+msgstr "de %1"
 
 msgctxt "Sysmon|"
 msgid "Swap cached"
-msgstr ""
+msgstr "Swap en caché"
 
 msgctxt "Sysmon|"
 msgid "zram"
-msgstr ""
+msgstr "zram"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 · %2× ratio"
-msgstr ""
+msgstr "%1 · relación %2×"
 
 msgctxt "Sysmon|"
 msgid "Huge pages"
-msgstr ""
+msgstr "Páginas enormes"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 of %2 free"
-msgstr ""
+msgstr "%1 de %2 libres"
 
 msgctxt "Sysmon|"
 msgid "Memory stalls"
-msgstr ""
+msgstr "Bloqueos de memoria"
 
 msgctxt "Sysmon|"
 msgid "PSI, 10 s"
-msgstr ""
+msgstr "PSI, 10 s"
 
 msgctxt "Sysmon|"
 msgid "Anonymous"
-msgstr ""
+msgstr "Anónima"
 
 msgctxt "Sysmon|"
 msgid "program data"
-msgstr ""
+msgstr "datos de programas"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "read %1 · write %2"
-msgstr ""
+msgstr "lectura %1 · escritura %2"
 
 msgctxt "Sysmon|"
 msgid "hard disk"
-msgstr ""
+msgstr "disco duro"
 
 msgctxt "Sysmon|"
 msgid "removable"
-msgstr ""
+msgstr "extraíble"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 / %2 IOPS · %3% busy"
-msgstr ""
+msgstr "%1 / %2 IOPS · %3 % ocupado"
 
 msgctxt "Sysmon|"
 msgid "FILESYSTEMS"
-msgstr ""
+msgstr "SISTEMAS DE ARCHIVOS"
 
 msgctxt "Sysmon|"
 msgid "double-click to open in Files"
-msgstr ""
+msgstr "doble clic para abrir en Archivos"
 
 msgctxt "Sysmon|"
 msgid "Mounted at"
-msgstr ""
+msgstr "Montado en"
 
 msgctxt "Sysmon|"
 msgid "Device"
-msgstr ""
+msgstr "Dispositivo"
 
 msgctxt "Sysmon|"
 msgid "Type"
@@ -45430,7 +45488,7 @@ msgstr "Tipo"
 
 msgctxt "Sysmon|"
 msgid "Used"
-msgstr ""
+msgstr "Usado"
 
 msgctxt "Sysmon|"
 msgid "Size"
@@ -45438,15 +45496,15 @@ msgstr "Tamaño"
 
 msgctxt "Sysmon|"
 msgid "Inodes"
-msgstr ""
+msgstr "Inodos"
 
 msgctxt "Sysmon|"
 msgid "n/a"
-msgstr ""
+msgstr "n/d"
 
 msgctxt "Sysmon|"
 msgid "Open in Files"
-msgstr ""
+msgstr "Abrir en Archivos"
 
 msgctxt "Sysmon|"
 msgid "Copy path"
@@ -45454,165 +45512,165 @@ msgstr "Copiar ruta"
 
 msgctxt "Sysmon|"
 msgid "Copy device"
-msgstr ""
+msgstr "Copiar dispositivo"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "down %1 · up %2"
-msgstr ""
+msgstr "bajada %1 · subida %2"
 
 msgctxt "Sysmon|"
 msgid "up"
-msgstr ""
+msgstr "activa"
 
 msgctxt "Sysmon|"
 msgid "down"
-msgstr ""
+msgstr "inactiva"
 
 msgctxt "Sysmon|"
 msgid "virtual"
-msgstr ""
+msgstr "virtual"
 
 msgctxt "Sysmon|"
 msgid "wired"
-msgstr ""
+msgstr "por cable"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid " · signal %1%"
-msgstr ""
+msgstr " · señal %1 %"
 
 msgctxt "Sysmon|"
 msgid "no IPv4"
-msgstr ""
+msgstr "sin IPv4"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "since boot ↓ %1  ↑ %2"
-msgstr ""
+msgstr "desde el arranque ↓ %1  ↑ %2"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid " · %1 errors"
-msgstr ""
+msgstr " · %1 errores"
 
 msgctxt "Sysmon|"
 msgid "Copy IP address"
-msgstr ""
+msgstr "Copiar dirección IP"
 
 msgctxt "Sysmon|"
 msgid "Copy MAC address"
-msgstr ""
+msgstr "Copiar dirección MAC"
 
 msgctxt "Sysmon|"
 msgid "Copy all addresses"
-msgstr ""
+msgstr "Copiar todas las direcciones"
 
 msgctxt "Sysmon|"
 msgid "CONNECTIONS"
-msgstr ""
+msgstr "CONEXIONES"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 sockets · owners shown for your own programs"
-msgstr ""
+msgstr "%1 sockets · propietarios mostrados solo para tus programas"
 
 msgctxt "Sysmon|"
 msgid "reading…"
-msgstr ""
+msgstr "leyendo…"
 
 msgctxt "Sysmon|"
 msgid "Connected"
-msgstr ""
+msgstr "Conectado"
 
 msgctxt "Sysmon|"
 msgid "Listening"
-msgstr ""
+msgstr "A la escucha"
 
 msgctxt "Sysmon|"
 msgid "Proto"
-msgstr ""
+msgstr "Proto"
 
 msgctxt "Sysmon|"
 msgid "Local"
-msgstr ""
+msgstr "Local"
 
 msgctxt "Sysmon|"
 msgid "Remote"
-msgstr ""
+msgstr "Remoto"
 
 msgctxt "Sysmon|"
 msgid "State"
-msgstr ""
+msgstr "Estado"
 
 msgctxt "Sysmon|"
 msgid "Process"
-msgstr ""
+msgstr "Proceso"
 
 msgctxt "Sysmon|"
 msgid "(other user)"
-msgstr ""
+msgstr "(otro usuario)"
 
 msgctxt "Sysmon|"
 msgid "Go to process"
-msgstr ""
+msgstr "Ir al proceso"
 
 msgctxt "Sysmon|"
 msgid "Copy remote address"
-msgstr ""
+msgstr "Copiar dirección remota"
 
 msgctxt "Sysmon|"
 msgid "Copy local address"
-msgstr ""
+msgstr "Copiar dirección local"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 GPU%2"
-msgstr ""
+msgstr "%1 GPU%2"
 
 msgctxt "Sysmon|"
 msgid "no readable GPU counters"
-msgstr ""
+msgstr "sin contadores de GPU legibles"
 
 msgctxt "Sysmon|"
 msgid "asleep — powered down, no work"
-msgstr ""
+msgstr "en reposo: apagada, sin trabajo"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "no reading — %1"
-msgstr ""
+msgstr "sin lectura: %1"
 
 msgctxt "Sysmon|"
 msgid "Busy"
-msgstr ""
+msgstr "Ocupada"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "No reading from this GPU — %1"
-msgstr ""
+msgstr "Sin lectura de esta GPU: %1"
 
 msgctxt "Sysmon|"
 msgid "asleep"
-msgstr ""
+msgstr "en reposo"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 / %2 MiB"
-msgstr ""
+msgstr "%1 / %2 MiB"
 
 msgctxt "Sysmon|"
 msgid "shared"
-msgstr ""
+msgstr "compartida"
 
 msgctxt "Sysmon|"
 msgid "Temperature"
-msgstr ""
+msgstr "Temperatura"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "limit %1 W"
-msgstr ""
+msgstr "límite %1 W"
 
 msgctxt "Sysmon|"
 msgid "Clock"
@@ -45621,130 +45679,130 @@ msgstr "Reloj"
 #, qt-format
 msgctxt "Sysmon|"
 msgid "max %1 MHz"
-msgstr ""
+msgstr "máx. %1 MHz"
 
 msgctxt "Sysmon|"
 msgid "Bus"
-msgstr ""
+msgstr "Bus"
 
 msgctxt "Sysmon|"
 msgid "NO GPU COUNTERS"
-msgstr ""
+msgstr "SIN CONTADORES DE GPU"
 
 msgctxt "Sysmon|"
 msgid "PROCESSES USING A GPU"
-msgstr ""
+msgstr "PROCESOS QUE USAN UNA GPU"
 
 msgctxt "Sysmon|"
 msgid "NVIDIA asleep · Intel per-client stats"
-msgstr ""
+msgstr "NVIDIA en reposo · estadísticas por cliente de Intel"
 
 msgctxt "Sysmon|"
 msgid "kernel per-client stats + NVIDIA driver"
-msgstr ""
+msgstr "estadísticas por cliente del kernel + controlador NVIDIA"
 
 msgctxt "Sysmon|"
 msgid "VRAM"
-msgstr ""
+msgstr "VRAM"
 
 msgctxt "Sysmon|"
 msgid "No program of yours is using a GPU right now."
-msgstr ""
+msgstr "Ningún programa tuyo usa una GPU ahora mismo."
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "hottest: %1 at %2"
-msgstr ""
+msgstr "más caliente: %1 a %2"
 
 msgctxt "Sysmon|"
 msgid "TEMPERATURES"
-msgstr ""
+msgstr "TEMPERATURAS"
 
 msgctxt "Sysmon|"
 msgid "Hottest"
-msgstr ""
+msgstr "Más caliente"
 
 msgctxt "Sysmon|"
 msgid "FANS"
-msgstr ""
+msgstr "VENTILADORES"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 tachometers"
-msgstr ""
+msgstr "%1 tacómetros"
 
 msgctxt "Sysmon|"
 msgid "none readable"
-msgstr ""
+msgstr "ninguno legible"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "Fan %1"
-msgstr ""
+msgstr "Ventilador %1"
 
 msgctxt "Sysmon|"
 msgid "stopped"
-msgstr ""
+msgstr "parado"
 
 msgctxt "Sysmon|"
 msgid "SENSORS"
-msgstr ""
+msgstr "SENSORES"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 readings · alert at %2 °C"
-msgstr ""
+msgstr "%1 lecturas · alerta a %2 °C"
 
 msgctxt "Sysmon|"
 msgid "plugged in"
-msgstr ""
+msgstr "conectado a la corriente"
 
 msgctxt "Sysmon|"
 msgid "BATTERY"
-msgstr ""
+msgstr "BATERÍA"
 
 msgctxt "Sysmon|"
 msgid "no battery"
-msgstr ""
+msgstr "sin batería"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "full in %1"
-msgstr ""
+msgstr "carga completa en %1"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 left"
-msgstr ""
+msgstr "quedan %1"
 
 msgctxt "Sysmon|"
 msgid "Charge"
-msgstr ""
+msgstr "Carga"
 
 msgctxt "Sysmon|"
 msgid "no battery in this machine"
-msgstr ""
+msgstr "este equipo no tiene batería"
 
 msgctxt "Sysmon|"
 msgid "Rate"
-msgstr ""
+msgstr "Ritmo"
 
 msgctxt "Sysmon|"
 msgid "charging"
-msgstr ""
+msgstr "cargando"
 
 msgctxt "Sysmon|"
 msgid "drawing"
-msgstr ""
+msgstr "consumiendo"
 
 msgctxt "Sysmon|"
 msgid "Energy"
-msgstr ""
+msgstr "Energía"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "of %1 Wh"
-msgstr ""
+msgstr "de %1 Wh"
 
 msgctxt "Sysmon|"
 msgid "Health"
@@ -45753,23 +45811,23 @@ msgstr "Salud"
 #, qt-format
 msgctxt "Sysmon|"
 msgid "design %1 Wh"
-msgstr ""
+msgstr "diseño %1 Wh"
 
 msgctxt "Sysmon|"
 msgid "Cycles"
-msgstr ""
+msgstr "Ciclos"
 
 msgctxt "Sysmon|"
 msgid "POWER DRAW"
-msgstr ""
+msgstr "CONSUMO ELÉCTRICO"
 
 msgctxt "Sysmon|"
 msgid "NVIDIA GPU"
-msgstr ""
+msgstr "GPU NVIDIA"
 
 msgctxt "Sysmon|"
 msgid "CPU package"
-msgstr ""
+msgstr "Paquete de CPU"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -45777,81 +45835,84 @@ msgid ""
 "No readable power draw right now: the battery is %1 (no current flowing) and "
 "the CPU energy counter is root-only."
 msgstr ""
+"Ahora no hay consumo legible: la batería está %1 (sin corriente) y el "
+"contador de energía de la CPU es solo para root."
 
 msgctxt "Sysmon|"
 msgid "Adapter"
-msgstr ""
+msgstr "Adaptador"
 
 msgctxt "Sysmon|"
 msgid " online"
-msgstr ""
+msgstr " conectado"
 
 msgctxt "Sysmon|"
 msgid " offline"
-msgstr ""
+msgstr " desconectado"
 
 msgctxt "Sysmon|"
 msgid "Profile"
-msgstr ""
+msgstr "Perfil"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "firmware: %1"
-msgstr ""
+msgstr "firmware: %1"
 
 msgctxt "Sysmon|"
 msgid "CPU power cap"
-msgstr ""
+msgstr "Límite de potencia de la CPU"
 
 msgctxt "Sysmon|"
 msgid "sustained limit (PL1)"
-msgstr ""
+msgstr "límite sostenido (PL1)"
 
 msgctxt "Sysmon|"
 msgid "unavailable"
-msgstr ""
+msgstr "no disponible"
 
 msgctxt "Sysmon|"
 msgid "energy counter is root-only"
-msgstr ""
+msgstr "el contador de energía es solo para root"
 
 msgctxt "Sysmon|"
 msgid "Battery maker"
-msgstr ""
+msgstr "Fabricante de la batería"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 apps start when you sign in · %2 started by the desktop"
 msgstr ""
+"%1 aplicaciones se inician al iniciar sesión · %2 las inicia el escritorio"
 
 msgctxt "Sysmon|"
 msgid "APPS THAT START WHEN YOU SIGN IN"
-msgstr ""
+msgstr "APLICACIONES QUE SE INICIAN AL INICIAR SESIÓN"
 
 msgctxt "Sysmon|"
 msgid "off writes your own override"
-msgstr ""
+msgstr "al desactivar se escribe tu propia excepción"
 
 msgctxt "Sysmon|"
 msgid "Open folder"
-msgstr ""
+msgstr "Abrir carpeta"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 only"
-msgstr ""
+msgstr "solo %1"
 
 msgctxt "Sysmon|"
 msgid "other desktops"
-msgstr ""
+msgstr "otros escritorios"
 
 msgctxt "Sysmon|"
 msgid "yours"
-msgstr ""
+msgstr "tuyas"
 
 msgctxt "Sysmon|"
 msgid "system"
-msgstr ""
+msgstr "sistema"
 
 msgctxt "Sysmon|"
 msgid "Off"
@@ -45864,94 +45925,97 @@ msgstr "Activado"
 #, qt-format
 msgctxt "Sysmon|"
 msgid "not on %1"
-msgstr ""
+msgstr "no en %1"
 
 msgctxt "Sysmon|"
 msgid "Don't start at sign-in"
-msgstr ""
+msgstr "No iniciar al iniciar sesión"
 
 msgctxt "Sysmon|"
 msgid "Start at sign-in"
-msgstr ""
+msgstr "Iniciar al iniciar sesión"
 
 msgctxt "Sysmon|"
 msgid "Copy command"
-msgstr ""
+msgstr "Copiar comando"
 
 msgctxt "Sysmon|"
 msgid "STARTED BY THE DESKTOP SESSION"
-msgstr ""
+msgstr "INICIADO POR LA SESIÓN DEL ESCRITORIO"
 
 msgctxt "Sysmon|"
 msgid "Hyprland Lua config · read-only"
-msgstr ""
+msgstr "Configuración Lua de Hyprland · solo lectura"
 
 msgctxt "Sysmon|"
 msgid "hyprland.conf · read-only"
-msgstr ""
+msgstr "hyprland.conf · solo lectura"
 
 msgctxt "Sysmon|"
 msgid "Show config file in Files"
-msgstr ""
+msgstr "Mostrar archivo de configuración en Archivos"
 
 msgctxt "Sysmon|"
 msgid "USER SERVICES"
-msgstr ""
+msgstr "SERVICIOS DE USUARIO"
 
 msgctxt "Sysmon|"
 msgid "start at sign-in · read-only"
-msgstr ""
+msgstr "se inician al iniciar sesión · solo lectura"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "%1 running · %2 failed · read-only overview"
-msgstr ""
+msgstr "%1 en ejecución · %2 con error · resumen de solo lectura"
 
 msgctxt "Sysmon|"
 msgid "Search services"
-msgstr ""
+msgstr "Buscar servicios"
 
 msgctxt "Sysmon|"
 msgid "Failed"
-msgstr ""
+msgstr "Con error"
 
 msgctxt "Sysmon|"
 msgid "Stopped"
-msgstr ""
+msgstr "Detenidos"
 
 msgctxt "Sysmon|"
 msgid "Both"
-msgstr ""
+msgstr "Ambos"
 
 msgctxt "Sysmon|"
 msgid "mine"
-msgstr ""
+msgstr "míos"
 
 msgctxt "Sysmon|"
 msgid "Copy name"
-msgstr ""
+msgstr "Copiar nombre"
 
 msgctxt "Sysmon|"
 msgid "Copy status command"
-msgstr ""
+msgstr "Copiar comando de estado"
 
 msgctxt "Sysmon|"
 msgid "Copy log command"
-msgstr ""
+msgstr "Copiar comando de registro"
 
 msgctxt "Sysmon|"
 msgid "No service matches"
-msgstr ""
+msgstr "Ningún servicio coincide"
 
 msgctxt "Sysmon|"
 msgid "reading services…"
-msgstr ""
+msgstr "leyendo servicios…"
 
 msgctxt "Sysmon|"
 msgid ""
 "Services are shown read-only. Starting and stopping them is an administrator "
 "task; right-click a service to copy its status or log command."
 msgstr ""
+"Los servicios se muestran en solo lectura. Iniciarlos y detenerlos es una "
+"tarea de administrador; haz clic derecho en un servicio para copiar su "
+"comando de estado o de registro."
 
 msgctxt "Sysmon|"
 msgid "Show in Files"
@@ -45959,23 +46023,23 @@ msgstr "Mostrar en Archivos"
 
 msgctxt "Sysmon|"
 msgid "Service"
-msgstr ""
+msgstr "Servicio"
 
 msgctxt "Sysmon|"
 msgid "Description"
-msgstr ""
+msgstr "Descripción"
 
 msgctxt "Sysmon|"
 msgid "At boot"
-msgstr ""
+msgstr "Al arrancar"
 
 msgctxt "Sysmon|"
 msgid "Scope"
-msgstr ""
+msgstr "Ámbito"
 
 msgctxt "Sysmon|"
 msgid "Processor affinity"
-msgstr ""
+msgstr "Afinidad de procesador"
 
 #, qt-format
 msgctxt "Sysmon|"
@@ -45983,15 +46047,17 @@ msgid ""
 "Choose which processors %1 may run on. Programs normally run on all of them; "
 "limiting one keeps it off cores you want free."
 msgstr ""
+"Elige en qué procesadores puede ejecutarse %1. Normalmente los programas "
+"usan todos; limitarlo lo mantiene fuera de los núcleos que quieras libres."
 
 msgctxt "Sysmon|"
 msgid "this process"
-msgstr ""
+msgstr "este proceso"
 
 #, qt-format
 msgctxt "Sysmon|"
 msgid "CPU %1"
-msgstr ""
+msgstr "CPU %1"
 
 msgctxt "Sysmon|"
 msgid "Cancel"
@@ -46003,65 +46069,68 @@ msgstr "Aplicar"
 
 msgctxt "Sysmon|"
 msgid "Alert rules"
-msgstr ""
+msgstr "Reglas de alerta"
 
 msgctxt "Sysmon|"
 msgid ""
 "Monitor raises an alert when a reading stays past its limit for the hold "
 "time. Alerts show on the Overview, in the side rail, and in the log."
 msgstr ""
+"Monitor lanza una alerta cuando una lectura supera su límite durante el "
+"tiempo de espera. Las alertas aparecen en el Resumen, en el panel lateral y "
+"en el registro."
 
 msgctxt "Sysmon|"
 msgid "Processor busy"
-msgstr ""
+msgstr "Procesador ocupado"
 
 msgctxt "Sysmon|"
 msgid "total CPU use"
-msgstr ""
+msgstr "uso total de CPU"
 
 msgctxt "Sysmon|"
 msgid "Memory in use"
-msgstr ""
+msgstr "Memoria en uso"
 
 msgctxt "Sysmon|"
 msgid "Swap in use"
-msgstr ""
+msgstr "Swap en uso"
 
 msgctxt "Sysmon|"
 msgid "Disk full"
-msgstr ""
+msgstr "Disco lleno"
 
 msgctxt "Sysmon|"
 msgid "any mounted filesystem"
-msgstr ""
+msgstr "cualquier sistema de archivos montado"
 
 msgctxt "Sysmon|"
 msgid "hottest sensor"
-msgstr ""
+msgstr "sensor más caliente"
 
 msgctxt "Sysmon|"
 msgid "Battery low"
-msgstr ""
+msgstr "Batería baja"
 
 msgctxt "Sysmon|"
 msgid "while discharging"
-msgstr ""
+msgstr "mientras se descarga"
 
 msgctxt "Sysmon|"
 msgid "Hold for"
-msgstr ""
+msgstr "Mantener durante"
 
 msgctxt "Sysmon|"
 msgid "how long it must last before it counts"
-msgstr ""
+msgstr "cuánto debe durar para contar"
 
 msgctxt "Sysmon|"
 msgid "Send a desktop notification"
-msgstr ""
+msgstr "Enviar una notificación de escritorio"
 
 msgctxt "Sysmon|"
 msgid "while Monitor is open"
-msgstr ""
+msgstr "mientras Monitor esté abierto"
 
 msgctxt "Sysmon|"
 msgid "Reset"
@@ -46069,7 +46138,7 @@ msgstr "Restablecer"
 
 msgctxt "Sysmon|"
 msgid "Clear log"
-msgstr ""
+msgstr "Borrar registro"
 
 msgctxt "Sysmon|"
 msgid "Done"
@@ -46265,7 +46334,7 @@ msgstr ""
 
 msgctxt "TempMeters|"
 msgid "CPU"
-msgstr ""
+msgstr "CPU"
 
 msgctxt "TempMeters|"
 msgid "CPU temp"
@@ -46273,7 +46342,7 @@ msgstr ""
 
 msgctxt "TempMeters|"
 msgid "GPU"
-msgstr ""
+msgstr "GPU"
 
 msgctxt "TempMeters|"
 msgid "GPU temp"
@@ -46942,7 +47011,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Saving…"
-msgstr ""
+msgstr "Guardando…"
 
 msgctxt "Viewer|"
 msgid "Save a copy"
@@ -47061,7 +47130,7 @@ msgstr ""
 #, qt-format
 msgctxt "Viewer|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 msgctxt "Viewer|"
 msgid "Untick (Esc)"
@@ -47099,7 +47168,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Discard your changes?"
-msgstr ""
+msgstr "¿Descartar los cambios?"
 
 msgctxt "Viewer|"
 msgid ""
@@ -47113,7 +47182,7 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Keep editing"
-msgstr ""
+msgstr "Seguir editando"
 
 msgctxt "ViewerEdit|"
 msgid "Exposure"
@@ -47186,7 +47255,7 @@ msgstr ""
 
 msgctxt "ViewerEdit|"
 msgid "Free"
-msgstr ""
+msgstr "Libre"
 
 msgctxt "ViewerEdit|"
 msgid "Square"
@@ -47272,7 +47341,7 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "Import"
-msgstr ""
+msgstr "Importar"
 
 msgctxt "ViewerHelp|"
 msgid "Look for new pictures"
@@ -47352,7 +47421,7 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "ViewerHelp|"
 msgid "Previous / next"
@@ -47562,7 +47631,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Profile"
-msgstr ""
+msgstr "Perfil"
 
 msgctxt "ViewerInfo|"
 msgid "Orientation"
@@ -47715,15 +47784,15 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "Weather|"
 msgid "Tomorrow"
-msgstr ""
+msgstr "Mañana"
 
 msgctxt "Weather|"
 msgid "Low"
-msgstr ""
+msgstr "Baja"
 
 msgctxt "Weather|"
 msgid "Moderate"
@@ -47735,7 +47804,7 @@ msgstr "Alto"
 
 msgctxt "Weather|"
 msgid "Very high"
-msgstr ""
+msgstr "Muy alta"
 
 msgctxt "Weather|"
 msgid "Extreme"
@@ -47787,7 +47856,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Clear"
-msgstr ""
+msgstr "Borrar"
 
 msgctxt "Weather|"
 msgid "Hazy"
@@ -47940,11 +48009,11 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Overview"
-msgstr ""
+msgstr "Resumen"
 
 msgctxt "Weather|"
 msgid "Hourly"
-msgstr ""
+msgstr "Cada hora"
 
 msgctxt "Weather|"
 msgid "10 days"
@@ -47965,7 +48034,7 @@ msgstr ""
 #, qt-format
 msgctxt "Weather|"
 msgid "Couldn't copy — %1"
-msgstr ""
+msgstr "No se pudo copiar: %1"
 
 #, qt-format
 msgctxt "Weather|"
@@ -48114,7 +48183,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Alerts"
-msgstr ""
+msgstr "Alertas"
 
 #, qt-format
 msgctxt "Weather|"
@@ -48341,7 +48410,7 @@ msgstr ""
 #, qt-format
 msgctxt "Weather|"
 msgid "of %1"
-msgstr ""
+msgstr "de %1"
 
 msgctxt "Weather|"
 msgid "Rain, all days"
@@ -48539,7 +48608,7 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "now"
-msgstr ""
+msgstr "ahora"
 
 #, qt-format
 msgctxt "Weather|"
@@ -48643,7 +48712,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Pause"
-msgstr ""
+msgstr "Pausar"
 
 msgctxt "WidgetColumn|"
 msgid "Play"
@@ -48706,7 +48775,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Live"
-msgstr ""
+msgstr "En vivo"
 
 msgctxt "WidgetColumn|"
 msgid "last 72 s"
@@ -48743,7 +48812,7 @@ msgstr ""
 #, qt-format
 msgctxt "WidgetColumn|"
 msgid "+%1 more"
-msgstr ""
+msgstr "+%1 más"
 
 msgctxt "WidgetColumn|"
 msgid "Edit"
@@ -48751,11 +48820,11 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Mark not done"
-msgstr ""
+msgstr "Marcar como pendiente"
 
 msgctxt "WidgetColumn|"
 msgid "Mark done"
-msgstr ""
+msgstr "Marcar como hecho"
 
 msgctxt "WidgetColumn|"
 msgid "Unpin"
@@ -48771,11 +48840,11 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "WidgetColumn|"
 msgid "Tomorrow"
-msgstr ""
+msgstr "Mañana"
 
 msgctxt "WidgetColumn|"
 msgid "In a week"
@@ -48884,7 +48953,7 @@ msgstr ""
 #, qt-format
 msgctxt "WidgetColumn|"
 msgid "Saved %1"
-msgstr ""
+msgstr "%1 guardado"
 
 msgctxt "WidgetColumn|"
 msgid "Saved"
@@ -48916,7 +48985,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Reminder"
-msgstr ""
+msgstr "Recordatorio"
 
 msgctxt "WidgetColumn|"
 msgid "repeats"
@@ -48968,7 +49037,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "All day"
-msgstr ""
+msgstr "Todo el día"
 
 msgctxt "WidgetColumn|"
 msgid "Nothing scheduled"
@@ -49008,7 +49077,7 @@ msgstr ""
 #, qt-format
 msgctxt "WidgetColumn|"
 msgid "%1 days"
-msgstr ""
+msgstr "%1 días"
 
 msgctxt "WidgetColumn|"
 msgid "Open-Meteo · US National Weather Service"
@@ -49020,7 +49089,7 @@ msgstr ""
 
 msgctxt "WidgetColumn|"
 msgid "Paused"
-msgstr ""
+msgstr "En pausa"
 
 msgctxt "WidgetColumn|"
 msgid "Nothing is playing right now."
@@ -49075,11 +49144,11 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "Today"
-msgstr ""
+msgstr "Hoy"
 
 msgctxt "Widgets|"
 msgid "Tomorrow"
-msgstr ""
+msgstr "Mañana"
 
 msgctxt "Widgets|"
 msgid "Yesterday"
@@ -49103,11 +49172,11 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "day"
-msgstr ""
+msgstr "día"
 
 msgctxt "Widgets|"
 msgid "days"
-msgstr ""
+msgstr "días"
 
 msgctxt "Widgets|"
 msgid "Timer"
@@ -49115,7 +49184,7 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "Reminder"
-msgstr ""
+msgstr "Recordatorio"
 
 msgctxt "Widgets|"
 msgid "Sun"
@@ -49147,11 +49216,11 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "CPU"
-msgstr ""
+msgstr "CPU"
 
 msgctxt "Widgets|"
 msgid "GPU"
-msgstr ""
+msgstr "GPU"
 
 msgctxt "Widgets|"
 msgid "RAM"
@@ -49214,7 +49283,7 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "down"
-msgstr ""
+msgstr "inactiva"
 
 msgctxt "Widgets|"
 msgid "Wired"

@@ -896,3 +896,729 @@ Click again to delete %1	Haz clic de nuevo para eliminar %1
 it	esto
 all	todo
 Click again to empty	Haz clic de nuevo para vaciar
+My calendar	Mi calendario
+Never	Nunca
+Daily	Diariamente
+Weekly	Semanalmente
+Monthly	Mensualmente
+Yearly	Anualmente
+None	Ninguno
+At time	A la hora
+10 min	10 min
+1 hour	1 hora
+1 day	1 día
+All day · day %1 of %2	Todo el día · día %1 de %2
+All day	Todo el día
+From %1	Desde %1
+Today	Hoy
+Selected	Seleccionado
+This month	Este mes
+Next 7 days	Próximos 7 días
+Booked today	Ocupado hoy
+Next up	Siguiente
+Calendars	Calendarios
+Timed	Con hora
+Week	Semana
+Reminders	Recordatorios
+Nothing on this day	Nada este día
+1 event on this day	1 evento este día
+%1 events on this day	%1 eventos este día
+%1 h booked	%1 h ocupadas
+next at %1	siguiente a las %1
+Reminder moved	Recordatorio movido
+Move a repeating event	Mover un evento repetido
+Mark not done	Marcar como pendiente
+Mark done	Marcar como hecho
+Marked not done	Marcado como pendiente
+Marked done	Marcado como hecho
+Copy details	Copiar detalles
+Export event…	Exportar evento…
+Move to %1	Mover a %1
+Delete	Eliminar
+New event here	Evento nuevo aquí
+New all-day event	Evento de todo el día nuevo
+New reminder here	Recordatorio nuevo aquí
+Quick add…	Añadir rápido…
+Go to today	Ir a hoy
+Week view	Vista semanal
+Day view	Vista diaria
+Event	Evento
+Agenda from %1	Agenda desde %1
+New reminder	Recordatorio nuevo
+Import .ics… 	Importar .ics…
+Subscribe to a calendar…	Suscribirse a un calendario…
+Export .ics…	Exportar .ics…
+Hide holidays	Ocultar festivos
+Show holidays	Mostrar festivos
+Hide week numbers	Ocultar números de semana
+Show week numbers	Mostrar números de semana
+Calendar settings…	Ajustes del calendario…
+Added: %1	Añadido: %1
+Could not add it.	No se pudo añadir.
+this item	este elemento
+Keep it	Conservar
+Delete this reminder?	¿Eliminar este recordatorio?
+It repeats. Deleting removes every repeat of it.	Es repetitivo. Al eliminarlo se quitan todas sus repeticiones.
+It is removed from your list. You can undo it for a few seconds.	Se quita de tu lista. Puedes deshacerlo durante unos segundos.
+Delete a repeating event	Eliminar un evento repetido
+This event repeats. Which ones do you want to delete?	Este evento se repite. ¿Cuáles quieres eliminar?
+This event	Este evento
+This and following	Este y los siguientes
+All events	Todos los eventos
+Delete this event?	¿Eliminar este evento?
+It is removed from your calendar. You can undo it for a few seconds.	Se quita de tu calendario. Puedes deshacerlo durante unos segundos.
+Reminder deleted	Recordatorio eliminado
+Deleted this day of “%1”	Se eliminó este día de «%1»
+Deleted “%1”	«%1» eliminado
+No answer from the calendar helper.	El asistente del calendario no responde.
+The event is still on your calendar.	El evento sigue en tu calendario.
+Got it	Entendido
+Remind me later	Recordármelo más tarde
+OK	Aceptar
+A saved file was damaged	Un archivo guardado estaba dañado
+Discard your changes?	¿Descartar los cambios?
+You changed this event but have not saved it.	Has cambiado este evento pero no lo has guardado.
+Discard changes	Descartar cambios
+Keep editing	Seguir editando
+ends before it starts	termina antes de empezar
+one day	un día
+%1 days	%1 días
+%1 days %2 h	%1 días %2 h
+first %1	primer %1
+second %1	segundo %1
+third %1	tercer %1
+fourth %1	cuarto %1
+last %1	último %1
+day	día
+week	semana
+month	mes
+year	año
+days	días
+weeks	semanas
+months	meses
+years	años
+Every %1 %2	Cada %1 %2
+Every weekday	Cada día laborable
+ on weekdays	 en días laborables
+ on weekends	 en fines de semana
+ on 	 el 
+ on the %1	 el %1
+ on day %1	 el día %1
+ on %1	 el %1
+, once	, una vez
+, %1 times	, %1 veces
+, until %1	, hasta el %1
+repeating, opened on %1	repetido, abierto el %1
+ time	 vez
+Local time	Hora local
+Local time (%1)	Hora local (%1)
+this machine	este equipo
+Time zone	Zona horaria
+At the time	A la hora
+1 week before	1 semana antes
+%1 weeks before	%1 semanas antes
+1 day before	1 día antes
+%1 days before	%1 días antes
+1 hour before	1 hora antes
+%1 hours before	%1 horas antes
+%1 min before	%1 min antes
+Alert	Alerta
+On the subscribed calendar “%1”. Subscribed calendars are read-only; choose Duplicate to keep a copy of your own.	Está en el calendario suscrito «%1». Los calendarios suscritos son de solo lectura; elige Duplicar para conservar una copia propia.
+Give it a title.	Ponle un título.
+Reminder changed	Recordatorio modificado
+Reminder added	Recordatorio añadido
+The end is before the start.	El final es anterior al inicio.
+Save a repeating event	Guardar un evento repetido
+This day changed	Este día ha cambiado
+Event saved	Evento guardado
+Event added	Evento añadido
+Could not save.	No se pudo guardar.
+Could not save	No se pudo guardar
+The event is as it was.	El evento queda como estaba.
+You changed how it repeats, so it applies from this day on, or to the whole series.	Has cambiado cómo se repite, así que se aplica desde este día en adelante o a toda la serie.
+This event repeats. Change only this one, this one and the ones after it, or all of them?	Este evento se repite. ¿Cambiar solo este, este y los siguientes, o todos?
+ (copy)	 (copia)
+Give the calendar a name.	Ponle un nombre al calendario.
+Could not save the calendar.	No se pudo guardar el calendario.
+Delete the calendar “%1”?	¿Eliminar el calendario «%1»?
+It has no events.	No tiene eventos.
+It holds %1. Keep them by moving them to My calendar, or delete them with it.	Contiene %1. Consérvalos moviéndolos a Mi calendario, o elimínalos con él.
+1 event	1 evento
+%1 events	%1 eventos
+Delete the calendar	Eliminar el calendario
+Move events to My calendar, then delete	Mover eventos a Mi calendario y eliminar
+Delete the calendar and its events	Eliminar el calendario y sus eventos
+The calendar is still there.	El calendario sigue ahí.
+Hourly	Cada hora
+6 hours	6 horas
+12 hours	12 horas
+Could not update: %1	No se pudo actualizar: %1
+Showing the copy from %1.	Se muestra la copia del %1.
+Updated %1  ·  %2	Actualizado %1  ·  %2
+Not updated yet	Aún sin actualizar
+Paste the calendar's web address.	Pega la dirección web del calendario.
+Could not subscribe.	No se pudo suscribir.
+Could not update “%1”	No se pudo actualizar «%1»
+The last copy is still shown.	Se sigue mostrando la última copia.
+Unsubscribe from “%1”?	¿Cancelar la suscripción a «%1»?
+Its events leave this calendar. Your own events are not touched, and you can subscribe again with the same address.	Sus eventos desaparecen de este calendario. Tus propios eventos no se tocan y puedes volver a suscribirte con la misma dirección.
+Unsubscribe	Cancelar suscripción
+Could not unsubscribe	No se pudo cancelar la suscripción
+Hide	Ocultar
+Show only this one	Mostrar solo este
+Refresh now	Actualizar ahora
+Subscription settings…	Ajustes de la suscripción…
+Unsubscribe…	Cancelar suscripción…
+Turn alerts on	Activar alertas
+Mute alerts	Silenciar alertas
+Rename or recolour…	Renombrar o cambiar color…
+Export as .ics…	Exportar como .ics…
+Moved to %1	Movido a %1
+event	evento
+calendar	calendario
+Nyxus calendar	Calendario de Nyxus
+Visible calendars	Calendarios visibles
+Choose where to save the file.	Elige dónde guardar el archivo.
+Dates must read YYYY-MM-DD, and the first cannot be after the last.	Las fechas deben tener el formato AAAA-MM-DD, y la primera no puede ser posterior a la última.
+Saved 1 event to %1	1 evento guardado en %1
+Saved %1 events to %2	%1 eventos guardados en %2
+%1 is already there.	%1 ya existe.
+Could not save the file.	No se pudo guardar el archivo.
+That file could not be read.	No se pudo leer ese archivo.
+Nothing new: all %1 were already in your calendar.	Nada nuevo: los %1 ya estaban en tu calendario.
+Imported %1%2.	%1 importados%2.
+, skipped %1 already there	, %1 omitidos por ya existir
+New calendar: %1.	Calendario nuevo: %1.
+Import failed.	Error al importar.
+Imported %1, skipped %2	%1 importados, %2 omitidos
+Show only %1	Mostrar solo %1
+Show every category	Mostrar todas las categorías
+Tomorrow	Mañana
+Reminder	Recordatorio
+1 today	1 hoy
+%1 today	%1 hoy
+W%1	S%1
+Day	Día
+Month	Mes
+Agenda	Agenda
+Search all events	Buscar en todos los eventos
+My calendars	Mis calendarios
+New calendar	Calendario nuevo
+Subscribe…	Suscribirse…
+Categories	Categorías
+Wk	Sem
++%1 more	+%1 más
+New event at %1	Evento nuevo a las %1
+1 result for “%1”	1 resultado para «%1»
+%1 results for “%2”	%1 resultados para «%2»
+showing the first %1	se muestran los primeros %1
+Clear	Borrar
+No events match.	Ningún evento coincide.
+Nothing in the next three months.	Nada en los próximos tres meses.
+Title, place, notes, category and calendar name are searched, hidden calendars included.	Se busca en título, lugar, notas, categoría y nombre del calendario, incluidos los calendarios ocultos.
+Press N for a new event, or Q to type one in plain words.	Pulsa N para un evento nuevo, o Q para escribirlo con tus palabras.
+Add: Lunch tomorrow 12:30 #work	Añadir: Comida mañana 12:30 #trabajo
+Nothing on this day. Double-click it, press N, or type above.	Nada este día. Haz doble clic, pulsa N o escribe arriba.
+Upcoming	Próximos
+Edit calendar	Editar calendario
+Keep work, family and travel apart: each has its own colour and can be shown or hidden.	Separa trabajo, familia y viajes: cada uno tiene su color y se puede mostrar u ocultar.
+Calendar name	Nombre del calendario
+Alerts	Alertas
+its events stay on the calendar but never alert	sus eventos siguen en el calendario pero nunca avisan
+its events alert as they are set	sus eventos avisan según lo configurado
+an event looks like this	así se ve un evento
+Subscription	Suscripción
+Subscribe to a calendar	Suscribirse a un calendario
+Holidays, a team's fixtures, a shared calendar: paste its web address (webcal:// or https://, ending in .ics). Its events show here, read-only, and stay current.	Festivos, los partidos de un equipo, un calendario compartido: pega su dirección web (webcal:// o https://, terminada en .ics). Sus eventos se muestran aquí, de solo lectura, y se mantienen al día.
+Web address	Dirección web
+webcal://example.com/holidays.ics	webcal://example.com/holidays.ics
+Taken from the calendar if left empty	Se toma del calendario si se deja vacío
+Subscribe	Suscribirse
+Export event	Exportar evento
+Export as .ics	Exportar como .ics
+A standard calendar file. Google Calendar, Apple Calendar, Outlook and Thunderbird all open it.	Un archivo de calendario estándar. Lo abren Google Calendar, Apple Calendar, Outlook y Thunderbird.
+What	Qué
+One calendar	Un calendario
+Shown calendars	Calendarios mostrados
+Everything	Todo
+When	Cuándo
+All dates	Todas las fechas
+Choose dates	Elegir fechas
+From  YYYY-MM-DD	Desde  AAAA-MM-DD
+To  YYYY-MM-DD	Hasta  AAAA-MM-DD
+Nothing to export for this choice.	Nada que exportar con esta selección.
+Save to	Guardar en
+~/Downloads/calendar.ics	~/Downloads/calendar.ics
+Replace it	Reemplazarlo
+Saving…	Guardando…
+Export	Exportar
+Import a calendar file	Importar un archivo de calendario
+Choose an .ics file, or drop one on this window. Events already imported are skipped, so importing twice is safe.	Elige un archivo .ics o suéltalo en esta ventana. Los eventos ya importados se omiten, así que importar dos veces es seguro.
+~/Downloads/holidays.ics	~/Downloads/holidays.ics
+%1 already here	%1 ya existen
+%1 repeat	%1 se repiten
+Add them to	Añadirlos a
+New: %1	Nuevo: %1
+A new calendar	Un calendario nuevo
+Importing…	Importando…
+Import	Importar
+Calendar settings	Ajustes del calendario
+Week starts on	La semana empieza el
+Monday	Lunes
+Sunday	Domingo
+Colour events by	Colorear eventos por
+Automatic	Automático
+Category	Categoría
+Week numbers	Números de semana
+Completed reminders	Recordatorios completados
+Days of note	Días destacados
+holidays, clock changes, seasons	festivos, cambios de hora, estaciones
+Second time zone	Segunda zona horaria
+beside the hours in Week and Day	junto a las horas en Semana y Día
+New events alert	Alerta de eventos nuevos
+No alert	Sin alerta
+Default alert	Alerta predeterminada
+New events last	Duración de eventos nuevos
+Week and day open at	Semana y día se abren a las
+This machine's time zone: %1%2. The window reopens on the view you leave it on.	Zona horaria de este equipo: %1%2. La ventana se reabre en la vista en que la dejes.
+Quick add	Añadir rápido
+Type it the way you would say it: “Dentist fri 3pm @Main St #health”, “Standup every weekday 9:30”, “Ski trip jan 10-14”.	Escríbelo como lo dirías: «Dentista vie 15:00 @Calle Mayor #salud», «Reunión cada día laborable 9:30», «Viaje de esquí 10-14 ene».
+What, when, @where, #category	Qué, cuándo, @dónde, #categoría
+On %1 unless you say a day.	El %1, salvo que indiques un día.
+Open in editor	Abrir en el editor
+Previous / next day, week	Día o semana anterior / siguiente
+Month back / on (Shift: year)	Mes atrás / adelante (Shift: año)
+Day, Week, Month, Year, Agenda	Día, Semana, Mes, Año, Agenda
+New event / open chosen	Evento nuevo / abrir el elegido
+Quick add in plain words	Añadir rápido con tus palabras
+Walk the day's events	Recorrer los eventos del día
+Delete the chosen event	Eliminar el evento elegido
+Duplicate the chosen event	Duplicar el evento elegido
+Undo the last change	Deshacer el último cambio
+Import / export .ics	Importar / exportar .ics
+Menu for the day or event	Menú del día o evento
+Save in the editor	Guardar en el editor
+Close the editor or a sheet	Cerrar el editor o una hoja
+This list	Esta lista
+Print	Imprimir
+Import .ics…	Importar .ics…
+System activity	Actividad del sistema
+source did not report a reason	la fuente no indicó el motivo
+unavailable — %1	no disponible: %1
+%1 h	%1 h
+Running	En ejecución
+Sleeping	Suspendido
+Waiting (disk)	Esperando (disco)
+Zombie	Zombi
+Paused	En pausa
+Traced	Rastreado
+Idle	Inactivo
+Dead	Terminado
+Very high	Muy alta
+Low	Baja
+Very low	Muy baja
+Couldn't copy — %1	No se pudo copiar: %1
+Opened %1 in Files	%1 abierto en Archivos
+Overview	Resumen
+Processes	Procesos
+CPU	CPU
+GPU	GPU
+Thermal	Temperatura
+Startup	Inicio
+CPU at %1%	CPU al %1 %
+Memory at %1%	Memoria al %1 %
+Swap at %1%	Swap al %1 %
+%1 is %2% full	%1 está lleno al %2 %
+Storage stalls %1%	Bloqueos de almacenamiento %1 %
+%1 at %2 °C	%1 a %2 °C
+Battery at %1%	Batería al %1 %
+Monitor: %1	Monitor: %1
+Held for %1 s	Mantenido durante %1 s
+%1 — back to normal	%1: vuelve a la normalidad
+User	Usuario
+Nice	Nice
+I/O wait	Espera de E/S
+IRQ	IRQ
+Programs	Programas
+Cache	Caché
+Buffers	Búferes
+Free	Libre
+Program name. In the tree view its children sit under it.	Nombre del programa. En la vista de árbol, sus hijos aparecen debajo.
+PID	PID
+Process ID	ID del proceso
+Who owns the process	Propietario del proceso
+Running, sleeping, waiting for disk, paused…	En ejecución, suspendido, esperando al disco, en pausa…
+Share of one core over the last refresh (100% = one core busy)	Parte de un núcleo en la última actualización (100 % = un núcleo ocupado)
+Resident memory (RSS)	Memoria residente (RSS)
+Read + write rate. Other users' processes are not readable without administrator rights.	Velocidad de lectura + escritura. Los procesos de otros usuarios no se pueden leer sin permisos de administrador.
+Net	Red
+Open network connections. Per-process bandwidth needs administrator rights on Linux.	Conexiones de red abiertas. El ancho de banda por proceso requiere permisos de administrador en Linux.
+GPU engine use (Intel/AMD from the kernel's per-client stats, NVIDIA from the driver)	Uso del motor de la GPU (Intel/AMD según las estadísticas por cliente del kernel, NVIDIA según el controlador)
+Threads	Hilos
+Thread count	Número de hilos
+Priority	Prioridad
+Scheduling priority (nice value)	Prioridad de planificación (valor nice)
+CPU time	Tiempo de CPU
+Total processor time used since it started	Tiempo total de procesador usado desde que se inició
+Started	Iniciado
+When it started	Cuándo se inició
+Command line	Línea de comandos
+Full command line	Línea de comandos completa
+Reset columns	Restablecer columnas
+ (%1 processes)	 (%1 procesos)
+ — done	 — hecho
+ — not allowed: it belongs to another user (needs administrator rights)	 — no permitido: pertenece a otro usuario (requiere permisos de administrador)
+ — it had already exited	 — ya había terminado
+failed	falló
+ — no response	 — sin respuesta
+ — not changed (authentication cancelled or refused)	 — sin cambios (autenticación cancelada o rechazada)
+Keep running	Mantener en ejecución
+End this task?	¿Finalizar esta tarea?
+It will be asked to close. Unsaved work in it may be lost. If it does not respond you can Force quit it afterwards.	Se le pedirá que se cierre. Es posible que se pierda el trabajo sin guardar. Si no responde, puedes forzar su cierre después.
+End task	Finalizar tarea
+Force quit	Forzar cierre
+Force quit this task?	¿Forzar el cierre de esta tarea?
+It is stopped immediately and cannot save anything. Use End task first if you can.	Se detiene al instante y no puede guardar nada. Usa antes Finalizar tarea si puedes.
+End this task and everything it started?	¿Finalizar esta tarea y todo lo que inició?
+%1 and its child processes (%2 direct) will be asked to close, the children first. Unsaved work in any of them may be lost.	Se pedirá a %1 y a sus procesos hijos (%2 directos) que se cierren, empezando por los hijos. Es posible que se pierda el trabajo sin guardar en cualquiera de ellos.
+End process tree	Finalizar árbol de procesos
+Force quit tree	Forzar cierre del árbol
+Send a reload signal?	¿Enviar una señal de recarga?
+HUP asks the program to re-read its settings. Some programs quit instead.	HUP pide al programa que vuelva a leer su configuración. Algunos programas se cierran en su lugar.
+Send reload	Enviar recarga
+Pause this task?	¿Pausar esta tarea?
+It freezes where it is and uses no processor until you resume it. A paused window stops responding until then.	Se congela donde está y no usa procesador hasta que la reanudes. Una ventana en pausa deja de responder hasta entonces.
+Pause	Pausar
+Resumed %1	%1 reanudado
+Set priority to %1?	¿Cambiar la prioridad a %1?
+Raising priority needs administrator rights; you will be asked to authenticate. It will get the processor ahead of normal programs.	Subir la prioridad requiere permisos de administrador; se te pedirá autenticarte. Tendrá el procesador antes que los programas normales.
+It will yield to other programs when the processor is busy, so it may run slower.	Cederá el paso a otros programas cuando el procesador esté ocupado, así que puede ir más lento.
+Change priority	Cambiar prioridad
+This is part of your running desktop. Ending or pausing it can freeze or close every window or log you out.	Forma parte de tu escritorio en ejecución. Finalizarlo o pausarlo puede congelar o cerrar todas las ventanas o cerrar tu sesión.
+Priority of %1	Prioridad de %1
+Priority of %1 set to %2	Prioridad de %1 cambiada a %2
+Force quit tree of %1	Forzar cierre del árbol de %1
+End process tree sent to %1	Finalización del árbol de procesos enviada a %1
+Paused %1	%1 en pausa
+Force quit %1	Forzar cierre de %1
+Reload sent to %1	Recarga enviada a %1
+End task sent to %1	Finalización de tarea enviada a %1
+Really do this to %1?	¿Seguro que quieres hacer esto con %1?
+This runs your desktop. If it stops, windows close and you may have to sign in again.	Esto hace funcionar tu escritorio. Si se detiene, las ventanas se cierran y puede que tengas que iniciar sesión de nuevo.
+This cannot be undone.	No se puede deshacer.
+Yes, do it	Sí, hazlo
+No, keep it running	No, dejarlo en ejecución
+Del	Supr
+Shift+Del	Shift+Supr
+Resume	Reanudar
+Reload (HUP)	Recargar (HUP)
+Set CPU affinity…	Definir afinidad de CPU…
+Enter	Enter
+Open file location	Abrir ubicación del archivo
+Go to parent	Ir al proceso padre
+Row (tab-separated)	Fila (separada por tabuladores)
+No file location — %1	Sin ubicación de archivo: %1
+unknown	desconocido
+No file location	Sin ubicación de archivo
+Pick at least one processor	Elige al menos un procesador
+%1 may now run on %2 of %3 processors	%1 ahora puede ejecutarse en %2 de %3 procesadores
+%1 will start when you sign in	%1 se iniciará al iniciar sesión
+%1 will no longer start when you sign in	%1 ya no se iniciará al iniciar sesión
+Could not change %1 — %2	No se pudo cambiar %1: %2
+Saved %1	%1 guardado
+Export failed — %1	Error al exportar: %1
+Saved %1 (%2 samples)	%1 guardado (%2 muestras)
+No history yet	Aún no hay historial
+Full snapshot (JSON)	Instantánea completa (JSON)
+Process list (CSV)	Lista de procesos (CSV)
+Graph history (CSV)	Historial de gráficos (CSV)
+Open Downloads	Abrir Descargas
+gathering…	recopilando…
+paused	en pausa
+now	ahora
+ · desktop vitals	 · constantes del escritorio
+1 min	1 min
+5 min	5 min
+1 h	1 h
+This machine	Este equipo
+Hot	Caliente
+Live	En vivo
+up %1 · %2 processes	activo %1 · %2 procesos
+connecting…	conectando…
+Updates paused · Ctrl+P resumes	Actualizaciones en pausa · Ctrl+P reanuda
+every %1 s · %2 samples · %3 kept	cada %1 s · %2 muestras · %3 conservadas
+%1 · load %2	%1 · carga %2
+waiting for the first sample	esperando la primera muestra
+%1 GHz · %2 threads	%1 GHz · %2 hilos
+%1 threads	%1 hilos
+MEMORY	MEMORIA
+DISK	DISCO
+% busy	% ocupado
+R %1 · W %2	L %1 · E %2
+NETWORK	RED
+down · up %1	bajada · subida %1
+no network counters	sin contadores de red
+ asleep	 en reposo
+no GPU counter	sin contador de GPU
+THERMAL	TEMPERATURA
+fans %1 rpm	ventiladores %1 rpm
+ACTIVITY	ACTIVIDAD
+THROUGHPUT	RENDIMIENTO
+Disk read	Lectura de disco
+Disk write	Escritura de disco
+TOP CONSUMERS	MAYORES CONSUMIDORES
+Nothing is using a GPU you can measure right now.	Nada usa ahora una GPU que se pueda medir.
+ALERTS	ALERTAS
+all clear	todo en orden
+Rules	Reglas
+No alerts this session. Monitor watches CPU above %1%, memory above %2%, disks above %3% full, temperatures above %4 °C and a low battery, each held for %5 s.	Sin alertas en esta sesión. Monitor vigila CPU por encima del %1 %, memoria por encima del %2 %, discos llenos por encima del %3 %, temperaturas por encima de %4 °C y batería baja, cada uno mantenido durante %5 s.
+Up for	Activo desde hace
+Load 1·5·15	Carga 1·5·15
+none	ninguno
+on AC	con corriente
+on battery	con batería
+cap %1 W	límite %1 W
+Swap	Swap
+Kernel	Kernel
+%1 running · %2 shown	%1 en ejecución · %2 mostrados
+sampling…	muestreando…
+Search name, PID, user or command  (Ctrl+F)	Buscar nombre, PID, usuario o comando  (Ctrl+F)
+All	Todos
+Mine	Míos
+Active	Activos
+Tree	Árbol
+No process matches “%1”	Ningún proceso coincide con «%1»
+No processes in this view	No hay procesos en esta vista
+Process %1	Proceso %1
+PID %1 · has exited	PID %1 · ha terminado
+PID %1 · %2 · %3	PID %1 · %2 · %3
+RESOURCES	RECURSOS
+%1 total	%1 en total
+Memory (RSS)	Memoria (RSS)
+peak %1	máx. %1
+Proportional	Proporcional
+PSS, shared pages split	PSS, páginas compartidas repartidas
+Virtual	Virtual
+swap %1	swap %1
+Disk I/O	E/S de disco
+read %1 · wrote %2	leído %1 · escrito %2
+not readable	no legible
+%1 / %2 switches	%1 / %2 cambios de contexto
+%1 (nice %2)	%1 (nice %2)
+Affinity	Afinidad
+all %1 processors	los %1 procesadores
+OOM score	Puntuación OOM
+higher = ended first if memory runs out	más alta = se finaliza antes si se agota la memoria
+PROGRAM	PROGRAMA
+Executable	Ejecutable
+Working dir	Directorio de trabajo
+Unit	Unidad
+FAMILY	FAMILIA
+Parent: %1 (%2)	Padre: %1 (%2)
+CONNECTIONS · %1	CONEXIONES · %1
+  listening	  a la escucha
+OPEN FILES · %1	ARCHIVOS ABIERTOS · %1
+%1 · PID %2 · %3 · started %4	%1 · PID %2 · %3 · iniciado %4
+Select a process. Enter shows details, Delete ends it (you are always asked first), right-click for more.	Selecciona un proceso. Enter muestra detalles, Supr lo finaliza (siempre se te pregunta antes), clic derecho para más.
+%1 · %2	%1 · %2
+UTILISATION	USO
+Total	Total
+PROCESSOR	PROCESADOR
+Model	Modelo
+Cores	Núcleos
+%1 cores · %2 threads	%1 núcleos · %2 hilos
+Speed	Velocidad
+%1 GHz avg	%1 GHz de media
+max %1 GHz	máx. %1 GHz
+Governor	Gobernador
+Power cap	Límite de potencia
+%1 W (PL1)	%1 W (PL1)
+Switches	Cambios de contexto
+%1 irq/s	%1 irq/s
+New processes	Procesos nuevos
+Waiting (PSI)	Espera (PSI)
+time something waited for a CPU	tiempo que algo esperó a una CPU
+LOGICAL PROCESSORS	PROCESADORES LÓGICOS
+LOAD AVERAGE	CARGA MEDIA
+cpu%1	cpu%1
+1 min load	carga a 1 min
+%1 of %2 in use · %3 available	%1 de %2 en uso · %3 disponibles
+USAGE	USO
+TOP MEMORY USERS	MAYORES USUARIOS DE MEMORIA
+BREAKDOWN	DESGLOSE
+from /proc/meminfo	de /proc/meminfo
+In use	En uso
+Available	Disponible
+Cached	En caché
+reclaimable	recuperable
+Shared	Compartida
+Committed	Comprometida
+of %1 limit	de un límite de %1
+Active / inactive	Activa / inactiva
+ inactive	 inactiva
+Kernel slab	Slab del kernel
+%1 pinned	%1 fijadas
+Page tables	Tablas de páginas
+stacks %1	pilas %1
+Dirty / writeback	Sucia / escritura diferida
+Mapped files	Archivos mapeados
+of %1	de %1
+Swap cached	Swap en caché
+zram	zram
+%1 · %2× ratio	%1 · relación %2×
+Huge pages	Páginas enormes
+%1 of %2 free	%1 de %2 libres
+Memory stalls	Bloqueos de memoria
+PSI, 10 s	PSI, 10 s
+Anonymous	Anónima
+program data	datos de programas
+read %1 · write %2	lectura %1 · escritura %2
+hard disk	disco duro
+removable	extraíble
+%1 / %2 IOPS · %3% busy	%1 / %2 IOPS · %3 % ocupado
+FILESYSTEMS	SISTEMAS DE ARCHIVOS
+double-click to open in Files	doble clic para abrir en Archivos
+Mounted at	Montado en
+Device	Dispositivo
+Used	Usado
+Inodes	Inodos
+n/a	n/d
+Open in Files	Abrir en Archivos
+Copy device	Copiar dispositivo
+down %1 · up %2	bajada %1 · subida %2
+up	activa
+down	inactiva
+virtual	virtual
+wired	por cable
+ · signal %1%	 · señal %1 %
+no IPv4	sin IPv4
+since boot ↓ %1  ↑ %2	desde el arranque ↓ %1  ↑ %2
+ · %1 errors	 · %1 errores
+Copy IP address	Copiar dirección IP
+Copy MAC address	Copiar dirección MAC
+Copy all addresses	Copiar todas las direcciones
+CONNECTIONS	CONEXIONES
+%1 sockets · owners shown for your own programs	%1 sockets · propietarios mostrados solo para tus programas
+reading…	leyendo…
+Connected	Conectado
+Listening	A la escucha
+Proto	Proto
+Local	Local
+Remote	Remoto
+State	Estado
+Process	Proceso
+(other user)	(otro usuario)
+Go to process	Ir al proceso
+Copy remote address	Copiar dirección remota
+Copy local address	Copiar dirección local
+%1 GPU%2	%1 GPU%2
+no readable GPU counters	sin contadores de GPU legibles
+asleep — powered down, no work	en reposo: apagada, sin trabajo
+no reading — %1	sin lectura: %1
+Busy	Ocupada
+No reading from this GPU — %1	Sin lectura de esta GPU: %1
+asleep	en reposo
+%1 / %2 MiB	%1 / %2 MiB
+shared	compartida
+Temperature	Temperatura
+limit %1 W	límite %1 W
+max %1 MHz	máx. %1 MHz
+Bus	Bus
+NO GPU COUNTERS	SIN CONTADORES DE GPU
+PROCESSES USING A GPU	PROCESOS QUE USAN UNA GPU
+NVIDIA asleep · Intel per-client stats	NVIDIA en reposo · estadísticas por cliente de Intel
+kernel per-client stats + NVIDIA driver	estadísticas por cliente del kernel + controlador NVIDIA
+VRAM	VRAM
+No program of yours is using a GPU right now.	Ningún programa tuyo usa una GPU ahora mismo.
+hottest: %1 at %2	más caliente: %1 a %2
+TEMPERATURES	TEMPERATURAS
+Hottest	Más caliente
+FANS	VENTILADORES
+%1 tachometers	%1 tacómetros
+none readable	ninguno legible
+Fan %1	Ventilador %1
+stopped	parado
+SENSORS	SENSORES
+%1 readings · alert at %2 °C	%1 lecturas · alerta a %2 °C
+plugged in	conectado a la corriente
+BATTERY	BATERÍA
+no battery	sin batería
+full in %1	carga completa en %1
+%1 left	quedan %1
+Charge	Carga
+no battery in this machine	este equipo no tiene batería
+Rate	Ritmo
+charging	cargando
+drawing	consumiendo
+Energy	Energía
+of %1 Wh	de %1 Wh
+design %1 Wh	diseño %1 Wh
+Cycles	Ciclos
+POWER DRAW	CONSUMO ELÉCTRICO
+NVIDIA GPU	GPU NVIDIA
+CPU package	Paquete de CPU
+No readable power draw right now: the battery is %1 (no current flowing) and the CPU energy counter is root-only.	Ahora no hay consumo legible: la batería está %1 (sin corriente) y el contador de energía de la CPU es solo para root.
+Adapter	Adaptador
+ online	 conectado
+ offline	 desconectado
+Profile	Perfil
+firmware: %1	firmware: %1
+CPU power cap	Límite de potencia de la CPU
+sustained limit (PL1)	límite sostenido (PL1)
+unavailable	no disponible
+energy counter is root-only	el contador de energía es solo para root
+Battery maker	Fabricante de la batería
+%1 apps start when you sign in · %2 started by the desktop	%1 aplicaciones se inician al iniciar sesión · %2 las inicia el escritorio
+APPS THAT START WHEN YOU SIGN IN	APLICACIONES QUE SE INICIAN AL INICIAR SESIÓN
+off writes your own override	al desactivar se escribe tu propia excepción
+Open folder	Abrir carpeta
+%1 only	solo %1
+other desktops	otros escritorios
+yours	tuyas
+system	sistema
+not on %1	no en %1
+Don't start at sign-in	No iniciar al iniciar sesión
+Start at sign-in	Iniciar al iniciar sesión
+Copy command	Copiar comando
+STARTED BY THE DESKTOP SESSION	INICIADO POR LA SESIÓN DEL ESCRITORIO
+Hyprland Lua config · read-only	Configuración Lua de Hyprland · solo lectura
+hyprland.conf · read-only	hyprland.conf · solo lectura
+Show config file in Files	Mostrar archivo de configuración en Archivos
+USER SERVICES	SERVICIOS DE USUARIO
+start at sign-in · read-only	se inician al iniciar sesión · solo lectura
+%1 running · %2 failed · read-only overview	%1 en ejecución · %2 con error · resumen de solo lectura
+Search services	Buscar servicios
+Failed	Con error
+Stopped	Detenidos
+Both	Ambos
+mine	míos
+Copy name	Copiar nombre
+Copy status command	Copiar comando de estado
+Copy log command	Copiar comando de registro
+No service matches	Ningún servicio coincide
+reading services…	leyendo servicios…
+Services are shown read-only. Starting and stopping them is an administrator task; right-click a service to copy its status or log command.	Los servicios se muestran en solo lectura. Iniciarlos y detenerlos es una tarea de administrador; haz clic derecho en un servicio para copiar su comando de estado o de registro.
+Service	Servicio
+Description	Descripción
+At boot	Al arrancar
+Scope	Ámbito
+Processor affinity	Afinidad de procesador
+Choose which processors %1 may run on. Programs normally run on all of them; limiting one keeps it off cores you want free.	Elige en qué procesadores puede ejecutarse %1. Normalmente los programas usan todos; limitarlo lo mantiene fuera de los núcleos que quieras libres.
+this process	este proceso
+CPU %1	CPU %1
+Alert rules	Reglas de alerta
+Monitor raises an alert when a reading stays past its limit for the hold time. Alerts show on the Overview, in the side rail, and in the log.	Monitor lanza una alerta cuando una lectura supera su límite durante el tiempo de espera. Las alertas aparecen en el Resumen, en el panel lateral y en el registro.
+Processor busy	Procesador ocupado
+total CPU use	uso total de CPU
+Memory in use	Memoria en uso
+Swap in use	Swap en uso
+Disk full	Disco lleno
+any mounted filesystem	cualquier sistema de archivos montado
+hottest sensor	sensor más caliente
+Battery low	Batería baja
+while discharging	mientras se descarga
+Hold for	Mantener durante
+how long it must last before it counts	cuánto debe durar para contar
+Send a desktop notification	Enviar una notificación de escritorio
+while Monitor is open	mientras Monitor esté abierto
+Clear log	Borrar registro
