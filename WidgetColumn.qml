@@ -606,7 +606,7 @@ Flickable {
         id: clockFace
         Item {
             id: cf
-            readonly property int minH: cf.sz === 0 ? 150 : 235
+            readonly property int minH: cf.sz === 0 ? 0 : 235
             readonly property int sz: col.sz("clock")
             readonly property var zones: col.h("clockZones", [])
             readonly property var agenda: col.h("clockAgenda", [])
@@ -1148,7 +1148,7 @@ Flickable {
         Item {
             id: sf
             readonly property int sz: col.sz("sticky")
-            readonly property int minH: sf.sz === 0 ? 0 : 300
+            readonly property int minH: sf.sz === 1 ? 300 : 0
             readonly property int pitch: Theme.s9 + Theme.s4          // a ruled row and the gap under it
             readonly property int maxRows: sf.sz === 0 ? 4 : (sf.sz === 2 ? 16 : 10)                         // more than this folds behind "Show N more"
             readonly property int tabsY: Theme.s6 + Theme.lhLabel + Theme.s4
@@ -1163,7 +1163,7 @@ Flickable {
             readonly property int shown: sf.expanded ? sf.items.length : Math.min(sf.items.length, sf.maxRows)
             readonly property int hidden: sf.items.length - sf.shown
             readonly property int addSlot: sf.shown + (sf.items.length > sf.maxRows ? 1 : 0)
-            readonly property int rows: Math.max(sf.sz === 0 ? 3 : (sf.sz === 2 ? 9 : 5), sf.addSlot + 1)
+            readonly property int rows: Math.max(sf.sz === 1 ? 5 : 1, sf.addSlot + 1)
             property alias field: addField
             // inline editing: a line (its place in the file) or a note's name (-1 = a new note, >= 0 = rename)
             property int editIdx: -1
