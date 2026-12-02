@@ -336,8 +336,21 @@ PanelWindow {
         return {
             iconSrc: root.iconFor(n),
             acts: (remId && remId.length) ? root.snoozeActs(remId) : root.actionsFor(n),
-            defaultAct: root.defaultFor(n)
+            defaultAct: root.defaultFor(n),
+            canReply: root.canReply(n),
+            replyHint: root.replyHint(n)
         };
+    }
+    // inline reply (audit E1): the sender said it takes one
+    function canReply(n) {
+        try { return !!(n && n.hasInlineReply); } catch (e) { return false; }
+    }
+    function replyHint(n) {
+        try { return n && n.hasInlineReply ? String(n.inlineReplyPlaceholder || "") : ""; } catch (e) { return ""; }
+    }
+    function sendReply(summary, appName, text) {
+        var n = root._lookup(summary, appName);
+        try { if (n && n.hasInlineReply) n.sendInlineReply(String(text)); } catch (e) { console.warn("[Toasts] inline reply failed: " + e); }
     }
 
     // EVERY notification toasts, not only Critical ones (owner, 2026-08-12).

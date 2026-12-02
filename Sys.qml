@@ -390,6 +390,7 @@ Singleton {
         imageSupported: true
         actionsSupported: true
         actionIconsSupported: true
+        inlineReplySupported: true
         onNotification: function (n) {
             n.tracked = true;
             sys.recordArrival();
