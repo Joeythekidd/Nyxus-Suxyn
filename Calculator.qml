@@ -425,7 +425,7 @@ AppWindow {
         if (next.length > cap) next = next.slice(0, cap);
         win.tape = next;
         win.markDirty();
-        if (win.copyOnEquals) Quickshell.execDetached(["wl-copy", "-n", "--", win.fmt(value)]);
+        if (win.copyOnEquals) Run.copy(win.fmt(value), null, function (why) { win.note(qsTr("Couldn't copy the result — %1").arg(why)); });
     }
 
     // ── memory ──────────────────────────────────────────────────────────────
@@ -673,7 +673,7 @@ AppWindow {
         win.tape = next;
         win.recallIdx = -1;
         win.markDirty();
-        if (win.copyOnEquals) Quickshell.execDetached(["wl-copy", "-n", "--", win.pgText(v, win.pgBase)]);
+        if (win.copyOnEquals) Run.copy(win.pgText(v, win.pgBase), null, function (why) { win.note(qsTr("Couldn't copy the result — %1").arg(why)); });
     }
 
     function pgShiftOp(dir) {

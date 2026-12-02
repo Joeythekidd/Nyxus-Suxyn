@@ -399,8 +399,10 @@ AppWindow {
     }
     function copyPageText(n) {
         if (!win.isPdf) return false;
-        Quickshell.execDetached(["sh", "-c", 'pdftotext -q -f "$2" -l "$2" -layout "$1" - | wl-copy', "sh", win.docPath, String(n || win.page)]);
-        win.say(qsTr("Copied the text of page %1").arg(n || win.page));
+        var pg = n || win.page;
+        Run.cmd(["sh", "-c", 'pdftotext -q -f "$2" -l "$2" -layout "$1" - | wl-copy', "sh", win.docPath, String(pg)],
+                function () { win.say(qsTr("Copied the text of page %1").arg(pg)); },
+                function (why) { win.say(qsTr("Couldn't copy the text of page %1 — %2").arg(pg).arg(why)); });
         return true;
     }
     // Print: the shared sheet (appkit/PrintSheet): printer, copies, pages, orientation, paper, colour, preview.
