@@ -129,7 +129,8 @@ Flickable {
             AppCap { label: qsTr("Store preferences"); Layout.topMargin: Theme.s5 }
             Repeater {
                 model: [
-                    { key: "app_store_include_aur", def: true, title: qsTr("Show AUR packages"), sub: qsTr("Community recipes in search, shelves and updates") },
+                    { key: "app_store_include_aur", def: false, title: qsTr("Show AUR packages"), sub: qsTr("Community recipes in search, shelves and updates") },
+                    { key: "app_store_aur_unattended", def: false, title: qsTr("Expert: AUR without review"), sub: qsTr("Off: read each build script first, AUR stays out of Update all") },
                     { key: "app_store_include_flatpak", def: true, title: qsTr("Show Flathub apps"), sub: qsTr("Sandboxed apps in search, shelves and updates") },
                     { key: "app_store_confirm_install", def: true, title: qsTr("Ask before installing"), sub: qsTr("Show what an install adds and costs first (removing always asks)") }
                 ]

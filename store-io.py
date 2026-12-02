@@ -7,6 +7,7 @@ never faked.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re as _re
@@ -14,6 +15,8 @@ import shutil
 import subprocess
 import sys
 import time as _time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nyxus_rootbin import ROOT_PATH, RootBinError, rootbin  # noqa: E402
 from pathlib import Path
 
 CATALOG = Path.home() / ".config/nyxus/store-catalog.json"
@@ -37,25 +40,82 @@ THEME_ALIAS = {
 }
 
 _AS = None
-AUR_HELPER = shutil.which("paru") or shutil.which("yay")
+def _root_or_empty(name: str) -> str:
+    try:
+        return rootbin(name)
+    except RootBinError:
+        return ""
+
+
+def _aur_helper() -> str:
+    # the helper itself runs as the user, but it then asks pkexec for root; name it absolutely
+    # (root-owned folders only) so a planted ~/.local/bin/paru is never the one we start.
+    return _root_or_empty("paru") or _root_or_empty("yay")
+
+
+AUR_HELPER = _aur_helper()
 HAS_FLATPAK = bool(shutil.which("flatpak"))
 PKG_HELPER = "/usr/local/libexec/nyxus-pkg-helper"
 # The ONE system updater (TRK-1282): snapshot -> pacman -Syu (incl. the signed
 # [nyxus] channel) -> self-check. Settings > Updates and the daily
 # nyxus-autoupdate.timer both go through it, so the Store does too.
-NYXUS_UPDATE = shutil.which("nyxus-update") or ("/usr/local/sbin/nyxus-update" if os.access("/usr/local/sbin/nyxus-update", os.X_OK) else "")
+# S-1: never shutil.which() for something that will run as root; only a root-owned copy counts.
+NYXUS_UPDATE = _root_or_empty("nyxus-update")
 AUTOUPDATE_LOG = Path("/var/log/nyxus-autoupdate.log")
 LOCAL_PKG = _re.compile(r"^/[^\0\n]+\.pkg\.tar(\.(zst|xz|gz|bz2))?$")
 
 
+# S-3: the AUR is community code that builds as the user and installs as root. The Store
+# therefore never runs an AUR build unattended by default:
+#   * AUR_UNATTENDED (Settings > Store > "Expert: build AUR packages without review",
+#     default OFF) is the only way to skip the review, and the only way AUR joins "Update all".
+#   * otherwise an AUR install/update needs --reviewed=<sha256> of the PKGBUILD the person
+#     was shown (`store-io pkgbuild <pkg>`); the hash is re-checked right before the build, so
+#     a recipe that changed after the review is refused. Only then is the helper's own
+#     (non-interactive) review step skipped, because the review already happened in the Store.
+AUR_UNATTENDED = False
+AUR_REVIEWED = ""
+
+
 def _aur_flags() -> list[str]:
-    """Unattended flags for the AUR helper: no PKGBUILD/diff prompts on a
-    closed stdin, and polkit (pkexec) rather than a sudo that has no terminal."""
+    """Flags for the AUR helper on a closed stdin; polkit (pkexec) instead of a terminal sudo."""
     if not AUR_HELPER:
         return []
+    pk = rootbin("pkexec")
     if os.path.basename(AUR_HELPER) == "paru":
-        return ["--noconfirm", "--skipreview", "--sudo", "pkexec"]
-    return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", "pkexec"]
+        return ["--noconfirm", "--skipreview", "--sudo", pk]
+    return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", pk]
+
+
+def _pkgbuild(pkg: str) -> tuple[str, str]:
+    """(PKGBUILD text, error) for an AUR package, fetched without building anything."""
+    if not AUR_HELPER:
+        return "", "No AUR helper (yay or paru)."
+    if _bad_pkg(pkg):
+        return "", "bad package name"
+    try:
+        r = subprocess.run([AUR_HELPER, "-Gp", pkg], capture_output=True, text=True, timeout=40,
+                           stdin=subprocess.DEVNULL, env=dict(os.environ, PATH=ROOT_PATH, LC_ALL="C"), errors="replace")
+    except Exception as exc:
+        return "", str(exc)
+    if r.returncode != 0 or not r.stdout.strip():
+        return "", (r.stderr or "could not fetch the build script").strip()[-300:]
+    return r.stdout, ""
+
+
+def _aur_gate(pkgs: list[str]) -> None:
+    """Raise unless an AUR build is allowed: expert switch, or the reviewed hash matches now."""
+    if AUR_UNATTENDED:
+        return
+    if len(pkgs) != 1:
+        raise RuntimeError("AUR packages are installed one at a time, so each build script can be reviewed.")
+    if not AUR_REVIEWED:
+        raise RuntimeError("Review the build script first (it has not been shown yet).")
+    text, err = _pkgbuild(pkgs[0])
+    if err:
+        raise RuntimeError("Could not re-check the build script: " + err)
+    if hashlib.sha256(text.encode()).hexdigest() != AUR_REVIEWED:
+        raise RuntimeError("The build script changed after you reviewed it. Nothing was built; review it again.")
 
 # ── TEST MODES ───────────────────────────────────────────────────────────
 # A marker file, never set on a real machine:  ~/.config/nyxus/store-mock
@@ -657,7 +717,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         files = [p for p in pkgs if LOCAL_PKG.match(p) and os.path.isfile(p)]
         if not files:
             raise ValueError("not a package file (.pkg.tar.zst or .flatpakref)")
-        return ["pkexec", "pacman", "-U", "--needed", "--noconfirm", *files]
+        return [rootbin("pkexec"), rootbin("pacman"), "-U", "--needed", "--noconfirm", *files]
     if act == "appstream":
         # Flathub's app catalog (names, descriptions, screenshots): metadata
         # only, nothing is installed
@@ -676,12 +736,12 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not pkgs:
             raise ValueError("bad package")
     if act == "cache":
-        if shutil.which("paccache"):
-            return ["pkexec", "paccache", "-rk2"]
-        return ["pkexec", "pacman", "-Sc", "--noconfirm"]
+        if _root_or_empty("paccache"):
+            return [rootbin("pkexec"), rootbin("paccache"), "-rk2"]
+        return [rootbin("pkexec"), rootbin("pacman"), "-Sc", "--noconfirm"]
     if act == "orphans":
         # -Rs, not -Rns: changed config files are kept as .pacsave
-        return ["pkexec", "pacman", "-Rs", "--noconfirm", *pkgs]
+        return [rootbin("pkexec"), rootbin("pacman"), "-Rs", "--noconfirm", *pkgs]
     if act == "update":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -690,6 +750,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if src == "aur":
             if not AUR_HELPER:
                 raise RuntimeError("No AUR helper (yay or paru).")
+            _aur_gate(pkgs)
             return [AUR_HELPER, "-S", *_aur_flags(), *pkgs]
         # Arch does not support partial upgrades: one repo package alone
         # would be built against libraries this machine does not have yet.
@@ -702,11 +763,13 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if src == "aur":
             if not AUR_HELPER:
                 raise RuntimeError("No AUR helper (yay or paru).")
+            if not AUR_UNATTENDED:
+                raise RuntimeError("AUR packages are updated one at a time so each build script can be reviewed.")
             return [AUR_HELPER, "-Sua", *_aur_flags()]
         if NYXUS_UPDATE:
             # one polkit prompt; snapshots + the [nyxus] channel + self-check
-            return ["pkexec", NYXUS_UPDATE, "--yes"]
-        return ["pkexec", "pacman", "-Syu", "--noconfirm"]
+            return [rootbin("pkexec"), NYXUS_UPDATE, "--yes"]
+        return [rootbin("pkexec"), rootbin("pacman"), "-Syu", "--noconfirm"]
     if act == "remove":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -714,19 +777,20 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             return ["flatpak", "uninstall", "-y", "--noninteractive", *pkgs]
         # -Rs: remove it and the dependencies nothing else needs; changed
         # config files are kept as .pacsave (never -n, which deletes them)
-        return ["pkexec", "pacman", "-Rs", "--noconfirm", *pkgs]
+        return [rootbin("pkexec"), rootbin("pacman"), "-Rs", "--noconfirm", *pkgs]
     if src == "aur":
         helper = AUR_HELPER
         if not helper:
             raise RuntimeError("No AUR helper (yay or paru).")
+        _aur_gate(pkgs)
         return [helper, "-S", "--needed", *_aur_flags(), *pkgs]
     if src in ("flatpak", "flathub"):
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
         return ["flatpak", "install", "-y", "--noninteractive", "flathub", *pkgs]
-    if os.access(PKG_HELPER, os.X_OK):
-        return ["pkexec", PKG_HELPER, "install", *pkgs]
-    return ["pkexec", "pacman", "-S", "--needed", "--noconfirm", *pkgs]
+    if _root_or_empty(PKG_HELPER):
+        return [rootbin("pkexec"), rootbin(PKG_HELPER), "install", *pkgs]
+    return [rootbin("pkexec"), rootbin("pacman"), "-S", "--needed", "--noconfirm", *pkgs]
 
 
 def _emit(event: dict) -> None:
@@ -738,7 +802,8 @@ def _upgrade_commands(source: str, include_aur: bool, include_flatpak: bool) -> 
     cmds: list[list[str]] = []
     if src in ("all", "pacman", "system"):
         cmds.append(_plan("upgrade", "pacman", []))
-    if src in ("all", "aur") and include_aur:
+    if src in ("all", "aur") and include_aur and (AUR_UNATTENDED or src == "aur"):
+        # "Update all" never includes the AUR unless the expert switch is on (S-3)
         if AUR_HELPER:
             cmds.append(_plan("upgrade", "aur", []))
     if src in ("all", "flatpak") and include_flatpak:
@@ -872,7 +937,7 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
             continue
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
-                                    errors="replace", bufsize=1, env=os.environ.copy())
+                                    errors="replace", bufsize=1, env=dict(os.environ, PATH=ROOT_PATH))
         except FileNotFoundError as exc:
             _emit({"event": "done", "ok": False, "error": str(exc)})
             return
@@ -902,7 +967,7 @@ def cmd_install(source: str, pkgs: list[str]) -> None:
     try:
         r = subprocess.run(
             _plan("install", source, pkgs),
-            capture_output=True, text=True, timeout=600,
+            capture_output=True, text=True, timeout=600, env=dict(os.environ, PATH=ROOT_PATH),
         )
     except Exception as exc:
         json.dump({"ok": False, "error": str(exc)}, sys.stdout)
@@ -919,12 +984,12 @@ def cmd_upgrade(include_aur: bool, include_flatpak: bool) -> None:
         json.dump({"ok": True, "error": "", "dry": True}, sys.stdout)
         return
     r = subprocess.run(
-        ["pkexec", "pacman", "-Syu", "--noconfirm"],
-        capture_output=True, text=True, timeout=900,
+        [rootbin("pkexec"), rootbin("pacman"), "-Syu", "--noconfirm"],
+        capture_output=True, text=True, timeout=900, env=dict(os.environ, PATH=ROOT_PATH),
     )
     ok = r.returncode == 0
     err = (r.stderr or r.stdout or "")[-400:]
-    if ok and include_aur and AUR_HELPER:
+    if ok and include_aur and AUR_HELPER and AUR_UNATTENDED:
         r2 = subprocess.run(
             [AUR_HELPER, "-Syu", "--noconfirm"],
             capture_output=True, text=True, timeout=900,
@@ -1990,8 +2055,30 @@ def cmd_shots(source: str, pkg: str) -> None:
     json.dump({"ok": True, "shots": shots}, sys.stdout)
 
 
+def cmd_pkgbuild(pkg: str) -> None:
+    """The AUR build script, for the review step. Nothing is built."""
+    text, err = _pkgbuild(pkg)
+    if err:
+        json.dump({"ok": False, "error": err}, sys.stdout)
+        return
+    deps = []
+    out = _run([AUR_HELPER, "-Si", pkg], 25)
+    for b in _parse_blocks(out):
+        for k in ("Depends On", "Make Deps", "Check Deps"):
+            for d in (b.get(k, "") or "").split():
+                n = _re.split(r"[<>=:]", d)[0]
+                if n and n != "None" and n not in deps:
+                    deps.append(n)
+    aur_deps = [d for d in deps if not _bad_pkg(d) and subprocess.run(["pacman", "-Si", d], capture_output=True).returncode != 0
+                and subprocess.run(["pacman", "-Qi", d], capture_output=True).returncode != 0]
+    json.dump({"ok": True, "pkg": pkg, "sha256": hashlib.sha256(text.encode()).hexdigest(),
+               "lines": text.count("\n") + 1, "text": text[:60000], "truncated": len(text) > 60000,
+               "aurDeps": aur_deps}, sys.stdout)
+
+
 def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
-    include_aur = True
+    global AUR_UNATTENDED, AUR_REVIEWED
+    include_aur = False
     include_flatpak = True
     rest: list[str] = []
     for a in argv:
@@ -1999,6 +2086,10 @@ def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
             include_aur = True
         elif a == "--no-aur":
             include_aur = False
+        elif a == "--aur-unattended":
+            AUR_UNATTENDED = True
+        elif a.startswith("--reviewed="):
+            AUR_REVIEWED = a.split("=", 1)[1].strip().lower()
         elif a in ("--flatpak", "--include-flatpak"):
             include_flatpak = True
         elif a == "--no-flatpak":
@@ -2056,6 +2147,8 @@ if __name__ == "__main__":
         cmd_autoupdate()
     elif op == "mode":
         json.dump({"mode": MODE, "dry": DRY, "nyxusUpdate": NYXUS_UPDATE, "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK}, sys.stdout)
+    elif op == "pkgbuild":
+        cmd_pkgbuild(argv[1] if len(argv) > 1 else "")
     elif op == "upgrade":
         cmd_upgrade(include_aur, include_flatpak)
     else:
