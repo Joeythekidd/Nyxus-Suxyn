@@ -681,7 +681,13 @@ AppWindow {
         entries.push({
             label: qsTr("Paste"),
             enabled: !win.noteLocked,
-            action: function () { editor.paste(); }
+            action: function () { win.pasteSmart(); }
+        });
+        entries.push({
+            label: qsTr("Insert picture…"),
+            hint: "Ctrl+Shift+I",
+            enabled: win.canPicture,
+            action: function () { win.pickPicture(); }
         });
         entries.push({ separator: true });
         entries.push({
@@ -758,6 +764,7 @@ AppWindow {
             { label: qsTr("Export as PDF"), icon: "dl", action: function () { win.exportCurrent("pdf"); } },
             { label: qsTr("Export as Markdown"), icon: "dl", action: function () { win.exportCurrent("md"); } },
             { label: qsTr("Export as plain text"), icon: "dl", action: function () { win.exportCurrent("txt"); } },
+            { label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printNote(); } },
             { separator: true },
             { label: qsTr("Copy as Markdown"), icon: "clip", action: function () { win.copyAs("md"); } },
             { label: qsTr("Copy as plain text"), icon: "clip", action: function () { win.copyAs("plain"); } }
@@ -781,6 +788,95 @@ AppWindow {
         importProc.command = ["python3", win.io(), "import", path, win.book];
         importProc.running = false;
         importProc.running = true;
+    }
+    // ── PICTURES (audit Q1): a picture is a Markdown line  ![name](_media/file.png)  in the note's text; the file
+    // lives in notes/_media beside the notes. Paste, drag a picture file onto the window, or insert from a file
+    // (the Nyxus file picker). Split / Read show it inline; right-click it for Open / Copy / Remove.
+    readonly property string mediaRoot: (Quickshell.env("HOME") || "") + "/.config/nyxus/notes"
+    property bool canPicture: win.selectedPath.length > 0 && !win.noteLocked
+    function insertMd(md) {
+        if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = editor.text.length; }
+        var pos = editor.cursorPosition, t = editor.text;
+        var pre = (pos > 0 && t.charAt(pos - 1) !== "\n") ? "\n" : "";
+        var post = (pos < t.length && t.charAt(pos) !== "\n") ? "\n" : "";
+        var chunk = pre + md + "\n" + post;
+        editor.insert(pos, chunk);
+        editor.cursorPosition = pos + chunk.length;
+        Qt.callLater(win.flush);                       // a picture is saved at once, not at the next autosave
+    }
+    function addPictureFile(path) {
+        if (!win.canPicture) { win.say(qsTr("Open a note to put the picture in.")); return; }
+        win.runOp(["python3", win.io(), "addimage", win.selectedPath, String(path)], function (j) {
+            if (j && j.ok) { win.insertMd(j.md); win.say(qsTr("Picture added")); }
+            else win.say(j && j.error ? String(j.error) : qsTr("The picture could not be added."));
+        });
+    }
+    // Ctrl+V / Paste: a picture on the clipboard (a screenshot, a copied image, a copied picture file) goes in as a
+    // picture; anything else pastes as text exactly as before
+    function pasteSmart() {
+        if (win.noteLocked || win.selectedPath.length === 0) return;
+        win.runOp(["python3", win.io(), "pasteimage", win.selectedPath], function (j) {
+            if (j && j.ok) { win.insertMd(j.md); win.say(qsTr("Picture pasted")); }
+            else editor.paste();
+        });
+    }
+    function pickPicture() {
+        if (!win.canPicture) { win.say(qsTr("Open a note to put the picture in.")); return; }
+        var out = (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus-notes-pick-" + Date.now();
+        var spec = JSON.stringify({ kind: "open", title: qsTr("Insert a picture"), accept: qsTr("Insert"),
+                                    filters: [{ name: qsTr("Pictures"), globs: ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff"] }] });
+        pickProc.command = ["sh", "-c",
+            'out="$1"; rm -f "$out"; r=$(qs ipc call files pickx "$out" "$2"); case "$r" in "pick open") ;; *) echo "__ERR__ $r"; exit 0;; esac; ' +
+            'n=0; while [ ! -s "$out" ] && [ $n -lt 4500 ]; do sleep 0.2; n=$((n+1)); done; cat "$out"; rm -f "$out"', "sh", out, spec];
+        pickProc.running = false;
+        pickProc.running = true;
+    }
+    Process {
+        id: pickProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text).trim();
+                if (t.length === 0 || t === "__CANCEL__") return;
+                if (t.indexOf("__ERR__") === 0) { win.say(qsTr("The file picker is busy. Close it and try again.")); return; }
+                var l = t.split("\n")[0];
+                if (l.charAt(0) === "#" || l.length === 0) return;
+                win.addPictureFile(l);
+            }
+        }
+    }
+    function removePictureLine(line) {
+        var ls = editor.text.split("\n");
+        if (line < 0 || line >= ls.length || !/^\s*!\[[^\]]*\]\([^)\s]+\)\s*$/.test(ls[line])) { win.say(qsTr("That picture is no longer there.")); return; }
+        var a = 0;
+        for (var i = 0; i < line; i++) a += ls[i].length + 1;
+        editor.remove(a, Math.min(editor.text.length, a + ls[line].length + 1));
+        win.say(qsTr("Picture removed from the note"));
+    }
+    function openImageMenu(line, src) {
+        var full = src.indexOf("/") === 0 ? src : win.mediaRoot + "/" + src;
+        var rows = [
+            { label: qsTr("Open"), icon: "img", action: function () { Quickshell.execDetached(NyxOpen.open(full)); } },
+            { label: qsTr("Show in Files"), icon: "folder", action: function () { Quickshell.execDetached(["qs", "ipc", "call", "files", "at", full.replace(/\/[^\/]*$/, "")]); } },
+            { label: qsTr("Copy picture"), icon: "copy", action: function () { Quickshell.execDetached(["sh", "-c", 'wl-copy -t "$(file --mime-type -b "$1")" < "$1"', "sh", full]); win.say(qsTr("Picture copied")); } }
+        ];
+        if (!win.noteLocked) { rows.push({ separator: true }); rows.push({ label: qsTr("Remove from the note"), icon: "x", danger: true, confirm: false, why: "recoverable", action: function () { win.removePictureLine(line); } }); }
+        Menu.openAtPointer(rows, null, qsTr("Picture"), 0, 0);
+    }
+    // Print: the note as a document (title, text, its pictures)
+    function printNote() {
+        if (win.selectedPath.length === 0 || win.noteLocked) return;
+        win.flush();
+        var ls = editor.text.replace(/\r/g, "").split("\n"), blocks = [], buf = [];
+        var title = String(ls.shift() || "").replace(/^#+\s*/, "").trim() || win.currentTitle;
+        for (var i = 0; i < ls.length; i++) {
+            var m = ls[i].match(/^\s*!\[[^\]]*\]\(([^)\s]+)\)\s*$/);
+            if (m) {
+                if (buf.length) { blocks.push({ t: "text", text: buf.join("\n") }); buf = []; }
+                blocks.push({ t: "image", path: m[1].indexOf("/") === 0 ? m[1] : win.mediaRoot + "/" + m[1] });
+            } else buf.push(ls[i]);
+        }
+        if (buf.length) blocks.push({ t: "text", text: buf.join("\n") });
+        prn.open({ kind: "note", title: title, blocks: blocks });
     }
     function trashCurrent() {
         if (win.selectedPath.length === 0)
@@ -924,9 +1020,20 @@ AppWindow {
         onActivated: win.flush()
     }
     Shortcut {
-        sequences: ["Ctrl+P"]
+        sequences: ["Ctrl+Shift+P"]
         enabled: win.visible && win.selectedPath.length > 0
         onActivated: win.togglePin("")
+    }
+    // Ctrl+P prints, as in every document app (pin moved to Ctrl+Shift+P)
+    Shortcut {
+        sequences: ["Ctrl+P"]
+        enabled: win.visible && win.selectedPath.length > 0 && !win.noteLocked
+        onActivated: win.printNote()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+I"]
+        enabled: win.visible && win.canPicture
+        onActivated: win.pickPicture()
     }
     Shortcut { sequences: ["Ctrl+1"]; enabled: win.visible && win.markdownOn; onActivated: win.viewMode = "write" }
     Shortcut { sequences: ["Ctrl+2"]; enabled: win.visible && win.markdownOn && win.wide; onActivated: win.viewMode = "split" }
@@ -1007,6 +1114,9 @@ AppWindow {
                                     open_tasks: win.tally.open, query: win.query });
         }
         function step(d: int): string { win.stepNote(d); return "stepped"; }
+        function printstate(): string { return prn.state(); }
+        function picture(path: string): string { win.addPictureFile(path); return "adding"; }
+        function pickpicture(): string { win.pickPicture(); return "picking"; }
         function view(scope: string, key: string): string { win.scope = scope; win.scopeKey = key; return scope; }
         function search(q: string): string { win.query = q; queryField.text = q; return String(win.shownCount); }
         function menu(i: int): string {
@@ -1291,7 +1401,14 @@ AppWindow {
         onDropped: function (drop) {
             var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
             if (u.indexOf("file://") !== 0) return;
-            win.importFile(decodeURIComponent(u.substring(7)));
+            // a picture goes INTO the open note; any other (text) file becomes a new note
+            var pics = [];
+            for (var i = 0; i < drop.urls.length; i++) {
+                var p = decodeURIComponent(String(drop.urls[i]).substring(7));
+                if (/\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(p)) pics.push(p);
+            }
+            if (pics.length > 0) { for (var k = 0; k < pics.length; k++) win.addPictureFile(pics[k]); }
+            else win.importFile(decodeURIComponent(u.substring(7)));
             drop.accept(Qt.CopyAction);
         }
     }
@@ -1735,6 +1852,8 @@ AppWindow {
                 trailing: [
                     Ghost { icon: "star"; on: win.currentNote ? win.currentNote.pinned === true : false; onTapped: win.togglePin("") },
                     Ghost { icon: "lock"; visible: win.noteLocked; on: true; onTapped: win.unlockCurrent() },
+                    Ghost { icon: "img"; visible: !win.noteLocked; onTapped: win.pickPicture() },
+                    Ghost { icon: "printer"; visible: !win.noteLocked; onTapped: win.printNote() },
                     Ghost { icon: "dl"; visible: !win.noteLocked; onTapped: win.openExportMenu() },
                     Ghost { icon: "more"; visible: !win.noteLocked; onTapped: win.openMoreMenu() },
                     AppDiv {},
@@ -1976,6 +2095,10 @@ AppWindow {
                                     spellDebounce.restart();
                                 }
                                 Keys.onPressed: function (e) {
+                                    if (((e.key === Qt.Key_V && (e.modifiers & Qt.ControlModifier) && !(e.modifiers & Qt.ShiftModifier))
+                                         || (e.key === Qt.Key_Insert && (e.modifiers & Qt.ShiftModifier))) && !win.noteLocked) {
+                                        win.pasteSmart(); e.accepted = true; return;
+                                    }
                                     if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
                                             && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))) {
                                         if (win.smartEnter()) e.accepted = true;
@@ -2037,6 +2160,9 @@ AppWindow {
                                 text: win.liveText
                                 fontSize: win.editorSize
                                 now: win.now
+                                mediaRoot: win.mediaRoot
+                                onImageMenu: function (line, src) { win.openImageMenu(line, src); }
+                                onImageOpen: function (full) { Quickshell.execDetached(NyxOpen.open(full)); }
                                 onTaskToggled: function (line, wasDone) { win.toggleAt(line, wasDone); }
                                 onLinkActivated: function (href) { win.openLink(href); }
                             }
@@ -2254,4 +2380,7 @@ AppWindow {
     }
 
     AskSheet { id: ask; anchors.fill: parent; z: 90 }
+    PrintSheet { id: prn; anchors.fill: parent; z: 91
+        onPrinted: function (m) { win.say(m); editor.forceActiveFocus(); }
+        onCancelled: if (win.selectedPath.length > 0) editor.forceActiveFocus() }
 }
