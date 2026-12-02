@@ -196,7 +196,7 @@ Zoom follows the pointer. You can also use Super+Alt+scroll, Super+Alt+= and Sup
 Zoom	Zoom
 %1× now · Super+Alt+scroll zooms too	%1× actuellement · Super+Alt+molette zoome aussi
 The screen magnifier is not available on this desktop	La loupe d'écran n'est pas disponible sur ce bureau
-− 	−
+−	−
 Zoom out	Dézoomer
 +	+
 Zoom in	Zoomer
@@ -234,3 +234,288 @@ Filter	Filtre
 Severity	Sévérité
 A compositor shader corrects the whole screen for	Un shader du compositeur corrige tout l'écran pour
 Most colour blindness is partial; stop before the screen looks wrong.	La plupart des daltonismes sont partiels ; arrêtez-vous avant que l'écran ne paraisse faux.
+Language & region	Langue et région
+The language and formats the system uses, and your keyboard layouts.	La langue et les formats utilisés par le système, et vos dispositions de clavier.
+Same as language	Identique à la langue
+Choose a language…	Choisissez une langue…
+No answer to the password prompt in time, so nothing was changed.	Pas de réponse à la demande de mot de passe à temps, rien n'a donc été modifié.
+Administrator permission was not granted, so nothing was changed.	L'autorisation administrateur n'a pas été accordée, rien n'a donc été modifié.
+Choose a layout…	Choisissez une disposition…
+Saved. Sign out and back in for apps to use it.	Enregistré. Déconnectez-vous puis reconnectez-vous pour que les applications l'utilisent.
+Could not change the system language (error %1).	Impossible de changer la langue du système (erreur %1).
+That language has not been added to this computer yet.	Cette langue n'a pas encore été ajoutée à cet ordinateur.
+Could not add that language (error %1).	Impossible d'ajouter cette langue (erreur %1).
+Added %1. Pick it under Language or Formats.	%1 ajouté. Choisissez-le dans Langue ou Formats.
+Adding the language did not finish (error %1).	L'ajout de la langue ne s'est pas terminé (erreur %1).
+%1 is not a language this system supports.	%1 n'est pas une langue prise en charge par ce système.
+Region	Région
+Reading the system language…	Lecture de la langue du système…
+Language settings are not available	Les paramètres de langue ne sont pas disponibles
+No system language is set	Aucune langue système n'est définie
+Formats %1	Formats %1
+Keyboard %1	Clavier %1
+%1 keyboard layouts	%1 dispositions de clavier
+Unsaved	Non enregistré
+Language and formats	Langue et formats
+System-wide: menus in apps that are translated, and how dates, numbers, money and units are written. Takes effect the next time you sign in.	Pour tout le système : les menus des applications traduites et la façon d'écrire les dates, nombres, devises et unités. Prend effet à votre prochaine connexion.
+Language	Langue
+The language apps use for their menus	La langue utilisée par les applications dans leurs menus
+Language settings need the localectl tool, which is missing	Les paramètres de langue nécessitent l'outil localectl, qui est absent
+No languages have been added yet	Aucune langue n'a encore été ajoutée
+Formats	Formats
+Dates, times, numbers, currency and units	Dates, heures, nombres, devises et unités
+Preview	Aperçu
+Nothing to preview yet	Rien à prévisualiser pour l'instant
+metric	métrique
+imperial (UK)	impérial (Royaume-Uni)
+US customary	unités américaines
+Apply the change	Appliquer la modification
+Asks for permission · apps use it after you sign in again	Demande l'autorisation · les applications l'utilisent après une nouvelle connexion
+Keep the current language	Conserver la langue actuelle
+Puts both menus back as they were	Remet les deux menus comme ils étaient
+Undo	Annuler
+Add a language	Ajouter une langue
+A language has to be added before the system can use it. The system asks for your permission twice.	Une langue doit être ajoutée avant que le système puisse l'utiliser. Le système vous demande deux fois l'autorisation.
+Find a language	Trouver une langue
+Type to narrow the list below	Tapez pour réduire la liste ci-dessous
+Search	Rechercher
+Language to add	Langue à ajouter
+Every supported language is already added	Toutes les langues prises en charge sont déjà ajoutées
+No language matches that search	Aucune langue ne correspond à cette recherche
+%1 more can be added	%1 de plus peuvent être ajoutées
+The list of supported languages is missing, so there is nothing to choose	La liste des langues prises en charge est absente, il n'y a donc rien à choisir
+No match	Aucun résultat
+Add %1	Ajouter %1
+Asks for permission twice · then pick it under Language	Demande l'autorisation deux fois · puis choisissez-la dans Langue
+Add	Ajouter
+Adding…	Ajout…
+Keyboard layouts	Dispositions de clavier
+The first layout is the one you start with. Changes apply straight away, and are the same setting as Layout in Keyboard. Right-click a layout to move it up or down the list.	La première disposition est celle avec laquelle vous démarrez. Les modifications s'appliquent immédiatement et correspondent au même réglage que Disposition dans Clavier. Faites un clic droit sur une disposition pour la monter ou la descendre dans la liste.
+Layout %1	Disposition %1
+Move up	Monter
+Move down	Descendre
+Remove	Retirer
+Start with	Démarrer avec
+The layout the keyboard uses when you sign in	La disposition utilisée par le clavier à l'ouverture de session
+Find a layout	Trouver une disposition
+Add a layout	Ajouter une disposition
+No layout matches that search	Aucune disposition ne correspond à cette recherche
+Up to four layouts · picking one adds it	Jusqu'à quatre dispositions · en choisir une l'ajoute
+The list of keyboard layouts could not be read	Impossible de lire la liste des dispositions de clavier
+Switch layout	Changer de disposition
+Typing with %1	Saisie avec %1
+Moves to the next layout · the current one could not be read	Passe à la disposition suivante · la disposition actuelle n'a pas pu être lue
+Moves to the next layout in the list	Passe à la disposition suivante de la liste
+Next layout	Disposition suivante
+Switch shortcut	Raccourci de changement
+Not available yet · use Next layout above	Pas encore disponible · utilisez Disposition suivante ci-dessus
+Input method	Méthode de saisie
+For typing languages a keyboard layout cannot cover, such as Chinese, Japanese or Korean.	Pour saisir des langues qu'une disposition de clavier ne couvre pas, comme le chinois, le japonais ou le coréen.
+Input method settings	Paramètres de la méthode de saisie
+Opens the Fcitx 5 settings	Ouvre les paramètres de Fcitx 5
+Needs the Fcitx 5 settings tool, which is not installed	Nécessite l'outil de paramètres de Fcitx 5, qui n'est pas installé
+Keyboard	Clavier
+Repeat rate, variant and Number Lock	Vitesse de répétition, variante et Verr. num.
+Date & time	Date et heure
+Time zone and the bar clock	Fuseau horaire et horloge de la barre
+A language has to be generated before the system can use it. This adds its line to /etc/locale.gen and runs locale-gen; the system asks for permission twice.	Une langue doit être générée avant que le système puisse l'utiliser. Cela ajoute sa ligne à /etc/locale.gen et exécute locale-gen ; le système demande deux fois l'autorisation.
+The first layout is the one you start with. Changes apply immediately — the same setting as Keyboard ▸ Layout.	La première disposition est celle avec laquelle vous démarrez. Les modifications s'appliquent immédiatement — le même réglage que Clavier ▸ Disposition.
+Note	Remarque
+Opens the Fcitx 5 configuration tool	Ouvre l'outil de configuration de Fcitx 5
+Keyboard settings	Paramètres du clavier
+Undo changes	Annuler les modifications
+Up	Haut
+Down	Bas
+Settings — 	Paramètres — 
+Home	Accueil
+Find a setting	Rechercher un paramètre
+settings.json is unreadable — showing defaults, nothing overwritten	settings.json est illisible — valeurs par défaut affichées, rien n'a été écrasé
+This page could not be loaded.\n	Cette page n'a pas pu être chargée.\n
+Nothing matches “%1”	Rien ne correspond à « %1 »
+%1 RESULTS	%1 RÉSULTATS
+Page	Page
++%1 more · 	+%1 de plus · 
+↑ ↓ to move · Enter to open · Esc to clear	↑ ↓ pour naviguer · Entrée pour ouvrir · Échap pour effacer
+Account	Compte
+Your account	Votre compte
+Local account · Administrator	Compte local · Administrateur
+Local account	Compte local
+This computer	Cet ordinateur
+Rename	Renommer
+Status	État
+Protection	Protection
+Checking…	Vérification…
+Firewall on	Pare-feu activé
+Firewall off	Pare-feu désactivé
+Encrypted volume	Volume chiffré
+No encrypted volume	Aucun volume chiffré
+Secure Boot on	Démarrage sécurisé activé
+Secure Boot off	Démarrage sécurisé désactivé
+Secured	Sécurisé
+%1 of 3 on	%1 sur 3 activées
+Storage	Stockage
+ used	 utilisé
+Up to date	À jour
+Not checked	Non vérifié
+Quick	Rapide
+The wireless radio is off	La radio sans fil est désactivée
+Not connected	Non connecté
+On	Activé
+On · %1 connected	Activé · %1 connectés
+On · nothing connected	Activé · rien de connecté
+Look	Apparence
+Magma	Magma
+Glacier	Glacier
+Rooms	Pièces
+Display, sound, notifications, power and more	Écran, son, notifications, alimentation et plus
+System	Système
+Display, sound, notifications, power and storage	Écran, son, notifications, alimentation et stockage
+Windows & workspaces	Fenêtres et espaces de travail
+Health	Santé
+Bluetooth & devices	Bluetooth et périphériques
+Bluetooth, phone, printers, USB, mouse and keyboard	Bluetooth, téléphone, imprimantes, USB, souris et clavier
+Input	Saisie
+Network & internet	Réseau et internet
+Wi-Fi, wired, VPN and sharing on your network	Wi-Fi, filaire, VPN et partage sur votre réseau
+Personalization	Personnalisation
+Look, background, lock screen, fonts and the desktop	Apparence, arrière-plan, écran de verrouillage, polices et bureau
+Text & pointer	Texte et pointeur
+Desktop	Bureau
+Apps	Applications
+Installed apps, defaults, the Store and Nyxus apps	Applications installées, par défaut, la Boutique et les applications Nyxus
+Nyxus apps	Applications Nyxus
+Accounts	Comptes
+Your account and who else uses this machine	Votre compte et les autres utilisateurs de cet ordinateur
+Time & language	Heure et langue
+Date, time zone, language and region	Date, fuseau horaire, langue et région
+Vision, motion, hearing and interaction	Vision, mouvement, audition et interaction
+Privacy & security	Confidentialité et sécurité
+Sign-in, protection, firewall and permissions	Connexion, protection, pare-feu et autorisations
+Sharing	Partage
+Firmware	Micrologiciel
+Updates & backup	Mises à jour et sauvegarde
+System updates, backups, snapshots and recovery	Mises à jour du système, sauvegardes, instantanés et récupération
+Recovery	Récupération
+About	À propos
+This machine, its hardware and its system	Cet ordinateur, son matériel et son système
+Developer	Développeur
+Test benches and system internals	Bancs d'essai et éléments internes du système
+Test benches	Bancs d'essai
+What is happening to the machine, rather than what you set	Ce qui arrive à l'ordinateur, plutôt que ce que vous réglez
+Resolution, refresh, brightness, and the paint behind your windows.	Résolution, fréquence, luminosité et la peinture derrière vos fenêtres.
+Output and input devices, volume, per-app volume, sound effects	Périphériques de sortie et d'entrée, volume, volume par application, effets sonores
+Notifications	Notifications
+What may interrupt you, Do Not Disturb, toast placement	Ce qui peut vous interrompre, Ne pas déranger, emplacement des alertes
+Apps & defaults	Applications et valeurs par défaut
+Browser, photos, mail, files — which app opens what	Navigateur, photos, courrier, fichiers — quelle application ouvre quoi
+Notebook type size, sidebar, autosave	Taille du texte du carnet, barre latérale, enregistrement automatique
+Degrees, grouping, precision, history, which window opens	Degrés, regroupement, précision, historique, quelle fenêtre s'ouvre
+AUR, Flatpak, uninstall, transaction progress	AUR, Flatpak, désinstallation, progression des transactions
+Find & install apps	Trouver et installer des applications
+Search every app the Store can install, and install it	Recherchez toute application que la Boutique peut installer, et installez-la
+Waveform, resume and repeat in the Media app	Forme d'onde, reprise et répétition dans l'application Médias
+Units, location and the live sky	Unités, position et ciel en direct
+Hardware app	Application Matériel
+Poll, temperature unit, warn point, landing tab	Interrogation, unité de température, seuil d'alerte, onglet d'accueil
+Monitor	Moniteur
+Refresh, graph span, per-core, network units	Actualisation, durée du graphique, par cœur, unités réseau
+Saver, Balanced, Performance, and the battery	Économie, Équilibré, Performance et la batterie
+Disks, free space, and what is mounted	Disques, espace libre et ce qui est monté
+Drives	Lecteurs
+Disks and partitions, mount and eject, format a USB stick	Disques et partitions, monter et éjecter, formater une clé USB
+Install updates, see history, undo the last update	Installer les mises à jour, voir l'historique, annuler la dernière mise à jour
+System checks, failed services and a report you can share	Vérifications du système, services en échec et rapport partageable
+About this system	À propos de ce système
+Edition, device name, kernel and hardware	Édition, nom de l'appareil, noyau et matériel
+Multitasking	Multitâche
+Window behaviour, gaps, snapping and effects	Comportement des fenêtres, espacements, ancrage et effets
+Shipped defaults — one page's settings, or every setting, after a backup	Valeurs d'usine — les réglages d'une page, ou tous, après une sauvegarde
+Workspaces as a grid of rooms, and what each room holds	Espaces de travail en grille de pièces, et ce que contient chaque pièce
+Session Layouts	Dispositions de session
+Save and restore Work or Gaming window layouts	Enregistrer et restaurer les dispositions de fenêtres Travail ou Jeux
+Wireless networks — scan, join, forget	Réseaux sans fil — rechercher, rejoindre, oublier
+Pair, connect, forget devices and see battery where reported	Associer, connecter, oublier des appareils et voir la batterie quand elle est signalée
+Phone	Téléphone
+KDE Connect devices, pairing, file send and find-my-phone	Appareils KDE Connect, association, envoi de fichiers et localisation du téléphone
+File sharing	Partage de fichiers
+Browse network shares and guarded local folder sharing	Parcourez les partages réseau et partagez des dossiers locaux de façon protégée
+USB & removable devices	USB et périphériques amovibles
+What is plugged in, mount and eject, plug-in notifications	Ce qui est branché, monter et éjecter, notifications de branchement
+Printers & scanners	Imprimantes et scanners
+Discover printers, watch the queue, check ink and paper	Découvrir les imprimantes, suivre la file, vérifier l'encre et le papier
+Mouse & touchpad	Souris et pavé tactile
+Pointer speed, acceleration profile, scrolling, polling rate	Vitesse du pointeur, profil d'accélération, défilement, fréquence d'interrogation
+Layout, repeat rate and delay, num lock at sign-in	Disposition, vitesse et délai de répétition, Verr. num. à la connexion
+Keyboard shortcuts	Raccourcis clavier
+Every shortcut Hyprland has, and your own to add or change	Tous les raccourcis de Hyprland, et les vôtres à ajouter ou modifier
+This machine's hardware	Le matériel de cet ordinateur
+Fans, temperatures, performance mode and battery charge limit	Ventilateurs, températures, mode performance et limite de charge de la batterie
+Wallpaper	Fond d'écran
+Pick, preview and set the desktop picture; slideshow and per-workspace pictures	Choisissez, prévisualisez et définissez l'image du bureau ; diaporama et images par espace de travail
+System font family, interface text size, weight and rendering	Famille de police du système, taille du texte de l'interface, graisse et rendu
+Mouse pointer	Pointeur de la souris
+Cursor theme, cursor size, and visibility aids	Thème du curseur, taille du curseur et aides à la visibilité
+Look, panel corners, living paint, music visualiser and lyrics	Apparence, coins des panneaux, peinture vivante, visualiseur musical et paroles
+Layer lab	Labo des couches
+Try glacier, rose, magma, violet and wine on the swirls, a widget, and a stone	Essayez glacier, rose, magma, violet et vin sur les volutes, un widget et une pierre
+Taskbar	Barre des tâches
+Start button style and pinned apps	Style du bouton Démarrer et applications épinglées
+Desktop widgets	Widgets du bureau
+Clock, weather, calendar and other widgets on the desktop	Horloge, météo, calendrier et autres widgets sur le bureau
+Who is signed in, your password and picture, and the other people who use this computer.	Qui est connecté, votre mot de passe et votre image, et les autres personnes qui utilisent cet ordinateur.
+Online accounts	Comptes en ligne
+Sign in to a calendar server so its calendars show up in Calendar	Connectez-vous à un serveur de calendriers pour que ses calendriers apparaissent dans Calendrier
+Backup & rollback	Sauvegarde et retour arrière
+Snapshots on this disk, and the backup that lives off it	Instantanés sur ce disque et la sauvegarde qui se trouve hors de celui-ci
+Time zone, automatic time, and how the clock on the Line writes the time.	Fuseau horaire, heure automatique et façon dont l'horloge de la Ligne écrit l'heure.
+Reduce motion, text size, contrast, screen reader, on-screen keyboard, magnifier	Réduire les animations, taille du texte, contraste, lecteur d'écran, clavier à l'écran, loupe
+Keep awake	Rester éveillé
+When the screensaver and the lock take over	Quand l'économiseur d'écran et le verrouillage prennent le relais
+Security	Sécurité
+Lock now, sign-in facts, encryption, and what may reach the machine	Verrouiller maintenant, informations de connexion, chiffrement et ce qui peut atteindre l'ordinateur
+Screen sharing	Partage d'écran
+What happens when an app asks to share your screen	Ce qui se passe quand une application demande à partager votre écran
+Lock screen	Écran de verrouillage
+What shows while locked, and whether media keys work	Ce qui s'affiche pendant le verrouillage et si les touches multimédias fonctionnent
+Privacy	Confidentialité
+Clipboard history and what shows while locked	Historique du presse-papiers et ce qui s'affiche pendant le verrouillage
+Firewall	Pare-feu
+Block incoming connections and choose what is allowed in	Bloquez les connexions entrantes et choisissez ce qui est autorisé
+Secure Boot	Démarrage sécurisé
+Whether Secure Boot is on, from the firmware	Si le démarrage sécurisé est activé, d'après le micrologiciel
+Startup apps	Applications au démarrage
+What opens by itself when you sign in.	Ce qui s'ouvre tout seul à la connexion.
+Services	Services
+Background services — what is running, what failed, and what starts with the computer.	Services en arrière-plan — ce qui s'exécute, ce qui a échoué et ce qui démarre avec l'ordinateur.
+Logs	Journaux
+What the system has been saying — errors, warnings and messages from every service.	Ce que le système a dit — erreurs, avertissements et messages de chaque service.
+Missing page	Page manquante
+What Settings shows for a page that has not been built yet.	Ce que les Paramètres affichent pour une page pas encore créée.
+More	Plus
+Command	Commande
+Folder	Dossier
+Application	Application
+Run	Exécuter
+Folders	Dossiers
+Applications	Applications
+Release to pin to the bar	Relâchez pour épingler à la barre
+Release to add to the desktop	Relâchez pour ajouter au bureau
+Start	Démarrer
+All apps	Toutes les applications
+apps	applications
+A to Z	De A à Z
+Pinned	Épinglées
+Nothing pinned yet. Right-click any app and choose Pin to Start.	Rien d'épinglé pour l'instant. Faites un clic droit sur une application et choisissez Épingler à Démarrer.
+Recent	Récents
+Files you open will show up here.	Les fichiers que vous ouvrez apparaîtront ici.
+Quick folders	Dossiers rapides
+Answer	Réponse
+Copied	Copié
+Copy  ·  Enter	Copier  ·  Entrée
+Best match	Meilleur résultat
+results	résultats
+Open  ·  Enter	Ouvrir  ·  Entrée
+Run  ·  Enter	Exécuter  ·  Entrée
+Launch  ·  Enter	Lancer  ·  Entrée
+There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.	Il n'y a pas de dictionnaire sur cet ordinateur, les mots ne peuvent donc pas être recherchés ici. Appuyez sur Entrée pour chercher dans tout ce qui est installé.
+Nothing matches “%1”. Press Enter to search everything installed.	Rien ne correspond à « %1 ». Appuyez sur Entrée pour chercher dans tout ce qui est installé.
