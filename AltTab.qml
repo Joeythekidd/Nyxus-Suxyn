@@ -19,7 +19,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
 
-PanelWindow {
+Scope {
     id: root
 
     // ── switches (Settings › Windows) ────────────────────────────────────
@@ -40,21 +40,12 @@ PanelWindow {
 
     // on the screen you are working on
     property var targetScreen: null
-    screen: root.targetScreen
     function _aimScreen() {
         var m = WinCtl.focusedMon();
         var all = Quickshell.screens;
         for (var i = 0; m && i < all.length; i++)
             if (all[i].name === m.name) { if (root.targetScreen !== all[i]) root.targetScreen = all[i]; return; }
     }
-    visible: root.open
-    color: "transparent"
-    exclusiveZone: 0
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "nyxus-alttab"
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    anchors { left: true; right: true; top: true; bottom: true }
 
     function iconFor(w) {
         if (w.cls.toLowerCase() === "org.quickshell") {
@@ -237,7 +228,7 @@ PanelWindow {
     }
 
     // ── layout: rows of cards, each as wide as its window is, centred ────
-    readonly property int maxW: Math.max(480, root.width - 2 * Theme.s10 - 2 * root.pad)
+    readonly property int maxW: Math.max(480, view.width - 2 * Theme.s10 - 2 * root.pad)
     readonly property int pad: Theme.s7
     readonly property int gap: Theme.s5
     readonly property int headH: 30
@@ -296,304 +287,349 @@ PanelWindow {
     property bool sawAlt: false
     onOpenChanged: { root.ptrX0 = -1; root.ptrY0 = -1; if (root.open) keys.forceActiveFocus(); }
 
-    // the dimmed field; a click on it cancels
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.soften(Theme.void_, 0.46)
-        opacity: root.reveal ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-    }
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        onPositionChanged: function (ev) {
-            if (root.ptrX0 < 0) { root.ptrX0 = ev.x; root.ptrY0 = ev.y; return; }
-            if (!root.ptrArmed && Math.abs(ev.x - root.ptrX0) + Math.abs(ev.y - root.ptrY0) > 6) root.ptrArmed = true;
-        }
-        onClicked: root.cancel()
-    }
 
-    FocusScope {
-        id: keys
-        anchors.fill: parent
-        focus: true
-        Keys.onReleased: function (ev) {
-            if (ev.key === Qt.Key_Alt) {
-                root.release("alt-key");
+    // ── the keyboard ─────────────────────────────────────────────────────
+    // A one-pixel surface that is ALWAYS mapped and takes the keyboard only while the switcher runs. Flipping the
+    // keyboard mode of a surface that already exists is one protocol round trip; mapping the full-screen switcher
+    // first would take a configure cycle and a first frame — long enough for a quick Alt+Tab tap to be over
+    // (Alt already up) before anything could see the release.
+    PanelWindow {
+        id: catcher
+        visible: WinCtl.haveHypr && root.enabledSetting
+        color: "transparent"
+        implicitWidth: 1
+        implicitHeight: 1
+        exclusiveZone: 0
+        exclusionMode: ExclusionMode.Ignore
+        anchors { left: true; top: true }
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "nyxus-keys"
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        mask: Region {}
+
+        FocusScope {
+            id: keys
+            anchors.fill: parent
+            focus: true
+            Keys.onReleased: function (ev) {
+                if (ev.key === Qt.Key_Alt) {
+                    root.release("alt-key");
+                    ev.accepted = true;
+                }
+            }
+            Keys.onPressed: function (ev) {
+                var n = root.items.length;
+                if (!root.open || n === 0) return;
+                if (ev.modifiers & Qt.AltModifier) root.sawAlt = true;
+                switch (ev.key) {
+                case Qt.Key_Tab: root.step((ev.modifiers & Qt.ShiftModifier) ? -1 : 1, ""); break;
+                case Qt.Key_Backtab: root.step(-1, ""); break;
+                case Qt.Key_QuoteLeft: case Qt.Key_AsciiTilde: root.step((ev.modifiers & Qt.ShiftModifier) ? -1 : 1, ""); break;
+                case Qt.Key_Right: root.sel = (root.sel + 1) % n; root.reveal = true; break;
+                case Qt.Key_Left: root.sel = (root.sel - 1 + n) % n; root.reveal = true; break;
+                case Qt.Key_Down: root.moveRow(1); root.reveal = true; break;
+                case Qt.Key_Up: root.moveRow(-1); root.reveal = true; break;
+                case Qt.Key_Home: root.sel = 0; break;
+                case Qt.Key_End: root.sel = n - 1; break;
+                case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.commit("enter"); break;
+                case Qt.Key_Escape: root.cancel(); break;
+                case Qt.Key_Delete: root.closeSel(); break;
+                default: return;
+                }
                 ev.accepted = true;
             }
         }
-        Keys.onPressed: function (ev) {
-            var n = root.items.length;
-            if (!root.open || n === 0) return;
-            if (ev.modifiers & Qt.AltModifier) root.sawAlt = true;
-            switch (ev.key) {
-            case Qt.Key_Tab: root.step((ev.modifiers & Qt.ShiftModifier) ? -1 : 1, ""); break;
-            case Qt.Key_Backtab: root.step(-1, ""); break;
-            case Qt.Key_QuoteLeft: case Qt.Key_AsciiTilde: root.step((ev.modifiers & Qt.ShiftModifier) ? -1 : 1, ""); break;
-            case Qt.Key_Right: root.sel = (root.sel + 1) % n; root.reveal = true; break;
-            case Qt.Key_Left: root.sel = (root.sel - 1 + n) % n; root.reveal = true; break;
-            case Qt.Key_Down: root.moveRow(1); root.reveal = true; break;
-            case Qt.Key_Up: root.moveRow(-1); root.reveal = true; break;
-            case Qt.Key_Home: root.sel = 0; break;
-            case Qt.Key_End: root.sel = n - 1; break;
-            case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.commit("enter"); break;
-            case Qt.Key_Escape: root.cancel(); break;
-            case Qt.Key_Delete: root.closeSel(); break;
-            default: return;
-            }
-            ev.accepted = true;
-        }
+
     }
 
-    // ── the panel ────────────────────────────────────────────────────────
-    Item {
-        id: panel
-        anchors.centerIn: parent
-        width: Math.max(360, root.lay.w + 2 * root.pad)
-        height: root.lay.h + 2 * root.pad + footer.height + Theme.s5
-        opacity: root.reveal ? 1 : 0
-        scale: root.reveal ? 1 : 0.97
-        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-        Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+    // ── the switcher ─────────────────────────────────────────────────────
+    PanelWindow {
+        id: view
+        screen: root.targetScreen
+        visible: root.open
+        color: "transparent"
+        exclusiveZone: 0
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "nyxus-alttab"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        anchors { left: true; right: true; top: true; bottom: true }
 
-        // swallow clicks on the panel itself so they do not cancel
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: false; onClicked: {} }
-
-        // the same stack an app window stands on: opaque floor, glass, swell, edge, seam
-        CutRect { anchors.fill: parent; radius: Theme.r3; color: Theme.surface }
-        Rectangle { anchors.fill: parent; radius: Theme.r3; color: Theme.panelMid }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r3
-            gradTop: Theme.swellGroundTop
-            gradMid: Theme.swellGroundMid
-            gradFoot: Theme.swellGroundFoot
-        }
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBR: Theme.r3; radiusBL: Theme.r3
-            body: 0
-            wash: 0
-            glaze: 1.0
-            edging: 0.85
-            bleed: 1.0
-        }
+        // the dimmed field; a click on it cancels
         Rectangle {
             anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            color: Theme.soften(Theme.void_, 0.46)
+            opacity: root.reveal ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
         }
-        // copper weave: one thin hairline under the top edge, fading out at both ends
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 1
-            width: Math.round(parent.width * 0.42)
-            height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(Theme.copper, 0.0) }
-                GradientStop { position: 0.5; color: Theme.soften(Theme.copper, 0.75) }
-                GradientStop { position: 1.0; color: Theme.soften(Theme.copper, 0.0) }
-            }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onClicked: root.cancel()
         }
 
+        // ── the panel ────────────────────────────────────────────────────────
         Item {
-            id: field
-            x: Math.round((panel.width - root.lay.w) / 2)
-            y: root.pad
-            width: root.lay.w
-            height: root.lay.h
+            id: panel
+            anchors.centerIn: parent
+            width: Math.max(360, root.lay.w + 2 * root.pad)
+            height: root.lay.h + 2 * root.pad + footer.height + Theme.s5
+            opacity: root.reveal ? 1 : 0
+            scale: root.reveal ? 1 : 0.97
+            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+            Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
-            Repeater {
-                model: root.items
-                delegate: Item {
-                    id: cardSlot
-                    required property var modelData
-                    required property int index
-                    readonly property var cell: root.lay.cells[cardSlot.index] || { x: 0, y: 0, w: 200, h: 200 }
-                    readonly property bool picked: root.sel === cardSlot.index
-                    x: cardSlot.cell.x
-                    y: cardSlot.cell.y
-                    width: cardSlot.cell.w
-                    height: cardSlot.cell.h
+            // swallow clicks on the panel itself so they do not cancel
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: false; onClicked: {} }
 
-                    Rectangle {
-                        id: card
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        antialiasing: true
-                        color: Theme.soften(Theme.stateLayer[5], cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
-                        border.width: cardSlot.picked ? 2 : 1
-                        border.color: cardSlot.picked ? Theme.soften(Theme.copper, 0.92)      // copper weave: the selected window
-                                                      : Theme.soften(Theme.lookSeam, 0.7)
-                        Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+            // the same stack an app window stands on: opaque floor, glass, swell, edge, seam
+            CutRect { anchors.fill: parent; radius: Theme.r3; color: Theme.surface }
+            Rectangle { anchors.fill: parent; radius: Theme.r3; color: Theme.panelMid }
+            CutRect {
+                anchors.fill: parent
+                radius: Theme.r3
+                gradTop: Theme.swellGroundTop
+                gradMid: Theme.swellGroundMid
+                gradFoot: Theme.swellGroundFoot
+            }
+            GlassEdge {
+                anchors.fill: parent
+                radiusTL: Theme.r3; radiusTR: Theme.r3
+                radiusBR: Theme.r3; radiusBL: Theme.r3
+                body: 0
+                wash: 0
+                glaze: 1.0
+                edging: 0.85
+                bleed: 1.0
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.r3
+                color: "transparent"
+                antialiasing: true
+                border.width: 1
+                border.color: Theme.soften(Theme.lookSeam, 0.45)
+            }
+            // copper weave: one thin hairline under the top edge, fading out at both ends
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 1
+                width: Math.round(parent.width * 0.42)
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Theme.soften(Theme.copper, 0.0) }
+                    GradientStop { position: 0.5; color: Theme.soften(Theme.copper, 0.75) }
+                    GradientStop { position: 1.0; color: Theme.soften(Theme.copper, 0.0) }
+                }
+            }
 
-                        // header: icon, title, close
-                        Item {
-                            id: head
-                            x: Theme.s3; y: Theme.s3
-                            width: parent.width - 2 * Theme.s3
-                            height: root.headH - 4
-                            Image {
-                                id: headIcon
-                                width: 18; height: 18
-                                anchors.verticalCenter: parent.verticalCenter
-                                sourceSize.width: 36; sourceSize.height: 36
-                                source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
-                                fillMode: Image.PreserveAspectFit
-                            }
-                            Text {
-                                anchors.left: headIcon.right
-                                anchors.leftMargin: Theme.s3
-                                anchors.right: closeBtn.left
-                                anchors.rightMargin: Theme.s3
-                                anchors.verticalCenter: parent.verticalCenter
-                                renderType: Theme.textCrisp
-                                text: cardSlot.modelData.title
-                                color: cardSlot.picked ? Theme.text : Theme.textMuted
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption + 1
-                                font.weight: cardSlot.picked ? Font.DemiBold : Font.Normal
-                                elide: Text.ElideRight
-                                maximumLineCount: 1
-                            }
-                            Rectangle {
-                                id: closeBtn
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 20; height: 20; radius: 10
-                                visible: cardHov.hovered || cardSlot.picked
-                                color: closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
-                                NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.text }
-                                HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler {
-                                    onTapped: { root.sel = cardSlot.index; root.closeSel(); }
+            Item {
+                id: field
+                x: Math.round((panel.width - root.lay.w) / 2)
+                y: root.pad
+                width: root.lay.w
+                height: root.lay.h
+
+                Repeater {
+                    model: root.items
+                    delegate: Item {
+                        id: cardSlot
+                        required property var modelData
+                        required property int index
+                        readonly property var cell: root.lay.cells[cardSlot.index] || { x: 0, y: 0, w: 200, h: 200 }
+                        readonly property bool picked: root.sel === cardSlot.index
+                        x: cardSlot.cell.x
+                        y: cardSlot.cell.y
+                        width: cardSlot.cell.w
+                        height: cardSlot.cell.h
+
+                        Rectangle {
+                            id: card
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            antialiasing: true
+                            color: Theme.soften(Theme.stateLayer[5], cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
+                            border.width: cardSlot.picked ? 2 : 1
+                            border.color: cardSlot.picked ? Theme.soften(Theme.copper, 0.92)      // copper weave: the selected window
+                                                          : Theme.soften(Theme.lookSeam, 0.7)
+                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+
+                            // header: icon, title, close
+                            Item {
+                                id: head
+                                x: Theme.s3; y: Theme.s3
+                                width: parent.width - 2 * Theme.s3
+                                height: root.headH - 4
+                                Image {
+                                    id: headIcon
+                                    width: 18; height: 18
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    sourceSize.width: 36; sourceSize.height: 36
+                                    source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
+                                    fillMode: Image.PreserveAspectFit
                                 }
-                            }
-                        }
-
-                        // the window's own picture; its icon until (or unless) the compositor gives one
-                        Item {
-                            id: thumb
-                            x: Theme.s3
-                            y: root.headH + Theme.s3 - 2
-                            width: parent.width - 2 * Theme.s3
-                            height: parent.height - root.headH - 2 * Theme.s3 + 2
-                            clip: true
-                            readonly property var htop: (root.thumbsOn && root.open) ? WinCtl.topFor(cardSlot.modelData.address) : null
-                            readonly property var src: thumb.htop ? thumb.htop.wayland : null
-                            property bool has: false
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: 8
-                                color: Theme.soften(Theme.void_, 0.45)
-                                border.width: 1
-                                border.color: Theme.soften(Theme.lookSeam, 0.35)
-                            }
-                            Image {
-                                anchors.centerIn: parent
-                                visible: !thumb.has
-                                width: Math.min(56, thumb.height * 0.5); height: width
-                                sourceSize.width: 112; sourceSize.height: 112
-                                source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
-                                fillMode: Image.PreserveAspectFit
-                                opacity: 0.9
-                            }
-                            Loader {
-                                anchors.fill: parent
-                                anchors.margins: 1
-                                active: thumb.src !== null
-                                sourceComponent: ScreencopyView {
-                                    anchors.fill: parent
-                                    captureSource: thumb.src
-                                    live: root.reveal
-                                    onHasContentChanged: thumb.has = hasContent
-                                    Component.onCompleted: captureFrame()
-                                }
-                            }
-                            // where it is, when it is not on this desktop
-                            Rectangle {
-                                visible: !cardSlot.modelData.onCur
-                                anchors.left: parent.left
-                                anchors.bottom: parent.bottom
-                                anchors.margins: Theme.s3
-                                height: 18
-                                width: where.implicitWidth + 2 * Theme.s3
-                                radius: 9
-                                color: Theme.soften(Theme.void_, 0.72)
-                                border.width: 1
-                                border.color: Theme.soften(Theme.copper, 0.5)
                                 Text {
-                                    id: where
-                                    anchors.centerIn: parent
+                                    anchors.left: headIcon.right
+                                    anchors.leftMargin: Theme.s3
+                                    anchors.right: closeBtn.left
+                                    anchors.rightMargin: Theme.s3
+                                    anchors.verticalCenter: parent.verticalCenter
                                     renderType: Theme.textCrisp
-                                    text: cardSlot.modelData.mini ? qsTr("Minimised") : qsTr("Desktop %1").arg(cardSlot.modelData.wsId)
-                                    color: Theme.text
+                                    text: cardSlot.modelData.title
+                                    color: cardSlot.picked ? Theme.text : Theme.textMuted
                                     font.family: Theme.fUi
-                                    font.pixelSize: Theme.tMicro
+                                    font.pixelSize: Theme.tCaption + 1
+                                    font.weight: cardSlot.picked ? Font.DemiBold : Font.Normal
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                }
+                                Rectangle {
+                                    id: closeBtn
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 20; height: 20; radius: 10
+                                    visible: cardHov.hovered || cardSlot.picked
+                                    color: closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
+                                    NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.text }
+                                    HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler {
+                                        onTapped: { root.sel = cardSlot.index; root.closeSel(); }
+                                    }
                                 }
                             }
-                        }
 
-                        HoverHandler {
-                            id: cardHov
-                            cursorShape: Qt.PointingHandCursor
-                            onHoveredChanged: if (hovered && root.ptrArmed) root.sel = cardSlot.index
-                            onPointChanged: if (hovered && root.ptrArmed && root.sel !== cardSlot.index) root.sel = cardSlot.index
-                        }
-                        TapHandler {
-                            acceptedButtons: Qt.LeftButton
-                            onTapped: { root.sel = cardSlot.index; root.commit("click"); }
-                        }
-                        TapHandler {
-                            acceptedButtons: Qt.MiddleButton
-                            onTapped: { root.sel = cardSlot.index; root.closeSel(); }
+                            // the window's own picture; its icon until (or unless) the compositor gives one
+                            Item {
+                                id: thumb
+                                x: Theme.s3
+                                y: root.headH + Theme.s3 - 2
+                                width: parent.width - 2 * Theme.s3
+                                height: parent.height - root.headH - 2 * Theme.s3 + 2
+                                clip: true
+                                readonly property var htop: (root.thumbsOn && root.open) ? WinCtl.topFor(cardSlot.modelData.address) : null
+                                readonly property var src: thumb.htop ? thumb.htop.wayland : null
+                                property bool has: false
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 8
+                                    color: Theme.soften(Theme.void_, 0.45)
+                                    border.width: 1
+                                    border.color: Theme.soften(Theme.lookSeam, 0.35)
+                                }
+                                Image {
+                                    anchors.centerIn: parent
+                                    visible: !thumb.has
+                                    width: Math.min(56, thumb.height * 0.5); height: width
+                                    sourceSize.width: 112; sourceSize.height: 112
+                                    source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
+                                    fillMode: Image.PreserveAspectFit
+                                    opacity: 0.9
+                                }
+                                Loader {
+                                    anchors.fill: parent
+                                    anchors.margins: 1
+                                    active: thumb.src !== null
+                                    sourceComponent: ScreencopyView {
+                                        anchors.centerIn: parent
+                                        constraintSize: Qt.size(thumb.width - 2, thumb.height - 2)
+                                        captureSource: thumb.src
+                                        live: root.reveal
+                                        onHasContentChanged: thumb.has = hasContent
+                                        Component.onCompleted: captureFrame()
+                                    }
+                                }
+                                // where it is, when it is not on this desktop
+                                Rectangle {
+                                    visible: !cardSlot.modelData.onCur
+                                    anchors.left: parent.left
+                                    anchors.bottom: parent.bottom
+                                    anchors.margins: Theme.s3
+                                    height: 18
+                                    width: where.implicitWidth + 2 * Theme.s3
+                                    radius: 9
+                                    color: Theme.soften(Theme.void_, 0.72)
+                                    border.width: 1
+                                    border.color: Theme.soften(Theme.copper, 0.5)
+                                    Text {
+                                        id: where
+                                        anchors.centerIn: parent
+                                        renderType: Theme.textCrisp
+                                        text: cardSlot.modelData.mini ? qsTr("Minimised") : qsTr("Desktop %1").arg(cardSlot.modelData.wsId)
+                                        color: Theme.text
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tMicro
+                                    }
+                                }
+                            }
+
+                            HoverHandler {
+                                id: cardHov
+                                cursorShape: Qt.PointingHandCursor
+                                onHoveredChanged: if (hovered && root.ptrArmed) root.sel = cardSlot.index
+                                onPointChanged: if (hovered && root.ptrArmed && root.sel !== cardSlot.index) root.sel = cardSlot.index
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.LeftButton
+                                onTapped: { root.sel = cardSlot.index; root.commit("click"); }
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.MiddleButton
+                                onTapped: { root.sel = cardSlot.index; root.closeSel(); }
+                            }
                         }
                     }
                 }
             }
+
+            // footer: the selected window in full, then the keys
+            Column {
+                id: footer
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.s5
+                width: parent.width - 2 * root.pad
+                spacing: 2
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    renderType: Theme.textCrisp
+                    text: root.cur ? (root.cur.app && root.cur.app !== root.cur.title ? root.cur.app + "  ·  " + root.cur.title : root.cur.title) : ""
+                    color: Theme.text
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption + 2
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideMiddle
+                    maximumLineCount: 1
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    renderType: Theme.textCrisp
+                    text: root.sticky
+                          ? qsTr("Arrows to move · Enter to switch · Del closes the window · Esc to cancel")
+                          : (root.appFilter !== ""
+                             ? qsTr("` next window of this app · Shift back · let go of Alt to switch · Esc to cancel")
+                             : qsTr("Tab next · Shift+Tab back · let go of Alt to switch · Del closes the window · Esc to cancel"))
+                    color: Theme.textDim
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                }
+            }
         }
 
-        // footer: the selected window in full, then the keys
-        Column {
-            id: footer
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Theme.s5
-            width: parent.width - 2 * root.pad
-            spacing: 2
-            Text {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                renderType: Theme.textCrisp
-                text: root.cur ? (root.cur.app && root.cur.app !== root.cur.title ? root.cur.app + "  ·  " + root.cur.title : root.cur.title) : ""
-                color: Theme.text
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption + 2
-                font.weight: Font.DemiBold
-                elide: Text.ElideMiddle
-                maximumLineCount: 1
-            }
-            Text {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                renderType: Theme.textCrisp
-                text: root.sticky
-                      ? qsTr("Arrows to move · Enter to switch · Del closes the window · Esc to cancel")
-                      : (root.appFilter !== ""
-                         ? qsTr("` next window of this app · Shift back · let go of Alt to switch · Esc to cancel")
-                         : qsTr("Tab next · Shift+Tab back · let go of Alt to switch · Del closes the window · Esc to cancel"))
-                color: Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tMicro
-                elide: Text.ElideRight
-                maximumLineCount: 1
+        // the pointer only counts once it has actually moved: the switcher appears under a resting pointer, and
+        // that must not pick the card it happens to be over
+        Item {
+            anchors.fill: parent
+            HoverHandler {
+                onPointChanged: {
+                    var q = point.position;
+                    if (root.ptrX0 < 0) { root.ptrX0 = q.x; root.ptrY0 = q.y; return; }
+                    if (!root.ptrArmed && Math.abs(q.x - root.ptrX0) + Math.abs(q.y - root.ptrY0) > 6) root.ptrArmed = true;
+                }
             }
         }
     }

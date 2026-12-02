@@ -395,7 +395,8 @@ Singleton {
             if (w && w.fs === 2 && on) ctl.d("fullscreen 0 unset");
             ctl.d("fullscreen 1 " + (on ? "set" : "unset"));
         }
-        if (on && ctl.snapRec[a]) ctl._dropSnap(a);
+        // a snapped window that is maximised keeps its snap record: un-maximising returns it to that zone,
+        // and the size it had before it was ever snapped is not lost
         ctl.touch();
     }
     function toggleMax(a) {
@@ -709,6 +710,18 @@ Singleton {
     function _remember(now) {
         if (!ctl.rememberOn) return;
         var changed = false;
+        // one window speaks for its app: the biggest one open (a dialog or a palette of the same app must not
+        // overwrite where the app's main window lives)
+        var lead = {};
+        for (var j = 0; j < ctl.wins.length; j++) {
+            var c = ctl.wins[j];
+            if (!c.floating || c.special || c.w < 160 || c.h < 100) continue;
+            var ck = ctl.memKey(c);
+            var ca = ctl.snapRec[c.address] ? ctl.snapRec[c.address].pre.w * ctl.snapRec[c.address].pre.h : c.w * c.h;
+            if (c.fs === 1 && ctl._normal[c.address]) ca = ctl._normal[c.address].w * ctl._normal[c.address].h;
+            if (!lead[ck] || ca > lead[ck].area || (ca === lead[ck].area && c.focusId < lead[ck].focusId))
+                lead[ck] = { address: c.address, area: ca, focusId: c.focusId };
+        }
         for (var i = 0; i < ctl.wins.length; i++) {
             var w = ctl.wins[i];
             if (!ctl._settled[w.address]) {
@@ -721,17 +734,17 @@ Singleton {
             var m = ctl.monById(w.mon);
             if (!m || !m.name) continue;
             var key = ctl.memKey(w);
-            if (!key) continue;
+            if (!key || !lead[key] || lead[key].address !== w.address) continue;
             var app = ctl.store.apps[key] || (ctl.store.apps[key] = {});
             var old = app[m.name];
             var g;
-            if (w.fs === 1) {
+            if (ctl.snapRec[w.address]) {
+                var pre = ctl.snapRec[w.address].pre;
+                g = { x: pre.x, y: pre.y, w: pre.w, h: pre.h, max: w.fs === 1 };
+            } else if (w.fs === 1) {
                 var base = ctl._normal[w.address] || old;
                 if (!base) continue;
                 g = { x: base.x, y: base.y, w: base.w, h: base.h, max: true };
-            } else if (ctl.snapRec[w.address]) {
-                var pre = ctl.snapRec[w.address].pre;
-                g = { x: pre.x, y: pre.y, w: pre.w, h: pre.h, max: false };
             } else {
                 g = { x: w.x, y: w.y, w: w.w, h: w.h, max: false };
             }
@@ -758,9 +771,16 @@ Singleton {
             if (!g || !(g.w >= 160 && g.h >= 100)) continue;
             var nyx = !!ctl.owners[a];
             if (!nyx) {
-                // only a window that looks like the app's main window: not a splash, not a dialog
+                // only a window that looks like the app's main window: not a splash, not a dialog.
+                // The first window of the app may differ a good deal from what is remembered (apps open at
+                // their own default); a further window must look like the remembered one to be treated as one.
+                var others = 0;
+                for (var n = 0; n < ctl.wins.length; n++)
+                    if (ctl.wins[n].address !== a && !ctl.wins[n].special && ctl.memKey(ctl.wins[n]) === key) others++;
                 var area = w.w * w.h, was = g.w * g.h;
                 if (area < was * 0.35 || area > was * 3.5) continue;
+                if (others > 0 && (Math.abs(w.w - g.w) > g.w * 0.15 || Math.abs(w.h - g.h) > g.h * 0.15)
+                        && (area < was * 0.8)) continue;
             }
             // other windows of the same app already there: cascade, the way a second window opens on Windows
             var x = g.x, y = g.y, step = 0;
