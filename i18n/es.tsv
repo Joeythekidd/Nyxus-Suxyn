@@ -1622,3 +1622,423 @@ how long it must last before it counts	cuánto debe durar para contar
 Send a desktop notification	Enviar una notificación de escritorio
 while Monitor is open	mientras Monitor esté abierto
 Clear log	Borrar registro
+What this computer is, what it runs and how long it has been on.	Qué es este equipo, qué ejecuta y cuánto tiempo lleva encendido.
+Renamed to 	Renombrado a 
+. New shells and the login screen will use it.	. Las nuevas shells y la pantalla de inicio de sesión lo usarán.
+The system accepted the change, but the name still reads 	El sistema aceptó el cambio, pero el nombre sigue siendo 
+.	.
+Copied. Paste it wherever you need it.	Copiado. Pégalo donde lo necesites.
+Could not copy (error 	No se pudo copiar (error 
+Give the computer a name.	Ponle un nombre al equipo.
+Keep it to 63 characters.	Máximo 63 caracteres.
+Letters, numbers and hyphens only, starting and ending with a letter or number.	Solo letras, números y guiones, empezando y terminando con una letra o un número.
+No answer to the password prompt within a minute, so nothing was changed.	No hubo respuesta a la petición de contraseña en un minuto, así que no se cambió nada.
+Administrator permission was not granted, so the name was not changed.	No se concedió el permiso de administrador, así que no se cambió el nombre.
+The rename did not go through (error 	El cambio de nombre no se realizó (error 
+Could not write the diagnostics file (error 	No se pudo escribir el archivo de diagnóstico (error 
+Nyxus Suxyn is the name of this edition. The details below describe this computer.	Nyxus Suxyn es el nombre de esta edición. Los detalles de abajo describen este equipo.
+Nyxus Suxyn	Nyxus Suxyn
+How this computer starts	Cómo se inicia este equipo
+Build	Compilación
+as of %1	a fecha de %1
+Since the last start	Desde el último inicio
+The desktop	El escritorio
+Magma · ember and copper on the Starlight sky	Magma · brasa y cobre sobre el cielo Starlight
+Glacier · cyan and violet	Glacier · cian y violeta
+Session	Sesión
+The kind of session you signed in to	El tipo de sesión en la que iniciaste sesión
+This session did not report its kind	Esta sesión no indicó su tipo
+Compositor	Compositor
+Hyprland · windows, workspaces and input	Hyprland · ventanas, espacios de trabajo y entrada
+Hyprland · its version was not reported	Hyprland · no se indicó su versión
+Shell	Shell
+Quickshell · the taskbar, Start, panels and this window	Quickshell · la barra de tareas, Inicio, los paneles y esta ventana
+revision %1	revisión %1
+Wayland display	Pantalla Wayland
+The display this session draws on	La pantalla en la que dibuja esta sesión
+How Settings is laid out	Cómo está organizado Ajustes
+Where each thing lives, and the keys that get you there	Dónde está cada cosa y las teclas para llegar
+Report	Informe
+The report is copied to the clipboard, like every other copy button here.	El informe se copia al portapapeles, como en cualquier otro botón de copiar de aquí.
+Copy system report	Copiar informe del sistema
+Everything on this page, as plain text, for a support message	Todo lo de esta página, en texto plano, para un mensaje de soporte
+Copying needs the wl-clipboard package, which is not installed	Copiar requiere el paquete wl-clipboard, que no está instalado
+Check this system	Comprobar este sistema
+Checks sound, network, disk, sign-in and background services	Comprueba sonido, red, disco, inicio de sesión y servicios en segundo plano
+Read the system again	Volver a leer el sistema
+Last read at %1	Última lectura a las %1
+Computer name	Nombre del equipo
+How this computer is known on the network. The name changes only when you press Apply, and Settings shows the name the system reads back afterwards.	Cómo se identifica este equipo en la red. El nombre solo cambia al pulsar Aplicar, y Ajustes muestra después el nombre que lee el sistema.
+Letters, numbers and hyphens, up to 63 characters	Letras, números y guiones, hasta 63 caracteres
+Rename to %1	Renombrar a %1
+Asks for an administrator password · new shells and the sign-in screen use it	Pide una contraseña de administrador · las nuevas shells y la pantalla de inicio de sesión lo usan
+Waiting…	Esperando…
+Asking for administrator permission…	Pidiendo permiso de administrador…
+Diagnostics	Diagnóstico
+A plain-text file for a support request: system, hardware, failed services and this start-up's errors. It is written on this computer and never uploaded. Health has the fuller bundle, with a preview.	Un archivo de texto plano para una solicitud de soporte: sistema, hardware, servicios con fallos y los errores de este arranque. Se escribe en este equipo y nunca se sube. Salud tiene el paquete completo, con vista previa.
+Export diagnostics	Exportar diagnóstico
+Saves a text file to Desktop and opens its folder · nothing is uploaded	Guarda un archivo de texto en el Escritorio y abre su carpeta · no se sube nada
+Writing…	Escribiendo…
+Saved	Guardado
+Nyxus Suxyn. Horizon layout, Nyxus Glass, glacier/ice accent.	Nyxus Suxyn. Diseño Horizon, Nyxus Glass, acento glaciar/hielo.
+Horizon layout, Nyxus Glass, glacier/ice chrome	Diseño Horizon, Nyxus Glass, acabado glaciar/hielo
+Hyprland — windows, workspaces, input and the border	Hyprland: ventanas, espacios de trabajo, entrada y borde
+Quickshell — the taskbar, Start menu, panels and this window	Quickshell: la barra de tareas, el menú Inicio, los paneles y esta ventana
+The copy goes to the Wayland clipboard through wl-copy, which is	La copia va al portapapeles de Wayland mediante wl-copy, que está
+nyxus doctor — portals, keyring, polkit, audio, network, disk, units — and the off switches	nyxus doctor: portales, llavero, polkit, audio, red, disco, unidades y los interruptores de apagado
+A plain-text file for a support request: OS, kernel, hardware, failed services, this boot's errors and the compositor version. It is written on this computer and never uploaded. Health has the fuller, previewed bundle.	Un archivo de texto plano para una solicitud de soporte: sistema operativo, kernel, hardware, servicios con fallos, errores de este arranque y versión del compositor. Se escribe en este equipo y nunca se sube. Salud tiene el paquete completo con vista previa.
+Rename this computer	Renombrar este equipo
+Nyxus Suxyn — this machine, this installation, Horizon glass, ice accent.	Nyxus Suxyn: este equipo, esta instalación, cristal Horizon, acento de hielo.
+Administrator	Administrador
+Standard	Estándar
+It did not go through (exit %1).	No se completó (salida %1).
+Type the new password twice.	Escribe la contraseña nueva dos veces.
+A password cannot contain a line break.	Una contraseña no puede contener saltos de línea.
+Type it again to confirm.	Escríbela de nuevo para confirmar.
+The two passwords do not match.	Las dos contraseñas no coinciden.
+Give the account a login name.	Ponle un nombre de usuario a la cuenta.
+Lowercase letters, numbers, - and _ only; start with a letter. Up to 31 characters.	Solo minúsculas, números, - y _; empieza por una letra. Hasta 31 caracteres.
+That name is reserved.	Ese nombre está reservado.
+There is already an account called %1.	Ya existe una cuenta llamada %1.
+The full name cannot contain a colon, comma or line break.	El nombre completo no puede contener dos puntos, comas ni saltos de línea.
+Password changed. Use it the next time you sign in or unlock.	Contraseña cambiada. Úsala la próxima vez que inicies sesión o desbloquees.
+Password set for %1.	Contraseña establecida para %1.
+Account %1 was created, but its password was not set: %2 It cannot sign in until it has one · use Set password on its row.	Se creó la cuenta %1, pero no se estableció su contraseña: %2 No podrá iniciar sesión hasta que tenga una · usa Establecer contraseña en su fila.
+Account %1 created. Setting its password…	Cuenta %1 creada. Estableciendo su contraseña…
+Removed %1. The home folder is still on disk.	%1 eliminado. La carpeta personal sigue en el disco.
+%1 is now an administrator. It applies from their next sign-in.	%1 ahora es administrador. Se aplica desde su próximo inicio de sesión.
+%1 is no longer an administrator. It applies from their next sign-in.	%1 ya no es administrador. Se aplica desde su próximo inicio de sesión.
+You cannot remove the account you are signed in with.	No puedes eliminar la cuenta con la que has iniciado sesión.
+This is the only administrator. Make someone else an administrator first.	Es el único administrador. Haz administrador a otra persona primero.
+You cannot take administrator away from yourself here · ask another administrator.	No puedes quitarte el rol de administrador aquí · pídeselo a otro administrador.
+This is the only administrator. The computer must keep one.	Es el único administrador. El equipo debe conservar uno.
+Choose an account picture	Elegir una imagen de cuenta
+Images	Imágenes
+The file chooser did not open (exit %1).	El selector de archivos no se abrió (salida %1).
+Could not copy the picture: %1	No se pudo copiar la imagen: %1
+Picture set. Start and the flyout use it now.	Imagen establecida. Inicio y el panel desplegable ya la usan.
+Could not set the picture: %1	No se pudo establecer la imagen: %1
+Pick a PNG, JPEG or WebP picture.	Elige una imagen PNG, JPEG o WebP.
+Could not lock this session.	No se pudo bloquear esta sesión.
+No failed sign-in recorded for this user in faillock this boot	Ningún inicio de sesión fallido registrado para este usuario en faillock en este arranque
+The journal mentions a failed sign-in this boot (count not readable without extra rights)	El registro menciona un inicio de sesión fallido en este arranque (el recuento no se puede leer sin permisos adicionales)
+1 failed attempt recorded this boot	1 intento fallido registrado en este arranque
+%1 failed attempts recorded this boot	%1 intentos fallidos registrados en este arranque
+Signed in	Sesión iniciada
+Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in screens.	Tu nombre, imagen y nombre del equipo. El registro de huellas se queda en las pantallas de bloqueo e inicio de sesión.
+Reading this account	Leyendo esta cuenta
+Local account · %1 · signed in as %2	Cuenta local · %1 · sesión iniciada como %2
+Account picture	Imagen de la cuenta
+Browse for one, or pick a recent picture below	Busca una o elige una imagen reciente abajo
+Start and the flyout show this picture	Inicio y el panel desplegable muestran esta imagen
+Pick one of your recent pictures below	Elige una de tus imágenes recientes abajo
+Put a picture in your Pictures folder to choose it here	Pon una imagen en tu carpeta Imágenes para elegirla aquí
+Browse…	Examinar…
+Use this picture	Usar esta imagen
+How this computer is known on the network · renamed in About	Cómo se identifica este equipo en la red · se renombra en Acerca de
+The system asks for an administrator password before it changes yours. The new password is never shown in a command line.	El sistema pide una contraseña de administrador antes de cambiar la tuya. La contraseña nueva nunca aparece en una línea de comandos.
+New password	Contraseña nueva
+Used to sign in, unlock and approve changes	Se usa para iniciar sesión, desbloquear y aprobar cambios
+Confirm new password	Confirmar contraseña nueva
+Type it again	Escríbela de nuevo
+The two passwords do not match	Las dos contraseñas no coinciden
+They match · 8 or more characters is safer	Coinciden · 8 o más caracteres es más seguro
+They match	Coinciden
+Again	De nuevo
+Change password	Cambiar contraseña
+Asks for an administrator password, then the new one is used to sign in and unlock	Pide una contraseña de administrador y luego la nueva se usa para iniciar sesión y desbloquear
+Change	Cambiar
+Users	Usuarios
+1 account	1 cuenta
+%1 accounts	%1 cuentas
+Everyone with a sign-in on this computer. Administrators can install software and change system settings. Removing an account keeps its home folder on disk.	Todas las personas con acceso a este equipo. Los administradores pueden instalar software y cambiar los ajustes del sistema. Al eliminar una cuenta se conserva su carpeta personal en el disco.
+No accounts found	No se encontraron cuentas
+No one with a sign-in was found on this computer	No se encontró a nadie con acceso a este equipo
+ (you)	 (tú)
+Can install software and change system settings · applies from their next sign-in	Puede instalar software y cambiar los ajustes del sistema · se aplica desde su próximo inicio de sesión
+Off · can use the computer, but system changes ask an administrator	Desactivado · puede usar el equipo, pero los cambios del sistema requieren un administrador
+Yes	Sí
+No	No
+Type the new password twice below	Escribe la contraseña nueva dos veces abajo
+Give %1 a new password without asking for the old one	Dale a %1 una contraseña nueva sin pedir la anterior
+Set password…	Establecer contraseña…
+New password for %1	Contraseña nueva para %1
+Replaces their current password	Sustituye su contraseña actual
+Confirm password	Confirmar contraseña
+Set the new password	Establecer la contraseña nueva
+Asks for an administrator password	Pide una contraseña de administrador
+Set password	Establecer contraseña
+Remove %1	Eliminar %1
+Their sign-in is removed · their home folder stays on disk	Se elimina su acceso · su carpeta personal permanece en el disco
+Remove %1 · home folder kept	Eliminar %1 · se conserva la carpeta personal
+Add a person	Añadir una persona
+Fill in the rows below	Rellena las filas de abajo
+A new sign-in with its own home folder · asks for an administrator password	Un acceso nuevo con su propia carpeta personal · pide una contraseña de administrador
+Add…	Añadir…
+Login name	Nombre de usuario
+Lowercase, no spaces · for example sam	Minúsculas, sin espacios · por ejemplo sam
+sam	sam
+Full name	Nombre completo
+Shown on the sign-in screen (optional)	Se muestra en la pantalla de inicio de sesión (opcional)
+Sam Smith	Sam Smith
+They can change it later from their own Settings	Podrán cambiarla después desde sus propios Ajustes
+Can install software and change system settings	Puede instalar software y cambiar los ajustes del sistema
+Create the account	Crear la cuenta
+Create account	Crear cuenta
+Not changed	Sin cambios
+This session	Esta sesión
+Facts about the account you are in now. Administrator rights are changed under Users.	Datos de la cuenta con la que estás ahora. Los permisos de administrador se cambian en Usuarios.
+User ID	ID de usuario
+The number the system knows this account by	El número con el que el sistema identifica esta cuenta
+Groups	Grupos
+None reported	Ninguno indicado
+Disk encryption	Cifrado de disco
+1 encrypted volume · set when the system was installed	1 volumen cifrado · se configura al instalar el sistema
+%1 encrypted volumes · set when the system was installed	%1 volúmenes cifrados · se configura al instalar el sistema
+No encrypted volumes · encryption is chosen at install	Sin volúmenes cifrados · el cifrado se elige al instalar
+Failed sign-ins	Inicios de sesión fallidos
+Lock this computer	Bloquear este equipo
+Anyone at the keyboard needs your password · Super+L does the same	Cualquiera ante el teclado necesita tu contraseña · Super+L hace lo mismo
+Lock now	Bloquear ahora
+Guest	Invitado
+A limited second account that is not an administrator. It appears in the sign-in list; there is no automatic sign-in.	Una segunda cuenta limitada que no es administradora. Aparece en la lista de inicio de sesión; no hay inicio automático.
+Guest account	Cuenta de invitado
+Sign in to it from the user list	Inicia sesión en ella desde la lista de usuarios
+A limited account for visitors · not an administrator · asks for your password	Una cuenta limitada para visitantes · no es administradora · pide tu contraseña
+Created	Creada
+Fingerprint report, encryption and firmware	Informe de huellas, cifrado y firmware
+What shows while the screen is locked	Lo que se muestra con la pantalla bloqueada
+Screensaver and idle lock timers	Salvapantallas y temporizadores de bloqueo por inactividad
+Time zone and clock format	Zona horaria y formato de hora
+Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in surfaces.	Tu nombre, imagen y nombre del equipo. El registro de huellas se queda en las pantallas de bloqueo e inicio de sesión.
+Rename this machine	Renombrar este equipo
+Facts from the account you are in now. Administrator rights are changed under Other users.	Datos de la cuenta con la que estás ahora. Los permisos de administrador se cambian en Otros usuarios.
+Find this machine	Localizar este equipo
+What this computer can honestly say if it is lost. There is no GPS, no phone ping, and no cloud account. A full Find My needs an owner call.	Lo que este equipo puede decir con honestidad si se pierde. No hay GPS, ni aviso al teléfono, ni cuenta en la nube. Un Buscar completo requiere decisión del propietario.
+Security…	Seguridad…
+Fingerprint report, encryption, and firmware	Informe de huellas, cifrado y firmware
+A confined second account, not an administrator. The greeter lists passwd users; there is no auto-login and no dedicated Guest button (that would touch the look-seat).	Una segunda cuenta confinada, no administradora. La pantalla de bienvenida lista los usuarios de passwd; no hay inicio automático ni un botón de Invitado dedicado (eso tocaría el asiento del aspecto).
+Create guest account	Crear cuenta de invitado
+Related	Relacionado
+Lock & sign-in	Bloqueo e inicio de sesión
+Lock now, fingerprint report, encryption and firmware	Bloquear ahora, informe de huellas, cifrado y firmware
+Earth, moon, and what shows while locked	Tierra, luna y lo que se muestra con el bloqueo
+Screensaver and idle lock timers.	Salvapantallas y temporizadores de bloqueo por inactividad.
+Machine name	Nombre del equipo
+Letters, numbers, and hyphens — used on the network and by other machines	Letras, números y guiones: se usa en la red y por otros equipos
+You	Tú
+The name already on this page. Not a location.	El nombre que ya aparece en esta página. No es una ubicación.
+An administrator has to rename this machine. This account is not in wheel or sudo.	Un administrador tiene que renombrar este equipo. Esta cuenta no está en wheel ni sudo.
+Role	Rol
+Failed sign-in	Inicio de sesión fallido
+Hyprland + Quickshell — the glass desktop. Windowing and Rooms live under System.	Hyprland + Quickshell: el escritorio de cristal. Las ventanas y las Salas están en Sistema.
+Last backup	Última copia de seguridad
+Other users	Otros usuarios
+Browse for a picture	Buscar una imagen
+getent passwd returned no people with a login shell	getent passwd no devolvió ninguna persona con shell de inicio de sesión
+One administrator	Un administrador
+The last administrator cannot be removed or demoted, so the computer always has one.	El último administrador no se puede eliminar ni degradar, así que el equipo siempre tiene uno.
+Can install software and change system settings (joins the wheel group)	Puede instalar software y cambiar los ajustes del sistema (se une al grupo wheel)
+Replaces their current password. They are not asked for the old one.	Sustituye su contraseña actual. No se le pide la anterior.
+Browse for a picture…	Buscar una imagen…
+Add user…	Añadir usuario…
+Admin	Admin
+Host name (hostname, then hostnamectl, then /etc/hostname)	Nombre de host (hostname, luego hostnamectl, luego /etc/hostname)
+The system asks for an administrator password before it changes yours. The new password goes to chpasswd on its input, never on a command line.	El sistema pide una contraseña de administrador antes de cambiar la tuya. La contraseña nueva va a chpasswd por su entrada, nunca en una línea de comandos.
+Bar swirls, hover, the music visualizer, lyrics, and the player card.	Remolinos de la barra, hover, el visualizador de música, la letra y la tarjeta del reproductor.
+Could not update the terminal colours to match the look.	No se pudieron actualizar los colores del terminal para que coincidan con el aspecto.
+Could not switch the sound theme.	No se pudo cambiar el tema de sonido.
+Two complete themes, the mark, and the corners of the shell's panels.	Dos temas completos, la marca y las esquinas de los paneles del shell.
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.	Dos temas completos. ICE es pintura viva glaciar, ciruela y Starlight. MAGMA es tinte de magma a negro, el mismo cielo Starlight y el mundo de lava como capa propia · no una foto de ambos aplanados.
+NYXUS is the default. This switch moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.	NYXUS es el predeterminado. Este interruptor cambia solo cinco cosas: la marca de la barra, el respaldo del bloqueo, la pantalla de inicio de sesión, los sonidos del sistema y la máscara de contraseña. La pintura del escritorio y los widgets dependen del tema de escritorio de abajo.
+Cut corners instead of round ones, the way the login card is. It applies to the desktop’s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.	Esquinas cortadas en lugar de redondas, como en la tarjeta de inicio de sesión. Se aplica a los paneles del propio escritorio, las superficies donde se apoya todo. Las ventanas de las aplicaciones conservan sus esquinas redondeadas porque el compositor no puede dibujar esquinas cortadas. Los interruptores, deslizadores y filas siguen redondos a propósito: una esquina cortada indica una superficie; una redonda, un control. Redondeado es el aspecto estándar y nada cambia hasta que elijas Cortado.
+Theme	Tema
+Hot magma colours and the Starlight sky	Colores de magma ardiente y el cielo Starlight
+Cool glacier and plum	Glaciar fresco y ciruela
+ICE	ICE
+MAGMA	MAGMA
+Mark	Marca
+The etched mark and the Ocular	La marca grabada y el Ocular
+The medallion and the Earth	El medallón y la Tierra
+NYXUS	NYXUS
+ALIEN	ALIEN
+Panel corners	Esquinas de los paneles
+Machined, like the login card	Mecanizadas, como la tarjeta de inicio de sesión
+Soft rounded corners	Esquinas suaves y redondeadas
+ROUNDED	REDONDEADO
+CUT	CORTADO
+Living paint	Pintura viva
+Swirls on the bar: on or off, always or on hover, following music, the visualiser and lyrics. PAINT is the look's own colour: pale glacier on ICE, ember on MAGMA. BLACK SHADOW is the optional black-filament look.	Remolinos en la barra: activados o no, siempre o al pasar el cursor, que sigan la música, el visualizador y la letra. PAINT es el color propio del aspecto: glaciar pálido en ICE, brasa en MAGMA. BLACK SHADOW es el aspecto opcional de filamentos negros.
+The MAGMA look brings its own ember colours, so the swirl colour is not offered while it is on. Switch back to ICE in Look to choose one.	El aspecto MAGMA trae sus propios colores de brasa, así que no se ofrece color de remolino mientras esté activo. Vuelve a ICE en Aspecto para elegir uno.
+Swirl colour is a preview: picking a colour turns PAINT on so you can see it. Put GLACIER back when you are done.	El color del remolino es una vista previa: al elegir un color se activa PAINT para que lo veas. Vuelve a GLACIER cuando termines.
+Swirls on the bar	Remolinos en la barra
+Off · no swirls on the bar	Desactivado · sin remolinos en la barra
+Only when the pointer is over the bar	Solo cuando el puntero está sobre la barra
+Always moving, even at rest	Siempre en movimiento, incluso en reposo
+ALWAYS	SIEMPRE
+ON HOVER	AL PASAR EL CURSOR
+Paint strength	Intensidad de la pintura
+Least paint	Menos pintura
+The standard amount of paint	La cantidad estándar de pintura
+Most paint · heavier colour	Más pintura · color más intenso
+SOFT	SUAVE
+STANDARD	ESTÁNDAR
+BOLD	INTENSA
+Swirl speed	Velocidad de los remolinos
+Slow, drifting	Lenta, a la deriva
+Gentle	Suave
+The standard speed	La velocidad estándar
+SLOW	LENTA
+GENTLE	SUAVE
+Filaments	Filamentos
+Black filaments with a faint glow	Filamentos negros con un brillo tenue
+Same look, a little darker	El mismo aspecto, algo más oscuro
+The darkest setting	El ajuste más oscuro
+Ember filaments in the look's own colours	Filamentos de brasa en los colores propios del aspecto
+Pale glacier filaments	Filamentos de glaciar pálido
+PAINT	PAINT
+BLACK SHADOW	BLACK SHADOW
+DIMMER	MÁS TENUE
+DARKEST	LO MÁS OSCURO
+Swirl colour	Color de los remolinos
+Teal into plum	De verde azulado a ciruela
+Ember and hot orange	Brasa y naranja ardiente
+Orchid and plum	Orquídea y ciruela
+Dusty rose	Rosa empolvado
+The standard pale ice	El hielo pálido estándar
+The MAGMA look has its own colours · switch back to ICE in Look to choose	El aspecto MAGMA tiene sus propios colores · vuelve a ICE en Aspecto para elegir
+GLACIER	GLACIER
+ROSE	ROSA
+VIOLET	VIOLETA
+WINE	VINO
+Desktop sky	Cielo del escritorio
+Sky	Cielo
+Starlight · a sky of fine stars	Starlight · un cielo de estrellas finas
+Layers · the picture, cut so widgets sit in it	Capas · la imagen, recortada para que los widgets queden dentro
+Picture · chosen in Wallpaper Studio	Imagen · elegida en Wallpaper Studio
+Starlight	Starlight
+Picture	Imagen
+Layers	Capas
+Lava planet	Planeta de lava
+On · the planet sits in front of the stars	Activado · el planeta queda delante de las estrellas
+Off · just the Starlight sky	Desactivado · solo el cielo Starlight
+Paint in controls	Pintura en los controles
+Toggles, switches and buttons can carry the same living paint as the bar, just a lot smaller. Big controls hold the picture well; a narrow switch is too small for it, so if the small ones look like a smudge, this switch turns them off.	Los conmutadores, interruptores y botones pueden llevar la misma pintura viva que la barra, pero mucho más pequeña. Los controles grandes la muestran bien; un interruptor estrecho es demasiado pequeño, así que si los pequeños parecen una mancha, este interruptor los desactiva.
+Toggles and buttons carry the paint	Los conmutadores y botones llevan pintura
+Off · controls stay plain, the bar is unchanged	Desactivado · los controles quedan lisos, la barra no cambia
+Slowest · barely moves at rest	La más lenta · apenas se mueve en reposo
+Standard · a calm, steady pace	Estándar · un ritmo tranquilo y constante
+Fastest · same pace as the bar	La más rápida · el mismo ritmo que la barra
+STEADY	CONSTANTE
+LIVELY	VIVA
+Music and visualiser	Música y visualizador
+Follow music	Seguir la música
+Window edges and filaments move to the beat	Los bordes de las ventanas y los filamentos se mueven al ritmo
+Music visualiser	Visualizador de música
+The bar becomes a full-width spectrum while audio plays	La barra se convierte en un espectro a todo el ancho mientras suena audio
+Turn on Follow music first	Activa antes Seguir la música
+Lyrics and player card	Letra y tarjeta del reproductor
+When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same place a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app. Synced lyrics send only the artist, title and length of the playing track to lrclib.net, and each track is asked about once.	Cuando suena algo (YouTube Music, Nyxus Media, un navegador) aparece una tarjeta del reproductor sobre la barra. La flecha la acopla a la derecha de la barra, el mismo sitio que usa un aviso. Haz clic en esa línea para subir la tarjeta. El reloj sigue siendo el reloj. Abrir Media es una aplicación aparte. La letra sincronizada envía solo el artista, el título y la duración de la pista a lrclib.net, y se consulta una vez por pista.
+Synced lyrics	Letra sincronizada
+On · the song and artist are sent to lrclib.net	Activado · la canción y el artista se envían a lrclib.net
+Off · nothing leaves this computer	Desactivado · nada sale de este equipo
+Lyrics need a helper that is not installed	La letra necesita un ayudante que no está instalado
+…	…
+Card on the bar	Tarjeta en la barra
+A player card above the bar while something plays	Una tarjeta del reproductor sobre la barra mientras suena algo
+Help text	Texto de ayuda
+Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card shows its full note at once.	Cada tarjeta de ajustes puede explicarse sola. Desactivado, una tarjeta muestra una línea y guarda el resto tras el ? junto a su título; activado, todas muestran la nota completa.
+Full help text	Texto de ayuda completo
+On · every section shows its whole note	Activado · cada sección muestra su nota completa
+Off · sections show their settings only	Desactivado · las secciones muestran solo sus ajustes
+How Start opens is picked on Taskbar, where the bar is set. Layer lab shows every paint layer on one page.	Cómo se abre Inicio se elige en Barra de tareas, donde se configura la barra. Layer lab muestra todas las capas de pintura en una página.
+Start menu	Menú Inicio
+Classic layout · set on Taskbar	Diseño clásico · se configura en Barra de tareas
+Daily layout · set on Taskbar	Diseño diario · se configura en Barra de tareas
+All paint layers on one page	Todas las capas de pintura en una página
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer — not a photo of the two flattened together.	Dos temas completos. ICE es pintura viva glaciar, ciruela y Starlight. MAGMA es tinte de magma a negro, el mismo cielo Starlight y el mundo de lava como capa propia: no una foto de ambos aplanados.
+The medallion, and the Earth	El medallón y la Tierra
+The etched mark, and the Ocular	La marca grabada y el Ocular
+Cut corners instead of round ones, the way the login card is. It applies to the shell’s own PANELS — the surfaces things sit on. App windows keep their rounded corners: the compositor cannot draw a cut one (measured 2026-09-06). Switches, sliders, pills and rows stay round on purpose too — a cut corner means “this is a surface”, a round one means “this is a control”. Rounded is the shipped look and nothing changes until you pick Cut.	Esquinas cortadas en lugar de redondas, como en la tarjeta de inicio de sesión. Se aplica a los PANELES del propio shell, las superficies donde se apoya todo. Las ventanas de las aplicaciones conservan sus esquinas redondeadas: el compositor no puede dibujar una cortada (medido el 2026-09-06). Los interruptores, deslizadores, píldoras y filas también siguen redondos a propósito: una esquina cortada significa «esto es una superficie»; una redonda, «esto es un control». Redondeado es el aspecto de serie y nada cambia hasta que elijas Cortado.
+The shipped look	El aspecto de serie
+On the bar: swirls on/off, always vs hover, follow music, the visualizer, and lyrics. The filaments stay BQ. PAINT is pale glacier. BLACK SHADOW is the optional black-filament look. Rose, magma and violet are not a pick — magma is still destroy/record, violet is still unread/DND.	En la barra: remolinos sí/no, siempre o al pasar el cursor, seguir la música, el visualizador y la letra. Los filamentos siguen siendo BQ. PAINT es glaciar pálido. BLACK SHADOW es el aspecto opcional de filamentos negros. Rosa, magma y violeta no son una opción: el magma sigue siendo destruir/grabar, el violeta sigue siendo sin leer/No molestar.
+Motion even at rest	Movimiento incluso en reposo
+Only when the pointer is over the Line	Solo cuando el puntero está sobre la Línea
+Shipped — pale glacier filaments	De serie: filamentos de glaciar pálido
+Filaments go black and block a faint glow	Los filamentos se vuelven negros y bloquean un brillo tenue
+The lowest of the four rungs	El más bajo de los cuatro niveles
+Least paint per stroke	Menos pintura por trazo
+SHIPPED	DE SERIE
+The strength the Line is tuned at	La intensidad a la que está ajustada la Línea
+Most paint — the dye reads heavier	Más pintura: el tinte se ve más denso
+Toggles, switches and buttons can carry the same living paint the Line does. It is the same solver and the same colours, just a lot smaller. Big controls hold the picture well; a narrow switch track cannot fit a filament with dark either side of it, so if the small ones read as a smudge, this is the switch that turns them off.	Los conmutadores, interruptores y botones pueden llevar la misma pintura viva que la Línea. Es el mismo solucionador y los mismos colores, pero mucho más pequeño. Los controles grandes muestran bien la imagen; la pista estrecha de un interruptor no cabe un filamento con oscuridad a cada lado, así que si los pequeños parecen una mancha, este es el interruptor que los desactiva.
+DRIFT	DÉRIVE
+Slowest — barely moves at rest	La más lenta: apenas se mueve en reposo
+CALM	CALMA
+Shipped — the Line's pace at this size	De serie: el ritmo de la Línea a este tamaño
+Fastest — the Line's own numbers, unscaled	La más rápida: las cifras propias de la Línea, sin escalar
+Elsewhere	En otro lugar
+The desktop sky is picked on Background, beside the stills it shows. How Start opens is picked on Taskbar, where the Line is set.	El cielo del escritorio se elige en Fondo, junto a las imágenes que muestra. Cómo se abre Inicio se elige en Barra de tareas, donde se configura la Línea.
+Swirl preview	Vista previa de remolinos
+Look only. Tapping a colour turns PAINT on so you can see the dye. For widgets + stones + the bar on one page, open Layer lab from Personalization. Put GLACIER back when you are done.	Solo aspecto. Al tocar un color se activa PAINT para que veas el tinte. Para ver widgets + piedras + barra en una página, abre Layer lab desde Personalización. Vuelve a GLACIER cuando termines.
+Glacier + plum	Glaciar + ciruela
+Live magma + Starlight	Magma vivo + Starlight
+House — pale ice	De la casa: hielo pálido
+Ember / hot	Brasa / ardiente
+Orchid / plum	Orquídea / ciruela
+New dusty rose	Rosa empolvado nuevo
+Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card on every page shows its full note at once.	Cada tarjeta de ajustes puede explicarse sola. Desactivado, una tarjeta muestra una línea y guarda el resto tras el ? junto a su título; activado, todas las tarjetas de todas las páginas muestran la nota completa.
+Music & visualiser	Música y visualizador
+Lyrics & player card	Letra y tarjeta del reproductor
+When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same slot a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app.	Cuando suena algo (YouTube Music, Nyxus Media, un navegador) aparece una tarjeta del reproductor sobre la barra. La flecha la acopla a la derecha de la barra, en el mismo hueco que usa un aviso. Haz clic en esa línea para subir la tarjeta. El reloj sigue siendo el reloj. Abrir Media es una aplicación aparte.
+All layers on one page	Todas las capas en una página
+Beat from the playing sink — window rims and filaments	Ritmo de la salida en reproducción: bordes de ventana y filamentos
+The bar turns over into a full-width spectrum while audio is playing	La barra se transforma en un espectro a todo el ancho mientras suena audio
+Player card above the Line while something is playing	Tarjeta del reproductor sobre la Línea mientras suena algo
+Which app opens web pages, photos, mail and files.	Qué aplicación abre páginas web, fotos, correo y archivos.
+%1 now opens this type.	%1 ahora abre este tipo.
+%1 now opens all %2 types it supports here.	%1 ahora abre los %2 tipos que admite aquí.
+Only %1 of %2 types changed: %3	Solo cambiaron %1 de %2 tipos: %3
+No default set	Sin predeterminada
+Opens with %1 · %2 of %3 types it supports	Se abre con %1 · %2 de %3 tipos que admite
+Opens with %1	Se abre con %1
+Defaults	Predeterminadas
+Reading	Leyendo
+Unreadable	Ilegible
+Change failed	Error al cambiar
+%1 partial	%1 parcial
+Set	Establecida
+default apps	aplicaciones predeterminadas
+Roles	Funciones
+Browser	Navegador
+Everyday	Uso diario
+Folders open in Files. Choosing an app here sets it for every kind of file it can open, not just one.	Las carpetas se abren en Archivos. Al elegir aquí una aplicación, se establece para todos los tipos de archivo que pueda abrir, no solo uno.
+Unavailable	No disponible
+The default apps could not be read	No se pudieron leer las aplicaciones predeterminadas
+The helper that lists them gave no answer · Settings asks again when it reopens	El ayudante que las lista no respondió · Ajustes vuelve a preguntar al reabrirse
+Photos & media	Fotos y multimedia
+Music opens in Media and photos open in Photos. The bar popup is unchanged.	La música se abre en Media y las fotos en Fotos. La ventana emergente de la barra no cambia.
+Plain text opens in Notes and PDFs open in Reader.	El texto sin formato se abre en Notas y los PDF en Lector.
+Last change	Último cambio
+The change did not fully take	El cambio no se aplicó del todo
+Default changed	Predeterminada cambiada
+The change gave no readable answer · the list above shows what is set now	El cambio no dio una respuesta legible · la lista de arriba muestra lo que está establecido ahora
+Starting with the desktop	Al iniciar el escritorio
+What opens by itself when you sign in	Lo que se abre solo al iniciar sesión
+Music opens Media. Photos open in Photos — the glass gallery. The bar popup is unchanged.	La música abre Media. Las fotos se abren en Fotos, la galería de cristal. La ventana emergente de la barra no cambia.
+Folders open Files — the glass file manager. Choosing an app here gives it every type of that kind it can open, not just one.	Las carpetas abren Archivos, el gestor de archivos de cristal. Al elegir aquí una aplicación, se le asignan todos los tipos de ese género que pueda abrir, no solo uno.
+Plain text opens Notes. PDFs open Reader — the glass viewer.	El texto sin formato abre Notas. Los PDF abren Lector, el visor de cristal.
+Which app opens the browser, photos, mail, and files.	Qué aplicación abre el navegador, las fotos, el correo y los archivos.
+Background	Fondo
+Starlight, or pick a numbered still.	Starlight, o elige una imagen numerada.
+Layered picture	Imagen por capas
+Voyage	Viaje
+Could not apply the wallpaper.	No se pudo aplicar el fondo de pantalla.
+Living sky	Cielo vivo
+Source	Origen
+Starlight is the live ground. A still sits under it until you pick Picture.	Starlight es el fondo vivo. Una imagen fija queda debajo hasta que elijas Imagen.
+This picture is split: far plate behind the chips, near veil in front of the void.	Esta imagen está dividida: la placa lejana detrás de las fichas, el velo cercano delante del vacío.
+This is the still on the desktop.	Esta es la imagen fija del escritorio.
+Starlight — fibre stars, the one you use	Starlight: estrellas de fibra, la que usas
+Layers — this still, cut so the chips sit in it	Capas: esta imagen, recortada para que las fichas queden dentro
+Picture — the still you pick below	Imagen: la imagen fija que eliges abajo

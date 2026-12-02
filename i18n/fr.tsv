@@ -1619,3 +1619,423 @@ how long it must last before it counts	durée requise avant que cela compte
 Send a desktop notification	Envoyer une notification de bureau
 while Monitor is open	tant que Moniteur est ouvert
 Clear log	Effacer le journal
+What this computer is, what it runs and how long it has been on.	Ce qu'est cet ordinateur, ce qu'il exécute et depuis combien de temps il est allumé.
+Renamed to 	Renommé en 
+. New shells and the login screen will use it.	. Les nouveaux shells et l'écran de connexion l'utiliseront.
+The system accepted the change, but the name still reads 	Le système a accepté la modification, mais le nom reste 
+.	.
+Copied. Paste it wherever you need it.	Copié. Collez-le où vous voulez.
+Could not copy (error 	Copie impossible (erreur 
+Give the computer a name.	Donnez un nom à l'ordinateur.
+Keep it to 63 characters.	63 caractères au maximum.
+Letters, numbers and hyphens only, starting and ending with a letter or number.	Lettres, chiffres et tirets uniquement, en commençant et en terminant par une lettre ou un chiffre.
+No answer to the password prompt within a minute, so nothing was changed.	Aucune réponse à la demande de mot de passe en une minute : rien n'a été modifié.
+Administrator permission was not granted, so the name was not changed.	L'autorisation d'administrateur n'a pas été accordée : le nom n'a pas été modifié.
+The rename did not go through (error 	Le renommage n'a pas abouti (erreur 
+Could not write the diagnostics file (error 	Impossible d'écrire le fichier de diagnostic (erreur 
+Nyxus Suxyn is the name of this edition. The details below describe this computer.	Nyxus Suxyn est le nom de cette édition. Les détails ci-dessous décrivent cet ordinateur.
+Nyxus Suxyn	Nyxus Suxyn
+How this computer starts	Comment cet ordinateur démarre
+Build	Version de build
+as of %1	au %1
+Since the last start	Depuis le dernier démarrage
+The desktop	Le bureau
+Magma · ember and copper on the Starlight sky	Magma · braise et cuivre sur le ciel Starlight
+Glacier · cyan and violet	Glacier · cyan et violet
+Session	Session
+The kind of session you signed in to	Le type de session ouverte
+This session did not report its kind	Cette session n'a pas indiqué son type
+Compositor	Compositeur
+Hyprland · windows, workspaces and input	Hyprland · fenêtres, espaces de travail et saisie
+Hyprland · its version was not reported	Hyprland · sa version n'a pas été indiquée
+Shell	Shell
+Quickshell · the taskbar, Start, panels and this window	Quickshell · la barre des tâches, Démarrer, les panneaux et cette fenêtre
+revision %1	révision %1
+Wayland display	Affichage Wayland
+The display this session draws on	L'affichage sur lequel cette session dessine
+How Settings is laid out	Organisation des Paramètres
+Where each thing lives, and the keys that get you there	Où se trouve chaque chose, et les touches pour y accéder
+Report	Rapport
+The report is copied to the clipboard, like every other copy button here.	Le rapport est copié dans le presse-papiers, comme avec tous les autres boutons de copie.
+Copy system report	Copier le rapport système
+Everything on this page, as plain text, for a support message	Tout le contenu de cette page, en texte brut, pour un message d'assistance
+Copying needs the wl-clipboard package, which is not installed	La copie nécessite le paquet wl-clipboard, qui n'est pas installé
+Check this system	Vérifier ce système
+Checks sound, network, disk, sign-in and background services	Vérifie le son, le réseau, le disque, la connexion et les services en arrière-plan
+Read the system again	Relire le système
+Last read at %1	Dernière lecture à %1
+Computer name	Nom de l'ordinateur
+How this computer is known on the network. The name changes only when you press Apply, and Settings shows the name the system reads back afterwards.	Le nom sous lequel cet ordinateur est connu sur le réseau. Il ne change qu'après un clic sur Appliquer, et les Paramètres affichent ensuite le nom relu par le système.
+Letters, numbers and hyphens, up to 63 characters	Lettres, chiffres et tirets, 63 caractères au maximum
+Rename to %1	Renommer en %1
+Asks for an administrator password · new shells and the sign-in screen use it	Demande un mot de passe administrateur · les nouveaux shells et l'écran de connexion l'utilisent
+Waiting…	En attente…
+Asking for administrator permission…	Demande de l'autorisation d'administrateur…
+Diagnostics	Diagnostic
+A plain-text file for a support request: system, hardware, failed services and this start-up's errors. It is written on this computer and never uploaded. Health has the fuller bundle, with a preview.	Un fichier texte pour une demande d'assistance : système, matériel, services en échec et erreurs de ce démarrage. Il est écrit sur cet ordinateur et n'est jamais envoyé. Santé propose le paquet complet, avec aperçu.
+Export diagnostics	Exporter le diagnostic
+Saves a text file to Desktop and opens its folder · nothing is uploaded	Enregistre un fichier texte sur le Bureau et ouvre son dossier · rien n'est envoyé
+Writing…	Écriture…
+Saved	Enregistré
+Nyxus Suxyn. Horizon layout, Nyxus Glass, glacier/ice accent.	Nyxus Suxyn. Disposition Horizon, Nyxus Glass, accent glacier/glace.
+Horizon layout, Nyxus Glass, glacier/ice chrome	Disposition Horizon, Nyxus Glass, finition glacier/glace
+Hyprland — windows, workspaces, input and the border	Hyprland — fenêtres, espaces de travail, saisie et bordure
+Quickshell — the taskbar, Start menu, panels and this window	Quickshell — la barre des tâches, le menu Démarrer, les panneaux et cette fenêtre
+The copy goes to the Wayland clipboard through wl-copy, which is	La copie va dans le presse-papiers Wayland via wl-copy, qui est
+nyxus doctor — portals, keyring, polkit, audio, network, disk, units — and the off switches	nyxus doctor — portails, trousseau, polkit, audio, réseau, disque, unités — et les interrupteurs de désactivation
+A plain-text file for a support request: OS, kernel, hardware, failed services, this boot's errors and the compositor version. It is written on this computer and never uploaded. Health has the fuller, previewed bundle.	Un fichier texte pour une demande d'assistance : système, noyau, matériel, services en échec, erreurs de ce démarrage et version du compositeur. Il est écrit sur cet ordinateur et n'est jamais envoyé. Santé propose le paquet complet avec aperçu.
+Rename this computer	Renommer cet ordinateur
+Nyxus Suxyn — this machine, this installation, Horizon glass, ice accent.	Nyxus Suxyn — cet ordinateur, cette installation, verre Horizon, accent glace.
+Administrator	Administrateur
+Standard	Standard
+It did not go through (exit %1).	L'opération n'a pas abouti (code de sortie %1).
+Type the new password twice.	Saisissez deux fois le nouveau mot de passe.
+A password cannot contain a line break.	Un mot de passe ne peut pas contenir de retour à la ligne.
+Type it again to confirm.	Saisissez-le à nouveau pour confirmer.
+The two passwords do not match.	Les deux mots de passe ne correspondent pas.
+Give the account a login name.	Donnez un identifiant de connexion au compte.
+Lowercase letters, numbers, - and _ only; start with a letter. Up to 31 characters.	Minuscules, chiffres, - et _ uniquement ; commencez par une lettre. 31 caractères au maximum.
+That name is reserved.	Ce nom est réservé.
+There is already an account called %1.	Un compte nommé %1 existe déjà.
+The full name cannot contain a colon, comma or line break.	Le nom complet ne peut pas contenir de deux-points, de virgule ni de retour à la ligne.
+Password changed. Use it the next time you sign in or unlock.	Mot de passe modifié. Utilisez-le à votre prochaine connexion ou déverrouillage.
+Password set for %1.	Mot de passe défini pour %1.
+Account %1 was created, but its password was not set: %2 It cannot sign in until it has one · use Set password on its row.	Le compte %1 a été créé, mais son mot de passe n'a pas été défini : %2 Il ne peut pas se connecter tant qu'il n'en a pas · utilisez Définir le mot de passe sur sa ligne.
+Account %1 created. Setting its password…	Compte %1 créé. Définition de son mot de passe…
+Removed %1. The home folder is still on disk.	%1 supprimé. Le dossier personnel est toujours sur le disque.
+%1 is now an administrator. It applies from their next sign-in.	%1 est maintenant administrateur. Cela s'applique à sa prochaine connexion.
+%1 is no longer an administrator. It applies from their next sign-in.	%1 n'est plus administrateur. Cela s'applique à sa prochaine connexion.
+You cannot remove the account you are signed in with.	Vous ne pouvez pas supprimer le compte avec lequel vous êtes connecté.
+This is the only administrator. Make someone else an administrator first.	C'est le seul administrateur. Nommez d'abord un autre administrateur.
+You cannot take administrator away from yourself here · ask another administrator.	Vous ne pouvez pas vous retirer le rôle d'administrateur ici · demandez à un autre administrateur.
+This is the only administrator. The computer must keep one.	C'est le seul administrateur. L'ordinateur doit en conserver un.
+Choose an account picture	Choisir une image de compte
+Images	Images
+The file chooser did not open (exit %1).	Le sélecteur de fichiers ne s'est pas ouvert (code de sortie %1).
+Could not copy the picture: %1	Impossible de copier l'image : %1
+Picture set. Start and the flyout use it now.	Image définie. Démarrer et le panneau déroulant l'utilisent maintenant.
+Could not set the picture: %1	Impossible de définir l'image : %1
+Pick a PNG, JPEG or WebP picture.	Choisissez une image PNG, JPEG ou WebP.
+Could not lock this session.	Impossible de verrouiller cette session.
+No failed sign-in recorded for this user in faillock this boot	Aucune connexion échouée enregistrée pour cet utilisateur dans faillock depuis ce démarrage
+The journal mentions a failed sign-in this boot (count not readable without extra rights)	Le journal mentionne une connexion échouée depuis ce démarrage (nombre illisible sans droits supplémentaires)
+1 failed attempt recorded this boot	1 tentative échouée enregistrée depuis ce démarrage
+%1 failed attempts recorded this boot	%1 tentatives échouées enregistrées depuis ce démarrage
+Signed in	Connecté
+Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in screens.	Votre nom, votre image et le nom de l'ordinateur. L'enregistrement des empreintes reste sur les écrans de verrouillage et de connexion.
+Reading this account	Lecture de ce compte
+Local account · %1 · signed in as %2	Compte local · %1 · connecté en tant que %2
+Account picture	Image du compte
+Browse for one, or pick a recent picture below	Parcourez les fichiers, ou choisissez une image récente ci-dessous
+Start and the flyout show this picture	Démarrer et le panneau déroulant affichent cette image
+Pick one of your recent pictures below	Choisissez une de vos images récentes ci-dessous
+Put a picture in your Pictures folder to choose it here	Placez une image dans votre dossier Images pour la choisir ici
+Browse…	Parcourir…
+Use this picture	Utiliser cette image
+How this computer is known on the network · renamed in About	Le nom de cet ordinateur sur le réseau · se renomme dans À propos
+The system asks for an administrator password before it changes yours. The new password is never shown in a command line.	Le système demande un mot de passe administrateur avant de changer le vôtre. Le nouveau mot de passe n'apparaît jamais dans une ligne de commande.
+New password	Nouveau mot de passe
+Used to sign in, unlock and approve changes	Sert à se connecter, déverrouiller et approuver les modifications
+Confirm new password	Confirmer le nouveau mot de passe
+Type it again	Saisissez-le à nouveau
+The two passwords do not match	Les deux mots de passe ne correspondent pas
+They match · 8 or more characters is safer	Ils correspondent · 8 caractères ou plus est plus sûr
+They match	Ils correspondent
+Again	Encore
+Change password	Changer le mot de passe
+Asks for an administrator password, then the new one is used to sign in and unlock	Demande un mot de passe administrateur, puis le nouveau sert à se connecter et déverrouiller
+Change	Modifier
+Users	Utilisateurs
+1 account	1 compte
+%1 accounts	%1 comptes
+Everyone with a sign-in on this computer. Administrators can install software and change system settings. Removing an account keeps its home folder on disk.	Toutes les personnes ayant un compte sur cet ordinateur. Les administrateurs peuvent installer des logiciels et modifier les paramètres système. Supprimer un compte conserve son dossier personnel sur le disque.
+No accounts found	Aucun compte trouvé
+No one with a sign-in was found on this computer	Aucune personne avec un compte n'a été trouvée sur cet ordinateur
+ (you)	 (vous)
+Can install software and change system settings · applies from their next sign-in	Peut installer des logiciels et modifier les paramètres système · s'applique à sa prochaine connexion
+Off · can use the computer, but system changes ask an administrator	Désactivé · peut utiliser l'ordinateur, mais les modifications système demandent un administrateur
+Yes	Oui
+No	Non
+Type the new password twice below	Saisissez deux fois le nouveau mot de passe ci-dessous
+Give %1 a new password without asking for the old one	Donner à %1 un nouveau mot de passe sans demander l'ancien
+Set password…	Définir le mot de passe…
+New password for %1	Nouveau mot de passe pour %1
+Replaces their current password	Remplace son mot de passe actuel
+Confirm password	Confirmer le mot de passe
+Set the new password	Définir le nouveau mot de passe
+Asks for an administrator password	Demande un mot de passe administrateur
+Set password	Définir le mot de passe
+Remove %1	Supprimer %1
+Their sign-in is removed · their home folder stays on disk	Son compte est supprimé · son dossier personnel reste sur le disque
+Remove %1 · home folder kept	Supprimer %1 · dossier personnel conservé
+Add a person	Ajouter une personne
+Fill in the rows below	Remplissez les champs ci-dessous
+A new sign-in with its own home folder · asks for an administrator password	Un nouveau compte avec son propre dossier personnel · demande un mot de passe administrateur
+Add…	Ajouter…
+Login name	Identifiant
+Lowercase, no spaces · for example sam	Minuscules, sans espaces · par exemple sam
+sam	sam
+Full name	Nom complet
+Shown on the sign-in screen (optional)	Affiché sur l'écran de connexion (facultatif)
+Sam Smith	Sam Smith
+They can change it later from their own Settings	Elle ou il pourra le modifier plus tard depuis ses propres Paramètres
+Can install software and change system settings	Peut installer des logiciels et modifier les paramètres système
+Create the account	Créer le compte
+Create account	Créer le compte
+Not changed	Non modifié
+This session	Cette session
+Facts about the account you are in now. Administrator rights are changed under Users.	Informations sur le compte actuel. Les droits d'administrateur se modifient dans Utilisateurs.
+User ID	ID utilisateur
+The number the system knows this account by	Le numéro par lequel le système identifie ce compte
+Groups	Groupes
+None reported	Aucun signalé
+Disk encryption	Chiffrement du disque
+1 encrypted volume · set when the system was installed	1 volume chiffré · défini à l'installation du système
+%1 encrypted volumes · set when the system was installed	%1 volumes chiffrés · défini à l'installation du système
+No encrypted volumes · encryption is chosen at install	Aucun volume chiffré · le chiffrement se choisit à l'installation
+Failed sign-ins	Connexions échouées
+Lock this computer	Verrouiller cet ordinateur
+Anyone at the keyboard needs your password · Super+L does the same	Toute personne au clavier a besoin de votre mot de passe · Super+L fait de même
+Lock now	Verrouiller maintenant
+Guest	Invité
+A limited second account that is not an administrator. It appears in the sign-in list; there is no automatic sign-in.	Un second compte limité, non administrateur. Il apparaît dans la liste de connexion ; il n'y a pas de connexion automatique.
+Guest account	Compte invité
+Sign in to it from the user list	Connectez-vous-y depuis la liste des utilisateurs
+A limited account for visitors · not an administrator · asks for your password	Un compte limité pour les visiteurs · non administrateur · demande votre mot de passe
+Created	Créé
+Fingerprint report, encryption and firmware	Rapport d'empreintes, chiffrement et firmware
+What shows while the screen is locked	Ce qui s'affiche quand l'écran est verrouillé
+Screensaver and idle lock timers	Écran de veille et minuteurs de verrouillage en cas d'inactivité
+Time zone and clock format	Fuseau horaire et format de l'heure
+Your name, picture and machine name. Fingerprint enrolment stays on the lock and sign-in surfaces.	Votre nom, votre image et le nom de l'ordinateur. L'enregistrement des empreintes reste sur les écrans de verrouillage et de connexion.
+Rename this machine	Renommer cet ordinateur
+Facts from the account you are in now. Administrator rights are changed under Other users.	Informations sur le compte actuel. Les droits d'administrateur se modifient dans Autres utilisateurs.
+Find this machine	Localiser cet ordinateur
+What this computer can honestly say if it is lost. There is no GPS, no phone ping, and no cloud account. A full Find My needs an owner call.	Ce que cet ordinateur peut dire honnêtement s'il est perdu. Pas de GPS, pas de signal vers le téléphone, pas de compte cloud. Un « Localiser » complet requiert la décision du propriétaire.
+Security…	Sécurité…
+Fingerprint report, encryption, and firmware	Rapport d'empreintes, chiffrement et firmware
+A confined second account, not an administrator. The greeter lists passwd users; there is no auto-login and no dedicated Guest button (that would touch the look-seat).	Un second compte confiné, non administrateur. L'écran d'accueil liste les utilisateurs de passwd ; pas de connexion automatique ni de bouton Invité dédié (cela toucherait au siège du look).
+Create guest account	Créer un compte invité
+Related	Liés
+Lock & sign-in	Verrouillage et connexion
+Lock now, fingerprint report, encryption and firmware	Verrouiller maintenant, rapport d'empreintes, chiffrement et firmware
+Earth, moon, and what shows while locked	Terre, lune et ce qui s'affiche pendant le verrouillage
+Screensaver and idle lock timers.	Écran de veille et minuteurs de verrouillage en cas d'inactivité.
+Machine name	Nom de l'ordinateur
+Letters, numbers, and hyphens — used on the network and by other machines	Lettres, chiffres et tirets — utilisé sur le réseau et par les autres ordinateurs
+You	Vous
+The name already on this page. Not a location.	Le nom déjà affiché sur cette page. Pas un emplacement.
+An administrator has to rename this machine. This account is not in wheel or sudo.	Un administrateur doit renommer cet ordinateur. Ce compte n'est ni dans wheel ni dans sudo.
+Role	Rôle
+Failed sign-in	Connexion échouée
+Hyprland + Quickshell — the glass desktop. Windowing and Rooms live under System.	Hyprland + Quickshell — le bureau de verre. Les fenêtres et les Salles se trouvent sous Système.
+Last backup	Dernière sauvegarde
+Other users	Autres utilisateurs
+Browse for a picture	Parcourir pour une image
+getent passwd returned no people with a login shell	getent passwd n'a renvoyé aucune personne avec un shell de connexion
+One administrator	Un administrateur
+The last administrator cannot be removed or demoted, so the computer always has one.	Le dernier administrateur ne peut être ni supprimé ni rétrogradé : l'ordinateur en a donc toujours un.
+Can install software and change system settings (joins the wheel group)	Peut installer des logiciels et modifier les paramètres système (rejoint le groupe wheel)
+Replaces their current password. They are not asked for the old one.	Remplace son mot de passe actuel. L'ancien n'est pas demandé.
+Browse for a picture…	Parcourir pour une image…
+Add user…	Ajouter un utilisateur…
+Admin	Admin
+Host name (hostname, then hostnamectl, then /etc/hostname)	Nom d'hôte (hostname, puis hostnamectl, puis /etc/hostname)
+The system asks for an administrator password before it changes yours. The new password goes to chpasswd on its input, never on a command line.	Le système demande un mot de passe administrateur avant de changer le vôtre. Le nouveau mot de passe est transmis à chpasswd par son entrée, jamais dans une ligne de commande.
+Bar swirls, hover, the music visualizer, lyrics, and the player card.	Volutes de la barre, survol, visualiseur de musique, paroles et carte du lecteur.
+Could not update the terminal colours to match the look.	Impossible de mettre à jour les couleurs du terminal pour qu'elles suivent le style.
+Could not switch the sound theme.	Impossible de changer le thème sonore.
+Two complete themes, the mark, and the corners of the shell's panels.	Deux thèmes complets, l'emblème et les coins des panneaux du shell.
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est un teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part · pas une photo des deux aplaties ensemble.
+NYXUS is the default. This switch moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.	NYXUS est le choix par défaut. Ce réglage ne change que cinq choses : l'emblème de la barre, le repli de verrouillage, l'écran de connexion, les sons système et le masque du mot de passe. La peinture du bureau et les widgets relèvent du thème de bureau ci-dessous.
+Cut corners instead of round ones, the way the login card is. It applies to the desktop’s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.	Des coins coupés plutôt qu'arrondis, comme la carte de connexion. Cela s'applique aux panneaux du bureau lui-même, les surfaces sur lesquelles tout repose. Les fenêtres d'applications gardent leurs coins arrondis car le compositeur ne sait pas dessiner de coins coupés. Les interrupteurs, curseurs et lignes restent arrondis volontairement : un coin coupé désigne une surface, un coin arrondi un contrôle. Arrondi est l'aspect standard et rien ne change tant que vous ne choisissez pas Coupé.
+Theme	Thème
+Hot magma colours and the Starlight sky	Couleurs de magma brûlant et ciel Starlight
+Cool glacier and plum	Glacier frais et prune
+ICE	ICE
+MAGMA	MAGMA
+Mark	Emblème
+The etched mark and the Ocular	L'emblème gravé et l'Oculaire
+The medallion and the Earth	Le médaillon et la Terre
+NYXUS	NYXUS
+ALIEN	ALIEN
+Panel corners	Coins des panneaux
+Machined, like the login card	Taillés, comme la carte de connexion
+Soft rounded corners	Coins arrondis et doux
+ROUNDED	ARRONDI
+CUT	COUPÉ
+Living paint	Peinture vivante
+Swirls on the bar: on or off, always or on hover, following music, the visualiser and lyrics. PAINT is the look's own colour: pale glacier on ICE, ember on MAGMA. BLACK SHADOW is the optional black-filament look.	Volutes sur la barre : activées ou non, toujours ou au survol, suivant la musique, le visualiseur et les paroles. PAINT est la couleur propre du style : glacier pâle sur ICE, braise sur MAGMA. BLACK SHADOW est le style optionnel à filaments noirs.
+The MAGMA look brings its own ember colours, so the swirl colour is not offered while it is on. Switch back to ICE in Look to choose one.	Le style MAGMA apporte ses propres couleurs de braise : la couleur des volutes n'est donc pas proposée tant qu'il est actif. Repassez à ICE dans Style pour en choisir une.
+Swirl colour is a preview: picking a colour turns PAINT on so you can see it. Put GLACIER back when you are done.	La couleur des volutes est un aperçu : choisir une couleur active PAINT pour la voir. Remettez GLACIER quand vous avez terminé.
+Swirls on the bar	Volutes sur la barre
+Off · no swirls on the bar	Désactivé · aucune volute sur la barre
+Only when the pointer is over the bar	Seulement quand le pointeur survole la barre
+Always moving, even at rest	Toujours en mouvement, même au repos
+ALWAYS	TOUJOURS
+ON HOVER	AU SURVOL
+Paint strength	Intensité de la peinture
+Least paint	Peinture minimale
+The standard amount of paint	La quantité de peinture standard
+Most paint · heavier colour	Peinture maximale · couleur plus dense
+SOFT	DOUX
+STANDARD	STANDARD
+BOLD	INTENSE
+Swirl speed	Vitesse des volutes
+Slow, drifting	Lente, à la dérive
+Gentle	Douce
+The standard speed	La vitesse standard
+SLOW	LENTE
+GENTLE	DOUCE
+Filaments	Filaments
+Black filaments with a faint glow	Filaments noirs avec une légère lueur
+Same look, a little darker	Même style, un peu plus sombre
+The darkest setting	Le réglage le plus sombre
+Ember filaments in the look's own colours	Filaments de braise aux couleurs propres du style
+Pale glacier filaments	Filaments de glacier pâle
+PAINT	PAINT
+BLACK SHADOW	BLACK SHADOW
+DIMMER	PLUS TERNE
+DARKEST	LE PLUS SOMBRE
+Swirl colour	Couleur des volutes
+Teal into plum	De sarcelle à prune
+Ember and hot orange	Braise et orange vif
+Orchid and plum	Orchidée et prune
+Dusty rose	Rose poudré
+The standard pale ice	La glace pâle standard
+The MAGMA look has its own colours · switch back to ICE in Look to choose	Le style MAGMA a ses propres couleurs · repassez à ICE dans Style pour choisir
+GLACIER	GLACIER
+ROSE	ROSE
+VIOLET	VIOLET
+WINE	VIN
+Desktop sky	Ciel du bureau
+Sky	Ciel
+Starlight · a sky of fine stars	Starlight · un ciel de fines étoiles
+Layers · the picture, cut so widgets sit in it	Couches · l'image, découpée pour que les widgets s'y logent
+Picture · chosen in Wallpaper Studio	Image · choisie dans Wallpaper Studio
+Starlight	Starlight
+Picture	Image
+Layers	Couches
+Lava planet	Planète de lave
+On · the planet sits in front of the stars	Activé · la planète se place devant les étoiles
+Off · just the Starlight sky	Désactivé · seulement le ciel Starlight
+Paint in controls	Peinture dans les contrôles
+Toggles, switches and buttons can carry the same living paint as the bar, just a lot smaller. Big controls hold the picture well; a narrow switch is too small for it, so if the small ones look like a smudge, this switch turns them off.	Les boutons à bascule, interrupteurs et boutons peuvent porter la même peinture vivante que la barre, en bien plus petit. Les grands contrôles la rendent bien ; un interrupteur étroit est trop petit : si les petits ressemblent à une tache, ce réglage les désactive.
+Toggles and buttons carry the paint	Les boutons à bascule et boutons portent la peinture
+Off · controls stay plain, the bar is unchanged	Désactivé · les contrôles restent unis, la barre est inchangée
+Slowest · barely moves at rest	La plus lente · bouge à peine au repos
+Standard · a calm, steady pace	Standard · un rythme calme et régulier
+Fastest · same pace as the bar	La plus rapide · même rythme que la barre
+STEADY	RÉGULIER
+LIVELY	VIF
+Music and visualiser	Musique et visualiseur
+Follow music	Suivre la musique
+Window edges and filaments move to the beat	Les bords des fenêtres et les filaments bougent en rythme
+Music visualiser	Visualiseur de musique
+The bar becomes a full-width spectrum while audio plays	La barre devient un spectre pleine largeur pendant la lecture audio
+Turn on Follow music first	Activez d'abord Suivre la musique
+Lyrics and player card	Paroles et carte du lecteur
+When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same place a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app. Synced lyrics send only the artist, title and length of the playing track to lrclib.net, and each track is asked about once.	Quand quelque chose est lu (YouTube Music, Nyxus Media, un navigateur), une carte de lecteur apparaît au-dessus de la barre. Le chevron l'ancre à droite de la barre, au même endroit qu'une notification. Cliquez sur cette ligne pour relever la carte. L'horloge reste l'horloge. Ouvrir Média est une application distincte. Les paroles synchronisées envoient seulement l'artiste, le titre et la durée du morceau à lrclib.net, et chaque morceau n'est interrogé qu'une fois.
+Synced lyrics	Paroles synchronisées
+On · the song and artist are sent to lrclib.net	Activé · le morceau et l'artiste sont envoyés à lrclib.net
+Off · nothing leaves this computer	Désactivé · rien ne quitte cet ordinateur
+Lyrics need a helper that is not installed	Les paroles nécessitent un assistant qui n'est pas installé
+…	…
+Card on the bar	Carte sur la barre
+A player card above the bar while something plays	Une carte de lecteur au-dessus de la barre pendant la lecture
+Help text	Texte d'aide
+Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card shows its full note at once.	Chaque carte de paramètres peut s'expliquer elle-même. Désactivé, une carte affiche une ligne et garde le reste derrière le ? à côté de son titre ; activé, toutes affichent leur note complète.
+Full help text	Texte d'aide complet
+On · every section shows its whole note	Activé · chaque section affiche sa note complète
+Off · sections show their settings only	Désactivé · les sections n'affichent que leurs réglages
+How Start opens is picked on Taskbar, where the bar is set. Layer lab shows every paint layer on one page.	La façon d'ouvrir Démarrer se choisit dans Barre des tâches, où la barre se règle. Layer lab affiche toutes les couches de peinture sur une page.
+Start menu	Menu Démarrer
+Classic layout · set on Taskbar	Disposition classique · réglée dans Barre des tâches
+Daily layout · set on Taskbar	Disposition quotidienne · réglée dans Barre des tâches
+All paint layers on one page	Toutes les couches de peinture sur une page
+Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer — not a photo of the two flattened together.	Deux thèmes complets. ICE est une peinture vivante glacier, prune et Starlight. MAGMA est un teinte de magma à noir, le même ciel Starlight et le monde de lave en couche à part — pas une photo des deux aplaties ensemble.
+The medallion, and the Earth	Le médaillon et la Terre
+The etched mark, and the Ocular	L'emblème gravé et l'Oculaire
+Cut corners instead of round ones, the way the login card is. It applies to the shell’s own PANELS — the surfaces things sit on. App windows keep their rounded corners: the compositor cannot draw a cut one (measured 2026-09-06). Switches, sliders, pills and rows stay round on purpose too — a cut corner means “this is a surface”, a round one means “this is a control”. Rounded is the shipped look and nothing changes until you pick Cut.	Des coins coupés plutôt qu'arrondis, comme la carte de connexion. Cela s'applique aux PANNEAUX du shell lui-même, les surfaces sur lesquelles tout repose. Les fenêtres d'applications gardent leurs coins arrondis : le compositeur ne sait pas en dessiner un coupé (mesuré le 2026-09-06). Les interrupteurs, curseurs, pastilles et lignes restent aussi arrondis volontairement : un coin coupé signifie « ceci est une surface », un coin arrondi « ceci est un contrôle ». Arrondi est l'aspect livré et rien ne change tant que vous ne choisissez pas Coupé.
+The shipped look	L'aspect livré
+On the bar: swirls on/off, always vs hover, follow music, the visualizer, and lyrics. The filaments stay BQ. PAINT is pale glacier. BLACK SHADOW is the optional black-filament look. Rose, magma and violet are not a pick — magma is still destroy/record, violet is still unread/DND.	Sur la barre : volutes oui/non, toujours ou au survol, suivre la musique, le visualiseur et les paroles. Les filaments restent BQ. PAINT est glacier pâle. BLACK SHADOW est le style optionnel à filaments noirs. Rose, magma et violet ne sont pas un choix : le magma reste détruire/enregistrer, le violet reste non lu/Ne pas déranger.
+Motion even at rest	Mouvement même au repos
+Only when the pointer is over the Line	Seulement quand le pointeur survole la Ligne
+Shipped — pale glacier filaments	Livré — filaments de glacier pâle
+Filaments go black and block a faint glow	Les filaments deviennent noirs et bloquent une légère lueur
+The lowest of the four rungs	Le plus bas des quatre échelons
+Least paint per stroke	Peinture minimale par trait
+SHIPPED	LIVRÉ
+The strength the Line is tuned at	L'intensité pour laquelle la Ligne est réglée
+Most paint — the dye reads heavier	Peinture maximale — la teinte paraît plus dense
+Toggles, switches and buttons can carry the same living paint the Line does. It is the same solver and the same colours, just a lot smaller. Big controls hold the picture well; a narrow switch track cannot fit a filament with dark either side of it, so if the small ones read as a smudge, this is the switch that turns them off.	Les boutons à bascule, interrupteurs et boutons peuvent porter la même peinture vivante que la Ligne. C'est le même solveur et les mêmes couleurs, en bien plus petit. Les grands contrôles rendent bien l'image ; la piste étroite d'un interrupteur ne peut pas contenir un filament avec du sombre de chaque côté : si les petits ressemblent à une tache, ce réglage les désactive.
+DRIFT	DÉRIVE
+Slowest — barely moves at rest	La plus lente — bouge à peine au repos
+CALM	CALME
+Shipped — the Line's pace at this size	Livré — le rythme de la Ligne à cette taille
+Fastest — the Line's own numbers, unscaled	La plus rapide — les valeurs propres de la Ligne, sans mise à l'échelle
+Elsewhere	Ailleurs
+The desktop sky is picked on Background, beside the stills it shows. How Start opens is picked on Taskbar, where the Line is set.	Le ciel du bureau se choisit dans Arrière-plan, à côté des images qu'il affiche. La façon d'ouvrir Démarrer se choisit dans Barre des tâches, où la Ligne se règle.
+Swirl preview	Aperçu des volutes
+Look only. Tapping a colour turns PAINT on so you can see the dye. For widgets + stones + the bar on one page, open Layer lab from Personalization. Put GLACIER back when you are done.	Aspect uniquement. Toucher une couleur active PAINT pour voir la teinte. Pour voir widgets + pierres + barre sur une page, ouvrez Layer lab depuis Personnalisation. Remettez GLACIER quand vous avez terminé.
+Glacier + plum	Glacier + prune
+Live magma + Starlight	Magma vivant + Starlight
+House — pale ice	Maison — glace pâle
+Ember / hot	Braise / brûlant
+Orchid / plum	Orchidée / prune
+New dusty rose	Nouveau rose poudré
+Every settings card can explain itself. Off, a card shows one line and keeps the rest behind the ? beside its heading; on, every card on every page shows its full note at once.	Chaque carte de paramètres peut s'expliquer elle-même. Désactivé, une carte affiche une ligne et garde le reste derrière le ? à côté de son titre ; activé, toutes les cartes de toutes les pages affichent leur note complète.
+Music & visualiser	Musique et visualiseur
+Lyrics & player card	Paroles et carte du lecteur
+When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same slot a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app.	Quand quelque chose est lu (YouTube Music, Nyxus Media, un navigateur), une carte de lecteur apparaît au-dessus de la barre. Le chevron l'ancre à droite de la barre, dans le même emplacement qu'une notification. Cliquez sur cette ligne pour relever la carte. L'horloge reste l'horloge. Ouvrir Média est une application distincte.
+All layers on one page	Toutes les couches sur une page
+Beat from the playing sink — window rims and filaments	Rythme de la sortie en lecture — bords des fenêtres et filaments
+The bar turns over into a full-width spectrum while audio is playing	La barre se transforme en spectre pleine largeur pendant la lecture audio
+Player card above the Line while something is playing	Carte de lecteur au-dessus de la Ligne pendant la lecture
+Which app opens web pages, photos, mail and files.	Quelle application ouvre les pages web, photos, courriels et fichiers.
+%1 now opens this type.	%1 ouvre désormais ce type.
+%1 now opens all %2 types it supports here.	%1 ouvre désormais les %2 types qu'il prend en charge ici.
+Only %1 of %2 types changed: %3	Seuls %1 types sur %2 ont changé : %3
+No default set	Aucune application par défaut
+Opens with %1 · %2 of %3 types it supports	S'ouvre avec %1 · %2 types sur %3 pris en charge
+Opens with %1	S'ouvre avec %1
+Defaults	Par défaut
+Reading	Lecture
+Unreadable	Illisible
+Change failed	Échec du changement
+%1 partial	%1 partiel
+Set	Définie
+default apps	applications par défaut
+Roles	Rôles
+Browser	Navigateur
+Everyday	Au quotidien
+Folders open in Files. Choosing an app here sets it for every kind of file it can open, not just one.	Les dossiers s'ouvrent dans Fichiers. Choisir une application ici la définit pour tous les types de fichiers qu'elle peut ouvrir, pas un seul.
+Unavailable	Indisponible
+The default apps could not be read	Impossible de lire les applications par défaut
+The helper that lists them gave no answer · Settings asks again when it reopens	L'assistant qui les liste n'a pas répondu · les Paramètres redemandent à la réouverture
+Photos & media	Photos et médias
+Music opens in Media and photos open in Photos. The bar popup is unchanged.	La musique s'ouvre dans Média et les photos dans Photos. La fenêtre contextuelle de la barre est inchangée.
+Plain text opens in Notes and PDFs open in Reader.	Le texte brut s'ouvre dans Notes et les PDF dans Lecteur.
+Last change	Dernière modification
+The change did not fully take	La modification n'a pas été entièrement appliquée
+Default changed	Application par défaut modifiée
+The change gave no readable answer · the list above shows what is set now	Le changement n'a donné aucune réponse lisible · la liste ci-dessus montre ce qui est défini
+Starting with the desktop	Au démarrage du bureau
+What opens by itself when you sign in	Ce qui s'ouvre tout seul à la connexion
+Music opens Media. Photos open in Photos — the glass gallery. The bar popup is unchanged.	La musique ouvre Média. Les photos s'ouvrent dans Photos, la galerie de verre. La fenêtre contextuelle de la barre est inchangée.
+Folders open Files — the glass file manager. Choosing an app here gives it every type of that kind it can open, not just one.	Les dossiers ouvrent Fichiers, le gestionnaire de fichiers de verre. Choisir une application ici lui attribue tous les types de ce genre qu'elle peut ouvrir, pas un seul.
+Plain text opens Notes. PDFs open Reader — the glass viewer.	Le texte brut ouvre Notes. Les PDF ouvrent Lecteur, la visionneuse de verre.
+Which app opens the browser, photos, mail, and files.	Quelle application ouvre le navigateur, les photos, le courrier et les fichiers.
+Background	Arrière-plan
+Starlight, or pick a numbered still.	Starlight, ou choisissez une image numérotée.
+Layered picture	Image en couches
+Voyage	Voyage
+Could not apply the wallpaper.	Impossible d'appliquer le fond d'écran.
+Living sky	Ciel vivant
+Source	Source
+Starlight is the live ground. A still sits under it until you pick Picture.	Starlight est le fond vivant. Une image fixe se place dessous jusqu'à ce que vous choisissiez Image.
+This picture is split: far plate behind the chips, near veil in front of the void.	Cette image est scindée : plaque lointaine derrière les puces, voile proche devant le vide.
+This is the still on the desktop.	Voici l'image fixe du bureau.
+Starlight — fibre stars, the one you use	Starlight — étoiles de fibre, celle que vous utilisez
+Layers — this still, cut so the chips sit in it	Couches — cette image, découpée pour que les puces s'y logent
+Picture — the still you pick below	Image — l'image fixe que vous choisissez ci-dessous
