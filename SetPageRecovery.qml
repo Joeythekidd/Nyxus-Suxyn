@@ -219,7 +219,7 @@ SetPage {
             page.restored = !!(v && v.ok === true);
             page.planHead = page.restored ? qsTr("System files restored") : (v && v.headline ? String(v.headline) : qsTr("The restore did not finish"));
             page.planDetail = page.restored
-                ? qsTr("Restart the computer to finish. Until then, programs that are already running keep using the newer files.")
+                ? qsTr("Restart the computer to finish the restore.")
                 : (v && v.detail ? String(v.detail) : page.exitText(code));
             page.reload();
         }
@@ -347,6 +347,65 @@ SetPage {
         openDirProc.running = true;
     }
 
+    // the plain-words card for the chosen restore point
+    SetCard {
+        visible: page.chosen !== 0 && page.planHead !== ""
+        heading: page.chosenPoint ? qsTr("Restore system files to %1").arg(page.whenText(page.chosenPoint)) : qsTr("Restore")
+        tone: page.tone
+        note: page.restored ? "" : qsTr("Read this first. Nothing changes until you press the red button twice.")
+
+        SetRow {
+            icon: page.restored ? "check" : "warn"
+            title: page.planHead
+            sub: page.planDetail
+        }
+        SetRow {
+            visible: page.plan !== null
+            icon: "list"
+            title: qsTr("What will change")
+            sub: page.plan ? (page.plural(page.plan.files, qsTr("1 system file will go back to how it was then"),
+                                         qsTr("%1 system files will go back to how they were then"))
+                              + (page.plan.package_count > 0 ? " · " + page.plural(page.plan.package_count, qsTr("1 program"), qsTr("%1 programs")) : ""))
+                    : ""
+        }
+        SetRow {
+            visible: page.plan !== null
+            icon: "folder"
+            title: qsTr("What will not change")
+            sub: qsTr("Your documents, photos, downloads and everything else in your home folder stay exactly as they are.")
+        }
+        SetRow {
+            visible: page.plan !== null || page.restored
+            icon: "power"
+            title: page.restored ? qsTr("Restart to finish") : qsTr("Restore system files to this point")
+            sub: page.restored ? qsTr("Save your work first. The computer restarts straight away.") : qsTr("Saves a restore point first · needs a restart")
+            Row {
+                spacing: 8
+                SetButton {
+                    visible: page.plan !== null
+                    text: qsTr("Restore system files")
+                    danger: true
+                    confirmText: qsTr("Yes, restore (restart needed)")
+                    busy: applyProc.running
+                    busyText: qsTr("Restoring…")
+                    onClicked: page.applyRestore()
+                }
+                SetButton {
+                    visible: page.restored
+                    text: qsTr("Restart now")
+                    danger: true
+                    confirmText: qsTr("Restart the computer")
+                    onClicked: rebootProc.running = true
+                }
+                SetButton {
+                    text: page.restored ? qsTr("Later") : qsTr("Cancel")
+                    ghost: true
+                    onClicked: page.cancelRestore()
+                }
+            }
+        }
+    }
+
     // ═══ restore points ═════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Restore points")
@@ -415,71 +474,6 @@ SetPage {
         }
     }
 
-    // the plain-words card for the chosen restore point
-    SetCard {
-        visible: page.chosen !== 0 && page.planHead !== ""
-        heading: page.chosenPoint ? qsTr("Restore system files to %1").arg(page.whenText(page.chosenPoint)) : qsTr("Restore")
-        tone: page.tone
-        note: page.restored ? "" : qsTr("Read this first. Nothing changes until you press the red button twice.")
-
-        SetRow {
-            icon: page.restored ? "check" : "warn"
-            title: page.planHead
-            sub: page.planDetail
-        }
-        SetRow {
-            visible: page.plan !== null
-            icon: "list"
-            title: qsTr("What will change")
-            sub: page.plan ? (page.plural(page.plan.files, qsTr("1 system file will go back to how it was then"),
-                                         qsTr("%1 system files will go back to how they were then"))
-                              + (page.plan.package_count > 0 ? " · " + page.plural(page.plan.package_count, qsTr("1 program"), qsTr("%1 programs")) : ""))
-                    : ""
-        }
-        SetRow {
-            visible: page.plan !== null
-            icon: "folder"
-            title: qsTr("What will not change")
-            sub: qsTr("Your documents, photos, downloads and everything else in your home folder stay exactly as they are.")
-        }
-        SetRow {
-            visible: page.plan !== null
-            icon: "shield"
-            title: qsTr("Safe to try")
-            sub: qsTr("A new restore point is saved first, so this itself can be undone. The change finishes when you restart the computer.")
-        }
-        SetRow {
-            visible: page.plan !== null || page.restored
-            icon: "power"
-            title: page.restored ? qsTr("Restart to finish") : qsTr("Restore system files to this point")
-            sub: page.restored ? qsTr("Save your work first. The computer restarts straight away.") : qsTr("Press once to arm it, press again to restore.")
-            Row {
-                spacing: 8
-                SetButton {
-                    visible: page.plan !== null
-                    text: qsTr("Restore system files")
-                    danger: true
-                    confirmText: qsTr("Yes, restore (restart needed)")
-                    busy: applyProc.running
-                    busyText: qsTr("Restoring…")
-                    onClicked: page.applyRestore()
-                }
-                SetButton {
-                    visible: page.restored
-                    text: qsTr("Restart now")
-                    danger: true
-                    confirmText: qsTr("Restart the computer")
-                    onClicked: rebootProc.running = true
-                }
-                SetButton {
-                    text: page.restored ? qsTr("Later") : qsTr("Cancel")
-                    ghost: true
-                    onClicked: page.cancelRestore()
-                }
-            }
-        }
-    }
-
     // ═══ reset Nyxus settings ═══════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Reset Nyxus settings")
@@ -508,7 +502,7 @@ SetPage {
             title: qsTr("Undo the last reset")
             visible: page.archives.length > 0
             sub: page.archives.length > 0
-                 ? qsTr("Puts back the settings saved on %1 (%2 archive(s) kept in ~/.local/state/nyxus/recovery)").arg(page.archives[0].when).arg(page.archives.length)
+                 ? qsTr("Puts back the settings saved on %1").arg(page.archives[0].when)
                  : ""
             Row {
                 SetButton {
@@ -558,7 +552,7 @@ SetPage {
         SetRow {
             icon: "folder"
             title: page.plural(page.crashes.length, qsTr("1 crash report"), qsTr("%1 crash reports"))
-            sub: page.crashNote !== "" ? page.crashNote : (page.crashDir !== "" ? page.crashDir : "")
+            sub: page.crashNote !== "" ? page.crashNote : qsTr("Kept on this computer only · nothing is sent")
             Row {
                 SetButton {
                     text: qsTr("Open folder")
