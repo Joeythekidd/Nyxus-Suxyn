@@ -33,6 +33,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 AppWindow {
     id: win
@@ -1447,6 +1448,14 @@ AppWindow {
     // ── context menus ────────────────────────────────────────────────
     // A file menu acts on the WHOLE selection when the clicked row is in it.
     function targets(pn, path) { return (pn.isSel(path) && pn.selPaths.length) ? pn.selPaths : [path]; }
+    // Print (the shared sheet): PDFs, pictures and text-like files
+    function printable(path) {
+        return /\.(pdf|png|jpe?g|gif|bmp|webp|tiff?|txt|text|md|markdown|log|csv|json|ini|conf|cfg|ya?ml|xml|html?|py|js|qml|sh|c|h|cpp|rs|go|java|css|toml|tsv|rst|tex|sql|lua|rb|php)$/i.test(String(path));
+    }
+    function printPath(path) {
+        if (!win.printable(path)) { win.say(qsTr("Files cannot print this kind of file yet. Open it in an app that can.")); return; }
+        prn.open({ kind: "file", path: path, title: win.baseName(path) });
+    }
     function fileContextEntries(pn, path, isDir) {
         var sel = win.targets(pn, path);
         var n = sel.length, many = n > 1;
@@ -1474,6 +1483,8 @@ AppWindow {
         }
         if (!isDir && !many) {
             rows.push({ label: qsTr("Open with…"), icon: "apps", action: function () { win.openWith(path); } });
+            if (win.printable(path) && !win.pickMode)
+                rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printPath(path); } });
             if (ent && ent.kind === "image")
                 rows.push({ label: qsTr("Set as wallpaper"), icon: "img", action: function () { win.setWallpaper(path); } });
         }
@@ -1842,7 +1853,14 @@ AppWindow {
         case Qt.Key_H: if (ctrl) { win.toggleHidden(); return true; } break;
         case Qt.Key_D: if (ctrl && !pn.virtualView) { win.addBookmark(pn.currentPath); return true; } break;
         case Qt.Key_M: if (ctrl && pn.selPaths.length && !pn.inTrash) { win.makeLink(pn.selPaths); return true; } break;
-        case Qt.Key_P: if (alt) { win.togglePreviewPane(); return true; } break;
+        case Qt.Key_P:
+            if (alt) { win.togglePreviewPane(); return true; }
+            if (ctrl && !win.pickMode) {
+                if (pn.selPaths.length === 1 && win.printable(pn.selPaths[0])) { win.printPath(pn.selPaths[0]); return true; }
+                win.say(qsTr("Select one PDF, picture or text file to print."));
+                return true;
+            }
+            break;
         case Qt.Key_N:
             if (ctrl && shift) { win.askNew("mkdir"); return true; }
             if (ctrl && alt) { win.askNew("touch"); return true; }
@@ -1962,6 +1980,8 @@ AppWindow {
             return r.indexOf("pick") === 0 ? "pick" : r;
         }
         // the asking app went away or took its request back
+        function printstate(): string { return prn.state(); }
+        function printpath(p: string): string { win.printPath(p); return "printing"; }
         function pickcancel(outPath: string): string {
             if (!win.pickMode || (outPath.length && outPath !== win.pickOut)) return "no such dialog";
             win.finishPick(false);
@@ -5445,4 +5465,8 @@ AppWindow {
             }
         }
     }
+
+    PrintSheet { id: prn; anchors.fill: parent; z: 95
+        onPrinted: function (m) { win.say(m); body.forceActiveFocus(); }
+        onCancelled: body.forceActiveFocus() }
 }

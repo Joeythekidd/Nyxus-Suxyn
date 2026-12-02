@@ -26,6 +26,7 @@ import Quickshell.Io
 import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
+import "./appkit"
 
 AppWindow {
     id: win
@@ -256,6 +257,8 @@ AppWindow {
         if (isCurrent)
             rows.push({ label: qsTr("Copy"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyCurrent(); } });
         if (isCurrent && !win.isVideo)
+            rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printCurrent(); } });
+        if (isCurrent && !win.isVideo)
             rows.push({ label: qsTr("Edit"), icon: "pen", hint: "E", action: function () { win.setMode("edit"); } });
         if (!isCurrent && win.current.length)
             rows.push({ label: qsTr("Compare with the current picture"), icon: "compare", action: function () { win.compareWith(path); } });
@@ -303,6 +306,7 @@ AppWindow {
             rows.push({ label: qsTr("Save as…"), icon: "save", hint: "Ctrl+Shift+S", action: function () { win.saveSheetOn = true; } });
         if (win.current.length) {
             rows.push({ label: qsTr("Copy picture"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyCurrent(); } });
+            if (!win.isVideo) rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printCurrent(); } });
             rows.push({ label: qsTr("Copy path"), icon: "code", cmd: win.actCmd("copy-path", win.current) });
             rows.push({ label: qsTr("Show in Files"), icon: "folder", hint: "Ctrl+R", cmd: win.actCmd("open-folder", win.current) });
             rows.push({ label: qsTr("Set as wallpaper"), icon: "img", action: function () { win.wallCurrent(); } });
@@ -349,6 +353,16 @@ AppWindow {
         noticeTimer.restart();
     }
     function takeKeys() { keyHost.forceActiveFocus(); }
+    // Print: the shared sheet. A picture prints fitted to the page; the file on disk is what is printed
+    // (a turn that is not saved yet is not in it).
+    function printPath(path) {
+        if (!path || !path.length || win.videoPath(path) || win.isArchivePath(path)) return;
+        prn.open({ kind: "file", path: path, title: String(path).split("/").pop() });
+    }
+    function printCurrent() {
+        if (!win.current.length || win.isVideo || win.isArchivePath(win.current)) { win.say(qsTr("There is no picture to print.")); return; }
+        prn.open({ kind: "file", path: win.current, title: win.currentName });
+    }
     // `fullscreen` is the window's own property (Quickshell FloatingWindow): it asks the compositor
     function goFullscreen(on) { win.fullscreen = on; }
     function closeNow() {
@@ -630,6 +644,7 @@ AppWindow {
         // the library has its own keys (the grid's, PhotosLibrary.key); what reaches here is unused there
         if (win.libraryOn) {
             if (ctrl && key === Qt.Key_O) { win.pick(); return true; }
+            if (ctrl && key === Qt.Key_P) { var sp = plib.selected(); if (sp.length === 1) { win.printPath(sp[0]); return true; } win.say(qsTr("Select one picture to print.")); return true; }
             return false;                       // Esc with nothing selected: the window closes
         }
         if (show.running) return false;
@@ -644,6 +659,7 @@ AppWindow {
             return false;
         }
         if (ctrl && key === Qt.Key_Z) { if (win.editing) { win.ed.reset(); return true; } return false; }
+        if (ctrl && key === Qt.Key_P) { win.printCurrent(); return true; }
         if (ctrl && key === Qt.Key_R) { if (win.current.length) Quickshell.execDetached(win.actCmd("open-folder", win.current)); return true; }
         switch (key) {
         case Qt.Key_Left:
@@ -976,6 +992,7 @@ AppWindow {
         }
         // show the "Move to the Trash?" sheet WITHOUT answering it (nothing is moved until its button
         // is pressed); `unask` puts it away again. Used to look at the dialog on the live shell.
+        function printstate(): string { return prn.state(); }
         function ask(): string { win.askDelete(); return win.askTrash ? "asking" : "nothing to ask about"; }
         function unask(): string { win.askTrash = false; return "cancelled"; }
         // modes by name: view | edit | compare
@@ -1924,6 +1941,7 @@ AppWindow {
                             PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0 && win.files.length > 1; icon: "compare"; tip: qsTr("Compare (C)"); onTapped: win.setMode("compare") }
                             PhotosBtn { visible: win.mode === "view" && win.files.length > 1; icon: "play"; tip: qsTr("Slideshow (Space)"); onTapped: win.startShow(win.files, win.index) }
                             PhotosBtn { visible: win.mode === "view"; icon: "copy"; tip: qsTr("Copy (Ctrl+C)"); onTapped: win.isVideo ? plib.share([win.current]) : win.copyCurrent() }
+                            PhotosBtn { visible: win.mode === "view" && !win.isVideo && win.loadError.length === 0; icon: "printer"; tip: qsTr("Print (Ctrl+P)"); onTapped: win.printCurrent() }
                             PhotosBtn { visible: win.mode === "view"; icon: "trash"; tip: qsTr("Move to Recently Deleted (Del)"); onTapped: win.askDelete() }
                             // ── EDIT ──
                             PhotosBtn {
@@ -2364,4 +2382,8 @@ AppWindow {
         onCancelled: win.helpOn = false
         onClosed: win.takeKeys()
     }
+
+    PrintSheet { id: prn; anchors.fill: parent; z: 91
+        onPrinted: function (m) { win.say(m); win.takeKeys(); }
+        onCancelled: win.takeKeys() }
 }
