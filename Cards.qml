@@ -325,8 +325,8 @@ AppWindow {
                 spacing: Theme.s3
                 AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: win.filterName.toUpperCase(); value: String(win.shown.rows); unit: win.shown.qty !== win.shown.rows ? qsTr("cards · %1 owned").arg(win.shown.qty) : qsTr("cards") }
                 AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("RAW VALUE · UNGRADED"); value: win.money(win.shown.raw); unit: "" }
-                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("IF PSA 9 · %1 OF %2 HAVE SALES").arg(win.shown.psa9n).arg(win.shown.rows); value: win.shown.psa9n ? win.money(win.shown.psa9) : qsTr("No sales"); unit: ""; level: -1 }
-                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("IF PSA 10 · %1 OF %2 HAVE SALES").arg(win.shown.psa10n).arg(win.shown.rows); value: win.shown.psa10n ? win.money(win.shown.psa10) : qsTr("No sales"); unit: ""; level: -1 }
+                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("IF GRADED PSA 9"); value: win.shown.psa9n ? win.money(win.shown.psa9) : qsTr("No sales"); unit: qsTr("%1 of %2 sold").arg(win.shown.psa9n).arg(win.shown.rows); level: -1 }
+                AppStat { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("IF GRADED PSA 10"); value: win.shown.psa10n ? win.money(win.shown.psa10) : qsTr("No sales"); unit: qsTr("%1 of %2 sold").arg(win.shown.psa10n).arg(win.shown.rows); level: -1 }
             }
 
             RowLayout {
