@@ -79,7 +79,7 @@ Singleton {
           glyph: "\uf021",
           sections: [
               { title: "", keys: ["updates", "backup"] },
-              { title: qsTr("Recovery"), keys: ["reset"] } ] },
+              { title: qsTr("Recovery"), keys: ["recovery", "reset"] } ] },
         { id: "about",    title: qsTr("About"),
           blurb: qsTr("This machine, its hardware and its system"),
           glyph: "\uf05a",
@@ -249,6 +249,15 @@ Singleton {
                   + "alt tab,alt+tab,switcher,switch windows,snap layouts,edge,half,quarter,maximise,"
                   + "remember position,window position,reopen,"
                   + "background windows,readable,privacy" },
+        // Recovery — restore points (restore / create), reset Nyxus settings with an undo, the one-time
+        // recovery boot, and the local crash reports. Everything privileged is a pkexec'd shipped helper.
+        { key: "recovery", title: qsTr("Recovery"),
+          blurb: qsTr("Restore points, reset Nyxus settings, recovery boot and crash reports"),
+          glyph: "", cat: "updates", module: 0, page: "SetPageRecovery.qml",
+          keywords: "recovery,restore,restore point,restore points,snapshot,snapshots,time machine,go back,undo,roll back,rollback,"
+                  + "system restore,previous version,yesterday,safe mode,recovery mode,recovery boot,boot menu,grub,"
+                  + "reset nyxus settings,reset settings,crash,crash report,crash reports,crashed,bug report,problem report,"
+                  + "reopen windows,restart after problem" },
         // TRK-1261 — resets settings.json only (one page's keys, or all of
         // it after a backup). Not a  not snapper, not packages;
         // the keywords do not say otherwise.

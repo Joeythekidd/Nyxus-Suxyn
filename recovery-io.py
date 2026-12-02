@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""recovery-io.py — the reader/writer behind Settings > Recovery (never root).
+
+    points                 restore points of the root and home snapper configs, newest first
+    settings-archive       tar.gz of ~/.config/nyxus into ~/.local/state/nyxus/recovery/ (prints the path)
+    settings-archives      the archives made so far, newest first
+    settings-restore FILE  put an archive made by settings-archive back over ~/.config/nyxus
+    crashes                the crash digests nyxus-crashd wrote (~/.cache/nyxus/crashes), newest first
+    crash-text FILE        one digest as plain text (what "Copy report" copies)
+    boot-state             is a recovery boot entry present, and is one already queued (read-only)
+    session-save JSON      write ~/.local/state/nyxus/session.json (the Nyxus windows open right now)
+    session-check          after a non-clean shell exit (supervisor's shell-exit.json): what was open
+
+Rules: never writes outside the user's home; never deletes (an archive stays until the person removes
+it; a restore overwrites files from the archive and leaves every other file alone); every verb prints
+one JSON object. Everything privileged is done by pkexec + the shipped helpers, from the page.
+Test hooks (env): NYXUS_SNAP_DIR, NYXUS_SNAP_HOME_DIR, NYXUS_CRASH_DIR, NYXUS_GRUB_CFG.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import tarfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+HOME = Path(os.environ.get("HOME") or str(Path.home()))
+CONF = HOME / ".config" / "nyxus"
+STATE = HOME / ".local" / "state" / "nyxus"
+ARCH = STATE / "recovery"
+CRASH = Path(os.environ.get("NYXUS_CRASH_DIR") or (HOME / ".cache" / "nyxus" / "crashes"))
+
+
+def out(obj) -> int:
+    json.dump(obj, sys.stdout)
+    sys.stdout.write("\n")
+    return 0
+
+
+def xml_field(text: str, tag: str) -> str:
+    m = re.search(r"<%s>(.*?)</%s>" % (tag, tag), text, re.S)
+    if not m:
+        return ""
+    return (m.group(1).strip().replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", '"').replace("&apos;", "'").replace("&amp;", "&"))
+
+
+def classify(kind: str, desc: str, cleanup: str) -> tuple[str, str]:
+    """(code, plain words) for what made a restore point."""
+    d = desc.lower()
+    if kind in ("pre", "post") or "pacman" in d or "autoupdate" in d or "nyxus-update" in d:
+        return "update", "System update"
+    if cleanup == "timeline" or d == "timeline":
+        return "auto", "Automatic (hourly)"
+    if d.startswith("before") or d.startswith("pre-") or d.startswith("pre ") or "nyxus-undo" in d or "safety" in d:
+        return "before", "Before a change"
+    return "manual", "Made by you"
+
+
+def read_config(root: Path, config: str) -> dict:
+    snaps = []
+    try:
+        names = os.listdir(root)
+    except OSError as e:
+        return {"config": config, "readable": False, "error": e.strerror or str(e), "points": []}
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            text = (root / n / "info.xml").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        raw = xml_field(text, "date")
+        local, ts = raw, 0
+        try:
+            dt = datetime.strptime(raw, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            local = dt.astimezone().strftime("%Y-%m-%d %H:%M")
+            ts = int(dt.timestamp())
+        except ValueError:
+            pass
+        kind = xml_field(text, "type") or "single"
+        desc = xml_field(text, "description")
+        cleanup = xml_field(text, "cleanup")
+        code, label = classify(kind, desc, cleanup)
+        pre = xml_field(text, "pre_num")
+        snaps.append({"config": config, "num": int(n), "type": kind, "date": local, "ts": ts,
+                      "description": desc, "cleanup": cleanup, "kind": code, "label": label,
+                      "pre": int(pre) if pre.isdigit() else 0})
+    snaps.sort(key=lambda s: s["num"], reverse=True)
+    return {"config": config, "readable": True, "error": "", "points": snaps}
+
+
+def cmd_points(_a) -> int:
+    root = read_config(Path(os.environ.get("NYXUS_SNAP_DIR") or "/.snapshots"), "root")
+    home = read_config(Path(os.environ.get("NYXUS_SNAP_HOME_DIR") or "/home/.snapshots"), "home")
+    # an update is a pre/post pair: show it once, as the post (the finished update), keeping the pre number
+    posts = {p["pre"]: p for p in root["points"] if p["type"] == "post" and p["pre"]}
+    shown = []
+    for p in root["points"]:
+        if p["type"] == "pre" and p["num"] in posts:
+            continue
+        shown.append(p)
+    root["points"] = shown
+    latest = max([p["num"] for p in read_config(Path(os.environ.get("NYXUS_SNAP_DIR") or "/.snapshots"), "root")["points"]] or [0])
+    return out({"ok": True, "latest": latest, "root": root, "home": home})
+
+
+def cmd_settings_archive(_a) -> int:
+    if not CONF.is_dir():
+        return out({"ok": False, "error": "There is no settings folder yet."})
+    ARCH.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    path = ARCH / ("nyxus-settings-%s.tar.gz" % stamp)
+    n = 0
+    try:
+        with tarfile.open(path, "w:gz") as tf:
+            for f in sorted(CONF.rglob("*")):
+                if f.is_file() and not f.is_symlink() and f.stat().st_size < 64 * 1024 * 1024:
+                    tf.add(f, arcname=str(f.relative_to(CONF)))
+                    n += 1
+        with tarfile.open(path) as tf:      # read it back before anyone relies on it
+            if len(tf.getmembers()) != n:
+                raise OSError("archive read-back differs")
+    except (OSError, tarfile.TarError) as e:
+        return out({"ok": False, "error": str(e)})
+    return out({"ok": True, "path": str(path), "files": n})
+
+
+def cmd_settings_archives(_a) -> int:
+    items = []
+    try:
+        for f in sorted(ARCH.glob("nyxus-settings-*.tar.gz"), reverse=True):
+            st = f.stat()
+            items.append({"path": str(f), "name": f.name, "bytes": st.st_size,
+                          "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime))})
+    except OSError:
+        pass
+    return out({"ok": True, "archives": items})
+
+
+def cmd_settings_restore(a) -> int:
+    if not a:
+        return out({"ok": False, "error": "no archive given"})
+    f = Path(a[0]).resolve()
+    if f.parent != ARCH.resolve() or not f.name.startswith("nyxus-settings-"):
+        return out({"ok": False, "error": "that is not one of the settings archives made here"})
+    n = 0
+    try:
+        with tarfile.open(f) as tf:
+            for m in tf.getmembers():
+                dest = (CONF / m.name).resolve()
+                if not m.isfile() or CONF.resolve() not in dest.parents:
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                src = tf.extractfile(m)
+                if src is None:
+                    continue
+                tmp = dest.with_name(dest.name + ".recovery-tmp")
+                tmp.write_bytes(src.read())
+                os.replace(tmp, dest)
+                n += 1
+    except (OSError, tarfile.TarError) as e:
+        return out({"ok": False, "error": str(e)})
+    return out({"ok": True, "files": n})
+
+
+def cmd_crashes(_a) -> int:
+    items = []
+    try:
+        names = sorted(CRASH.glob("*.json"), reverse=True)
+    except OSError:
+        names = []
+    for f in names[:200]:
+        raw = ""
+        try:
+            raw = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
+        try:
+            d = json.loads(raw)
+        except ValueError:
+            d = {}
+        if not isinstance(d, dict):
+            d = {}
+        if not d:           # the older digests are the plain-text report itself
+            for key, tag in (("comm", "Program"), ("signal", "Signal"), ("pid", "Process ID")):
+                m = re.search(r"^%s\s*:\s*(.+)$" % tag, raw, re.M)
+                if m:
+                    d[key] = m.group(1).strip()
+        when = ""
+        try:
+            ts = float(d.get("timestamp") or 0)
+            if ts > 1e14:
+                ts /= 1e6
+            elif ts > 1e11:
+                ts /= 1e3
+            when = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M") if ts else ""
+        except (ValueError, OSError, OverflowError, TypeError):
+            when = ""
+        if not when:
+            m = re.match(r"(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})", f.name)
+            when = "%s-%s-%s %s:%s" % m.groups() if m else ""
+        comm = str(d.get("comm") or d.get("exe") or re.sub(r"^\d{8}-\d{6}-", "", f.stem))
+        items.append({"path": str(f), "name": f.name, "app": os.path.basename(comm) or comm,
+                      "when": when, "signal": str(d.get("signal") or d.get("sig") or ""),
+                      "pid": str(d.get("pid") or "")})
+    return out({"ok": True, "dir": str(CRASH), "crashes": items})
+
+
+def cmd_crash_text(a) -> int:
+    if not a:
+        return out({"ok": False, "error": "no file"})
+    f = Path(a[0]).resolve()
+    if f.parent != CRASH.resolve():
+        return out({"ok": False, "error": "not a crash digest"})
+    try:
+        raw = f.read_text(encoding="utf-8", errors="replace")
+    except OSError as e:
+        return out({"ok": False, "error": str(e)})
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        return out({"ok": True, "text": raw})
+    lines = ["Nyxus crash report", "file: " + f.name, ""]
+    if isinstance(d, dict):
+        for k, v in d.items():
+            if isinstance(v, (list, dict)):
+                v = json.dumps(v, indent=1)
+            lines.append("%s: %s" % (k, v))
+    return out({"ok": True, "text": "\n".join(lines)})
+
+
+def cmd_boot_state(_a) -> int:
+    cfg = Path(os.environ.get("NYXUS_GRUB_CFG") or "/boot/grub/grub.cfg")
+    try:
+        text = cfg.read_text(encoding="utf-8", errors="replace")
+    except OSError as e:
+        return out({"ok": True, "readable": False, "entry": False, "error": e.strerror or str(e)})
+    return out({"ok": True, "readable": True, "entry": "nyxus-recovery" in text or "(recovery)" in text})
+
+
+SESSION = STATE / "session.json"
+EXIT_REC = STATE / "shell-exit.json"
+HANDLED = STATE / "crash-handled"
+CLEAN_RC = (0, 130, 143)           # 143 = SIGTERM from nyxus-shell-restart, 130 = SIGINT: deliberate
+
+
+def _json(path: Path):
+    try:
+        v = json.loads(path.read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def cmd_session_save(a) -> int:
+    try:
+        d = json.loads(a[0]) if a else {}
+        apps = [str(x) for x in d.get("open", []) if re.fullmatch(r"[A-Za-z0-9_-]{1,32}", str(x))]
+        STATE.mkdir(parents=True, exist_ok=True)
+        tmp = SESSION.with_name("session.json.tmp")
+        tmp.write_text(json.dumps({"written": int(time.time()), "open": apps}), encoding="utf-8")
+        os.replace(tmp, SESSION)
+    except (OSError, ValueError, AttributeError) as e:
+        return out({"ok": False, "error": str(e)})
+    return out({"ok": True, "open": apps})
+
+
+def cmd_session_check(_a) -> int:
+    ex, prev = _json(EXIT_REC), _json(SESSION)
+    try:
+        handled = int(HANDLED.read_text().strip() or 0)
+    except (OSError, ValueError):
+        handled = 0
+    at = int(ex.get("at") or 0)
+    rc = ex.get("rc")
+    res = {"ok": True, "crash": False, "rc": rc, "apps": []}
+    if at and at > handled:
+        try:                       # one decision per exit record, whatever it was
+            STATE.mkdir(parents=True, exist_ok=True)
+            HANDLED.write_text(str(at))
+        except OSError:
+            pass
+        apps = [str(x) for x in prev.get("open", [])]
+        recent = (time.time() - at) < 900
+        if isinstance(rc, int) and rc not in CLEAN_RC and apps and recent:
+            res.update({"crash": True, "apps": apps})
+    return out(res)
+
+
+VERBS = {"points": cmd_points, "settings-archive": cmd_settings_archive,
+         "settings-archives": cmd_settings_archives, "settings-restore": cmd_settings_restore,
+         "crashes": cmd_crashes, "crash-text": cmd_crash_text, "boot-state": cmd_boot_state,
+         "session-save": cmd_session_save, "session-check": cmd_session_check}
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] not in VERBS:
+        sys.stderr.write("usage: recovery-io.py {%s}\n" % "|".join(VERBS))
+        sys.exit(2)
+    sys.exit(VERBS[sys.argv[1]](sys.argv[2:]))
