@@ -1,0 +1,12 @@
+Moon textures (lock screen Moon) - source and licence
+-----------------------------------------------------
+moon-color-4k.jpg   NASA Scientific Visualization Studio, "CGI Moon Kit" (https://svs.gsfc.nasa.gov/4720),
+                    lroc_color_16bit_srgb_4k.tif (LROC WAC colour mosaic, Dec 2025 version),
+                    converted 16-bit -> 8-bit JPEG q93, 4096x2048, no other change.
+moon-normal-4k.jpg  Derived from the same kit's LOLA elevation, ldem_16_uint.tif
+                    (https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_16_uint.tif),
+                    resampled to 4096x2048; R/G = east/north surface slope (square-root companded,
+                    K = 0.8), 8-bit JPEG q88.
+Credit: NASA/GSFC/Arizona State University (LROC), NASA/GSFC/MIT (LOLA); kit by Ernie Wright, NASA SVS.
+Licence: NASA imagery, public domain (no copyright claimed by NASA; credit requested).
+moon-color.jpg / moon-height.jpg (2048x1024) are the previous textures, kept, no longer loaded.

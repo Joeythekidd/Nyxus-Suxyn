@@ -88,6 +88,18 @@ Item {
     readonly property bool hasTex: texColour.status === Image.Ready
                                 && texHeight.status === Image.Ready
 
+    // ── TEST-ONLY override (never set outside the proof harness) ─────────
+    // NYX_MOON_TEST="lit,altDeg,sunAltDeg,waxing" e.g. "0.5,40,-30,1" forces
+    // the illuminated fraction, the moon's altitude, the sun's altitude and
+    // waxing(1)/waning(0). The environment variable does not exist in the
+    // live session, so this cannot fire in normal use.
+    readonly property var testForce: {
+        const v = Quickshell.env("NYX_MOON_TEST");
+        if (!v) return null;
+        const a = String(v).split(",").map(Number);
+        return a.length >= 4 && a.every(isFinite) ? a : null;
+    }
+
     // ── the ephemeris ────────────────────────────────────────────────────
     readonly property var sky: {
         const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -132,11 +144,16 @@ Item {
             return { ra: ra, dec: de };
         }
         const em = eq(lamM, betM), es = eq(lamS, 0);
+        const sunAlt = function(H0) {
+            return Math.asin(Math.sin(moon.lat * D2R) * Math.sin(es.dec)
+                           + Math.cos(moon.lat * D2R) * Math.cos(es.dec) * Math.cos(H0)) * R2D;
+        };
 
         // local sidereal time -> hour angle -> alt/az
         const gmst = ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360;
         const lst = (gmst + moon.lon) * D2R;
         const H = lst - em.ra;
+        const sunAltDeg = sunAlt(lst - es.ra);
         const phi = moon.lat * D2R;
         const alt = Math.asin(Math.sin(phi) * Math.sin(em.dec)
                             + Math.cos(phi) * Math.cos(em.dec) * Math.cos(H));
@@ -158,12 +175,25 @@ Item {
         const amRaw = 1.0 / (Math.sin(alt) + 0.50572 * Math.pow(Math.max(altDeg, -1) + 6.07995, -1.6364));
         const am = Math.max(1.0, Math.min(38.0, amRaw));
 
-        return {
+        const real = {
             alt: alt, altDeg: altDeg, az: az, dist: dist,
             lit: k, phaseAngle: phaseAngle, tilt: tilt,
             elong: elong, airmass: am,
-            waxing: elong < 180
+            waxing: elong < 180, sunAltDeg: sunAltDeg
         };
+        const T = moon.testForce;
+        if (T) {
+            const aD = T[1], aR = aD * D2R;
+            const amT = Math.max(1.0, Math.min(38.0,
+                1.0 / (Math.sin(aR) + 0.50572 * Math.pow(Math.max(aD, -1) + 6.07995, -1.6364))));
+            real.lit = T[0];
+            real.phaseAngle = Math.acos(Math.max(-1, Math.min(1, 2 * T[0] - 1)));
+            real.altDeg = aD; real.alt = aR; real.airmass = amT;
+            real.sunAltDeg = T[2]; real.waxing = T[3] > 0.5;
+            real.tilt = real.waxing ? 1.15 : -1.15;
+            real.az = 0.9;
+        }
+        return real;
     }
 
     // ── what the air does to it ──────────────────────────────────────────
@@ -181,9 +211,17 @@ Item {
     // Real apparent size: 384400 km is the mean, so perigee genuinely swells it.
     readonly property real apparent: 384400 / Math.max(1.0, moon.sky.dist)
 
+    // ── when it is shown ─────────────────────────────────────────────────
+    // Only at night: the sun below civil twilight (-6 deg), fading in over the
+    // twilight band (-3 to -9 deg) rather than popping, and only while the
+    // moon is above the horizon (fading across the last degree). Lock.qml
+    // owns this item's own `visible` (locked && the Settings toggle), so the
+    // gating lives on the inner `scene` item and not on `visible`.
     readonly property bool up: moon.sky.altDeg > -1.0
-    visible: moon.hasTex && moon.up && moon.master > 0.001
-    opacity: moon.master
+    function _ss(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+    readonly property real nightFade: moon._ss(-3.0, -9.0, moon.sky.sunAltDeg)
+    readonly property real horizonFade: moon._ss(-1.0, 1.0, moon.sky.altDeg)
+    readonly property real presence: moon.master * moon.nightFade * moon.horizonFade
 
     // ── placement ────────────────────────────────────────────────────────
     // Height is real altitude. Horizontal is real azimuth, folded into the
@@ -201,55 +239,66 @@ Item {
 
     Image {
         id: texColour
-        source: Qt.resolvedUrl("textures/moon-color.jpg")
-        visible: false; asynchronous: true; cache: true
+        source: Qt.resolvedUrl("textures/moon-color-4k.jpg")
+        visible: false; asynchronous: true; cache: true; mipmap: true
     }
     Image {
         id: texHeight
-        source: Qt.resolvedUrl("textures/moon-height.jpg")
-        visible: false; asynchronous: true; cache: true
+        source: Qt.resolvedUrl("textures/moon-normal-4k.jpg")
+        visible: false; asynchronous: true; cache: true; mipmap: true
     }
 
     // One tick a minute. The Moon moves about half a degree an hour; a minute
     // is already far finer than anyone can see on a lock screen, and between
     // ticks this layer costs the GPU nothing.
     Timer {
-        running: moon.visible && !moon.driven
+        running: moon.visible && !moon.driven && !moon.testForce
         interval: 60000; repeat: true; triggeredOnStart: true
         onTriggered: moon.epoch = Date.now()
     }
     Timer {
-        running: moon.visible && moon.live && !moon.driven
+        running: moon.visible && moon.live && !moon.driven && !moon.testForce
         interval: 33; repeat: true
         onTriggered: moon.epoch = Date.now()
     }
 
-    ShaderEffect {
-        anchors.fill: parent
-        blending: true
-        fragmentShader: Qt.resolvedUrl("shaders/lockmoon.frag.qsb")
-
-        property variant moonTex: texColour
-        property variant moonHgt: texHeight
-
-        // 0.052 of the short edge is a moon that reads as a moon on a lock
-        // screen. It is then modulated by the REAL apparent size, so perigee
-        // is genuinely bigger and apogee genuinely smaller.
+    // The picture. A small box around the disc (not the whole screen), cached
+    // into a layer: the shader runs once per time tick or setting change and
+    // the compositor just blits the texture while other lock layers animate.
+    Item {
+        id: scene
+        visible: moon.hasTex && moon.presence > 0.002
+        opacity: moon.presence
         readonly property real rad:
-            Math.min(width, height) * 0.052 * moon.apparent * moon.sizeScale
+            Math.min(moon.width, moon.height) * 0.066 * moon.apparent * moon.sizeScale
+        readonly property real box: Math.ceil(rad * 3.4)
+        width: box; height: box
+        x: moon.width * moon.cx - box / 2
+        y: moon.height * moon.cy - box / 2
+        layer.enabled: true
+        layer.smooth: true
 
-        property vector4d uRes:  Qt.vector4d(width, height,
-                                             width * moon.cx, height * moon.cy)
-        property vector4d uGeom: Qt.vector4d(rad, 0.9,
-                                             0.030 * (1.0 - moon.sky.lit), moon.dimming)
-        // The sun's direction in view space. phaseAngle 0 is full (sun behind
-        // the viewer), 180 is new. `tilt` rolls the terminator to the angle it
-        // really has in this sky.
-        readonly property real roll: moon.sunAngleGiven ? moon.sunAngle : moon.sky.tilt
-        property vector4d uSun: Qt.vector4d(
-            Math.sin(moon.sky.phaseAngle) * Math.sin(roll),
-            Math.sin(moon.sky.phaseAngle) * Math.cos(roll),
-            Math.cos(moon.sky.phaseAngle), 0.0)
-        property vector4d uTint: Qt.vector4d(moon.tint.r, moon.tint.g, moon.tint.b, 0.04)
+        ShaderEffect {
+            anchors.fill: parent
+            blending: true
+            fragmentShader: Qt.resolvedUrl("shaders/lockmoon.frag.qsb")
+
+            property variant moonTex: texColour
+            property variant moonNrm: texHeight
+
+            property vector4d uRes:  Qt.vector4d(width, height, width / 2, height / 2)
+            // relief gain 2.6 (slopes are sub-pixel at disc size; exaggerated so the terminator reads); earthshine rides the unlit fraction; brightness = real extinction dimming
+            property vector4d uGeom: Qt.vector4d(scene.rad, 2.6,
+                                                 0.045 * Math.pow(1.0 - moon.sky.lit, 5.0), moon.dimming)
+            // The sun's direction in view space. phaseAngle 0 is full (sun behind
+            // the viewer), 180 is new. `tilt` rolls the terminator to the angle it
+            // really has in this sky.
+            readonly property real roll: moon.sunAngleGiven ? moon.sunAngle : moon.sky.tilt
+            property vector4d uSun: Qt.vector4d(
+                Math.sin(moon.sky.phaseAngle) * Math.sin(roll),
+                Math.sin(moon.sky.phaseAngle) * Math.cos(roll),
+                Math.cos(moon.sky.phaseAngle), 0.0)
+            property vector4d uTint: Qt.vector4d(moon.tint.r, moon.tint.g, moon.tint.b, 0.03)
+        }
     }
 }
