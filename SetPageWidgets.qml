@@ -7,6 +7,7 @@ pragma ComponentBehavior: Bound
 // weather — those are separate. Owner 08-16 kept all six in the build
 // (WIP-699); this page is how you hide the ones you do not use.
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
@@ -22,6 +23,31 @@ SetPage {
     // the approved widget column has one look. Its keys (`widget_style`, `widget_style_<slug>`,
     // `widget_motion`) stay in settings.json untouched; the removed tile code is kept in the build
     // scratch (work/copy/SetPageWidgets.styletiles.removed.txt) and in git history.
+
+    // the sticky notes out on the desktop: the file Widgets.qml keeps (where each one sits, its size and colour).
+    // "Put all back" empties the list; the host watches the file and takes the windows down. The notes' words
+    // are in sticky.txt and are not touched.
+    property int deskCount: 0
+    property string deskNames: ""
+    FileView {
+        id: deskFile
+        path: Quickshell.env("HOME") + "/.local/state/nyxus/sticky-desk.json"
+        blockLoading: false
+        watchChanges: true
+        printErrors: false
+        onFileChanged: deskFile.reload()
+        onLoaded: page.readDesk()
+        onLoadFailed: { page.deskCount = 0; page.deskNames = ""; }
+    }
+    function readDesk() {
+        var n = 0, names = [];
+        try {
+            var j = JSON.parse(deskFile.text() || "{}"), a = j && Array.isArray(j.notes) ? j.notes : [];
+            for (var i = 0; i < a.length; i++) if (a[i] && a[i].name) { n++; names.push(String(a[i].name)); }
+        } catch (e) { n = 0; names = []; }
+        page.deskCount = n;
+        page.deskNames = names.join(", ");
+    }
 
     // how many of the six are on (the same keys and defaults as the switches below)
     readonly property int onCount: (SettingsStore.boolValue("widget_clock", true) ? 1 : 0)
@@ -78,10 +104,24 @@ SetPage {
         SetRow {
             icon: "note"
             title: qsTr("Sticky note")
-            sub: qsTr("A short list on the wallpaper")
+            sub: qsTr("A short list on the wallpaper · drag a note off it onto the desktop")
             available: page.master
             unavailableReason: qsTr("Turn on Desktop widgets first")
             SetSwitch { key: "widget_sticky"; defaultValue: true; tone: page.tone }
+        }
+        // the notes that were dragged off the Sticky pad and sit on the desktop (2026-12-01)
+        SetRow {
+            icon: "layers"
+            title: qsTr("Notes on the desktop")
+            sub: page.deskCount === 0 ? qsTr("None. Drag a note off the Sticky widget and it stays where you drop it.")
+                 : (page.deskCount === 1 ? qsTr("1 note is out: %1").arg(page.deskNames) : qsTr("%1 notes are out: %2").arg(page.deskCount).arg(page.deskNames))
+            available: page.master
+            unavailableReason: qsTr("Turn on Desktop widgets first")
+            SetButton {
+                text: qsTr("Put all back")
+                enabled: page.deskCount > 0
+                onClicked: deskFile.setText("{\n \"notes\": []\n}\n")     // the notes go back on the pad; their words are not touched
+            }
         }
         SetRow {
             icon: "cal"
