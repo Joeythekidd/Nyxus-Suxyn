@@ -403,6 +403,18 @@ SetPage {
             valueText: page.fact("memory")
         }
 
+        // tour-1202: the first-run welcome and the guided tour, re-openable any time
+        SetRow {
+            icon: "help"
+            title: qsTr("Welcome and tour")
+            sub: qsTr("Run the first-run welcome again, or take the guided tour of the desktop")
+            Row {
+                spacing: Theme.s3
+                SetButton { text: qsTr("Welcome"); small: true; onClicked: Bus.openWelcome() }
+                SetButton { text: qsTr("Take the tour"); small: true; onClicked: Bus.openTour() }
+            }
+        }
+
         // one adapter per sentence: the caption shows the first, the hover text and Copy all of them
         SetRow {
             visible: page.known("gpu")

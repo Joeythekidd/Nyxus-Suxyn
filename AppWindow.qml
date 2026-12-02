@@ -31,8 +31,10 @@ pragma ComponentBehavior: Bound
 //   double-click  the header = maximise / restore
 //   right-click   the header = window menu: Minimise, Maximise/Restore,
 //                 Move to desktop 1-4, Always on top, Close
-// Every compositor action first focuses THIS window by its title, then runs,
-// so it never lands on whatever happened to be active.
+// Every compositor action targets THIS window by its Hyprland address (WinCtl), so it
+// never lands on whatever happened to be active or on a window that shares the title.
+//   hover the maximise button = snap layouts (Windows 11); drag the header to a screen
+//   edge = snap there; the window reopens where (and as big as) it was last, per monitor.
 //
 // ══ 2026-11-21 · APPS STEP 5 — three habits for every app ═══════════════
 // 1. A "?" in the header (next to the close button) opens Help at that app's
@@ -101,15 +103,35 @@ FloatingWindow {
     function openHelp() { if (win.helpVisible) Bus.openHelpAt(win.helpSlug); }
 
     // ── title-bar actions (minimise / maximise / window menu) ────────────
-    property bool maxFlag: false
-    readonly property bool maximised: win.maxFlag
-        || (win.screen && win.screen.width > 0 && win.width >= win.screen.width - 4)
+    // B-F5 (2026-12-02): every action targets THIS window by its Hyprland ADDRESS (WinCtl hands it over when the
+    // toplevel maps), never by the title — titles are translated, change at runtime (Notes) and repeat (two Files
+    // windows). Maximised and Always-on-top are read from the compositor, so the button, the menu tick and
+    // Super+Shift+F / Super+Up can never disagree.
+    property string hyprAddress: ""
+    readonly property var hyprWin: (win.hyprAddress !== "" && WinCtl.byAddr[win.hyprAddress]) ? WinCtl.byAddr[win.hyprAddress] : null
+    readonly property var hyprTop: win.hyprAddress !== "" ? WinCtl.topFor(win.hyprAddress) : null
+    property bool maxFlag: false           // only used until the compositor has told us (and without Hyprland)
+    readonly property bool maximised: win.hyprWin ? win.hyprWin.fs === 1
+        : (win.maxFlag || (win.screen && win.screen.width > 0 && win.width >= win.screen.width - 4))
+    readonly property bool alwaysOnTop: win.hyprWin ? win.hyprWin.pinned === true : false
+    readonly property int onDesktop: win.hyprWin ? win.hyprWin.wsId : 0
+    readonly property string snapZone: { void WinCtl.snapRev; return win.hyprAddress !== "" ? WinCtl.zoneOf(win.hyprAddress) : ""; }
     function _titleRegex() {
         return String(win.titleText).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     }
     Process { id: winAct }
-    // kind: min | max | top | ws ; arg: workspace for ws
+    // kind: min | max | top | ws | snap ; arg: workspace for ws, zone for snap
     function winDo(kind, arg) {
+        const a = win.hyprAddress;
+        if (a !== "") {
+            if (kind === "min") WinCtl.minimise(a);
+            else if (kind === "max") WinCtl.toggleMax(a);
+            else if (kind === "top") WinCtl.togglePinned(a);
+            else if (kind === "ws") WinCtl.toDesktop(a, String(arg));
+            else if (kind === "snap") WinCtl.sync(function () { if (arg === "") WinCtl.unsnap(a); else WinCtl.snap(a, String(arg)); });
+            return;
+        }
+        // The address is not known yet (the first moments after opening): the old title route, as a fallback.
         if (kind === "max") win.maxFlag = !win.maximised;
         // Through HyprCompat, so it works on Hyprland 0.56 and on 0.57 (Lua) alike.
         const sel = "title:^" + win._titleRegex() + "$";
@@ -129,16 +151,19 @@ FloatingWindow {
             { label: qsTr("Minimise"), action: function () { win.winDo("min"); } },
             { label: win.maximised ? qsTr("Restore") : qsTr("Maximise"),
               action: function () { win.winDo("max"); } },
+            { separator: true },
+            { label: qsTr("Snap to the left half"), check: win.snapZone === "left", action: function () { win.winDo("snap", "left"); } },
+            { label: qsTr("Snap to the right half"), check: win.snapZone === "right", action: function () { win.winDo("snap", "right"); } },
             { separator: true }
         ];
         for (var i = 1; i <= 10; i++) {   // B-F13: the same ten desktops Task View has
             (function (n) {
-                rows.push({ label: qsTr("Move to desktop %1").arg(n),
+                rows.push({ label: qsTr("Move to desktop %1").arg(n), check: win.onDesktop === n,
                             action: function () { win.winDo("ws", String(n)); } });
             })(i);
         }
         rows.push({ separator: true },
-                  { label: qsTr("Always on top"), action: function () { win.winDo("top"); } },
+                  { label: qsTr("Always on top"), check: win.alwaysOnTop, action: function () { win.winDo("top"); } },
                   { separator: true },
                   { label: qsTr("Close"), danger: true, confirm: false, why: "closes-window", action: function () { win.dismiss(); } });
         return rows;
@@ -163,7 +188,7 @@ FloatingWindow {
         // Not while maximised: that size is the screen's, not the window's own,
         // and would be what the app opens at next time.
         onTriggered: if (win.sizeReady && win.visible && win.width > 0 && win.height > 0
-                         && !win.maximised)
+                         && !win.maximised && win.snapZone === "")      // nor while snapped: a half is not its size
             sizeFile.setText(JSON.stringify({ w: win.width, h: win.height }))
     }
     Timer {
@@ -190,6 +215,19 @@ FloatingWindow {
                 win.implicitHeight = h;
             }
         } catch (e) { }
+        if (win.visible) WinCtl.claim(win);
+    }
+    Component.onDestruction: WinCtl.release(win)
+
+    // Snap layouts: resting the pointer on the maximise button offers the layouts, the way Windows 11 does.
+    Timer {
+        id: layoutsHover
+        interval: 450
+        onTriggered: {
+            if (!maxHov.hovered || win.hyprAddress === "" || !win.hyprWin) return;
+            var p = maxBtn.mapToItem(null, maxBtn.width, maxBtn.height);
+            WinCtl.layoutsWanted(win.hyprAddress, win.hyprWin.x + p.x, win.hyprWin.y + p.y + 4);
+        }
     }
 
     // Rim light. Hover on the chrome raises it (HORIZON §4.4 — light, never
@@ -226,8 +264,8 @@ FloatingWindow {
     // close button. If the consumer cleared `open`, put the visibility
     // binding back so the next open shows the window again.
     onVisibleChanged: {
-        if (win.visible) { win.sizeReady = false; sizeArm.restart(); }
-        else sizeSettle.stop();
+        if (win.visible) { win.sizeReady = false; sizeArm.restart(); WinCtl.claim(win); }
+        else { sizeSettle.stop(); layoutsHover.stop(); WinCtl.release(win); win.maxFlag = false; }
         if (!win.visible && win.open) {
             win.dismissed();
             if (!win.open)
@@ -501,9 +539,16 @@ FloatingWindow {
                             border.width: 1; border.color: parent.ink
                         }
                     }
-                    HoverHandler { id: maxHov; cursorShape: Qt.PointingHandCursor }
+                    HoverHandler {
+                        id: maxHov
+                        cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: {
+                            if (hovered) { if (WinCtl.snapLayoutsOn) layoutsHover.restart(); }
+                            else { layoutsHover.stop(); WinCtl.layoutsLeft(); }
+                        }
+                    }
                     KitTip { hovered: maxHov.hovered; text: win.maximised ? qsTr("Restore") : qsTr("Maximise"); kbd: ""; alignEnd: true }
-                    TapHandler { id: maxTap; onTapped: win.winDo("max") }
+                    TapHandler { id: maxTap; onTapped: { layoutsHover.stop(); WinCtl.layoutsClose(); win.winDo("max"); } }
                 }
 
                 Item {

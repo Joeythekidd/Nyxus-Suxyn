@@ -361,6 +361,16 @@ Singleton {
     function openHelp() { helpOpen = true; }
     function toggleHelp() { helpOpen = !helpOpen; }
 
+    // First-run welcome and the guided tour (Welcome.qml, Tour.qml). Both are full-screen overlays;
+    // opening one closes every other surface so the screen is theirs. Help's "Take the tour", Settings >
+    // About's "Run the welcome again" and `qs ipc call welcome|tour show` all come through here.
+    property bool welcomeOpen: false
+    property bool tourOpen: false
+    function openWelcome() { closeAll(); tourOpen = false; welcomeOpen = true; }
+    function closeWelcome() { welcomeOpen = false; }
+    function openTour() { closeAll(); welcomeOpen = false; tourOpen = true; }
+    function closeTour() { tourOpen = false; }
+
     property bool hardwareOpen: false
     function openHardware() { hardwareOpen = true; }
     function toggleHardware() { hardwareOpen = !hardwareOpen; }
