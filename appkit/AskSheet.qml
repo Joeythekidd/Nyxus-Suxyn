@@ -74,6 +74,11 @@ Item {
         b[at < 0 ? (d > 0 ? 0 : b.length - 1) : (at + d + b.length) % b.length].forceActiveFocus();
     }
     function pick(id) {
+        // only one of the offered choices' exact ids confirms; anything else ("none", "cancel", null, a typo) cancels
+        var ok = false;
+        if (typeof id === "string" && id.length)
+            for (var ci = 0; ci < sh.choices.length; ci++) if (sh.choices[ci] && sh.choices[ci].id === id) { ok = true; break; }
+        if (!ok) id = "";
         var cb = sh._cb, back = sh._back;
         sh._cb = null;
         sh._back = null;
