@@ -389,22 +389,20 @@ def scroll_shift(prev, cur, band=40, tol=6.0):
         probe = gp[b0:b0 + band]
         if float(probe.std()) < 4.0:
             continue
-        sig = probe.sum(axis=1).astype("float64")
-        rows = gc.sum(axis=1).astype("float64")
-        lim = 40 * gc.shape[1] / 100.0 + 1
-        best = None
-        for y in range(0, b0):
-            if np.abs(rows[y:y + band] - sig).mean() < lim:
-                d = float(np.abs(gc[y:y + band] - probe).mean())
-                if d < tol and (best is None or d < best[0]):
-                    best = (d, y)
+        win_ = np.lib.stride_tricks.sliding_window_view(gc[:b0 + band - 1], band, axis=0)   # (rows, W, band)
+        dd = np.abs(win_[:b0] - probe.T[None, :, :]).mean(axis=(1, 2))
+        y = int(dd.argmin())
+        # text on a plain ground differs little on average even when the rows are the WRONG rows, so also
+        # count the pixels that really differ: a true match has almost none
+        bad = float((np.abs(gc[y:y + band] - probe) > 24).mean()) if float(dd[y]) < tol else 1.0
+        best = (float(dd[y]), y) if bad < 0.004 else None
         if best is None:
             continue
         sft = b0 - best[1]
         if sft <= 0:
             continue
-        full = float(np.abs(gp[sft:] - gc[:h - sft]).mean())
-        if full < tol * 2:
+        full = float((np.abs(gp[sft:] - gc[:h - sft]) > 24).mean())
+        if full < 0.01:
             return sft
     return None
 
@@ -474,15 +472,24 @@ def cmd_scroll(region: str) -> None:
         dbg = None
     rows = [first]
     prev, used, lost, total = first, 1, 0, first.shape[0]
-    t0 = last_move = time.time()
+    t0 = last_move = last_stable = time.time()
     MAXH = 24000
     print(json.dumps({"progress": {"frames": 1, "height": total, "region": geom}}), flush=True)
     while time.time() - t0 < 180 and total < MAXH:
         if SCROLL_STOP.exists():
             break
-        time.sleep(0.25)
+        time.sleep(0.12)
         try:
             cur = grab()
+            # a frame grabbed while the page is still gliding is torn (half old position, half new): only a frame
+            # that is the same a moment later counts; a page that never settles for 2.5 s is taken as it is
+            time.sleep(0.05)
+            again = grab()
+            if float(np.abs(cur.astype("int16") - again.astype("int16")).mean()) > 0.3:
+                if time.time() - last_stable < 2.5:
+                    continue
+            cur = again
+            last_stable = time.time()
         except Exception:  # noqa: BLE001
             continue
         sft = scroll_shift(prev, cur)

@@ -214,7 +214,7 @@ Flickable {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         visible: shImg.status !== Image.Ready
-                        text: sh.modelData.failed ? qsTr("This screenshot could not be loaded. Check the connection and open the app again.") : qsTr("Loading…")
+                        text: sh.modelData.failed ? qsTr("Could not load (offline?)") : qsTr("Loading…")
                         color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                     HoverHandler { id: shh; cursorShape: Qt.PointingHandCursor }
