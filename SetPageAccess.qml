@@ -388,7 +388,8 @@ SetPage {
         heading: qsTr("Contrast")
         tone: page.tone
         note: qsTr("Apps that support high contrast switch over, and the desktop "
-                   + "gains contrast too. Both looks keep their accent colours.")
+                   + "gains contrast too (brighter hairlines, a thicker keyboard focus ring). "
+                   + "Both looks keep their accent colours.")
 
         SetRow {
             icon: "sun"
