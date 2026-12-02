@@ -1672,7 +1672,6 @@ AppWindow {
         }
         function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
         function printstate(): string { return prn.state(); }
-        function setView(v: string): string { win.view = v; return win.view; }
         function state(): string { return "dlg=" + win.dlg + " sheet=" + (ask.shown ? ask.title : "none") + " events=" + win.events.length; }
 
         // ── scripting doors (redesign build phase): where the calendar is, its keys by name, and
