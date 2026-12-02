@@ -349,6 +349,37 @@ SetPage {
         }
 
         SetRow {
+            icon: "star"
+            title: qsTr("Joke every few hours")
+            sub: qsTr("10 AM to 9 PM, from NYX's joke bank · dark humor and all kinds, never the same one twice")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_jokes", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_jokes", v); }
+            }
+        }
+
+        SetRow {
+            icon: "star"
+            title: qsTr("Tell me a joke")
+            sub: qsTr("One now, on the HomePod")
+            SetButton {
+                text: qsTr("Any")
+                tone: page.tone
+                busy: hpJoke.running && hpJoke.kind === "any"
+                busyText: qsTr("Telling…")
+                onClicked: { hpJoke.kind = "any"; hpJoke.running = true; }
+            }
+            SetButton {
+                text: qsTr("Dark")
+                tone: page.tone
+                busy: hpJoke.running && hpJoke.kind === "dark"
+                busyText: qsTr("Telling…")
+                onClicked: { hpJoke.kind = "dark"; hpJoke.running = true; }
+            }
+        }
+
+        SetRow {
             icon: "play"
             title: qsTr("Test the voice")
             sub: qsTr("Says a line on the HomePod now")
@@ -804,6 +835,13 @@ SetPage {
         // this is the one line that changes.
         command: ["env", page.execPath, "nyxus-media"]   // TRK-3435
         onExited: function (code) { page.problem(code, qsTr("Could not open the media keeps.")); }
+    }
+
+    Process {
+        id: hpJoke
+        property string kind: "any"
+        running: false
+        command: ["env", page.execPath, "nyxus-homepod-voice", "joke", hpJoke.kind]
     }
 
     Process {
