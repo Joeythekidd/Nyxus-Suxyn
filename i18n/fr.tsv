@@ -3168,3 +3168,303 @@ Wine	Vin
 The strip is the living paint at this dye. Wear Magma also switches the complete look (ember rims and seams). Wear Glacier puts ice back.	La bande est la peinture vivante avec cette teinte. Porter Magma change aussi l'aspect complet (bords et coutures de braise). Porter Glacier ramène la glace.
 Same 7-stop ladder, different hues. Watch the bar, a widget, and a stone together. Wear one to try it; Glacier puts the house back.	La même échelle à 7 repères, des teintes différentes. Observez la barre, un widget et une pierre ensemble. Essayez-en une ; Glacier rétablit la maison.
 Errors, warnings and messages from every service.	Erreurs, avertissements et messages de tous les services.
+All units	Toutes les unités
+This account cannot read the whole system log · only its own lines are shown	Ce compte ne peut pas lire tout le journal système · seules ses propres lignes sont affichées
+Copied 	Copié 
+ lines.	 lignes.
+Journal	Journal
+No journal	Aucun journal
+1 error	1 erreur
+%1 errors	%1 erreurs
+No errors	Aucune erreur
+1 line	1 ligne
+%1 lines	%1 lignes
+since start-up	depuis le démarrage
+everything	tout
+Lines	Lignes
+Errors	Erreurs
+The last 300 matching lines, newest first. Nothing can be changed here.	Les 300 dernières lignes correspondantes, les plus récentes en premier. Rien ne peut être modifié ici.
+Errors since start-up	Erreurs depuis le démarrage
+Errors and worse since the computer started	Erreurs et pire depuis le démarrage de l'ordinateur
+Needs the journalctl tool, which is missing	L'outil journalctl, nécessaire, est absent
+Time range	Plage de temps
+Lines written since the computer started	Lignes écrites depuis le démarrage de l'ordinateur
+Every line the journal still keeps	Toutes les lignes que le journal conserve encore
+Since start-up	Depuis le démarrage
+Errors and worse	Erreurs et pire
+Warnings, errors and worse	Avertissements, erreurs et pire
+Every message	Tous les messages
+Errors + warnings	Erreurs + avertissements
+Only services that have written to the log	Uniquement les services qui ont écrit dans le journal
+Text filter	Filtre de texte
+Matches the message or the program name	Correspond au message ou au nom du programme
+Filter…	Filtrer…
+Read the log again	Relire le journal
+1 line shown	1 ligne affichée
+%1 lines shown	%1 lignes affichées
+Copy these lines	Copier ces lignes
+Puts the lines shown on the clipboard, oldest first	Place les lignes affichées dans le presse-papiers, les plus anciennes en premier
+Some of the log could not be read	Une partie du journal n'a pas pu être lue
+Reading the log…	Lecture du journal…
+Asking the journal for the last %1 matching lines	Demande au journal des %1 dernières lignes correspondantes
+Nothing matches	Aucune correspondance
+Try another unit or filter	Essayez une autre unité ou un autre filtre
+Nothing at this level · a quiet log is a good sign	Rien à ce niveau · un journal calme est bon signe
+Read-only. The last 300 matching lines, newest first.	Lecture seule. Les 300 dernières lignes correspondantes, les plus récentes en premier.
+Errors since boot	Erreurs depuis le démarrage
+Entries at priority error or worse, this boot	Entrées de priorité erreur ou pire, depuis ce démarrage
+Only services that have written to the journal	Uniquement les services qui ont écrit dans le journal
+Refresh or copy	Actualiser ou copier
+This boot	Ce démarrage
+Auto mixes, resume and repeat for the Media app.	Mix automatiques, reprise et répétition pour l'application Média.
+Library	Bibliothèque
+Now playing: %1	En lecture : %1
+Nothing is playing	Aucune lecture en cours
+Auto mixes on	Mix automatiques activés
+Auto mixes off	Mix automatiques désactivés
+nothing playing	aucune lecture
+% played	% lu
+Mixes	Mix
+Auto mixes	Mix automatiques
+Makes mixes like Recently Added and by genre	Crée des mix comme Ajoutés récemment et par genre
+Resume where playback stopped	Reprendre là où la lecture s'est arrêtée
+Picks a track up from where you left off	Reprend un morceau là où vous l'avez laissé
+Off, all tracks or one track on repeat	Désactivée, tous les morceaux ou un morceau en boucle
+Build Recently Added, Kept, A–Z, and genre mixes from this library	Crée les mix Ajoutés récemment, Conservés, A–Z et par genre à partir de cette bibliothèque
+Seeks back to the saved spot when the same track opens at the start	Revient au point enregistré quand le même morceau s'ouvre depuis le début
+Applied to the playing source as MPRIS LoopStatus	Appliqué à la source en cours de lecture comme LoopStatus MPRIS
+Library order, auto mixes, resume. No visualizer. The bar crest is not this page.	Ordre de la bibliothèque, mix automatiques, reprise. Pas de visualiseur. La crête de la barre n'est pas cette page.
+How System Monitor checks this computer.	Comment le Moniteur système surveille cet ordinateur.
+Sampling	Échantillonnage
+% CPU	% CPU
+Per core	Par cœur
+Bits/s	Bits/s
+Bytes/s	Octets/s
+Refresh every	Actualiser toutes les
+How often the numbers update	Fréquence de mise à jour des chiffres
+Graph history	Historique des graphiques
+How far back the graphs reach	Jusqu'où les graphiques remontent dans le temps
+Show every CPU core	Afficher tous les cœurs du processeur
+One bar per core instead of a single total	Une barre par cœur au lieu d'un total unique
+Network speed in	Vitesse du réseau en
+Bytes or bits per second	Octets ou bits par seconde
+Alert when total CPU use stays above this	Alerter quand l'utilisation totale du processeur reste au-dessus de cette valeur
+Alert above this share of memory	Alerter au-dessus de cette part de la mémoire
+Alert above this share of swap	Alerter au-dessus de cette part du swap
+Any mounted filesystem	N'importe quel système de fichiers monté
+While discharging	Pendant la décharge
+How long a reading must stay past its limit before it counts	Durée pendant laquelle une mesure doit dépasser sa limite pour compter
+Desktop notification	Notification du bureau
+Also notify when an alert fires, while Monitor is open	Notifier aussi quand une alerte se déclenche, tant que le Moniteur est ouvert
+Opening	Ouverture
+Which tab System Monitor starts on	Onglet sur lequel le Moniteur système démarre
+Refresh every (seconds)	Actualiser toutes les (secondes)
+Graph history (seconds)	Historique des graphiques (secondes)
+Network rate in	Débit réseau en
+How System Monitor samples this machine.	Comment le Moniteur système échantillonne cette machine.
+How the pointer moves, how it scrolls, and which buttons do what.	Déplacement du pointeur, défilement et fonction de chaque bouton.
+The list of mice and touchpads could not be read	Impossible de lire la liste des souris et pavés tactiles
+No device	Aucun appareil
+Mice	Souris
+Touchpads	Pavés tactiles
+Focus follows	Le focus suit
+No mouse is connected. These settings still apply to any you plug in.	Aucune souris n'est connectée. Ces réglages s'appliqueront à toute souris que vous brancherez.
+How far the pointer travels for the same movement of your hand	Distance parcourue par le pointeur pour un même mouvement de votre main
+Acceleration	Accélération
+Adaptive goes further when you move quickly · Flat is one to one	Adaptative va plus loin si vous bougez vite · Plate est du un pour un
+Adaptive	Adaptative
+Flat	Plate
+Natural scrolling	Défilement naturel
+Content follows your fingers instead of the wheel	Le contenu suit vos doigts plutôt que la molette
+Scroll speed	Vitesse de défilement
+Lines moved per notch of the wheel	Lignes parcourues par cran de molette
+Swap buttons	Inverser les boutons
+Left-handed layout · the right button becomes the main one	Disposition pour gaucher · le bouton droit devient le principal
+Focus follows pointer	Le focus suit le pointeur
+Windows become active when the pointer moves over them	Les fenêtres deviennent actives quand le pointeur passe dessus
+Touchpad	Pavé tactile
+Detected: %1	Détecté : %1
+Tap to click	Toucher pour cliquer
+A tap counts as a click, without pressing the pad down	Un effleurement compte comme un clic, sans appuyer sur le pavé
+Content follows your fingers	Le contenu suit vos doigts
+Ignore while typing	Ignorer pendant la frappe
+Stops the cursor jumping when your palm brushes the pad mid-sentence	Évite que le curseur saute quand la paume effleure le pavé en pleine phrase
+Touchpad scroll speed	Vitesse de défilement du pavé tactile
+Attached devices	Appareils connectés
+Mice and touchpads	Souris et pavés tactiles
+The list could not be read, so attached devices cannot be shown	La liste n'a pas pu être lue, les appareils connectés ne peuvent donc pas être affichés
+No mouse or touchpad is reported	Aucune souris ni aucun pavé tactile détecté
+Pointing device	Périphérique de pointage
+Mouse	Souris
+Default speed %1	Vitesse par défaut %1
+Polling rate	Fréquence d'interrogation
+Reported by the device	Signalée par l'appareil
+No USB pointing device is reporting a rate	Aucun périphérique de pointage USB ne signale de fréquence
+Adaptive travels further when you move quickly; Flat is one-to-one	Adaptative va plus loin si vous bougez vite ; Plate est du un pour un
+Windows become active when the pointer moves over them, without a click	Les fenêtres deviennent actives quand le pointeur passe dessus, sans clic
+Left-handed layout — the right button becomes the primary one	Disposition pour gaucher : le bouton droit devient le principal
+No pointing device reported	Aucun périphérique de pointage détecté
+Scan, join and forget Wi-Fi networks. Wired connections are shown here too.	Recherchez, rejoignez et oubliez des réseaux Wi-Fi. Les connexions filaires sont aussi affichées ici.
+ · connected	 · connecté
+Ethernet	Ethernet
+Pick a saved connection first	Choisissez d'abord une connexion enregistrée
+DNS servers must be IPv4 addresses, separated by commas	Les serveurs DNS doivent être des adresses IPv4, séparées par des virgules
+Enter an IPv4 address such as 192.168.1.50	Saisissez une adresse IPv4 comme 192.168.1.50
+Prefix is a number from 1 to 32 (24 = 255.255.255.0)	Le préfixe est un nombre de 1 à 32 (24 = 255.255.255.0)
+Gateway must be an IPv4 address	La passerelle doit être une adresse IPv4
+Manual setup needs at least one DNS server	La configuration manuelle nécessite au moins un serveur DNS
+Choose the file in the Files window…	Choisissez le fichier dans la fenêtre Fichiers…
+On this machine now	Sur cet ordinateur actuellement
+strong signal	signal fort
+good signal	bon signal
+fair signal	signal moyen
+weak signal	signal faible
+Wired	Filaire
+Unplugged	Débranché
+Connected to %1	Connecté à %1
+Could not join · wrong password, or NetworkManager refused.	Connexion impossible · mot de passe incorrect ou refus de NetworkManager.
+Forgot %1	%1 oublié
+Could not forget that network.	Impossible d'oublier ce réseau.
+Connected to %1.	Connecté à %1.
+Could not join that network (error %1).	Impossible de rejoindre ce réseau (erreur %1).
+The scan did not run. There is no Wi-Fi device, or it was refused.	La recherche n'a pas été lancée. Il n'y a pas d'appareil Wi-Fi, ou elle a été refusée.
+Opened the sign-in page	Page de connexion ouverte
+Could not open the sign-in page	Impossible d'ouvrir la page de connexion
+Could not read proxy settings.	Impossible de lire les réglages du proxy.
+Proxy update finished.	Mise à jour du proxy terminée.
+The radio change was refused: %1	Le changement de la radio a été refusé : %1
+A radio is still on · a hardware switch or another app may be holding it	Une radio est toujours activée · un interrupteur matériel ou une autre application la retient peut-être
+A radio is still off · check for a Wi-Fi switch or key	Une radio est toujours désactivée · cherchez un interrupteur ou une touche Wi-Fi
+Could not read the VPN list.	Impossible de lire la liste des VPN.
+Import cancelled.	Importation annulée.
+The Files picker did not open, so nothing was imported.	Le sélecteur de Fichiers ne s'est pas ouvert, rien n'a donc été importé.
+A WireGuard file ends in .conf · %1 was not imported.	Un fichier WireGuard se termine par .conf · %1 n'a pas été importé.
+An OpenVPN file ends in .ovpn · %1 was not imported.	Un fichier OpenVPN se termine par .ovpn · %1 n'a pas été importé.
+Importing %1…	Importation de %1…
+Imported. It is listed below · connect when you are ready.	Importé. Il figure dans la liste ci-dessous · connectez-vous quand vous voulez.
+Import failed: %1	Échec de l'importation : %1
+ (WireGuard uses the file name, so it must be short, like wg0.conf.)	 (WireGuard utilise le nom du fichier, qui doit donc être court, comme wg0.conf.)
+NetworkManager refused the change: %1	NetworkManager a refusé la modification : %1
+Saved. Reconnecting…	Enregistré. Reconnexion…
+Saved. It takes effect the next time this connection is used.	Enregistré. Ce sera pris en compte la prochaine fois que cette connexion sera utilisée.
+Saved and reconnected with the new settings.	Enregistré et reconnecté avec les nouveaux réglages.
+Saved, but reconnecting failed: %1	Enregistré, mais la reconnexion a échoué : %1
+No password is saved for this network. It may be open.	Aucun mot de passe n'est enregistré pour ce réseau. Il est peut-être ouvert.
+The password could not be shown: %1	Impossible d'afficher le mot de passe : %1
+Hotspot is on. Use Show password below to see what other devices need.	Le point d'accès est activé. Utilisez Afficher le mot de passe ci-dessous pour voir ce dont les autres appareils ont besoin.
+The hotspot did not start: %1	Le point d'accès n'a pas démarré : %1
+Hotspot stopped. Wi-Fi will rejoin a saved network on its own.	Point d'accès arrêté. Le Wi-Fi rejoindra de lui-même un réseau enregistré.
+Could not stop the hotspot: %1	Impossible d'arrêter le point d'accès : %1
+Other networks	Autres réseaux
+%1 in range	%1 à portée
+A new network asks for its password here, and it is remembered for next time.	Un nouveau réseau demande son mot de passe ici, qui est mémorisé pour la prochaine fois.
+saved	enregistré
+Scan again	Rechercher à nouveau
+Connect to %1	Se connecter à %1
+Its password is saved	Son mot de passe est enregistré
+Removes its saved password · it asks again next time	Supprime son mot de passe enregistré · il sera redemandé la prochaine fois
+Looking for networks…	Recherche de réseaux…
+Scanning now	Recherche en cours
+Nothing has answered the scan yet	Rien n'a encore répondu à la recherche
+No other networks in range	Aucun autre réseau à portée
+Only the network you are on answered the scan	Seul le réseau auquel vous êtes connecté a répondu à la recherche
+Join a hidden network	Rejoindre un réseau masqué
+Type the name yourself	Saisissez le nom vous-même
+Join a network	Rejoindre un réseau
+The password stays in this window.	Le mot de passe reste dans cette fenêtre.
+JOIN	REJOINDRE
+A hidden network	Un réseau masqué
+Its name, then its password · leave the password empty for an open network	Son nom puis son mot de passe · laissez le mot de passe vide pour un réseau ouvert
+Network password	Mot de passe du réseau
+Network name	Nom du réseau
+The name (SSID), exactly	Le nom (SSID), exactement
+Type the network's name first	Saisissez d'abord le nom du réseau
+Type the password first	Saisissez d'abord le mot de passe
+Joins %1 and remembers it	Rejoint %1 et le mémorise
+No wired port was found on this computer	Aucun port filaire n'a été trouvé sur cet ordinateur
+Ethernet · %1	Ethernet · %1
+Connected · %1	Connecté · %1
+No cable plugged in	Aucun câble branché
+Not managed by the system	Non géré par le système
+Cable in, not connected	Câble branché, non connecté
+VPN	VPN
+WireGuard and OpenVPN connections. Import the file your VPN provider gave you.	Connexions WireGuard et OpenVPN. Importez le fichier fourni par votre fournisseur de VPN.
+VPN needs the Nyxus VPN helper, which is not installed	Le VPN nécessite l'assistant VPN de Nyxus, qui n'est pas installé
+No VPN set up	Aucun VPN configuré
+Deletes this VPN connection · the file you imported is left in place	Supprime cette connexion VPN · le fichier importé reste en place
+Click again to delete this VPN	Cliquez à nouveau pour supprimer ce VPN
+Import a WireGuard file	Importer un fichier WireGuard
+The .conf file your provider gave you · the original is left in place	Le fichier .conf fourni par votre fournisseur · l'original reste en place
+Import an OpenVPN file	Importer un fichier OpenVPN
+The .ovpn file your provider gave you · the original is left in place	Le fichier .ovpn fourni par votre fournisseur · l'original reste en place
+Airplane mode	Mode avion
+Turns off Wi-Fi and Bluetooth together, like the flyout switch. Turning it off brings both back.	Désactive le Wi-Fi et le Bluetooth ensemble, comme l'interrupteur du volet. En le désactivant, les deux reviennent.
+Turns off Wi-Fi and Bluetooth together · %1	Désactive le Wi-Fi et le Bluetooth ensemble · %1
+This computer has no Wi-Fi or Bluetooth	Cet ordinateur n'a ni Wi-Fi ni Bluetooth
+Sign in to this network	Se connecter à ce réseau
+Hotel and cafe Wi-Fi can look connected until you sign in on a page. This opens that page. It never opens a browser by itself.	Le Wi-Fi des hôtels et cafés peut sembler connecté tant que vous ne vous identifiez pas sur une page. Ceci ouvre cette page. Un navigateur ne s'ouvre jamais tout seul.
+SIGN-IN	CONNEXION
+This network is waiting for a sign-in	Ce réseau attend une connexion
+Sign in…	Se connecter…
+Network sign-in check	Vérification de la connexion au réseau
+Whether you can reach the internet comes from the system's own connection check.	L'accès à Internet est déterminé par la vérification de connexion propre au système.
+CONNECTION CHECK	VÉRIFICATION DE LA CONNEXION
+Unknown	Inconnu
+Internet checking is on	La vérification d'Internet est activée
+Internet checking is off or not available	La vérification d'Internet est désactivée ou indisponible
+Proxy	Proxy
+Sets the system proxy for apps you open from now on. Apps that are already running need a restart, and apps that ignore the system proxy need their own setting.	Définit le proxy système pour les applications que vous ouvrirez à partir de maintenant. Celles déjà lancées doivent être redémarrées, et celles qui ignorent le proxy système ont besoin de leur propre réglage.
+Mode	Mode
+For offices and hotels that require a proxy	Pour les bureaux et hôtels qui exigent un proxy
+HTTP host	Hôte HTTP
+For example proxy.office.local	Par exemple proxy.office.local
+Set Mode to Manual first	Réglez d'abord le Mode sur Manuel
+HTTP port	Port HTTP
+Used for web traffic unless set otherwise	Utilisé pour le trafic web sauf indication contraire
+HTTPS host	Hôte HTTPS
+Leave blank to use the HTTP proxy	Laissez vide pour utiliser le proxy HTTP
+HTTPS port	Port HTTPS
+Leave blank to use the HTTP port	Laissez vide pour utiliser le port HTTP
+Ignore hosts	Ignorer les hôtes
+Addresses that skip the proxy, separated by commas	Adresses qui contournent le proxy, séparées par des virgules
+Type the HTTP host and port first	Saisissez d'abord l'hôte et le port HTTP
+Use these proxy settings from now on	Utiliser ces réglages de proxy à partir de maintenant
+Apply proxy	Appliquer le proxy
+Known networks	Réseaux connus
+Saved networks that are not in range now. Forget removes the saved password.	Réseaux enregistrés actuellement hors de portée. Oublier supprime le mot de passe enregistré.
+Saved · not in range now	Enregistré · hors de portée actuellement
+Connection details	Détails de la connexion
+Facts about the connection your internet goes through. Nothing can be changed here.	Informations sur la connexion par laquelle passe votre Internet. Rien ne peut être modifié ici.
+Internet	Internet
+Joined %1, but it has given this computer no route to the internet	%1 a été rejoint, mais il n'a donné à cet ordinateur aucune route vers Internet
+Nothing is connected, so no traffic reaches the internet	Rien n'est connecté, aucun trafic n'atteint donc Internet
+No internet	Pas d'Internet
+Offline	Hors ligne
+Connection	Connexion
+IP address	Adresse IP
+IPv6 %1	IPv6 %1
+No global IPv6 address	Aucune adresse IPv6 globale
+Gateway	Passerelle
+Where traffic leaves this network	Par où le trafic quitte ce réseau
+DNS servers	Serveurs DNS
+They turn names into addresses	Ils transforment les noms en adresses
+Hardware address (MAC)	Adresse matérielle (MAC)
+Can differ for each network when address hiding is on	Peut différer d'un réseau à l'autre quand le masquage d'adresse est activé
+Link speed	Débit de la liaison
+Current transmit rate · signal %1	Débit d'émission actuel · signal %1
+Current transmit rate	Débit d'émission actuel
+Negotiated with the switch or router	Négocié avec le commutateur ou le routeur
+Wi-Fi password	Mot de passe du Wi-Fi
+Hidden · Show may ask for your password first	Masqué · Afficher peut d'abord demander votre mot de passe
+Connection settings	Réglages de la connexion
+IP address, DNS and metered use for one saved network. Nothing changes until you press Apply.	Adresse IP, DNS et connexion limitée pour un réseau enregistré. Rien ne change tant que vous n'avez pas appuyé sur Appliquer.
+Network to edit	Réseau à modifier
+Connected now	Connecté actuellement
+Saved, not connected	Enregistré, non connecté
+No saved Wi-Fi or Ethernet connections	Aucune connexion Wi-Fi ou Ethernet enregistrée
+IP settings	Réglages IP
+You type the address, gateway and DNS	Vous saisissez l'adresse, la passerelle et le DNS
+The router gives out the address	Le routeur attribue l'adresse
+Pick a network first	Choisissez d'abord un réseau
+Address and prefix	Adresse et préfixe
+Prefix 24 means 255.255.255.0	Le préfixe 24 signifie 255.255.255.0

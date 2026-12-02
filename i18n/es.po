@@ -4219,12 +4219,12 @@ msgstr ""
 
 msgctxt "Clipboard|"
 msgid "1 line"
-msgstr ""
+msgstr "1 línea"
 
 #, qt-format
 msgctxt "Clipboard|"
 msgid "%1 lines"
-msgstr ""
+msgstr "%1 líneas"
 
 msgctxt "Clipboard|"
 msgid "edited — Copy takes your version"
@@ -7249,7 +7249,7 @@ msgstr "inactiva"
 
 msgctxt "FaceKit|"
 msgid "Wired"
-msgstr ""
+msgstr "Cableada"
 
 msgctxt "FaceKit|"
 msgid "unavailable"
@@ -9147,7 +9147,7 @@ msgstr ""
 
 msgctxt "FloorPageMusic|"
 msgid "Mixes"
-msgstr ""
+msgstr "Mezclas"
 
 msgctxt "FloorPageMusic|"
 msgid "Kept"
@@ -9362,7 +9362,7 @@ msgstr "Mostrar"
 
 msgctxt "FlyCard|"
 msgid "Looking for networks…"
-msgstr ""
+msgstr "Buscando redes…"
 
 msgctxt "FlyCard|"
 msgid "Saved"
@@ -9370,7 +9370,7 @@ msgstr "Guardado"
 
 msgctxt "FlyCard|"
 msgid "Other networks"
-msgstr ""
+msgstr "Otras redes"
 
 msgctxt "FlyCard|"
 msgid "Open network"
@@ -9761,7 +9761,7 @@ msgstr ""
 
 msgctxt "GreeterChrome|"
 msgid "Offline"
-msgstr ""
+msgstr "Sin conexión"
 
 msgctxt "GreeterChrome|"
 msgid "Power off"
@@ -9908,7 +9908,7 @@ msgstr "Wi-Fi"
 
 msgctxt "Hardware|"
 msgid "Ethernet"
-msgstr ""
+msgstr "Ethernet"
 
 msgctxt "Hardware|"
 msgid "VPN / tunnel"
@@ -9972,7 +9972,7 @@ msgstr ""
 
 msgctxt "Hardware|"
 msgid "Adaptive"
-msgstr ""
+msgstr "Adaptativa"
 
 msgctxt "Hardware|"
 msgid "On demand"
@@ -11789,7 +11789,7 @@ msgstr ""
 
 msgctxt "HwNetwork|"
 msgid "Link speed"
-msgstr ""
+msgstr "Velocidad del enlace"
 
 msgctxt "HwNetwork|"
 msgid "MAC"
@@ -13326,7 +13326,7 @@ msgstr "Conectado"
 
 msgctxt "LinkWatch|"
 msgid "Unplugged"
-msgstr ""
+msgstr "Desconectado"
 
 msgctxt "LinkWatch|"
 msgid "Disconnected"
@@ -13423,7 +13423,7 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "Media|"
 msgid "Loved"
@@ -15347,7 +15347,7 @@ msgstr ""
 
 msgctxt "MediaSource|"
 msgid "Nothing is playing"
-msgstr ""
+msgstr "No se está reproduciendo nada"
 
 msgctxt "MediaSources|"
 msgid "Radio"
@@ -15577,7 +15577,7 @@ msgstr ""
 
 msgctxt "MediaTone|"
 msgid "Flat"
-msgstr ""
+msgstr "Plana"
 
 msgctxt "MediaTone|"
 msgid "Bass"
@@ -16156,7 +16156,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "Notes|"
 msgid "Folders"
@@ -16264,7 +16264,7 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Lines"
-msgstr ""
+msgstr "Líneas"
 
 msgctxt "Notes|"
 msgid "Edited"
@@ -16819,7 +16819,7 @@ msgstr ""
 
 msgctxt "PhotosLib|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "PhotosLib|"
 msgid "Favourites"
@@ -17271,7 +17271,7 @@ msgstr "%1 seleccionados"
 
 msgctxt "PhotosLibrary|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "PhotosLibrary|"
 msgid "Favourites"
@@ -18279,7 +18279,7 @@ msgstr "Lector"
 
 msgctxt "Reader|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "Reader|"
 msgid "PDF document"
@@ -19982,7 +19982,7 @@ msgstr "En vivo"
 
 msgctxt "SetInstSound|"
 msgid "No device"
-msgstr ""
+msgstr "Ningún dispositivo"
 
 msgctxt "SetInstWifi|"
 msgid "Wi-Fi"
@@ -20010,19 +20010,19 @@ msgstr ""
 
 msgctxt "SetInstWifi|"
 msgid "strong signal"
-msgstr ""
+msgstr "señal fuerte"
 
 msgctxt "SetInstWifi|"
 msgid "good signal"
-msgstr ""
+msgstr "buena señal"
 
 msgctxt "SetInstWifi|"
 msgid "fair signal"
-msgstr ""
+msgstr "señal regular"
 
 msgctxt "SetInstWifi|"
 msgid "weak signal"
-msgstr ""
+msgstr "señal débil"
 
 msgctxt "SetInstWifi|"
 msgid "Choose a network below"
@@ -29245,12 +29245,14 @@ msgstr "Errores, advertencias y mensajes de todos los servicios."
 
 msgctxt "SetPageLogs|"
 msgid "All units"
-msgstr ""
+msgstr "Todas las unidades"
 
 msgctxt "SetPageLogs|"
 msgid ""
 "This account cannot read the whole system log · only its own lines are shown"
 msgstr ""
+"Esta cuenta no puede leer todo el registro del sistema · solo se muestran "
+"sus propias líneas"
 
 msgctxt "SetPageLogs|"
 msgid "System"
@@ -29262,11 +29264,11 @@ msgstr "Míos"
 
 msgctxt "SetPageLogs|"
 msgid "Copied "
-msgstr ""
+msgstr "Copiadas "
 
 msgctxt "SetPageLogs|"
 msgid " lines."
-msgstr ""
+msgstr " líneas."
 
 msgctxt "SetPageLogs|"
 msgid "Could not copy (error "
@@ -29274,11 +29276,11 @@ msgstr "No se pudo copiar (error "
 
 msgctxt "SetPageLogs|"
 msgid "Journal"
-msgstr ""
+msgstr "Diario"
 
 msgctxt "SetPageLogs|"
 msgid "No journal"
-msgstr ""
+msgstr "Sin diario"
 
 msgctxt "SetPageLogs|"
 msgid "Reading…"
@@ -29286,37 +29288,37 @@ msgstr "Leyendo…"
 
 msgctxt "SetPageLogs|"
 msgid "1 error"
-msgstr ""
+msgstr "1 error"
 
 #, qt-format
 msgctxt "SetPageLogs|"
 msgid "%1 errors"
-msgstr ""
+msgstr "%1 errores"
 
 msgctxt "SetPageLogs|"
 msgid "No errors"
-msgstr ""
+msgstr "Sin errores"
 
 msgctxt "SetPageLogs|"
 msgid "1 line"
-msgstr ""
+msgstr "1 línea"
 
 #, qt-format
 msgctxt "SetPageLogs|"
 msgid "%1 lines"
-msgstr ""
+msgstr "%1 líneas"
 
 msgctxt "SetPageLogs|"
 msgid "since start-up"
-msgstr ""
+msgstr "desde el arranque"
 
 msgctxt "SetPageLogs|"
 msgid "everything"
-msgstr ""
+msgstr "todo"
 
 msgctxt "SetPageLogs|"
 msgid "Lines"
-msgstr ""
+msgstr "Líneas"
 
 msgctxt "SetPageLogs|"
 msgid "Warnings"
@@ -29324,39 +29326,41 @@ msgstr "Advertencias"
 
 msgctxt "SetPageLogs|"
 msgid "Errors"
-msgstr ""
+msgstr "Errores"
 
 msgctxt "SetPageLogs|"
 msgid "The last 300 matching lines, newest first. Nothing can be changed here."
 msgstr ""
+"Las últimas 300 líneas coincidentes, las más recientes primero. Aquí no se "
+"puede cambiar nada."
 
 msgctxt "SetPageLogs|"
 msgid "Errors since start-up"
-msgstr ""
+msgstr "Errores desde el arranque"
 
 msgctxt "SetPageLogs|"
 msgid "Errors and worse since the computer started"
-msgstr ""
+msgstr "Errores y peores desde que arrancó el equipo"
 
 msgctxt "SetPageLogs|"
 msgid "Needs the journalctl tool, which is missing"
-msgstr ""
+msgstr "Falta la herramienta journalctl, que es necesaria"
 
 msgctxt "SetPageLogs|"
 msgid "Time range"
-msgstr ""
+msgstr "Intervalo de tiempo"
 
 msgctxt "SetPageLogs|"
 msgid "Lines written since the computer started"
-msgstr ""
+msgstr "Líneas escritas desde que arrancó el equipo"
 
 msgctxt "SetPageLogs|"
 msgid "Every line the journal still keeps"
-msgstr ""
+msgstr "Todas las líneas que el diario aún conserva"
 
 msgctxt "SetPageLogs|"
 msgid "Since start-up"
-msgstr ""
+msgstr "Desde el arranque"
 
 msgctxt "SetPageLogs|"
 msgid "Everything"
@@ -29368,19 +29372,19 @@ msgstr "Prioridad"
 
 msgctxt "SetPageLogs|"
 msgid "Errors and worse"
-msgstr ""
+msgstr "Errores y peores"
 
 msgctxt "SetPageLogs|"
 msgid "Warnings, errors and worse"
-msgstr ""
+msgstr "Advertencias, errores y peores"
 
 msgctxt "SetPageLogs|"
 msgid "Every message"
-msgstr ""
+msgstr "Todos los mensajes"
 
 msgctxt "SetPageLogs|"
 msgid "Errors + warnings"
-msgstr ""
+msgstr "Errores + advertencias"
 
 msgctxt "SetPageLogs|"
 msgid "Unit"
@@ -29388,32 +29392,32 @@ msgstr "Unidad"
 
 msgctxt "SetPageLogs|"
 msgid "Only services that have written to the log"
-msgstr ""
+msgstr "Solo los servicios que han escrito en el registro"
 
 msgctxt "SetPageLogs|"
 msgid "Text filter"
-msgstr ""
+msgstr "Filtro de texto"
 
 msgctxt "SetPageLogs|"
 msgid "Matches the message or the program name"
-msgstr ""
+msgstr "Coincide con el mensaje o con el nombre del programa"
 
 msgctxt "SetPageLogs|"
 msgid "Filter…"
-msgstr ""
+msgstr "Filtrar…"
 
 msgctxt "SetPageLogs|"
 msgid "Read the log again"
-msgstr ""
+msgstr "Volver a leer el registro"
 
 msgctxt "SetPageLogs|"
 msgid "1 line shown"
-msgstr ""
+msgstr "1 línea mostrada"
 
 #, qt-format
 msgctxt "SetPageLogs|"
 msgid "%1 lines shown"
-msgstr ""
+msgstr "%1 líneas mostradas"
 
 msgctxt "SetPageLogs|"
 msgid "Refresh"
@@ -29421,11 +29425,11 @@ msgstr "Actualizar"
 
 msgctxt "SetPageLogs|"
 msgid "Copy these lines"
-msgstr ""
+msgstr "Copiar estas líneas"
 
 msgctxt "SetPageLogs|"
 msgid "Puts the lines shown on the clipboard, oldest first"
-msgstr ""
+msgstr "Pone las líneas mostradas en el portapapeles, las más antiguas primero"
 
 msgctxt "SetPageLogs|"
 msgid "Copy"
@@ -29437,48 +29441,49 @@ msgstr "Copiando…"
 
 msgctxt "SetPageLogs|"
 msgid "Some of the log could not be read"
-msgstr ""
+msgstr "No se pudo leer parte del registro"
 
 msgctxt "SetPageLogs|"
 msgid "Reading the log…"
-msgstr ""
+msgstr "Leyendo el registro…"
 
 #, qt-format
 msgctxt "SetPageLogs|"
 msgid "Asking the journal for the last %1 matching lines"
-msgstr ""
+msgstr "Pidiendo al diario las últimas %1 líneas coincidentes"
 
 msgctxt "SetPageLogs|"
 msgid "Nothing matches"
-msgstr ""
+msgstr "No hay coincidencias"
 
 msgctxt "SetPageLogs|"
 msgid "Try another unit or filter"
-msgstr ""
+msgstr "Prueba con otra unidad o filtro"
 
 msgctxt "SetPageLogs|"
 msgid "Nothing at this level · a quiet log is a good sign"
-msgstr ""
+msgstr "Nada en este nivel · un registro tranquilo es buena señal"
 
 msgctxt "SetPageLogs|"
 msgid "Read-only. The last 300 matching lines, newest first."
 msgstr ""
+"Solo lectura. Las últimas 300 líneas coincidentes, las más recientes primero."
 
 msgctxt "SetPageLogs|"
 msgid "Errors since boot"
-msgstr ""
+msgstr "Errores desde el arranque"
 
 msgctxt "SetPageLogs|"
 msgid "Entries at priority error or worse, this boot"
-msgstr ""
+msgstr "Entradas de prioridad error o peor, en este arranque"
 
 msgctxt "SetPageLogs|"
 msgid "Only services that have written to the journal"
-msgstr ""
+msgstr "Solo los servicios que han escrito en el diario"
 
 msgctxt "SetPageLogs|"
 msgid "Refresh or copy"
-msgstr ""
+msgstr "Actualizar o copiar"
 
 msgctxt "SetPageLogs|"
 msgid "Note"
@@ -29486,7 +29491,7 @@ msgstr "Nota"
 
 msgctxt "SetPageLogs|"
 msgid "This boot"
-msgstr ""
+msgstr "Este arranque"
 
 msgctxt "SetPageMedia|"
 msgid "Media"
@@ -29494,40 +29499,40 @@ msgstr "Multimedia"
 
 msgctxt "SetPageMedia|"
 msgid "Auto mixes, resume and repeat for the Media app."
-msgstr ""
+msgstr "Mezclas automáticas, reanudar y repetir para la app Multimedia."
 
 msgctxt "SetPageMedia|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 #, qt-format
 msgctxt "SetPageMedia|"
 msgid "Now playing: %1"
-msgstr ""
+msgstr "Reproduciendo: %1"
 
 msgctxt "SetPageMedia|"
 msgid "Nothing is playing"
-msgstr ""
+msgstr "No se está reproduciendo nada"
 
 msgctxt "SetPageMedia|"
 msgid "Auto mixes on"
-msgstr ""
+msgstr "Mezclas automáticas activadas"
 
 msgctxt "SetPageMedia|"
 msgid "Auto mixes off"
-msgstr ""
+msgstr "Mezclas automáticas desactivadas"
 
 msgctxt "SetPageMedia|"
 msgid "nothing playing"
-msgstr ""
+msgstr "nada en reproducción"
 
 msgctxt "SetPageMedia|"
 msgid "% played"
-msgstr ""
+msgstr "% reproducido"
 
 msgctxt "SetPageMedia|"
 msgid "Mixes"
-msgstr ""
+msgstr "Mezclas"
 
 msgctxt "SetPageMedia|"
 msgid "On"
@@ -29547,41 +29552,46 @@ msgstr "Repetición"
 
 msgctxt "SetPageMedia|"
 msgid "Auto mixes"
-msgstr ""
+msgstr "Mezclas automáticas"
 
 msgctxt "SetPageMedia|"
 msgid "Makes mixes like Recently Added and by genre"
-msgstr ""
+msgstr "Crea mezclas como Añadidas recientemente y por género"
 
 msgctxt "SetPageMedia|"
 msgid "Resume where playback stopped"
-msgstr ""
+msgstr "Reanudar donde se detuvo la reproducción"
 
 msgctxt "SetPageMedia|"
 msgid "Picks a track up from where you left off"
-msgstr ""
+msgstr "Retoma una pista donde la dejaste"
 
 msgctxt "SetPageMedia|"
 msgid "Off, all tracks or one track on repeat"
-msgstr ""
+msgstr "Desactivado, todas las pistas o una pista en bucle"
 
 msgctxt "SetPageMedia|"
 msgid "Build Recently Added, Kept, A–Z, and genre mixes from this library"
 msgstr ""
+"Crea las mezclas Añadidas recientemente, Guardadas, A–Z y por género a "
+"partir de esta biblioteca"
 
 msgctxt "SetPageMedia|"
 msgid "Seeks back to the saved spot when the same track opens at the start"
 msgstr ""
+"Vuelve al punto guardado cuando la misma pista se abre desde el principio"
 
 msgctxt "SetPageMedia|"
 msgid "Applied to the playing source as MPRIS LoopStatus"
-msgstr ""
+msgstr "Se aplica a la fuente en reproducción como LoopStatus de MPRIS"
 
 msgctxt "SetPageMedia|"
 msgid ""
 "Library order, auto mixes, resume. No visualizer. The bar crest is not this "
 "page."
 msgstr ""
+"Orden de la biblioteca, mezclas automáticas, reanudar. Sin visualizador. La "
+"cresta de la barra no es esta página."
 
 msgctxt "SetPageMonitor|"
 msgid "1 min"
@@ -29601,11 +29611,11 @@ msgstr "Monitor"
 
 msgctxt "SetPageMonitor|"
 msgid "How System Monitor checks this computer."
-msgstr ""
+msgstr "Cómo comprueba el Monitor del sistema este equipo."
 
 msgctxt "SetPageMonitor|"
 msgid "Sampling"
-msgstr ""
+msgstr "Muestreo"
 
 #, qt-format
 msgctxt "SetPageMonitor|"
@@ -29618,7 +29628,7 @@ msgstr "Monitor del sistema"
 
 msgctxt "SetPageMonitor|"
 msgid "% CPU"
-msgstr ""
+msgstr "% de CPU"
 
 msgctxt "SetPageMonitor|"
 msgid "Refresh"
@@ -29630,7 +29640,7 @@ msgstr "Historial"
 
 msgctxt "SetPageMonitor|"
 msgid "Per core"
-msgstr ""
+msgstr "Por núcleo"
 
 msgctxt "SetPageMonitor|"
 msgid "On"
@@ -29646,43 +29656,43 @@ msgstr "Red"
 
 msgctxt "SetPageMonitor|"
 msgid "Bits/s"
-msgstr ""
+msgstr "Bits/s"
 
 msgctxt "SetPageMonitor|"
 msgid "Bytes/s"
-msgstr ""
+msgstr "Bytes/s"
 
 msgctxt "SetPageMonitor|"
 msgid "Refresh every"
-msgstr ""
+msgstr "Actualizar cada"
 
 msgctxt "SetPageMonitor|"
 msgid "How often the numbers update"
-msgstr ""
+msgstr "Con qué frecuencia se actualizan los números"
 
 msgctxt "SetPageMonitor|"
 msgid "Graph history"
-msgstr ""
+msgstr "Historial de gráficas"
 
 msgctxt "SetPageMonitor|"
 msgid "How far back the graphs reach"
-msgstr ""
+msgstr "Hasta dónde llegan hacia atrás las gráficas"
 
 msgctxt "SetPageMonitor|"
 msgid "Show every CPU core"
-msgstr ""
+msgstr "Mostrar todos los núcleos de la CPU"
 
 msgctxt "SetPageMonitor|"
 msgid "One bar per core instead of a single total"
-msgstr ""
+msgstr "Una barra por núcleo en lugar de un total"
 
 msgctxt "SetPageMonitor|"
 msgid "Network speed in"
-msgstr ""
+msgstr "Velocidad de red en"
 
 msgctxt "SetPageMonitor|"
 msgid "Bytes or bits per second"
-msgstr ""
+msgstr "Bytes o bits por segundo"
 
 msgctxt "SetPageMonitor|"
 msgid "Alerts"
@@ -29694,7 +29704,7 @@ msgstr "Procesador ocupado"
 
 msgctxt "SetPageMonitor|"
 msgid "Alert when total CPU use stays above this"
-msgstr ""
+msgstr "Avisar cuando el uso total de la CPU se mantiene por encima de esto"
 
 msgctxt "SetPageMonitor|"
 msgid "Memory in use"
@@ -29702,7 +29712,7 @@ msgstr "Memoria en uso"
 
 msgctxt "SetPageMonitor|"
 msgid "Alert above this share of memory"
-msgstr ""
+msgstr "Avisar por encima de esta parte de la memoria"
 
 msgctxt "SetPageMonitor|"
 msgid "Swap in use"
@@ -29710,7 +29720,7 @@ msgstr "Swap en uso"
 
 msgctxt "SetPageMonitor|"
 msgid "Alert above this share of swap"
-msgstr ""
+msgstr "Avisar por encima de esta parte del swap"
 
 msgctxt "SetPageMonitor|"
 msgid "Disk full"
@@ -29718,7 +29728,7 @@ msgstr "Disco lleno"
 
 msgctxt "SetPageMonitor|"
 msgid "Any mounted filesystem"
-msgstr ""
+msgstr "Cualquier sistema de archivos montado"
 
 msgctxt "SetPageMonitor|"
 msgid "Temperature"
@@ -29734,7 +29744,7 @@ msgstr "Batería baja"
 
 msgctxt "SetPageMonitor|"
 msgid "While discharging"
-msgstr ""
+msgstr "Mientras se descarga"
 
 msgctxt "SetPageMonitor|"
 msgid "Hold for"
@@ -29743,18 +29753,20 @@ msgstr "Mantener durante"
 msgctxt "SetPageMonitor|"
 msgid "How long a reading must stay past its limit before it counts"
 msgstr ""
+"Cuánto tiempo debe pasar una lectura por encima de su límite para contar"
 
 msgctxt "SetPageMonitor|"
 msgid "Desktop notification"
-msgstr ""
+msgstr "Notificación de escritorio"
 
 msgctxt "SetPageMonitor|"
 msgid "Also notify when an alert fires, while Monitor is open"
 msgstr ""
+"Notificar también cuando salta una alerta, mientras el Monitor está abierto"
 
 msgctxt "SetPageMonitor|"
 msgid "Opening"
-msgstr ""
+msgstr "Apertura"
 
 msgctxt "SetPageMonitor|"
 msgid "Open on"
@@ -29762,7 +29774,7 @@ msgstr "Abrir en"
 
 msgctxt "SetPageMonitor|"
 msgid "Which tab System Monitor starts on"
-msgstr ""
+msgstr "En qué pestaña empieza el Monitor del sistema"
 
 msgctxt "SetPageMonitor|"
 msgid "Overview"
@@ -29806,19 +29818,19 @@ msgstr "Servicios"
 
 msgctxt "SetPageMonitor|"
 msgid "Refresh every (seconds)"
-msgstr ""
+msgstr "Actualizar cada (segundos)"
 
 msgctxt "SetPageMonitor|"
 msgid "Graph history (seconds)"
-msgstr ""
+msgstr "Historial de gráficas (segundos)"
 
 msgctxt "SetPageMonitor|"
 msgid "Network rate in"
-msgstr ""
+msgstr "Velocidad de red en"
 
 msgctxt "SetPageMonitor|"
 msgid "How System Monitor samples this machine."
-msgstr ""
+msgstr "Cómo muestrea el Monitor del sistema este equipo."
 
 msgctxt "SetPageMouse|"
 msgid "Mouse & touchpad"
@@ -29826,7 +29838,7 @@ msgstr "Ratón y panel táctil"
 
 msgctxt "SetPageMouse|"
 msgid "How the pointer moves, how it scrolls, and which buttons do what."
-msgstr ""
+msgstr "Cómo se mueve el puntero, cómo se desplaza y qué hace cada botón."
 
 msgctxt "SetPageMouse|"
 msgid "Pointer"
@@ -29834,7 +29846,7 @@ msgstr "Puntero"
 
 msgctxt "SetPageMouse|"
 msgid "The list of mice and touchpads could not be read"
-msgstr ""
+msgstr "No se pudo leer la lista de ratones y paneles táctiles"
 
 msgctxt "SetPageMouse|"
 msgid "Reading"
@@ -29850,19 +29862,19 @@ msgstr "Lista"
 
 msgctxt "SetPageMouse|"
 msgid "No device"
-msgstr ""
+msgstr "Ningún dispositivo"
 
 msgctxt "SetPageMouse|"
 msgid "Mice"
-msgstr ""
+msgstr "Ratones"
 
 msgctxt "SetPageMouse|"
 msgid "Touchpads"
-msgstr ""
+msgstr "Paneles táctiles"
 
 msgctxt "SetPageMouse|"
 msgid "Focus follows"
-msgstr ""
+msgstr "El foco sigue a"
 
 msgctxt "SetPageMouse|"
 msgid "On"
@@ -29875,6 +29887,8 @@ msgstr "Desactivado"
 msgctxt "SetPageMouse|"
 msgid "No mouse is connected. These settings still apply to any you plug in."
 msgstr ""
+"No hay ningún ratón conectado. Estos ajustes se aplicarán a cualquiera que "
+"conectes."
 
 msgctxt "SetPageMouse|"
 msgid "Speed"
@@ -29882,7 +29896,7 @@ msgstr "Velocidad"
 
 msgctxt "SetPageMouse|"
 msgid "How far the pointer travels for the same movement of your hand"
-msgstr ""
+msgstr "Cuánto recorre el puntero para el mismo movimiento de tu mano"
 
 msgctxt "SetPageMouse|"
 msgid "Default"
@@ -29890,141 +29904,145 @@ msgstr "Predeterminado"
 
 msgctxt "SetPageMouse|"
 msgid "Acceleration"
-msgstr ""
+msgstr "Aceleración"
 
 msgctxt "SetPageMouse|"
 msgid "Adaptive goes further when you move quickly · Flat is one to one"
-msgstr ""
+msgstr "Adaptativa llega más lejos si mueves rápido · Plana es uno a uno"
 
 msgctxt "SetPageMouse|"
 msgid "Adaptive"
-msgstr ""
+msgstr "Adaptativa"
 
 msgctxt "SetPageMouse|"
 msgid "Flat"
-msgstr ""
+msgstr "Plana"
 
 msgctxt "SetPageMouse|"
 msgid "Natural scrolling"
-msgstr ""
+msgstr "Desplazamiento natural"
 
 msgctxt "SetPageMouse|"
 msgid "Content follows your fingers instead of the wheel"
-msgstr ""
+msgstr "El contenido sigue tus dedos en lugar de la rueda"
 
 msgctxt "SetPageMouse|"
 msgid "Scroll speed"
-msgstr ""
+msgstr "Velocidad de desplazamiento"
 
 msgctxt "SetPageMouse|"
 msgid "Lines moved per notch of the wheel"
-msgstr ""
+msgstr "Líneas que se mueve por cada muesca de la rueda"
 
 msgctxt "SetPageMouse|"
 msgid "Swap buttons"
-msgstr ""
+msgstr "Intercambiar botones"
 
 msgctxt "SetPageMouse|"
 msgid "Left-handed layout · the right button becomes the main one"
-msgstr ""
+msgstr "Disposición para zurdos · el botón derecho pasa a ser el principal"
 
 msgctxt "SetPageMouse|"
 msgid "Focus follows pointer"
-msgstr ""
+msgstr "El foco sigue al puntero"
 
 msgctxt "SetPageMouse|"
 msgid "Windows become active when the pointer moves over them"
-msgstr ""
+msgstr "Las ventanas se activan cuando el puntero pasa sobre ellas"
 
 msgctxt "SetPageMouse|"
 msgid "Touchpad"
-msgstr ""
+msgstr "Panel táctil"
 
 #, qt-format
 msgctxt "SetPageMouse|"
 msgid "Detected: %1"
-msgstr ""
+msgstr "Detectado: %1"
 
 msgctxt "SetPageMouse|"
 msgid "Tap to click"
-msgstr ""
+msgstr "Tocar para hacer clic"
 
 msgctxt "SetPageMouse|"
 msgid "A tap counts as a click, without pressing the pad down"
-msgstr ""
+msgstr "Un toque cuenta como clic, sin pulsar el panel"
 
 msgctxt "SetPageMouse|"
 msgid "Content follows your fingers"
-msgstr ""
+msgstr "El contenido sigue tus dedos"
 
 msgctxt "SetPageMouse|"
 msgid "Ignore while typing"
-msgstr ""
+msgstr "Ignorar al escribir"
 
 msgctxt "SetPageMouse|"
 msgid "Stops the cursor jumping when your palm brushes the pad mid-sentence"
 msgstr ""
+"Evita que el cursor salte cuando la palma roza el panel en mitad de una frase"
 
 msgctxt "SetPageMouse|"
 msgid "Touchpad scroll speed"
-msgstr ""
+msgstr "Velocidad de desplazamiento del panel táctil"
 
 msgctxt "SetPageMouse|"
 msgid "Attached devices"
-msgstr ""
+msgstr "Dispositivos conectados"
 
 msgctxt "SetPageMouse|"
 msgid "Mice and touchpads"
-msgstr ""
+msgstr "Ratones y paneles táctiles"
 
 msgctxt "SetPageMouse|"
 msgid "The list could not be read, so attached devices cannot be shown"
 msgstr ""
+"No se pudo leer la lista, así que no se pueden mostrar los dispositivos "
+"conectados"
 
 msgctxt "SetPageMouse|"
 msgid "No mouse or touchpad is reported"
-msgstr ""
+msgstr "No se detecta ningún ratón ni panel táctil"
 
 msgctxt "SetPageMouse|"
 msgid "Pointing device"
-msgstr ""
+msgstr "Dispositivo señalador"
 
 msgctxt "SetPageMouse|"
 msgid "Mouse"
-msgstr ""
+msgstr "Ratón"
 
 #, qt-format
 msgctxt "SetPageMouse|"
 msgid "Default speed %1"
-msgstr ""
+msgstr "Velocidad predeterminada %1"
 
 msgctxt "SetPageMouse|"
 msgid "Polling rate"
-msgstr ""
+msgstr "Frecuencia de sondeo"
 
 msgctxt "SetPageMouse|"
 msgid "Reported by the device"
-msgstr ""
+msgstr "Informada por el dispositivo"
 
 msgctxt "SetPageMouse|"
 msgid "No USB pointing device is reporting a rate"
-msgstr ""
+msgstr "Ningún dispositivo señalador USB informa de una frecuencia"
 
 msgctxt "SetPageMouse|"
 msgid "Adaptive travels further when you move quickly; Flat is one-to-one"
-msgstr ""
+msgstr "Adaptativa llega más lejos si mueves rápido; Plana es uno a uno"
 
 msgctxt "SetPageMouse|"
 msgid "Windows become active when the pointer moves over them, without a click"
 msgstr ""
+"Las ventanas se activan cuando el puntero pasa sobre ellas, sin hacer clic"
 
 msgctxt "SetPageMouse|"
 msgid "Left-handed layout — the right button becomes the primary one"
-msgstr ""
+msgstr "Disposición para zurdos: el botón derecho pasa a ser el principal"
 
 msgctxt "SetPageMouse|"
 msgid "No pointing device reported"
-msgstr ""
+msgstr "No se detecta ningún dispositivo señalador"
 
 msgctxt "SetPageNetwork|"
 msgid "Wi-Fi"
@@ -30034,66 +30052,68 @@ msgctxt "SetPageNetwork|"
 msgid ""
 "Scan, join and forget Wi-Fi networks. Wired connections are shown here too."
 msgstr ""
+"Busca, une y olvida redes Wi-Fi. Las conexiones por cable también se "
+"muestran aquí."
 
 msgctxt "SetPageNetwork|"
 msgid " · connected"
-msgstr ""
+msgstr " · conectado"
 
 msgctxt "SetPageNetwork|"
 msgid "Ethernet"
-msgstr ""
+msgstr "Ethernet"
 
 msgctxt "SetPageNetwork|"
 msgid "Pick a saved connection first"
-msgstr ""
+msgstr "Elige primero una conexión guardada"
 
 msgctxt "SetPageNetwork|"
 msgid "DNS servers must be IPv4 addresses, separated by commas"
-msgstr ""
+msgstr "Los servidores DNS deben ser direcciones IPv4, separadas por comas"
 
 msgctxt "SetPageNetwork|"
 msgid "Enter an IPv4 address such as 192.168.1.50"
-msgstr ""
+msgstr "Introduce una dirección IPv4 como 192.168.1.50"
 
 msgctxt "SetPageNetwork|"
 msgid "Prefix is a number from 1 to 32 (24 = 255.255.255.0)"
-msgstr ""
+msgstr "El prefijo es un número del 1 al 32 (24 = 255.255.255.0)"
 
 msgctxt "SetPageNetwork|"
 msgid "Gateway must be an IPv4 address"
-msgstr ""
+msgstr "La puerta de enlace debe ser una dirección IPv4"
 
 msgctxt "SetPageNetwork|"
 msgid "Manual setup needs at least one DNS server"
-msgstr ""
+msgstr "La configuración manual necesita al menos un servidor DNS"
 
 msgctxt "SetPageNetwork|"
 msgid "Choose the file in the Files window…"
-msgstr ""
+msgstr "Elige el archivo en la ventana de Archivos…"
 
 msgctxt "SetPageNetwork|"
 msgid "On this machine now"
-msgstr ""
+msgstr "En este equipo ahora"
 
 msgctxt "SetPageNetwork|"
 msgid "strong signal"
-msgstr ""
+msgstr "señal fuerte"
 
 msgctxt "SetPageNetwork|"
 msgid "good signal"
-msgstr ""
+msgstr "buena señal"
 
 msgctxt "SetPageNetwork|"
 msgid "fair signal"
-msgstr ""
+msgstr "señal regular"
 
 msgctxt "SetPageNetwork|"
 msgid "weak signal"
-msgstr ""
+msgstr "señal débil"
 
 msgctxt "SetPageNetwork|"
 msgid "Wired"
-msgstr ""
+msgstr "Cableada"
 
 msgctxt "SetPageNetwork|"
 msgid "Connected"
@@ -30101,73 +30121,75 @@ msgstr "Conectado"
 
 msgctxt "SetPageNetwork|"
 msgid "Unplugged"
-msgstr ""
+msgstr "Desconectado"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Connected to %1"
-msgstr ""
+msgstr "Conectado a %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Could not join · wrong password, or NetworkManager refused."
-msgstr ""
+msgstr "No se pudo unir · contraseña incorrecta o NetworkManager lo rechazó."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Forgot %1"
-msgstr ""
+msgstr "Se olvidó %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Could not forget that network."
-msgstr ""
+msgstr "No se pudo olvidar esa red."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Connected to %1."
-msgstr ""
+msgstr "Conectado a %1."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Could not join that network (error %1)."
-msgstr ""
+msgstr "No se pudo unir a esa red (error %1)."
 
 msgctxt "SetPageNetwork|"
 msgid "The scan did not run. There is no Wi-Fi device, or it was refused."
-msgstr ""
+msgstr "La búsqueda no se ejecutó. No hay dispositivo Wi-Fi o se rechazó."
 
 msgctxt "SetPageNetwork|"
 msgid "Opened the sign-in page"
-msgstr ""
+msgstr "Se abrió la página de inicio de sesión"
 
 msgctxt "SetPageNetwork|"
 msgid "Could not open the sign-in page"
-msgstr ""
+msgstr "No se pudo abrir la página de inicio de sesión"
 
 msgctxt "SetPageNetwork|"
 msgid "Could not read proxy settings."
-msgstr ""
+msgstr "No se pudieron leer los ajustes del proxy."
 
 msgctxt "SetPageNetwork|"
 msgid "Proxy update finished."
-msgstr ""
+msgstr "Actualización del proxy terminada."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "The radio change was refused: %1"
-msgstr ""
+msgstr "Se rechazó el cambio de la radio: %1"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "A radio is still on · a hardware switch or another app may be holding it"
 msgstr ""
+"Una radio sigue activada · puede que un interruptor de hardware u otra app "
+"la retenga"
 
 msgctxt "SetPageNetwork|"
 msgid "A radio is still off · check for a Wi-Fi switch or key"
-msgstr ""
+msgstr "Una radio sigue desactivada · busca un interruptor o tecla de Wi-Fi"
 
 msgctxt "SetPageNetwork|"
 msgid "Could not read the VPN list."
-msgstr ""
+msgstr "No se pudo leer la lista de VPN."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
@@ -30176,102 +30198,108 @@ msgstr "%1 · %2"
 
 msgctxt "SetPageNetwork|"
 msgid "Import cancelled."
-msgstr ""
+msgstr "Importación cancelada."
 
 msgctxt "SetPageNetwork|"
 msgid "The Files picker did not open, so nothing was imported."
-msgstr ""
+msgstr "El selector de Archivos no se abrió, así que no se importó nada."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "A WireGuard file ends in .conf · %1 was not imported."
-msgstr ""
+msgstr "Un archivo de WireGuard termina en .conf · %1 no se importó."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "An OpenVPN file ends in .ovpn · %1 was not imported."
-msgstr ""
+msgstr "Un archivo de OpenVPN termina en .ovpn · %1 no se importó."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Importing %1…"
-msgstr ""
+msgstr "Importando %1…"
 
 msgctxt "SetPageNetwork|"
 msgid "Imported. It is listed below · connect when you are ready."
-msgstr ""
+msgstr "Importado. Aparece en la lista de abajo · conéctate cuando quieras."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Import failed: %1"
-msgstr ""
+msgstr "Error al importar: %1"
 
 msgctxt "SetPageNetwork|"
 msgid " (WireGuard uses the file name, so it must be short, like wg0.conf.)"
 msgstr ""
+" (WireGuard usa el nombre del archivo, así que debe ser corto, como "
+"wg0.conf.)"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "NetworkManager refused the change: %1"
-msgstr ""
+msgstr "NetworkManager rechazó el cambio: %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Saved. Reconnecting…"
-msgstr ""
+msgstr "Guardado. Reconectando…"
 
 msgctxt "SetPageNetwork|"
 msgid "Saved. It takes effect the next time this connection is used."
-msgstr ""
+msgstr "Guardado. Se aplicará la próxima vez que se use esta conexión."
 
 msgctxt "SetPageNetwork|"
 msgid "Saved and reconnected with the new settings."
-msgstr ""
+msgstr "Guardado y reconectado con los ajustes nuevos."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Saved, but reconnecting failed: %1"
-msgstr ""
+msgstr "Guardado, pero falló la reconexión: %1"
 
 msgctxt "SetPageNetwork|"
 msgid "No password is saved for this network. It may be open."
-msgstr ""
+msgstr "No hay contraseña guardada para esta red. Puede que sea abierta."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "The password could not be shown: %1"
-msgstr ""
+msgstr "No se pudo mostrar la contraseña: %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Hotspot is on. Use Show password below to see what other devices need."
 msgstr ""
+"El punto de acceso está activado. Usa Mostrar contraseña abajo para ver lo "
+"que necesitan los demás dispositivos."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "The hotspot did not start: %1"
-msgstr ""
+msgstr "El punto de acceso no se inició: %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Hotspot stopped. Wi-Fi will rejoin a saved network on its own."
 msgstr ""
+"Punto de acceso detenido. El Wi-Fi volverá a unirse solo a una red guardada."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Could not stop the hotspot: %1"
-msgstr ""
+msgstr "No se pudo detener el punto de acceso: %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Other networks"
-msgstr ""
+msgstr "Otras redes"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "%1 in range"
-msgstr ""
+msgstr "%1 al alcance"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "A new network asks for its password here, and it is remembered for next time."
 msgstr ""
+"Una red nueva pide aquí su contraseña y se recuerda para la próxima vez."
 
 msgctxt "SetPageNetwork|"
 msgid "Open"
@@ -30283,20 +30311,20 @@ msgstr "Protegido"
 
 msgctxt "SetPageNetwork|"
 msgid "saved"
-msgstr ""
+msgstr "guardada"
 
 msgctxt "SetPageNetwork|"
 msgid "Scan again"
-msgstr ""
+msgstr "Buscar de nuevo"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Connect to %1"
-msgstr ""
+msgstr "Conectar a %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Its password is saved"
-msgstr ""
+msgstr "Su contraseña está guardada"
 
 msgctxt "SetPageNetwork|"
 msgid "Connect"
@@ -30309,7 +30337,7 @@ msgstr "Olvidar %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Removes its saved password · it asks again next time"
-msgstr ""
+msgstr "Elimina su contraseña guardada · la volverá a pedir la próxima vez"
 
 msgctxt "SetPageNetwork|"
 msgid "Forget"
@@ -30317,15 +30345,15 @@ msgstr "Olvidar"
 
 msgctxt "SetPageNetwork|"
 msgid "Looking for networks…"
-msgstr ""
+msgstr "Buscando redes…"
 
 msgctxt "SetPageNetwork|"
 msgid "Scanning now"
-msgstr ""
+msgstr "Buscando ahora"
 
 msgctxt "SetPageNetwork|"
 msgid "Nothing has answered the scan yet"
-msgstr ""
+msgstr "Aún no ha respondido nada a la búsqueda"
 
 msgctxt "SetPageNetwork|"
 msgid "Scan"
@@ -30333,19 +30361,19 @@ msgstr "Buscar"
 
 msgctxt "SetPageNetwork|"
 msgid "No other networks in range"
-msgstr ""
+msgstr "No hay otras redes al alcance"
 
 msgctxt "SetPageNetwork|"
 msgid "Only the network you are on answered the scan"
-msgstr ""
+msgstr "Solo respondió a la búsqueda la red a la que estás conectado"
 
 msgctxt "SetPageNetwork|"
 msgid "Join a hidden network"
-msgstr ""
+msgstr "Unirse a una red oculta"
 
 msgctxt "SetPageNetwork|"
 msgid "Type the name yourself"
-msgstr ""
+msgstr "Escribe el nombre tú mismo"
 
 msgctxt "SetPageNetwork|"
 msgid "NOTE"
@@ -30353,28 +30381,30 @@ msgstr "NOTA"
 
 msgctxt "SetPageNetwork|"
 msgid "Join a network"
-msgstr ""
+msgstr "Unirse a una red"
 
 msgctxt "SetPageNetwork|"
 msgid "The password stays in this window."
-msgstr ""
+msgstr "La contraseña se queda en esta ventana."
 
 msgctxt "SetPageNetwork|"
 msgid "JOIN"
-msgstr ""
+msgstr "UNIRSE"
 
 msgctxt "SetPageNetwork|"
 msgid "A hidden network"
-msgstr ""
+msgstr "Una red oculta"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "Its name, then its password · leave the password empty for an open network"
 msgstr ""
+"Su nombre y luego su contraseña · deja la contraseña vacía para una red "
+"abierta"
 
 msgctxt "SetPageNetwork|"
 msgid "Network password"
-msgstr ""
+msgstr "Contraseña de la red"
 
 msgctxt "SetPageNetwork|"
 msgid "Cancel"
@@ -30382,11 +30412,11 @@ msgstr "Cancelar"
 
 msgctxt "SetPageNetwork|"
 msgid "Network name"
-msgstr ""
+msgstr "Nombre de la red"
 
 msgctxt "SetPageNetwork|"
 msgid "The name (SSID), exactly"
-msgstr ""
+msgstr "El nombre (SSID), exactamente"
 
 msgctxt "SetPageNetwork|"
 msgid "Password"
@@ -30394,16 +30424,16 @@ msgstr "Contraseña"
 
 msgctxt "SetPageNetwork|"
 msgid "Type the network's name first"
-msgstr ""
+msgstr "Escribe primero el nombre de la red"
 
 msgctxt "SetPageNetwork|"
 msgid "Type the password first"
-msgstr ""
+msgstr "Escribe primero la contraseña"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Joins %1 and remembers it"
-msgstr ""
+msgstr "Se une a %1 y lo recuerda"
 
 msgctxt "SetPageNetwork|"
 msgid "Not connected"
@@ -30411,47 +30441,49 @@ msgstr "Sin conexión"
 
 msgctxt "SetPageNetwork|"
 msgid "No wired port was found on this computer"
-msgstr ""
+msgstr "No se encontró ningún puerto de red cableada en este equipo"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Ethernet · %1"
-msgstr ""
+msgstr "Ethernet · %1"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Connected · %1"
-msgstr ""
+msgstr "Conectado · %1"
 
 msgctxt "SetPageNetwork|"
 msgid "No cable plugged in"
-msgstr ""
+msgstr "Sin cable conectado"
 
 msgctxt "SetPageNetwork|"
 msgid "Not managed by the system"
-msgstr ""
+msgstr "No gestionado por el sistema"
 
 msgctxt "SetPageNetwork|"
 msgid "Cable in, not connected"
-msgstr ""
+msgstr "Cable conectado, sin conexión"
 
 msgctxt "SetPageNetwork|"
 msgid "VPN"
-msgstr ""
+msgstr "VPN"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "WireGuard and OpenVPN connections. Import the file your VPN provider gave "
 "you."
 msgstr ""
+"Conexiones WireGuard y OpenVPN. Importa el archivo que te dio tu proveedor "
+"de VPN."
 
 msgctxt "SetPageNetwork|"
 msgid "VPN needs the Nyxus VPN helper, which is not installed"
-msgstr ""
+msgstr "La VPN necesita el ayudante de VPN de Nyxus, que no está instalado"
 
 msgctxt "SetPageNetwork|"
 msgid "No VPN set up"
-msgstr ""
+msgstr "No hay ninguna VPN configurada"
 
 msgctxt "SetPageNetwork|"
 msgid "None"
@@ -30465,6 +30497,7 @@ msgstr "Eliminar %1"
 msgctxt "SetPageNetwork|"
 msgid "Deletes this VPN connection · the file you imported is left in place"
 msgstr ""
+"Elimina esta conexión VPN · el archivo que importaste se queda donde está"
 
 msgctxt "SetPageNetwork|"
 msgid "Remove"
@@ -30472,38 +30505,42 @@ msgstr "Quitar"
 
 msgctxt "SetPageNetwork|"
 msgid "Click again to delete this VPN"
-msgstr ""
+msgstr "Haz clic de nuevo para eliminar esta VPN"
 
 msgctxt "SetPageNetwork|"
 msgid "Import a WireGuard file"
-msgstr ""
+msgstr "Importar un archivo de WireGuard"
 
 msgctxt "SetPageNetwork|"
 msgid "The .conf file your provider gave you · the original is left in place"
 msgstr ""
+"El archivo .conf que te dio tu proveedor · el original se queda donde está"
 
 msgctxt "SetPageNetwork|"
 msgid "Import an OpenVPN file"
-msgstr ""
+msgstr "Importar un archivo de OpenVPN"
 
 msgctxt "SetPageNetwork|"
 msgid "The .ovpn file your provider gave you · the original is left in place"
 msgstr ""
+"El archivo .ovpn que te dio tu proveedor · el original se queda donde está"
 
 msgctxt "SetPageNetwork|"
 msgid "Airplane mode"
-msgstr ""
+msgstr "Modo avión"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "Turns off Wi-Fi and Bluetooth together, like the flyout switch. Turning it "
 "off brings both back."
 msgstr ""
+"Desactiva el Wi-Fi y el Bluetooth a la vez, como el interruptor del panel. "
+"Al desactivarlo, vuelven los dos."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Turns off Wi-Fi and Bluetooth together · %1"
-msgstr ""
+msgstr "Desactiva el Wi-Fi y el Bluetooth a la vez · %1"
 
 msgctxt "SetPageNetwork|"
 msgid "on"
@@ -30515,59 +30552,64 @@ msgstr "desactivada"
 
 msgctxt "SetPageNetwork|"
 msgid "This computer has no Wi-Fi or Bluetooth"
-msgstr ""
+msgstr "Este equipo no tiene Wi-Fi ni Bluetooth"
 
 msgctxt "SetPageNetwork|"
 msgid "Sign in to this network"
-msgstr ""
+msgstr "Iniciar sesión en esta red"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "Hotel and cafe Wi-Fi can look connected until you sign in on a page. This "
 "opens that page. It never opens a browser by itself."
 msgstr ""
+"El Wi-Fi de hoteles y cafeterías puede parecer conectado hasta que inicias "
+"sesión en una página. Esto abre esa página. Nunca abre un navegador por sí "
+"solo."
 
 msgctxt "SetPageNetwork|"
 msgid "SIGN-IN"
-msgstr ""
+msgstr "INICIO DE SESIÓN"
 
 msgctxt "SetPageNetwork|"
 msgid "This network is waiting for a sign-in"
-msgstr ""
+msgstr "Esta red está esperando un inicio de sesión"
 
 msgctxt "SetPageNetwork|"
 msgid "Sign in…"
-msgstr ""
+msgstr "Iniciar sesión…"
 
 msgctxt "SetPageNetwork|"
 msgid "Network sign-in check"
-msgstr ""
+msgstr "Comprobación de inicio de sesión de la red"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "Whether you can reach the internet comes from the system's own connection "
 "check."
 msgstr ""
+"Si puedes llegar a internet lo determina la propia comprobación de conexión "
+"del sistema."
 
 msgctxt "SetPageNetwork|"
 msgid "CONNECTION CHECK"
-msgstr ""
+msgstr "COMPROBACIÓN DE CONEXIÓN"
 
 msgctxt "SetPageNetwork|"
 msgid "Unknown"
-msgstr ""
+msgstr "Desconocido"
 
 msgctxt "SetPageNetwork|"
 msgid "Internet checking is on"
-msgstr ""
+msgstr "La comprobación de internet está activada"
 
 msgctxt "SetPageNetwork|"
 msgid "Internet checking is off or not available"
-msgstr ""
+msgstr "La comprobación de internet está desactivada o no disponible"
 
 msgctxt "SetPageNetwork|"
 msgid "Proxy"
-msgstr ""
+msgstr "Proxy"
 
 msgctxt "SetPageNetwork|"
 msgid ""
@@ -30575,14 +30617,17 @@ msgid ""
 "running need a restart, and apps that ignore the system proxy need their own "
 "setting."
 msgstr ""
+"Establece el proxy del sistema para las apps que abras a partir de ahora. "
+"Las apps que ya están en marcha necesitan reiniciarse, y las que ignoran el "
+"proxy del sistema necesitan su propio ajuste."
 
 msgctxt "SetPageNetwork|"
 msgid "Mode"
-msgstr ""
+msgstr "Modo"
 
 msgctxt "SetPageNetwork|"
 msgid "For offices and hotels that require a proxy"
-msgstr ""
+msgstr "Para oficinas y hoteles que exigen un proxy"
 
 msgctxt "SetPageNetwork|"
 msgid "Off"
@@ -30594,47 +30639,47 @@ msgstr "Manual"
 
 msgctxt "SetPageNetwork|"
 msgid "HTTP host"
-msgstr ""
+msgstr "Host HTTP"
 
 msgctxt "SetPageNetwork|"
 msgid "For example proxy.office.local"
-msgstr ""
+msgstr "Por ejemplo, proxy.office.local"
 
 msgctxt "SetPageNetwork|"
 msgid "Set Mode to Manual first"
-msgstr ""
+msgstr "Pon primero el Modo en Manual"
 
 msgctxt "SetPageNetwork|"
 msgid "HTTP port"
-msgstr ""
+msgstr "Puerto HTTP"
 
 msgctxt "SetPageNetwork|"
 msgid "Used for web traffic unless set otherwise"
-msgstr ""
+msgstr "Se usa para el tráfico web salvo que se indique otro"
 
 msgctxt "SetPageNetwork|"
 msgid "HTTPS host"
-msgstr ""
+msgstr "Host HTTPS"
 
 msgctxt "SetPageNetwork|"
 msgid "Leave blank to use the HTTP proxy"
-msgstr ""
+msgstr "Déjalo en blanco para usar el proxy HTTP"
 
 msgctxt "SetPageNetwork|"
 msgid "HTTPS port"
-msgstr ""
+msgstr "Puerto HTTPS"
 
 msgctxt "SetPageNetwork|"
 msgid "Leave blank to use the HTTP port"
-msgstr ""
+msgstr "Déjalo en blanco para usar el puerto HTTP"
 
 msgctxt "SetPageNetwork|"
 msgid "Ignore hosts"
-msgstr ""
+msgstr "Ignorar hosts"
 
 msgctxt "SetPageNetwork|"
 msgid "Addresses that skip the proxy, separated by commas"
-msgstr ""
+msgstr "Direcciones que no pasan por el proxy, separadas por comas"
 
 msgctxt "SetPageNetwork|"
 msgid "Apply"
@@ -30642,76 +30687,80 @@ msgstr "Aplicar"
 
 msgctxt "SetPageNetwork|"
 msgid "Type the HTTP host and port first"
-msgstr ""
+msgstr "Escribe primero el host y el puerto HTTP"
 
 msgctxt "SetPageNetwork|"
 msgid "Use these proxy settings from now on"
-msgstr ""
+msgstr "Usar estos ajustes de proxy a partir de ahora"
 
 msgctxt "SetPageNetwork|"
 msgid "Apply proxy"
-msgstr ""
+msgstr "Aplicar proxy"
 
 msgctxt "SetPageNetwork|"
 msgid "Known networks"
-msgstr ""
+msgstr "Redes conocidas"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "Saved networks that are not in range now. Forget removes the saved password."
 msgstr ""
+"Redes guardadas que ahora no están al alcance. Olvidar elimina la contraseña "
+"guardada."
 
 msgctxt "SetPageNetwork|"
 msgid "Saved · not in range now"
-msgstr ""
+msgstr "Guardada · ahora fuera de alcance"
 
 msgctxt "SetPageNetwork|"
 msgid "Connection details"
-msgstr ""
+msgstr "Detalles de la conexión"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "Facts about the connection your internet goes through. Nothing can be "
 "changed here."
 msgstr ""
+"Datos de la conexión por la que sale tu internet. Aquí no se puede cambiar "
+"nada."
 
 msgctxt "SetPageNetwork|"
 msgid "Internet"
-msgstr ""
+msgstr "Internet"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Joined %1, but it has given this computer no route to the internet"
-msgstr ""
+msgstr "Se unió a %1, pero no le ha dado a este equipo ninguna ruta a internet"
 
 msgctxt "SetPageNetwork|"
 msgid "Nothing is connected, so no traffic reaches the internet"
-msgstr ""
+msgstr "No hay nada conectado, así que no llega tráfico a internet"
 
 msgctxt "SetPageNetwork|"
 msgid "No internet"
-msgstr ""
+msgstr "Sin internet"
 
 msgctxt "SetPageNetwork|"
 msgid "Offline"
-msgstr ""
+msgstr "Sin conexión"
 
 msgctxt "SetPageNetwork|"
 msgid "Connection"
-msgstr ""
+msgstr "Conexión"
 
 msgctxt "SetPageNetwork|"
 msgid "IP address"
-msgstr ""
+msgstr "Dirección IP"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "IPv6 %1"
-msgstr ""
+msgstr "IPv6 %1"
 
 msgctxt "SetPageNetwork|"
 msgid "No global IPv6 address"
-msgstr ""
+msgstr "Sin dirección IPv6 global"
 
 msgctxt "SetPageNetwork|"
 msgid "none"
@@ -30719,27 +30768,29 @@ msgstr "ninguno"
 
 msgctxt "SetPageNetwork|"
 msgid "Gateway"
-msgstr ""
+msgstr "Puerta de enlace"
 
 msgctxt "SetPageNetwork|"
 msgid "Where traffic leaves this network"
-msgstr ""
+msgstr "Por dónde sale el tráfico de esta red"
 
 msgctxt "SetPageNetwork|"
 msgid "DNS servers"
-msgstr ""
+msgstr "Servidores DNS"
 
 msgctxt "SetPageNetwork|"
 msgid "They turn names into addresses"
-msgstr ""
+msgstr "Convierten nombres en direcciones"
 
 msgctxt "SetPageNetwork|"
 msgid "Hardware address (MAC)"
-msgstr ""
+msgstr "Dirección de hardware (MAC)"
 
 msgctxt "SetPageNetwork|"
 msgid "Can differ for each network when address hiding is on"
 msgstr ""
+"Puede ser distinta en cada red cuando la ocultación de dirección está "
+"activada"
 
 msgctxt "SetPageNetwork|"
 msgid "unknown"
@@ -30747,28 +30798,28 @@ msgstr "desconocido"
 
 msgctxt "SetPageNetwork|"
 msgid "Link speed"
-msgstr ""
+msgstr "Velocidad del enlace"
 
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Current transmit rate · signal %1"
-msgstr ""
+msgstr "Velocidad de transmisión actual · señal %1"
 
 msgctxt "SetPageNetwork|"
 msgid "Current transmit rate"
-msgstr ""
+msgstr "Velocidad de transmisión actual"
 
 msgctxt "SetPageNetwork|"
 msgid "Negotiated with the switch or router"
-msgstr ""
+msgstr "Negociada con el conmutador o el router"
 
 msgctxt "SetPageNetwork|"
 msgid "Wi-Fi password"
-msgstr ""
+msgstr "Contraseña del Wi-Fi"
 
 msgctxt "SetPageNetwork|"
 msgid "Hidden · Show may ask for your password first"
-msgstr ""
+msgstr "Oculta · Mostrar puede pedirte antes tu contraseña"
 
 msgctxt "SetPageNetwork|"
 msgid "Hide"
@@ -30780,45 +30831,47 @@ msgstr "Mostrar"
 
 msgctxt "SetPageNetwork|"
 msgid "Connection settings"
-msgstr ""
+msgstr "Ajustes de la conexión"
 
 msgctxt "SetPageNetwork|"
 msgid ""
 "IP address, DNS and metered use for one saved network. Nothing changes until "
 "you press Apply."
 msgstr ""
+"Dirección IP, DNS y uso medido de una red guardada. No cambia nada hasta que "
+"pulses Aplicar."
 
 msgctxt "SetPageNetwork|"
 msgid "Network to edit"
-msgstr ""
+msgstr "Red que editar"
 
 msgctxt "SetPageNetwork|"
 msgid "Connected now"
-msgstr ""
+msgstr "Conectada ahora"
 
 msgctxt "SetPageNetwork|"
 msgid "Saved, not connected"
-msgstr ""
+msgstr "Guardada, sin conexión"
 
 msgctxt "SetPageNetwork|"
 msgid "No saved Wi-Fi or Ethernet connections"
-msgstr ""
+msgstr "No hay conexiones Wi-Fi ni Ethernet guardadas"
 
 msgctxt "SetPageNetwork|"
 msgid "IP settings"
-msgstr ""
+msgstr "Ajustes de IP"
 
 msgctxt "SetPageNetwork|"
 msgid "You type the address, gateway and DNS"
-msgstr ""
+msgstr "Tú escribes la dirección, la puerta de enlace y el DNS"
 
 msgctxt "SetPageNetwork|"
 msgid "The router gives out the address"
-msgstr ""
+msgstr "El router asigna la dirección"
 
 msgctxt "SetPageNetwork|"
 msgid "Pick a network first"
-msgstr ""
+msgstr "Elige primero una red"
 
 msgctxt "SetPageNetwork|"
 msgid "Automatic"
@@ -30826,11 +30879,11 @@ msgstr "Automático"
 
 msgctxt "SetPageNetwork|"
 msgid "Address and prefix"
-msgstr ""
+msgstr "Dirección y prefijo"
 
 msgctxt "SetPageNetwork|"
 msgid "Prefix 24 means 255.255.255.0"
-msgstr ""
+msgstr "El prefijo 24 significa 255.255.255.0"
 
 msgctxt "SetPageNetwork|"
 msgid "Usually your router, for example 192.168.1.1"
@@ -31621,7 +31674,7 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Wired"
-msgstr ""
+msgstr "Cableada"
 
 msgctxt "SetPageNotifications|"
 msgid "When a network cable is plugged in or removed"
@@ -33393,7 +33446,7 @@ msgstr "En vivo"
 
 msgctxt "SetPagePrivacy|"
 msgid "Unknown"
-msgstr ""
+msgstr "Desconocido"
 
 msgctxt "SetPagePrivacy|"
 msgid "Clipboard history cleared"
@@ -34569,7 +34622,7 @@ msgstr "Desactivado"
 
 msgctxt "SetPageSecboot|"
 msgid "Unknown"
-msgstr ""
+msgstr "Desconocido"
 
 msgctxt "SetPageSecboot|"
 msgid "Firmware"
@@ -35564,7 +35617,7 @@ msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Filter…"
-msgstr ""
+msgstr "Filtrar…"
 
 msgctxt "SetPageServices|"
 msgid "Read the list again"
@@ -36315,7 +36368,7 @@ msgstr "Sesión"
 
 msgctxt "SetPageShortcuts|"
 msgid "Mouse"
-msgstr ""
+msgstr "Ratón"
 
 #, qt-format
 msgctxt "SetPageShortcuts|"
@@ -36873,7 +36926,7 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Nothing is playing"
-msgstr ""
+msgstr "No se está reproduciendo nada"
 
 msgctxt "SetPageSound|"
 msgid "Apps appear here while they make sound"
@@ -39916,7 +39969,7 @@ msgstr ""
 
 msgctxt "SetPageUsb|"
 msgid "Connected now"
-msgstr ""
+msgstr "Conectada ahora"
 
 msgctxt "SetPageUsb|"
 msgid "The last action didn't complete."
@@ -40450,7 +40503,7 @@ msgstr ""
 
 msgctxt "SetPageWeather|"
 msgid "Refresh every"
-msgstr ""
+msgstr "Actualizar cada"
 
 msgctxt "SetPageWeather|"
 msgid "How often the weather updates"
@@ -44666,7 +44719,7 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "everything"
-msgstr ""
+msgstr "todo"
 
 msgctxt "Store|"
 msgid "the system"
@@ -45837,7 +45890,7 @@ msgstr "Inicio"
 
 msgctxt "StoreRail|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "StoreRail|"
 msgid "Installed"
@@ -46498,7 +46551,7 @@ msgstr ""
 #, qt-format
 msgctxt "Sys|"
 msgid "Connected to %1."
-msgstr ""
+msgstr "Conectado a %1."
 
 #, qt-format
 msgctxt "Sys|"
@@ -47761,7 +47814,7 @@ msgstr "Crear archivo comprimido"
 
 msgctxt "Viewer|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "Viewer|"
 msgid "Open…"
@@ -48481,7 +48534,7 @@ msgstr ""
 
 msgctxt "ViewerHelp|"
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 msgctxt "ViewerHelp|"
 msgid "Move between pictures"
@@ -48802,7 +48855,7 @@ msgstr ""
 
 msgctxt "ViewerInfo|"
 msgid "Mode"
-msgstr ""
+msgstr "Modo"
 
 #, qt-format
 msgctxt "ViewerInfo|"
@@ -50471,7 +50524,7 @@ msgstr "inactiva"
 
 msgctxt "Widgets|"
 msgid "Wired"
-msgstr ""
+msgstr "Cableada"
 
 msgctxt "Widgets|"
 msgid "Line deleted"
