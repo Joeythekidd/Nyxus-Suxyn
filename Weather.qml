@@ -364,7 +364,116 @@ AppWindow {
         function ready(): string { return "ready"; }
         function engage(): string { Bus.weatherOpen = true; return "weather"; }
         function dismiss(): string { Bus.weatherOpen = false; return "hidden"; }
+        function refresh(): string { win.refresh(); return "refreshing"; }
+        function view(v: string): string { if (win.viewOrder.indexOf(v) < 0) return "unknown view"; win.setView(v); return v; }
+        function place(name: string): string { win.activate(name); return name; }
+        function state(): string {
+            return JSON.stringify({ open: win.visible, place: win.where, view: win.view, day: win.selDay, places: win.places.length,
+                                    days: win.days.length, has: win.has, fetching: win.fetching, units: win.imperial ? "imperial" : "metric" });
+        }
     }
+
+    // ── INTERACTION (2026-12-01) ─────────────────────────────────────────
+    // The saved audit's finding for this app: no keys and no right-click anywhere. A weather app on a
+    // desktop answers to the keyboard and lets you copy what it is showing:
+    //   F5 / Ctrl+R refresh · Left / Right the day · Home today · Ctrl+Tab the next place ·
+    //   Ctrl+1…5 the view · Ctrl+F the city box · Ctrl+U °F/°C · Ctrl+C the conditions · Ctrl+Shift+C the week ·
+    //   right-click a place (Show, Copy, Remove), a day (Show, Copy) or the page (Copy, Refresh, units, views).
+    readonly property var viewOrder: ["overview", "hourly", "days", "details", "rain"]
+    readonly property var viewNames: ({ overview: qsTr("Overview"), hourly: qsTr("Hourly"), days: qsTr("10 days"), details: qsTr("Details"), rain: qsTr("Rain and radar") })
+    readonly property bool typing: qField.inputItem.activeFocus
+    property bool _menuTaken: false
+    function copyText(t) { Quickshell.execDetached(["wl-copy", "-n", "--", String(t)]); win.status = qsTr("Copied."); }
+    function nowText() {
+        if (!win.has)
+            return "";
+        var n = win.now;
+        return win.where + " — " + win.deg(n.temp) + " " + (n.text || "") + qsTr(", feels like %1").arg(win.deg(n.feel))
+             + qsTr(" · wind %1 %2 %3").arg(win.n(n.wind)).arg(win.wunit).arg(n.dir || "") + qsTr(" · humidity %1%").arg(win.n(n.hum))
+             + (win.today.hi !== undefined ? qsTr(" · today %1 / %2").arg(win.deg(win.today.hi)).arg(win.deg(win.today.lo)) : "");
+    }
+    function dayText(d, i) {
+        if (!d || d.date === undefined)
+            return "";
+        return win.dayName(d.date, i) + " " + win.dayDate(d.date) + ": " + (d.text || "") + ", " + win.deg(d.hi) + " / " + win.deg(d.lo)
+             + (Number(d.pop) > 0 ? qsTr(", %1% chance of rain").arg(win.n(d.pop)) : "") + qsTr(", wind %1 %2").arg(win.n(d.wind)).arg(win.wunit);
+    }
+    function weekText() {
+        var t = [win.where];
+        for (var i = 0; i < win.days.length; i++)
+            t.push(win.dayText(win.days[i], i));
+        return t.join("\n");
+    }
+    function hoursText() {
+        var t = [win.where + " — " + qsTr("next hours")];
+        for (var i = 0; i < Math.min(12, win.hours.length); i++) {
+            var h = win.hours[i];
+            t.push(win.tShort(h.t) + "  " + win.deg(h.temp) + (Number(h.pop) > 0 ? "  " + win.n(h.pop) + "%" : ""));
+        }
+        return t.join("\n");
+    }
+    function stepPlace(d) {
+        if (win.places.length < 2)
+            return;
+        var i = 0;
+        for (var k = 0; k < win.places.length; k++)
+            if (win.places[k].name === win.shownName)
+                i = k;
+        win.activate(win.places[(i + d + win.places.length) % win.places.length].name);
+    }
+    function stepDay(d) { if (win.days.length) win.selDay = Math.max(0, Math.min(win.days.length - 1, win.selDay + d)); }
+    function placeMenu(p) {
+        var rows = [];
+        if (p.name !== win.shownName)
+            rows.push({ label: qsTr("Show %1").arg(p.name), icon: "next", action: function () { win.activate(p.name); } });
+        rows.push({ label: qsTr("Copy the name"), icon: "clip", action: function () { win.copyText(p.name + (p.admin ? ", " + p.admin : "")); } });
+        var o = win.ovFor(p.name);
+        if (o)
+            rows.push({ label: qsTr("Copy its weather now"), icon: "clip", action: function () { win.copyText(p.name + " — " + win.deg(o.temp) + (o.hi !== undefined ? qsTr(", today %1 / %2").arg(win.deg(o.hi)).arg(win.deg(o.lo)) : "")); } });
+        rows.push({ separator: true },
+                  { label: qsTr("Remove from the list"), icon: "x", action: function () { win.removePlace(p.name); } });
+        Menu.openAtPointer(rows, null, p.name, 0, 0);
+    }
+    function dayMenu(d, i) {
+        Menu.openAtPointer([
+            { label: qsTr("Show this day"), icon: "next", action: function () { win.selDay = i; win.setView("days"); } },
+            { label: qsTr("Copy this day"), icon: "clip", action: function () { win.copyText(win.where + " — " + win.dayText(d, i)); } },
+            { label: qsTr("Copy the whole forecast"), icon: "clip", action: function () { win.copyText(win.weekText()); } }
+        ], null, win.dayName(d.date, i), 0, 0);
+    }
+    function mainMenu() {
+        var rows = [];
+        if (win.has)
+            rows.push({ label: qsTr("Copy the weather now"), icon: "clip", hint: "Ctrl+C", action: function () { win.copyText(win.nowText()); } },
+                      { label: qsTr("Copy the next hours"), icon: "clip", action: function () { win.copyText(win.hoursText()); } },
+                      { label: qsTr("Copy the whole forecast"), icon: "clip", hint: "Ctrl+Shift+C", action: function () { win.copyText(win.weekText()); } },
+                      { separator: true });
+        rows.push({ label: qsTr("Refresh"), icon: "refresh", hint: "F5", action: function () { win.refresh(); } });
+        if (win.has)
+            rows.push({ label: win.imperial ? qsTr("Show °C") : qsTr("Show °F"), icon: "list", hint: "Ctrl+U", action: function () { win.setUnits(win.imperial ? "metric" : "imperial"); } });
+        rows.push({ separator: true });
+        for (var i = 0; i < win.viewOrder.length; i++)
+            (function (v, n) { rows.push({ label: win.viewNames[v], icon: v === win.view ? "check" : "apps", hint: "Ctrl+" + n, action: function () { win.setView(v); } }); })(win.viewOrder[i], i + 1);
+        Menu.openAtPointer(rows, null, win.hasPlace ? win.where : qsTr("Weather"), 0, 0);
+    }
+    Shortcut { sequences: ["F5", "Ctrl+R"]; enabled: win.visible; onActivated: win.refresh() }
+    Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible; onActivated: { qField.inputItem.forceActiveFocus(); qField.inputItem.selectAll(); } }
+    Shortcut { sequences: ["Ctrl+U"]; enabled: win.visible && win.has; onActivated: win.setUnits(win.imperial ? "metric" : "imperial") }
+    Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; enabled: win.visible; onActivated: win.stepPlace(1) }
+    Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; enabled: win.visible; onActivated: win.stepPlace(-1) }
+    Shortcut { sequence: "Ctrl+1"; enabled: win.visible; onActivated: win.setView("overview") }
+    Shortcut { sequence: "Ctrl+2"; enabled: win.visible; onActivated: win.setView("hourly") }
+    Shortcut { sequence: "Ctrl+3"; enabled: win.visible; onActivated: win.setView("days") }
+    Shortcut { sequence: "Ctrl+4"; enabled: win.visible; onActivated: win.setView("details") }
+    Shortcut { sequence: "Ctrl+5"; enabled: win.visible; onActivated: win.setView("rain") }
+    Shortcut { sequences: ["Ctrl+Shift+C"]; enabled: win.visible && win.has; onActivated: win.copyText(win.weekText()) }
+    // these would otherwise take the keys away from the city box while someone is typing in it
+    Shortcut { sequences: ["Ctrl+C"]; enabled: win.visible && win.has && !win.typing; onActivated: win.copyText(win.nowText()) }
+    Shortcut { sequences: ["Left"]; enabled: win.visible && win.has && !win.typing; onActivated: win.stepDay(-1) }
+    Shortcut { sequences: ["Right"]; enabled: win.visible && win.has && !win.typing; onActivated: win.stepDay(1) }
+    Shortcut { sequences: ["Home"]; enabled: win.visible && win.has && !win.typing; onActivated: win.selDay = 0 }
+    Shortcut { sequences: ["End"]; enabled: win.visible && win.has && !win.typing; onActivated: win.selDay = Math.max(0, win.days.length - 1) }
+    Shortcut { sequences: ["Menu", "Shift+F10"]; enabled: win.visible && !win.typing; onActivated: win.mainMenu() }
 
     Process {
         id: wxProc
@@ -809,6 +918,10 @@ AppWindow {
     }
 
     // ── layout ────────────────────────────────────────────────────
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: Qt.callLater(function () { if (!win._menuTaken) win.mainMenu(); win._menuTaken = false; })
+    }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.s5
@@ -828,6 +941,7 @@ AppWindow {
                     Layout.fillWidth: true
                     implicitHeight: pnav.implicitHeight
                     HoverHandler { id: prHov }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win._menuTaken = true; win.placeMenu(pr.modelData); } }
                     AppNav {
                         id: pnav
                         anchors.fill: parent
@@ -1181,6 +1295,7 @@ AppWindow {
                                         font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp
                                     }
                                     TapHandler { onTapped: { win.selDay = wkRow.index; win.setView("days"); } }
+                                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win._menuTaken = true; win.dayMenu(wkRow.modelData, wkRow.index); } }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 }
                             }
@@ -1402,6 +1517,7 @@ AppWindow {
                                         Text { Layout.preferredWidth: 34; text: win.deg(dr.modelData.hi); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
                                     }
                                     TapHandler { onTapped: win.selDay = dr.index }
+                                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win._menuTaken = true; win.dayMenu(dr.modelData, dr.index); } }
                                     HoverHandler { id: drHov; cursorShape: Qt.PointingHandCursor }
                                 }
                             }
