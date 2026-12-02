@@ -1045,6 +1045,9 @@ AppWindow {
     // a quiet re-check every 3 h while the window stays open
     Timer { interval: 3 * 3600 * 1000; repeat: true; running: win.open && !win.busy; onTriggered: win.loadUpdates(false) }
 
+    // jobs whose helper exited: if no output was delivered 1.5 s later, free the queue place
+    property var exitedJobs: []
+    Timer { id: graceTimer; interval: 1500; onTriggered: { var l = win.exitedJobs; win.exitedJobs = []; for (var i = 0; i < l.length; i++) { try { l[i].settle(null); } catch (e) { } } } }
     Component {
         id: jobComp
         Process {
@@ -1069,8 +1072,7 @@ AppWindow {
                 }
             }
             // a helper that dies without output must still free its place in the queue
-            onExited: grace.restart()
-            Timer { id: grace; interval: 1500; onTriggered: jp.settle(null) }
+            onExited: { win.exitedJobs.push(jp); graceTimer.restart(); }
         }
     }
     Process {
