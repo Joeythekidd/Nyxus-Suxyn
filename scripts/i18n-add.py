@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""i18n-add.py FILE — FILE has lines  source TAB spanish TAB french  (same escapes as the .tsv);
+"""i18n-add.py FILE — FILE has lines  source ‖ spanish ‖ french  (separator is space,U+2016,space; or TABs; same escapes as the .tsv);
 appends them to i18n/es.tsv and i18n/fr.tsv (skipping sources already there)."""
 import os, sys
 R = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "i18n")
@@ -8,7 +8,7 @@ add = {"es": [], "fr": []}; bad = 0
 for n, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
     line = line.rstrip("\n")
     if not line: continue
-    f = line.split("\t")
+    f = line.split(" ‖ ") if " ‖ " in line else line.split("\t")
     if len(f) != 3 or not f[1] or not f[2]:
         print(f"line {n}: need 3 columns: {line[:50]!r}"); bad += 1; continue
     for l, t in (("es", f[1]), ("fr", f[2])):

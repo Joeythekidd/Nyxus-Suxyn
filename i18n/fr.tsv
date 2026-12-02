@@ -9,3 +9,228 @@ Cancel	Annuler
 Updates	Mises à jour
 Sound	Son
 Privacy & Security	Confidentialité et sécurité
+Files	Fichiers
+Web Browser	Navigateur web
+Mail	Courrier
+Notes	Notes
+Calendar	Calendrier
+Weather	Météo
+Store	Boutique
+Games on TV	Jeux sur la télé
+Neon Abyss on TV	Neon Abyss sur la télé
+Commands	Commandes
+Board on TV	Plateau sur la télé
+AI Cyber Defense Trainer	Entraîneur de cyberdéfense IA
+Media	Médias
+Mix	Mixage
+Drums	Batterie
+Bass	Basse
+Video	Vidéo
+Photos	Photos
+Reader	Lecteur
+Screenshot	Capture d'écran
+Help	Aide
+Condition	État
+Brain	Cerveau
+Hardware	Matériel
+Disks	Disques
+Clock	Horloge
+System Monitor	Moniteur système
+Terminal	Terminal
+Calculator	Calculatrice
+Archive	Archives
+FAVORITES	FAVORIS
+APPS	APPLICATIONS
+MEDIA	MÉDIAS
+SYSTEM	SYSTÈME
+TOOLS	OUTILS
+ALL APPS	TOUTES LES APPLICATIONS
+Still up, %1	Encore debout, %1
+Late night, %1	Tard dans la nuit, %1
+Quiet hours, %1	Heures calmes, %1
+Good morning, %1	Bonjour, %1
+Morning, %1	Bonne matinée, %1
+Good afternoon, %1	Bon après-midi, %1
+Afternoon, %1	Bon après-midi, %1
+Good evening, %1	Bonsoir, %1
+Evening, %1	Bonne soirée, %1
+Good night, %1	Bonne nuit, %1
+Night, %1	Nuit, %1
+CPU load	Charge CPU
+Processor	Processeur
+GPU load	Charge GPU
+Graphics	Graphismes
+RAM used	RAM utilisée
+Memory	Mémoire
+NET	RÉS.
+CPU fan	Ventilateur CPU
+GPU fan	Ventilateur GPU
+CHG	CHARGE
+BAT	BAT
+Battery	Batterie
+ chg	 charg.
+ full	 pleine
+ AC	 secteur
+Wi-Fi	Wi-Fi
+Bluetooth	Bluetooth
+Quiet	Silencieux
+Muted	Muet
+same time as here	même heure qu'ici
+ahead	en avance
+behind	en retard
+today	aujourd'hui
+tomorrow	demain
+yesterday	hier
+RUN	EXÉCUTER
+SETTING	PARAMÈTRE
+FILES	FICHIERS
+FILE	FICHIER
+FOLDER	DOSSIER
+APP	APPLICATION
+RUN A COMMAND	EXÉCUTER UNE COMMANDE
+SETTINGS	PARAMÈTRES
+FOLDERS	DOSSIERS
+SEARCH	RECHERCHE
+Show all %1 results in Files	Afficher les %1 résultats dans Fichiers
+Show all results in Files	Afficher tous les résultats dans Fichiers
+Open	Ouvrir
+Open with…	Ouvrir avec…
+Open in terminal	Ouvrir dans le terminal
+Open containing folder	Ouvrir le dossier parent
+Copy	Copier
+Copy path	Copier le chemin
+Set as wallpaper	Définir comme fond d'écran
+Extract here	Extraire ici
+Extract to folder	Extraire dans un dossier
+Create archive	Créer une archive
+Remove from Recent	Retirer des récents
+Properties	Propriétés
+Open new window	Ouvrir une nouvelle fenêtre
+Unpin from Start	Détacher de Démarrer
+Pin to Start	Épingler à Démarrer
+Move left	Déplacer vers la gauche
+Move right	Déplacer vers la droite
+Unpin from bar	Détacher de la barre
+Pin to bar	Épingler à la barre
+Add to desktop	Ajouter au bureau
+Show in Files	Afficher dans Fichiers
+Uninstall…	Désinstaller…
+App	Application
+Setting	Paramètre
+Search apps, settings and files	Rechercher des applications, paramètres et fichiers
+Selected: %1	Sélectionné : %1
+Search applications, files and settings…	Rechercher des applications, fichiers et paramètres…
+PINNED	ÉPINGLÉES
+All apps  ›	Toutes les applications  ›
+Settings page	Page de paramètres
+File	Fichier
+PAGE	PAGE
+THIS MACHINE	CET ORDINATEUR
+QUICK	RAPIDE
+PLACES	LIEUX
+RECENT	RÉCENTS
+More  ›	Plus  ›
+Nothing opened yet. Files you work on will show up here.	Rien d'ouvert pour l'instant. Les fichiers sur lesquels vous travaillez apparaîtront ici.
+NYXUS  ·  SUXYN EDITION	NYXUS  ·  ÉDITION SUXYN
+Accessibility	Accessibilité
+Motion, text size, contrast, and the assistive tools on this machine.	Animations, taille du texte, contraste et outils d'assistance de cet ordinateur.
+Could not apply that change	Impossible d'appliquer cette modification
+Apps were not told · gsettings did not answer	Les applications n'ont pas été prévenues · gsettings n'a pas répondu
+Could not apply the colour filter	Impossible d'appliquer le filtre de couleur
+Aids	Aides
+%1 active	%1 actives
+None active	Aucune active
+settings	paramètres
+Text scale	Échelle du texte
+Motion	Animations
+Reduced	Réduit
+Full	Complet
+Contrast	Contraste
+High	Élevé
+Normal	Normal
+Colour	Couleur
+Off	Désactivé
+Reduce motion keeps Start and the flyout still, fades toasts instead of sliding them, stops the screensaver twinkling and turns off the pointer trail. Pressed controls still show a clear change. Apps that follow the system animation setting follow too.	Réduire les animations fige Démarrer et le panneau latéral, fait disparaître les notifications en fondu au lieu de les faire glisser, arrête le scintillement de l'économiseur d'écran et désactive la traînée du pointeur. Les commandes enfoncées montrent toujours un changement net. Les applications qui suivent le réglage d'animation du système le suivent aussi.
+Reduce motion	Réduire les animations
+On · the desktop holds still	Activé · le bureau reste immobile
+Off · animations play as usual	Désactivé · les animations se jouent comme d'habitude
+Text	Texte
+Applies to GTK apps and to the desktop itself. The Scale setting on the Fonts page changes the same value.	S'applique aux applications GTK et au bureau lui-même. Le réglage Échelle de la page Polices modifie la même valeur.
+Text size	Taille du texte
+Make text bigger in apps and Settings	Agrandir le texte dans les applications et les Paramètres
+Default	Par défaut
+Large	Grand
+Larger	Plus grand
+Apps that support high contrast switch over, and the desktop gains contrast too (brighter hairlines, a thicker keyboard focus ring). Both looks keep their accent colours.	Les applications compatibles avec le contraste élevé basculent, et le bureau gagne aussi en contraste (filets plus lumineux, anneau de focus clavier plus épais). Les deux styles gardent leurs couleurs d'accent.
+High contrast	Contraste élevé
+On · apps that support it switch over	Activé · les applications compatibles basculent
+Off · the usual contrast	Désactivé · le contraste habituel
+Colour vision	Vision des couleurs
+A screen filter corrects colours for protanopia, deuteranopia or tritanopia. Strength blends from no correction to full correction, so partial colour blindness is not over-corrected.	Un filtre d'écran corrige les couleurs pour la protanopie, la deutéranopie ou la tritanopie. L'intensité va de aucune correction à la correction complète, pour ne pas surcorriger un daltonisme partiel.
+Colour filter	Filtre de couleur
+Off · the screen colours are not changed	Désactivé · les couleurs de l'écran ne sont pas modifiées
+On · the whole screen is corrected	Activé · tout l'écran est corrigé
+Colour filters need the nyxus-shader tool, which is missing	Les filtres de couleur nécessitent l'outil nyxus-shader, qui est absent
+Looking…	Recherche…
+Protanopia	Protanopie
+Deuteranopia	Deutéranopie
+Tritanopia	Tritanopie
+Strength	Intensité
+Raise it until colours look right, no further	Augmentez jusqu'à ce que les couleurs semblent justes, pas plus
+Assistive tools	Outils d'assistance
+These are the tools this machine actually has. Orca reads the screen aloud; squeekboard appears when a text field is selected.	Voici les outils réellement présents sur cet ordinateur. Orca lit l'écran à voix haute ; squeekboard apparaît lorsqu'un champ de texte est sélectionné.
+Screen reader	Lecteur d'écran
+Orca is reading the screen aloud	Orca lit l'écran à voix haute
+Orca is on · the desktop itself joins after the shell restarts	Orca est activé · le bureau lui-même le rejoint après le redémarrage du shell
+Orca is installed but switched off	Orca est installé mais désactivé
+The Orca screen reader is not installed	Le lecteur d'écran Orca n'est pas installé
+On-screen keyboard	Clavier à l'écran
+On · appears when you tap a text field	Activé · apparaît quand vous touchez un champ de texte
+Installed but switched off	Installé mais désactivé
+The squeekboard on-screen keyboard is not installed	Le clavier à l'écran squeekboard n'est pas installé
+Show the keyboard now	Afficher le clavier maintenant
+Brings it up before you tap a text field	L'affiche avant que vous touchiez un champ de texte
+Show	Afficher
+Magnifier	Loupe
+Zoom follows the pointer. You can also use Super+Alt+scroll, Super+Alt+= and Super+Alt+-; Super+Alt+middle-click resets it.	Le zoom suit le pointeur. Vous pouvez aussi utiliser Super+Alt+molette, Super+Alt+= et Super+Alt+- ; Super+Alt+clic central le réinitialise.
+Zoom	Zoom
+%1× now · Super+Alt+scroll zooms too	%1× actuellement · Super+Alt+molette zoome aussi
+The screen magnifier is not available on this desktop	La loupe d'écran n'est pas disponible sur ce bureau
+− 	−
+Zoom out	Dézoomer
++	+
+Zoom in	Zoomer
+Reset zoom	Réinitialiser le zoom
+Back to the normal size	Retour à la taille normale
+Reset	Réinitialiser
+Keyboard only	Clavier seul
+Every control in Settings is reachable without a pointer.	Toutes les commandes des Paramètres sont accessibles sans pointeur.
+Move between controls	Naviguer entre les commandes
+Tab and Shift+Tab · Space or Enter presses · arrows move a slider	Tab et Maj+Tab · Espace ou Entrée valident · les flèches déplacent un curseur
+Start, Task view and a terminal	Démarrer, vue des tâches et un terminal
+Super+Space · Super+Tab · Super+Return	Super+Espace · Super+Tab · Super+Entrée
+Lock, power and workspaces	Verrouillage, alimentation et espaces de travail
+Super+Ctrl+Alt+L · Super+Shift+E · Super+1 to 9	Super+Ctrl+Alt+L · Super+Maj+E · Super+1 à 9
+Also on this machine	Aussi sur cet ordinateur
+Not available on this desktop yet: sticky, slow and bounce keys, and mono audio.	Pas encore disponible sur ce bureau : touches rémanentes, lentes et anti-rebond, et audio mono.
+Pointer size and shake to find	Taille du pointeur et secouer pour le trouver
+A bigger arrow, and a pointer that grows when you shake the mouse	Une flèche plus grande et un pointeur qui grossit quand vous secouez la souris
+Fonts & text size	Polices et taille du texte
+The typeface and its exact size	La police et sa taille exacte
+Sticky keys, slow keys and bounce keys	Touches rémanentes, lentes et anti-rebond
+Not available on this desktop yet	Pas encore disponible sur ce bureau
+Mono audio	Audio mono
+Reduce motion stills ambient shell motion: Start and the	Réduire les animations fige les animations ambiantes du shell : Démarrer et le
+Reaches GTK and libadwaita apps through text-scaling-factor	Atteint les applications GTK et libadwaita via text-scaling-factor
+Default 1.00 · Large 1.15 · Larger 1.30	Par défaut 1,00 · Grand 1,15 · Plus grand 1,30
+Writes high_contrast and the a11y high-contrast setting that	Écrit high_contrast et le réglage de contraste élevé a11y que
+These are the tools this machine actually has. Orca reads the	Voici les outils réellement présents sur cet ordinateur. Orca lit l'
+Show keyboard now	Afficher le clavier maintenant
+The compositor's own zoom, following the pointer. Also	Le zoom propre du compositeur, qui suit le pointeur. Aussi
+Tab / Shift+Tab — move between controls; Space or Enter flips a switch or presses a button; arrow keys nudge a slider	Tab / Maj+Tab — naviguer entre les commandes ; Espace ou Entrée bascule un interrupteur ou appuie sur un bouton ; les flèches déplacent un curseur
+Super+Space — Start · Super+Tab — Task view · Super+Return — terminal	Super+Espace — Démarrer · Super+Tab — vue des tâches · Super+Entrée — terminal
+Super+Ctrl+Alt+L — lock · Super+Shift+E — power menu · Super+1…9 — workspaces	Super+Ctrl+Alt+L — verrouiller · Super+Maj+E — menu d'alimentation · Super+1…9 — espaces de travail
+Filter	Filtre
+Severity	Sévérité
+A compositor shader corrects the whole screen for	Un shader du compositeur corrige tout l'écran pour
+Most colour blindness is partial; stop before the screen looks wrong.	La plupart des daltonismes sont partiels ; arrêtez-vous avant que l'écran ne paraisse faux.
