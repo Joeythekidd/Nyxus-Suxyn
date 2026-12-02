@@ -240,6 +240,13 @@ AppWindow {
         var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
         return m < 1 ? qsTr("just now") : m < 60 ? qsTr("%1 min ago").arg(m) : qsTr("%1 h ago").arg(Math.round(m / 60));
     }
+    // "3:12 PM, 2 h ago" - when a saved forecast was made
+    function stamp(iso) {
+        if (!iso) return "";
+        var d = new Date(iso);
+        var today = new Date().toDateString() === d.toDateString();
+        return (today ? "" : Qt.formatDate(d, "ddd") + " ") + d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + ", " + win.ageOf(iso);
+    }
     // ── data plumbing ─────────────────────────────────────────────
     function io() { return Quickshell.shellPath("weather-io.py"); }
     function args(op, extra) {
@@ -261,12 +268,22 @@ AppWindow {
             win.confAdmin = c.admin || (p0 ? (p0.admin || "") : "");
         } catch (e) { win.confName = ""; win.confAdmin = ""; }
     }
-    function failed(msg) {
+    // why the last fetch failed: offline | api | slow | location | "" (fine)
+    property string failKind: ""
+    property string failText: ""
+    function failed(msg, kind) {
         win.fetching = false;
         win.offline = win.has;
-        win.status = win.has ? qsTr("Couldn't fetch the forecast, showing the last one. Check your connection.")
-                             : (msg || qsTr("Could not update."));
+        win.failKind = kind || "api";
+        win.failText = msg || qsTr("The forecast could not be updated.");
+        win.status = win.has ? qsTr("Couldn't update. Showing the forecast saved %1.").arg(win.stamp(win.wx.at))
+                             : win.failText;
     }
+    readonly property string failTitle: win.failKind === "offline" ? qsTr("You're offline")
+                                      : win.failKind === "location" ? qsTr("This place can't be found")
+                                      : win.failKind === "slow" ? qsTr("The forecast is slow to answer")
+                                      : qsTr("The forecast service had a problem")
+    readonly property string failIcon: win.failKind === "offline" ? "wifi" : win.failKind === "location" ? "globe" : "warn"
     function apply(j) {
         if (!j) return;
         if (j.places !== undefined) win.places = j.places || [];
@@ -277,14 +294,16 @@ AppWindow {
             return;
         }
         if (j.ok === false) {
-            win.failed(j.error);
+            win.failed(j.error, j.kind);
             return;
         }
         win.wx = j;
         win.selDay = Math.min(win.selDay, Math.max(0, (j.days || []).length - 1));
         win.offline = j.offline === true;
+        win.failKind = j.offline ? (j.why || "offline") : "";
+        win.failText = j.offline ? (j.whyText || qsTr("No internet connection.")) : "";
         win.status = (j.offline ? qsTr("Offline. Saved forecast from %1") : (j.cached ? qsTr("Saved forecast from %1") : qsTr("Updated %1")))
-                     .arg(win.ageOf(j.at));
+                     .arg(j.offline || j.cached ? win.stamp(j.at) : win.ageOf(j.at));
     }
     function setView(v) { SettingsStore.setValue("app_weather_view", v); }
     function activate(name) {
@@ -1032,7 +1051,8 @@ AppWindow {
             AppNav { cap: qsTr("Today"); visible: win.has }
             Dim { visible: win.has; Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: qsTr("Sunrise %1  ·  sunset %2").arg(win.tFull(win.today.sunrise)).arg(win.tFull(win.today.sunset)) }
             Dim { visible: win.has; Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: qsTr("Moon: %1, %2% lit").arg(win.moon().name).arg(win.moon().lit) }
-            Dim { Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: win.has ? qsTr("Updated %1").arg(win.ageOf(win.wx.at)) : "" }
+            Dim { Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; wrapMode: Text.WordWrap
+                  text: !win.has ? "" : win.offline ? qsTr("Updated %1 (saved). %2").arg(win.stamp(win.wx.at)).arg(win.failText) : qsTr("Updated %1").arg(win.ageOf(win.wx.at)) }
             Dim { Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: qsTr("Forecast: Open-Meteo") }
             Dim { Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: qsTr("Radar and alerts: National Weather Service, United States") }
             Dim { Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: qsTr("Each place is sent as a rounded point, nothing else.") }
@@ -1081,10 +1101,12 @@ AppWindow {
                 SetEmpty {
                     visible: win.hasPlace && !win.has
                     anchors.fill: parent
-                    icon: "cloud"
-                    title: win.shownName
+                    icon: win.fetching ? "cloud" : win.failIcon
+                    title: win.fetching ? win.shownName : win.failTitle
                     error: !win.fetching
-                    text: win.fetching ? qsTr("Getting the forecast…") : win.status
+                    text: win.fetching ? qsTr("Getting the forecast…") : (win.failKind === "offline" ? qsTr("No saved forecast for %1 yet, and this computer can't reach the internet. Connect and try again.").arg(win.shownName) : win.status)
+                    SetButton { visible: !win.fetching; icon: "refresh"; text: qsTr("Retry"); onClicked: win.refresh() }
+                    SetButton { visible: !win.fetching && win.failKind === "location"; ghost: true; icon: "trash"; text: qsTr("Remove this place"); onClicked: win.removePlace(win.shownName) }
                 }
 
                 // ═══ OVERVIEW: one screen, two columns, no scrolling ═══
@@ -1225,13 +1247,20 @@ AppWindow {
                                 }
                             }
                             // freshness, bottom right
-                            Text {
+                            Row {
                                 anchors.right: parent.right; anchors.rightMargin: Theme.s5
                                 anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s3
-                                text: win.fetching ? qsTr("Updating…") : win.status
-                                color: win.offline ? Theme.warn : Theme.textDim
-                                font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                                renderType: Theme.textCrisp
+                                spacing: Theme.s3
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: win.fetching ? qsTr("Updating…")
+                                        : win.offline ? (win.failKind === "offline" ? qsTr("Offline") : win.failKind === "slow" ? qsTr("Slow") : qsTr("Service error"))
+                                        : win.status
+                                    color: win.offline ? Theme.warn : Theme.textDim
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                    renderType: Theme.textCrisp
+                                }
+                                SetButton { visible: win.offline && !win.fetching; small: true; ghost: true; icon: "refresh"; text: qsTr("Retry"); onClicked: win.refresh() }
                             }
                         }
 

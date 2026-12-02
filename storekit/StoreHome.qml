@@ -33,8 +33,16 @@ Flickable {
                 home.s.runJson(["shots", a.source === "flatpak" ? "flatpak" : "pacman", (a.pkgs || [a.id])[0]], function (j) {
                     if (!home) return;                     // the page was closed meanwhile
                     var m = Object.assign({}, home.heroShots);
-                    m[a.id] = (j && j.shots) || [];
+                    m[a.id] = ((j && j.shots) || []).slice(0, 1);       // the hero shows the first picture only
                     home.heroShots = m;
+                    var first = m[a.id][0];
+                    if (first && !first.path && first.url)
+                        home.s.runJson(["shot", first.url], function (r) {
+                            if (!home || !r || !r.ok) return;
+                            var m2 = Object.assign({}, home.heroShots);
+                            m2[a.id] = [Object.assign({}, first, { path: r.path })];
+                            home.heroShots = m2;
+                        });
                 });
             })(home.s.featured[i]);
         }
@@ -81,7 +89,7 @@ Flickable {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         width: parent.width * 0.64
-                        source: home.heroShot ? "file://" + home.heroShot.path : ""
+                        source: home.heroShot && home.heroShot.path ? "file://" + home.heroShot.path : ""
                         fillMode: Image.PreserveAspectCrop
                         horizontalAlignment: Image.AlignLeft
                         verticalAlignment: Image.AlignTop

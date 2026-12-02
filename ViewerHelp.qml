@@ -17,7 +17,7 @@ FocusScope {
             [qsTr("Select more"), "Ctrl-click  Shift-click  Shift ←→"], [qsTr("Select all / none"), "Ctrl A  Esc"],
             [qsTr("Years · Months · Days · All"), "Ctrl 1 2 3 4"], [qsTr("Bigger / smaller tiles"), "+ −  Ctrl-wheel"],
             [qsTr("Search"), "Ctrl F  /"], [qsTr("Favourite"), "F  ."], [qsTr("New album from the selection"), "Ctrl N"],
-            [qsTr("Hide / unhide"), "Ctrl H"], [qsTr("Import"), "Ctrl I"], [qsTr("Look for new pictures"), "F5"],
+            [qsTr("Hide / unhide"), "Ctrl H"], [qsTr("Import"), "Ctrl I"], [qsTr("Rescan library"), "F5"],
             [qsTr("Sidebar"), "Ctrl B"], [qsTr("Move to Recently Deleted"), "Del"] ] },
         { cap: qsTr("Look"), rows: [
             [qsTr("Next / previous"), "← →"], [qsTr("First / last"), "Home End"],

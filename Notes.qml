@@ -55,6 +55,8 @@ AppWindow {
     property string bakDone: ""
     property string pendingOpen: ""
     property int pendingLine: -1
+    property bool newKind: false
+    property string newNotePath: ""     // a note just made: its title line is selected so the first thing typed IS the title
     property bool loading: false
     property string findNeedle: ""
     property var findHits: []
@@ -309,6 +311,7 @@ AppWindow {
             title = qsTr("Meeting notes");
             body = "\n**Date:** " + today + "  \n**With:** \n\n## Agenda\n- \n\n## Notes\n\n\n## Actions\n- [ ] \n";
         }
+        win.newKind = true;
         var args = ["python3", win.io(), "create", win.scope === "folder" ? win.scopeKey : "Notes",
                     "--text-uri", win.enc(title + "\n" + body)];
         createProc.command = args;
@@ -545,6 +548,77 @@ AppWindow {
         editor.insert(bd.a, ln);
         editor.cursorPosition = bd.a + ln.length;
     }
+    // ── TABLES: a Markdown pipe table in the text; the menu edits the one under the caret ──
+    function tableCtx() { return NM.tableFind(String(editor.text), editor.cursorPosition); }
+    function insertTable(nr, nc) {
+        if (win.noteLocked || win.selectedPath.length === 0) return;
+        editor.forceActiveFocus();
+        win.insertMd(NM.tableNew(nr, nc));
+        var t = NM.tableFind(String(editor.text), editor.cursorPosition - 3);
+        if (t) { var p = NM.tableCellPos(t.head, t.rows, t.align, 0, 0); editor.select(t.a + p.start, t.a + p.end); }
+    }
+    // rewrite the table under the caret (one edit) and put the caret in cell (row, col)
+    function putTable(t, r) {
+        var txt = NM.tableFormat(r.head, r.rows, r.align);
+        editor.remove(t.a, t.b);
+        editor.insert(t.a, txt);
+        var p = NM.tableCellPos(r.head, r.rows, r.align, r.row, r.col);
+        editor.select(t.a + p.start, t.a + p.end);
+        win.dirty = true;
+    }
+    function tableDo(op) {
+        if (win.noteLocked) return false;
+        var t = win.tableCtx();
+        if (!t) { win.say(qsTr("Put the cursor in a table first")); return false; }
+        editor.forceActiveFocus();
+        if (op === "delTable") {
+            var a = t.a, b = Math.min(String(editor.text).length, t.b + 1);
+            editor.remove(a, b);
+            editor.cursorPosition = Math.min(a, String(editor.text).length);
+            win.dirty = true;
+            return true;
+        }
+        var r = NM.tableApply(t, op);
+        if (!r) { win.say(op === "colDel" ? qsTr("A table needs at least one column") : op === "rowDel" ? qsTr("The header row stays") : qsTr("Cannot do that here")); return false; }
+        win.putTable(t, r);
+        return true;
+    }
+    function tableTab(dir) {
+        var t = win.tableCtx();
+        if (!t) return false;
+        var r = NM.tableStep(t, dir);
+        win.putTable(t, r);
+        return true;
+    }
+    function tableEntries() {
+        var inT = win.tableCtx() !== null, rows = [];
+        rows.push({ label: qsTr("Insert table…"), icon: "grid", hint: "Ctrl+Alt+T", action: function () { tableSheet.open(); } });
+        rows.push({ label: qsTr("Quick: 3 × 3"), icon: "grid", action: function () { win.insertTable(3, 3); } });
+        rows.push({ label: qsTr("Quick: 4 × 3"), icon: "grid", action: function () { win.insertTable(4, 3); } });
+        rows.push({ label: qsTr("Quick: 2 × 2"), icon: "grid", action: function () { win.insertTable(2, 2); } });
+        if (inT) {
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Add row below"), icon: "plus", action: function () { win.tableDo("rowBelow"); } });
+            rows.push({ label: qsTr("Add row above"), icon: "plus", action: function () { win.tableDo("rowAbove"); } });
+            rows.push({ label: qsTr("Add column right"), icon: "plus", action: function () { win.tableDo("colRight"); } });
+            rows.push({ label: qsTr("Add column left"), icon: "plus", action: function () { win.tableDo("colLeft"); } });
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Align column left"), icon: "grid", action: function () { win.tableDo("alignLeft"); } });
+            rows.push({ label: qsTr("Align column centre"), icon: "grid", action: function () { win.tableDo("alignCenter"); } });
+            rows.push({ label: qsTr("Align column right"), icon: "grid", action: function () { win.tableDo("alignRight"); } });
+            rows.push({ label: qsTr("Move column left"), icon: "grid", action: function () { win.tableDo("moveColLeft"); } });
+            rows.push({ label: qsTr("Move column right"), icon: "grid", action: function () { win.tableDo("moveColRight"); } });
+            rows.push({ label: qsTr("Move row up"), icon: "grid", action: function () { win.tableDo("moveRowUp"); } });
+            rows.push({ label: qsTr("Move row down"), icon: "grid", action: function () { win.tableDo("moveRowDown"); } });
+            rows.push({ label: qsTr("Tidy up the columns"), icon: "grid", action: function () { win.tableDo("tidy"); } });
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Delete row"), icon: "x", danger: true, confirm: false, why: "undo-restores", action: function () { win.tableDo("rowDel"); } });
+            rows.push({ label: qsTr("Delete column"), icon: "x", danger: true, confirm: false, why: "undo-restores", action: function () { win.tableDo("colDel"); } });
+            rows.push({ label: qsTr("Delete table"), icon: "trash", danger: true, confirm: false, why: "undo-restores", action: function () { win.tableDo("delTable"); } });
+        }
+        return rows;
+    }
+    function openTableMenu() { Menu.openAtPointer(win.tableEntries(), null, qsTr("Table"), 0, 0); }
     function openDueMenu() {
         var n = new Date(), rows = [];
         function add(label, d) { rows.push({ label: label, icon: "cal", action: function () { win.setLineDue(NM.iso(d)); } }); }
@@ -696,6 +770,8 @@ AppWindow {
             enabled: !win.noteLocked,
             action: function () { win.pasteSmart(); }
         });
+        entries.push({ label: win.tableCtx() ? qsTr("Table") + "…" : qsTr("Insert table…"), icon: "grid", hint: "Ctrl+Alt+T", enabled: !win.noteLocked,
+                       action: function () { if (win.tableCtx()) win.openTableMenu(); else tableSheet.open(); } });
         entries.push({
             label: qsTr("Insert picture…"),
             hint: "Ctrl+Shift+I",
@@ -809,7 +885,8 @@ AppWindow {
     property bool canPicture: win.selectedPath.length > 0 && !win.noteLocked
     function insertMd(md) {
         if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = editor.text.length; }
-        var pos = editor.cursorPosition, t = editor.text;
+        var t = String(editor.text), pos = editor.cursorPosition;
+        if (t.trim() === String(qsTr("Untitled"))) pos = t.length;     // a fresh note: the table / picture goes AFTER the title line
         var pre = (pos > 0 && t.charAt(pos - 1) !== "\n") ? "\n" : "";
         var post = (pos < t.length && t.charAt(pos) !== "\n") ? "\n" : "";
         var chunk = pre + md + "\n" + post;
@@ -1044,6 +1121,11 @@ AppWindow {
         onActivated: win.printNote()
     }
     Shortcut {
+        sequences: ["Ctrl+Alt+T"]
+        enabled: win.visible && win.selectedPath.length > 0 && !win.noteLocked && win.mode !== "read"
+        onActivated: tableSheet.open()
+    }
+    Shortcut {
         sequences: ["Ctrl+Shift+I"]
         enabled: win.visible && win.canPicture
         onActivated: win.pickPicture()
@@ -1222,6 +1304,8 @@ AppWindow {
                 if (p.length === 0)
                     return;
                 win.pendingOpen = p;
+                if (win.newKind) win.newNotePath = p;
+                win.newKind = false;
                 win.refresh();
             }
         }
@@ -1341,6 +1425,12 @@ AppWindow {
             win.loading = false;
             win.recomputeFind();
             spellDebounce.restart();
+            if (win.newNotePath.length > 0 && win.newNotePath === win.selectedPath) {
+                win.newNotePath = "";
+                var nl0 = t.indexOf("\n");
+                var focusTitle = function () { editor.forceActiveFocus(); editor.select(0, nl0 < 0 ? t.length : nl0); };
+                Qt.callLater(focusTitle);
+            }
             if (win.pendingLine >= 0) {
                 var pl = win.pendingLine;
                 win.pendingLine = -1;
@@ -1941,6 +2031,7 @@ AppWindow {
                             Ghost { compact: true; mark: "[[ ]]"; onTapped: win.wrapSel("[[", "]]") }
                             Ghost { compact: true; mark: "#"; onTapped: win.wrapSel("#", "") }
                             Ghost { compact: true; icon: "cal"; onTapped: win.openDueMenu() }
+                            Ghost { compact: true; icon: "grid"; objectName: "tableBtn"; onTapped: win.openTableMenu() }
                             Item { Layout.fillWidth: true }
                             Text {
                                 visible: win.selText.length > 0
@@ -2143,6 +2234,10 @@ AppWindow {
                                     if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
                                             && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))) {
                                         if (win.smartEnter()) e.accepted = true;
+                                    } else if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && !(e.modifiers & Qt.ControlModifier)
+                                               && win.tableCtx() !== null) {
+                                        win.tableTab((e.modifiers & Qt.ShiftModifier) || e.key === Qt.Key_Backtab ? -1 : 1);
+                                        e.accepted = true;
                                     } else if (e.key === Qt.Key_Tab && !(e.modifiers & Qt.ControlModifier)) {
                                         editor.insert(editor.cursorPosition, "  ");
                                         e.accepted = true;
@@ -2421,6 +2516,9 @@ AppWindow {
     }
 
     AskSheet { id: ask; anchors.fill: parent; z: 90 }
+    NoteTableSheet { id: tableSheet; z: 92
+        onInsert: function (r, c) { win.insertTable(r, c); }
+        onClosed: if (win.selectedPath.length > 0) editor.forceActiveFocus() }
     PrintSheet { id: prn; anchors.fill: parent; z: 91
         onPrinted: function (m) { win.say(m); editor.forceActiveFocus(); }
         onCancelled: if (win.selectedPath.length > 0) editor.forceActiveFocus() }

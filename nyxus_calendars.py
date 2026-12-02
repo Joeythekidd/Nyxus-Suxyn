@@ -365,6 +365,13 @@ def _vevent(it: dict, cal: dict, stamp: str) -> list[str] | None:
         L.append("LOCATION:" + _esc(it["location"]))
     if it.get("notes"):
         L.append("DESCRIPTION:" + _esc(it["notes"]))
+    for who in it.get("invitees") or []:
+        nm, mail = str(who.get("name") or "").strip(), str(who.get("email") or "").strip()
+        if mail:
+            cn = (';CN="' + nm.replace('"', "'") + '"') if nm else ""
+            L.append("ATTENDEE" + cn + ";ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:" + mail)
+        elif nm:
+            L.append('X-NYXUS-INVITEE;CN="' + nm.replace('"', "'") + '":no-address')
     cat = it.get("category")
     if cat and cat != "General":
         L.append("CATEGORIES:" + _esc(cat))

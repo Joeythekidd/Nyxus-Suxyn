@@ -36,6 +36,28 @@ def _get(url: str, timeout: int = 12) -> dict:
         return json.loads(r.read().decode())
 
 
+def _why(e: Exception) -> tuple[str, str]:
+    """(kind, plain words) for a failed fetch: offline | api | slow | location"""
+    import socket
+    import urllib.error
+    if isinstance(e, urllib.error.HTTPError):
+        if e.code == 429:
+            return "api", "The forecast service says too many requests were made. Try again in a minute."
+        if e.code == 400:
+            return "location", "The forecast service does not accept this place's position. Remove it and search again."
+        return "api", f"The forecast service had a problem (error {e.code}). Try again shortly."
+    if isinstance(e, (socket.timeout, TimeoutError)):
+        return "slow", "The forecast service took too long to answer."
+    if isinstance(e, urllib.error.URLError):
+        r = getattr(e, "reason", None)
+        if isinstance(r, (socket.timeout, TimeoutError)):
+            return "slow", "The forecast service took too long to answer."
+        return "offline", "No internet connection."
+    if isinstance(e, OSError):
+        return "offline", "No internet connection."
+    return "api", "The forecast service sent something unreadable. Try again shortly."
+
+
 def _conf() -> dict:
     # A damaged weather.json is set aside (weather.json.corrupt-<date>) and the
     # newest good backup restored; it is never silently replaced by defaults.
@@ -450,6 +472,11 @@ def cmd_deep(name: str | None, net: bool, alerts: bool) -> None:
         _out({"ok": True, "empty": True, "units": "imperial" if imperial else "metric",
               "places": conf.get("places") or []})
         return
+    try:
+        float(p["lat"]); float(p["lon"])
+    except (KeyError, TypeError, ValueError):
+        _out({"ok": False, "kind": "location", "error": "This place has no position. Remove it and search for it again."})
+        return
     key = _dkey(p, imperial)
     ctx = {"places": conf.get("places") or [], "active": conf.get("name") or ""}
     if not net:
@@ -477,11 +504,12 @@ def cmd_deep(name: str | None, net: bool, alerts: bool) -> None:
     try:
         om = _get(url)
     except Exception as e:
+        kind, words = _why(e)
         c = _deep_read().get(key)
         if c:
-            _out(dict(c, cached=True, offline=True, **ctx))
+            _out(dict(c, cached=True, offline=True, why=kind, whyText=words, **ctx))
         else:
-            _out({"ok": False, "error": f"Could not reach the forecast service ({type(e).__name__})."})
+            _out({"ok": False, "kind": kind, "error": words})
         return
     nws, ok = None, True
     if alerts:
@@ -493,7 +521,15 @@ def cmd_deep(name: str | None, net: bool, alerts: bool) -> None:
                 nws = json.loads(r.read().decode())
         except Exception:
             ok = False
-    packed = _pack_deep(om, nws, ok, p, imperial)
+    try:
+        packed = _pack_deep(om, nws, ok, p, imperial)
+    except Exception:
+        c = _deep_read().get(key)
+        if c:
+            _out(dict(c, cached=True, offline=True, why="api", whyText="The forecast service sent something unreadable.", **ctx))
+        else:
+            _out({"ok": False, "kind": "api", "error": "The forecast service sent something unreadable. Try again shortly."})
+        return
     _deep_store(key, packed)
     _out(dict(packed, cached=False, **ctx))
 
@@ -545,7 +581,7 @@ def cmd_find(q: str) -> None:
     try:
         res = _get(url).get("results") or []
     except Exception as e:
-        _out({"ok": False, "error": f"Could not search ({type(e).__name__}). Check your connection."})
+        _out({"ok": False, "kind": _why(e)[0], "error": ("No internet connection, so the search could not run." if _why(e)[0] == "offline" else "The search service had a problem. Try again shortly.")})
         return
     _out({"ok": True, "query": q, "results": [
         {"lat": r["latitude"], "lon": r["longitude"], "name": r["name"],

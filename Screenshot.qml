@@ -6,7 +6,7 @@ pragma ComponentBehavior: Bound
 //   ShotHub        the 560 x 480 capture window       ShotEditor    the annotation editor window
 //   ShotCountdown  the on-screen countdown            ShotPin       one pinned picture (a layer surface)
 //
-// `qs ipc call screenshot <fn>`:  engage · region · window · screen · last · text · colour · cancel
+// `qs ipc call screenshot <fn>`:  engage · region · window · screen · last · text · scroll · scrollregion · scrollstop · ocr · colour · cancel
 //   delayed <mode> <secs> · annotate <path> · pin <path> · state · dismiss
 import Quickshell
 import Quickshell.Io
@@ -51,6 +51,13 @@ Scope {
         onViewerRequested: function (path) { Quickshell.execDetached(["qs", "ipc", "call", "viewer", "at", path]); }
         onRevealRequested: function (path) { hub.reveal(path); }
     }
+    ShotScroll {
+        shown: hub.scrolling
+        frames: hub.scrollInfo.frames || 0
+        height_: hub.scrollInfo.height || 0
+        atTop: { var m = /,(\d+) /.exec(hub.scrollGeom || ""); return !m || Number(m[1]) > 160; }
+        onStopRequested: hub.scrollStop()
+    }
     ShotCountdown {
         shown: hub.counting
         seconds: hub.remaining
@@ -81,6 +88,10 @@ Scope {
         function screen(): string { hub.shoot("fullscreen", 0); return "screen"; }
         function last(): string { hub.shoot("lastregion", 0); return "last region"; }
         function text(): string { hub.shoot("text", 0); return "text"; }
+        function scroll(): string { hub.shoot("scroll", 0); return "scrolling capture"; }
+        function scrollregion(geom: string): string { hub.scrollRegion = geom; hub.shoot("scroll", 0); return "scrolling capture of " + geom; }
+        function scrollstop(): string { hub.scrollStop(); return "stopping"; }
+        function ocr(path: string): string { hub.ocrOpen(path); return path; }
         function colour(): string { hub.shoot("eyedrop", 0); return "colour"; }
         function delayed(mode: string, secs: int): string { hub.shoot(mode, secs); return mode + " in " + secs; }
         function cancel(): string { hub.cancelPending(); return "cancelled"; }
