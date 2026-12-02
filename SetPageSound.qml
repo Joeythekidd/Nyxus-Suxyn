@@ -300,6 +300,33 @@ SetPage {
         }
 
         SetRow {
+            icon: "bell"
+            title: qsTr("Only important alerts")
+            sub: SettingsStore.boolValue("homepod_voice_important", true)
+                 ? qsTr("On · security, battery, updates, failures, reminders, email, the board. Volume, copies and screenshots stay silent")
+                 : qsTr("Off · every alert except low-priority ones and music cards")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_important", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_important", v); }
+            }
+        }
+
+        SetRow {
+            icon: "sound-high"
+            title: qsTr("Voice volume")
+            sub: qsTr("How loud the voice is on the HomePod")
+            SetSlider {
+                width: 220
+                tone: page.tone
+                from: 0.1; to: 1; snap: 0.05
+                value: SettingsStore.numberValue("homepod_voice_volume", 0.45)
+                format: function (v) { return Math.round(v * 100) + "%"; }
+                onMoved: function (v) { SettingsStore.setValue("homepod_voice_volume", v); }
+            }
+        }
+
+        SetRow {
             icon: "moon"
             title: qsTr("Quiet at night")
             sub: qsTr("10 PM to 8 AM only priority alerts speak · Do Not Disturb silences it too")
