@@ -415,6 +415,11 @@ SetPageServices 1.0 SetPageServices.qml
 SetPageLogs   1.0 SetPageLogs.qml
 SetPageStartup 1.0 SetPageStartup.qml
 singleton HyprCompat 1.0 HyprCompat.qml
+# audit batch 3 (2026-12-02): window control by address, Alt+Tab, snapping
+singleton WinCtl 1.0 WinCtl.qml
+AltTab        1.0 AltTab.qml
+SnapPreview   1.0 SnapPreview.qml
+SnapLayouts   1.0 SnapLayouts.qml
 # to-do S2 — Settings extras
 SetPageDrives  1.0 SetPageDrives.qml
 SetPageStoreSearch 1.0 SetPageStoreSearch.qml
