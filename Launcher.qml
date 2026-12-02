@@ -121,7 +121,7 @@ PanelWindow {
     // with unavailable entries removed. Splitting the two gives one place
     // where a tile can be withheld, so pins, search, categories and the
     // Daily/Classic rosters can never disagree about whether an app exists.
-    readonly property var appRoster: [
+    readonly property var shippedRoster: [
         { name: qsTr("Files"),          icon: "nyxus-files"        ,      exec: "@files",                 cat: "apps"   },
         { name: qsTr("Web Browser"),    icon: "chromium",                 exec: "chromium",               cat: "apps"   },
         { name: qsTr("Mail"),           icon: "thunderbird",              exec: "thunderbird",            cat: "apps"   },
@@ -152,24 +152,10 @@ PanelWindow {
         // his apps. Order in this array IS the visible order; a tile the
         // user has to scroll to find has not been added as far as he is
         // concerned.
-        { name: qsTr("Helm"),           icon: "nyxus-helm",               exec: "nyxus-helm",             cat: "apps"   },
-        { name: qsTr("House"),          icon: "nyxus-house",              exec: "nyxus-house",            cat: "apps", keys: "helm tvs lights govee roku vizio house lamp strip" },
         { name: qsTr("Cards"),          icon: "nyxus-cards",              exec: "@cards",                 cat: "apps", keys: "pokemon tcg binder collection psa slab one piece cards" },
-        { name: qsTr("Gen Studio"),     icon: "nyxus-gen-studio",         exec: "nyxus-gen-studio",       cat: "apps"   },
-        { name: qsTr("Bambu Studio"),   icon: "applications-engineering", exec: root.homeDir + "/Applications/BambuStudio.AppImage", cat: "apps", keys: "bambu lab 3d printer slicer p1p" },
-        { name: qsTr("Games on TV"),    icon: "input-gaming",             exec: root.homeDir + "/.local/bin/nyxus-games-tv", cat: "apps", keys: "batocera emulationstation retroarch arcade games tv vizio" },
-        { name: qsTr("Neon Abyss on TV"), icon: "video-display",           exec: root.homeDir + "/.local/bin/nyxus-neon-tv", cat: "apps", keys: "neon light show lights tv visualizer vizio trippy" },
-        { name: qsTr("Commands"),       icon: "utilities-terminal",       exec: root.homeDir + "/.local/bin/nyxus-commands", cat: "apps", keys: "cheat sheet help tv board msi commands" },
-        { name: qsTr("Pi Zero"),        icon: "network-server",           exec: root.homeDir + "/.local/bin/nyxus-pi-ui", cat: "apps", keys: "raspberry pi adguard tailscale" },
-        { name: qsTr("Board on TV"),    icon: "video-display",            exec: root.homeDir + "/.local/bin/nyxus-tv-board", cat: "apps", keys: "live board todo tv vizio" },
         // Security lab: local web apps, each a Chromium app window over a
         // 127.0.0.1 backend the launcher starts on demand (launch-lib.sh in
         // ~/.local/share/nyxus-apps). Absolute exec paths, like the TV tiles.
-        { name: qsTr("GSL"),            icon: "nyxus-gsl",                exec: root.homeDir + "/.local/bin/nyxus-gsl", cat: "apps", keys: "security lab tools scan pentest audit" },
-        { name: qsTr("AI Cyber Defense Trainer"), icon: "nyxus-trainer",  exec: root.homeDir + "/.local/bin/nyxus-trainer", cat: "apps", keys: "security cyber defense soc blue team mitre ai missions" },
-        { name: qsTr("RedForge"),       icon: "nyxus-redforge",           exec: root.homeDir + "/.local/bin/nyxus-redforge", cat: "apps", keys: "security defensive training missions scan lab tutor" },
-        { name: qsTr("Forge"),          icon: "nyxus-forge",              exec: root.homeDir + "/.local/bin/nyxus-forge", cat: "apps", keys: "security threat research honeypot cowrie ollama intel" },
-        { name: qsTr("CIPHER"),         icon: "nyxus-cipher",             exec: root.homeDir + "/.local/bin/nyxus-cipher", cat: "apps", keys: "security password hash hashcat john wordlist crack" },
 
         // ONE player: nyxus-media (WIP-306 / TRK-931). Audacious is still
         // packaged (PKG-5, replaceable) but is not a Start tile — two tiles
@@ -214,7 +200,6 @@ PanelWindow {
         // `system`, not `tools`: it answers about THIS machine, so it sits
         // with Settings and Hardware rather than with the calculator. Its
         // accent is coral for exactly that reason — see APP_ACCENTS.
-        { name: qsTr("Brain"),          icon: "nyxus-brain",              exec: "@brain",                 cat: "system", needs: "brain", keys: "ai assistant chat ask question llm ollama" },
         { name: qsTr("Hardware"),       icon: "nyxus-control",                      exec: "@hardware",              cat: "system" },
         // WIP-463 / GAP-945: gnome-disk-utility. Arch extra desktop id is
         // org.gnome.DiskUtility.desktop (Exec=gnome-disks). The GNOME extra
@@ -250,6 +235,57 @@ PanelWindow {
         // Clipboard is the configuration and can still open the picker.
 
     ]
+
+    // B-F14: the owner's personal tiles (Helm, House, Gen Studio, the TV and security-lab apps, Brain ...) are
+    // NOT part of the shipped roster. They come from an optional drop-in, ~/.config/nyxus/launcher-extras.json:
+    //   [ { "name": "Helm", "icon": "nyxus-helm", "exec": "nyxus-helm", "cat": "apps", "keys": "...",
+    //       "needs": "brain", "req": "program" }, ... ]      (a leading "~/" or "$HOME/" in exec is expanded)
+    // Read if present, re-read when it changes; each extra goes in after the last shipped tile of its category,
+    // so the order is the shipped order plus the extras, and a machine without the file shows only the shipped set.
+    readonly property string extrasPath: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/nyxus/launcher-extras.json"
+    property var extraRoster: []
+    function _homeExec(e) {
+        var x = String(e || "");
+        if (x.indexOf("~/") === 0) return root.homeDir + x.substring(1);
+        if (x.indexOf("$HOME/") === 0) return root.homeDir + x.substring(5);
+        return x;
+    }
+    FileView {
+        id: extrasFile
+        path: root.extrasPath
+        blockLoading: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: extrasFile.reload()
+        onLoaded: {
+            var out = [];
+            try {
+                var arr = JSON.parse(extrasFile.text());
+                for (var i = 0; i < arr.length; i++) {
+                    var a = arr[i];
+                    if (!a || !a.name || !a.exec) continue;
+                    out.push({ name: String(a.name), icon: String(a.icon || "application-x-executable"),
+                               exec: root._homeExec(a.exec), cat: String(a.cat || "apps"),
+                               keys: a.keys ? String(a.keys) : undefined, needs: a.needs ? String(a.needs) : undefined,
+                               req: a.req ? root._homeExec(a.req) : undefined });
+                }
+            } catch (e) {
+                console.warn("Launcher: " + root.extrasPath + " is not a valid extras list (" + e + ")");
+            }
+            root.extraRoster = out;
+        }
+    }
+    readonly property var appRoster: {
+        var base = root.shippedRoster.slice();
+        var ex = root.extraRoster;
+        for (var i = 0; i < ex.length; i++) {
+            var at = -1;
+            for (var j = 0; j < base.length; j++)
+                if (base[j].cat === ex[i].cat) at = j;
+            base.splice(at < 0 ? base.length : at + 1, 0, ex[i]);
+        }
+        return base;
+    }
 
     // TRK-4143 — the roster everything else reads. An entry may declare
     // `needs: "<capability>"`; if that capability is absent on this machine
@@ -380,6 +416,8 @@ PanelWindow {
         return out;
     }
     function probeExecs() {
+        if (!root.appRoster)          // fired by extraRoster's initial value before the roster binding has run
+            return;
         var bins = Array.prototype.slice.call(root.deskBins, 0);
         for (var i = 0; i < root.appRoster.length; i++) {
             var b = root.execBinary(root.appRoster[i].exec);
@@ -416,6 +454,7 @@ PanelWindow {
     Component.onCompleted: root.probeExecs()
     // 2026-11-27: and again whenever the installed-app list changes (install / remove)
     onDeskBinsChanged: root.probeExecs()
+    onExtraRosterChanged: root.probeExecs()
 
     // The six that get the big tiles. A curated constant, not a ranking:
     // see the header — there is no usage data in this build and inventing an
