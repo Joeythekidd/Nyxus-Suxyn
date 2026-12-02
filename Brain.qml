@@ -337,7 +337,7 @@ AppWindow {
                                 width: chatsCol.width
                                 icon: modelData.pinned ? "star" : "list"
                                 title: modelData.title
-                                sub: win.when(modelData.updated) + "  ·  " + qsTr("%1 turns").arg(Math.ceil(modelData.count / 2))
+                                sub: win.when(modelData.updated) + "  ·  " + (Math.ceil(modelData.count / 2) === 1 ? qsTr("1 question") : qsTr("%1 questions").arg(Math.ceil(modelData.count / 2)))
                                 selected: modelData.id === win.chatId
                                 last: index === win.chatRows.length - 1
                                 onTapped: win.openChat(modelData.id)
