@@ -457,7 +457,7 @@ PanelWindow {
             { label: qsTr("Auto-arrange icons"), icon: root.mark(st.auto_arrange === true), action: function () { root.deskSend("VIEW auto_arrange toggle"); } },
             { label: qsTr("Align icons to grid"), icon: "applications-all", enabled: st.auto_arrange !== true && st.hide_icons !== true,
               action: function () { root.deskSend("VIEW align"); } },
-            { label: qsTr("Snap icons to grid when moved"), icon: root.mark(st.snap_to_grid === true), action: function () { root.deskSend("VIEW snap_to_grid toggle"); } },
+            { label: qsTr("Snap icons to grid"), icon: root.mark(st.snap_to_grid === true), action: function () { root.deskSend("VIEW snap_to_grid toggle"); } },
             { separator: true },
             { label: qsTr("Show desktop icons"), icon: root.mark(st.hide_icons !== true), action: function () { root.deskSend("VIEW hide_icons toggle"); } }
         ];
