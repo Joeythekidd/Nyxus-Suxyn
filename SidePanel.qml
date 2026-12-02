@@ -110,7 +110,7 @@ PanelWindow {
     // keys flyout_tiles / flyout_tiles_hidden). Unknown keys are ignored and new tiles
     // are appended, so an old settings file can never lose a control.
     readonly property var tileDefault: ["wifi", "bluetooth", "dnd", "nightlight",
-                                        "mute", "mic", "airplane", "keepawake", "vpn", "hotspot", "access"]
+                                        "mute", "mic", "airplane", "keepawake", "vpn", "hotspot", "access", "project"]
     // r2 polish · ONE row height and ONE small-button height for the whole panel, both on the
     // 4 px grid the panel's own geometry uses (TRK-1801). Rows were 34 (and one 46, one 30).
     readonly property var tileOrder: {
@@ -135,6 +135,7 @@ PanelWindow {
             if (root.tileIsHidden(k)) continue;
             // a VPN tile with no profile behind it is a control that does nothing
             if (k === "vpn" && !root.vpnAvailable) continue;
+            if (k === "project" && root.extName === "") continue;      // one screen: nothing to project to
             if (k === "hotspot" && !Sys.hasWifi) continue;          // no Wi-Fi adapter: nothing to share from
             out.push(k);
         }
@@ -188,6 +189,7 @@ PanelWindow {
         case "vpn": return "VPN";
         case "hotspot": return qsTr("Hotspot");
         case "access": return qsTr("Accessibility");
+        case "project": return qsTr("Project");
         }
         return k;
     }
@@ -204,6 +206,7 @@ PanelWindow {
         case "keepawake": return idle.running;
         case "vpn": return root.vpnActive;
         case "hotspot": return root.hsActive;
+        case "project": return root.projMode !== "pc";
         case "access": return SettingsStore.boolValue("high_contrast", false) || SettingsStore.boolValue("reduced_motion", false);
         }
         return false;
@@ -221,6 +224,7 @@ PanelWindow {
                          : (root.vpnActive ? (root.vpnName || qsTr("On")) : qsTr("Off"));
         case "hotspot": return !root.hsAvailable ? qsTr("Set up") : (root.hsBusy ? qsTr("Working…") : (root.hsActive ? qsTr("Sharing") : qsTr("Off")));
         case "access": return root.tileActive("access") ? qsTr("On") : qsTr("Open");
+        case "project": return root.projLabel(root.projMode);
         }
         return root.tileActive(k) ? qsTr("On") : qsTr("Off");
     }
@@ -248,7 +252,83 @@ PanelWindow {
         case "vpn": root.toggleVpn(); break;
         case "hotspot": root.toggleHotspot(); break;
         case "access": root.openAccessMenu(); break;
+        case "project": root.openProjectMenu(); break;
         }
+    }
+    // ── Project / Cast picker (audit D1): PC screen only · Duplicate · Extend · Second screen only ──
+    // The same four choices as Windows' Win+P. It reads the outputs (hyprctl monitors all), applies with the shell's
+    // own Hyprland helper (works on 0.56 and the 0.57 Lua build), and — the one way this can strand a person — if the
+    // external screen is unplugged while the built-in one is off, the built-in one is switched back on at once.
+    property string intName: ""
+    property string extName: ""
+    property string projMode: "pc"                 // pc | duplicate | extend | second
+    function projLabel(m) {
+        return m === "duplicate" ? qsTr("Duplicate") : m === "extend" ? qsTr("Extend") : m === "second" ? qsTr("Second only") : qsTr("PC screen only");
+    }
+    Process {
+        id: projProbe
+        running: false
+        command: ["hyprctl", "monitors", "all", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var ms = [];
+                try { ms = JSON.parse(String(this.text)); } catch (e) { ms = []; }
+                var inn = "", ext = "", intOff = false, extOff = false, mirrored = false;
+                for (var i = 0; i < ms.length; i++) {
+                    var m = ms[i], n = String(m.name || ""), off = m.disabled === true;
+                    if (/^(eDP|LVDS|DSI)/i.test(n)) { inn = inn || n; if (n === inn) intOff = off; }
+                    else if (ext === "" || (!off && extOff)) { ext = n; extOff = off; if (m.mirrorOf && String(m.mirrorOf) !== "none") mirrored = true; }
+                }
+                root.intName = inn;
+                root.extName = ext;
+                root.projMode = ext === "" ? "pc" : (extOff ? "pc" : (intOff ? "second" : (mirrored ? "duplicate" : "extend")));
+                if (root.projHealing && ext === "" && intOff && inn !== "") {      // the external left while the panel was off
+                    Quickshell.execDetached(HyprCompat.batchCommand("keyword monitor " + inn + ",preferred,auto,1"));
+                    root.projMode = "pc";
+                }
+                root.projHealing = false;
+            }
+        }
+    }
+    property bool projHealing: false
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            if (ev.name === "monitorremoved" || ev.name === "monitorremovedv2") { root.projHealing = true; projProbe.running = false; projProbe.running = true; }
+            else if (ev.name === "monitoradded" || ev.name === "monitoraddedv2") { projProbe.running = false; projProbe.running = true; }
+        }
+    }
+    function projectTo(mode) {
+        var i = root.intName, e = root.extName;
+        if (e === "" || i === "") { return; }
+        var b = "";
+        if (mode === "pc") b = "keyword monitor " + i + ",preferred,auto,1 ; keyword monitor " + e + ",disable";
+        else if (mode === "duplicate") b = "keyword monitor " + i + ",preferred,auto,1 ; keyword monitor " + e + ",preferred,auto,1,mirror," + i;
+        else if (mode === "extend") b = "keyword monitor " + i + ",preferred,auto,1 ; keyword monitor " + e + ",preferred,auto,1";
+        else b = "keyword monitor " + e + ",preferred,auto,1 ; keyword monitor " + i + ",disable";           // the new screen first, then the old one off
+        root.projLast = b;
+        Quickshell.execDetached(HyprCompat.batchCommand(b));
+        root.projMode = mode;
+        projRecheck.restart();
+    }
+    property string projLast: ""
+    Timer { id: projRecheck; interval: 1500; onTriggered: { projProbe.running = false; projProbe.running = true; } }
+    function openProjectMenu() {
+        var cur = root.projMode, rows = [];
+        var modes = ["pc", "duplicate", "extend", "second"];
+        for (var k = 0; k < modes.length; k++) {
+            (function (m) {
+                rows.push({ label: (cur === m ? "\u2713  " : "     ") + root.projLabel(m), icon: "window", action: function () { root.projectTo(m); } });
+            })(modes[k]);
+        }
+        Menu.openAtPointer(rows, null, qsTr("Project to a second screen"), 0, 0);
+    }
+    IpcHandler {
+        target: "project"
+        function menu(): string { projProbe.running = false; projProbe.running = true; root.openProjectMenu(); return "menu"; }
+        function mode(m: string): string { root.projectTo(m); return root.projLast; }
+        function probe(): string { projProbe.running = false; projProbe.running = true; return "probing"; }
+        function state(): string { return JSON.stringify({ internal: root.intName, external: root.extName, mode: root.projMode, last: root.projLast }); }
     }
     // ── Mobile hotspot (audit D2): the profile Settings > Network made; this tile only switches it ──
     property bool hsAvailable: false
@@ -563,6 +643,7 @@ PanelWindow {
             brightGet.running = true;
             vpnProbe.running = true;
             hsProbe.running = true;
+            projProbe.running = true;
             profile.reload();
             disks.reload();
         } else {

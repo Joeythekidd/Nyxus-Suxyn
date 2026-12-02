@@ -154,6 +154,7 @@ Item {
         case "vpn": return "vpn";
         case "hotspot": return "broadcast";
         case "access": return "access";
+        case "project": return "screen";
         }
         return "check";
     }
