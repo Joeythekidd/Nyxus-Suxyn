@@ -89,7 +89,7 @@ Flickable {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         width: parent.width * 0.64
-                        source: home.heroShot ? "file://" + home.heroShot.path : ""
+                        source: home.heroShot && home.heroShot.path ? "file://" + home.heroShot.path : ""
                         fillMode: Image.PreserveAspectCrop
                         horizontalAlignment: Image.AlignLeft
                         verticalAlignment: Image.AlignTop
