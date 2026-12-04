@@ -186,14 +186,15 @@ Item {
         }
         SmoothRect {
             id: thumb
-            width: 16; height: 16; radius: 8
+            // dragging grows sharp: the thumb's real size in whole pixels
+            property real hv: drag.active ? 1.12 : 1.0
+            Behavior on hv { NumberAnimation { duration: Theme.durInstant } }
+            width: Theme.grow(16, hv); height: Theme.grow(16, hv); radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
             color: Theme.text
             border.width: 1
             border.color: drag.active || hov.hovered ? Theme.copper : Theme.lookSeam
-            scale: drag.active ? 1.12 : 1.0
-            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
         }
 
         HoverHandler { id: hov; enabled: sld.enabled; cursorShape: Qt.PointingHandCursor }
