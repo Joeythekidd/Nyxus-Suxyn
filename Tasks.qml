@@ -21,6 +21,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
+import "WinLogic.js" as WL
 
 Singleton {
     id: tasks
@@ -538,12 +539,12 @@ Singleton {
         return w.minimized === true;
     }
 
+    // Minimise / restore go through WinCtl, which remembers the desktop and the rectangle a window had when it
+    // was put away and puts it back exactly there (Q-033). The foreign-toplevel flag is kept in step.
     function minimizeToplevel(w) {
-        var h = tasks.hyprForWindow(w);
-        var addr = tasks.hyprAddr(h ? h.address
-                                    : (w && w.hyprAddress ? w.hyprAddress : ""));
+        var addr = tasks.winAddr(w);
         if (addr)
-            HyprCompat.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
+            WinCtl.minimise(addr);
         if (w && w.minimized !== undefined)
             w.minimized = true;
     }
@@ -553,13 +554,9 @@ Singleton {
             return;
         if (w.minimized !== undefined)
             w.minimized = false;
-        var h = tasks.hyprForWindow(w);
-        var addr = tasks.hyprAddr((h && h.address) ? h.address
-                                                   : String(w.hyprAddress || ""));
-        if (addr) {
-            HyprCompat.dispatch("movetoworkspacesilent +0,address:" + addr);
-            HyprCompat.dispatch("focuswindow address:" + addr);
-        }
+        var addr = tasks.winAddr(w);
+        if (addr)
+            WinCtl.focus(addr);
         if (typeof w.activate === "function")
             w.activate();
     }
@@ -607,7 +604,7 @@ Singleton {
         }
         addr = tasks.hyprAddr(addr);
         if (addr)
-            HyprCompat.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
+            WinCtl.minimise(addr);
         if (tasks.active && tasks.active.minimized !== undefined)
             tasks.active.minimized = true;
     }
@@ -709,25 +706,8 @@ Singleton {
                 return false;
         return true;
     }
-    // Desktops offered by "Move to desktop": 1-4 always, plus any other that
-    // exists, up to the ten the Task View knows.
-    function desktopIds() {
-        var seen = {};
-        var out = [];
-        var i;
-        for (i = 1; i <= 4; i++) { seen[i] = true; out.push(i); }
-        var ws = (Hyprland.workspaces && Hyprland.workspaces.values)
-                 ? Hyprland.workspaces.values : [];
-        for (i = 0; i < ws.length; i++) {
-            var id = ws[i].id;
-            if (typeof id === "number" && id >= 1 && id <= 10 && !seen[id]) {
-                seen[id] = true;
-                out.push(id);
-            }
-        }
-        out.sort(function (a, b) { return a - b; });
-        return out;
-    }
+    // Desktops offered by "Move to desktop": the ones that exist (Desktops.qml: added, named, with windows).
+    function desktopIds() { return Desktops.shown.slice(); }
 
     // What to run for a "New window" / what to store when pinning. Pinned
     // entries carry `exec`; an unpinned running app is looked up from its
@@ -783,13 +763,7 @@ Singleton {
         // its open windows: click focuses that one, the x closes it
         for (i = 0; i < n && i < 8; i++) {
             (function (w) {
-                out.push({
-                    label: tasks.winTitle(w),
-                    check: tasks.active === w,
-                    action: function () { tasks.raiseToplevel(w); },
-                    trail: { glyph: "✕", tip: qsTr("Close"),
-                             action: function () { tasks.closeWindow(w); } }
-                });
+                out.push(tasks.windowRow(w));
             })(ws[i]);
         }
         if (n > 8)
@@ -838,7 +812,7 @@ Singleton {
                            var rows = [];
                            for (var d = 0; d < ids.length; d++)
                                (function (id) {
-                                   rows.push({ label: qsTr("Desktop %1").arg(id),
+                                   rows.push({ label: Desktops.label(id) === String(id) ? qsTr("Desktop %1").arg(id) : qsTr("%1 (desktop %2)").arg(Desktops.label(id)).arg(id),
                                                action: function () {
                                                    for (var a = 0; a < ws.length; a++)
                                                        tasks.moveWindowToDesktop(ws[a], id);
@@ -874,6 +848,24 @@ Singleton {
         return out;
     }
 
+    // One window as a picker row (Q-033): a parked window says so and a click brings it back where it was; the
+    // window you are in minimises on click (the same rules as a single taskbar button, WinLogic.rowAction).
+    function windowRow(w) {
+        var mini = tasks.isMinimized(w);
+        var focused = !mini && tasks.active === w;
+        var kind = WL.rowAction({ mini: mini, focused: focused });
+        return {
+            label: mini ? qsTr("%1 (minimised)").arg(tasks.winTitle(w)) : tasks.winTitle(w),
+            check: focused,
+            action: function () {
+                if (kind === "minimise") tasks.minimizeToplevel(w);
+                else tasks.raiseToplevel(w);
+            },
+            trail: { glyph: "✕", tip: qsTr("Close"),
+                     action: function () { tasks.closeWindow(w); } }
+        };
+    }
+
     // Left-click on an app with several windows: a short list, click = go
     // there, the x on a row closes just that window.
     function windowListFor(entry) {
@@ -881,13 +873,7 @@ Singleton {
         var ws = (entry && entry.windows) ? entry.windows : [];
         for (var i = 0; i < ws.length && i < 12; i++)
             (function (w) {
-                out.push({
-                    label: tasks.winTitle(w),
-                    check: tasks.active === w,
-                    action: function () { tasks.raiseToplevel(w); },
-                    trail: { glyph: "✕", tip: qsTr("Close"),
-                             action: function () { tasks.closeWindow(w); } }
-                });
+                out.push(tasks.windowRow(w));
             })(ws[i]);
         return out;
     }

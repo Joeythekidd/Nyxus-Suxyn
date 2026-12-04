@@ -24,6 +24,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "WinLogic.js" as WL
 
 Singleton {
     id: ctl
@@ -231,7 +232,7 @@ Singleton {
         // forget closed windows
         var k;
         for (k in ctl._known) if (!map[k]) {
-            delete ctl._known[k]; delete ctl._settled[k]; delete ctl._normal[k];
+            delete ctl._known[k]; delete ctl._settled[k]; delete ctl._normal[k]; if (ctl.spots[k]) delete ctl.spots[k];
             if (ctl.snapRec[k]) ctl._dropSnap(k);
             if (ctl.owners[k]) ctl._unbind(k);
         }
@@ -361,10 +362,17 @@ Singleton {
         a = ctl.addr(a);
         var w = ctl.byAddr[a];
         if (!a) return;
-        if (w && w.special) {
-            // parked (minimised) or on a scratchpad: bring it to the desktop you are on
+        if ((w && w.special) || ctl.spots[a]) {
+            // parked (minimised) or on a scratchpad: put it back where it was (its desktop, its rectangle)
             var m = ctl.focusedMon();
-            ctl.d("movetoworkspacesilent " + (m && m.wsId > 0 ? m.wsId : "+0") + ",address:" + a);
+            var sp = ctl.spots[a] || null;
+            var plan = WL.restorePlan(a, sp, { activeWs: m && m.wsId > 0 ? m.wsId : 0,
+                                                mon: (sp && !ctl.monById(sp.mon)) ? 9999 : (sp ? sp.mon : -1) });
+            for (var i = 0; i < plan.cmds.length; i++) ctl.d(plan.cmds[i]);
+            delete ctl.spots[a];
+            ctl.restoredSpots++;
+            ctl.touch();
+            return;
         }
         ctl.d("focuswindow address:" + a);
         ctl.d("bringactivetotop");
@@ -374,9 +382,23 @@ Singleton {
         a = ctl.addr(a);
         if (a) { ctl.d("closewindow address:" + a); ctl.touch(); }
     }
+    // Put a window away (the hidden "minimized" drawer) and remember where it was, so restoring puts it back
+    // on its own desktop at its own size and place. Reads the compositor first: the snapshot may be a drag old.
+    property var spots: ({})        // addr -> { ws, floating, x, y, w, h, mon }
+    property int restoredSpots: 0
     function minimise(a) {
         a = ctl.addr(a);
-        if (a) { ctl.d("movetoworkspacesilent special:minimized,address:" + a); ctl.touch(); }
+        if (!a) return;
+        ctl.sync(function () {
+            var w = ctl.byAddr[a];
+            if (w && !w.special) {
+                var sp = WL.captureSpot({ address: a, workspace: { id: w.wsId, name: w.wsName }, floating: w.floating,
+                                          at: [w.x, w.y], size: [w.w, w.h], monitor: w.mon, fullscreen: w.fs, pinned: w.pinned });
+                if (sp) { var n = {}; for (var k in ctl.spots) n[k] = ctl.spots[k]; n[a] = sp; ctl.spots = n; }
+            }
+            ctl.d("movetoworkspacesilent special:minimized,address:" + a);
+            ctl.touch();
+        });
     }
     function toDesktop(a, n) {
         a = ctl.addr(a);
