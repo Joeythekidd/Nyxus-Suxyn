@@ -64,6 +64,7 @@ Item {
         blurEnabled: true; blurMax: 10; blur: 0.45; brightness: mk.lit ? 0.60 : 0.32
         Behavior on brightness { NumberAnimation { duration: Theme.durQuick } }
     }
-    Image { z: 0; anchors.fill: parent; source: mk._svg("fill"); sourceSize: Qt.size(128, 128); smooth: true; mipmap: true }
-    Image { z: 1; anchors.fill: parent; source: mk._svg("edge"); sourceSize: Qt.size(128, 128); smooth: true; mipmap: true }
+    // the mark itself: drawn from the vector at exactly the device pixels it covers (was a 128 px bitmap scaled down)
+    Image { z: 0; anchors.fill: parent; source: mk._svg("fill"); sourceSize: Theme.texSize(width, height); smooth: true }
+    Image { z: 1; anchors.fill: parent; source: mk._svg("edge"); sourceSize: Theme.texSize(width, height); smooth: true }
 }
