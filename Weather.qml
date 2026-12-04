@@ -1322,13 +1322,13 @@ AppWindow {
                                     Row {
                                         spacing: Theme.s2
                                         SetNum { text: win.n(win.now.temp); size: Theme.instTHero }
-                                        Text { y: Theme.s2; text: win.unit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
+                                        Text { y: Theme.s2; text: win.unit; color: Theme.textMuted; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
                                     }
                                     Text {
                                         Layout.fillWidth: true
                                         text: win.now.text || ""
                                         color: Theme.text
-                                        font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp; elide: Text.ElideRight
                                     }
                                 }
