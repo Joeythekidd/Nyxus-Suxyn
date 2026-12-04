@@ -1274,7 +1274,7 @@ AppWindow {
         function backupNow(evenClean) {
             if (!pane.tid.length) return;
             if (!pane.dirty && !evenClean && !(pane.untitled && edit.length)) return;
-            win.runOp(["backup", pane.tid], function (r) { if (r.ok) pane.backedUp = true; }, edit.text);
+            win.runOp(["backup", pane.tid], function (r) { if (r.ok && pane) pane.backedUp = true; }, edit.text);   // the tab may be closed by the time it answers
         }
         // ── text changes ──
         Timer { id: backupT; interval: 1000; onTriggered: { if (pane.dirty || (pane.untitled && edit.length)) pane.backupNow(false); win.touchSession(); } }
