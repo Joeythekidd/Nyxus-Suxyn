@@ -21,12 +21,26 @@ rests on a snapped value), vector (coordinates of a path/canvas drawing that car
 (content colour kept as is), type (type exception). An exemption without a reason is itself a hit. Every
 exemption is printed in the log, so nothing is hidden.
 
+Owner-locked look files (LOOK_LOCKED below) are the one case with no in-source comment: they are the
+signature files the owner's look lock keeps byte for byte, so this guard may not add a comment to them.
+A hit in one is printed under LOCKED with its reason and does not fail, but only while the file's hash is
+exactly the locked one. The moment such a file is edited the lock lapses and its hits fail like any other.
+
 Modes:  (default) lint · --list KIND  raw listing for the Phase 1 diagnosis (effects | geom | type | hex | layers)
 """
+import hashlib
 import os
 import re
 import subprocess
 import sys
+
+# file -> (sha256 of the owner's locked copy, why it is not edited). See the module text above.
+LOOK_LOCKED = {
+    "CrystalGem.qml": ("5f9e732cf58a87a054b9966adccf8d9e7a0e814dd27fa573095cb3c021987b74",
+                       "etched-crystal tile, owner-locked byte for byte; the image is a hidden texture read by the crystal shader, never drawn 1:1"),
+    "FaceSlab.qml": ("34c48f3e08c8cfd88ff54eea72a554b90cc63d19c5770b7cd68f79e18a59bfe3",
+                     "themed widget-face ground, owner-locked byte for byte; the half-pixel rim fix is written up for the owner (docs/PIXEL-PERFECT-LOG.md, section 7)"),
+}
 
 # Theme = interface tokens; FaceKit = widget-face tokens; ContentPalette = the one content-colour file;
 # cards/Theme.qml = the card binder's own, deliberately separate token singleton.
@@ -434,6 +448,7 @@ def main():
 
     hits = {"GEOM": [], "LAYER": [], "TYPE": [], "TEXT": [], "ICON": [], "HEX": [], "EXEMPT-NO-REASON": []}
     exempt = []
+    locked = []
     counts = {"geom_bindings": 0, "layers": 0, "texts": 0, "files": len(files)}
     listing = []
 
@@ -445,8 +460,13 @@ def main():
             continue
         qf = QmlFile(rel, text)
         is_token = rel in TOKEN_MODULES
+        lock = LOOK_LOCKED.get(rel)
+        is_locked = bool(lock) and hashlib.sha256(text.encode("utf-8")).hexdigest() == lock[0]
 
-        def note(kindk, i, msg, code):
+        def note(kindk, i, msg, code, is_locked=is_locked, lock=lock):
+            if is_locked:
+                locked.append((rel, i + 1, kindk, lock[1], msg))
+                return
             reason, bad = qf.exemption(i, code)
             if bad:
                 hits["EXEMPT-NO-REASON"].append((rel, i + 1, "pixel-lint: %s has no reason" % code))
@@ -494,7 +514,7 @@ def main():
                             note("GEOM", i, "%s: %s  [%s]" % (key, expr[:90], why), code)
                             break
                     else:
-                        hits["GEOM"].append((rel, i + 1, "%s: %s  [%s]" % (key, expr[:90], why)))
+                        note("GEOM", i, "%s: %s  [%s]" % (key, expr[:90], why), "motion")
             # canvas strokes
             for i, c in enumerate(qf.code):
                 m = re.search(r"\.lineWidth\s*=\s*([^;]+)", c)
@@ -510,7 +530,7 @@ def main():
                                 note("GEOM", i, "ctx.lineWidth = %s [%s]" % (m.group(1).strip()[:70], why), code)
                                 break
                         else:
-                            hits["GEOM"].append((rel, i + 1, "ctx.lineWidth = %s [%s]" % (m.group(1).strip()[:70], why)))
+                            note("GEOM", i, "ctx.lineWidth = %s [%s]" % (m.group(1).strip()[:70], why), "vector")
 
         # ---- LAYER --------------------------------------------------------------------------------
         walker = None
@@ -729,6 +749,9 @@ def main():
         if os.environ.get("PIXEL_LINT_EXEMPT", "1") != "0":
             for rel, ln, reason, msg in by[code]:
                 print("    %s:%d: %s  <- %s" % (rel, ln, reason, msg[:80]))
+    print("LOCKED (owner's look-lock files, unedited: listed for his decision, not changed by this guard): %d" % len(locked))
+    for rel, ln, kindk, why, msg in locked:
+        print("    %s %s:%d: %s  <- %s" % (kindk, rel, ln, msg[:90], why))
     if total:
         print("PIXEL-LINT: %d HIT(S)" % total)
         return 1
