@@ -318,11 +318,27 @@ SetPage {
                         ghost: true
                         onClicked: { Sys.clearAppNotifyRule(ar.modelData); page._rulesTick++; }
                     }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        renderType: Theme.textCrisp
+                        text: qsTr("Sound")
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.instTCap
+                    }
                     SetSwitch {
                         tone: page.tone
                         checked: NotifyRules.sound(page.appRules, ar.modelData)
                         enabled: NotifyRules.allowed(page.appRules, ar.modelData)
                         onToggled: function (v) { Sys.setAppNotifyRule(ar.modelData, "sound", v); page._rulesTick++; }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        renderType: Theme.textCrisp
+                        text: qsTr("Allow")
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.instTCap
                     }
                     SetSwitch {
                         tone: page.tone
@@ -361,7 +377,7 @@ SetPage {
         SetRow {
             icon: "plus"
             title: qsTr("Set up an app ahead of time")
-            sub: page.addError !== "" ? page.addError : qsTr("Type its name as it shows on its notifications, then block it")
+            sub: page.addError !== "" ? page.addError : qsTr("Type its name as its notifications show it")
             Row {
                 spacing: Theme.s3
                 SetField {
