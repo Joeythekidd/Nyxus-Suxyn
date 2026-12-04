@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Q-014: the privacy switches really gate their consumers. Runs against a throwaway HOME, never the real one.
+   python3 tests/test_privacy_gates.py"""
+import importlib.machinery, importlib.util, json, os, subprocess, sys, tempfile
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent.parent
+home = Path(tempfile.mkdtemp(prefix="pv-home-"))
+os.environ["HOME"] = str(home)
+(home / ".config/nyxus").mkdir(parents=True)
+sys.path.insert(0, "/usr/local/lib/nyxus"); sys.path.insert(0, str(SRC))
+fails = []
+def check(name, cond):
+    print(("PASS " if cond else "FAIL ") + name)
+    if not cond: fails.append(name)
+def load(mod, fn):
+    spec = importlib.util.spec_from_file_location(mod, SRC / fn); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+def settings(d): (home / ".config/nyxus/settings.json").write_text(json.dumps(d))
+
+# ---- weather: no network call at all unless allowed
+w = load("weather_io", "weather-io.py")
+calls = []
+w._resolve_here = lambda: (calls.append(1) or (None, "stub", ""))
+def run(conf, force=False):
+    w._conf = lambda: dict(conf); calls.clear(); r = w.cmd_locate(force, False); return r, len(calls)
+settings({"weather_auto_location": False})
+check("switch off, undecided: no lookup", run({})[1] == 0)
+check("switch off, here_on True: no lookup", run({"here_on": True})[1] == 0)
+check("switch off, forced: still no lookup", run({}, True)[1] == 0)
+settings({})
+r, n = run({}); check("never set, never decided: no lookup (no silent first try)", n == 0 and r.get("undecided"))
+check("never set, forced (the person pressed it): lookup", run({}, True)[1] == 1)
+settings({"weather_auto_location": True})
+check("switch on, undecided: one lookup", run({})[1] == 1)
+check("switch on after an earlier off: lookup allowed again", run({"here_on": False})[1] == 1)
+settings({})
+check("old key here_on True keeps working", run({"here_on": True})[1] == 1)
+check("old key here_on False: no lookup", run({"here_on": False})[1] == 0)
+settings({"weather_auto_location": False})
+check("state reports off", w._here_state({"here_on": True})["on"] is False)
+
+# ---- crash flag
+stub = home / "stub"; stub.mkdir()
+(stub / "systemctl").write_text("#!/bin/sh\necho \"$@\" >> %s/systemctl.log\n" % home); (stub / "systemctl").chmod(0o755)
+env = dict(os.environ, PATH="%s:/usr/bin:/bin" % stub)
+flag = home / ".config/nyxus/crashd.disabled"
+rio = [sys.executable, str(SRC / "recovery-io.py"), "crash-reports"]
+st = lambda *a: json.loads(subprocess.run(rio + list(a), capture_output=True, text=True, env=env).stdout)
+check("crash status on when no flag", st("status")["on"] is True)
+check("crash off creates flag", st("off")["on"] is False and flag.exists())
+check("crash status off", st("status")["on"] is False)
+r = st("on"); check("crash on removes flag + starts unit (stubbed systemctl)", r["on"] is True and not flag.exists() and "--user start nyxus-crashd.service" in (home / "systemctl.log").read_text())
+
+# ---- phone link gate
+PL = os.environ.get("PHONE_LINK", "/home/gowski/.nyxus/agent-state/scratch/wt-privacy-src-1204/bin/nyxus-phone-link")
+spec = importlib.util.spec_from_loader("phone_link", importlib.machinery.SourceFileLoader("phone_link", PL))
+pl = importlib.util.module_from_spec(spec); spec.loader.exec_module(pl)
+started = []; pl.launch = lambda n: started.append(n); pl.running = lambda n: False
+settings({}); pl.main(["start"]); check("phone: key absent -> nothing started", not started)
+settings({"phone_link_enabled": False}); pl.main(["start"]); check("phone: off -> nothing started", not started)
+settings({"phone_link_enabled": True}); pl.main(["start"]); check("phone: on -> daemon + indicator started", started == ["kdeconnectd", "kdeconnect-indicator"])
+print("RESULT", "FAIL %s" % fails if fails else "ALL PASS"); sys.exit(1 if fails else 0)

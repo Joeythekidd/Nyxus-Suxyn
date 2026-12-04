@@ -369,6 +369,7 @@ AppWindow {
         if (hereProc.running) return;
         win.locating = on;
         win.hereErr = "";
+        SettingsStore.setValue("weather_auto_location", on);          // the same choice as Settings > Privacy / first run
         hereProc.command = ["python3", win.io(), "here", on ? "on" : "off"].concat(win.alertsOn ? [] : ["--no-alerts"]);
         hereProc.running = true;
     }

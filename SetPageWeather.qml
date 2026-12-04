@@ -151,6 +151,7 @@ SetPage {
                 onToggled: function (v) {
                     if (hereSet.running) return;
                     hereSet.want = v;
+                    SettingsStore.setValue("weather_auto_location", v);   // the same choice as Settings > Privacy / first run
                     page.hereBusy = v;
                     page.hereError = "";
                     hereSet.running = true;

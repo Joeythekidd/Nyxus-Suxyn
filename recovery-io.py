@@ -291,7 +291,41 @@ def cmd_session_check(_a) -> int:
     return out(res)
 
 
-VERBS = {"points": cmd_points, "settings-archive": cmd_settings_archive,
+CRASH_FLAG = CONF / "crashd.disabled"
+
+
+def _crashd_unit(verb: str) -> str:
+    """Start/stop the user unit that nyxus_crashd.py runs under. The daemon exits on its own when the flag
+    appears (it checks every 2 s), and its unit has ConditionPathExists=!flag, so only "on" has to start it."""
+    import subprocess
+    try:
+        r = subprocess.run(["systemctl", "--user", verb, "nyxus-crashd.service"], capture_output=True, text=True, timeout=15)
+        return "" if r.returncode == 0 else (r.stderr or r.stdout or "systemctl failed").strip()
+    except (OSError, subprocess.SubprocessError) as e:
+        return str(e)
+
+
+def cmd_crash_reports(a) -> int:
+    """crash-reports status|on|off. The flag file IS the setting (nyxus_crashd.py reads nothing else):
+    absent = crash reports are kept, present = switched off."""
+    mode = a[0] if a else "status"
+    if mode not in ("status", "on", "off"):
+        return out({"ok": False, "error": "usage: crash-reports status|on|off"})
+    note = ""
+    try:
+        if mode == "off" and not CRASH_FLAG.exists():
+            CONF.mkdir(parents=True, exist_ok=True)
+            CRASH_FLAG.write_text("switched off in Settings > Privacy\n")
+        elif mode == "on" and CRASH_FLAG.exists():
+            CRASH_FLAG.unlink()                      # this is the flag the switch owns, not user data
+    except OSError as e:
+        return out({"ok": False, "error": "Could not change it: %s" % e, "on": not CRASH_FLAG.exists()})
+    if mode == "on":
+        note = _crashd_unit("start")
+    return out({"ok": True, "on": not CRASH_FLAG.exists(), "flag": str(CRASH_FLAG), "note": note})
+
+
+VERBS = {"crash-reports": cmd_crash_reports, "points": cmd_points, "settings-archive": cmd_settings_archive,
          "settings-archives": cmd_settings_archives, "settings-restore": cmd_settings_restore,
          "crashes": cmd_crashes, "crash-text": cmd_crash_text, "boot-state": cmd_boot_state,
          "session-save": cmd_session_save, "session-check": cmd_session_check}
