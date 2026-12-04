@@ -887,7 +887,7 @@ SetPage {
         SetRow {
             icon: "info"
             title: qsTr("Other ways in")
-            sub: qsTr("Pick “Nyxus Suxyn (safe mode)” on the sign-in screen, or hold Shift as the desktop starts")
+            sub: qsTr("Pick “Nyxus Suxyn (safe mode)” on the sign-in screen (pick “Nyxus Suxyn” there again afterwards), or hold Shift as the desktop starts")
                  + (page.lastSafeText() !== "" ? " · " + page.lastSafeText() : "")
         }
     }

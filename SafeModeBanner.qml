@@ -95,7 +95,13 @@ PanelWindow {
                 id: body
                 width: col.width
                 wrapMode: Text.WordWrap
+                // Q-035 r1: the fallback sign-in screens (regreet, the radial greeter) remember the last
+                // session picked, so after picking safe mode there the NEXT sign-in would be safe again
+                // unless "Nyxus Suxyn" is picked back: say so when safe mode came from the sign-in screen
                 text: qsTr("Startup apps, desktop widgets, Station and your own shortcuts and window rules are off for this sign-in. Nothing was changed or removed: sign in normally and everything is back.")
+                      + (SafeMode.reason === "menu"
+                         ? " " + qsTr("The sign-in screen may remember this choice: next time, pick “Nyxus Suxyn” there to sign in normally.")
+                         : "")
                 color: Theme.text
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
