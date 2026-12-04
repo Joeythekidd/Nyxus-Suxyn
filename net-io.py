@@ -291,11 +291,28 @@ def portal_open(uri: str | None) -> dict:
     return {"ok": True, "uri": uri, "browser": os.path.basename(cmd[0])}
 
 
+def claim_portal_owner() -> None:
+    """Tell the system's own portal watcher that the shell is handling sign-in (it then stays quiet)."""
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    if not base:
+        return
+    try:
+        d = os.path.join(base, "nyxus")
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        tmp = os.path.join(d, "portal-owner.%d" % os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+        os.replace(tmp, os.path.join(d, "portal-owner"))
+    except OSError:
+        pass
+
+
 def portal_stream() -> int:
     """One JSON line per connectivity change, driven by NetworkManager's own signal (no polling).
     NYXUS_PORTAL_FEED replaces D-Bus with a file of events (one connectivity word per line)."""
     def emit(conn):
         print(json.dumps(portal_snapshot(conn), sort_keys=True), flush=True)
+    claim_portal_owner()
     feed = os.environ.get("NYXUS_PORTAL_FEED")
     if feed:
         pos = 0

@@ -137,6 +137,27 @@ class Airplane(Base):
 
 
 class Portal(Base):
+    def test_stream_marks_itself_as_the_portal_owner(self):
+        import time
+        feed = self.t / "feed"
+        feed.write_text("")
+        e = dict(self.env, NYXUS_PORTAL_FEED=str(feed))
+        p = subprocess.Popen(["/usr/bin/python3", "-I", str(IO), "portal", "stream"], stdout=subprocess.PIPE, text=True, env=e)
+        try:
+            marker = self.t / "nyxus" / "portal-owner"
+            for _ in range(40):
+                if marker.exists():
+                    break
+                time.sleep(0.1)
+            self.assertTrue(marker.exists())
+            self.assertEqual(marker.read_text().strip(), str(p.pid))
+            feed.write_text("quit\n")
+            p.wait(timeout=5)
+        finally:
+            if p.poll() is None:
+                p.terminate()
+                p.wait()
+
     def test_status_portal(self):
         self.set(connectivity="portal", conns=[{"name": "Hotel Guest", "uuid": "u1", "type": "802-11-wireless", "active": True,
                                                 "device": "wlp2s0", "props": {"802-11-wireless.ssid": "Hotel Guest"}}])
