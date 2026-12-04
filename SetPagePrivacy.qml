@@ -562,15 +562,15 @@ SetPage {
     SetCard {
         heading: qsTr("Location")
         tone: page.tone
-        note: qsTr("There is no always-on location tracking. Two things can look up where this computer is, and each has its own switch. The lookup asks the location service (nearby Wi-Fi), then your internet address, city level only. No account, nothing is kept by Nyxus beyond the town it found.")
+        note: qsTr("Two things can look up where this computer is, each with its own switch. They ask the location service, then your internet address, city level only. Nothing runs in the background otherwise.")
 
         SetRow {
             icon: "clock"
             title: qsTr("Automatic time zone")
             sub: page.autoTzHere
-                 ? (page.autoTz ? qsTr("On: when you join a network, your time zone is set from where you are. It runs as the system, not as you.%1").arg(page.autoTzNote !== "" ? " " + qsTr("Now: %1.").arg(page.autoTzNote) : "")
-                                : qsTr("Off: the time zone only changes when you change it."))
-                 : qsTr("Could not read the state of automatic time zone.")
+                 ? (page.autoTz ? qsTr("On: set from where you are when you join a network")
+                                : qsTr("Off: it only changes when you change it"))
+                 : qsTr("Could not read the state of automatic time zone")
             valueText: page.autoTzHere ? (page.autoTz ? qsTr("On") : qsTr("Off")) : ""
             navigates: true
             onActivated: Bus.openSettings("datetime")

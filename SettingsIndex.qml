@@ -2484,6 +2484,8 @@ Singleton {
           label: qsTranslate("SetPagePrivacy", "Keep crash reports"), sub: "" },
         { key: "privacy", kind: "control",
           label: qsTranslate("SetPagePrivacy", "Phone link"), sub: "" },
+        { key: "phone", kind: "control",
+          label: qsTranslate("SetPagePhone", "Turn on phone link"), sub: "" },
         { key: "privacy", kind: "section",
           label: qsTranslate("SetPagePrivacy", "Camera and microphone"),
           sub: qsTranslate("SetPagePrivacy", "Shows which applications are using camera or microphone right now. The microphone switch below is a mute, not a security block; a real block needs a privileged device-policy backend.") },

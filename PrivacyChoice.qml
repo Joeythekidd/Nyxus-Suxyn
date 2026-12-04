@@ -30,15 +30,15 @@ Item {
 
     readonly property string sub: pc.failed && pc.note !== "" ? pc.note
         : pc.kind === "crash"
-            ? (pc.state ? qsTr("On: when an app crashes, a report is saved on this computer. Never sent anywhere.")
-                        : qsTr("Off: no crash reports are saved. Reports already saved stay until you remove them."))
+            ? (pc.state ? qsTr("On: reports are kept on this computer only, never sent")
+                        : qsTr("Off: no new reports are saved; old ones stay until you remove them"))
         : pc.kind === "weather"
             ? (pc.busy ? qsTr("Finding where you are…")
-               : pc.state ? (pc.place !== "" ? qsTr("On: Weather uses where you are (%1), found from the location service or your internet address.").arg(pc.place)
-                                             : qsTr("On: Weather looks up where you are when it opens, using the location service or your internet address."))
-                          : qsTr("Off: Weather never looks up your place. You type a city yourself."))
-        : (pc.state ? qsTr("On: your computer can be found by a phone running KDE Connect on this network. You still approve each phone.")
-                    : qsTr("Off: KDE Connect is not running and nothing listens for phones."))
+               : pc.state ? (pc.place !== "" ? qsTr("On: Weather uses where you are (%1)").arg(pc.place)
+                                             : qsTr("On: Weather looks up where you are when it opens"))
+                          : qsTr("Off: Weather never looks up your place; you type a city"))
+        : (pc.state ? qsTr("On: phones on this network can find this computer; you approve each")
+                    : qsTr("Off: KDE Connect is not running and nothing listens for phones"))
 
     implicitWidth: sw.implicitWidth
     implicitHeight: sw.implicitHeight
