@@ -84,7 +84,7 @@ Item {
             property real hv: isHot ? 1.08 : 1.0
             Behavior on hv { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
             size: Theme.grow(40, hv)
-            glyphPx: Theme.growInner(26, hv, 40, size)
+            glyphPx: Theme.grow(26, hv)
         }
     }
 

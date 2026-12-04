@@ -2797,14 +2797,8 @@ Singleton {
     // `width: Theme.grow(base, hv)`. The size steps through whole pixels while hv animates and lands
     // within half a pixel of base x factor.
     function grow(base, f) { return Math.round(base * f * dpr) / dpr; }
-    // Something centred inside a box that grew from outerRest to outerNow: its own size at the same
-    // factor, nudged by one pixel when that is needed to keep the margin even, so it stays centred on
-    // whole pixels instead of half a pixel off.
-    function growInner(inner, f, outerRest, outerNow) {
-        var t = inner * f, r = Math.round(t);
-        if ((Math.abs((outerNow - r) - (outerRest - inner)) % 2) === 0) return r;
-        return (t >= r) ? r + 1 : r - 1;
-    }
+    // Something centred inside a grown box grows by the same rule (Theme.grow of its own size); when the
+    // two margins cannot be equal it sits on the whole pixel nearest the centre, never on a half pixel.
     // GLASS EDGE STRENGTH (owner 12-04, decision 42: a preview to choose from; 1.0 = the edge as built).
     // The 1 px glacier seam that outlines every pane of glass is drawn at `seamA(alpha)`, and the edge
     // layer's lip at `edgeG(edging)`. Raising the gain makes the edge brighter and changes nothing else:
