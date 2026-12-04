@@ -15,7 +15,13 @@ runs when a window opens and exits; nothing polls):
         ghostty   window-decoration = client -> own bar; anything else -> bare
         code      "window.titleBarStyle": "native" -> bare; else its own bar
         libadwaita / libhandy                                -> header-bar apps: own bar
-        Qt, SDL, GLFW, Electron, plain GTK, anything else    -> bare
+        GTK 3 / GTK 4                                        -> does the APP ITSELF use a header bar? Its own
+                                                                files are searched for the header-bar API
+                                                                (the executable, the script an interpreter
+                                                                runs and that script's package, the app's
+                                                                private libraries and resource bundles):
+                                                                found -> own bar, not found -> bare
+        Qt, SDL, GLFW, Electron, anything else               -> bare
 
 Prints one JSON object: {"bare": true|false, "why": "...", "toolkit": "..."}.
 Usage: winbar-probe.py PID CLASS XWAYLAND(0|1) [TITLE]
@@ -151,6 +157,125 @@ def toolkit_of(maps_text, exe=""):
     return "other"
 
 
+# ── does a GTK app set its own header bar? ───────────────────────────────────────────────────────────────
+# A GTK window has a client-side title bar when the app gives it one (gtk_window_set_titlebar / a GtkHeaderBar
+# in its UI files). Nothing outside the process is told, but the app's own files say whether it ever does.
+HEADER_MARKS = (b"gtk_window_set_titlebar", b"set_titlebar", b"HeaderBar")
+INTERPRETERS = re.compile(r"^(python[0-9.]*|gjs(-console)?|node|nodejs|perl[0-9.]*|ruby[0-9.]*|lua[0-9.]*|luajit|sh|bash|dash|zsh|env)$")
+SCAN_FILE_MAX = 96 * 1024 * 1024
+SCAN_TOTAL_MAX = 160 * 1024 * 1024
+SCAN_FILES_MAX = 400
+
+
+def file_has_mark(path, budget):
+    """(found mark or None, bytes read). Reads through mmap, so a large binary costs no copy."""
+    import mmap
+    try:
+        size = os.path.getsize(path)
+        if size == 0 or size > SCAN_FILE_MAX or size > budget:
+            return None, 0
+        with open(path, "rb") as f:
+            with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                for mark in HEADER_MARKS:
+                    if m.find(mark) >= 0:
+                        return mark.decode(), size
+        return None, size
+    except (OSError, ValueError):
+        return None, 0
+
+
+def app_files(pid, maps_text, exe_path, cmdline):
+    """The files that are the app's own (never the shared toolkit libraries), most telling first."""
+    out = []
+
+    def add(p):
+        if p and p not in out and os.path.isfile(p):
+            out.append(p)
+
+    exe_name = os.path.basename(exe_path)
+    interp = bool(INTERPRETERS.match(exe_name))
+    if not interp:
+        add(exe_path)
+    scripts = []
+    if interp:
+        for a in cmdline[1:8]:
+            if a.startswith("-") or not a:
+                continue
+            cand = a if os.path.isabs(a) else os.path.join("/proc/%d/cwd" % pid, a)
+            if os.path.isfile(cand):
+                scripts.append(cand)
+                add(cand)
+                break
+    # resource bundles and private libraries the process has mapped
+    stem = (os.path.basename(scripts[0]) if scripts else exe_name).lower()
+    stem = re.sub(r"\.(py|js|pl|rb|sh)$", "", stem)
+    for m in re.finditer(r"\s(/\S+)$", maps_text, re.M):
+        path = m.group(1)
+        if path.endswith(".gresource"):
+            add(path)
+        elif stem and len(stem) >= 3 and ".so" in os.path.basename(path) and ("/" + stem) in os.path.dirname(path).lower():
+            add(path)
+    # a Python launcher is usually three lines that import the real program: look in that package too
+    for sc in scripts:
+        try:
+            with open(sc, encoding="utf-8", errors="replace") as f:
+                head = f.read(20000)
+        except OSError:
+            continue
+        mods = set(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][A-Za-z0-9_]*)", head, re.M))
+        mods -= {"os", "sys", "re", "gi", "json", "signal", "gettext", "locale", "argparse", "pathlib", "subprocess", "logging"}
+        roots = [os.path.dirname(os.path.realpath(sc))]
+        for base in ("/usr/lib", "/usr/local/lib", "/usr/share"):
+            try:
+                for d in os.listdir(base):
+                    if d.startswith("python3"):
+                        roots.append(os.path.join(base, d, "site-packages"))
+            except OSError:
+                pass
+        roots += ["/usr/share/" + stem, "/usr/lib/" + stem, "/opt/" + stem]
+        for mod in sorted(mods):
+            for r in roots:
+                d = os.path.join(r, mod)
+                if os.path.isfile(d + ".py"):
+                    add(d + ".py")
+                if not os.path.isdir(d):
+                    continue
+                n = 0
+                for dirpath, dirnames, filenames in os.walk(d):
+                    dirnames[:] = [x for x in dirnames if x not in ("__pycache__", "tests", "test", "locale")]
+                    for fn in sorted(filenames):
+                        if fn.endswith((".py", ".ui", ".glade", ".gresource", ".blp")):
+                            add(os.path.join(dirpath, fn))
+                            n += 1
+                            if n >= SCAN_FILES_MAX:
+                                break
+                    if n >= SCAN_FILES_MAX:
+                        break
+    return out[:SCAN_FILES_MAX]
+
+
+def headerbar_evidence(pid, maps_text):
+    """(mark, file) if the app's own files use a header bar, else None."""
+    try:
+        exe_path = os.readlink("/proc/%d/exe" % pid)
+    except OSError:
+        exe_path = ""
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            cmdline = [a.decode("utf-8", "replace") for a in f.read().split(b"\0") if a]
+    except OSError:
+        cmdline = []
+    budget = SCAN_TOTAL_MAX
+    for path in app_files(pid, maps_text, exe_path, cmdline):
+        mark, used = file_has_mark(path, budget)
+        budget -= used
+        if mark:
+            return mark, path
+        if budget <= 0:
+            break
+    return None
+
+
 def ghostty_decoration(home):
     """The last `window-decoration` in ghostty's config (config.ghostty is read first, config after; later wins)."""
     val = None
@@ -167,7 +292,7 @@ def ghostty_decoration(home):
     return val
 
 
-def judge_wayland(cls, toolkit, home):
+def judge_wayland(cls, toolkit, home, evidence=None):
     c = (cls or "").lower()
     if c == "com.mitchellh.ghostty" or c == "ghostty":
         v = ghostty_decoration(home)
@@ -190,6 +315,8 @@ def judge_wayland(cls, toolkit, home):
         return False, "code: its own title bar"
     if toolkit in ("libadwaita", "libhandy"):
         return False, toolkit + ": header-bar app"
+    if toolkit in ("gtk3", "gtk4") and evidence:
+        return False, "%s: the app sets its own header bar (%s in %s)" % (toolkit, evidence[0], os.path.basename(evidence[1]))
     return True, toolkit + ": no title bar of its own on this compositor"
 
 
@@ -227,7 +354,8 @@ def main(argv):
     except OSError:
         exe = ""
     tk = toolkit_of(maps, exe) if maps else "unknown"
-    bare, why = judge_wayland(cls, tk, home)
+    ev = headerbar_evidence(pid, maps) if tk in ("gtk3", "gtk4") else None
+    bare, why = judge_wayland(cls, tk, home, ev)
     print(json.dumps({"bare": bare, "why": why, "toolkit": tk}))
     return 0
 
@@ -263,6 +391,8 @@ def selftest():
     check("wayland qt app", judge_wayland("vlc", "qt", "/nonexistent")[0], True)
     check("wayland plain gtk4", judge_wayland("b3.alpha", "gtk4", "/nonexistent")[0], True)
     check("wayland sdl", judge_wayland("scrcpy", "sdl", "/nonexistent")[0], True)
+    check("wayland gtk4 with a header bar", judge_wayland("org.example.App", "gtk4", "/nonexistent", ("set_titlebar", "/usr/bin/app"))[0], False)
+    check("wayland gtk3 without", judge_wayland("org.example.App", "gtk3", "/nonexistent", None)[0], True)
     check("ghostty no config", judge_wayland("com.mitchellh.ghostty", "libadwaita", "/nonexistent")[0], True)
     import tempfile
     with tempfile.TemporaryDirectory() as t:
@@ -283,6 +413,23 @@ def selftest():
         finally:
             if old is not None:
                 os.environ["XDG_CONFIG_HOME"] = old
+        # the header-bar search, on a made-up Python app: launcher -> package -> a .ui file
+        os.makedirs(os.path.join(t, "app", "demoapp"))
+        launcher = os.path.join(t, "app", "demo")
+        open(launcher, "w").write("#!/usr/bin/python3\nimport sys\nfrom demoapp import main\nmain.run()\n")
+        open(os.path.join(t, "app", "demoapp", "__init__.py"), "w").write("")
+        open(os.path.join(t, "app", "demoapp", "main.py"), "w").write("def run():\n    pass\n")
+        files = app_files(os.getpid(), "", "/usr/bin/python3.13", ["python3", launcher])
+        check("search: launcher and its package are found", sorted(os.path.basename(f) for f in files), ["__init__.py", "demo", "main.py"])
+        check("search: no header bar", [file_has_mark(f, 10**9)[0] for f in files], [None, None, None])
+        open(os.path.join(t, "app", "demoapp", "window.ui"), "w").write('<interface><object class="GtkHeader' + 'Bar" id="hb"/></interface>')
+        files = app_files(os.getpid(), "", "/usr/bin/python3.13", ["python3", launcher])
+        check("search: a header bar in a .ui file", any(file_has_mark(f, 10**9)[0] for f in files), True)
+        elf = os.path.join(t, "plainbin")
+        open(elf, "wb").write(b"\x7fELF" + b"\0" * 64 + b"gtk_window_present\0gtk_label_new\0")
+        check("search: binary without", file_has_mark(elf, 10**9)[0], None)
+        open(elf, "ab").write(b"gtk_window_set_" + b"titlebar\0")
+        check("search: binary with", file_has_mark(elf, 10**9)[0], "gtk_window_set_titlebar")
     print("ALL PASS" if ok else "SOME FAILED")
     return 0 if ok else 1
 
