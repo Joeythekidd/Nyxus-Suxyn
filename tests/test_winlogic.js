@@ -1,0 +1,72 @@
+// node tests/test_winlogic.js : the window-behaviour rules (Q-033). No compositor needed.
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const src = fs.readFileSync(path.join(__dirname, "..", "WinLogic.js"), "utf8").replace(/^\.pragma library/m, "");
+const ctx = {}; vm.createContext(ctx); vm.runInContext(src, ctx);
+const W = ctx;
+let n = 0, bad = 0;
+function ok(c, m) { n++; if (!c) { bad++; console.log("FAIL " + m); } }
+function eq(a, b, m) { ok(JSON.stringify(a) === JSON.stringify(b), m + "\n  got  " + JSON.stringify(a) + "\n  want " + JSON.stringify(b)); }
+
+// spots
+const cl = { address: "0xaa", workspace: { id: 3, name: "3" }, floating: true, at: [120, 80], size: [900, 600], monitor: 0 };
+const sp = W.captureSpot(cl);
+eq(sp.ws, 3, "spot ws"); ok(sp.floating && sp.x === 120 && sp.w === 900, "spot geometry");
+eq(W.captureSpot({ address: "0xbb", workspace: { id: -98, name: "special:minimized" } }), null, "parked window has no spot");
+let p = W.restorePlan("0xaa", sp, { activeWs: 3, mon: 0 });
+eq(p.cmds[0], "movetoworkspacesilent 3,address:0xaa", "restore to its own desktop");
+ok(!p.switchesDesktop && p.cmds.indexOf("workspace 3") < 0, "no desktop switch when already there");
+ok(p.cmds.indexOf("resizewindowpixel exact 900 600,address:0xaa") >= 0 && p.cmds.indexOf("movewindowpixel exact 120 80,address:0xaa") >= 0, "floating gets exact rectangle");
+p = W.restorePlan("0xaa", sp, { activeWs: 1, mon: 0 });
+ok(p.switchesDesktop && p.cmds.indexOf("workspace 3") >= 0, "restoring from another desktop goes to the window's desktop");
+p = W.restorePlan("0xaa", sp, { activeWs: 1, mon: 1 });
+ok(p.cmds.every(c => c.indexOf("pixel") < 0), "other screen now: no stale rectangle");
+p = W.restorePlan("0xcc", W.captureSpot({ address: "0xcc", workspace: { id: 2, name: "2" }, floating: false, at: [0, 0], size: [800, 500] }), { activeWs: 2 });
+ok(p.cmds.every(c => c.indexOf("pixel") < 0), "tiled window: layout places it");
+p = W.restorePlan("0xdd", null, { activeWs: 4 });
+eq(p.cmds[0], "movetoworkspacesilent 4,address:0xdd", "no memory: the desktop you are on");
+eq(p.cmds[p.cmds.length - 1], "bringactivetotop", "raised");
+
+// taskbar click
+eq(W.clickAction([]).kind, "launch", "not running launches");
+eq(W.clickAction([{ address: "a", focused: true }]).kind, "minimise", "focused window minimises");
+eq(W.clickAction([{ address: "a", focused: false }]).kind, "focus", "unfocused window focuses");
+eq(W.clickAction([{ address: "a", mini: true, focused: true }]).kind, "restore", "minimised window restores (even when still 'focused')");
+eq(W.clickAction([{ address: "a" }, { address: "b" }]).kind, "picker", "a group shows a picker");
+eq(W.rowAction({ mini: true }), "restore", "row restore"); eq(W.rowAction({ focused: true }), "minimise", "row minimise"); eq(W.rowAction({}), "focus", "row focus");
+
+// focus
+eq(W.openFocus({ typing: false, prev: "a", fresh: true, origin: "other" }).keep, true, "nobody typing: new window focused");
+eq(W.openFocus({ typing: true, prev: "a", fresh: true, origin: "shell" }).keep, true, "yours from the shell: focused");
+eq(W.openFocus({ typing: true, prev: "a", fresh: true, origin: "focused-app" }).keep, true, "terminal command: focused");
+eq(W.openFocus({ typing: true, prev: "a", fresh: true, origin: "other" }), { keep: false, returnTo: "a" }, "typing + stranger: focus goes back");
+eq(W.openFocus({ typing: true, prev: "a", fresh: true, origin: "unknown" }).keep, true, "unknown origin: not taken away");
+eq(W.openFocus({ typing: true, prev: "", fresh: true, origin: "other" }).keep, true, "nothing was focused");
+eq(W.openFocus({ typing: true, prev: "a", fresh: true, origin: "other", enabled: false }).keep, true, "switch off");
+eq(W.originOf([100, 50, 10, 1], 10, 0), "shell", "chain through the shell"); eq(W.originOf([100, 50, 7], 10, 50), "focused-app", "chain through the focused app");
+eq(W.originOf([100, 1], 10, 50), "other", "stranger"); eq(W.originOf([100], 10, 50), "unknown", "no chain");
+
+// desktops
+eq(W.view(undefined, {}, 1, false), [1, 2, 3, 4], "default four");
+eq(W.view([1, 2], { 6: 2 }, 1, false), [1, 2, 6], "a desktop with windows always shows");
+eq(W.view([1, 2], {}, 7, false), [1, 2, 7], "the one you are on always shows");
+eq(W.view([1, 2, 3, 4], { 2: 1 }, 2, true), [2], "autoclean: empty desktops vanish, the first floor goes when another is in use");
+eq(W.view([1, 2, 3, 4], { 1: 1 }, 1, true), [1], "autoclean: only the used one stays");
+eq(W.view([1, 2, 3], {}, 3, true), [3], "autoclean: the one you are on stays even empty");
+eq(W.view([1, 2, 99, "x", 2, 0], {}, 1, false), [1, 2], "junk ids dropped");
+eq(W.nextId([1, 2, 3, 4]), 5, "add: next free"); eq(W.nextId([1, 3]), 2, "add fills gaps"); eq(W.nextId([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 0, "add: full");
+eq(W.removePlan(3, [1, 2, 3, 4], 3), { moveTo: 2, switchTo: 2 }, "remove: windows go left, you follow");
+eq(W.removePlan(1, [1, 2], 2), { moveTo: 2, switchTo: 0 }, "remove first: goes right");
+eq(W.removePlan(1, [1], 1), null, "cannot remove the last desktop");
+eq(W.neighbour(2, [1, 2, 3], -1), 1, "left"); eq(W.neighbour(1, [1, 2, 3], -1), 0, "no left of first"); eq(W.neighbour(3, [1, 2, 3], 1), 0, "no right of last");
+eq(W.swapPlan(1, 2, ["x"], ["y", "z"]), ["movetoworkspacesilent 99,address:x", "movetoworkspacesilent 1,address:y", "movetoworkspacesilent 1,address:z", "movetoworkspacesilent 2,address:x"], "swap plan");
+eq(W.cleanName("  Mail \n and   chat  "), "Mail and chat", "name tidy"); eq(W.cleanName("x".repeat(40)).length, 24, "name length");
+eq(W.label(3, { "3": "Work" }), "Work", "named"); eq(W.label(3, {}), "3", "unnamed shows number");
+
+// not responding
+const args = ["--title", "Application Not Responding", "--text", "Chromium - chromium is not responding.\nWhat do you want to do?", "--buttons", "Terminate;Wait"];
+ok(W.isAnrDialog(args), "anr dialog recognised"); ok(!W.isAnrDialog(["--title", "Welcome", "--text", "x"]), "other dialogs untouched");
+const cs = [{ "class": "kitty", title: "kitty", address: "0x1" }, { "class": "chromium", title: "Tab", address: "0x2" }];
+eq(W.anrWindow(W.anrText(args), cs).address, "0x2", "anr window found by class");
+eq(W.anrWindow("nothing here", cs), null, "no match");
+
+console.log(n + " checks, " + bad + " failed"); process.exit(bad ? 1 : 0);
