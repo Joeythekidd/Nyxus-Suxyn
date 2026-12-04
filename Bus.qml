@@ -29,8 +29,9 @@ Singleton {
     function openRun(text, go) {
         clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false
         powerOpen = false; taskViewOpen = false; emojiOpen = false
-        runPrefill = String(text || ""); runGo = !!go; runSeq = runSeq + 1
+        runPrefill = String(text || ""); runGo = !!go
         runOpen = true
+        runSeq = runSeq + 1          // after runOpen: RunDialog starts a fresh line when it sees the new number
     }
     function toggleRun() { if (runOpen) runOpen = false; else openRun("", false) }
 
