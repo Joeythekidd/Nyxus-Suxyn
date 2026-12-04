@@ -232,6 +232,24 @@ class ScanTest(unittest.TestCase):
         s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == "E4:5F:01:AA:20:07" and o.get("state") == "ok", timeout=12)
         self.fake.wait(lambda o: o.get("ev") == "agent-reply" and o.get("value") == 123456)
 
+    def test_in_range_paired_device_stays_after_the_scan_ends(self):
+        # aw/bt-1204b: "gone quiet" only counts while we listen; a paired device heard in range must not drop
+        # into "Saved · not nearby" 35 s after the scan stopped, nor flicker out when a new scan starts
+        s = self.scan("--timeout", "3")
+        s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is True, timeout=6)
+        self.fake.send({"cmd": "appear", "addr": JBL, "name": "JBL CINEMA SB580", "rssi": -61})
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == JBL, timeout=6)
+        s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is False and o.get("why") == "timeout", timeout=8)
+        time.sleep(8.5)                                   # > NYXUS_BT_SCAN_STALE (6) with nothing heard
+        self.assertFalse([o for o in s.log if o.get("ev") == "lost" and o.get("addr") == JBL], "lost after the scan ended")
+        n = len(s.log)
+        self.fake.send({"cmd": "leave", "addr": JBL})     # now really gone: the next scan drops it, after its window
+        s.send({"cmd": "scan", "secs": 30})
+        s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is True, timeout=6, after=n)
+        time.sleep(1.5)
+        self.assertFalse([o for o in s.log[n:] if o.get("ev") == "lost" and o.get("addr") == JBL], "dropped at once on rescan")
+        s.wait(lambda o: o.get("ev") == "lost" and o.get("addr") == JBL and o.get("why") == "stale", timeout=10, after=n)
+
     def test_refused_code_is_cancelled_not_hung(self):
         a = self.agent()
         s = self.scan("--timeout", "40")

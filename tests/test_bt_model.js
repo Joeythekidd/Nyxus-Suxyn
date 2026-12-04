@@ -25,7 +25,8 @@ eq(ctx.signal(null).bars, 0, "none");
 eq(ctx.signal(0).bars, 0, "0 = invalid");
 
 // ── state words: never "Connected"/"Available" for something that is not here ──
-eq(ctx.stateWord({ paired: true, connected: false, rssi: null }), "Not connected", "JBL at home");
+eq(ctx.stateWord({ paired: true, connected: false, rssi: null }), "Not nearby", "JBL at home");
+eq(ctx.stateWord({ paired: true, connected: false, rssi: null, recent: true }), "Not connected", "just disconnected here");
 eq(ctx.stateWord({ paired: true, connected: false, rssi: -58 }), "Not connected · in range", "paired, heard");
 eq(ctx.stateWord({ paired: true, connected: true, rssi: null }), "Connected", "connected");
 eq(ctx.stateWord({ paired: true, connected: false, connecting: true }), "Connecting…", "connecting");
@@ -47,14 +48,16 @@ const items = [
     { key: "kb", label: "Keychron K3", paired: true, connected: false, rssi: -60 },
 ];
 let r = ctx.split(items);
-eq(r.mine.map(x => x.key), ["mouse", "kb", "jbl"], "mine: connected, in range, absent");
-eq(r.nearby.map(x => x.key), ["buds", "tv50", "tv65", "govee"], "nearby: heard only, strongest first, no stale, no unnamed");
+eq(r.mine.map(x => x.key), ["mouse", "kb"], "mine: connected, in range — the absent JBL takes no row");
+eq(r.saved.map(x => x.key), ["jbl"], "saved: paired, not here");
+eq(r.nearby.map(x => x.key), ["buds", "tv50", "tv65"], "nearby: heard, strongest first, no stale, no unnamed, no distant");
+eq(r.distant.map(x => x.key), ["govee"], "the far Govee (-94) is distant");
 
 // a device that walks closer re-sorts; one that drops out (rssi -> null) leaves "nearby"
 items.find(x => x.key === "tv65").rssi = -48;
 items.find(x => x.key === "buds").rssi = null;
 r = ctx.split(items);
-eq(r.nearby.map(x => x.key), ["tv65", "tv50", "govee"], "re-sort + drop-out");
+eq(r.nearby.map(x => x.key), ["tv65", "tv50"], "re-sort + drop-out");
 
 // coming home: the JBL connects (PropertiesChanged Connected=true) -> first, "Connected"
 items.find(x => x.key === "jbl").connected = true;
@@ -62,10 +65,28 @@ r = ctx.split(items);
 eq(r.mine[0].key === "jbl" || r.mine[1].key === "jbl", true, "connected JBL in the connected block");
 eq(ctx.stateWord(items.find(x => x.key === "jbl")), "Connected", "JBL connected");
 
+// ── THE AWAY CASE (12-04 01:53, 3 h from home): only the JBL is saved, BlueZ hears nothing ──
+r = ctx.split([{ key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: false, rssi: null }]);
+eq([r.mine.length, r.saved.length, r.nearby.length, r.distant.length], [0, 1, 0, 0], "away: no JBL row, one saved, empty nearby");
+// tapping Connect on it from the opened Saved list: it stays there (no row jump) until it IS connected
+r = ctx.split([{ key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: false, connecting: true, rssi: null }]);
+eq([r.mine.length, r.saved.length], [0, 1], "connecting saved device stays in saved");
+// heard again (coming home) -> back in My devices, "in range"; connected -> My devices, "Connected"
+r = ctx.split([{ key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: false, rssi: -61 }]);
+eq([r.mine.length, r.saved.length], [1, 0], "heard: back in mine");
+r = ctx.split([{ key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: true, rssi: null }]);
+eq([r.mine.length, r.saved.length], [1, 0], "connected: mine");
+// disconnected while the list is open (recent): stays in mine, reads "Not connected", does not vanish into Saved
+r = ctx.split([{ key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: false, rssi: null, recent: true }]);
+eq([r.mine.length, r.saved.length], [1, 0], "just disconnected: stays in mine");
+// distant boundary: -85 is nearby, -86 distant; distant strongest first
+r = ctx.split([{ key: "a", label: "A", rssi: -85 }, { key: "b", label: "B", rssi: -86 }, { key: "c", label: "C", rssi: -97 }]);
+eq([r.nearby.map(x => x.key), r.distant.map(x => x.key)], [["a"], ["b", "c"]], "distant threshold");
+
 // a tapped device that starts connecting does NOT jump above the others (the row under the pointer stays)
 r = ctx.split([
     { key: "kb", label: "Keychron K3", paired: true, connected: true, rssi: -58 },
-    { key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: false, connecting: true, rssi: null },
+    { key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: false, connecting: true, rssi: -70 },
     { key: "lock", label: "Yale Assure Lock", paired: true, connected: false, rssi: -66 },
 ]);
 eq(r.mine.map(x => x.key), ["kb", "lock", "jbl"], "order while JBL connects = order before the tap");

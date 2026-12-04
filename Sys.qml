@@ -1765,7 +1765,8 @@ Singleton {
             connecting: st === BluetoothDeviceState.Connecting || BtScan.opOf(d.address) === "connect",
             disconnecting: st === BluetoothDeviceState.Disconnecting || BtScan.opOf(d.address) === "disconnect",
             failed: BtScan.failOf(d.address),
-            rssi: BtScan.rssi(d.address)
+            rssi: BtScan.rssi(d.address),
+            recent: BtScan.wasLinked(d.address)
         };
     }
     // "Connected" only while BlueZ says so; a paired device that is not here is "Not connected" (it read
@@ -1779,19 +1780,39 @@ Singleton {
     // earlier scan, or a device that went quiet, is not "nearby".
     readonly property var btLists: {
         var a = sys.btAdapter;
-        if (!a || !a.enabled) return { mine: [], nearby: [] };
+        var held = BtScan.wanted;      // re-evaluate when a list opens, so devices connected now are noted
+        if (!a || !a.enabled) return { mine: [], saved: [], nearby: [], distant: [] };
         var list = a.devices ? (a.devices.values || a.devices) : null;
         var items = [];
-        for (var i = 0; list && i < list.length; i++)
-            if (list[i]) items.push(sys.btInfo(list[i]));
+        for (var i = 0; list && i < list.length; i++) {
+            if (!list[i]) continue;
+            if (sys.btLinked(list[i])) BtScan.noteLinked(list[i].address);
+            items.push(sys.btInfo(list[i]));
+        }
         var r = BtModel.split(items);
+        function devs(xs) { return xs.map(function (x) { return x.dev; }); }
         return {
-            mine: r.mine.map(function (x) { return x.dev; }),
-            nearby: r.nearby.slice(0, 24).map(function (x) { return x.dev; })
+            mine: devs(r.mine),
+            saved: devs(r.saved),
+            nearby: devs(r.nearby.slice(0, 24)),
+            distant: devs(r.distant.slice(0, 24))
         };
     }
     readonly property var btMine: btLists.mine
+    // paired, not connected, not heard: ONE collapsed "Saved devices · N not nearby" line, not rows
+    readonly property var btSaved: btLists.saved
     readonly property var btNearby: btLists.nearby
+    // heard, but weaker than -85 dBm (a neighbour's lamp): behind "Show N distant devices"
+    readonly property var btDistant: btLists.distant
+
+    // Forget = remove the pairing (BlueZ Adapter1.RemoveDevice via Quickshell)
+    function btForget(d) {
+        if (!d) return false;
+        if (d.forget) { d.forget(); return true; }
+        if (d.remove) { d.remove(); return true; }
+        console.warn("Bluetooth: this Quickshell build exposes no forget/remove on a device.");
+        return false;
+    }
 
     // One entry point, so the UI never has to decide between pair and connect.
     //

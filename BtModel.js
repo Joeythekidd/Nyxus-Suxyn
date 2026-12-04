@@ -18,7 +18,10 @@
 //   * a paired device that is not connected is tr("Not connected") — and tr("Not connected · in range") when the
 //     radio heard it during this scan. Never "Paired" / tr("Available") for something that is not here.
 //   * "Nearby" lists only unpaired devices the radio heard during THIS scan session (bt-scan.py), named
-//     (a MAC or a bare hex id is not a name), strongest signal first, each with its signal in words.
+//     (a MAC or a bare hex id is not a name), strongest signal first, each with its signal in words;
+//     weaker than -85 dBm they wait behind "Show N distant devices".
+//   * paired devices that are neither connected nor heard do not take a row: they fold into one collapsed
+//     "Saved devices · N not nearby" line (main's decision after "JBL none of that", 12-04 01:53).
 //   * a device that stops advertising drops out (bt-scan reports it lost: BlueZ removed it, or nothing
 //     heard for 35 s).
 
@@ -70,7 +73,7 @@ function failWord(kind, err) {
 }
 
 // i: { connected, paired, pairing, connecting, disconnecting, rssi (null = not heard this scan),
-//      failed: { kind, err } | null }
+//      recent (was connected while this list was open), failed: { kind, err } | null }
 function stateWord(i) {
     if (!i)
         return "";
@@ -80,30 +83,47 @@ function stateWord(i) {
     if (i.connected) return tr("Connected");
     if (i.failed) return failWord(i.failed.kind, i.failed.err);
     var heard = i.rssi !== undefined && i.rssi !== null;
-    if (i.paired) return heard ? tr("Not connected · in range") : tr("Not connected");
+    // a paired device the radio does not hear is "Not nearby" (Joseph, 3 h from home: "JBL none of that");
+    // one he just disconnected here is plainly "Not connected"
+    if (i.paired) return heard ? tr("Not connected · in range") : (i.recent ? tr("Not connected") : tr("Not nearby"));
     var s = signal(i.rssi);
     return s.word ? tr("Available") + " · " + s.word.toLowerCase() : tr("Available");
 }
 
-// items: [{ key, label, connected, paired, pairing, connecting, disconnecting, rssi }]
-// -> { mine: [...] (paired or connected: connected first, then heard by signal, then A-Z),
-//      nearby: [...] (unpaired, named, heard this scan: strongest first, then A-Z) }
+// weaker than this a device is "distant": a neighbour's lamp through two walls (Govee_H705D_446B at
+// -94 dBm read as if it were his). Shown only behind "Show N distant devices".
+var DISTANT = -85;
+
+// items: [{ key, label, connected, paired, pairing, connecting, disconnecting, rssi, recent }]
+// -> { mine:    paired (or connected) devices that are HERE: connected, heard this scan, or connected
+//               while this list was open — connected first, then heard by signal, then A-Z
+//      saved:   paired devices not connected and not heard ("Saved devices · N not nearby", collapsed), A-Z
+//      nearby:  unpaired, named, heard this scan at DISTANT or stronger: strongest first, then A-Z
+//      distant: unpaired, named, heard this scan but weaker than DISTANT: strongest first }
+// A saved device being connected stays in saved until it IS connected (rows do not jump under the
+// pointer); a device being paired stays where it was tapped.
 function split(items) {
-    var mine = [], nearby = [];
+    var mine = [], saved = [], nearby = [], distant = [];
+    function rs(x) { return (x.rssi === undefined || x.rssi === null) ? -999 : Number(x.rssi); }
     for (var n = 0; n < items.length; n++) {
         var it = items[n];
-        if (!it)
+        if (!it || !it.label)
             continue;
-        // a device being paired stays where it was tapped (Nearby) until it IS paired, even though BlueZ
-        // shows it Connected for the pairing
-        if (it.paired || (it.connected && !it.pairing)) {
-            if (it.label) mine.push(it);
-        } else if (it.label && (it.pairing || (it.rssi !== undefined && it.rssi !== null))) {
+        var heard = rs(it) > -999;
+        var linked = it.connected && !it.pairing;
+        if (it.paired) {
+            if (linked || heard || it.recent) mine.push(it);
+            else saved.push(it);
+        } else if (linked) {
+            mine.push(it);
+        } else if (heard) {
+            if (rs(it) < DISTANT) distant.push(it);
+            else nearby.push(it);
+        } else if (it.pairing) {
             nearby.push(it);
         }
     }
     function byName(a, b) { return String(a.label).localeCompare(String(b.label)); }
-    function rs(x) { return (x.rssi === undefined || x.rssi === null) ? -999 : Number(x.rssi); }
     // rows do not jump while something is IN FLIGHT: a tap on JBL made it "Connecting…" and sorted it to the
     // top, the Keychron row slid under the pointer and the second tap disconnected it (fence run C,
     // 2026-12-04). Only a real Connected (the outcome) moves a row; Connecting… stays where it was tapped.
@@ -117,11 +137,14 @@ function split(items) {
         if (ra === 1 && rs(a) !== rs(b)) return rs(b) - rs(a);
         return byName(a, b);
     });
-    nearby.sort(function (a, b) {
+    function strongest(a, b) {
         if (rs(a) !== rs(b)) return rs(b) - rs(a);
         return byName(a, b);
-    });
-    return { mine: mine, nearby: nearby };
+    }
+    saved.sort(byName);
+    nearby.sort(strongest);
+    distant.sort(strongest);
+    return { mine: mine, saved: saved, nearby: nearby, distant: distant };
 }
 
 // The headline under "Bluetooth": what is connected, else whether we are looking.

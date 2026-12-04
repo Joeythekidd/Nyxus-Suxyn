@@ -447,7 +447,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
         return out;
     }
     // bt-flyout-1204: the two lists are Sys.btMine / Sys.btNearby (BtModel rules: paired vs heard-this-scan)
-    function btGroup(kind) { return kind === "mine" ? (Sys.btMine || []) : (Sys.btNearby || []); }
+    function btGroup(kind) { return (kind === "mine" ? Sys.btMine : kind === "saved" ? Sys.btSaved : kind === "distant" ? Sys.btDistant : Sys.btNearby) || []; }
     // ── now-playing keys for the flyout's media card (read-only views of MediaSource; a press is one call) ──
     readonly property string mpArt: MediaSource.artUrl
     readonly property string mpAlbum: MediaSource.album || ""

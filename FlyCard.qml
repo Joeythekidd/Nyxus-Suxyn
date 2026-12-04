@@ -36,6 +36,11 @@ Item {
     property bool floorOn: false
     // which section is opened in place: "" | "sound" | "network" | "bluetooth" | "clipboard" | "capture"
     property string opened: ""
+    // Bluetooth list: the collapsed "Saved devices" line and the distant devices open only on request, and
+    // close again every time the list opens (not remembered)
+    property bool btSavedOpen: false
+    property bool btShowDistant: false
+    property string btForgetAsk: ""        // saved device waiting for "Yes, forget"
 
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     // The flyout draws SYSTEM controls, so every icon is a SetGlyph from the house set. The names below
@@ -99,6 +104,9 @@ Item {
     onOpenedChanged: {
         if (fly.opened === "network") Sys.wifiScan();
         Sys.btSetScanning(fly.opened === "bluetooth", "flyout");
+        fly.btSavedOpen = false;
+        fly.btShowDistant = false;
+        fly.btForgetAsk = "";
         if (fly.opened === "clipboard" && fly.host && fly.host.clipReload) fly.host.clipReload();
         // leaving the clipboard section ends a pending "Clear all? Again" (it can only act while open)
         if (fly.opened !== "clipboard" && fly.armedPower === "clip-wipe") fly.disarmPower();
@@ -938,8 +946,8 @@ Item {
                                 text: Sys.btScanning
                                       ? (Sys.btNearby.length > 0 ? qsTr("Searching · %1 found").arg(Sys.btNearby.length) : qsTr("Searching for devices nearby…"))
                                       : BtScan.why === "paused" ? qsTr("Search paused while a device connects")
-                                      : (Sys.btNearby.length > 0 ? qsTr("Scan finished · %1 found").arg(Sys.btNearby.length) : qsTr("Nothing found nearby")) } }
-                        Repeater { model: fly.opened === "bluetooth" ? Sys.btNearby : []
+                                      : (Sys.btNearby.length > 0 ? qsTr("Scan finished · %1 found").arg(Sys.btNearby.length) : qsTr("No devices nearby")) } }
+                        Repeater { model: fly.opened === "bluetooth" ? (fly.btShowDistant ? Sys.btNearby.concat(Sys.btDistant) : Sys.btNearby) : []
                             delegate: Row_ { id: nd
                                 required property var modelData
                                 icon: fly.btIcon(nd.modelData)
@@ -954,6 +962,46 @@ Item {
                                     ];
                                 }
                                 SignalBars { bars: Sys.btSignal(nd.modelData).bars } } }
+                        // weaker than -85 dBm = a neighbour's device through the walls: not shown as if it were
+                        // his (Govee_H705D_446B at -94 dBm), one line offers them
+                        Item { visible: Sys.btDistant.length > 0; width: parent.width; height: 28
+                            Link { x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                                text: fly.btShowDistant ? qsTr("Hide distant devices")
+                                      : (Sys.btDistant.length === 1 ? qsTr("Show 1 distant device") : qsTr("Show %1 distant devices").arg(Sys.btDistant.length))
+                                onTapped: fly.btShowDistant = !fly.btShowDistant } }
+                        // paired devices that are not connected and not heard take NO row of their own (Joseph,
+                        // 3 h from home: "JBL none of that"): one collapsed line, opened on request. A saved
+                        // device that is heard or connects comes back up to My devices by itself.
+                        Row_ { visible: Sys.btSaved.length > 0
+                            icon: "bt-off"
+                            title: Sys.btSaved.length === 1 ? qsTr("Saved devices · 1 not nearby") : qsTr("Saved devices · %1 not nearby").arg(Sys.btSaved.length)
+                            sub: fly.btSavedOpen ? "" : (Sys.btSaved.length === 1 ? Sys.btLabel(Sys.btSaved[0]) : qsTr("Paired, out of range"))
+                            trailing: fly.btSavedOpen ? qsTr("Hide") : qsTr("Show")
+                            onTapped: fly.btSavedOpen = !fly.btSavedOpen }
+                        Repeater { model: fly.opened === "bluetooth" && fly.btSavedOpen ? Sys.btSaved : []
+                            delegate: Row_ { id: sd
+                                required property var modelData
+                                readonly property bool asking: fly.btForgetAsk !== "" && fly.btForgetAsk === String(sd.modelData.address || "")
+                                icon: fly.btIcon(sd.modelData)
+                                title: Sys.btLabel(sd.modelData)
+                                sub: sd.asking ? qsTr("Forget %1? Pair it again to use it").arg(Sys.btLabel(sd.modelData)) : Sys.btState(sd.modelData)
+                                onTapped: { fly.btForgetAsk = ""; Sys.btActivate(sd.modelData); }
+                                slotInset: Theme.s6
+                                menuRows: function () {
+                                    return [
+                                        { label: qsTr("Connect"), action: function () { Sys.btActivate(sd.modelData); } },
+                                        { label: qsTr("Forget"), danger: true, action: function () { fly.btForgetAsk = String(sd.modelData.address || ""); } },
+                                        { separator: true },
+                                        { label: qsTr("Copy name"), action: function () { Run.copy(Sys.btLabel(sd.modelData)); } }
+                                    ];
+                                }
+                                // Connect / Forget; Forget removes the pairing, so it asks first (as Wi-Fi's Forget)
+                                Row { spacing: Theme.s6
+                                    Link { visible: !sd.asking; text: qsTr("Connect"); onTapped: { fly.btForgetAsk = ""; Sys.btActivate(sd.modelData); } }
+                                    Link { visible: !sd.asking; text: qsTr("Forget"); danger: true; onTapped: fly.btForgetAsk = String(sd.modelData.address || "") }
+                                    Link { visible: sd.asking; text: qsTr("Yes, forget"); danger: true
+                                        onTapped: { fly.btForgetAsk = ""; Sys.btForget(sd.modelData); } }
+                                    Link { visible: sd.asking; text: qsTr("No"); onTapped: fly.btForgetAsk = "" } } } }
                         Item { width: parent.width; height: 28
                             Row { x: Theme.s4; spacing: Theme.s6
                                 Link { text: Sys.btScanning ? qsTr("Stop") : qsTr("Scan again")

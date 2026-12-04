@@ -231,6 +231,12 @@ class Scanner:
     def set_on(self, v, why, **extra):
         if self.on == v and self.why == why and why not in ("timeout", "stopped"):
             return
+        if v and not self.on:
+            # a new listening period: what was heard before gets a fresh STALE window to be heard again
+            # (it was dropped on the first sweep, then re-added a moment later: a flicker)
+            now = time.monotonic()
+            for s in self.seen.values():
+                s["t"] = now
         self.on = v
         self.why = why
         line = {"ev": "scan", "on": v, "why": why}
@@ -369,6 +375,11 @@ class Scanner:
             done(False, "unknown-op")
 
     def sweep(self):
+        # "gone quiet" only means something while we LISTEN: after the scan ends (or pauses for a pairing) a
+        # paired device that was in range stays in range rather than dropping into "Saved · not nearby"
+        # 35 s later. (Unpaired ones still go when BlueZ removes its temporary objects: "removed".)
+        if not self.on:
+            return True
         now = time.monotonic()
         for addr, s in list(self.seen.items()):
             if now - s["t"] > STALE:

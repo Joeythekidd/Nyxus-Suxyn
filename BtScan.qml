@@ -57,7 +57,14 @@ Singleton {
         var h = Object.assign({}, bs.holders);
         delete h[tag];
         bs.holders = h;
+        if (Object.keys(h).length === 0) bs._linked = {};
     }
+    // devices connected while a list was open: one disconnected there stays in My devices ("Not connected")
+    // instead of vanishing into the collapsed "Saved devices" line under the pointer. Plain object, no
+    // notifications (written from the list binding itself); forgotten when the last list closes.
+    property var _linked: ({})
+    function noteLinked(addr) { if (bs.wanted) bs._linked[bs.key(addr)] = true; }
+    function wasLinked(addr) { return bs._linked[bs.key(addr)] === true; }
     function opOf(addr) { return bs.ops[bs.key(addr)] || ""; }
     function failOf(addr) {
         var f = bs.fails[bs.key(addr)];

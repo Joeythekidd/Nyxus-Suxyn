@@ -26,8 +26,15 @@ SetPage {
     // unpaired devices the radio hears during THIS scan, strongest first — not whatever objects BlueZ
     // still holds from an earlier scan.
     readonly property var paired: page.on ? Sys.btMine : []
+    // aw/bt-1204b (12-04, "JBL none of that"): paired devices that are not connected and not heard fold
+    // into ONE collapsed "Saved devices · N not nearby" row; weaker than -85 dBm waits behind
+    // "Show N distant devices". Both close again whenever the page opens (not remembered).
+    readonly property var saved: page.on ? Sys.btSaved : []
     readonly property var nearby: page.on ? Sys.btNearby : []
-    readonly property var devices: page.paired.concat(page.nearby)
+    readonly property var distant: page.on ? Sys.btDistant : []
+    property bool savedOpen: false
+    property bool showDistant: false
+    readonly property var devices: page.paired.concat(page.saved).concat(page.nearby)
 
     function batteryText(d) {
         if (!d)
@@ -226,7 +233,7 @@ SetPage {
         level: !page.hasAdapter || !page.on ? -1 : 0
         live: page.on && page.scanning ? qsTr("scanning") : ""
         readouts: [
-            { label: qsTr("Paired"), value: page.on ? String(page.paired.length) : "—" },
+            { label: qsTr("Paired"), value: page.on ? String(page.paired.length + page.saved.length) : "—" },
             { label: qsTr("Connected"), value: page.on ? String(page.paired.filter(function (d) { return d.connected; }).length) : "—" },
             { label: qsTr("Visible"), value: page.on ? (page.adapter.discoverable === true ? qsTr("On") : qsTr("Off")) : "—" },
             { label: qsTr("Nearby"), value: page.on ? String(page.nearby.length) : "—" }
@@ -305,7 +312,7 @@ SetPage {
         bare: true
 
         SetRow {
-            visible: page.paired.length === 0
+            visible: page.paired.length === 0 && page.saved.length === 0
             icon: "bt"
             title: qsTr("Paired devices")
             // the same words as the summary chip: no adapter is not "off"
@@ -314,9 +321,28 @@ SetPage {
                  : qsTr("Bluetooth is off")
         }
 
-        Repeater {
-            model: page.paired
-            delegate: ColumnLayout {
+        Repeater { model: page.paired; delegate: page.pairedRow }
+
+        // the saved (paired, not here) devices: one line, opened on request
+        SetRow {
+            visible: page.saved.length > 0
+            icon: "bt-off"
+            title: page.saved.length === 1 ? qsTr("Saved devices · 1 not nearby") : qsTr("Saved devices · %1 not nearby").arg(page.saved.length)
+            sub: page.savedOpen ? qsTr("Paired before · not in range now · they come back up here when heard")
+                 : (page.saved.length === 1 ? Sys.btLabel(page.saved[0]) : qsTr("Paired, out of range"))
+            navigates: true
+            chevron: false
+            valueText: page.savedOpen ? qsTr("Hide") : qsTr("Show")
+            onActivated: page.savedOpen = !page.savedOpen
+        }
+
+        Repeater { model: page.savedOpen ? page.saved : []; delegate: page.pairedRow }
+    }
+
+    // one paired device's rows (the device, its Forget, its audio profile): My devices and the opened
+    // Saved devices list draw the same thing
+    property Component pairedRow: Component {
+            ColumnLayout {
                 id: pd
                 required property var modelData
                 readonly property var audioCard: page.audioCardFor(pd.modelData)
@@ -428,7 +454,6 @@ SetPage {
                     valueText: page.activeCodecText(pd.modelData)
                 }
             }
-        }
     }
 
     SetCard {
@@ -456,13 +481,13 @@ SetPage {
         SetRow {
             visible: page.nearby.length === 0 && page.on
             icon: "bt"
-            title: qsTr("In range")
+            title: page.scanning ? qsTr("In range") : qsTr("No devices nearby")
             sub: page.scanning ? qsTr("Listening… devices appear here as the radio hears them")
-                               : qsTr("Nothing found · put the device in pairing mode, then Scan")
+                               : qsTr("Put the device in pairing mode, then Scan")
         }
 
         Repeater {
-            model: page.nearby
+            model: page.showDistant ? page.nearby.concat(page.distant) : page.nearby
             delegate: SetRow {
                 id: nd
                 required property var modelData
@@ -477,6 +502,18 @@ SetPage {
                     onClicked: Sys.btActivate(nd.modelData)
                 }
             }
+        }
+
+        // weaker than -85 dBm: a neighbour's device through the walls, not shown as if it were his
+        SetRow {
+            visible: page.distant.length > 0
+            icon: "bt"
+            title: page.showDistant ? qsTr("Hide distant devices")
+                   : (page.distant.length === 1 ? qsTr("Show 1 distant device") : qsTr("Show %1 distant devices").arg(page.distant.length))
+            sub: qsTr("Weak signal · probably not yours (another room, a neighbour)")
+            navigates: true
+            chevron: false
+            onActivated: page.showDistant = !page.showDistant
         }
     }
 

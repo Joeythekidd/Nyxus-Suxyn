@@ -24,7 +24,7 @@ stdin (JSON lines): {"cmd":"connect","addr":A} {"cmd":"disconnect","addr":A} {"c
   {"cmd":"appear","addr":A,"name":N,"rssi":R} {"cmd":"rssi","addr":A,"rssi":R} {"cmd":"power","on":b}
   {"cmd":"dump"} {"cmd":"quit"}
 stdout: one JSON line per fact (method calls, sessions, adds/removes) — the evidence log.
-env: FAKE_BT_TEMP=<s> temporary-device timeout (default 30, like BlueZ); FAKE_BT_SCENARIO=away|empty
+env: FAKE_BT_TEMP=<s> temporary-device timeout (default 30, like BlueZ); FAKE_BT_SCENARIO=away|alone|empty (alone = only the saved JBL, out of range, nothing else on the air: 12-04 01:53)
 """
 import json
 import os
@@ -466,9 +466,10 @@ class Radio:
         self.scenario = scenario
         self.n = 0
         self.fail_next = 0            # {"cmd":"notready","n":k}: the next k StartDiscovery calls fail NotReady
-        if scenario == "away":
+        if scenario in ("away", "alone"):
             jbl = Device(self, "34:D0:B8:82:52:76", "JBL CINEMA SB580", "audio-card", paired=True)
             self.devs[jbl.addr] = jbl
+        if scenario == "away":
             stale = Device(self, "D4:AD:FC:7C:1E:00", "Govee_H6008_7C1E", "", rssi=-67, random_addr=True)
             stale.heard_at = time.monotonic()
             self.devs[stale.addr] = stale
