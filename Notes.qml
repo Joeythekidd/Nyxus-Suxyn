@@ -718,9 +718,9 @@ AppWindow {
     function spellPath() {
         return win.draftDir() + "/spell-in.txt";
     }
-    // Crash-safe draft: while a note is dirty its text is mirrored to a recovery file at most 150 ms after any keystroke
-    // (throttled, not debounced: steady typing still writes ~7 times a second, an idle note writes nothing), so a killed
-    // shell loses at most the last 150 ms of typing. The draft's header names the note AND the on-disk text it was typed on top
+    // Crash-safe draft: while a note is dirty its text is mirrored to a recovery file on EVERY change (a note over
+    // draftEveryKeyMax characters is mirrored at most 150 ms after a keystroke instead), so a killed shell loses no typing.
+    // The draft's header names the note AND the on-disk text it was typed on top
     // of (length + hash). Opening the note again restores the draft silently ONLY if the file on disk still matches that
     // base; if the file changed after the shell died (another editor, a sync, notes-io append), BOTH are kept: the file
     // stays as it is and the draft becomes a separate "(recovered)" note, and the window says so. It is emptied on save.
@@ -737,6 +737,7 @@ AppWindow {
         return s.length + ":" + h.toString(16);
     }
     readonly property string draftBaseMark: "nyxus-draft-base "
+    readonly property int draftEveryKeyMax: 262144
     property string recChecked: ""
     property string diskSig: ""          // signature of the text this window last read from / wrote to the note file
     property string draftReady: ""       // the draft file that draft-prep has made 0600 (nothing is written before)
@@ -2392,6 +2393,10 @@ AppWindow {
                                     win.dirty = true;
                                     if (win.autosaveSecs > 0)
                                         saveTimer.restart();
+                                    // the crash draft follows every keystroke (one small write); a very long note only gets the
+                                    // 150 ms throttle. The throttle also runs for short notes: it re-writes the final state, so
+                                    // the last write to land is always the newest text.
+                                    if (editor.length < win.draftEveryKeyMax) win.writeDraft();
                                     if (!draftTimer.running) draftTimer.start();
                                     liveTimer.restart();
                                     win.recomputeFind();
