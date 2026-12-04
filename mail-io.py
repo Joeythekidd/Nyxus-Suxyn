@@ -1084,7 +1084,7 @@ def cmd_contacts() -> dict:
     return {"ok": True, "contacts": rows}
 
 
-DEFAULT_PREFS = {"checkEvery": 5, "notify": True, "markRead": 1, "remote": "block", "threads": True, "preview": 2}
+DEFAULT_PREFS = {"checkEvery": 5, "notify": True, "markRead": 1, "remote": "block", "threads": True}
 
 
 def cmd_prefs() -> dict:

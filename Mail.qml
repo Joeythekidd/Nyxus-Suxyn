@@ -50,7 +50,7 @@ AppWindow {
     // ══ STATE ══════════════════════════════════════════════════════════════════════════════════
     readonly property string io: decodeURIComponent(String(Qt.resolvedUrl("mail-io.py")).replace(/^file:\/\//, ""))
     property bool started: false
-    property var prefs: ({ checkEvery: 5, notify: true, markRead: 1, remote: "block", threads: true, preview: 2 })
+    property var prefs: ({ checkEvery: 5, notify: true, markRead: 1, remote: "block", threads: true })
     property bool keyring: false
     property var presets: []
     property var accounts: []
@@ -1767,7 +1767,7 @@ AppWindow {
                     Label { text: qsTr("Check for new mail") }
                     AppSeg { small: true; options: [{ value: 0, label: qsTr("Manually") }, { value: 1, label: qsTr("Every minute") }, { value: 5, label: qsTr("5 min") }, { value: 15, label: qsTr("15 min") }, { value: 30, label: qsTr("30 min") }]; value: win.prefs.checkEvery; onSelected: function (v) { win.setPref("checkEvery", v); } }
                     Label { text: qsTr("Mark a message as read") }
-                    AppSeg { small: true; options: [{ value: 0, label: qsTr("Right away") }, { value: 2, label: qsTr("After 2 seconds") }, { value: -1, label: qsTr("Only when I say") }]; value: win.prefs.markRead; onSelected: function (v) { win.setPref("markRead", v); } }
+                    AppSeg { small: true; options: [{ value: 0, label: qsTr("Right away") }, { value: 1, label: qsTr("After a second") }, { value: 3, label: qsTr("After 3 seconds") }, { value: -1, label: qsTr("Only when I say") }]; value: win.prefs.markRead; onSelected: function (v) { win.setPref("markRead", v); } }
                     Label { text: qsTr("Pictures from the internet") }
                     AppSeg { small: true; options: [{ value: "block", label: qsTr("Block (private)") }, { value: "show", label: qsTr("Always show") }]; value: win.prefs.remote; onSelected: function (v) { win.setPref("remote", v); } }
                     Label { text: qsTr("New mail") }
