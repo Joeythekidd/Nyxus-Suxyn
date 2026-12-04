@@ -634,7 +634,7 @@ Item {
                         Row {
                             id: backRow
                             spacing: Theme.s4
-                            Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle
+                            Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                                 lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                             Text { text: qsTr("Start"); color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
@@ -992,7 +992,7 @@ Item {
                                     x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - x - ansKind.width - Theme.s6 - Theme.s4
                                     Text { text: launcher.answer ? launcher.answer.text : ""; width: parent.width; elide: Text.ElideRight
-                                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                                     Text { text: launcher.answer ? launcher.answer.line : ""; width: parent.width; elide: Text.ElideRight
                                         color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
