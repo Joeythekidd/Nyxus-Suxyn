@@ -84,8 +84,9 @@ PanelWindow {
         return usable ? raw : "image://icon/application-x-executable";
     }
 
-    // HDMI TV is the arcade glass. Nyxus chrome stays on the laptop.
-    readonly property bool onTv: bar.screen && String(bar.screen.name || "").indexOf("HDMI") === 0
+    // The ten-foot screen is the arcade glass: no taskbar there. Every other screen has one
+    // (Q-010: an HDMI monitor is an ordinary desktop unless Ten-Foot Mode is on; Prefs.tvScreen).
+    readonly property bool onTv: Prefs.tvScreen(bar.screen)
     visible: !bar.onTv && !Prefs.arcadeMode
 
     // ── icon size, bar-local ────────────────────────────────────────────────

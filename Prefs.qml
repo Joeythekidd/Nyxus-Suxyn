@@ -765,6 +765,41 @@ Singleton {
     // HDMI screen whole. Ships false; see the adapter property for why.
     readonly property bool floorEnabled: adapter.floor_enabled
 
+    // ── which screen is which (Q-010, external monitors) ─────────────────
+    // ONE rule for every surface, so the bar, the fog under it, the pull-downs
+    // and the frost cannot disagree about a second screen.
+    //
+    // `tvScreen(s)`: a screen is the ten-foot screen only while Ten-Foot Mode
+    // (`floor_enabled`) is ON and its connector is HDMI. Until Q-010 seven files
+    // each said "name starts with HDMI = the TV, no chrome there", whatever the
+    // switch said, so with Ten-Foot Mode off an HDMI monitor got neither the
+    // Floor nor a taskbar: a bare wallpaper. Now an HDMI monitor is an ordinary
+    // desktop with its own bar unless Ten-Foot Mode claims it.
+    //
+    // `primaryScreen`: the main screen, where the one-per-desk surfaces live (the
+    // editable widget column, desktop notes, the pull-down edge, the Rooms map).
+    // Settings > Display > Main screen writes `display_primary`; empty means
+    // automatic: the built-in panel if there is one, otherwise the first
+    // screen. A named screen that is unplugged falls back to automatic, and
+    // comes back as the main one when it returns.
+    readonly property string displayPrimary: adapter.display_primary
+    function tvScreen(s) {
+        return prefs.floorEnabled && !!s && String(s.name || "").indexOf("HDMI") === 0;
+    }
+    readonly property var primaryScreen: {
+        const ss = Quickshell.screens;
+        let builtin = null, first = null;
+        for (let i = 0; i < ss.length; i++) {
+            const s = ss[i], n = String(s.name || "");
+            if (prefs.tvScreen(s)) continue;
+            if (prefs.displayPrimary !== "" && n === prefs.displayPrimary) return s;
+            if (!first) first = s;
+            if (!builtin && /^(eDP|LVDS|DSI)/i.test(n)) builtin = s;
+        }
+        return builtin || first || (ss.length > 0 ? ss[0] : null);
+    }
+    readonly property string primaryName: prefs.primaryScreen ? String(prefs.primaryScreen.name || "") : ""
+
     // ── desktop ground source (WIP-555) ─────────────────────────────────
     // shell.qml's `voyageSky` picks Starlight vs Starlight Voyage and stays
     // the owner's call, default unchanged by this. This is the escape
@@ -1193,6 +1228,10 @@ Singleton {
             // which reproduces precisely the behaviour he has today. The env
             // override is left alone so a developer can still force it.
             property bool floor_enabled: false
+
+            // Q-010: the main screen, by connector name ("" = automatic: the
+            // built-in panel, else the first screen). See `primaryScreen`.
+            property string display_primary: ""
 
             // Owner 08-20: keep Starlight. "headliner" is the shipped
             // ground (WIP-874). "voyage" is the 3D sky pick. "wallpaper"

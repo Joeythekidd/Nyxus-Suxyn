@@ -136,7 +136,7 @@ PanelWindow {
     property bool artBroken: false
     onArtworkChanged: root.artBroken = false
 
-    readonly property bool onTv: root.screen && String(root.screen.name || "").indexOf("HDMI") === 0
+    readonly property bool onTv: Prefs.tvScreen(root.screen)
     visible: root.artEnabled && root.artwork !== "" && !root.artBroken
              && root.screenW > 0 && root.screenH > 0
 

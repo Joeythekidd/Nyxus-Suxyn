@@ -119,7 +119,15 @@ SetPage {
         probeIccProfiles.running = true;
     }
 
-    function probe() { if (!mon.running) mon.running = true; }
+    function probe() { if (!mon.running) mon.running = true; else page.probeAgain = true; }
+    property bool probeAgain: false
+
+    // Q-010: a screen plugged in or pulled while this page is open. The list, the pickers and the
+    // arrangement canvas are re-read at once (they were only read when the page opened).
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { page.probe(); }
+    }
 
     Process {
         id: mon
@@ -148,7 +156,10 @@ SetPage {
                     console.warn("Display: " + m);
             }
         }
-        onExited: function (code) { page.problem(code, qsTr("Could not read the list of screens.")); }
+        onExited: function (code) {
+            page.problem(code, qsTr("Could not read the list of screens."));
+            if (page.probeAgain) { page.probeAgain = false; page.probe(); }   // a change arrived mid-read
+        }
     }
 
     Process {
@@ -209,15 +220,104 @@ SetPage {
         return s;
     }
 
+    // The room a screen takes on the desk: its pixels over its scale, and turned on its side when it
+    // is rotated a quarter turn (transform 1, 3, 5, 7), which is how the compositor lays it out.
+    function turned(m) { return (page.transformOf(m) % 2) === 1; }
     function logicalW(m) {
         var s = Number(m.scale);
-        return Math.max(1, Number(m.width) / (isFinite(s) && s > 0 ? s : 1));
+        return Math.max(1, Number(page.turned(m) ? m.height : m.width) / (isFinite(s) && s > 0 ? s : 1));
     }
 
     function logicalH(m) {
         var s = Number(m.scale);
-        return Math.max(1, Number(m.height) / (isFinite(s) && s > 0 ? s : 1));
+        return Math.max(1, Number(page.turned(m) ? m.width : m.height) / (isFinite(s) && s > 0 ? s : 1));
     }
+
+    // ── a dropped screen clicks onto its neighbour (Q-010) ──────────────
+    // Screens on a desk touch: a gap is a wall the pointer cannot cross and an overlap is two
+    // screens showing the same strip. So when a tile is let go it goes to the nearest place where
+    // it sits flush against another screen without covering any, lining up top, bottom or centre
+    // when it is close to that; then the whole layout is moved so its top-left corner is 0,0.
+    // Exact positions, not the 20 px drag grid: a 1536-wide screen has no edge on that grid.
+    function snapDraft(name) {
+        var me = page.monitorByName(name);
+        if (!me || page.monitors.length < 2)
+            return;
+        var p = page.draftPos(me);
+        var w = Math.round(page.logicalW(me)), h = Math.round(page.logicalH(me));
+        var others = [];
+        for (var i = 0; i < page.monitors.length; ++i) {
+            var o = page.monitors[i];
+            if (String(o.name || "") === String(name))
+                continue;
+            var q = page.draftPos(o);
+            others.push({ x: q.x, y: q.y, w: Math.round(page.logicalW(o)), h: Math.round(page.logicalH(o)) });
+        }
+        function covers(x, y) {
+            for (var k = 0; k < others.length; ++k) {
+                var r = others[k];
+                if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y)
+                    return true;
+            }
+            return false;
+        }
+        function along(v, lo, len, mine) {
+            // keep a real shared edge (a quarter of the shorter side), then the three magnets
+            var share = Math.max(40, Math.round(Math.min(len, mine) / 4));
+            v = Math.max(lo - mine + share, Math.min(lo + len - share, v));
+            var mags = [lo, lo + len - mine, lo + Math.round((len - mine) / 2)];
+            for (var k = 0; k < mags.length; ++k)
+                if (Math.abs(v - mags[k]) <= 60)
+                    return mags[k];
+            return Math.round(v);
+        }
+        var best = null;
+        for (var j = 0; j < others.length; ++j) {
+            var r = others[j];
+            var ys = along(p.y, r.y, r.h, h), xs = along(p.x, r.x, r.w, w);
+            var cands = [{ x: r.x - w, y: ys }, { x: r.x + r.w, y: ys },
+                         { x: xs, y: r.y - h }, { x: xs, y: r.y + r.h }];
+            for (var c = 0; c < cands.length; ++c) {
+                if (covers(cands[c].x, cands[c].y))
+                    continue;
+                var d = Math.pow(cands[c].x - p.x, 2) + Math.pow(cands[c].y - p.y, 2);
+                if (best === null || d < best.d)
+                    best = { x: cands[c].x, y: cands[c].y, d: d };
+            }
+        }
+        var next = {};
+        for (var key in page.arrangeDraft)
+            next[key] = page.arrangeDraft[key];
+        if (best !== null)
+            next[String(name)] = { x: best.x, y: best.y };
+        var minX = null, minY = null;
+        for (var n = 0; n < page.monitors.length; ++n) {
+            var pos = next[String(page.monitors[n].name || "")];
+            if (pos === undefined)
+                continue;
+            minX = minX === null ? pos.x : Math.min(minX, pos.x);
+            minY = minY === null ? pos.y : Math.min(minY, pos.y);
+        }
+        for (var z in next)
+            next[z] = { x: next[z].x - (minX || 0), y: next[z].y - (minY || 0) };
+        page.arrangeDraft = next;
+        page.arrangeFrame = page.draftBounds();
+    }
+
+    // ── the main screen (Q-010) ─────────────────────────────────────────
+    // `display_primary` ("" = automatic). Prefs.primaryScreen is the rule the shell follows; this
+    // page only names it. The taskbar is on every screen either way.
+    function primaryOptions() {
+        var out = [{ value: "", label: qsTr("Automatic"),
+                     sub: qsTr("The built-in screen, or the first one connected") }];
+        for (var i = 0; i < page.monitors.length; ++i) {
+            var m = page.monitors[i];
+            out.push({ value: String(m.name || ""), label: String(m.name || "DISPLAY"),
+                       sub: String(m.description || "") });
+        }
+        return out;
+    }
+    function isMain(m) { return !!m && String(m.name || "") === Prefs.primaryName; }
 
     function draftPos(m) {
         var name = String(m.name || "");
@@ -495,6 +595,7 @@ SetPage {
         page.pendingMonitor = qsTr("display layout");
         page.countdown = 15;
         revert.restart();
+        page.scrollToTop();      // the Keep / Undo card is under the list of screens
         actor.command = ["env", page.execPath, "nyxus-monitor-plan",
                          "--apply", "--monitors", JSON.stringify(page.plannedMonitors())];
         actor.running = true;
@@ -507,6 +608,7 @@ SetPage {
         page.pendingMonitor = qsTr("display mirror");
         page.countdown = 15;
         revert.restart();
+        page.scrollToTop();      // the Keep / Undo card is under the list of screens
         actor.command = ["env", page.execPath, "nyxus-monitor-plan",
                          "--apply", "--monitors", JSON.stringify(page.mirrorPlannedMonitors())];
         actor.running = true;
@@ -520,6 +622,7 @@ SetPage {
         page.pendingMonitor = m.name;
         page.countdown = 15;
         revert.restart();
+        page.scrollToTop();      // the Keep / Undo card is under the list of screens
         // Phase 10: through HyprCompat — `hyprctl keyword monitor` is gone in 0.57 (hl.monitor{} there).
         actor.command = HyprCompat.batchCommand("keyword monitor " + s);
         actor.running = true;
@@ -733,7 +836,9 @@ SetPage {
                      + (Number(monRow.modelData.scale) !== 1
                         ? " · " + qsTr("scale %1×").arg(String(Number(monRow.modelData.scale).toFixed(2)).replace(/0+$/, "").replace(/\.$/, ""))
                         : "")
-                chip: monRow.picked ? (page.monitors.length > 1 ? qsTr("Selected") : qsTr("Primary")) : ""
+                chip: page.monitors.length < 2 ? (monRow.picked ? qsTr("Primary") : "")
+                      : page.isMain(monRow.modelData) ? (monRow.picked ? qsTr("Main · selected") : qsTr("Main"))
+                      : (monRow.picked ? qsTr("Selected") : "")
                 chipTone: "ok"
                 implicitHeight: Theme.gramRowHero
                 navigates: page.monitors.length > 1
@@ -754,7 +859,7 @@ SetPage {
 
     // ══ CONFIRMATION ═══════════════════════════════════════════════════
     SetCard {
-        heading: qsTr("Keep this display setting?")
+        heading: qsTr("Keep these display settings?")
         tone: page.tone
         visible: page.pendingMonitor !== ""
         note: qsTr("If you cannot read this, wait. The previous setting comes back on its own.")
@@ -829,7 +934,8 @@ SetPage {
                 required property var modelData
                 icon: "refresh"      // the approved row wears the refresh arrow (the title's last word, "rate", picked a bolt)
                 title: qsTr("Refresh rate")
-                sub: qsTr("How often the screen redraws")
+                sub: page.monitors.length > 1 ? qsTr("How often %1 redraws").arg(String(modelData.name))
+                                              : qsTr("How often the screen redraws")
 
                 SetChoice {
                     tone: page.tone
@@ -853,7 +959,8 @@ SetPage {
                 id: sc
                 required property var modelData
                 title: qsTr("Scale")
-                sub: qsTr("Make text and apps larger or smaller")
+                sub: page.monitors.length > 1 ? qsTr("Make text and apps larger or smaller on %1").arg(String(modelData.name))
+                                              : qsTr("Make text and apps larger or smaller")
 
                 SetChoice {
                     tone: page.tone
@@ -1195,7 +1302,7 @@ SetPage {
         tone: page.tone
         // one screen has nothing to arrange (the canvas showed a lone tile)
         visible: page.probed && page.monitors.length > 1
-        note: qsTr("Drag each output to match the desk. The command is staged and then confirmed, exactly like a resolution change, so a bad layout rolls back instead of becoming the next boot.")
+        note: qsTr("Drag each screen to where it stands on the desk. It clicks into place beside its neighbour. The layout is applied and then confirmed, exactly like a resolution change, so a bad one rolls back instead of becoming the next sign-in. A screen you plug in for the first time is added on the right.")
 
         Item {
             id: arrangeCanvas
@@ -1268,6 +1375,16 @@ SetPage {
                         page.arrangeFrame = page.draftBounds();
                         ev.accepted = true;
                     }
+                    // let go of the arrow key: the screen clicks onto its neighbour (see snapDraft)
+                    Keys.onReleased: function (ev) {
+                        if (ev.isAutoRepeat)
+                            return;
+                        if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Right
+                            || ev.key === Qt.Key_Up || ev.key === Qt.Key_Down) {
+                            page.snapDraft(tile.modelData.name);
+                            ev.accepted = true;
+                        }
+                    }
 
                     Text {
                         renderType: Theme.textCrisp
@@ -1275,6 +1392,7 @@ SetPage {
                         width: parent.width - 2 * Theme.s4
                         text: String(tile.modelData.name || "DISPLAY") + "\n"
                               + tile.modelData.width + "×" + tile.modelData.height
+                              + (page.isMain(tile.modelData) ? "\n" + qsTr("Main") : "")
                         color: Theme.text
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -1309,7 +1427,7 @@ SetPage {
                                 startX + (tile.x + mouse.x - pressSceneX),
                                 startY + (tile.y + mouse.y - pressSceneY));
                         }
-                        onReleased: page.arrangeFrame = page.draftBounds()
+                        onReleased: page.snapDraft(tile.modelData.name)   // flush against a neighbour, frame re-fitted
                     }
                 }
             }
@@ -1327,6 +1445,20 @@ SetPage {
                 value: page.arrangePicked
                 options: page.monitorOptions()
                 onChosen: function (v) { page.arrangePicked = String(v); }
+            }
+        }
+
+        SetRow {
+            icon: "display"
+            title: qsTr("Main screen")
+            sub: qsTr("Home of the widgets you edit, desktop notes and the pull-down · the taskbar and widgets are on every screen · now %1").arg(Prefs.primaryName !== "" ? Prefs.primaryName : "—")
+
+            SetChoice {
+                key: "display_primary"
+                defaultValue: ""
+                tone: page.tone
+                segmentLimit: 0
+                options: page.primaryOptions()
             }
         }
 
