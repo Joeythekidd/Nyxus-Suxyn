@@ -1513,6 +1513,16 @@ Item {
         target: root._vsRun ? root._win : null
         function onFrameSwapped() { root._vsFrame(); }
     }
+    property var _vsBins: new Array(50)
+    function _medianMs(a) {
+        const b = _vsBins;
+        for (let i = 0; i < 50; i++) b[i] = 0;
+        for (let j = 0; j < a.length; j++) b[a[j]]++;
+        const k = a.length >> 1;          // the same element sort()[length >> 1] picked
+        let c = 0;
+        for (let v = 0; v < 50; v++) { c += b[v]; if (c > k) return v; }
+        return a[0];
+    }
     function _vsFrame() {
         const now = Date.now();
         if (_vsLastMs > 0) {
@@ -1520,8 +1530,12 @@ Item {
             if (iv > 0 && iv < 50) {
                 const a = _vsIv; a.push(iv); if (a.length > 24) a.shift();
                 if (a.length >= 12 && (_vsCount === 0 || a.length === 24)) {
-                    const srt = a.slice().sort(function (x, y) { return x - y; });
-                    const per = srt[srt.length >> 1] / 1000;
+                    // IDLE COST (shell-cpu-1204): the median by counting, not by sort(). Once the window is full
+                    // this ran on EVERY frame and the comparator was ~8,900 JS calls a second (fence qmlprofiler,
+                    // 165 Hz: 454 ms of the main thread in 12 s, the shell's single biggest JS cost at idle). The
+                    // intervals are whole milliseconds in 1..49, so a 50-bin count gives the identical element
+                    // (the (n >> 1)-th smallest) with one pass and no calls.
+                    const per = root._medianMs(a) / 1000;
                     if (Math.abs(per - _vsPeriod) > 0.0004) _vsPeriod = per;
                 }
             }
