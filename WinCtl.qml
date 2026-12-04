@@ -646,7 +646,8 @@ Singleton {
             ctl.preview = null;
             ctl._dragBusy = false;
             ctl._dragTicks = 0;
-            ctl._dragOff = false;
+            // a press on a Nyxus title bar is WinDeco's drag, not the compositor's: nothing to sample
+            ctl._dragOff = WinDeco.drag !== null;
             ctl._sizing = false;
         } else {
             ctl._dragEnd();

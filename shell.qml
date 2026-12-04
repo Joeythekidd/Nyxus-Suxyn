@@ -955,6 +955,8 @@ ShellRoot {
             WinDeco.setMode(cls, m);
             return cls + " = " + m;
         }
+        // the master switch (the same one as Settings › Windows › Title bars): 1 = on, 0 = off
+        function enable(on: string): string { SettingsStore.setValue("win_bars", on === "1"); return on === "1" ? "on" : "off"; }
         // the right button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
         function rmb(down: string): string { WinCtl.rmb(down === "1"); return down === "1" ? "down" : "up"; }
     }

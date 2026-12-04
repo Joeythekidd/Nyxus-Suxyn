@@ -33,10 +33,16 @@ PanelWindow {
             if (all[i].mon === root.monName) { m[all[i].address] = all[i]; m[all[i].address].rank = i; }
         return m;
     }
-    property var keys: []
+    // One row per bar, added and removed one at a time: a window opening or closing never rebuilds the others.
+    ListModel { id: keys }
     onBarByChanged: {
-        var k = Object.keys(root.barBy).sort();
-        if (k.join(",") !== root.keys.join(",")) root.keys = k;
+        var have = {}, i;
+        for (i = keys.count - 1; i >= 0; i--) {
+            var a = keys.get(i).addr;
+            if (root.barBy[a]) have[a] = true;
+            else keys.remove(i);
+        }
+        for (var k in root.barBy) if (!have[k]) keys.append({ addr: k });
     }
     readonly property var rects: WinDeco.inputRects.filter(function (r) { return r.mon === root.monName; })
 
@@ -102,10 +108,11 @@ PanelWindow {
             clip: true
 
             Repeater {
-                model: root.keys
+                model: keys
                 delegate: Item {
                     id: slot
-                    required property string modelData
+                    required property string addr
+                    readonly property string modelData: slot.addr
                     readonly property var b: root.barBy[slot.modelData] || null
                     readonly property bool live: slot.b !== null
                     readonly property bool dragged: WinDeco.drag !== null && WinDeco.drag.addr === slot.modelData && WinDeco.drag.moved
@@ -145,6 +152,28 @@ PanelWindow {
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.surface
+                        }
+                        // the glass: the app windows' own pane shader (rim and sweep answer to focus)
+                        ShaderEffect {
+                            id: pane
+                            anchors.fill: parent
+                            fragmentShader: Qt.resolvedUrl("shaders/pane.frag.qsb")
+                            blending: true
+                            property real focusLevel: slot.active ? 1 : 0
+                            Behavior on focusLevel { NumberAnimation { duration: Theme.durQuick } }
+                            property vector4d geom: Qt.vector4d(width, height, 0, 0)
+                            property vector4d radii: Qt.vector4d(Theme.r2, Theme.r2, Theme.r2, Theme.r2)
+                            property vector4d body: Qt.vector4d(Theme.panelMid.r, Theme.panelMid.g,
+                                                                Theme.panelMid.b, Theme.panelMid.a)
+                            property vector4d look: Qt.vector4d(Theme.e2Rim, 0.42, 0.55, pane.focusLevel)
+                            property vector4d state: Qt.vector4d(Math.max(0.02, Theme.rimDisp0
+                                + Theme.rimDispGain * Math.max(0, Math.min(1, pane.focusLevel))),
+                                Theme.lookMagma ? 0.90 : 0, 0, 0)
+                            property vector4d sweep0: Theme.lookStop(0)
+                            property vector4d sweep1: Theme.lookStop(1)
+                            property vector4d sweep2: Theme.lookStop(2)
+                            property vector4d sweep3: Theme.lookStop(3)
+                            property vector4d sweep4: Theme.lookStop(4)
                         }
                         CutRect {
                             anchors.fill: parent
@@ -231,15 +260,29 @@ PanelWindow {
                             opacity: slot.active ? 1 : 0.62
                             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
 
-                            Image {
+                            // the app's own icon (by look: LookIcons); a program with none gets the house window glyph
+                            Item {
                                 id: appIcon
                                 x: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 18; height: 18
-                                sourceSize: Qt.size(36, 36)
-                                asynchronous: true
-                                smooth: true
-                                source: slot.live ? Quickshell.iconPath(slot.b.icon, "application-x-executable") : ""
+                                readonly property string src: slot.live ? LookIcons.path(slot.b.icon) : ""
+                                property bool broken: false
+                                Image {
+                                    anchors.fill: parent
+                                    visible: appIcon.src !== "" && !appIcon.broken
+                                    source: appIcon.src
+                                    sourceSize: Qt.size(36, 36)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    onStatusChanged: if (status === Image.Error) appIcon.broken = true
+                                }
+                                NyxIcon {
+                                    anchors.centerIn: parent
+                                    visible: appIcon.src === "" || appIcon.broken
+                                    name: "win"; size: 16
+                                    color: FaceKit.instMuted
+                                }
                             }
                             Text {
                                 id: ttl

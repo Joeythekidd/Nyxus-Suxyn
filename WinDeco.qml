@@ -189,6 +189,7 @@ Singleton {
         var i, w, v;
         // anything left over from windows that are gone
         for (var k in deco.probed) if (!WinCtl.byAddr[k]) delete deco.probed[k];
+        for (k in deco._roomed) if (!WinCtl.byAddr[k]) delete deco._roomed[k];
         // a full-screen window hides everything else on its desktop (and the bars' layer with it)
         var fsWs = {};
         for (i = 0; i < wins.length; i++) if (wins[i].fs === 2 && !wins[i].mini) fsWs[wins[i].wsName] = true;
@@ -208,7 +209,10 @@ Singleton {
             var it = { w: w, g: g, m: m, bar: null };
             if (v.show && m) {
                 var by = g.y - deco.gap - deco.barH, tucked = false;
-                if (by < m.wy) { by = m.wy; tucked = true; }
+                if (by < m.wy) {
+                    by = m.wy; tucked = true;
+                    if (!deco._roomed[w.address] && w.fs === 0 && !WinCtl.snapRec[w.address] && !WinCtl.lmbDown && !WinCtl.rmbDown && g === w) deco._makeRoom(w, m);
+                }
                 var de = DesktopEntries.heuristicLookup(w.cls);
                 it.bar = {
                     address: w.address, cls: w.cls, title: w.title,
@@ -251,6 +255,21 @@ Singleton {
         deco.bars = out;
         deco.inputRects = rects;
         deco._convertMax();
+    }
+    // A window that gets a bar while it stands too close to the top of the screen is moved down once, so the
+    // bar has its place above it (what any window frame does). Once per window: if you then push it back up
+    // yourself, it stays where you put it and the bar sits on the window's top edge instead.
+    property var _roomed: ({})
+    property int roomed: 0
+    function _makeRoom(w, m) {
+        deco._roomed[w.address] = true;
+        deco.roomed++;
+        var ny = m.wy + deco.inset;
+        var nh = Math.min(w.h, m.wy + m.wh - ny);
+        WinCtl.d("movewindowpixel exact " + Math.round(w.x) + " " + Math.round(ny) + ",address:" + w.address);
+        if (nh < w.h && nh >= deco.minH)
+            WinCtl.d("resizewindowpixel exact " + Math.round(w.w) + " " + Math.round(nh) + ",address:" + w.address);
+        WinCtl.touch();
     }
     function _hits(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
     function _clipTo(list, x, y, w, h) {
@@ -364,6 +383,7 @@ Singleton {
     readonly property bool dragging: deco.drag !== null && deco.drag.moved === true
     property bool locked: false     // the lock screen is up (shell.qml binds it): nothing to keep in step
     property int dragSends: 0
+    property int drags: 0
     property int swaps: 0
     property double _flushedAt: 0
     // If the frame signal ever stops coming (a surface that is not being redrawn), the window still follows.
@@ -380,15 +400,20 @@ Singleton {
         var w = WinCtl.byAddr[a];
         if (!w) return;
         deco.raise(a);
+        WinCtl._dragOff = true;         // this press is ours (the button's own event may come before or after)
+        WinCtl.drag = null;
         deco.drag = { addr: a, px: px, py: py, ox: w.x, oy: w.y, x: w.x, y: w.y, w: w.w, h: w.h,
                       moved: false, sentX: w.x, sentY: w.y, zone: "", mon: null, pre: null };
     }
     function motion(px, py) {
-        var d = deco.drag;
-        if (!d) return;
+        if (!deco.drag) return;
+        // a NEW object every time: assigning the same object back to a `var` property announces nothing, and
+        // `dragging` (and with it the frame-synced sending) would never learn that the drag began
+        var d = Object.assign({}, deco.drag);
         if (!d.moved) {
             if (Math.abs(px - d.px) + Math.abs(py - d.py) < deco.dragSlop) return;
             d.moved = true;
+            deco.drags++;
             var w = WinCtl.byAddr[d.addr];
             // a snapped or maximised window comes off the snap as it is picked up, at its own size, under the pointer
             var rec = WinCtl.snapRec[d.addr];
@@ -421,7 +446,7 @@ Singleton {
                                    from: { x: d.x, y: d.y, w: d.w, h: d.h } };
             }
         }
-        deco.drag = d;                  // (re-assign: the bars read it)
+        deco.drag = d;
         deco._rebuild();                // this frame, not the next
     }
     // called by the surface that shows the dragged plate, right after a frame was handed to the compositor
@@ -484,13 +509,13 @@ Singleton {
             })(i);
         }
         var rows = [
-            { label: maxed ? qsTr("Restore") : qsTr("Maximise"), icon: "win",
+            { label: maxed ? qsTr("Restore") : qsTr("Maximise"), icon: "win", hint: maxed ? "Super+Down" : "Super+Up",
               action: function () { deco.toggleMax(a); } },
-            { label: qsTr("Minimise"), icon: "minus", action: function () { deco.minimise(a); } },
+            { label: qsTr("Minimise"), icon: "minus", hint: "Super+M", action: function () { deco.minimise(a); } },
             { separator: true },
-            { label: qsTr("Snap to the left half"), check: zone === "left",
+            { label: qsTr("Snap to the left half"), check: zone === "left", hint: "Super+Left",
               action: function () { WinCtl.sync(function () { WinCtl.snap(a, "left"); }); } },
-            { label: qsTr("Snap to the right half"), check: zone === "right",
+            { label: qsTr("Snap to the right half"), check: zone === "right", hint: "Super+Right",
               action: function () { WinCtl.sync(function () { WinCtl.snap(a, "right"); }); } },
             { separator: true },
             { label: qsTr("Move to desktop"), icon: "layers", items: desks },
@@ -504,7 +529,7 @@ Singleton {
                 { label: qsTr("Never show for %1").arg(app), check: mode === "never", action: function () { deco.setMode(w.cls, "never"); } }
             ] }, { separator: true });
         }
-        rows.push({ label: qsTr("Close"), icon: "x", danger: true, confirm: false, why: "closes-window",
+        rows.push({ label: qsTr("Close"), icon: "x", hint: "Alt+F4", danger: true, confirm: false, why: "closes-window",
                     action: function () { deco.close(a); } });
         return rows;
     }
@@ -540,11 +565,38 @@ Singleton {
                 return { address: b.address, cls: b.cls, title: b.title, x: b.x, y: b.y, w: b.w, h: b.h,
                          active: b.active, zone: b.zone, cuts: b.cuts.length, tucked: b.tucked, mon: b.mon };
             }),
-            inputRects: deco.inputRects.length, probes: deco.probes, dragSends: deco.dragSends, swaps: deco.swaps,
+            inputRects: deco.inputRects.length, probes: deco.probes, roomed: deco.roomed, drags: deco.drags, dragSends: deco.dragSends, swaps: deco.swaps,
             dragging: deco.dragging, always: deco.alwaysList, never: deco.neverList,
             moveMs: deco.moveMs, rechecks: WinCtl.rechecks, recheckHits: WinCtl.recheckHits
         });
     }
+    // For Settings › Windows › Title bars: one row per app that is open or that you have set.
+    //   [{ cls, name, icon, mode, why }]
+    readonly property var apps: {
+        var r = deco.rev, wins = WinCtl.wins, seen = {}, out = [], i, cls;      // (rev: re-evaluate on a judgement)
+        function add(cls, w) {
+            if (!cls || cls === "org.quickshell" || seen[cls]) return;
+            seen[cls] = true;
+            var de = DesktopEntries.heuristicLookup(cls), mode = deco.modeOf(cls), why;
+            if (mode === "always") why = qsTr("Always wears a Nyxus title bar");
+            else if (mode === "never") why = qsTr("Never wears one");
+            else if (!w) why = qsTr("Automatic");
+            else {
+                var v = deco.verdict(w);
+                why = v.pending ? qsTr("Automatic · being looked at")
+                    : v.show ? qsTr("Automatic · wearing one: %1").arg(v.why)
+                    : qsTr("Automatic · none: %1").arg(v.why);
+            }
+            out.push({ cls: cls, name: (de && de.name) ? String(de.name) : cls,
+                       icon: (de && de.icon) ? String(de.icon) : cls, mode: mode, why: why });
+        }
+        for (i = 0; i < wins.length; i++) add(wins[i].cls.toLowerCase(), wins[i]);
+        for (i = 0; i < deco.alwaysList.length; i++) add(deco.alwaysList[i], null);
+        for (i = 0; i < deco.neverList.length; i++) add(deco.neverList[i], null);
+        out.sort(function (p, q) { return p.name.toLowerCase() < q.name.toLowerCase() ? -1 : 1; });
+        return out;
+    }
+
     // every window and why it has (or has not) a bar
     function why() {
         return JSON.stringify(WinCtl.wins.map(function (w) {
