@@ -744,16 +744,21 @@ SetPage {
             sub: page.nameNote !== "" ? page.nameNote
                  : (page.nameDirty && page.nameProblem(page.nameDraft) !== "" ? page.nameProblem(page.nameDraft)
                     : qsTr("Shown on the sign-in screen · needs an administrator password"))
-            Field {
-                hint: qsTr("Your name")
-                text: page.nameDirty ? page.nameDraft : page.realName
-                // `edited` is SetField's signal for a USER edit (TextInput.textEdited);
-                // the wrapper's own activeFocus is false while its inner input has focus.
-                onEdited: function (t) { page.nameDraft = t; page.nameDirty = true; page.nameNote = ""; }
-                onAccepted: if (page.nameDirty && page.nameProblem(page.nameDraft) === "" && !nameProc.running) page.saveName()
-            }
+            // ONE item in the row's control slot (a plain Item: two children would sit on top of
+            // each other), so the field and its Save button are laid out side by side.
             Row {
+                spacing: Theme.s2
+                Field {
+                    anchors.verticalCenter: parent.verticalCenter
+                    hint: qsTr("Your name")
+                    text: page.nameDirty ? page.nameDraft : page.realName
+                    // `edited` is SetField's signal for a USER edit (TextInput.textEdited);
+                    // the wrapper's own activeFocus is false while its inner input has focus.
+                    onEdited: function (t) { page.nameDraft = t; page.nameDirty = true; page.nameNote = ""; }
+                    onAccepted: if (page.nameDirty && page.nameProblem(page.nameDraft) === "" && !nameProc.running) page.saveName()
+                }
                 SetButton {
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: page.nameDirty && page.nameProblem(page.nameDraft) === "" && !page.usersBusy
                              || nameProc.running
                     text: qsTr("Save")
