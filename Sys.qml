@@ -1770,7 +1770,7 @@ Singleton {
         };
     }
     // "Connected" only while BlueZ says so; a paired device that is not here is "Not connected" (it read
-    // "Paired", which Joseph took for "still connected to my JBL"); an unpaired one is "Available" only
+    // "Paired", which read as "still connected to my JBL"); an unpaired one is "Available" only
     // while the radio hears it, with its signal.
     function btState(d) { return BtModel.stateWord(sys.btInfo(d)); }
     function btStateShort(d) { return BtModel.stateWord(sys.btInfo(d), true); }

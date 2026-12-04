@@ -1,7 +1,7 @@
 .pragma library
 // BtModel.js — what the Bluetooth lists SAY about a device (pure: no QML, no I/O). bt-flyout-1204.
 //
-// Joseph, away from home, 2026-12-04: "my bluetooth on here says im still connected to my jbl sound
+// Owner, away from home, 2026-12-04: "my bluetooth on here says im still connected to my jbl sound
 // system at home which i am not and it isnt bringing any near by devices either ... and its saying my
 // govee lights are available again, those are only at home".
 //
