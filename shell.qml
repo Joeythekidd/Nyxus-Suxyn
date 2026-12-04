@@ -982,6 +982,9 @@ ShellRoot {
         function enable(on: string): string { SettingsStore.setValue("win_bars", on === "1"); return on === "1" ? "on" : "off"; }
         // the right button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
         function rmb(down: string): string { WinCtl.rmb(down === "1"); return down === "1" ? "down" : "up"; }
+        // what the winpoke global shortcut does (a key that moved or resized a window without an event); for a
+        // compositor without the protocol, and for the fence
+        function poke(): string { WinDeco.warm(); return "warm"; }
     }
     IpcHandler {
         target: "winctl"
