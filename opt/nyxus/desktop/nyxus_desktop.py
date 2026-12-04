@@ -1044,6 +1044,58 @@ def safe_icon_name(entry: "DesktopEntry") -> str:
     return "text-x-generic"
 
 
+# --- icon-theme guard (crash 2026-12-04 00:02, SIGSEGV) ---------------------
+# GTK's real_choose_icon() falls back to "image-missing" for any icon it can't
+# find -- and if the *current theme itself* has no "image-missing" (e.g. the
+# cursor-only NYXUS-Aurora/Magma themes, or a half-written theme dir during a
+# look/theme change) that fallback calls itself with the same arguments
+# forever: ~52 000 nested frames, stack overflow, SIGSEGV.  So never let the
+# display's icon theme be one that lacks image-missing.
+_ICON_FALLBACKS = ("NYXUS-Dark", "Adwaita", "Papirus-Dark", "breeze")
+_ICON_GUARD_BUSY = False
+
+
+def theme_has_fallback_icon(settings, theme_name: str) -> bool:
+    """True if `theme_name` can resolve "image-missing" (so GTK can't loop)."""
+    try:
+        probe = Gtk.IconTheme.new()
+        probe.set_theme_name(theme_name)
+        return bool(probe.has_icon("image-missing"))
+    except Exception as e:
+        log.warning("icon theme probe for %r failed: %s", theme_name, e)
+        return False
+
+
+def guard_icon_theme(settings) -> bool:
+    """Make sure GTK's current icon theme has image-missing; else switch to a
+    sane one.  Returns True if it had to switch."""
+    global _ICON_GUARD_BUSY
+    if _ICON_GUARD_BUSY:
+        return False
+    cur = settings.get_property("gtk-icon-theme-name") or ""
+    if cur and theme_has_fallback_icon(settings, cur):
+        return False
+    _ICON_GUARD_BUSY = True
+    try:
+        for cand in _ICON_FALLBACKS:
+            if cand != cur and theme_has_fallback_icon(settings, cand):
+                log.warning("icon theme %r has no image-missing (GTK would "
+                            "recurse to a crash); using %r", cur, cand)
+                settings.set_property("gtk-icon-theme-name", cand)
+                return True
+        log.error("no icon theme with image-missing found (current %r)", cur)
+    finally:
+        _ICON_GUARD_BUSY = False
+    return False
+
+
+def install_icon_theme_guard(display) -> None:
+    settings = Gtk.Settings.get_for_display(display)
+    guard_icon_theme(settings)
+    settings.connect("notify::gtk-icon-theme-name",
+                     lambda s, _p: guard_icon_theme(s))
+
+
 class DesktopEntry:
     """One thing on the desktop: file, folder, .desktop launcher, or symlink.
 
@@ -2781,6 +2833,10 @@ class DesktopApp(Gtk.Application):
 
     def do_startup(self) -> None:  # type: ignore[override]
         Gtk.Application.do_startup(self)
+        try:
+            install_icon_theme_guard(Gdk.Display.get_default())
+        except Exception as e:                  # never block startup on this
+            log.warning("icon theme guard not installed: %s", e)
         provider = Gtk.CssProvider()
         provider.load_from_data(bg_css(self.cfg) + CSS)
         Gtk.StyleContext.add_provider_for_display(
