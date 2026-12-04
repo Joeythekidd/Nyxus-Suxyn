@@ -3570,3 +3570,54 @@ The password helper gave no answer. Nothing was changed.	L’assistant de mot de
 The password you sign in and unlock with.	Le mot de passe pour vous connecter et déverrouiller.
 The two new passwords do not match.	Les deux nouveaux mots de passe ne correspondent pas.
 Type your current password.	Tapez votre mot de passe actuel.
+%1 fingers	%1 doigts
+Add a second layout first	Ajoutez d'abord une deuxième disposition
+Alt + Shift	Alt + Maj
+Alt + Space	Alt + Espace
+A name cannot be empty	Le nom ne peut pas être vide
+Applies at your next sign-in	S'applique à votre prochaine connexion
+Automatic sign-in	Connexion automatique
+Caps Lock	Verr Maj
+Close the window	Fermer la fenêtre
+Ctrl + Shift	Ctrl + Maj
+Display language	Langue d'affichage
+Display name	Nom affiché
+Float or tile the window	Flottant ou mosaïque pour la fenêtre
+Fn lock	Verrouillage Fn
+Four fingers	Quatre doigts
+Full screen	Plein écran
+Function keys	Touches de fonction
+Glide between workspaces	Glisser entre les espaces de travail
+Keep it under 60 characters	60 caractères au maximum
+Keyboard layout · click for the next one	Disposition du clavier · clic pour la suivante
+Menus and labels	Menus et libellés
+Next sign-in: %1	Prochaine connexion : %1
+No gestures are set up	Aucun geste n'est configuré
+Nothing is bound to a swipe or a pinch	Rien n'est associé à un balayage ni à un pincement
+One finger	Un doigt
+Only English is installed	Seul l'anglais est installé
+pinch	pincement
+pinch in	pincement vers l'intérieur
+pinch out	pincement vers l'extérieur
+Pointer speed	Vitesse du pointeur
+Right Alt	Alt droit
+Sign out and back in to see the new language. Windows that are open keep the old one until then.	Déconnectez-vous puis reconnectez-vous pour voir la nouvelle langue. Les fenêtres ouvertes gardent l'ancienne jusque-là.
+swipe down	balayer vers le bas
+swipe left	balayer vers la gauche
+swipe left or right	balayer à gauche ou à droite
+swipe right	balayer vers la droite
+swipe up	balayer vers le haut
+swipe up or down	balayer vers le haut ou le bas
+Tap and drag	Toucher et glisser
+Three fingers	Trois doigts
+Touchpad gestures	Gestes du pavé tactile
+Two-finger click	Clic à deux doigts
+Two fingers	Deux doigts
+Your name	Votre nom
+Reading the installed languages	Lecture des langues installées
+Saved. Menus and labels switch to %1 the next time you sign in.	Enregistré. Les menus et libellés passeront en %1 à votre prochaine connexion.
+The language of the desktop's own menus, settings and labels. It changes the next time you sign in, not straight away.	La langue des menus, réglages et libellés du bureau. Elle change à votre prochaine connexion, pas tout de suite.
+Tap, then touch down again and slide to drag something	Touchez, touchez de nouveau et glissez pour faire glisser un élément
+Same as Speed under Pointer · touchpad and mouse share it	Identique à Vitesse sous Pointeur · le pavé tactile et la souris la partagent
+Shown on the sign-in screen · needs an administrator password	Affiché sur l'écran de connexion · demande un mot de passe administrateur
+This computer has no Fn lock switch	Cet ordinateur n'a pas de verrouillage Fn
