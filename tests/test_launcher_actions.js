@@ -1,0 +1,53 @@
+// node tests/test_launcher_actions.js — LauncherActions.js: actions, windows and the web row in Start's search (Q-037)
+const fs = require("fs"), vm = require("vm");
+const src = fs.readFileSync(__dirname + "/../LauncherActions.js", "utf8").replace(/^\.pragma library/m, "");
+const ctx = {}; vm.createContext(ctx); vm.runInContext(src, ctx);
+let fails = 0, n = 0;
+const eq = (a, b, m) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("FAIL", m, JSON.stringify(a), "!=", JSON.stringify(b)); fails++; } };
+const names = (q, st) => ctx.matchActions(q, st).map(a => a.id);
+
+eq(names("l"), [], "one character offers nothing");
+eq(names("lo"), ["lock", "logout"], "lo -> Lock, then Sign out (keyword 'log out')");
+eq(names("lock")[0], "lock", "lock first");
+eq(names("shut"), ["shutdown"], "shut -> Shut down only");
+eq(names("restart"), ["restart"], "restart");
+eq(names("reboot"), ["restart"], "keyword reboot");
+eq(names("sleep"), ["sleep"], "sleep");
+eq(names("power")[0], "shutdown", "power -> Shut down (keyword)");
+eq(names("wifi", { wifiOn: true }), ["wifi"], "wifi");
+eq(ctx.matchActions("wifi", { wifiOn: true })[0].name, "Turn Wi-Fi off", "on -> says Turn off");
+eq(ctx.matchActions("wifi", { wifiOn: false })[0].name, "Turn Wi-Fi on", "off -> says Turn on");
+eq(ctx.matchActions("disturb", { dnd: true })[0].name, "Turn Do Not Disturb off", "dnd on -> off");
+eq(ctx.matchActions("disturb", { dnd: false })[0].name, "Turn Do Not Disturb on", "dnd off -> on");
+eq(names("quiet")[0], "dnd", "keyword quiet");
+eq(names("screen")[0], "screenshot", "screen -> screenshot first? (name word)");
+eq(names("shot")[0], "screenshot", "shot -> screenshot (contains)");
+eq(names("clip"), ["clipboard"], "clipboard");
+eq(names("emoji"), ["emoji"], "emoji");
+eq(names("task"), ["taskview"], "task view");
+eq(names("keyboard"), ["shortcuts"], "keyboard shortcuts");
+eq(names("zzzz"), [], "no match");
+eq(ctx.matchActions("lock")[0].exec, "@act:lock", "exec token");
+eq(ctx.matchActions("lock")[0].kind, "action", "kind");
+// every action has a glyph and a name
+eq(ctx.actions({}).every(a => a.glyph && a.name && a.exec.indexOf("@act:") === 0), true, "complete rows");
+eq(new Set(ctx.actions({}).map(a => a.id)).size, ctx.actions({}).length, "unique ids");
+
+const W = [{ address: "0x1", title: "Report - Notes", app: "Notes" }, { address: "0x2", title: "Terminal", app: "Ghostty" },
+           { address: "0x3", title: "", app: "Files" }, { address: "0x4", title: "notes.md", app: "Editor" }];
+eq(ctx.matchWindows("n", W).length, 0, "one char: none");
+eq(ctx.matchWindows("not", W).map(r => r.address), ["0x4", "0x1"], "title starts, then app/title word");
+eq(ctx.matchWindows("ghost", W)[0].name, "Terminal", "match by app name shows the window title");
+eq(ctx.matchWindows("files", W)[0].name, "Files", "untitled window falls back to app");
+eq(ctx.matchWindows("zz", W), [], "none");
+eq(ctx.matchWindows("e", W, 1).length, 0, "short");
+eq(ctx.matchWindows("te", W, 1).length, 1, "cap");
+eq(ctx.matchWindows("not", W)[0].exec, "@win:0x4", "exec token");
+
+eq(ctx.webRow("a"), null, "too short");
+eq(ctx.webRow("> ls"), null, "run mode has no web row");
+eq(ctx.webRow("tea & cake").exec, "@web:https://duckduckgo.com/?q=tea%20%26%20cake", "encoded");
+eq(ctx.webRow("x y", "https://example.org/s?q=").exec, "@web:https://example.org/s?q=x%20y", "engine override");
+
+console.log(fails ? fails + " FAILED of " + n : "OK " + n + " checks");
+process.exit(fails ? 1 : 0);

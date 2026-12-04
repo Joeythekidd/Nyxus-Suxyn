@@ -53,6 +53,7 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import "StartCalc.js" as StartCalc
 import "NyxOpen.js" as NyxOpen
+import "LauncherActions.js" as LauncherActions
 import "start"
 
 PanelWindow {
@@ -727,15 +728,13 @@ PanelWindow {
             }
         }
     }
+    // Q-037: a typed "> line" goes to the Run dialog's engine (RunDialog.qml): it checks the program exists,
+    // keeps the history and says what went wrong, instead of firing `sh -c` at a name that may not exist.
     function runCommand(cmd) {
         cmd = String(cmd || "").trim();
         if (!cmd.length) return;
         Bus.launcherOpen = false;
-        Quickshell.execDetached(["sh", "-c",
-            "f=\"$2\"; mkdir -p \"$(dirname \"$f\")\"; { printf '%s\\n' \"$1\"; grep -vxF -- \"$1\" \"$f\" 2>/dev/null; } | head -30 > \"$f.new\" && mv \"$f.new\" \"$f\"",
-            "h", cmd, root.runHistFile]);
-        Quickshell.execDetached(["sh", "-c", cmd]);
-        Bus.appLaunched();
+        Bus.openRun(cmd, true);
     }
 
     // ══ r2 2026-11-27 · search answers, ranks and groups ═════════════════════
@@ -798,7 +797,7 @@ PanelWindow {
         }
         var q = root.query.trim().toLowerCase();
         var src = root.filteredApps;
-        var buckets = { apps: [], settings: [], files: [], folders: [] };
+        var buckets = { apps: [], actions: [], windows: [], settings: [], files: [], folders: [] };
         for (var i = 0; i < src.length; i++) {
             var a = src[i];
             var name = String(a.name || "").toLowerCase();
@@ -813,21 +812,63 @@ PanelWindow {
             var g = a.kind === "settings" ? "settings" : (a.kind === "file" ? (String(a.icon) === "text-x-generic" ? "files" : "folders") : "apps");
             buckets[g].push({ sc: sc, i: i, a: a });
         }
-        var out = [], order = ["apps", "settings", "files", "folders"];
+        // Q-037: system actions and open windows join the list (LauncherActions.js). A power action only
+        // asks for confirmation later (session end), so offering it here never fires it.
+        if (root.daily) {
+            var acts = LauncherActions.matchActions(q, { wifiOn: Sys.wifiOn, dnd: Sys.dnd });
+            for (var ai = 0; ai < acts.length; ai++) buckets.actions.push({ sc: acts[ai].sc, i: ai, a: acts[ai] });
+            var wins = LauncherActions.matchWindows(q, root.windowList(), 4);
+            for (var wi = 0; wi < wins.length; wi++) buckets.windows.push({ sc: wins[wi].sc, i: wi, a: wins[wi] });
+        }
+        var out = [], order = ["apps", "actions", "windows", "settings", "files", "folders"];
+        // an action that starts with what was typed ("lock", "shut") is the best match, ahead of an app
+        // that merely contains it ("Clock")
+        var bestApp = 9, bestAct = 9, bx;
+        for (bx = 0; bx < buckets.apps.length; bx++) bestApp = Math.min(bestApp, buckets.apps[bx].sc);
+        for (bx = 0; bx < buckets.actions.length; bx++) bestAct = Math.min(bestAct, buckets.actions[bx].sc);
+        if (bestAct < bestApp) order = ["actions", "apps", "windows", "settings", "files", "folders"];
         for (var b = 0; b < order.length; b++) {
             var arr = buckets[order[b]];
             arr.sort(function (x, y) { return (x.sc - y.sc) || (x.i - y.i); });
             for (var k = 0; k < arr.length; k++) {
                 var r = arr[k].a;
-                out.push({ name: r.name, icon: r.icon, exec: r.exec, pinExec: r.pinExec, cat: r.cat,
+                out.push({ name: r.name, icon: r.icon, exec: r.exec, pinExec: r.pinExec, cat: r.cat, sub: r.sub,
                            kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0 });
             }
         }
-        return root.withHomeHits(out);
+        var res = root.withHomeHits(out);
+        // the last row of any search: look it up on the web (nothing leaves until Enter)
+        var wr = root.daily && !root.answer ? LauncherActions.webRow(root.query, root.webEngine) : null;
+        if (wr) { wr.group = "web"; wr.head = true; res.push(wr); }
+        return res;
+    }
+    // a search engine for the web row (a plain query URL ending in "q=")
+    readonly property string webEngine: "https://duckduckgo.com/?q="
+    // the open windows, for "switch to" results: read only while a search is showing
+    function windowList() {
+        var all = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        var out = [];
+        for (var i = 0; i < all.length; i++) {
+            var t = all[i], cls = "";
+            try { cls = String((t.lastIpcObject || {})["class"] || ""); } catch (e) { cls = ""; }
+            var app = cls;
+            if (cls.toLowerCase() === "org.quickshell") {
+                var k = Tasks.qsTitleKey(t.title);
+                app = k.length ? k.charAt(0).toUpperCase() + k.slice(1) : "";
+            } else {
+                var de = DesktopEntries.heuristicLookup(cls);
+                if (de && de.name) app = String(de.name);
+            }
+            out.push({ address: String(t.address || ""), title: String(t.title || ""), app: app });
+        }
+        return out;
     }
     function rowTag(r) {
         if (!r) return "";
         if (r.kind === "run") return qsTr("RUN");
+        if (r.kind === "action") return qsTr("ACTION");
+        if (r.kind === "window") return qsTr("WINDOW");
+        if (r.kind === "web") return qsTr("WEB");
         if (r.kind === "settings") return qsTr("SETTING");
         if (r.kind === "morefiles") return qsTr("FILES");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("FILE") : qsTr("FOLDER");
@@ -835,6 +876,9 @@ PanelWindow {
     }
     function groupLabel(g) {
         if (g === "run") return qsTr("RUN A COMMAND");
+        if (g === "actions") return qsTr("ACTIONS");
+        if (g === "windows") return qsTr("OPEN WINDOWS");
+        if (g === "web") return qsTr("WEB");
         return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES") : (g === "folders" ? qsTr("FOLDERS") : (g === "more" ? qsTr("SEARCH") : qsTr("APPS"))));
     }
 
@@ -1378,6 +1422,22 @@ PanelWindow {
     // `@flyout:` opens a SidePanel section. Everything else is argv through
     // sh -c so a .desktop Exec line still works, with the table's own rows
     // kept too dull to be an injection point.
+    // Q-037: the system actions of LauncherActions.js. Lock and Sleep act at once, as they do in the power menu;
+    // Sign out / Restart / Shut down only REQUEST the session end, which asks (and lists open apps) first.
+    function doAction(id) {
+        Bus.launcherOpen = false;
+        if (id === "lock") Quickshell.execDetached(["loginctl", "lock-session"]);
+        else if (id === "sleep") Quickshell.execDetached(["systemctl", "suspend"]);
+        else if (id === "logout" || id === "restart" || id === "shutdown") Bus.requestSessionEnd(id);
+        else if (id === "wifi") Sys.toggleWifi();
+        else if (id === "dnd") Sys.dnd = !Sys.dnd;
+        else if (id === "screenshot") Quickshell.execDetached(["sh", "-c", "sleep 0.5; exec qs ipc call screenshot region"]);
+        else if (id === "clipboard") Bus.openFlyoutAt("clipboard");
+        else if (id === "emoji") Bus.toggleEmoji();
+        else if (id === "taskview") Bus.toggleTaskView();
+        else if (id === "shortcuts") Bus.openHelpAt("@keys");
+        Bus.appLaunched();
+    }
     function launch(cmd) {
         if (cmd && cmd.indexOf("@desk:") === 0) {
             var id = cmd.substring(6);
@@ -1390,6 +1450,21 @@ PanelWindow {
         }
         if (cmd && cmd.indexOf("@run:") === 0) {
             root.runCommand(cmd.substring(5));
+            return;
+        }
+        if (cmd && cmd.indexOf("@act:") === 0) {
+            root.doAction(cmd.substring(5));
+            return;
+        }
+        if (cmd && cmd.indexOf("@win:") === 0) {
+            Bus.launcherOpen = false;
+            HyprCompat.dispatch("focuswindow address:0x" + cmd.substring(5).replace(/^0x/, ""));
+            return;
+        }
+        if (cmd && cmd.indexOf("@web:") === 0) {
+            Bus.launcherOpen = false;
+            Quickshell.execDetached(["xdg-open", cmd.substring(5)]);
+            Bus.appLaunched();
             return;
         }
         if (cmd && cmd.indexOf("@flyout:") === 0) {
@@ -1783,6 +1858,14 @@ PanelWindow {
             ], gp, app.name || qsTr("Setting"));
             return;
         }
+        if (app && (app.kind === "action" || app.kind === "window" || app.kind === "web")) {
+            var gq = item.mapToItem(null, pos.x, pos.y);
+            gq = Qt.point(Math.round(gq.x), Math.round(gq.y));
+            root.openMenuAt([{ label: app.kind === "window" ? qsTr("Switch to this window")
+                                     : app.kind === "web" ? qsTr("Search the web") : qsTr("Do it"),
+                               action: function () { root.launch(app.exec); } }], gq, app.name);
+            return;
+        }
         if (app && app.kind === "file")
             root.openFileContext(item, root.filePathFromExec(app.exec), pos, app.name,
                                  String(app.icon) !== "text-x-generic", String(app.icon) === "text-x-generic" && !app.sub);
@@ -2084,7 +2167,12 @@ PanelWindow {
             root.kbReset();
             return root.startState();
         }
+        // Super+Shift+D: the Run dialog (the old "> " mode of Start is still there by typing ">")
         function run(): string {
+            Bus.openRun("", false);
+            return root.startState();
+        }
+        function runmode(): string {
             Bus.launcherOpen = true;
             if (root.daily) dStart.dSearch.text = "> "; else card.search.text = "> ";
             return root.startState();
