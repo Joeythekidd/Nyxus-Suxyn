@@ -1,0 +1,39 @@
+Third-party software in this directory
+======================================
+
+Everything under bin/ and lib/ is an UNMODIFIED upstream build, not part of
+the Nyxus source and not covered by the Nyxus MIT licence. Each component is
+under its own licence; the licence texts are in licenses/<component>/ and
+must travel with the binaries.
+
+  Component      Used as                         Upstream                                  Licence (file in licenses/)
+  -------------  ------------------------------  ----------------------------------------  ---------------------------
+  Hyprland       bin/Hyprland, hyprctl,          https://github.com/hyprwm/Hyprland        BSD-3-Clause (hyprland/LICENSE)
+                 start-hyprland (0.56.2)
+  aquamarine     lib/libaquamarine.so.14         https://github.com/hyprwm/aquamarine      BSD-3-Clause (aquamarine/LICENSE)
+  hyprutils      lib/libhyprutils.so.13          https://github.com/hyprwm/hyprutils       BSD-3-Clause (hyprutils/LICENSE)
+  hyprgraphics   lib/libhyprgraphics.so.4        https://github.com/hyprwm/hyprgraphics    BSD-3-Clause (hyprgraphics/LICENSE)
+  hyprcursor     lib/libhyprcursor.so.0          https://github.com/hyprwm/hyprcursor      BSD-3-Clause (hyprcursor/LICENSE)
+  hyprlang       lib/libhyprlang.so.2            https://github.com/hyprwm/hyprlang        LGPL-3.0 (hyprlang/LICENSE)
+  libjxl         lib/libjxl*.so.0.12.0           https://github.com/libjxl/libjxl          BSD-3-Clause + patent grant
+                                                                                           (libjxl/LICENSE, libjxl/PATENTS)
+
+Where the licence texts come from: the files in licenses/ are the LICENSE
+files shipped by the Arch Linux packages of the same names (hyprland 0.57.2,
+aquamarine 0.16.0, hyprutils 0.14.4, hyprgraphics 0.7.0, hyprcursor 0.1.14,
+hyprlang 0.6.8, libjxl 0.13.0, from /usr/share/licenses). The pinned binaries
+are older builds of the same projects (Hyprland 0.56.2, libjxl 0.12.0, see
+README); the licence of each project did not change between those versions,
+but the copyright years in the texts are those of the newer packages.
+
+Source code: the binaries are the official Arch Linux builds (hyprland
+0.56.2-4, aquamarine 0.15.1-1, hyprgraphics 0.5.1-4, libjxl 0.12.0-1). The
+matching source is in the Arch package archive and the upstream git tags at
+the URLs above. Nothing here is modified.
+
+LGPL-3.0 note (libhyprlang.so.2): it is a separate shared library, loaded via
+LD_LIBRARY_PATH from lib/. To use your own build of it, put a compatible
+libhyprlang.so.2 earlier in the library path or replace lib/libhyprlang.so.2.
+
+To use the system's own packages instead of this pin, delete the wrappers in
+/usr/local/bin (see README, "Replacement").

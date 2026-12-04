@@ -49,6 +49,15 @@ RULES: list[tuple[str, str, str, str]] = [
     ("quickshell/floor-art/*.png",   "quickshell/floor-art/*.png",          "authored",  "MIT"),
     ("quickshell/floor-art/door-*",  "quickshell/floor-art/door-*.jpg",     "ai-render", "MIT"),
     ("music-doodle",                 "quickshell/floor-art/music-doodle.jpg","ai-render", "MIT"),
+    # Added 2026-12-04 (licence audit): the entries below were shipped but covered
+    # by no rule, or only by the broad quickshell/*.png rule.
+    ("quickshell/companion-*.png",   "quickshell/companion-*.png",          "ai-assisted", "MIT"),
+    ("quickshell/st-icons/",         "quickshell/st-icons/*",               "authored",  "MIT"),
+    ("quickshell/textures/cloud-puff.png",
+                                     "quickshell/textures/cloud-puff.png",  "generated", "MIT"),
+    ("boot/plymouth/nyxus-earth/",   "boot/plymouth/nyxus-earth/**",        "generated", "MIT + NASA"),
+    ("quickshell/greeter/earth.webp","quickshell/greeter/earth.webp",       "generated", "MIT + NASA"),
+    ("Michroma-Regular.ttf",         "**/Michroma-Regular.ttf",             "third-party", "OFL-1.1"),
     ("quickshell/greeter/*.png",     "quickshell/greeter/*.png",            "authored",  "MIT"),
     ("quickshell/textures/ocular-*", "quickshell/textures/ocular-*",        "authored",  "MIT"),
     ("crystal-well",                 "quickshell/textures/crystal-well.png","authored",  "MIT"),

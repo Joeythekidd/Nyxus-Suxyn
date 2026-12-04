@@ -2,7 +2,7 @@
 # ============================================
 # NYXUS SUXYN — doctor, drift half
 # Copyright (c) 2026 Joseph A. Sierengowski
-# All Rights Reserved
+# Released under the MIT licence (see LICENSE)
 # NYX-J5W-2026-SIERENGOWSKI-LOCKED
 # ============================================
 """nyxus_doctor_drift.py — where the RUNNING system differs from what the build ships.

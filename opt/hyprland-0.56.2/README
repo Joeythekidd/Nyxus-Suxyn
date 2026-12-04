@@ -61,5 +61,7 @@ Replacement
   file_permissions entry.
 
 License
-  Hyprland, aquamarine, hyprgraphics, hyprutils, hyprlang, hyprcursor:
-  BSD-3-Clause (hyprwm). Binaries are unmodified upstream Arch builds.
+  Hyprland, aquamarine, hyprgraphics, hyprutils, hyprcursor, libjxl:
+  BSD-3-Clause; hyprlang: LGPL-3.0. Binaries are unmodified upstream Arch
+  builds. The licence texts, component list and source pointers are in
+  NOTICE and licenses/ (they must stay with the binaries).

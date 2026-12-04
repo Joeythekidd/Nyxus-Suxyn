@@ -395,6 +395,9 @@ if [[ -d "${_HPIN}" ]]; then
     cp -P --no-preserve=ownership "${_HPIN}/lib/"* "${STAGE}/airootfs/opt/hyprland-0.56.2/lib/"
     chmod 755 "${STAGE}/airootfs/opt/hyprland-0.56.2/lib/"*.so.*[0-9] 2>/dev/null || true
     install -m644 "${_HPIN}/README" "${STAGE}/airootfs/opt/hyprland-0.56.2/README"
+    # licence texts + NOTICE must travel with the third-party binaries
+    install -m644 "${_HPIN}/NOTICE" "${STAGE}/airootfs/opt/hyprland-0.56.2/NOTICE"
+    cp -r --no-preserve=ownership "${_HPIN}/licenses" "${STAGE}/airootfs/opt/hyprland-0.56.2/licenses"
     for _w in Hyprland hyprctl start-hyprland; do
         install -m755 "${_HPIN}/wrappers/${_w}" "${STAGE}/airootfs/usr/local/bin/${_w}"
     done

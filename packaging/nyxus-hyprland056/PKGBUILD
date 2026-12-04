@@ -19,7 +19,7 @@ pkgrel=1
 pkgdesc='Nyxus OS interim pin: Hyprland 0.56.2 in /opt with /usr/local/bin wrappers'
 arch=(x86_64)
 url='https://hyprland.org/'
-license=(BSD-3-Clause)
+license=(BSD-3-Clause LGPL-3.0-only)   # LGPL: libhyprlang; texts in opt/hyprland-0.56.2/licenses
 # libjxl 0.12 is bundled in lib/ (Arch moved to 0.13; libhyprgraphics.so.4
 # needs the 0.12 SONAME). Its own deps: libhwy.so.1 (highway), brotli.
 depends=(hyprland highway brotli)
@@ -36,7 +36,11 @@ package() {
              "${pkgdir}/usr/local/bin"
   install -m755 "${pin}"/bin/* "${pkgdir}/opt/hyprland-0.56.2/bin/"
   cp -a "${pin}"/lib/. "${pkgdir}/opt/hyprland-0.56.2/lib/"   # keeps the soname links
-  install -m644 "${pin}/README" "${pin}/SHA256SUMS" "${pkgdir}/opt/hyprland-0.56.2/"
+  install -m644 "${pin}/README" "${pin}/SHA256SUMS" "${pin}/NOTICE" "${pkgdir}/opt/hyprland-0.56.2/"
+  cp -a "${pin}/licenses" "${pkgdir}/opt/hyprland-0.56.2/licenses"
+  install -d "${pkgdir}/usr/share/licenses/${pkgname}"
+  cp -a "${pin}/licenses/." "${pkgdir}/usr/share/licenses/${pkgname}/"
+  install -m644 "${pin}/NOTICE" "${pkgdir}/usr/share/licenses/${pkgname}/NOTICE"
   local w
   for w in Hyprland hyprctl start-hyprland; do
     install -m755 "${pin}/wrappers/${w}" "${pkgdir}/usr/local/bin/${w}"

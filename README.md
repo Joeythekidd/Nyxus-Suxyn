@@ -298,10 +298,11 @@ repo, hand-authored, or AI-generated) rather than assuming a bare licence
 file covers all of it. Two things it flags that are worth repeating here:
 
 - A handful of `cava/shaders/*.frag` files came from upstream `cava`
-  (MIT) with no licence header of their own; one of them,
-  `eye_of_phi.frag`, carries an upstream comment crediting a Shadertoy
-  source under terms (CC BY-NC-SA) that aren't compatible with
-  unrestricted redistribution. It's recorded rather than quietly removed.
+  (MIT) with no licence header of their own. A sixth, `eye_of_phi.frag`,
+  carried an upstream comment crediting a Shadertoy source under terms
+  (CC BY-NC-SA) that are not compatible with this repository's licence; it
+  has been removed from the tree (it was never referenced by any Nyxus
+  config).
 - Fonts (`Inter`, `JetBrains Mono Nerd Font`, `Adwaita Sans`/`Mono`) and the
   icon/cursor themes' inherited fallbacks (`Papirus-Dark`, `Adwaita`,
   `hicolor`) are referenced by name, not distributed — they're separate

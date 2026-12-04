@@ -42,6 +42,11 @@ of origin on its own, and it is not treated as proof below.
 | `quickshell/floor-art/*.png` | 19 | Authored — flat platform name plates | MIT, see note |
 | `quickshell/floor-art/door-*`, `music-doodle` | 4 | AI image generation | MIT, see note |
 | `quickshell/greeter/*.png` | 5 | Authored — project marks | MIT |
+| `quickshell/companion-*.png` | 4 | Project artwork, AI-assisted — see *Added 2026-12-04* | MIT, see note |
+| `quickshell/st-icons/` | 96 | Authored — house icon set sources (SVG) | MIT |
+| `quickshell/textures/cloud-puff.png` | 1 | Generated — tileable cloud sprite for the swirl shader | MIT |
+| `boot/plymouth/nyxus-earth/`, `quickshell/greeter/earth.webp` | 99 | Generated — `boot/render-earth-frames.py`, `boot/render-earth-v6.py` from `quickshell/greeter/login-still.png` (NASA Earth texture + the Nyxus wordmark) | MIT + NASA public domain |
+| `quickshell/fonts/Michroma-Regular.ttf`, `boot/fonts/Michroma-Regular.ttf` | 2 | Third-party — SIL Open Font License 1.1 | OFL-1.1 — licence text in `boot/fonts/OFL.txt` |
 | `quickshell/thumbs/` | 12 | Authored — preview renders of this build's own widget faces (classic, cryo, deck, monolith, orrery, reactor; ice and magma) | MIT |
 | `quickshell/textures/ocular-*`, `crystal-well` | 5 | Authored — generated/painted for this build | MIT |
 | `docs/assets/`, `docs/from-msi/`, `docs/*.png` | 35 | Authored — screen captures of this build | MIT |
@@ -190,6 +195,20 @@ own — the text of that page already described the look in words.
 
 ---
 
+## Added 2026-12-04 (licence audit)
+
+These shipped earlier without a line of their own. Where the origin cannot be
+proved from files in this tree, that is said plainly.
+
+| Asset | What it is, and what is known |
+|---|---|
+| `quickshell/companion-back.png`, `-front.png`, `-side.png`, `-threequarter.png` | The Companion alien turnaround (`quickshell/Companion.qml`). The comments in that file say it was drawn as a 2D turnaround and that a 3D model (Meshy-generated `nyxus_alien.glb`) was made from it. The tool that produced the original art is not recorded in this tree, so treat these four as **AI-assisted**: the same legal position as the door art above (MIT is a permission, not a claim of exclusive authorship; the generator's own terms of use apply to the account that made them). They show an original character, no third-party mark. |
+| `quickshell/st-icons/*.svg` (96) | The "St" icon set used by menus and Start (`ContextMenu.qml`, `MenuCard.qml`: `st-icons/<name>-sm.svg`). Machine-written SVG (a transform wrapper and numeric stroke widths per file) used as source for the hand-drawn house glyph set (`NyxIcons.js`, `SetIcons.js`, `SetDiscArt.js`). First-party; no third-party icon files are copied (no Papirus or Adwaita content). |
+| `quickshell/textures/cloud-puff.png` | 512x512 tileable height and wisp sprite read by `quickshell/shaders/swirl_view.frag`. Made by a small script named in that shader's comment (`mk-puff.py`), which is not in this repository, so it cannot be re-generated from the tree; it contains no third-party imagery. |
+| `boot/plymouth/nyxus-earth/` (98 PNG/JPG), `quickshell/greeter/earth.webp` | Boot and login Earth animation frames rendered by `boot/render-earth-frames.py` and `boot/render-earth-v6.py` from `quickshell/greeter/login-still.png`, which carries the NASA Earth texture (public domain, see *Resolved*) plus the Nyxus wordmark. Derived work: first-party plus public domain. |
+| `quickshell/textures/moon-color-4k.jpg`, `moon-normal-4k.jpg` | NASA SVS CGI Moon Kit, public domain; source and credit in `quickshell/textures/NOTICE-moon.txt`. |
+| `quickshell/fonts/Michroma-Regular.ttf`, `boot/fonts/Michroma-Regular.ttf` | Copyright 2011 The Michroma Project Authors, SIL OFL 1.1 (read from the font's own `name` table, IDs 0/13/14; text in `boot/fonts/OFL.txt`). Byte-identical copies. |
+
 ## Checking this document
 
 `scripts/check-assets.py` fails if a bundled asset is not accounted for here, so
@@ -251,22 +270,16 @@ author, not to anyone on this project, and must stay.
 
 ### Unattributed, from cava upstream
 
-The remaining six carry no licence header of their own. Their filenames are
+The remaining five carry no licence header of their own. Their filenames are
 cava's (`karlstav/cava`, MIT), and the Arch `cava` package ships no shaders
 at all, so these came from the upstream source tree rather than from a
 package:
 
 `bar_spectrum.frag`, `northern_lights.frag`, `pass_through.vert`,
-`spectrogram.frag`, `winamp_line_style_spectrum.frag`, `eye_of_phi.frag`
+`spectrogram.frag`, `winamp_line_style_spectrum.frag`
 
-One of them, `eye_of_phi.frag`, says at line 3:
-
-    // this shader was stolen from shadertoy user ChunderFPV
-
-That comment is upstream's, not this project's. It is recorded here rather
-than quietly deleted, because deleting the sentence would not change where
-the shader came from — it would only make the question harder to ask later.
-Shadertoy's default terms are CC BY-NC-SA, which is not compatible with
-unrestricted redistribution, so anyone publishing this image commercially
-should replace that one file or confirm its terms with its author. The other
-five are ordinary cava shaders under that project's MIT licence.
+A sixth shader that came with them, `eye_of_phi.frag`, said at line 3
+"this shader was stolen from shadertoy user ChunderFPV". Shadertoy's default
+terms are CC BY-NC-SA, which is not compatible with this repository's licence,
+so the file was removed from the tree on 2026-12-04 (nothing referenced it).
+The five above are ordinary cava shaders under that project's MIT licence.
