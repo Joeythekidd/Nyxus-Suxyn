@@ -873,7 +873,7 @@ Item {
         }
         function release() { owner = ""; }
 
-        x: Math.max(Theme.s3, Math.min(dock.width - width - Theme.s3, anchorX - width / 2))
+        x: Theme.px(Math.max(Theme.s3, Math.min(dock.width - width - Theme.s3, anchorX - width / 2)))
         y: hubCap.baseY - hubCap.lift - height
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption

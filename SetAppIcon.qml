@@ -88,7 +88,7 @@ Item {
         text: ai.mark !== "" ? ai.mark : ai.name.charAt(0).toUpperCase()
         color: ai.ink5
         opacity: ai.letterPlate ? Theme.aLogo : 1
-        font.family: Theme.fUi; font.weight: Font.DemiBold
+        font.family: Theme.uiFont(font.pixelSize); font.weight: Font.DemiBold
         font.pixelSize: ai.letterPlate ? (ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody)
                                        : (ai.size >= Theme.s10 ? Theme.tTitle : Theme.tHead)
         renderType: Theme.textCrisp

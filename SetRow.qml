@@ -222,7 +222,7 @@ Item {
                 id: reservedValue
                 readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                 readonly property real origin: tail.x + valueSlot.x
-                x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
+                x: Theme.px(reservedValue.origin + valueSlot.width - reservedValue.width)
                    - reservedValue.origin
                 text: row.valueText; color: Theme.textMuted
                 width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight

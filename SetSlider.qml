@@ -179,7 +179,7 @@ Item {
                     required property int index
                     width: 2; height: 2; radius: 1
                     color: Theme.soften(Theme.lookSeam, Theme.aStrong)
-                    x: (rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap)))
+                    x: Theme.px((rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap))))
                     y: 12
                 }
             }
