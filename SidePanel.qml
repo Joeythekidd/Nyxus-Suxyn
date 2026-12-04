@@ -57,7 +57,9 @@ PanelWindow {
     visible: !Prefs.arcadeMode
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "nyxus-side"
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // Exclusive while OPEN on purpose (key, bar, Start, ipc): the flyout takes keyboard focus at once, so Tab
+    // works without a click (Q-015b). A peek (revealed, not open) takes none.
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // read by the shell's `flyoutGeom` debug door (shell.qml), which names the old pane's figures
     readonly property int panelCap: root.cardH
@@ -594,6 +596,8 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
         Bus.flyoutOpen = true;
         card.showSection(key, key !== "quick");
     }
+    // an explicit focus grab once the layer has taken keyboard focus (Tab needs an active-focus item)
+    onOpenChanged: if (open) Qt.callLater(function () { keyRoot.forceActiveFocus(); })
     function collapse() {
         root.open = false;
         root.revealed = false;
@@ -710,6 +714,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
 
     // ── the card ──
     Item {
+        id: keyRoot
         anchors.fill: parent
         focus: root.open
         Keys.onEscapePressed: root.collapse()
