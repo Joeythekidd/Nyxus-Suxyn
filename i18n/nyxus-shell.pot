@@ -5,6 +5,32 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Qt-Contexts: true\n"
 
+msgctxt "AltTab|"
+msgid "Minimised"
+msgstr ""
+
+#, qt-format
+msgctxt "AltTab|"
+msgid "Desktop %1"
+msgstr ""
+
+msgctxt "AltTab|"
+msgid ""
+"Arrows to move · Enter to switch · Del closes the window · Esc to cancel"
+msgstr ""
+
+msgctxt "AltTab|"
+msgid ""
+"` next window of this app · Shift back · let go of Alt to switch · Esc to "
+"cancel"
+msgstr ""
+
+msgctxt "AltTab|"
+msgid ""
+"Tab next · Shift+Tab back · let go of Alt to switch · Del closes the window "
+"· Esc to cancel"
+msgstr ""
+
 #, qt-format
 msgctxt "AppSeg|"
 msgid "%1 of %2"
@@ -36,6 +62,14 @@ msgstr ""
 
 msgctxt "AppWindow|"
 msgid "Maximise"
+msgstr ""
+
+msgctxt "AppWindow|"
+msgid "Snap to the left half"
+msgstr ""
+
+msgctxt "AppWindow|"
+msgid "Snap to the right half"
 msgstr ""
 
 #, qt-format
@@ -1260,6 +1294,11 @@ msgctxt "Bar|"
 msgid "Keep the songs I play"
 msgstr ""
 
+#, qt-format
+msgctxt "Bar|"
+msgid "Already saved: %1"
+msgstr ""
+
 msgctxt "Bar|"
 msgid "Starts with the next song"
 msgstr ""
@@ -1642,6 +1681,232 @@ msgctxt "Brain|"
 msgid "Stop"
 msgstr ""
 
+msgctxt "BtPair|"
+msgid "this device"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "BLUETOOTH · ACCESS"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "BLUETOOTH · PAIRING REQUEST"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "BLUETOOTH · PAIRING"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "%1 is paired"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Allowed"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Pairing with %1…"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Denied"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Pairing cancelled"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "No answer — timed out"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "%1 stopped pairing"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Pairing continues…"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Pair with %1?"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Enter the PIN for %1"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Enter the passkey for %1"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "%1 wants to pair"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "%1 wants to use %2"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "a Bluetooth service"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Type this code on %1"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Enter this PIN on %1"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid ""
+"No answer came in time, so nothing was paired. Start pairing again on the "
+"device."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid ""
+"Nothing was paired. Start again from the device or from Settings › Bluetooth."
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "%1 was not allowed."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Nothing was paired."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Finishing up with the device."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "It is ready to use and will reconnect by itself."
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Does this code match the one shown on %1? Only pair if it does."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid ""
+"Type the PIN printed on the device or in its manual. Older devices often use "
+"0000 or 1234."
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Type the 6-digit code that %1 is showing."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid ""
+"Allow this device to pair with this computer? Only say yes if you just "
+"started pairing from it."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Allow it to connect? You can change this later in Settings › Bluetooth."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Type these digits on its keyboard, then press Enter on it."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Type this PIN on the device, then confirm there."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Type the PIN first."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "A passkey is exactly 6 digits."
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "DEVICE"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "All 6 digits typed — press Enter on the device"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "%1 of 6 typed"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "PIN (1–16 characters)"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "PIN"
+msgstr ""
+
+#, qt-format
+msgctxt "BtPair|"
+msgid "Answer within %1 s"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Close"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Deny"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Pair"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "Allow"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "ENTER OR ESC CLOSE"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "ESC CLOSE"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "TYPE THE CODE · ENTER PAIR · ESC CANCEL"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "ENTER OR Y PAIR · ESC OR N CANCEL"
+msgstr ""
+
+msgctxt "BtPair|"
+msgid "ENTER ALLOW · ESC DENY"
+msgstr ""
+
 msgctxt "CalAgenda|"
 msgid "Nothing here."
 msgstr ""
@@ -1988,16 +2253,77 @@ msgctxt "CalcDate|"
 msgid "%1 ago"
 msgstr ""
 
+#, qt-format
+msgctxt "CalcGraph|"
+msgid "Zero of %1  ·  x = %2"
+msgstr ""
+
+#, qt-format
+msgctxt "CalcGraph|"
+msgid "%1 = %2  ·  x = %3,  y = %4"
+msgstr ""
+
+#, qt-format
+msgctxt "CalcGraph|"
+msgid "%1  undefined at x = %2"
+msgstr ""
+
+#, qt-format
+msgctxt "CalcGraph|"
+msgid "%1(%2) = %3"
+msgstr ""
+
+#, qt-format
+msgctxt "CalcGraph|"
+msgid "x  %1 … %2    y  %3 … %4"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "f(x) =  e.g. sin(x), x² − 2, 1/x"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "another function of x"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "Remove this function"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "Add"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "Zeros"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "Mark where curves cross the axis and each other (R)"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "Zoom out ( − )"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "Zoom in ( + )"
+msgstr ""
+
+msgctxt "CalcGraph|"
+msgid "Reset the view (Home)"
+msgstr ""
+
 msgctxt "Calculator|"
 msgid "Calculator"
 msgstr ""
 
 msgctxt "Calculator|"
-msgid "DEG"
+msgid "RAD"
 msgstr ""
 
 msgctxt "Calculator|"
-msgid "RAD"
+msgid "DEG"
 msgstr ""
 
 #, qt-format
@@ -2085,6 +2411,10 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "Date"
+msgstr ""
+
+msgctxt "Calculator|"
+msgid "Graph"
 msgstr ""
 
 msgctxt "Calculator|"
@@ -2181,6 +2511,10 @@ msgstr ""
 
 msgctxt "Calculator|"
 msgid "MS keeps the number on screen. M+ and M− add to the top one."
+msgstr ""
+
+msgctxt "Calculator|"
+msgid "Point copied"
 msgstr ""
 
 msgctxt "Calculator|"
@@ -7213,6 +7547,766 @@ msgctxt "DropGlance|"
 msgid "Kept 30 days · click to read"
 msgstr ""
 
+msgctxt "Editor|"
+msgid "Text Editor"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "No file open"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "That did not work."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Untitled"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Untitled %1"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "That file could not be opened."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Save the changes to “%1”?"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "If you don't save, your changes to this file will be lost."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "This text was never saved to a file."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save as…"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Don't save"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Tabs with unsaved changes were kept open."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "No closed tab to bring back."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Saved %1 file(s). %2 Untitled tab(s) still need a name — use Save as."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Saved %1 file(s)."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Go back to the saved “%1”?"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "The changes since the last save will be thrown away."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Revert"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Bad pattern"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "No results"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 of %2"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "1 match"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 matches"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Nothing to replace."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Replaced 1 match. Ctrl+Z undoes it."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Replaced %1 matches. Ctrl+Z undoes it."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Type a line number, or line:column."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Clear recent files"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Nothing opened yet"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Tab width: %1"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Indent with spaces"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Indent with tabs"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Convert indentation to spaces"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Convert indentation to tabs"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "UTF-8"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "UTF-8 with BOM"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "UTF-16"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Western (Latin-1)"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Save as %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "The next save writes %1."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "LF — Linux and macOS"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "CRLF — Windows"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "CR — classic Mac"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Line endings will be saved as %1."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Undo"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Redo"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Cut"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Copy"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Paste"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Select all"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Toggle comment"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Duplicate line"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Delete line"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Move line up"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Move line down"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Transform"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "UPPERCASE"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "lowercase"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Title Case"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Sort lines A → Z"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Sort lines Z → A"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Remove duplicate lines"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Trim trailing spaces"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Insert date and time"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "New tab"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Open…"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Open recent"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Reopen closed tab"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save all"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Revert to saved"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Print…"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Show in Files"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Copy file path"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Path copied"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "View"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Word wrap"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Line numbers"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Highlight the current line"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Show matching brackets"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Markdown preview"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Zoom in"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Zoom out"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Reset zoom"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Typing"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Auto-indent new lines"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Close brackets and quotes"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save files automatically"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Named files now save themselves 2 seconds after you stop typing."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Files save when you press Ctrl+S. Unsaved text is still kept safe."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Indentation"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Keyboard shortcuts"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "New"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Open"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Open files"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Recent files"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Undo the last change"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Find"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Replace"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Find and replace"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Go to"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Go to line"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Word wrap is on"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Word wrap is off"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Preview"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Show the Markdown as it will look"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Print"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "More"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Close tab"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Not saved to a file yet"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Close"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Close other tabs"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Close tabs to the right"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Move left"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Move right"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Match case"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Word"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Whole words only"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Regular expression"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Previous match"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Next match"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Replace with ($1 = first group)"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Replace with"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Replace this match and go to the next"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Replace all"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Replace every match (one Ctrl+Z puts them back)"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "1 – %1, or line:col"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Go"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Nothing open"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Getting your files back…"
+msgstr ""
+
+msgctxt "Editor|"
+msgid ""
+"Start a new file, open one, or drop files here. Unsaved text is kept safe "
+"even when you close the window."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "New file"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "No longer there — %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” was moved or deleted."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Remove from this list"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Not saved yet — unsaved text is kept safe"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 recent files"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Words and characters"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Language (colours and comments)"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Language"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Spaces: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Tab: %1"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Encoding"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Line endings"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Zoom — click to reset"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 selected"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 words"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Ln %1, Col %2"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Reloaded “%1” from the disk."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” is open in another tab. Close that tab first."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Saved “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” is gone from the disk"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” changed on the disk"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Another program moved or deleted it. Save your text there again?"
+msgstr ""
+
+msgctxt "Editor|"
+msgid ""
+"Another program changed this file after you opened it. Saving now replaces "
+"its version with yours."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save again"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save mine anyway"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Load theirs"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save as UTF-8?"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save as UTF-8"
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” could not be saved."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Another program changed this file. Your version is unsaved."
+msgstr ""
+
+msgctxt "Editor|"
+msgid ""
+"This file was moved or deleted outside the editor. Your text is still here."
+msgstr ""
+
+msgctxt "Editor|"
+msgid ""
+"You can't change this file (it is read-only). Save a copy to keep your edits."
+msgstr ""
+
+msgctxt "Editor|"
+msgid ""
+"Opened as Western (Latin-1) because it isn't UTF-8. It is saved the same way."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid ""
+"This file mixed Windows and Linux line endings. It will be saved with %1."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "A large file: colours are off so typing stays fast."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Keep mine"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Dismiss"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Save as"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Next tab"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Go to tab"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Move tab"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Next / previous match"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Move lines"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Copy lines up / down"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Indent / outdent"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Select line"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Undo / redo"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Zoom"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Close find / this sheet"
+msgstr ""
+
 msgctxt "EmojiPicker|"
 msgid "Copy"
 msgstr ""
@@ -7448,6 +8542,1085 @@ msgctxt "FaceKit|"
 msgid "Saturday"
 msgstr ""
 
+msgctxt "FiColumns|"
+msgid "Reading…"
+msgstr ""
+
+msgctxt "FiConnectFields|"
+msgid "User name"
+msgstr ""
+
+msgctxt "FiConnectFields|"
+msgid "optional"
+msgstr ""
+
+msgctxt "FiConnectFields|"
+msgid "Password"
+msgstr ""
+
+msgctxt "FiConnectFields|"
+msgid "Domain"
+msgstr ""
+
+msgctxt "FiConnectFields|"
+msgid "WORKGROUP"
+msgstr ""
+
+msgctxt "FiConnectFields|"
+msgid "Remember this password in the keyring"
+msgstr ""
+
+msgctxt "FiGridView|"
+msgid "folder"
+msgstr ""
+
+#, qt-format
+msgctxt "FiGridView|"
+msgid "%1 items"
+msgstr ""
+
+#, qt-format
+msgctxt "FiInfoView|"
+msgid "%1 items"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Reading…"
+msgstr ""
+
+#, qt-format
+msgctxt "FiInfoView|"
+msgid "%1 files, %2 folders"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Folder"
+msgstr ""
+
+#, qt-format
+msgctxt "FiInfoView|"
+msgid "Inside · %1 entries"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Locked with a password — open it in Archive to look inside."
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Details"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Location"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "folders"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Kinds"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Dimensions"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Length"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Contains"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "1 item"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Modified"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Opened"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Link to"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "missing"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Access"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Owner"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Type"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Disk"
+msgstr ""
+
+#, qt-format
+msgctxt "FiInfoView|"
+msgid "%1 of %2"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Open"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Open with"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Archive"
+msgstr ""
+
+msgctxt "FiInfoView|"
+msgid "Properties"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Name"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Original location"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Location"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Size"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Kind"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Deleted"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Last used"
+msgstr ""
+
+msgctxt "FiListHeader|"
+msgid "Modified"
+msgstr ""
+
+msgctxt "FiListView|"
+msgid "folder"
+msgstr ""
+
+msgctxt "FiListView|"
+msgid "text match"
+msgstr ""
+
+#, qt-format
+msgctxt "FiListView|"
+msgid "%1 items"
+msgstr ""
+
+msgctxt "FiLocBar|"
+msgid "· search"
+msgstr ""
+
+#, qt-format
+msgctxt "FiLocBar|"
+msgid "Search %1…"
+msgstr ""
+
+msgctxt "FiLocBar|"
+msgid "Home"
+msgstr ""
+
+msgctxt "FiLocBar|"
+msgid "Filter"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Trash"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Recent"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Starred"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Home"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Computer"
+msgstr ""
+
+#, qt-format
+msgctxt "FiPane|"
+msgid "Jump to: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "FiPane|"
+msgid "Nothing starts with “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "FiPane|"
+msgid "First %1 results — narrow the search"
+msgstr ""
+
+#, qt-format
+msgctxt "FiPane|"
+msgid "Stopped after a while — %1 results so far"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "1 result"
+msgstr ""
+
+#, qt-format
+msgctxt "FiPane|"
+msgid "%1 results"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "That place does not exist"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Searching…"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "No results"
+msgstr ""
+
+#, qt-format
+msgctxt "FiPane|"
+msgid "Nothing matches “%1”"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "The Trash is empty"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Nothing opened recently"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Nothing starred yet"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "This folder is empty"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Press Esc to clear the filter."
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Right-click a file or folder and choose Add to Starred."
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Drop files here, paste with Ctrl+V, or right-click for New."
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Reading this folder…"
+msgstr ""
+
+msgctxt "FiPickBar|"
+msgid "All files"
+msgstr ""
+
+msgctxt "FiPickBar|"
+msgid "File type"
+msgstr ""
+
+msgctxt "FiPickBar|"
+msgid "New folder"
+msgstr ""
+
+msgctxt "FiPickBar|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "FiPickBar|"
+msgid "Press again to replace"
+msgstr ""
+
+msgctxt "FiPickName|"
+msgid "Name"
+msgstr ""
+
+msgctxt "FiPickName|"
+msgid "File name"
+msgstr ""
+
+msgctxt "FiProgress|"
+msgid "Checking the copy of"
+msgstr ""
+
+msgctxt "FiProgress|"
+msgid "Moving"
+msgstr ""
+
+msgctxt "FiProgress|"
+msgid "Copying"
+msgstr ""
+
+#, qt-format
+msgctxt "FiProgress|"
+msgid "%1 of %2"
+msgstr ""
+
+msgctxt "FiProgress|"
+msgid "of"
+msgstr ""
+
+msgctxt "FiProgress|"
+msgid "verifying before the original is removed"
+msgstr ""
+
+#, qt-format
+msgctxt "FiProgress|"
+msgid "about %1 left"
+msgstr ""
+
+#, qt-format
+msgctxt "FiProgress|"
+msgid "%1 more queued"
+msgstr ""
+
+msgctxt "FiProgress|"
+msgid "Stopping…"
+msgstr ""
+
+msgctxt "FiProgress|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "FiQuickLook|"
+msgid ""
+"Click the picture to see it full size  ·  arrow keys step to the next file  "
+"·  Enter opens  ·  Space or Esc closes"
+msgstr ""
+
+msgctxt "FiQuickLook|"
+msgid "Open"
+msgstr ""
+
+msgctxt "FiQuickLook|"
+msgid "Close"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Places"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Recent"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Starred"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Home"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Trash"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Bookmarks"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Devices"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Computer"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "mount"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Network"
+msgstr ""
+
+msgctxt "FiRail|"
+msgid "Connect to server…"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "This folder"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Home"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Any kind"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Folders"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Pictures"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Documents"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Music"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Videos"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Archives"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Code"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Any time"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Today"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "7 days"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "30 days"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Year"
+msgstr ""
+
+msgctxt "FiSearchFilters|"
+msgid "Search inside files"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid ""
+"smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or "
+"davs://host/path. Leave the name and password empty to try the server "
+"without signing in; if it asks, the sign-in fields below are used."
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Format"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid ""
+"Made next to the first item. An existing archive is never replaced — a free "
+"name is picked."
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheet|"
+msgid "“%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheet|"
+msgid "These %1 items"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid ""
+" will be deleted for good, not moved to the Trash. This cannot be undone."
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "The 1 item in the Trash"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheet|"
+msgid "All %1 items in the Trash"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Everything in the Trash"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid " will be deleted for good. This cannot be undone."
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheet|"
+msgid ""
+"%1 of the files in “%2” already exist here (%3). Keep both renames the new "
+"ones; Skip leaves the existing ones and adds the rest. Nothing is "
+"overwritten."
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Other application…"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Close"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Skip"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Replace"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Keep both"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Skip existing"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Rename"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Connect"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Create"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Connecting…"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Compress"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheet|"
+msgid "Rename %1"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Delete permanently"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Empty Trash"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheet|"
+msgid "Click again to delete %1"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "it"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "all"
+msgstr ""
+
+msgctxt "FiSheet|"
+msgid "Click again to empty"
+msgstr ""
+
+msgctxt "FiSheetApps|"
+msgid "Looking for apps…"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetApps|"
+msgid "No app is registered for %1"
+msgstr ""
+
+msgctxt "FiSheetApps|"
+msgid "this file"
+msgstr ""
+
+msgctxt "FiSheetApps|"
+msgid "default"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetApps|"
+msgid "Always use this app for %1"
+msgstr ""
+
+msgctxt "FiSheetApps|"
+msgid "this type of file"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Find & replace"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Numbered"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Change case"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Find"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Replace with"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Name"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Keep extension"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "lowercase"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "UPPERCASE"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Title Case"
+msgstr ""
+
+msgctxt "FiSheetBatch|"
+msgid "Preview"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetBatch|"
+msgid ""
+"%1 new names clash or are empty — fix them first. Nothing is renamed until "
+"every name is free."
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetClash|"
+msgid "A folder with this name is already in %1."
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetClash|"
+msgid "A file with this name is already in %1."
+msgstr ""
+
+msgctxt "FiSheetClash|"
+msgid "Replace moves the old one to the Trash first, so nothing is lost."
+msgstr ""
+
+msgctxt "FiSheetClash|"
+msgid "Already there"
+msgstr ""
+
+msgctxt "FiSheetClash|"
+msgid "Moving in"
+msgstr ""
+
+msgctxt "FiSheetClash|"
+msgid "Copying in"
+msgstr ""
+
+msgctxt "FiSheetClash|"
+msgid "newer"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetClash|"
+msgid "Do this for all %1 that already exist"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Open"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Open folder in new tab"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Quick look"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Preview pane"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Rename (many: batch)"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Trash / delete for good"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Copy / cut / paste"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Undo / redo"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "New / close tab"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Reopen closed tab"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Next tab"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Split view / other pane"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "List / grid / columns"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Zoom"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Type a path (Tab completes)"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Search"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Select all / invert"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Hidden files"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "New folder"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Make link"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Properties"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Context menu"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Back / forward / up"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Bookmark folder"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Selection"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "General"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Size"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Measuring…"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Problem"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "folders"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Items"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetProps|"
+msgid "%1 files, %2 folders"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Total size"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Location"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Kinds"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Name"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Type"
+msgstr ""
+
+#, qt-format
+msgctxt "FiSheetProps|"
+msgid "%1 items"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Link to"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "the target is missing"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Opens with"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Modified"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Accessed"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Changed"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Owner"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Permissions"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Group"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Others"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Read"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Write"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Open"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Run"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "(not applied yet)"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Apply permissions"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Checksum"
+msgstr ""
+
+msgctxt "FiSheetProps|"
+msgid "Reading the whole file…"
+msgstr ""
+
+#, qt-format
+msgctxt "FiStatusLine|"
+msgid "Searching… %1 found"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "Type at least two letters, or pick a kind or date"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "Reading this folder…"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "1 folder"
+msgstr ""
+
+#, qt-format
+msgctxt "FiStatusLine|"
+msgid "%1 folders"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "1 file"
+msgstr ""
+
+#, qt-format
+msgctxt "FiStatusLine|"
+msgid "%1 files"
+msgstr ""
+
+#, qt-format
+msgctxt "FiStatusLine|"
+msgid "%1 shown"
+msgstr ""
+
+#, qt-format
+msgctxt "FiStatusLine|"
+msgid "%1 selected"
+msgstr ""
+
+#, qt-format
+msgctxt "FiStatusLine|"
+msgid "%1 hidden"
+msgstr ""
+
+#, qt-format
+msgctxt "FiStatusLine|"
+msgid "%1 queued"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "Undo"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "Restore"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "Delete…"
+msgstr ""
+
+msgctxt "FiStatusLine|"
+msgid "Empty Trash"
+msgstr ""
+
+#, qt-format
+msgctxt "FiTabChip|"
+msgid "Search: %1"
+msgstr ""
+
+msgctxt "FiTabChip|"
+msgid "Loading…"
+msgstr ""
+
+msgctxt "FiTabChip|"
+msgid "Tab"
+msgstr ""
+
+msgctxt "FiToolbar|"
+msgid "List"
+msgstr ""
+
+msgctxt "FiToolbar|"
+msgid "Grid"
+msgstr ""
+
+msgctxt "FiToolbar|"
+msgid "Cols"
+msgstr ""
+
+msgctxt "FiToolbar|"
+msgid "Columns"
+msgstr ""
+
+msgctxt "FiToolbar|"
+msgid "New"
+msgstr ""
+
+msgctxt "FiToolbar|"
+msgid "Files"
+msgstr ""
+
 msgctxt "FieldMenu|"
 msgid "Cut"
 msgstr ""
@@ -7546,6 +9719,28 @@ msgstr ""
 
 msgctxt "Files|"
 msgid "Click a file to select it, or double-click to open it straight away."
+msgstr ""
+
+#, qt-format
+msgctxt "Files|"
+msgid "%1 %2 · %3 %"
+msgstr ""
+
+msgctxt "Files|"
+msgid "Moving"
+msgstr ""
+
+msgctxt "Files|"
+msgid "Copying"
+msgstr ""
+
+msgctxt "Files|"
+msgid "1 item"
+msgstr ""
+
+#, qt-format
+msgctxt "Files|"
+msgid "%1 items"
 msgstr ""
 
 msgctxt "Files|"
@@ -7725,11 +9920,6 @@ msgstr ""
 #, qt-format
 msgctxt "Files|"
 msgid "Cut %1 — paste to move"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 items"
 msgstr ""
 
 #, qt-format
@@ -8297,831 +10487,6 @@ msgctxt "Files|"
 msgid "Could not read the file"
 msgstr ""
 
-msgctxt "Files|"
-msgid "Trash"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Recent"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Starred"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Home"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Computer"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Jump to: %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Nothing starts with “%1”"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "First %1 results — narrow the search"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Stopped after a while — %1 results so far"
-msgstr ""
-
-msgctxt "Files|"
-msgid "1 result"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 results"
-msgstr ""
-
-msgctxt "Files|"
-msgid "That place does not exist"
-msgstr ""
-
-msgctxt "Files|"
-msgid "· search"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Search %1…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Filter"
-msgstr ""
-
-msgctxt "Files|"
-msgid "This folder"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Any kind"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Folders"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Pictures"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Documents"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Music"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Videos"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Archives"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Code"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Any time"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Today"
-msgstr ""
-
-msgctxt "Files|"
-msgid "7 days"
-msgstr ""
-
-msgctxt "Files|"
-msgid "30 days"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Year"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Search inside files"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Reading…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Original location"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Location"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Kind"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Deleted"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Last used"
-msgstr ""
-
-msgctxt "Files|"
-msgid "folder"
-msgstr ""
-
-msgctxt "Files|"
-msgid "text match"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Searching…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "No results"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Nothing matches “%1”"
-msgstr ""
-
-msgctxt "Files|"
-msgid "The Trash is empty"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Nothing opened recently"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Nothing starred yet"
-msgstr ""
-
-msgctxt "Files|"
-msgid "This folder is empty"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Press Esc to clear the filter."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Right-click a file or folder and choose Add to Starred."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Drop files here, paste with Ctrl+V, or right-click for New."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Reading this folder…"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Search: %1"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Loading…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Tab"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 files, %2 folders"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Inside · %1 entries"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Locked with a password — open it in Archive to look inside."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Details"
-msgstr ""
-
-msgctxt "Files|"
-msgid "folders"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Kinds"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Dimensions"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Length"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Contains"
-msgstr ""
-
-msgctxt "Files|"
-msgid "1 item"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Opened"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Link to"
-msgstr ""
-
-msgctxt "Files|"
-msgid "missing"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Access"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Owner"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Disk"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 of %2"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Places"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Bookmarks"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Devices"
-msgstr ""
-
-msgctxt "Files|"
-msgid "mount"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Network"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Cols"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Checking the copy of"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Moving"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Copying"
-msgstr ""
-
-msgctxt "Files|"
-msgid "of"
-msgstr ""
-
-msgctxt "Files|"
-msgid "verifying before the original is removed"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "about %1 left"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 more queued"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Stopping…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Cancel"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Searching… %1 found"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Type at least two letters, or pick a kind or date"
-msgstr ""
-
-msgctxt "Files|"
-msgid "1 folder"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 folders"
-msgstr ""
-
-msgctxt "Files|"
-msgid "1 file"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 files"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 shown"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 selected"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 hidden"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "%1 queued"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Delete…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Empty Trash"
-msgstr ""
-
-msgctxt "Files|"
-msgid "File name"
-msgstr ""
-
-msgctxt "Files|"
-msgid "File type"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Press again to replace"
-msgstr ""
-
-msgctxt "Files|"
-msgid ""
-"Click the picture to see it full size  ·  arrow keys step to the next file  "
-"·  Enter opens  ·  Space or Esc closes"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Close"
-msgstr ""
-
-msgctxt "Files|"
-msgid ""
-"smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or "
-"davs://host/path. Leave the name and password empty to try the server "
-"without signing in; if it asks, the sign-in fields below are used."
-msgstr ""
-
-msgctxt "Files|"
-msgid "User name"
-msgstr ""
-
-msgctxt "Files|"
-msgid "optional"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Password"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Domain"
-msgstr ""
-
-msgctxt "Files|"
-msgid "WORKGROUP"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Remember this password in the keyring"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Format"
-msgstr ""
-
-msgctxt "Files|"
-msgid ""
-"Made next to the first item. An existing archive is never replaced — a free "
-"name is picked."
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "“%1”"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "These %1 items"
-msgstr ""
-
-msgctxt "Files|"
-msgid ""
-" will be deleted for good, not moved to the Trash. This cannot be undone."
-msgstr ""
-
-msgctxt "Files|"
-msgid "The 1 item in the Trash"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "All %1 items in the Trash"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Everything in the Trash"
-msgstr ""
-
-msgctxt "Files|"
-msgid " will be deleted for good. This cannot be undone."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Selection"
-msgstr ""
-
-msgctxt "Files|"
-msgid "General"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Measuring…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Problem"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Items"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Total size"
-msgstr ""
-
-msgctxt "Files|"
-msgid "the target is missing"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Opens with"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Accessed"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Changed"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Permissions"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Group"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Others"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Read"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Write"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Run"
-msgstr ""
-
-msgctxt "Files|"
-msgid "(not applied yet)"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Apply permissions"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Checksum"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Reading the whole file…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Looking for apps…"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "No app is registered for %1"
-msgstr ""
-
-msgctxt "Files|"
-msgid "this file"
-msgstr ""
-
-msgctxt "Files|"
-msgid "default"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Always use this app for %1"
-msgstr ""
-
-msgctxt "Files|"
-msgid "this type of file"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "A folder with this name is already in %1."
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "A file with this name is already in %1."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Replace moves the old one to the Trash first, so nothing is lost."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Already there"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Moving in"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Copying in"
-msgstr ""
-
-msgctxt "Files|"
-msgid "newer"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Do this for all %1 that already exist"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid ""
-"%1 of the files in “%2” already exist here (%3). Keep both renames the new "
-"ones; Skip leaves the existing ones and adds the rest. Nothing is "
-"overwritten."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Find & replace"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Numbered"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Change case"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Find"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Replace with"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Keep extension"
-msgstr ""
-
-msgctxt "Files|"
-msgid "lowercase"
-msgstr ""
-
-msgctxt "Files|"
-msgid "UPPERCASE"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Title Case"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Preview"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid ""
-"%1 new names clash or are empty — fix them first. Nothing is renamed until "
-"every name is free."
-msgstr ""
-
-msgctxt "Files|"
-msgid "Open folder in new tab"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Quick look"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Rename (many: batch)"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Trash / delete for good"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Copy / cut / paste"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Undo / redo"
-msgstr ""
-
-msgctxt "Files|"
-msgid "New / close tab"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Next tab"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Split view / other pane"
-msgstr ""
-
-msgctxt "Files|"
-msgid "List / grid / columns"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Zoom"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Type a path (Tab completes)"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Search"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Select all / invert"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Hidden files"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Context menu"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Back / forward / up"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Bookmark folder"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Other application…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Skip"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Keep both"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Skip existing"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Connect"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Create"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Connecting…"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Compress"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Rename %1"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Delete permanently"
-msgstr ""
-
-#, qt-format
-msgctxt "Files|"
-msgid "Click again to delete %1"
-msgstr ""
-
-msgctxt "Files|"
-msgid "it"
-msgstr ""
-
-msgctxt "Files|"
-msgid "all"
-msgstr ""
-
-msgctxt "Files|"
-msgid "Click again to empty"
-msgstr ""
-
 msgctxt "FloorHub|"
 msgid "Games"
 msgstr ""
@@ -9262,6 +10627,11 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Microphone"
+msgstr ""
+
+#, qt-format
+msgctxt "FlyCard|"
+msgid "Signal %1 of 4"
 msgstr ""
 
 msgctxt "FlyCard|"
@@ -9494,15 +10864,7 @@ msgid "On · nothing connected"
 msgstr ""
 
 msgctxt "FlyCard|"
-msgid "No devices in range…"
-msgstr ""
-
-msgctxt "FlyCard|"
 msgid "My devices"
-msgstr ""
-
-msgctxt "FlyCard|"
-msgid "Nearby"
 msgstr ""
 
 #, qt-format
@@ -9511,7 +10873,41 @@ msgid "battery %1"
 msgstr ""
 
 msgctxt "FlyCard|"
-msgid "Scan"
+msgid "Nearby"
+msgstr ""
+
+#, qt-format
+msgctxt "FlyCard|"
+msgid "Searching · %1 found"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Searching for devices nearby…"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Search paused while a device connects"
+msgstr ""
+
+#, qt-format
+msgctxt "FlyCard|"
+msgid "Scan finished · %1 found"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Nothing found nearby"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Pair"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Stop"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Scan again"
 msgstr ""
 
 msgctxt "FlyCard|"
@@ -9696,10 +11092,6 @@ msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Screen record"
-msgstr ""
-
-msgctxt "FlyCard|"
-msgid "Stop"
 msgstr ""
 
 msgctxt "FlyCard|"
@@ -11054,6 +12446,24 @@ msgctxt "Help|"
 msgid ""
 "Open Condition's health checks: what is failing, the fix, and what happens "
 "if you wait."
+msgstr ""
+
+msgctxt "Help|"
+msgid "Take the tour"
+msgstr ""
+
+msgctxt "Help|"
+msgid ""
+"A guided walk that points at Start, search, the flyout, the widgets, Task "
+"View and Settings."
+msgstr ""
+
+msgctxt "Help|"
+msgid "Run the welcome again"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Your picture, Wi-Fi, wallpaper and privacy choices, one step at a time."
 msgstr ""
 
 msgctxt "Help|"
@@ -12852,6 +14262,10 @@ msgid "Notes"
 msgstr ""
 
 msgctxt "Launcher|"
+msgid "Text Editor"
+msgstr ""
+
+msgctxt "Launcher|"
 msgid "Calendar"
 msgstr ""
 
@@ -13023,90 +14437,6 @@ msgid "Night, %1"
 msgstr ""
 
 msgctxt "Launcher|"
-msgid "CPU load"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Processor"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "GPU load"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Graphics"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "RAM used"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Memory"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "NET"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Network"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "CPU fan"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "GPU fan"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "CHG"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "BAT"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Battery"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid " chg"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid " full"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid " AC"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Wi-Fi"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Bluetooth"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Quiet"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Muted"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Sound"
-msgstr ""
-
-msgctxt "Launcher|"
 msgid "same time as here"
 msgstr ""
 
@@ -13275,75 +14605,6 @@ msgctxt "Launcher|"
 msgid "Setting"
 msgstr ""
 
-msgctxt "Launcher|"
-msgid "Lock"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Power"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Search apps, settings and files"
-msgstr ""
-
-#, qt-format
-msgctxt "Launcher|"
-msgid "Selected: %1"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Search applications, files and settings…"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "PINNED"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "All apps  ›"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Settings page"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "File"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "PAGE"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "THIS MACHINE"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "QUICK"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "PLACES"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "RECENT"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "More  ›"
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "Nothing opened yet. Files you work on will show up here."
-msgstr ""
-
-msgctxt "Launcher|"
-msgid "NYXUS  ·  SUXYN EDITION"
-msgstr ""
-
 msgctxt "LayerLabCard|"
 msgid "  ·  on the bar"
 msgstr ""
@@ -13454,6 +14715,914 @@ msgstr ""
 
 msgctxt "MagmaPreview|"
 msgid "Full slab — crust, melt rivers, heat shimmer"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mail"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "New message"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Set up mail"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Drafts on this computer"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "All inboxes"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Yesterday"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Today"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "This week"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "This month"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Earlier"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "That did not work."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Couldn't reach the mail server."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "(no subject)"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "To: %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "That message couldn't be opened."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Marked as read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Marked as unread"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Starred"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Star removed"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Moved to %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages moved to %2"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "This account has no Archive folder. Use Move instead."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Archived"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages archived"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "This account has no Junk folder."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Moved to Junk"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Delete this draft?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "The unsent message will be gone."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Delete draft"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Deleted for good"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages deleted for good"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Moved to Trash"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages moved to Trash"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Delete this message for good?"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Delete %1 messages for good?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"They are in Trash already, so they will be removed from the server and can't "
+"be brought back."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Delete for good"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "1 message on the server matches"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages on the server match"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Saved “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Opening “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Saved %1 attachments to %2"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "From: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Cc: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Date: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Subject: %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Message"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Set up an account first."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "On %1, %2 wrote:"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "---------- Forwarded message ----------"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Discard this message?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "What you wrote will be gone. Close it instead to keep it in Drafts."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Keep in Drafts"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Discard"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Saved in Drafts"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Add someone to send it to."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "“%1” isn't an email address."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "There's no subject. Press Send again to send it anyway."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Sent. A copy is in %1."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Sent."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Not sent: %1 It is waiting in Drafts."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Not sent. You can keep writing."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "New mail from %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 new messages"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Draft saved"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Reply"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Reply all"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mark as unread"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mark as read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remove star"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Star"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Archive"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Move to"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Junk"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Delete"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Add an account…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Account settings…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mail preferences…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Check for new mail"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Print this message…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mark all here as read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Show every message on its own"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Group conversations"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Open Thunderbird"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "New"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Check for new mail (last %1)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Reply to the sender"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Reply to everyone"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Forward"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Move to…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Search drafts"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Search — Enter asks the server"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "More"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Messages move within one account."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Open"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Check this folder"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mark all as read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "On this computer"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Unsent drafts"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Server results"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Checking…"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 unread"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "All"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Unread"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Files"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Showing what's saved on this computer."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Retry"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "(no sender)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Getting your mail…"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Nothing here matches “%1”. Press Enter to ask the server."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "No unread mail. Nice."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "No starred messages."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "No messages with attachments."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "No unsent drafts."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Trash is empty."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "No junk mail."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "No messages in %1."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 selected — drag them onto a folder, or use the toolbar"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages selected"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Pick a message to read it here."
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"↑ ↓ move · R reply · S star · E archive · Del delete · Ctrl+N new message"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Opening…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Reader"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Original"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"1 picture from the internet was blocked so the sender can't see you opened "
+"this."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"%1 pictures from the internet were blocked so the sender can't see you "
+"opened this."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Show pictures"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "1 attachment"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 attachments"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save all"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "In this conversation"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "This came from a mailing list."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Unsubscribe"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Your mail, in Nyxus"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"Add an account to read and send mail here. Thunderbird keeps working too."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Add an account"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Opens: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages · %2"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Sending in %1 s…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Undo"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Close (kept in Drafts)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "From"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "To"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "name@example.com, …"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Hide Cc"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Cc / Bcc"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Cc"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Bcc"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "hidden from the other people"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Subject"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Send"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Attach"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Attach files (or drop them here)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Ctrl+Enter sends · Esc keeps it in Drafts"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is set up. The password is in the system keyring."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is set up. The password is kept in a private file only you can read."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Sign in to %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Add a mail account"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"Pick your mail provider. Nyxus Mail talks to it directly (IMAP and SMTP); "
+"nothing goes through anyone else."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Any IMAP provider"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Open that page in the browser"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Your name (people see this)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Sam Sample"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Email address"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Password"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "App password"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Paste the password here"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "The password is kept in the system keyring."
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"No system keyring was found: the password is kept in a private file only "
+"your user can read (~/.config/nyxus/mail)."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Hide server settings"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Server settings…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Incoming (IMAP)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "None"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Outgoing (SMTP)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "User name"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Other providers"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Signing in…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Sign in"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Cancel"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Incoming %1 · outgoing %2 · password in the %3"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "system keyring"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "private file"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Your name"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Signature (added under new messages and replies)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remove this account"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Remove %1 from Mail?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"Its mail stays on the server and in other apps. Only this computer's copy "
+"and the saved password go."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remove account"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Account removed"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Account saved"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mail preferences"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Manually"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Every minute"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "5 min"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "15 min"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "30 min"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mark a message as read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Right away"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "After a second"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "After 3 seconds"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Only when I say"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Pictures from the internet"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Block (private)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Always show"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "New mail"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Notify me"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Stay quiet"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Conversations"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Group replies"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Every message on its own"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Done"
 msgstr ""
 
 msgctxt "Media|"
@@ -17499,7 +19668,7 @@ msgid "Smaller thumbnails"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
-msgid "Look for new pictures"
+msgid "Rescan library"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -17537,10 +19706,6 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "No camera or phone connected"
-msgstr ""
-
-msgctxt "PhotosLibrary|"
-msgid "Look for new pictures in the library"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -17724,14 +19889,18 @@ msgctxt "PhotosLibrary|"
 msgid "Importing %1 of %2"
 msgstr ""
 
-#, qt-format
 msgctxt "PhotosLibrary|"
-msgid "Indexing paused · %1 of %2"
+msgid "Looking for pictures…"
 msgstr ""
 
 #, qt-format
 msgctxt "PhotosLibrary|"
-msgid "Indexing %1 of %2"
+msgid "Adding paused · %1 of %2"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Adding %1 of %2…"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -18157,6 +20326,113 @@ msgctxt "PhotosVideo|"
 msgid "Mute (M)"
 msgstr ""
 
+msgctxt "PolkitSheet|"
+msgid "Password"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Approved"
+msgstr ""
+
+#, qt-format
+msgctxt "PolkitSheet|"
+msgid "Allow %1 to make changes?"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Allow this app to make changes?"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "ADMINISTRATOR PERMISSION"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "RUNS"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Administrator"
+msgstr ""
+
+#, qt-format
+msgctxt "PolkitSheet|"
+msgid "Use %1"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Checking…"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Hide password"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Show password"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Caps Lock is on"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "That password is not right. Try again."
+msgstr ""
+
+#, qt-format
+msgctxt "PolkitSheet|"
+msgid "That password is not right (%1 tries)."
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Too many wrong tries can lock the account for a few minutes."
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Action"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "What it is"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Program"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Requested by"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Vendor"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Policy"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Hide details"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Show details"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Authenticate"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "ENTER AUTHENTICATE · ESC CANCEL · ALT+D DETAILS"
+msgstr ""
+
 msgctxt "PowerMenu|"
 msgid "Lock"
 msgstr ""
@@ -18204,7 +20480,7 @@ msgid "%1? Press again to confirm."
 msgstr ""
 
 msgctxt "PowerMenu|"
-msgid "Unsaved work will be lost."
+msgid "Your session is saved to disk."
 msgstr ""
 
 msgctxt "PowerMenu|"
@@ -18634,6 +20910,15 @@ msgstr ""
 
 msgctxt "Reader|"
 msgid "The filled copy could not be saved."
+msgstr ""
+
+msgctxt "Reader|"
+msgid "1 more document added to the library"
+msgstr ""
+
+#, qt-format
+msgctxt "Reader|"
+msgid "%1 more documents added to the library"
 msgstr ""
 
 msgctxt "Reader|"
@@ -19924,6 +22209,514 @@ msgctxt "Screenshot|"
 msgid "%1 capture"
 msgstr ""
 
+msgctxt "SecurityScreen|"
+msgid "Lock"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Super+L"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Locks the screen. Your apps keep running."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Switch user"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid ""
+"Not available here: the login screen runs one session at a time. Sign out, "
+"then sign in as the other account."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Log out"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Super+Shift+M"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Asks your apps to close so they can save, then signs you out."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Change password"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "The password you sign in and unlock with."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Task Manager"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Ctrl+Shift+Esc"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "See what is running, and end an app that is stuck."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Sleep"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Restart"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Shut down"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Type your current password."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Type the new password twice."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "The two new passwords do not match."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "The new password must be different from the old one."
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "The password helper gave no answer. Nothing was changed."
+msgstr ""
+
+#, qt-format
+msgctxt "SecurityScreen|"
+msgid "SIGNED IN AS %1"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Security options"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "not available"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "The login screen holds one session at a time"
+msgstr ""
+
+#, qt-format
+msgctxt "SecurityScreen|"
+msgid "For %1 · used to sign in and unlock"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Current password"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "New password"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Type it again"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "New password again"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Changing…"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "ENTER CHANGE · ESC BACK"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Done"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Back"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "↑ ↓ MOVE · ENTER CHOOSE · ESC CANCEL"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Power"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Sleep, restart or shut down"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Log out"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Shut down"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Restart"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "App"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Log out now?"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Shut down now?"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Restart to firmware settings?"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Restart now?"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Nothing happens by itself while this is running."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "You will be logged out automatically in 1 second."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "You will be logged out automatically in %1 seconds."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "The computer will shut down automatically in 1 second."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "The computer will shut down automatically in %1 seconds."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "The computer will restart automatically in 1 second."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "The computer will restart automatically in %1 seconds."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "No apps are open."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "1 app is open. It is asked to close first, so it can save your work."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid ""
+"%1 apps are open. They are asked to close first, so they can save your work."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Waiting for %1 to finish"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Waiting for %1 jobs to finish"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "1 app is still open"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 apps are still open"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Letting background apps finish"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Logging out…"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Shutting down…"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Restarting…"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 did not happen"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Closing apps before you %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Nyxus will %1 by itself when it is done. You can keep working."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid ""
+"They may have unsaved work. Click one to switch to it, or %1 anyway — "
+"anything unsaved in them is lost."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Asked %1 to quit. A few seconds at most."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "A few seconds at most."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "All apps are closed."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "The system refused: %1"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid ""
+"The system did not act on the request. Something may be holding it (an "
+"update, a copy), or permission was refused."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Saving Nyxus apps…"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Asking 1 app to close. If it asks to save, answer it."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Asking %1 apps to close. If an app asks to save, answer it."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Power"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 · %2 windows"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "and %1 more"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 is running"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Logging out now may stop it."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Shutting down now may interrupt it."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Restarting now may interrupt it."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "W WAIT · ESC CANCEL"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "ENTER %1 · ESC CANCEL"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Wait"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 anyway"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Press again to %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Switch to %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Waiting for %1 — %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Waiting for %1 — it is asking you something"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Waiting for %1 — it may have unsaved work"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Closing…"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 windows"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "ESC CANCEL · F %1 ANYWAY"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Close"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 now"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Notes"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Cards"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Calculator"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Media"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Files"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Store"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Reader"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Calendar"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Photos"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Archive"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Weather"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Clock"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Help"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Hardware"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "System Monitor"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Settings"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Reopen your windows?"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Nyxus restarted after a problem"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Reopen"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Not now"
+msgstr ""
+
 msgctxt "SetButton|"
 msgid "Close"
 msgstr ""
@@ -20578,6 +23371,22 @@ msgid "Memory"
 msgstr ""
 
 msgctxt "SetPageAbout|"
+msgid "Welcome and tour"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Run the first-run welcome again, or take the guided tour of the desktop"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Welcome"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Take the tour"
+msgstr ""
+
+msgctxt "SetPageAbout|"
 msgid "Graphics"
 msgstr ""
 
@@ -20681,6 +23490,10 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "The display this session draws on"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Manifesto"
 msgstr ""
 
 msgctxt "SetPageAbout|"
@@ -22493,6 +25306,14 @@ msgid "Turn on the music visualiser first"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
+msgid "Visualizer size"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "How close the spectrum feels - wider strokes that reach higher"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
 msgid "Lyrics and player card"
 msgstr ""
 
@@ -22778,7 +25599,12 @@ msgid "Apps & defaults"
 msgstr ""
 
 msgctxt "SetPageApps|"
-msgid "Which app opens web pages, photos, mail and files."
+msgid "Which app opens web pages, photos, mail, files and the terminal."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageApps|"
+msgid "%1 is now the default terminal."
 msgstr ""
 
 #, qt-format
@@ -22858,7 +25684,8 @@ msgstr ""
 msgctxt "SetPageApps|"
 msgid ""
 "Folders open in Files. Choosing an app here sets it for every kind of file "
-"it can open, not just one."
+"it can open, not just one. The terminal is the one Super+Return, the taskbar "
+"and Open terminal here start."
 msgstr ""
 
 msgctxt "SetPageApps|"
@@ -23271,10 +26098,6 @@ msgid "Files did not open (exit %1). The snapshot is at %2"
 msgstr ""
 
 msgctxt "SetPageBackup|"
-msgid "Could not restart the computer · restart it from the power menu"
-msgstr ""
-
-msgctxt "SetPageBackup|"
 msgid "Backup"
 msgstr ""
 
@@ -23538,15 +26361,13 @@ msgid "Restart to finish"
 msgstr ""
 
 msgctxt "SetPageBackup|"
-msgid "Save your work first · the system restarts with the older files"
+msgid ""
+"Open apps are asked to close first, so they can save · the system restarts "
+"with the older files"
 msgstr ""
 
 msgctxt "SetPageBackup|"
-msgid "Restart now"
-msgstr ""
-
-msgctxt "SetPageBackup|"
-msgid "Restart now · open apps close"
+msgid "Restart now…"
 msgstr ""
 
 msgctxt "SetPageBackup|"
@@ -24071,6 +26892,10 @@ msgid "A short name you will recognise, like Blue stick"
 msgstr ""
 
 msgctxt "SetPageBackup|"
+msgid "Restart now"
+msgstr ""
+
+msgctxt "SetPageBackup|"
 msgid "Nothing on this half of the page can run without it."
 msgstr ""
 
@@ -24168,6 +26993,20 @@ msgid "Bluetooth is off"
 msgstr ""
 
 msgctxt "SetPageBluetooth|"
+msgid "Pairing"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
+msgid "Show pairing codes and PIN prompts"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
+msgid ""
+"Nyxus asks you here: does the code match, type the PIN, allow this device · "
+"off = Bluetooth has no pairing prompt"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
 msgid "Your devices"
 msgstr ""
 
@@ -24219,8 +27058,9 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid ""
-"Scanning stops on its own after thirty seconds, so the list does not keep "
-"moving while you read it."
+"Strongest signal first. Scanning stops on its own after a minute, so the "
+"list does not keep moving while you read it; a device that stops advertising "
+"drops out."
 msgstr ""
 
 msgctxt "SetPageBluetooth|"
@@ -24249,6 +27089,10 @@ msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "In range"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
+msgid "Listening… devices appear here as the radio hears them"
 msgstr ""
 
 msgctxt "SetPageBluetooth|"
@@ -24524,6 +27368,131 @@ msgid "Resolution, scale and Night light"
 msgstr ""
 
 msgctxt "SetPageCompositor|"
+msgid "Switching windows"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid ""
+"Hold Alt and tap Tab. Alt+` steps through the windows of the app you are in; "
+"Ctrl+Alt+Tab keeps the switcher open."
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Window switcher"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "On · Alt+Tab shows every open window, most recent first"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Off · Alt+Tab steps to the next window without showing them"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Live window pictures"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Each card shows the window itself; off shows the app's icon"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Turn on the window switcher first"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Windows from every desktop"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "On · this desktop first, then the others and minimised windows"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Off · only the windows on the desktop you are on"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Snapping"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid ""
+"Super+Left / Right for halves, Super+Up to maximise, Super+Down to bring a "
+"window back. Corners make quarters."
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Snap windows at the screen edge"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid ""
+"On · drag a window to the left or right edge for half, a corner for a "
+"quarter, the top to maximise"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Off · dragging to an edge only moves the window"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Snap layouts on the maximise button"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Rest the pointer on a window's maximise button to pick a layout"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Window positions"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid ""
+"Positions are kept per app and per screen. Windows that are too small to be "
+"an app's main window are left alone."
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Reopen windows where they were"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "On · 1 app remembered"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageCompositor|"
+msgid "On · %1 apps remembered"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Off · every window opens in the middle of the screen"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Forget remembered positions"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Every app opens in the middle again until you move it"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Nothing is remembered yet"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Forget"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Forgotten just now"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
 msgid "Unfocused windows"
 msgstr ""
 
@@ -24593,6 +27562,10 @@ msgstr ""
 
 msgctxt "SetPageCompositor|"
 msgid "Resolution, scale, Night Light"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Alt+Tab shows every open window, most recent first"
 msgstr ""
 
 msgctxt "SetPageCompositor|"
@@ -32276,16 +35249,6 @@ msgstr ""
 
 #, qt-format
 msgctxt "SetPagePower|"
-msgid "Restart was refused (exit %1)."
-msgstr ""
-
-#, qt-format
-msgctxt "SetPagePower|"
-msgid "Shut down was refused (exit %1)."
-msgstr ""
-
-#, qt-format
-msgctxt "SetPagePower|"
 msgid "Hibernate was refused (exit %1)."
 msgstr ""
 
@@ -32506,19 +35469,84 @@ msgid "Not available on this computer"
 msgstr ""
 
 msgctxt "SetPagePower|"
-msgid "Closes every app and starts the computer again"
+msgid "Asks every app to close so it can save, then starts the computer again"
 msgstr ""
 
 msgctxt "SetPagePower|"
-msgid "Restart now"
+msgid "Restart…"
 msgstr ""
 
 msgctxt "SetPagePower|"
-msgid "Closes every app and turns the computer off"
+msgid "Asks every app to close so it can save, then turns the computer off"
 msgstr ""
 
 msgctxt "SetPagePower|"
-msgid "Shut down now"
+msgid "Shut down…"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Log out, restart and shut down"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid ""
+"Open apps are always asked to close first, so they can save. An app that is "
+"waiting on you is listed with “Waiting for …”, and nothing is forced unless "
+"you choose “… anyway”."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Ask first"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "A card asks “Log out now?” with a countdown · Esc cancels"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Countdown"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "The action starts by itself when it runs out"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off · the card waits for you"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Turn on Ask first"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 s"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Wait for apps to close"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Then the apps still open are listed, with “… anyway”"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "The power button"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid ""
+"Pressing it opens the same card (Nyxus holds the button while the shell runs)"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Set under Lid and power button · only Shut down / Restart open the card"
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -33576,6 +36604,393 @@ msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "Clear recent files"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Recovery"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Go back to an earlier point, reset Nyxus settings, and read crash reports."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "No answer in time. Nothing was changed."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "The password prompt was cancelled or refused, so nothing was changed."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "It stopped (%1). Nothing was changed."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Home folder"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "System files"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "This is the newest restore point"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Nothing has changed on this computer since it was made, so there is nothing "
+"to put back."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Ready to restore"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Could not check what would change"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "System files restored"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "The restore did not finish"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restart the computer to finish the restore."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "No restore point was made. "
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restore point saved for the system files and your home folder."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Saved for the system files. The home folder one could not be made (%1)."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Nyxus settings are back to standard. Your old settings are saved in an "
+"archive, so this can be undone."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Nothing was reset: the archive could not be saved. %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Your earlier Nyxus settings are back (%1 files)."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "The archive could not be put back. %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "That did not work. "
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Cancelled. The computer will start normally."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Done. The next restart opens the Nyxus recovery menu once; the one after "
+"that is normal."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Report copied. It stays on this computer; paste it where you choose."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Could not copy: %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Could not read that report."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Restore system files to %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restore"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Read this first. Nothing changes until you press the red button twice."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "What will change"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "1 system file will go back to how it was then"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 system files will go back to how they were then"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "1 program"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 programs"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "What will not change"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Your documents, photos, downloads and everything else in your home folder "
+"stay exactly as they are."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restart to finish"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restore system files to this point"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Save your work first. The computer restarts straight away."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Saves a restore point first · needs a restart"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restore system files"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Yes, restore (restart needed)"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restoring…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restart now…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Later"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restore points"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "The list of restore points could not be read on this computer."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"A restore point is a saved copy of how this computer was at one moment. The "
+"system makes one every hour and before every update."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Create a restore point now"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Saving…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Saves the system files and your home folder as they are right now"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Create restore point"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "No restore points yet"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Create one above. They are also made automatically."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Selected"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restore…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Checking…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Show fewer"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Show 1 more"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Show %1 more"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Home folder restore points are private"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"They are listed here only when this account may read them. Your own files "
+"can be copied back from them in Files."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Reset Nyxus settings"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Puts every Nyxus setting back to how a fresh install has it. Your files and "
+"programs are not touched."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Saves your current settings in an archive first, so you can undo it below"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Reset settings"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Yes, reset all Nyxus settings"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Saving archive…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Undo the last reset"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Puts back the settings saved on %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Undo reset"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "If Nyxus will not start"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"The recovery menu has a safe-mode desktop, one without the graphics driver, "
+"and a repair console. You can also pick it yourself from the start-up menu "
+"when the computer turns on."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Recovery is set for the next restart"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Start recovery on the next restart"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Only the next restart opens the recovery menu. The restart after that is "
+"normal. This does not restart the computer."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "The recovery entry is not in the start-up menu on this computer yet."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Start recovery next time"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Yes, next restart only"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Crash reports"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"When a program crashes, Nyxus saves a short report on this computer. Nothing "
+"is ever sent anywhere; copy a report only if you want to share it."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "1 crash report"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 crash reports"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Kept on this computer only · nothing is sent"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Open folder"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Copy report"
 msgstr ""
 
 msgctxt "SetPageReset|"
@@ -36566,6 +39981,162 @@ msgid "Off · sound plays"
 msgstr ""
 
 msgctxt "SetPageSound|"
+msgid "Party speakers"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Pick \"Party (JBL + HomePod)\" as the output to play on all of them at once, "
+"kept in time automatically. Balance each speaker here; the main volume moves "
+"them all together."
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "AirPlay"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Bluetooth"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSound|"
+msgid "level %1%"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "HomePod voice"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Your alerts are read out on the HomePod by the Nyxus voice, made on this "
+"laptop. Music on the HomePod dips while it talks."
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Speak my alerts"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "On · low-priority alerts and music cards stay silent"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Off · alerts only show on screen"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Only important alerts"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "On · health, security, updates, battery, failures, reminders, email"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Off · every alert except low-priority ones and music cards"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Voice volume"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "How loud the voice is on the HomePod"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Quiet at night"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "On · 10 PM to 8 AM only urgent alerts speak"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Off · speaks around the clock"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Read the details"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Off reads just the title (\"3 new emails\"); on also reads what is under it"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Every hour"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"The time, the weather where you are right now, and how many emails came in"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Morning briefing and evening wrap-up"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"A short spoken briefing the first time you are at the computer each morning, "
+"and a wrap-up in the evening"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Jokes"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"2 to 3 an hour, around the clock · NYX's 155,000-joke bank, unrated: dark, "
+"dirty, all kinds · never twice"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Tell me a joke"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "One now, on the HomePod"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Any"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Telling…"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Dark"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Dirty"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Test the voice"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Says a line on the HomePod now"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Test"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Speaking…"
+msgstr ""
+
+msgctxt "SetPageSound|"
 msgid "Input"
 msgstr ""
 
@@ -36762,6 +40333,11 @@ msgctxt "SetPageSound|"
 msgid "Keep songs while they play"
 msgstr ""
 
+#, qt-format
+msgctxt "SetPageSound|"
+msgid "On · already saved: %1"
+msgstr ""
+
 msgctxt "SetPageSound|"
 msgid "On · starts with the next song"
 msgstr ""
@@ -36870,10 +40446,6 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Scan, join and forget networks"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Bluetooth"
 msgstr ""
 
 msgctxt "SetPageSound|"
@@ -38597,7 +42169,7 @@ msgid "Ask first"
 msgstr ""
 
 msgctxt "SetPageStore|"
-msgid "Confirm before installing or removing anything"
+msgid "Confirm before installing or uninstalling anything"
 msgstr ""
 
 msgctxt "SetPageStore|"
@@ -40126,7 +43698,12 @@ msgid "Weather"
 msgstr ""
 
 msgctxt "SetPageWeather|"
-msgid "Units, the sky picture and how often the weather updates."
+msgid ""
+"Your location, units, the sky picture and how often the weather updates."
+msgstr ""
+
+msgctxt "SetPageWeather|"
+msgid "Your location could not be found."
 msgstr ""
 
 msgctxt "SetPageWeather|"
@@ -40156,6 +43733,18 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPageWeather|"
+msgid "Location"
+msgstr ""
+
+msgctxt "SetPageWeather|"
+msgid "On"
+msgstr ""
+
+msgctxt "SetPageWeather|"
+msgid "Off"
+msgstr ""
+
+msgctxt "SetPageWeather|"
 msgid "Units"
 msgstr ""
 
@@ -40169,14 +43758,6 @@ msgstr ""
 
 msgctxt "SetPageWeather|"
 msgid "Sky picture"
-msgstr ""
-
-msgctxt "SetPageWeather|"
-msgid "On"
-msgstr ""
-
-msgctxt "SetPageWeather|"
-msgid "Off"
 msgstr ""
 
 msgctxt "SetPageWeather|"
@@ -40197,6 +43778,25 @@ msgstr ""
 
 msgctxt "SetPageWeather|"
 msgid "Celsius"
+msgstr ""
+
+msgctxt "SetPageWeather|"
+msgid "Use my location"
+msgstr ""
+
+msgctxt "SetPageWeather|"
+msgid "Finding where you are…"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageWeather|"
+msgid "You are in %1. The weather follows you and updates by itself."
+msgstr ""
+
+msgctxt "SetPageWeather|"
+msgid ""
+"Show the weather where you are and keep it current as you travel. Uses the "
+"location service, or your internet address (city level)."
 msgstr ""
 
 msgctxt "SetPageWeather|"
@@ -41068,6 +44668,10 @@ msgid "Window behaviour, gaps, snapping and effects"
 msgstr ""
 
 msgctxt "SettingsCatalog|"
+msgid "Restore points, reset Nyxus settings, recovery boot and crash reports"
+msgstr ""
+
+msgctxt "SettingsCatalog|"
 msgid "Reset"
 msgstr ""
 
@@ -41383,6 +44987,10 @@ msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Annotate"
+msgstr ""
+
+msgctxt "ShotEditor|"
+msgid "Marks not saved"
 msgstr ""
 
 msgctxt "ShotEditor|"
@@ -43790,6 +47398,171 @@ msgctxt "SmTile|"
 msgid "gathering…"
 msgstr ""
 
+msgctxt "SnapLayouts|"
+msgid "SNAP LAYOUTS"
+msgstr ""
+
+msgctxt "SnapLayouts|"
+msgid "Arrows to move · Enter to snap · 1-6 pick a layout · Esc to close"
+msgstr ""
+
+msgctxt "StApps|"
+msgid "PINNED"
+msgstr ""
+
+msgctxt "StApps|"
+msgid "All apps  ›"
+msgstr ""
+
+msgctxt "StApps|"
+msgid "Settings page"
+msgstr ""
+
+msgctxt "StApps|"
+msgid "File"
+msgstr ""
+
+msgctxt "StApps|"
+msgid "PAGE"
+msgstr ""
+
+msgctxt "StMachine|"
+msgid "THIS MACHINE"
+msgstr ""
+
+msgctxt "StMachine|"
+msgid "QUICK"
+msgstr ""
+
+msgctxt "StMachine|"
+msgid "PLACES"
+msgstr ""
+
+msgctxt "StMachine|"
+msgid "RECENT"
+msgstr ""
+
+msgctxt "StMachine|"
+msgid "More  ›"
+msgstr ""
+
+msgctxt "StMachine|"
+msgid "Nothing opened yet. Files you work on will show up here."
+msgstr ""
+
+msgctxt "StMachine|"
+msgid "NYXUS  ·  SUXYN EDITION"
+msgstr ""
+
+msgctxt "StMasthead|"
+msgid "Lock"
+msgstr ""
+
+msgctxt "StMasthead|"
+msgid "Power"
+msgstr ""
+
+msgctxt "StQuickToggles|"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "StQuickToggles|"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "StQuickToggles|"
+msgid "Quiet"
+msgstr ""
+
+msgctxt "StQuickToggles|"
+msgid "Muted"
+msgstr ""
+
+msgctxt "StQuickToggles|"
+msgid "Sound"
+msgstr ""
+
+msgctxt "StQuickToggles|"
+msgid "Settings"
+msgstr ""
+
+msgctxt "StSearchBar|"
+msgid "Search apps, settings and files"
+msgstr ""
+
+#, qt-format
+msgctxt "StSearchBar|"
+msgid "Selected: %1"
+msgstr ""
+
+msgctxt "StSearchBar|"
+msgid "Search applications, files and settings…"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "CPU load"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "Processor"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "GPU load"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "Graphics"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "RAM used"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "Memory"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "NET"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "Network"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "CPU fan"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "GPU fan"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "CHG"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "BAT"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid "Battery"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid " chg"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid " full"
+msgstr ""
+
+msgctxt "StSystemMeters|"
+msgid " AC"
+msgstr ""
+
 msgctxt "StartCard|"
 msgid "Settings"
 msgstr ""
@@ -44302,7 +48075,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "%1 packages removed"
+msgid "%1 packages uninstalled"
 msgstr ""
 
 #, qt-format
@@ -44344,7 +48117,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "Remove %1?"
+msgid "Uninstall %1?"
 msgstr ""
 
 #, qt-format
@@ -44364,7 +48137,7 @@ msgid ""
 msgstr ""
 
 msgctxt "Store|"
-msgid "Remove"
+msgid "Uninstall"
 msgstr ""
 
 msgctxt "Store|"
@@ -44467,7 +48240,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "Remove %1 programs?"
+msgid "Uninstall %1 programs?"
 msgstr ""
 
 msgctxt "Store|"
@@ -44482,7 +48255,7 @@ msgid "Frees about %1"
 msgstr ""
 
 msgctxt "Store|"
-msgid "Remove all"
+msgid "Uninstall all"
 msgstr ""
 
 #, qt-format
@@ -44538,12 +48311,12 @@ msgid "No unneeded packages."
 msgstr ""
 
 msgctxt "Store|"
-msgid "Remove 1 unneeded package?"
+msgid "Uninstall 1 unneeded package?"
 msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "Remove %1 unneeded packages?"
+msgid "Uninstall %1 unneeded packages?"
 msgstr ""
 
 msgctxt "Store|"
@@ -44635,7 +48408,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "Removing %1"
+msgid "Uninstalling %1"
 msgstr ""
 
 #, qt-format
@@ -44652,7 +48425,7 @@ msgid "Cleaning the package cache"
 msgstr ""
 
 msgctxt "Store|"
-msgid "Removing unneeded packages"
+msgid "Uninstalling unneeded packages"
 msgstr ""
 
 msgctxt "Store|"
@@ -44661,6 +48434,16 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Downloading Flathub's app catalog"
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Step %1 of %2"
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "%1 more waiting"
 msgstr ""
 
 msgctxt "Store|"
@@ -44695,7 +48478,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "%1 is removed."
+msgid "%1 is uninstalled."
 msgstr ""
 
 msgctxt "Store|"
@@ -44717,7 +48500,7 @@ msgid "The package cache is cleaned up."
 msgstr ""
 
 msgctxt "Store|"
-msgid "Unneeded packages removed."
+msgid "Unneeded packages uninstalled."
 msgstr ""
 
 msgctxt "Store|"
@@ -44738,6 +48521,10 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Store: done"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Store: stopped"
 msgstr ""
 
 msgctxt "Store|"
@@ -44786,7 +48573,7 @@ msgid "Update…"
 msgstr ""
 
 msgctxt "Store|"
-msgid "Remove…"
+msgid "Uninstall…"
 msgstr ""
 
 msgctxt "Store|"
@@ -44840,13 +48627,13 @@ msgstr ""
 
 msgctxt "Store|"
 msgid ""
-"Test mode: sample data, and every install, update and removal is only "
+"Test mode: sample data, and every install, update and uninstall is only "
 "simulated. Nothing on this computer changes."
 msgstr ""
 
 msgctxt "Store|"
 msgid ""
-"Dry run: real package lists, but every install, update and removal is only "
+"Dry run: real package lists, but every install, update and uninstall is only "
 "simulated. Nothing on this computer changes."
 msgstr ""
 
@@ -44859,7 +48646,7 @@ msgid "Queued"
 msgstr ""
 
 msgctxt "StoreAction|"
-msgid "Removing…"
+msgid "Uninstalling…"
 msgstr ""
 
 msgctxt "StoreAction|"
@@ -44883,7 +48670,7 @@ msgid "Update"
 msgstr ""
 
 msgctxt "StoreAction|"
-msgid "Remove"
+msgid "Uninstall"
 msgstr ""
 
 msgctxt "StoreAction|"
@@ -45064,7 +48851,7 @@ msgid "Size"
 msgstr ""
 
 msgctxt "StoreDetail|"
-msgid "Removes"
+msgid "Uninstalls"
 msgstr ""
 
 msgctxt "StoreDetail|"
@@ -45130,6 +48917,164 @@ msgid "About"
 msgstr ""
 
 msgctxt "StoreDetail|"
+msgid "Ratings & reviews"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Suitable for everyone"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Ages 10 and up"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Ages 13 and up"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Ages 18 and up"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "cartoon violence"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "fantasy violence"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "realistic violence"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "bloodshed"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "sexual violence"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "alcohol"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "drugs"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "tobacco"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "nudity"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "sexual themes"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "sexuality"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "prostitution"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "adultery"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "sexualised appearance"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "profanity"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "crude humour"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "discriminatory language"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "online chat"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "shares personal info"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "voice chat"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "shares location"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "shares contacts"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "purchases"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "gambling"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreDetail|"
+msgid "%1 ratings in the catalog"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Review"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Reading the catalog…"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"No star ratings or reviews in this computer's catalog for this app. Nothing "
+"is fetched from the internet when you open it."
+msgstr ""
+
+#, qt-format
+msgctxt "StoreDetail|"
+msgid "Verified · %1"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Verified developer"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "1 release listed"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreDetail|"
+msgid "%1 releases listed"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreDetail|"
+msgid "Age rating comes from: %1."
+msgstr ""
+
+msgctxt "StoreDetail|"
 msgid "What's new"
 msgstr ""
 
@@ -45177,7 +49122,7 @@ msgid "Read the PKGBUILD"
 msgstr ""
 
 msgctxt "StoreDetail|"
-msgid "Removing it"
+msgid "Uninstalling it"
 msgstr ""
 
 msgctxt "StoreDetail|"
@@ -45270,7 +49215,7 @@ msgid "Reinstalled"
 msgstr ""
 
 msgctxt "StoreHistory|"
-msgid "Removed"
+msgid "Uninstalled"
 msgstr ""
 
 msgctxt "StoreHistory|"
@@ -45303,7 +49248,7 @@ msgid "Updated · 30 d"
 msgstr ""
 
 msgctxt "StoreHistory|"
-msgid "Removed · 30 d"
+msgid "Uninstalled · 30 d"
 msgstr ""
 
 msgctxt "StoreHistory|"
@@ -45553,7 +49498,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "StoreInstalled|"
-msgid "Remove %1…"
+msgid "Uninstall %1…"
 msgstr ""
 
 msgctxt "StoreInstalled|"
@@ -45561,7 +49506,7 @@ msgid "These came in as dependencies, and nothing installed needs them now."
 msgstr ""
 
 msgctxt "StoreInstalled|"
-msgid "Remove all unneeded…"
+msgid "Uninstall all unneeded…"
 msgstr ""
 
 msgctxt "StoreInstalled|"
@@ -45853,7 +49798,7 @@ msgid "Ask before installing"
 msgstr ""
 
 msgctxt "StoreSources|"
-msgid "Show what an install adds and costs first (removing always asks)"
+msgid "Show what an install adds and costs first (uninstalling always asks)"
 msgstr ""
 
 msgctxt "StoreSources|"
@@ -45910,7 +49855,7 @@ msgid "None — everything installed is in use."
 msgstr ""
 
 msgctxt "StoreSources|"
-msgid "Remove…"
+msgid "Uninstall…"
 msgstr ""
 
 msgctxt "StoreSources|"
@@ -47062,6 +51007,11 @@ msgctxt "TapeState|"
 msgid "Keeping: %1"
 msgstr ""
 
+#, qt-format
+msgctxt "TapeState|"
+msgid "Already saved: %1"
+msgstr ""
+
 msgctxt "TapeState|"
 msgid "On — starts with the next song"
 msgstr ""
@@ -47076,6 +51026,10 @@ msgstr ""
 
 msgctxt "TapeState|"
 msgid "KEEPING"
+msgstr ""
+
+msgctxt "TapeState|"
+msgid "SAVED"
 msgstr ""
 
 msgctxt "TapeState|"
@@ -47320,6 +51274,10 @@ msgid "+%1 more waiting"
 msgstr ""
 
 msgctxt "ToastStack|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "ToastStack|"
 msgid "Notification"
 msgstr ""
 
@@ -47333,6 +51291,102 @@ msgstr ""
 
 msgctxt "Toasts|"
 msgid "Dismiss"
+msgstr ""
+
+msgctxt "Tour|"
+msgid "This is Start"
+msgstr ""
+
+msgctxt "Tour|"
+msgid ""
+"Click the mark, or tap the Super key. Everything begins here: your apps, "
+"files, settings, and the power menu."
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Start is also search"
+msgstr ""
+
+msgctxt "Tour|"
+msgid ""
+"Open Start and just type. It finds apps, files and settings, does quick "
+"sums, and Enter opens the first match."
+msgstr ""
+
+msgctxt "Tour|"
+msgid "The flyout"
+msgstr ""
+
+msgctxt "Tour|"
+msgid ""
+"Quick settings and your notifications live at the right edge: Wi-Fi, volume, "
+"brightness, night light and more. Push the pointer to the edge, or click the "
+"clock or the gauges on the bar."
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Your widgets"
+msgstr ""
+
+msgctxt "Tour|"
+msgid ""
+"A calendar, the weather, notes and more, live on the desktop. Drag them, "
+"right-click to change them, add more in Settings, Widgets."
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Task View and desktops"
+msgstr ""
+
+msgctxt "Tour|"
+msgid ""
+"Every open window at a glance, and your desktops (workspaces) to spread work "
+"across. Super+Tab opens it; Alt+Tab flips between windows."
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Settings"
+msgstr ""
+
+msgctxt "Tour|"
+msgid ""
+"Wi-Fi, sound, look, accounts, privacy, updates: all here. It has its own "
+"search, and Help is one click away in the Start menu."
+msgstr ""
+
+msgctxt "Tour|"
+msgid "That's the tour"
+msgstr ""
+
+msgctxt "Tour|"
+msgid ""
+"Open Help any time for the whole book, and take this tour again from its "
+"front page. Enjoy the place."
+msgstr ""
+
+#, qt-format
+msgctxt "Tour|"
+msgid "TOUR · %1 OF %2"
+msgstr ""
+
+msgctxt "Tour|"
+msgid "End tour"
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Esc"
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Back"
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Done"
+msgstr ""
+
+msgctxt "Tour|"
+msgid "Next"
 msgstr ""
 
 #, qt-format
@@ -47380,6 +51434,23 @@ msgstr ""
 
 msgctxt "UpdateWatch|"
 msgid " h ago"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "1 update available"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "%1 updates available"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Open Store → Updates."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Open Store"
 msgstr ""
 
 msgctxt "UsbDock|"
@@ -48261,7 +52332,7 @@ msgid "Import"
 msgstr ""
 
 msgctxt "ViewerHelp|"
-msgid "Look for new pictures"
+msgid "Rescan library"
 msgstr ""
 
 msgctxt "ViewerHelp|"
@@ -49026,6 +53097,18 @@ msgid ", today %1 / %2"
 msgstr ""
 
 msgctxt "Weather|"
+msgid "Move up"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Move down"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Stop using my location"
+msgstr ""
+
+msgctxt "Weather|"
 msgid "Remove from the list"
 msgstr ""
 
@@ -49062,12 +53145,22 @@ msgid "Show °F"
 msgstr ""
 
 msgctxt "Weather|"
+msgid "Your location could not be found."
+msgstr ""
+
+msgctxt "Weather|"
 msgid "Could not search."
 msgstr ""
 
 #, qt-format
 msgctxt "Weather|"
-msgid "No place called “%1”."
+msgid ""
+"No place called “%1”. Try the town and state, like Gaylord, MI, or a ZIP "
+"code."
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Could not search. Try again."
 msgstr ""
 
 msgctxt "Weather|"
@@ -49100,6 +53193,39 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Search"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Searching…"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "My location"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Use my location"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "…"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "On"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Off"
+msgstr ""
+
+#, qt-format
+msgctxt "Weather|"
+msgid "You are in %1. Updates by itself."
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Show the weather where you are, and keep it current as you travel."
 msgstr ""
 
 msgctxt "Weather|"
@@ -49582,6 +53708,319 @@ msgstr ""
 #, qt-format
 msgctxt "Weather|"
 msgid "+%1 h"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Before anything else"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "MANIFESTO"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Welcome"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "HELLO"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Make it yours"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "YOU"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Get online"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "WI-FI"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Pick a wallpaper"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "LOOK"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Your privacy"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "PRIVACY"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Keys worth knowing"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "SHORTCUTS"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "You're all set"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "DONE"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Picture set. Start and the flyout use it now."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Could not set that picture."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Choose an account picture"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Images"
+msgstr ""
+
+#, qt-format
+msgctxt "Welcome|"
+msgid "%1 · STEP %2 OF %3"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Skip"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Close the welcome · Esc"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Back"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Start using Nyxus"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Next"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Hello, and welcome to Nyxus."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"A minute of choices and this computer is yours: your picture, the network, a "
+"wallpaper, what you share, and the few keys that make everything quick."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"Nothing here is permanent. Every choice lives in Settings, and you can open "
+"this welcome again from Settings, About."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Choose a picture…"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "WHAT SHOULD WE CALL YOU?"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Your name"
+msgstr ""
+
+#, qt-format
+msgctxt "Welcome|"
+msgid "Used in greetings. The login name stays %1."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "OR PICK ONE OF YOUR NEWEST PICTURES"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"This computer has no Wi-Fi adapter. If it is on a cable, it is already "
+"online; you can carry on."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Wi-Fi is off. Turn it on from the quick settings (the flyout) any time."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"Pick your network. A new one asks for its password here and remembers it."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Connected"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Open"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Secured"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "saved"
+msgstr ""
+
+#, qt-format
+msgctxt "Welcome|"
+msgid "Password for %1"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Connect"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Looking for networks…"
+msgstr ""
+
+#, qt-format
+msgctxt "Welcome|"
+msgid "Connecting to %1…"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Scan again"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"You can skip this: networks live in the flyout and in Settings, Network."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"Click one to try it on the desktop right now. More are in Settings, "
+"Wallpaper."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "In use"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Looking for wallpapers…"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"Three choices, all off until you say so. Nothing leaves this computer unless "
+"you turn it on."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Keep crash reports"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"When an app crashes, save a report on this computer so the cause can be "
+"looked at. Never sent anywhere."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Weather finds my place"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"Let Weather guess your city from your internet address. Off: you type a "
+"place yourself."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Phone link"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"Allow pairing a phone (KDE Connect) for files, notifications and clipboard. "
+"You still approve each phone."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "More is in Settings, Privacy."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Start"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Open Start. Type to search apps, files and settings."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Every shortcut"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "The full, searchable list of what the keys do right now."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Switch windows"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Hold Alt and tap Tab to move between open windows."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Show the desktop"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Hide everything to see the desktop; again to bring it back."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Run a command"
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "A quick line to run a program by name."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "That's everything."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid ""
+"Want a quick look around? The tour points at the real Start button, search, "
+"the flyout, the widgets, Task View and Settings, one at a time. Help has it "
+"any time under Take the tour."
+msgstr ""
+
+msgctxt "Welcome|"
+msgid "Take the tour"
 msgstr ""
 
 msgctxt "WidgetColumn|"
