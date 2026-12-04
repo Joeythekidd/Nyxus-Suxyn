@@ -9,8 +9,10 @@ pragma Singleton
 //
 //   idle     `ext-idle-notify-v1` through the compositor, 300 s, inhibitors RESPECTED: a playing video
 //            (or anything else that took an idle inhibit) keeps `idle` false, so a film is never "away".
-//   audible  `Beat.enabled && Beat.hot`: music actually coming out of the speakers. Somebody listening with
-//            their hands off the keyboard is there.
+//   audible  an MPRIS player is Playing (read here directly, so it does NOT depend on Settings > Follow music),
+//            or the beat tap hears a stream (`Beat.enabled && Beat.hot`, which also catches a browser stream
+//            with no MPRIS object when Follow music is on). Somebody listening with their hands off the
+//            keyboard is there, whatever the Follow music switch says.
 //   away     idle && !audible (AwayRule.js, tested by tests/test_away_rule.js).
 //
 // Any keyboard or pointer input ends `idle` in the same event-loop turn the compositor reports it (the
@@ -24,6 +26,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Services.Mpris
 import QtQuick
 import "AwayRule.js" as Rule
 
@@ -44,14 +47,21 @@ Singleton {
 
     property bool _testAudible: false
     readonly property bool idle: mon.isIdle
-    readonly property bool audible: Rule.audible(Beat.enabled, Beat.hot, watch._testAudible)
+    readonly property bool mprisPlaying: {
+        const v = (Mpris.players && Mpris.players.values) ? Mpris.players.values : [];
+        for (let i = 0; i < v.length; i++)
+            if (v[i] && v[i].isPlaying === true)
+                return true;
+        return false;
+    }
+    readonly property bool audible: Rule.audible(Beat.enabled, Beat.hot, watch.mprisPlaying, watch._testAudible)
     readonly property bool away: Rule.away(watch.idle, watch.audible)
 
     IpcHandler {
         target: "away"
         function state(): string {
             return JSON.stringify({ away: watch.away, idle: watch.idle, audible: watch.audible,
-                                    beatEnabled: Beat.enabled, beatHot: Beat.hot, timeout: watch.timeoutSecs,
+                                    beatEnabled: Beat.enabled, beatHot: Beat.hot, mprisPlaying: watch.mprisPlaying, timeout: watch.timeoutSecs,
                                     testMode: watch.testMode, testAudible: watch._testAudible });
         }
         function testAudible(on: bool): string {

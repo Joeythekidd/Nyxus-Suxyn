@@ -5,11 +5,12 @@
 //
 //   idle     the compositor says there has been no keyboard/mouse input for the timeout (ext-idle-notify,
 //            inhibitors respected: a playing video holds one, so a film is never "away")
-//   audible  music is actually coming out of the speakers (Beat.enabled && Beat.hot)
+//   audible  music is playing: an MPRIS player is Playing (independent of Settings > Follow music) or the beat
+//            tap hears it (Beat.enabled && Beat.hot)
 //   away     idle AND not audible. Somebody listening to music is there, even with their hands off.
 
-function audible(beatEnabled, beatHot, testAudible) {
-    return (!!beatEnabled && !!beatHot) || !!testAudible;
+function audible(beatEnabled, beatHot, mprisPlaying, testAudible) {
+    return (!!beatEnabled && !!beatHot) || !!mprisPlaying || !!testAudible;
 }
 
 function away(idle, isAudible) {

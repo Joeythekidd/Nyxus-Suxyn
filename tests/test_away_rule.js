@@ -8,11 +8,14 @@ let fails = 0, n = 0;
 const eq = (a, b, m) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("FAIL", m, JSON.stringify(a), "!=", JSON.stringify(b)); fails++; } };
 
 // ── audible: Beat.enabled && Beat.hot, or the fence's stand-in ──
-eq(ctx.audible(true, true, false), true, "music playing");
-eq(ctx.audible(true, false, false), false, "beat on, silent");
-eq(ctx.audible(false, true, false), false, "Follow music off: Beat disabled never counts");
-eq(ctx.audible(false, false, true), true, "fence stand-in");
-eq(ctx.audible(undefined, undefined, undefined), false, "unset = not audible");
+eq(ctx.audible(true, true, false, false), true, "beat hears music");
+eq(ctx.audible(true, false, false, false), false, "beat on, silent, nothing playing");
+eq(ctx.audible(false, true, false, false), false, "Follow music off: the beat tap alone never counts");
+eq(ctx.audible(false, false, true, false), true, "Follow music OFF + MPRIS Playing: audible");
+eq(ctx.audible(true, false, true, false), true, "Follow music ON + MPRIS Playing: audible");
+eq(ctx.audible(true, true, true, false), true, "everything on");
+eq(ctx.audible(false, false, false, true), true, "fence stand-in");
+eq(ctx.audible(undefined, undefined, undefined, undefined), false, "unset = not audible");
 
 // ── away: idle and not audible ──
 eq(ctx.away(false, false), false, "input recently");
@@ -43,7 +46,7 @@ function run(events, T, until, pauseOn) {
             else if (k === "inhibit") inhibit = v;
         }
         const idle = !inhibit && t - lastInput >= T;
-        const a = ctx.away(idle, ctx.audible(true, music, false));
+        const a = ctx.away(idle, ctx.audible(false, false, music, false));
         out.push(ctx.fogHeld(false, false, false, pauseOn, a) ? 1 : 0);
     }
     return out;
