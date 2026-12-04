@@ -3542,3 +3542,31 @@ W WAIT · ESC CANCEL	W ESPERAR · ESC CANCELAR
 Your session is saved to disk.	Tu sesión se guarda en el disco.
 You will be logged out automatically in 1 second.	Se cerrará tu sesión automáticamente en 1 segundo.
 You will be logged out automatically in %1 seconds.	Se cerrará tu sesión automáticamente en %1 segundos.
+Asks your apps to close so they can save, then signs you out.	Pide a tus aplicaciones que se cierren para que puedan guardar y luego cierra la sesión.
+Back	Atrás
+Changing…	Cambiando…
+Ctrl+Shift+Esc	Ctrl+Mayús+Esc
+Current password	Contraseña actual
+ENTER CHANGE · ESC BACK	INTRO CAMBIAR · ESC ATRÁS
+For %1 · used to sign in and unlock	Para %1 · para iniciar sesión y desbloquear
+Locks the screen. Your apps keep running.	Bloquea la pantalla. Tus aplicaciones siguen abiertas.
+↑ ↓ MOVE · ENTER CHOOSE · ESC CANCEL	↑ ↓ MOVER · INTRO ELEGIR · ESC CANCELAR
+New password again	Nueva contraseña otra vez
+not available	no disponible
+Not available here: the login screen runs one session at a time. Sign out, then sign in as the other account.	No disponible aquí: la pantalla de inicio admite una sesión a la vez. Cierra sesión y entra con la otra cuenta.
+Security options	Opciones de seguridad
+See what is running, and end an app that is stuck.	Mira qué se está ejecutando y cierra una aplicación bloqueada.
+SIGNED IN AS %1	SESIÓN DE %1
+Sign out	Cerrar sesión
+Sleep	Suspender
+Sleep, restart or shut down	Suspender, reiniciar o apagar
+Super+L	Super+L
+Super+Shift+M	Super+Mayús+M
+Switch user	Cambiar de usuario
+Task Manager	Administrador de tareas
+The login screen holds one session at a time	La pantalla de inicio admite una sesión a la vez
+The new password must be different from the old one.	La nueva contraseña debe ser distinta de la anterior.
+The password helper gave no answer. Nothing was changed.	El asistente de contraseñas no respondió. No se cambió nada.
+The password you sign in and unlock with.	La contraseña con la que inicias sesión y desbloqueas.
+The two new passwords do not match.	Las dos contraseñas nuevas no coinciden.
+Type your current password.	Escribe tu contraseña actual.

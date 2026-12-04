@@ -129,8 +129,10 @@ PanelWindow {
         return "";
     }
     function pwClear() { pwCur.text = ""; pwNew.text = ""; pwAgain.text = ""; }
+    function pwBack() { sec.view = "list"; sec.pwClear(); sec.kbId = "password"; keyItem.forceActiveFocus(); }
     function pwSubmit() {
         if (sec.pwBusy) return;
+        if (sec.pwOk) { sec.pwBack(); return; }       // after "Password changed", Enter = Done
         if (sec.pwProblem !== "") { sec.pwNote = sec.pwProblem; sec.pwOk = false; return; }
         pwProc.payload = pwCur.text + "\n" + pwNew.text + "\n" + pwAgain.text + "\n";
         sec.pwClear();                              // the fields never keep a password once it is sent
@@ -165,6 +167,16 @@ PanelWindow {
         color: Theme.soften(Theme.void_, 0.93)
         opacity: sec._p
     }
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: 200
+        opacity: sec._p
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 0.6; color: Theme.soften(Theme.void_, 0.75) }
+            GradientStop { position: 1.0; color: Theme.void_ }
+        }
+    }
     // the horizon seam, low and faint: the same line as the taskbar, so the screen reads as Nyxus
     Rectangle {
         anchors { left: parent.left; right: parent.right }
@@ -190,7 +202,7 @@ PanelWindow {
             if (ev.isAutoRepeat && (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space)) { ev.accepted = true; return; }
             if (ev.key === Qt.Key_Escape) {
                 if (sec.powerOpen) sec.powerOpen = false;
-                else if (sec.view === "password") { sec.view = "list"; sec.pwClear(); sec.kbId = "password"; }
+                else if (sec.view === "password") sec.pwBack();
                 else sec.close();
                 ev.accepted = true;
                 return;
@@ -207,8 +219,8 @@ PanelWindow {
             }
             if (ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) sec.step(1);
             else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab) sec.step(-1);
-            else if (ev.key === Qt.Key_Right) sec.kbId = sec.kbId === "power" ? "cancel" : "power";
-            else if (ev.key === Qt.Key_Left) sec.kbId = sec.kbId === "cancel" ? "power" : "cancel";
+            else if (ev.key === Qt.Key_Right) sec.kbId = "power";
+            else if (ev.key === Qt.Key_Left) sec.kbId = sec.kbId === "power" ? "cancel" : sec.kbId;
             else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) sec.act(sec.kbId);
             else return;
             ev.accepted = true;
@@ -284,7 +296,7 @@ PanelWindow {
         Accessible.name: qsTr("Security options")
         // the password sheet's fields hold the focus: Esc goes back to the list from there
         Keys.onEscapePressed: function (ev) {
-            if (sec.view === "password") { sec.view = "list"; sec.pwClear(); sec.kbId = "password"; keyItem.forceActiveFocus(); }
+            if (sec.view === "password") sec.pwBack();
             else sec.close();
             ev.accepted = true;
         }
@@ -366,7 +378,7 @@ PanelWindow {
                         onHoveredChanged: if (hovered) { sec.kbId = row.modelData.id; sec.powerOpen = false; } }
                     TapHandler { enabled: !row.off; onTapped: sec.act(row.modelData.id) }
                     HoverHandler { id: offHov; enabled: row.off }
-                    SetTooltip { visible: row.off && offHov.hovered; side: "above"; y: -height - 6; x: Theme.s5; z: 100
+                    SetTooltip { visible: row.off && offHov.hovered; side: "right"; x: row.width + 10; y: (row.height - height) / 2; z: 100
                         text: qsTr("The login screen holds one session at a time") }
                 }
             }
@@ -390,14 +402,14 @@ PanelWindow {
                 }
             }
             Text { text: qsTr("Current password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-            SetField { id: pwCur; onAccepted: sec.pwSubmit(); Layout.fillWidth: true; placeholder: qsTr("Current password")
+            SetField { id: pwCur; onAccepted: sec.pwSubmit(); onTextChanged: if (text !== "") { sec.pwNote = ""; sec.pwOk = false; } Layout.fillWidth: true; placeholder: qsTr("Current password")
                 Component.onCompleted: inputItem.echoMode = TextInput.Password
                 Accessible.name: qsTr("Current password") }
             Text { text: qsTr("New password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-            SetField { id: pwNew; onAccepted: sec.pwSubmit(); Layout.fillWidth: true; placeholder: qsTr("New password")
+            SetField { id: pwNew; onAccepted: sec.pwSubmit(); onTextChanged: if (text !== "") { sec.pwNote = ""; sec.pwOk = false; } Layout.fillWidth: true; placeholder: qsTr("New password")
                 Component.onCompleted: inputItem.echoMode = TextInput.Password
                 Accessible.name: qsTr("New password") }
-            SetField { id: pwAgain; onAccepted: sec.pwSubmit(); Layout.fillWidth: true; placeholder: qsTr("Type it again")
+            SetField { id: pwAgain; onAccepted: sec.pwSubmit(); onTextChanged: if (text !== "") { sec.pwNote = ""; sec.pwOk = false; } Layout.fillWidth: true; placeholder: qsTr("Type it again")
                 invalid: pwAgain.text !== "" && pwAgain.text !== pwNew.text
                 Component.onCompleted: inputItem.echoMode = TextInput.Password
                 Accessible.name: qsTr("New password again") }
@@ -422,7 +434,7 @@ PanelWindow {
                     font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
                     renderType: Theme.textCrisp
                 }
-                SetButton { text: sec.pwOk ? qsTr("Done") : qsTr("Back"); onClicked: { sec.view = "list"; sec.pwClear(); sec.kbId = "password"; keyItem.forceActiveFocus(); } }
+                SetButton { text: sec.pwOk ? qsTr("Done") : qsTr("Back"); onClicked: sec.pwBack() }
                 SetButton { visible: !sec.pwOk; primary: true; busy: sec.pwBusy; busyText: qsTr("Changing…"); text: qsTr("Change password"); onClicked: sec.pwSubmit() }
             }
         }
