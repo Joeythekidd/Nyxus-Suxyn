@@ -445,7 +445,7 @@ AppWindow {
             if (k === Qt.Key_Minus) { win.setPref("fontSize", Math.max(8, win.prefs.fontSize - 1)); return true; }
             if (k === Qt.Key_0) { win.setPref("fontSize", 14); return true; }
             if (k >= Qt.Key_1 && k <= Qt.Key_9 && !shift) { var n = k - Qt.Key_1; win.setTab(k === Qt.Key_9 ? tabsModel.count - 1 : n); return true; }
-            if (k === Qt.Key_Slash && shift) { win.keysOpen = true; return true; }
+            if ((k === Qt.Key_Slash && shift) || k === Qt.Key_Question) { win.keysOpen = true; return true; }
         }
         if (alt && !ctrl && k === Qt.Key_Z) { win.setPref("wrap", !win.prefs.wrap); return true; }
         if (ctrl && alt && k === Qt.Key_S) { win.saveAll(); return true; }
@@ -527,6 +527,8 @@ AppWindow {
             { label: qsTr("Toggle comment"), icon: "code", hint: "Ctrl+/", enabled: !c.readOnly && (Syn.commentMark(c.lang).length > 0 || Syn.blockMarks(c.lang) !== null), action: function () { c.toggleComment(); } },
             { label: qsTr("Duplicate line"), icon: "plus", hint: "Ctrl+D", enabled: !c.readOnly, action: function () { c.duplicateLines(); } },
             { label: qsTr("Delete line"), icon: "x", hint: "Ctrl+Shift+K", enabled: !c.readOnly, action: function () { c.deleteLines(); } },
+            { label: qsTr("Move line up"), icon: "up", hint: "Alt+↑", enabled: !c.readOnly, action: function () { c.moveLines(-1); } },
+            { label: qsTr("Move line down"), icon: "down", hint: "Alt+↓", enabled: !c.readOnly, action: function () { c.moveLines(1); } },
             { label: qsTr("Transform"), icon: "type", enabled: !c.readOnly, items: [
                 { label: qsTr("UPPERCASE"), action: function () { c.transform("upper"); } },
                 { label: qsTr("lowercase"), action: function () { c.transform("lower"); } },

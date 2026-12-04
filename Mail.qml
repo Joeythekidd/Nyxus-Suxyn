@@ -684,12 +684,13 @@ AppWindow {
         function ready(): string { return "ready"; }
         function engage(): string { Bus.mailOpen = true; win.firstOpen(); return "mail"; }
         function dismiss(): string { Bus.mailOpen = false; return "hidden"; }
+        function reload(): string { win.started = true; win.loadAccounts(true); return "reloading"; }
         function compose(to: string): string { Bus.mailOpen = true; win.firstOpen(); win.compose(to.length ? { to: to } : null); return "compose"; }
         function folder(name: string): string { if (!win.curAcct && name.charAt(0) !== "@") return "no account"; win.openFolder(win.acctId, name); return win.folder; }
         function select(i: int): string { win.selectAt(i, 0); return win.curKey; }
         function setfilter(f: string): string { win.filter = f; return String(win.shown.length); }
         function search(q: string): string { searchField.text = q; win.query = q; return String(win.shown.length); }
-        function setsheet(s: string): string { win.sheet = s; return s; }
+        function setsheet(s: string): string { win.sheet = s === "none" ? "" : s; return win.sheet; }
         function setpref(k: string, v: string): string { var val = v === "true" ? true : v === "false" ? false : isNaN(Number(v)) ? v : Number(v); win.setPref(k, val); return JSON.stringify(win.prefs); }
         function key(name: string, mods: string): string {
             var map = { "N": Qt.Key_N, "R": Qt.Key_R, "F": Qt.Key_F, "U": Qt.Key_U, "S": Qt.Key_S, "E": Qt.Key_E, "Delete": Qt.Key_Delete, "Down": Qt.Key_Down, "Up": Qt.Key_Up,

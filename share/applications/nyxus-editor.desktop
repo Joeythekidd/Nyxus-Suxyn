@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+GenericName=Text and Code Editor
+Comment=Edit text and code with tabs, colours and find — glass Text Editor
+Exec=nyxus-editor %f
+TryExec=nyxus-editor
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;Development;
+MimeType=text/plain;text/x-python;text/x-script.python;application/x-shellscript;text/x-shellscript;application/json;text/javascript;application/javascript;text/css;text/html;application/xml;text/xml;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-rust;text/x-go;text/x-lua;application/sql;text/x-diff;text/x-patch;text/x-log;application/x-yaml;application/toml;text/markdown;
+Keywords=NYXUS;editor;text;code;notepad;txt;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=editor

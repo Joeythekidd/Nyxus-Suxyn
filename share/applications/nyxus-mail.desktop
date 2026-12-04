@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+GenericName=Mail Client
+Comment=Read and send email (IMAP / SMTP) — glass Mail
+Exec=nyxus-mail %u
+TryExec=nyxus-mail
+Icon=nyxus-mail
+Terminal=false
+Categories=Network;Email;
+MimeType=x-scheme-handler/mailto;
+Keywords=NYXUS;mail;email;inbox;imap;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=mail
