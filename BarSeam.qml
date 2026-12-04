@@ -1850,10 +1850,14 @@ PanelWindow {
         property int step: 0
         interval: 600
         function take(k) { step = k; restart(); }
-        onTriggered: seam.contentItem.grabToImage(function (r) {
-            const path = (Quickshell.env("NYXUS_SWIRL_DET_DIR") || Quickshell.env("XDG_RUNTIME_DIR")) + "/seam-" + detShot.step + ".png";
-            console.warn("SWIRLDET step", detShot.step, "saved", path, r.saveToFile(path), "time", paint.time.toFixed(4));
-            paint.detResume();
-        })
+        onTriggered: {
+            const ok = seam.contentItem.grabToImage(function (r) {
+                const path = (Quickshell.env("NYXUS_SWIRL_DET_DIR") || Quickshell.env("XDG_RUNTIME_DIR")) + "/seam-" + detShot.step + ".png";
+                console.warn("SWIRLDET step", detShot.step, "saved", path, r.saveToFile(path), "time", paint.time.toFixed(4));
+                paint.detResume();
+            });
+            console.warn("SWIRLDET pause at", detShot.step, "grab requested", ok);
+            if (paint._win) paint._win.update();     // the paused field asks for no frames; the grab needs one
+        }
     }
 }
