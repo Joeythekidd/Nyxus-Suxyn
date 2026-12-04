@@ -494,7 +494,7 @@ Item {
             T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
                 font.pixelSize: Theme.tCaption; color: c.on ? Theme.text : Theme.textMuted } }
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
-            T { width: parent.width; text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            T { width: Theme.textRoom(parent.width); text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
             T { width: parent.width; text: c.state; elide: Text.ElideRight; color: Theme.textMuted
                 font.pixelSize: Theme.tCaption; lineHeight: 13 } }
