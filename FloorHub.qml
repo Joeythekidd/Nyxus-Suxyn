@@ -183,7 +183,7 @@ Item {
                 renderType: Theme.textCrisp
                 text: "NYXUS"
                 color: Theme.text
-                font.family: Theme.fUiTitle
+                font.family: Theme.uiFont(Math.round(hub.height * 0.030))
                 font.pixelSize: Math.round(hub.height * 0.030)
                 font.weight: Theme.wTitle
                 font.letterSpacing: 12
@@ -199,7 +199,7 @@ Item {
                 renderType: Theme.textCrisp
                 text: qsTr("THE FLOOR")
                 color: Theme.textMuted
-                font.family: Theme.fUi
+                font.family: Theme.uiFont(Math.round(hub.height * 0.0155))
                 font.pixelSize: Math.round(hub.height * 0.0155)
                 font.letterSpacing: 7
             }
@@ -270,7 +270,7 @@ Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: String(door.modelData.title)
                             color: door.modelData.ink
-                            font.family: Theme.fUiTitle
+                            font.family: Theme.uiFont(Math.round(hub.height * 0.050))
                             font.pixelSize: Math.round(hub.height * 0.050)
                             font.weight: Theme.wTitle
                             font.letterSpacing: 4
@@ -293,7 +293,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             text: String(door.modelData.sub)
                             color: Theme.textMuted
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(hub.height * 0.0135))
                             font.pixelSize: Math.round(hub.height * 0.0135)
                             font.letterSpacing: 3
                             wrapMode: Text.WordWrap
@@ -322,7 +322,7 @@ Item {
             anchors.topMargin: Math.round(hub.height * 0.045)
             text: qsTr("←  →   CHOOSE          ENTER   OPEN          H   HOME")
             color: Theme.textDim
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Math.round(hub.height * 0.0125))
             font.pixelSize: Math.round(hub.height * 0.0125)
             font.letterSpacing: 4
         }

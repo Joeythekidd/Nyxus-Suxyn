@@ -129,7 +129,7 @@ Item {
             width: parent.width
             text: cover.subtitle
             color: Theme.textDim
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Theme.typePx(18))
             font.pixelSize: Theme.typePx(18)
             elide: Text.ElideRight
         }
