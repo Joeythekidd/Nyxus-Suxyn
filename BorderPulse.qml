@@ -382,13 +382,29 @@ Item {
         timeout: 300
         respectInhibitors: true
     }
-    // Fail OPEN: a window whose workspace is not known yet counts as shown, and a special workspace
-    // (scratchpad) counts as shown, so a rim can never be left stale because of a tracking gap.
+    // A window counts when its workspace is the one shown on its monitor (`active`), or it sits on a special
+    // workspace (scratchpad) that a monitor is showing right now. Minimised windows live on
+    // `special:minimized`, which is never shown, so they do not keep the writer awake. Fail OPEN: a window
+    // whose workspace is not known yet counts as shown, so a rim is never left stale by a tracking gap.
+    // (Checked read-only against the live Hyprland 0.56.2 with Quickshell 0.3.2, 2026-12-04: toplevels map
+    // to workspaces, `active` is true only for the shown one, special:minimized is id -98 / active false,
+    // and a monitor's IPC object carries `specialWorkspace` {id: 0} when none is open.)
+    readonly property var _specialShown: {
+        const ms = (Hyprland.monitors && Hyprland.monitors.values) ? Hyprland.monitors.values : [];
+        const out = [];
+        for (let i = 0; i < ms.length; i++) {
+            const o = ms[i] ? ms[i].lastIpcObject : null;
+            const sp = o ? o.specialWorkspace : null;
+            if (sp && Number(sp.id) !== 0) out.push(Number(sp.id));
+        }
+        return out;
+    }
     readonly property bool _windowsShown: {
         const tl = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        const sp = root._specialShown;
         for (let i = 0; i < tl.length; i++) {
             const ws = tl[i] ? tl[i].workspace : null;
-            if (!ws || ws.active || ws.id < 0 || String(ws.name || "").indexOf("special") === 0)
+            if (!ws || (ws.id >= 0 && ws.active) || (ws.id < 0 && sp.indexOf(ws.id) >= 0))
                 return true;
         }
         return false;
@@ -404,8 +420,14 @@ Item {
         target: Hyprland
         // A config reload (an edit to hyprland.conf, autoreload) puts every option back to the file's
         // value, constants included, so the next write re-sends all of them.
-        function onRawEvent(event) { if (event.name === "configreloaded") root._forceAll(); }
+        function onRawEvent(event) {
+            if (event.name === "configreloaded") root._forceAll();
+            // a scratchpad opened or closed: the monitors' IPC objects carry which one is shown
+            else if (event.name === "activespecial" || event.name === "activespecialv2") specialRefresh.restart();
+        }
     }
+
+    Timer { id: specialRefresh; interval: 60; onTriggered: Hyprland.refreshMonitors() }
 
     // ── slow glacier fade (owner 11:29: keep the glow, no music) ─────────
     // The phase is real time accumulated while live (one tick is ~updateMs; a late tick is capped at two),
