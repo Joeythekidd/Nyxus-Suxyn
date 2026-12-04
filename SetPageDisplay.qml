@@ -972,7 +972,8 @@ SetPage {
                 id: sc
                 required property var modelData
                 title: qsTr("Scale")
-                sub: page.monitors.length > 1 ? qsTr("Make text and apps larger or smaller on %1").arg(String(modelData.name))
+                // the screen's name first: the six chips leave this caption about thirty characters
+                sub: page.monitors.length > 1 ? qsTr("%1 · text and app size").arg(String(modelData.name))
                                               : qsTr("Make text and apps larger or smaller")
 
                 SetChoice {
@@ -1464,7 +1465,7 @@ SetPage {
         SetRow {
             icon: "display"
             title: qsTr("Main screen")
-            sub: qsTr("Home of the widgets you edit, desktop notes and the pull-down · the taskbar and widgets are on every screen · now %1").arg(Prefs.primaryName !== "" ? Prefs.primaryName : "—")
+            sub: qsTr("Home of desktop notes and the pull-down · now %1").arg(Prefs.primaryName !== "" ? Prefs.primaryName : "—")
 
             SetChoice {
                 key: "display_primary"
