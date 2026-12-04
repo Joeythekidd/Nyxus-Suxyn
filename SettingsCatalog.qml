@@ -289,7 +289,8 @@ Singleton {
                   + "forget,known networks,hotspot,tether,proxy,"
                   + "networkmanager,nmcli,airplane mode,dns,ip address,ssid,"
                   + "captive portal,hotel wifi,"
-                  + "sign in to this network" },
+                  + "sign in to this network,airport wifi,hotel sign in,login page,wireguard,openvpn,tailscale,"
+                  + "qr code,share wifi,mobile data,flight mode,hotspot band,5ghz,2.4ghz,connected devices" },
         { key: "bluetooth", title: qsTr("Bluetooth"),
           blurb: qsTr("Pair, connect, forget devices and see battery where reported"),
           glyph: "", cat: "devices", module: 3, page: "SetPageBluetooth.qml",
