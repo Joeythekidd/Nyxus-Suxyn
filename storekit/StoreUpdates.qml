@@ -204,15 +204,20 @@ ColumnLayout {
                             : [qsTr("%1 packages changed").arg(up.lu.count),
                                up.lu.pair ? qsTr("snapshots %1 → %2").arg(up.lu.pre).arg(up.lu.post) : qsTr("no snapshot pair recorded"),
                                up.lu.kernel ? qsTr("kernel or driver included") : "",
-                               up.lu.status && up.lu.status !== "completed" ? qsTr("did not finish") : ""].filter(function (x) { return x.length; }).join("  ·  ")
+                               up.lu.status !== "completed" ? qsTr("did not finish") : ""].filter(function (x) { return x.length; }).join("  ·  ")
+                               + (up.lu.undo && up.lu.undo !== "ok" ? "\n" + up.s.noUndoReason(up.lu) : "")
                         color: up.lu.found && up.lu.status !== "completed" ? Theme.warn : Theme.textMuted
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                     }
                 }
                 SetButton { small: true; ghost: true; icon: up.luOpen ? "chevd" : "list"; visible: !!up.lu.found
                             text: up.luOpen ? qsTr("Hide changes") : qsTr("What changed"); onClicked: up.luOpen = !up.luOpen }
-                SetButton { small: true; icon: "clock"; visible: !!up.lu.found; text: qsTr("Undo this update…")
+                // Undo only when what is shown is exactly what would be undone (Q-021 D5);
+                // otherwise the way back is Recovery, and the card says why
+                SetButton { small: true; icon: "clock"; visible: !!up.lu.found && up.lu.undo === "ok"; text: qsTr("Undo this update…")
                             enabled: up.s && !(up.s.txCur && up.s.txCur.action === "rollback"); onClicked: up.s.askRollback() }
+                SetButton { small: true; ghost: true; icon: "history"; visible: !!up.lu.found && up.lu.undo !== "ok"; text: qsTr("Open Recovery")
+                            onClicked: up.s.openRecovery() }
             }
             Flow {
                 Layout.fillWidth: true

@@ -196,24 +196,123 @@ if STUB:
     AUR_HELPER = os.path.join(STUB_DIR, "paru") if STUB_DIR and os.access(os.path.join(STUB_DIR, "paru"), os.X_OK) else ""
 
 
+# ── SEALED PATH (stub mode; incident 12-04 07:46) ─────────────────────────
+# A unit test once left /usr/bin on the stand-ins' PATH, found the REAL
+# paccache and trimmed a real package cache (paccache calls sudo by name, and
+# sudo was passwordless). So in stub mode this whole process, and everything
+# it starts, sees ONLY:
+#   $STORE_STUB_DIR    the stand-ins (pkexec, pacman, nyxus-pkg-helper, ...)
+#   $STORE_STUB_TOOLS  optional: a folder of plain harmless tools (sh, python3,
+#                      cat, date, ...) the stand-ins need, usually symlinks
+# The ambient PATH is thrown away. A tools folder that holds (or links to) any
+# privileged / package / system tool below is refused, and then NOTHING runs.
+DANGEROUS = frozenset((
+    "sudo", "sudoedit", "pkexec", "run0", "doas", "su", "runuser", "setpriv", "capsh", "machinectl", "systemd-run",
+    "pacman", "pacman-key", "paccache", "makepkg", "paru", "yay", "pikaur", "trizen", "flatpak", "snap",
+    "systemctl", "snapper", "btrfs", "mkinitcpio", "dracut", "bootctl", "efibootmgr", "reboot", "shutdown", "poweroff",
+    "halt", "firewall-cmd", "nft", "iptables", "rfkill", "nmcli", "bluetoothctl", "busctl", "gdbus", "dbus-send",
+    "timedatectl", "hostnamectl", "localectl", "loginctl", "mount", "umount", "dd", "wipefs", "fdisk", "parted",
+    "nyxus-update", "nyxus-pkg-helper", "nyxus-update-helper", "nyxus-undo", "nyxus-backup-helper",
+))
+
+
+def _dangerous(name: str) -> bool:
+    n = os.path.basename(name)
+    return n in DANGEROUS or n.startswith(("grub-", "mkfs", "nyxus-")) or n.endswith("-helper")
+
+
+STUB_TOOLS = os.environ.get("STORE_STUB_TOOLS", "") if STUB else ""
+
+
+def _stub_seal_problem() -> str:
+    """'' when the stub PATH is sealed, else why it is not (then nothing runs)."""
+    if not STUB_DIR or not os.path.isabs(STUB_DIR) or not os.path.isdir(STUB_DIR):
+        return "STORE_STUB_DIR is not an existing absolute folder"
+    sd = os.path.realpath(STUB_DIR)
+    for n in sorted(os.listdir(STUB_DIR)):
+        rp = os.path.realpath(os.path.join(STUB_DIR, n))
+        if _dangerous(n) and os.path.dirname(rp) != sd:
+            return f"the stand-in {n} in STORE_STUB_DIR points outside it ({rp})"
+    if STUB_TOOLS:
+        if not os.path.isabs(STUB_TOOLS) or not os.path.isdir(STUB_TOOLS) or os.path.realpath(STUB_TOOLS) == sd:
+            return "STORE_STUB_TOOLS is not a separate existing absolute folder"
+        for n in sorted(os.listdir(STUB_TOOLS)):
+            rp = os.path.realpath(os.path.join(STUB_TOOLS, n))
+            if _dangerous(n) or _dangerous(rp):
+                return f"STORE_STUB_TOOLS holds a privileged or package tool: {n} -> {rp}"
+            if os.path.isdir(rp):
+                return f"STORE_STUB_TOOLS holds a folder: {n}"
+    return ""
+
+
+STUB_PROBLEM = _stub_seal_problem() if STUB else ""
+STUB_PATH = (STUB_DIR + (":" + STUB_TOOLS if STUB_TOOLS and not STUB_PROBLEM else "")) if STUB else ""
+if STUB:
+    # every subprocess of this process (shutil.which, bare names, the
+    # stand-ins' own children) resolves on the sealed PATH only
+    os.environ["PATH"] = STUB_PATH or "/nonexistent"
+
+
 def _stub_env() -> dict:
-    """The environment a stub-mode command runs in: the stand-ins come first
-    on PATH, so nothing the helpers start by name can be the real one."""
-    return dict(os.environ, PATH=STUB_DIR + ":" + ROOT_PATH, LC_ALL="C", LANG="C",
+    """The environment a stub-mode command runs in: the sealed PATH, nothing
+    else on it, and the helpers' program hooks pointed at the stand-ins."""
+    if STUB_PROBLEM:
+        raise RuntimeError("stub mode refused to run anything: " + STUB_PROBLEM)
+    return dict(os.environ, PATH=STUB_PATH, LC_ALL="C", LANG="C",
                 NYXUS_PKG_PACMAN=os.path.join(STUB_DIR, "pacman"), NYXUS_PKG_PACCACHE=os.path.join(STUB_DIR, "paccache"))
 
 
+def _stub_allowed(head: str) -> bool:
+    """Stub mode: may this program run? A stand-in in STORE_STUB_DIR, or a
+    plain tool in STORE_STUB_TOOLS that is not (and does not link to) a
+    privileged / package tool. Anything else, absolute real paths included,
+    is refused."""
+    if STUB_PROBLEM or not STUB_DIR:
+        return False
+    if "/" not in head:
+        head = shutil.which(head, path=STUB_PATH) or ""
+        if not head:
+            return False
+    head = os.path.abspath(head)
+    rp = os.path.realpath(head)
+    if os.path.dirname(rp) == os.path.realpath(STUB_DIR):
+        return os.access(rp, os.X_OK)
+    if STUB_TOOLS and os.path.dirname(head) == os.path.abspath(STUB_TOOLS):
+        return not _dangerous(head) and not _dangerous(rp) and os.access(head, os.X_OK)
+    return False
+
+
 def _stub_guard(cmd: list[str]) -> list[str]:
-    """Stub mode: the command must BE a stand-in. A bare name is resolved in
-    STORE_STUB_DIR; anything else (an absolute real path) is refused."""
+    """Stub mode: the command of a transaction must BE a stand-in. A bare
+    name is resolved in STORE_STUB_DIR; anything else is refused."""
     if not STUB:
         return cmd
+    if STUB_PROBLEM:
+        raise RuntimeError("stub mode refused to run anything: " + STUB_PROBLEM)
     head = cmd[0]
     if "/" not in head:
         head = os.path.join(STUB_DIR, head)
     if not STUB_DIR or os.path.dirname(os.path.realpath(head)) != os.path.realpath(STUB_DIR) or not os.access(head, os.X_OK):
         raise RuntimeError(f"stub mode refused a real program: {cmd[0]}")
     return [head, *cmd[1:]]
+
+
+if STUB:
+    # Belt and braces: in stub mode EVERY program this process starts (the
+    # read-only queries included) goes through _stub_allowed, so no code path
+    # can reach a real tool by an absolute path either.
+    class _SealedPopen(subprocess.Popen):
+        def __init__(self, args, *a, **kw):
+            argv = [args] if isinstance(args, (str, bytes)) else list(args)
+            head = str(kw.get("executable") or (argv[0] if argv else ""))
+            if kw.get("shell") or not _stub_allowed(head):
+                raise PermissionError(1, f"stub mode refused a real program: {head}")
+            env = kw.get("env")
+            if env is not None and env.get("PATH") != STUB_PATH:
+                kw["env"] = dict(env, PATH=STUB_PATH)
+            super().__init__(args, *a, **kw)
+
+    subprocess.Popen = _SealedPopen     # subprocess.run / check_output use it too
 
 
 def _rb(name: str) -> str:
@@ -862,9 +961,13 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             raise RuntimeError("Undo needs nyxus-update, which is not on this computer.")
         # --expect pins the update the person was shown (Q-021): if another
         # update landed since, the helper refuses (23) instead of undoing it
-        if ROLLBACK_EXPECT and _re.fullmatch(r"\d+\.\.\d+", ROLLBACK_EXPECT) and _update_knows("--expect"):
-            return [nu, "--rollback", "--expect", ROLLBACK_EXPECT, "--yes"]
-        return [nu, "--rollback", "--yes"]
+        # and WITHOUT that pin nothing runs (Q-021 D5): the helper would pick
+        # the newest pair it finds, which may be a different update
+        if not _re.fullmatch(r"\d+\.\.\d+", ROLLBACK_EXPECT or ""):
+            raise RuntimeError("Undo was refused: it needs the snapshot pair of the update you were shown, and none was given. Nothing was changed.")
+        if not _update_knows("--expect"):
+            raise RuntimeError("Undo was refused: the installed nyxus-update cannot be told which update to undo, so it could undo a different one. Nothing was changed.")
+        return [nu, "--rollback", "--expect", ROLLBACK_EXPECT, "--yes"]
     if act not in ("upgrade", "cache", "appstream"):
         pkgs = [p for p in pkgs if not _bad_pkg(p)]
         if not pkgs:
@@ -1054,14 +1157,21 @@ def _simulate(action: str, source: str, cmd: list[str], pkgs: list[str]) -> int:
 # helpers really print, in English (LC_ALL=C), newest line first.
 _EXPLAIN = (
     (r"target not found: (\S+)", "{0} is not in this computer's package lists. They may be out of date: update the system first, then try again.", "upgrade"),
+    # offline FIRST: real pacman puts both on one line ("failed retrieving
+    # file 'core.db' from m : Could not resolve host: m"), and offline is the
+    # cause; "update the system first" would fail the same way (Q-021 D6)
+    (r"[Cc]ould not resolve host|Couldn't resolve host|Temporary failure in name resolution|Network is unreachable|Connection timed out|Failed to connect|Could not connect|No address associated|Resolving timed out", "This computer is offline, so nothing could be downloaded. Nothing was changed. Connect to the internet, then try again.", "retry"),
     (r"failed retrieving file|error 404|The requested URL returned error", "A package could not be downloaded. The package lists are probably out of date (or the mirror is down): update the system first, then try again.", "upgrade"),
-    (r"Could not resolve host|could not resolve host|Network is unreachable|Connection timed out|Failed to connect|No address associated", "This computer is offline, so nothing could be downloaded. Nothing was changed.", "retry"),
     (r"unable to lock database|database is locked|db\.lck", "Another install or update is running right now (the package manager is busy). Wait for it to finish, then try again.", "retry"),
     (r"exists in filesystem", "A file this package brings is already on the computer and belongs to something else. Nothing was installed.", ""),
     (r"are in conflict|conflicting dependencies", "It conflicts with a program that is already installed. Nothing was changed.", ""),
     (r"removing (\S+) breaks dependency .*required by (\S+)", "{1} needs {0}, so it cannot be uninstalled on its own. Nothing was removed.", ""),
     (r"could not satisfy dependencies|unable to satisfy dependency", "Something it needs (or something that needs it) cannot be satisfied. Nothing was changed.", "upgrade"),
-    (r"not enough free disk space|No space left on device", "There is not enough free disk space. Nothing was changed. Free some space (Clean up in Sources helps), then try again.", "cache"),
+    # disk full (Q-021 D4): pacman's own pre-check stops before anything is
+    # touched; "No space left on device" can come partway through unpacking,
+    # after the transaction started, so it must not claim nothing changed
+    (r"not enough free disk space", "There is not enough free disk space. pacman checked before starting, so nothing was changed. Free some space (cleaning up the package cache helps), then try again.", "cache"),
+    (r"No space left on device", "The disk filled up while it was working, so it stopped partway: some packages may already be changed and others not. Free some space (cleaning up the package cache helps), then run the system update so everything matches again.", "cache"),
     (r"invalid or corrupted package|signature from .* is (invalid|unknown trust)|key .* could not be looked up", "A package failed its signature check, so it was not installed. Updating the system usually refreshes the keys.", "upgrade"),
     (r"target not found|was not found|No remote refs found|Nothing matches", "That package was not found in its source. Nothing was changed.", ""),
     (r"nyxus-pkg-helper: invalid package name: (\S+)", "{0} is not a valid package name, so it was refused before anything ran.", ""),
@@ -1082,8 +1192,15 @@ _ROLLBACK_RC = {
     20: "The update was reverted, but the boot image could not be rebuilt. Do not restart until it is fixed; the log below says why.",
     21: "The snapshot pair of that update no longer exists (it was cleaned up). Nothing was changed.",
     22: "A full rollback was refused: the last self-check did not fail boot-critically. Nothing was changed.",
-    23: "The last update is not the one you were shown (another one landed since). Nothing was changed; look again.",
+    23: "The last update is not the one you were shown (another one landed since). Nothing was changed. Look again to see the one that is last now.",
 }
+
+
+# the one button each rollback refusal offers (Q-021 D7): "lookagain" re-reads
+# the history and shows the update that is really the last one now;
+# "recovery" opens Settings > System > Recovery (full restore, restore points)
+_ROLLBACK_FIX = {13: "recovery", 14: "recovery", 15: "recovery", 16: "recovery", 18: "retry", 19: "recovery",
+                 20: "recovery", 21: "recovery", 22: "recovery", 23: "lookagain"}
 
 
 def _explain(action: str, lines: list[str], rc: int) -> dict:
@@ -1093,7 +1210,7 @@ def _explain(action: str, lines: list[str], rc: int) -> dict:
         return {"error": "The password was cancelled or not accepted. Nothing was changed.", "fix": "retry", "detail": ""}
     if action == "rollback" and rc in _ROLLBACK_RC:
         last = next((l for l in reversed(lines) if l.strip()), "")
-        return {"error": _ROLLBACK_RC[rc], "fix": "", "detail": last}
+        return {"error": _ROLLBACK_RC[rc], "fix": _ROLLBACK_FIX.get(rc, ""), "detail": last}
     for line in reversed(lines[-200:]):
         for pat, text, fix in _EXPLAIN:
             m = _re.search(pat, line)
@@ -2247,6 +2364,12 @@ def cmd_lastupdate() -> None:
     out["ok"] = True
     out["canExpect"] = _update_knows("--expect")
     out["undoTool"] = bool(_nyxus_update())
+    # may the Store offer "Undo this update"? Only when what is shown is
+    # exactly what would be undone (Q-021 D5): a finished update, its own
+    # snapper pair, and an undo tool that can be pinned to that pair.
+    if out.get("found"):
+        out["undo"] = ("unfinished" if out["status"] != "completed" else "nopair" if not out["pair"]
+                       else "notool" if not out["undoTool"] else "oldtool" if not out["canExpect"] else "ok")
     json.dump(out, sys.stdout)
 
 

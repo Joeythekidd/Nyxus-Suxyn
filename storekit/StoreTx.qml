@@ -165,7 +165,8 @@ Item {
                 visible: !tx.running && tx.failed && tx.s.txFix.length > 0
                 small: true
                 primary: true
-                icon: tx.s && tx.s.txFix === "upgrade" ? "dl" : tx.s && tx.s.txFix === "cache" ? "disk" : "refresh"
+                icon: !tx.s ? "refresh" : tx.s.txFix === "upgrade" ? "dl" : tx.s.txFix === "cache" ? "disk"
+                    : tx.s.txFix === "recovery" ? "history" : tx.s.txFix === "lookagain" ? "search" : "refresh"
                 text: tx.s ? tx.s.fixLabel(tx.s.txFix) : ""
                 onClicked: tx.s.runFix()
             }

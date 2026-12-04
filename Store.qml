@@ -837,6 +837,17 @@ AppWindow {
         if (max && out.length > max) { var n = out.length - max; out = out.slice(0, max); out.push(qsTr("…and %1 more").arg(n)); }
         return out;
     }
+    // Why an update cannot be undone from here (Q-021 D5): the Store only ever
+    // offers Undo when what it shows is exactly what would be undone.
+    function noUndoReason(lu) {
+        var u = lu && lu.undo;
+        return u === "unfinished" ? qsTr("That update did not finish (%1), so it cannot be undone as one change. The restore points in Settings ▸ System ▸ Recovery include the one taken just before it.").arg(lu.status ? lu.status : qsTr("it stopped partway"))
+             : u === "nopair" ? qsTr("No snapshot pair was recorded around that update, so the Store cannot undo exactly that one, and it will not undo a different one instead. The restore points in Settings ▸ System ▸ Recovery are the way back.")
+             : u === "notool" ? qsTr("The undo tool (nyxus-update) is not on this computer. The restore points in Settings ▸ System ▸ Recovery are the way back.")
+             : u === "oldtool" ? qsTr("The installed undo tool is too old to be told which update to undo, so it could undo a different one. Update the system to get the newer tool, or use the restore points in Settings ▸ System ▸ Recovery.")
+             : "";
+    }
+    function openRecovery() { Bus.openSettings("recovery"); }
     function askRollback() {
         win.runJson(["lastupdate"], function (lu) {
             if (lu) win.lastUpdate = lu;
@@ -845,22 +856,30 @@ AppWindow {
             if (!lu.found) {
                 ask.show({ title: qsTr("No update to undo"),
                            body: qsTr("The update history (pacman.log) has no system update in it, so there is nothing to undo here. Settings ▸ System ▸ Recovery lists the restore points."),
-                           choices: [], cancelLabel: qsTr("Close") }, function () {});
+                           choices: [{ id: "recovery", label: qsTr("Open Recovery") }], defaultId: "", cancelLabel: qsTr("Close") },
+                         function (id) { if (id === "recovery") win.openRecovery(); });
                 return;
             }
-            var paired = !!lu.pair;
+            // no exact pin = no Undo: never undo a different update than the one shown
+            if (lu.undo !== "ok" || !lu.pair) {
+                ask.show({ title: qsTr("The update of %1 cannot be undone here").arg(win.fmtWhen(lu.ts)),
+                           body: win.noUndoReason(lu) || qsTr("The Store cannot pin the undo to that update, so it does not offer one. Settings ▸ System ▸ Recovery lists the restore points."),
+                           detail: win.updateLines(lu, 12).join("\n"),
+                           choices: [{ id: "recovery", label: qsTr("Open Recovery") }], defaultId: "", cancelLabel: qsTr("Close") },
+                         function (id) { if (id === "recovery") win.openRecovery(); });
+                return;
+            }
+            var pair = lu.pair;
             ask.show({
                 title: qsTr("Undo the update of %1?").arg(win.fmtWhen(lu.ts)),
-                body: paired
-                    ? qsTr("This puts back exactly what that update changed (%1 packages), using the snapshots taken just before and after it. Everything you did since is kept, and a safety snapshot is taken first so the undo itself can be undone. You will be asked for the administrator password.").arg(lu.count)
-                    : qsTr("That update (%1 packages) has no snapshot pair in the history, so the undo tool looks for the newest one itself and says plainly if there is none. Nothing changes without a pair. You will be asked for the administrator password.").arg(lu.count),
-                detail: (paired ? qsTr("Snapshots %1 → %2").arg(lu.pre).arg(lu.post) + "\n" : "") + win.updateLines(lu, 12).join("\n"),
+                body: qsTr("This puts back exactly what that update changed (%1 packages), using the snapshots taken just before and after it. Everything you did since is kept, and a safety snapshot is taken first so the undo itself can be undone. If another update landed in the meantime, nothing is changed and you are told. You will be asked for the administrator password.").arg(lu.count),
+                detail: qsTr("Snapshots %1 → %2").arg(lu.pre).arg(lu.post) + "\n" + win.updateLines(lu, 12).join("\n"),
                 warn: lu.kernel ? qsTr("It changed the kernel or the graphics driver: restart as soon as the undo is done, and do not switch off while it runs.")
                                 : qsTr("Restart afterwards so the older versions are the ones running."),
                 choices: [{ id: "go", label: qsTr("Undo update"), danger: true }], defaultId: "", cancelLabel: qsTr("Cancel")
             }, function (id) {
                 if (id === "go") win.enqueue({ id: "__rollback", name: qsTr("Undo last update"), action: "rollback", source: "pacman", pkgs: [],
-                                               glyph: "refresh", expect: paired && lu.canExpect ? lu.pair : "" });
+                                               glyph: "refresh", expect: pair });
             });
         });
     }
@@ -997,13 +1016,16 @@ AppWindow {
     // the one fix a failure offers (Q-021)
     function fixLabel(f) {
         return f === "upgrade" ? qsTr("Update the system first") : f === "retry" ? qsTr("Try again")
-             : f === "cache" ? qsTr("Clean up the cache") : "";
+             : f === "cache" ? qsTr("Clean up the cache") : f === "lookagain" ? qsTr("Look again")
+             : f === "recovery" ? qsTr("Open Recovery") : "";
     }
     function runFix() {
         var f = win.txFix, job = win.txFailedJob;
         win.txFix = "";
         if (f === "upgrade") { win.go("updates"); win.askUpdateGroup("pacman"); }
         else if (f === "cache") win.askCleanCache();
+        else if (f === "lookagain") win.askRollback();          // re-reads the history: the update that is last NOW
+        else if (f === "recovery") win.openRecovery();
         else if (f === "retry" && job) win.enqueue(Object.assign({}, job, { id: job.id + "_again" + Date.now() }));
     }
     function doneText(job) {
@@ -1241,6 +1263,7 @@ AppWindow {
         function sheet(): string { return ask.shown ? JSON.stringify({ title: ask.title, body: ask.body, detail: ask.detail, warn: ask.warn }) : "closed"; }
         function tx(): string { return JSON.stringify({ state: win.txState, msg: win.txMsg, detail: win.txDetail, fix: win.txFix, running: win.txCur ? win.txCur.id : "", queue: win.txQueue.length, done: win.txDone }); }
         function fix(): string { var f = win.txFix; win.runFix(); return f || "none"; }
+        function lastUpdate(): string { win.loadLastUpdate(); return JSON.stringify({ undo: win.lastUpdate.undo || "", pair: win.lastUpdate.pair || "", status: win.lastUpdate.status || "" }); }
         function key(name: string): string { return win.pressKey(name); }
         function state(): string {
             return JSON.stringify({ page: win.page, detail: win.detailApp ? win.detailApp.id : "", query: win.query, mode: win.mode,
