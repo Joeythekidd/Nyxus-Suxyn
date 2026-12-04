@@ -329,7 +329,16 @@ AppWindow {
         id: pickProc
         stdout: StdioCollector {
             onStreamFinished: {
-                try { var j = JSON.parse(String(this.text)); if (j.ok && j.path) win.openPath(j.path); } catch (e) { }
+                var j = {};
+                try { j = JSON.parse(String(this.text)); } catch (e) { return; }
+                if (!j.ok) { if (j.error) win.say(j.error); return; }
+                // several files chosen in the Nyxus Open dialog: all go on the shelf, the first one opens
+                var more = (j.paths || []).slice(1);
+                if (more.length) {
+                    Quickshell.execDetached(["python3", win.io(), "add"].concat(more));
+                    win.say(more.length === 1 ? qsTr("1 more document added to the library") : qsTr("%1 more documents added to the library").arg(more.length));
+                }
+                if (j.path) win.openPath(j.path);
             }
         }
     }
@@ -724,7 +733,7 @@ AppWindow {
                 var j = {};
                 try { j = JSON.parse(String(this.text)); } catch (e) { j = { ok: false }; }
                 if (exportProc.stage === "pick") {
-                    if (!j.ok || !j.path) return;
+                    if (!j.ok || !j.path) { if (j.error) win.say(j.error); return; }
                     exportProc.stage = "write";
                     exportProc.command = ["python3", win.io(), "export", win.docPath, j.path];
                     exportAgain.restart();
@@ -965,7 +974,7 @@ AppWindow {
             onStreamFinished: {
                 var j = {};
                 try { j = JSON.parse(String(this.text)); } catch (e) { return; }
-                if (folderProc.stage === "pick") { if (j.ok && j.path) Qt.callLater(function () { win.addFolderPath(j.path); }); return; }
+                if (folderProc.stage === "pick") { if (j.ok && j.path) Qt.callLater(function () { win.addFolderPath(j.path); }); else if (j.error) win.say(j.error); return; }
                 if (j.ok) { win.say(qsTr("Folder added to the library")); win.loadShelf(); }
                 else win.say(j.error || qsTr("That folder could not be added."));
             }
