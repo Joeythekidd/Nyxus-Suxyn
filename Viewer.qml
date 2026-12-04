@@ -1773,7 +1773,7 @@ AppWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: win.loadError.length ? qsTr("Cannot show this picture") : qsTr("Converting…")
                         color: Theme.text
-                        font.family: Theme.fUiTitle
+                        font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
                     }
