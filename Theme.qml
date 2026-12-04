@@ -2754,12 +2754,18 @@ Singleton {
     //   pxUp(v)    next whole device pixel up           a size that must not clip its content
     //   pxDown(v)  next whole device pixel down         a size that must fit inside something
     //   pxMid(a,b) the snapped offset that centres b inside a
-    //   strokeW(v) a stroke: whole device pixels, never thinner than one
+    //   pxCell(i,n,total,gap) the width of cell i when `total` is split into n equal cells
+    //   strokeW(v) a stroke: whole device pixels, never thinner than one (0 stays 0: no stroke)
     //   texSize(w,h) the device-pixel size of a layer / effect-source texture for an item w × h
     function pxUp(v)   { return Math.ceil(v * dpr - 0.001) / dpr; }
     function pxDown(v) { return Math.floor(v * dpr + 0.001) / dpr; }
     function pxMid(outer, inner) { return Math.round((outer - inner) * dpr / 2) / dpr; }
-    function strokeW(v) { return Math.max(1, Math.round(v * dpr)) / dpr; }
+    // cell i of n equal cells across `total` with `gap` between them: whole-pixel widths that still add up exactly
+    function pxCell(i, n, total, gap) {
+        var c = (total - (n - 1) * gap) / Math.max(1, n);
+        return px((i + 1) * c) - px(i * c);
+    }
+    function strokeW(v) { return v > 0 ? Math.max(1, Math.round(v * dpr)) / dpr : 0; }
     function texSize(w, h) {
         return Qt.size(Math.max(1, Math.ceil(w * dpr - 0.001)), Math.max(1, Math.ceil(h * dpr - 0.001)));
     }
@@ -2778,6 +2784,22 @@ Singleton {
     readonly property int iconXl: 32
     readonly property var  gridIcons: [iconXs, iconSm, iconMd, iconLg, iconXl]
     function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
+
+    // ── literals lifted out of surface files (Q-042, tools/pixel-lint.sh: no hex outside the token modules) ──
+    // Every value is byte-for-byte what sat in the surface file; nothing here changes a colour.
+    readonly property color barFloorMagma: "#0a0404"   // the bar's floor under the fog (Magma)
+    readonly property color barFloorIce:   "#0d060d"   // the bar's floor under the fog (the one look)
+    readonly property color glassBodyDeep: "#0b0510"   // GlassBody foot: the near-black plum of the widget cards
+    readonly property color glassBodyMid:  "#1a0b26"   // GlassBody body
+    readonly property color glassBodyHigh: "#2a1240"   // GlassBody upper body, where the glass catches light
+    readonly property string etchInkHex:   "#ffffff"   // ink handed to the etched-glyph SVG builder (a string on purpose)
+    readonly property color labRampPale:   "#b7e6f2"   // Layer Lab / Mimir fallbacks when no ramp is loaded yet
+    readonly property color labRampMid:    "#4f7fa6"
+    readonly property color labRampDark:   "#123a5e"
+    readonly property color labRampPeak:   "#eefcff"
+    readonly property color mimirMagma:    "#ff7847"
+    readonly property color sigilFillTop:  "#1a1024"   // the bar mark's dark glass fill, top
+    readonly property color sigilFillBot:  "#05040a"   // … and bottom
     function up4(v) { return Math.ceil(v / 4 - 0.001) * 4; }     // control widths
     readonly property int s12: 48
 
