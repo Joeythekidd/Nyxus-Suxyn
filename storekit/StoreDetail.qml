@@ -236,7 +236,7 @@ Flickable {
                     required property int modelData
                     visible: shots.contentWidth > shots.width
                     width: 32; height: 32
-                    y: (shots.height - height) / 2
+                    y: Theme.px((shots.height - height) / 2)
                     x: sa.modelData < 0 ? Theme.s3 : shots.width - width - Theme.s3
                     SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
                     SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: sa.modelData < 0 ? 180 : 0 }
