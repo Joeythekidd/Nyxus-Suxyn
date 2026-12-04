@@ -146,7 +146,7 @@ Item {
                     text: tx.running ? (tx.pr && tx.pr.label ? tx.pr.label : qsTr("Waiting for the package manager…"))
                                      : tx.failed && tx.s.txDetail.length ? tx.s.txDetail
                                      : (tx.s && tx.s.txLog.count ? tx.s.txLog.get(tx.s.txLog.count - 1).line : "")
-                    color: tx.failed ? Theme.soften(Theme.danger, 0.85) : Theme.textMuted
+                    color: tx.failed && tx.s.txDetail.length ? Theme.soften(Theme.danger, 0.85) : Theme.textMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
