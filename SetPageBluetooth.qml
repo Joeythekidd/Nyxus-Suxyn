@@ -328,8 +328,7 @@ SetPage {
             visible: page.saved.length > 0
             icon: "bt-off"
             title: page.saved.length === 1 ? qsTr("Saved devices · 1 not nearby") : qsTr("Saved devices · %1 not nearby").arg(page.saved.length)
-            sub: page.savedOpen ? qsTr("Paired before · not in range now · they come back up here when heard")
-                 : (page.saved.length === 1 ? Sys.btLabel(page.saved[0]) : qsTr("Paired, out of range"))
+            sub: page.savedOpen ? qsTr("Paired before, not in range now · they move up here when heard") : ""
             navigates: true
             chevron: false
             valueText: page.savedOpen ? qsTr("Hide") : qsTr("Show")

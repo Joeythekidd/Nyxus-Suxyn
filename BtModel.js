@@ -58,12 +58,13 @@ function signal(rssi) {
 }
 
 // A failed operation, in words a person can act on (BlueZ's error names / messages -> why).
-function failWord(kind, err) {
+// short: for a row whose actions leave little room (the opened Saved devices list) — the why alone
+function failWord(kind, err, short) {
     var e = String(err || "");
     var what = kind === "pair" ? tr("Couldn't pair") : kind === "disconnect" ? tr("Couldn't disconnect") : tr("Couldn't connect");
     if (/paired; connect/.test(e)) return tr("Paired · couldn't connect yet");
     if (/page-timeout|Page Timeout|HostDown|Host is down|ConnectionAttemptFailed|NotAvailable/i.test(e))
-        return what + " · " + tr("not in range or switched off");
+        return short ? tr("Not in range or switched off") : what + " · " + tr("not in range or switched off");
     if (/Canceled|Cancelled/i.test(e)) return tr("Pairing cancelled");
     if (/Rejected/i.test(e)) return tr("Pairing refused");
     if (/AuthenticationTimeout|NoReply|Timeout/i.test(e)) return what + " · " + tr("the device didn't answer");
@@ -74,14 +75,14 @@ function failWord(kind, err) {
 
 // i: { connected, paired, pairing, connecting, disconnecting, rssi (null = not heard this scan),
 //      recent (was connected while this list was open), failed: { kind, err } | null }
-function stateWord(i) {
+function stateWord(i, short) {
     if (!i)
         return "";
     if (i.pairing) return tr("Pairing…");
     if (i.disconnecting) return tr("Disconnecting…");
     if (i.connecting) return tr("Connecting…");
     if (i.connected) return tr("Connected");
-    if (i.failed) return failWord(i.failed.kind, i.failed.err);
+    if (i.failed) return failWord(i.failed.kind, i.failed.err, short);
     var heard = i.rssi !== undefined && i.rssi !== null;
     // a paired device the radio does not hear is "Not nearby" (Joseph, 3 h from home: "JBL none of that");
     // one he just disconnected here is plainly "Not connected"

@@ -1773,6 +1773,7 @@ Singleton {
     // "Paired", which Joseph took for "still connected to my JBL"); an unpaired one is "Available" only
     // while the radio hears it, with its signal.
     function btState(d) { return BtModel.stateWord(sys.btInfo(d)); }
+    function btStateShort(d) { return BtModel.stateWord(sys.btInfo(d), true); }
     function btSignal(d) { return d ? BtModel.signal(BtScan.rssi(d.address)) : BtModel.signal(null); }
 
     // The two lists every surface shows: My devices (paired: connected, then in range, then the rest) and

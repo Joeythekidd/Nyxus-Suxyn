@@ -94,6 +94,8 @@ eq(r.mine.map(x => x.key), ["kb", "lock", "jbl"], "order while JBL connects = or
 // ── failures, in words (the errors of 2026-12-03/04) ──
 eq(ctx.failWord("connect", "org.bluez.Error.Failed: br-connection-page-timeout"), "Couldn't connect · not in range or switched off", "JBL away");
 eq(ctx.failWord("pair", "org.bluez.Error.AuthenticationFailed: Page Timeout"), "Couldn't pair · not in range or switched off", "TV page timeout");
+eq(ctx.stateWord({ paired: true, rssi: null, failed: { kind: "connect", err: "org.bluez.Error.Failed: br-connection-page-timeout" } }, true),
+   "Not in range or switched off", "short form for the Saved rows");
 eq(ctx.failWord("pair", "org.bluez.Error.AuthenticationCanceled: Authentication Canceled"), "Pairing cancelled", "cancelled");
 eq(ctx.failWord("pair", "org.bluez.Error.AuthenticationTimeout"), "Couldn't pair · the device didn't answer", "no answer");
 eq(ctx.failWord("pair", "paired; connect: org.bluez.Error.Failed"), "Paired · couldn't connect yet", "paired, connect failed");

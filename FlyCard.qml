@@ -975,7 +975,6 @@ Item {
                         Row_ { visible: Sys.btSaved.length > 0
                             icon: "bt-off"
                             title: Sys.btSaved.length === 1 ? qsTr("Saved devices · 1 not nearby") : qsTr("Saved devices · %1 not nearby").arg(Sys.btSaved.length)
-                            sub: fly.btSavedOpen ? "" : (Sys.btSaved.length === 1 ? Sys.btLabel(Sys.btSaved[0]) : qsTr("Paired, out of range"))
                             trailing: fly.btSavedOpen ? qsTr("Hide") : qsTr("Show")
                             onTapped: fly.btSavedOpen = !fly.btSavedOpen }
                         Repeater { model: fly.opened === "bluetooth" && fly.btSavedOpen ? Sys.btSaved : []
@@ -984,7 +983,7 @@ Item {
                                 readonly property bool asking: fly.btForgetAsk !== "" && fly.btForgetAsk === String(sd.modelData.address || "")
                                 icon: fly.btIcon(sd.modelData)
                                 title: Sys.btLabel(sd.modelData)
-                                sub: sd.asking ? qsTr("Forget %1? Pair it again to use it").arg(Sys.btLabel(sd.modelData)) : Sys.btState(sd.modelData)
+                                sub: sd.asking ? qsTr("Remove the pairing?") : Sys.btStateShort(sd.modelData)
                                 onTapped: { fly.btForgetAsk = ""; Sys.btActivate(sd.modelData); }
                                 slotInset: Theme.s6
                                 menuRows: function () {
