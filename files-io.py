@@ -97,6 +97,8 @@ THUMB_MAX_BYTES = 80 * 1024 * 1024
 DISCOVERED_CAP = 6
 # Test hook: a file in /proc/mounts format (a stand-in mount table). Unset = the real one.
 SLOW_TEST = float(os.environ.get("NYXUS_FILES_SLOW") or 0)
+# How long Eject waits for udisks / gio before answering "did not answer in time" (test hook: short).
+UNMOUNT_TIMEOUT = float(os.environ.get("NYXUS_FILES_UNMOUNT_TIMEOUT") or 60)
 MOUNTS_FILE = os.environ.get("NYXUS_FILES_MOUNTS") or "/proc/self/mounts"
 
 _Gio = None
@@ -1883,11 +1885,18 @@ def cmd_unmount(raw: str, removable: bool = False, dev: str = "") -> None:
     that only an administrator may unmount (mounted by root, fstab) answers "not authorized" instead
     of raising a password box; phones, cameras and servers (gvfs) go through `gio mount -u`."""
     ok_msg = "Unmounted. Safe to remove." if removable else "Unmounted."
+    slow = {"ok": False, "removable": removable, "message": "",
+            "error": "The disk did not answer in time. It may still be busy; try again in a moment."}
     if dev.startswith("/dev/"):
         try:
             r = subprocess.run(["udisksctl", "unmount", "-b", dev, "--no-user-interaction"],
-                               capture_output=True, text=True, timeout=60)
-        except (OSError, subprocess.TimeoutExpired):
+                               capture_output=True, text=True, timeout=UNMOUNT_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            # udisks has it and is still working on it: answer now (the op queue must not stall) and
+            # do not start a second unmount through gio on top of it
+            out(slow)
+            return
+        except OSError:
             r = None
         if r is not None:
             if r.returncode == 0:
@@ -1906,7 +1915,15 @@ def cmd_unmount(raw: str, removable: bool = False, dev: str = "") -> None:
                 out({"ok": True, "error": "", "removable": removable, "message": ok_msg})
                 return
             # udisks does not know this mount (not a udisks one): let gio try, below
-    r = subprocess.run(["gio", "mount", "-u", raw], capture_output=True, text=True)
+    try:
+        r = subprocess.run(["gio", "mount", "-u", raw], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=UNMOUNT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        out(slow)
+        return
+    except OSError:
+        out({"ok": False, "removable": removable, "message": "", "error": "It could not be unmounted."})
+        return
     err = r.stderr.strip()
     if r.returncode != 0:
         low = err.lower()

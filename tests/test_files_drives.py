@@ -3,8 +3,10 @@
 
     python3 tests/test_files_drives.py
 
-files-io.py runs as a subprocess in a throwaway HOME with stand-in `lsblk`, `udisksctl` and `gio`
-first on PATH (they log every call) and NYXUS_FILES_MOUNTS pointed at a stand-in mount table, so no
+files-io.py runs as a subprocess in a throwaway HOME with a SEALED PATH: one stub dir and nothing
+else (never /usr/bin), holding stand-in `lsblk`, `udisksctl` and `gio` (they log every call) and
+refusing stand-ins for every privileged or package tool (sudo, pkexec, systemctl, pacman, ...),
+and NYXUS_FILES_MOUNTS pointed at a stand-in mount table, so no
 real drive, D-Bus service or polkit agent is ever reached. Proves: removable / internal / read-only
 rows; a mount is asked with --no-user-interaction; "not authorized" comes back as needsAdmin (the
 window then shows the drive locked) and never falls through to a tool that could raise a prompt."""
@@ -19,6 +21,13 @@ import unittest
 from pathlib import Path
 
 IO = Path(os.environ.get("FILES_IO") or Path(__file__).resolve().parent.parent / "files-io.py")
+
+# The stand-ins below need a few plain file tools; they are called by absolute path, so PATH itself
+# stays sealed to the stub dir (a real root tool can never be found through it).
+_T = {t: shutil.which(t) or f"/usr/bin/{t}" for t in ("cat", "grep", "mkdir", "mv", "sleep")}
+# Every privileged / package / radio tool gets a stand-in that only logs and refuses.
+SEALED = ("sudo", "pkexec", "run0", "doas", "paccache", "pacman", "systemctl", "flatpak", "paru", "yay",
+          "grub-mkconfig", "grub-install", "firewall-cmd", "rfkill", "nmcli", "bluetoothctl", "busctl", "gdbus")
 
 LSBLK = {"blockdevices": [
     {"name": "sdz", "path": "/dev/sdz", "label": None, "fstype": None, "mountpoints": [None], "rm": True,
@@ -42,24 +51,29 @@ verb=$1; dev=""; inter=yes
 while [ $# -gt 0 ]; do [ "$1" = -b ] && dev=$2; [ "$1" = --no-user-interaction ] && inter=no; shift; done
 [ "$inter" = no ] || { echo "PROMPT WOULD SHOW" >> "$T_LOG"; exit 9; }
 case "$verb:$dev" in
-  mount:/dev/sdz1) mkdir -p "$T_MEDIA/STICK"; echo "/dev/sdz1 $T_MEDIA/STICK exfat rw,nosuid 0 0" >> "$NYXUS_FILES_MOUNTS"
+  mount:/dev/sdz1) @mkdir@ -p "$T_MEDIA/STICK"; echo "/dev/sdz1 $T_MEDIA/STICK exfat rw,nosuid 0 0" >> "$NYXUS_FILES_MOUNTS"
      echo "Mounted /dev/sdz1 at $T_MEDIA/STICK"; exit 0 ;;
   mount:/dev/sdy1|unmount:/dev/sdy1)
      echo "Error: GDBus.Error:org.freedesktop.UDisks2.Error.NotAuthorizedCanObtain: Not authorized to perform operation" >&2; exit 1 ;;
   mount:/dev/sdx1) echo "Error mounting /dev/sdx1: GDBus.Error:org.freedesktop.UDisks2.Error.AlreadyMounted: Device /dev/sdx1 is already mounted" >&2; exit 1 ;;
-  unmount:/dev/sdz1) grep -v "^/dev/sdz1 " "$NYXUS_FILES_MOUNTS" > "$NYXUS_FILES_MOUNTS.n"; mv "$NYXUS_FILES_MOUNTS.n" "$NYXUS_FILES_MOUNTS"
+  unmount:/dev/sdz1) @grep@ -v "^/dev/sdz1 " "$NYXUS_FILES_MOUNTS" > "$NYXUS_FILES_MOUNTS.n"; @mv@ "$NYXUS_FILES_MOUNTS.n" "$NYXUS_FILES_MOUNTS"
      echo "Unmounted /dev/sdz1."; exit 0 ;;
   unmount:/dev/sdw1) echo "Error unmounting /dev/sdw1: target is busy" >&2; exit 1 ;;
+  unmount:/dev/sdv1) exec @sleep@ 30 ;;
 esac
 echo "Error looking up object for device $dev" >&2; exit 1
 '''
 GIO = r'''#!/bin/sh
 echo "gio $*" >> "$T_LOG"
 [ "$1" = mount ] && [ "$2" = -l ] && exit 0
+[ "$1" = mount ] && [ "$2" = -u ] && [ "$3" = "$T_MEDIA/HANG" ] && exec @sleep@ 30
 [ "$1" = mount ] && [ "$2" = -u ] && { [ "$3" = "$T_MEDIA/FUSE" ] && exit 0; echo "gio: not mounted" >&2; exit 2; }
 exit 1
 '''
 
+for _k, _v in _T.items():
+    UDISKS = UDISKS.replace(f"@{_k}@", _v)
+    GIO = GIO.replace(f"@{_k}@", _v)
 
 class DriveCase(unittest.TestCase):
     def setUp(self):
@@ -74,14 +88,20 @@ class DriveCase(unittest.TestCase):
         self.mounts = self.home / "mounts"
         self.mounts.write_text("")
         (self.home / "lsblk.json").write_text(json.dumps(LSBLK))
-        self.tool("lsblk", '#!/bin/sh\necho "lsblk $*" >> "$T_LOG"\ncat "$T_HOME/lsblk.json"\n')
+        self.tool("lsblk", '#!/bin/sh\necho "lsblk $*" >> "$T_LOG"\n%s "$T_HOME/lsblk.json"\n' % _T["cat"])
         self.tool("udisksctl", UDISKS)
         self.tool("gio", GIO)
-        self.env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:{os.environ.get('PATH', '')}",
+        for t in SEALED:
+            self.tool(t, '#!/bin/sh\necho "SEALED %s $*" >> "$T_LOG"\nexit 1\n' % t)
+        self.env = dict(os.environ, HOME=str(self.home), PATH=str(self.bin),
                         XDG_DATA_HOME=str(self.home / ".local/share"), XDG_STATE_HOME=str(self.home / ".local/state"),
                         XDG_CONFIG_HOME=str(self.home / ".config"), XDG_CACHE_HOME=str(self.home / ".cache"),
                         NYXUS_FILES_MOUNTS=str(self.mounts), T_LOG=str(self.log), T_HOME=str(self.home),
                         T_MEDIA=str(self.media))
+
+    def tearDown(self):
+        # nothing privileged was ever reached (the stand-ins log any attempt)
+        self.assertNotIn("SEALED ", self.log.read_text())
 
     def tool(self, name, body):
         p = self.bin / name
@@ -187,6 +207,25 @@ class Drives(DriveCase):
         r = self.io("unmount", self.media / "nope", "0", "")
         self.assertFalse(r["ok"])
         self.assertEqual(r["error"], "It could not be unmounted.")
+
+    def test_unmount_that_hangs_answers_and_does_not_pile_on(self):
+        # udisks takes too long: one plain answer within the timeout, and no second unmount via gio
+        self.env["NYXUS_FILES_UNMOUNT_TIMEOUT"] = "1.5"
+        r = self.io("unmount", "/mnt/v", "1", "/dev/sdv1")
+        self.assertFalse(r["ok"])
+        self.assertIn("did not answer in time", r["error"])
+        self.assertEqual(self.calls("gio"), [])
+
+    def test_gio_unmount_that_hangs_is_bounded(self):
+        self.env["NYXUS_FILES_UNMOUNT_TIMEOUT"] = "1.5"
+        r = self.io("unmount", self.media / "HANG", "0", "")
+        self.assertFalse(r["ok"])
+        self.assertIn("did not answer in time", r["error"])
+
+    def test_path_is_sealed(self):
+        self.assertEqual(self.env["PATH"], str(self.bin))
+        for t in SEALED + ("lsblk", "udisksctl", "gio"):
+            self.assertTrue((self.bin / t).is_file(), t)
 
 
 if __name__ == "__main__":

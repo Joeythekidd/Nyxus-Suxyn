@@ -1546,12 +1546,22 @@ AppWindow {
     function unmountDev(info) {
         var key = (info.uri && info.uri.length) ? info.uri : info.path;
         if (!key || !key.length) return;
+        // Panes showing the drive step out first (so Files itself does not keep it busy). If the
+        // unmount is refused (busy, needs an administrator, no answer) they go back where they were.
+        var moved = [];
         for (var i = 0; i < win.tabs.length; i++)
             [win.tabs[i].left, win.tabs[i].right].forEach(function (pn) {
-                if (pn && info.path && info.path.length && pn.currentPath.indexOf(info.path) === 0) pn.go(win.homePath, true, true);
+                if (pn && info.path && info.path.length && (pn.currentPath === info.path || pn.currentPath.indexOf(info.path + "/") === 0)) {
+                    moved.push({ pn: pn, path: pn.currentPath });
+                    pn.go(win.homePath, true, true);
+                }
             });
         win.runOp(["unmount", key, info.removable ? "1" : "0", info.dev || ""], function (r) {
             win.say(r.ok ? (r.message || qsTr("Unmounted.")) : (r.error || qsTr("It could not be unmounted.")));
+            if (!r.ok)
+                moved.forEach(function (m) {
+                    try { if (m.pn && m.pn.currentPath === win.homePath) m.pn.go(m.path, true, true); } catch (e) { }   // its tab may be closed by now
+                });
             win.loadPlaces();
         });
     }
