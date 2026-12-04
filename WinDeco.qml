@@ -134,21 +134,21 @@ Singleton {
 
     // { show, why, pending }
     function verdict(w) {
-        if (!w) return { show: false, why: "no such window" };
-        if (!deco.on) return { show: false, why: "title bars are switched off" };
+        if (!w) return { show: false, why: qsTr("no such window") };
+        if (!deco.on) return { show: false, why: qsTr("title bars are switched off") };
         var cls = w.cls.toLowerCase();
-        if (cls === "org.quickshell") return { show: false, why: "a Nyxus window (its own title bar)" };
+        if (cls === "org.quickshell") return { show: false, why: qsTr("a Nyxus window (its own title bar)") };
         var mode = deco.modeOf(cls);
-        if (mode === "never") return { show: false, why: "you chose: never for this app" };
-        if (!w.floating) return { show: false, why: "tiled" };
-        if (w.fs === 2) return { show: false, why: "full screen" };
-        if (w.w < deco.minW || w.h < deco.minH) return { show: false, why: "too small to be a main window" };
-        if (mode === "always") return { show: true, why: "you chose: always for this app" };
-        if (cls === "" && w.title === "") return { show: false, why: "unnamed (a menu or tooltip)" };
-        if (deco.ownRx.test(cls)) return { show: false, why: "known to draw its own title bar" };
-        if (deco.bareRx.test(cls) && !w.xw && cls.indexOf("ghostty") < 0) return { show: true, why: "known to have no title bar" };
+        if (mode === "never") return { show: false, why: qsTr("you chose: never for this app") };
+        if (!w.floating) return { show: false, why: qsTr("tiled") };
+        if (w.fs === 2) return { show: false, why: qsTr("full screen") };
+        if (w.w < deco.minW || w.h < deco.minH) return { show: false, why: qsTr("too small to be a main window") };
+        if (mode === "always") return { show: true, why: qsTr("you chose: always for this app") };
+        if (cls === "" && w.title === "") return { show: false, why: qsTr("unnamed (a menu or tooltip)") };
+        if (deco.ownRx.test(cls)) return { show: false, why: qsTr("known to draw its own title bar") };
+        if (deco.bareRx.test(cls) && !w.xw && cls.indexOf("ghostty") < 0) return { show: true, why: qsTr("known to have no title bar") };
         var p = deco.probed[w.address];
-        if (!p) return { show: false, why: "being judged", pending: true };
+        if (!p) return { show: false, why: qsTr("being judged"), pending: true };
         return { show: p.bare === true, why: p.why };
     }
 
@@ -181,7 +181,32 @@ Singleton {
         var de = w.cls.length ? DesktopEntries.heuristicLookup(w.cls) : null;
         if (de) return de;
         var exe = deco._exeOf(w);
-        return exe.length ? DesktopEntries.heuristicLookup(exe) : null;
+        if (!exe.length) return null;
+        return DesktopEntries.heuristicLookup(exe) || deco._byProgram(exe);
+    }
+    // The desktop entry that STARTS this program (its Exec's program is `exe`), for a window whose class names
+    // no app: ghostty started with its own class or without a session bus ("GTK Application"), a Java or Wine
+    // window. Interpreters never match (python3 is not "the Python app"). Worked out once per program.
+    property var _progCache: ({})
+    readonly property var _interpRx: /^(python[0-9.]*|perl[0-9.]*|ruby[0-9.]*|node(js)?|java|sh|bash|dash|zsh|env|gjs.*|lua.*|wine.*|flatpak|electron[0-9]*)$/
+    function _byProgram(exe) {
+        exe = String(exe || "").toLowerCase();
+        if (!exe.length || deco._interpRx.test(exe)) return null;
+        if (deco._progCache[exe] !== undefined) return deco._progCache[exe];
+        var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [], hit = null;
+        for (var i = 0; i < vals.length && !hit; i++) {
+            var cmd = vals[i].command || [];
+            var k = 0;
+            if (cmd.length && String(cmd[0]).replace(/^.*\//, "") === "env")
+                for (k = 1; k < cmd.length && String(cmd[k]).indexOf("=") > 0; k++) {}
+            if (k < cmd.length && String(cmd[k]).replace(/^.*\//, "").toLowerCase() === exe) hit = vals[i];
+        }
+        deco._progCache[exe] = hit;
+        return hit;
+    }
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() { deco._progCache = ({}); deco.rev++; deco.refresh(); }
     }
     function _onScreen(w) {
         if (w.mini || w.vis === false) return false;
@@ -627,9 +652,11 @@ Singleton {
             else if (mode === "never") why = qsTr("Never wears one");
             else if (!w) why = qsTr("Automatic");
             else {
-                var v = deco.verdict(w);
+                // in words, not in toolkit terms (`qs ipc call winbar why` keeps the technical reason)
+                var v = deco.verdict(w), p = deco.probed[w.address];
                 why = v.pending ? qsTr("Automatic · being looked at")
-                    : v.show ? qsTr("Automatic · wearing one: %1").arg(v.why)
+                    : v.show ? qsTr("Automatic · it has no title bar of its own, so it wears one")
+                    : (p && v.why === p.why) ? qsTr("Automatic · it draws its own title bar")
                     : qsTr("Automatic · none: %1").arg(v.why);
             }
             out.push({ cls: cls, name: (de && de.name) ? String(de.name) : cls,
