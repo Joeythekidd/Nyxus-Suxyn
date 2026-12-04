@@ -3570,3 +3570,63 @@ The password helper gave no answer. Nothing was changed.	El asistente de contras
 The password you sign in and unlock with.	La contraseña con la que inicias sesión y desbloqueas.
 The two new passwords do not match.	Las dos contraseñas nuevas no coinciden.
 Type your current password.	Escribe tu contraseña actual.
+%1 measured	%1 medidos
+%1% of activity · active %2	%1% de la actividad · activa %2
+%1 on battery used %2 Wh (about %3 W)	%1 con batería usaron %2 Wh (unos %3 W)
+After	Después de
+Apps and services can ask the computer not to sleep, not to turn the screen off, or to ask first before the power button acts. Checked again every 30 seconds while this page is open.	Las apps y los servicios pueden pedir que el equipo no se suspenda, que no apague la pantalla o que pregunte antes de que actúe el botón de encendido. Se vuelve a comprobar cada 30 segundos mientras esta página está abierta.
+A shorter time saves battery	Un tiempo más corto ahorra batería
+Asleep	En reposo
+Asleep · using no power	En reposo · sin consumo
+Awake	Activa
+Awake · the driver reports it cannot switch this card off (Runtime D3: not supported)	Activa · el controlador indica que no puede apagar esta tarjeta (Runtime D3: no compatible)
+Battery usage	Uso de la batería
+Could not ask the system	No se pudo consultar al sistema
+Could not check what is keeping the computer awake	No se pudo comprobar qué mantiene el equipo despierto
+Energy use by app	Consumo por app
+Graphics card (NVIDIA)	Tarjeta gráfica (NVIDIA)
+Graphics driver updated	Controlador gráfico actualizado
+Heat	Temperatura
+Holding back %1	Impide %1
+Keeping it awake	Qué lo mantiene despierto
+Last 24 hours	Últimas 24 horas
+Last 7 days	Últimos 7 días
+Measured every five minutes from how much processor time each app used, weighed by what the battery was actually delivering at the time. Nothing leaves this computer.	Se mide cada cinco minutos según el tiempo de procesador que usó cada app, ponderado por lo que la batería entregaba en ese momento. Nada sale de este equipo.
+never	nunca
+%n holding	%n reteniendo
+No processor temperature sensor was found	No se encontró ningún sensor de temperatura del procesador
+Nothing holding	Nada lo retiene
+No time on battery in this period · shares of activity shown	Sin tiempo con batería en este periodo · se muestra el reparto de actividad
+Off · no notice when the processor slows down to cool off	Desactivado · sin aviso cuando el procesador se ralentiza para enfriarse
+Off · the screen stays on	Desactivado · la pantalla sigue encendida
+Off · the screen stays on until you lock or close it	Desactivado · la pantalla sigue encendida hasta que la bloquees o la cierres
+On · after %1 idle	Activado · tras %1 de inactividad
+On · after %1 plugged in, %2 on battery	Activado · tras %1 enchufado, %2 con batería
+On battery, after	Con batería, tras
+Only the screen goes dark; the computer does not go to sleep. Videos, calls and Keep awake keep it on. Screensaver and lock timers live on Keep awake.	Solo se apaga la pantalla; el equipo no se suspende. Los vídeos, las llamadas y Mantener activo la dejan encendida. Los tiempos del salvapantallas y del bloqueo están en Mantener activo.
+Only the screen goes dark: the computer keeps running and does not go to sleep. A playing video, a call, a full-screen window or Keep awake keeps it on, and any key or mouse movement brings it back.	Solo se apaga la pantalla: el equipo sigue funcionando y no se suspende. Un vídeo en reproducción, una llamada, una ventana a pantalla completa o Mantener activo la dejan encendida, y cualquier tecla o movimiento del ratón la vuelve a encender.
+open in %1	abierta en %1
+Pause briefly before sleep	Retrasan un momento la suspensión
+Plugged in, after	Enchufado, tras
+Power profile, battery and what uses it, heat, lid and power button, sleep, screen off.	Perfil de energía, batería y qué la usa, temperatura, tapa y botón de encendido, suspensión, apagado de pantalla.
+Processor %1 °C now · it slows itself down at about %2 °C	Procesador a %1 °C · se ralentiza hacia los %2 °C
+Restart needed	Hay que reiniciar
+Running hot	Muy caliente
+Screen	Pantalla
+Shares of activity (this computer has no battery)	Reparto de actividad (este equipo no tiene batería)
+Show what is busy	Ver qué está ocupado
+Still measuring	Aún midiendo
+System service	Servicio del sistema
+Tell me when it runs hot	Avisarme cuando se caliente
+The first figures appear about five minutes after you sign in	Las primeras cifras aparecen unos cinco minutos después de iniciar sesión
+The processor is at %1 °C and is slowing itself down to cool off. Make sure the vents are not covered; the System monitor shows what is keeping it busy.	El procesador está a %1 °C y se está ralentizando para enfriarse. Comprueba que las rejillas no estén tapadas; el Monitor del sistema muestra qué lo mantiene ocupado.
+The usage record could not be read	No se pudo leer el registro de uso
+Turn off after	Apagar tras
+Turn on Turn the screen off first	Activa primero Apagar la pantalla
+Turn the screen off	Apagar la pantalla
+Version %1 is installed but %2 is still running · restart to finish	La versión %1 está instalada pero sigue funcionando la %2 · reinicia para terminar
+Watching the processor temperature · it slows itself down at about %1 °C	Vigilando la temperatura del procesador · se ralentiza hacia los %1 °C
+When nobody has touched the computer for a while	Cuando nadie ha tocado el equipo durante un rato
+When plugged in, after	Enchufado, tras
+When the screen turns off, and when the screensaver and the lock screen take over.	Cuándo se apaga la pantalla y cuándo entran el salvapantallas y la pantalla de bloqueo.
+Your computer is running hot	Tu equipo se está calentando
