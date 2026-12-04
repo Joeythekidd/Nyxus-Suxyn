@@ -93,6 +93,8 @@ FloatingWindow {
             "nyxus-calculator": "calculator-app",
             "nyxus-notes": "notes-app",
             "nyxus-reader": "reader-app",
+            "nyxus-editor": "text-editor-app",
+            "nyxus-mail": "mail-app",
             "nyxus-cards": "cards-app",
             "nyxus-clipboard": "clipboard-app",
             "computer": "hardware-app",

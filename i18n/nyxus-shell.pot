@@ -14262,6 +14262,10 @@ msgid "Notes"
 msgstr ""
 
 msgctxt "Launcher|"
+msgid "Text Editor"
+msgstr ""
+
+msgctxt "Launcher|"
 msgid "Calendar"
 msgstr ""
 
@@ -15570,7 +15574,11 @@ msgid "Right away"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "After 2 seconds"
+msgid "After a second"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "After 3 seconds"
 msgstr ""
 
 msgctxt "Mail|"

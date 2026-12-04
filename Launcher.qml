@@ -133,6 +133,9 @@ PanelWindow {
         // freedesktop layer opened the SPEC §2 workstation. Two rosters,
         // one name, two different apps: the exact WIP-459 hazard.
         { name: qsTr("Notes"),          icon: "nyxus-notes"            ,  exec: "@notes",                 cat: "apps"   },
+        // Q-039a (2026-12-04): the glass Text Editor. Nyxus Mail is reachable as "@mail" too, but the "Mail"
+        // tile above stays on Thunderbird until the owner chooses (one line: exec "@mail", icon "nyxus-mail").
+        { name: qsTr("Text Editor"),    icon: "nyxus-editor"           ,  exec: "@editor",                cat: "apps", keys: "text code notepad txt editor gedit kate" },
         { name: qsTr("Calendar"),       icon: "nyxus-calendar" ,          exec: "@calendar",              cat: "apps"   },
         { name: qsTr("Weather"),        icon: "nyxus-weather"     ,       exec: "@weather",               cat: "apps"   },
         { name: qsTr("Store"),          icon: "nyxus-store"            ,  exec: "@store",                 cat: "apps"   },
@@ -1454,6 +1457,18 @@ PanelWindow {
                 || String(cmd || "").indexOf("nyxus_store") !== -1) {
             Bus.launcherOpen = false;
             Bus.openStore();
+            Bus.appLaunched();
+            return;
+        }
+        if (cmd === "@editor" || String(cmd || "").indexOf("nyxus-editor") !== -1) {
+            Bus.launcherOpen = false;
+            Bus.openEditor();
+            Bus.appLaunched();
+            return;
+        }
+        if (cmd === "@mail" || String(cmd || "").indexOf("nyxus-mail") !== -1) {
+            Bus.launcherOpen = false;
+            Bus.openMail();
             Bus.appLaunched();
             return;
         }
