@@ -517,7 +517,12 @@ ShellRoot {
     // ae206c and yellow fffe42), and the two fight. bin/nyxus-supernova:162
     // carries the same warning. Note that `nyxus-beat off` reports
     // "beat: off" while leaving the daemon alive on a stale pidfile.
-    BorderPulse {}
+    // Q-002: it writes only while a rim can be seen (not locked, no screensaver over it, somebody there,
+    // a window on screen) and only the keywords that changed. See BorderPulse.qml § WHEN NOBODY CAN SEE A RIM.
+    BorderPulse {
+        locked: nyxLock.locked
+        covered: nyxSaver.shown
+    }
 
     // ── the Spill · REMOVED on the owner's instruction, 2026-08-05 ──────
     // HORIZON §5.35 argued this was bias lighting for an operating system —
@@ -867,6 +872,7 @@ ShellRoot {
     // `lock_secs` listener is what hands over to it. See Screensaver.qml for
     // why splitting the chain across the two is the safe arrangement.
     Screensaver {
+        id: nyxSaver
         // The one wire between the two stages. With the lock up the saver
         // stands down: it could never obscure a session-lock surface anyway,
         // but left alone it would sit underneath it stepping a 25 Hz twinkle
