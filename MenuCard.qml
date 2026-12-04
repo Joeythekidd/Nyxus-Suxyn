@@ -525,8 +525,8 @@ Item {
                             // the hand-drawn small glyph, its ink and accents taken from Theme (owner
                             // 2026-11-28: no literal icon colour); a danger row draws it all in its ink
                             source: !lead.drawn ? ""
-                                  : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink)
-                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn)
+                                  : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink, undefined, undefined, undefined, Math.round(card.glyphPx * Theme.dpr))
+                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, undefined, undefined, undefined, Math.round(card.glyphPx * Theme.dpr))
                             sourceSize: Theme.iconTex(card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
@@ -538,7 +538,7 @@ Item {
                         Image {
                             visible: !lead.drawn && lead.name.length > 0
                             anchors.fill: parent
-                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : String(Theme.textBase)) : ""
+                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : String(Theme.textBase), undefined, Math.round(card.glyphPx * Theme.dpr)) : ""
                             sourceSize: Theme.iconTex(card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
@@ -579,7 +579,7 @@ Item {
                             visible: row.opens
                             width: card.glyphPx; height: card.glyphPx
                             y: Math.round((row.height - card.glyphPx) / 2)
-                            source: row.opens ? SetIcons.glyphSmUrl("chev", String(Theme.textMuted)) : ""
+                            source: row.opens ? SetIcons.glyphSmUrl("chev", String(Theme.textMuted), undefined, Math.round(card.glyphPx * Theme.dpr)) : ""
                             sourceSize: Theme.iconTex(card.glyphPx)
                             smooth: true; mipmap: true
                         }
