@@ -1548,7 +1548,7 @@ AppWindow {
         if (!key || !key.length) return;
         for (var i = 0; i < win.tabs.length; i++)
             [win.tabs[i].left, win.tabs[i].right].forEach(function (pn) {
-                if (pn && info.path && info.path.length && pn.currentPath.indexOf(info.path) === 0) pn.go(win.homePath);
+                if (pn && info.path && info.path.length && pn.currentPath.indexOf(info.path) === 0) pn.go(win.homePath, true, true);
             });
         win.runOp(["unmount", key, info.removable ? "1" : "0", info.dev || ""], function (r) {
             win.say(r.ok ? (r.message || qsTr("Unmounted.")) : (r.error || qsTr("It could not be unmounted.")));

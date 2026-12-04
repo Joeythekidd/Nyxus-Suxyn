@@ -186,7 +186,8 @@ Item {
     function headerSort(k) { pn.setSort(k, pn.sortKey === k ? !pn.sortDesc : (k === "date" || k === "size")); }
 
     // ── navigation ───────────────────────────────────────────────
-    function go(path, record) {
+    // quiet = a refresh or housekeeping, not him going somewhere: the pane must not take the keyboard
+    function go(path, record, quiet) {
         if (!path || path.length === 0) path = win.homePath;
         if (pn.searchMode) pn.endSearch();
         if (path !== pn.currentPath) {
@@ -216,12 +217,16 @@ Item {
             pn.history = h;
             pn.histIndex = h.length - 1;
         }
-        win.focusPane(pn);
+        // Only a pane that is on screen takes the keyboard, and never because of a refresh. It used to be
+        // unconditional: every finished copy / rename / trash refreshed all panes of all tabs, each one
+        // grabbed the focus in turn, and the active pane ended up being the LAST one (the right pane, or
+        // a pane of a hidden tab) — so the next Delete or Ctrl+V acted somewhere he was not looking.
+        if (quiet !== true && win.visPanes.indexOf(pn) >= 0) win.focusPane(pn);
     }
     function refresh() {
         if (pn.searchMode) { pn.runSearch(); return; }
         pn.colCache = ({});
-        if (pn.currentPath.length) pn.go(pn.currentPath, false);
+        if (pn.currentPath.length) pn.go(pn.currentPath, false, true);
     }
     function back() { if (pn.histIndex > 0) { pn.histIndex -= 1; pn.go(pn.history[pn.histIndex], false); } }
     function forward() { if (pn.histIndex < pn.history.length - 1) { pn.histIndex += 1; pn.go(pn.history[pn.histIndex], false); } }
