@@ -115,6 +115,166 @@ Singleton {
         watch.checkedAt = Math.floor(Date.now() / 1000);
     }
 
+    // ── restart to finish updating (Q-036 / upd-reboot-prompt) ───────────────────────────────────
+    // An update that replaces the kernel, the NVIDIA driver or a core library is not finished until
+    // the machine restarts: until then every new GPU program fails against the old loaded module.
+    // updates-io.py `restartneeded` (read-only) says what is stale; this turns it into ONE toast
+    // (Restart now / Tonight / Remind me later) and a persistent card in Settings > Updates, and
+    // feeds the power menu's "Update and restart / shut down". Nothing here restarts by itself
+    // except "Tonight", which goes through the normal session-end flow (apps asked to close,
+    // inhibitors respected) at 03:00 and only if it is still within 30 minutes of that time.
+    property bool restartNeeded: false
+    property bool restartChecked: false
+    property string restartWhat: ""
+    property string restartSig: ""
+    property var restartReasons: []
+    readonly property bool pendingAny: restartNeeded || count > 0       // the power menu's "Update and ..." entries
+    readonly property bool notifyRestart: SettingsStore.boolValue("notify_restart_prompt", true)
+    readonly property real remindUntil: SettingsStore.numberValue("restart_remind_until", 0)
+    readonly property real tonightAt: SettingsStore.numberValue("restart_tonight_at", 0)
+    readonly property string promptedSig: SettingsStore.stringValue("restart_prompt_sig", "")
+    readonly property string restartLine: restartNeeded ? qsTr("Restart to finish updating: %1").arg(restartWhat) : ""
+    property bool updateBusy: false          // "Update and restart / shut down" is installing first
+    property string updateThen: ""
+    property string updateNote: ""
+
+    function io() { return Quickshell.shellPath("updates-io.py"); }
+    function checkRestart() { if (!restartProc.running) restartProc.running = true; }
+    function _now() { return Math.floor(Date.now() / 1000); }
+    function _cap(t) { t = String(t); return t.length ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+
+    function restartNow() {
+        SettingsStore.setValue("restart_tonight_at", 0);
+        Bus.requestSessionEnd("restart");
+    }
+    function restartTonight() {
+        var d = new Date();
+        d.setHours(3, 0, 0, 0);
+        if (d.getTime() <= Date.now() + 60000) d.setDate(d.getDate() + 1);
+        SettingsStore.setValue("restart_tonight_at", Math.floor(d.getTime() / 1000));
+        SettingsStore.setValue("restart_remind_until", 0);
+        Bus.announceWith(qsTr("Restart planned for tonight"),
+                         qsTr("Your computer will restart at %1 to finish updating. Cancel any time in Settings > Updates.")
+                             .arg(Qt.formatDateTime(d, "HH:mm")), "Updates", "notification", [], false, false);
+    }
+    function cancelTonight() { SettingsStore.setValue("restart_tonight_at", 0); }
+    function remindLater() {
+        SettingsStore.setValue("restart_remind_until", watch._now() + 4 * 3600);
+        SettingsStore.setValue("restart_tonight_at", 0);
+    }
+
+    // ONE toast per set of stale parts; "Remind me later" brings it back after four hours
+    function _restartPrompt() {
+        if (!watch.restartNeeded || !SettingsStore.loaded) return;
+        if (watch.tonightAt > 0) return;                       // a restart is already planned
+        var now = watch._now();
+        var due = watch.remindUntil > 0 && now >= watch.remindUntil;
+        if (watch.restartSig === watch.promptedSig && !due) return;
+        if (watch.remindUntil > now) return;
+        SettingsStore.setValue("restart_prompt_sig", watch.restartSig);
+        SettingsStore.setValue("restart_remind_until", 0);
+        if (!watch.notifyRestart) return;                      // off: the card in Settings still shows it
+        Bus.announceWith(qsTr("Restart to finish updating"),
+                         qsTr("%1 was updated while you were using it. Until you restart, new programs may not work with it.")
+                             .arg(watch._cap(watch.restartWhat)),
+                         "Updates", "notification", [
+            { text: qsTr("Restart now"), invoke: function () { watch.restartNow(); } },
+            { text: qsTr("Tonight"), invoke: function () { watch.restartTonight(); } },
+            { text: qsTr("Remind me later"), invoke: function () { watch.remindLater(); } }
+        ], true, false);
+    }
+    Process {
+        id: restartProc
+        command: ["python3", watch.io(), "restartneeded"]
+        onExited: function (code) { if (code !== 0) console.warn("[UpdateWatch] restart check exited code " + code); }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var j = null;
+                try { j = JSON.parse(this.text); } catch (e) { j = null; }
+                watch.restartChecked = true;
+                if (!j || !j.ok) return;                       // unreadable: keep what was known
+                watch.restartNeeded = j.needed === true;
+                watch.restartWhat = String(j.what || "");
+                watch.restartSig = String(j.sig || "");
+                watch.restartReasons = j.reasons || [];
+                if (!watch.restartNeeded && (watch.tonightAt > 0 || watch.remindUntil > 0)) {
+                    SettingsStore.setValue("restart_tonight_at", 0);      // the restart happened: forget the plan
+                    SettingsStore.setValue("restart_remind_until", 0);
+                }
+                watch._restartPrompt();
+            }
+        }
+    }
+    Connections {
+        target: SettingsStore
+        function onLoadedChanged() { if (SettingsStore.loaded) watch._restartPrompt(); }
+    }
+    Timer { interval: 1200000; repeat: true; running: true; onTriggered: watch.checkRestart() }
+    Timer { interval: 18000; running: true; onTriggered: watch.checkRestart() }          // once, soon after login
+    // "Tonight": check once a minute only while a restart is planned
+    Timer {
+        interval: 60000; repeat: true; running: watch.tonightAt > 0
+        onTriggered: {
+            var now = watch._now();
+            if (now < watch.tonightAt) return;
+            SettingsStore.setValue("restart_tonight_at", 0);
+            if (!watch.restartNeeded) return;
+            if (now - watch.tonightAt > 1800) { SettingsStore.setValue("restart_prompt_sig", ""); watch._restartPrompt(); return; }
+            Bus.requestSessionEnd("restart");                  // the normal flow: confirm card, apps asked to close
+        }
+    }
+
+    // "Update and restart" / "Update and shut down" (power menu): install what is waiting FIRST, restart
+    // only if that finished. Nothing waiting: it is just the restart / shut down.
+    function updateThenEnd(id) {
+        id = String(id);
+        if (watch.updateBusy) return;
+        if (watch.count <= 0) { Bus.requestSessionEnd(id); return; }
+        watch.updateThen = id;
+        watch.updateBusy = true;
+        watch.updateNote = qsTr("Installing updates before the %1…").arg(id === "shutdown" ? qsTr("shut down") : qsTr("restart"));
+        Bus.announceWith(qsTr("Updating first"), qsTr("Your computer will %1 when the updates are installed. Do not switch it off.")
+                             .arg(id === "shutdown" ? qsTr("shut down") : qsTr("restart")), "Updates", "notification", [], false, true);
+        updProc.running = true;
+    }
+    Process {
+        id: updProc
+        command: ["sh", "-c", 'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; exec nyxus-update --yes']
+        onExited: function (code) {
+            var id = watch.updateThen;
+            watch.updateBusy = false;
+            watch.updateThen = "";
+            if (code === 0) {
+                watch.updateNote = "";
+                watch.count = 0;
+                watch.checkRestart();
+                Bus.requestSessionEnd(id);
+            } else {
+                watch.updateNote = qsTr("The update did not finish, so nothing was restarted.");
+                Bus.announceWith(qsTr("Update did not finish"), qsTr("Nothing was restarted. Open Settings > Updates to see what happened."),
+                                 "Updates", "notification", [
+                    { text: qsTr("Open Updates"), invoke: function () { watch.openSettings(); } }
+                ], false, true);
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "updatewatch"
+        function check(): string { watch.checkRestart(); return "checking"; }
+        function now(): string { watch.restartNow(); return "restart requested"; }
+        function tonight(): string { watch.restartTonight(); return String(SettingsStore.numberValue("restart_tonight_at", 0)); }
+        function later(): string { watch.remindLater(); return "later"; }
+        function cancel(): string { watch.cancelTonight(); return "cancelled"; }
+        function updateend(id: string): string { watch.updateThenEnd(id); return "started " + id; }
+        function setcount(n: int): string { watch.count = n; return "count " + n; }
+        function state(): string {
+            return JSON.stringify({ needed: watch.restartNeeded, what: watch.restartWhat, sig: watch.restartSig, line: watch.restartLine,
+                                    count: watch.count, tonight: watch.tonightAt, remind: watch.remindUntil, prompted: watch.promptedSig,
+                                    busy: watch.updateBusy, note: watch.updateNote, any: watch.pendingAny });
+        }
+    }
+
     FileView {
         id: stateFile
         path: Quickshell.env("HOME") + "/.cache/nyxus/update-check.json"
