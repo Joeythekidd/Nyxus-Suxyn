@@ -35,8 +35,7 @@ Item {
                         : qsTr("Off: no new reports are saved; old ones stay until you remove them"))
         : pc.kind === "weather"
             ? (pc.busy ? qsTr("Finding where you are…")
-               : pc.state ? (pc.place !== "" ? qsTr("On: Weather uses where you are (%1)").arg(pc.place)
-                                             : qsTr("On: Weather looks up where you are when it opens"))
+               : pc.state ? qsTr("On: Weather looks up where you are when it opens")
                           : qsTr("Off: Weather never looks up your place; you type a city"))
         : (pc.state ? qsTr("On: phones on this network can find this computer; you approve each")
                     : qsTr("Off: KDE Connect is not running and nothing listens for phones"))
