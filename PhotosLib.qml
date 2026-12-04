@@ -366,7 +366,7 @@ Item {
     function thumb(it) {
         var p = it[0];
         var t = it[6];
-        return lib.thumbs[p] || (t ? (t.charAt(0) === "/" ? t : lib.thumbDir + t + ".jpg") : "");
+        return lib.thumbs[p] || (t ? (t.charAt(0) === "/" ? t : (lib.thumbDir.length ? lib.thumbDir + t + ".jpg" : "")) : "");
     }
     function need(path) {
         if (!path || lib.thumbs[path] || lib._want[path]) return;

@@ -591,7 +591,55 @@ AppWindow {
     readonly property string editLine: win.editDirty
         ? qsTr("Result %1 × %2 px  ·  %3 MP  ·  will be saved as “%4”, beside the original").arg(win.outW).arg(win.outH).arg(win._mp(win.outW, win.outH)).arg(win.saveName)
         : qsTr("Editing “%1”. The original is never changed: Save a copy writes a new picture.").arg(win.currentName)
+    // ── undo / redo of the edit session: every settled change (a pause after a drag or slider move) is one step ──
+    readonly property string editSig: win.editing ? JSON.stringify(win.ed.snapshot(win.rot, win.flip)) : ""
+    property var undoStack: []
+    property var redoStack: []
+    property string histSettled: ""
+    property bool histBusy: false
+    readonly property bool canUndo: win.editing && (win.undoStack.length > 0 || win.editSig !== win.histSettled)
+    readonly property bool canRedo: win.editing && win.redoStack.length > 0
+    onEditSigChanged: { if (win.editing && !win.histBusy) histT.restart(); }
+    onEditingChanged: { win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig; histT.stop(); }
+    onCurrentChanged: { if (win.editing) { win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig; } }
+    function histCommit() {
+        histT.stop();
+        if (!win.editing || win.histBusy || win.editSig === win.histSettled) return;
+        var u = win.undoStack.slice(); u.push(win.histSettled);
+        if (u.length > 100) u.shift();
+        win.undoStack = u; win.redoStack = [];
+        win.histSettled = win.editSig;
+    }
+    function histApply(sig) {
+        var o = JSON.parse(sig);
+        win.histBusy = true;
+        win.ed.restore(o);
+        win.rot = o.rot; win.flip = o.flip;
+        win.histSettled = win.editSig;
+        win.histBusy = false;
+        win.persist();
+    }
+    function undoEdit() {
+        win.histCommit();
+        if (!win.undoStack.length) return false;
+        var u = win.undoStack.slice(), prev = u.pop();
+        var r = win.redoStack.slice(); r.push(win.histSettled);
+        win.undoStack = u; win.redoStack = r;
+        win.histApply(prev);
+        return true;
+    }
+    function redoEdit() {
+        win.histCommit();
+        if (!win.redoStack.length) return false;
+        var r = win.redoStack.slice(), nxt = r.pop();
+        var u = win.undoStack.slice(); u.push(win.histSettled);
+        win.undoStack = u; win.redoStack = r;
+        win.histApply(nxt);
+        return true;
+    }
+    Timer { id: histT; interval: 450; onTriggered: win.histCommit() }
     function resetEdit() {
+        win.histCommit();
         win.ed.reset();
         win.rot = win.editRot0;
         win.flip = win.editFlip0;
@@ -658,7 +706,8 @@ AppWindow {
             if (win.rot !== 0 || win.flip !== "") { win.saveEdit("copy", ""); return true; }
             return false;
         }
-        if (ctrl && key === Qt.Key_Z) { if (win.editing) { win.ed.reset(); return true; } return false; }
+        if (ctrl && key === Qt.Key_Z) { if (!win.editing) return false; if (shift) win.redoEdit(); else win.undoEdit(); return true; }
+        if (ctrl && key === Qt.Key_Y) { if (!win.editing) return false; win.redoEdit(); return true; }
         if (ctrl && key === Qt.Key_P) { win.printCurrent(); return true; }
         if (ctrl && key === Qt.Key_R) { if (win.current.length) Quickshell.execDetached(win.actCmd("open-folder", win.current)); return true; }
         switch (key) {
@@ -984,6 +1033,10 @@ AppWindow {
             if (map[name] === undefined) return "unknown key";
             return win.onKey(map[name], 0) ? "handled" : "not handled";
         }
+        function undo(): string { return win.undoEdit() ? "undone" : "nothing to undo"; }
+        function redo(): string { return win.redoEdit() ? "redone" : "nothing to redo"; }
+        function editdepth(): string { win.histCommit(); return "undo=" + win.undoStack.length + " redo=" + win.redoStack.length + " dirty=" + win.editDirty + " rot=" + win.rot + " bright=" + win.ed.bright.toFixed(2) + " angle=" + win.ed.angle.toFixed(1); }
+        function adjust(prop: string, v: real): string { win.ed[prop] = v; return prop + "=" + v; }
         function click(): string { win.clickZoomAt(picFlick.width / 2, picFlick.height / 2); return "clicked"; }
         function menu(): string {
             var r = win.fileContextEntries(win.current), out = [];
@@ -1953,7 +2006,9 @@ AppWindow {
                                 tip: qsTr("Hold to see the original (\\)")
                                 onPressedChanged2: function (down) { win.peek = down; }
                             }
-                            PhotosBtn { visible: win.editing && win.editDirty; icon: "undo"; mark: qsTr("Revert"); tip: qsTr("Back to the original (Ctrl+Z)"); onTapped: win.resetEdit() }
+                            PhotosBtn { visible: win.editing; enabled: win.canUndo; icon: "undo"; tip: qsTr("Undo (Ctrl+Z)"); onTapped: win.undoEdit() }
+                            PhotosBtn { visible: win.editing; enabled: win.canRedo; icon: "redo"; tip: qsTr("Redo (Ctrl+Shift+Z)"); onTapped: win.redoEdit() }
+                            PhotosBtn { visible: win.editing && win.editDirty; icon: "undo"; mark: qsTr("Revert"); tip: qsTr("Back to the original; Undo brings it back"); onTapped: win.resetEdit() }
                             PhotosBtn { visible: win.editing; mark: qsTr("Save as…"); tip: qsTr("Name, format, size (Ctrl+Shift+S)"); onTapped: win.saveSheetOn = true }
                             PhotosBtn {
                                 visible: win.editing

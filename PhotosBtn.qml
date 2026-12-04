@@ -13,6 +13,7 @@ Item {
     signal tapped()
     signal pressedChanged2(bool down)
 
+    opacity: b.enabled ? 1 : 0.35
     property bool primary: false          // the one verb of a bar (Save a copy): filled
     implicitWidth: b.mark.length ? Math.max(b.size, face.implicitWidth + 2 * Theme.s4) : b.size
     implicitHeight: b.size
