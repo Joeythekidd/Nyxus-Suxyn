@@ -133,6 +133,7 @@ SetPage {
     readonly property bool hasOutput: page.outputs.length > 0 && Sys.playbackSink !== null
                                       && Sys.playbackSink !== undefined
     readonly property string outputName: Sys.sink ? Sys.sinkLabel(Sys.sink) : ""
+    function _outputNames() { return page._outputOptions(); }
     function _outputOptions() {
         var out = [];
         for (let i = 0; i < page.outputs.length; ++i) {
@@ -541,21 +542,46 @@ SetPage {
                 id: appRow
                 required property var modelData
                 readonly property bool muted: !!(appRow.modelData.audio && appRow.modelData.audio.muted)
+                readonly property string saved: Sys.appRouteFor(appRow.modelData)
+                readonly property var savedSink: appRow.saved !== "" ? Sys.sinkByName(appRow.saved) : null
                 icon: appRow.muted ? "sound-off" : "media"
                 title: Sys.streamLabel(appRow.modelData)
                 sub: appRow.muted ? qsTr("Muted · right-click to unmute")
-                     : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
-                                                                  : qsTr("Playing"))
+                     : (appRow.saved !== "" && !appRow.savedSink ? qsTr("Remembered output is not connected · using the default")
+                        : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
+                                                                      : qsTr("Playing")))
                 menuRows: [{ label: appRow.muted ? qsTr("Unmute") : qsTr("Mute"),
                              action: function () { Sys.toggleStreamMute(appRow.modelData); } }]
 
-                SetSlider {
-                    width: 220
-                    tone: page.tone
-                    from: 0; to: 1; snap: 0.01
-                    value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
-                    format: function (v) { return Math.round(v * 100) + "%"; }
-                    onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                Row {
+                    spacing: Theme.s4
+                    // Q-023 aud-devices: which output this app plays on, remembered by app name.
+                    SetChoice {
+                        visible: page.outputs.length > 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        tone: page.tone
+                        segmentLimit: 0
+                        options: [{ value: "", label: qsTr("System default") }].concat(page._outputNames())
+                        value: appRow.savedSink ? Sys.sinkLabel(appRow.savedSink) : ""
+                        onChosen: function (v) {
+                            if (String(v) === "") { Sys.routeStream(appRow.modelData, null); return; }
+                            for (let i = 0; i < page.outputs.length; ++i)
+                                if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
+                                    Sys.routeStream(appRow.modelData, page.outputs[i]);
+                                    DiagnosticBus.append("pw: " + Sys.streamLabel(appRow.modelData) + " -> " + String(v));
+                                    return;
+                                }
+                        }
+                    }
+                    SetSlider {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 200
+                        tone: page.tone
+                        from: 0; to: 1; snap: 0.01
+                        value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
+                        format: function (v) { return Math.round(v * 100) + "%"; }
+                        onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                    }
                 }
             }
         }
