@@ -549,7 +549,9 @@ def _list_dir(path: Path, hidden: bool) -> dict:
     try:
         entries = list(os.scandir(path))
     except OSError as e:
+        # the label too, so the tab and the window title name the folder he is in, not the last one that opened
         return {"ok": False, "error": plain(e, path.name or str(path), "open"), "path": str(path), "entries": [],
+                "label": "Home" if path == HOME else path.name or str(path),
                 "folders": 0, "files": 0, "free": ""}
     hidden_n = 0
     for ent in entries:

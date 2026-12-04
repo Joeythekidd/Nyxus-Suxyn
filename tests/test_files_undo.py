@@ -583,6 +583,7 @@ class Wording(FilesCase):
         r = self.io("list", d)
         self.assertFalse(r["ok"])
         self.assertEqual(r["error"], "Can't open “locked”: no permission to read it.")
+        self.assertEqual(r["label"], "locked")                    # the tab / title name the folder he is in
 
     def test_read_error_during_a_move_says_cant_open(self):
         d = self.a / "proj"
