@@ -561,6 +561,8 @@ ShellRoot {
     SecurityScreen {}
     // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
     PolkitSheet {}
+    // Q-033: "<App> is not responding" (the stand-in for Hyprland's stock dialog; nyxus-hyprland-dialog asks it)
+    AnrDialog { id: anrDialog }
     // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
     BtPair {}
     Welcome {}
@@ -879,6 +881,19 @@ ShellRoot {
     // `nyxus-alttab` (the Alt+Tab binds) and `nyxus-snap-window` (Super+arrows) call these; every function
     // returns a string so the caller can tell "done" from "the shell is not answering" and fall back.
     // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
+    // Q-033: not-responding dialog. `qs ipc call anr show <address> <name>` (what nyxus-hyprland-dialog sends),
+    // `hide <address>` (the program answered), `answer wait|close`, `demo <name>` (no compositor needed), `state`.
+    IpcHandler {
+        target: "anr"
+        function show(address: string, name: string): string { return anrDialog.show(address, name); }
+        function hide(address: string): string { return anrDialog.hide(address); }
+        function answer(kind: string): string { return anrDialog.answer(kind); }
+        function demo(name: string): string {
+            anrDialog.demoRect = { x: 160, y: 120, w: 720, h: 420 };
+            return anrDialog.show("", name);
+        }
+        function state(): string { return anrDialog.stateLine(); }
+    }
     IpcHandler {
         target: "recovery"
         function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(","); }

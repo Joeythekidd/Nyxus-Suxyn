@@ -84,6 +84,7 @@ PowerMenu     1.0 PowerMenu.qml
 SessionEnd    1.0 SessionEnd.qml
 SecurityScreen 1.0 SecurityScreen.qml
 PolkitSheet   1.0 PolkitSheet.qml
+AnrDialog     1.0 AnrDialog.qml
 BtPair        1.0 BtPair.qml
 TaskView      1.0 TaskView.qml
 Toasts        1.0 Toasts.qml
