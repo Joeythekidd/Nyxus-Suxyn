@@ -364,8 +364,14 @@ Item {
     //       covered      the screensaver is up over every output (shell.qml passes its `shown`)
     //       away         5 min with no input and no idle inhibitor (ext-idle-notify; a playing video
     //                    holds an inhibitor, so a film keeps its rims). Music that is audibly playing
-    //                    (`Beat.hot`) counts as being there: the strike keeps pulsing to it. A blanked
-    //                    (DPMS-off) screen has no input either, so it stops at the latest 5 min in.
+    //                    (`Beat.hot`) counts as being there: the strike keeps pulsing to it.
+    //                    ⚠ ONLY when something will cover the screen by then anyway (Q-002 D1, Gate 2):
+    //                    the screensaver is on and its delay is <= the away timeout (`_awayCovers`).
+    //                    With the saver off (or set longer) nothing covers the screen, a person reading
+    //                    a long page with hands off the mouse would SEE the rim stop breathing, and the
+    //                    look is never traded for speed (decision #20) — so then `away` stops nothing.
+    //                    The shell has no display-off (DPMS) setting of its own to test; a blanked
+    //                    output is already handled by the compositor not presenting frames.
     //       no window    Hyprland borders and shadows exist only on windows; with no window on any
     //                    shown workspace there is no rim anywhere to change.
     //     While not live the timer stops (no wakeups) and the fade PARKS: its phase only advances while
@@ -382,6 +388,8 @@ Item {
         timeout: 300
         respectInhibitors: true
     }
+    // D1: true only when the screensaver will be up over the screen no later than `away` fires.
+    readonly property bool _awayCovers: Prefs.saverEnabled && Prefs.saverSecs <= away.timeout
     // A window counts when its workspace is the one shown on its monitor (`active`), or it sits on a special
     // workspace (scratchpad) that a monitor is showing right now. Minimised windows live on
     // `special:minimized`, which is never shown, so they do not keep the writer awake. Fail OPEN: a window
@@ -410,7 +418,7 @@ Item {
         return false;
     }
     readonly property bool live: !root.locked && !root.covered && root._windowsShown
-                                 && (!away.isIdle || (Beat.enabled && Beat.hot))
+                                 && (!root._awayCovers || !away.isIdle || (Beat.enabled && Beat.hot))
     onLiveChanged: {
         if (!root.live) return;
         root._lastTickMs = Date.now();
@@ -585,7 +593,7 @@ Item {
     IpcHandler {
         target: "borderpulse"
         function state(): string {
-            return JSON.stringify({ live: root.live, locked: root.locked, covered: root.covered, away: away.isIdle,
+            return JSON.stringify({ live: root.live, locked: root.locked, covered: root.covered, away: away.isIdle, awayCovers: root._awayCovers,
                                     windowsShown: root._windowsShown, writes: root.writes, iceT: root.iceT });
         }
     }
