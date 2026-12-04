@@ -98,7 +98,7 @@ Item {
 
     onOpenedChanged: {
         if (fly.opened === "network") Sys.wifiScan();
-        Sys.btSetScanning(fly.opened === "bluetooth" && Sys.btOn);
+        Sys.btSetScanning(fly.opened === "bluetooth", "flyout");
         if (fly.opened === "clipboard" && fly.host && fly.host.clipReload) fly.host.clipReload();
         // leaving the clipboard section ends a pending "Clear all? Again" (it can only act while open)
         if (fly.opened !== "clipboard" && fly.armedPower === "clip-wipe") fly.disarmPower();
@@ -446,6 +446,19 @@ Item {
     component SubLabel: T {
         color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 20; leftPadding: Theme.s4
         font.letterSpacing: 1.0; font.capitalization: Font.AllUppercase
+    }
+    // four rising bars: how well the radio hears a nearby device (BtModel.signal), quiet when unknown
+    component SignalBars: Item {
+        id: sbars
+        property int bars: 0
+        width: 18; height: 13
+        Accessible.role: Accessible.Indicator
+        Accessible.name: qsTr("Signal %1 of 4").arg(sbars.bars)
+        Repeater { model: 4
+            Rectangle { required property int index
+                x: index * 5; width: 3; radius: 1
+                height: 4 + index * 3; y: sbars.height - height
+                color: index < sbars.bars ? Theme.text : Theme.soften(Theme.textDim, 0.35) } }
     }
     // a quick tile (FxChip): tap toggles, right-click arranges
     component Chip: SmoothRect {
@@ -890,35 +903,60 @@ Item {
                                                         : fly.btConnected === 1 ? (fly.btBatt() !== "" ? qsTr("Connected · battery %1").arg(fly.btBatt()) : qsTr("Connected")) : qsTr("On · nothing connected"))
                         onTapped: fly.opened = (fly.opened === "bluetooth" ? "" : "bluetooth")
                         Toggle { on: Sys.btOn; onToggled: Sys.toggleBt() } }
+                    // bt-flyout-1204: the list is live BlueZ truth. My devices = paired ("Connected" only while
+                    // BlueZ says Connected; "Not connected" when it is not here — it said "Paired", which read as
+                    // still linked to the JBL at home). Nearby = what the radio hears during THIS scan, strongest
+                    // first, with its signal; a device that goes quiet drops out. The scan runs while this list
+                    // is open (bt-scan.py, retried when the adapter refuses), stops itself after 60 s.
                     Column { visible: fly.opened === "bluetooth" && Sys.btOn; width: parent.width; spacing: Theme.s2
-                        T { visible: Sys.btDevices.length === 0; leftPadding: Theme.s4; text: qsTr("No devices in range…")
-                            color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 28 }
-                        Repeater {
-                            model: fly.opened === "bluetooth" ? [ { key: "mine", label: qsTr("My devices") }, { key: "near", label: qsTr("Nearby") } ] : []
-                            delegate: Column { id: bg
+                        SubLabel { visible: Sys.btMine.length > 0; text: qsTr("My devices") }
+                        Repeater { model: fly.opened === "bluetooth" ? Sys.btMine : []
+                            delegate: Row_ { id: bd
                                 required property var modelData
-                                readonly property var devs: fly.host ? fly.host.btGroup(bg.modelData.key) : []
-                                visible: bg.devs.length > 0; width: col.width; spacing: Theme.s2
-                                SubLabel { text: bg.modelData.label }
-                                Repeater { model: bg.devs
-                                    delegate: Row_ { id: bd
-                                        required property var modelData
-                                        readonly property string batt: fly.host ? fly.host.btBattery(bd.modelData) : ""
-                                        icon: fly.btIcon(bd.modelData); current: !!bd.modelData.connected
-                                        title: Sys.btLabel(bd.modelData)
-                                        sub: Sys.btState(bd.modelData) + (bd.batt !== "" ? " · " + qsTr("battery %1").arg(bd.batt) : "")
-                                        onTapped: Sys.btActivate(bd.modelData)
-                                        menuRows: function () {
-                                            return [
-                                                { label: bd.modelData.connected ? qsTr("Disconnect") : qsTr("Connect"), action: function () { Sys.btActivate(bd.modelData); } },
-                                                { separator: true },
-                                                { label: qsTr("Copy name"), action: function () { Run.copy(Sys.btLabel(bd.modelData)); } }
-                                            ];
-                                        } } }
-                            } }
+                                readonly property string batt: fly.host ? fly.host.btBattery(bd.modelData) : ""
+                                icon: fly.btIcon(bd.modelData); current: !!bd.modelData.connected
+                                title: Sys.btLabel(bd.modelData)
+                                sub: Sys.btState(bd.modelData) + (bd.batt !== "" ? " · " + qsTr("battery %1").arg(bd.batt) : "")
+                                onTapped: Sys.btActivate(bd.modelData)
+                                menuRows: function () {
+                                    return [
+                                        { label: bd.modelData.connected ? qsTr("Disconnect") : qsTr("Connect"), action: function () { Sys.btActivate(bd.modelData); } },
+                                        { separator: true },
+                                        { label: qsTr("Copy name"), action: function () { Run.copy(Sys.btLabel(bd.modelData)); } }
+                                    ];
+                                } } }
+                        SubLabel { text: qsTr("Nearby") }
+                        // what the scan is doing, in words (there was no sign of a scan at all)
+                        Item { width: parent.width; height: 24
+                            Rectangle { id: btPulse; x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
+                                width: 6; height: 6; radius: 3; color: Theme.accent; visible: Sys.btScanning
+                                SequentialAnimation on opacity { running: btPulse.visible && !Theme.stillMotion; loops: Animation.Infinite
+                                    NumberAnimation { to: 0.25; duration: 700 } NumberAnimation { to: 1.0; duration: 700 } } }
+                            T { x: Sys.btScanning ? Theme.s4 + 16 : Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - x - Theme.s4; elide: Text.ElideRight
+                                color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20
+                                text: Sys.btScanning
+                                      ? (Sys.btNearby.length > 0 ? qsTr("Searching · %1 found").arg(Sys.btNearby.length) : qsTr("Searching for devices nearby…"))
+                                      : (Sys.btNearby.length > 0 ? qsTr("Scan finished · %1 found").arg(Sys.btNearby.length) : qsTr("Nothing found nearby")) } }
+                        Repeater { model: fly.opened === "bluetooth" ? Sys.btNearby : []
+                            delegate: Row_ { id: nd
+                                required property var modelData
+                                icon: fly.btIcon(nd.modelData)
+                                title: Sys.btLabel(nd.modelData)
+                                sub: Sys.btState(nd.modelData)
+                                onTapped: Sys.btActivate(nd.modelData)
+                                menuRows: function () {
+                                    return [
+                                        { label: qsTr("Pair"), action: function () { Sys.btActivate(nd.modelData); } },
+                                        { separator: true },
+                                        { label: qsTr("Copy name"), action: function () { Run.copy(Sys.btLabel(nd.modelData)); } }
+                                    ];
+                                }
+                                SignalBars { bars: Sys.btSignal(nd.modelData).bars } } }
                         Item { width: parent.width; height: 28
                             Row { x: Theme.s4; spacing: Theme.s6
-                                Link { text: qsTr("Scan"); onTapped: Sys.btSetScanning(true) }
+                                Link { text: Sys.btScanning ? qsTr("Stop") : qsTr("Scan again")
+                                    onTapped: if (Sys.btScanning) BtScan.stop(); else BtScan.rescan() }
                                 Link { text: qsTr("Bluetooth settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("bluetooth") } } }
                     }
                 }

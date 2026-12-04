@@ -21,31 +21,13 @@ SetPage {
     readonly property bool hasAdapter: page.adapter !== null
     readonly property bool on: page.hasAdapter && page.adapter.enabled
 
-    readonly property var devices: {
-        var out = [];
-        if (!page.on)
-            return out;
-        var a = page.adapter;
-        var list = a.devices ? (a.devices.values || a.devices) : null;
-        if (!list || !list.length)
-            return out;
-        for (var i = 0; i < list.length; ++i) {
-            var d = list[i];
-            if (!d || !Sys.btLabel(d))
-                continue;
-            out.push(d);
-        }
-        out.sort(function (x, y) {
-            var rx = (x.connected ? 0 : (x.paired ? 1 : 2));
-            var ry = (y.connected ? 0 : (y.paired ? 1 : 2));
-            if (rx !== ry) return rx - ry;
-            return String(Sys.btLabel(x)).localeCompare(String(Sys.btLabel(y)));
-        });
-        return out;
-    }
-
-    readonly property var paired: page.devices.filter(function (d) { return d.paired; })
-    readonly property var nearby: page.devices.filter(function (d) { return !d.paired; })
+    // bt-flyout-1204: the lists are Sys.btMine / Sys.btNearby (BtModel.js rules, tests/test_bt_model.js):
+    // paired = "Connected" only while BlueZ says so, else "Not connected" (it said "Paired"); nearby = the
+    // unpaired devices the radio hears during THIS scan, strongest first — not whatever objects BlueZ
+    // still holds from an earlier scan.
+    readonly property var paired: page.on ? Sys.btMine : []
+    readonly property var nearby: page.on ? Sys.btNearby : []
+    readonly property var devices: page.paired.concat(page.nearby)
 
     function batteryText(d) {
         if (!d)
@@ -63,19 +45,13 @@ SetPage {
         return Math.max(0, Math.min(100, Math.round(n))) + "%";
     }
 
+    // one scan session while this page is open (bt-scan.py via BtScan: retried when the adapter refuses,
+    // stops itself after a minute; Scan / Stop restart or end it)
     function setScanning(v) {
-        if (!page.on)
-            return;
-        if (page.adapter.discovering !== undefined)
-            page.adapter.discovering = v;
-        else if (page.adapter.discovery !== undefined)
-            page.adapter.discovery = v;
-        if (v)
-            scanStop.restart();
+        if (v) BtScan.rescan(); else BtScan.stop();
     }
 
-    readonly property bool scanning: page.on
-        && (page.adapter.discovering === true || page.adapter.discovery === true)
+    readonly property bool scanning: page.on && Sys.btScanning
 
     LiveMark { id: radioMark; visible: false; actual: page.on }
     LiveMark { id: discMark; visible: false; actual: page.on && page.adapter && page.adapter.discoverable === true }
@@ -212,19 +188,13 @@ SetPage {
     }
 
     Timer {
-        id: scanStop
-        interval: 30000
-        repeat: false
-        onTriggered: page.setScanning(false)
-    }
-    Timer {
         id: profileRefresh
         interval: 1200
         repeat: false
         onTriggered: page.reloadAudioCards()
     }
 
-    Component.onDestruction: if (page.scanning) page.setScanning(false)
+    Component.onDestruction: Sys.btSetScanning(false, "settings")
 
     // ── open it and it looks ────────────────────────────────────────────────
     // Owner: "where it will actually bring up bluewtooth devies like a regular
@@ -236,20 +206,17 @@ SetPage {
     // is frequently not resolved yet (`Bluetooth.defaultAdapter` is still
     // null), so calling setScanning() there is a silent no-op -- which would
     // look exactly like the bug being fixed.
-    Timer {
-        id: autoScan
-        interval: 500
-        repeat: false
-        onTriggered: if (page.on && !page.scanning) page.setScanning(true)
-    }
+    //
+    // bt-flyout-1204: holding BtScan starts the helper at once; it waits for the adapter itself (and retries
+    // NotReady), so the 500 ms guess is gone.
     Component.onCompleted: {
-        autoScan.start();
+        Sys.btSetScanning(true, "settings");
         page.reloadAudioCards();
     }
     // and again if he switches the adapter on while the page is already up
     onOnChanged: {
         if (page.on && !page.scanning)
-            autoScan.restart();
+            BtScan.rescan();
         page.reloadAudioCards();
     }
 
@@ -260,7 +227,7 @@ SetPage {
         live: page.on && page.scanning ? qsTr("scanning") : ""
         readouts: [
             { label: qsTr("Paired"), value: page.on ? String(page.paired.length) : "—" },
-            { label: qsTr("Connected"), value: page.on ? String(page.devices.filter(function (d) { return d.connected; }).length) : "—" },
+            { label: qsTr("Connected"), value: page.on ? String(page.paired.filter(function (d) { return d.connected; }).length) : "—" },
             { label: qsTr("Visible"), value: page.on ? (page.adapter.discoverable === true ? qsTr("On") : qsTr("Off")) : "—" },
             { label: qsTr("Nearby"), value: page.on ? String(page.nearby.length) : "—" }
         ]
@@ -469,7 +436,7 @@ SetPage {
         tone: page.tone
         // nothing to find with the radio off or absent (the empty section left a ~60 px gap)
         visible: page.on
-        note: qsTr("Scanning stops on its own after thirty seconds, so the list does not keep moving while you read it.")
+        note: qsTr("Strongest signal first. Scanning stops on its own after a minute, so the list does not keep moving while you read it; a device that stops advertising drops out.")
 
         SetRow {
             icon: "search"
@@ -487,10 +454,11 @@ SetPage {
         }
 
         SetRow {
-            visible: page.nearby.length === 0 && page.on && !page.scanning
+            visible: page.nearby.length === 0 && page.on
             icon: "bt"
             title: qsTr("In range")
-            sub: qsTr("Nothing found · put the device in pairing mode, then Scan")
+            sub: page.scanning ? qsTr("Listening… devices appear here as the radio hears them")
+                               : qsTr("Nothing found · put the device in pairing mode, then Scan")
         }
 
         Repeater {
@@ -501,7 +469,7 @@ SetPage {
 
                 icon: page.devIcon(nd.modelData)
                 title: Sys.btLabel(nd.modelData)
-                sub: nd.modelData.address ? String(nd.modelData.address) : ""
+                sub: Sys.btState(nd.modelData) + (nd.modelData.address ? " · " + String(nd.modelData.address) : "")
 
                 SetButton {
                     text: qsTr("Pair")

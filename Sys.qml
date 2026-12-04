@@ -17,6 +17,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
+import "BtModel.js" as BtModel
 
 Singleton {
     id: sys
@@ -1710,7 +1711,6 @@ Singleton {
         // what the owner saw: "its just number though".
         //
         // Recognising that fallback is what makes the existing filter work.
-        var alias = d.alias ? String(d.alias) : "";
         // ⚠ MATCH THE SHAPE, NOT THE ADDRESS PROPERTY. The first cut compared
         // `alias` against `d.address` with the colons swapped for dashes, and
         // it did not filter anything -- the rows of hex were still there in
@@ -1718,12 +1718,10 @@ Singleton {
         // here, so the comparison silently never ran. A label that IS a MAC is
         // recognisable on its own, in either separator, without depending on a
         // second property being present.
-        if (/^([0-9A-F]{2}[-:]){5}[0-9A-F]{2}$/i.test(alias))
-            alias = "";
-        var nm = d.name ? String(d.name) : "";
-        if (/^([0-9A-F]{2}[-:]){5}[0-9A-F]{2}$/i.test(nm))
-            nm = "";
-        return alias || nm || d.deviceName || "";
+        //
+        // bt-flyout-1204: the rule now lives in BtModel.label (tests/test_bt_model.js), which also drops
+        // bare hex ids ("730445c3") — beacons that put an id where a name goes are noise too.
+        return BtModel.label(d);
     }
 
     // Start or stop discovery on the default adapter. Named here rather than
@@ -1731,20 +1729,68 @@ Singleton {
     // Quickshell version (`discovering` on current, `discovery` on older),
     // and every caller getting that wrong independently is how this ends up
     // silently not scanning again.
-    function btSetScanning(v) {
-        var a = sys.btAdapter;
-        if (!a || !a.enabled) return false;
-        if (a.discovering !== undefined) { a.discovering = v; return true; }
-        if (a.discovery !== undefined) { a.discovery = v; return true; }
-        return false;
+    //
+    // bt-flyout-1204: discovery is no longer a one-shot property write. It failed silently whenever the
+    // adapter refused (org.bluez.Error.NotReady right after switching Bluetooth on — 22:21:04 and
+    // 22:22:41 on 2026-12-04 — or InProgress while a stop was in flight) and nothing retried, so the
+    // flyout showed no nearby devices. BtScan runs bt-scan.py, which owns one session, retries, stops
+    // itself after 60 s, and reports what the radio hears (RSSI, which Quickshell does not carry).
+    // `tag` lets two lists hold the scan at once (the flyout and Settings) without one stopping the other.
+    function btSetScanning(v, tag) {
+        var t = tag || "sys";
+        if (v) {
+            if (!sys.btAdapter) return false;
+            BtScan.hold(t);
+            BtScan.rescan();
+        } else {
+            BtScan.drop(t);
+        }
+        return true;
     }
+    readonly property bool btScanning: BtScan.scanning
 
-    function btState(d) {
-        if (!d) return "";
-        if (d.connected) return "Connected";
-        if (d.paired)    return "Paired";
-        return "Available";
+    // ── what the lists say (BtModel.js: the rules, unit-tested) ──────────
+    // One plain record per device: Quickshell's live Connected / Paired / state (PropertiesChanged-driven)
+    // plus the signal bt-scan heard during this session (null = not heard: not here, or gone quiet).
+    function btInfo(d) {
+        if (!d) return null;
+        var st = d.state;
+        return {
+            dev: d,
+            key: String(d.address || d.dbusPath || ""),
+            label: sys.btLabel(d),
+            connected: !!d.connected,
+            paired: !!d.paired || !!d.bonded,
+            pairing: !!d.pairing,
+            connecting: st === BluetoothDeviceState.Connecting,
+            disconnecting: st === BluetoothDeviceState.Disconnecting,
+            rssi: BtScan.rssi(d.address)
+        };
     }
+    // "Connected" only while BlueZ says so; a paired device that is not here is "Not connected" (it read
+    // "Paired", which Joseph took for "still connected to my JBL"); an unpaired one is "Available" only
+    // while the radio hears it, with its signal.
+    function btState(d) { return BtModel.stateWord(sys.btInfo(d)); }
+    function btSignal(d) { return d ? BtModel.signal(BtScan.rssi(d.address)) : BtModel.signal(null); }
+
+    // The two lists every surface shows: My devices (paired: connected, then in range, then the rest) and
+    // Nearby (unpaired, named, heard during THIS scan, strongest first). A leftover BlueZ object from an
+    // earlier scan, or a device that went quiet, is not "nearby".
+    readonly property var btLists: {
+        var a = sys.btAdapter;
+        if (!a || !a.enabled) return { mine: [], nearby: [] };
+        var list = a.devices ? (a.devices.values || a.devices) : null;
+        var items = [];
+        for (var i = 0; list && i < list.length; i++)
+            if (list[i]) items.push(sys.btInfo(list[i]));
+        var r = BtModel.split(items);
+        return {
+            mine: r.mine.map(function (x) { return x.dev; }),
+            nearby: r.nearby.slice(0, 24).map(function (x) { return x.dev; })
+        };
+    }
+    readonly property var btMine: btLists.mine
+    readonly property var btNearby: btLists.nearby
 
     // One entry point, so the UI never has to decide between pair and connect.
     function btActivate(d) {

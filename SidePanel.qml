@@ -446,15 +446,8 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
         }
         return out;
     }
-    function btGroup(kind) {
-        var all = Sys.btDevices || [], out = [];
-        for (var i = 0; i < all.length; i++) {
-            var d = all[i];
-            if (((d.paired || d.connected) ? "mine" : "near") === kind)
-                out.push(d);
-        }
-        return out;
-    }
+    // bt-flyout-1204: the two lists are Sys.btMine / Sys.btNearby (BtModel rules: paired vs heard-this-scan)
+    function btGroup(kind) { return kind === "mine" ? (Sys.btMine || []) : (Sys.btNearby || []); }
     // ── now-playing keys for the flyout's media card (read-only views of MediaSource; a press is one call) ──
     readonly property string mpArt: MediaSource.artUrl
     readonly property string mpAlbum: MediaSource.album || ""
@@ -649,7 +642,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
             profile.reload();
             disks.reload();
         } else {
-            Sys.btSetScanning(false);
+            Sys.btSetScanning(false, "flyout");
             card.opened = "";
             card.disarmPower();
         }
@@ -657,7 +650,9 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
     Connections {
         target: Sys
         function onWifiOnChanged() { if (card.opened === "network" && Sys.wifiOn) Sys.wifiScan(); }
-        function onBtOnChanged()   { if (card.opened === "bluetooth") Sys.btSetScanning(Sys.btOn); }
+        // switched on with the list open: look again (bt-scan waits for Powered=true itself, so this cannot
+        // land in the adapter's power-up window the way the old one-shot write did)
+        function onBtOnChanged()   { if (card.opened === "bluetooth" && Sys.btOn) BtScan.rescan(); }
     }
 
     // ── what FlyCard asks its host, beyond the functions above ──
