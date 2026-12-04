@@ -273,6 +273,11 @@ class Hotspot(Base):
         self.assertEqual(json.loads(self.state.read_text())["conns"][0]["props"]["802-11-wireless.band"], "a")
         self.assertFalse(self.io("hotspot", "band", "zz")["ok"])
 
+    def test_band_auto_clears_it(self):
+        self.set(conns=[self.conn()])
+        self.assertTrue(self.io("hotspot", "band", "auto")["ok"])
+        self.assertEqual(json.loads(self.state.read_text())["conns"][0]["props"]["802-11-wireless.band"], "")
+
     def test_band_needs_profile(self):
         self.assertFalse(self.io("hotspot", "band", "a")["ok"])
 

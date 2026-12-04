@@ -34,6 +34,7 @@ Singleton {
     property string portalNote: ""
     property string portalError: ""
     property int portalOpens: 0
+    readonly property bool portalBusy: portalOpenProc.running
     readonly property bool autoOpen: SettingsStore.boolValue("portal_autoopen", true)
 
     function _snap(line) {

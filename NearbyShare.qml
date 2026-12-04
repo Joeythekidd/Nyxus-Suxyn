@@ -48,6 +48,11 @@ Singleton {
     }
     function _sendTrust(t) { ns._cmd({ cmd: "trust", fps: t }); }
 
+    // a new name or folder only takes hold in a fresh daemon: stop it, and bring it back a moment later
+    property bool paused: false
+    function restart() { if (daemon.running) { ns.paused = true; resumeTimer.restart(); } }
+    Timer { id: resumeTimer; interval: 700; onTriggered: ns.paused = false }
+
     function _cmd(o) { if (daemon.running) daemon.write(JSON.stringify(o) + "\n"); }
     function scan() { ns.note = ""; ns._cmd({ cmd: "scan" }); }
     function addAddress(text) {
@@ -166,7 +171,7 @@ Singleton {
 
     Process {
         id: daemon
-        running: ns.started && ns.enabled
+        running: ns.started && ns.enabled && !ns.paused
         stdinEnabled: true
         command: {
             var c = ["python3", ns.io, "daemon", "--dir", ns.folder];

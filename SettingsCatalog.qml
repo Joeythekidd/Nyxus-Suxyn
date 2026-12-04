@@ -306,10 +306,10 @@ Singleton {
                   + "find my phone,ring phone,browse phone,sftp,notifications,"
                   + "remote media,media control" },
         { key: "sharing", title: qsTr("File sharing"),
-          blurb: qsTr("Browse network shares and guarded local folder sharing"),
+          blurb: qsTr("Nearby Share to phones and computers, network shares and guarded folder sharing"),
           glyph: "", cat: "network", module: 3, page: "SetPageSharing.qml",
           group: "Connect",
-          keywords: "sharing,file sharing,share files,network share,smb,samba,"
+          keywords: "sharing,file sharing,share files,nearby share,localsend,airdrop,quick share,send to phone,send file to iphone,send link,network share,smb,samba,"
                   + "windows share,gvfs,sftp,nfs,nas,server,serve folder,"
                   + "copy files,another computer,msi,open network" },
         { key: "usb", title: qsTr("USB & removable devices"),

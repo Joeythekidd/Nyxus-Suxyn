@@ -463,8 +463,10 @@ def hotspot_qr() -> dict:
 
 
 def hotspot_band(band: str) -> dict:
-    if band not in ("bg", "a"):
-        return {"ok": False, "error": "Band is bg (2.4 GHz) or a (5 GHz)."}
+    if band not in ("bg", "a", "auto"):
+        return {"ok": False, "error": "Band is bg (2.4 GHz), a (5 GHz) or auto."}
+    if band == "auto":
+        band = ""
     info = hotspot_profile()
     if not info["exists"]:
         return {"ok": False, "error": "Start the hotspot once first."}

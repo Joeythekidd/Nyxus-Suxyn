@@ -6,6 +6,8 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
+import "NetLogic.js" as L
 
 SetPage {
     id: page
@@ -18,7 +20,47 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("File sharing")
-    blurb: qsTr("Open shared folders on other computers, and see what is missing to share this one.")
+    blurb: qsTr("Send files and links to phones and computers nearby, open shared folders on other computers, and see what is missing to share this one.")
+
+    // Nearby Share: which device row is open, and the typed address
+    property string openDev: ""
+    property string addText: ""
+    property string pickFor: ""
+    Process {
+        id: nbPicker
+        running: false
+        // the same Files-window picker Settings > Network uses: one path, or __CANCEL__
+        command: ["sh", "-c",
+            'out="${XDG_RUNTIME_DIR:-/tmp}/nyxus-settings-pick"; : > "$out" || exit 3; '
+          + 'start="$HOME/Downloads"; [ -d "$start" ] || start="$HOME"; '
+          + 'qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { '
+          + '  qs ipc call nyxus files >/dev/null 2>&1; sleep 0.4; '
+          + '  qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { echo __NOPICKER__; exit 0; }; }; '
+          + 'i=0; while [ $i -lt 4000 ]; do [ -s "$out" ] && { head -n 1 "$out"; : > "$out"; exit 0; }; '
+          + 'sleep 0.15; i=$((i+1)); done; echo __CANCEL__']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var p = String(this.text).trim();
+                if (p === "" || p === "__CANCEL__") return;
+                if (p === "__NOPICKER__") { NearbyShare.note = qsTr("The Files picker did not open, so nothing was sent."); return; }
+                if (p.indexOf("file://") === 0) p = decodeURIComponent(p.slice(7));
+                NearbyShare.sendFiles(page.pickFor, [p]);
+            }
+        }
+    }
+    Process {
+        id: clip
+        running: false
+        command: ["wl-paste", "-n"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text || "");
+                if (t.trim() === "") { NearbyShare.note = qsTr("The clipboard is empty."); return; }
+                NearbyShare.sendText(page.pickFor, t.slice(0, 20000));
+            }
+        }
+    }
+
 
     property var shareTools: ({})
     property var sharePackages: ({})
@@ -129,6 +171,148 @@ SetPage {
             { label: qsTr("Sharing"), value: page.servingActive ? qsTr("On") : qsTr("Off"), level: page.servingActive ? 1 : 0 },
             { label: qsTr("Available"), value: page.servingPossible ? qsTr("Yes") : qsTr("No") }
         ]
+    }
+
+    SetCard {
+        heading: qsTr("Nearby Share")
+        tone: page.tone
+        note: qsTr("Send files, links and text to a phone or another computer on the same network, and receive from them. It works with the free LocalSend app on iPhone, Android, Windows, Mac and Linux. While it is on, other devices on your network can see this computer's name. Nothing arrives until you press Accept.")
+
+        SetRow {
+            icon: "share"
+            title: qsTr("Nearby Share")
+            sub: !NearbyShare.enabled ? qsTr("Off · other devices cannot see this computer")
+                 : NearbyShare.error !== "" ? NearbyShare.error
+                 : !NearbyShare.ready ? qsTr("Starting…")
+                 : qsTr("On · visible as %1").arg(NearbyShare.myName)
+            SetSwitch {
+                checked: NearbyShare.enabled
+                tone: page.tone
+                onToggled: function (v) { NearbyShare.setEnabled(v); }
+            }
+        }
+
+        SetRow {
+            visible: NearbyShare.ready && NearbyShare.pending !== null
+            icon: "share"
+            title: NearbyShare.pending ? qsTr("%1 wants to send you %2").arg(String(NearbyShare.pending.from.alias)).arg(NearbyShare.pending.kind === "text" ? qsTr("a message") : L.filesSummary(NearbyShare.pending.files)) : ""
+            sub: NearbyShare.pending && NearbyShare.pending.kind === "text" ? String(NearbyShare.pending.text || "").slice(0, 120) : qsTr("It is saved to %1 once you accept").arg(NearbyShare.folder)
+            SetButton {
+                text: qsTr("Accept")
+                primary: true
+                tone: page.tone
+                onClicked: NearbyShare.accept(NearbyShare.pending.id)
+            }
+            SetButton {
+                text: qsTr("Decline")
+                tone: page.tone
+                onClicked: NearbyShare.decline(NearbyShare.pending.id)
+            }
+        }
+
+        SetRow {
+            visible: NearbyShare.enabled
+            icon: "edit"
+            title: qsTr("Device name")
+            sub: qsTr("What other devices see in their list · press Enter to apply")
+            SetField {
+                implicitWidth: 200
+                text: NearbyShare.alias !== "" ? NearbyShare.alias : NearbyShare.myName
+                placeholder: qsTr("this computer's name")
+                maximumLength: 40
+                onAccepted: { NearbyShare.setName(text); NearbyShare.restart(); }
+            }
+        }
+
+        SetRow {
+            visible: NearbyShare.enabled
+            icon: "folder"
+            title: qsTr("Save received files to")
+            sub: NearbyShare.folder
+            navigates: true
+            onActivated: Quickshell.execDetached(["xdg-open", NearbyShare.folder])
+        }
+
+        SetRow {
+            visible: NearbyShare.ready
+            icon: "refresh"
+            title: qsTr("Devices nearby")
+            sub: NearbyShare.devices.length === 0 ? qsTr("None found yet · both devices need to be on the same network, with LocalSend open")
+                 : qsTr("Tap a device to send it something")
+            chip: String(NearbyShare.devices.length)
+            chipTone: NearbyShare.devices.length > 0 ? "ok" : "dim"
+            SetButton {
+                text: qsTr("Look again")
+                tone: page.tone
+                onClicked: NearbyShare.scan()
+            }
+        }
+
+        Repeater {
+            model: NearbyShare.ready ? NearbyShare.devices : []
+            delegate: ColumnLayout {
+                id: drow
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                SetRow {
+                    icon: drow.modelData.type === "mobile" ? "phone" : "computer"
+                    title: String(drow.modelData.alias)
+                    sub: L.deviceSub(drow.modelData) + (NearbyShare.isTrusted(drow.modelData.fingerprint) ? " · " + qsTr("trusted") : "")
+                    navigates: true
+                    chevron: false
+                    onActivated: page.openDev = page.openDev === drow.modelData.fingerprint ? "" : drow.modelData.fingerprint
+                }
+                SetRow {
+                    visible: page.openDev === drow.modelData.fingerprint
+                    icon: "dl"
+                    title: qsTr("Send a file…")
+                    sub: qsTr("Choose it in the Files window")
+                    navigates: !nbPicker.running
+                    onActivated: { page.pickFor = drow.modelData.fingerprint; nbPicker.running = true; }
+                }
+                SetRow {
+                    visible: page.openDev === drow.modelData.fingerprint
+                    icon: "copy"
+                    title: qsTr("Send the clipboard")
+                    sub: qsTr("A link or text you copied arrives as a message")
+                    navigates: !clip.running
+                    onActivated: { page.pickFor = drow.modelData.fingerprint; clip.running = true; }
+                }
+                SetRow {
+                    visible: page.openDev === drow.modelData.fingerprint
+                    icon: "check"
+                    title: qsTr("Trust this device")
+                    sub: qsTr("What it sends arrives without asking. Only for your own phone and computers.")
+                    SetSwitch {
+                        checked: NearbyShare.isTrusted(drow.modelData.fingerprint)
+                        tone: page.tone
+                        onToggled: function (v) { NearbyShare.trust(drow.modelData.fingerprint, v); }
+                    }
+                }
+            }
+        }
+
+        SetRow {
+            visible: NearbyShare.ready
+            icon: "globe"
+            title: qsTr("Connect by address")
+            sub: qsTr("For networks where devices cannot find each other · for example 192.168.1.20")
+            SetField {
+                implicitWidth: 170
+                text: page.addText
+                placeholder: qsTr("192.168.1.20")
+                onEdited: function (t) { page.addText = t; }
+                onAccepted: { if (NearbyShare.addAddress(page.addText)) page.addText = ""; }
+            }
+        }
+
+        SetIceFace {
+            visible: NearbyShare.note !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: NearbyShare.note
+        }
     }
 
     SetCard {
