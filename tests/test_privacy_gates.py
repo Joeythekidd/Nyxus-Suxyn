@@ -52,11 +52,15 @@ check("crash status off", st("status")["on"] is False)
 r = st("on"); check("crash on removes flag + starts unit (stubbed systemctl)", r["on"] is True and not flag.exists() and "--user start nyxus-crashd.service" in (home / "systemctl.log").read_text())
 
 # ---- phone link gate
-PL = os.environ.get("PHONE_LINK", "/home/gowski/.nyxus/agent-state/scratch/wt-privacy-src-1204/bin/nyxus-phone-link")
-spec = importlib.util.spec_from_loader("phone_link", importlib.machinery.SourceFileLoader("phone_link", PL))
-pl = importlib.util.module_from_spec(spec); spec.loader.exec_module(pl)
-started = []; pl.launch = lambda n: started.append(n); pl.running = lambda n: False
-settings({}); pl.main(["start"]); check("phone: key absent -> nothing started", not started)
-settings({"phone_link_enabled": False}); pl.main(["start"]); check("phone: off -> nothing started", not started)
-settings({"phone_link_enabled": True}); pl.main(["start"]); check("phone: on -> daemon + indicator started", started == ["kdeconnectd", "kdeconnect-indicator"])
+import shutil
+PL = os.environ.get("PHONE_LINK") or shutil.which("nyxus-phone-link")
+if not PL:
+    print("SKIP phone-link checks: set PHONE_LINK=/path/to/nyxus-phone-link or put it on PATH")
+else:
+    spec = importlib.util.spec_from_loader("phone_link", importlib.machinery.SourceFileLoader("phone_link", PL))
+    pl = importlib.util.module_from_spec(spec); spec.loader.exec_module(pl)
+    started = []; pl.launch = lambda n: started.append(n); pl.running = lambda n: False
+    settings({}); pl.main(["start"]); check("phone: key absent -> nothing started", not started)
+    settings({"phone_link_enabled": False}); pl.main(["start"]); check("phone: off -> nothing started", not started)
+    settings({"phone_link_enabled": True}); pl.main(["start"]); check("phone: on -> daemon + indicator started", started == ["kdeconnectd", "kdeconnect-indicator"])
 print("RESULT", "FAIL %s" % fails if fails else "ALL PASS"); sys.exit(1 if fails else 0)
