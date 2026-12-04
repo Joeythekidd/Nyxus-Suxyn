@@ -545,6 +545,21 @@ if [[ "${_pk_bad}" -gt 0 ]]; then
 fi
 log "polkit exec-path guard: every annotated path is staged (no dormant exceptions)"
 
+# ══ NO GENERIC INTERPRETER AS AN EXEC PATH ═════════════ Q-006 / S-2 ══
+#
+# An action whose exec.path is /usr/bin/env (or a shell / interpreter /
+# mkinitcpio, whose config file is sourced as bash) authorises ANY root
+# command after one password, and auth_admin_keep keeps that open for five
+# minutes. com.nyxus.loginscreen.* and com.nyxus.plymouth.* did exactly that
+# until 2026-12-04; they now name fixed-verb helpers in /usr/local/libexec.
+# This stops the pattern coming back.
+_pk_generic="$(grep -l '<annotate[^>]*exec\.path[^>]*>[[:space:]]*/usr/s\{0,1\}bin/\(env\|sh\|bash\|dash\|zsh\|python[0-9.]*\|perl\|mkinitcpio\)[[:space:]]*<' \
+    "${STAGE}/airootfs/usr/share/polkit-1/actions"/*.policy 2>/dev/null || true)"
+if [[ -n "${_pk_generic}" ]]; then
+    die "polkit action(s) authorise a generic interpreter as exec.path (S-2): ${_pk_generic//$'\n'/ }"
+fi
+log "polkit S-2 guard: no action names env / a shell / an interpreter / mkinitcpio"
+
 # ══ THE REFERENCED-BINARY GUARD ════════════════════════════ TRK-4129 ══
 #
 # Audit 2026-09-14: three binaries — nyxus-fde-wire, nyxus-fde-check and

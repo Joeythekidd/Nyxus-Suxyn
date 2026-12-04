@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NYXUS · package privileged helper · rev 2026-07-31 r1
+# NYXUS · package privileged helper · rev 2026-12-04 r1 (Q-006)
 # Installed at /usr/local/libexec/nyxus-pkg-helper.
 # Invoked via pkexec from Settings so the user can install/update packages
 # WITHOUT ever opening a terminal (the no-terminal mandate).
@@ -34,16 +34,28 @@ case "$ACTION" in
       valid_pkg "$p" || fail "invalid package name: $p"
     done
     log "install $*"
-    echo "▌ Installing: $* (and bringing the system up to date first)"
+    # Two cases, decided by whether pacman has sync databases at all
+    # (Q-006 2026-12-04: this is where the build copy (-Syu) and the copy
+    # installed on the owner's machine (-S) had drifted apart):
+    #  * NO sync databases (a fresh install: mkarchiso ships none). Plain -S
+    #    fails with "target not found" (VM install test), and -Sy alone would
+    #    be a partial upgrade, so install = full upgrade + the named packages
+    #    in one transaction (-Syu --needed).
+    #  * sync databases present (they were last written by a full upgrade:
+    #    Settings > Updates / nyxus-update / the daily nyxus-autoupdate). Then
+    #    install ONLY the named packages (-S --needed). A Store click must not
+    #    become a whole-system upgrade: that would bypass the update path's
+    #    Qt/Quickshell guard (nyxus-qt-guard holds a Qt set the shell, lock and
+    #    greeter are not rebuilt for) and its held packages, which only the
+    #    one system updater knows about.
+    if compgen -G '/var/lib/pacman/sync/*.db' >/dev/null; then
+      echo "▌ Installing: $*"
+      echo
+      exec /usr/bin/pacman -S --needed --noconfirm --noprogressbar "$@"
+    fi
+    echo "▌ Installing: $* (first install: bringing the system up to date first)"
     echo
-    # -Syu, not -S. Plain -S does NOT sync anything: a fresh install has no
-    # sync databases at all (mkarchiso ships none), so every install from
-    # Settings/Store failed with "target not found" until something else
-    # ran -Sy (found in the VM install test). With stale databases it
-    # fetches old versions that 404. -Sy on its own would be a partial
-    # upgrade, which Arch does not support, so install = full upgrade +
-    # the named packages, in one transaction. --needed skips installed ones.
-    exec pacman -Syu --needed --noconfirm --noprogressbar "$@"
+    exec /usr/bin/pacman -Syu --needed --noconfirm --noprogressbar "$@"
     ;;
   remove)
     [[ $# -ge 1 ]] || fail "remove needs at least one package"
@@ -53,14 +65,14 @@ case "$ACTION" in
     log "remove $*"
     echo "▌ Removing: $*"
     echo
-    exec pacman -R --noconfirm --noprogressbar "$@"
+    exec /usr/bin/pacman -R --noconfirm --noprogressbar "$@"
     ;;
   update)
     [[ $# -eq 0 ]] || fail "update takes no arguments"
     log "full system upgrade"
     echo "▌ Full system upgrade (pacman -Syu)"
     echo
-    exec pacman -Syu --noconfirm --noprogressbar
+    exec /usr/bin/pacman -Syu --noconfirm --noprogressbar
     ;;
   *)
     fail "unknown action: $ACTION (only install/remove/update)"

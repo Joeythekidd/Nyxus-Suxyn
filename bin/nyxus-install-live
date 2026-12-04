@@ -45,6 +45,21 @@ set -uo pipefail
 
 _say() { printf '[nyxus-install-live] %s\n' "$*" >&2; }
 
+# ── 0. LIVE SESSION ONLY (Q-006, 2026-12-04) ────────────────────────────────
+# com.nyxus.install is password-free for a local active wheel/nyx user while
+# 49-nyxus-calamares.rules is present, and this file then runs AS ROOT. That
+# rule is meant to exist only on the live medium (Calamares removes it from
+# the target), but a hand-synced or upgraded installed machine was found with
+# it (security-p0-1204). On an installed system this wrapper must therefore do
+# NOTHING as root: no sed, no umount, no installer. /run/archiso is created by
+# the archiso initramfs hook on the live medium and only root can create it,
+# so it cannot be faked from a user session. archisobasedir= on the kernel
+# command line is the same signal nyxus-bootstrap / nyxus-hibernate use.
+if [[ ! -d /run/archiso ]] && ! grep -qa 'archisobasedir=' /proc/cmdline 2>/dev/null; then
+  _say "this is an installed system, not the live USB: refusing to start the installer as root"
+  exit 126
+fi
+
 # ── 1. whose session is this? ────────────────────────────────────────────────
 # pkexec exports PKEXEC_UID with the CALLING user's uid; sudo exports SUDO_UID.
 # Both are read at runtime. The `nyx` lookup is the live-ISO fallback for a
@@ -134,6 +149,10 @@ fi
 # warn in the journal, not a reason to skip the installer.
 for _root in /tmp/calamares-root-*; do
   [[ -e "${_root}" ]] || continue
+  # Only a real directory that is itself a mount point: never follow a symlink
+  # someone planted in /tmp (umount -R through it could take down / or /home).
+  [[ -d "${_root}" && ! -L "${_root}" ]] || { _say "skipping ${_root}: not a plain directory"; continue; }
+  mountpoint -q -- "${_root}" 2>/dev/null || continue
   _say "unmounting stale ${_root} (WIP-588)"
   umount -R "${_root}" >/dev/null 2>&1 || true
 done

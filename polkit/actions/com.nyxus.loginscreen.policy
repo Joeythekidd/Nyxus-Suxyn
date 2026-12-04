@@ -2,6 +2,21 @@
 <!DOCTYPE policyconfig PUBLIC
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS SDDM login screen polkit policy   rev 2026-12-04 r1 (Q-006, audit S-2)
+
+     Both actions name ONE program, the fixed-verb root helper
+     /usr/local/libexec/nyxus-loginscreen-helper, and ONE verb of it
+     (org.freedesktop.policykit.exec.argv1): "write" edits allow listed keys
+     of /etc/sddm.conf.d/nyxus.conf, "install-background" copies a picture the
+     CALLING USER can read to the SDDM theme's background.png.
+
+     Before Q-006 both annotated /usr/bin/env, so the password asked for "to
+     change the login screen" authorised any root command, kept for five
+     minutes by auth_admin_keep. Do not go back to a generic program here.
+
+     Element order is the DTD's: description, message, icon_name, defaults,
+     annotate. (No double hyphen anywhere in this comment: XML forbids it.)
+-->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
   <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
@@ -15,7 +30,8 @@
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/env</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-loginscreen-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">write</annotate>
   </action>
 
   <action id="com.nyxus.loginscreen.install-background">
@@ -27,6 +43,7 @@
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/env</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-loginscreen-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-background</annotate>
   </action>
 </policyconfig>

@@ -57,6 +57,8 @@ SURFACES
     nyxus-autotz apply [--json] [--force] [--quiet]
                                      resolve, then set it if it differs
     nyxus-autotz enable | disable    write/remove the opt-in marker (root)
+    nyxus-autotz publish-state       copy the switch to the world-readable
+                                     /var/lib/nyxus/autotz.state (root)
 
 EXIT CODES — a dispatcher hook and a Settings page see only this number
     0  did what it said, including "the zone was already correct"
@@ -66,7 +68,8 @@ EXIT CODES — a dispatcher hook and a Settings page see only this number
     4  not enabled — the person has not opted in, so nothing was attempted
 
   NYXUS_AUTOTZ_MARKER, NYXUS_AUTOTZ_ZONETAB and NYXUS_AUTOTZ_FIX relocate
-  the marker, the tzdata table and the location source. The last one takes
+  the marker, the tzdata table and the location source (NYXUS_AUTOTZ_STATE
+  relocates the published state file, for tests run as a normal user only). The last one takes
   "<lat>,<lon>[,<accuracy_m>]" and exists so the proof harness can exercise
   the REAL resolver against known coordinates without a location read and
   without a D-Bus daemon — the same confined-tree pattern nyxus-hemera's
@@ -81,8 +84,10 @@ import json
 import math
 import os
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 APP_NAME = "NYXUS"
@@ -149,11 +154,95 @@ def marker_path() -> Path:
     return Path(os.environ.get("NYXUS_AUTOTZ_MARKER") or MARKER)
 
 
-def is_enabled() -> bool:
+# THE PUBLISHED STATE (Q-006, 2026-12-04). /etc/nyxus can be mode 0700 (it
+# also holds the security-key file), and then a user-side `status` could not
+# see the marker at all: Path.is_file() turned "permission denied" into False,
+# so Settings ▸ Date & Time and Settings ▸ Privacy said OFF while the
+# dispatcher was in fact resolving the location as root on every network join.
+# Root therefore keeps a world-readable copy of the switch in
+# /var/lib/nyxus/autotz.state, rewritten every time root touches or reads the
+# marker (enable, disable, every apply, publish-state). The marker stays the
+# ONLY thing that decides whether a location is read; the copy is consulted
+# only to REPORT the switch when the marker's folder cannot be read.
+STATE_FILE = "/var/lib/nyxus/autotz.state"
+
+
+def state_path() -> Path:
+    # the override is for the proof harness running as a normal user; root
+    # never takes a write target from its environment
+    o = os.environ.get("NYXUS_AUTOTZ_STATE")
+    if o and os.geteuid() != 0:
+        return Path(o)
+    return Path(STATE_FILE)
+
+
+def _marker_state() -> bool | None:
+    """True / False when the marker can be checked, None when it cannot."""
     try:
-        return marker_path().is_file()
-    except OSError:
+        st = os.stat(marker_path())
+    except (FileNotFoundError, NotADirectoryError):
         return False
+    except OSError:                     # EACCES: /etc/nyxus is 0700 for this user
+        return None
+    return stat.S_ISREG(st.st_mode)
+
+
+def _published_state() -> bool | None:
+    try:
+        lines = state_path().read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    for ln in lines:
+        if ln.startswith("enabled="):
+            v = ln.split("=", 1)[1].strip()
+            if v in ("1", "0"):
+                return v == "1"
+    return None
+
+
+def enabled_source() -> str:
+    if _marker_state() is not None:
+        return "marker"
+    return "published" if _published_state() is not None else "unknown"
+
+
+def is_enabled() -> bool:
+    m = _marker_state()
+    if m is not None:
+        return m
+    return bool(_published_state())
+
+
+def publish_state() -> tuple[bool, str]:
+    """root only: write the switch to the world-readable state file (0644, atomic)."""
+    if os.geteuid() != 0 and not os.environ.get("NYXUS_AUTOTZ_STATE"):
+        return False, "this must run as root"
+    m = _marker_state()
+    if m is None:
+        return False, f"cannot read {marker_path()}"
+    p = state_path()
+    body = ("# Written by nyxus-autotz as root: a world-readable copy of the opt-in\n"
+            f"# switch {marker_path()}, so the desktop can SHOW it. Not the switch itself.\n"
+            f"enabled={1 if m else 0}\n")
+    try:
+        if p.exists() and p.read_text(encoding="utf-8") == body:
+            return True, str(p)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".autotz.state.", dir=str(p.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(body)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, p)
+        except BaseException:
+            try:
+                os.unlink(tmp)          # our own temp file only
+            except OSError:
+                pass
+            raise
+    except OSError as exc:
+        return False, str(exc)
+    return True, str(p)
 
 
 # ── tzdata's own table ───────────────────────────────────────────────────
@@ -508,11 +597,14 @@ def do_marker(enable: bool) -> tuple[int, dict]:
     except OSError as exc:
         return 3, {"ok": False, "reason": "could not write the marker",
                    "detail": str(exc)}
-    return 0, {"ok": True, "enabled": is_enabled(), "marker": str(p)}
+    published, where = publish_state()
+    return 0, {"ok": True, "enabled": is_enabled(), "marker": str(p),
+               "published": published, "state_file": where}
 
 
 def do_status() -> dict:
     return {"enabled": is_enabled(), "marker": str(marker_path()),
+            "state_source": enabled_source(), "state_file": str(state_path()),
             "current": current_zone(),
             "zonetab": list(zonetab_paths()),
             "zones_known": len(load_zones()),
@@ -536,7 +628,7 @@ def main(argv: list[str] | None = None) -> int:
                if a.startswith("-") and a not in
                ("--json", "--quiet", "--force")]
     if unknown or len(verbs) != 1:
-        print("usage: nyxus-autotz {status|resolve|apply|enable|disable} "
+        print("usage: nyxus-autotz {status|resolve|apply|enable|disable|publish-state} "
               "[--json] [--quiet] [--force]", file=sys.stderr)
         return 2
     verb = verbs[0]
@@ -559,6 +651,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if verb == "apply":
+        if os.geteuid() == 0:
+            publish_state()             # the dispatcher runs this as root on every join
         rc, r = do_apply(force=force, quiet=quiet)
         if rc == 0 and r.get("changed"):
             _emit(r, as_json, f"time zone set to {r['zone']}")
@@ -575,6 +669,12 @@ def main(argv: list[str] | None = None) -> int:
               (f"automatic time zone {verb}d" if rc == 0
                else f"nyxus-autotz: {r['reason']} — {r['detail']}"))
         return rc
+
+    if verb == "publish-state":
+        ok, where = publish_state()
+        _emit({"ok": ok, "enabled": is_enabled(), "state_file": where}, as_json,
+              f"published: {where}" if ok else f"nyxus-autotz: {where}")
+        return 0 if ok else 3
 
     print(f"nyxus-autotz: unknown command {verb!r}", file=sys.stderr)
     return 2

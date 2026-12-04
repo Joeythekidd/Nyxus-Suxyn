@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # nyxus-plymouth — manage the Plymouth boot splash.
 #
-# Writes go through pkexec (policy: com.nyxus.plymouth.policy).
+# Writes go through pkexec to ONE fixed-verb root helper,
+# /usr/local/libexec/nyxus-plymouth-helper (policy: com.nyxus.plymouth.policy,
+# one action per verb). Q-006 / audit S-2: never `pkexec env ...` or a bare
+# generic program here; this script runs as the user and only asks the helper.
 #
 # Usage:
 #   nyxus-plymouth status                Print current theme + initramfs hook state
@@ -19,6 +22,8 @@ set -euo pipefail
 THEMES_DIR="/usr/share/plymouth/themes"
 ACTIVE_THEME="nyxus"
 MKINITCPIO_CONF="/etc/mkinitcpio.conf"
+HELPER="/usr/local/libexec/nyxus-plymouth-helper"
+PKEXEC="/usr/bin/pkexec"
 
 require() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 3; }; }
 
@@ -76,74 +81,22 @@ PY
       || { echo "bad theme name: ${name}" >&2; exit 2; }
     [[ -d "${THEMES_DIR}/${name}" ]] \
       || { echo "no such theme: ${name}" >&2; exit 2; }
-    /usr/bin/pkexec /usr/bin/env bash -c '
-      plymouth-set-default-theme -R "$1" 2>/dev/null \
-        || { plymouth-set-default-theme "$1" && mkinitcpio -P; }
-    ' bash "${name}" || exit 4
+    "${PKEXEC}" "${HELPER}" set-theme "${name}" || exit 4
     ;;
   regen)
-    /usr/bin/pkexec /usr/bin/mkinitcpio -P || exit 4
+    "${PKEXEC}" "${HELPER}" regen || exit 4
     ;;
   ensure-hook)
-    /usr/bin/pkexec /usr/bin/env python3 - "${MKINITCPIO_CONF}" <<'PY' || exit 4
-import re, sys, pathlib
-p = pathlib.Path(sys.argv[1])
-text = p.read_text()
-out = []
-changed = False
-for ln in text.splitlines():
-    if ln.startswith("HOOKS=") and "plymouth" not in ln:
-        # insert plymouth right after `udev` (preferred ordering)
-        ln_new = re.sub(r"\budev\b", "udev plymouth", ln, count=1)
-        if ln_new == ln:  # udev not found, append before encrypt or end
-            ln_new = re.sub(r"\bencrypt\b",
-                             "plymouth encrypt", ln, count=1)
-        if ln_new == ln:
-            ln_new = ln.rstrip(")\n") + " plymouth)"
-        out.append(ln_new); changed = True
-    else:
-        out.append(ln)
-if changed:
-    p.write_text("\n".join(out) + ("\n" if text.endswith("\n") else ""))
-print("changed" if changed else "already present")
-PY
+    "${PKEXEC}" "${HELPER}" hook ensure || exit 4
     ;;
   remove-hook)
-    /usr/bin/pkexec /usr/bin/env python3 - "${MKINITCPIO_CONF}" <<'PY' || exit 4
-import re, sys, pathlib
-p = pathlib.Path(sys.argv[1])
-text = p.read_text()
-out = []
-changed = False
-for ln in text.splitlines():
-    if ln.startswith("HOOKS=") and "plymouth" in ln:
-        ln_new = re.sub(r"\s*\bplymouth\b\s*", " ", ln)
-        ln_new = re.sub(r"\s+", " ", ln_new).replace("( ", "(").replace(" )", ")")
-        out.append(ln_new); changed = True
-    else:
-        out.append(ln)
-if changed:
-    p.write_text("\n".join(out) + ("\n" if text.endswith("\n") else ""))
-print("changed" if changed else "no-op")
-PY
+    "${PKEXEC}" "${HELPER}" hook remove || exit 4
     ;;
   test)
-    require plymouthd
-    /usr/bin/pkexec /usr/bin/env bash -c "
-      plymouthd --debug --no-daemon --tty=tty7 --mode=boot &
-      P=\$!; sleep 1
-      plymouth show-splash; sleep 4; plymouth quit
-      kill \$P 2>/dev/null || true
-    "
+    "${PKEXEC}" "${HELPER}" test || exit 4
     ;;
   reset)
-    /usr/bin/pkexec /usr/bin/env bash -c '
-      plymouth-set-default-theme -R nyxus && \
-      grep -q "^HOOKS=.*\bplymouth\b" "$1" || { \
-        sed -i.bak -E "s/(^HOOKS=\([^)]*udev)/\1 plymouth/" "$1" && \
-        mkinitcpio -P; \
-      }
-    ' bash "${MKINITCPIO_CONF}" || exit 4
+    "${PKEXEC}" "${HELPER}" reset || exit 4
     ;;
   -h|--help|help)
     sed -n '2,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//;/^set -euo/d'

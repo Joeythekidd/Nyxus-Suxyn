@@ -38,7 +38,9 @@ bin nyxus-doh
 bin nyxus-hemera
 bin nyxus-hwcaps
 bin nyxus-kernel-switch
-bin nyxus-loginscreen
+# nyxus-loginscreen calls nyxus-loginscreen-helper (Q-006): login-screen = lockout-class,
+# installed together with its helper + policy by install-q006-loginscreen.sh only
+bin nyxus-loginscreen check
 bin nyxus-mac-randomize
 bin nyxus-plymouth
 bin nyxus-secboot
@@ -60,12 +62,16 @@ libexec nyxus-greet-auth check
 libexec nyxus-hwcaps-root
 libexec nyxus-loginconfig-helper check
 libexec nyxus-parental-helper
+libexec nyxus-plymouth-helper
+libexec nyxus-loginscreen-helper check
+libexec nyxus-pkg-helper
 libexec nyxus-recovery-helper
 libexec nyxus-sound-system-default
 libexec nyxus-update-helper
 libexec nyxus-usbwatch-helper
 libexec nyxus-welcome-helper
 libexec nyxus-widevine-helper
-# NOT listed on purpose: nyxus-pkg-helper. The build copy changes behaviour
-# (every Store install becomes a full -Syu upgrade); that is an owner decision,
-# not a security fix, so the installed copy is left alone until it is made.
+# nyxus-pkg-helper is listed since Q-006 (12-04): the build copy no longer turns
+# every Store install into a full -Syu (that would bypass nyxus-qt-guard and the
+# held packages); with sync databases present it installs only the named packages,
+# exactly what the installed copy did, and only a fresh install (no databases) runs -Syu.

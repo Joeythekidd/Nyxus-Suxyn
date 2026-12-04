@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NYXUS · Account privileged helper · rev 2026-07-30 r2
+# NYXUS · Account privileged helper · rev 2026-12-04 r3 (Q-006)
 # Installed at /usr/local/libexec/nyxus-account-helper.
 # Invoked via pkexec from nyxus_account.py and from Settings ▸ Your Account
 # for the small set of ops that need root: change the display name, change
@@ -38,7 +38,12 @@ case "$ACTION" in
     ;;
   set-shell)
     [[ $# -eq 1 ]] || fail "usage: set-shell <user> <shell>"
-    grep -qx "$1" /etc/shells || fail "shell not in /etc/shells"
+    # -F: the shell is a literal line of /etc/shells, never a pattern. Without it
+    # `/srv/x\|/bin/bash` matched the /bin/bash line (GNU BRE alternation),
+    # and root's chsh accepts any existing executable, so a user-made script
+    # could become another account's login shell (Q-006 semgrep/manual pass).
+    [[ "$1" == /* && "$1" != *[[:cntrl:]]* ]] || fail "shell must be an absolute path"
+    grep -qxF -- "$1" /etc/shells || fail "shell not in /etc/shells"
     log "set-shell $USER $1"; exec chsh -s "$1" "$USER"
     ;;
   set-avatar)
@@ -48,7 +53,15 @@ case "$ACTION" in
     # (pkexec's caller), not as root, so a path to a root-only file cannot be
     # copied into a world-readable icon. The bytes are checked (PNG magic,
     # size cap) and installed from memory into a fresh temp file, not by path.
-    ICONS="${NYXUS_ACCOUNT_ICONS:-/var/lib/AccountsService/icons}"
+    # NYXUS_ACCOUNT_ICONS is a test hook. It is a root WRITE target, so it is
+    # ignored for real root (uid 0 outside a user namespace) even though pkexec
+    # already clears the environment (Q-006).
+    ICONS=/var/lib/AccountsService/icons
+    if [[ -n "${NYXUS_ACCOUNT_ICONS:-}" ]]; then
+      if [[ "$(id -u)" -ne 0 ]] || ! grep -qE '^[[:space:]]*0[[:space:]]+0[[:space:]]+4294967295' /proc/self/uid_map; then
+        ICONS="${NYXUS_ACCOUNT_ICONS}"
+      fi
+    fi
     python3 -I -c '
 import os, sys, tempfile
 src, dest_dir, user, uid = sys.argv[1:5]

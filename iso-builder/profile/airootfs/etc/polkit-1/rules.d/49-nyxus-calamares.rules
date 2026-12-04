@@ -37,6 +37,15 @@
  * /etc/sudoers.d/99-nyxus-live, so the installed system carries neither the
  * rule nor the passwordless sudo. Calamares itself is not installed to the
  * target, so the action it authorises does not exist there either.
+ *
+ * LIVE-ONLY, ENFORCED (Q-006, 2026-12-04)
+ * ----------------------------------------
+ * An installed machine was found still carrying this file (hand-synced
+ * system). So the rule now also proves it is running on the live medium
+ * before it grants anything: /run/archiso exists only there and only root
+ * can create it. polkit.spawn() throws when the command exits non-zero, which
+ * means "not live": fall through to the policy default (auth_admin).
+ * nyxus-install-live performs the same check on the root side.
  */
 
 polkit.addRule(function (action, subject) {
@@ -44,6 +53,11 @@ polkit.addRule(function (action, subject) {
         return;
     }
     if (!subject.local || !subject.active) {
+        return;
+    }
+    try {
+        polkit.spawn(["/usr/bin/test", "-d", "/run/archiso"]);
+    } catch (notLive) {
         return;
     }
     if (subject.user === "nyx" || subject.isInGroup("wheel")) {

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # nyxus-loginscreen — manage the SDDM (login screen) configuration.
 #
-# All write operations require admin privilege via pkexec; the polkit
-# policy that governs them is com.nyxus.loginscreen.policy.
+# All write operations go through pkexec to ONE fixed-verb root helper,
+# /usr/local/libexec/nyxus-loginscreen-helper (policy:
+# com.nyxus.loginscreen.policy, one action per verb). Q-006 / audit S-2:
+# never `pkexec env ...` or a bare generic program here; this script runs as
+# the user, checks what it can, and asks the helper, which re-checks.
 #
 # Usage:
 #   nyxus-loginscreen status                   Print current state as JSON
@@ -27,6 +30,8 @@ ACTIVE_THEME_DIR="${THEME_ROOT}/nyxus"
 SDDM_CONF_DIR="/etc/sddm.conf.d"
 CONF="${SDDM_CONF_DIR}/nyxus.conf"
 DEFAULTS="/usr/share/nyxus/sddm.defaults.conf"
+HELPER="/usr/local/libexec/nyxus-loginscreen-helper"
+PKEXEC="/usr/bin/pkexec"
 
 require() {
   command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 3; }
@@ -46,42 +51,16 @@ print(c.get(s, k, fallback=""))
 PY
 }
 
-# Set [Section] Key=Value via python (preserves other keys + comments handled
-# best-effort). Runs through pkexec so the policy authorises it.
+# Set [Section] Key=Value: the root helper validates section, key and value
+# against its allow list and writes the file atomically (same configparser
+# shape as before).
 write_kv() {
-  local section="$1" key="$2" value="$3"
-  /usr/bin/pkexec /usr/bin/env python3 - "$section" "$key" "$value" "${CONF}" <<'PY' || exit 4
-import configparser, os, sys, pathlib
-s,k,v,p = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-pathlib.Path(p).parent.mkdir(parents=True, exist_ok=True)
-c = configparser.ConfigParser(strict=False); c.optionxform=str
-if pathlib.Path(p).exists():
-    try: c.read(p)
-    except Exception: pass
-if s not in c.sections(): c.add_section(s)
-c.set(s, k, v)
-with open(p, "w") as f:
-    c.write(f, space_around_delimiters=False)
-os.chmod(p, 0o644)
-PY
+  "${PKEXEC}" "${HELPER}" write set "$1" "$2" "$3" || exit 4
 }
 
 # Unset key (for autologin user=none)
 unset_kv() {
-  local section="$1" key="$2"
-  /usr/bin/pkexec /usr/bin/env python3 - "$section" "$key" "${CONF}" <<'PY' || exit 4
-import configparser, os, sys, pathlib
-s,k,p = sys.argv[1], sys.argv[2], sys.argv[3]
-c = configparser.ConfigParser(strict=False); c.optionxform=str
-if not pathlib.Path(p).exists(): sys.exit(0)
-try: c.read(p)
-except Exception: pass
-if s in c.sections() and c.has_option(s, k):
-    c.remove_option(s, k)
-with open(p, "w") as f:
-    c.write(f, space_around_delimiters=False)
-os.chmod(p, 0o644)
-PY
+  "${PKEXEC}" "${HELPER}" write unset "$1" "$2" || exit 4
 }
 
 cmd="${1:-status}"
@@ -128,12 +107,10 @@ PY
     src="${1:-}"
     [[ -n "${src}" ]] || { echo "usage: set-background PATH" >&2; exit 2; }
     [[ -f "${src}" ]] || { echo "not a file: ${src}" >&2; exit 2; }
-    # NEVER interpolate paths into a shell string under pkexec —
-    # quoted filenames could break out and run arbitrary root commands.
-    # Pass argv directly to /usr/bin/install via pkexec.
-    /usr/bin/pkexec /usr/bin/install -m 0644 -- \
-      "${src}" "${ACTIVE_THEME_DIR}/background.png" \
-      || exit 4
+    # The helper reads the picture AS THIS USER (never as root) and only
+    # accepts a PNG/JPEG/WebP regular file; it needs an absolute path.
+    src="$(realpath -e -- "${src}")" || { echo "not a file: ${1}" >&2; exit 2; }
+    "${PKEXEC}" "${HELPER}" install-background "${src}" || exit 4
     echo "background set: ${src}"
     ;;
   set-theme)
@@ -181,9 +158,7 @@ PY
   reset)
     [[ -f "${DEFAULTS}" ]] \
       || { echo "no defaults at ${DEFAULTS}" >&2; exit 3; }
-    /usr/bin/pkexec /usr/bin/install -m 0644 -- "${DEFAULTS}" "${CONF}" \
-      || exit 4
-    echo "restored: ${DEFAULTS} -> ${CONF}"
+    "${PKEXEC}" "${HELPER}" write reset || exit 4
     ;;
   test)
     require sddm-greeter

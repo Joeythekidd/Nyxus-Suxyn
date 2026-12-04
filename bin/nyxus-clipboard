@@ -30,6 +30,11 @@
 #   · Never asks for sudo.
 #   · Always exits 0 on graceful no-ops; non-zero only on real failures.
 set -euo pipefail
+# Clipboard history can hold passwords. Everything this script (and the
+# cliphist / wl-paste it starts) creates is private to the user from its first
+# byte: cliphist creates its db 0644 otherwise, and the Clipboard app's chmod
+# fix-up only runs when the app is opened (audit S-9, Q-006 2026-12-04).
+umask 077
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
