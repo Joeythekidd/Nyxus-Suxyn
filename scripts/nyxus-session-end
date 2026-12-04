@@ -14,8 +14,10 @@
 #                                            If the shell does not answer, a plain fallback dialog asks
 #                                            instead; if that cannot open either, the old direct action
 #                                            runs (lockout care: you can ALWAYS log out / shut down).
-#   menu                                     Ctrl+Alt+Delete: the Nyxus power menu, or the old one if the
-#                                            shell is down.
+#   security                                 Ctrl+Alt+Delete: the shell's security screen (Lock, Switch user,
+#                                            Sign out, Change password, Task Manager, power), or the old
+#                                            GTK menu if the shell is down.
+#   menu                                     the Nyxus power menu, or the old one if the shell is down.
 #   powerkey                                 the power button (only while the shell holds logind's
 #                                            power-key inhibitor; otherwise logind acts on its own).
 #   final logout                             run by the shell once apps are closed: end Hyprland, then end
@@ -137,6 +139,12 @@ case "$cmd" in
             if [ "$p" = pong ]; then timeout 4 qs ipc call nyxus power >> "$LOG" 2>&1
             elif command -v nyxus-powermenu >/dev/null 2>&1; then log "menu: the old power menu"; exec nyxus-powermenu
             else fallback shutdown; fi ;;
+  security) # Ctrl+Alt+Delete: the shell's security screen; the old GTK menu only if the shell does not answer
+            r=$(timeout 4 qs ipc call security open 2>&1); rc=$?; log "security -> rc=$rc '$r'"
+            if [ "$rc:$r" != "0:open" ]; then
+              if command -v nyxus-powermenu >/dev/null 2>&1; then log "security: the old power menu"; exec nyxus-powermenu; fi
+              fallback shutdown
+            fi ;;
   powerkey) r=$(timeout 4 qs ipc call session powerkey 2>&1); log "powerkey -> rc=$? '$r'" ;;
   final)    case "${1:-}" in logout) final_logout ;; *) echo "usage: nyxus-session-end final logout" >&2; exit 2 ;; esac ;;
   direct)   direct "${1:-}" ;;

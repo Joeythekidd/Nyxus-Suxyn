@@ -238,6 +238,16 @@ Singleton {
     }
     function beginSessionEnd(id, label, argv) { requestSessionEnd(id); }   // the 12-02 name, kept for callers
 
+    // ── Ctrl+Alt+Delete: the security screen (SecurityScreen.qml, 2026-12-04) ──
+    // Lock · Switch user · Sign out · Change password · Task Manager, power bottom-right. It takes the
+    // keyboard, so it closes every other keyboard-taking surface first (as the power menu does).
+    property bool securityOpen: false
+    function openSecurity() {
+        clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false;
+        taskViewOpen = false; emojiOpen = false; powerOpen = false;
+        securityOpen = true;
+    }
+
     // Nyxus's own windows are not closed by Hyprland (the shell owns them); an app with work that
     // would be lost (Screenshot editor marks, a Files copy) HOLDS the session end while it lasts:
     // holdSession("shot-editor", qsTr("Annotate"), qsTr("Marks not saved")). SessionEnd lists the
@@ -532,6 +542,7 @@ Singleton {
         usbDockOpen = false;
         emojiOpen = false;
         conditionOpen = false;
+        securityOpen = false;
         // a region selector (slurp) is a full-screen, near-invisible input grab
         Quickshell.execDetached(["pkill", "-x", "slurp"]);
     }
