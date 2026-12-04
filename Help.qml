@@ -897,7 +897,7 @@ AppWindow {
                                         Layout.fillWidth: true
                                         text: krow.modelData.does
                                         color: Theme.text
-                                        font.family: Theme.fUi
+                                        font.family: Theme.uiFont(Math.round(Theme.tLabel * win.zoom))
                                         font.pixelSize: Math.round(Theme.tLabel * win.zoom)
                                         elide: Text.ElideRight
                                     }
@@ -964,7 +964,7 @@ AppWindow {
                             color: FaceKit.text
                             selectionColor: Theme.soften(Theme.accent, 0.40)
                             selectedTextColor: Theme.text
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(Theme.instTBody * win.zoom))
                             font.pixelSize: Math.round(Theme.instTBody * win.zoom)
                             font.hintingPreference: Theme.textHint
                             renderType: Theme.textRender

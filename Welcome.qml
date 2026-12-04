@@ -502,6 +502,7 @@ PanelWindow {
                                     source: "file://" + pt.modelData; sourceSize.width: 128; sourceSize.height: 128
                                     fillMode: Image.PreserveAspectCrop; asynchronous: true
                                     layer.enabled: true
+                                    layer.textureSize: Theme.texSize(width, height)
                                 }
                                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.setFace(pt.modelData) }
                             }
