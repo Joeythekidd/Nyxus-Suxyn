@@ -558,6 +558,17 @@ SetPage {
             onActivated: if (HardwareCaps.hasChargeLimit) Bus.openSettings("hardware")
         }
 
+        // Q-008: the three battery levels, read-only. One truth: BatteryLogic.js (the toasts) and
+        // /etc/UPower/UPower.conf (what acts at the last level) carry the same numbers.
+        SetRow {
+            icon: "battery"
+            title: qsTr("Battery warnings")
+            sub: qsTr("Low at %1%, critical at %2% (a card you cannot miss), and at %3% this computer will %4 by itself")
+                     .arg(BatteryWatch.lowPercent).arg(BatteryWatch.criticalPercent)
+                     .arg(BatteryWatch.actionPercent).arg(BatteryWatch.actionPhrase)
+            valueText: BatteryWatch.lowPercent + " · " + BatteryWatch.criticalPercent + " · " + BatteryWatch.actionPercent + "%"
+        }
+
         SetRow {
             visible: Sys.hasBattery === true && page.batRead && !page.batPresent
             icon: "heart"
