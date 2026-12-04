@@ -967,7 +967,14 @@ PanelWindow {
             }
         }
         // keep each group together: files after the other file rows, folders after the other folder rows
-        var res = [], order = ["apps", "settings", "files", "folders", "more"];
+        // the groups keep the order the caller ranked them in (Q-037: actions and windows can lead or follow apps);
+        // files and folders follow, "more" is last
+        var order = [];
+        for (var og = 0; og < out.length; og++) { var gn = out[og].group || "apps"; if (order.indexOf(gn) < 0) order.push(gn); }
+        if (order.indexOf("files") < 0) order.push("files");
+        if (order.indexOf("folders") < 0) order.push("folders");
+        order.push("more");
+        var res = [];
         var all = out.concat(add);
         for (var o = 0; o < order.length; o++)
             for (var r = 0; r < all.length; r++)
