@@ -168,6 +168,17 @@ Singleton {
         return (w && deco.verdict(w).show) ? deco.inset : 0;
     }
 
+    // the app a window belongs to: by its class, else by the name of the program that owns it
+    function _exeOf(w) {
+        var p = deco.probed[w.address];
+        return (p && p.exe) ? String(p.exe) : "";
+    }
+    function entryFor(w) {
+        var de = w.cls.length ? DesktopEntries.heuristicLookup(w.cls) : null;
+        if (de) return de;
+        var exe = deco._exeOf(w);
+        return exe.length ? DesktopEntries.heuristicLookup(exe) : null;
+    }
     function _onScreen(w) {
         if (w.mini || w.vis === false) return false;
         for (var i = 0; i < WinCtl.mons.length; i++) {
@@ -209,7 +220,9 @@ Singleton {
             var g = deco._geom(w);
             var m = WinCtl.monAt(g.x + g.w / 2, g.y + Math.min(g.h, 40) / 2) || WinCtl.monById(w.mon);
             v = fsWs[w.wsName] ? { show: false } : deco.verdict(w);
-            if (v.pending) deco._probe(w);
+            // asked once for every real window, also where the answer is already known (it brings the program's
+            // name, which finds the icon of a window whose class matches no desktop entry)
+            if (v.pending || (v.show && !deco.probed[w.address])) deco._probe(w);
             var it = { w: w, g: g, m: m, bar: null };
             if (v.show && m) {
                 var by = g.y - deco.gap - deco.barH, tucked = false;
@@ -217,11 +230,11 @@ Singleton {
                     by = m.wy; tucked = true;
                     if (!deco._roomed[w.address] && w.fs === 0 && !WinCtl.snapRec[w.address] && !WinCtl.lmbDown && !WinCtl.rmbDown && g === w) deco._makeRoom(w, m);
                 }
-                var de = DesktopEntries.heuristicLookup(w.cls);
+                var de = deco.entryFor(w);
                 it.bar = {
                     address: w.address, cls: w.cls, title: w.title,
-                    app: (de && de.name) ? String(de.name) : (w.cls.length ? w.cls : w.title),
-                    icon: (de && de.icon) ? String(de.icon) : (w.cls.length ? w.cls.toLowerCase() : "application-x-executable"),
+                    app: (de && de.name) ? String(de.name) : (deco._exeOf(w) || w.cls || w.title),
+                    icon: (de && de.icon) ? String(de.icon) : deco._exeOf(w),
                     active: WinCtl.activeAddr === w.address, pinned: w.pinned,
                     zone: w.fs === 1 ? "max" : (WinCtl.snapRec[w.address] ? WinCtl.snapRec[w.address].zone : ""),
                     mon: m.name, wx: g.x, wy: g.y, ww: g.w, wh: g.h,
@@ -508,8 +521,8 @@ Singleton {
 
     // ── the window menu (right-click on a bar; `qs ipc call winbar menu` for the window you are in) ──
     function appName(w) {
-        var de = DesktopEntries.heuristicLookup(w.cls);
-        return (de && de.name) ? String(de.name) : (w.cls.length ? w.cls : qsTr("this app"));
+        var de = deco.entryFor(w);
+        return (de && de.name) ? String(de.name) : (deco._exeOf(w) || w.cls || qsTr("this app"));
     }
     function menuEntries(a) {
         a = WinCtl.addr(a);
@@ -593,7 +606,7 @@ Singleton {
         function add(cls, w) {
             if (!cls || cls === "org.quickshell" || seen[cls]) return;
             seen[cls] = true;
-            var de = DesktopEntries.heuristicLookup(cls), mode = deco.modeOf(cls), why;
+            var de = w ? deco.entryFor(w) : DesktopEntries.heuristicLookup(cls), mode = deco.modeOf(cls), why;
             if (mode === "always") why = qsTr("Always wears a Nyxus title bar");
             else if (mode === "never") why = qsTr("Never wears one");
             else if (!w) why = qsTr("Automatic");

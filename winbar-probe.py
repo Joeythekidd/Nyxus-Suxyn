@@ -23,7 +23,8 @@ runs when a window opens and exits; nothing polls):
                                                                 found -> own bar, not found -> bare
         Qt, SDL, GLFW, Electron, anything else               -> bare
 
-Prints one JSON object: {"bare": true|false, "why": "...", "toolkit": "..."}.
+Prints one JSON object: {"bare": true|false, "why": "...", "toolkit": "...", "exe": "program name"}.
+(`exe` lets the shell find the app's icon and name when the window's class matches no desktop entry.)
 Usage: winbar-probe.py PID CLASS XWAYLAND(0|1) [TITLE]
        winbar-probe.py --selftest
 The shell's own lists (always / never, and the built-in names) are checked BEFORE this is asked.
@@ -333,6 +334,10 @@ def main(argv):
     cls, xw = argv[2], argv[3] == "1"
     title = argv[4] if len(argv) > 4 else ""
     home = os.environ.get("HOME") or os.path.expanduser("~")
+    try:
+        exe = os.path.basename(os.readlink("/proc/%d/exe" % pid)).lower()
+    except OSError:
+        exe = ""
     if xw:
         props = read_x11(pid, title)
         if props is None:
@@ -340,23 +345,19 @@ def main(argv):
             bare, why = (bool(title.strip()), "x11: properties unreadable; " + ("has a title" if title.strip() else "no title"))
         else:
             bare, why = judge_x11(props)
-        print(json.dumps({"bare": bare, "why": why, "toolkit": "x11"}))
+        print(json.dumps({"bare": bare, "why": why, "toolkit": "x11", "exe": exe}))
         return 0
-    maps, exe = "", ""
+    maps = ""
     try:
         with open("/proc/%d/maps" % pid, encoding="utf-8", errors="replace") as f:
             maps = f.read()
     except OSError as e:
         maps = ""
         err = str(e)
-    try:
-        exe = os.path.basename(os.readlink("/proc/%d/exe" % pid)).lower()
-    except OSError:
-        exe = ""
     tk = toolkit_of(maps, exe) if maps else "unknown"
     ev = headerbar_evidence(pid, maps) if tk in ("gtk3", "gtk4") else None
     bare, why = judge_wayland(cls, tk, home, ev)
-    print(json.dumps({"bare": bare, "why": why, "toolkit": tk}))
+    print(json.dumps({"bare": bare, "why": why, "toolkit": tk, "exe": exe}))
     return 0
 
 
