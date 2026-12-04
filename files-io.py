@@ -128,14 +128,18 @@ def out(obj) -> None:
     sys.stdout.flush()
 
 
-def plain(e, name: str = "") -> str:
+def plain(e, name: str = "", act: str = "change") -> str:
     """One short sentence for a failure, naming the file. Never Python text
-    ("[Errno 13] ...") and never a path dump."""
+    ("[Errno 13] ...") and never a path dump. `act` is "open" when the failure
+    came from READING (listing a folder, a preview, the source side of a copy),
+    so an unreadable folder is not called something he may not "change"."""
     who = f"“{name}”" if name else "That"
     en = getattr(e, "errno", None)
     msg = str(getattr(e, "message", None) or e)
     low = msg.lower()
     if en in (errno.EACCES, errno.EPERM) or "permission denied" in low or "operation not permitted" in low:
+        if act == "open":
+            return f"Can't open {who}: no permission to read it." if name else "Can't open that: no permission to read it."
         return f"No permission to change {who}." if name else "No permission to do that here."
     if en == errno.ENOSPC or "no space left" in low:
         return f"Not enough free space for {who}." if name else "Not enough free space."
@@ -543,7 +547,7 @@ def _list_dir(path: Path, hidden: bool) -> dict:
     try:
         entries = list(os.scandir(path))
     except OSError as e:
-        return {"ok": False, "error": plain(e, path.name or str(path)), "path": str(path), "entries": [],
+        return {"ok": False, "error": plain(e, path.name or str(path), "open"), "path": str(path), "entries": [],
                 "folders": 0, "files": 0, "free": ""}
     hidden_n = 0
     for ent in entries:
@@ -874,6 +878,22 @@ def cmd_rename(raw: str, new: str) -> None:
 _LAST_TRASH_NAME = ""
 
 
+def _fit_name(stem: str, tail: str, room: int) -> str:
+    """stem + tail in at most `room` bytes: the stem is cut (on a character boundary)
+    when it is too long. Used for the name INSIDE the Trash only; the full original
+    path is kept in the .trashinfo Path= line, so restoring brings the full name back."""
+    whole = stem + tail
+    if len(os.fsencode(whole)) <= room:
+        return whole
+    b = os.fsencode(stem)[:max(1, room - len(os.fsencode(tail)))]
+    for k in range(4):                       # back off to the start of a UTF-8 character
+        try:
+            return b[:len(b) - k].decode("utf-8") + tail
+        except UnicodeDecodeError:
+            continue
+    return os.fsdecode(b) + tail             # not UTF-8 to begin with: keep the raw bytes
+
+
 def _home_trash(p: Path) -> bool:
     """Trash `p` into the home trash per the freedesktop spec, when it lives
     on the same filesystem as the home trash (a rename, never a copy).
@@ -888,9 +908,16 @@ def _home_trash(p: Path) -> bool:
     except OSError:
         return False
     stem = p.name
+    try:
+        name_max = int(os.pathconf(TRASH_INFO, "PC_NAME_MAX"))
+    except (OSError, ValueError):
+        name_max = 255
+    # A name of 246-255 bytes is legal, but name + ".trashinfo" is not: shorten the
+    # Trash's own copy of the name (the full one stays in Path=).
+    room = max(16, name_max - len(".trashinfo"))
     n = 1
     while True:
-        name = stem if n == 1 else f"{stem}.{n}"
+        name = _fit_name(stem, "" if n == 1 else f".{n}", room)
         info = TRASH_INFO / (name + ".trashinfo")
         try:
             # The .trashinfo is claimed FIRST, with O_EXCL — that is the
@@ -1290,6 +1317,35 @@ def _rm_made(dst: Path) -> bool:
         return False
 
 
+def _read_side(e, src: Path) -> bool:
+    """True when a copy failed while READING the source (an unreadable file or folder in it),
+    not while writing the destination: the message then says "can't open", not "change"."""
+    en = getattr(e, "errno", None)
+    low = str(getattr(e, "message", None) or e).lower()
+    if en not in (errno.EACCES, errno.EPERM) and "permission denied" not in low and "not permitted" not in low:
+        return False
+    try:
+        if src.is_symlink():
+            return False
+        if not os.access(src, os.R_OK):
+            return True
+        if src.is_dir():
+            for root, dirs, files in os.walk(src):
+                if not os.access(root, os.R_OK | os.X_OK):
+                    return True
+                for n in dirs:
+                    q = os.path.join(root, n)
+                    if not os.path.islink(q) and not os.access(q, os.R_OK | os.X_OK):
+                        return True
+                for n in files:
+                    q = os.path.join(root, n)
+                    if not os.path.islink(q) and not os.access(q, os.R_OK):
+                        return True
+    except OSError:
+        return False
+    return False
+
+
 def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
     """Copy / move with a per-name policy {name: replace|skip|both}. Default is
     keep both ("name (2)"). Replace first moves the old item to the Trash, so
@@ -1414,7 +1470,7 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
         except Exception as e:  # noqa: BLE001 — every failure is reported
             if created and dst is not None and _rm_made(dst):
                 removed.append(src.name)
-            failed.append(plain(e, src.name))
+            failed.append(plain(e, src.name, "open" if _read_side(e, src) else "change"))
         prog.tick(0, force=True)
     # one undo step for the whole operation (and what Replace put in the Trash)
     steps = []
@@ -2570,7 +2626,7 @@ def _journal_edit(fn) -> object:
 def journal_add(entry: dict, label: str = None) -> None:
     """Remember one undoable action (a new action clears the redo list). Never lets
     a journal problem fail the operation the user actually asked for."""
-    entry = dict(entry, ts=int(time.time()))
+    entry = dict(_stamped(entry), ts=int(time.time()))
     if label:
         entry["label"] = label
 
@@ -2607,26 +2663,133 @@ def _trash_lookup(orig: str) -> str:
     return best
 
 
-def _trash_paths(paths: list) -> tuple:
-    """Trash `paths` (those that still exist) -> (done, failed, inverse entry)."""
-    live = [p for p in paths if os.path.lexists(p)]
-    gone = [f"{os.path.basename(p)} is gone" for p in paths if not os.path.lexists(p)]
-    done, failed, items = _trash_core(live)
-    return done, gone + failed, {"t": "trash", "items": items}
+# ── the journal is untrusted input ─────────────────────────────────────
+# Anything that can write ~/.local/state could hand Undo a crafted entry. So every
+# path in an entry must be absolute and already normal, a Trash name is one plain
+# name (never "", ".", ".." or anything with "/"), and every path Undo would move,
+# rename, chmod or send to the Trash must still be the SAME thing the action left
+# there (its inode; for a file Undo would trash, its mtime too). An entry that fails
+# any of that is refused: nothing outside what the action itself made is touched.
+def _abs_ok(p) -> bool:
+    return isinstance(p, str) and p.startswith("/") and "\x00" not in p and os.path.normpath(p) == p
+
+
+def _trash_name_ok(n) -> bool:
+    return isinstance(n, str) and n not in (".", "..") and "/" not in n and "\x00" not in n
+
+
+def _ident(p: str) -> list:
+    """What the journal remembers about a path the action left behind: [inode, mtime_ns]."""
+    try:
+        st = os.lstat(p)
+    except (OSError, TypeError, ValueError):
+        return []
+    return [st.st_ino, st.st_mtime_ns]
+
+
+def _still_same(p: str, rec, strict: bool) -> bool:
+    """`p` is still what the action left there. `strict` (Undo would TRASH it): a file
+    must also have the same mtime, so a file he changed since is never thrown away by
+    Undo. A folder is checked by inode only (its mtime moves whenever its contents do)."""
+    if not (isinstance(rec, list) and len(rec) == 2 and type(rec[0]) is int):
+        return False
+    try:
+        st = os.lstat(p)
+    except (OSError, TypeError, ValueError):
+        return False
+    if st.st_ino != rec[0]:
+        return False
+    if strict and not stat.S_ISDIR(st.st_mode) and st.st_mtime_ns != rec[1]:
+        return False
+    return True
+
+
+def _made_list(e: dict) -> list:
+    v = e.get("paths") if e.get("paths") is not None else e.get("made")
+    return v if isinstance(v, list) else []
+
+
+def _stamped(e):
+    """`e` with the identity of everything a later Undo may act on (taken right after the action)."""
+    if not isinstance(e, dict):
+        return e
+    e = dict(e)
+    t = e.get("t")
+    try:
+        if t in ("restored", "copy", "create"):
+            e["ids"] = [_ident(q) for q in _made_list(e)]
+        elif t in ("move", "renames"):
+            e["ids"] = [_ident(pr[1]) for pr in e.get("pairs") or []]
+        elif t == "rename":
+            e["ids"] = [_ident(e.get("new"))]
+        elif t == "chmod":
+            e["ids"] = [_ident(e.get("path"))]
+        elif t == "multi":
+            e["steps"] = [_stamped(x) for x in e.get("steps") or []]
+    except (TypeError, IndexError, KeyError):
+        pass
+    return e
+
+
+class _Quiet(_Progress):
+    """Progress for Undo / Redo: they answer with one line, never progress lines."""
+    def tick(self, cur: int, force: bool = False):
+        pass
+
+
+def _move_safe(src: Path, dst: Path) -> None:
+    """Move src to dst (which must not exist). On one drive: a rename. To another drive:
+    copy -> fsync -> verify every byte -> remove ONLY the verified source entries, exactly as
+    a move in the window does. On any failure the half-made copy is removed again, the source
+    is left as it was, and OSError says why in words plain() understands."""
+    if os.path.lexists(dst):
+        raise FileExistsError(errno.EEXIST, "already exists")
+    try:
+        os.rename(src, dst)
+        return
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+    man = []
+    prog = _Quiet(0, 1)
+    try:
+        _copy_tree(src, dst, prog, man)
+        _fsync_tree(dst)
+        why = _verify_copy(src, dst, man, prog)
+    except BaseException as e:  # noqa: BLE001 — a GLib error from the copy, a full disk, Ctrl+C
+        _rm_made(dst)                        # never leave a half copy behind
+        if isinstance(e, OSError) or not isinstance(e, Exception):
+            raise
+        raise OSError(errno.EIO, str(getattr(e, "message", None) or e)) from None
+    if why:
+        _rm_made(dst)
+        raise OSError(errno.EIO, f"Could not put it back: {why}")
+    _remove_verified(src, man)
 
 
 def _undo_one(e: dict) -> tuple:
-    """Revert one entry -> (done, failed messages, inverse entry or None)."""
+    """Revert one entry -> (done, failed messages, inverse entry or None, rest or None).
+    `rest` is what could not be reverted for a reason that may pass (a full disk, a read
+    error, no permission right now): it goes back on the same list so he can try again."""
     done, failed = 0, []
+    if not isinstance(e, dict):
+        return 0, ["That step cannot be undone"], None, None
     t = e.get("t")
-    lab = e.get("label", "")
+    lab = e.get("label", "") if isinstance(e.get("label", ""), str) else ""
+    unsafe = "That step cannot be undone safely (it does not match what is on the disk)"
     if t == "trash":
-        back = []
-        for it in e.get("items", []):
-            orig = it.get("orig", "")
-            name = it.get("name") or _trash_lookup(orig)
+        back, keep = [], []
+        items = e.get("items", [])
+        for it in items if isinstance(items, list) else []:
+            if not isinstance(it, dict):
+                continue
+            orig, nm = it.get("orig", ""), it.get("name", "")
+            if not _abs_ok(orig) or not _trash_name_ok(nm):
+                failed.append(unsafe)
+                continue
+            name = nm or _trash_lookup(orig)
             src = TRASH_FILES / name if name else None
-            if not name or not os.path.lexists(src):
+            if not name or not _trash_name_ok(name) or not os.path.lexists(src):
                 failed.append(f"{os.path.basename(orig)} is no longer in the Trash")
                 continue
             try:
@@ -2634,7 +2797,7 @@ def _undo_one(e: dict) -> tuple:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 if os.path.lexists(dest):
                     dest = _unique(dest.parent, dest.name)
-                shutil.move(str(src), str(dest))
+                _move_safe(src, dest)
                 try:
                     (TRASH_INFO / (name + ".trashinfo")).unlink()
                 except OSError:
@@ -2643,29 +2806,60 @@ def _undo_one(e: dict) -> tuple:
                 back.append(str(dest))
             except OSError as ex:
                 failed.append(plain(ex, os.path.basename(orig)))
-        return done, failed, ({"t": "restored", "paths": back, "label": lab} if back else None)
+                keep.append({"orig": orig, "name": name})
+        return (done, failed, ({"t": "restored", "paths": back, "label": lab} if back else None),
+                ({"t": "trash", "items": keep, "label": lab} if keep else None))
     if t in ("restored", "copy", "create"):
-        paths = e.get("paths") or e.get("made") or []
-        done, failed, inv = _trash_paths(paths)
-        inv["label"] = lab
-        return done, failed, (inv if inv["items"] else None)
+        paths, ids = _made_list(e), e.get("ids")
+        if not isinstance(ids, list) or len(ids) != len(paths):
+            return 0, [unsafe], None, None
+        ok_p, ok_i = [], []
+        for q, rec in zip(paths, ids):
+            if not _abs_ok(q):
+                failed.append(unsafe)
+            elif not os.path.lexists(q):
+                failed.append(f"{os.path.basename(q)} is gone")
+            elif not _still_same(q, rec, True):
+                failed.append(f"“{os.path.basename(q)}” was changed since, so Undo left it where it is")
+            else:
+                ok_p.append(q)
+                ok_i.append(rec)
+        d, f, items = _trash_core(ok_p)
+        rest = [(q, rec) for q, rec in zip(ok_p, ok_i) if os.path.lexists(q)]
+        return (d, failed + f, ({"t": "trash", "items": items, "label": lab} if items else None),
+                ({"t": t, "paths": [q for q, _r in rest], "ids": [r for _q, r in rest], "label": lab} if rest else None))
     if t == "rename":
-        old, new = Path(e["old"]), Path(e["new"])
+        o, n, ids = e.get("old"), e.get("new"), e.get("ids")
+        if not (_abs_ok(o) and _abs_ok(n)) or os.path.dirname(o) != os.path.dirname(n) \
+                or not isinstance(ids, list) or len(ids) != 1:
+            return 0, [unsafe], None, None
+        old, new = Path(o), Path(n)
         if not os.path.lexists(new):
-            return 0, [f"{new.name} is gone"], None
+            return 0, [f"{new.name} is gone"], None, None
+        if not _still_same(n, ids[0], False):
+            return 0, [unsafe], None, None
         if os.path.lexists(old):
-            return 0, [f"“{old.name}” is taken again"], None
+            return 0, [f"“{old.name}” is taken again"], None, None
         try:
             os.rename(new, old)
         except OSError as ex:
-            return 0, [plain(ex, new.name)], None
-        return 1, [], {"t": "rename", "old": str(new), "new": str(old), "label": lab}
+            return 0, [plain(ex, new.name)], None, e
+        return 1, [], {"t": "rename", "old": str(new), "new": str(old), "label": lab}, None
     if t in ("move", "renames"):
-        pairs_back = []
-        for src, dst in reversed(e.get("pairs", [])):
-            s, d = Path(src), Path(dst)
+        pairs, ids = e.get("pairs"), e.get("ids")
+        if not isinstance(pairs, list) or not isinstance(ids, list) or len(ids) != len(pairs):
+            return 0, [unsafe], None, None
+        pairs_back, keep = [], []
+        for pr, rec in reversed(list(zip(pairs, ids))):
+            if not (isinstance(pr, list) and len(pr) == 2 and _abs_ok(pr[0]) and _abs_ok(pr[1])):
+                failed.append(unsafe)
+                continue
+            s, d = Path(pr[0]), Path(pr[1])
             if not os.path.lexists(d):
                 failed.append(f"{d.name} is gone")
+                continue
+            if not _still_same(pr[1], rec, False):
+                failed.append(unsafe)
                 continue
             try:
                 s.parent.mkdir(parents=True, exist_ok=True)
@@ -2673,29 +2867,47 @@ def _undo_one(e: dict) -> tuple:
                 if t == "renames" and target.parent == d.parent:
                     os.rename(d, target)
                 else:
-                    shutil.move(str(d), str(target))
+                    _move_safe(d, target)
                 done += 1
                 pairs_back.append([str(d), str(target)])
             except OSError as ex:
                 failed.append(plain(ex, d.name))
-        return done, failed, ({"t": t, "pairs": pairs_back, "label": lab} if pairs_back else None)
+                keep.append((pr, rec))
+        keep.reverse()
+        return (done, failed, ({"t": t, "pairs": pairs_back, "label": lab} if pairs_back else None),
+                ({"t": t, "pairs": [k[0] for k in keep], "ids": [k[1] for k in keep], "label": lab} if keep else None))
     if t == "chmod":
-        p = Path(e["path"])
+        q, ids = e.get("path"), e.get("ids")
         try:
-            os.chmod(p, int(e["old"], 8))
-        except (OSError, ValueError) as ex:
-            return 0, [plain(ex, p.name)], None
-        return 1, [], {"t": "chmod", "path": str(p), "old": e["new"], "new": e["old"], "label": lab}
+            mode = int(str(e.get("old")), 8)
+            int(str(e.get("new")), 8)
+        except ValueError:
+            mode = -1
+        if not _abs_ok(q) or not (0 <= mode <= 0o7777) or not isinstance(ids, list) or len(ids) != 1 \
+                or not _still_same(q, ids[0], False):
+            return 0, [unsafe], None, None
+        p = Path(q)
+        if p.is_symlink():                   # chmod would act on whatever the link points at
+            return 0, [unsafe], None, None
+        try:
+            os.chmod(p, mode)
+        except OSError as ex:
+            return 0, [plain(ex, p.name)], None, e
+        return 1, [], {"t": "chmod", "path": str(p), "old": e["new"], "new": e["old"], "label": lab}, None
     if t == "multi":
-        invs = []
-        for step in reversed(e.get("steps", [])):
-            d, f, inv = _undo_one(step)
+        invs, rests = [], []
+        steps = e.get("steps", [])
+        for step in reversed(steps if isinstance(steps, list) else []):
+            d, f, inv, rest = _undo_one(step)
             done += d
             failed += f
             if inv:
                 invs.append(inv)
-        return done, failed, ({"t": "multi", "steps": invs, "label": lab} if invs else None)
-    return 0, ["That step cannot be undone"], None
+            if rest:
+                rests.insert(0, rest)
+        return (done, failed, ({"t": "multi", "steps": invs, "label": lab} if invs else None),
+                ({"t": "multi", "steps": rests, "label": lab} if rests else None))
+    return 0, ["That step cannot be undone"], None, None
 
 
 def _step(src_list: str) -> None:
@@ -2712,20 +2924,35 @@ def _step(src_list: str) -> None:
         out({"ok": False, "empty": True,
              "error": "Nothing to undo" if src_list == "undo" else "Nothing to redo"})
         return
-    done, failed, inv = _undo_one(e)
+    try:
+        done, failed, inv, rest = _undo_one(e)
+    except RecursionError:
+        done, failed, inv, rest = 0, ["That step cannot be undone"], None, None
     if inv:
+        inv = _stamped(inv)
         inv["ts"] = int(time.time())
+    if rest:
+        rest["ts"] = e.get("ts", int(time.time())) if isinstance(e, dict) else int(time.time())
 
-        def push(undo, redo):
+    def push(undo, redo):
+        if inv:
             (redo if src_list == "undo" else undo).append(inv)
+        if rest:              # what failed for a reason that may pass stays on top: he can try again
+            (undo if src_list == "undo" else redo).append(rest)
+    if inv or rest:
         try:
             _journal_edit(push)
         except OSError:
             pass
     u, r = _jload(JOURNAL), _jload(REDO)
-    out({"ok": not failed and done > 0, "done": done, "label": e.get("label", ""),
-         "error": failed[0] if failed else "", "left": len(u),
-         "nextUndo": u[-1].get("label", "") if u else "", "nextRedo": r[-1].get("label", "") if r else ""})
+    err = failed[0] if failed else ""
+    if rest and err:
+        err += (" Nothing was lost. " + ("Undo" if src_list == "undo" else "Redo") + " is still there, so you can try again.")
+    lab = e.get("label", "") if isinstance(e, dict) else ""
+    out({"ok": not failed and done > 0, "done": done, "label": lab, "retry": bool(rest),
+         "error": err, "left": len(u),
+         "nextUndo": u[-1].get("label", "") if u and isinstance(u[-1], dict) else "",
+         "nextRedo": r[-1].get("label", "") if r and isinstance(r[-1], dict) else ""})
 
 
 def cmd_undo() -> None:
@@ -2800,7 +3027,7 @@ def _preview_dict(raw: str) -> dict:
     try:
         st = p.stat()
     except OSError as e:
-        return {"ok": False, "kind": "none", "error": plain(e, p.name), "note": plain(e, p.name)}
+        return {"ok": False, "kind": "none", "error": plain(e, p.name, "open"), "note": plain(e, p.name, "open")}
     is_dir = stat.S_ISDIR(st.st_mode)
     r = {"ok": True, "kind": "none", "name": p.name or str(p), "src": "", "text": "", "note": "",
          "sizeText": "—" if is_dir else _fmt_size(int(st.st_size)),
@@ -2842,7 +3069,7 @@ def _preview_dict(raw: str) -> dict:
                 head = fh.read(PREVIEW_TEXT_BYTES + 1)
         except OSError as e:
             head = None
-            r["note"] = plain(e, p.name)
+            r["note"] = plain(e, p.name, "open")
         if head is not None:
             if b"\x00" in head[:4096]:
                 r["note"] = "No preview for this kind of file"
