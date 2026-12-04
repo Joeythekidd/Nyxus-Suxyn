@@ -862,8 +862,11 @@ def _reverse(lat: float, lon: float) -> dict | None:
         j = _get("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en"
                  f"&lat={lat}&lon={lon}", 8)
         a = j.get("address") or {}
-        town = (a.get("city") or a.get("town") or a.get("village") or a.get("hamlet")
-                or a.get("municipality") or a.get("county") or "")
+        town = ""
+        for k in ("city", "town", "village", "hamlet", "locality", "suburb", "municipality", "county"):
+            if a.get(k):
+                town = a[k]
+                break
         if town:
             return {"name": town, "admin": a.get("state") or a.get("region") or "", "country": a.get("country") or ""}
     except Exception:
