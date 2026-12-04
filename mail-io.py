@@ -26,6 +26,7 @@ Mail (one account / folder at a time; everything read is cached in ~/.cache/nyxu
                                       one attachment written to dest ("-" = a private temp file to open)
   check                               new unread mail in every account's Inbox since the last check
   contacts                            addresses seen in cached mail, for To: completion
+  prefs | setprefs <json>             check every n minutes, notify, mark read after n s, remote pictures, threads
 Sending
   send <acct> <json>                  {to, cc, bcc, subject, text, inReplyTo, references, attachments[]}
                                       over SMTP; then a copy is put in Sent (except Gmail, which does it)
@@ -1083,12 +1084,33 @@ def cmd_contacts() -> dict:
     return {"ok": True, "contacts": rows}
 
 
+DEFAULT_PREFS = {"checkEvery": 5, "notify": True, "markRead": 1, "remote": "block", "threads": True, "preview": 2}
+
+
+def cmd_prefs() -> dict:
+    p = dict(DEFAULT_PREFS)
+    p.update({k: v for k, v in _jload(CONF / "prefs.json", {}).items() if k in DEFAULT_PREFS})
+    return {"ok": True, "prefs": p, "keyring": bool(_secret_tool())}
+
+
+def cmd_setprefs(blob: str) -> dict:
+    v = json.loads(blob)
+    p = cmd_prefs()["prefs"]
+    p.update({k: v[k] for k in v if k in DEFAULT_PREFS})
+    _jsave(CONF / "prefs.json", p)
+    return {"ok": True, "prefs": p}
+
+
 def main() -> int:
     op = sys.argv[1] if len(sys.argv) > 1 else ""
     a = sys.argv[2:]
     try:
         if op == "presets":
             out({"ok": True, "presets": PRESETS, "keyring": bool(_secret_tool())})
+        elif op == "prefs":
+            out(cmd_prefs())
+        elif op == "setprefs" and a:
+            out(cmd_setprefs(a[0]))
         elif op == "accounts":
             out({"ok": True, "accounts": [_public(x) for x in _accounts()]})
         elif op == "test" and a:

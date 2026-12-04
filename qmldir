@@ -363,6 +363,7 @@ ReaderSide    1.0 ReaderSide.qml
 ReaderShelf   1.0 ReaderShelf.qml
 ReaderLook    1.0 ReaderLook.qml
 Editor        1.0 Editor.qml
+Mail          1.0 Mail.qml
 CalendarApp   1.0 CalendarApp.qml
 CalTimeGrid    1.0 CalTimeGrid.qml
 CalAgenda      1.0 CalAgenda.qml

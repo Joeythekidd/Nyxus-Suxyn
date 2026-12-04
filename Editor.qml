@@ -678,8 +678,8 @@ AppWindow {
             Tool { id: recentBtn; icon: "clock"; tip: qsTr("Open recent"); onTapped: win.menuAt(recentBtn, qsTr("Recent files"), win.recentRows()) }
             Tool { icon: "disk"; mark: qsTr("Save"); on: !!win.cur && win.cur.dirty; tip: win.cur && !win.cur.path.length ? qsTr("Save as…") : qsTr("Save"); keys: "Ctrl+S"; onTapped: win.saveCur(false) }
             AppDiv { }
-            Tool { icon: "prev"; tip: qsTr("Undo"); keys: "Ctrl+Z"; onTapped: if (win.cur) win.cur.undo() }
-            Tool { icon: "next"; tip: qsTr("Redo"); keys: "Ctrl+Shift+Z"; onTapped: if (win.cur) win.cur.redo() }
+            Tool { mark: qsTr("Undo"); tip: qsTr("Undo the last change"); keys: "Ctrl+Z"; onTapped: if (win.cur) win.cur.undo() }
+            Tool { mark: qsTr("Redo"); tip: qsTr("Redo"); keys: "Ctrl+Shift+Z"; onTapped: if (win.cur) win.cur.redo() }
             AppDiv { }
             Tool { icon: "search"; on: win.findOn && !win.replaceOn; tip: qsTr("Find"); keys: "Ctrl+F"; onTapped: { if (win.findOn && !win.replaceOn) win.closeFind(); else win.openFind(false); } }
             Tool { icon: "refresh"; mark: bar.width > 980 ? qsTr("Replace") : ""; on: win.replaceOn; tip: qsTr("Find and replace"); keys: "Ctrl+H"; onTapped: { if (win.replaceOn) win.closeFind(); else win.openFind(true); } }

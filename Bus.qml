@@ -385,6 +385,10 @@ Singleton {
     function openEditor() { editorOpen = true; }
     function toggleEditor() { editorOpen = !editorOpen; }
 
+    property bool mailOpen: false
+    function openMail() { mailOpen = true; }
+    function toggleMail() { mailOpen = !mailOpen; }
+
     property bool calendarOpen: false
     function openCalendar() { calendarOpen = true; }
     function toggleCalendar() { calendarOpen = !calendarOpen; }
