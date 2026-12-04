@@ -806,6 +806,8 @@ AppWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 win.findBusy = false;
+                // a search stopped on purpose (find bar closed, a newer query) ends with no output: say nothing
+                if (!win.findOn || !String(this.text).trim().length) return;
                 var j = {};
                 try { j = JSON.parse(String(this.text)); } catch (e) { j = { ok: false, hits: [] }; }
                 win.findHits = j.hits || [];

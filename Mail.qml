@@ -1654,7 +1654,7 @@ AppWindow {
                             id: sPass
                             Layout.fillWidth: true
                             invalid: setup.errStep === "password" || setup.errStep === "imap" && /accept/.test(setup.err)
-                            placeholder: qsTr("••••••••••••••••")
+                            placeholder: qsTr("Paste the password here")
                             Component.onCompleted: sPass.inputItem.echoMode = TextInput.Password
                             onAccepted: if (!setup.busy) setup.signIn()
                         }
