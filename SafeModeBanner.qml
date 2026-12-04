@@ -33,6 +33,9 @@ PanelWindow {
     implicitHeight: card.height + Theme.bloomPad * 2
     mask: Region { item: root.folded ? pill : card }
 
+    // the card says its piece, then folds to the pill so it never sits over work for long
+    Timer { interval: 25000; running: !root.folded; onTriggered: SafeMode.bannerCollapsed = true }
+
     // ── the full card ────────────────────────────────────────────────────────────────
     Item {
         id: card
@@ -104,7 +107,7 @@ PanelWindow {
                 SetButton {
                     text: qsTr("Open Recovery")
                     primary: true
-                    onClicked: Bus.openSettings("recovery")
+                    onClicked: { SafeMode.bannerCollapsed = true; Bus.openSettings("recovery"); }
                 }
                 SetButton {
                     text: qsTr("Restart normally…")
