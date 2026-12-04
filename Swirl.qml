@@ -567,7 +567,7 @@ Item {
     function _roamStep() {
         if (!(ambientRoam > 0) || _introAt >= 0) return;
         if (_roam === null)
-            _roam = [0, 1].map(i => ({ ph: Math.random() * 6.28, sw: Math.random() * 6.28,
+            _roam = [0, 1].map(i => ({ ph: root._rand() * 6.28, sw: root._rand() * 6.28,
                                        dir: i ? -1 : 1, has: false, px: 0, py: 0 }));
         const ts = time, A = _asp;
         for (let i = 0; i < 2; i++) {
@@ -713,12 +713,12 @@ Item {
         const i = (!b[0] || (b[1] && b[0].t0 <= b[1].t0)) ? 0 : 1;
         if (i === 0) _boltC0 = color === undefined ? boltColor : color;
         else _boltC1 = color === undefined ? boltColor : color;
-        b[i] = { x: nx, y: 0.10 + 0.25 * Math.random(), t0: time,
+        b[i] = { x: nx, y: 0.10 + 0.25 * root._rand(), t0: time,
                  // how bright: a small hit is still a flash, only a small one
                  s: 0.5 + 0.5 * (strength === undefined ? 1 : strength),
                  // "Bigger hits light more of the cloud" (owner direction §3)
-                 r: boltReach * (0.45 + 2.0 * Math.pow(strength === undefined ? 1 : strength, 2)) * (0.8 + 0.4 * Math.random()),
-                 again: 0.06 + 0.07 * Math.random() };
+                 r: boltReach * (0.45 + 2.0 * Math.pow(strength === undefined ? 1 : strength, 2)) * (0.8 + 0.4 * root._rand()),
+                 again: 0.06 + 0.07 * root._rand() };
         _bolts = b;
         _boltLive = true;      // a strike puts the solver back on its full rate at once
     }
@@ -1139,7 +1139,7 @@ Item {
 
     readonly property bool running: visible && windowExposed
                                     && width > 8 && height > 8
-                                    && !hold && !_stalled
+                                    && !hold && !_stalled && !_detHold
                                     && !(_frozen && _floorSpent)
                                     && ((alwaysAlive && !_saving)
                                         || _stimulus || linger.running)
@@ -1254,10 +1254,10 @@ Item {
         const out = [];
         for (let i = 0; i < 3; i++)
             out.push({ wx: WX[i % 3], wy: WY[i % 3],
-                       phi: Math.random() * 6.28, psi: Math.random() * 6.28,
-                       env: Math.random() * 6.28, has: false, px: 0, py: 0 });
+                       phi: root._rand() * 6.28, psi: root._rand() * 6.28,
+                       env: root._rand() * 6.28, has: false, px: 0, py: 0 });
         _stir = out;
-        _nextPulse = 1.6 + Math.random() * 2.4;
+        _nextPulse = 1.6 + root._rand() * 2.4;
     }
 
     // reference `intro: 'bar'` — two crossing ribbons weaving the sweep, then a
@@ -1265,7 +1265,7 @@ Item {
     function _buildIntro() {
         const io = function (u) { return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; };
         if (introMode === "loop") {
-            const ph = Math.random() * 6.28;
+            const ph = root._rand() * 6.28;
             // 1.3 s of one weak emitter is the "starts slower and blurred"
             // chip. Three dollops on the first frames plus a short loop so
             // the field is filaments immediately, then the same rest look.
@@ -1401,7 +1401,7 @@ Item {
         _setSlot(slot,
                  Qt.vector4d(x0, y0, x1, y1),
                  Qt.vector4d(n, radius, fx * vs, fy * vs),
-                 Qt.vector4d(ds, Math.random() * 97.0, 0, 0));
+                 Qt.vector4d(ds, root._rand() * 97.0, 0, 0));
         if (ds > 0.002) _lastPaint = time;
     }
 
@@ -1454,7 +1454,7 @@ Item {
         // publish, then retire, the one-shot splats
         if (root._dolPending) {
             const d = root._dolPending;
-            const A = Qt.vector4d(d.x, d.y, d.s, Math.random() * 97.0);
+            const A = Qt.vector4d(d.x, d.y, d.s, root._rand() * 97.0);
             const B = Qt.vector4d(root._splatRadius, d.dx, d.dy, root._dyeMul * d.s);
             velSplat.dolA = A; velSplat.dolB = B; dyeSplat.dolA = A; dyeSplat.dolB = B;
             root._dolPending = null;
@@ -1480,7 +1480,33 @@ Item {
         root._roamStep();
         root._boltLive = (root._bolts[0] || root._bolts[1]) ? root._boltStep() : false;
         if (root._open) root._kickChain();
+        if (root.detSeed !== 0 && root.detAt.indexOf(root._stepCount) >= 0) { root._detHold = true; root.detPause(root._stepCount); }
     }
+
+    // ── FENCE TEST HOOK · REPRODUCIBLE SOLVE (Q-002d, 2026-12-04) ─────────────────────────────────────────
+    // `detSeed` != 0 (the host sets it from NYXUS_SWIRL_DET, never set in a real session) makes this instance's
+    // field a pure function of its step count: every random draw comes from a seeded generator, every step
+    // advances exactly `detDt` (the 165 Hz cadence's own 2 x 6 ms), and the mood pulse (a load reading) is held
+    // at 0. Two builds can then be compared frame for frame at the same step (`detAt`: the steps at which the
+    // field pauses and `detPause(step)` fires so the host can grab it; `detResume()` carries on). Off (0) nothing
+    // here runs and every draw is Math.random() as before.
+    property int detSeed: 0
+    property real detDt: 0.012
+    property var detAt: []
+    signal detPause(int step)
+    property bool _detHold: false
+    property int _detS: 0
+    function _rand() {
+        if (detSeed === 0) return Math.random();
+        // mulberry32
+        if (_detS === 0) _detS = detSeed | 0;
+        _detS = (_detS + 0x6D2B79F5) | 0;
+        let t = _detS;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    function detResume() { _detHold = false; }
 
     // ── THE VSYNC CADENCE (aw-swirl-lag, owner 2026-12-01: "the swirls look like they're lagging") ──
     // With more than one window on screen Qt advances animations from a timer of int(1000 / refresh) ms
@@ -1559,7 +1585,7 @@ Item {
         _vsStepMs = now;
         const ideal = _vsPeriod > 0 ? n * _vsPeriod : real;
         // even motion: N frame periods; after a stall (a frame took far longer) the real time, as before
-        const dt = Math.min(real > 1.5 * ideal ? real : ideal, 1 / 30);
+        const dt = detSeed !== 0 ? detDt : Math.min(real > 1.5 * ideal ? real : ideal, 1 / 30);
         _doStep(dt, idle);
     }
 
@@ -1685,8 +1711,8 @@ Item {
         // reference: nextPulse = now + 2200 + random*3600. Beats bring it forward.
         if (musicActive && audioPulse > 0.5 && ts > _nextPulse - 1.4) _nextPulse = ts;
         if (_stir.length > 0 && ts > _nextPulse) {
-            _nextPulse = ts + 2.2 + Math.random() * 3.6;
-            const s = _stir[Math.floor(Math.random() * _stir.length)];
+            _nextPulse = ts + 2.2 + root._rand() * 3.6;
+            const s = _stir[Math.floor(root._rand() * _stir.length)];
             if (s.has) _plsPending = { x: s.px, y: s.py };
         }
     }
@@ -2188,7 +2214,7 @@ Item {
         // Gated on `windowExposed` for the same reason its `audio` sibling
         // below is: an animating uniform marks this item dirty, and doing
         // that inside an unmapped window is the WIP-245 dirty-list walk.
-        property real moodPulse: root.windowExposed ? PaintMood.pulse : 0
+        property real moodPulse: root.windowExposed && root.detSeed === 0 ? PaintMood.pulse : 0
         property vector4d look: Qt.vector4d(root.exposure,
                                             root.bloom * (1 + view.moodPulse * 0.40),
                                             root.saturation, root.sheen)
