@@ -141,7 +141,7 @@ SetPage {
             title: qsTr("Use my location")
             sub: page.hereBusy ? qsTr("Finding where you are…")
                  : page.hereError !== "" ? page.hereError
-                 : page.hereOn && page.hereTown !== "" ? qsTr("You are in %1. The weather follows you and updates by itself.").arg(page.hereTown)
+                 : page.hereOn && page.hereTown !== "" ? qsTr("The weather follows you and updates by itself. You are in %1.").arg(page.hereTown)
                  : qsTr("Show the weather where you are and keep it current as you travel. Uses the location service, or your internet address (city level).")
             SetSwitch {
                 checked: page.hereOn

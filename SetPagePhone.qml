@@ -222,6 +222,8 @@ SetPage {
         }
     }
 
+    // the daemon can start or stop outside this page (sign-in, another window), so look again while it is shown and off
+    Timer { interval: 4000; repeat: true; running: page.visible && !page.phoneOn; onTriggered: { if (!linkRead.running) linkRead.running = true; } }
     Timer { id: linkRefresh; interval: 700; onTriggered: page.refresh() }
 
     Process {
