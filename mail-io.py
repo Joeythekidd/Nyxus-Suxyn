@@ -1937,6 +1937,8 @@ def local_match(q: dict, r: dict) -> bool:
     for w in q.get("words") or ([q["text"]] if q.get("text") else []):
         if w and not has(w, r.get("subject"), f.get("email"), f.get("name"), r.get("snippet"), *[x.get("name") for x in r.get("to") or []]):
             return False
+    if q.get("fromAny") and str(f.get("email") or "").lower() not in {str(x).lower() for x in q["fromAny"]}:
+        return False
     if q.get("unread") and r.get("seen"):
         return False
     if q.get("read") and not r.get("seen"):
