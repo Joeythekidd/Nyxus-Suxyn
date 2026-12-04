@@ -3,21 +3,37 @@ Run: python3 -m unittest tests.test_store_q021   (from the shell's folder)
 
 Everything runs in STORE_MODE=stub against stand-ins written into a temporary
 folder (pkexec that never elevates, a fake pacman over a JSON "repository",
-a helper with the real `# verbs:` contract). The stub guard refuses any
-program outside that folder, and the PATH the stand-ins see starts with it,
-so no real package tool can run. Nothing touches the system."""
+a helper with the real `# verbs:` contract).
+
+SEALED PATH (incident 12-04 07:46): the test process hands store-io a PATH
+of two temporary folders ONLY: the stand-ins, and a folder of plain tools
+(sh, python3, cat, ...) as symlinks. Never /usr/bin. Every privileged,
+package or system tool that has no real stand-in gets a CANARY that records
+the call and exits 97; each test fails if a canary was reached. store-io in
+stub mode throws its own ambient PATH away, refuses a tools folder that holds
+such a tool, and refuses to start any program that is not a stand-in or a
+plain tool. Nothing touches the system."""
 import importlib.machinery
 import importlib.util
 import json
 import os
 import subprocess
 import sys
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 IO = HERE / "store-io.py"
+# every privileged / package / system tool: a stand-in or a canary, never real
+DANGEROUS = ("sudo", "sudoedit", "pkexec", "run0", "doas", "su", "runuser", "paccache", "pacman", "pacman-key", "makepkg",
+             "systemctl", "systemd-run", "snapper", "btrfs", "mkinitcpio", "flatpak", "paru", "yay", "grub-install",
+             "grub-mkconfig", "grub-editenv", "grub-reboot", "firewall-cmd", "rfkill", "nmcli", "bluetoothctl", "busctl",
+             "gdbus", "dbus-send", "reboot", "shutdown", "poweroff", "timedatectl", "mount", "umount", "nyxus-update",
+             "nyxus-pkg-helper", "nyxus-update-helper", "nyxus-undo", "nyxus-backup-helper")
+# the plain tools the stand-ins may use (symlinked into the tools folder)
+TOOLS = ("sh", "bash", "env", "cat", "date", "dirname", "basename", "mkdir", "sleep", "printf", "true", "false")
 
 PKEXEC = '#!/bin/sh\necho "pkexec $*" >> "$STUB_STATE/calls"\n[ -e "$STUB_STATE/deny" ] && exit 126\nexec "$@"\n'
 HELPER = ('#!/bin/sh\n# verbs: install remove remove-deps clean-cache install-file update\n'
@@ -102,23 +118,47 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
-        self.stub, self.state, self.home = t / "stub", t / "state", t / "home"
-        for d in (self.stub, self.state, self.home):
+        self.t = t
+        self.stub, self.tools, self.state, self.home = t / "stub", t / "tools", t / "state", t / "home"
+        for d in (self.stub, self.tools, self.state, self.home):
             d.mkdir()
         write_exec(self.stub / "pkexec", PKEXEC)
         write_exec(self.stub / "pacman", PACMAN)
         write_exec(self.stub / "nyxus-pkg-helper", HELPER)
         write_exec(self.stub / "nyxus-update", NYXUS_UPDATE)
         write_exec(self.stub / "paccache", '#!/bin/sh\necho "paccache $*" >> "$STUB_STATE/calls"\n')
+        self.canary_log = t / "canary.log"
+        for name in DANGEROUS:
+            if not (self.stub / name).exists():
+                write_exec(self.stub / name, '#!/bin/sh\necho "CANARY %s $*" >> "%s"\nexit 97\n' % (name, self.canary_log))
+        for name in TOOLS:
+            real = shutil.which(name, path=os.defpath + ":/usr/bin")
+            self.assertTrue(real, name)
+            os.symlink(real, self.tools / name)
+        os.symlink(os.path.realpath(sys.executable), self.tools / "python3")
         (self.state / "local.json").write_text(json.dumps({"gimp": "3.0-1"}))
         (t / "pacman.log").write_text(PACLOG)
         (t / "au.log").write_text(AULOG)
-        self.env = dict(os.environ, HOME=str(self.home), STORE_MODE="stub", STORE_STUB_DIR=str(self.stub),
+        # built from nothing, NOT from os.environ: no ambient PATH can leak in
+        self.env = dict(HOME=str(self.home), PATH=f"{self.stub}:{self.tools}", LANG="C", STORE_MODE="stub",
+                        STORE_STUB_DIR=str(self.stub), STORE_STUB_TOOLS=str(self.tools),
                         STUB_STATE=str(self.state), STORE_PACMAN_LOG=str(t / "pacman.log"),
                         STORE_AUTOUPDATE_LOG=str(t / "au.log"), STORE_FIXTURE=str(t / "none.json"))
+        self.assertSealed(self.env["PATH"])
+
+    def assertSealed(self, path):
+        """Every PATH entry is one of this test's own folders, and nothing on
+        it is a real privileged / package tool."""
+        for d in path.split(":"):
+            self.assertIn(d, (str(self.stub), str(self.tools)), d)
+        for name in DANGEROUS:
+            hit = shutil.which(name, path=path)
+            self.assertTrue(hit and os.path.dirname(os.path.realpath(hit)) == os.path.realpath(self.stub), (name, hit))
 
     def tearDown(self):
+        hits = self.canary_log.read_text() if self.canary_log.exists() else ""
         self.tmp.cleanup()
+        self.assertEqual(hits, "", "a canary (privileged / package tool) was reached")
 
     def io(self, *args):
         r = subprocess.run([sys.executable, str(IO), *args], capture_output=True, text=True, env=self.env, timeout=60)
@@ -132,16 +172,22 @@ class Base(unittest.TestCase):
         p = self.state / "calls"
         return p.read_text().splitlines() if p.exists() else []
 
-    def module(self):
-        old = dict(os.environ)
-        os.environ.update(self.env)
+    def module(self, **extra):
+        """store-io imported in stub mode. Its sealed subprocess gate is kept
+        as m.SEALED_POPEN and taken off again, so this test process itself is
+        not changed (the gate test puts it back on for one call)."""
+        old, orig = dict(os.environ), subprocess.Popen
+        os.environ.clear()
+        os.environ.update(self.env, **extra)
         try:
             ldr = importlib.machinery.SourceFileLoader("store_io_t", str(IO))
             spec = importlib.util.spec_from_loader("store_io_t", ldr)
             m = importlib.util.module_from_spec(spec)
             ldr.exec_module(m)
+            m.SEALED_POPEN = subprocess.Popen
             return m
         finally:
+            subprocess.Popen = orig
             os.environ.clear()
             os.environ.update(old)
 
@@ -203,13 +249,97 @@ class Transactions(Base):
         self.assertEqual(d["returncode"], 23)
         self.assertIn("not the one you were shown", d["error"])
 
+    # ── D1: the stand-ins' PATH is sealed (verifier's probe, Q-021 r1) ──
+    def test_stand_ins_see_only_the_sealed_path(self):
+        write_exec(self.stub / "nyxus-pkg-helper",
+                   '#!/bin/sh\n# verbs: install remove remove-deps clean-cache install-file update\necho "PROBE PATH=$PATH"\n'
+                   'for t in sudo paccache pacman pkexec systemctl run0 doas snapper flatpak; do echo "PROBE $t -> $(command -v $t)"; done\nexit 0\n')
+        # even when the CALLER's PATH carries the real /usr/bin (the verifier's
+        # canary + /usr/bin run), the stand-ins never see it
+        self.env["PATH"] = self.env["PATH"] + ":/usr/local/bin:/usr/bin"
+        _, lines = self.done("install", "pacman", "krita")
+        probe = [l["text"] for l in lines if l.get("event") == "line" and l.get("text", "").startswith("PROBE")]
+        self.assertIn(f"PROBE PATH={self.stub}:{self.tools}", probe)
+        for t in ("sudo", "paccache", "pacman", "pkexec", "systemctl", "run0", "doas", "snapper", "flatpak"):
+            self.assertIn(f"PROBE {t} -> {self.stub}/{t}", probe, t)
+
+    def test_a_tools_folder_holding_a_privileged_tool_is_refused(self):
+        for bad in ("sudo", "paccache", "grub-mkconfig", "nyxus-undo"):
+            with self.subTest(bad=bad):
+                write_exec(self.tools / bad, "#!/bin/sh\nexit 0\n")
+                d, lines = self.done("install", "pacman", "krita")
+                (self.tools / bad).unlink()
+                self.assertFalse(d["ok"])
+                self.assertIn("stub mode refused to run anything", d["error"])
+                self.assertIn(bad, d["error"])
+                self.assertEqual(self.calls(), [], "nothing ran")
+
+    def test_a_harmless_name_linking_to_a_privileged_tool_is_refused(self):
+        os.symlink(self.stub / "sudo", self.tools / "cat2")       # 'cat2' is really sudo
+        d, _ = self.done("install", "pacman", "krita")
+        self.assertIn("stub mode refused to run anything", d["error"])
+        self.assertEqual(self.calls(), [])
+
+    def test_a_stand_in_linking_out_of_the_stub_folder_is_refused(self):
+        outside = self.t / "elsewhere"
+        outside.mkdir()
+        write_exec(outside / "sudo", "#!/bin/sh\nexit 0\n")
+        (self.stub / "sudo").unlink()
+        os.symlink(outside / "sudo", self.stub / "sudo")
+        d, _ = self.done("install", "pacman", "krita")
+        self.assertIn("points outside it", d["error"])
+        self.assertEqual(self.calls(), [])
+
+    def test_every_program_store_io_starts_is_gated(self):
+        m = self.module()
+        self.assertEqual(m.STUB_PROBLEM, "")
+        orig = subprocess.Popen
+        subprocess.Popen = m.SEALED_POPEN
+        try:
+            for argv in (["/usr/bin/true"], ["/bin/sh", "-c", "true"], [str(self.tools / "sudo")], ["sudo", "-n", "true"]):
+                if argv[0] == "sudo":       # by name it is the canary stand-in: allowed, and it reports itself
+                    continue
+                with self.assertRaises(PermissionError, msg=argv):
+                    subprocess.run(argv, capture_output=True)
+            with self.assertRaises(PermissionError):
+                subprocess.run("true", shell=True)
+            r = subprocess.run(["sh", "-c", 'echo "$PATH"'], capture_output=True, text=True, env={"PATH": "/usr/bin"})
+            self.assertEqual(r.stdout.strip(), f"{self.stub}:{self.tools}", "PATH is forced to the sealed one")
+        finally:
+            subprocess.Popen = orig
+
+    # ── D5: Undo only for what is shown ──
+    def test_rollback_without_the_shown_pair_runs_nothing(self):
+        d, _ = self.done("rollback", "pacman")
+        self.assertFalse(d["ok"])
+        self.assertIn("needs the snapshot pair of the update you were shown", d["error"])
+        self.assertEqual(self.calls(), [])
+        d, _ = self.done("rollback", "pacman", "--expect=69..70;x")
+        self.assertFalse(d["ok"])
+        self.assertEqual(self.calls(), [])
+
+    def test_rollback_with_an_old_undo_tool_runs_nothing(self):
+        write_exec(self.stub / "nyxus-update", '#!/bin/sh\n# case: --rollback) --yes)\necho "nyxus-update $*" >> "$STUB_STATE/calls"\n')
+        d, _ = self.done("rollback", "pacman", "--expect=69..70")
+        self.assertFalse(d["ok"])
+        self.assertIn("cannot be told which update to undo", d["error"])
+        self.assertEqual(self.calls(), [])
+
+    # ── D7: every rollback refusal has its button ──
+    def test_rollback_refusals_offer_their_button(self):
+        d, _ = self.done("rollback", "pacman", "--expect=1..2")
+        self.assertEqual(d["fix"], "lookagain")
+        m = self.module()
+        for rc in (13, 14, 21, 19):
+            self.assertEqual(m._explain("rollback", ["x"], rc)["fix"], "recovery", rc)
+
     def test_stub_mode_never_runs_a_real_program(self):
         m = self.module()
         with self.assertRaises(RuntimeError):
             m._stub_guard(["/usr/bin/pacman", "-Syu"])
         self.assertEqual(m._stub_guard(["pacman", "-Q"])[0], str(self.stub / "pacman"))
         with self.assertRaises(RuntimeError):
-            m._stub_guard(["flatpak", "x"])          # no stand-in -> refused, never the real one
+            m._stub_guard(["appstreamcli", "x"])     # no stand-in -> refused, never the real one
 
 
 class Reading(Base):
@@ -223,6 +353,34 @@ class Reading(Base):
         self.assertEqual(j["removed"][0]["name"], "oldlib")
         self.assertTrue(j["kernel"])
         self.assertTrue(j["canExpect"])
+
+    def _lastupdate_of(self, text):
+        (self.t / "pacman.log").write_text(text)
+        return json.loads(self.io("lastupdate"))
+
+    def test_undo_is_offered_only_for_what_is_shown(self):
+        self.assertEqual(json.loads(self.io("lastupdate"))["undo"], "ok")
+        # the verifier's D5 case: a NEWER upgrade with no snap-pac rows. It is
+        # the one shown, so there is no pair to pin -> no Undo (the helper
+        # would otherwise undo 69..70, an older update)
+        j = self._lastupdate_of(PACLOG + "[2026-12-04T05:16:19-0500] [PACMAN] Running 'pacman -Syu --noconfirm'\n"
+                                "[2026-12-04T05:17:15-0500] [ALPM] transaction started\n"
+                                "[2026-12-04T05:17:20-0500] [ALPM] upgraded linux (7.3.6.arch1-1 -> 7.3.7.arch1-1)\n"
+                                "[2026-12-04T05:17:32-0500] [ALPM] transaction completed\n")
+        self.assertEqual((j["pair"], j["undo"]), ("", "nopair"))
+        self.assertEqual(j["upgraded"][0]["to"], "7.3.7.arch1-1")
+        # an update that stopped partway (pair present, but not completed)
+        for end in ("[2026-12-04T05:17:32-0500] [ALPM] transaction interrupted\n", "[2026-12-04T05:17:32-0500] [ALPM] transaction failed\n", ""):
+            j = self._lastupdate_of(PACLOG + "[2026-12-04T05:16:19-0500] [PACMAN] Running 'pacman -Syu --noconfirm'\n"
+                                    "[2026-12-04T05:16:20-0500] [ALPM-SCRIPTLET] ==> root: 80\n"
+                                    "[2026-12-04T05:17:15-0500] [ALPM] transaction started\n"
+                                    "[2026-12-04T05:17:20-0500] [ALPM] upgraded linux (7.3.6.arch1-1 -> 7.3.7.arch1-1)\n" + end
+                                    + "[2026-12-04T05:18:00-0500] [ALPM-SCRIPTLET] ==> root: 81\n")
+            self.assertEqual(j["undo"], "unfinished", end)
+        # an undo tool that cannot be pinned
+        (self.t / "pacman.log").write_text(PACLOG)
+        write_exec(self.stub / "nyxus-update", '#!/bin/sh\n# case: --rollback) --yes)\n')
+        self.assertEqual(json.loads(self.io("lastupdate"))["undo"], "oldtool")
 
     def test_upgrade_commands(self):
         m = self.module()
@@ -244,6 +402,8 @@ class Reading(Base):
             (["error: failed retrieving file 'x' from m : The requested URL returned error: 404"], "upgrade"),
             (["error: failed to init transaction (unable to lock database)"], "retry"),
             (["error: could not resolve host"], "retry"),
+            # D6: what real pacman prints offline: both on one line
+            (["error: failed retrieving file 'core.db' from mirror.example : Could not resolve host: mirror.example"], "retry"),
             (["error: Partition / too full: not enough free disk space"], "cache"),
             ([":: removing a breaks dependency 'a' required by b"], ""),
             (["error: x: signature from \"Y\" is invalid"], "upgrade"),
@@ -255,6 +415,20 @@ class Reading(Base):
         self.assertIn("error 9", e["error"])
         self.assertEqual(e["detail"], "something odd")
         self.assertIn("safety snapshot", m._explain("rollback", ["x"], 18)["error"])
+        # D6: offline is said as offline, not "package lists out of date"
+        e = m._explain("install", ["error: failed retrieving file 'krita-5.3.1-1-x86_64.pkg.tar.zst' from m : Could not resolve host: m",
+                                   "warning: failed to retrieve some files"], 1)
+        self.assertIn("offline", e["error"])
+        self.assertEqual(e["fix"], "retry")
+        e = m._explain("install", ["error: failed retrieving file 'x' from m : The requested URL returned error: 404"], 1)
+        self.assertIn("out of date", e["error"])
+        # D4: only pacman's pre-check may say nothing changed
+        e = m._explain("upgrade", ["error: Partition / too full: 2 blocks needed, 1 blocks free", "error: not enough free disk space"], 1)
+        self.assertIn("nothing was changed", e["error"])
+        e = m._explain("upgrade", ["error: could not extract /usr/lib/libfoo.so (No space left on device)"], 1)
+        self.assertNotIn("othing was changed", e["error"])
+        self.assertIn("partway", e["error"])
+        self.assertEqual(e["fix"], "cache")
 
 
 if __name__ == "__main__":
