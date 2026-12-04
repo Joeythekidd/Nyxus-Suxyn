@@ -375,7 +375,17 @@ Scope {
         soundText: Sys.playbackSink !== null ? Sys.sinkLabel(Sys.playbackSink) : "", soundMuted: Sys.muted,
         btText: root.vsBtText
     })
-    readonly property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    // IDLE COST (shell-cpu-1204, port of shell-idle-cost 2026-12-01): ONE build per pass of the event loop, not one
+    // per Sys property. `vsSys` reads ~30 Sys properties and Sys assigns them one at a time on each tick, so a plain
+    // binding re-ran VitalsModel.build (every graph, row and fact) once per assignment and handed the vitals face a
+    // new view each time (fence qmlprofiler 12 s idle: VitalsModel 11.6k JS calls). The first build is the binding
+    // (the face never sees `null` at start); later input changes go through Qt.callLater, which runs once after the
+    // whole tick has landed, so the face shows exactly the same numbers, built once.
+    property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    function _vitBuild() { root.vitView = VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys }); }
+    onVsSysChanged: Qt.callLater(root._vitBuild)
+    onVsSnapChanged: Qt.callLater(root._vitBuild)
+    onVsHistChanged: Qt.callLater(root._vitBuild)
     readonly property var vitCopyExtra: VitalsModel.copyExtra(root.vitView)
     // ══ end of the enriched VITALS block ════════════════════════════════════════════════════════════════
 
