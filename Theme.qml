@@ -2808,7 +2808,7 @@ Singleton {
     //   edgeG(edging) the edge layer's own strength (GlassEdge `edging`: the lip of light along the top).
     // Steps rendered for the owner: 1.0 (today), 1.33, 1.67. It stays 1.0 until the owner picks one;
     // at 1.0 both functions return exactly what the callers used to write.
-    readonly property real glassEdgeGain: 1.0
+    readonly property real glassEdgeGain: 1.67
     function seamC(a) {
         if (glassEdgeGain === 1.0) return soften(lookSeam, a);
         var c = mix(lookSeam, lookPale, Math.max(0, Math.min(0.6, (glassEdgeGain - 1) * 0.9)));
