@@ -207,10 +207,15 @@ behave the same in bindings and in JavaScript. Names are generated from hue and 
 - **Vertically centred text inside a taller box** (52 places use `verticalAlignment: Text.AlignVCenter`,
   2 of them on the main surfaces) may sit on a half pixel with the curve renderer when the box and the
   line differ by an odd number of pixels. Suspected from reading the code, not measured. Not changed.
-- **The Store is not captured.** The step that opens the Store never returns in the sealed fence, on
-  the current rollout as well as on this branch (same last line in both run logs), and the run is ended
-  by its time limit. Not caused by this pass; reported to the head. The surfaces that came after it in
-  the list (Help, Hardware, the power menu, the task view) were captured in a separate short run.
+- **The long apps run ends at the fence's memory cap.** The shell keeps roughly 35 MB for every app
+  it has opened, so a run that opens ten apps in a row sits at the fence's 2 GB cap. On this branch the
+  run was ended there twice, at the Store step; on the current rollout the same run got through with
+  its memory peak at the cap. A rollout-against-branch memory test on the bench machine read the same
+  figure at every step (within 10 MB, the branch lower) and ended at the eleventh app on both. So this
+  is not caused by the pass; it is reported to the head as an existing fault. The Store, Help,
+  Hardware, the power menu and the task view were captured in separate short runs, before and after.
+- **I first wrote here that the Store step failed on the rollout as well.** That was from the bench
+  machine only and was wrong for the target laptop; the entry above is the checked version.
 - **Photos** is not captured: the fence has no pictures folder.
 - **Music mode ON** cannot be produced in the sealed fence (no session bus, so no player).
   The bar's music-mode text and fog lyrics were checked by lint and code only, not by capture.
