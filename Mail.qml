@@ -689,6 +689,11 @@ AppWindow {
     }
 
     // ══ IPC ═════════════════════════════════════════════════════════════════════════════════════
+    // opened from the Start menu, the taskbar or a file (not only over IPC): read the saved state the first time
+    Connections {
+        target: Bus
+        function onMailOpenChanged() { if (Bus.mailOpen) win.firstOpen(); }
+    }
     IpcHandler {
         target: "mail"
         function ready(): string { return "ready"; }

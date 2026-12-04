@@ -583,6 +583,11 @@ AppWindow {
     }
 
     // ══ IPC ═════════════════════════════════════════════════════════════════════════════════════
+    // opened from the Start menu, the taskbar or a file (not only over IPC): read the saved state the first time
+    Connections {
+        target: Bus
+        function onEditorOpenChanged() { if (Bus.editorOpen) win.firstOpen(); }
+    }
     IpcHandler {
         target: "editor"
         function ready(): string { return "ready"; }
