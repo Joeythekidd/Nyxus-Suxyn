@@ -520,7 +520,7 @@ AppWindow {
             { label: qsTr("Redo"), icon: "next", hint: "Ctrl+Shift+Z", enabled: c.canRedo(), action: function () { c.redo(); } },
             { separator: true },
             { label: qsTr("Cut"), icon: "clip", hint: "Ctrl+X", enabled: sel && !c.readOnly, action: function () { c.cut(); } },
-            { label: qsTr("Copy"), icon: "copy", hint: "Ctrl+C", enabled: sel, action: function () { c.copy(); } },
+            { label: qsTr("Copy"), icon: "clip", hint: "Ctrl+C", enabled: sel, action: function () { c.copy(); } },
             { label: qsTr("Paste"), icon: "clip", hint: "Ctrl+V", enabled: !c.readOnly, action: function () { c.paste(); } },
             { label: qsTr("Select all"), icon: "check", hint: "Ctrl+A", action: function () { c.selectAll(); } },
             { separator: true },
@@ -557,7 +557,7 @@ AppWindow {
             { label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", enabled: !!c, action: function () { win.printCur(); } },
             { separator: true },
             { label: qsTr("Show in Files"), icon: "folder", enabled: !!c && c.path.length > 0, action: function () { win.showInFiles(c.path); } },
-            { label: qsTr("Copy file path"), icon: "copy", enabled: !!c && c.path.length > 0, action: function () { win.copyText(c.path); win.say(qsTr("Path copied")); } },
+            { label: qsTr("Copy file path"), icon: "clip", enabled: !!c && c.path.length > 0, action: function () { win.copyText(c.path); win.say(qsTr("Path copied")); } },
             { separator: true },
             { label: qsTr("View"), icon: "eye", items: [
                 { label: qsTr("Word wrap"), check: win.prefs.wrap, hint: "Alt+Z", action: function () { win.setPref("wrap", !win.prefs.wrap); } },
@@ -820,7 +820,7 @@ AppWindow {
                                         { label: qsTr("Move left"), icon: "prev", hint: "Ctrl+Shift+PgUp", enabled: i > 0, action: function () { win.moveTab(i, -1); } },
                                         { label: qsTr("Move right"), icon: "next", hint: "Ctrl+Shift+PgDn", enabled: i < tabsModel.count - 1, action: function () { win.moveTab(i, 1); } },
                                         { separator: true },
-                                        { label: qsTr("Copy file path"), icon: "copy", enabled: p.length > 0, action: function () { win.copyText(p); win.say(qsTr("Path copied")); } },
+                                        { label: qsTr("Copy file path"), icon: "clip", enabled: p.length > 0, action: function () { win.copyText(p); win.say(qsTr("Path copied")); } },
                                         { label: qsTr("Show in Files"), icon: "folder", enabled: p.length > 0, action: function () { win.showInFiles(p); } }
                                     ], null, tabItem.title, win.x + g.x, win.y + g.y);
                                 }

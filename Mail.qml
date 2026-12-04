@@ -463,6 +463,13 @@ AppWindow {
             win.say(qsTr("Saved %1 attachments to %2").arg(b.attachments.length).arg(dir));
         });
     }
+    function printMsg() {
+        var b = win.body;
+        if (!b) return;
+        var head = qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("To: %1").arg(win.addrList(b.to)) + (b.cc.length ? "\n" + qsTr("Cc: %1").arg(win.addrList(b.cc)) : "")
+                 + "\n" + qsTr("Date: %1").arg(Qt.formatDateTime(new Date(b.date * 1000), "ddd d MMM yyyy, hh:mm")) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n\n";
+        prn.open({ kind: "text", title: b.subject || qsTr("Message"), text: head + (b.text || ""), markdown: false });
+    }
     function openLink(l) {
         if (/^mailto:/i.test(l)) { win.compose({ to: decodeURIComponent(l.substring(7).split("?")[0]) }); return; }
         if (!/^https?:/i.test(l)) return;
@@ -628,6 +635,7 @@ AppWindow {
         if (ctrl && shift && k === Qt.Key_F) { win.forward(); return true; }
         if (ctrl && k === Qt.Key_F) { searchField.focusField(); searchField.inputItem.selectAll(); return true; }
         if (ctrl && k === Qt.Key_U) { win.toggleRead(); return true; }
+        if (ctrl && k === Qt.Key_P) { win.printMsg(); return true; }
         if (ctrl && k === Qt.Key_A && !searchField.editing) { var s = {}; win.shown.forEach(function (m) { s[win.keyOf(m)] = true; }); win.sel = s; return true; }
         if (k === Qt.Key_F5) { win.checkAll(); return true; }
         if (k === Qt.Key_Delete) { win.trash(); return true; }
@@ -671,6 +679,7 @@ AppWindow {
             { label: qsTr("Mail preferences…"), icon: "gear", action: function () { win.sheet = "prefs"; } },
             { separator: true },
             { label: qsTr("Check for new mail"), icon: "refresh", hint: "F5", action: function () { win.checkAll(); } },
+            { label: qsTr("Print this message…"), icon: "printer", hint: "Ctrl+P", enabled: !!win.body, action: function () { win.printMsg(); } },
             { label: qsTr("Mark all here as read"), icon: "check", enabled: win.unreadHere > 0, action: function () { win.flag(win.msgs.filter(function (m) { return !m.seen; }), "seen", true, false); } },
             { label: win.prefs.threads ? qsTr("Show every message on its own") : qsTr("Group conversations"), icon: "layers", action: function () { win.setPref("threads", !win.prefs.threads); } },
             { separator: true },
@@ -1770,5 +1779,6 @@ AppWindow {
             }
         }
     }
+    PrintSheet { id: prn; anchors.fill: parent; z: 91; onPrinted: function (msg) { win.say(msg); } }
     AskSheet { id: ask; anchors.fill: parent; z: 95 }
 }
