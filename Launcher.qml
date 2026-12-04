@@ -1564,6 +1564,15 @@ PanelWindow {
         doorProbe.running = false;
         doorProbe.running = true;
     }
+    // The defaults live in mimeapps.list; when it changes while Start is open (Settings,
+    // xdg-mime), re-ask. File watch, no timer. Only while open: closed Start re-probes on open.
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/mimeapps.list"
+        blockLoading: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: if (Bus.launcherOpen) root.probeDoors()
+    }
     Process {
         id: doorProbe
         command: ["nyxus-default-app", "--info"]

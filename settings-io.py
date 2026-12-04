@@ -240,6 +240,16 @@ def exec_program(e: dict) -> str:
     return os.path.basename(words[0]) if words else ""
 
 
+def group_value(ids: list, cur: str, label_ids: list) -> str:
+    """The one desktop id a program's option stands for. The current default if it is in the
+    group; else the shell's own entry (nyxus-*) first, then the one named like the program,
+    so switching away and back restores exactly the original command."""
+    if cur in ids:
+        return cur
+    own = sorted(n for n in ids if n.startswith("nyxus-"))
+    return (own or sorted(label_ids or ids))[0]
+
+
 def program_label(grp: list) -> str:
     """The real app name of a group of entries for one program: a specific Name beats a
     generic one ("Ghostty" over a distro's "Terminal")."""
@@ -285,7 +295,7 @@ def cmd_defaults_list(_args) -> int:
                 ids = [n for n, _e in grp]
                 lab = program_label(grp)
                 pref = [n for n, e in grp if e.get("Name") == lab] or ids
-                value = cur0 if cur0 in ids else sorted(pref)[0]
+                value = group_value(ids, cur0, pref)
                 options.append({"value": value, "label": lab, "sub": "", "count": 0})
         options.sort(key=lambda o: o["label"].lower())
         cur = xdg_query(role["mime"])
