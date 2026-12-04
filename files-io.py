@@ -234,7 +234,8 @@ def _mounts() -> list[dict]:
                              "removable": bool(b.get("removable")), "dev": parts[0],
                              # mounted read-only (a write-protected card, a damaged filesystem the kernel
                              # remounted ro) or not ours to write: the sidebar says so before a copy fails
-                             "readOnly": "ro" in opts or bool(b.get("ro")) or not os.access(mp, os.W_OK)})
+                             "readOnly": "ro" in opts or bool(b.get("ro"))
+                                         or (os.path.isdir(mp) and not os.access(mp, os.W_OK))})
     except OSError:
         pass
     mounted_devs = {r["dev"] for r in rows}
@@ -1821,7 +1822,34 @@ def cmd_openwith(app_id: str, raw: str, always: bool = False) -> None:
          "error": "" if ok else "That app could not be started."})
 
 
-def cmd_unmount(raw: str, removable: bool = False) -> None:
+def cmd_unmount(raw: str, removable: bool = False, dev: str = "") -> None:
+    """Unmount / eject. A partition (/dev/…) goes through udisks with --no-user-interaction, so a disk
+    that only an administrator may unmount (mounted by root, fstab) answers "not authorized" instead
+    of raising a password box; phones, cameras and servers (gvfs) go through `gio mount -u`."""
+    ok_msg = "Unmounted. Safe to remove." if removable else "Unmounted."
+    if dev.startswith("/dev/"):
+        try:
+            r = subprocess.run(["udisksctl", "unmount", "-b", dev, "--no-user-interaction"],
+                               capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            r = None
+        if r is not None:
+            if r.returncode == 0:
+                out({"ok": True, "error": "", "removable": removable, "message": ok_msg})
+                return
+            low = (r.stdout + r.stderr).lower()
+            if "not authorized" in low or "authentication" in low:
+                out({"ok": False, "needsAdmin": True, "removable": removable, "message": "",
+                     "error": "Only an administrator can unmount this disk, so it stays mounted."})
+                return
+            if "busy" in low or "in use" in low:
+                out({"ok": False, "removable": removable, "message": "",
+                     "error": "It is still in use. Close what is open on it, then try again."})
+                return
+            if "not mounted" in low:
+                out({"ok": True, "error": "", "removable": removable, "message": ok_msg})
+                return
+            # udisks does not know this mount (not a udisks one): let gio try, below
     r = subprocess.run(["gio", "mount", "-u", raw], capture_output=True, text=True)
     err = r.stderr.strip()
     if r.returncode != 0:
@@ -1831,7 +1859,7 @@ def cmd_unmount(raw: str, removable: bool = False) -> None:
         else:
             err = "It could not be unmounted."
     out({"ok": r.returncode == 0, "error": err, "removable": removable,
-         "message": ("Unmounted. Safe to remove." if removable else "Unmounted.") if r.returncode == 0 else ""})
+         "message": ok_msg if r.returncode == 0 else ""})
 
 
 def cmd_mount(target: str) -> None:
@@ -3444,7 +3472,7 @@ def main() -> None:
         elif op == "openwith":
             cmd_openwith(arg, a[2] if len(a) > 2 else "", len(a) > 3 and a[3] == "1")
         elif op == "unmount":
-            cmd_unmount(arg, len(a) > 2 and a[2] == "1")
+            cmd_unmount(arg, len(a) > 2 and a[2] == "1", a[3] if len(a) > 3 else "")
         elif op == "open":
             cmd_open(arg)
         elif op == "resolve":
