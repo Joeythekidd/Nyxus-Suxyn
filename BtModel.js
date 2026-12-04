@@ -94,9 +94,11 @@ function split(items) {
         var it = items[n];
         if (!it)
             continue;
-        if (it.paired || it.connected) {
+        // a device being paired stays where it was tapped (Nearby) until it IS paired, even though BlueZ
+        // shows it Connected for the pairing
+        if (it.paired || (it.connected && !it.pairing)) {
             if (it.label) mine.push(it);
-        } else if (it.label && it.rssi !== undefined && it.rssi !== null) {
+        } else if (it.label && (it.pairing || (it.rssi !== undefined && it.rssi !== null))) {
             nearby.push(it);
         }
     }

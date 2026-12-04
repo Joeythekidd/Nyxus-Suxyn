@@ -72,6 +72,11 @@ eq(ctx.stateWord({ paired: false, rssi: -79, failed: { kind: "pair", err: "org.b
    "Couldn't pair · the device didn't answer", "row shows the failure");
 eq(ctx.stateWord({ paired: true, connected: true, failed: { kind: "connect", err: "x" } }), "Connected", "connected wins over a stale failure");
 
+// a device mid-pairing (BlueZ: Connected=true) stays in Nearby, shown "Pairing…"
+r = ctx.split([{ key: "tv", label: "65\" Crystal UHD", paired: false, connected: true, pairing: true, rssi: -79 }]);
+eq([r.mine.length, r.nearby.length], [0, 1], "pairing stays nearby");
+eq(ctx.stateWord({ paired: false, connected: true, pairing: true }), "Pairing…", "pairing word");
+
 // ── headline ──
 eq(ctx.headline(false, [], false), "Off", "off");
 eq(ctx.headline(true, [], true), "On · nothing connected · searching…", "searching");
