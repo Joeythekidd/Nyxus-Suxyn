@@ -318,3 +318,292 @@ Visible changes from this pass:
 So the pass is mostly a guard: 454 places that could land between pixels can no longer do so, and the
 lint fails the build if one comes back. It is not, by itself, the big visible jump in sharpness that was
 asked for. The lever for that is the text (section 9), and it needs the owner's choice.
+
+---
+
+# Round 2 (owner decision 42, 2026-12-04)
+
+The owner looked at round 1 and decided: text hinted and crisp (the proposal in section 9), hover
+grows sharp, a stronger glass edge as a preview only, tray and small icons redrawn per size. The bar's
+square-bloom removal and the type-rule cut changes of round 1 stay.
+
+## 12. Text: hinted, and what it does to widths
+
+- `Theme.textCrisp` follows `Theme.textHinted`: native renderer when the shell's own font block is in
+  the user's `fonts.conf` (hintfull + autohint + grey antialiasing, matched on the shell's program
+  name), the curve renderer as before when it is not. The renderer must follow the block: native text
+  under the desktop-wide sub-pixel setting fringes every glyph with colour (section 9, row 3).
+  fontconfig is read once when the shell starts, so install and undo both need a shell restart.
+- Install and undo: `EV/install/shell-fontconfig-install.sh`, `shell-fontconfig-undo.sh`. Proven in a
+  scratch home only (`EV/install/proof-preview-home-r2.txt`): install, install again (no change),
+  valid XML, undo restores the original byte for byte, the live file's hash is the same before and
+  after. What each program then gets (`EV/install/proof-fc-match-r2.txt`): the shell hintstyle 3,
+  autohint on, no sub-pixel; every other program exactly what it has today. Settings > Fonts rewrites
+  the block when the font settings are saved there.
+- **Hinted text is wider.** Measured on the target laptop over 2,300 Inter labels drawn by both
+  renderers (same build, same screens):
+
+  | Size | Median | 9 in 10 under | Worst |
+  |---|---|---|---|
+  | 9 px | +2.2 % | +7.2 % | |
+  | 10 px | +4.5 % | +6.9 % | +9.8 % |
+  | 11 px | +5.9 % | +8.2 % | +9.6 % |
+  | 12 px | +2.9 % | +6.5 % | +9.7 % |
+  | 13 px | +2.4 % | +4.5 % | +8.1 % |
+  | 14 px | +1.7 % | +6.1 % | |
+  | 15 px | +3.3 % | +5.4 % | |
+  | 17 to 20 px | -0.5 % | | |
+
+- `Theme.textRoom(w, cap)`: a fixed-width label slot gets 8 % more width while hinted text is on,
+  never more than `cap` pixels, and exactly `w` otherwise. **The rule for `cap`: at most half of the
+  clear space the slot has to its neighbour or edge today** (an 8 px gap gives 4), so text never comes
+  to touch what is beside it. A label that needs more is cut with an ellipsis and has a tooltip, or
+  wraps where its box is built for it. Never a smaller font. The seven places it is used: Start tile
+  labels (4 px), fly-out chip labels (4 of the chip's 8 px padding), Settings captions (4 of the 8 px
+  gap to the row's control), the Help tile line (4 of 8), the Media sub line (4 of 12), the Archive
+  hint (8 px a side of about 40 clear), the Shortcuts search field (24 px wider, into free row space).
+- **Text-sized layouts move by a pixel or two.** One that shows on the bar: the NYXUS wordmark
+  measures 1 px narrower, the row of app tiles is anchored after it, so every tile sits 1 px further
+  left (edge columns 203 to 242 instead of 204 to 243; same code under both renderers). This is why
+  the colour gate's two bar-tile *edge* points read differently in round 2; edge points are reported,
+  not gated, and every body, ramp and glow point passes.
+- A side effect worth having: chips and pills sized by their text now land on whole pixels, because
+  hinted advances are whole. At rest the probe finds 48 fractional non-text items under the curve
+  renderer and 6 under the hinted one (3 of them the look-locked bar reflection and clock mirror).
+
+## 13. The overflow, truncation and collision check
+
+Method (`EV/tools/mkprobe.py`, `probe_diff.py`, `overlap_diff.py`): a measuring probe is added to a
+stage copy of the shell (never to the branch). On request it walks every window's item tree and logs
+every text: its box, its content size, its natural width, line count, whether it is truncated,
+whether its ink runs past its own box or a clipping ancestor, and whether its ink lies over a
+neighbouring item (a sibling of the text or of its two nearest ancestors that neither contains the
+ink nor sits inside it). The same action list is run under both renderers and the two logs are
+compared label by label. This sees text below the fold and inside windows that are not on screen.
+Settings also runs its own page audit (`qmlsettings audit`) on every page.
+
+The collision check was added late, after a defect of my own showed that "not truncated" is not
+enough (section 20). It has a positive control: run on the commit that had the defect it reports
+exactly the two captions that ran into their control, and the calendar title
+(`EV/gate1/overlap-check-positive-control.txt`).
+
+Covered: 13 shell surfaces (desktop with bar and widgets, Start home and all apps, notifications,
+fly-out, pull-down, clock fly-out, launcher, power menu, task view, emoji, screenshot, welcome),
+56 Settings pages (each at the top, after 9 and 18 wheel notches, and at the end), 15 apps
+(Archive, Calculator, Calendar, Clock, Condition, Files, Hardware, Help, Media, Notes, Reader,
+Store, System Monitor, Viewer, Weather). Not covered: the Security page (opening it runs the fence
+out of its 2 GB memory cap; the same happens on the current rollout, `FX/q042-chk-sec-roll`), Photos
+(the fence has no pictures folder), and the lock screen and greeter (never touched by this pass).
+
+Results: section 19.
+
+## 14. Hover grows sharp
+
+Rule: no item rests under a scale. The old expression moves to `property real hv` with the old
+Behavior, and the real size is `Theme.grow(base, hv)` (whole device pixels). Where the item sits in a
+layout it keeps its layout size and its visual children move into an inner `<id>Face` item, so
+neighbours do not move and the hit area is unchanged. Icons take the hover size as their decode size
+and text takes a whole-pixel font size, so both are drawn again, never stretched.
+
+The 24 sites of `EV/gate1/resting-scale-sites.txt`:
+
+| | Sites |
+|---|---|
+| Real size now (16) | AppCard, BarInlay (tile 40 to 43, glyph 26 to 28), Companion, FloorCover, FloorHub, GlassTile, MediaGrid, MediaNow (font size), PhotosMap pin, PowerMenu tile, SetSlider thumb (16 to 18), SetSwitch knob (16 to 14 pressed), Sigil, HwProcesses row, HwRgb swatch, StCrystalChip |
+| Open/close move only, exactly 1 when shown (4) | AltTab, Welcome, Station plate, the slideshow's slow zoom (content) |
+| 3D model scales, not interface (2) | FloorArcade, FloorCeiling |
+| Look-locked, not edited (2) | GlowingCard (pressed 0.985), FrostedGlassCard (hover 1.022) |
+
+Also found by reading for `transform: Scale`, which the first list missed: the context menu's
+open/close scale (motion only, now says so), and `Bar.qml`'s two `slot.mag` lines: the bar's mirror
+image of a hovered tile is drawn under a 1.08 scale (68.04 px). Those are golden lines of a
+look-locked file, so they are listed for the owner and not changed. It is a soft mirror, not an edge.
+
+The lint's resting-scale rule now reads `scale:`, `xScale:` and `yScale:`; a scale that can rest on a
+value other than 1 fails the build unless it carries a written motion reason
+(`EV/gate1/lint-mutation-test.txt`).
+
+## 15. Glass edge: a preview, not switched on
+
+`Theme.glassEdgeGain` (1.0 = today, and the branch ships 1.0). `Theme.seamC(alpha)` multiplies the
+seam's alpha by the gain and, above 1.0, moves its colour along the look's own ladder from the seam
+blue toward the pale tone (at most 60 %); `Theme.edgeG(edging)` raises the glass edge layer's lip and
+sheen (capped at 1.5). Used at the nine seam sites and on the bar tiles. Body, ramp and glow are not
+touched. A first version raised alpha only and was barely visible, because the lifted panes' seam is
+already at 0.85 alpha; the colour step is what makes the edge read.
+
+Previews are stage copies with the token set to 1.33 and 1.67; nothing in the branch changes.
+Real-size side by sides and 400 % crops of the widgets, Start, a notification, Settings, the fly-out
+and the bar: `EV/gate2/r2-edge/`. To know before choosing: at +1 the seam is the same blue, brighter;
+at +2 it has visibly moved toward the pale violet end of the ladder.
+
+## 16. Icons fitted to the pixel grid per size
+
+`SetIcons.js` `fit(px, units, strokeWidth)`: each vertical and horizontal stem is moved onto the
+pixel grid from the centre outward (a pixel centre for a stroke that rounds to an odd width, a pixel
+boundary for an even one), clear gaps between stems are kept at 1 px or more, curves are re-fitted
+between the snapped stems. Stroke weight is unchanged (1.40 px at 16, 1.75 at 20, 2.10 at 24). At
+16 px the drawing is centred on 7.5 so a centre stem owns one pixel column. All 61 drawn glyphs fit;
+none fell back to the soft drawing. The small drawn art (status marks) is fitted the same way, like
+a font hinter: stems first, everything else warped between them.
+
+**A dot stays with the line it belongs to.** A first fit rounded dots on their own, so a dot that
+sits on a stem could land half a pixel beside it: the padlock's keyhole bent, the Wi-Fi dot sat off
+the fan's centre, the accessibility figure's head and the rocket's window were off-centre. Now a dot
+on a stem takes the stem's snapped position, a dot on the centre stays on the centre, and only a
+free dot is rounded by itself. Checked by `EV/tools/symcheck.py`: of the glyphs that are symmetric
+as drawn (32 hand-drawn, 227 generated), 0 lose their symmetry at 16, 20 or 24 px (12 did before
+this rule). `EV/icons/dot-rule-before-after-*.png`, `EV/icons/symmetry-check.txt`.
+
+Hand-tuned: the four tray glyphs in `Vitals.qml` (sun, Wi-Fi fan, Bluetooth, speaker).
+Not fitted: the bar tile's 26/28 px etched glyph, discs above 20 px (the 20 px discs of the Settings
+side list are not changed by the fit either), app icons (bitmaps, decoded at the size shown since
+round 1), the battery glyph (already on the grid).
+
+Tradeoff to know: at 20 px a 1.75 px stroke becomes a clean 2 px line at about 90 % strength. Same
+ink, sharper, reads slightly bolder (clearest on the Start footer's padlock,
+`EV/gate2/r2-icons/start-footer-800.png`).
+
+## 17. Vertically centred text
+
+Round 1 left 52 `Text.AlignVCenter` sites as "suspected, not measured". The probe now measures every
+vertically centred text that exists on the checked surfaces with hinted text on: 1,063 distinct
+texts (`EV/overflow-final/vcentre-count.txt`). One landed on a half pixel: the weekday letters and
+day numbers of the mini month (16 px box, 13 px text). Fixed with a 1 px top padding when the
+leftover height is odd (`CalMiniMonth.qml`). On the final tip: 0 on a half pixel.
+
+Sites the fence cannot bring up, so not measured (code read only): the on-screen display card, the
+context menu, the music-mode bar and fog text, the themed widget faces (`faces/instrument`, not on
+screen while the widget style is classic), the PDF reader with a document open, the calendar's week
+grid.
+
+## 18. Existing faults met on the way (not from this branch, not fixed here)
+
+- Settings > Layer Lab: 10 x `Swirl.qml: TypeError: Cannot read property 'out' of null` when the
+  page opens. Same 10 lines on the current rollout (`FX/q042-chk-sec-roll`) and under both renderers.
+- Settings > Security: opening the page runs the fenced shell past the 2 GB cap (out-of-memory kill),
+  on the rollout as well. This page could not be checked.
+- The shell holds about 40 MB more for each app window opened (S04-05). App runs are split in four.
+- The power menu's tiles show a square tint outside their rounded top corners, today and after.
+  It is part of the glass layers, so it was left alone and is listed for the owner.
+- The calendar's mini month title never had room for "September  2026" in the 154 px side column
+  (it ran over the arrows). Fixed here because hinted text made December do the same (section 19).
+
+## 19. Results on the final tip
+
+All from runs of the exact final code tip (7a3ac1c; later commits are documents only), in the
+Alienware sealed fence, 1920x1200. Raw list of runs with shot and error counts:
+`EV/gate1/final-runs-R2.txt`.
+
+**Labels (269,132 text measurements, 4,471 distinct labels, 253 screens and scroll stops compared
+under both renderers):**
+
+- Text running into a neighbour that did not before: **0**. (The check prints one line, the
+  calendar title: with one space before the year it lies 3 px inside the arrow button's 22 px box,
+  2 px clear of the arrow itself; today it lies 2.5 px inside the same box.)
+- Text spilling out of its own box or cut by a clipping ancestor that was not before: **0**.
+- Vertically centred text on a half pixel: **0**.
+- Settings' own page audit: 56 pages asked, 56 answers, no fault on any (`EV/gate1/settings-audit-R2.txt`).
+- Labels cut short that were whole before: **6, each with its full text in a tooltip.**
+  Five are Settings captions, which are one line by the approved design and sit 8 px from the row's
+  control; the hinted text is 6 to 30 px wider than the line. The sixth is a Store description.
+
+  | Where | Label | Needs | Has |
+  |---|---|---|---|
+  | Settings > About, "Welcome and tour" | "Run the first-run welcome again, or take the guided tour of the desktop" | 392 px | 382 |
+  | Settings > Accessibility, "Colour filter" | "Off · the screen colours are not changed" | 226 | 220 |
+  | Settings > Hardware, footnote row | "Everything above is read from this computer, …" | 530 | 500 |
+  | Settings > Sound, briefing row | "A short spoken briefing the first time you are a…" | 579 | 556 |
+  | Settings > Startup, a command line (its length depends on the entry) | "sh -c 'command -v nyxus-clipboard …" | 459 | 441 |
+  | Store, one app's description (comes from the catalogue) | "Messaging with big groups, channels and large fi…" | 296 | 293 |
+
+  Tooltips proven by use on two of them: `EV/gate2/r2-labels/captions-cut-tooltip-by-use-200.png`.
+- Labels that wrap differently: **1.** Help, the tile "The first ten minutes: the bar, Start,
+  windows a…": needs 333 px, the line has 328, so its last word moves to a second line. The tile's
+  text box holds four lines; nothing is cut.
+- 43 labels are cut the same way under both renderers (long names and paths; unchanged).
+
+**Labels that were cut or wrapped by hinted text and are fixed** (before/after crops in
+`EV/gate2/r2-labels/`):
+
+| Where | What happened with hinted text | Fix |
+|---|---|---|
+| Start, app tile labels ("Web Browser") | wrapped to two lines | 4 px allowance, centred |
+| Fly-out chips ("Night Light") | wrapped to two lines | 4 px allowance; "Keep Awake" keeps its two lines as today |
+| Settings > Shortcuts, search field hint | cut | field 24 px wider |
+| Settings > Fonts and Idle, slider readouts ("11 pt", "10 min") | cut | readout slot as wide as its widest real value |
+| Settings > Sound, "2 to 3 an hour" caption | cut | 4 px allowance |
+| Media, "Add a music folder to begin" | cut | 4 px allowance |
+| Archive, the two-line hint | wrapped to three lines | 8 px a side |
+| Store, a cut description | no way to read it | tooltip |
+| Calendar, mini month weekday letters and day numbers | started on a half pixel | 1 px top padding when the leftover height is odd |
+| Calendar, mini month title | its last digit met the arrow | one space before the year when two do not fit; the month's first three letters when that does not fit either (tested with a long name: `calendar-mini-month-long-name-test-500.png`) |
+
+**Hover (`EV/gate2/r2-hover/whole-pixel-table.txt`, 15 states: 5 resting, 10 hover, pressed or dragged):** 0 painting items under a scale in
+any state. Items on a fractional size that are not so at rest: the soft glow pools under a hovered
+bar tile and under the sigil (blurred light, no edge), and the bar's mirror image of the hovered tile
+(68.04 px, look-locked, section 14). Everything else that grows lands on whole pixels after the
+animation ends.
+
+**Colour (`EV/gate2/r2-edge/COLOUR.txt`):** PASS. Against the baseline of the current rollout, on
+the 95 body, ramp and glow points: the branch as built reads at most dE00 0.815; the +1 edge step
+0.815; the +2 edge step 1.846 (the glow just under a Settings row; the limit is 2). The 32 edge
+points, which are reported and not gated, move by a median of 0.00, 9.18 and 23.36. So only the edge
+moves in the previews, and nothing moves in the branch.
+
+**Errors:** 0 QML error lines (case-insensitive) in every final run except the 10 Layer Lab lines of
+section 18 in the Settings chunk that opens that page, the same 10 under both renderers and on the
+rollout. Bench machine cold load: 11 captures, 0 errors (`FX/q042-msi-r2final`).
+
+**States shown on the final tip** (`EV/gate2/r2-final/states/`, `swirls/`): resting, hover and
+pressed for the bar tiles; tray hover; Start tile hover and keyboard focus; notification hover;
+Settings row hover, pressed and keyboard focus; widget hover; fly-out tile hover; power tile hover
+and pressed; switch pressed; slider dragged; app card hover and pressed; process row hover. With the
+real settings (swirls on): the same list of screens, today against round 2.
+
+**Could not be shown in the fence** (checked by the lint and by reading the code only): music mode
+(no sound server or player in the fence), the Security page (memory cap), and these hover sites:
+GlassTile (nothing uses it), the legacy Start chip, the media grid tiles (empty library), the lyric
+lines (nothing playing), photo map pins (no photos), the Floor covers and doors, the companion, the
+RGB swatch (no such hardware).
+
+## 20. Mistakes made in round 2 (so they are not repeated)
+
+- **My first caption allowance ran text into the control beside it.** I gave Settings captions up
+  to 16 px, reading the row's layout as "24 px of gap". The gap is 8 px; the other 16 are the
+  control group's own right margin. Two captions ended against their button. The truncation check
+  passed it, because nothing was truncated. I found it in my own before/after crops, not in a
+  number. Fixes: one rule for every allowance (half the clear space, section 12), and a new check
+  that looks for exactly this (section 13) with a positive control. The first set of "final" runs
+  was thrown away and every final run was made again on the corrected tip.
+- A first helper centred the bar glyph inside a rounded box and produced 29 px (0.92 px over
+  today's 28.08): replaced by `Theme.grow(26, hv)` = 28.
+- The power tile's 20 px glyph, drawn again at 21 px, crossed into the disc tier and came back
+  with a ring and without the hover colour: `SetGlyph.bare` keeps it the glyph alone.
+- One commit message (bbfd9b2) says the power label goes 13 to 14 px. The label is 12 px and stays
+  12 (12.48 under today's scale). The code is right; the message cannot be changed without
+  rewriting history.
+- The first fly-out chip allowance (6 px) put "Keep Awake" on one line, where today it has two.
+  Changed so both two-word labels wrap as they do today.
+- The first icon fit bent the padlock's keyhole and moved four dots off their line (section 16).
+- The install proof's "what the shell would get" lines printed blank at first: the check set a font
+  config file with no font folders. Replaced by `proof-fc-match-r2.txt`.
+- The colour gate once read FAIL on one Start point. The greeting line there changes wording with
+  the clock ("Good afternoon, …" / "Afternoon, …"), and a letter landed on the sample point. A run
+  at another minute passes. Not a colour change; the gate's Start sample should move off the text.
+- I edited my own run helper while four runs were using it; their summary lines broke (the runs
+  themselves finished and were read from their logs). Helpers are now only changed between runs.
+
+## 21. For the owner (round 2)
+
+Written up with pictures in `EV/proposals/OWNER-DECISIONS-R2.md`:
+
+1. Glass edge strength: today, +1 step or +2 steps.
+2. The six captions that are now cut (tooltip) and the Help line that wraps: keep, or shorten the
+   wording, or let captions use two lines.
+3. Three look-locked scale sites: GlowingCard pressed, FrostedGlassCard hover, the bar's mirror of a
+   hovered tile.
+4. 20 px icons read slightly bolder (a clean 2 px line in place of a soft 1.75).
+5. The dock row sits 1 px left with hinted text.
+6. The power tiles' square corner tint (existing).
+7. The mini month's short month name when the full one does not fit.
