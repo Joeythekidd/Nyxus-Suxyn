@@ -129,6 +129,7 @@ Scope {
     }
 
     // ── the question ─────────────────────────────────────────────────────
+    // (Overlay, a layer above the veil, so the card is always the one that is under the pointer)
     LazyLoader {
         active: anr.open && anr.scr !== null
         PanelWindow {
@@ -145,7 +146,7 @@ Scope {
             }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             WlrLayershell.namespace: "nyxus-anr"
 

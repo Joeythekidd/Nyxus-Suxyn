@@ -209,7 +209,7 @@ PanelWindow {
             { label: qsTr("Move left"), enabled: i > 0, action: function () { Desktops.move(c.id, -1); refetch.restart() } },
             { label: qsTr("Move right"), enabled: i >= 0 && i < n - 1, action: function () { Desktops.move(c.id, 1); refetch.restart() } },
             { separator: true },
-            { label: c.windows.length ? qsTr("Remove desktop (its windows move to the next one)") : qsTr("Remove desktop"),
+            { label: qsTr("Remove desktop"),
               danger: true, confirm: false, why: "closes-window", enabled: n > 1,
               action: function () { Desktops.remove(c.id); refetch.restart() } }
         ]
@@ -580,16 +580,17 @@ PanelWindow {
                                     acceptedButtons: Qt.RightButton
                                     enabled: !colItem.modelData.parked && !colItem.modelData.add
                                     onTapped: function (pt) {
-                                        console.warn("[Q033dbg] desk right tap " + colItem.modelData.id)
                                         var gp = desk.mapToItem(null, pt.position.x, pt.position.y)
                                         Menu.openAtPointer(root.deskMenu(colItem.modelData), root.screen,
-                                                           colItem.modelData.name, gp.x, gp.y)
+                                                           colItem.modelData.name === String(colItem.modelData.id)
+                                                               ? qsTr("Desktop %1").arg(colItem.modelData.id) : colItem.modelData.name,
+                                                           gp.x, gp.y)
                                     }
                                 }
                                 TapHandler {
                                     acceptedButtons: Qt.LeftButton
                                     enabled: !colItem.modelData.parked && !colItem.modelData.add
-                                    onDoubleTapped: { console.warn("[Q033dbg] desk double tap " + colItem.modelData.id); root.beginRename(colItem.modelData.id) }
+                                    onDoubleTapped: root.beginRename(colItem.modelData.id)
                                 }
 
                                 // the name field, in place
