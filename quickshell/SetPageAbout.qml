@@ -505,6 +505,50 @@ SetPage {
         }
     }
 
+    // ══ THE MANIFESTO ═════════════════════════════════════════════════
+    // The manifesto, the same text the first-run Welcome opens with (Bus.manifestoParas).
+    FontLoader { id: michroma; source: Qt.resolvedUrl("fonts/Michroma-Regular.ttf") }
+    readonly property string wordmarkFont: michroma.status === FontLoader.Ready ? michroma.name : Theme.fUiTitle
+    SetCard {
+        heading: qsTr("Manifesto")
+        tone: page.tone
+        bare: true
+        ColumnLayout {
+            width: parent ? parent.width : 560
+            spacing: Theme.s6
+            Text {
+                Layout.fillWidth: true; Layout.topMargin: Theme.s4; renderType: Theme.textCrisp
+                text: "WELCOME TO"
+                color: Theme.copper
+                font.family: page.wordmarkFont; font.pixelSize: Theme.tLabel; font.letterSpacing: 5
+            }
+            Text {
+                Layout.fillWidth: true; Layout.topMargin: -Theme.s4; renderType: Theme.textCrisp
+                text: "NYXUS."
+                color: Theme.text
+                font.family: page.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
+            }
+            Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.copper, 0.8) }
+            Repeater {
+                model: Bus.manifestoParas
+                Text {
+                    required property string modelData
+                    Layout.fillWidth: true; Layout.maximumWidth: 600
+                    wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
+                    text: modelData
+                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
+                }
+            }
+            Text {
+                Layout.fillWidth: true; Layout.maximumWidth: 600; Layout.topMargin: Theme.s3
+                wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
+                text: Bus.manifestoSign.toUpperCase()
+                color: Theme.accent
+                font.family: page.wordmarkFont; font.pixelSize: Theme.tCaption + 1; font.letterSpacing: 2.6
+            }
+        }
+    }
+
     // Redesign build phase: the header's "?" is not in the approved header; help opens from here
     // (and from F1 anywhere in Settings).
     SetCard {

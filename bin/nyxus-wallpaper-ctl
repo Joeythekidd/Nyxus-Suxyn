@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# nyxus-wallpaper-ctl  ·  the one helper behind Settings > Wallpaper
+#
+#   list                      TSV: slug<TAB>path<TAB>source(user|pack|system)<TAB>layered-base
+#   current                   TSV: slug<TAB>path   (from wallpaper.conf)
+#   add FILE...               copy pictures into ~/.local/share/nyxus/user-walls (never overwrites)
+#   cycle status|on|off|once  the slideshow (nyxus-wall-cycle)
+#   cycle interval [SECS]     print / set the slideshow interval and restart it if running
+#   ws list                   JSON of workspace -> wallpaper
+#   ws set N PATH | ws clear N
+#   ws daemon status|on|off   the per-workspace switcher (nyxus-workspace-wallpaperd)
+#
+# It reuses nyxus-set-wallpaper / nyxus-wall-cycle / nyxus-workspace-wallpaperd; it never paints
+# a wallpaper itself. Pure bash + jq. No file is ever deleted by this tool.
+set -u
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+USERWALLS="$DATA/nyxus/user-walls"
+WSJSON="$CFG/nyxus/workspaces.json"
+WSPID="$RUN/nyxus-workspace-wallpaperd.pid"
+EWW="$CFG/eww/nyxus.conf"
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+list)
+  seen=" "
+  for spec in "$USERWALLS:user" "$CFG/hypr/walls:pack" "/usr/share/backgrounds/nyxus:system"; do
+    d="${spec%:*}"; src="${spec##*:}"
+    [ -d "$d" ] || continue
+    for p in "$d"/*; do
+      [ -f "$p" ] || continue
+      case "${p,,}" in *.png|*.jpg|*.jpeg|*.webp) ;; *) continue ;; esac
+      b="$(basename "$p")"; b="${b%.*}"
+      case "$b" in *-bg|*-fg|*tile*|*taskbar*|*topbar*|*rightbar*|bar-*|*login-wall*|*hyprlock*) continue ;; esac
+      case "$seen" in *" $b "*) continue ;; esac
+      seen="$seen$b "
+      pair=""; lay="$DATA/nyxus/walls/$b"
+      [ -f "$lay-bg.png" ] && [ -f "$lay-fg.png" ] && pair="$lay"
+      # packs also keep their layer pair next to the still
+      if [ -z "$pair" ] && [ -f "$d/$b-bg.png" ] && [ -f "$d/$b-fg.png" ]; then pair=""; fi
+      printf '%s\t%s\t%s\t%s\n' "$b" "$p" "$src" "$pair"
+    done
+  done | sort -t$'\t' -k1,1
+  ;;
+current)
+  f="$CFG/nyxus/wallpaper.conf"; slug=""; path=""
+  if [ -r "$f" ]; then
+    while IFS= read -r ln; do
+      case "$ln" in
+        WALLPAPER=*) slug="${ln#WALLPAPER=}"; slug="${slug#\"}"; slug="${slug%\"}" ;;
+        WALLPAPER_PATH=*) path="${ln#WALLPAPER_PATH=}"; path="${path#\"}"; path="${path%\"}" ;;
+      esac
+    done < "$f"
+  fi
+  printf '%s\t%s\n' "$slug" "$path"
+  ;;
+add)
+  [ $# -ge 1 ] || { echo "usage: add FILE..." >&2; exit 2; }
+  mkdir -p "$USERWALLS"
+  rc=0
+  for f in "$@"; do
+    case "$f" in file://*) f="${f#file://}"; f="$(printf '%b' "${f//%/\\x}")" ;; esac
+    [ -f "$f" ] || { echo "skip (not a file): $f" >&2; rc=1; continue; }
+    case "${f,,}" in *.png|*.jpg|*.jpeg|*.webp) ;; *) echo "skip (not a picture): $f" >&2; rc=1; continue ;; esac
+    b="$(basename "$f")"; stem="${b%.*}"; ext="${b##*.}"
+    stem="$(printf '%s' "$stem" | tr -c 'A-Za-z0-9._-' '-' | sed 's/^-*//; s/-*$//')"; [ -n "$stem" ] || stem=picture
+    dest="$USERWALLS/$stem.$ext"; n=2
+    while [ -e "$dest" ]; do dest="$USERWALLS/$stem-$n.$ext"; n=$((n+1)); done
+    cp -- "$f" "$dest" && printf 'added\t%s\n' "$dest" || rc=1
+  done
+  exit $rc
+  ;;
+cycle)
+  sub="${1:-status}"; shift || true
+  case "$sub" in
+    status|on|off|once) exec nyxus-wall-cycle "$sub" ;;
+    interval)
+      cur=900
+      [ -r "$EWW" ] && v="$(grep -m1 '^NYXUS_WALL_CYCLE_SECS=' "$EWW" | cut -d= -f2 | tr -d '"')" && [ -n "${v:-}" ] && cur="$v"
+      if [ $# -eq 0 ]; then echo "$cur"; exit 0; fi
+      secs="$1"; [[ "$secs" =~ ^[0-9]+$ ]] && [ "$secs" -ge 30 ] || { echo "interval must be >= 30 seconds" >&2; exit 2; }
+      mkdir -p "$(dirname "$EWW")"; touch "$EWW"
+      if grep -q '^NYXUS_WALL_CYCLE_SECS=' "$EWW"; then sed -i "s/^NYXUS_WALL_CYCLE_SECS=.*/NYXUS_WALL_CYCLE_SECS=$secs/" "$EWW"
+      else printf 'NYXUS_WALL_CYCLE_SECS=%s\n' "$secs" >> "$EWW"; fi
+      if [ "$(nyxus-wall-cycle status)" = "on" ]; then nyxus-wall-cycle off >/dev/null 2>&1; sleep 0.3; nyxus-wall-cycle on >/dev/null 2>&1; fi
+      echo "$secs"
+      ;;
+    *) echo "usage: cycle status|on|off|once|interval [SECS]" >&2; exit 2 ;;
+  esac
+  ;;
+ws)
+  sub="${1:-list}"; shift || true
+  command -v jq >/dev/null || { echo "jq missing" >&2; exit 1; }
+  [ -s "$WSJSON" ] || { mkdir -p "$(dirname "$WSJSON")"; printf '{"wall_dir":"~/.config/hypr/walls","workspaces":[]}\n' > "$WSJSON"; }
+  case "$sub" in
+    list) jq -c '.workspaces // []' "$WSJSON" ;;
+    set)
+      n="${1:-}"; p="${2:-}"
+      [[ "$n" =~ ^[0-9]+$ ]] && [ -f "$p" ] || { echo "usage: ws set N PATH" >&2; exit 2; }
+      tmp="$(mktemp "$WSJSON.XXXX")"
+      jq --argjson n "$n" --arg p "$p" '.workspaces = ([(.workspaces // [])[] | select(.id != $n)] + [{id:$n, wallpaper:$p}] | sort_by(.id))' "$WSJSON" > "$tmp" && mv "$tmp" "$WSJSON"
+      echo "ws $n -> $p" ;;
+    clear)
+      n="${1:-}"; [[ "$n" =~ ^[0-9]+$ ]] || { echo "usage: ws clear N" >&2; exit 2; }
+      tmp="$(mktemp "$WSJSON.XXXX")"
+      jq --argjson n "$n" '.workspaces = [(.workspaces // [])[] | select(.id != $n)]' "$WSJSON" > "$tmp" && mv "$tmp" "$WSJSON"
+      echo "ws $n cleared" ;;
+    daemon)
+      alive() { [ -r "$WSPID" ] && kill -0 "$(cat "$WSPID")" 2>/dev/null; }
+      case "${1:-status}" in
+        status) alive && echo on || echo off ;;
+        on) alive && { echo on; exit 0; }
+            nohup setsid nyxus-workspace-wallpaperd >/dev/null 2>&1 & echo $! > "$WSPID"; echo on ;;
+        off) # the daemon is a pipeline (socat | while): it was started under setsid, so its pid is also its
+            # process-group id; signal the group so no socat is left behind.
+            if alive; then kill -- "-$(cat "$WSPID")" 2>/dev/null || kill "$(cat "$WSPID")" 2>/dev/null; fi; rm -f "$WSPID"; echo off ;;
+        *) echo "usage: ws daemon status|on|off" >&2; exit 2 ;;
+      esac ;;
+    *) echo "usage: ws list|set|clear|daemon" >&2; exit 2 ;;
+  esac
+  ;;
+*) sed -n '2,13p' "$0"; exit 2 ;;
+esac

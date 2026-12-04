@@ -247,6 +247,15 @@ while :; do
     exit 0
   fi
 
+  # Recovery (2026-12-02): leave a one-line record of HOW the shell ended so the next shell can offer to
+  # reopen the apps that were open. rc 0/130/143 are deliberate (restart script, SIGINT/SIGTERM): the
+  # shell treats those as clean. Anything else (SIGABRT 134, SIGKILL/OOM 137, SIGSEGV 139 ...) is a problem.
+  _st="${XDG_STATE_HOME:-$HOME/.local/state}/nyxus"
+  if mkdir -p "${_st}" 2>/dev/null; then
+    printf '{"rc":%s,"at":%s,"ran":%s}\n' "${rc}" "${ended_at}" "${ran}" >"${_st}/shell-exit.json.tmp" 2>/dev/null \
+      && mv -f "${_st}/shell-exit.json.tmp" "${_st}/shell-exit.json" 2>/dev/null || true
+  fi
+
   if (( ran >= HEALTHY_RESET && backoff != BACKOFF_INITIAL )); then
     log "shell was healthy for ${ran}s — resetting restart backoff to ${BACKOFF_INITIAL}s"
     backoff=${BACKOFF_INITIAL}

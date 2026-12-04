@@ -29,6 +29,15 @@
 // new moon's arms" — because the Earth is a bright light in the Moon's sky.
 // It is brightest when the Moon is thinnest, so it rides (1 - illuminated).
 //
+// ── 2026-12-02 REWORK (lock-moon-1202) ───────────────────────────────────
+// Textures are now NASA's CGI Moon Kit at 4096x2048 (colour, and a normal map
+// DERIVED from LOLA elevation — see textures/NOTICE-moon.txt), mip-mapped so
+// the disc is filtered, not point-sampled, at any size. The relief is read as
+// slopes straight from the normal map (no four height taps). The lighting is
+// Lommel-Seeliger with a phase falloff and a small opposition surge, the limb
+// is analytically anti-aliased, and a very faint scattered halo replaces the
+// old hard edge. Output is gamma-encoded from linear light.
+//
 // ── AND THE ORANGE ONE ───────────────────────────────────────────────────
 // The huge orange moon is not a special event to be guessed at. It is
 // atmospheric extinction: low in the sky you are looking through many times
@@ -51,71 +60,78 @@ layout(std140, binding = 0) uniform buf {
     vec4  uRes;      // xy = item size px       zw = moon centre px
     vec4  uGeom;     // x = radius px  y = relief gain  z = earthshine  w = brightness
     vec4  uSun;      // xyz = unit vector to the sun, in view space   w = unused
-    vec4  uTint;     // rgb = extinction tint            a = limb softness px
+    vec4  uTint;     // rgb = extinction tint            a = halo strength
 };
 
-layout(binding = 1) uniform sampler2D moonTex;    // LRO colour
-layout(binding = 2) uniform sampler2D moonHgt;    // LDEM elevation
+layout(binding = 1) uniform sampler2D moonTex;    // LRO colour, 4096x2048, mip-mapped
+layout(binding = 2) uniform sampler2D moonNrm;    // RG = east/north slope (companded), from LOLA
 
 const float PI = 3.14159265359;
 
+vec3 toLinear(vec3 c){ return pow(c, vec3(2.2)); }
+vec3 toSrgb(vec3 c){ return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+
 void main(){
     vec2  frag = qt_TexCoord0 * uRes.xy;
-    // Same Y flip as lockearth.frag, and for the same reason: qt_TexCoord0
-    // counts downward, the sphere maths below treats +y as up.
-    vec2  p    = vec2(frag.x - uRes.z, uRes.w - frag.y) / uGeom.x;
-    float r2   = dot(p, p);
+    float rad  = uGeom.x;
+    vec2  p    = vec2(frag.x - uRes.z, uRes.w - frag.y) / rad;   // +y up
+    float dist = length(p);
+    float rc   = min(dist, 0.9995);       // sample inside the disc everywhere: uniform control flow
+    float z    = sqrt(1.0 - rc * rc);
+    vec3  n    = vec3(p * (rc / max(dist, 1e-5)), z);   // near side faces us; texture centre IS the near side
+    float lat  = asin(clamp(n.y, -1.0, 1.0));
+    float lon  = atan(n.x, n.z);
+    vec2  uv   = vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI);
 
-    vec3  col = vec3(0.0);
-    float a   = 0.0;
+    vec3  alb  = toLinear(texture(moonTex, uv).rgb);
+    float lum  = dot(alb, vec3(0.299, 0.587, 0.114));
+    alb = mix(vec3(lum), alb, 1.15);                       // the map is a touch pale
+    // the real regolith spans a wider albedo range than the aesthetic map
+    alb *= mix(0.62, 1.20, smoothstep(0.10, 0.62, lum));
 
-    if (r2 < 1.0){
-        float z = sqrt(max(0.0, 1.0 - r2));
-        vec3  n = vec3(p, z);                 // the Moon keeps one face to us:
-                                              // no rotation, the near side IS
-                                              // the texture's centre.
-        float lat = asin(clamp(n.y, -1.0, 1.0));
-        float lon = atan(n.x, n.z);
-        vec2  uv  = vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI);
+    // ── relief: slopes -> a perturbed normal ─────────────────────────────
+    vec2  sl = texture(moonNrm, uv).rg * 2.0 - 1.0;
+    sl = sign(sl) * sl * sl * 0.8 * uGeom.y;               // undo the companding (K = 0.8)
+    vec3  east  = vec3(cos(lon), 0.0, -sin(lon));
+    vec3  north = vec3(-n.y * sin(lon), n.z * cos(lon) + n.x * sin(lon), -n.y * cos(lon));
+    vec3  nrm   = normalize(n - east * sl.x - north * sl.y);
 
-        vec3  albedo = texture(moonTex, uv).rgb;
+    vec3  S    = uSun.xyz;
+    float mu0g = dot(n, S);                                // smooth sphere: where the terminator is
+    float mu0  = dot(nrm, S);                              // with relief: how each slope is lit
+    float mu   = max(dot(nrm, vec3(0.0, 0.0, 1.0)), 0.03);
 
-        // ── crater relief ────────────────────────────────────────────────
-        // The elevation map's own gradient, turned into a surface normal. This
-        // is what makes the terminator ragged and the crater walls catch light
-        // instead of the whole disc fading smoothly.
-        vec2  tx = 1.0 / vec2(textureSize(moonHgt, 0));
-        float hL = texture(moonHgt, uv - vec2(tx.x, 0.0)).r;
-        float hR = texture(moonHgt, uv + vec2(tx.x, 0.0)).r;
-        float hD = texture(moonHgt, uv - vec2(0.0, tx.y)).r;
-        float hU = texture(moonHgt, uv + vec2(0.0, tx.y)).r;
-        vec3  east  = normalize(vec3(cos(lon), 0.0, -sin(lon)));
-        vec3  north = cross(n, east);
-        vec3  nrm   = normalize(n - (east * (hR - hL) + north * (hU - hD)) * uGeom.y);
+    // Lommel-Seeliger: radiance ~ mu0 / (mu0 + mu). A full moon (S = view) is
+    // then flat, a quarter moon darkens toward the terminator, and nothing is
+    // a Lambert ball.
+    float lit = max(mu0, 0.0);
+    float ls  = lit / (lit + mu);
+    // heights shade a little beyond the sphere's terminator, but never lit far past it
+    ls *= smoothstep(-0.045, 0.05, mu0g);
 
-        float mu0 = dot(nrm, uSun.xyz);          // cos incidence
-        float mu  = max(dot(n, vec3(0.0, 0.0, 1.0)), 0.02);   // cos emission
+    float g    = acos(clamp(uSun.z, -1.0, 1.0));           // phase angle, 0 = full
+    float surge = 1.0 + 0.32 * exp(-g / 0.11);             // opposition surge, a few degrees wide
+    float phase = exp(-0.25 * g);                          // the real phase curve, softened for the screen
 
-        // Lommel-Seeliger: the flat-disc full moon, for free.
-        float lit = max(mu0, 0.0);
-        float ls  = lit / max(lit + mu, 0.03);
+    vec3  col = alb * ls * 2.0 * phase * surge;
 
-        // A softened terminator, but only a little: on the real Moon it is
-        // sharp, because there is no air to scatter light past it.
-        float term = smoothstep(-0.06, 0.10, mu0);
+    // earthshine on the unlit side (strongest on a thin crescent), cool-tinted
+    float dark = 1.0 - smoothstep(0.0, 0.06, ls);
+    col += alb * uGeom.z * dark * vec3(0.62, 0.72, 0.95);
 
-        vec3 surf = albedo * ls * term * 2.15;
+    // extinction + dimming (low, orange moon), then exposure and encode
+    // The eye adapts to a dim, reddened moon, so it still reads as a bright
+    // orange disc rather than a dark brown one: compensate most of the loss.
+    float peak = max(uTint.r * uGeom.w, 0.02);
+    col *= uTint.rgb * uGeom.w * 0.95 * pow(1.0 / peak, 0.72);
+    col = 1.0 - exp(-col * 1.5);                           // soft shoulder, no hard clip
+    col = toSrgb(col);
 
-        // earthshine on the unlit side, strongest when the crescent is thinnest
-        surf += albedo * uGeom.z * (1.0 - term) * vec3(0.55, 0.62, 0.78);
+    float cover = clamp((1.0 - dist) * rad + 0.5, 0.0, 1.0);   // analytic one-pixel limb
+    // a whisper of scattered light outside the limb: not a ring, just air
+    float halo = uTint.a * exp(-max(dist - 1.0, 0.0) * 9.0) * step(1.0, dist);
+    vec3  hcol = uTint.rgb * vec3(0.92, 0.95, 1.0) * halo * uGeom.w;
 
-        col = surf * uTint.rgb * uGeom.w;
-        a   = 1.0;
-    }
-
-    // A one-pixel-ish soft edge so the disc does not alias into the starfield.
-    float edge = 1.0 - smoothstep(1.0 - uTint.a, 1.0, sqrt(r2));
-    a *= edge;
-
-    fragColor = vec4(col * a, a) * qt_Opacity;
+    vec4 outc = vec4(col * cover + hcol, max(cover, halo));
+    fragColor = outc * qt_Opacity;
 }

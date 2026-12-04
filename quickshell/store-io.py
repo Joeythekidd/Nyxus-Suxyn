@@ -1471,12 +1471,47 @@ def _as_parse(comp: str) -> dict:
                              "notes": [n for n in notes if n][:14]})
     content = []
     cr = root.find("content_rating")
+    lvl_of = {"none": 0, "mild": 1, "moderate": 2, "intense": 3}
+    age_lvl = 0
     if cr is not None:
         for at in cr.findall("content_attribute"):
-            if (at.text or "").strip() not in ("", "none"):
+            v = (at.text or "").strip()
+            if v not in ("", "none"):
                 content.append(at.get("id") or "")
+                age_lvl = max(age_lvl, lvl_of.get(v, 1))
+    # Ratings / reviews: ONLY what the cached AppStream file carries (no network). Distro catalogs and
+    # Flathub's do not ship star ratings; <review> elements (ODRS) are read when a catalog has them.
+    revs = []
+    for rv in root.iter("review"):
+        try:
+            rt = int(rv.get("rating") or 0)
+        except ValueError:
+            rt = 0
+        sm = rv.find("summary")
+        ds = rv.find("description")
+        rn = rv.find("reviewer_name")
+        if rt > 0:
+            revs.append({"rating": max(0, min(100, rt)),
+                         "summary": (sm.text or "").strip() if sm is not None else "",
+                         "text": " ".join("".join(ds.itertext()).split())[:280] if ds is not None else "",
+                         "who": (rn.text or "").strip() if rn is not None else "",
+                         "date": rv.get("date") or ""})
+    custom = {}
+    for v in root.iter("value"):
+        k = v.get("key") or ""
+        if k.startswith("flathub::verification::"):
+            custom[k.split("::")[-1]] = (v.text or "").strip()
+    ratings = {
+        "count": len(revs),
+        "avg": round(sum(r["rating"] for r in revs) / len(revs) / 20.0, 1) if revs else None,
+        "reviews": revs[:3],
+        "ageLevel": age_lvl, "ageHas": cr is not None,
+        "verified": custom.get("verified") == "true",
+        "verifiedBy": custom.get("login_name") or custom.get("website") or "",
+        "releaseCount": len(releases),
+    }
     return {
-        "releases": releases, "contentRating": content,
+        "releases": releases, "contentRating": content, "ratings": ratings,
         "keywords": [(k.text or "").strip() for k in root.iter("keyword")][:12],
         "id": txt("id"), "name": txt("name"), "summary": txt("summary"), "description": desc,
         "license": txt("project_license"), "developer": txt("developer_name") or

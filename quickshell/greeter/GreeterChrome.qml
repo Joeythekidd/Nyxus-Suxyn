@@ -20,6 +20,28 @@ Item {
     id: chrome
 
     signal power(string what)
+    signal pickSession(string exec)
+    signal switchUser()
+    // the session list + the chosen one come from Greeter.qml (the selection logic stays there)
+    property var sessions: []
+    property string sessionCmd: ""
+
+    // one menu: sessions (only when there is a choice) · Switch user · Shut down / Restart / Sleep
+    readonly property var menuModel: {
+        var m = [];
+        if (sessions.length > 1) {
+            m.push({ kind: "head", tip: qsTr("Session") });
+            for (var i = 0; i < sessions.length; i++)
+                m.push({ kind: "session", tip: sessions[i].name, exec: sessions[i].exec });
+            m.push({ kind: "sep" });
+        }
+        m.push({ kind: "action", what: "switch", glyph: "⇄", tip: qsTr("Switch user") });
+        m.push({ kind: "sep" });
+        m.push({ kind: "action", what: "poweroff", glyph: "⏻", tip: qsTr("Shut down") });
+        m.push({ kind: "action", what: "reboot",   glyph: "⟳", tip: qsTr("Restart") });
+        m.push({ kind: "action", what: "suspend",  glyph: "☾", tip: qsTr("Sleep") });
+        return m;
+    }
 
     // ── THE CHROME FOLLOWED NEITHER LOOK ──────────────── owner, TRK-4200 ───
     // He sent the login screen back twice. The second time the complaint was
@@ -97,14 +119,20 @@ Item {
 
         Text {
             text: chrome.timeText
-            color: chrome.text
-            font.pixelSize: 46
-            font.letterSpacing: 1.5
+            color: chrome.dim
+            font.family: Theme.fUi
+            font.weight: Font.Light
+            font.pixelSize: 30
+            font.letterSpacing: 2.0
         }
         Text {
             text: chrome.dateText
             color: chrome.dim
-            font.pixelSize: Theme.typePx(15)
+            opacity: 0.75
+            font.family: Theme.fUi
+            font.weight: Font.Light
+            font.pixelSize: Theme.typePx(12)
+            font.letterSpacing: 1.6
         }
     }
 
@@ -178,40 +206,134 @@ Item {
                 visible: chrome.netText !== ""
                 text: chrome.netText
                 color: chrome.dim
-                font.pixelSize: Theme.typePx(14)
+                font.family: Theme.fUi
+                font.pixelSize: Theme.typePx(12)
+                font.letterSpacing: 1.2
             }
             Text {
                 visible: chrome.battText !== ""
                 text: chrome.battText
                 color: chrome.dim
-                font.pixelSize: Theme.typePx(14)
+                font.family: Theme.fUi
+                font.pixelSize: Theme.typePx(12)
+                font.letterSpacing: 1.2
             }
         }
 
-        RowLayout {
+        // ONE power button; its menu lists the same three commands as before
+        Item {
+            id: powerBtn
             Layout.alignment: Qt.AlignRight
-            spacing: 10
-            Repeater {
-                model: [
-                    { glyph: "⏻", what: "poweroff", tip: qsTr("Power off") },
-                    { glyph: "⟳", what: "reboot",   tip: qsTr("Restart") },
-                    { glyph: "☾", what: "suspend",  tip: qsTr("Sleep") }
-                ]
-                delegate: Rectangle {
-                    required property var modelData
-                    width: 34; height: 34; radius: 8
-                    color: hov.hovered ? chrome.hoverFill : "transparent"
-                    border.width: 1
-                    border.color: hov.hovered ? chrome.hoverEdge : chrome.restEdge
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                    Text {
-                        anchors.centerIn: parent
-                        text: parent.modelData.glyph
-                        color: hov.hovered ? chrome.hoverText : chrome.dim
-                        font.pixelSize: Theme.typePx(16)
+            width: 34; height: 34
+            property bool open: false
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 8
+                color: (hov.hovered || powerBtn.open) ? chrome.hoverFill : "transparent"
+                border.width: 1
+                border.color: (hov.hovered || powerBtn.open) ? chrome.hoverEdge : chrome.restEdge
+                Behavior on color { ColorAnimation { duration: 120 } }
+                Text {
+                    anchors.centerIn: parent
+                    text: "⏻"
+                    color: (hov.hovered || powerBtn.open) ? chrome.hoverText : chrome.dim
+                    font.pixelSize: Theme.typePx(16)
+                }
+                HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: powerBtn.open = !powerBtn.open }
+            }
+
+            // menu opens upward from the button
+            Rectangle {
+                id: menu
+                visible: powerBtn.open
+                anchors.right: parent.right
+                anchors.bottom: parent.top
+                anchors.bottomMargin: 8
+                width: 200
+                height: menuCol.implicitHeight + 12
+                radius: 10
+                color: Theme.soften(Theme.void_, 0.92)
+                border.width: 1
+                border.color: chrome.hoverEdge
+                focus: powerBtn.open
+                Keys.onEscapePressed: powerBtn.open = false
+
+                Column {
+                    id: menuCol
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 2
+                    Repeater {
+                        model: chrome.menuModel
+                        delegate: Rectangle {
+                            id: item
+                            required property var modelData
+                            readonly property bool isSep: modelData.kind === "sep"
+                            readonly property bool isHead: modelData.kind === "head"
+                            readonly property bool picked: modelData.kind === "session"
+                                                           && chrome.sessionCmd === modelData.exec
+                            width: parent.width
+                            height: isSep ? 9 : (isHead ? 26 : 34)
+                            radius: 7
+                            color: (!isSep && !isHead && ih.hovered) ? chrome.hoverFill : "transparent"
+                            Rectangle {
+                                visible: item.isSep
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left; anchors.right: parent.right
+                                anchors.leftMargin: 8; anchors.rightMargin: 8
+                                height: 1
+                                color: chrome.restEdge
+                            }
+                            Text {
+                                visible: item.isHead
+                                anchors.left: parent.left; anchors.leftMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: item.modelData.tip || ""
+                                color: chrome.dim
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.typePx(10)
+                                font.letterSpacing: 2.0
+                                font.capitalization: Font.AllUppercase
+                            }
+                            Row {
+                                visible: !item.isSep && !item.isHead
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.leftMargin: 10
+                                spacing: 10
+                                Text {
+                                    width: 16
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: item.modelData.kind === "session" ? (item.picked ? "●" : "○")
+                                                                           : (item.modelData.glyph || "")
+                                    color: item.picked ? "#D96B3C" : (ih.hovered ? chrome.hoverText : chrome.dim)
+                                    font.pixelSize: Theme.typePx(item.modelData.kind === "session" ? 11 : 15)
+                                }
+                                Text {
+                                    text: item.modelData.tip || ""
+                                    color: item.picked || ih.hovered ? chrome.hoverText : chrome.dim
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.typePx(13)
+                                    font.letterSpacing: 1.0
+                                }
+                            }
+                            HoverHandler { id: ih; enabled: !item.isSep && !item.isHead; cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                enabled: !item.isSep && !item.isHead
+                                onTapped: {
+                                    if (item.modelData.kind === "session") {
+                                        chrome.pickSession(item.modelData.exec);
+                                        return;                      // keep the menu open: pick, then close with Esc/click
+                                    }
+                                    powerBtn.open = false;
+                                    if (item.modelData.what === "switch") chrome.switchUser();
+                                    else chrome.power(item.modelData.what);
+                                }
+                            }
+                        }
                     }
-                    HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: chrome.power(parent.modelData.what) }
                 }
             }
         }

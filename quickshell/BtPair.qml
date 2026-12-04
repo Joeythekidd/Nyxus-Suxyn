@@ -1,0 +1,605 @@
+// Nyxus Suxyn — BLUETOOTH PAIRING SHEET (audit B2, 2026-12-02).
+//
+// Until now the shell had no Bluetooth agent: a device that needs "does 123456 match?" or a PIN
+// simply failed, or blueman's stock window popped up. This is the sheet, plus the agent behind it:
+// bt-agent.py registers with BlueZ as org.bluez.Agent1 (default agent, capability KeyboardDisplay)
+// and talks to this file in JSON lines over its stdin/stdout. Each BlueZ question is held (the D-Bus
+// reply waits) until the person answers here, or BlueZ's own timeout runs out (-> Rejected).
+//
+// What the sheet shows (the Windows "Add a device" / macOS pairing sheets):
+//   confirm          "Pair with <device>?  Does 123456 match the code on <device>?"   Pair / Cancel
+//   pin              legacy PIN entry (1-16 characters; the usual 0000 / 1234 hint)    Pair / Cancel
+//   passkey          6-digit entry, one cell per digit                                  Pair / Cancel
+//   authorize        "<device> wants to pair with this computer"                        Allow / Deny
+//   service          "<device> wants to use <audio playback>"                           Allow / Deny
+//   display_passkey  "Type this code on <device>" - digits light up as they are typed   Close
+//   display_pin      "Enter this PIN on <device>"                                       Close
+//   and the end states: paired / allowed, denied, timed out, cancelled by the device.
+// Keyboard: Enter = the primary button, Esc = Cancel/Deny, digits type into the cells, Backspace.
+// A countdown bar shows how long BlueZ will wait. Several requests queue; the sheet says "1 of 2".
+//
+// SWITCH (main applies, owner present): the setting `bt_pair_agent`. Off = nothing runs, BlueZ has no
+// Nyxus agent (as today). New installs (a settings file with no other keys) get it ON by themselves.
+//   qs ipc call btpair enable | disable | state          scripts/nyxus-btpair-switch on|off|state wraps it
+// The process only starts when the machine has a Bluetooth adapter (or NYXUS_BT_AGENT_BUS is set, for
+// tests: then it talks to that PRIVATE bus and never to the real one).
+pragma ComponentBehavior: Bound
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import QtQuick
+import QtQuick.Layouts
+
+PanelWindow {
+    id: bp
+
+    // ── the switch ───────────────────────────────────────────────────────
+    readonly property bool wanted: SettingsStore.boolValue("bt_pair_agent", false)
+    readonly property string testBus: Quickshell.env("NYXUS_BT_AGENT_BUS") || ""
+    readonly property bool hasBt: bp.testBus !== "" || Sys.btAdapter !== null
+    readonly property bool agentUp: bp.wanted && bp.hasBt
+    property bool agentRegistered: false
+    property bool bluezUp: false
+
+    // a fresh install (settings file holding nothing but its schema version) turns the agent on once
+    property bool seeded: false
+    Timer {
+        interval: 1500
+        running: SettingsStore.loaded && !bp.seeded
+        onTriggered: {
+            bp.seeded = true;
+            var d = SettingsStore.doc || {}, n = 0, has = false;
+            for (var k in d) { n++; if (k === "bt_pair_agent") has = true; }
+            if (!has && n <= 1) SettingsStore.setValue("bt_pair_agent", true);
+        }
+    }
+
+    function agentPath() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/bt-agent.py"; }
+    function send(o) { if (proc.running) proc.write(JSON.stringify(o) + "\n"); }
+    function stateLine() {
+        if (!bp.wanted) return "off";
+        if (!bp.hasBt) return "on no-adapter";
+        if (!proc.running) return "on starting";
+        return "on " + (bp.agentRegistered ? "registered" : (bp.bluezUp ? "unregistered" : "waiting-for-bluez"))
+             + (bp.reqs.length > 0 ? " open:" + bp.reqs.length : "");
+    }
+
+    Process {
+        id: proc
+        command: ["python3", "-u", bp.agentPath()]
+        running: bp.agentUp
+        stdinEnabled: true
+        stdout: SplitParser { onRead: function (line) { bp.onLine(String(line)); } }
+        stderr: SplitParser { onRead: function (line) { console.warn("[BtPair] " + line); } }
+        onRunningChanged: {
+            if (!proc.running) {
+                bp.agentRegistered = false;
+                bp.bluezUp = false;
+                bp.reqs = [];
+                if (bp.agentUp) respawn.restart();
+            }
+        }
+    }
+    // a crashed agent comes back (backoff), a switched-off one stays off
+    Timer { id: respawn; interval: 5000; onTriggered: if (bp.agentUp && !proc.running) proc.running = true }
+
+    // ── the requests ─────────────────────────────────────────────────────
+    property var reqs: []                 // [{ id, kind, name, address, icon, code, service, serviceName, entered,
+                                          //    timeout, t0, result, ... }] oldest first
+    property real nowMs: Date.now()
+    readonly property var cur: bp.reqs.length > 0 ? bp.reqs[0] : null
+    readonly property bool open: bp.cur !== null
+    property string typed: ""             // the PIN / passkey being entered
+    property string entryError: ""
+    property bool demo: false
+
+    // new objects each time: `cur` must change identity or the card's bindings never see the new value
+    function touch() { bp.reqs = bp.reqs.map(function (r) { return Object.assign({}, r); }); }
+    function find(id) {
+        for (var i = 0; i < bp.reqs.length; i++) if (bp.reqs[i].id === id) return bp.reqs[i];
+        return null;
+    }
+    function onLine(line) {
+        var e;
+        try { e = JSON.parse(line); } catch (x) { return; }
+        if (e.ev === "status") {
+            bp.agentRegistered = e.registered === true;
+            bp.bluezUp = e.bluez === true;
+        } else if (e.ev === "request") {
+            e.t0 = Date.now();
+            e.result = "";
+            e.entered = e.entered || 0;
+            e.endAt = 0;
+            e.serviceName = e.service_name || "";
+            var list = bp.reqs.slice();
+            list.push(e);
+            bp.reqs = list;
+            if (list.length === 1) bp.resetEntry();
+        } else if (e.ev === "progress") {
+            var p = bp.find(e.id);
+            if (p) { p.entered = e.entered; bp.touch(); }
+        } else if (e.ev === "done") {
+            bp.finishReq(e.id, e.result);
+        } else if (e.ev === "cancel") {
+            var c = bp.find(e.id);
+            if (c && c.result === "") { c.result = "cancelled"; bp.touch(); }
+        } else if (e.ev === "released") {
+            bp.agentRegistered = false;
+        }
+    }
+    function resetEntry() { bp.typed = ""; bp.entryError = ""; Qt.callLater(bp.focusEntry); focusT.restart(); }
+    // the window maps a moment after the request arrives: ask for the keys again once it has
+    Timer { id: focusT; interval: 160; onTriggered: bp.focusEntry() }
+    function focusEntry() {
+        if (!bp.open) return;
+        if (entry.visible) entry.forceActiveFocus(); else card.forceActiveFocus();
+    }
+    function finishReq(id, result) {
+        var r = bp.find(id);
+        if (!r) return;
+        if (r.result === "dismissed") { r.endAt = 1; bp.touch(); endT.restart(); return; }      // our own Close
+        if (r.result === "cancelled" && result === "cancelled") { /* keep: the card says why */ }
+        else r.result = result;
+        r.endAt = Date.now();
+        bp.touch();
+        endT.restart();
+    }
+    // a finished request lingers so the answer is SEEN, then the next one comes up
+    Timer {
+        id: endT
+        interval: 250
+        repeat: true
+        onTriggered: {
+            var keep = [], now = Date.now(), changed = false;
+            for (var i = 0; i < bp.reqs.length; i++) {
+                var r = bp.reqs[i];
+                var hold = r.result === "accepted" ? 900 : r.result === "rejected" ? 600 : 3200;
+                if (r.endAt && now - r.endAt > hold) { changed = true; continue; }
+                keep.push(r);
+            }
+            if (changed) { bp.reqs = keep; bp.resetEntry(); }
+            var any = false;
+            for (var j = 0; j < keep.length; j++) if (keep[j].endAt) any = true;
+            if (!any) endT.stop();
+        }
+    }
+    Timer { interval: 250; repeat: true; running: bp.open; onTriggered: bp.nowMs = Date.now() }
+
+    // ── derived, for the card ────────────────────────────────────────────
+    readonly property string kind: bp.cur ? bp.cur.kind : ""
+    readonly property string dev: bp.cur ? (bp.cur.name || qsTr("this device")) : ""
+    readonly property string res: bp.cur ? bp.cur.result : ""
+    readonly property bool live: bp.cur !== null && bp.res === ""
+    readonly property bool isDisplay: bp.kind === "display_passkey" || bp.kind === "display_pin"
+    readonly property bool isEntry: bp.kind === "pin" || bp.kind === "passkey"
+    readonly property bool isAllow: bp.kind === "authorize" || bp.kind === "service"
+    readonly property real secsLeft: bp.cur ? Math.max(0, bp.cur.timeout - (bp.nowMs - bp.cur.t0) / 1000) : 0
+    readonly property real frac: bp.cur && bp.cur.timeout > 0 ? bp.secsLeft / bp.cur.timeout : 0
+    readonly property string glyph: {
+        var i = bp.cur ? String(bp.cur.icon || "") : "";
+        if (i.indexOf("headphone") >= 0 || i.indexOf("headset") >= 0) return "headphones";
+        if (i.indexOf("keyboard") >= 0) return "keyboard";
+        if (i.indexOf("mouse") >= 0) return "mouse";
+        if (i.indexOf("phone") >= 0) return "phone";
+        if (i.indexOf("audio") >= 0 || i.indexOf("speaker") >= 0) return "speaker";
+        return "bluetooth";
+    }
+    readonly property string eyebrow: bp.isAllow && bp.kind === "service" ? qsTr("BLUETOOTH · ACCESS")
+        : bp.isAllow ? qsTr("BLUETOOTH · PAIRING REQUEST") : qsTr("BLUETOOTH · PAIRING")
+    readonly property string titleText: {
+        if (bp.res === "accepted") return bp.isAllow ? qsTr("Allowed") : qsTr("Pairing with %1…").arg(bp.dev);
+        if (bp.res === "rejected") return bp.isAllow ? qsTr("Denied") : qsTr("Pairing cancelled");
+        if (bp.res === "timeout") return qsTr("No answer — timed out");
+        if (bp.res === "cancelled") return qsTr("%1 stopped pairing").arg(bp.dev);
+        if (bp.res === "replaced") return qsTr("Pairing continues…");
+        switch (bp.kind) {
+        case "confirm": return qsTr("Pair with %1?").arg(bp.dev);
+        case "pin": return qsTr("Enter the PIN for %1").arg(bp.dev);
+        case "passkey": return qsTr("Enter the passkey for %1").arg(bp.dev);
+        case "authorize": return qsTr("%1 wants to pair").arg(bp.dev);
+        case "service": return qsTr("%1 wants to use %2").arg(bp.dev).arg(bp.cur && bp.cur.serviceName !== "" ? bp.cur.serviceName : qsTr("a Bluetooth service"));
+        case "display_passkey": return qsTr("Type this code on %1").arg(bp.dev);
+        case "display_pin": return qsTr("Enter this PIN on %1").arg(bp.dev);
+        }
+        return "";
+    }
+    readonly property string bodyText: {
+        if (bp.res === "timeout") return qsTr("No answer came in time, so nothing was paired. Start pairing again on the device.");
+        if (bp.res === "cancelled") return qsTr("Nothing was paired. Start again from the device or from Settings › Bluetooth.");
+        if (bp.res === "rejected") return bp.isAllow ? qsTr("%1 was not allowed.").arg(bp.dev) : qsTr("Nothing was paired.");
+        if (bp.res === "accepted") return qsTr("Finishing up with the device.");
+        switch (bp.kind) {
+        case "confirm": return qsTr("Does this code match the one shown on %1? Only pair if it does.").arg(bp.dev);
+        case "pin": return qsTr("Type the PIN printed on the device or in its manual. Older devices often use 0000 or 1234.");
+        case "passkey": return qsTr("Type the 6-digit code that %1 is showing.").arg(bp.dev);
+        case "authorize": return qsTr("Allow this device to pair with this computer? Only say yes if you just started pairing from it.");
+        case "service": return qsTr("Allow it to connect? You can change this later in Settings › Bluetooth.");
+        case "display_passkey": return qsTr("Type these digits on its keyboard, then press Enter on it.");
+        case "display_pin": return qsTr("Type this PIN on the device, then confirm there.");
+        }
+        return "";
+    }
+
+    // ── answers ──────────────────────────────────────────────────────────
+    function accept() {
+        if (!bp.live || !bp.cur) return;
+        var k = bp.kind;
+        if (k === "confirm" || bp.isAllow) { bp.send({ cmd: "accept", id: bp.cur.id }); return; }
+        if (k === "pin") {
+            if (bp.typed.length < 1) { bp.entryError = qsTr("Type the PIN first."); return; }
+            bp.send({ cmd: "pin", id: bp.cur.id, value: bp.typed });
+        } else if (k === "passkey") {
+            if (bp.typed.length !== 6) { bp.entryError = qsTr("A passkey is exactly 6 digits."); return; }
+            bp.send({ cmd: "passkey", id: bp.cur.id, value: parseInt(bp.typed, 10) });
+        } else if (bp.isDisplay) bp.dismiss();
+    }
+    function reject() {
+        if (!bp.cur) return;
+        if (!bp.live) { bp.skip(); return; }
+        if (bp.isDisplay) { bp.dismiss(); return; }
+        bp.send({ cmd: "reject", id: bp.cur.id });
+    }
+    function dismiss() {
+        if (!bp.cur) return;
+        bp.send({ cmd: "dismiss", id: bp.cur.id });
+        bp.cur.result = "dismissed";
+        bp.skip();
+    }
+    // close a finished card now (Esc / Close on the end states)
+    function skip() {
+        if (!bp.cur) return;
+        bp.cur.endAt = 1;
+        bp.touch();
+        endT.restart();
+    }
+
+    // ── the window ───────────────────────────────────────────────────────
+    visible: bp.open || lingerT.running
+    Timer { id: lingerT; interval: Theme.durSink + 80 }
+    onOpenChanged: { if (!bp.open) lingerT.restart(); }
+    anchors { top: true; bottom: true; left: true; right: true }
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: bp.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.namespace: "nyxus-btpair"
+    mask: Region { width: bp.open ? bp.width : 0; height: bp.open ? bp.height : 0 }
+
+    property real _p: bp.open ? 1 : 0
+    Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: bp.open ? Theme.curveRise : Theme.curveSink } }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.soften(Theme.void_, 0.62)
+        opacity: bp._p
+    }
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = true; } }
+
+    FocusScope {
+        id: card
+        focus: true
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: (1 - bp._p) * Theme.openRisePx
+        opacity: bp._p
+        width: 500
+        height: col.implicitHeight + 2 * Theme.s7
+        Accessible.role: Accessible.Dialog
+        Accessible.name: bp.titleText
+        Accessible.description: bp.bodyText
+
+        Keys.onEscapePressed: function (ev) { bp.reject(); ev.accepted = true; }
+        Keys.onReturnPressed: function (ev) { if (bp.live) bp.accept(); else bp.skip(); ev.accepted = true; }
+        Keys.onEnterPressed: function (ev) { if (bp.live) bp.accept(); else bp.skip(); ev.accepted = true; }
+        Keys.onPressed: function (ev) {
+            // digits typed anywhere on an entry sheet go to the cells
+            if (bp.live && bp.isEntry && ev.text !== "" && !(ev.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                bp.typeChar(ev.text);
+                ev.accepted = true;
+            } else if (bp.live && bp.isEntry && ev.key === Qt.Key_Backspace) {
+                bp.typed = bp.typed.slice(0, -1);
+                ev.accepted = true;
+            } else if (bp.live && bp.kind === "confirm" && (ev.key === Qt.Key_Y)) { bp.accept(); ev.accepted = true; }
+            else if (bp.live && bp.kind === "confirm" && (ev.key === Qt.Key_N)) { bp.reject(); ev.accepted = true; }
+        }
+
+        StartSlab {
+            anchors.fill: parent
+            cornerRadius: Theme.r3
+            floorOn: true
+            floorAlpha: Theme.floorAlpha
+            seam: true
+        }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: bp.focusEntry() }
+
+        ColumnLayout {
+            id: col
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s7 }
+            spacing: Theme.s5
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s5
+                SetGlyph {
+                    Layout.alignment: Qt.AlignTop
+                    name: bp.res === "accepted" ? "check" : bp.glyph
+                    size: Theme.iconRow
+                    color: bp.res === "accepted" ? Theme.ok : (bp.res === "timeout" || bp.res === "rejected" || bp.res === "cancelled") ? Theme.warn : Theme.textBase
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    Text {
+                        renderType: Theme.textCrisp
+                        text: bp.eyebrow + (bp.reqs.length > 1 ? "  ·  1 / " + bp.reqs.length : "")
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tMicro
+                        font.weight: Font.Medium
+                        font.letterSpacing: Theme.trackMicro * 2
+                        color: Theme.copper
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: bp.titleText
+                        font.family: Theme.fUiTitle
+                        font.pixelSize: Theme.tTitle
+                        font.weight: Font.Light
+                        color: Theme.text
+                        wrapMode: Text.WordWrap
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: bp.bodyText
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody
+                        color: Theme.textMuted
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            // the device line: who is asking, from where
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 30
+                radius: Theme.r1
+                color: Theme.soften(Theme.void_, 0.45)
+                border.width: 1
+                border.color: Theme.soften(Theme.lookSeam, 0.35)
+                visible: bp.cur !== null
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s4
+                    anchors.rightMargin: Theme.s4
+                    spacing: Theme.s4
+                    Text {
+                        renderType: Theme.textCrisp
+                        text: qsTr("DEVICE")
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tMicro
+                        font.letterSpacing: Theme.trackMicro
+                        color: Theme.textDim
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: bp.dev
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                        color: Theme.text
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        text: bp.cur ? bp.cur.address : ""
+                        font.family: Theme.fNum
+                        font.pixelSize: Theme.tLabel
+                        color: Theme.textDim
+                    }
+                }
+            }
+
+            // the digits: the code to compare / type, or the cells being typed into
+            Item {
+                id: digits
+                Layout.fillWidth: true
+                Layout.preferredHeight: 64
+                visible: bp.live && (bp.kind === "confirm" || bp.kind === "display_passkey" || bp.kind === "display_pin" || bp.kind === "passkey")
+                readonly property string shown: bp.kind === "passkey" ? bp.typed : (bp.cur && bp.cur.code ? String(bp.cur.code) : "")
+                readonly property int n: bp.kind === "display_pin" ? Math.max(shown.length, 4) : 6
+                Row {
+                    anchors.centerIn: parent
+                    spacing: Theme.s3
+                    Repeater {
+                        model: digits.n
+                        delegate: Rectangle {
+                            id: cell
+                            required property int index
+                            readonly property bool filled: index < digits.shown.length
+                            readonly property bool done: bp.kind === "display_passkey" && bp.cur && index < bp.cur.entered
+                            readonly property bool caret: bp.kind === "passkey" && index === digits.shown.length
+                            width: 54
+                            height: 64
+                            radius: Theme.r1
+                            color: done ? Theme.soften(Theme.copper, 0.22) : Theme.soften(Theme.void_, Theme.aBorder)
+                            border.width: caret ? 2 : 1
+                            border.color: caret ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                                        : done ? Theme.copper : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                            Text {
+                                anchors.centerIn: parent
+                                renderType: Theme.textCrisp
+                                text: cell.filled ? digits.shown.charAt(cell.index) : ""
+                                font.family: Theme.fNum
+                                font.pixelSize: 32
+                                font.weight: Font.Light
+                                color: cell.done ? Theme.copper : Theme.text
+                            }
+                        }
+                    }
+                }
+            }
+            // typed-progress line for the type-it-on-the-keyboard sheet
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                visible: bp.live && bp.kind === "display_passkey"
+                text: bp.cur ? (bp.cur.entered >= 6 ? qsTr("All 6 digits typed — press Enter on the device")
+                                                    : qsTr("%1 of 6 typed").arg(bp.cur.entered)) : ""
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tLabel
+                color: bp.cur && bp.cur.entered >= 6 ? Theme.ok : Theme.textMuted
+            }
+
+            // legacy PIN: any 1-16 characters
+            Item {
+                id: pinBox
+                Layout.fillWidth: true
+                Layout.preferredHeight: bp.kind === "pin" ? 40 : 0
+                visible: bp.live && bp.isEntry          // the passkey cells are fed by this same (invisible-height) field
+                SmoothRect {
+                    visible: bp.kind === "pin"
+                    anchors.fill: parent
+                    radius: Theme.r1
+                    color: Theme.soften(Theme.void_, Theme.aBorder)
+                    border.width: entry.activeFocus ? 2 : 1
+                    border.color: bp.entryError !== "" ? Theme.danger
+                                : entry.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                                : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.s5
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: entry.text === "" && bp.kind === "pin"
+                    text: qsTr("PIN (1–16 characters)")
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tBody
+                    color: Theme.textDim
+                }
+                TextInput {
+                    id: entry
+                    renderType: Theme.textCrisp
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s5
+                    anchors.rightMargin: Theme.s5
+                    verticalAlignment: TextInput.AlignVCenter
+                    maximumLength: bp.kind === "passkey" ? 6 : 16
+                    validator: RegularExpressionValidator { regularExpression: bp.kind === "passkey" ? /[0-9]*/ : /.*/ }
+                    opacity: bp.kind === "pin" ? 1 : 0
+                    color: Theme.text
+                    selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tBody
+                    font.letterSpacing: 2
+                    clip: true
+                    activeFocusOnTab: true
+                    text: bp.typed
+                    onTextChanged: if (bp.typed !== text) { bp.typed = text; bp.entryError = ""; }
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: qsTr("PIN")
+                    onAccepted: bp.accept()
+                    Keys.onEscapePressed: function (ev) { bp.reject(); ev.accepted = true; }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s3
+                visible: bp.entryError !== "" && bp.live
+                SetGlyph { name: "x-circle"; size: Theme.iconMenu; color: Theme.danger }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    text: bp.entryError
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tLabel
+                    color: Theme.danger
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            // BlueZ's own patience: the bar shrinks, the last 10 s go warm
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                visible: bp.live && !bp.isDisplay
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 3
+                    radius: 1.5
+                    color: Theme.soften(Theme.lookSeam, 0.25)
+                    Rectangle {
+                        height: parent.height
+                        radius: 1.5
+                        width: parent.width * bp.frac
+                        color: bp.secsLeft <= 10 ? Theme.warn : Theme.copper
+                    }
+                }
+                Text {
+                    renderType: Theme.textCrisp
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    text: qsTr("Answer within %1 s").arg(Math.ceil(bp.secsLeft))
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    font.letterSpacing: Theme.trackMicro
+                    color: bp.secsLeft <= 10 ? Theme.warn : Theme.textDim
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.s2
+                spacing: Theme.s4
+                Item { Layout.fillWidth: true }
+                SetButton {
+                    text: !bp.live ? qsTr("Close")
+                        : bp.isDisplay ? qsTr("Close")
+                        : bp.isAllow ? qsTr("Deny") : qsTr("Cancel")
+                    onClicked: bp.reject()
+                }
+                SetButton {
+                    visible: bp.live && !bp.isDisplay
+                    primary: true
+                    text: bp.kind === "confirm" ? qsTr("Pair") : bp.isAllow ? qsTr("Allow") : qsTr("Pair")
+                    onClicked: bp.accept()
+                }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: !bp.live ? qsTr("ENTER OR ESC CLOSE")
+                    : bp.isDisplay ? qsTr("ESC CLOSE")
+                    : bp.isEntry ? qsTr("TYPE THE CODE · ENTER PAIR · ESC CANCEL")
+                    : bp.kind === "confirm" ? qsTr("ENTER OR Y PAIR · ESC OR N CANCEL")
+                    : qsTr("ENTER ALLOW · ESC DENY")
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tMicro
+                font.letterSpacing: Theme.trackMicro
+                color: Theme.textDim
+            }
+        }
+    }
+
+    function typeChar(t) {
+        if (bp.kind === "passkey") {
+            if (/^[0-9]$/.test(t) && bp.typed.length < 6) { bp.typed += t; bp.entryError = ""; }
+        } else if (bp.kind === "pin") {
+            if (bp.typed.length < 16 && t.length === 1 && t >= " ") { bp.typed += t; bp.entryError = ""; }
+        }
+    }
+
+    IpcHandler {
+        target: "btpair"
+        // off | on no-adapter | on starting | on waiting-for-bluez | on registered [open:N] | on unregistered
+        function state(): string { return bp.stateLine(); }
+        function enable(): string { SettingsStore.setValue("bt_pair_agent", true); return "on"; }
+        function disable(): string { SettingsStore.setValue("bt_pair_agent", false); return "off"; }
+        // what the card shows now: kind|result|typed — the fence reads this, a person never needs to
+        function sheet(): string { return bp.cur ? bp.kind + "|" + bp.res + "|" + bp.typed + "|" + bp.cur.entered : "closed"; }
+    }
+}

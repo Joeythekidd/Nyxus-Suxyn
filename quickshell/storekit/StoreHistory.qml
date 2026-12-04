@@ -60,7 +60,7 @@ ColumnLayout {
     }
     function tone(k) { return k === "installed" || k === "reinstalled" ? Theme.ok : k === "removed" ? Theme.danger : k === "downgraded" ? Theme.warn : Theme.accent; }
     function glyph(k) { return k === "installed" || k === "reinstalled" ? "plus" : k === "removed" ? "minus" : k === "downgraded" ? "down" : "up"; }
-    function word(k) { return k === "installed" ? qsTr("Installed") : k === "reinstalled" ? qsTr("Reinstalled") : k === "removed" ? qsTr("Removed") : k === "downgraded" ? qsTr("Downgraded") : qsTr("Updated"); }
+    function word(k) { return k === "installed" ? qsTr("Installed") : k === "reinstalled" ? qsTr("Reinstalled") : k === "removed" ? qsTr("Uninstalled") : k === "downgraded" ? qsTr("Downgraded") : qsTr("Updated"); }
     function rowMenu(e) {
         var a = hp.s.appIndex[e.name] || { id: e.name, name: e.name, pkgs: [e.name], source: e.source };
         var rows = [
@@ -76,7 +76,7 @@ ColumnLayout {
         model: hp.s && hp.s.histLoaded ? [
             { label: qsTr("Installed · 30 d"), value: String(hp.tally.installed) },
             { label: qsTr("Updated · 30 d"), value: String(hp.tally.upgraded) },
-            { label: qsTr("Removed · 30 d"), value: String(hp.tally.removed) },
+            { label: qsTr("Uninstalled · 30 d"), value: String(hp.tally.removed) },
             { label: qsTr("Days with changes"), value: String(Object.keys(hp.tally.days).length) },
             { label: qsTr("Last full update"), value: hp.s.lastFullUpgrade ? hp.s.fmtAgo(hp.s.lastFullUpgrade) : "" }
         ] : []
@@ -87,7 +87,7 @@ ColumnLayout {
         spacing: Theme.s4
         AppSeg {
             small: true
-            options: [{ value: "all", label: qsTr("Everything") }, { value: "installed", label: qsTr("Installed") }, { value: "upgraded", label: qsTr("Updated") }, { value: "removed", label: qsTr("Removed") }]
+            options: [{ value: "all", label: qsTr("Everything") }, { value: "installed", label: qsTr("Installed") }, { value: "upgraded", label: qsTr("Updated") }, { value: "removed", label: qsTr("Uninstalled") }]
             value: hp.kind
             onSelected: function (v) { hp.kind = v; }
         }

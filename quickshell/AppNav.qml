@@ -29,6 +29,7 @@ Item {
     property string icon: ""
     property string label: ""
     property string count: ""
+    property bool badge: false          // the count is a call to act (updates waiting): drawn as a copper pill
     property bool current: false
     property string cap: ""
     property bool focusRing: false
@@ -124,8 +125,28 @@ Item {
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
+            Item {
+                visible: n.count.length > 0 && n.badge
+                Layout.preferredWidth: Math.max(20, bdg.implicitWidth + Theme.s4 * 2)
+                Layout.preferredHeight: 20
+                SmoothRect {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: n.current ? Theme.copper : Theme.soften(Theme.copper, 0.85)
+                }
+                Text {
+                    id: bdg
+                    anchors.centerIn: parent
+                    text: n.count
+                    color: Theme.void_
+                    font.family: Theme.fNum
+                    font.pixelSize: Theme.tLabel
+                    font.weight: Font.DemiBold
+                    renderType: Theme.textCrisp
+                }
+            }
             Text {
-                visible: n.count.length > 0
+                visible: n.count.length > 0 && !n.badge
                 text: n.count
                 color: Theme.textDim
                 font.family: Theme.fNum

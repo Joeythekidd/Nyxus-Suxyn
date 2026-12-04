@@ -29,6 +29,7 @@ PanelWindow {
     visible: root.shown || fade.running
     property int step: 0
     readonly property var steps: [
+        { key: "manifesto", title: qsTr("Before anything else"), eyebrow: qsTr("MANIFESTO") },
         { key: "hello",     title: qsTr("Welcome"),             eyebrow: qsTr("HELLO") },
         { key: "you",       title: qsTr("Make it yours"),      eyebrow: qsTr("YOU") },
         { key: "wifi",      title: qsTr("Get online"),         eyebrow: qsTr("WI-FI") },
@@ -202,6 +203,16 @@ PanelWindow {
         Keys.onRightPressed: function (e) { if (!root._editing) root.next(); else e.accepted = false; }
         Keys.onReturnPressed: root.next()
         Keys.onEnterPressed: root.next()
+        // the manifesto page scrolls: Up / Down / PageUp / PageDown / Home / End move it
+        Keys.onUpPressed: function (e) { if (root.stepKey === "manifesto" && body.item) body.item.scrollBy(-90); else e.accepted = false; }
+        Keys.onDownPressed: function (e) { if (root.stepKey === "manifesto" && body.item) body.item.scrollBy(90); else e.accepted = false; }
+        Keys.onPressed: function (e) {
+            if (root.stepKey !== "manifesto" || !body.item) return;
+            if (e.key === Qt.Key_PageDown) { body.item.scrollBy(body.height * 0.85); e.accepted = true; }
+            else if (e.key === Qt.Key_PageUp) { body.item.scrollBy(-body.height * 0.85); e.accepted = true; }
+            else if (e.key === Qt.Key_Home) { body.item.scrollBy(-1e6); e.accepted = true; }
+            else if (e.key === Qt.Key_End) { body.item.scrollBy(1e6); e.accepted = true; }
+        }
 
         Rectangle {
             id: card
@@ -262,7 +273,8 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    sourceComponent: root.stepKey === "hello" ? cHello
+                    sourceComponent: root.stepKey === "manifesto" ? cManifesto
+                                   : root.stepKey === "hello" ? cHello
                                    : root.stepKey === "you" ? cYou
                                    : root.stepKey === "wifi" ? cWifi
                                    : root.stepKey === "wallpaper" ? cWall
@@ -318,7 +330,69 @@ PanelWindow {
         }
     }
 
-    // ═══════════════════ the seven pages ═══════════════════
+    // ═══════════════════ the pages ═══════════════════
+    // Michroma is the boot / login wordmark face (OFL, shipped in fonts/). If it cannot load the
+    // title face stands in, so the page never shows a missing-font box.
+    FontLoader { id: michroma; source: Qt.resolvedUrl("fonts/Michroma-Regular.ttf") }
+    readonly property string wordmarkFont: michroma.status === FontLoader.Ready ? michroma.name : Theme.fUiTitle
+
+    Component {
+        id: cManifesto
+        Item {
+            id: mp
+            function scrollBy(d) { mf.contentY = Math.max(0, Math.min(Math.max(0, mf.contentHeight - mf.height), mf.contentY + d)); }
+            Flickable {
+                id: mf
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: mcol.implicitHeight + Theme.s6
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                Behavior on contentY { enabled: !mf.moving && !mf.dragging; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                ColumnLayout {
+                    id: mcol
+                    width: Math.min(560, mf.width - Theme.s9)
+                    x: Math.round((mf.width - width) / 2)
+                    spacing: Theme.s6
+                    Text {
+                        Layout.fillWidth: true; Layout.topMargin: Theme.s2
+                        renderType: Theme.textCrisp
+                        text: "WELCOME TO"
+                        color: Theme.copper
+                        font.family: root.wordmarkFont; font.pixelSize: Theme.tLabel; font.letterSpacing: 5
+                    }
+                    Text {
+                        Layout.fillWidth: true; Layout.topMargin: -Theme.s4
+                        renderType: Theme.textCrisp
+                        text: "NYXUS."
+                        color: Theme.text
+                        font.family: root.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
+                    }
+                    Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.copper, 0.8) }
+                    Repeater {
+                        model: Bus.manifestoParas
+                        Text {
+                            required property string modelData
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
+                            text: modelData
+                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true; Layout.topMargin: Theme.s3; Layout.bottomMargin: Theme.s4
+                        wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
+                        text: Bus.manifestoSign.toUpperCase()
+                        color: Theme.accent
+                        font.family: root.wordmarkFont; font.pixelSize: Theme.tCaption + 1; font.letterSpacing: 2.6
+                    }
+                }
+            }
+            ScrollRail { flick: mf; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+        }
+    }
+
     Component {
         id: cHello
         Item {

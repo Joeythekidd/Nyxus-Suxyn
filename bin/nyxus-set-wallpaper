@@ -152,7 +152,7 @@ if [[ -n "${SWWW}" ]]; then
     --transition-pos "${POS}" \
     --transition-duration "${TDUR}" \
     --transition-fps "${FPS}" \
-    --transition-bezier .1,.9,.2,1
+    --transition-bezier "${NYXUS_WALL_BEZIER:-.1,.9,.2,1}"
 
   # the still backend is now swww — retire lingering painters on THIS
   # display only. A global pkill -x would kill the other seat's wall.

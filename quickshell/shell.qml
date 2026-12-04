@@ -560,6 +560,8 @@ ShellRoot {
     SessionEnd {}
     // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
     PolkitSheet {}
+    // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
+    BtPair {}
     Welcome {}
     Tour {}
     TaskView {}
@@ -724,6 +726,7 @@ ShellRoot {
             UpdateWatch.start();
             UpdateReport.start();
             DiskGuardian.start();
+            SessionRestore.start();
             // to-do S2: the user's own binds (Settings ▸ Keyboard shortcuts)
             // come back at login and after every Hyprland reload.
             UserBinds.start();
@@ -877,6 +880,11 @@ ShellRoot {
     // ── window management IPC (audit batch 3) ────────────────────────────
     // `nyxus-alttab` (the Alt+Tab binds) and `nyxus-snap-window` (Super+arrows) call these; every function
     // returns a string so the caller can tell "done" from "the shell is not answering" and fall back.
+    // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
+    IpcHandler {
+        target: "recovery"
+        function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(","); }
+    }
     IpcHandler {
         target: "alttab"
         function next(): string { return altTab.step(1, ""); }

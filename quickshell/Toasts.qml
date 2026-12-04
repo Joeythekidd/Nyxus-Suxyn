@@ -386,6 +386,12 @@ PanelWindow {
         }
     }
 
+    // a task card with a progress bar (Store): drawn from Bus.toastProgress, never a server notification
+    Connections {
+        target: Bus
+        function onProgressToast(id, summary, body, value, cancel) { stack.progress(id, summary, body, value, cancel); }
+    }
+
     // ── scripting doors (redesign build phase): read what is showing and close it, so the surface
     // can be checked on the live shell without a pointer. They do nothing a click or Esc could not.
     IpcHandler {

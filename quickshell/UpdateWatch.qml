@@ -57,6 +57,51 @@ Singleton {
     }
     function start() {}
 
+    // ── the once-a-day "updates available" toast ────────────────────────────────────────────────
+    // Reuses the check that already runs (nyxus-update-check writes the file above; the Store and
+    // Settings publish their own live results): no new polling, no new process. `nyxus-update-check`
+    // already announces a NEW set of updates itself, so this only covers what it stays quiet about:
+    // the same backlog still waiting on a later day. A change in the count counts as announced.
+    // The day it last spoke is remembered in ~/.cache/nyxus/update-toast.json (survives a restart).
+    property int _seenCount: -1
+    property string _toastDay: ""
+    property bool _toastDayLoaded: false
+    function _today() { return Qt.formatDate(new Date(), "yyyy-MM-dd"); }
+    function _remind() {
+        if (!watch._toastDayLoaded || watch.count <= 0)
+            return;
+        var today = watch._today();
+        if (watch._toastDay === today)
+            return;
+        watch._toastDay = today;
+        toastDayFile.setText(JSON.stringify({ day: today }));
+        Bus.announceWith(watch.count === 1 ? qsTr("1 update available") : qsTr("%1 updates available").arg(watch.count),
+                         qsTr("Open Store → Updates."), "Store", "notification",
+                         [{ text: qsTr("Open Store"), invoke: function () { watch.openStore(); } }], false, false);
+    }
+    // a change in the count is announced by nyxus-update-check itself: count that as today's toast
+    function _noteCount(n) {
+        var changed = watch._seenCount >= 0 && n !== watch._seenCount;
+        watch._seenCount = n;
+        if (changed && n > 0 && watch._toastDayLoaded && watch._toastDay !== watch._today()) {
+            watch._toastDay = watch._today();
+            toastDayFile.setText(JSON.stringify({ day: watch._toastDay }));
+        }
+    }
+    // let the file read, the settings (do-not-disturb) and the toast window settle first
+    Timer { id: remindTimer; interval: 20000; onTriggered: watch._remind() }
+    FileView {
+        id: toastDayFile
+        path: Quickshell.env("HOME") + "/.cache/nyxus/update-toast.json"
+        printErrors: false
+        onLoaded: {
+            try { watch._toastDay = String(JSON.parse(toastDayFile.text()).day || ""); } catch (e) { watch._toastDay = ""; }
+            watch._toastDayLoaded = true;
+            if (watch.count > 0) remindTimer.restart();
+        }
+        onLoadFailed: { watch._toastDay = ""; watch._toastDayLoaded = true; if (watch.count > 0) remindTimer.restart(); }
+    }
+
     // QA 2026-11-20: Settings ▸ Updates said 0, the Home tile "Not checked
     // yet" and Condition "1 update ready" at the same moment: three readers,
     // three clocks. The two surfaces that run a live `nyxus-update --check`
@@ -80,7 +125,9 @@ Singleton {
             try {
                 var d = JSON.parse(stateFile.text());
                 var n = parseInt(d.count, 10);
+                watch._noteCount(isNaN(n) ? 0 : n);
                 watch.count = isNaN(n) ? 0 : n;
+                if (watch.count > 0 && watch._toastDayLoaded) remindTimer.restart();
                 var c = parseInt(d.checked, 10);
                 watch.checkedAt = isNaN(c) ? 0 : c;
             } catch (e) {

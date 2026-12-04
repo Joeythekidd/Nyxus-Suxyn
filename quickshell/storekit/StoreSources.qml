@@ -132,7 +132,7 @@ Flickable {
                     { key: "app_store_include_aur", def: false, title: qsTr("Show AUR packages"), sub: qsTr("Community recipes in search, shelves and updates") },
                     { key: "app_store_aur_unattended", def: false, title: qsTr("Expert: AUR without review"), sub: qsTr("Off: read each build script first, AUR stays out of Update all") },
                     { key: "app_store_include_flatpak", def: true, title: qsTr("Show Flathub apps"), sub: qsTr("Sandboxed apps in search, shelves and updates") },
-                    { key: "app_store_confirm_install", def: true, title: qsTr("Ask before installing"), sub: qsTr("Show what an install adds and costs first (removing always asks)") }
+                    { key: "app_store_confirm_install", def: true, title: qsTr("Ask before installing"), sub: qsTr("Show what an install adds and costs first (uninstalling always asks)") }
                 ]
                 delegate: Item {
                     required property var modelData
@@ -216,7 +216,7 @@ Flickable {
                                    text: (so.d.orphans || []).length ? (so.d.orphans || []).slice(0, 5).join(", ") + ((so.d.orphans || []).length > 5 ? " …" : "") : qsTr("None — everything installed is in use.")
                                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                         }
-                        SetButton { small: true; icon: "trash"; text: qsTr("Remove…"); enabled: (so.d.orphans || []).length > 0; onClicked: so.s.askOrphans() }
+                        SetButton { small: true; icon: "trash"; text: qsTr("Uninstall…"); enabled: (so.d.orphans || []).length > 0; onClicked: so.s.askOrphans() }
                     }
                 }
             }

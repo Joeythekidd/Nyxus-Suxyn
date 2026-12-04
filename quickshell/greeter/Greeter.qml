@@ -13,12 +13,9 @@ pragma ComponentBehavior: Bound
 //
 // ── THE HANDOFF, AND WHY AUTH AND START ARE SEPARATE ─────────────────────────
 // greetd kills the greeter the instant `start_session` succeeds. If the two
-// were one step the unlock swirl would be killed halfway. So `nyxus-greet-auth`
-// splits them: AUTH verifies and stops, this file plays the transition, and
-// only when the swirl has covered the screen does START fire. The desktop shell
-// comes up already covered by its own swirl, which then dissipates — so the two
-// processes hand off underneath a single continuous animation and the user
-// never sees the seam.
+// were one step the unlock fade would be killed halfway. So `nyxus-greet-auth`
+// splits them: AUTH verifies and stops, this file fades the screen to black
+// (400 ms), and only then does START fire (2026-12-02: the swirl is gone).
 //
 // ── SAFETY ───────────────────────────────────────────────────────────────────
 // If this file fails to load, greetd's launcher falls through to ReGreet, then
@@ -27,6 +24,7 @@ pragma ComponentBehavior: Bound
 // password field never appeared. A sitting login screen is the product.
 import QtQuick
 import QtQuick.Window
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 
@@ -35,7 +33,7 @@ Window {
 
     visible: true
     visibility: Window.FullScreen
-    color: "#020506"                       // Theme.void_ — the ground under everything
+    color: "#000000"                       // true black: the headliner sky draws on it
 
     // ── whose name goes in the field ────────────────────────────── item 1 ──
     // This fell back to a hardcoded literal — the original author's own
@@ -111,509 +109,718 @@ Window {
     readonly property string greetTheme:
         (Quickshell.env("NYXUS_GREET_THEME") === "alien") ? "alien" : "nyxus"
     readonly property bool _alien: greetTheme === "alien"
+    // ═════════════════════════════════════════════════════════════════════════
+    // BOOT -> LOGIN, ONE FLOWING DESIGN (2026-12-02)
+    // The Plymouth theme (boot/plymouth/nyxus-earth v6) and this screen share one
+    // picture: starlight-headliner stars on true black, the black/silver Earth at
+    // the foot, NYXUS + tagline.  Frame 0 of this screen IS the boot's last frame;
+    // then the tagline fades out, NYXUS eases up, and the card fades in at centre.
+    // Every asset below lives INSIDE the greeter tree (the greeter user cannot read
+    // /home).  No new QML types: Image / AnimatedImage / Item / the shell's own
+    // CutRect, GlassEdge and CrystalGem only.
+    // ═════════════════════════════════════════════════════════════════════════
+    // 0 = just started (boot's frame 0) · 1 = settled (card up, NYXUS risen)
+    property bool settled: false
+    Timer {
+        running: true
+        interval: 700
+        onTriggered: root.settled = true
+    }
+    // house copper (content colour, not a look token): the thin accent etch
+    readonly property color copper: "#D96B3C"
+    // test hooks (fence only; unset in production): freeze the card entrance / a meteor
+    readonly property real demoEnter: (Quickshell.env("NYXUS_GREET_ENTER_DEMO") || "") !== ""
+                                      ? parseFloat(Quickshell.env("NYXUS_GREET_ENTER_DEMO")) : -1
+    readonly property string demoMeteor: Quickshell.env("NYXUS_GREET_METEOR_DEMO") || ""
 
-    // ── THE SKY · the layer under everything ─────────────────────────────────
-    // Live, procedural, and theme-aware, so there is always something real
-    // behind the wall rather than void if a file is unreadable.
-    HeadlinerSky {
+    // ── who: real first name from the account's GECOS field (/etc/passwd; never /home) ──
+    property bool editingUser: false
+    property bool showPw: false
+    // the scene is up one frame after creation (the flight waits for it)
+    property bool sceneReady: false
+    Timer { running: true; interval: 32; onTriggered: root.sceneReady = true }
+    property string realName: ""
+    readonly property string displayName: {
+        var n = realName !== "" ? realName : username;
+        return n.length > 0 ? n.charAt(0).toUpperCase() + n.slice(1) : "";
+    }
+    onUsernameChanged: nameDebounce.restart()
+    Timer { id: nameDebounce; interval: 250; onTriggered: { root.realName = ""; nameProbe.running = false; nameProbe.running = true; } }
+    Process {
+        id: nameProbe
+        running: false
+        command: ["sh", "-c", "getent passwd \"$1\" | cut -d: -f5 | cut -d, -f1 | cut -d' ' -f1", "sh", root.username]
+        stdout: SplitParser { onRead: function (line) { root.realName = String(line).trim(); } }
+    }
+    function startSwitchUser() {
+        root.editingUser = true;
+        userField.text = "";
+        userField.forceActiveFocus();
+    }
+    Component.onCompleted: nameDebounce.start()
+
+    // scene = the boot's 1920x1200 canvas, scaled like Plymouth does (cover, centred)
+    readonly property real sceneScale: Math.max(root.width / 1920, root.height / 1200)
+
+    // ── THE SKY: the starlight headliner on true black, nothing else ─────────
+    // ── SHOOTING STARS over the headliner (rare; shaders/shooting_star.frag) ─────────
+    property real mpA: -1
+    property real mpB: -1
+    property vector4d mA0: Qt.vector4d(0, 0, 1, 0)
+    property vector4d mA1: Qt.vector4d(0, 0, 0, 1)
+    property vector4d mB0: Qt.vector4d(0, 0, 1, 0)
+    property vector4d mB1: Qt.vector4d(0, 0, 0, 1)
+    property real lastMeteorAng: -999
+    function angDist(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+    // slot 0 = A, 1 = B.  depth 0 = far (short, thin, faint, quick) .. 1 = close (long, bright, soft tail)
+    function launchMeteor(slot, angDeg, depth, frozenProg) {
+        var s = Math.max(0.6, root.height / 1200);
+        if (angDeg === undefined) {
+            var tries = 0;
+            do { angDeg = Math.random() * 360; tries++; }
+            while (tries < 20 && (angDist(angDeg, lastMeteorAng) < 70
+                                  || (slot === 1 && angDist(angDeg, mA0Ang) < 45)));
+        }
+        if (depth === undefined) depth = Math.random();
+        if (slot === 0) mA0Ang = angDeg;
+        lastMeteorAng = angDeg;
+        var r = angDeg * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r);
+        var travel = (140 + 520 * depth) * s, trail = (45 + 215 * depth) * s;
+        var cx = root.width * (0.12 + 0.76 * Math.random()), cy = root.height * (0.08 + 0.60 * Math.random());
+        var p0 = Qt.vector4d(cx - dx * travel / 2, cy - dy * travel / 2, dx, dy);
+        var p1 = Qt.vector4d(travel, trail, 0.55 + 0.45 * depth, (0.75 + 1.05 * depth) * s);
+        var life = 300 + 600 * depth;
+        if (slot === 0) { mA0 = p0; mA1 = p1; animA.stop(); mpA = 0; if (frozenProg === undefined) { animA.duration = life; animA.restart(); } else mpA = frozenProg; }
+        else { mB0 = p0; mB1 = p1; animB.stop(); mpB = 0; if (frozenProg === undefined) { animB.duration = life; animB.restart(); } else mpB = frozenProg; }
+    }
+    property real mA0Ang: -999
+    NumberAnimation { id: animA; target: root; property: "mpA"; from: 0; to: 1; onFinished: root.mpA = -1 }
+    NumberAnimation { id: animB; target: root; property: "mpB"; from: 0; to: 1; onFinished: root.mpB = -1 }
+    Timer {
+        id: meteorClock
+        running: root.settled && !root.unlocking && root.demoMeteor === ""
+        interval: 6500
+        onTriggered: {
+            root.launchMeteor(0);
+            if (Math.random() < 0.2) pairClock.restart();
+            interval = 20000 + Math.random() * 10000;
+        }
+    }
+    Timer { id: pairClock; interval: 180 + Math.random() * 220; onTriggered: root.launchMeteor(1) }
+    Timer {
+        // fence demo: "ang,depth,prog[;ang,depth,prog]"
+        running: root.demoMeteor !== "" && root.settled
+        interval: 300
+        onTriggered: {
+            var parts = root.demoMeteor.split(";");
+            for (var i = 0; i < parts.length && i < 2; i++) {
+                var v = parts[i].split(",");
+                root.launchMeteor(i, parseFloat(v[0]), parseFloat(v[1]), parseFloat(v[2]));
+            }
+        }
+    }
+    // the whole backdrop in ONE item: the card's frosted glass samples it
+    Item {
+        id: bgStack
         anchors.fill: parent
-        active: !root.unlocking
-        twinkling: true
-        density: 1.0
-        master: 1.0
+        HeadlinerSky {
+            anchors.fill: parent
+            active: !root.unlocking
+            twinkling: true
+            density: 1.0
+            master: 1.0
+        }
+
+        ShaderEffect {
+            anchors.fill: parent
+            z: 0.5
+            blending: true
+            visible: root.mpA >= 0 || root.mpB >= 0
+        opacity: root.unlocking ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 400 } }
+            fragmentShader: Qt.resolvedUrl("shaders/shooting_star.frag.qsb")
+            property vector4d uRes: Qt.vector4d(width, height, 0, 0)
+            property vector4d uProg: Qt.vector4d(root.mpA, root.mpB, 0, 0)
+            property vector4d uA0: root.mA0
+            property vector4d uA1: root.mA1
+            property vector4d uB0: root.mB0
+            property vector4d uB1: root.mB1
+        }
+
+        Item {
+            id: scene
+            width: 1920
+            height: 1200
+            scale: root.sceneScale
+            transformOrigin: Item.TopLeft
+            x: (root.width - 1920 * root.sceneScale) / 2
+            y: (root.height - 1200 * root.sceneScale) / 2
+            z: 2
+
+            // The Earth, silver, same loop as the boot (90 frames @ 25 fps, rows 820..1200,
+            // rim already composited over the planet).  Frame 0 == the boot's frame 0.
+            AnimatedImage {
+                id: earth
+                x: 0
+                y: 820
+                width: 1920
+                height: 380
+                source: Qt.resolvedUrl("earth.webp")
+                cache: false
+                asynchronous: false
+                smooth: false
+                playing: !root.unlocking
+            }
+
+            // NYXUS: exactly where the boot draws it (x 510, y 290), then eases up.
+            Image {
+                id: wordmark
+                x: 510
+                y: root.settled ? 100 : 290
+                source: Qt.resolvedUrl("nyxus-wordmark.png")
+                asynchronous: false
+                cache: true
+                smooth: true
+                opacity: root.unlocking ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.InOutQuad } }
+                Behavior on y { NumberAnimation { duration: 560; easing.type: Easing.OutCubic } }
+            }
+
+            // the tagline: on screen at frame 0, then gone
+            Image {
+                id: tagline
+                x: 260
+                y: 434
+                source: Qt.resolvedUrl("nyxus-tagline.png")
+                asynchronous: false
+                cache: true
+                smooth: true
+                opacity: root.settled ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: 340; easing.type: Easing.InOutQuad } }
+            }
+        }
+
     }
 
-    // ── THE LAYERED WALL ───────────────────────────── owner, TRK-4157 ───────
-    // "for the greeter when changing it to quickshell i want the background
-    //  image designed by layers so everythin g matches"
-    //
-    // This used to be ONE flat photograph — a greyscale milky way with a
-    // vortex at the foot of it — and that is precisely why the login screen
-    // could never match anything. A greyscale file has no opinion about the
-    // theme. He could switch the whole system to MAGMA and the first screen
-    // he saw would still be the same grey picture it was under ICE, because
-    // there was nothing in it that could respond.
-    //
-    // So the greeter now draws the SAME two-half layered wall the desktop
-    // draws, out of the same art, chosen by the same flag:
-    //
-    //     <base>-bg.png   opaque FAR half   — sky, depth, the horizon
-    //     <base>-fg.png   alpha  NEAR half  — the ground you stand on
-    //
-    // Two files and not one because the pair is what makes it a wall instead
-    // of a picture: the card sits BETWEEN them, so the near half overlaps the
-    // bottom of the login card and the screen reads as somewhere you are
-    // standing rather than something you are looking at. Naming a prefix once
-    // (see Prefs.layeredWallHalf, which this deliberately mirrors) is also
-    // what stops the two halves being configured out of register.
-    //
-    // ⚠ The art is STAGED, not referenced where the desktop keeps it. greetd
-    // runs this as the `greeter` user, which cannot read /home/gowski — a path
-    // into his home would resolve to nothing here and the wall would silently
-    // fall back to the photograph. scripts/install-greeter.sh copies both
-    // pairs into walls/ beside this file, and that is the only reason these
-    // are relative URLs.
-    //
-    // Chosen by Theme.lookMagma, measured rather than picked. Mean colour of
-    // the lit pixels of each far half, R−B:
-    //     suxyn-nebula-veil   −19.3   cool      → ICE
-    //     suxyn-magma-world   +77.0   ember     → MAGMA   (near half)
-    // The MAGMA pair here is byte-identical to the `suxyn-magma-open` he is
-    // actually running; the two names are one set of files.
-    readonly property string wallBase: Theme.lookMagma ? "suxyn-magma-world"
-                                                       : "suxyn-nebula-veil"
-
-    // The photograph is now the LAST resort rather than the first, which is
-    // the whole inversion. It is still bundled: if the staged art is missing
-    // the owner gets a picture, never a black screen. /etc/greetd is the seed
-    // copy; the regreet cache is last because the GTK lane may overwrite it
-    // with GRUB starlight. lock-still.png is a different picture — not this.
-    readonly property var bgCandidates: [
-        Qt.resolvedUrl("login-still.png"),
-        "file:///etc/greetd/nyxus-login-bg.png",
-        "file:///var/cache/regreet/nyxus-login-bg.png"
-    ]
-    property int bgIndex: 0
-    // ── THE FAR HALF IS NOT A PHOTOGRAPH UNDER MAGMA ─── owner, TRK-4199 ────
-    // He sent the greeter back with one line: "wrong background for the stars
-    // use the same ine thats my background now not the haz or fog look".
-    //
-    // He was right, and the rule he was invoking is one already written down
-    // in this build — `shell.qml:83`, on the desktop's own sky gate:
-    //
-    //     "MAGMA world: Starlight (Headliner) is the stars. The lava planet
-    //      is only the near plate. Never a photo of stars, never a flattened
-    //      composite of the two."
-    //
-    // The greeter was doing exactly the thing that sentence forbids. Both
-    // surfaces name the same art (`suxyn-magma-world`, confirmed by md5 —
-    // this is one set of files, not two) and both instantiate the same
-    // `HeadlinerSky`, so the intent was already shared. The divergence was
-    // purely in the STACK: the desktop draws Headliner as its sky and hangs
-    // only `-fg.png` in front of it, while this file also drew `-bg.png` —
-    // an OPAQUE 2.5 MB photograph of a nebula — full-screen on top of the
-    // live starfield. HeadlinerSky was running the whole time and never
-    // showed a single pixel. That is the haze he could see: a flat printed
-    // sky with fog in it, sitting where his sharp procedural points belong.
-    //
-    // Measured, not inferred: `grep` for every consumer of the -bg half
-    // outside this directory returns only `SkyBehind.qml` and `shell.qml`,
-    // and both reach it through `Prefs.skyWantsLayered`/`layeredSky` — the
-    // ICE lane. Nothing on the MAGMA desktop draws a -bg photo at all.
-    //
-    // So the suppression is MAGMA-only, and deliberately so. Under ICE the
-    // far half is `suxyn-nebula-veil-bg.png` and the ICE desktop genuinely
-    // does draw it (shell.qml:375) — that theme's sky IS a photograph, and
-    // removing it there would be inventing a second bug to match the first.
-    // This mirrors the desktop's own `layeredSky` / `magmaPlanet` split line
-    // for line rather than introducing a new idea.
-    readonly property bool wallSkyIsPhoto: !Theme.lookMagma
-
-    // True once the wall is up. This used to key off the FAR half, which no
-    // longer exists under MAGMA — leaving it alone would have held `wallFg`
-    // and the cursor off forever and handed the whole screen to the fallback
-    // photograph, which is the failure this change exists to remove. It now
-    // asks whichever half is actually the bottom of the stack in this theme.
-    // The photograph is still only asked to draw when this is false, so two
-    // backgrounds are never on screen at once.
-    readonly property bool wallReady: wallSkyIsPhoto
-                                      ? wallBg.status === Image.Ready
-                                      : wallFg.status === Image.Ready
-
-    // Hide the pointer until SOMETHING is up. cage has no hide-until-first-
-    // frame flag; a blank cursor on the first buffer is the remaining trick.
+    // Pointer hidden until the Earth is up.
     MouseArea {
         anchors.fill: parent
         z: 1
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
-        cursorShape: (root.wallReady || loginBg.status === Image.Ready)
-                     ? Qt.ArrowCursor : Qt.BlankCursor
+        cursorShape: earth.status === Image.Ready ? Qt.ArrowCursor : Qt.BlankCursor
     }
 
-    // FAR half — opaque, the sky and the horizon.
-    Image {
-        id: wallBg
-        anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: false
-        cache: true
-        smooth: true
-        // Not merely hidden under MAGMA — not LOADED. This is `asynchronous:
-        // false` (deliberately: the far half must be on the first frame or
-        // the greeter flashes), so leaving the source set would force a
-        // blocking 2.5 MB decode on startup for a picture that is never put
-        // on screen. An empty source is the only way to actually skip it.
-        source: root.wallSkyIsPhoto
-                ? Qt.resolvedUrl("walls/" + root.wallBase + "-bg.png")
-                : ""
-        visible: status === Image.Ready && root.wallSkyIsPhoto
-        opacity: root.unlocking ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 380 } }
-    }
-
-    // NEAR half — alpha, the ground. Declared after the far half because Qt
-    // paints siblings in order and the ground is in front of the sky.
-    Image {
-        id: wallFg
-        anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        cache: true
-        smooth: true
-        source: Qt.resolvedUrl("walls/" + root.wallBase + "-fg.png")
-        visible: status === Image.Ready && root.wallReady
-        opacity: root.unlocking ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 380 } }
-    }
-
-    Image {
-        id: loginBg
-        anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: false
-        cache: true
-        smooth: true
-        source: root.bgCandidates[root.bgIndex]
-        visible: status === Image.Ready && !root.wallReady
-        opacity: root.unlocking ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 380 } }
-        onStatusChanged: {
-            if (status === Image.Error
-                && root.bgIndex + 1 < root.bgCandidates.length)
-                root.bgIndex++;
-        }
-    }
-
-    // ── slow motion IN the photograph ────────────────────────────────────────
-    // UV warp of the BOTTOM vortex only. The still Image stays on screen
-    // underneath; this pass writes premultiplied alpha equal to the mask, so
-    // every pixel outside the Earth is the file, bit for bit.
-    //
-    // Swirl dye is NOT used here. Over greyscale it read as a clouded film
-    // (opacity had to be forced to 0). The fluid stays on the unlock handoff
-    // below, where it is supposed to cover the screen.
-    //
-    // ⚠ BELONGS TO THE PHOTOGRAPH, AND ONLY TO IT. u_vortex hard-codes an
-    // ellipse at (0.50, 0.89) because that is where the Earth sits in
-    // login-still.png; the layered wall has different art in that rectangle,
-    // so running this over it would twist an arbitrary patch of someone
-    // else's picture. It is therefore gated on the fallback actually being
-    // the thing on screen, which is `!wallReady` — the same condition
-    // loginBg draws on.
-    ShaderEffect {
-        id: vortexFx
-        anchors.fill: parent
-        visible: loginBg.status === Image.Ready && !root.wallReady && !root.unlocking
-        blending: true
-        fragmentShader: Qt.resolvedUrl("shaders/login_vortex.frag.qsb")
-        property variant src: loginBg
-        property vector2d u_resolution: Qt.vector2d(width, height)
-        // Centre of the hole, ellipse covering the Earth disk, not the sky.
-        property vector4d u_vortex: Qt.vector4d(0.50, 0.89, 0.56, 0.30)
-        // t seconds · y-fade 0.66→0.78 (milky way is ~0.25–0.55) · 0.014 rad/s
-        property vector4d u_time: Qt.vector4d(vortexClock.t, 0.66, 0.78, 0.014)
-        opacity: root.unlocking ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 380 } }
-    }
-    // 20 Hz is enough for a 10-minute revolution. A FrameAnimation would
-    // pin Qt's global animation driver at the panel rate for one slow twist.
-    Timer {
-        id: vortexClock
-        running: vortexFx.visible
-        interval: 50
-        repeat: true
-        property real t: 0
-        onTriggered: vortexClock.t += interval / 1000.0
-    }
-
-    // ── the input ────────────────────────────────────────────────────────────
-    // BOXED glass card, parked in the dark sky ABOVE the milky way. The
-    // vortex lives in the bottom third; a card on the Earth is the lock
-    // screen lesson (owner 2026-08-23: "the login card and what not are on
-    // the earth image") and is not repeated here.
+    // ── the card · frosted glass, CENTRED, flies in from deep space ──────────────
+    // Reference: tall portrait frosted card.  A REAL backdrop blur of the stars + Earth behind it
+    // (ShaderEffectSource of bgStack -> MultiEffect blur), a slight white frost, an inner top highlight, a soft
+    // drop shadow; neutral silver inside.  The house colours live ONLY in the thin gradient edge glow.
     Item {
         id: panel
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height * 0.08)
-        width: Math.min(340, parent.width * 0.28)
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
+        width: 288
         height: fieldsCol.implicitHeight
         z: 3
         opacity: root.unlocking ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
 
-        readonly property int cardCut: 0
-        readonly property int cardR: Theme.r2
-        readonly property int pad: 20
+        readonly property int pad: 36
+        readonly property int cardR: 18
 
-        // ── THE CARD · widget glass, not a strip ─────────────────────────
-        // Desktop WidgetChip recipe (Widgets.qml TRK-3042 / TRK-3056):
-        //   swellGround well  →  panelMid paint  →  GlassEdge body 0
-        // plus a glacier[4] 1 px seam. No teal fill. No purple haze.
-        // Chamfer stays 0 — owner 2026-09-07: "dont do the edges like that".
-        Item {
-            id: plate
-            anchors.fill: parent
-            anchors.margins: -panel.pad
+        // ── THE ENTRANCE ── flies in from deep space (no spin, ~0.8 s).  scale / opacity / y are ANIMATORS
+        // (render thread, refresh rate, immune to the GUI thread decoding earth.webp).  The blur layer exists only
+        // during the flight; on landing it is switched off, scale is exactly 1.0 and y exactly 0: the landed card
+        // is the plain, unscaled, pixel-sharp item.
+        readonly property real _e: root.demoEnter
+        property bool flying: _e >= 0 ? _e < 1 : true
+        property real blurAmt: _e >= 0 ? Math.max(0, 1 - _e * 1.25) : 1
+        property bool landed: false
+        readonly property bool go: root.settled && root.sceneReady && earth.status === Image.Ready && _e < 0 && !landed
+        onGoChanged: if (go) flight.start()
 
-            CutRect {
-                anchors.fill: parent
-                radius: panel.cardR
-                chamfer: panel.cardCut
-                gradTop:  Theme.swellGroundTop
-                gradMid:  Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
+        SequentialAnimation {
+            id: flight
+            PauseAnimation { duration: 120 }
+            ParallelAnimation {
+                ScaleAnimator { target: flyFx; from: 0.35; to: 1.012; duration: 700; easing.type: Easing.OutCubic }
+                OpacityAnimator { target: flyFx; from: 0; to: 1; duration: 430; easing.type: Easing.OutCubic }
+                YAnimator { target: flyFx; from: flyFx.y0 + 46; to: flyFx.y0; duration: 700; easing.type: Easing.OutCubic }
+                NumberAnimation { target: panel; property: "blurAmt"; from: 1; to: 0; duration: 560; easing.type: Easing.OutCubic }
             }
-            CutRect {
-                anchors.fill: parent
-                radius: panel.cardR
-                chamfer: panel.cardCut
-                color: Theme.panelMid
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: panel.cardR; radiusTR: panel.cardR
-                radiusBR: panel.cardR; radiusBL: panel.cardR
-                body: 0
-                wash: 0
-                bleed: 0
-                edging: 0.85
-            }
-            // The card's seam. Pale under MAGMA on purpose — see lookSeamColor.
-            // Ember only when the machine says no.
-            CutRect {
-                anchors.fill: parent
-                radius: panel.cardR
-                chamfer: panel.cardCut
-                color: "transparent"
-                borderWidth: 1
-                borderColor: root.status === "bad" ? root.refuseColor
-                                                   : Theme.soften(root.lookSeamColor, 0.85)
-                Behavior on borderColor { ColorAnimation { duration: 160 } }
-            }
+            ScaleAnimator { target: flyFx; from: 1.012; to: 1.0; duration: 120; easing.type: Easing.InOutQuad }
+            ScriptAction { script: { panel.flying = false; panel.landed = true; } }
+            OpacityAnimator { target: glowEdge; from: 0; to: 0.9; duration: 140; easing.type: Easing.OutQuad }
+            OpacityAnimator { target: glowEdge; from: 0.9; to: 0; duration: 520; easing.type: Easing.InOutQuad }
         }
 
-        Column {
-            id: fieldsCol
-            width: parent.width
-            spacing: 10
+        Item {
+            id: flyer
+            width: panel.width
+            height: panel.height
+            x: 0
+            y: 0
+            Item {
+                id: plate
+                anchors.fill: parent
+                anchors.margins: -panel.pad
 
-            // Name.
-            Rectangle {
-                id: nameWell
-                width: parent.width
-                height: 44
-                radius: 11
-                color: Theme.soften(Theme.void_, 0.62)
-                border.width: 1
-                border.color: userField.activeFocus ? root.lookPrimary
-                            : Theme.soften(root.lookHairline, 0.35)
-                Behavior on border.color { ColorAnimation { duration: 160 } }
-
+                // soft drop shadow (the black card is hidden under the opaque frosted glass)
+                Rectangle { id: shRect; anchors.fill: parent; radius: panel.cardR; color: "black"; layer.enabled: true; visible: false }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: shRect
+                    shadowEnabled: true
+                    shadowColor: "#000000"
+                    shadowBlur: 1.0
+                    shadowOpacity: 0.55
+                    shadowVerticalOffset: 14
+                    shadowScale: 1.0
+                    autoPaddingEnabled: false
+                    opacity: 1
+                }
+                // the frosted backdrop: blurred sample of bgStack under the card, rounded
+                ShaderEffectSource {
+                    id: bgCap
+                    sourceItem: bgStack
+                    sourceRect: Qt.rect(panel.x - panel.pad, panel.y - panel.pad, plate.width, plate.height)
+                    live: false
+                    visible: false
+                    smooth: true
+                }
+                Rectangle { id: glassMask; anchors.fill: parent; radius: panel.cardR; color: "black"; layer.enabled: true; visible: false }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: bgCap
+                    blurEnabled: true
+                    blurMax: 48
+                    blur: 1.0
+                    maskEnabled: true
+                    maskSource: glassMask
+                    autoPaddingEnabled: false
+                }
+                // frost: slight white tint, a little stronger toward the top
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
+                    anchors.fill: parent
+                    radius: panel.cardR
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.24) }
+                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.16) }
+                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.12) }
+                    }
+                }
+                // inner top highlight
+                Rectangle {
                     anchors.top: parent.top
-                    anchors.leftMargin: parent.radius
-                    anchors.rightMargin: parent.radius
                     anchors.topMargin: 1
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width - 2 * panel.cardR
                     height: 1
-                    color: Qt.rgba(0, 0, 0, 0.42)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.38) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
                 }
-
-                Text {
+                // the thin house-colour edge glow: plum -> violet -> ice -> burnt copper, ring-masked gradient
+                Rectangle {
+                    id: ringGrad
                     anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    verticalAlignment: Text.AlignVCenter
-                    visible: userField.text.length === 0 && !userField.activeFocus
-                    text: qsTr("name")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.typePx(13)
-                    font.letterSpacing: 1.4
+                    visible: false
+                    layer.enabled: true
+                    gradient: Gradient {
+                        GradientStop { position: 0.00; color: Theme.plumGlow }
+                        GradientStop { position: 0.33; color: Theme.violetGlow }
+                        GradientStop { position: 0.66; color: Theme.lookPale }
+                        GradientStop { position: 1.00; color: root.copper }
+                    }
                 }
-                TextInput {
-                    id: userField
+                Rectangle {
+                    id: ringMask
                     anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.typePx(14)
-                    font.letterSpacing: 1.2
-                    selectByMouse: true
-                    enabled: !root.busy && !root.unlocking
-                    Component.onCompleted: text = root.username
-                    onTextChanged: root.username = text
-                    onAccepted: {
-                        if (pw.text.length === 0)
-                            pw.forceActiveFocus();
-                        else
-                            root.submit();
-                    }
-                    Keys.onTabPressed: function (event) {
-                        pw.forceActiveFocus();
-                        event.accepted = true;
-                    }
-                    Keys.onPressed: function (event) {
-                        root.capsOn = (event.modifiers & Qt.CapsLockModifier) !== 0;
-                    }
+                    visible: false
+                    radius: panel.cardR
+                    color: "transparent"
+                    border.width: 1.5
+                    border.color: "black"
+                    layer.enabled: true
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: ringGrad
+                    maskEnabled: true
+                    maskSource: ringMask
+                    opacity: root.status === "bad" ? 0 : 0.65
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                }
+                // the machine said no: ember edge
+                Rectangle {
+                    anchors.fill: parent
+                    radius: panel.cardR
+                    color: "transparent"
+                    border.width: 1.5
+                    border.color: root.refuseColor
+                    opacity: root.status === "bad" ? 0.9 : 0
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                }
+                // the edge light that catches as the card lands
+                Rectangle {
+                    id: glowEdge
+                    anchors.fill: parent
+                    radius: panel.cardR
+                    color: "transparent"
+                    border.width: 2
+                    border.color: "#ffffff"
+                    opacity: 0
+                    visible: opacity > 0.01
                 }
             }
 
-            // Password. Shake lives on this wrapper — the well itself is
-            // x/y laid out, so animating anchors.horizontalCenterOffset
-            // (the previous field) was a no-op.
-            Item {
-                id: fieldWrap
+            Column {
+                id: fieldsCol
                 width: parent.width
-                height: 44
+                spacing: 10
 
-                Rectangle {
-                    id: field
-                    anchors.fill: parent
-                    radius: 11
-                    color: Theme.soften(Theme.void_, 0.62)
-                    border.width: 1
-                    border.color: root.status === "bad" ? root.refuseColor
-                                : (pw.activeFocus ? root.lookPrimary
-                                                  : Theme.soften(root.lookHairline, 0.35))
-                    Behavior on border.color { ColorAnimation { duration: 160 } }
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.leftMargin: parent.radius
-                        anchors.rightMargin: parent.radius
-                        anchors.topMargin: 1
-                        height: 1
-                        color: Qt.rgba(0, 0, 0, 0.42)
-                    }
-                    // Focus cue is a 1 px glacier[4] underline, never a fill.
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.leftMargin: parent.width * 0.18
-                        anchors.rightMargin: parent.width * 0.18
-                        anchors.bottomMargin: 1
-                        height: 1
-                        color: root.status === "bad" ? root.refuseColor : root.lookPrimary
-                        opacity: root.status === "bad" ? 0.85
-                               : (pw.activeFocus ? 0.70 : 0.0)
-                        Behavior on opacity { NumberAnimation { duration: 220 } }
-                        Behavior on color { ColorAnimation { duration: 160 } }
-                    }
-
-                    GlyphTrack {
-                        visible: root._alien
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 16
-                        count: pw.text.length
-                        alarmed: root.status === "bad"
-                        glyphColor: pw.activeFocus ? root.lookPrimary : root.lookHairline
-                    }
-
-                    Text {
-                        anchors.fill: parent
-                        anchors.leftMargin: 14
-                        anchors.rightMargin: 14
-                        verticalAlignment: Text.AlignVCenter
-                        visible: !root._alien && pw.text.length === 0 && !pw.activeFocus
-                        text: qsTr("password")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.typePx(13)
-                        font.letterSpacing: 1.4
-                    }
-                    TextInput {
-                        id: pw
-                        anchors.fill: parent
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 16
-                        verticalAlignment: TextInput.AlignVCenter
-                        echoMode: TextInput.Password
-                        passwordCharacter: "•"
-                        color: root._alien ? "transparent" : Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.typePx(15)
-                        selectByMouse: true
-                        focus: true
-                        enabled: !root.busy && !root.unlocking
-                        onAccepted: root.submit()
-                        onTextChanged: if (root.status === "bad") root.status = ""
-                        Keys.onPressed: function (event) {
-                            root.capsOn = (event.modifiers & Qt.CapsLockModifier) !== 0;
+                Item { width: parent.width; height: 8 }
+                // small line-icon mark: ringed planet, silver
+                Item {
+                    width: parent.width
+                    height: 52
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: 44; height: 44
+                        renderTarget: Canvas.Image
+                        onPaint: {
+                            var c = getContext("2d");
+                            c.reset();
+                            c.strokeStyle = "#d4d7dc";
+                            c.lineWidth = 1.5;
+                            c.lineCap = "round";
+                            c.beginPath(); c.arc(22, 22, 9.5, 0, 2 * Math.PI); c.stroke();
+                            c.save(); c.translate(22, 22); c.rotate(-0.45); c.scale(1, 0.36);
+                            c.beginPath(); c.arc(0, 0, 19, 0, Math.PI); c.restore(); c.stroke();     // front of the ring
+                            c.save(); c.translate(22, 22); c.rotate(-0.45); c.scale(1, 0.36);
+                            c.beginPath(); c.arc(0, 0, 19, Math.PI, Math.PI + 0.62); c.restore(); c.stroke();
+                            c.save(); c.translate(22, 22); c.rotate(-0.45); c.scale(1, 0.36);
+                            c.beginPath(); c.arc(0, 0, 19, 2 * Math.PI - 0.62, 2 * Math.PI); c.restore(); c.stroke();
                         }
                     }
                 }
 
-                SequentialAnimation {
-                    id: shake
-                    loops: 2
-                    NumberAnimation { target: fieldWrap; property: "x"; to: 9;  duration: 45 }
-                    NumberAnimation { target: fieldWrap; property: "x"; to: -9; duration: 90 }
-                    NumberAnimation { target: fieldWrap; property: "x"; to: 0;  duration: 45 }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("WELCOME BACK")
+                    color: Qt.rgba(1, 1, 1, 0.52)
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.typePx(11)
+                    font.letterSpacing: 2.6
+                }
+
+                // the name: the user's real first name; "Switch user" turns it into an input
+                Item {
+                    id: nameWell
+                    width: parent.width
+                    height: 44
+
+                    Text {
+                        anchors.fill: parent
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        visible: !root.editingUser
+                        text: root.displayName
+                        color: "#f4f5f7"
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.typePx(30)
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        anchors.fill: parent
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        visible: root.editingUser && userField.text.length === 0
+                        text: qsTr("username")
+                        color: Qt.rgba(1, 1, 1, 0.4)
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.typePx(18)
+                    }
+                    TextInput {
+                        id: userField
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        visible: root.editingUser
+                        horizontalAlignment: TextInput.AlignHCenter
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: "#f4f5f7"
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.typePx(24)
+                        selectByMouse: true
+                        enabled: !root.busy && !root.unlocking
+                        Component.onCompleted: text = root.username
+                        onTextChanged: root.username = text
+                        onAccepted: {
+                            if (text.length > 0) root.editingUser = false;
+                            if (pw.text.length === 0)
+                                pw.forceActiveFocus();
+                            else
+                                root.submit();
+                        }
+                        Keys.onTabPressed: function (event) {
+                            if (text.length > 0) root.editingUser = false;
+                            pw.forceActiveFocus();
+                            event.accepted = true;
+                        }
+                        Keys.onEscapePressed: {
+                            if (root.knownUsers.length > 0) text = root.knownUsers[0];
+                            root.editingUser = false;
+                            pw.forceActiveFocus();
+                        }
+                        Keys.onPressed: function (event) {
+                            root.capsOn = (event.modifiers & Qt.CapsLockModifier) !== 0;
+                        }
+                    }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        width: parent.width * 0.5
+                        height: 1
+                        color: Qt.rgba(1, 1, 1, 0.5)
+                        opacity: root.editingUser ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 220 } }
+                    }
+                }
+
+                Item { width: parent.width; height: 26 }
+
+                Text {
+                    width: parent.width
+                    text: qsTr("Password")
+                    color: Qt.rgba(1, 1, 1, 0.7)
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.typePx(12)
+                    font.weight: Font.Medium
+                }
+
+                // password: lock icon · field · show/hide eye.  Shake lives on the wrapper.
+                Item {
+                    id: fieldWrap
+                    width: parent.width
+                    height: 50
+
+                    Rectangle {
+                        id: field
+                        anchors.fill: parent
+                        radius: 11
+                        color: Qt.rgba(1, 1, 1, 0.08)
+                        border.width: 1
+                        border.color: root.status === "bad" ? root.refuseColor
+                                    : (pw.activeFocus ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(1, 1, 1, 0.14))
+                        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+                        Canvas {
+                            id: lockIcon
+                            x: 13; anchors.verticalCenter: parent.verticalCenter
+                            width: 16; height: 16
+                            onPaint: {
+                                var c = getContext("2d"); c.reset();
+                                c.strokeStyle = "rgba(255,255,255,0.6)"; c.lineWidth = 1.3;
+                                c.strokeRect(2.5, 7.5, 11, 7);
+                                c.beginPath(); c.arc(8, 7.5, 3.6, Math.PI, 2 * Math.PI); c.stroke();
+                            }
+                        }
+
+                        GlyphTrack {
+                            visible: root._alien
+                            anchors.left: lockIcon.right
+                            anchors.right: eye.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 8
+                            count: pw.text.length
+                            alarmed: root.status === "bad"
+                            glyphColor: Qt.rgba(1, 1, 1, 0.7)
+                        }
+                        TextInput {
+                            id: pw
+                            anchors.left: lockIcon.right
+                            anchors.right: eye.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 6
+                            verticalAlignment: TextInput.AlignVCenter
+                            echoMode: root.showPw ? TextInput.Normal : TextInput.Password
+                            passwordCharacter: "•"
+                            color: root._alien ? "transparent" : "#f4f5f7"
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.typePx(15)
+                            selectByMouse: true
+                            focus: true
+                            enabled: !root.busy && !root.unlocking
+                            onAccepted: root.submit()
+                            onTextChanged: if (root.status === "bad") root.status = ""
+                            Keys.onPressed: function (event) {
+                                root.capsOn = (event.modifiers & Qt.CapsLockModifier) !== 0;
+                            }
+                        }
+                        Text {
+                            anchors.fill: pw
+                            verticalAlignment: Text.AlignVCenter
+                            visible: !root._alien && pw.text.length === 0
+                            text: qsTr("Enter your password")
+                            color: Qt.rgba(1, 1, 1, 0.34)
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.typePx(14)
+                        }
+
+                        // show / hide
+                        Item {
+                            id: eye
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 32; height: 32
+                            Canvas {
+                                id: eyeCanvas
+                                anchors.centerIn: parent
+                                width: 20; height: 14
+                                property bool shown: root.showPw
+                                onShownChanged: requestPaint()
+                                onPaint: {
+                                    var c = getContext("2d"); c.reset();
+                                    c.strokeStyle = eyeHover.hovered ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.6)";
+                                    c.lineWidth = 1.3; c.lineCap = "round";
+                                    c.beginPath(); c.moveTo(1, 7); c.quadraticCurveTo(10, -2.5, 19, 7);
+                                    c.quadraticCurveTo(10, 16.5, 1, 7); c.stroke();
+                                    c.beginPath(); c.arc(10, 7, 2.6, 0, 2 * Math.PI); c.stroke();
+                                    if (!shown) { c.beginPath(); c.moveTo(3, 13); c.lineTo(17, 1); c.stroke(); }
+                                }
+                            }
+                            HoverHandler { id: eyeHover; cursorShape: Qt.PointingHandCursor; onHoveredChanged: eyeCanvas.requestPaint() }
+                            TapHandler { onTapped: root.showPw = !root.showPw }
+                        }
+                    }
+
+                    SequentialAnimation {
+                        id: shake
+                        loops: 2
+                        NumberAnimation { target: fieldWrap; property: "x"; to: 9;  duration: 45 }
+                        NumberAnimation { target: fieldWrap; property: "x"; to: -9; duration: 90 }
+                        NumberAnimation { target: fieldWrap; property: "x"; to: 0;  duration: 45 }
+                    }
+                }
+
+                Text {
+                    id: capsWarn
+                    width: parent.width
+                    height: 16
+                    horizontalAlignment: Text.AlignHCenter
+                    opacity: root.capsOn && !root.unlocking ? 1 : 0
+                    text: qsTr("Caps Lock is on")
+                    color: "#f7a83b"
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.typePx(12)
+                    Behavior on opacity { NumberAnimation { duration: 140 } }
+                }
+
+                Item { width: parent.width; height: 8 }
+                // Sign in →  (white, dark text)
+                Rectangle {
+                    id: signIn
+                    width: parent.width
+                    height: 50
+                    radius: 11
+                    opacity: root.busy ? 0.7 : 1
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: signHover.hovered ? "#ffffff" : "#fafafa" }
+                        GradientStop { position: 1.0; color: signHover.hovered ? "#e9eaec" : "#d9dbde" }
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.busy ? qsTr("Checking…") : qsTr("Sign in  →")
+                        color: "#14161a"
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.typePx(15)
+                        font.weight: Font.Medium
+                    }
+                    HoverHandler { id: signHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.submit() }
+                }
+
+                Text {
+                    id: subline
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: root.status === "bad" ? qsTr("Not that one") : root.hostLabel
+                    color: root.status === "bad" ? root.refuseColor : Qt.rgba(1, 1, 1, 0.38)
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.typePx(11)
+                    font.letterSpacing: 1.4
+                    Behavior on color { ColorAnimation { duration: 160 } }
                 }
             }
+        }
 
-            Text {
-                id: subline
-                width: parent.width
-                elide: Text.ElideRight
-                text: root.busy ? qsTr("Checking…")
-                     : root.status === "bad" ? qsTr("Not that one")
-                     : root.hostLabel
-                color: root.status === "bad" ? root.refuseColor : Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.typePx(11)
-                font.letterSpacing: 1.6
-                Behavior on color { ColorAnimation { duration: 160 } }
-            }
+        // the flight: a snapshot of the card, softly blurred, flown in as one textured item (scale/opacity/y are
+        // render-thread animators).  Removed on landing; the card underneath is then shown as plain pixel-sharp items.
+        ShaderEffectSource {
+            id: flySrc
+            sourceItem: flyer
+            sourceRect: Qt.rect(-panel.pad - 70, -panel.pad - 70, panel.width + 2 * panel.pad + 140, panel.height + 2 * panel.pad + 140)
+            hideSource: panel.flying
+            live: panel.flying
+            visible: false
+            smooth: true
+        }
+        MultiEffect {
+            id: flyFx
+            readonly property real y0: -panel.pad - 70
+            x: -panel.pad - 70
+            y: panel._e >= 0 ? y0 + 46 * (1 - Math.min(1, panel._e)) : y0 + 46
+            width: panel.width + 2 * panel.pad + 140
+            height: panel.height + 2 * panel.pad + 140
+            transformOrigin: Item.Center
+            scale: panel._e >= 0 ? 0.35 + 0.65 * Math.min(1, panel._e) : 0.35
+            opacity: panel._e >= 0 ? Math.min(1, panel._e * 1.7) : 0
+            visible: panel.flying
+            source: flySrc
+            blurEnabled: true
+            blurMax: 40
+            blur: panel.blurAmt
+            autoPaddingEnabled: false
         }
     }
 
-    Text {
-        id: capsWarn
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: panel.y + panel.height + panel.pad + 10
-        z: 3
-        visible: root.capsOn && !root.unlocking
-        text: qsTr("Caps Lock is on")
-        color: "#f7a83b"
-        font.family: Theme.fUi
-        font.pixelSize: Theme.typePx(13)
+    Timer {
+        running: root.sceneReady && !root.unlocking
+        interval: 700
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: bgCap.scheduleUpdate()
     }
 
-    // ── the swirl ────────────────────────────────────────────────────────────
-    // Unlock handoff only. Opaque flood, then START. Not the photo drift.
-    Swirl {
-        id: swirl
-        anchors.fill: parent
-        z: 50
-        opaque: true
-        interactive: false
-        cornerRadius: 0
-        intensity: 1.0
-        opacity: 0
-        visible: opacity > 0.001
-        Behavior on opacity { NumberAnimation { duration: 520; easing.type: Easing.InOutCubic } }
-    }
-
-    // ── chrome ───────────────────────────────────────────────────────────────
+    // ── chrome: time/date bottom-left, Wi-Fi/battery/power bottom-right ──────
     GreeterChrome {
         anchors.fill: parent
         z: 4
-        opacity: root.unlocking ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 380 } }
+        opacity: (root.settled && !root.unlocking) ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: root.unlocking ? 400 : 520 } }
+        sessions: root.sessions
+        sessionCmd: root.sessionCmd
+        onPickSession: function (exec) { root.sessionCmd = exec; }
+        onSwitchUser: root.startSwitchUser()
         onPower: function (what) { power.command = ["systemctl", what]; power.running = true; }
     }
+
+
+    // ── after the password: ONLY the UI fades (card, NYXUS, corners, shooting stars, 400 ms) ──
+    // The stars and the silver Earth stay on screen: this frame is the desktop's first wallpaper
+    // (stars-earth-still.png), so the hand-off never goes through black.
+    onUnlockingChanged: if (unlocking) earth.currentFrame = 0
 
     Process { id: power; running: false }
 
@@ -682,38 +889,6 @@ Window {
         }
     }
 
-    Row {
-        id: sessionRow
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: panel.y + panel.height + panel.pad + 28
-        spacing: 18
-        z: 3
-        visible: root.sessions.length > 1 && !root.unlocking
-        opacity: visible ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 220 } }
-
-        Repeater {
-            model: root.sessions
-            delegate: Text {
-                required property var modelData
-                readonly property bool picked:
-                    root.sessionCmd === modelData.exec
-                text: modelData.name
-                color: picked ? root.lookPrimary : Theme.textDim
-                font.family: Theme.fUi
-                font.pixelSize: Theme.typePx(12)
-                font.letterSpacing: 1.6
-                Behavior on color { ColorAnimation { duration: 160 } }
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -8
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.sessionCmd = parent.modelData.exec
-                }
-            }
-        }
-    }
-
     // ── the conversation ─────────────────────────────────────────────────────
     Process {
         id: auth
@@ -763,17 +938,12 @@ Window {
     // screen is covered. `handoff` fires START; greetd then replaces us.
     function beginUnlock() {
         root.unlocking = true;
-        swirl.opacity = 1;
-        swirl.ignite();
-        swirl.dropAt(0.5, 0.55, 1.0, 0.0, -1.0);
-        swirl.dropAt(0.32, 0.5, 0.8, -0.6, -0.4);
-        swirl.dropAt(0.68, 0.5, 0.8, 0.6, -0.4);
         handoff.start();
     }
 
     Timer {
         id: handoff
-        interval: 900                       // swirl has covered by here
+        interval: 420                       // the fade-to-black (400 ms) has finished by here
         onTriggered: auth.write("START " + root.sessionCmd + "\n")
     }
 

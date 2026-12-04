@@ -290,7 +290,7 @@ ColumnLayout {
                                     text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.accent : up.s.srcColor(row.u) }
                     }
                     SetButton {
-                        visible: !row.isG && row.modelData.gid !== "pacman" && up.s.jobState(row.u) === ""
+                        visible: !row.isG && up.s.jobState(row.u) === ""
                         small: true; icon: "refresh"; text: qsTr("Update")
                         onClicked: up.s.request(row.u, "update", row.u.source)
                     }

@@ -44,6 +44,7 @@ singleton RecordWatch     1.0 RecordWatch.qml
 singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton UpdateReport    1.0 UpdateReport.qml
 singleton DiskGuardian    1.0 DiskGuardian.qml
+singleton SessionRestore  1.0 SessionRestore.qml
 singleton HyprApply       1.0 HyprApply.qml
 # to-do S2 — re-applies the user's own Hyprland binds at start and after a reload.
 singleton UserBinds       1.0 UserBinds.qml
@@ -80,6 +81,7 @@ DropGlance    1.0 DropGlance.qml
 PowerMenu     1.0 PowerMenu.qml
 SessionEnd    1.0 SessionEnd.qml
 PolkitSheet   1.0 PolkitSheet.qml
+BtPair        1.0 BtPair.qml
 TaskView      1.0 TaskView.qml
 Toasts        1.0 Toasts.qml
 # B2-c 2026-08-17 — the volume OSD. §4.12 named it, §6 listed it, and it had

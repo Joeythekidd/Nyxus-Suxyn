@@ -305,7 +305,7 @@ Item {
     // engine's band count can feed, so the pitch is set at 5 (~384 columns)
     // — the same hairline field this file carried before the block
     // experiment, and the densest that still resolves one stroke per column.
-    readonly property real _columnPitch: Math.max(4, 5 * root._screenScaleX)
+    readonly property real _columnPitch: Math.max(4, 5 * Prefs.barVizSize * root._screenScaleX)   // Visualizer size widens the strokes
 
     // Fade the whole instrument in/out with the flip rather than popping.
     property real liveT: root.live ? 1 : 0
@@ -954,7 +954,7 @@ Item {
         property vector4d rU2: Qt.vector4d(Theme.spectrumRampU[8],
                                            Theme.spectrumRampU[9], 0, 0)
         // Settings > Appearance > Visualizer strength (bar_viz_strength, 0.5..2.0; 1.0 is the look before 2026-12-02)
-        property vector4d viz: Qt.vector4d(Prefs.barVizStrength, 0, 0, 0)
+        property vector4d viz: Qt.vector4d(Prefs.barVizStrength, 1.0 + 0.6 * (Prefs.barVizSize - 1.0), 0, 0)   // y = height reach (soft gain)
 
     }
 

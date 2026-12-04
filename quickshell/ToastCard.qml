@@ -54,6 +54,10 @@ Item {
     Accessible.description: card.body
     property string iconSrc: ""         // the sender's own icon or image; "" = no plate (approved card has none)
     property var actions: []            // [{ text }] at most three, filtered by the host; [] = no button row
+    // a task card (Store install / update): -2 = an ordinary card, -1 = busy with no known share,
+    // 0..1 = the backend's own share. The bar sits under the body; the card does not expire while it runs.
+    property real progress: -2
+    readonly property bool hasProgress: card.progress > -1.5
 
     // ── the dwell ──────────────────────────────────────────────────────────────────────────
     property int stayMs: 6000
@@ -344,6 +348,38 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton
                     onClicked: card.expanded = !card.expanded
+                }
+            }
+            // the progress bar of a task card: the backend's own share, or a sweeping stripe when it has none
+            Item {
+                id: progBar
+                width: parent.width
+                height: card.hasProgress ? 6 : 0
+                visible: card.hasProgress
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width; height: 4; radius: 2
+                    color: Theme.soften(Theme.textDim, Theme.aWash)
+                    Rectangle {
+                        id: progFill
+                        height: parent.height; radius: 2
+                        visible: card.progress >= 0
+                        width: parent.width * Math.max(0.02, Math.min(1, card.progress))
+                        color: card.progress >= 1 ? Theme.ok : Theme.copper
+                        Behavior on width { NumberAnimation { duration: card.ms(Theme.durQuick) } }
+                    }
+                    Rectangle {
+                        id: progSweep
+                        visible: card.progress < 0 && card.progress > -1.5
+                        height: parent.height; radius: 2; width: parent.width * 0.3
+                        color: Theme.copper
+                        SequentialAnimation on x {
+                            running: progSweep.visible && !card.still
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 0; to: progBar.width * 0.7; duration: 900; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: progBar.width * 0.7; to: 0; duration: 900; easing.type: Easing.InOutSine }
+                        }
+                    }
                 }
             }
             // inline reply: a Reply pill opens a one-line field; Enter or Send answers the sender

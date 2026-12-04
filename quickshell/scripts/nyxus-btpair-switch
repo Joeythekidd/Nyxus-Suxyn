@@ -1,0 +1,14 @@
+#!/bin/bash
+# nyxus-btpair-switch on|off|state — the Bluetooth pairing agent (BtPair.qml + bt-agent.py), audit B2.
+#   on     setting bt_pair_agent = true: the shell starts bt-agent.py, which registers with BlueZ as the
+#          default agent (KeyboardDisplay). Only when the machine has a Bluetooth adapter.
+#   off    setting false: the shell stops it; BlueZ is left with no Nyxus agent (the state before).
+#   state  off | on no-adapter | on waiting-for-bluez | on registered ...
+# It only talks to the running Nyxus shell (qs ipc). It never touches rfkill, bluetoothctl or the adapter.
+set -eu
+case "${1:-state}" in
+  on)    qs ipc call btpair enable ;;
+  off)   qs ipc call btpair disable ;;
+  state) qs ipc call btpair state ;;
+  *) echo "usage: nyxus-btpair-switch on|off|state" >&2; exit 2 ;;
+esac

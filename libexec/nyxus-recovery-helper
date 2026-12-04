@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  NYXUS · Recovery privileged helper                         rev 2026-12-02 r1
+#  Installed at /usr/local/libexec/nyxus-recovery-helper. Invoked via pkexec
+#  from Settings > System > Recovery (polkit action com.nyxus.recovery.helper).
+#
+#  Whitelisted subcommands only, every argument validated, one log line each:
+#    snapshot-create <root|home> <comment>   snapper -c <cfg> create (type single)
+#    boot-recovery-next                      next restart only: start the Nyxus
+#                                            recovery menu (grub-reboot)
+#    boot-recovery-cancel                    forget that one-time choice
+#    boot-state                              print "queued" / "idle" / "no-entry"
+#  Restoring system files is NOT here: that stays in nyxus-undo (safety
+#  snapshot first, kernel guard, preview) so there is exactly one restore path.
+# ============================================================================
+set -u
+LOG=/var/log/nyxus/recovery.log
+mkdir -p "$(dirname "$LOG")" 2>/dev/null
+log()  { printf '%s %s\n' "$(date -Iseconds)" "$*" >>"$LOG" 2>/dev/null; }
+fail() { echo "nyxus-recovery-helper: $*" >&2; log "FAIL: $*"; exit 2; }
+have() { command -v "$1" >/dev/null 2>&1; }
+ENTRY_ID="nyxus-recovery"          # the submenu id /etc/grub.d/41_nyxus_recovery emits
+GRUBCFG="${NYXUS_GRUB_CFG:-/boot/grub/grub.cfg}"
+
+[[ $# -ge 1 ]] || fail "usage: <action> [args]"
+ACTION="$1"; shift
+case "$ACTION" in
+  snapshot-create)
+    [[ $# -eq 2 ]] || fail "usage: snapshot-create <root|home> <comment>"
+    [[ "$1" == root || "$1" == home ]] || fail "unknown config"
+    [[ "$2" =~ ^[A-Za-z0-9._\ -]{1,80}$ ]] || fail "invalid comment"
+    have snapper || fail "snapper is not installed"
+    log "snapshot-create $1 '$2'"
+    exec snapper -c "$1" create --description "$2" --type single
+    ;;
+  boot-recovery-next)
+    have grub-reboot || fail "grub-reboot is not installed"
+    grep -q "menuentry_id_option 'nyxus-recovery'" "$GRUBCFG" 2>/dev/null \
+      || fail "the recovery entry is not in the boot menu (run: grub-mkconfig -o /boot/grub/grub.cfg)"
+    log "boot-recovery-next"
+    exec grub-reboot "$ENTRY_ID"
+    ;;
+  boot-recovery-cancel)
+    have grub-editenv || fail "grub-editenv is not installed"
+    log "boot-recovery-cancel"
+    exec grub-editenv - unset next_entry
+    ;;
+  boot-state)
+    grep -q "menuentry_id_option 'nyxus-recovery'" "$GRUBCFG" 2>/dev/null || { echo no-entry; exit 0; }
+    if have grub-editenv && grub-editenv - list 2>/dev/null | grep -q '^next_entry='; then echo queued; else echo idle; fi
+    ;;
+  *) fail "unknown action" ;;
+esac

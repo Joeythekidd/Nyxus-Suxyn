@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# /etc/grub.d/41_nyxus_text - permanent "Nyxus (safe, text boot)" entry: same kernel + root, NO quiet/splash/loglevel
+# silencing, so every message prints. Built from the running system like 41_nyxus_recovery, never typed.
+set -e
+. /usr/share/grub/grub-mkconfig_lib
+kern=$(ls /boot/vmlinuz-linux 2>/dev/null | head -1); [ -n "$kern" ] || exit 0
+img=/boot/initramfs-linux.img
+[ -e "$img" ] || exit 0
+rel() { make_system_path_relative_to_its_root "$1"; }
+root_uuid=$(grub-probe --target=fs_uuid / 2>/dev/null) || exit 0
+rootfs=$(grub-probe --target=fs /)
+flags=""
+if [ "$rootfs" = btrfs ]; then
+  sub=$(findmnt -no OPTIONS / | tr ',' '\n' | sed -n 's/^subvol=//p' | head -1)
+  [ -n "$sub" ] && flags="rootflags=subvol=${sub#/}"
+fi
+cat <<EOG
+menuentry 'Nyxus (safe, text boot)' --class nyxus --class gnu-linux --class os {
+	insmod part_gpt
+	insmod btrfs
+	search --no-floppy --fs-uuid --set=root $root_uuid
+	echo 'Loading Nyxus (text boot)...'
+	linux $(rel "$kern") root=UUID=$root_uuid rw $flags loglevel=7 plymouth.enable=0 systemd.show_status=true
+	initrd $(rel "$img")
+}
+EOG

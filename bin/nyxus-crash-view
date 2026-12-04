@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# nyxus-crash-view — open a readable crash report in a terminal window.
+# Called by nyxus_crashd.py when a crash notification (or its "View report"
+# button) is clicked. Argument: the digest .json crashd wrote, or a PID.
+# With no argument it shows the most recent crash.
+set -u
+DIR="${XDG_CACHE_HOME:-$HOME/.cache}/nyxus/crashes"
+arg="${1:-}"
+if [ -z "$arg" ]; then arg="$(ls -t "$DIR"/*.json 2>/dev/null | head -1)"; fi
+[ -n "$arg" ] || { echo "nyxus-crash-view: no crash reports found in $DIR" >&2; exit 1; }
+out="$DIR/report-$(date +%Y%m%d-%H%M%S)-$$.txt"
+python3 - "$arg" > "$out" <<'PY'
+import json, subprocess, sys, time, os
+arg = sys.argv[1]
+d = {}
+if os.path.isfile(arg):
+    try: d = json.load(open(arg))
+    except Exception: d = {}
+    pid = str(d.get("pid") or "")
+else:
+    pid = arg
+ts = d.get("timestamp")
+when = time.strftime("%A %B %-d, %Y at %-I:%M:%S %p", time.localtime(int(ts) / 1e6)) if ts else "unknown"
+info = ""
+if pid:
+    try: info = subprocess.run(["coredumpctl", "info", pid, "--no-pager"], capture_output=True, text=True, timeout=25).stdout
+    except Exception: info = ""
+def field(name):
+    for line in info.splitlines():
+        s = line.strip()
+        if s.startswith(name + ":"): return s.split(":", 1)[1].strip()
+    return ""
+frames = [l.strip() for l in info.splitlines() if l.strip().startswith("#")][:10]
+prog = d.get("comm") or field("Executable") or "unknown"
+print("NYXUS CRASH REPORT")
+print("=" * 64)
+print(f"Program    : {prog}")
+print(f"When       : {when}")
+print(f"What ran   : {d.get('cmdline') or field('Command Line') or d.get('exe') or 'unknown'}")
+print(f"Signal     : {d.get('signal') or field('Signal') or 'unknown'}")
+print(f"Process ID : {pid or 'unknown'}")
+print(f"Core file  : {field('Storage') or 'not kept'}")
+print()
+print("WHERE IT CRASHED (innermost first)")
+print("-" * 64)
+print("\n".join(frames) if frames else "(no stack recorded — the core file may have been rotated away)")
+print()
+print("MORE")
+print("-" * 64)
+print(f"Full detail : coredumpctl info {pid}" if pid else "Full detail : coredumpctl list")
+print(f"Debugger    : coredumpctl debug {pid}" if pid else "")
+print(f"All crashes : coredumpctl list --since today")
+if os.path.isfile(arg): print(f"Digest file : {arg}")
+print()
+print("Press q to close.")
+PY
+term="$(command -v ghostty || command -v kitty || command -v foot || command -v alacritty || true)"
+if [ -n "$term" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+  case "$term" in
+    */ghostty) exec "$term" --title="Crash report" -e less -R "$out" ;;
+    *)         exec "$term" -e less -R "$out" ;;
+  esac
+fi
+exec less -R "$out"

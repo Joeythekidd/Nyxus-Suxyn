@@ -395,6 +395,15 @@ Singleton {
     // First-run welcome and the guided tour (Welcome.qml, Tour.qml). Both are full-screen overlays;
     // opening one closes every other surface so the screen is theirs. Help's "Take the tour", Settings >
     // About's "Run the welcome again" and `qs ipc call welcome|tour show` all come through here.
+    // The project manifesto, word for word. The Welcome's
+    // opening page and Settings > About both read it from here so the two can never drift apart.
+    // The one repair: "frontier.Born" had lost its space, which is where the third paragraph starts.
+    readonly property var manifestoParas: [
+        "The universe isn\u2019t made of atoms\u2014it\u2019s made of data, algorithms, and encrypted starlight waiting to be decoded. Operating from the edge of the digital void, Nyxus is where deep-space exploration meets high-level system architecture. Bypass the firewalls of reality, compile the unknown, and hack the mainframe of the cosmos.",
+        "No firewalls in deep space. No limits in the machine. NYXUS exists in the static between distant nebulae and dark-fiber networks\u2014a digital sanctuary for reverse-engineers, stargazers, and system breakers. We trace signals across lightyears, exploit the glitches in the simulation, and build the tools for tomorrow\u2019s frontier.",
+        "Born in the dark between stars and powered by pure silicon, NYXUS is the nexus where nocturnal code meets cosmic scale. From orbital mechanics to zero-day exploits, we map the unseen architecture holding the digital and physical worlds together."
+    ]
+    readonly property string manifestoSign: "Welcome to the shadow network of the universe."
     property bool welcomeOpen: false
     property bool tourOpen: false
     function openWelcome() { closeAll(); tourOpen = false; welcomeOpen = true; }
@@ -541,5 +550,9 @@ Singleton {
         if (keys.length > 12) delete m[keys[0]];
         return { id: id, sticky: p.sticky };
     }
+    // A task card with a progress bar and an optional Cancel (Store install / update). One card per id,
+    // updated in place. value: -1 busy, 0..1 the backend's own share, -2 finished (bar gone, card leaves).
+    signal progressToast(string id, string summary, string body, real value, var cancel)
+    function toastProgress(id, summary, body, value, cancel) { bus.progressToast(String(id), String(summary), String(body || ""), value, cancel || null); }
     function toastActsFor(id) { return bus._toastActs[id] || []; }
 }

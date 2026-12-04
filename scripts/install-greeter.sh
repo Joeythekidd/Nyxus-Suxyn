@@ -161,8 +161,9 @@ stage() {
     [ -f "$OVERLAY/$b" ] || die "overlay component missing: $b"
     cp "$OVERLAY/$b" "$out/$b"
   done
+  [ -d "$OVERLAY/shaders" ] && cp -r "$OVERLAY/shaders/." "$out/shaders/"
   cp "$OVERLAY/shell.qml" "$out/shell.qml"
-  for f in "$OVERLAY"/*.png; do [ -e "$f" ] && cp "$f" "$out/"; done
+  for f in "$OVERLAY"/*.png "$OVERLAY"/*.webp; do [ -e "$f" ] && cp "$f" "$out/"; done
 
   build_qmldir > "$out/qmldir"
 
