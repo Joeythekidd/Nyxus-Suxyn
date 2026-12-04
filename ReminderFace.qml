@@ -161,7 +161,7 @@ Item {
                 anchors.centerIn: parent
                 text: face.when
                 color: face.icePeak
-                font.family: Theme.fUiTitle
+                font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.weight: Font.DemiBold
                 font.features: ({ "tnum": 1 })

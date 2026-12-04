@@ -889,7 +889,7 @@ Flickable {
                                 p: rgw.modelData.p
                                 T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
                                     text: Math.round(rgw.modelData.p * 100) + "%"; font.pixelSize: Theme.tHead
-                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 22 }
+                                    font.family: Theme.fUi; font.weight: Font.Medium; lineHeight: 22 }
                             }
                             Column {
                                 id: rgTxt
