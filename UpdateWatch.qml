@@ -175,7 +175,7 @@ Singleton {
         SettingsStore.setValue("restart_remind_until", 0);
         if (!watch.notifyRestart) return;                      // off: the card in Settings still shows it
         Bus.announceWith(qsTr("Restart to finish updating"),
-                         qsTr("%1 was updated while you were using it. Until you restart, new programs may not work with it.")
+                         qsTr("%1 was updated. Restart so everything uses the new version.")
                              .arg(watch._cap(watch.restartWhat)),
                          "Updates", "notification", [
             { text: qsTr("Restart now"), invoke: function () { watch.restartNow(); } },

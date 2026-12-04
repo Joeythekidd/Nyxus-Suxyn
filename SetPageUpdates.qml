@@ -407,16 +407,16 @@ SetPage {
         SetRow {
             icon: "refresh"
             implicitHeight: Theme.gramRowHero
-            title: UpdateWatch.restartNeeded ? UpdateWatch.restartLine : qsTr("Restart planned")
+            title: UpdateWatch.restartNeeded ? qsTr("Restart to finish updating") : qsTr("Restart planned")
             sub: UpdateWatch.tonightAt > 0
                  ? qsTr("Planned for tonight at %1 · cancel it any time").arg(Qt.formatDateTime(new Date(UpdateWatch.tonightAt * 1000), "HH:mm"))
-                 : (UpdateWatch.restartReasons.length > 0 ? page.reasonLine(UpdateWatch.restartReasons[0]) : "")
+                 : (UpdateWatch.restartWhat !== "" ? UpdateWatch.restartWhat.charAt(0).toUpperCase() + UpdateWatch.restartWhat.slice(1) : "")
             chip: UpdateWatch.tonightAt > 0 ? qsTr("Tonight") : qsTr("Restart needed")
             chipTone: "warn"
         }
 
         Repeater {
-            model: UpdateWatch.restartReasons.slice(1)
+            model: UpdateWatch.restartReasons
             delegate: SetRow {
                 required property var modelData
                 icon: "refresh"
