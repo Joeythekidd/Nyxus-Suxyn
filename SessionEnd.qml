@@ -89,7 +89,10 @@ Scope {
         uidProc.running = true;
         pkProbe.running = true;
     }
-    Component.onDestruction: Bus.sessionEndAlive = false
+    Component.onDestruction: {
+        Bus.sessionEndAlive = false;
+        pkInhib.running = false;         // a shell reload must not leave an orphan power-key inhibitor behind
+    }
 
     Connections {
         target: Bus

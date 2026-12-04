@@ -64,8 +64,9 @@ fallback() {
   L=$(label "$id")
   log "fallback $id (the shell did not answer)"
   if ! command -v hyprland-dialog >/dev/null 2>&1; then log "no hyprland-dialog: direct"; direct "$id"; return; fi
-  ans=$(hyprland-dialog --title "Nyxus" --apptitle "$L?" \
-        --text "The Nyxus shell is not responding, so this is the plain dialog. Open apps are asked to close first, so they can save." \
+  # (hyprland-dialog: --title is the big heading, --apptitle the window's name; long text is cut to one line)
+  ans=$(hyprland-dialog --title "$L?" --apptitle "Nyxus" \
+        --text "Open apps are asked to close first, so they can save." \
         --buttons "Cancel;$L" 2>>"$LOG"); rc=$?
   log "fallback dialog rc=$rc answer='$ans'"
   [ $rc -ne 0 ] && { log "dialog failed: direct"; direct "$id"; return; }
@@ -85,8 +86,8 @@ fallback() {
     if [ "${n:-0}" != 0 ]; then
       local names
       names=$(hyprctl -j clients 2>>"$LOG" | jq -r '[.[] | select(.mapped != false) | select(.class != "org.quickshell") | .class] | unique | join(", ")' 2>>"$LOG")
-      ans=$(hyprland-dialog --title "Nyxus" --apptitle "Apps are still open" \
-            --text "Still open: $names. They may have unsaved work. $L anyway?" --buttons "Cancel;$L anyway" 2>>"$LOG"); rc=$?
+      ans=$(hyprland-dialog --title "Still open: $names" --apptitle "Nyxus" \
+            --text "They may have unsaved work. $L anyway?" --buttons "Cancel;$L anyway" 2>>"$LOG"); rc=$?
       log "fallback holdouts '$names' rc=$rc answer='$ans'"
       [ $rc -eq 0 ] && [ "$ans" != "$L anyway" ] && return 0
     fi
