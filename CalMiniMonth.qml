@@ -122,6 +122,8 @@ Item {
                 width: mm.cellW; height: mm.dowH
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
+                // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
+                topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
                 text: ["S", "M", "T", "W", "T", "F", "S"][(index + mm.weekStart) % 7]
                 color: Theme.textDim
@@ -153,6 +155,8 @@ Item {
                 x: 0; y: index * mm.cellH; width: mm.weekW; height: mm.cellH
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
+                // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
+                topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
                 text: mm.isoWeek(new Date(mm.viewYear, mm.viewMonth, 1 - mm.off + index * 7 + (mm.weekStart === 0 ? 1 : 0)))
                 color: Theme.textDim
