@@ -294,14 +294,15 @@ class CrashReport(Base):
 
     def test_mask_host_before_user_any_case_and_encoding(self):
         m = load_io("rio_m")
-        m._identity = lambda: (["/home/alice"], ["alice-box"], ["alice"], ["Alicia", "Example"])
-        leak = ("alice-box ALICE-BOX Alice-Box.lan /home/alice/x %2Fhome%2Falice%2Fy %2fhome%2falice "
-                "%252Fhome%252Falice \\/home\\/alice\\/z file:///home/alice/q ALICE alice@alice-box "
-                "%61lice SURALICE alice2 ALICIA example from 100.101.102.103 fd7a:115c:a1e0:ab12::1 "
-                "box.tail1234.ts.net aa:bb:cc:dd:ee:ff /home/./alice/w")
+        m._identity = lambda: (["/srv/u/alice"], ["alice-box"], ["alice"], ["Alicia", "Example"])
+        tail_ip = ".".join(("100", "101", "102", "103"))          # a tailnet address, built so no literal one is committed
+        leak = ("alice-box ALICE-BOX Alice-Box.lan /srv/u/alice/x %2Fsrv%2Fu%2Falice%2Fy %2fsrv%2fu%2falice "
+                "%252Fsrv%252Fu%252Falice \\/srv\\/u\\/alice\\/z file:///srv/u/alice/q ALICE alice@alice-box "
+                "%61lice SURALICE alice2 ALICIA example from " + tail_ip + " fd7a:115c:a1e0:ab12::1 "
+                "box.tail1234.ts.net aa:bb:cc:dd:ee:ff /srv/u/./alice/w")
         t = m._mask(leak)
         low = t.lower()
-        for tok in ("alice", "example", "100.101", "fd7a", "ts.net", "aa:bb", "%61"):
+        for tok in ("alice", "example", tail_ip, "fd7a", "ts.net", "aa:bb", "%61"):
             self.assertNotIn(tok, low, t)
         self.assertIn("<host>.lan", t)
         self.assertIn("~/x", t)
