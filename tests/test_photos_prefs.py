@@ -23,7 +23,10 @@ INSERT INTO ZDETECTEDFACE VALUES(1,1,1,0),(2,1,2,0),(3,2,3,0),(4,3,4,0);""")
 c.commit(); c.close()
 (home / ".local/share/nyxus/photos").mkdir(parents=True)
 (home / ".local/share/nyxus/photos/config.json").write_text(json.dumps({"roots": [str(pics)], "people_db": str(pdb)}))
-env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / ".local/share"), XDG_CACHE_HOME=str(home / ".cache"))
+(tmp / "stub").mkdir()
+# SEALED PATH: an empty stub dir only (no /usr/bin), so photos-io can reach no outside tool (gio, ffmpeg, phone…)
+env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / ".local/share"), XDG_CACHE_HOME=str(home / ".cache"),
+           PATH=str(tmp / "stub"))
 before = pdb.read_bytes()
 
 
