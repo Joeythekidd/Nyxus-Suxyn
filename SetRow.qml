@@ -237,7 +237,7 @@ Item {
             enabled: row.available }
         Text { renderType: Theme.textCrisp; visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
             text: "›"; color: row.hot ? Theme.text : Theme.textDim
-            font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
+            font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle }
     }
 
     // ALIGNMENT AND OVERFLOW, MEASURED ON WHAT IS DRAWN (owner 2026-11-28: the gate must check

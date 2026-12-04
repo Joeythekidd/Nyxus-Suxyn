@@ -248,7 +248,7 @@ PanelWindow {
                     visible: face.status !== Image.Ready
                     text: String(sec.fullName || sec.login).charAt(0).toUpperCase()
                     color: Theme.text
-                    font.family: Theme.fUi; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
+                    font.family: Theme.fUiTitle; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
                     renderType: Theme.textCrisp
                 }
             }
