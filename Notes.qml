@@ -718,8 +718,9 @@ AppWindow {
     function spellPath() {
         return win.draftDir() + "/spell-in.txt";
     }
-    // Crash-safe draft: while a note is dirty its text is mirrored (at most every ~0.8 s) to a recovery file, so a killed
-    // shell loses at most a second of typing. The draft's header names the note AND the on-disk text it was typed on top
+    // Crash-safe draft: while a note is dirty its text is mirrored to a recovery file at most 150 ms after any keystroke
+    // (throttled, not debounced: steady typing still writes ~7 times a second, an idle note writes nothing), so a killed
+    // shell loses at most the last 150 ms of typing. The draft's header names the note AND the on-disk text it was typed on top
     // of (length + hash). Opening the note again restores the draft silently ONLY if the file on disk still matches that
     // base; if the file changed after the shell died (another editor, a sync, notes-io append), BOTH are kept: the file
     // stays as it is and the draft becomes a separate "(recovered)" note, and the window says so. It is emptied on save.
@@ -1493,7 +1494,7 @@ AppWindow {
         blockLoading: true
         printErrors: false
     }
-    Timer { id: draftTimer; interval: 800; repeat: false; onTriggered: win.writeDraft() }
+    Timer { id: draftTimer; interval: 150; repeat: false; onTriggered: win.writeDraft() }
     FileView {
         id: noteFile
         path: win.selectedPath
