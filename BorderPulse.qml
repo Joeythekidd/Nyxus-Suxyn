@@ -365,7 +365,7 @@ Item {
     //       away         5 min with no input and no idle inhibitor (ext-idle-notify; a playing video
     //                    holds an inhibitor, so a film keeps its rims). Music that is audibly playing
     //                    (`Beat.hot`) counts as being there: the strike keeps pulsing to it. A blanked
-    //                    (DPMS-off) screen is only ever reached through this idle state.
+    //                    (DPMS-off) screen has no input either, so it stops at the latest 5 min in.
     //       no window    Hyprland borders and shadows exist only on windows; with no window on any
     //                    shown workspace there is no rim anywhere to change.
     //     While not live the timer stops (no wakeups) and the fade PARKS: its phase only advances while

@@ -51,6 +51,18 @@ Scope {
     // shell.qml hands the session lock in. Under the lock every poll here stands down (the lock surface
     // covers the desktop; a clock ticking behind it is cost with no picture) and resumes on unlock.
     property bool locked: false
+    // Q-002 / AUD-027: the screensaver is an opaque Overlay over every output, so while it is up no card can be
+    // seen. Like the lock it stops every card's clock, the 2 s vitals pass and the 8 s system snapshot; the
+    // timers that matter fire on start, so the cards are current again the moment it goes. It takes hold
+    // 1.5 s after the saver comes up (its window is mapped by then, so no card is ever seen emptying) and
+    // lets go at once.
+    property bool covered: false
+    property bool _coverHeld: false
+    onCoveredChanged: {
+        if (root.covered) coverHold.restart();
+        else { coverHold.stop(); root._coverHeld = false; }
+    }
+    Timer { id: coverHold; interval: 1500; onTriggered: root._coverHeld = root.covered }
 
     // ══ which widgets, in what order ═════════════════════════════════════════════════════════════════
     readonly property var defaultOrder: ["clock", "vitals", "sticky", "calendar", "weather", "nowplaying"]
@@ -73,7 +85,7 @@ Scope {
         return true;
     }
     readonly property var shownSlugs: root.order.filter(function (s) { return root.shown(s); })
-    readonly property bool live: win.visible && !root.locked
+    readonly property bool live: win.visible && !root.locked && !root._coverHeld
     function on(slug) { return root.live && root.shownSlugs.indexOf(slug) >= 0; }
 
     function saveOrder(o) { SettingsStore.setValue("widget_order", o.join(",")); }

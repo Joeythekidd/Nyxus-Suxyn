@@ -659,7 +659,7 @@ ShellRoot {
     // chip, so with no settings.json this is dormant — no windows mapped,
     // no timers running.
     // Widget themes: the faces' ambient motion stands down under the lock.
-    Widgets { locked: nyxLock.locked }
+    Widgets { locked: nyxLock.locked; covered: nyxSaver.shown }
 
     // The Rail (WIP-127). One instance: a single edge-docked surface like the
     // Launcher and the Flyout, shown on the focused output.
