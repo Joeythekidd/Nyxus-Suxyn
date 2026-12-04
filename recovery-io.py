@@ -239,14 +239,14 @@ def cmd_crash_text(a) -> int:
     try:
         d = json.loads(raw)
     except ValueError:
-        return out({"ok": True, "text": raw})
+        return out({"ok": True, "text": _mask(raw)})
     lines = ["Nyxus crash report", "file: " + f.name, ""]
     if isinstance(d, dict):
         for k, v in d.items():
             if isinstance(v, (list, dict)):
                 v = json.dumps(v, indent=1)
             lines.append("%s: %s" % (k, v))
-    return out({"ok": True, "text": "\n".join(lines)})
+    return out({"ok": True, "text": _mask("\n".join(lines))})
 
 
 def cmd_boot_state(_a) -> int:
@@ -327,19 +327,95 @@ def cmd_session_check(_a) -> int:
 
 
 # ── Q-035 · crash report: one readable, local report ─────────────────────────────────────────────────
-def _mask(text: str) -> str:
-    """Home path, user name and host name out of anything that may be shared."""
-    home = str(HOME)
-    user = os.environ.get("USER") or HOME.name
+_W = "A-Za-z0-9_"
+
+
+def _enc(tok: str) -> str:
+    """A regex for TOK as it may appear in a log: as is, or with any character %-encoded (once or twice,
+    either hex case: the regex is used with IGNORECASE) and '/' also as a JSON-escaped slash."""
+    parts = []
+    for ch in tok:
+        alts = {re.escape(ch)}
+        for c in {ch.lower(), ch.upper()}:
+            alts.update({"%%%02X" % ord(c), "%%25%02X" % ord(c)})
+        if ch == "/":
+            alts.add(r"\\/")
+        parts.append("(?:%s)" % "|".join(sorted(alts, key=len, reverse=True)))
+    return "".join(parts)
+
+
+def _identity() -> tuple[list[str], list[str], list[str], list[str]]:
+    """Looked up at run time, never written into the code: the home paths, the host names, the account
+    name and the person's name tokens (the GECOS full-name field, as `getent passwd` shows it)."""
+    homes, hosts, users, names = [str(HOME)], [], [], []
     try:
-        host = os.uname().nodename
+        homes.append(os.path.realpath(str(HOME)))
     except OSError:
-        host = ""
-    t = text.replace(home, "~")
-    if user and len(user) > 2:
-        t = re.sub(r"\b%s\b" % re.escape(user), "<user>", t)
-    if host and len(host) > 2:
-        t = re.sub(r"\b%s\b" % re.escape(host), "<host>", t)
+        pass
+    users += [os.environ.get("USER") or "", os.environ.get("LOGNAME") or "", HOME.name]
+    try:
+        import pwd
+        pw = pwd.getpwuid(os.getuid())
+        users.append(pw.pw_name)
+        homes.append(pw.pw_dir)
+        names += re.split(r"[^\w'-]+|_", (pw.pw_gecos or "").split(",")[0])
+    except (ImportError, KeyError, OSError):
+        pass
+    try:
+        hosts.append(os.uname().nodename)
+    except OSError:
+        pass
+    try:
+        import socket
+        hosts.append(socket.gethostname())
+    except OSError:
+        pass
+    for f, key in (("/etc/hostname", None), ("/etc/machine-info", "PRETTY_HOSTNAME=")):
+        try:
+            for line in Path(f).read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if key is None and line and not line.startswith("#"):
+                    hosts.append(line)
+                elif key and line.startswith(key):
+                    hosts.append(line[len(key):].strip().strip('"\''))
+        except OSError:
+            pass
+    hosts += [h.split(".")[0] for h in hosts]
+
+    def uniq(xs, n):          # longest first, so "name-host" is masked before "name"; drop short/generic ones
+        seen, res = set(), []
+        for x in sorted((x.strip() for x in xs if x), key=len, reverse=True):
+            if len(x) >= n and x.lower() not in seen and x.lower() not in ("localhost", "root", "home", "user"):
+                seen.add(x.lower())
+                res.append(x)
+        return res
+    return uniq(homes, 2), uniq(hosts, 3), uniq(users, 3), uniq(names, 3)
+
+
+def _mask(text: str) -> str:
+    """Home path, host name, user name, the person's name, tailnet addresses and hardware addresses out
+    of anything that may be shared. Case-insensitive, %-encoded and JSON-escaped forms included. Order
+    matters: the home path first (-> ~), then the host (which often contains the user name), then the
+    user and name tokens; a word that CONTAINS the user or a name token (4+ letters) goes as a whole."""
+    homes, hosts, users, names = _identity()
+    t = text
+    for h in homes:
+        if h not in ("/", ""):
+            t = re.sub(_enc(h.rstrip("/")) + r"(?![%s])" % _W, "~", t, flags=re.I)
+    for h in hosts:
+        t = re.sub(r"(?<![%s])%s(?![%s])" % (_W, _enc(h), _W), "<host>", t, flags=re.I)
+    for tag, toks in (("<user>", users), ("<name>", names)):
+        for tok in toks:
+            if len(tok) >= 4:   # the whole word around it, but never the hex of a %XX just before it
+                pat = r"(?<!%%)(?<!%%[0-9A-Fa-f])[%s]*%s[%s]*" % (_W, _enc(tok), _W)
+            else:
+                pat = r"(?<![%s])%s(?![%s])" % (_W, _enc(tok), _W)
+            t = re.sub(pat, tag, t, flags=re.I)
+    # tailnet: 100.x.y.z (Tailscale's CGNAT range and the rest of 100/8), its IPv6 range, MagicDNS names
+    t = re.sub(r"(?<![\d.])100\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![\d])", "<tailnet-ip>", t)
+    t = re.sub(r"\bfd7a:115c:a1e0(?::[0-9a-f]{0,4}){1,6}", "<tailnet-ip>", t, flags=re.I)
+    t = re.sub(r"\b[\w-]+(?:\.[\w-]+)*\.ts\.net\b", "<tailnet-host>", t, flags=re.I)
+    t = re.sub(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])", "<mac>", t)
     return t
 
 
@@ -630,6 +706,28 @@ def _move(src: Path, dst: Path) -> None:
         os.unlink(src)
 
 
+SKEL = Path(os.environ.get("NYXUS_SKEL_DIR") or "/etc/skel/.config/nyxus")   # what a fresh install starts with
+
+
+def _write_manifest(bundle: Path, manifest: dict) -> None:
+    """The bundle's journal. Written (atomically) BEFORE the first file moves and again after every
+    entry, so a reset cut off at any point (power loss, SIGKILL) still says what it took and where from."""
+    tmp = bundle / "manifest.json.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(manifest, indent=1))
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, bundle / "manifest.json")
+
+
+def _standard_copy(cat, src: Path):
+    """The fresh-install copy of a file under ~/.config/nyxus, when the system ships one."""
+    if cat["how"] == "copy" or src.parent != CONF:
+        return None
+    s = SKEL / src.name
+    return s if s.is_file() and not s.is_symlink() else None
+
+
 def cmd_reset_apply(a) -> int:
     want = [x for x in (a[0] if a else "").split(",") if x]
     cats = [c for c in RESET_CATEGORIES if c["id"] in want]
@@ -641,53 +739,126 @@ def cmd_reset_apply(a) -> int:
     while bundle.exists():
         n += 1
         bundle = RESETS / ("reset-%s-%d" % (stamp, n))
-    done, manifest = [], {"made": int(time.time()), "categories": [c["id"] for c in cats], "entries": []}
+    plan = [(cat, src) for cat in cats for src in _cat_files(cat)]
+    manifest = {"made": int(time.time()), "state": "applying", "pid": os.getpid(),
+                "categories": [c["id"] for c in cats],
+                "entries": [{"cat": cat["id"], "how": cat["how"], "path": str(src),
+                             "kept": "%s/%s" % (cat["id"], src.name), "done": False} for cat, src in plan]}
+    done = []
     try:
         (bundle / "files").mkdir(parents=True)
-        for cat in cats:
-            for src in _cat_files(cat):
-                rel = "%s/%s" % (cat["id"], src.name)
-                dst = bundle / "files" / rel
-                if cat["how"] == "copy":
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(src, dst)
-                else:
-                    _move(src, dst)
-                    if cat["how"] == "blank":
-                        src.write_text("# Reset by Nyxus Recovery on %s. Your earlier file is kept in\n# %s\n"
-                                       % (time.strftime("%Y-%m-%d %H:%M"), _shown(dst)), encoding="utf-8")
-                entry = {"cat": cat["id"], "how": cat["how"], "path": str(src), "kept": rel}
-                manifest["entries"].append(entry)
+        _write_manifest(bundle, manifest)                      # the journal exists before anything moves
+        for (cat, src), entry in zip(plan, manifest["entries"]):
+            dst = bundle / "files" / entry["kept"]
+            if cat["how"] == "copy":
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+            else:
+                std = _standard_copy(cat, src)
+                _move(src, dst)
                 done.append(entry)
-        tmp = bundle / "manifest.json.tmp"
-        tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-        os.replace(tmp, bundle / "manifest.json")
+                if std is not None:                            # back to exactly what a fresh install has
+                    shutil.copy2(std, src)
+                    entry["standard"] = True
+                elif cat["how"] == "blank":
+                    src.write_text("# Reset by Nyxus Recovery on %s. Your earlier file is kept in\n# %s\n"
+                                   % (time.strftime("%Y-%m-%d %H:%M"), _shown(dst)), encoding="utf-8")
+            entry["done"] = True
+            _write_manifest(bundle, manifest)
+        manifest["state"] = "done"
+        manifest.pop("pid", None)
+        _write_manifest(bundle, manifest)
     except OSError as e:
         # put back whatever was already moved, so a failed reset changes nothing
         for entry in reversed(done):
             try:
-                if entry["how"] != "copy":
-                    _move(bundle / "files" / entry["kept"], Path(entry["path"]))
+                kept, dest = bundle / "files" / entry["kept"], Path(entry["path"])
+                if kept.is_file():
+                    if dest.exists():                          # the standard copy / blank written in its place
+                        _move(dest, bundle / "rolled-back" / entry["kept"])
+                    _move(kept, dest)
             except OSError:
                 pass
+        try:
+            manifest["state"] = "rolled-back"
+            _write_manifest(bundle, manifest)
+            (bundle / "undone").write_text("%d\n" % int(time.time()), encoding="utf-8")
+        except OSError:
+            pass
         return out({"ok": False, "error": "Nothing was reset: %s" % (e.strerror or e), "bundle": str(bundle)})
-    return out({"ok": True, "bundle": str(bundle), "name": bundle.name, "files": len(done),
+    return out({"ok": True, "bundle": str(bundle), "name": bundle.name, "files": sum(1 for x in manifest["entries"] if x["done"]),
                 "settings": "settings" in manifest["categories"]})
+
+
+def _alive(pid) -> bool:
+    try:
+        pid = int(pid)
+        if pid <= 0:
+            return False
+        os.kill(pid, 0)
+        return "recovery-io" in Path("/proc/%d/cmdline" % pid).read_text(errors="replace")
+    except (TypeError, ValueError, OSError):
+        return False
+
+
+def _reconstruct(b: Path) -> dict:
+    """A bundle with no manifest (a reset cut off by an older build before it wrote one): rebuild the
+    list from the files it holds; each category says where its files came from."""
+    entries = []
+    for cat in RESET_CATEGORIES:
+        d = b / "files" / cat["id"]
+        if not d.is_dir():
+            continue
+        for f in sorted(d.iterdir()):
+            if not f.is_file():
+                continue
+            if "glob" in cat:
+                src = cat["glob"][0] / f.name
+            else:
+                src = next((p for p in cat["files"] if p.name == f.name), None)
+            if src is not None:
+                entries.append({"cat": cat["id"], "how": cat["how"], "path": str(src),
+                                "kept": "%s/%s" % (cat["id"], f.name), "done": True})
+    try:
+        made = int(b.stat().st_mtime)
+    except OSError:
+        made = 0
+    return {"made": made, "state": "applying", "categories": sorted({e["cat"] for e in entries}),
+            "entries": entries, "reconstructed": True}
+
+
+def _read_bundle(b: Path):
+    m = b / "manifest.json"
+    if m.is_file():
+        try:
+            d = json.loads(m.read_text(encoding="utf-8"))
+            return d if isinstance(d, dict) else None
+        except (OSError, ValueError):
+            return None
+    if (b / "files").is_dir():
+        return _reconstruct(b)
+    return None
 
 
 def _bundles() -> list:
     items = []
     try:
         for b in sorted(RESETS.glob("reset-*"), reverse=True):
-            m = b / "manifest.json"
-            if not m.is_file():
+            if not b.is_dir():
                 continue
-            try:
-                d = json.loads(m.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+            d = _read_bundle(b)
+            if d is None:
                 continue
-            items.append({"path": str(b), "name": b.name, "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(d.get("made", 0))),
-                          "categories": d.get("categories", []), "files": len(d.get("entries", [])),
+            state = d.get("state", "done")                  # bundles from before the journal have no state
+            running = state == "applying" and _alive(d.get("pid"))
+            if running:
+                continue                                      # a reset still in progress is not offered
+            entries = d.get("entries", [])
+            items.append({"path": str(b), "name": b.name,
+                          "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(d.get("made", 0))),
+                          "categories": d.get("categories", []),
+                          "files": sum(1 for e in entries if e.get("done", True) or (b / "files" / e.get("kept", "")).is_file()),
+                          "interrupted": state == "applying",
                           "undone": (b / "undone").exists()})
     except OSError:
         pass
@@ -704,16 +875,21 @@ def cmd_reset_undo(a) -> int:
     b = Path(a[0]).resolve()
     if b.parent != RESETS.resolve() or not b.name.startswith("reset-"):
         return out({"ok": False, "error": "that is not one of the resets made here"})
-    try:
-        man = json.loads((b / "manifest.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        return out({"ok": False, "error": "the reset's list could not be read (%s)" % e})
+    if (b / "undone").exists():
+        return out({"ok": False, "error": "this reset was already put back"})
+    man = _read_bundle(b)
+    if man is None:
+        return out({"ok": False, "error": "the reset's list could not be read"})
+    if man.get("state") == "applying" and _alive(man.get("pid")):
+        return out({"ok": False, "error": "that reset is still running"})
     back, after = 0, b / ("after-reset-%s" % time.strftime("%Y%m%d-%H%M%S"))
     try:
         for entry in man.get("entries", []):
             kept = b / "files" / entry["kept"]
             dest = Path(entry["path"])
             roots = (HOME.resolve(), HYPR_CONF.resolve())        # only where a reset ever takes files from
+            # a journal entry is put back whenever its file is in the bundle, done or not: a reset cut off
+            # between the move and the journal update still has the file here
             if not any(r in dest.resolve().parents for r in roots) or not kept.is_file():
                 continue
             if dest.exists():                      # what was written since the reset is kept, inside the bundle
@@ -726,7 +902,8 @@ def cmd_reset_undo(a) -> int:
         (b / "undone").write_text("%d\n" % int(time.time()), encoding="utf-8")
     except OSError as e:
         return out({"ok": False, "error": str(e), "files": back})
-    return out({"ok": True, "files": back, "settings": "settings" in man.get("categories", [])})
+    return out({"ok": True, "files": back, "settings": "settings" in man.get("categories", []),
+                "interrupted": man.get("state") == "applying"})
 
 
 VERBS = {"points": cmd_points, "settings-archive": cmd_settings_archive,

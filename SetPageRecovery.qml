@@ -817,9 +817,14 @@ SetPage {
             delegate: SetRow {
                 id: rb
                 required property var modelData
-                icon: "clock"
-                title: qsTr("Reset on %1").arg(page.bundleWhen(modelData))
-                sub: page.plural(modelData.files, qsTr("1 file kept"), qsTr("%1 files kept")) + " · " + qsTr("Undo puts it all back")
+                icon: modelData.interrupted ? "warn" : "clock"
+                // a reset cut off part-way (power loss, a crash) keeps a journal from before its first move,
+                // so it is listed here too and Undo puts back what it had already moved
+                title: modelData.interrupted ? qsTr("Reset stopped part-way on %1").arg(page.bundleWhen(modelData))
+                                             : qsTr("Reset on %1").arg(page.bundleWhen(modelData))
+                sub: modelData.interrupted
+                     ? page.plural(modelData.files, qsTr("1 file was moved aside"), qsTr("%1 files were moved aside")) + " · " + qsTr("Undo puts them back")
+                     : page.plural(modelData.files, qsTr("1 file kept"), qsTr("%1 files kept")) + " · " + qsTr("Undo puts it all back")
                 SetButton {
                     text: qsTr("Undo")
                     onClicked: page.resetUndo(rb.modelData.path)
