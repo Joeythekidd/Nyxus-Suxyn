@@ -608,6 +608,11 @@ def main():
                         continue
                     m = m2
                 fam = m.group(1).strip()
+                # a family that reads its own element's font size is a binding loop (family and size are
+                # one `font` property): the size must come from a named value read by both bindings
+                if re.search(r"(?<![\w.])(?:font\.)?(?:pixelSize|pointSize)\b", fam) and not re.search(r"[\w\]]\.(?:font\.)?(?:pixelSize|pointSize)\b", fam.replace("font.pixelSize", "pixelSize").replace("font.pointSize", "pointSize")):
+                    note("TYPE", i, "font.family reads its own font size (binding loop): bind both to one named size", "type")
+                    continue
                 if not re.search(r"Theme\.fUiTitle\b|Theme\.fUi\b|Inter", qf.raw[i]):
                     continue
                 counts["texts"] += 1

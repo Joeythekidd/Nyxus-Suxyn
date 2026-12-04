@@ -414,8 +414,9 @@ Item {
                             Text {
                                 text: rowItem.modelData.title || ""
                                 color: Theme.text
-                                font.family: Theme.uiFont(font.pixelSize)
-                                font.pixelSize: rowItem.modelData.big ? Theme.tDisplay : (g.mode === "all" ? Theme.tHead : Theme.tTitle)
+                                readonly property int titlePx: rowItem.modelData.big ? Theme.tDisplay : (g.mode === "all" ? Theme.tHead : Theme.tTitle)
+                                font.family: Theme.uiFont(titlePx)
+                                font.pixelSize: titlePx
                                 font.weight: Font.DemiBold
                                 renderType: Theme.textCrisp
                             }

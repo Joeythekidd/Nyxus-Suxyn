@@ -66,6 +66,11 @@ Item {
                     id: cHead
                     Text {
                         readonly property int lv: blk.b.level
+                        // one named size read by both the family and the size binding: reading
+                        // font.pixelSize from font.family is a binding loop (same `font` property)
+                        readonly property int headPx: lv === 1 ? Math.round(r.fontSize * 1.9)
+                                                    : lv === 2 ? Math.round(r.fontSize * 1.45)
+                                                    : lv === 3 ? Math.round(r.fontSize * 1.2) : r.fontSize
                         width: blk.width
                         topPadding: blk.b.title ? 0 : Theme.s4
                         text: NM.inlineHtml(blk.b.text, r.pal)
@@ -73,11 +78,9 @@ Item {
                         wrapMode: Text.Wrap
                         color: Theme.text
                         linkColor: Theme.accent
-                        font.family: Theme.uiFont(font.pixelSize)
+                        font.family: Theme.uiFont(headPx)
                         font.weight: Font.DemiBold
-                        font.pixelSize: lv === 1 ? Math.round(r.fontSize * 1.9)
-                                      : lv === 2 ? Math.round(r.fontSize * 1.45)
-                                      : lv === 3 ? Math.round(r.fontSize * 1.2) : r.fontSize
+                        font.pixelSize: headPx
                         renderType: Theme.textCrisp
                         onLinkActivated: function (h) { r.linkActivated(h); }
                     }
