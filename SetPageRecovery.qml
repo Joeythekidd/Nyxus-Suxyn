@@ -506,7 +506,7 @@ SetPage {
                     if (v.settings) SettingsStore.resetAll();       // in-process, with its own backup first
                     page.resetDone = String(v.bundle);
                     page.resetOpen = false;
-                    page.resetMsg = qsTr("Done. Your files were not touched; everything that was reset is kept, so it can be undone. Sign out to finish.");
+                    page.resetMsg = qsTr("Done · your files were not touched · sign out to finish");
                     bundlesProc.running = true;
                 } else {
                     page.resetMsg = v && v.error ? String(v.error) : qsTr("Nothing was reset.");
@@ -544,7 +544,11 @@ SetPage {
             }
         }
     }
-    readonly property var openBundles: page.resetBundles.filter(function (b) { return !b.undone; })
+    readonly property var openBundles: page.resetBundles.filter(function (b) { return !b.undone && b.path !== page.resetDone; })
+    function bundleWhen(b) {
+        var d = new Date(String(b.when).replace(" ", "T"));
+        return isNaN(d.getTime()) ? String(b.when) : Qt.formatDateTime(d, "ddd d MMM, HH:mm");
+    }
 
     function openNowText(list) {
         var w = SessionRestore.where, out = [];
@@ -726,7 +730,7 @@ SetPage {
             Row {
                 spacing: 8
                 SetButton {
-                    visible: !page.resetOpen
+                    visible: !page.resetOpen && page.resetDone === ""
                     text: qsTr("Preview reset…")
                     busy: previewResetProc.running
                     busyText: qsTr("Checking…")
@@ -804,7 +808,7 @@ SetPage {
                 id: rb
                 required property var modelData
                 icon: "clock"
-                title: qsTr("Reset on %1").arg(modelData.when)
+                title: qsTr("Reset on %1").arg(page.bundleWhen(modelData))
                 sub: page.plural(modelData.files, qsTr("1 file kept"), qsTr("%1 files kept")) + " · " + qsTr("Undo puts it all back")
                 SetButton {
                     text: qsTr("Undo")

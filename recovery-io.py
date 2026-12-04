@@ -547,8 +547,7 @@ RESET_CATEGORIES = [
      "what": "Which app opens which kind of file goes back to the system's choice",
      "files": [HOME / ".config" / "mimeapps.list"]},
 ]
-KEPT = ["Your documents, photos, music, videos and downloads", "Your notes and everything else in your home folder",
-        "Installed programs", "Restore points", "Wi-Fi networks, accounts and passwords"]
+KEPT = ["Your files and folders", "notes", "installed programs", "restore points", "Wi-Fi, accounts and passwords"]
 
 SETTING_GROUPS = [("lock", "Lock screen"), ("screenlock", "Lock screen"), ("bar", "Taskbar"), ("dock", "Dock"),
                   ("wall", "Wallpaper"), ("background", "Wallpaper"), ("sound", "Sound"), ("audio", "Sound"),
@@ -562,7 +561,10 @@ SETTING_GROUPS = [("lock", "Lock screen"), ("screenlock", "Lock screen"), ("bar"
                   ("high_contrast", "Accessibility"), ("lang", "Language"), ("time", "Date and time"),
                   ("clock", "Date and time"), ("osd", "Notifications"), ("toast", "Notifications"),
                   ("station", "Station"), ("widget", "Widgets"), ("flyout", "Quick settings"),
-                  ("launcher", "Start"), ("start", "Start"), ("crash", "Recovery")]
+                  ("launcher", "Start"), ("start", "Start"), ("crash", "Recovery"), ("swirl", "Appearance"),
+                  ("sky", "Wallpaper"), ("living", "Wallpaper"), ("layered", "Wallpaper"), ("mark", "Appearance"),
+                  ("panel", "Appearance"), ("media", "Media"), ("lyrics", "Media"), ("help", "Help"),
+                  ("notify", "Notifications"), ("dnd", "Notifications")]
 
 
 def _setting_groups(keys) -> list:
@@ -705,12 +707,13 @@ def cmd_reset_undo(a) -> int:
         man = json.loads((b / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return out({"ok": False, "error": "the reset's list could not be read (%s)" % e})
-    back, after = 0, b / "after-reset-%s" % time.strftime("%Y%m%d-%H%M%S")
+    back, after = 0, b / ("after-reset-%s" % time.strftime("%Y%m%d-%H%M%S"))
     try:
         for entry in man.get("entries", []):
             kept = b / "files" / entry["kept"]
             dest = Path(entry["path"])
-            if HOME.resolve() not in dest.resolve().parents or not kept.is_file():
+            roots = (HOME.resolve(), HYPR_CONF.resolve())        # only where a reset ever takes files from
+            if not any(r in dest.resolve().parents for r in roots) or not kept.is_file():
                 continue
             if dest.exists():                      # what was written since the reset is kept, inside the bundle
                 _move(dest, after / entry["kept"])
