@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Q-023 hw-laptop: nyxus-hwcaps `fn-lock` target + the `fn_lock` block of --json.
-Runs the helper (path in $NYXUS_HWCAPS, else the one on PATH) against a fake sysfs under a temp
-dir through the helper's NYXUS_HWCAPS_SYSROOT test seam. Nothing real is read or written for
-fn-lock, and no pkexec is reached (the fake files are user-writable)."""
+"""Q-023 hw-laptop: nyxus-hwcaps `fn-lock` target + the `fn_lock` block of --json, as the
+Hardware page sees it. The helper lives in the BUILD SOURCE (bin/nyxus-hwcaps, with its own
+full test tests/test_q023_hwcaps_fn_lock.py there, root side included); point $NYXUS_HWCAPS at
+that copy. Never the one on PATH: an installed helper has no test seam and its root route is
+real. Run with a SEALED PATH (an empty folder) and the helper's NYXUS_HWCAPS_SYSROOT seam on a
+fake sysfs under a temp dir; in that mode the helper's root route is sealed too."""
 import json, os, shutil, subprocess, sys, tempfile, unittest
 
-HELPER = os.environ.get("NYXUS_HWCAPS") or shutil.which("nyxus-hwcaps")
+HELPER = os.environ.get("NYXUS_HWCAPS", "")
 
 
 def run(root, *args):
-    env = dict(os.environ, NYXUS_HWCAPS_SYSROOT=root)
-    return subprocess.run([sys.executable, HELPER, *args], env=env, capture_output=True, text=True, timeout=60)
+    env = {"PATH": os.path.join(root, ".sealed-path"), "HOME": root, "LANG": "C.UTF-8",
+           "NYXUS_HWCAPS_SYSROOT": root}
+    return subprocess.run([sys.executable, "-B", HELPER, *args], env=env, capture_output=True, text=True, timeout=60)
 
 
+@unittest.skipUnless(HELPER and os.path.isfile(HELPER), "set NYXUS_HWCAPS to the build-source bin/nyxus-hwcaps")
 class FnLock(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="hwcaps-fn-")

@@ -3621,3 +3621,41 @@ Tap, then touch down again and slide to drag something	Touchez, touchez de nouve
 Same as Speed under Pointer · touchpad and mouse share it	Identique à Vitesse sous Pointeur · le pavé tactile et la souris la partagent
 Shown on the sign-in screen · needs an administrator password	Affiché sur l'écran de connexion · demande un mot de passe administrateur
 This computer has no Fn lock switch	Cet ordinateur n'a pas de verrouillage Fn
+ Changing it asks for an administrator password.	 Le modifier demande un mot de passe administrateur.
+Choose English, Spanish or French for the desktop's menus and labels; applies at next sign-in.	Choisissez l'anglais, l'espagnol ou le français pour les menus et libellés du bureau ; s'applique à la prochaine connexion.
+Choose which output each app plays on; remembered per app. Speakers, headphones, HDMI, Bluetooth.	Choisissez la sortie de chaque application ; mémorisée par application. Haut-parleurs, casque, HDMI, Bluetooth.
+Editing %1 · change automatic or manual IP and DNS in Connection settings below.	Modification de %1 · changez l'IP et le DNS automatiques ou manuels dans Paramètres de connexion ci-dessous.
+Ethernet: automatic (DHCP) or a fixed IP address, gateway and DNS servers; connection status.	Ethernet : automatique (DHCP) ou une adresse IP fixe, une passerelle et des serveurs DNS ; état de la connexion.
+Fn lock and the top row of keys.	Le verrouillage Fn et la rangée supérieure de touches.
+Fn lock decides what the top row of keys does on its own. On: F1 to F12 are plain function keys, and brightness, volume and media need Fn held. Off: brightness, volume and media first.	Le verrouillage Fn décide de ce que fait seule la rangée supérieure de touches. Activé : F1 à F12 sont de simples touches de fonction, et la luminosité, le volume et les médias demandent de maintenir Fn. Désactivé : luminosité, volume et médias d'abord.
+Function keys: whether F1 to F12 are plain function keys or brightness, volume and media first. Shown only on laptops that support it.	Touches de fonction : F1 à F12 comme simples touches de fonction, ou luminosité, volume et médias d'abord. Affiché uniquement sur les portables qui le prennent en charge.
+How fast the pointer moves with the touchpad.	La vitesse du pointeur avec le pavé tactile.
+It could not be saved: %1	Impossible d'enregistrer : %1
+Keyboard layout indicator	Indicateur de disposition du clavier
+Leave out : , = and backslash	N'utilisez pas : , = ni la barre oblique inverse
+Leave out tabs and other control characters	N'utilisez pas de tabulations ni d'autres caractères de contrôle
+Name saved. The sign-in screen shows it from the next sign-in.	Nom enregistré. L'écran de connexion l'affiche dès la prochaine connexion.
+Not chosen · follows the system language, or English	Non choisi · suit la langue du système, ou l'anglais
+Off · every sign-in asks for a password. This is set by the system and is not a switch here.	Désactivé · chaque connexion demande un mot de passe. C'est réglé par le système et ce n'est pas un interrupteur ici.
+Off · the top row does brightness, volume and media	Désactivé · la rangée supérieure règle luminosité, volume et médias
+On for %1 · set in the system sign-in configuration, not here	Activé pour %1 · réglé dans la configuration de connexion du système, pas ici
+On · F1 to F12 are function keys	Activé · F1 à F12 sont des touches de fonction
+Playing	En lecture
+Plays on (per app)	Joue sur (par application)
+Press this to move to the next layout · the bar shows which one is active	Appuyez dessus pour passer à la disposition suivante · la barre montre laquelle est active
+Pressing the pad with two fingers is a right click · off uses the pad's corners	Appuyer sur le pavé avec deux doigts fait un clic droit · désactivé utilise les coins du pavé
+Pressing the touchpad with two fingers is a right click.	Appuyer sur le pavé tactile avec deux doigts fait un clic droit.
+Remembered output is not connected · using the default	La sortie mémorisée n'est pas branchée · la sortie par défaut est utilisée
+Rename your account; shown on the sign-in screen.	Renommez votre compte ; affiché sur l'écran de connexion.
+Shows whether automatic sign-in is on; read-only.	Indique si la connexion automatique est activée ; lecture seule.
+Tap then touch down again and slide to drag. Touchpad.	Touchez, reposez le doigt et glissez pour faire glisser. Pavé tactile.
+The bar shows the layout you are typing with when two or more layouts are set.	La barre montre la disposition utilisée quand deux dispositions ou plus sont définies.
+The key combination that moves to the next keyboard layout: Alt+Shift, Ctrl+Shift, Caps Lock.	La combinaison de touches qui passe à la disposition de clavier suivante : Alt+Maj, Ctrl+Maj, Verr Maj.
+The sign-in settings are not readable from here	Les paramètres de connexion ne sont pas lisibles d'ici
+Three-finger swipe between workspaces; shows the gestures the touchpad runs.	Balayage à trois doigts entre les espaces de travail ; montre les gestes du pavé tactile.
+Touchpad pointer speed	Vitesse du pointeur du pavé tactile
+Typing: %1 · click for the next layout	Saisie : %1 · cliquez pour la disposition suivante
+What swiping on the touchpad does. These come from the desktop's configuration and are shown here, not changed here.	Ce que fait un balayage sur le pavé tactile. Cela vient de la configuration du bureau ; c'est affiché ici, pas modifié ici.
+Wired IP settings	Paramètres IP filaires
+exit %1	code de sortie %1
+The language of the desktop's own menus, settings and labels. Español, Français, English.	La langue des menus, réglages et libellés du bureau. Español, Français, English.
