@@ -28,6 +28,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "KbOptions.js" as KbOpts
 import QtQuick
 
 Singleton {
@@ -55,6 +56,25 @@ Singleton {
     readonly property string kbVariant: SettingsStore.stringValue("kb_variant", "")
     // Q-023: the key that cycles layouts, as an XKB `grp:` option ("" = none). Additive key `kb_switch`.
     readonly property string kbSwitch:  SettingsStore.stringValue("kb_switch", "")
+    readonly property bool   kbSwitchSet: SettingsStore.value("kb_switch", null) !== null
+    property string _kbLive: ""        // the compositor's kb_options as read (before our grp: toggle)
+    property bool   _kbRead: false
+    onKbSwitchChanged: if (applier.kbSwitchSet) { applier._kbRead = false; kbReader.running = false; kbReader.running = true; }
+    onKbSwitchSetChanged: if (applier.kbSwitchSet) { applier._kbRead = false; kbReader.running = false; kbReader.running = true; }
+    Process {
+        id: kbReader
+        running: false
+        command: ["hyprctl", "getoption", "input:kb_options", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = "";
+                try { v = String(JSON.parse(String(this.text)).str || ""); } catch (e) { v = ""; }
+                applier._kbLive = v;
+                applier._kbRead = true;
+                settle.restart();
+            }
+        }
+    }
     readonly property int    kbRate:    SettingsStore.numberValue("kb_repeat_rate", 25)
     readonly property int    kbDelay:   SettingsStore.numberValue("kb_repeat_delay", 600)
     readonly property bool   kbNumlock: SettingsStore.boolValue("kb_numlock", false)
@@ -127,6 +147,7 @@ Singleton {
     Component.onCompleted: Qt.callLater(function () {
         applier.applyNight();
         applier.applyIcc();
+        if (applier.kbSwitchSet) kbReader.running = true;
         if (SettingsStore.loaded)
             applier.apply();
     })
@@ -337,10 +358,10 @@ Singleton {
             console.warn("HyprApply: refusing kb_layout '" + applier.kbLayout
                          + "' — not an XKB layout name. Keeping the current layout.");
         k.push("keyword input:kb_variant " + applier.kbVariant);
-        // only the five known grp: options reach the compositor; anything else clears it
-        k.push("keyword input:kb_options "
-               + (["alt_shift_toggle", "ctrl_shift_toggle", "caps_toggle", "ralt_toggle", "alt_space_toggle"]
-                      .indexOf(applier.kbSwitch) !== -1 ? "grp:" + applier.kbSwitch : ""));
+        // Q-023: kb_options is the compositor's, not ours. Never set (kb_switch absent) = send nothing at all;
+        // once the user has picked a shortcut (or None) the grp: toggle is merged into what is live now.
+        if (applier.kbSwitchSet && applier._kbRead)
+            k.push("keyword input:kb_options " + KbOpts.merge(applier._kbLive, applier.kbSwitch));
         k.push("keyword input:repeat_rate " + applier.kbRate);
         k.push("keyword input:repeat_delay " + applier.kbDelay);
         k.push("keyword input:numlock_by_default " + applier._b(applier.kbNumlock));

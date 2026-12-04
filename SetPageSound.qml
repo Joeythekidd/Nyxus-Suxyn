@@ -965,6 +965,6 @@ SetPage {
         what: qsTr("Sound")
         keys: ["ui_sounds", "ui_sound_volume", "ui_sound_press",
                "ui_sound_notify", "ui_sound_knock", "ui_sound_lock",
-               "tape_source", "tape_format", "tape_min_seconds"]
+               "tape_source", "tape_format", "tape_min_seconds", "audio_app_routes"]
     }
 }
