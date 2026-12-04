@@ -2323,7 +2323,7 @@ def cmd_fileinfo(blob: str) -> dict:
         try:
             st = os.stat(p)
             img = (mimetypes.guess_type(p)[0] or "").startswith("image/")
-            row = {"path": p, "size": st.st_size, "ok": os.path.isfile(p), "image": img}
+            row = {"path": p, "size": st.st_size, "ok": os.path.isfile(p), "image": img, "dir": os.path.isdir(p)}
             if img and row["ok"]:
                 row["width"], row["height"] = _img_size(p)
             res.append(row)

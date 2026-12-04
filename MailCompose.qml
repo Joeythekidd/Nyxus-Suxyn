@@ -248,9 +248,15 @@ Item {
             if (!r.ok) return;
             var by = {};
             r.files.forEach(function (f) { by[f.path] = f; });
-            cmp.files = cmp.files.map(function (f) { return by[f.path] ? by[f.path] : f; });
-            var gone = r.files.filter(function (f) { return !f.ok; });
-            if (gone.length && !quiet) cmp.app.say(qsTr("“%1” couldn't be read.").arg(String(gone[0].path).split("/").pop()));
+            var gone = r.files.filter(function (f) { return !f.ok; }), bad = {};
+            gone.forEach(function (f) { bad[f.path] = true; });
+            // a folder or an unreadable file never stays on the message as a 0 B chip
+            cmp.files = cmp.files.filter(function (f) { return !bad[f.path]; }).map(function (f) { return by[f.path] ? by[f.path] : f; });
+            if (gone.length && !quiet) {
+                var nm = String(gone[0].path).split("/").pop();
+                cmp.app.say(gone[0].dir ? qsTr("“%1” is a folder. Mail attaches files; make an archive of it first (right-click it in Files ▸ Create archive).").arg(nm)
+                                        : qsTr("“%1” couldn't be read.").arg(nm));
+            }
             if (cmp.tooBig && cmp.app.prefs.attachWarn) cmp.app.say(qsTr("These files add up to %1, more than %2 takes in one message (%3 MB).").arg(ML.size(cmp.totalBytes)).arg(cmp.app.providerName(cmp.draft.account)).arg(cmp.limitMB));
         });
         if (!quiet) cmp.edited();

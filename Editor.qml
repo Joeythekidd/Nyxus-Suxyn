@@ -627,7 +627,7 @@ AppWindow {
             for (var i = 0; i < rows.length; i++) if (rows[i].enabled !== false) out.push(rows[i].separator ? "|" : String(rows[i].label) + (rows[i].items ? " >" : ""));
             return out.join(" / ");
         }
-        function answer(id: string): string { if (!ask.shown) return "no question"; ask.chosen(id); return "answered " + id; }
+        function answer(id: string): string { if (!ask.shown) return "no question"; ask.pick(id); return "answered " + id; }
     }
 
     // ══ VIEW ════════════════════════════════════════════════════════════════════════════════════

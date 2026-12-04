@@ -381,6 +381,7 @@ try:
     ok((fi["a.png"]["width"], fi["a.png"]["height"]) == (320, 200) and (fi["b.gif"]["width"], fi["b.gif"]["height"]) == (64, 48)
        and (fi["c.jpg"]["width"], fi["c.jpg"]["height"]) == (120, 90), "picture sizes: PNG, GIF, JPEG", fi)
     ok(fi["d.png"]["ok"] and not fi["d.png"].get("width") and fi["missing.png"]["ok"] is False, "picture sizes: broken or missing file is safe", fi)
+    fd = run("fileinfo", json.dumps([str(pd)]))["files"][0]; ok(fd["ok"] is False and fd["dir"] is True, "a folder is reported as a folder, not a file", fd)
     r0 = {"mid": "<m1@x>", "from": {"email": "Ada@Example.org", "name": "Ada"}, "subject": "s", "seen": True}
     ok(mio.local_match({"mids": ["<m1@x>"]}, r0) and not mio.local_match({"mids": ["<m2@x>"]}, r0), "local search by message id (VIP/flag views)")
     ok(mio.local_match({"fromAny": ["ada@example.org"]}, r0) and not mio.local_match({"fromAny": ["bob@example.org"]}, r0), "local search by sender list (VIPs)")
