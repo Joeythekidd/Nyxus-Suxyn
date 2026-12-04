@@ -1876,17 +1876,84 @@ def _uri_path(uri: str) -> str:
 
 
 OPEN_IMAGE_VIEWER = "nyxus-viewer"
+OPEN_IMAGE_VIEWER_DESKTOP = "nyxus-viewer.desktop"
+
+
+def _mimeapps_chain() -> list:
+    """mimeapps.list files in the freedesktop lookup order (same order as settings-io.py)."""
+    home = Path(os.path.expanduser("~"))
+    cfg = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
+    data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
+    desk = (os.environ.get("XDG_CURRENT_DESKTOP") or "").split(":")[0].lower()
+    paths = []
+    if desk:
+        paths.append(cfg / ("%s-mimeapps.list" % desk))
+    paths.append(cfg / "mimeapps.list")
+    for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":"):
+        if d:
+            paths += ([Path(d) / ("%s-mimeapps.list" % desk)] if desk else []) + [Path(d) / "mimeapps.list"]
+    if desk:
+        paths.append(data / "applications" / ("%s-mimeapps.list" % desk))
+    paths.append(data / "applications" / "mimeapps.list")
+    for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"):
+        if d:
+            paths += ([Path(d) / "applications" / ("%s-mimeapps.list" % desk)] if desk else []) \
+                     + [Path(d) / "applications" / "mimeapps.list"]
+    return paths
+
+
+def _desktop_installed(did: str) -> bool:
+    home = Path(os.path.expanduser("~"))
+    dirs = [Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")]
+    dirs += [Path(d) for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+    return any((d / "applications" / did).is_file() for d in dirs)
+
+
+def _user_default_for(path: str) -> str:
+    """The app the user CHOSE for this file's type: the first INSTALLED entry of that type's
+    [Default Applications] line in the mimeapps.list chain. '' when nothing is chosen.
+    Deliberately not `xdg-mime query default`: that also falls back to mimeinfo.cache (any
+    installed app that merely declares the type), which is not a choice."""
+    try:
+        mime = gio().content_type_guess(path, None)[0]
+    except Exception:  # noqa: BLE001
+        return ""
+    if not mime:
+        return ""
+    for p in _mimeapps_chain():
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        ingroup = False
+        for raw in text.splitlines():
+            ln = raw.strip()
+            if ln.startswith("["):
+                ingroup = ln == "[Default Applications]"
+                continue
+            if ingroup and "=" in ln:
+                k, v = ln.split("=", 1)
+                if k.strip() == mime:
+                    for cand in [c.strip() for c in v.split(";") if c.strip()]:
+                        if _desktop_installed(cand):
+                            return cand
+    return ""
 
 
 def cmd_open(raw: str) -> None:
-    """Open with the system default. A picture goes to the Nyxus Viewer, which
-    loads the other pictures in the same folder so the arrow keys step through them."""
+    """Open with the user's default app (Settings > Apps & defaults / Open with > Always).
+    A picture goes to the Nyxus Viewer ONLY when nothing else is chosen for its type: the
+    Viewer loads the other pictures in the same folder so the arrow keys step through them.
+    Every other choice goes through nyxus-open (xdg-open) like any other file."""
     ext = raw.rsplit(".", 1)[-1].lower() if "." in os.path.basename(raw) else ""
     if _EXT_KIND.get(ext) == "image" and os.path.isfile(raw) and shutil.which(OPEN_IMAGE_VIEWER):
-        subprocess.Popen([OPEN_IMAGE_VIEWER, raw], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
-        out({"ok": True, "viewer": True})
-        return
+        chosen = _user_default_for(raw)
+        if chosen in ("", OPEN_IMAGE_VIEWER_DESKTOP):
+            subprocess.Popen([OPEN_IMAGE_VIEWER, raw], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            # Start > RECENT (AUD-020): the Viewer registers what it shows itself (NyxOpen.note).
+            out({"ok": True, "viewer": True})
+            return
     # Through nyxus-open when it is there, so Start's RECENT lists what Files opened
     # (it registers the path, then runs xdg-open itself). Without it: xdg-open, as before.
     helper = os.path.expanduser("~/.local/bin/nyxus-open")

@@ -15,7 +15,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Apps & defaults")
-    blurb: qsTr("Which app opens web pages, photos, mail and files.")
+    blurb: qsTr("Which app opens web pages, photos, mail, files and the terminal.")
 
     property var everyday: []
     property var media: []
@@ -27,7 +27,7 @@ SetPage {
     property bool probeFailed: false
     property bool lastFailed: false
 
-    readonly property var everydayIds: ["browser", "mail", "files"]
+    readonly property var everydayIds: ["browser", "mail", "files", "terminal"]
     readonly property var mediaIds: ["photos", "video", "music"]
     readonly property var documentIds: ["pdf", "text"]
 
@@ -116,7 +116,8 @@ SetPage {
                 }
                 page.lastFailed = !v.ok;
                 page.lastNote = v.ok
-                    ? (v.total === 1 ? qsTr("%1 now opens this type.").arg(String(v.label))
+                    ? (v.role === "terminal" ? qsTr("%1 is now the default terminal.").arg(String(v.label))
+                       : v.total === 1 ? qsTr("%1 now opens this type.").arg(String(v.label))
                                      : qsTr("%1 now opens all %2 types it supports here.")
                                            .arg(String(v.label)).arg(v.total))
                     : qsTr("Only %1 of %2 types changed: %3").arg(v.verified || 0)
@@ -197,7 +198,7 @@ SetPage {
     SetCard {
         heading: qsTr("Everyday")
         tone: page.tone
-        note: qsTr("Folders open in Files. Choosing an app here sets it for every kind of file it can open, not just one.")
+        note: qsTr("Folders open in Files. Choosing an app here sets it for every kind of file it can open, not just one. The terminal is the one Super+Return, the taskbar and Open terminal here start.")
 
         Repeater {
             model: page.everyday

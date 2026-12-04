@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""nyxus-default-app browser|terminal [--cwd DIR] [ARGS...]
+
+Launch the user's chosen default app for a role, so Super+B, Super+Return,
+Start's "Web Browser" tile, the taskbar "Web" pin and "Open terminal here"
+all follow Settings > Apps & defaults instead of a hard-coded program.
+
+  browser   the handler of x-scheme-handler/https (xdg-mime, then xdg-settings);
+            ARGS (a URL) are passed through.
+  terminal  the handler of x-scheme-handler/terminal (set by the Terminal role in
+            Settings > Apps & defaults); ARGS go through (e.g. -e CMD); --cwd DIR
+            starts it in DIR.
+
+When nothing is set, or the chosen app is not installed, falls back to the shipped
+chain (browser: chromium, then firefox; terminal: ghostty only). Exit status is that of
+the launched program (it is exec'd, so a failing browser never starts a second one);
+1 if nothing could be launched.
+`nyxus-default-app --resolve ROLE` prints the .desktop id and launches nothing.
+`nyxus-default-app --info` prints {"browser": {...}, "terminal": {...}} (id, bin, name)
+for Start's de-duplication.
+"""
+import os, re, shlex, shutil, subprocess, sys
+
+ROLE_MIME = {"browser": "x-scheme-handler/https", "terminal": "x-scheme-handler/terminal"}
+FALLBACK = {
+    "browser": [["chromium"], ["firefox"]],
+    "terminal": [["ghostty"]],          # Ghostty is THE terminal (TRK-953 / TRK-3001): never kitty/foot
+}
+CWD_FLAG = {"ghostty": "--working-directory=%s", "foot": "--working-directory=%s",
+            "kitty": "--directory=%s", "alacritty": "--working-directory=%s",
+            "konsole": "--workdir=%s"}
+
+
+def _q(cmd):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def default_desktop(role):
+    d = _q(["xdg-mime", "query", "default", ROLE_MIME[role]])
+    if not d and role == "browser":
+        d = _q(["xdg-settings", "get", "default-web-browser"])
+    return d if d.endswith(".desktop") else ""
+
+
+def desktop_file(did):
+    home = os.path.expanduser("~")
+    dirs = [os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local/share")]
+    dirs += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    for d in dirs:
+        p = os.path.join(d, "applications", did)
+        if os.path.isfile(p):
+            return p
+        p2 = os.path.join(d, "applications", did.replace("-", "/", 1)) if "-" in did else ""
+        if p2 and os.path.isfile(p2):
+            return p2
+    return ""
+
+
+def desktop_argv(path):
+    """Exec= of [Desktop Entry] as an argv with field codes dropped; [] if unusable."""
+    ingrp, ex, term = False, "", False
+    try:
+        lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return []
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("["):
+            ingrp = s == "[Desktop Entry]"
+        elif ingrp and s.startswith("Exec=") and not ex:
+            ex = s[5:]
+        elif ingrp and s.lower() == "terminal=true":
+            term = True
+    if not ex or term:
+        return []
+    try:
+        argv = shlex.split(ex.replace("%%", "\0"))
+    except ValueError:
+        return []
+    argv = [re.sub(r"%[a-zA-Z]", "", a).replace("\0", "%") for a in argv]
+    argv = [a for a in argv if a]
+    return argv if argv and shutil.which(argv[0]) else []
+
+
+def desktop_name(path):
+    try:
+        for ln in open(path, encoding="utf-8", errors="replace").read().splitlines():
+            if ln.startswith("Name="):
+                return ln[5:].strip()
+            if ln.startswith("[") and ln.strip() != "[Desktop Entry]":
+                break
+    except OSError:
+        pass
+    return ""
+
+
+def info():
+    import json
+    out = {}
+    for role in ROLE_MIME:
+        did = default_desktop(role)
+        p = desktop_file(did) if did else ""
+        argv = desktop_argv(p) if p else []
+        out[role] = {"id": did if argv else "", "bin": os.path.basename(argv[0]) if argv else "",
+                     "name": desktop_name(p) if argv else ""}
+    print(json.dumps(out))
+    return 0
+
+
+def main():
+    a = sys.argv[1:]
+    if a[:1] == ["--info"]:
+        return info()
+    resolve = bool(a) and a[0] == "--resolve"
+    if resolve:
+        a = a[1:]
+    if not a or a[0] not in ROLE_MIME:
+        print("usage: nyxus-default-app [--resolve] browser|terminal [--cwd DIR] [ARGS...]", file=sys.stderr)
+        return 2
+    role, rest = a[0], a[1:]
+    cwd = ""
+    if rest[:1] == ["--cwd"] and len(rest) >= 2:
+        cwd, rest = rest[1], rest[2:]
+    did = default_desktop(role)
+    if resolve:
+        print(did)
+        return 0
+    cands = []
+    if did:
+        p = desktop_file(did)
+        argv = desktop_argv(p) if p else []
+        if argv:
+            cands.append(argv)
+    cands += [c for c in FALLBACK[role] if shutil.which(c[0])]
+    if not cands:
+        print("nyxus-default-app: no %s found" % role, file=sys.stderr)
+        return 1
+    argv = list(cands[0])
+    if cwd and os.path.isdir(cwd):
+        flag = CWD_FLAG.get(os.path.basename(argv[0]))
+        if flag:
+            argv.append(flag % cwd)
+    argv += rest
+    try:
+        os.chdir(cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~"))
+    except OSError:
+        pass
+    os.execvp(argv[0], argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

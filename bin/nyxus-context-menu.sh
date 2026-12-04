@@ -151,20 +151,24 @@ _menu() {
 
 # ---------- helpers ----------
 _term() {
-  # Ghostty is THE terminal (DC / TRK-953). Skip leftover nyxus-terminal.py
-  # — it still exists on PATH and would swallow this row. No kitty.
-  for t in ghostty; do
-    if _have "$t"; then "$t" "$@" & return; fi
-  done
+  # The user's default terminal (Settings > Apps & defaults, Q-011) through nyxus-default-app;
+  # its fallback is Ghostty ONLY (TRK-953 / TRK-3001: never kitty). Skip leftover
+  # nyxus-terminal.py — it still exists on PATH and would swallow this row.
+  if _have nyxus-default-app; then nyxus-default-app terminal "$@" & return; fi
+  if _have ghostty; then ghostty "$@" & return; fi
   notify-send "Nyxus" "No terminal found"
 }
 
 _term_in() {
-  # Open a terminal whose cwd is $1. Ghostty only (TRK-3001), never kitty.
-  # `--working-directory` beats `(cd && ghostty &)`: Ghostty's default is
-  # `working-directory = inherit`, but a GUI-spawned `&` is not a reliable cwd.
+  # Open a terminal whose cwd is $1: the default terminal (Q-011), Ghostty when the helper
+  # is missing (TRK-3001: never kitty). The helper passes --working-directory / --directory
+  # for the terminals that have it and starts the rest in that cwd.
   local dir="$1"
   [[ -n "$dir" && -d "$dir" ]] || { notify-send "NYXUS" "No directory for the terminal"; return 1; }
+  if _have nyxus-default-app; then
+    nyxus-default-app terminal --cwd "$dir" &
+    return
+  fi
   if _have ghostty; then
     ghostty --working-directory="$dir" &
     return
@@ -639,7 +643,7 @@ _act_trash() {
   if [[ -z "$target" || ! -e "$target" ]]; then
     notify-send "NYXUS" "Nothing to trash"; return 1
   fi
-  # Ask first (Joseph's standing rule: anything that removes a thing asks). Nothing is
+  # Ask first (the owner's standing rule: anything that removes a thing asks). Nothing is
   # deleted: the file goes to the Trash and can be restored from there.
   if _have zenity; then
     zenity --question --title="Move to Trash" --ok-label="Move to Trash" \

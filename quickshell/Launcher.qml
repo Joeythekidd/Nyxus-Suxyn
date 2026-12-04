@@ -223,8 +223,9 @@ PanelWindow {
         { name: "Bluetooth",      icon: "bluetooth",                exec: "@settings:bluetooth",      cat: "system" },
         { name: "Wi-Fi",          icon: "network-wireless",         exec: "@settings:network",         cat: "system" },
 
-        // Ghostty is the Terminal (owner 2026-08-20). Super+Return, this
-        // tile, the dock pin, and nyxus-terminal.desktop all exec ghostty.
+        // Ghostty is the SHIPPED Terminal (owner 2026-08-20) and the fallback; Super+Return,
+        // this tile and the dock pin open the default terminal chosen in Settings > Apps &
+        // defaults (nyxus-default-app, Q-011), which is Ghostty until changed.
         // Do not point this at nyxus_terminal.py.
         // Visible name stays "Terminal". keys exist because Start search
         // used to match only `name`, so typing "ghostty" found nothing.
@@ -341,9 +342,10 @@ PanelWindow {
         for (var i = 0; i < root.appRoster.length; i++) {
             var r = root.appRoster[i];
             seen["n:" + String(r.name).toLowerCase()] = true;
-            seen["i:" + String(r.icon).toLowerCase()] = true;
+            var isDoor = (r.exec === "chromium" || r.exec === "ghostty");   // Q-011: see doorHides
+            if (!isDoor) seen["i:" + String(r.icon).toLowerCase()] = true;
             var b = root.execBinary(r.exec);
-            if (b.length) seen["b:" + b.split("/").pop().toLowerCase()] = true;
+            if (b.length && !isDoor) seen["b:" + b.split("/").pop().toLowerCase()] = true;
             if (String(r.exec).charAt(0) === "@")
                 seen["b:nyxus-" + String(r.exec).substring(1)] = true;
         }
@@ -361,7 +363,7 @@ PanelWindow {
             var bin = root.entryBinary(e);
             var idl = id.toLowerCase().replace(/\.desktop$/, "");
             if (seen["n:" + nm.toLowerCase()] || seen["i:" + String(e.icon).toLowerCase()]
-                    || seen["i:" + idl] || (bin.length && seen["b:" + bin]))
+                    || seen["i:" + idl] || (bin.length && seen["b:" + bin]) || root.doorHides(e, bin, idl))
                 continue;
             seen["n:" + nm.toLowerCase()] = true;
             var kw = (e.keywords || []).join(" ");
@@ -452,7 +454,7 @@ PanelWindow {
             }
         }
     }
-    Component.onCompleted: root.probeExecs()
+    Component.onCompleted: { root.probeExecs(); root.probeDoors(); }
     // 2026-11-27: and again whenever the installed-app list changes (install / remove)
     onDeskBinsChanged: root.probeExecs()
     onExtraRosterChanged: root.probeExecs()
@@ -1538,9 +1540,58 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
-        Quickshell.execDetached(["sh", "-c", cmd]);
+        Quickshell.execDetached(["sh", "-c", root.doorCmd(cmd)]);
         Bus.launcherOpen = false;
         Bus.appLaunched();
+    }
+    // Q-011 / AUD-024: the Web Browser and Terminal tiles (and pins of the same exec) open
+    // the user's chosen default app from Settings > Apps & defaults, through
+    // nyxus-default-app. The helper is exec'd, so a chosen app that exits non-zero never
+    // starts a second one; only a missing helper falls back to the old program.
+    function doorCmd(cmd) {
+        if (cmd === "chromium")
+            return "command -v nyxus-default-app >/dev/null && exec nyxus-default-app browser; exec chromium";
+        if (cmd === "ghostty")
+            return "command -v nyxus-default-app >/dev/null && exec nyxus-default-app terminal; exec ghostty";
+        return cmd;
+    }
+    // What the two doors resolve to right now (nyxus-default-app --info), so Start can list
+    // the real Chromium / Ghostty entries again once another app is chosen. Until the probe
+    // answers, the shipped pair is assumed (the old behaviour).
+    property var doors: ({ browser: { id: "chromium.desktop", bin: "chromium", name: "" },
+                           terminal: { id: "nyxus-terminal.desktop", bin: "ghostty", name: "" } })
+    function probeDoors() {
+        doorProbe.running = false;
+        doorProbe.running = true;
+    }
+    Process {
+        id: doorProbe
+        command: ["nyxus-default-app", "--info"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
+                if (!v) return;
+                var d = { browser: root.doors.browser, terminal: root.doors.terminal };
+                if (v.browser && v.browser.id) d.browser = v.browser;
+                if (v.terminal && v.terminal.id) d.terminal = v.terminal;
+                if (JSON.stringify(d) !== JSON.stringify(root.doors))
+                    root.doors = d;
+            }
+        }
+    }
+    // The real Chromium / Ghostty entries are hidden from the app list ONLY while the door
+    // resolves to that very app (the tile already is it). Once another default is chosen they
+    // are listed and launchable from Start again. No other app is ever hidden by this.
+    function doorHides(e, bin, idl) {
+        var b = root.doors.browser, t = root.doors.terminal;
+        var isChromium = function (x) { return x === "chromium" || x === "nyxus-chromium"; };
+        if ((isChromium(bin) || String(e.id || "") === "chromium.desktop")
+                && (isChromium(b.bin) || b.id === "chromium.desktop"))
+            return true;
+        if (bin === "ghostty" && t.bin === "ghostty")
+            return true;
+        return false;
     }
     // argv directly, never `sh -c` — filenames contain spaces and quotes and
     // this must not be a shell injection point.
@@ -1949,6 +2000,7 @@ PanelWindow {
         function onLauncherOpenChanged() {
             if (Bus.launcherOpen) {
                 root.probeExecs();
+                root.probeDoors();
                 // `card.search.text` as well as `root.query`. Clearing only the
                 // query left the previous search STILL IN THE FIELD while the
                 // model thought it was empty, so the menu reopened showing a

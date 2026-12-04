@@ -161,6 +161,12 @@ ROLES = [
                "application/x-extension-eml"]},
     {"id": "files", "title": "Files", "mime": "inode/directory",
      "types": ["inode/directory"]},
+    # Q-011: the terminal has no file type; freedesktop (and KDE/GNOME) keep the
+    # chosen one under x-scheme-handler/terminal. Offered apps are the ones
+    # whose desktop entry says Categories=TerminalEmulator. Super+Return,
+    # "Open terminal here" and the taskbar pin read it through nyxus-default-app.
+    {"id": "terminal", "title": "Terminal", "mime": "x-scheme-handler/terminal",
+     "types": ["x-scheme-handler/terminal"], "category": "TerminalEmulator"},
     {"id": "photos", "title": "Photos", "mime": "image/jpeg", "prefix": "image/"},
     {"id": "video", "title": "Video", "mime": "video/mp4", "prefix": "video/"},
     {"id": "music", "title": "Music", "mime": "audio/mpeg", "prefix": "audio/"},
@@ -222,6 +228,28 @@ def xdg_query(mime: str) -> str:
     return so.strip() if rc == 0 else ""
 
 
+def exec_program(e: dict) -> str:
+    """The program an entry starts: basename of the first Exec word (env/sh wrappers skipped)."""
+    try:
+        words = shlex.split(e.get("Exec") or "")
+    except ValueError:
+        words = (e.get("Exec") or "").split()
+    words = [w for w in words if "=" not in w.split("/")[-1] or w.startswith("/")]
+    if words and os.path.basename(words[0]) in ("env", "sh", "bash") and len(words) > 1:
+        words = words[1:]
+    return os.path.basename(words[0]) if words else ""
+
+
+def program_label(grp: list) -> str:
+    """The real app name of a group of entries for one program: a specific Name beats a
+    generic one ("Ghostty" over a distro's "Terminal")."""
+    names = [e.get("Name") for _n, e in grp if e.get("Name")]
+    for n in names:
+        if n.lower() not in ("terminal", "terminal emulator"):
+            return n
+    return names[0] if names else grp[0][0].replace(".desktop", "")
+
+
 def cmd_defaults_list(_args) -> int:
     if not shutil.which("xdg-mime"):
         out({"ok": False, "error": "xdg-mime is not installed", "roles": []})
@@ -231,18 +259,34 @@ def cmd_defaults_list(_args) -> int:
     rows = []
     for role in ROLES:
         options = []
+        cat_groups = {}   # category roles: ONE option per program (first Exec word)
         for name, (_p, e) in apps.items():
             if e.get("Type", "Application") != "Application":
                 continue
             declared = split_list(e.get("MimeType"))
-            if role["mime"] not in declared:
+            cat = role.get("category")
+            if cat:
+                if cat not in split_list(e.get("Categories")):
+                    continue
+            elif role["mime"] not in declared:
                 continue
             if is_true(e.get("NoDisplay")) or is_true(e.get("Hidden")):
+                continue
+            if cat:
+                cat_groups.setdefault(exec_program(e), []).append((name, e))
                 continue
             fam = role_types(role, declared)
             options.append({"value": name, "label": e.get("Name") or name[:-8],
                             "sub": "%d type%s" % (len(fam), "" if len(fam) == 1 else "s"),
                             "count": len(fam)})
+        if role.get("category"):
+            cur0 = xdg_query(role["mime"])
+            for _prog, grp in cat_groups.items():
+                ids = [n for n, _e in grp]
+                lab = program_label(grp)
+                pref = [n for n, e in grp if e.get("Name") == lab] or ids
+                value = cur0 if cur0 in ids else sorted(pref)[0]
+                options.append({"value": value, "label": lab, "sub": "", "count": 0})
         options.sort(key=lambda o: o["label"].lower())
         cur = xdg_query(role["mime"])
         cur_label = ""
@@ -250,6 +294,8 @@ def cmd_defaults_list(_args) -> int:
         if cur:
             entry = apps.get(cur, (None, {}))[1]
             cur_label = entry.get("Name") or cur.replace(".desktop", "")
+            if role.get("category"):
+                cur_label = next((o["label"] for o in options if o["value"] == cur), cur_label)
             cur_types = role_types(role, split_list(entry.get("MimeType")))
             if not any(o["value"] == cur for o in options):
                 # A handler that hides itself from menus (NoDisplay) can still
@@ -294,7 +340,9 @@ def cmd_defaults_set(args) -> int:
     verified = [t for t in types if xdg_query(t) == desk]
     ok = rc == 0 and len(verified) == len(types)
     out({"ok": ok, "role": rid, "app": desk,
-         "label": apps[desk][1].get("Name") or desk,
+         "label": (program_label([(n, e) for n, (_p, e) in apps.items()
+                                  if exec_program(e) == exec_program(apps[desk][1])])
+                   if role.get("category") else (apps[desk][1].get("Name") or desk)),
          "types": types, "verified": len(verified), "total": len(types),
          "error": "" if ok else (se.strip() or "only %d of %d types took"
                                  % (len(verified), len(types)))})
