@@ -529,6 +529,7 @@ Scope {
                                     color: closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
                                     NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.text }
                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                                    KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                     TapHandler {
                                         onTapped: { root.sel = cardSlot.index; root.closeSel(); }
                                     }
