@@ -21,6 +21,7 @@
 #include <QThread>
 #include <QAtomicInt>
 #include <QVector>
+#include <functional>
 
 class QSqlQuery;
 
@@ -28,6 +29,7 @@ struct TrackRow {
     QString path, title, artist, album, genre, art;
     qint64 mtime = 0, size = 0;
     int duration = 0;
+    int year = 0;             // tag year, 0 = none
     bool kept = false;
     bool loved = false;
     int plays = 0;            // listens recorded in the plays table
@@ -59,7 +61,13 @@ public:
     bool open(const QString &path);
     void close();
     static void ensureSchema(QSqlDatabase &db);
+    // Derived cover tables (see ensureSchema). Safe on any connection/thread
+    // that owns `db`.
+    static void rebuildAlbumArt(QSqlDatabase &db);
+    static int refreshArtDims(QSqlDatabase &db, const QAtomicInt *cancel = nullptr);
     QVariantList query(const QString &sql, const QVariantList &binds = {});
+    // The same, on any connection (the reader thread has its own).
+    static QVariantList queryOn(QSqlDatabase &db, const QString &sql, const QVariantList &binds = {});
     QSqlDatabase &db() { return m_db; }
     QString dbPath() const { return m_path; }
     // Heart toggle: models update one row instead of resetting the whole grid.
@@ -94,6 +102,24 @@ signals:
 private:
     QSqlDatabase m_db;
     QString m_path, m_conn;
+};
+
+// A second, read-only connection on its own thread. The song list, the
+// artist and album pages are read here so a 10,000-row query never runs on
+// the thread that draws frames; results are handed back as plain values.
+class LibraryReader : public QObject {
+    Q_OBJECT
+public:
+    static LibraryReader &instance();
+    // Runs fn on the reader thread with its connection. Calls run in order.
+    void post(std::function<void(QSqlDatabase &)> fn);
+private:
+    LibraryReader();
+    ~LibraryReader() override;
+    void shutdown();
+    QThread m_thread;
+    QObject *m_ctx = nullptr;
+    QString m_path;
 };
 
 // One Library per process, opened on first use.

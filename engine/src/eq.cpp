@@ -15,31 +15,7 @@
 
 namespace {
 
-// Matches EQ_FREQS in quickshell/media-io.py. Both halves of the build must
-// agree about which slider is which frequency.
-const double kFreqs[10] = { 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
-
-struct Preset { const char *name; double g[10]; };
-
-// Mirrored from EQ_PRESETS in quickshell/media-io.py so the app and the shell
-// offer the same curves under the same names.
-const Preset kPresets[] = {
-    { "Flat",         {  0,    0,    0,    0,    0,    0,    0,    0,    0,    0   } },
-    { "Bass Boost",   {  6.5,  5.5,  4.0,  2.0,  0,    0,    0,    0,    0,    0   } },
-    { "Bass Cut",     { -6.0, -5.0, -3.5, -1.5,  0,    0,    0,    0,    0,    0   } },
-    { "Treble Boost", {  0,    0,    0,    0,    0.5,  1.5,  3.0,  5.0,  6.5,  7.0 } },
-    { "Vocal",        { -2.0, -1.5,  0,    2.5,  4.0,  4.0,  2.5,  1.0,  0,   -1.0 } },
-    { "Acoustic",     {  3.5,  2.5,  1.5,  0.5,  1.5,  1.0,  2.0,  3.0,  2.5,  1.5 } },
-    { "Rock",         {  4.5,  3.0,  1.0, -1.0, -1.5,  0.5,  2.5,  4.0,  4.5,  4.0 } },
-    { "Pop",          { -1.0,  1.5,  3.0,  3.5,  2.5,  0,   -1.0, -1.0,  0,    1.0 } },
-    { "Jazz",         {  3.0,  2.0,  0.5,  1.5, -1.0, -1.0,  0,    1.0,  2.5,  3.5 } },
-    { "Classical",    {  3.5,  2.5,  1.0,  0,    0,    0,   -1.0, -1.5, -1.5, -2.5 } },
-    { "Electronic",   {  4.5,  3.5,  0.5, -1.5, -2.0,  1.0,  0.5,  1.5,  4.0,  4.5 } },
-    { "Dance",        {  5.5,  4.0,  1.5,  0,   -1.5, -1.0,  1.0,  2.5,  4.0,  4.5 } },
-    { "Hip-Hop",      {  7.0,  5.5,  1.5,  0,   -1.0,  0.5,  1.5,  2.0,  3.0,  3.5 } },
-    { "Loudness",     {  5.0,  3.5,  0,   -2.0, -3.0, -2.0,  0,    2.0,  4.0,  5.0 } },
-    { "Night",        { -3.0, -2.0,  0,    2.0,  3.0,  3.0,  1.5,  0,   -1.5, -3.0 } },
-};
+using eqp::kFreqs;
 
 QString socketPath()
 {
@@ -61,13 +37,15 @@ EqController::EqController(QObject *parent) : QObject(parent)
     m_persistDebounce.setSingleShot(true);
     m_persistDebounce.setInterval(600);
     connect(&m_persistDebounce, &QTimer::timeout, this, &EqController::persist);
+    loadUser();
     refresh();
 }
 
 QStringList EqController::presetNames() const
 {
     QStringList out;
-    for (const auto &p : kPresets) out << QString::fromLatin1(p.name);
+    for (const auto &p : eqp::builtins()) out << QString::fromLatin1(p.name);
+    for (auto it = m_user.cbegin(); it != m_user.cend(); ++it) out << it.key();
     return out;
 }
 
@@ -100,12 +78,18 @@ QVariantList EqController::bands() const
 
 QVariantList EqController::presetBands(const QString &name) const
 {
-    for (const auto &p : kPresets) {
+    for (const auto &p : eqp::builtins()) {
         if (name == QLatin1String(p.name)) {
             QVariantList out;
             for (double g : p.g) out.append(g);
             return out;
         }
+    }
+    const auto u = m_user.constFind(name);
+    if (u != m_user.cend()) {
+        QVariantList out;
+        for (double g : *u) out.append(g);
+        return out;
     }
     return QVariantList();
 }
@@ -168,14 +152,14 @@ void EqController::refresh()
     emit changed();
 }
 
-void EqController::matchPreset()
+void EqController::matchPreset(bool fromEdit)
 {
-    for (const auto &p : kPresets) {
-        bool same = true;
-        for (int i = 0; i < kBands && same; ++i)
-            if (std::fabs(m_bands[i] - p.g[i]) > 0.05) same = false;
-        if (same) { m_preset = QString::fromLatin1(p.name); return; }
-    }
+    for (const auto &p : eqp::builtins())
+        if (eqp::sameBands(m_bands.constData(), p.g)) { m_preset = QString::fromLatin1(p.name); m_base.clear(); return; }
+    for (auto it = m_user.cbegin(); it != m_user.cend(); ++it)
+        if (eqp::sameBands(m_bands.constData(), it->constData())) { m_preset = it.key(); m_base.clear(); return; }
+    // An edit: remember what it was edited from, so the UI can say so.
+    if (fromEdit && m_preset != QLatin1String("Custom")) m_base = m_preset;
     m_preset = QStringLiteral("Custom");
 }
 
@@ -213,20 +197,66 @@ void EqController::setBand(int index, qreal db)
     const double v = qBound(-12.0, double(db), 12.0);
     if (qFuzzyCompare(m_bands[index] + 100.0, v + 100.0)) return;
     m_bands[index] = v;
-    matchPreset();
+    matchPreset(true);
     push();
     emit changed();
 }
 
 void EqController::applyPreset(const QString &name)
 {
-    for (const auto &p : kPresets) {
-        if (name != QLatin1String(p.name)) continue;
-        for (int i = 0; i < kBands; ++i) m_bands[i] = p.g[i];
-        m_preset = name;
-        push();
-        emit changed();
-        return;
+    const QVariantList b = presetBands(name);
+    if (b.size() != kBands) return;
+    for (int i = 0; i < kBands; ++i) m_bands[i] = b[i].toDouble();
+    m_preset = name;
+    m_base.clear();
+    push();
+    emit changed();
+}
+
+bool EqController::isLocked(const QString &name) const
+{
+    for (const auto &p : eqp::builtins())
+        if (name == QLatin1String(p.name)) return p.locked;
+    return false;
+}
+
+QString EqController::saveUserPreset(const QString &name)
+{
+    const std::string clean = eqp::cleanName(name.toStdString());
+    if (clean.empty()) return QStringLiteral("Give the preset a name.");
+    const QString n = QString::fromStdString(clean);
+    if (eqp::isBuiltin(clean)) return QStringLiteral("\u201c%1\u201d is a built-in name. Pick another.").arg(n);
+    if (m_user.size() >= 24 && !m_user.contains(n)) return QStringLiteral("You can keep up to 24 presets.");
+    m_user.insert(n, m_bands);
+    m_preset = n;
+    m_base.clear();
+    persist();
+    emit presetsChanged();
+    emit changed();
+    return QString();
+}
+
+void EqController::deleteUserPreset(const QString &name)
+{
+    if (!m_user.remove(name)) return;
+    if (m_preset == name) { m_preset = QStringLiteral("Custom"); m_base.clear(); }
+    persist();
+    emit presetsChanged();
+    emit changed();
+}
+
+void EqController::loadUser()
+{
+    m_user.clear();
+    QFile in(cfgPath());
+    if (!in.open(QIODevice::ReadOnly)) return;
+    const QJsonObject o = QJsonDocument::fromJson(in.readAll()).object().value(QStringLiteral("eq_user_presets")).toObject();
+    for (auto it = o.begin(); it != o.end(); ++it) {
+        const QJsonArray a = it.value().toArray();
+        if (a.size() != kBands || eqp::isBuiltin(it.key().toStdString())) continue;
+        QVector<double> v;
+        for (const auto &x : a) v << qBound(-12.0, x.toDouble(), 12.0);
+        m_user.insert(it.key(), v);
     }
 }
 
@@ -251,6 +281,13 @@ void EqController::persist()
     obj[QStringLiteral("eq_enabled")] = m_enabled;
     obj[QStringLiteral("eq_bands")] = arr;
     obj[QStringLiteral("eq_preset")] = m_preset;
+    QJsonObject users;
+    for (auto it = m_user.cbegin(); it != m_user.cend(); ++it) {
+        QJsonArray ua;
+        for (double g : *it) ua.append(g);
+        users[it.key()] = ua;
+    }
+    obj[QStringLiteral("eq_user_presets")] = users;
 
     QFile out(path);
     if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {

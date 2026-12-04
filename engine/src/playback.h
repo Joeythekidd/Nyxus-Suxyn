@@ -8,7 +8,14 @@
 // has to be its own list, owned by something that outlives the page you are
 // looking at -- and the D-Bus remote, the media keys and the phone all need
 // to reach that same list without a window in between. So it lives here,
-// next to the QMediaPlayer it drives.
+// next to the sound engine it drives.
+//
+// Sound engine v2 (2026-12-02): two libmpv decks (mpvdeck.h) instead of
+// QMediaPlayer. Gapless: the active deck holds [current, next] and mpv joins
+// them sample-exact. Crossfade / automix: the other deck starts the next song
+// while this one fades (equal-power). ReplayGain from tags or the background
+// loudness scan (loudness.h). Output device: any PipeWire sink, or "auto"
+// which follows the system default.
 //
 // Model:
 //   m_items     id -> track row (ids are unique per queue entry, so the same
@@ -31,8 +38,8 @@
 #include <functional>
 #include "library.h"
 
-class QMediaPlayer;
-class QAudioOutput;
+class MpvDeck;
+class LoudnessScanner;
 class Playback;
 
 // The queue as a list model, rows in play order. A real model rather than a
@@ -70,6 +77,8 @@ class Playback : public QObject {
     Q_PROPERTY(QString currentPath READ currentPath NOTIFY currentChanged)
     Q_PROPERTY(bool hasTrack READ hasTrack NOTIFY currentChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
+    // Plain-words reason the last song could not play ("" when all is well). Cleared when a song starts.
+    Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
     Q_PROPERTY(QString status READ status NOTIFY stateChanged)          // Playing | Paused | Stopped
     Q_PROPERTY(qint64 position READ position NOTIFY positionChanged)    // ms
     Q_PROPERTY(qint64 duration READ duration NOTIFY durationChanged)    // ms
@@ -89,6 +98,23 @@ class Playback : public QObject {
     Q_PROPERTY(bool windowActive READ windowActive WRITE setWindowActive NOTIFY windowActiveChanged)
     Q_PROPERTY(bool notifications READ notifications WRITE setNotifications NOTIFY notificationsChanged)
     Q_PROPERTY(bool remotePublished READ remotePublished NOTIFY remotePublishedChanged)
+    // ── sound engine v2 ──
+    Q_PROPERTY(QString engine READ engine CONSTANT)                          // "mpv" | "none"
+    Q_PROPERTY(QString replayGain READ replayGain WRITE setReplayGain NOTIFY soundChanged)   // off | track | album
+    Q_PROPERTY(qreal replayGainPreamp READ replayGainPreamp WRITE setReplayGainPreamp NOTIFY soundChanged) // dB
+    Q_PROPERTY(qreal crossfade READ crossfade WRITE setCrossfade NOTIFY soundChanged)        // seconds 0..12
+    Q_PROPERTY(bool automix READ automix WRITE setAutomix NOTIFY soundChanged)
+    Q_PROPERTY(bool crossfadeAlbums READ crossfadeAlbums WRITE setCrossfadeAlbums NOTIFY soundChanged)
+    Q_PROPERTY(QString outputDevice READ outputDevice WRITE setOutputDevice NOTIFY soundChanged)
+    Q_PROPERTY(QVariantList outputDevices READ outputDevices NOTIFY devicesChanged)          // [{id, name, present}]
+    Q_PROPERTY(bool loudnessScan READ loudnessScan WRITE setLoudnessScan NOTIFY soundChanged)
+    // False when the background scan is switched off from outside (environment), whatever the setting says.
+    Q_PROPERTY(bool loudnessScanAvailable READ loudnessScanAvailable CONSTANT)
+    Q_PROPERTY(int loudnessMeasured READ loudnessMeasured NOTIFY loudnessProgress)
+    Q_PROPERTY(int loudnessTotal READ loudnessTotal NOTIFY loudnessProgress)
+    Q_PROPERTY(qreal currentGain READ currentGain NOTIFY gainChanged)                        // dB applied now
+    Q_PROPERTY(QString currentGainSource READ currentGainSource NOTIFY gainChanged)          // tags | scan | estimate | off
+    Q_PROPERTY(bool crossfading READ crossfading NOTIFY crossfadingChanged)
 
 public:
     explicit Playback(QObject *parent = nullptr);
@@ -99,6 +125,8 @@ public:
     int currentIndex() const { return m_cur < 0 ? -1 : int(m_order.indexOf(m_cur)); }
     QVariantMap current() const;
     QString currentPath() const;
+    QString problem() const { return m_problem; }
+    Q_INVOKABLE void dismissProblem() { setProblem(QString()); }
     bool hasTrack() const { return m_cur >= 0 && m_items.contains(m_cur); }
     bool playing() const;
     QString status() const;
@@ -127,6 +155,29 @@ public:
     bool notifications() const { return m_notify; }
     void setNotifications(bool n);
     bool remotePublished() const { return m_published; }
+
+    QString engine() const;
+    QString replayGain() const { return m_rgMode; }
+    void setReplayGain(const QString &mode);
+    qreal replayGainPreamp() const { return m_rgPreamp; }
+    void setReplayGainPreamp(qreal db);
+    qreal crossfade() const { return m_crossfade; }
+    void setCrossfade(qreal sec);
+    bool automix() const { return m_automix; }
+    void setAutomix(bool on);
+    bool crossfadeAlbums() const { return m_xfAlbums; }
+    void setCrossfadeAlbums(bool on);
+    QString outputDevice() const { return m_device; }
+    bool loudnessScanAvailable() const { return !qEnvironmentVariableIsSet("NYXUS_MEDIA_NO_LOUDNESS_SCAN"); }
+    void setOutputDevice(const QString &id);
+    QVariantList outputDevices() const;
+    bool loudnessScan() const { return m_loudScan; }
+    void setLoudnessScan(bool on);
+    int loudnessMeasured() const;
+    int loudnessTotal() const;
+    qreal currentGain() const { return m_curGain; }
+    QString currentGainSource() const { return m_curGainSrc; }
+    bool crossfading() const { return m_xf; }
 
     // Used by QueueModel and the D-Bus adaptors.
     const TrackRow *rowAt(int playIndex) const;
@@ -158,6 +209,12 @@ public:
     Q_INVOKABLE void removeAt(int i);
     Q_INVOKABLE void moveItem(int from, int to);
     Q_INVOKABLE void clearQueue();
+    // The queue's file paths in play order (for Save as playlist).
+    Q_INVOKABLE QStringList queuePaths() const;
+    // What will play when the current song ends by itself ("" when nothing).
+    Q_INVOKABLE QString nextUpPath() const { return pathOf(followingUid()); }
+    // True while the next song is already loaded behind this one (gapless join).
+    Q_INVOKABLE bool nextPreloaded() const { return m_preEntry > 0; }
     // Files, folders (recursed), .m3u/.m3u8 playlists or file:// URLs, as
     // handed over by the command line, a second launch or a drop. Replaces
     // the queue and starts playing.
@@ -183,11 +240,18 @@ public:
 
     Q_INVOKABLE void saveSession();
 
+    // ── loudness ──
+    // Measure these files now (ahead of the background pass).
+    Q_INVOKABLE void analyze(const QStringList &paths);
+    // {measured, lufs, peak, gain, albumGain, leadIn, tail, tags} for one file.
+    Q_INVOKABLE QVariantMap loudnessInfo(const QString &path = QString());
+
 signals:
     void queueChanged();              // structure of the play order changed
     void currentIndexChanged();
     void currentChanged();
     void stateChanged();
+    void problemChanged();
     void positionChanged();
     void durationChanged();
     void volumeChanged();
@@ -203,6 +267,11 @@ signals:
     void seeked(qint64 positionMs);   // explicit jumps only (MPRIS Seeked)
     void raiseRequested();
     void trackStarted(const QString &path);
+    void soundChanged();
+    void devicesChanged();
+    void loudnessProgress();
+    void gainChanged();
+    void crossfadingChanged();
 
 private:
     friend class QueueModel;
@@ -224,9 +293,60 @@ private:
     QString sessionPath() const;
     QString lovePath(const QString &path) const;
 
-    QMediaPlayer *m_player = nullptr;
-    QAudioOutput *m_audio = nullptr;
+    // ── engine v2 ──
+    MpvDeck *active() const { return m_deck[m_active]; }
+    MpvDeck *other() const { return m_deck[1 - m_active]; }
+    bool loaded() const { return m_curEntry > 0; }
+    QString pathOf(int uid) const;
+    int followingUid() const;
+    bool gaplessBetween(int a, int b) const;
+    QVariantMap fileOptions(const QString &path, double *gainOut = nullptr, QString *srcOut = nullptr);
+    void adoptCurrent(int uid, qint64 entry);
+    void refreshNext();
+    void checkTransition();
+    void beginCrossfade(int uid, double len, double inStart);
+    void crossfadeTick();
+    void finishCrossfade();
+    void applyDeckSettings();
+    void applyDevice();
+    void onStartFile(int deck, qint64 entry);
+    void onEndFile(int deck, qint64 entry, int reason, const QString &err);
+    void onScanned(const QString &path);
+    void setCurrentGain(double db, const QString &src);
+    double fallbackGain();
+
+    MpvDeck *m_deck[2] = {nullptr, nullptr};
+    int m_active = 0;
+    LoudnessScanner *m_loud = nullptr;
     QueueModel *m_model = nullptr;
+
+    qint64 m_curEntry = -1;           // active deck's entry for m_cur (-1 = cued, not loaded)
+    qint64 m_preEntry = -1;           // gapless "next" appended to the active deck
+    int m_preUid = -1;
+    QString m_prePath;
+    int m_fadeUid = -1;               // next song, reached by crossfade/automix instead
+    QTimer m_watch;                   // 40 Hz: is it time to start the crossfade?
+
+    bool m_xf = false;                // crossfade in progress
+    MpvDeck *m_xfOut = nullptr;
+    double m_xfLen = 0, m_xfInStart = 0;
+    QTimer m_xfTick;
+
+    // Off until the listener turns it on: his library sits around -9 LUFS,
+    // so leveling to the -18 LUFS reference makes everything ~9 dB quieter
+    // than the level he approved -- a change he should choose, not discover.
+    QString m_rgMode = QStringLiteral("off");
+    qreal m_rgPreamp = 0.0;
+    qreal m_crossfade = 0.0;
+    bool m_automix = false;
+    bool m_xfAlbums = false;
+    QString m_device = QStringLiteral("auto");
+    QString m_deviceApplied;
+    bool m_loudScan = true;
+    qreal m_curGain = 0.0;
+    QString m_curGainSrc = QStringLiteral("off");
+    double m_fallbackGain = 0.0;      // typical library gain, for not-yet-measured files
+    qint64 m_fallbackAt = 0;
 
     QHash<int, TrackRow> m_items;
     QVector<int> m_original, m_order;
@@ -234,6 +354,7 @@ private:
     int m_nextUid = 1;
 
     qreal m_volume = 0.8;
+    QHash<QString, qreal> m_deviceVolume;   // output device id -> the volume it was last left at
     bool m_muted = false;
     bool m_shuffle = false;
     QString m_loop = QStringLiteral("None");
@@ -243,6 +364,12 @@ private:
     bool m_stopped = false;           // explicitly stopped / ran off the end of the queue
     qint64 m_pendingSeek = -1;        // applied once the source has loaded
     bool m_counted = false;           // this listen already written to `plays`
+    // Shuffle + repeat-all: the order of the NEXT lap, fixed ahead of time so the
+    // last song of this lap can join it gaplessly (and advance() uses the same one).
+    mutable QVector<int> m_nextLap;
+    const QVector<int> &nextLap() const;
+    QString m_problem;
+    void setProblem(const QString &p) { if (p != m_problem) { m_problem = p; emit problemChanged(); } }
     int m_errorRun = 0;               // consecutive unplayable files
 
     QTimer m_sleepTimer;              // single shot, the whole countdown

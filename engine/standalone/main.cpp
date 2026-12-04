@@ -15,17 +15,38 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QElapsedTimer>
+#include "devhooks.h"
+#include "coverprovider.h"
+#include <QtQml/qqmlextensionplugin.h>
+#include <cstdio>
+
+// The engine (Nyxus.Media) and the UI kit (Nyxus.UI) are static QML modules
+// linked into this binary, QML and all. Nothing is looked up on disk.
+Q_IMPORT_QML_PLUGIN(Nyxus_MediaPlugin)
+Q_IMPORT_QML_PLUGIN(Nyxus_UIPlugin)
 
 int main(int argc, char *argv[])
 {
+    QElapsedTimer startClock;
+    startClock.start();
+
     // Nyxus.UI's Theme reads ~/.config/nyxus/settings.json to follow the
     // owner's look. QML blocks XMLHttpRequest against local files unless the
     // host opts in, and it must be set before the engine is built.
     qputenv("QML_XHR_ALLOW_FILE_READ", "1");
 
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--version") == 0) {
+            std::printf("nyxus-media-app %s\n", NYXUS_MEDIA_BUILD);
+            return 0;
+        }
+    }
+
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Nyxus Media"));
     app.setOrganizationName(QStringLiteral("Nyxus"));
+    app.setApplicationVersion(QStringLiteral(NYXUS_MEDIA_BUILD));
 
     // Files and folders from the command line / the .desktop's %F. Anything
     // that looks like an option is left to Qt.
@@ -60,13 +81,8 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
 
-    // Built-in paths first, then anything the caller adds, so a developer can
-    // point at a working tree without reinstalling.
-    engine.addImportPath(QStringLiteral(NYXUS_ENGINE_QML));
-    engine.addImportPath(QStringLiteral(NYXUS_STANDALONE_QML));
-    if (qEnvironmentVariableIsSet("NYXUS_QML_PATH"))
-        for (const QString &p : qEnvironmentVariable("NYXUS_QML_PATH").split(':', Qt::SkipEmptyParts))
-            engine.addImportPath(p);
+    // Covers at the size they are drawn (160 / 512 / original, cached).
+    engine.addImageProvider(QStringLiteral("nyxuscover"), new CoverProvider);
 
     QObject::connect(&engine, &QQmlApplicationEngine::warnings,
                      &app, [](const QList<QQmlError> &errs) {
@@ -78,15 +94,16 @@ int main(int argc, char *argv[])
                      &app, []() { qFatal("Nyxus Media: QML failed to load"); },
                      Qt::QueuedConnection);
 
-    const QString mainQml =
-        QStringLiteral(NYXUS_STANDALONE_QML) + QStringLiteral("/main.qml");
-    qInfo().noquote() << "loading" << mainQml;
-    qInfo().noquote() << "import paths" << engine.importPathList().join(QLatin1Char(' '));
+    // Compiled into the binary (qt_add_qml_module), never read from a
+    // checkout. A source tree that moves on can no longer change this build.
+    const QUrl mainQml(QStringLiteral("qrc:/qt/qml/Nyxus/MediaApp/main.qml"));
+    qInfo().noquote() << "Nyxus Media" << NYXUS_MEDIA_BUILD;
 
-    engine.load(QUrl::fromLocalFile(mainQml));
+    engine.load(mainQml);
 
     if (engine.rootObjects().isEmpty())
         return 1;
+    installDevHooks(engine, startClock);
 
     // The playback core is a QML singleton; reach it through the engine so
     // this host does not have to link the plugin's backing library.

@@ -26,16 +26,33 @@
 #   is said out loud. Silently opening the older app instead is what hid
 #   this for a day.
 #
+# INSTALLED, NOT RUN FROM A CHECKOUT (2026-12-02, Media Phase B)
+#   Running the build tree was the next defect: the binary loaded its QML
+#   from the SOURCE tree at run time, so on 11-19 a checkout moved on under
+#   a September binary and play, the song grid and MPRIS all broke with no
+#   rebuild. The player now has its QML compiled in and is installed into a
+#   versioned directory, with a `current` symlink for one-step rollback:
+#     ~/.local/opt/nyxus-media/<build-id>/bin/nyxus-media-app
+#     ~/.local/opt/nyxus-media/current -> <build-id>
+#   (engine/packaging/install-user.sh builds + installs; activate.sh switches.)
+#   A system-wide copy at /opt/nyxus/media/current is used if there is no
+#   per-user one. It still refuses to fall back to a build tree.
+#
 #   nyxus-media            open the player
 #   nyxus-media --shell    open the old in-shell QML app on purpose
+#   nyxus-media --version  which build is installed
 #
 # © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
 # ════════════════════════════════════════════════════════════════════
 set -uo pipefail
 
 REPO="${NYXUS_REPO:-${HOME}/Nyxus-Suxyn}"
-APP="${NYXUS_MEDIA_APP:-${REPO}/engine/build/nyxus-media-app}"
 SRC="${REPO}/engine"
+USER_APP="${HOME}/.local/opt/nyxus-media/current/bin/nyxus-media-app"
+SYS_APP="/opt/nyxus/media/current/bin/nyxus-media-app"
+if [[ -n "${NYXUS_MEDIA_APP:-}" ]]; then APP="${NYXUS_MEDIA_APP}"
+elif [[ -x "${USER_APP}" ]]; then APP="${USER_APP}"
+else APP="${SYS_APP}"; fi
 
 # The old in-shell app, kept reachable but no longer the default. The bar's
 # music popup is a different component again (MediaCrest.qml) and is not
@@ -64,13 +81,14 @@ if [[ ! -x "${APP}" && ! -d "${SRC}" ]]; then
 fi
 if [[ ! -x "${APP}" ]]; then
     cat >&2 <<EOF
-nyxus-media: the media player is not built.
+nyxus-media: the media player is not installed.
 
-Looked for: ${APP}
+Looked for: ${USER_APP}
+       and: ${SYS_APP}
 
-Build it with:
-  cmake -S ${SRC} -B ${SRC}/build
-  cmake --build ${SRC}/build
+Install it with:
+  ${SRC}/packaging/install-user.sh          (builds + installs a new version)
+  ${SRC}/packaging/activate.sh <build-id>   (points 'current' at it)
 
 Refusing to open the old in-shell app instead -- that substitution is
 why this looked fine for a day while being wrong. If you actually want
@@ -79,15 +97,8 @@ EOF
     exit 127
 fi
 
-# A binary older than its own sources is the same lie in a smaller form, so
-# say it and carry on rather than pretending the build is current.
-if [[ -d "${SRC}" ]]; then
-    newest="$(find "${SRC}/src" "${SRC}/standalone" "${SRC}/CMakeLists.txt" \
-                -newer "${APP}" -print -quit 2>/dev/null)"
-    if [[ -n "${newest}" ]]; then
-        echo "nyxus-media: warning -- ${newest} is newer than the built player." >&2
-        echo "nyxus-media: rebuild with  cmake --build ${SRC}/build" >&2
-    fi
+if [[ "${1:-}" == "--version" ]]; then
+    exec "${APP}" --version
 fi
 
 # Wayland + this NVIDIA/Qt stack SIGSEGVs (coredump). XWayland is stable.

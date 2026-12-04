@@ -1,9 +1,9 @@
 #include "playback.h"
 #include "mediaengine.h"
 #include "mprisserver.h"
+#include "mpvdeck.h"
+#include "loudness.h"
 
-#include <QAudioOutput>
-#include <QMediaPlayer>
 #include <QCollator>
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -15,6 +15,7 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QSet>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -23,7 +24,11 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QDebug>
+#include <QDateTime>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <algorithm>
+#include <cmath>
 
 namespace {
 const QStringList kAudioExt = {
@@ -92,48 +97,50 @@ QVariantMap QueueModel::get(int row) const
 // ── Playback ─────────────────────────────────────────────────────────
 Playback::Playback(QObject *parent) : QObject(parent)
 {
-    m_player = new QMediaPlayer(this);
-    m_audio = new QAudioOutput(this);
-    m_player->setAudioOutput(m_audio);
+    m_deck[0] = new MpvDeck(QStringLiteral("A"), true, this);
+    m_deck[1] = new MpvDeck(QStringLiteral("B"), false, this);
     m_model = new QueueModel(this);
 
-    connect(m_player, &QMediaPlayer::playbackStateChanged, this, [this] {
-        emit stateChanged();
-        scheduleSave();
+    for (int d = 0; d < 2; ++d) {
+        MpvDeck *deck = m_deck[d];
+        connect(deck, &MpvDeck::startFile, this, [this, d](qint64 e) { onStartFile(d, e); });
+        connect(deck, &MpvDeck::endFile, this, [this, d](qint64 e, int r, const QString &err) { onEndFile(d, e, r, err); });
+        connect(deck, &MpvDeck::pauseChanged, this, [this, d] {
+            if (m_deck[d] != active()) return;
+            emit stateChanged();
+            scheduleSave();
+        });
+        connect(deck, &MpvDeck::idleChanged, this, [this, d] {
+            if (m_deck[d] == active()) emit stateChanged();
+        });
+        connect(deck, &MpvDeck::positionChanged, this, [this, d] {
+            if (m_deck[d] != active()) return;
+            emit positionChanged();
+            maybeCountPlay();
+            updateLyricIndex();
+        });
+        connect(deck, &MpvDeck::durationChanged, this, [this, d] {
+            if (m_deck[d] == active()) emit durationChanged();
+        });
+    }
+    connect(m_deck[0], &MpvDeck::devicesChanged, this, [this] {
+        applyDevice();          // a remembered device may have come back
+        emit devicesChanged();
     });
-    connect(m_player, &QMediaPlayer::positionChanged, this, [this] {
-        emit positionChanged();
-        maybeCountPlay();
-        updateLyricIndex();
-    });
-    connect(m_player, &QMediaPlayer::durationChanged, this, &Playback::durationChanged);
-    connect(m_player, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus st) {
-        if (st == QMediaPlayer::LoadedMedia || st == QMediaPlayer::BufferedMedia) {
-            // stop() on the outgoing file reports LoadedMedia for THAT file;
-            // the pending play and seek belong to the incoming one.
-            if (m_player->source() != QUrl::fromLocalFile(currentPath())) return;
-            m_errorRun = 0;
-            if (m_pendingSeek > 0) {
-                const qint64 p = m_pendingSeek;
-                m_pendingSeek = -1;
-                m_player->setPosition(p);
-            }
-            if (m_wantPlay) { m_wantPlay = false; m_player->play(); }
-        } else if (st == QMediaPlayer::EndOfMedia) {
-            // Deferred: swapping the source from inside the backend's own
-            // end-of-media notification left the FFmpeg backend reporting
-            // "Playing" on the next file while its clock sat at 0.
-            QTimer::singleShot(0, this, &Playback::onEndOfMedia);
-        } else if (st == QMediaPlayer::InvalidMedia) {
-            // A file that vanished or will not decode is skipped, not
-            // allowed to stall the queue -- but never more than one lap.
-            qWarning() << "Playback: cannot play" << currentPath();
-            const bool wasWanted = m_wantPlay;
-            m_wantPlay = false;
-            if (wasWanted && ++m_errorRun < count()) advance(false);
-        }
-    });
-    connect(m_player, &QMediaPlayer::playbackRateChanged, this, &Playback::rateChanged);
+
+    m_loud = new LoudnessScanner(sharedLibrary().dbPath(), this);
+    connect(m_loud, &LoudnessScanner::scanned, this, &Playback::onScanned);
+    connect(m_loud, &LoudnessScanner::progressChanged, this, &Playback::loudnessProgress);
+
+    // Crossfade / automix: a light poll of the active deck near the end of a
+    // song. 25 ms keeps the fade start within one audio buffer.
+    m_watch.setInterval(25);
+    m_watch.setTimerType(Qt::PreciseTimer);
+    connect(&m_watch, &QTimer::timeout, this, &Playback::checkTransition);
+    m_watch.start();
+    m_xfTick.setInterval(10);
+    m_xfTick.setTimerType(Qt::PreciseTimer);
+    connect(&m_xfTick, &QTimer::timeout, this, &Playback::crossfadeTick);
 
     // Hearts can change from the grid, the remote or another view; the queue
     // and the current track must not keep showing the old state.
@@ -171,7 +178,7 @@ Playback::Playback(QObject *parent) : QObject(parent)
         m_fadeGain -= 0.02;               // ~5 s
         if (m_fadeGain <= 0.0) {
             m_fade.stop();
-            m_player->pause();
+            pause();
             m_fadeGain = 1.0;
         }
         applyVolume();
@@ -189,12 +196,15 @@ Playback::Playback(QObject *parent) : QObject(parent)
     if (qEnvironmentVariableIsSet("NYXUS_MEDIA_NO_NOTIFY")) m_notify = false;
 
     restoreSession();
+    applyDeckSettings();
     applyVolume();
 }
 
 Playback::~Playback()
 {
     saveSession();
+    m_watch.stop();
+    m_xfTick.stop();
 }
 
 // ── accessors ──
@@ -227,16 +237,12 @@ QString Playback::currentPath() const
 
 bool Playback::playing() const
 {
-    return m_player->playbackState() == QMediaPlayer::PlayingState;
+    return loaded() && !active()->paused();
 }
 
 QString Playback::status() const
 {
-    switch (m_player->playbackState()) {
-    case QMediaPlayer::PlayingState: return QStringLiteral("Playing");
-    case QMediaPlayer::PausedState: return QStringLiteral("Paused");
-    default: break;
-    }
+    if (playing()) return QStringLiteral("Playing");
     // A restored session sits on a cued track that has not started yet.
     // That is "paused" to anyone asking -- play resumes it where it was.
     // A real stop (Stop, or the queue running out) says so.
@@ -245,13 +251,13 @@ QString Playback::status() const
 
 qint64 Playback::position() const
 {
-    if (m_pendingSeek > 0) return m_pendingSeek;
-    return m_player->position();
+    if (!loaded() || !active()->hasFile()) return m_pendingSeek > 0 ? m_pendingSeek : 0;
+    return qint64(active()->position() * 1000.0);
 }
 
 qint64 Playback::duration() const
 {
-    const qint64 d = m_player->duration();
+    const qint64 d = loaded() ? qint64(active()->duration() * 1000.0) : 0;
     if (d > 0) return d;
     auto it = m_items.constFind(m_cur);
     return it == m_items.constEnd() ? 0 : qint64(it->duration) * 1000;
@@ -269,7 +275,9 @@ void Playback::applyVolume()
     // The slider is linear; loudness is not. Squaring makes the travel
     // match what the ear hears (same curve the QML player used).
     const qreal v = m_muted ? 0.0 : m_volume * m_volume * m_fadeGain;
-    m_audio->setVolume(float(v));
+    if (m_xf) { crossfadeTick(); return; }     // the ramp scales both decks
+    active()->setAmplitude(v);
+    other()->setAmplitude(0.0);
 }
 
 void Playback::setVolume(qreal v)
@@ -278,6 +286,7 @@ void Playback::setVolume(qreal v)
     if (qFuzzyCompare(1.0 + v, 1.0 + m_volume) && !m_muted) return;
     m_volume = v;
     m_muted = false;
+    m_deviceVolume.insert(m_device, v);
     applyVolume();
     emit volumeChanged();
     scheduleSave();
@@ -297,7 +306,7 @@ void Playback::setRate(qreal r)
     r = std::clamp(r, 0.5, 2.0);
     if (qFuzzyCompare(r, m_rate)) return;
     m_rate = r;
-    m_player->setPlaybackRate(r);
+    for (MpvDeck *d : m_deck) d->setOption("speed", r);
     emit rateChanged();
     scheduleSave();
 }
@@ -310,6 +319,7 @@ void Playback::setLoop(const QString &l)
     m_loop = v;
     emit loopChanged();
     emit queueChanged();      // canNext depends on it
+    refreshNext();
     scheduleSave();
 }
 
@@ -342,6 +352,7 @@ void Playback::setShuffle(bool on)
     if (m_shuffle == on) return;
     m_shuffle = on;
     resetModel([&] { m_order = on ? shuffled(m_original, m_cur) : m_original; });
+    refreshNext();
     emit shuffleChanged();
     scheduleSave();
 }
@@ -381,15 +392,19 @@ void Playback::play()
         if (count() > 0) setCurrent(m_order.first(), true);
         return;
     }
-    if (m_player->source().isEmpty()) { m_wantPlay = true; loadSource(); return; }
-    if (m_player->mediaStatus() == QMediaPlayer::EndOfMedia) m_player->setPosition(0);
-    m_player->play();
+    if (!loaded() || (!active()->hasFile() && active()->idle())) { m_wantPlay = true; loadSource(); return; }
+    active()->setPaused(false);
+    if (m_xf && m_xfOut) m_xfOut->setPaused(false);
+    emit stateChanged();
 }
 
 void Playback::pause()
 {
     m_wantPlay = false;
-    m_player->pause();
+    active()->setPaused(true);
+    // Mid-crossfade both songs hold; play resumes the fade where it was.
+    if (m_xf && m_xfOut) m_xfOut->setPaused(true);
+    emit stateChanged();
 }
 
 void Playback::playPause()
@@ -401,7 +416,13 @@ void Playback::stop()
 {
     m_wantPlay = false;
     m_stopped = true;
-    m_player->stop();
+    finishCrossfade();
+    m_pendingSeek = -1;
+    m_curEntry = -1;
+    m_preEntry = -1; m_preUid = -1; m_prePath.clear();
+    active()->stop();
+    emit stateChanged();
+    emit positionChanged();
     emit seeked(0);
 }
 
@@ -410,10 +431,12 @@ void Playback::setPosition(qint64 ms)
     if (!hasTrack()) return;
     const qint64 d = duration();
     ms = std::max<qint64>(0, d > 0 ? std::min(ms, d) : ms);
-    if (m_player->mediaStatus() == QMediaPlayer::LoadingMedia || m_player->source().isEmpty()) {
+    // A seek ends a crossfade: the listener picked a point in THIS song.
+    finishCrossfade();
+    if (!loaded() || !active()->hasFile()) {
         m_pendingSeek = ms;
     } else {
-        m_player->setPosition(ms);
+        active()->seek(ms / 1000.0);
     }
     emit positionChanged();
     emit seeked(ms);
@@ -452,23 +475,18 @@ void Playback::advance(bool userInitiated)
     if (i + 1 < count()) { setCurrent(m_order.at(i + 1), true); return; }
     // End of the queue.
     if (m_loop == QLatin1String("Playlist") || m_loop == QLatin1String("Track")) {
-        if (m_shuffle && count() > 1) {
-            // A new lap gets a new order, and it must not open on the song
-            // that just finished.
-            const int last = m_cur;
-            QVector<int> o = shuffled(m_original, -1);
-            if (o.first() == last) std::swap(o[0], o[1 + int(QRandomGenerator::global()->bounded(int(o.size()) - 1))]);
+        if (m_shuffle && count() > 1 && m_loop == QLatin1String("Playlist")) {
+            // A new lap gets a new order (already chosen by nextLap(), so a
+            // preloaded join and a manual skip agree).
+            const QVector<int> o = nextLap();
             resetModel([&] { m_order = o; });
+            m_nextLap.clear();
         }
         setCurrent(m_order.first(), true);
         return;
     }
     // Repeat off: the queue is done. Stay on the last track, rewound.
-    m_wantPlay = false;
-    m_stopped = true;
-    m_player->stop();
-    emit stateChanged();
-    emit seeked(0);
+    stop();
 }
 
 void Playback::onEndOfMedia()
@@ -484,13 +502,11 @@ void Playback::onEndOfMedia()
         emit sleepChanged();
         const int i = currentIndex();
         if (i + 1 < count()) setCurrent(m_order.at(i + 1), false);
-        else { m_player->stop(); }
+        else stop();
         return;
     }
     if (m_loop == QLatin1String("Track")) {
-        m_counted = false;
-        m_player->setPosition(0);
-        m_player->play();
+        setCurrent(m_cur, true);
         emit seeked(0);
         return;
     }
@@ -506,7 +522,19 @@ void Playback::setCurrent(int uid, bool autoplay, qint64 startMs)
     m_stopped = false;
     m_pendingSeek = startMs > 0 ? startMs : -1;
     m_wantPlay = autoplay;
-    loadSource();
+    if (autoplay) {
+        loadSource();
+    } else {
+        // Cued, not loaded: nothing opens the sound device until play. A
+        // restored session or "stop after this track" waits here silently.
+        finishCrossfade();
+        if (loaded() || active()->hasFile()) active()->stop();
+        m_curEntry = -1;
+        m_preEntry = -1; m_preUid = -1; m_prePath.clear();
+        emit stateChanged();
+        emit durationChanged();
+        emit positionChanged();
+    }
     const int newRow = currentIndex();
     // current/played roles move with the cursor.
     if (count() > 0 && newRow >= 0) {
@@ -523,30 +551,36 @@ void Playback::setCurrent(int uid, bool autoplay, qint64 startMs)
         emit trackStarted(currentPath());
         notifyTrack();
     }
+    m_loud->prioritize({currentPath(), pathOf(followingUid())});
     scheduleSave();
 }
 
 void Playback::loadSource()
 {
+    finishCrossfade();
     const QString p = currentPath();
-    if (p.isEmpty()) { m_player->setSource(QUrl()); return; }
-    const QUrl u = QUrl::fromLocalFile(p);
-    if (m_player->source() == u) {
-        // Same file again (repeat, or replaying the current entry): rewind
-        // instead of reloading, which would drop the analyser's work.
-        m_player->setPosition(m_pendingSeek > 0 ? m_pendingSeek : 0);
-        m_pendingSeek = -1;
-        if (m_wantPlay) { m_wantPlay = false; m_player->play(); }
-        emit seeked(m_player->position());
+    m_preEntry = -1; m_preUid = -1; m_prePath.clear();
+    if (p.isEmpty()) { active()->stop(); m_curEntry = -1; return; }
+    double gain = 0; QString src;
+    QVariantMap opts = fileOptions(p, &gain, &src);
+    if (m_pendingSeek > 0) opts.insert(QStringLiteral("start"), QString::number(m_pendingSeek / 1000.0, 'f', 3));
+    const qint64 at = m_pendingSeek > 0 ? m_pendingSeek : 0;
+    m_pendingSeek = -1;
+    const bool paused = !m_wantPlay;
+    m_wantPlay = false;
+    applyVolume();
+    m_curEntry = active()->load(p, paused, opts);
+    if (m_curEntry <= 0) {
+        // mpv refused outright (no engine): behave like an unplayable file.
+        m_curEntry = -1;
+        qWarning() << "Playback: cannot play" << p;
         return;
     }
-    // Stop first. Swapping the source under a running FFmpeg pipeline when
-    // the next file has a different sample rate (44.1 -> 48 kHz) left the
-    // new track "playing" with its clock stuck at 0 and no sound.
-    m_player->stop();
-    m_player->setSource(u);
-    m_player->setPlaybackRate(m_rate);
+    setCurrentGain(gain, src);
     emit durationChanged();
+    emit stateChanged();
+    emit seeked(at);
+    refreshNext();
 }
 
 void Playback::maybeCountPlay()
@@ -558,7 +592,7 @@ void Playback::maybeCountPlay()
     const qint64 d = duration();
     if (d <= 0) return;
     const qint64 need = std::min<qint64>(d / 2, 240000);
-    if (m_player->position() >= need) {
+    if (position() >= need) {
         m_counted = true;
         sharedLibrary().recordPlay(currentPath());
     }
@@ -598,7 +632,7 @@ void Playback::playPaths(const QStringList &paths, int start)
         m_cur = -1;
     });
     if (startUid >= 0) setCurrent(startUid, true);
-    else { m_player->stop(); m_player->setSource(QUrl()); loadLyrics(); emit currentChanged(); }
+    else { stop(); loadLyrics(); emit currentChanged(); }
     scheduleSave();
 }
 
@@ -654,6 +688,7 @@ void Playback::enqueue(const QStringList &paths, bool playNext)
     emit currentIndexChanged();
     // Adding to an empty queue cues the first song without blasting it.
     if (wasEmpty) setCurrent(ids.first(), false);
+    else refreshNext();
     scheduleSave();
 }
 
@@ -681,9 +716,7 @@ void Playback::removeAt(int i)
         else if (count() > 0 && m_loop != QLatin1String("None")) setCurrent(m_order.first(), wasPlaying);
         else if (count() > 0) setCurrent(m_order.last(), false);
         else {
-            m_wantPlay = false;
-            m_player->stop();
-            m_player->setSource(QUrl());
+            stop();
             loadLyrics();
             emit currentChanged();
         }
@@ -695,6 +728,7 @@ void Playback::removeAt(int i)
     }
     emit queueChanged();
     emit currentIndexChanged();
+    refreshNext();
     scheduleSave();
 }
 
@@ -712,7 +746,16 @@ void Playback::moveItem(int from, int to)
                               {QueueModel::CurrentRole, QueueModel::PlayedRole});
     emit queueChanged();
     emit currentIndexChanged();
+    refreshNext();
     scheduleSave();
+}
+
+QStringList Playback::queuePaths() const
+{
+    QStringList out;
+    out.reserve(m_order.size());
+    for (int id : m_order) out << m_items.value(id).path;
+    return out;
 }
 
 void Playback::clearQueue()
@@ -728,6 +771,7 @@ void Playback::clearQueue()
         m_order = m_original;
     });
     emit currentChanged();
+    refreshNext();
     scheduleSave();
 }
 
@@ -820,6 +864,7 @@ void Playback::setSleepTimer(int minutes)
         m_sleepEndOfTrack = true;
         m_sleepTick.start();      // remaining follows the song
     }
+    refreshNext();                // "stop after this track" must not run on
     emit sleepChanged();
 }
 
@@ -1019,9 +1064,17 @@ void Playback::saveSession()
         {"shuffle", m_shuffle},
         {"loop", m_loop},
         {"volume", m_volume},
+        {"deviceVolumes", [this] { QJsonObject d; for (auto it = m_deviceVolume.cbegin(); it != m_deviceVolume.cend(); ++it) d.insert(it.key(), it.value()); return d; }()},
         {"muted", m_muted},
         {"rate", m_rate},
         {"notifications", m_notify},
+        {"replayGain", m_rgMode},
+        {"replayGainPreamp", m_rgPreamp},
+        {"crossfade", m_crossfade},
+        {"automix", m_automix},
+        {"crossfadeAlbums", m_xfAlbums},
+        {"outputDevice", m_device},
+        {"loudnessScan", m_loudScan},
     };
     const QString path = sessionPath();
     QDir().mkpath(QFileInfo(path).absolutePath());
@@ -1039,6 +1092,10 @@ void Playback::restoreSession()
     if (o.isEmpty()) return;
     m_restoring = true;
     m_volume = std::clamp(o.value("volume").toDouble(0.8), 0.0, 1.0);
+    {
+        const QJsonObject dv = o.value("deviceVolumes").toObject();
+        for (auto it = dv.begin(); it != dv.end(); ++it) m_deviceVolume.insert(it.key(), std::clamp(it.value().toDouble(m_volume), 0.0, 1.0));
+    }
     m_muted = o.value("muted").toBool(false);
     m_rate = std::clamp(o.value("rate").toDouble(1.0), 0.5, 2.0);
     m_loop = o.value("loop").toString("None");
@@ -1046,6 +1103,16 @@ void Playback::restoreSession()
     m_shuffle = o.value("shuffle").toBool(false);
     if (!qEnvironmentVariableIsSet("NYXUS_MEDIA_NO_NOTIFY"))
         m_notify = o.value("notifications").toBool(true);
+    m_rgMode = o.value("replayGain").toString(m_rgMode);
+    if (m_rgMode != QLatin1String("track") && m_rgMode != QLatin1String("album")) m_rgMode = QStringLiteral("off");
+    m_rgPreamp = std::clamp(o.value("replayGainPreamp").toDouble(0.0), -15.0, 15.0);
+    m_crossfade = std::clamp(o.value("crossfade").toDouble(0.0), 0.0, 12.0);
+    m_automix = o.value("automix").toBool(false);
+    m_xfAlbums = o.value("crossfadeAlbums").toBool(false);
+    m_device = o.value("outputDevice").toString(QStringLiteral("auto"));
+    if (m_device.isEmpty()) m_device = QStringLiteral("auto");
+    m_loudScan = o.value("loudnessScan").toBool(true);
+    if (m_loud) m_loud->setBackground(m_loudScan && !qEnvironmentVariableIsSet("NYXUS_MEDIA_NO_LOUDNESS_SCAN"));
 
     QStringList paths;
     for (const auto &v : o.value("paths").toArray()) paths << v.toString();
@@ -1074,10 +1141,533 @@ void Playback::restoreSession()
     const int ci = o.value("current").toInt(-1);
     int cur = (ci >= 0 && ci < idAt.size()) ? idAt[ci] : -1;
     if (cur < 0 && !m_order.isEmpty()) cur = m_order.first();
-    m_player->setPlaybackRate(m_rate);
+    for (MpvDeck *d : m_deck) d->setOption("speed", m_rate);
     if (cur >= 0) {
         // Cued, not playing: reopening the app must never start sound by itself.
         setCurrent(cur, false, qint64(o.value("position").toDouble(0)));
     }
     m_restoring = false;
+}
+
+// ══ Sound engine v2 ═══════════════════════════════════════════════════
+QString Playback::engine() const
+{
+    return m_deck[0] && m_deck[0]->ok() ? QStringLiteral("mpv") : QStringLiteral("none");
+}
+
+QString Playback::pathOf(int uid) const
+{
+    auto it = m_items.constFind(uid);
+    return it == m_items.constEnd() ? QString() : it->path;
+}
+
+const QVector<int> &Playback::nextLap() const
+{
+    // Valid while it still holds exactly the queue's songs and does not open on the song now playing.
+    bool ok = m_nextLap.size() == m_original.size() && !m_nextLap.isEmpty() && m_nextLap.first() != m_cur;
+    if (ok) ok = QSet<int>(m_nextLap.cbegin(), m_nextLap.cend()) == QSet<int>(m_original.cbegin(), m_original.cend());
+    if (!ok) {
+        QVector<int> o = shuffled(m_original, -1);
+        if (o.size() > 1 && o.first() == m_cur)
+            std::swap(o[0], o[1 + int(QRandomGenerator::global()->bounded(int(o.size()) - 1))]);
+        m_nextLap = o;
+    }
+    return m_nextLap;
+}
+
+int Playback::followingUid() const
+{
+    // What plays when this song ends by itself -- the same rules advance()
+    // follows. A shuffled lap wrap is left to advance(), which reshuffles.
+    if (!hasTrack() || m_sleepEndOfTrack) return -1;
+    if (m_loop == QLatin1String("Track")) return m_cur;
+    const int i = currentIndex();
+    if (i + 1 < count()) return m_order.at(i + 1);
+    if (m_loop == QLatin1String("Playlist") && count() > 0) {
+        if (!m_shuffle) return m_order.first();
+        if (count() > 1) return nextLap().first();
+    }
+    return -1;
+}
+
+bool Playback::gaplessBetween(int a, int b) const
+{
+    if (a == b) return true;                                   // repeat one: a seamless loop
+    if (m_crossfade <= 0.0 && !m_automix) return true;
+    if (!m_xfAlbums) {
+        // Songs of one album run into each other (live sets, DJ mixes,
+        // concept albums): those stay gapless even with crossfade on.
+        const TrackRow x = m_items.value(a), y = m_items.value(b);
+        const QString al = x.album.trimmed();
+        if (!al.isEmpty() && al.compare(QLatin1String("Unknown album"), Qt::CaseInsensitive) != 0
+            && al.compare(y.album.trimmed(), Qt::CaseInsensitive) == 0
+            && x.artist.compare(y.artist, Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    return false;
+}
+
+double Playback::fallbackGain()
+{
+    // Typical gain of the measured library, used for a song the scan has
+    // not reached yet: closer to right than 0 dB, so when its own figure
+    // arrives the level barely moves.
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    if (now - m_fallbackAt < 60) return m_fallbackGain;
+    m_fallbackAt = now;
+    QSqlDatabase &db = sharedLibrary().db();
+    if (!db.isOpen()) return m_fallbackGain;
+    QSqlQuery q(db);
+    if (q.exec("SELECT lufs FROM loudness WHERE ok = 1 ORDER BY lufs "
+               "LIMIT 1 OFFSET (SELECT COUNT(*) FROM loudness WHERE ok = 1) / 2") && q.next())
+        m_fallbackGain = std::min(0.0, LoudnessScanner::kReference - q.value(0).toDouble());
+    return m_fallbackGain;
+}
+
+QVariantMap Playback::fileOptions(const QString &path, double *gainOut, QString *srcOut)
+{
+    QVariantMap o;
+    double g = 0;
+    QString src = QStringLiteral("off");
+    if (m_rgMode != QLatin1String("off") && !path.isEmpty()) {
+        const LoudnessInfo li = m_loud->info(path);
+        if (li.valid && li.hasTags) {
+            src = QStringLiteral("tags");         // mpv applies the file's own tags (+ preamp)
+        } else {
+            if (li.valid) {
+                const bool alb = m_rgMode == QLatin1String("album") && li.album;
+                g = LoudnessScanner::kReference - (alb ? li.albumLufs : li.lufs) + m_rgPreamp;
+                // Never push the loudest sample past full scale.
+                g = std::min(g, -(alb ? li.albumPeakDb : li.peakDb));
+                src = alb ? QStringLiteral("album") : QStringLiteral("track");
+            } else {
+                g = std::min(0.0, fallbackGain() + m_rgPreamp);
+                src = QStringLiteral("estimate");
+            }
+            g = std::clamp(g, -60.0, 24.0);
+            o.insert(QStringLiteral("replaygain-fallback"), QString::number(g, 'f', 2));
+        }
+    }
+    if (gainOut) *gainOut = g;
+    if (srcOut) *srcOut = src;
+    return o;
+}
+
+void Playback::setCurrentGain(double db, const QString &src)
+{
+    if (qFuzzyCompare(1000.0 + db, 1000.0 + m_curGain) && src == m_curGainSrc) return;
+    m_curGain = db;
+    m_curGainSrc = src;
+    emit gainChanged();
+}
+
+void Playback::adoptCurrent(int uid, qint64 entry)
+{
+    // The engine moved on by itself (gapless join or crossfade): make that
+    // song current without reloading anything.
+    const int oldRow = currentIndex();
+    m_cur = uid;
+    m_curEntry = entry;
+    m_counted = false;
+    m_stopped = false;
+    m_pendingSeek = -1;
+    m_wantPlay = false;
+    const int newRow = currentIndex();
+    if (count() > 0 && newRow >= 0) {
+        const int a = oldRow < 0 ? 0 : std::min(oldRow, newRow);
+        const int b = std::min(count() - 1, std::max(oldRow, newRow));
+        emit m_model->dataChanged(m_model->index(a), m_model->index(b),
+                                  {QueueModel::CurrentRole, QueueModel::PlayedRole});
+    }
+    double g = 0; QString src;
+    fileOptions(currentPath(), &g, &src);
+    setCurrentGain(g, src);
+    emit currentIndexChanged();
+    emit currentChanged();
+    emit queueChanged();
+    emit durationChanged();
+    emit positionChanged();
+    emit stateChanged();
+    emit seeked(qint64(active()->position() * 1000.0));
+    loadLyrics();
+    emit trackStarted(currentPath());
+    notifyTrack();
+    refreshNext();
+    scheduleSave();
+}
+
+void Playback::refreshNext()
+{
+    if (!m_deck[0]) return;
+    const int want = followingUid();
+    const bool gap = want >= 0 && gaplessBetween(m_cur, want);
+    const int wantPre = gap ? want : -1;
+    const QString wantPath = pathOf(wantPre);
+    if (m_preEntry > 0 && (wantPre != m_preUid || wantPath != m_prePath)) {
+        active()->removeEntry(m_preEntry);
+        m_preEntry = -1; m_preUid = -1; m_prePath.clear();
+    }
+    if (wantPre >= 0 && m_preEntry < 0 && loaded()) {
+        const qint64 e = active()->append(wantPath, fileOptions(wantPath));
+        if (e > 0) { m_preEntry = e; m_preUid = wantPre; m_prePath = wantPath; }
+    }
+    m_fadeUid = gap ? -1 : want;
+    if (hasTrack() && m_loud) m_loud->prioritize({currentPath(), pathOf(want)});
+}
+
+void Playback::checkTransition()
+{
+    static const bool dbg = qEnvironmentVariableIsSet("NYXUS_MEDIA_DEBUG_XF");
+    if (dbg) {
+        static int n = 0;
+        if (++n % 40 == 0)
+            qWarning() << "xf-check fadeUid" << m_fadeUid << "playing" << playing() << "xf" << m_xf
+                    << "crossfade" << m_crossfade << "dur" << active()->duration() << "pos" << active()->positionNow()
+                    << "hasFile" << active()->hasFile() << "preEntry" << m_preEntry << "cur" << m_cur;
+    }
+    if (m_xf || m_fadeUid < 0 || !playing() || !m_items.contains(m_fadeUid)) return;
+    if (m_crossfade <= 0.0 && !m_automix) return;
+    MpvDeck *d = active();
+    const double dur = d->duration();
+    if (dur <= 0 || !d->hasFile()) return;
+    const double pos = d->positionNow();
+    // Where this song's music ends: the file's end, or with automix the
+    // start of its silent tail.
+    double end = dur;
+    const LoudnessInfo cur = m_loud->info(currentPath());
+    if (m_automix && cur.valid && cur.tailStart > 0 && cur.tailStart < dur - 0.2) end = cur.tailStart;
+    // Where the next one's music begins (automix skips a silent lead-in).
+    double inStart = 0;
+    const QString nextPath = pathOf(m_fadeUid);
+    if (m_automix) {
+        const LoudnessInfo nx = m_loud->info(nextPath);
+        if (nx.valid) inStart = nx.leadEnd;
+    }
+    const double nextDur = m_items.value(m_fadeUid).duration;
+    double len = std::min<double>(m_crossfade, end * 0.5);
+    if (nextDur > 0) len = std::min(len, std::max(0.0, (nextDur - inStart) * 0.5));
+    if (pos < end - len - 0.005) return;
+    beginCrossfade(m_fadeUid, len, inStart);
+}
+
+void Playback::beginCrossfade(int uid, double len, double inStart)
+{
+    MpvDeck *out = active();
+    MpvDeck *in = other();
+    if (!m_counted && hasTrack()) { m_counted = true; sharedLibrary().recordPlay(currentPath()); }
+    if (m_preEntry > 0) { out->removeEntry(m_preEntry); m_preEntry = -1; m_preUid = -1; m_prePath.clear(); }
+    const QString path = pathOf(uid);
+    QVariantMap opts = fileOptions(path);
+    if (inStart > 0.01) opts.insert(QStringLiteral("start"), QString::number(inStart, 'f', 3));
+    in->setAmplitude(0.0);
+    in->setOption("speed", m_rate);
+    const qint64 e = in->load(path, false, opts);
+    m_fadeUid = -1;
+    if (e <= 0) return;           // the plain end-of-file advance takes over
+    m_xfOut = out;
+    m_xfLen = len;
+    m_xfInStart = inStart;
+    m_xf = len > 0.0;
+    m_active = 1 - m_active;
+    if (!m_xf) {
+        // Automix without overlap: cut at the end of the music, straight
+        // into the next song's first note.
+        out->stop();
+        m_xfOut = nullptr;
+        applyVolume();
+    } else {
+        emit crossfadingChanged();
+        crossfadeTick();
+        m_xfTick.start();
+    }
+    adoptCurrent(uid, e);
+}
+
+void Playback::crossfadeTick()
+{
+    if (!m_xf) return;
+    const double base = m_muted ? 0.0 : m_volume * m_volume * m_fadeGain;
+    MpvDeck *in = active();
+    double t = 0;
+    if (in->hasFile()) t = (in->positionNow() - m_xfInStart) / m_xfLen;
+    t = std::clamp(t, 0.0, 1.0);
+    // Equal power: sin^2 + cos^2 = 1, so two unrelated songs keep a steady
+    // loudness through the blend instead of dipping in the middle.
+    in->setAmplitude(base * std::sin(t * M_PI_2));
+    if (m_xfOut) m_xfOut->setAmplitude(base * std::cos(t * M_PI_2));
+    if (t >= 1.0) finishCrossfade();
+}
+
+void Playback::finishCrossfade()
+{
+    if (!m_xf) return;
+    m_xfTick.stop();
+    m_xf = false;
+    if (m_xfOut) m_xfOut->stop();
+    m_xfOut = nullptr;
+    applyVolume();
+    emit crossfadingChanged();
+}
+
+void Playback::onStartFile(int d, qint64 entry)
+{
+    if (m_deck[d] != active()) return;
+    if (entry == m_curEntry) {
+        // A song that starts right after a failed one leaves the notice up (the banner times out itself).
+        if (m_errorRun == 0) setProblem(QString());
+        m_errorRun = 0; emit stateChanged(); return;
+    }
+    if (entry != m_preEntry) return;
+    // Gapless join: mpv is already playing the next entry.
+    const qint64 old = m_curEntry;
+    const int uid = m_preUid;
+    m_preEntry = -1; m_preUid = -1; m_prePath.clear();
+    if (!m_items.contains(uid)) {
+        // Removed from the queue in the instant mpv reached it.
+        m_curEntry = entry;
+        advance(false);
+        return;
+    }
+    // Joining the next shuffled lap: the queue's order becomes that lap.
+    if (m_shuffle && m_loop == QLatin1String("Playlist") && count() > 1 && currentIndex() == count() - 1
+        && !m_nextLap.isEmpty() && m_nextLap.first() == uid) {
+        const QVector<int> o = m_nextLap;
+        m_nextLap.clear();
+        resetModel([&] { m_order = o; });
+    }
+    adoptCurrent(uid, entry);
+    active()->removeEntry(old);
+}
+
+void Playback::onEndFile(int d, qint64 entry, int reason, const QString &err)
+{
+    if (m_deck[d] != active()) return;     // the outgoing deck of a crossfade
+    if (entry != m_curEntry) return;       // replaced or removed by us
+    if (reason == MpvDeck::Eof) {
+        if (!m_counted && hasTrack()) { m_counted = true; sharedLibrary().recordPlay(currentPath()); }
+        if (m_preEntry > 0) return;        // gapless: onStartFile adopts the next one
+        m_curEntry = -1;
+        QTimer::singleShot(0, this, &Playback::onEndOfMedia);
+        return;
+    }
+    if (reason == MpvDeck::Error) {
+        // A file that vanished or will not decode is skipped, not allowed
+        // to stall the queue -- but never more than one lap.
+        qWarning() << "Playback: cannot play" << currentPath() << err;
+        {
+            const TrackRow bad = m_items.value(m_cur);
+            const QString nm = bad.title.isEmpty() ? QFileInfo(bad.path).fileName() : bad.title;
+            setProblem(QFileInfo::exists(bad.path)
+                ? QStringLiteral("Couldn\u2019t play \u201c%1\u201d \u2014 the file is damaged or in a format this player can\u2019t read.").arg(nm)
+                : QStringLiteral("Couldn\u2019t play \u201c%1\u201d \u2014 the file is missing. It may have been moved or deleted, or its drive isn\u2019t connected.").arg(nm));
+        }
+        // Always move on ourselves, even when the next song is already preloaded: if mpv
+        // was left to advance and THAT entry is also bad, its error arrives for an entry we
+        // no longer track as current and the queue stalls on the first bad song.
+        m_curEntry = -1;
+        m_preEntry = -1; m_preUid = -1; m_prePath.clear();
+        if (++m_errorRun < count()) QTimer::singleShot(0, this, [this] { advance(false); });
+        else {
+            m_stopped = true;
+            setProblem(count() > 1 ? QStringLiteral("None of the songs in the queue could be played.") : m_problem);
+            emit stateChanged();
+        }
+    }
+}
+
+void Playback::onScanned(const QString &path)
+{
+    if (m_rgMode == QLatin1String("off")) return;
+    if (path == currentPath() && loaded() && position() < 4000) {
+        // Measured just after it started: correct the level now, while a
+        // change is still unnoticeable. Later in the song a jump would be
+        // worse than the estimate; the next play uses the real figure.
+        double g = 0; QString src;
+        const QVariantMap o = fileOptions(path, &g, &src);
+        if (o.contains(QStringLiteral("replaygain-fallback")))
+            active()->setFileLocal("replaygain-fallback", o.value(QStringLiteral("replaygain-fallback")));
+        setCurrentGain(g, src);
+    }
+    if (path == m_prePath && m_preEntry > 0) {
+        active()->removeEntry(m_preEntry);
+        m_preEntry = -1; m_preUid = -1; m_prePath.clear();
+        refreshNext();
+    }
+}
+
+void Playback::applyDeckSettings()
+{
+    const QString rg = m_rgMode == QLatin1String("off") ? QStringLiteral("no") : m_rgMode;
+    for (MpvDeck *d : m_deck) {
+        d->setOption("replaygain", rg);
+        d->setOption("replaygain-preamp", m_rgPreamp);
+        d->setOption("speed", m_rate);
+    }
+    applyDevice();
+}
+
+void Playback::applyDevice()
+{
+    // A remembered device that is not connected right now (headphones off,
+    // the soundbar asleep) falls back to the system default, and comes back
+    // by itself when it reappears.
+    QString want = m_device;
+    if (want != QLatin1String("auto")) {
+        bool present = false;
+        for (const QVariant &v : m_deck[0]->devices())
+            if (v.toMap().value(QStringLiteral("name")).toString() == want) { present = true; break; }
+        if (!present) want = QStringLiteral("auto");
+    }
+    if (want == m_deviceApplied) return;
+    m_deviceApplied = want;
+    for (MpvDeck *d : m_deck) d->setOption("audio-device", want);
+}
+
+QVariantList Playback::outputDevices() const
+{
+    QVariantList out;
+    out << QVariantMap{{"id", "auto"}, {"name", "System default"}, {"present", true}};
+    const QVariantList devs = m_deck[0]->devices();
+    // mpv lists every audio output it knows; show the native PipeWire ones
+    // (Pulse only when PipeWire is not there).
+    QString prefix = QStringLiteral("pulse/");
+    for (const QVariant &v : devs)
+        if (v.toMap().value(QStringLiteral("name")).toString().startsWith(QLatin1String("pipewire/"))) {
+            prefix = QStringLiteral("pipewire/");
+            break;
+        }
+    bool seen = m_device == QLatin1String("auto");
+    for (const QVariant &v : devs) {
+        const QVariantMap m = v.toMap();
+        const QString id = m.value(QStringLiteral("name")).toString();
+        if (!id.startsWith(prefix)) continue;
+        QString name = m.value(QStringLiteral("description")).toString();
+        if (name.isEmpty()) name = id.mid(prefix.size());
+        out << QVariantMap{{"id", id}, {"name", name}, {"present", true}};
+        if (id == m_device) seen = true;
+    }
+    if (!seen) out << QVariantMap{{"id", m_device}, {"name", m_device.section(QLatin1Char('/'), 1) + QStringLiteral(" (not connected)")}, {"present", false}};
+    return out;
+}
+
+void Playback::setReplayGain(const QString &mode)
+{
+    QString m = mode.toLower();
+    if (m != QLatin1String("off") && m != QLatin1String("album")) m = QStringLiteral("track");
+    if (m == m_rgMode) return;
+    m_rgMode = m;
+    applyDeckSettings();
+    if (loaded()) {
+        double g = 0; QString src;
+        const QVariantMap o = fileOptions(currentPath(), &g, &src);
+        active()->setFileLocal("replaygain-fallback", o.value(QStringLiteral("replaygain-fallback"), QStringLiteral("0")));
+        setCurrentGain(g, src);
+    } else {
+        setCurrentGain(0, QStringLiteral("off"));
+    }
+    if (m_preEntry > 0) { active()->removeEntry(m_preEntry); m_preEntry = -1; m_preUid = -1; m_prePath.clear(); }
+    refreshNext();
+    emit soundChanged();
+    scheduleSave();
+}
+
+void Playback::setReplayGainPreamp(qreal db)
+{
+    db = std::clamp(db, -15.0, 15.0);
+    if (qFuzzyCompare(100.0 + db, 100.0 + m_rgPreamp)) return;
+    m_rgPreamp = db;
+    applyDeckSettings();
+    if (loaded() && m_rgMode != QLatin1String("off")) {
+        double g = 0; QString src;
+        const QVariantMap o = fileOptions(currentPath(), &g, &src);
+        if (o.contains(QStringLiteral("replaygain-fallback")))
+            active()->setFileLocal("replaygain-fallback", o.value(QStringLiteral("replaygain-fallback")));
+        setCurrentGain(g, src);
+    }
+    if (m_preEntry > 0) { active()->removeEntry(m_preEntry); m_preEntry = -1; m_preUid = -1; m_prePath.clear(); }
+    refreshNext();
+    emit soundChanged();
+    scheduleSave();
+}
+
+void Playback::setCrossfade(qreal sec)
+{
+    sec = std::clamp(std::round(sec * 2.0) / 2.0, 0.0, 12.0);    // half-second steps
+    if (qFuzzyCompare(1.0 + sec, 1.0 + m_crossfade)) return;
+    m_crossfade = sec;
+    refreshNext();
+    emit soundChanged();
+    scheduleSave();
+}
+
+void Playback::setAutomix(bool on)
+{
+    if (m_automix == on) return;
+    m_automix = on;
+    refreshNext();
+    emit soundChanged();
+    scheduleSave();
+}
+
+void Playback::setCrossfadeAlbums(bool on)
+{
+    if (m_xfAlbums == on) return;
+    m_xfAlbums = on;
+    refreshNext();
+    emit soundChanged();
+    scheduleSave();
+}
+
+void Playback::setOutputDevice(const QString &id)
+{
+    const QString v = id.isEmpty() ? QStringLiteral("auto") : id;
+    if (v == m_device) return;
+    m_device = v;
+    // Each output keeps the level it was left at (speakers and headphones rarely want the same).
+    const auto dv = m_deviceVolume.constFind(v);
+    if (dv != m_deviceVolume.constEnd() && !qFuzzyCompare(1.0 + *dv, 1.0 + m_volume)) {
+        m_volume = *dv;
+        m_muted = false;
+        applyVolume();
+        emit volumeChanged();
+    } else {
+        m_deviceVolume.insert(v, m_volume);
+    }
+    applyDevice();
+    emit soundChanged();
+    emit devicesChanged();
+    scheduleSave();
+}
+
+void Playback::setLoudnessScan(bool on)
+{
+    if (m_loudScan == on) return;
+    m_loudScan = on;
+    if (m_loud) m_loud->setBackground(on && !qEnvironmentVariableIsSet("NYXUS_MEDIA_NO_LOUDNESS_SCAN"));
+    emit soundChanged();
+    scheduleSave();
+}
+
+int Playback::loudnessMeasured() const { return m_loud ? m_loud->measured() : 0; }
+int Playback::loudnessTotal() const { return m_loud ? m_loud->total() : 0; }
+
+void Playback::analyze(const QStringList &paths)
+{
+    if (m_loud) m_loud->prioritize(paths);
+}
+
+QVariantMap Playback::loudnessInfo(const QString &path)
+{
+    const QString p = path.isEmpty() ? currentPath() : path;
+    const LoudnessInfo li = m_loud ? m_loud->info(p) : LoudnessInfo{};
+    QVariantMap m{{"measured", li.valid}, {"tags", li.hasTags}};
+    if (!li.valid) return m;
+    m["lufs"] = li.lufs;
+    m["peak"] = li.peakDb;
+    m["duration"] = li.duration;
+    m["gain"] = std::min(LoudnessScanner::kReference - li.lufs, -li.peakDb);
+    if (li.album) m["albumGain"] = std::min(LoudnessScanner::kReference - li.albumLufs, -li.albumPeakDb);
+    m["leadIn"] = li.leadEnd;
+    m["tail"] = li.tailStart;
+    return m;
 }

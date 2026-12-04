@@ -15,7 +15,9 @@
 // Python layer uses (eq_enabled / eq_bands / eq_preset) so the shell's EQ and
 // this one cannot disagree about what is applied.
 
+#include "eqpresets.h"
 #include <QObject>
+#include <QMap>
 #include <QVariantList>
 #include <QStringList>
 #include <QTimer>
@@ -28,7 +30,9 @@ class EqController : public QObject {
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed)
     Q_PROPERTY(QVariantList bands READ bands NOTIFY changed)
     Q_PROPERTY(QString preset READ preset NOTIFY changed)
-    Q_PROPERTY(QStringList presetNames READ presetNames CONSTANT)
+    Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY presetsChanged)
+    Q_PROPERTY(QStringList userPresetNames READ userPresetNames NOTIFY presetsChanged)
+    Q_PROPERTY(QString baseLabel READ baseLabel NOTIFY changed)
     Q_PROPERTY(QVariantList freqs READ freqs CONSTANT)
     Q_PROPERTY(int bandCount READ bandCount CONSTANT)
 
@@ -40,6 +44,9 @@ public:
     QVariantList bands() const;
     QString preset() const { return m_preset; }
     QStringList presetNames() const;
+    QStringList userPresetNames() const { return m_user.keys(); }
+    // While the state is Custom: the preset it was edited from ("" if unknown).
+    QString baseLabel() const { return m_preset == QLatin1String("Custom") ? m_base : QString(); }
     QVariantList freqs() const;
     int bandCount() const { return kBands; }
 
@@ -47,6 +54,13 @@ public:
     Q_INVOKABLE void setBand(int index, qreal db);
     Q_INVOKABLE void applyPreset(const QString &name);
     Q_INVOKABLE QVariantList presetBands(const QString &name) const;
+    // Locked = never rewritten (Deep Bass). Editing a band while on a locked or
+    // built-in preset gives "Custom"; nothing here writes Easy Effects preset files.
+    Q_INVOKABLE bool isLocked(const QString &name) const;
+    Q_INVOKABLE bool isUser(const QString &name) const { return m_user.contains(name); }
+    // Save the current bands as a USER preset. Returns "" on success, else why not.
+    Q_INVOKABLE QString saveUserPreset(const QString &name);
+    Q_INVOKABLE void deleteUserPreset(const QString &name);
 
     // Pull the live state back out of the service, so the sliders show what is
     // actually applied rather than what this app last asked for.
@@ -58,14 +72,18 @@ public:
 signals:
     void availableChanged();
     void changed();
+    void presetsChanged();
 
 private:
     QString talk(const QStringList &lines, bool wantReply) const;
     void push();
     void persist();
-    void matchPreset();
+    void matchPreset(bool fromEdit = false);
 
-    static constexpr int kBands = 10;
+    static constexpr int kBands = eqp::kBands;
+    QMap<QString, QVector<double>> m_user;   // name -> 10 gains
+    QString m_base;
+    void loadUser();
 
     bool m_available = false;
     bool m_enabled = true;

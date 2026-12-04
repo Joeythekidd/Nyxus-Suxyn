@@ -11,6 +11,8 @@
 #include <QThread>
 #include <QtQml/qqmlregistration.h>
 #include <QQmlParserStatus>
+#include <atomic>
+#include <memory>
 #include "library.h"
 
 // Tracks as a real model. The UI binds a ListView straight to this and Qt
@@ -26,6 +28,9 @@ class TrackModel : public QAbstractListModel, public QQmlParserStatus {
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
     Q_PROPERTY(QString scope READ scope WRITE setScope NOTIFY scopeChanged)
     Q_PROPERTY(QString scopeValue READ scopeValue WRITE setScopeValue NOTIFY scopeChanged)
+    // True while a query is running and no rows have arrived yet, so an empty
+    // list can be told apart from "still loading" (no "nothing here" flash).
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
 public:
     enum Roles { PathRole = Qt::UserRole + 1, TitleRole, ArtistRole, AlbumRole,
                  GenreRole, ArtRole, DurationRole, KeptRole, LovedRole,
@@ -44,6 +49,8 @@ public:
     QString scopeValue() const { return m_scopeValue; }
     void setScopeValue(const QString &v);
 
+    bool loading() const { return m_loading; }
+
     Q_INVOKABLE QVariantMap get(int row) const;
     Q_INVOKABLE QStringList paths() const;
     Q_INVOKABLE void reload();
@@ -57,10 +64,57 @@ signals:
     void sortChanged();
     void filterChanged();
     void scopeChanged();
+    void loadingChanged();
 private:
+    void applyRows(quint64 gen, QVector<TrackRow> rows);
     QVector<TrackRow> m_rows;
     QString m_sort = "title", m_filter, m_scope, m_scopeValue;
     bool m_ready = false;   // suppress loads until componentComplete()
+    bool m_loading = false;
+    // Generation of the newest request. Shared with the reader thread so a
+    // query that has been overtaken (typing fast, sorting twice) is skipped
+    // before it runs and dropped if it finishes late.
+    std::shared_ptr<std::atomic<quint64>> m_latest = std::make_shared<std::atomic<quint64>>(0);
+};
+
+// The artist, album and genre pages. A real list model rather than a JS array:
+// the old way handed QML 3,600 + 8,500 + genre rows as JS objects every time
+// the counts changed (a heart, a scan), ~150 ms on the GUI thread each time.
+// Here only the tiles on screen ever read a row. Each row is exposed whole
+// as the `modelData` role, so the delegates did not have to change.
+class GroupModel : public QAbstractListModel {
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
+public:
+    using QAbstractListModel::QAbstractListModel;
+    int count() const { return int(m_rows.size()); }
+    int rowCount(const QModelIndex &p = {}) const override { return p.isValid() ? 0 : count(); }
+    QVariant data(const QModelIndex &i, int role) const override
+    {
+        if (role != Qt::UserRole + 1 || i.row() < 0 || i.row() >= m_rows.size()) return {};
+        return m_rows.at(i.row());
+    }
+    QHash<int, QByteArray> roleNames() const override { return {{Qt::UserRole + 1, "modelData"}}; }
+    Q_INVOKABLE QVariantMap get(int row) const
+    {
+        return (row < 0 || row >= m_rows.size()) ? QVariantMap() : m_rows.at(row).toMap();
+    }
+    // Returns false (and does nothing) when the rows are what is already shown.
+    bool setRows(const QVariantList &rows)
+    {
+        if (rows == m_rows) return false;
+        const bool countMoved = rows.size() != m_rows.size();
+        beginResetModel();
+        m_rows = rows;
+        endResetModel();
+        if (countMoved) emit countChanged();
+        return true;
+    }
+signals:
+    void countChanged();
+private:
+    QVariantList m_rows;
 };
 
 // Paths for a library scope, in that scope's natural order. Scopes:
@@ -87,6 +141,10 @@ class MediaEngine : public QObject {
     Q_PROPERTY(int scanTotal READ scanTotal NOTIFY scanProgress)
     Q_PROPERTY(QString dbPath READ dbPath CONSTANT)
     Q_PROPERTY(QString genreMapPath READ genreMapPath CONSTANT)
+    Q_PROPERTY(GroupModel *artistModel READ artistModel CONSTANT)
+    Q_PROPERTY(GroupModel *albumModel READ albumModel CONSTANT)
+    Q_PROPERTY(GroupModel *genreModel READ genreModel CONSTANT)
+    Q_PROPERTY(bool groupsLoaded READ groupsLoaded NOTIFY groupsLoadedChanged)
 public:
     explicit MediaEngine(QObject *parent = nullptr);
     ~MediaEngine() override;
@@ -104,6 +162,10 @@ public:
     int scanDone() const { return m_done; }
     int scanTotal() const { return m_total; }
     QString dbPath() const { return m_lib.dbPath(); }
+    GroupModel *artistModel() { return &m_artistModel; }
+    GroupModel *albumModel() { return &m_albumModel; }
+    GroupModel *genreModel() { return &m_genreModel; }
+    bool groupsLoaded() const { return m_groupsLoaded; }
 
     // The engine owns storage locations, so it also names the artist->genre
     // map the Python fetcher writes. Keeps the path out of every QML caller.
@@ -118,6 +180,14 @@ public:
     Q_INVOKABLE QVariantList albums(const QString &sortKey = "title", int limit = 0);
     Q_INVOKABLE QVariantList artists(const QString &sortKey = "name", int limit = 0);
     Q_INVOKABLE QVariantList genres();
+    // Artists ("count" order), albums ("artist" order) and genres, read on the
+    // reader thread into artistModel / albumModel / genreModel. Several calls
+    // in a row collapse into one read; unchanged results change nothing.
+    Q_INVOKABLE void requestGroups();
+    // Thread-agnostic bodies of artists()/albums()/genres().
+    static QVariantList artistsOn(QSqlDatabase &db, const QString &sortKey, int limit);
+    static QVariantList albumsOn(QSqlDatabase &db, const QString &sortKey, int limit);
+    static QVariantList genresOn(QSqlDatabase &db);
     Q_INVOKABLE QVariantList artistsInGenre(const QString &genre);
     Q_INVOKABLE QStringList pathsFor(const QString &scope, const QString &value);
     Q_INVOKABLE QVariantList mix(const QString &kind, const QString &value, int n);
@@ -149,13 +219,38 @@ public:
     // .m3u/.m3u8 files in ~/Music/Playlists and the top of ~/Music.
     Q_INVOKABLE QStringList playlistFiles() const;
     static QStringList readM3u(const QString &filePath, QString *nameOut = nullptr);
+
+    // Smart playlists (table smart_playlists; rules in smartrules.h). The rules are stored,
+    // the songs are looked up every time, so a smart playlist is always current.
+    Q_INVOKABLE QVariantList smartPlaylists();                       // [{id,name,count,summary,rules}]
+    Q_INVOKABLE QString validateSmart(const QString &rulesJson);    // "" = ok, else why not
+    Q_INVOKABLE int smartCount(const QString &rulesJson);           // songs matching right now (-1 = invalid)
+    Q_INVOKABLE int createSmartPlaylist(const QString &name, const QString &rulesJson);   // -1 = invalid
+    Q_INVOKABLE bool updateSmartPlaylist(int id, const QString &name, const QString &rulesJson);
+    Q_INVOKABLE bool deleteSmartPlaylist(int id);
+    // Save a list of songs (e.g. the play queue) as a new playlist; returns its id.
+    Q_INVOKABLE int savePathsAsPlaylist(const QString &name, const QStringList &paths);
+
+    // Album / artist pages.
+    Q_INVOKABLE QVariantMap albumInfo(const QString &artist, const QString &album);
+    Q_INVOKABLE QVariantMap artistInfo(const QString &artist);
+    Q_INVOKABLE QVariantList artistAlbums(const QString &artist);    // discography, oldest first
+    // Cover editor. Covers go to the app's own cache (~/.cache/nyxus/media-art) and the
+    // art_override table; the audio files are never written. Returns "" or why not.
+    Q_INVOKABLE QString setAlbumArt(const QString &artist, const QString &album, const QString &fileOrUrl);
+    Q_INVOKABLE bool clearAlbumArt(const QString &artist, const QString &album);   // back to the default cover
 signals:
     void playlistsChanged();
     void statsChanged();
     void scanningChanged();
     void scanProgress();
     void scanFinished(int changed);
+    void groupsLoadedChanged();
 private:
+    GroupModel m_artistModel, m_albumModel, m_genreModel;
+    bool m_groupsLoaded = false;
+    bool m_groupsPending = false;
+    bool m_groupsAgain = false;
     Library &m_lib;
     QThread *m_thread = nullptr;
     bool m_scanning = false;

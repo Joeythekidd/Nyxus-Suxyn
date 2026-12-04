@@ -1,3 +1,8 @@
+#ifdef __linux__
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+#include <QThread>
 #include "library.h"
 
 #include <QCoreApplication>
@@ -6,6 +11,7 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QSqlRecord>
@@ -69,6 +75,7 @@ bool readTrack(const QString &path, const QString &artDir, TrackRow &out)
         out.album = al;
         out.genre = ge;
     }
+    if (f.tag()) out.year = int(f.tag()->year());
     if (auto *ap = f.audioProperties()) out.duration = ap->lengthInSeconds();
 
     // Folder fallbacks, same convention as before: .../Artist/Album/Track
@@ -125,6 +132,16 @@ void Library::ensureSchema(QSqlDatabase &db)
         path TEXT PRIMARY KEY, title TEXT, artist TEXT, album TEXT,
         genre TEXT, art TEXT, duration INTEGER, mtime INTEGER,
         size INTEGER, kept INTEGER DEFAULT 0))");
+    // Year (smart playlists, album pages). Added after the first release, so it is an
+    // ALTER on an existing library; NULL = "tags not read yet" and the next scan fills
+    // it in (0 = read, no year). Undo: nothing to undo, older builds ignore the column.
+    q.exec("ALTER TABLE tracks ADD COLUMN year INTEGER");
+    // Smart playlists: rules are stored, never the result (see smartrules.h).
+    q.exec(R"(CREATE TABLE IF NOT EXISTS smart_playlists(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        rules TEXT NOT NULL,
+        created_at INTEGER NOT NULL))");
     // Every sort and grouping the UI asks for is one of these. Without the
     // indexes an ORDER BY over 15,000 rows is a full scan per view.
     q.exec("CREATE INDEX IF NOT EXISTS ix_title  ON tracks(title COLLATE NOCASE)");
@@ -168,6 +185,114 @@ void Library::ensureSchema(QSqlDatabase &db)
         akey TEXT PRIMARY KEY, artist TEXT, album TEXT,
         path TEXT, w INTEGER, h INTEGER,
         src TEXT, matched TEXT, fetched INTEGER))");
+
+    // What a user cover replaced (e.g. a fetched iTunes cover), so "Reset" can give it back.
+    q.exec(R"(CREATE TABLE IF NOT EXISTS art_override_orig(
+        akey TEXT PRIMARY KEY, artist TEXT, album TEXT,
+        path TEXT, w INTEGER, h INTEGER,
+        src TEXT, matched TEXT, fetched INTEGER))");
+
+    // ── Phase B (2026-12-02): album art worked out at scan time ──────────
+    //
+    // The track query used to find a cover for a track without one with a
+    // correlated subquery over the whole table, per row: 2.6-2.9 s for the
+    // owner's 9,659 tracks, on the GUI thread, at start-up and on every sort
+    // and search. These two tables hold the answer instead and are rebuilt by
+    // the scanner (refreshAlbumArt), so the query is a pair of index lookups.
+    //
+    // Both are ADDITIVE and derived: nothing else is changed and no data lives
+    // only here. Older builds simply never read them. To undo, drop them:
+    //   DROP TABLE album_art; DROP TABLE art_dims;
+    //
+    // art_dims: pixel size of each cover file, keyed by its path. Cache paths
+    // embed the track's path+mtime hash, so a changed file is a new key and a
+    // row can never go stale.
+    q.exec(R"(CREATE TABLE IF NOT EXISTS art_dims(
+        art TEXT PRIMARY KEY, w INTEGER NOT NULL, h INTEGER NOT NULL) WITHOUT ROWID)");
+    // album_art: the sharpest cover among the tracks of one (artist, album).
+    q.exec(R"(CREATE TABLE IF NOT EXISTS album_art(
+        artist TEXT NOT NULL, album TEXT NOT NULL, art TEXT NOT NULL, w INTEGER,
+        PRIMARY KEY(artist, album)) WITHOUT ROWID)");
+    // ── Phase C (2026-12-02): loudness scan (see loudness.h) ─────────────
+    // One row per measured file: EBU R128 loudness + sample peak for
+    // ReplayGain, and the silent lead-in / tail for automix. ADDITIVE and
+    // derived (re-measurable from the music at any time); music files are
+    // never written. ok=0 marks a file ffmpeg could not decode, so it is not
+    // retried until it changes. Undo: DROP TABLE loudness;
+    q.exec(R"(CREATE TABLE IF NOT EXISTS loudness(
+        path TEXT PRIMARY KEY, mtime INTEGER, size INTEGER,
+        lufs REAL, peak REAL, duration REAL, lead_end REAL, tail_start REAL,
+        has_tags INTEGER, scanned_at INTEGER, ok INTEGER) WITHOUT ROWID)");
+    // First open after the upgrade: fill it now (about 30 ms on 9,659 tracks)
+    // so the first screen already has every cover; sizes arrive with the scan.
+    if (q.exec("SELECT EXISTS(SELECT 1 FROM album_art) OR NOT EXISTS(SELECT 1 FROM tracks)")
+        && q.next() && !q.value(0).toBool())
+        rebuildAlbumArt(db);
+}
+
+void Library::rebuildAlbumArt(QSqlDatabase &db)
+{
+    // Same matching rule as the old per-row subquery (exact artist + album,
+    // never the '' / 'Unknown album' bucket), but the sharpest cover wins
+    // instead of whichever cache file name sorted last.
+    QSqlQuery q(db);
+    const bool own = db.transaction();
+    q.exec("DELETE FROM album_art");
+    if (!q.exec(R"(INSERT INTO album_art(artist, album, art, w)
+        SELECT artist, album, art, w FROM (
+          SELECT t.artist AS artist, t.album AS album, t.art AS art, COALESCE(d.w, 0) AS w,
+                 ROW_NUMBER() OVER (PARTITION BY t.artist, t.album
+                                    ORDER BY COALESCE(d.w, 0) DESC, t.art DESC) AS rn
+          FROM tracks t LEFT JOIN art_dims d ON d.art = t.art
+          WHERE t.album <> '' AND t.album <> 'Unknown album'
+            AND t.artist IS NOT NULL AND t.art IS NOT NULL AND t.art <> '')
+        WHERE rn = 1)"))
+        qWarning() << "media engine: album_art rebuild failed" << q.lastError().text();
+    if (own) db.commit();
+}
+
+int Library::refreshArtDims(QSqlDatabase &db, const QAtomicInt *cancel)
+{
+    // Header reads only (QImageReader::size does not decode), and only for
+    // covers never measured before, so a normal rescan touches nothing here.
+    QStringList todo;
+    {
+        QSqlQuery q(db);
+        q.exec(R"(SELECT DISTINCT art FROM (
+                    SELECT art FROM tracks WHERE art IS NOT NULL AND art <> ''
+                    UNION SELECT path FROM art_override WHERE path IS NOT NULL AND path <> '')
+                  WHERE art NOT IN (SELECT art FROM art_dims))");
+        while (q.next()) todo << q.value(0).toString();
+    }
+    if (todo.isEmpty()) return 0;
+    // Header reads can be slow on a cold disk: commit in small batches so the write lock is
+    // never held across a long stretch of file reads.
+    bool own = db.transaction();
+    QSqlQuery ins(db);
+    ins.prepare("INSERT OR REPLACE INTO art_dims(art, w, h) VALUES(?, ?, ?)");
+    int n = 0, inBatch = 0;
+    for (const QString &a : std::as_const(todo)) {
+        if (cancel && cancel->loadRelaxed()) break;
+        if (own && inBatch >= 50) { db.commit(); own = db.transaction(); inBatch = 0; }
+        ++inBatch;
+        QImageReader r(a);
+        const QSize sz = r.size();
+        // A missing file is NOT recorded: if it comes back (a cache rebuild)
+        // it gets measured then.
+        if (!sz.isValid()) continue;
+        ins.addBindValue(a); ins.addBindValue(sz.width()); ins.addBindValue(sz.height());
+        ins.exec();
+        ++n;
+    }
+    if (own) db.commit();
+    // Rows for covers no track or override uses any more (a re-tagged or
+    // re-muxed file gets a new cache name) are derived data; drop them so the
+    // table tracks the library instead of growing forever.
+    QSqlQuery prune(db);
+    prune.exec(R"(DELETE FROM art_dims WHERE art NOT IN (
+                    SELECT art FROM tracks WHERE art IS NOT NULL
+                    UNION SELECT path FROM art_override WHERE path IS NOT NULL))");
+    return n;
 }
 
 Library::Library(QObject *parent) : QObject(parent) {}
@@ -248,23 +373,27 @@ void Library::recordPlay(const QString &path)
 
 QString Library::trackSelectSql()
 {
-    // A track with no art of its own borrows a sibling's from the same album;
-    // art_override (hi-res covers from nyxus-art-fetch.py) wins over both.
+    // Cover for a track, best first:
+    //   1. art_override -- a hi-res cover fetched for the album
+    //   2. the album's sharpest cover (album_art), when the track has none of
+    //      its own, or its own is a thumbnail and the album has one at least
+    //      twice as big and 300 px or more
+    //   3. the track's own embedded cover
     // Every column is qualified with t. -- art_override carries its own
     // artist/album, so a bare name is ambiguous once it is joined.
     return QStringLiteral(
         "SELECT t.path, t.title, t.artist, t.album, t.genre, "
-        "COALESCE(NULLIF(o.path,''), NULLIF(t.art,''), ("
-        "  SELECT MAX(s.art) FROM tracks s"
-        "  WHERE s.album = t.album AND s.artist = t.artist"
-        "    AND s.album <> '' AND s.album <> 'Unknown album'"
-        "    AND s.art IS NOT NULL AND s.art <> ''"
-        "), '') AS art, "
+        "COALESCE(NULLIF(o.path,''), "
+        "  CASE WHEN NULLIF(t.art,'') IS NULL THEN a.art "
+        "       WHEN d.w IS NOT NULL AND a.w >= 300 AND a.w >= 2 * d.w THEN a.art "
+        "       ELSE t.art END, '') AS art, "
         "t.duration, t.kept, CASE WHEN l.path IS NULL THEN 0 ELSE 1 END AS loved, "
         "COALESCE(p.n, 0) AS plays, COALESCE(p.last, 0) AS last_played "
         "FROM tracks t "
         "LEFT JOIN art_override o "
         "  ON o.akey = lower(t.artist) || '|' || lower(t.album) "
+        "LEFT JOIN album_art a ON a.artist = t.artist AND a.album = t.album "
+        "LEFT JOIN art_dims d ON d.art = t.art "
         "LEFT JOIN loved l ON l.path = t.path "
         "LEFT JOIN (SELECT path, COUNT(*) AS n, MAX(played_at) AS last "
         "           FROM plays GROUP BY path) p ON p.path = t.path");
@@ -318,8 +447,13 @@ QVector<TrackRow> Library::rowsForPaths(const QStringList &paths)
 
 QVariantList Library::query(const QString &sql, const QVariantList &binds)
 {
+    return queryOn(m_db, sql, binds);
+}
+
+QVariantList Library::queryOn(QSqlDatabase &db, const QString &sql, const QVariantList &binds)
+{
     QVariantList rows;
-    QSqlQuery q(m_db);
+    QSqlQuery q(db);
     q.prepare(sql);
     for (const auto &b : binds) q.addBindValue(b);
     if (!q.exec()) { qWarning() << "media engine: query failed" << q.lastError().text() << sql; return rows; }
@@ -360,65 +494,178 @@ void ScanWorker::run()
         // What we already know, so an unchanged file costs one map lookup
         // instead of a tag read. This is what makes a rescan of 15,000
         // files cheap enough to run on every open.
-        QHash<QString, QPair<qint64, qint64>> known;
+        struct Known { qint64 mtime, size; QString art; bool hasYear; };
+        QHash<QString, Known> known;
         {
             QSqlQuery q(db);
-            q.exec("SELECT path, mtime, size FROM tracks");
+            q.exec("SELECT path, mtime, size, art, year IS NOT NULL FROM tracks");
             while (q.next())
-                known.insert(q.value(0).toString(), {q.value(1).toLongLong(), q.value(2).toLongLong()});
+                known.insert(q.value(0).toString(),
+                             {q.value(1).toLongLong(), q.value(2).toLongLong(), q.value(3).toString(), q.value(4).toBool()});
         }
 
-        db.transaction();
+        // Be a polite neighbour: this thread yields CPU and disk to everything else, and
+        // commits every kBatch rows so other writers (curator, hearts, plays) never wait
+        // for the whole scan. (A single scan-long transaction held the write lock ~20 s.)
+        QThread::currentThread()->setPriority(QThread::LowestPriority);
+#ifdef __linux__
+        syscall(SYS_ioprio_set, 1 /*IOPRIO_WHO_PROCESS*/, long(syscall(SYS_gettid)), (3 << 13) /*IDLE class*/);
+#endif
+        // Tags are read OUTSIDE any transaction (that is the slow part, and slower still on a
+        // cold disk); rows are buffered and written in one short transaction per kBatch rows,
+        // so the write lock is held for milliseconds, not for the reads.
+        constexpr int kBatch = 250;
+        QVector<QPair<QString, int>> yearBuf;
+        QVector<TrackRow> rowBuf;
+        QSqlQuery yearUp(db);
+        yearUp.prepare("UPDATE tracks SET year=? WHERE path=? AND year IS NULL");
         QSqlQuery ins(db);
-        ins.prepare(R"(INSERT INTO tracks(path,title,artist,album,genre,art,duration,mtime,size,kept)
-                       VALUES(?,?,?,?,?,?,?,?,?,?)
+        ins.prepare(R"(INSERT INTO tracks(path,title,artist,album,genre,art,duration,mtime,size,kept,year)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?)
                        ON CONFLICT(path) DO UPDATE SET
                          title=excluded.title, artist=excluded.artist,
                          album=excluded.album, genre=excluded.genre,
                          art=excluded.art, duration=excluded.duration,
                          mtime=excluded.mtime, size=excluded.size,
-                         kept=excluded.kept)");
+                         kept=excluded.kept, year=excluded.year)");
+        auto flush = [&] {
+            if (yearBuf.isEmpty() && rowBuf.isEmpty()) return;
+            db.transaction();
+            for (const auto &yb : std::as_const(yearBuf)) {
+                yearUp.addBindValue(yb.second); yearUp.addBindValue(yb.first);
+                yearUp.exec();
+            }
+            for (const TrackRow &r : std::as_const(rowBuf)) {
+                ins.addBindValue(r.path); ins.addBindValue(r.title);
+                ins.addBindValue(r.artist); ins.addBindValue(r.album);
+                ins.addBindValue(r.genre); ins.addBindValue(r.art);
+                ins.addBindValue(r.duration); ins.addBindValue(r.mtime);
+                ins.addBindValue(r.size); ins.addBindValue(r.kept ? 1 : 0); ins.addBindValue(r.year);
+                ins.exec();
+            }
+            db.commit();
+            yearBuf.clear(); rowBuf.clear();
+        };
+        auto bufFull = [&] { return yearBuf.size() + rowBuf.size() >= kBatch; };
         int done = 0, kept = 0;
         for (const QString &p : std::as_const(files)) {
             ++done;
             QFileInfo fi(p);
             const auto hit = known.constFind(p);
+            // Unchanged file = one map lookup, as before -- unless the cover
+            // the row points at has gone from the cache. That happened on
+            // 11-21 (6,716 covers vanished and nothing rebuilt them), so a
+            // missing cache file now counts as a change and is re-extracted.
             if (hit != known.constEnd()
-                && hit->first == fi.lastModified().toSecsSinceEpoch()
-                && hit->second == fi.size()) {
+                && hit->mtime == fi.lastModified().toSecsSinceEpoch()
+                && hit->size == fi.size()
+                && (hit->art.isEmpty() || !hit->art.startsWith(m_artDir)
+                    || QFileInfo::exists(hit->art))) {
+                if (!hit->hasYear) {
+                    // Unchanged except the new year column: read the tag and set ONLY year.
+                    // Never the full upsert -- that would overwrite DB-only edits (genres etc.).
+                    TagLib::FileRef yf(QFile::encodeName(p).constData(), false);
+                    int y = 0;
+                    if (!yf.isNull() && yf.tag()) y = int(yf.tag()->year());
+                    yearBuf.append({p, y});
+                    if (bufFull()) flush();
+                }
                 if ((done % 250) == 0) emit progress(done, total);
                 continue;
             }
             TrackRow r;
             if (!readTrack(p, m_artDir, r)) continue;
             r.kept = !m_keeps.isEmpty() && p.startsWith(m_keeps);
-            ins.addBindValue(r.path); ins.addBindValue(r.title);
-            ins.addBindValue(r.artist); ins.addBindValue(r.album);
-            ins.addBindValue(r.genre); ins.addBindValue(r.art);
-            ins.addBindValue(r.duration); ins.addBindValue(r.mtime);
-            ins.addBindValue(r.size); ins.addBindValue(r.kept ? 1 : 0);
-            ins.exec();
+            rowBuf.append(r);
+            if (bufFull()) flush();
             ++kept;
             if ((done % 100) == 0) { emit progress(done, total); }
         }
         // Files that are gone leave the library; otherwise a deleted track
         // stays in every list and every mix until the db is thrown away.
+        flush();
         if (!files.isEmpty()) {
             QSet<QString> live(files.begin(), files.end());
             QStringList dead;
             QSqlQuery q(db);
             q.exec("SELECT path FROM tracks");
             while (q.next()) { const QString p = q.value(0).toString(); if (!live.contains(p)) dead << p; }
-            for (const QString &p : std::as_const(dead)) {
-                QSqlQuery d(db); d.prepare("DELETE FROM tracks WHERE path=?"); d.addBindValue(p); d.exec();
+            if (!dead.isEmpty()) {
+                db.transaction();
+                for (const QString &p : std::as_const(dead)) {
+                    QSqlQuery d(db); d.prepare("DELETE FROM tracks WHERE path=?"); d.addBindValue(p); d.exec();
+                }
+                db.commit();
             }
         }
-        db.commit();
+        // Cover sizes for anything new, then the per-album best cover. Cheap
+        // when nothing changed (no new covers = no reads; the rebuild is one
+        // ~30 ms statement), and it runs here on the scan thread.
+        Library::refreshArtDims(db);
+        Library::rebuildAlbumArt(db);
         db.close();
         emit progress(total, total);
         emit finished(kept);
     }
     QSqlDatabase::removeDatabase(conn);
+}
+
+// ── LibraryReader ───────────────────────────────────────────────────
+LibraryReader &LibraryReader::instance()
+{
+    static LibraryReader *r = new LibraryReader;   // lives to aboutToQuit
+    return *r;
+}
+
+LibraryReader::LibraryReader()
+{
+    m_path = sharedLibrary().dbPath();
+    m_thread.setObjectName(QStringLiteral("nyxus-media-reader"));
+    m_ctx = new QObject;
+    m_ctx->moveToThread(&m_thread);
+    m_thread.start(QThread::LowPriority);
+    if (auto *app = QCoreApplication::instance())
+        QObject::connect(app, &QCoreApplication::aboutToQuit, this, &LibraryReader::shutdown);
+}
+
+LibraryReader::~LibraryReader() { shutdown(); }
+
+static const QString kReaderConn = QStringLiteral("nyxusmedia-reader");
+
+void LibraryReader::post(std::function<void(QSqlDatabase &)> fn)
+{
+    if (!m_thread.isRunning()) return;
+    const QString path = m_path;
+    QMetaObject::invokeMethod(m_ctx, [fn = std::move(fn), path] {
+        QSqlDatabase db = QSqlDatabase::database(kReaderConn, false);
+        if (!db.isValid()) {
+            db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), kReaderConn);
+            db.setDatabaseName(path);
+            // Read-only: this connection can never write the owner's library.
+            db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_BUSY_TIMEOUT=3000"));
+        }
+        if (!db.isOpen() && !db.open()) {
+            qWarning() << "media engine: reader open failed" << db.lastError().text();
+            return;
+        }
+        fn(db);
+    }, Qt::QueuedConnection);
+}
+
+void LibraryReader::shutdown()
+{
+    if (!m_thread.isRunning()) return;
+    QMetaObject::invokeMethod(m_ctx, [] {
+        {
+            QSqlDatabase db = QSqlDatabase::database(kReaderConn, false);
+            if (db.isOpen()) db.close();
+        }
+        QSqlDatabase::removeDatabase(kReaderConn);
+    }, Qt::BlockingQueuedConnection);
+    m_thread.quit();
+    m_thread.wait(3000);
+    delete m_ctx;            // its thread has finished; safe from here
+    m_ctx = nullptr;
 }
 
 Library &sharedLibrary()

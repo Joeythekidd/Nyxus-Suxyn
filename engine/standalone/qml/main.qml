@@ -1,10 +1,8 @@
 // Nyxus Media -- standalone host.
 //
-// The shell runs this same UI inside Quickshell. This binary exists to keep
-// that stack honest: MediaArt and MediaViz are symlinked straight out of
-// quickshell/, so if either ever grows a dependency on the shell runtime this
-// app stops working and the "portable Qt" claim is caught the moment it stops
-// being true.
+// This QML is compiled into the nyxus-media-app binary (Phase B, 2026-12-02);
+// the installed player never reads it from a checkout. MediaArt and MediaViz
+// are the app's own copies in Nyxus.UI, no longer symlinks into quickshell/.
 
 import QtQuick
 import QtQuick.Window
@@ -34,8 +32,11 @@ Window {
         || view === "beats" || view === "mixes" || view === "history"
         || view === "playlist"
     property string drillLabel: ""
+    // Song pages as a table (title / artist / album / time) instead of cover tiles.
+    property bool listMode: false
     property var currentPlaylist: null     // { id, name } while view === "playlist"
     property var playlistRows: []
+    property var smartRows: []            // smart playlists (rules, always current)
 
     readonly property var nowTrack: Playback.hasTrack ? Playback.current : null
     readonly property bool nowLoved: !!(nowTrack && nowTrack.loved)
@@ -64,6 +65,14 @@ Window {
         Playback.playPaths(tracks.paths(), i);
     }
 
+    function saveQueueAsPlaylist() {
+        if (Playback.count === 0) return;
+        prompt.ask("Save queue as a playlist", "Queue", "Save", function (t) {
+            const id = MediaEngine.savePathsAsPlaylist(t, Playback.queuePaths());
+            if (id >= 0) { refreshPlaylists(); prompt.info("Playlist saved", "\u201c" + t + "\u201d is in Playlists."); }
+        });
+    }
+
     function playView(shuffled) {
         const p = tracks.paths();
         if (p.length === 0) return;
@@ -71,10 +80,11 @@ Window {
         else { Playback.shuffle = false; Playback.playPaths(p, 0); }
     }
 
-    function openScope(scope, value, label) {
+    function openScope(scope, value, label, artist) {
         tracks.scope = scope;
         tracks.scopeValue = value;
         drillLabel = label;
+        drillArtist = artist || "";
         view = "songs";
     }
 
@@ -82,11 +92,35 @@ Window {
         tracks.scope = "";
         tracks.scopeValue = "";
         drillLabel = "";
+        drillArtist = "";
     }
 
+    // ── album / artist pages ──
+    property string drillArtist: ""
+    property int detailTick: 0            // bumped when covers or the library change
+    readonly property string detailKind: view === "songs" && tracks.scope === "album" ? "album"
+                                       : (view === "songs" && tracks.scope === "artist" ? "artist" : "")
+    readonly property var detailInfo: {
+        detailTick;
+        if (detailKind === "album") {
+            const a = drillArtist !== "" ? drillArtist : (tracks.count > 0 ? tracks.get(0).artist : "");
+            return MediaEngine.albumInfo(a, tracks.scopeValue);
+        }
+        if (detailKind === "artist") return MediaEngine.artistInfo(tracks.scopeValue);
+        return ({});
+    }
+    readonly property var detailAlbums: { detailTick; return detailKind === "artist" ? MediaEngine.artistAlbums(tracks.scopeValue) : []; }
+    function total(sec) {
+        sec = Math.round(sec || 0);
+        if (sec < 60) return sec + " sec";
+        const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+        return h > 0 ? h + " hr " + m + " min" : Math.round(sec / 60) + " min";
+    }
+    function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+
     function openPlaylist(pl) {
-        currentPlaylist = { id: pl.id, name: pl.name };
-        tracks.scope = "playlist";
+        currentPlaylist = { id: pl.id, name: pl.name, smart: !!pl.smart, rules: pl.rules || "" };
+        tracks.scope = pl.smart ? "smart" : "playlist";
         tracks.scopeValue = String(pl.id);
         drillLabel = "";
         view = "playlist";
@@ -133,10 +167,11 @@ Window {
 
     function refreshPlaylists() {
         playlistRows = MediaEngine.playlists();
+        smartRows = MediaEngine.smartPlaylists();
         if (currentPlaylist) {
             const id = currentPlaylist.id;
-            const hit = playlistRows.find(function (p) { return p.id === id; });
-            if (hit) currentPlaylist = { id: hit.id, name: hit.name };
+            const hit = (currentPlaylist.smart ? smartRows : playlistRows).find(function (p) { return p.id === id; });
+            if (hit) currentPlaylist = { id: hit.id, name: hit.name, smart: !!hit.smart, rules: hit.rules || "" };
             else if (view === "playlist") { currentPlaylist = null; openView("playlists"); }
         }
     }
@@ -144,6 +179,7 @@ Window {
     // ── engine ───────────────────────────────────────────────────────────
     TrackModel {
         id: tracks
+        objectName: "tracks"     // found by the measurement hooks (devhooks.cpp)
         sortKey: "artist"
     }
 
@@ -188,6 +224,7 @@ Window {
     // two UIs disagreeing about the applied curve would be worse than none.
     EqController {
         id: eqCtl
+        objectName: "eqCtl"
     }
 
     // What is playing outside this app. Used so the bar reports the truth
@@ -293,7 +330,7 @@ Window {
     // after one search every key binding was dead until restart. A text field
     // still claims its own keys first (typing "s" in search does not toggle
     // shuffle, Space types a space), which is the behaviour we want.
-    readonly property bool menuOpen: ctxMenu.visible || prompt.visible
+    readonly property bool menuOpen: ctxMenu.visible || prompt.visible || smartEd.open || coverEd.open
     Shortcut { sequence: "Space"; enabled: !win.menuOpen; onActivated: win.barPlayPause() }
     Shortcut { sequence: "Right"; enabled: !win.menuOpen; onActivated: Playback.seekBy(5000) }
     Shortcut { sequence: "Left";  enabled: !win.menuOpen; onActivated: Playback.seekBy(-5000) }
@@ -316,6 +353,8 @@ Window {
         onActivated: {
             if (prompt.visible) prompt.close();
             else if (ctxMenu.visible) ctxMenu.close();
+            else if (smartEd.open) smartEd.open = false;
+            else if (coverEd.open) coverEd.open = false;
             else if (search.activeFocus) { search.text = ""; keySink.forceActiveFocus(); }
             else if (win.view === "playlist") win.openView("playlists");
             else if (win.drillLabel !== "") win.clearScope();
@@ -370,17 +409,15 @@ Window {
         if (Playback.currentPath !== "") analyzer.analyze(Playback.currentPath);
     }
 
-    property var artistRows: []
-    property var albumRows: []
-    property var genreRows: []
+    // The artist / album / genre pages are C++ list models filled on the
+    // engine's reader thread (MediaEngine.artistModel etc.), so a heart or a
+    // finished scan never stalls the window re-reading 12,000 rows.
     function refreshGroups() {
-        artistRows = MediaEngine.artists("count", 0);
-        albumRows  = MediaEngine.albums("artist", 0);
-        genreRows  = MediaEngine.genres();
+        MediaEngine.requestGroups();
     }
     Connections {
         target: MediaEngine
-        function onStatsChanged() { win.refreshGroups(); }
+        function onStatsChanged() { win.refreshGroups(); win.detailTick++; }
         function onPlaylistsChanged() { win.refreshPlaylists(); }
     }
     Rectangle {
@@ -422,7 +459,7 @@ Window {
                 visible: chip.label !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: chip.label
-                color: chip.active ? "#ffffff" : Theme.look("#b9a49e")
+                color: chip.active ? Theme.white : Theme.look("#b9a49e")
                 font.family: Theme.fUiTitle
                 font.pixelSize: 11
                 font.weight: chip.active ? Font.DemiBold : Font.Normal
@@ -550,7 +587,7 @@ Window {
                                 { key: "genres",  label: "Genres",      n: MediaEngine.genreCount },
                                 { key: "loved",   label: "Loved",       n: MediaEngine.lovedCount },
                                 { key: "history", label: "History",     n: MediaEngine.playedCount },
-                                { key: "playlists", label: "Playlists", n: win.playlistRows.length },
+                                { key: "playlists", label: "Playlists", n: win.playlistRows.length + win.smartRows.length },
                                 { key: "hooks",   label: "Hooks",       n: MediaEngine.hookCount },
                                 { key: "beats",   label: "Beats",       n: MediaEngine.beatCount },
                                 { key: "mixes",   label: "Mixes",       n: MediaEngine.mixCount },
@@ -569,6 +606,10 @@ Window {
                                 radius: 9
                                 readonly property bool active: win.view === modelData.key
                                     || (modelData.key === "playlists" && win.view === "playlist")
+                                // Crate pages (Hooks / Beats / Mixes) only appear once they hold something.
+                                visible: !((modelData.key === "hooks" || modelData.key === "beats" || modelData.key === "mixes")
+                                           && modelData.n === 0 && !active)
+                                objectName: "nav-" + modelData.key
                                 color: active ? Theme.soften(Theme.accent, 0.16)
                                               : (navHov.hovered ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
                                 Behavior on color { ColorAnimation { duration: 110 } }
@@ -587,7 +628,7 @@ Window {
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: 16
                                     text: navItem.modelData.label
-                                    color: navItem.active ? "#ffffff" : Theme.look("#c7b3ad")
+                                    color: navItem.active ? Theme.white : Theme.look("#c7b3ad")
                                     font.family: Theme.fUiTitle
                                     font.pixelSize: 14
                                     font.weight: navItem.active ? Font.DemiBold : Font.Normal
@@ -658,6 +699,7 @@ Window {
                             Text {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
+                                objectName: "sideClear"
                                 text: "CLEAR"
                                 visible: Playback.count > 1
                                 color: clrHov.hovered ? Theme.accent : Qt.rgba(1, 1, 1, 0.3)
@@ -771,7 +813,7 @@ Window {
                                     Text {
                                         width: parent.width
                                         text: qRow.title
-                                        color: qRow.current || qHov.hovered ? "#ffffff"
+                                        color: qRow.current || qHov.hovered ? Theme.white
                                                                             : Theme.look("#d8c9c4")
                                         font.family: Theme.fUiTitle
                                         font.pixelSize: 12
@@ -949,7 +991,7 @@ Window {
                                                                 : "Genres")
                                 width: Math.min(implicitWidth, header.width * 0.3)
                                 elide: Text.ElideRight
-                                color: "#ffffff"
+                                color: Theme.white
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: 25
                                 font.weight: Font.DemiBold
@@ -965,10 +1007,10 @@ Window {
                                                          : win.view === "mixes" ? " mixes"
                                                          : win.view === "history" ? " played"
                                                                                 : " tracks"))
-                                    : win.view === "artists" ? win.artistRows.length + " artists"
-                                    : win.view === "playlists" ? win.playlistRows.length + " playlists"
-                                    : win.view === "albums"  ? win.albumRows.length + " albums"
-                                                             : win.genreRows.length + " genres"
+                                    : win.view === "artists" ? MediaEngine.artistModel.count + " artists"
+                                    : win.view === "playlists" ? (win.playlistRows.length + win.smartRows.length) + " playlists"
+                                    : win.view === "albums"  ? MediaEngine.albumModel.count + " albums"
+                                                             : MediaEngine.genreModel.count + " genres"
                                 color: Theme.soften(Theme.accent, 0.55)
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: 12
@@ -987,25 +1029,38 @@ Window {
                         // artist, album or genre, Loved, History and playlists;
                         // the shuffle MODE toggle lives with the transport.
                         HeaderChip {
-                            visible: win.trackGridView && tracks.count > 0
+                            visible: win.trackGridView && tracks.count > 0 && win.detailKind === ""
                             glyph: "\u25b6"
-                            label: "Play"
+                            label: win.view === "playlist" ? "" : "Play"      // glyph-only on playlist pages: they carry more chips
                             onClicked: win.playView(false)
                         }
                         HeaderChip {
-                            visible: win.trackGridView && tracks.count > 0
+                            visible: win.trackGridView && tracks.count > 0 && win.detailKind === ""
                             glyph: "\u21c4"
-                            label: "Shuffle"
+                            label: win.view === "playlist" ? "" : "Shuffle"
                             onClicked: win.playView(true)
                         }
                         HeaderChip {
-                            visible: win.view === "playlist" && win.currentPlaylist !== null
+                            visible: win.trackGridView && tracks.count > 0
+                            objectName: "listToggle"
+                            glyph: win.listMode ? "\u25a6" : "\u2630"
+                            label: win.view === "playlist" ? "" : (win.listMode ? "Grid" : "List")
+                            onClicked: win.listMode = !win.listMode
+                        }
+                        HeaderChip {
+                            objectName: "smartEdit"
+                            visible: win.view === "playlist" && win.currentPlaylist !== null && win.currentPlaylist.smart
+                            label: "Edit rules"
+                            onClicked: smartEd.openEdit(win.currentPlaylist)
+                        }
+                        HeaderChip {
+                            visible: win.view === "playlist" && win.currentPlaylist !== null && !win.currentPlaylist.smart
                             label: "Rename"
                             onClicked: prompt.ask("Rename playlist", win.currentPlaylist.name, "Rename",
                                                   function (t) { MediaEngine.renamePlaylist(win.currentPlaylist.id, t); })
                         }
                         HeaderChip {
-                            visible: win.view === "playlist" && win.currentPlaylist !== null
+                            visible: win.view === "playlist" && win.currentPlaylist !== null && !win.currentPlaylist.smart
                             label: "Export"
                             onClicked: {
                                 const out = MediaEngine.exportPlaylist(win.currentPlaylist.id, "");
@@ -1017,10 +1072,11 @@ Window {
                             visible: win.view === "playlist" && win.currentPlaylist !== null
                             label: "Delete"
                             onClicked: prompt.confirm("Delete \u201c" + win.currentPlaylist.name + "\u201d?",
-                                                      "The playlist goes; the songs stay in your library.",
+                                                      win.currentPlaylist.smart ? "Only the rules go; no song is touched." : "The playlist goes; the songs stay in your library.",
                                                       "Delete",
                                                       function () {
-                                                          MediaEngine.deletePlaylist(win.currentPlaylist.id);
+                                                          if (win.currentPlaylist.smart) MediaEngine.deleteSmartPlaylist(win.currentPlaylist.id);
+                                                          else MediaEngine.deletePlaylist(win.currentPlaylist.id);
                                                           win.currentPlaylist = null;
                                                           win.openView("playlists");
                                                       })
@@ -1033,6 +1089,13 @@ Window {
                                 const id = MediaEngine.createPlaylist(t);
                                 win.refreshPlaylists();
                             })
+                        }
+                        HeaderChip {
+                            objectName: "newSmart"
+                            visible: win.view === "playlists"
+                            glyph: "\u2726"
+                            label: "New smart playlist"
+                            onClicked: smartEd.openNew()
                         }
                         HeaderChip {
                             visible: win.view === "playlists"
@@ -1099,7 +1162,7 @@ Window {
                                         id: sortLbl
                                         anchors.centerIn: parent
                                         text: sortChip.modelData.l
-                                        color: sortChip.active ? "#ffffff" : Theme.look("#b9a49e")
+                                        color: sortChip.active ? Theme.white : Theme.look("#b9a49e")
                                         font.family: Theme.fUiTitle
                                         font.pixelSize: 11
                                     }
@@ -1130,6 +1193,8 @@ Window {
                             }
 
                             TextInput {
+
+                                selectionColor: Theme.selectionColor; selectedTextColor: Theme.selectedTextColor
                                 id: search
                                 objectName: "search"
                                 x: 32
@@ -1140,10 +1205,18 @@ Window {
                                 font.pixelSize: 12
                                 selectByMouse: true
                                 clip: true
+                                // Typing waits for a short pause before the
+                                // list is re-queried; clearing is immediate.
                                 onTextChanged: {
-                                    tracks.filter = text;
+                                    if (text === "") { searchDebounce.stop(); tracks.filter = ""; }
+                                    else searchDebounce.restart();
                                     if (text !== "" && !win.trackGridView)
                                         win.view = "songs";
+                                }
+                                Timer {
+                                    id: searchDebounce
+                                    interval: 140
+                                    onTriggered: tracks.filter = search.text
                                 }
 
                                 Text {
@@ -1187,9 +1260,133 @@ Window {
                         anchors.fill: parent
                         visible: win.trackGridView
 
+                        // ── album / artist header: art, year, songs, total time, play, shuffle ──
+                        Item {
+                            id: heroBox
+                            objectName: "detail"
+                            visible: win.detailKind !== ""
+                            width: parent.width
+                            height: visible ? (win.detailKind === "artist" ? 296 : 178) : 0
+                            readonly property bool isArtist: win.detailKind === "artist"
+                            readonly property var info: win.detailInfo
+
+                            MediaArt {
+                                id: heroArt
+                                x: win.pad; y: 14
+                                width: 140; height: 140
+                                art: heroBox.info.art || ""
+                                seed: heroBox.isArtist ? (heroBox.info.name || "") : (heroBox.info.title || "")
+                                radius: Theme.r2
+                                glow: false
+                            }
+                            Column {
+                                x: heroArt.x + heroArt.width + 22
+                                y: 22
+                                width: parent.width - x - win.pad
+                                spacing: 6
+                                Text {
+                                    text: heroBox.isArtist ? "ARTIST" : "ALBUM"
+                                    color: Theme.soften(Theme.accent, 0.7)
+                                    font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.8; font.weight: Font.DemiBold
+                                }
+                                Text {
+                                    objectName: "detailTitle"
+                                    width: parent.width
+                                    text: heroBox.isArtist ? (heroBox.info.name || "") : (heroBox.info.title || "")
+                                    elide: Text.ElideRight
+                                    color: Theme.white
+                                    font.family: Theme.fUiTitle; font.pixelSize: 28; font.weight: Font.DemiBold
+                                }
+                                Text {
+                                    visible: !heroBox.isArtist
+                                    text: heroBox.info.artist || ""
+                                    color: artistLink.hovered ? Theme.white : Theme.soften(Theme.accent, 0.9)
+                                    font.family: Theme.fUiTitle; font.pixelSize: 14
+                                    HoverHandler { id: artistLink; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: win.openScope("artist", heroBox.info.artist, heroBox.info.artist) }
+                                }
+                                Text {
+                                    objectName: "detailMeta"
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: heroBox.isArtist
+                                          ? win.plural(heroBox.info.albums || 0, "album") + "  \u00b7  " + win.plural(heroBox.info.n || 0, "song")
+                                            + "  \u00b7  " + win.total(heroBox.info.secs)
+                                            + (heroBox.info.y0 ? "  \u00b7  " + heroBox.info.y0 + (heroBox.info.y1 > heroBox.info.y0 ? "\u2013" + heroBox.info.y1 : "") : "")
+                                          : (heroBox.info.year ? heroBox.info.year + "  \u00b7  " : "") + win.plural(heroBox.info.n || 0, "song")
+                                            + "  \u00b7  " + win.total(heroBox.info.secs)
+                                            + (heroBox.info.genre ? "  \u00b7  " + heroBox.info.genre : "")
+                                    color: Qt.rgba(1, 1, 1, 0.5)
+                                    font.family: Theme.fUiTitle; font.pixelSize: 12
+                                }
+                                Item { width: 1; height: 6 }
+                                Row {
+                                    spacing: 8
+                                    height: 30
+                                    HeaderChip { objectName: "detailPlay"; glyph: "\u25b6"; label: "Play"; active: true; onClicked: win.playView(false) }
+                                    HeaderChip { objectName: "detailShuffle"; glyph: "\u21c4"; label: "Shuffle"; onClicked: win.playView(true) }
+                                    HeaderChip {
+                                        objectName: "detailCover"
+                                        visible: !heroBox.isArtist
+                                        glyph: "\u25a3"
+                                        label: "Change cover"
+                                        onClicked: coverEd.openFor(heroBox.info)
+                                    }
+                                }
+                            }
+
+                            // discography: the artist's albums, oldest first
+                            Text {
+                                visible: heroBox.isArtist
+                                x: win.pad; y: 168
+                                text: "DISCOGRAPHY"
+                                color: Theme.soften(Theme.accent, 0.6)
+                                font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.6; font.weight: Font.DemiBold
+                            }
+                            ListView {
+                                id: discog
+                                objectName: "discography"
+                                visible: heroBox.isArtist
+                                x: win.pad; y: 186
+                                width: parent.width - win.pad * 2
+                                height: 106
+                                orientation: ListView.Horizontal
+                                spacing: 14
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                model: win.detailAlbums
+                                delegate: Item {
+                                    id: dgCell
+                                    required property var modelData
+                                    required property int index
+                                    objectName: "disc" + index
+                                    width: 84; height: 106
+                                    MediaArt {
+                                        width: 84; height: 84
+                                        art: dgCell.modelData.art || ""
+                                        seed: dgCell.modelData.title
+                                        radius: Theme.r2
+                                        glow: false
+                                    }
+                                    Text {
+                                        y: 88; width: parent.width
+                                        text: dgCell.modelData.title + (dgCell.modelData.year ? "  " + dgCell.modelData.year : "")
+                                        elide: Text.ElideRight
+                                        color: dgHov.hovered ? Theme.white : Theme.look("#e8d6d0")
+                                        font.family: Theme.fUiTitle; font.pixelSize: 10
+                                    }
+                                    HoverHandler { id: dgHov; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: win.openScope("album", dgCell.modelData.title, dgCell.modelData.title, dgCell.modelData.artist) }
+                                }
+                            }
+                            Rectangle { y: parent.height - 1; x: win.pad; width: parent.width - win.pad * 2; height: 1; color: Qt.rgba(1, 1, 1, 0.07) }
+                        }
+
                         GridView {
                             id: songGrid
-                            anchors.fill: parent
+                            visible: !win.listMode
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                            anchors.top: heroBox.visible ? heroBox.bottom : parent.top
                             anchors.margins: win.pad
                             cellWidth: 178
                             cellHeight: 216
@@ -1271,7 +1468,7 @@ Window {
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: songCell.loved ? "\u2665" : "\u2661"
-                                                color: songCell.loved ? Theme.accent : "#ffffff"
+                                                color: songCell.loved ? Theme.accent : Theme.white
                                                 font.pixelSize: 13
                                             }
                                             HoverHandler { id: tileLoveHov; cursorShape: Qt.PointingHandCursor }
@@ -1350,9 +1547,223 @@ Window {
                             }
                         }
 
+
+                        // ── song table ──
+                        Item {
+                            id: songTable
+                            objectName: "songTable"
+                            visible: win.listMode
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                            anchors.top: heroBox.visible ? heroBox.bottom : parent.top
+                            anchors.margins: win.pad
+                            readonly property real wTime: 56
+                            readonly property real wPlays: 54
+                            readonly property real flex: Math.max(200, width - 82 - wTime - wPlays - 24)
+
+                            Row {
+                                id: tHead
+                                height: 30
+                                x: 82
+                                spacing: 0
+                                Repeater {
+                                    model: [
+                                        { k: "title",  l: "TITLE",  f: 0.42 },
+                                        { k: "artist", l: "ARTIST", f: 0.30 },
+                                        { k: "album",  l: "ALBUM",  f: 0.28 }
+                                    ]
+                                    Item {
+                                        id: colHead
+                                        required property var modelData
+                                        width: songTable.flex * modelData.f
+                                        height: 30
+                                        readonly property bool on: tracks.sortKey === modelData.k
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: colHead.modelData.l + (colHead.on ? "  \u25b4" : "")
+                                            color: colHead.on ? Theme.accent : Theme.soften(Theme.accent, 0.6)
+                                            font.family: Theme.fUiTitle
+                                            font.pixelSize: 10
+                                            font.letterSpacing: 1.4
+                                            font.weight: Font.DemiBold
+                                        }
+                                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                        TapHandler {
+                                            enabled: win.view !== "history" && win.view !== "playlist"
+                                            onTapped: tracks.sortKey = colHead.modelData.k
+                                        }
+                                    }
+                                }
+                                Item { width: 24; height: 1 }
+                                Text {
+                                    width: songTable.wPlays
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "PLAYS"
+                                    color: Theme.soften(Theme.accent, 0.6)
+                                    font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.4; font.weight: Font.DemiBold
+                                }
+                                Text {
+                                    width: songTable.wTime
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "TIME"
+                                    rightPadding: 14
+                                    horizontalAlignment: Text.AlignRight
+                                    color: Theme.soften(Theme.accent, 0.6)
+                                    font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.4; font.weight: Font.DemiBold
+                                }
+                            }
+                            Rectangle { y: 30; width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.07) }
+
+                            ListView {
+                                id: songList
+                                objectName: "songList"
+                                y: 34
+                                width: parent.width
+                                height: parent.height - 34
+                                clip: true
+                                model: tracks
+                                cacheBuffer: 600
+                                boundsBehavior: Flickable.StopAtBounds
+
+                                delegate: Item {
+                                    id: row
+                                    required property int index
+                                    required property string path
+                                    required property string title
+                                    required property string artist
+                                    required property string album
+                                    required property string art
+                                    required property int duration
+                                    required property bool loved
+                                    required property int plays
+                                    objectName: "songRow" + index
+                                    width: songList.width
+                                    height: 46
+                                    readonly property bool isNow: win.nowTrack && win.nowTrack.path === path
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.topMargin: 1
+                                        anchors.bottomMargin: 1
+                                        radius: 8
+                                        color: row.isNow ? Theme.soften(Theme.accent, 0.13)
+                                                         : (rowHov.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
+                                        Behavior on color { ColorAnimation { duration: 110 } }
+                                    }
+                                    // heart
+                                    Text {
+                                        x: 12
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: row.loved ? "\u2665" : "\u2661"
+                                        color: row.loved ? Theme.accent : Qt.rgba(1, 1, 1, rowHov.hovered ? 0.55 : 0.22)
+                                        font.pixelSize: 15
+                                        HoverHandler { id: rowLoveHov; cursorShape: Qt.PointingHandCursor }
+                                        TapHandler { onTapped: win.toggleLoveTrack(row.path) }
+                                    }
+                                    MediaArt {
+                                        x: 34
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 34; height: 34
+                                        art: row.art
+                                        seed: row.album
+                                        radius: 6
+                                        glow: false
+                                    }
+                                    Row {
+                                        x: 82
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 0
+                                        Text {
+                                            width: songTable.flex * 0.42
+                                            rightPadding: 8
+                                            text: row.title
+                                            elide: Text.ElideRight
+                                            color: row.isNow ? Theme.accent : Theme.look("#f1e2dd")
+                                            font.family: Theme.fUiTitle; font.pixelSize: 13
+                                            font.weight: row.isNow ? Font.DemiBold : Font.Normal
+                                        }
+                                        Text {
+                                            width: songTable.flex * 0.30
+                                            rightPadding: 8
+                                            text: row.artist
+                                            elide: Text.ElideRight
+                                            color: Theme.soften(Theme.accent, 0.72)
+                                            font.family: Theme.fUiTitle; font.pixelSize: 12
+                                        }
+                                        Text {
+                                            width: songTable.flex * 0.28
+                                            rightPadding: 8
+                                            text: row.album
+                                            elide: Text.ElideRight
+                                            color: Qt.rgba(1, 1, 1, 0.42)
+                                            font.family: Theme.fUiTitle; font.pixelSize: 12
+                                        }
+                                        Item { width: 24; height: 1 }
+                                        Text {
+                                            width: songTable.wPlays
+                                            text: row.plays > 0 ? row.plays : "\u2013"
+                                            color: Qt.rgba(1, 1, 1, 0.38)
+                                            font.family: Theme.fUiTitle; font.pixelSize: 12
+                                        }
+                                        Text {
+                                            width: songTable.wTime
+                                            rightPadding: 14
+                                            horizontalAlignment: Text.AlignRight
+                                            text: win.clock(row.duration)
+                                            color: Qt.rgba(1, 1, 1, 0.5)
+                                            font.family: Theme.fUiTitle; font.pixelSize: 12
+                                        }
+                                    }
+                                    HoverHandler { id: rowHov }
+                                    // double-click plays, like every file list; the heart is ignored
+                                    TapHandler {
+                                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                                        onDoubleTapped: if (!rowLoveHov.hovered) win.playFromGrid(row.index)
+                                    }
+                                    TapHandler {
+                                        acceptedButtons: Qt.RightButton
+                                        onTapped: function (pt) {
+                                            const g = row.mapToItem(win.contentItem, pt.position.x, pt.position.y);
+                                            ctxMenu.open({ path: row.path, title: row.title, artist: row.artist, album: row.album,
+                                                           art: row.art, index: row.index, loved: row.loved, fromGrid: true }, g.x, g.y);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Loading: nothing to show yet, but the scan is working.
+                        Column {
+                            objectName: "scanLoading"
+                            anchors.centerIn: parent
+                            spacing: 10
+                            visible: tracks.count === 0 && (MediaEngine.scanning || tracks.loading)
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: MediaEngine.scanning ? "Reading your music\u2026" : "Loading\u2026"
+                                color: Qt.rgba(1, 1, 1, 0.85)
+                                font.family: Theme.fUiTitle; font.pixelSize: 16; font.weight: Font.DemiBold
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: MediaEngine.scanning && MediaEngine.scanTotal > 0
+                                text: MediaEngine.scanDone + " of " + MediaEngine.scanTotal + " files"
+                                color: Qt.rgba(1, 1, 1, 0.45)
+                                font.family: Theme.fUiTitle; font.pixelSize: 12
+                            }
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 220; height: 3; radius: 2
+                                color: Qt.rgba(1, 1, 1, 0.1)
+                                Rectangle {
+                                    height: parent.height; radius: 2; color: Theme.accent
+                                    width: MediaEngine.scanTotal > 0 ? parent.width * Math.min(1, MediaEngine.scanDone / MediaEngine.scanTotal) : parent.width * 0.25
+                                }
+                            }
+                        }
+
                         EmptyState {
                             anchors.centerIn: parent
-                            visible: tracks.count === 0 && !MediaEngine.scanning
+                            visible: tracks.count === 0 && !MediaEngine.scanning && !tracks.loading
                             headline: tracks.filter !== ""
                                       ? "No matches"
                                       : (win.view === "loved" ? "No loved songs yet"
@@ -1389,10 +1800,12 @@ Window {
                             id: artistGrid
                             anchors.fill: parent
                             anchors.margins: win.pad
-                            cellWidth: 168
-                            cellHeight: 204
+                            // Same grid as Albums: the artist tile is the
+                            // album tile's shape and size now.
+                            cellWidth: 178
+                            cellHeight: 216
                             clip: true
-                            model: win.artistRows
+                            model: MediaEngine.artistModel
                             boundsBehavior: Flickable.StopAtBounds
 
                             delegate: Item {
@@ -1411,24 +1824,27 @@ Window {
 
                                 Column {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    y: 14
-                                    spacing: 10
+                                    y: 10
+                                    spacing: 9
 
                                     Item {
-                                        width: 124
-                                        height: 124
-                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 150
+                                        height: 150
 
+                                        // Square with rounded corners, the same
+                                        // shape as the album tiles (the owner,
+                                        // 2026-12-02: artist pictures square,
+                                        // not round).
                                         MediaArt {
                                             anchors.fill: parent
                                             art: artistCell.modelData.art
                                             seed: artistCell.modelData.name
-                                            radius: 62          // artists read as circles
+                                            radius: Theme.r2
                                         }
 
                                         Rectangle {
                                             anchors.fill: parent
-                                            radius: width / 2
+                                            radius: Theme.r2
                                             color: "transparent"
                                             border.width: artHov.hovered ? 2 : 1
                                             border.color: artHov.hovered
@@ -1439,16 +1855,16 @@ Window {
 
                                         ShuffleBadge {
                                             id: artShuf
-                                            anchors.right: parent.right
+                                            anchors.left: parent.left
                                             anchors.bottom: parent.bottom
+                                            anchors.margins: 7
                                             show: artHov.hovered
                                             onClicked: Playback.playScope("artist", artistCell.modelData.name, true)
                                         }
                                     }
 
                                     Text {
-                                        width: 142
-                                        horizontalAlignment: Text.AlignHCenter
+                                        width: 150
                                         text: artistCell.modelData.name
                                         color: Theme.look("#f1e2dd")
                                         font.family: Theme.fUiTitle
@@ -1457,8 +1873,7 @@ Window {
                                     }
 
                                     Text {
-                                        width: 142
-                                        horizontalAlignment: Text.AlignHCenter
+                                        width: 150
                                         text: artistCell.modelData.count + " tracks"
                                         color: Theme.soften(Theme.accent, 0.55)
                                         font.family: Theme.fUiTitle
@@ -1476,7 +1891,7 @@ Window {
 
                         EmptyState {
                             anchors.centerIn: parent
-                            visible: win.artistRows.length === 0
+                            visible: MediaEngine.groupsLoaded && MediaEngine.artistModel.count === 0
                             headline: "No artists yet"
                             detail: "Artists appear once the library has been scanned"
                         }
@@ -1494,7 +1909,7 @@ Window {
                             cellWidth: 178
                             cellHeight: 216
                             clip: true
-                            model: win.albumRows
+                            model: MediaEngine.albumModel
                             boundsBehavior: Flickable.StopAtBounds
 
                             delegate: Item {
@@ -1579,14 +1994,14 @@ Window {
                                 HoverHandler { id: albHov }
                                 TapHandler {
                                     onTapped: if (!albShuf.hovered) win.openScope("album", albumCell.modelData.title,
-                                                            albumCell.modelData.title)
+                                                            albumCell.modelData.title, albumCell.modelData.artist)
                                 }
                             }
                         }
 
                         EmptyState {
                             anchors.centerIn: parent
-                            visible: win.albumRows.length === 0
+                            visible: MediaEngine.groupsLoaded && MediaEngine.albumModel.count === 0
                             headline: "No albums yet"
                             detail: "Albums are grouped from the ALBUM tag"
                         }
@@ -1604,7 +2019,7 @@ Window {
                             cellWidth: 252
                             cellHeight: 120
                             clip: true
-                            model: win.genreRows
+                            model: MediaEngine.genreModel
                             boundsBehavior: Flickable.StopAtBounds
 
                             delegate: Item {
@@ -1648,7 +2063,7 @@ Window {
                                     Text {
                                         width: parent.width
                                         text: genreCell.modelData.name
-                                        color: genreCell.untagged ? Qt.rgba(1, 1, 1, 0.62) : "#ffffff"
+                                        color: genreCell.untagged ? Qt.rgba(1, 1, 1, 0.62) : Theme.white
                                         font.family: Theme.fUiTitle
                                         font.pixelSize: 15
                                         font.weight: Font.DemiBold
@@ -1687,7 +2102,7 @@ Window {
 
                         EmptyState {
                             anchors.centerIn: parent
-                            visible: win.genreRows.length === 0
+                            visible: MediaEngine.groupsLoaded && MediaEngine.genreModel.count === 0
                             headline: "No genres yet"
                             detail: "Genres are derived per artist and cached"
                         }
@@ -1705,12 +2120,14 @@ Window {
                             cellWidth: 252
                             cellHeight: 120
                             clip: true
-                            model: win.playlistRows
+                            model: win.smartRows.concat(win.playlistRows)
                             boundsBehavior: Flickable.StopAtBounds
 
                             delegate: Item {
                                 id: plCell
                                 required property var modelData
+                                required property int index
+                                objectName: "plTile" + index
                                 width: plGrid.cellWidth
                                 height: plGrid.cellHeight
 
@@ -1744,17 +2161,27 @@ Window {
                                     Text {
                                         width: parent.width
                                         text: plCell.modelData.name
-                                        color: "#ffffff"
+                                        color: Theme.white
                                         font.family: Theme.fUiTitle
                                         font.pixelSize: 15
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                     }
                                     Text {
-                                        text: plCell.modelData.count + (plCell.modelData.count === 1 ? " track" : " tracks")
+                                        text: (plCell.modelData.smart ? "\u2726 SMART \u00b7 " : "")
+                                              + plCell.modelData.count + (plCell.modelData.count === 1 ? " track" : " tracks")
                                         color: Theme.soften(Theme.accent, 0.7)
                                         font.family: Theme.fUiTitle
                                         font.pixelSize: 11
+                                    }
+                                    Text {
+                                        visible: !!plCell.modelData.smart
+                                        width: parent.width
+                                        text: plCell.modelData.broken ? "Rules need fixing" : (plCell.modelData.summary || "")
+                                        color: Qt.rgba(1, 1, 1, plCell.modelData.broken ? 0.7 : 0.35)
+                                        font.family: Theme.fUiTitle
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
                                     }
                                 }
 
@@ -1764,7 +2191,7 @@ Window {
                                     anchors.rightMargin: 16
                                     anchors.verticalCenter: parent.verticalCenter
                                     show: plHov.hovered && plCell.modelData.count > 0
-                                    onClicked: Playback.playScope("playlist", String(plCell.modelData.id), true)
+                                    onClicked: Playback.playScope(plCell.modelData.smart ? "smart" : "playlist", String(plCell.modelData.id), true)
                                 }
 
                                 HoverHandler { id: plHov }
@@ -1797,6 +2224,7 @@ Window {
                         onRequestNext: win.barNext()
                         onRequestPrev: win.barPrev()
                         onToggleLove: win.toggleLoveCurrent()
+                        onSaveQueue: win.saveQueueAsPlaylist()
                         onQueueMenu: function (entry, x, y) {
                             const g = nowPage.mapToItem(win.contentItem, x, y);
                             ctxMenu.open(entry, g.x, g.y);
@@ -1815,10 +2243,61 @@ Window {
                         anchors.fill: parent
                         visible: win.view === "eq"
                         eq: eqCtl
+                        onAskName: function (fn) { prompt.ask("Save equalizer preset", "", "Save", fn); }
+                        onAskDelete: function (name, fn) {
+                            prompt.confirm("Delete \u201c" + name + "\u201d?", "Only this saved preset goes. Your sound stays as it is.", "Delete", fn);
+                        }
+                        onNotice: function (t, d) { prompt.info(t, d); }
+                        onChoices: function (title, acts, x, y, pick) {
+                            const g = mapToItem(win.contentItem, x, y);
+                            ctxMenu.openChoices(title, acts, g.x, g.y, pick, true);
+                        }
                     }
                 }
             }
         }
+    }
+
+    // ── playback problem notice ──────────────────────────────────────────
+    // A song that is missing or will not play: say so in plain words, then
+    // get out of the way (the queue has already moved on).
+    Rectangle {
+        id: problemBanner
+        objectName: "problemBanner"
+        visible: Playback.problem !== ""
+        z: 9000
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 104
+        width: Math.min(parent.width - 60, 560)
+        height: pbText.implicitHeight + 24
+        radius: Theme.r2
+        color: Qt.rgba(0.07, 0.02, 0.04, 0.96)
+        border.width: 1
+        border.color: Theme.soften(Theme.accent, 0.6)
+        Text {
+            id: pbText
+            anchors.left: parent.left; anchors.right: pbClose.left
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 16; anchors.rightMargin: 8
+            text: Playback.problem
+            wrapMode: Text.WordWrap
+            color: Qt.rgba(1, 1, 1, 0.9)
+            font.family: Theme.fUiTitle
+            font.pixelSize: 12
+        }
+        Text {
+            id: pbClose
+            objectName: "problemClose"
+            anchors.right: parent.right; anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: "\u2715"
+            color: pbHov.hovered ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
+            font.pixelSize: 13
+            HoverHandler { id: pbHov; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: Playback.dismissProblem() }
+        }
+        Timer { running: problemBanner.visible; interval: 9000; onTriggered: Playback.dismissProblem() }
     }
 
     // ── now playing bar ──────────────────────────────────────────────────
@@ -1918,7 +2397,7 @@ Window {
             Text {
                 width: parent.width
                 text: win.barTitle
-                color: win.barHasMedia ? "#ffffff" : Theme.soften(Theme.accent, 0.4)
+                color: win.barHasMedia ? Theme.white : Theme.soften(Theme.accent, 0.4)
                 font.family: Theme.fUiTitle
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
@@ -1995,7 +2474,7 @@ Window {
                 Text {
                     anchors.centerIn: parent
                     text: win.nowLoved ? "\u2665" : "\u2661"
-                    color: win.nowLoved ? Theme.accent : "#ffffff"
+                    color: win.nowLoved ? Theme.accent : Theme.white
                     font.pixelSize: 14
                 }
                 HoverHandler { id: barLoveHov; cursorShape: Qt.PointingHandCursor }
@@ -2014,7 +2493,7 @@ Window {
                 Text {
                     anchors.centerIn: parent
                     text: "\u21c4"
-                    color: Playback.shuffle ? Theme.accent : "#ffffff"
+                    color: Playback.shuffle ? Theme.accent : Theme.white
                     font.pixelSize: 13
                 }
                 HoverHandler { id: barShufHov; cursorShape: Qt.PointingHandCursor }
@@ -2029,7 +2508,7 @@ Window {
                 Text {
                     anchors.centerIn: parent
                     text: "\u25c0\u25c0"
-                    color: "#ffffff"
+                    color: Theme.white
                     font.pixelSize: 10
                 }
                 HoverHandler { id: barPrevHov }
@@ -2066,7 +2545,7 @@ Window {
                 Text {
                     anchors.centerIn: parent
                     text: "\u25b6\u25b6"
-                    color: "#ffffff"
+                    color: Theme.white
                     font.pixelSize: 10
                 }
                 HoverHandler { id: barNextHov }
@@ -2085,7 +2564,7 @@ Window {
                 Text {
                     anchors.centerIn: parent
                     text: "\u21bb"
-                    color: parent.on ? Theme.accent : "#ffffff"
+                    color: parent.on ? Theme.accent : Theme.white
                     font.pixelSize: 14
                 }
                 Rectangle {
@@ -2121,7 +2600,7 @@ Window {
                     anchors.centerIn: parent
                     text: Playback.sleepActive && !Playback.sleepEndOfTrack
                           ? Math.ceil(Playback.sleepRemaining / 60) + "m" : "\u263e"
-                    color: Playback.sleepActive ? Theme.accent : "#ffffff"
+                    color: Playback.sleepActive ? Theme.accent : Theme.white
                     font.family: Theme.fUiTitle
                     font.pixelSize: Playback.sleepActive && !Playback.sleepEndOfTrack ? 10 : 14
                     font.weight: Font.DemiBold
@@ -2184,7 +2663,7 @@ Window {
                     width: 12
                     height: 12
                     radius: 6
-                    color: volHov.hovered || volDrag.active ? Theme.accentGlow : "#ffffff"
+                    color: volHov.hovered || volDrag.active ? Theme.accentGlow : Theme.white
                     Behavior on color { ColorAnimation { duration: 110 } }
                 }
 
@@ -2314,7 +2793,7 @@ Window {
                 a.push({ id: "remove", label: "Remove from queue" });
             }
             a.push({ id: "playlist", label: "Add to playlist…" });
-            if (entry.fromGrid && win.view === "playlist")
+            if (entry.fromGrid && win.view === "playlist" && !(win.currentPlaylist && win.currentPlaylist.smart))
                 a.push({ id: "unlist", label: "Remove from this playlist" });
             a.push({ id: "-", label: "" });
             a.push({ id: "love", label: Playback.isLoved(entry.path) ? "Unlove" : "Love" });
@@ -2351,7 +2830,7 @@ Window {
             else if (id === "unlist") MediaEngine.removeFromPlaylist(win.currentPlaylist.id, e.path);
             else if (id === "love")   win.toggleLoveTrack(e.path);
             else if (id === "artist") win.openScope("artist", e.artist, e.artist);
-            else if (id === "album")  win.openScope("album", e.album, e.album);
+            else if (id === "album")  win.openScope("album", e.album, e.album, e.artist);
         }
 
         // Click anywhere else to dismiss, either button.
@@ -2462,6 +2941,376 @@ Window {
     // ── prompt ───────────────────────────────────────────────────────────
     // Small modal for naming a playlist, confirming a delete, or reporting
     // where an export went. Same hand-drawn chrome as the menu.
+
+
+    // ── cover editor ─────────────────────────────────────────────────────
+    // Sets or replaces an album's cover from a picture file (type or paste the path, or drop the
+    // file here) or from one of the covers the songs themselves carry. The new cover is a copy
+    // in the app's own cache folder (~/.cache/nyxus/media-art); the audio files are never written.
+    Item {
+        id: coverEd
+        objectName: "coverEd"
+        anchors.fill: parent
+        z: 8100
+        visible: open
+        property bool open: false
+        property var info: ({})
+        property string path: ""
+        property string error: ""
+        property string done: ""
+        function openFor(i) { info = i; path = ""; error = ""; done = ""; open = true; pathField.forceActiveFocus(); }
+        function apply(file) {
+            error = ""; done = "";
+            const why = MediaEngine.setAlbumArt(info.artist, info.title, file);
+            if (why !== "") { error = why; return; }
+            win.detailTick++;
+            info = MediaEngine.albumInfo(info.artist, info.title);
+            done = "Cover saved. It lives in Media's cache; the music files were not touched.";
+        }
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.55); TapHandler { onTapped: coverEd.open = false } }
+        DropArea {
+            anchors.fill: parent
+            onDropped: function (d) { if (d.hasUrls && d.urls.length > 0) { pathField.text = d.urls[0].toString().replace("file://", ""); coverEd.path = pathField.text; d.accept(); } }
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(640, parent.width - 40)
+            height: Math.min(parent.height - 40, cvCol.height + 36)
+            radius: 14
+            color: Theme.look("#17100e")
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.13)
+            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds }
+            Column {
+                id: cvCol
+                x: 18; y: 18
+                width: parent.width - 36
+                spacing: 12
+                Text { text: "Change cover"; color: Theme.white; font.family: Theme.fUiTitle; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Row {
+                    spacing: 16
+                    height: 120
+                    MediaArt { objectName: "coverPreview"; width: 120; height: 120; art: coverEd.info.art || ""; seed: coverEd.info.title || ""; radius: Theme.r2; glow: false }
+                    Column {
+                        width: 440 - 20
+                        spacing: 6
+                        Text { text: coverEd.info.title || ""; color: Theme.white; font.family: Theme.fUiTitle; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { text: coverEd.info.artist || ""; color: Theme.soften(Theme.accent, 0.8); font.family: Theme.fUiTitle; font.pixelSize: 12 }
+                        Text {
+                            width: parent.width
+                            text: coverEd.info.customArt ? "A cover you chose is in use." : "Using the cover that came with the music."
+                            color: Qt.rgba(1, 1, 1, 0.45); font.family: Theme.fUiTitle; font.pixelSize: 11; wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+                Text { text: "FROM A PICTURE FILE"; color: Theme.soften(Theme.accent, 0.6); font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.6; font.weight: Font.DemiBold }
+                Row {
+                    spacing: 8
+                    height: 32
+                    Rectangle {
+                        width: 440; height: 32; radius: 9
+                        color: Qt.rgba(0, 0, 0, 0.35)
+                        border.width: 1
+                        border.color: Theme.soften(Theme.accent, pathField.activeFocus ? 0.55 : 0.25)
+                        TextInput {
+                            selectionColor: Theme.selectionColor; selectedTextColor: Theme.selectedTextColor
+                            id: pathField
+                            objectName: "coverPath"
+                            anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 11
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.look("#f2e4df"); font.family: Theme.fUiTitle; font.pixelSize: 12
+                            selectByMouse: true; clip: true
+                            onTextEdited: coverEd.path = text
+                            Keys.onReturnPressed: if (text !== "") coverEd.apply(text)
+                            Text { visible: parent.text === ""; text: "Paste a path, or drop a picture here"; color: Qt.rgba(1, 1, 1, 0.3); font: parent.font; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                    }
+                    HeaderChip { objectName: "coverUse"; label: "Use it"; active: coverEd.path.trim() !== ""; opacity: active ? 1 : 0.45; onClicked: if (coverEd.path.trim() !== "") coverEd.apply(coverEd.path) }
+                }
+                Text { visible: (coverEd.info.embedded || []).length > 0; text: "COVERS IN THE SONGS"; color: Theme.soften(Theme.accent, 0.6); font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.6; font.weight: Font.DemiBold }
+                Row {
+                    visible: (coverEd.info.embedded || []).length > 0
+                    spacing: 10
+                    height: 76
+                    Repeater {
+                        model: coverEd.info.embedded || []
+                        MediaArt {
+                            id: embArt
+                            required property var modelData
+                            required property int index
+                            objectName: "embedded" + index
+                            width: 76; height: 76
+                            art: modelData
+                            seed: coverEd.info.title || ""
+                            radius: 10
+                            glow: false
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: coverEd.apply(embArt.modelData) }
+                        }
+                    }
+                }
+                Text {
+                    objectName: "coverMsg"
+                    visible: text !== ""
+                    width: parent.width
+                    text: coverEd.error !== "" ? coverEd.error : coverEd.done
+                    color: coverEd.error !== "" ? Theme.look("#e0776a") : Theme.soften(Theme.accent, 0.85)
+                    font.family: Theme.fUiTitle; font.pixelSize: 12; wrapMode: Text.WordWrap
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+                    height: 30
+                    HeaderChip {
+                        objectName: "coverReset"
+                        visible: !!coverEd.info.customArt
+                        label: "Back to the original"
+                        onClicked: { MediaEngine.clearAlbumArt(coverEd.info.artist, coverEd.info.title); win.detailTick++; coverEd.info = MediaEngine.albumInfo(coverEd.info.artist, coverEd.info.title); coverEd.done = "Original cover restored."; coverEd.error = ""; }
+                    }
+                    HeaderChip { objectName: "coverClose"; label: "Done"; active: true; onClicked: coverEd.open = false }
+                }
+            }
+        }
+    }
+
+    // ── smart playlist editor ────────────────────────────────────────────
+    // Rules in, songs out: the playlist stores only the rules and is looked up again every
+    // time it is opened (smartrules.h), so a heart, a play or a new file changes it by itself.
+    Item {
+        id: smartEd
+        objectName: "smartEd"
+        anchors.fill: parent
+        z: 8000
+        visible: open
+
+        property bool open: false
+        property int editId: -1
+        property string pname: ""
+        property bool all: true
+        property string sort: "title"
+        property int limit: 0
+        property var rules: []
+
+        readonly property var fields: [
+            { id: "artist", label: "Artist", ops: ["contains", "is", "isnot", "notcontains", "startswith"] },
+            { id: "album",  label: "Album",  ops: ["contains", "is", "isnot", "notcontains", "startswith"] },
+            { id: "title",  label: "Title",  ops: ["contains", "is", "isnot", "notcontains", "startswith"] },
+            { id: "genre",  label: "Genre",  ops: ["is", "contains", "isnot", "notcontains"] },
+            { id: "year",   label: "Year",   ops: ["is", "gt", "lt", "between"] },
+            { id: "plays",  label: "Plays",  ops: ["gt", "lt", "is"] },
+            { id: "loved",  label: "Loved",  ops: ["is"] },
+            { id: "added",  label: "Added",  ops: ["within", "older"] }
+        ]
+        readonly property var opLabels: ({ is: "is", isnot: "is not", contains: "contains", notcontains: "does not contain",
+            startswith: "starts with", gt: "is more than", lt: "is less than", between: "is between",
+            within: "in the last (days)", older: "older than (days)" })
+        readonly property var sorts: [ { id: "title", label: "Title" }, { id: "artist", label: "Artist" },
+            { id: "recent", label: "Newest first" }, { id: "plays", label: "Most played" }, { id: "year", label: "Year" } ]
+        function fieldOf(id) { return fields.find(function (f) { return f.id === id; }) || fields[0]; }
+        function hint(f, op) {
+            if (f === "year") return op === "between" ? "1990-1999" : "1999";
+            if (f === "plays") return "number";
+            if (f === "loved") return "yes";
+            if (f === "added") return "days";
+            return "text";
+        }
+        readonly property string json: JSON.stringify({ all: all, sort: sort, limit: limit, rules: rules })
+        readonly property string err: open ? MediaEngine.validateSmart(json) : ""
+        readonly property int matches: open && err === "" ? MediaEngine.smartCount(json) : -1
+
+        function setRule(i, patch) {
+            const r = rules.slice();
+            r[i] = Object.assign({}, r[i], patch);
+            rules = r;
+        }
+        function addRule() { rules = rules.concat([{ f: "artist", op: "contains", v: "" }]); }
+        function dropRule(i) { const r = rules.slice(); r.splice(i, 1); rules = r; }
+        function openNew() {
+            editId = -1; pname = ""; all = true; sort = "title"; limit = 0;
+            rules = [{ f: "artist", op: "contains", v: "" }];
+            open = true; nameField.forceActiveFocus();
+        }
+        function openEdit(pl) {
+            let d = {};
+            try { d = JSON.parse(pl.rules); } catch (e) { d = {}; }
+            editId = pl.id; pname = pl.name; all = d.all !== false; sort = d.sort || "title"; limit = d.limit || 0;
+            rules = (d.rules && d.rules.length) ? d.rules : [{ f: "artist", op: "contains", v: "" }];
+            open = true; nameField.forceActiveFocus();
+        }
+        function save() {
+            if (err !== "" || pname.trim() === "") return;
+            if (editId >= 0) MediaEngine.updateSmartPlaylist(editId, pname, json);
+            else {
+                const id = MediaEngine.createSmartPlaylist(pname, json);
+                if (id < 0) return;
+            }
+            open = false;
+            win.refreshPlaylists();
+            if (win.currentPlaylist && win.currentPlaylist.smart && editId >= 0)
+                win.currentPlaylist = { id: win.currentPlaylist.id, name: pname.trim(), smart: true, rules: json };
+        }
+        function pickMenu(item, title, acts, handler) {
+            const g = item.mapToItem(win.contentItem, 0, item.height + 4);
+            ctxMenu.openChoices(title, acts, g.x, g.y, handler, false);
+        }
+
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.55); TapHandler { onTapped: smartEd.open = false } }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(700, parent.width - 40)
+            height: Math.min(parent.height - 40, edCol.height + 36)
+            radius: 14
+            color: Theme.look("#17100e")
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.13)
+            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds }   // the card swallows taps so the backdrop under it does not close the editor
+
+            Column {
+                id: edCol
+                x: 18; y: 18
+                width: parent.width - 36
+                spacing: 12
+
+                Text {
+                    text: smartEd.editId >= 0 ? "Edit smart playlist" : "New smart playlist"
+                    color: Theme.white; font.family: Theme.fUiTitle; font.pixelSize: 16; font.weight: Font.DemiBold
+                }
+                Rectangle {
+                    width: parent.width; height: 34; radius: 9
+                    color: Qt.rgba(0, 0, 0, 0.35)
+                    border.width: 1
+                    border.color: Theme.soften(Theme.accent, nameField.activeFocus ? 0.55 : 0.25)
+                    TextInput {
+                        selectionColor: Theme.selectionColor; selectedTextColor: Theme.selectedTextColor
+                        id: nameField
+                        objectName: "smartName"
+                        anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 11
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.look("#f2e4df"); font.family: Theme.fUiTitle; font.pixelSize: 13
+                        selectByMouse: true; clip: true; maximumLength: 80
+                        text: smartEd.pname
+                        onTextEdited: smartEd.pname = text
+                        Text { visible: parent.text === "" ; text: "Name"; color: Qt.rgba(1, 1, 1, 0.3); font: parent.font; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                }
+                Row {
+                    spacing: 8
+                    height: 30
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "Match"; color: Qt.rgba(1, 1, 1, 0.55); font.family: Theme.fUiTitle; font.pixelSize: 12 }
+                    HeaderChip { objectName: "matchAll"; label: "all of these"; active: smartEd.all; onClicked: smartEd.all = true }
+                    HeaderChip { objectName: "matchAny"; label: "any of these"; active: !smartEd.all; onClicked: smartEd.all = false }
+                }
+                Repeater {
+                    // The model is only the COUNT: editing a value must not rebuild the rows
+                    // (that dropped the text focus after every typed letter).
+                    model: smartEd.rules.length
+                    Row {
+                        id: ruleRow
+                        required property int index
+                        readonly property var modelData: smartEd.rules[index] || ({ f: "artist", op: "contains", v: "" })
+                        spacing: 8
+                        height: 30
+                        readonly property var fdef: smartEd.fieldOf(modelData.f)
+                        HeaderChip {
+                            id: fChip
+                            objectName: "ruleField" + ruleRow.index
+                            width: 100
+                            label: ruleRow.fdef.label
+                            onClicked: smartEd.pickMenu(fChip, "Field", smartEd.fields.map(function (f) { return { id: f.id, label: f.label, checked: f.id === ruleRow.modelData.f }; }),
+                                function (id) { smartEd.setRule(ruleRow.index, { f: id, op: smartEd.fieldOf(id).ops[0], v: id === "loved" ? "yes" : "" }); })
+                        }
+                        HeaderChip {
+                            id: oChip
+                            objectName: "ruleOp" + ruleRow.index
+                            width: 170
+                            label: smartEd.opLabels[ruleRow.modelData.op] || ruleRow.modelData.op
+                            onClicked: smartEd.pickMenu(oChip, "Test", ruleRow.fdef.ops.map(function (o) { return { id: o, label: smartEd.opLabels[o], checked: o === ruleRow.modelData.op }; }),
+                                function (id) { smartEd.setRule(ruleRow.index, { op: id }); })
+                        }
+                        Rectangle {
+                            width: 190; height: 28; radius: 14
+                            color: Qt.rgba(0, 0, 0, 0.35)
+                            border.width: 1
+                            border.color: Theme.soften(Theme.accent, valField.activeFocus ? 0.55 : 0.2)
+                            TextInput {
+                                selectionColor: Theme.selectionColor; selectedTextColor: Theme.selectedTextColor
+                                id: valField
+                                objectName: "ruleValue" + ruleRow.index
+                                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Theme.look("#f2e4df"); font.family: Theme.fUiTitle; font.pixelSize: 12
+                                selectByMouse: true; clip: true; maximumLength: 80
+                                text: ruleRow.modelData.v
+                                onTextEdited: smartEd.setRule(ruleRow.index, { v: text })
+                                Text { visible: parent.text === ""; text: smartEd.hint(ruleRow.modelData.f, ruleRow.modelData.op); color: Qt.rgba(1, 1, 1, 0.28); font: parent.font; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                        }
+                        HeaderChip {
+                            objectName: "ruleDel" + ruleRow.index
+                            label: "\u00d7"
+                            visible: smartEd.rules.length > 1
+                            onClicked: smartEd.dropRule(ruleRow.index)
+                        }
+                    }
+                }
+                Item { width: 1; height: 30; HeaderChip { objectName: "ruleAdd"; glyph: "+"; label: "Add a rule"; onClicked: smartEd.addRule() } }
+                Row {
+                    spacing: 8
+                    height: 30
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "Order"; color: Qt.rgba(1, 1, 1, 0.55); font.family: Theme.fUiTitle; font.pixelSize: 12 }
+                    HeaderChip {
+                        id: sChip
+                        objectName: "smartSort"
+                        label: (smartEd.sorts.find(function (s) { return s.id === smartEd.sort; }) || smartEd.sorts[0]).label
+                        onClicked: smartEd.pickMenu(sChip, "Order", smartEd.sorts.map(function (s) { return { id: s.id, label: s.label, checked: s.id === smartEd.sort }; }),
+                            function (id) { smartEd.sort = id; })
+                    }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "Limit"; color: Qt.rgba(1, 1, 1, 0.55); font.family: Theme.fUiTitle; font.pixelSize: 12 }
+                    Rectangle {
+                        width: 70; height: 28; radius: 14
+                        color: Qt.rgba(0, 0, 0, 0.35)
+                        border.width: 1; border.color: Theme.soften(Theme.accent, 0.2)
+                        TextInput {
+                            selectionColor: Theme.selectionColor; selectedTextColor: Theme.selectedTextColor
+                            objectName: "smartLimit"
+                            anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.look("#f2e4df"); font.family: Theme.fUiTitle; font.pixelSize: 12
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            validator: IntValidator { bottom: 0; top: 5000 }
+                            text: smartEd.limit > 0 ? String(smartEd.limit) : ""
+                            onTextEdited: smartEd.limit = parseInt(text) || 0
+                            Text { visible: parent.text === ""; text: "none"; color: Qt.rgba(1, 1, 1, 0.28); font: parent.font; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                    }
+                }
+                Text {
+                    objectName: "smartStatus"
+                    width: parent.width
+                    text: smartEd.err !== "" ? smartEd.err
+                          : (smartEd.matches + (smartEd.matches === 1 ? " song matches right now" : " songs match right now"))
+                    color: smartEd.err !== "" ? Theme.look("#e0776a") : Theme.soften(Theme.accent, 0.8)
+                    font.family: Theme.fUiTitle; font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+                    height: 30
+                    HeaderChip { label: "Cancel"; onClicked: smartEd.open = false }
+                    HeaderChip {
+                        objectName: "smartSave"
+                        label: "Save"
+                        active: smartEd.err === "" && smartEd.pname.trim() !== ""
+                        opacity: active ? 1 : 0.45
+                        onClicked: smartEd.save()
+                    }
+                }
+            }
+        }
+    }
+
     Item {
         id: prompt
         objectName: "prompt"
@@ -2474,6 +3323,12 @@ Window {
         property string detail: ""
         property string okLabel: "OK"
         property var handler: null
+        // Enter confirms a confirm / info box (the name box takes Enter in its own field).
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: prompt.mode === "confirm" || prompt.mode === "info"
+            onActivated: prompt.mode === "info" ? prompt.close() : prompt.accept()
+        }
 
         function ask(t, initial, ok, fn) {
             ctxMenu.close();
@@ -2520,7 +3375,7 @@ Window {
                 Text {
                     width: parent.width
                     text: prompt.title
-                    color: "#ffffff"
+                    color: Theme.white
                     font.family: Theme.fUiTitle
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
@@ -2544,6 +3399,7 @@ Window {
                     border.width: 1
                     border.color: Theme.soften(Theme.accent, field.activeFocus ? 0.55 : 0.25)
                     TextInput {
+                        selectionColor: Theme.selectionColor; selectedTextColor: Theme.selectedTextColor
                         id: field
                         anchors.fill: parent
                         anchors.leftMargin: 11

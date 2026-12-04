@@ -34,6 +34,8 @@ Item {
     signal requestNext()
     signal requestPrev()
     signal toggleLove()
+    readonly property bool queueDragging: nowQueue.dragging      // read by the test driver
+    signal saveQueue()
     signal queueMenu(var entry, real x, real y)
     signal sleepMenu(real x, real y)
     signal speedMenu(real x, real y)
@@ -185,7 +187,7 @@ Item {
                         id: modeLbl
                         anchors.centerIn: parent
                         text: modeChip.modelData.l
-                        color: modeChip.active ? "#ffffff" : Theme.look("#b9a49e")
+                        color: modeChip.active ? Theme.white : Theme.look("#b9a49e")
                         font.family: Theme.fUiTitle
                         font.pixelSize: 11
                     }
@@ -314,7 +316,7 @@ Item {
                     Text {
                         width: parent.width
                         text: root.track ? root.track.title : ""
-                        color: "#ffffff"
+                        color: Theme.white
                         font.family: Theme.fUiTitle
                         font.pixelSize: 31
                         font.weight: Font.DemiBold
@@ -520,7 +522,7 @@ Item {
                             width: npDrag.active ? 16 : 13
                             height: width
                             radius: width / 2
-                            color: "#ffffff"
+                            color: Theme.white
                             border.width: 2
                             border.color: Theme.accent
                         }
@@ -578,7 +580,12 @@ Item {
                     id: transport
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 16
+                    // Narrow card: drop the Shuffle/Repeat words (icons stay) so the row
+                    // never spills left over the visualiser under the cover.
+                    readonly property bool compact: parent.width < 400
+                    spacing: compact ? 8 : 16
+                    // Still wider than the column on the narrowest cards: scale down to fit.
+                    scale: Math.min(1, parent.width / Math.max(1, implicitWidth))
 
                     // Shuffle MODE for the queue. Lit while on.
                     Rectangle {
@@ -604,8 +611,9 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
+                                visible: !transport.compact
                                 text: "Shuffle"
-                                color: Playback.shuffle ? "#ffffff" : Qt.rgba(1, 1, 1, 0.7)
+                                color: Playback.shuffle ? Theme.white : Qt.rgba(1, 1, 1, 0.7)
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
@@ -624,7 +632,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "\u25c0\u25c0"
-                            color: "#ffffff"
+                            color: Theme.white
                             font.pixelSize: 11
                         }
                         HoverHandler { id: prevHov; cursorShape: Qt.PointingHandCursor }
@@ -656,7 +664,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: "\u25b6\u25b6"
-                            color: "#ffffff"
+                            color: Theme.white
                             font.pixelSize: 11
                         }
                         HoverHandler { id: nextHov; cursorShape: Qt.PointingHandCursor }
@@ -688,9 +696,10 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
+                                visible: !transport.compact
                                 text: Playback.loop === "Track" ? "One"
                                       : (Playback.loop === "Playlist" ? "All" : "Repeat")
-                                color: parent.parent.on ? "#ffffff" : Qt.rgba(1, 1, 1, 0.7)
+                                color: parent.parent.on ? Theme.white : Qt.rgba(1, 1, 1, 0.7)
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
@@ -733,6 +742,7 @@ Item {
                              { k: "lyrics", l: "LYRICS" } ]
                     Rectangle {
                         id: tabChip
+                        objectName: "tab-" + modelData.k
                         required property var modelData
                         readonly property bool active: root.sidePanel === modelData.k
                         width: tabLbl.width + 18
@@ -756,10 +766,37 @@ Item {
                 }
             }
 
-            Text {
+            // Queue actions: keep it as a playlist, or empty it (the playing song stays).
+            Row {
+                id: qActions
                 anchors.verticalCenter: qTabs.verticalCenter
                 anchors.right: parent.right
-                anchors.rightMargin: 16
+                anchors.rightMargin: 12
+                spacing: 10
+                visible: root.sidePanel === "queue" && Playback.count > 0
+                Text {
+                    objectName: "queueSave"
+                    text: "SAVE"
+                    color: qsHov.hovered ? Theme.accent : Qt.rgba(1, 1, 1, 0.45)
+                    font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.4; font.weight: Font.DemiBold
+                    HoverHandler { id: qsHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.saveQueue() }
+                }
+                Text {
+                    objectName: "queueClear"
+                    visible: Playback.count > 1
+                    text: "CLEAR"
+                    color: qcHov.hovered ? Theme.accent : Qt.rgba(1, 1, 1, 0.45)
+                    font.family: Theme.fUiTitle; font.pixelSize: 10; font.letterSpacing: 1.4; font.weight: Font.DemiBold
+                    HoverHandler { id: qcHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: Playback.clearQueue() }
+                }
+            }
+
+            Text {
+                anchors.verticalCenter: qTabs.verticalCenter
+                anchors.right: qActions.left
+                anchors.rightMargin: 12
                 readonly property int remaining: Math.max(0, Playback.count - Playback.currentIndex - 1)
                 text: remaining + " coming"
                 color: Qt.rgba(1, 1, 1, 0.32)
@@ -806,6 +843,7 @@ Item {
 
                 delegate: Rectangle {
                     id: nqRow
+                    objectName: "qrow" + index
                     required property int index
                     required property string path
                     required property string title
@@ -821,7 +859,10 @@ Item {
                     radius: 10
                     z: grip.active ? 10 : 0
                     opacity: played && !nqHov.hovered && !grip.active ? 0.45 : 1
-                    color: grip.active ? Theme.soften(Theme.accent, 0.22)
+                    border.width: grip.active ? 1 : 0
+                    border.color: Theme.soften(Theme.accent, 0.6)
+                    // Opaque while dragged, so the row it passes over never shows through its text.
+                    color: grip.active ? Qt.tint(Theme.elevated, Theme.soften(Theme.accent, 0.28))
                            : current ? Theme.soften(Theme.accent, 0.16)
                            : (nqHov.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
                     Behavior on color { ColorAnimation { duration: 110 } }
@@ -872,7 +913,7 @@ Item {
                         Text {
                             width: parent.width
                             text: nqRow.title
-                            color: nqRow.current || nqHov.hovered ? "#ffffff" : Theme.look("#e8d6d0")
+                            color: nqRow.current || nqHov.hovered ? Theme.white : Theme.look("#e8d6d0")
                             font.family: Theme.fUiTitle
                             font.pixelSize: 13
                             font.weight: nqRow.current ? Font.DemiBold : Font.Normal
@@ -902,6 +943,7 @@ Item {
                     // Grip: drag to reorder.
                     Item {
                         id: gripBox
+                        objectName: "qgrip" + nqRow.index
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.right: nqX.left
                         width: 24
@@ -917,12 +959,17 @@ Item {
                         DragHandler {
                             id: grip
                             target: null
+                            acceptedButtons: Qt.LeftButton
                             xAxis.enabled: false
+                            // translation can already be back at 0 when the release is reported,
+                            // so the last value seen during the drag is the one that counts.
+                            property real lastDy: 0
+                            onTranslationChanged: if (active) lastDy = translation.y
                             onActiveChanged: {
                                 nowQueue.dragging = active;
-                                if (active) return;
+                                if (active) { lastDy = 0; return; }
                                 const to = Math.max(0, Math.min(Playback.count - 1,
-                                    nqRow.index + Math.round(translation.y / nowQueue.rowStep)));
+                                    nqRow.index + Math.round(lastDy / nowQueue.rowStep)));
                                 if (to !== nqRow.index) Playback.moveItem(nqRow.index, to);
                             }
                         }
@@ -930,6 +977,7 @@ Item {
 
                     Item {
                         id: nqX
+                        objectName: "qx" + nqRow.index
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.right: parent.right
                         anchors.rightMargin: 4
@@ -986,21 +1034,29 @@ Item {
                 spacing: 6
                 model: Playback.lyrics
                 currentIndex: Playback.lyricsSynced ? Playback.lyricIndex : -1
-                highlightRangeMode: Playback.lyricsSynced ? ListView.ApplyRange : ListView.NoHighlightRange
-                preferredHighlightBegin: height * 0.35
-                preferredHighlightEnd: height * 0.45
-                highlightMoveDuration: 280
+                objectName: "lyricList"
+                // The active line sits in the vertical middle. Half a page of space above the first
+                // line and below the last lets even those two reach the middle.
+                highlightRangeMode: Playback.lyricsSynced ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
+                preferredHighlightBegin: height / 2 - 20
+                preferredHighlightEnd: height / 2 + 20
+                highlightMoveDuration: 320
+                highlightMoveVelocity: -1
+                header: Item { width: 1; height: Playback.lyricsSynced ? lyricList.height / 2 - 20 : 0 }
+                footer: Item { width: 1; height: Playback.lyricsSynced ? lyricList.height / 2 - 20 : 0 }
                 boundsBehavior: Flickable.StopAtBounds
 
                 delegate: Text {
                     id: lyr
+                    objectName: "lyricLine" + index
                     required property var modelData
                     required property int index
                     readonly property bool now: Playback.lyricsSynced && index === Playback.lyricIndex
                     width: lyricList.width
+                    horizontalAlignment: Playback.lyricsSynced ? Text.AlignHCenter : Text.AlignLeft
                     text: modelData.text === "" ? "♪" : modelData.text
                     wrapMode: Text.WordWrap
-                    color: now ? "#ffffff"
+                    color: now ? Theme.white
                          : (Playback.lyricsSynced && index < Playback.lyricIndex ? Qt.rgba(1, 1, 1, 0.3)
                                                                                  : Qt.rgba(1, 1, 1, 0.55))
                     font.family: Theme.fUiTitle

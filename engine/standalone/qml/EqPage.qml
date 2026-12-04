@@ -16,6 +16,11 @@ Item {
     id: root
 
     property EqController eq
+    // Asks the window for its pop-up menu: (title, [{id,label,checked}], x, y, callback).
+    signal askName(var fn)
+    signal askDelete(string name, var fn)
+    signal notice(string title, string detail)
+    signal choices(string title, var acts, real x, real y, var pick)
     readonly property real span: 12.0      // the service clamps at +/-12 dB
     readonly property bool live: eq && eq.available && eq.enabled
 
@@ -34,7 +39,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Equalizer"
-                color: "#ffffff"
+                color: Theme.white
                 font.family: Theme.fUiTitle
                 font.pixelSize: 26
                 font.weight: Font.DemiBold
@@ -149,8 +154,10 @@ Item {
                     id: chip
                     required property string modelData
                     readonly property bool active: root.eq && root.eq.preset === modelData
+                    readonly property bool locked: root.eq && root.eq.isLocked(modelData)
+                    readonly property bool mine: root.eq && root.eq.isUser(modelData)
                     height: 32
-                    width: chipText.width + 28
+                    width: chipText.width + 28 + (locked ? 14 : 0) + (mine ? 18 : 0)
                     radius: 16
                     opacity: root.eq && root.eq.available ? 1 : 0.4
                     color: active ? Theme.soften(Theme.accent, 0.26)
@@ -159,15 +166,46 @@ Item {
                     border.width: 1
                     border.color: active ? Theme.soften(Theme.accent, 0.75) : "transparent"
                     Behavior on color { ColorAnimation { duration: 110 } }
+                    objectName: "chip-" + modelData.replace(/ /g, "_")
 
                     Text {
                         id: chipText
-                        anchors.centerIn: parent
+                        x: 14
+                        anchors.verticalCenter: parent.verticalCenter
                         text: chip.modelData
-                        color: chip.active ? "#ffffff" : Theme.look("#c9bab5")
+                        color: chip.active ? Theme.white : Theme.look("#c9bab5")
                         font.family: Theme.fUiTitle
                         font.pixelSize: 12
                         font.weight: chip.active ? Font.DemiBold : Font.Normal
+                    }
+                    // Locked presets (Deep Bass) are never rewritten: a small padlock says so.
+                    Canvas {
+                        visible: chip.locked
+                        x: chipText.x + chipText.width + 5
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 9; height: 11
+                        onPaint: {
+                            const c = getContext("2d");
+                            c.clearRect(0, 0, width, height);
+                            c.strokeStyle = chip.active ? Theme.white : Theme.look("#c9bab5");
+                            c.fillStyle = c.strokeStyle;
+                            c.lineWidth = 1.3;
+                            c.beginPath(); c.arc(4.5, 4, 2.6, Math.PI, 0); c.stroke();
+                            c.fillRect(0.5, 5, 8, 5.5);
+                        }
+                    }
+                    // Own presets can be deleted: a small x.
+                    Text {
+                        id: chipDel
+                        objectName: "chip-del-" + chip.modelData.replace(/ /g, "_")
+                        visible: chip.mine
+                        x: chipText.x + chipText.width + 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "\u00d7"
+                        color: delHov.hovered ? Theme.white : Qt.rgba(1, 1, 1, 0.5)
+                        font.pixelSize: 15
+                        HoverHandler { id: delHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: root.askDelete(chip.modelData, function () { root.eq.deleteUserPreset(chip.modelData); }) }
                     }
 
                     HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
@@ -180,7 +218,246 @@ Item {
                     }
                 }
             }
+
+            // After any edit the state is "Custom": keep it as your own preset.
+            Rectangle {
+                id: saveChip
+                objectName: "chip-save"
+                visible: root.eq && root.eq.available && root.eq.preset === "Custom"
+                height: 32
+                width: saveText.width + 28
+                radius: 16
+                color: saveHov.hovered ? Theme.soften(Theme.accent, 0.4) : Theme.soften(Theme.accent, 0.2)
+                border.width: 1
+                border.color: Theme.soften(Theme.accent, 0.6)
+                Behavior on color { ColorAnimation { duration: 110 } }
+                Text {
+                    id: saveText
+                    anchors.centerIn: parent
+                    text: "Save as new\u2026"
+                    color: Theme.white
+                    font.family: Theme.fUiTitle
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+                HoverHandler { id: saveHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler {
+                    onTapped: root.askName(function (t) {
+                        const why = root.eq.saveUserPreset(t);
+                        if (why !== "") root.notice("Not saved", why);
+                    })
+                }
+            }
         }
+
+        Text {
+            visible: root.eq && root.eq.baseLabel !== ""
+            text: "Edited from " + (root.eq ? root.eq.baseLabel : "")
+                  + (root.eq && root.eq.isLocked(root.eq.baseLabel) ? " \u2014 the original stays locked and unchanged." : ".")
+            color: Qt.rgba(1, 1, 1, 0.38)
+            font.family: Theme.fUiTitle
+            font.pixelSize: 11
+        }
+    }
+
+    // ── playback engine (sound engine v2) ────────────────────────────────
+    // What the player itself does before the system chain: which output it
+    // plays on, volume levelling (ReplayGain), crossfade and automix. Unlike
+    // the bands below, these affect only this player.
+    Column {
+        id: soundBlock
+        x: 30
+        width: parent.width - 60
+        anchors.bottom: presetBlock.top
+        anchors.bottomMargin: 18
+        spacing: 10
+
+        Row {
+            spacing: 10
+            Text {
+                text: "PLAYBACK"
+                color: Theme.soften(Theme.accent, 0.6)
+                font.family: Theme.fUiTitle
+                font.pixelSize: 10
+                font.letterSpacing: 1.6
+                font.weight: Font.DemiBold
+            }
+            Text {
+                // Honest about why it is idle: paused by the user shows "paused"; switched off from
+                // outside (environment) says "off"; and a finished scan just reads as done.
+                text: Playback.loudnessTotal > 0
+                      ? "Loudness analysed " + Playback.loudnessMeasured.toLocaleString(Qt.locale(), "f", 0)
+                        + " / " + Playback.loudnessTotal.toLocaleString(Qt.locale(), "f", 0)
+                        + (!Playback.loudnessScanAvailable ? " \u00b7 off"
+                           : (Playback.loudnessScan ? "" : " \u00b7 paused"))
+                      : ""
+                color: Qt.rgba(1, 1, 1, 0.32)
+                font.family: Theme.fUiTitle
+                font.pixelSize: 10
+            }
+        }
+
+        Flow {
+            width: parent.width
+            spacing: 8
+
+            // Output device.
+            SoundChip {
+                id: outChip
+                label: "Output"
+                value: {
+                    const list = Playback.outputDevices;
+                    for (let i = 0; i < list.length; i++)
+                        if (list[i].id === Playback.outputDevice) return list[i].name;
+                    return "System default";
+                }
+                onPicked: {
+                    const list = Playback.outputDevices;
+                    const acts = list.map(function (d) {
+                        return { id: d.id, label: d.name, checked: d.id === Playback.outputDevice };
+                    });
+                    const g = outChip.mapToItem(root, 0, 0);
+                    root.choices("Play on", acts, g.x, g.y, function (id) { Playback.outputDevice = id; });
+                }
+            }
+
+            // ReplayGain.
+            SoundChip {
+                id: rgChip
+                label: "Volume leveling"
+                value: (Playback.replayGain === "off" ? "Off"
+                        : Playback.replayGain === "album" ? "Album" : "Track")
+                       + (Playback.replayGain !== "off" && Playback.hasTrack && Playback.currentGainSource !== "tags"
+                          ? "  " + (Playback.currentGain > 0 ? "+" : "") + Playback.currentGain.toFixed(1) + " dB"
+                          : (Playback.currentGainSource === "tags" ? "  (file tags)" : ""))
+                onPicked: {
+                    const g = rgChip.mapToItem(root, 0, 0);
+                    root.choices("Volume leveling", [
+                        { id: "off", label: "Off", checked: Playback.replayGain === "off" },
+                        { id: "track", label: "Track \u2014 every song at the same loudness", checked: Playback.replayGain === "track" },
+                        { id: "album", label: "Album \u2014 keeps an album's own dynamics", checked: Playback.replayGain === "album" },
+                        { id: "-", label: "" },
+                        { id: "scan", label: Playback.loudnessScan ? "Pause library analysis" : "Resume library analysis" }
+                    ], g.x, g.y, function (id) {
+                        if (id === "scan") Playback.loudnessScan = !Playback.loudnessScan;
+                        else Playback.replayGain = id;
+                    });
+                }
+            }
+
+            // Crossfade: 0 = gapless.
+            Rectangle {
+                height: 32
+                width: 250
+                radius: 16
+                color: Qt.rgba(1, 1, 1, 0.05)
+                Text {
+                    id: xfText
+                    x: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 104
+                    text: Playback.crossfade > 0 ? "Crossfade " + Playback.crossfade.toFixed(Playback.crossfade % 1 ? 1 : 0) + " s"
+                                                 : "Gapless"
+                    color: Playback.crossfade > 0 ? Theme.white : Theme.look("#c9bab5")
+                    font.family: Theme.fUiTitle
+                    font.pixelSize: 12
+                }
+                Item {
+                    id: xfTrack
+                    x: xfText.x + xfText.width + 4
+                    width: parent.width - x - 16
+                    height: parent.height
+                    readonly property real frac: Playback.crossfade / 12
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width; height: 4; radius: 2
+                        color: Qt.rgba(1, 1, 1, 0.10)
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width * xfTrack.frac; height: 4; radius: 2
+                        color: Theme.accent
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: xfTrack.width * xfTrack.frac - width / 2
+                        width: xfDrag.active || xfHov.hovered ? 16 : 13
+                        height: width; radius: width / 2
+                        color: xfDrag.active || xfHov.hovered ? Theme.accentGlow : Theme.accent
+                        border.width: 2
+                        border.color: Qt.rgba(0, 0, 0, 0.5)
+                        Behavior on width { NumberAnimation { duration: 110 } }
+                    }
+                    function setFromX(px) { Playback.crossfade = Math.max(0, Math.min(1, px / width)) * 12; }
+                    HoverHandler { id: xfHov; cursorShape: Qt.PointingHandCursor }
+                    DragHandler {
+                        id: xfDrag
+                        target: null
+                        onCentroidChanged: if (active) xfTrack.setFromX(centroid.position.x)
+                    }
+                    TapHandler {
+                        onTapped: function (pt) { xfTrack.setFromX(pt.position.x) }
+                        onDoubleTapped: Playback.crossfade = 0
+                    }
+                    WheelHandler {
+                        onWheel: function (ev) { Playback.crossfade = Playback.crossfade + (ev.angleDelta.y > 0 ? 0.5 : -0.5) }
+                    }
+                }
+            }
+
+            // Automix: transitions on the music, not the file edges.
+            SoundChip {
+                label: "Automix"
+                value: Playback.automix ? "On" : "Off"
+                on: Playback.automix
+                onPicked: Playback.automix = !Playback.automix
+            }
+
+            // Crossfade inside an album too (off = albums stay gapless).
+            SoundChip {
+                visible: Playback.crossfade > 0 || Playback.automix
+                label: "Albums"
+                value: Playback.crossfadeAlbums ? "Crossfade" : "Gapless"
+                on: !Playback.crossfadeAlbums
+                onPicked: Playback.crossfadeAlbums = !Playback.crossfadeAlbums
+            }
+        }
+    }
+
+    component SoundChip: Rectangle {
+        id: sc
+        property string label
+        property string value
+        property bool on: false
+        signal picked()
+        height: 32
+        width: scRow.width + 28
+        radius: 16
+        color: on ? Theme.soften(Theme.accent, 0.26)
+                  : (scHov.hovered ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.05))
+        border.width: 1
+        border.color: on ? Theme.soften(Theme.accent, 0.75) : "transparent"
+        Behavior on color { ColorAnimation { duration: 110 } }
+        Row {
+            id: scRow
+            anchors.centerIn: parent
+            spacing: 7
+            Text {
+                text: sc.label
+                color: Qt.rgba(1, 1, 1, 0.5)
+                font.family: Theme.fUiTitle
+                font.pixelSize: 12
+            }
+            Text {
+                text: sc.value
+                color: Theme.white
+                font.family: Theme.fUiTitle
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+            }
+        }
+        HoverHandler { id: scHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: sc.picked() }
     }
 
     // ── the deck ─────────────────────────────────────────────────────────
@@ -192,7 +469,7 @@ Item {
         x: 30
         y: head.y + head.height + 18
         width: parent.width - 60
-        height: Math.max(220, presetBlock.y - y - 22)
+        height: Math.max(220, soundBlock.y - y - 22)
         radius: 18
         color: Qt.rgba(1, 1, 1, 0.03)
         border.width: 1
@@ -399,7 +676,7 @@ Item {
                             id: gainText
                             anchors.centerIn: parent
                             text: (lane.gain > 0 ? "+" : "") + lane.gain.toFixed(1)
-                            color: "#ffffff"
+                            color: Theme.white
                             font.family: Theme.fUiTitle
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
