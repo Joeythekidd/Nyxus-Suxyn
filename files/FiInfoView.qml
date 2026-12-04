@@ -100,7 +100,7 @@ Item {
                 Layout.fillWidth: true
                 text: iv.d ? (iv.multi ? qsTr("%1 items").arg(iv.d.count) : (iv.d.name || "")) : ""
                 color: Theme.text
-                font.family: Theme.fUiTitle
+                font.family: Theme.fUi
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
                 wrapMode: Text.WrapAnywhere
