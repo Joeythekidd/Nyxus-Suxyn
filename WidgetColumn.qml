@@ -1986,7 +1986,7 @@ Flickable {
             Glyph {
                 visible: col.h("wxHas", false)
                 x: col.padCard + wf.headX + wxTempT.width + Theme.s4
-                y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
+                y: Theme.px(col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2))
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
             }
             Label { visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }

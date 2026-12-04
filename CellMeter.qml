@@ -129,7 +129,7 @@ Item {
         model: cellMeter.segmented ? cellMeter.cells : 0
         delegate: Rectangle {
             required property int index
-            x: index * cellMeter.pitch + (cellMeter.pitch - cellMeter.cellW) / 2
+            x: Theme.px(index * cellMeter.pitch + (cellMeter.pitch - cellMeter.cellW) / 2)
             width: cellMeter.cellW
             height: cellMeter.height
             radius: Math.min(width, height) / 2
@@ -144,8 +144,8 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 0.5
-                height: Math.max(1, parent.height * 0.34)
+                anchors.margins: Theme.px(0.5)
+                height: Theme.px(Math.max(1, parent.height * 0.34))
                 radius: height / 2
                 visible: parent.height >= 6
                 color: Theme.soften(cellMeter.bandPeak, 0.72)

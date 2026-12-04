@@ -477,7 +477,7 @@ PanelWindow {
                 width: flick.width - x - nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
+                color: Theme.text; font.family: Theme.uiFont(nw.fontPx); font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; clip: true
                 selectionColor: Theme.soften(Theme.accent, 0.45)
                 // Enter keeps the edit and goes to the next free line (a new line); Tab / Down the next line,
@@ -499,7 +499,7 @@ PanelWindow {
                 width: flick.width - 2 * nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
+                color: Theme.text; font.family: Theme.uiFont(nw.fontPx); font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; activeFocusOnPress: true
                 enabled: nw.addLive
                 clip: addField.text.length > 0

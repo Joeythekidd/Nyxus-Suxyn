@@ -87,7 +87,7 @@ Row {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeColor: sun.c
-                strokeWidth: 1.5
+                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 fillColor: "transparent"
                 PathAngleArc {
                     centerX: vitals.iconSize / 2; centerY: vitals.iconSize / 2
@@ -97,7 +97,7 @@ Row {
             }
             ShapePath {
                 strokeColor: sun.c
-                strokeWidth: 1.5
+                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 // eight rays, r 5.4 → 7.2 from the centre (8, 8)
@@ -138,7 +138,7 @@ Row {
             // three arcs over a dot, centred on the bottom of the box
             ShapePath {
                 strokeColor: wifi.c
-                strokeWidth: 1.6
+                strokeWidth: 1.6   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
@@ -152,7 +152,7 @@ Row {
             }
             ShapePath {
                 strokeColor: wifi.c
-                strokeWidth: 1.6
+                strokeWidth: 1.6   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
@@ -166,12 +166,12 @@ Row {
             }
         }
         Rectangle {
-            width: 2.6
-            height: 2.6
+            width: Theme.px(2.6)
+            height: Theme.px(2.6)
             radius: 1.3
             color: wifi.c
-            x: (parent.width - width) / 2
-            y: parent.height - 3.2
+            x: Theme.px((parent.width - width) / 2)
+            y: Theme.px(parent.height - 3.2)
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor
             onHoveredChanged: if (hovered) vitals.hint(qsTr("Wi-Fi"), wifi) }
@@ -180,12 +180,12 @@ Row {
         // Off is a slash, not a different picture: the same shape, struck out.
         Rectangle {
             visible: !Sys.wifiOn
-            width: parent.width * 1.15
-            height: 1.4
+            width: Theme.px(parent.width * 1.15)
+            height: Theme.px(1.4)
             radius: 0.7
             color: Theme.textDim
             x: -1
-            y: parent.height / 2
+            y: Theme.px(parent.height / 2)
             transformOrigin: Item.Center
             rotation: -38
         }
@@ -211,7 +211,7 @@ Row {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeColor: bt.c
-                strokeWidth: 1.5
+                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 fillColor: "transparent"
@@ -232,12 +232,12 @@ Row {
         TapHandler { onTapped: Bus.openFlyoutAt("bluetooth") }
         Rectangle {
             visible: !Sys.btOn
-            width: parent.width * 1.15
-            height: 1.4
+            width: Theme.px(parent.width * 1.15)
+            height: Theme.px(1.4)
             radius: 0.7
             color: Theme.textDim
             x: -1
-            y: parent.height / 2
+            y: Theme.px(parent.height / 2)
             transformOrigin: Item.Center
             rotation: -38
         }
@@ -306,7 +306,7 @@ Row {
             // one wave per half of the level, so the icon is a readout
             ShapePath {
                 strokeColor: vol.c
-                strokeWidth: 1.5
+                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
@@ -320,7 +320,7 @@ Row {
             }
             ShapePath {
                 strokeColor: Sys.volume > 0.5 ? vol.c : "transparent"
-                strokeWidth: 1.5
+                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
@@ -349,12 +349,12 @@ Row {
 
         Rectangle {
             visible: Sys.muted
-            width: parent.width * 1.15
-            height: 1.4
+            width: Theme.px(parent.width * 1.15)
+            height: Theme.px(1.4)
             radius: 0.7
             color: Theme.danger
             x: -1
-            y: parent.height / 2
+            y: Theme.px(parent.height / 2)
             transformOrigin: Item.Center
             rotation: -38
         }
@@ -407,16 +407,16 @@ Row {
             width: 21
             height: 11
             radius: 3.5
-            y: (batt.height - height) / 2
+            y: Theme.px((batt.height - height) / 2)
             color: "transparent"
-            border.width: 1.2
+            border.width: Theme.strokeW(1.2)
             border.color: Theme.soften(batt.c, 0.55)
 
             Rectangle {
                 x: 2
                 y: 2
                 height: parent.height - 4
-                width: Math.max(1.5, (parent.width - 4) * Math.min(1, Sys.batteryPercent / 100))
+                width: Theme.px(Math.max(1.5, (parent.width - 4) * Math.min(1, Sys.batteryPercent / 100)))
                 radius: 1.8
                 color: batt.c
                 Behavior on width {
@@ -430,9 +430,9 @@ Row {
         }
         Rectangle {
             x: shell_.width + 1
-            y: (batt.height - height) / 2
+            y: Theme.px((batt.height - height) / 2)
             width: 2
-            height: 4.5
+            height: Theme.px(4.5)
             radius: 1
             color: Theme.soften(batt.c, 0.55)
         }
@@ -450,7 +450,7 @@ Row {
             ShapePath {
                 fillColor: Theme.void_
                 strokeColor: Theme.ok
-                strokeWidth: 0.8
+                strokeWidth: 0.8   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 startX: 11.5; startY: 2.5
                 PathLine { x: 8.0;  y: 8.4 }
                 PathLine { x: 10.4; y: 8.4 }
