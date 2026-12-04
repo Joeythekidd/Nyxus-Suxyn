@@ -295,11 +295,24 @@ def read_location() -> tuple[tuple[float, float, float] | None, str]:
 _LAST: dict = {}
 
 
+def _root_only(path: str) -> bool:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return st.st_uid == 0 and not (st.st_mode & 0o022)
+
+
 def _helper():
     """nyxus_location.py: the one shared 'where am I' (GeoClue, then the internet address). Weather uses it too."""
     here = Path(__file__).resolve().parent
-    for d in ("/usr/local/lib/nyxus", str(here.parent / "lib" / "nyxus"), str(here), str(here.parent),
-              str(Path.home() / ".config/quickshell")):
+    dirs = ["/usr/local/lib/nyxus", str(here.parent / "lib" / "nyxus"), str(here), str(here.parent),
+            str(Path.home() / ".config/quickshell")]
+    if os.geteuid() == 0:
+        # S-1: as root (NetworkManager dispatcher, pkexec) import only a root-owned copy in a
+        # root-owned folder; a user-writable module imported here would run as root.
+        dirs = [d for d in dirs[:1] if _root_only(d) and _root_only(str(Path(d) / "nyxus_location.py"))]
+    for d in dirs:
         if (Path(d) / "nyxus_location.py").exists():
             if d not in sys.path:
                 sys.path.insert(0, d)
@@ -341,10 +354,10 @@ def set_zone(zone: str) -> tuple[bool, str]:
         return False, "timedatectl is not installed"
     cmd = [exe, "set-timezone", zone]
     if os.geteuid() != 0:
-        pk = shutil.which("pkexec")
+        pk = "/usr/bin/pkexec" if os.access("/usr/bin/pkexec", os.X_OK) else None   # S-1: never a PATH lookup
         if not pk:
             return False, "there is no way to ask for administrator approval"
-        cmd = [pk, exe, "set-timezone", zone]
+        cmd = [pk, os.path.realpath(exe) if os.path.realpath(exe).startswith(("/usr/bin/", "/usr/sbin/", "/usr/local/")) else "/usr/bin/timedatectl", "set-timezone", zone]   # S-1: root runs a system path, never ~/.local/bin
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, check=False,
                            timeout=30)
