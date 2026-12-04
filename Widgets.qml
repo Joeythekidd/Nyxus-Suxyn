@@ -1147,6 +1147,31 @@ Scope {
         interval: 4000
         onTriggered: if (!root.noFetch && !wxKick.running) wxKick.running = true
     }
+    // "My location": the first saved place follows this computer. Asked 40 s after start, every 30 minutes,
+    // and again when Wi-Fi reconnects (travel). weather-io.py does nothing when the switch is off; the
+    // cache then follows through the weather.json watcher above, so the card, the app and the lock agree.
+    Process {
+        id: wxLocate
+        command: ["python3", Quickshell.shellPath("weather-io.py"), "locate"]
+    }
+    Timer {
+        id: wxLocateTimer
+        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        interval: 30 * 60 * 1000; repeat: true
+        onTriggered: if (!wxLocate.running) wxLocate.running = true
+    }
+    Timer {
+        id: wxLocateFirst
+        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        interval: 40000; repeat: false
+        onTriggered: if (!wxLocate.running) wxLocate.running = true
+    }
+    Connections {
+        target: LinkWatch
+        function onWifiStateChanged() { wxLocateSoon.restart(); }
+    }
+    Timer { id: wxLocateSoon; interval: 12000; repeat: false; onTriggered: if (!root.noFetch && !wxLocate.running) wxLocate.running = true }
+
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {
         running: root.on("weather") && !root.wxHas
