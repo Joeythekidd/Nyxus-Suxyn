@@ -565,6 +565,7 @@ PanelWindow {
                                 // while the name field is open the badge steps aside (it showed through the field)
                                 reading: colItem.modelData.add ? "+" : (root.renaming === colItem.modelData.id ? "" : colItem.modelData.name)
                                 caption: colItem.modelData.add ? qsTr("New desktop")
+                                         : root.renaming === colItem.modelData.id ? ""
                                          : colItem.modelData.windows.length === 0
                                          ? qsTr("empty")
                                          : (colItem.modelData.windows.length
@@ -605,7 +606,7 @@ PanelWindow {
                                     height: 36
                                     radius: 18
                                     z: 10
-                                    color: Theme.panelDeep
+                                    color: Theme.soften(Theme.void_, 0.94)     // solid enough that nothing shows through
                                     border.width: 1.6
                                     border.color: root.iceFocus
                                     Text {
