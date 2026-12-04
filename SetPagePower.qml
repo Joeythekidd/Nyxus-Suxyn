@@ -485,7 +485,7 @@ SetPage {
     readonly property string batteryState: !Sys.hasBattery ? qsTr("No battery")
         : (Sys.batteryChargingNow ? qsTr("Charging") : Sys.batteryFull ? qsTr("Full")
            : Sys.batteryCharging ? qsTr("Plugged in") : qsTr("On battery"))
-    readonly property int batteryLevel: !Sys.hasBattery ? -1 : (!Sys.batteryCharging && Sys.batteryPercent <= 15 ? 2
+    readonly property int batteryLevel: !Sys.hasBattery ? -1 : (!Sys.batteryCharging && Sys.batteryPercent <= BatteryWatch.lowPercent ? 2
         : (!Sys.batteryCharging && Sys.batteryPercent <= 30 ? 1 : 0))
     function _profSub(v) {
         for (let i = 0; i < page.profiles.length; ++i)
@@ -561,6 +561,7 @@ SetPage {
         // Q-008: the three battery levels, read-only. One truth: BatteryLogic.js (the toasts) and
         // /etc/UPower/UPower.conf (what acts at the last level) carry the same numbers.
         SetRow {
+            visible: Sys.hasBattery === true
             icon: "battery"
             title: qsTr("Battery warnings")
             sub: qsTr("Cards at %1% and %2% · at %3% it will %4 by itself")

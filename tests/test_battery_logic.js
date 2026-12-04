@@ -40,3 +40,17 @@ st = JSON.parse(JSON.stringify(ctx.newState())); feed(50, false, false); eq(feed
 eq(ctx.step(ctx.newState(), 4, false, false, true).events.length, 0, "no battery");
 eq(ctx.criticalBody(5, "HybridSleep").indexOf("at 3% this computer will save your session and hibernate") > 0, true, "body text");
 console.log("ok");
+// D1: what we tell the user follows UPower's resolved action; "saved" is promised only when it is real
+eq(ctx.parseCriticalAction("  critical-action:       Sleep\n"), "Sleep", "parse Sleep");
+eq(ctx.parseCriticalAction("daemon:\n  critical-action: HybridSleep\n  x: y"), "HybridSleep", "parse HybridSleep");
+eq(ctx.parseCriticalAction("critical-action:  PowerOff"), "PowerOff", "parse PowerOff");
+eq(ctx.parseCriticalAction("No such file or directory"), "", "an error string is never an action");
+eq(ctx.parseCriticalAction(""), "", "empty"); eq(ctx.parseCriticalAction(undefined), "", "undefined");
+const saves = a => /save your session/.test(ctx.actionPhrase(a));
+eq(["HybridSleep","Hibernate"].map(saves), [true, true], "disk-writing actions may say saved");
+eq(["PowerOff","Sleep","Suspend","Ignore","","Auto","SuspendThenHibernate","weird"].map(saves),
+   [false,false,false,false,false,false,false,false], "nothing else promises a saved session");
+eq(/shut down/.test(ctx.actionPhrase("PowerOff")) && /lost/.test(ctx.actionPhrase("PowerOff")), true, "PowerOff warns");
+eq(/do nothing/.test(ctx.actionPhrase("Ignore")), true, "Ignore says nothing will happen");
+eq(/sleep/.test(ctx.criticalBody(5, "Sleep")) && !/hibernate/.test(ctx.criticalBody(5, "Sleep")), true, "Sleep body");
+console.log("ok-D1");

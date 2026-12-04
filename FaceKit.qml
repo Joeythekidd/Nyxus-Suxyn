@@ -180,7 +180,7 @@ Singleton {
         return S.cpuPercent < 90 && S.memPercent < 90 && S.diskPercent < 90
             && !(S.hasGpu && S.gpuPercent >= 90)
             && !(S.hasTemp && S.tempC >= 85)
-            && !(S.hasBattery && !S.batteryCharging && S.batteryPercent <= 15);
+            && !(S.hasBattery && !S.batteryCharging && S.batteryPercent <= BatteryWatch.lowPercent);
     }
     // The out-of-band list, worst first: [label, readout, level].
     function issues(S) {

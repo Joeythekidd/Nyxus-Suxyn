@@ -61,7 +61,7 @@ Singleton {
     readonly property int criticalPercent: BL.CRITICAL
     readonly property int actionPercent: BL.ACTION
 
-    // What UPower does at the action level, read once from UPower.conf (no polling).
+    // What UPower will really do at the action level, read once from `upower -d` (no polling).
     property string criticalAction: ""
     readonly property string actionPhrase: BL.actionPhrase(watch.criticalAction)
 
@@ -69,9 +69,10 @@ Singleton {
 
     Process {
         id: confRead
-        command: ["sh", "-c", "sed -n 's/^CriticalPowerAction=//p' /etc/UPower/UPower.conf 2>&1 | head -1"]
+        // UPower's own resolved answer (read-only `upower -d`), not the config file's wish.
+        command: ["upower", "-d"]
         stdout: StdioCollector {
-            onStreamFinished: watch.criticalAction = String(this.text).trim()
+            onStreamFinished: watch.criticalAction = BL.parseCriticalAction(this.text)
         }
     }
 
@@ -106,8 +107,12 @@ Singleton {
             if (e.kind === "unplug")
                 watch._announce("Running on battery", "The charger was unplugged · " + e.pct + "% left",
                                 false, "unplug");
-            else if (e.kind === "plug")
+            else if (e.kind === "plug") {
                 Sys.playSound("plug");
+                // plugged in: the warnings no longer apply, so close their cards (the flyout keeps the record)
+                Sys.retracted("Battery critically low", "Battery");
+                Sys.retracted("Battery low", "Battery");
+            }
             else if (e.kind === "critical")
                 watch._announce("Battery critically low", BL.criticalBody(e.pct, watch.criticalAction),
                                 true, "battery-critical");

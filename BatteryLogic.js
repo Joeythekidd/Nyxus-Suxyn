@@ -19,15 +19,29 @@ function newState() {
     return { primed: false, lowArmed: true, criticalArmed: true, lastCharging: false };
 }
 
-// What UPower does at ACTION, in words a person uses. `act` is CriticalPowerAction as written in
-// UPower.conf ("" = not read yet).
+// What UPower will REALLY do at ACTION. `upowerText` is the output of `upower -d` (read once): its
+// "critical-action:" line is UPower's own resolved answer (config file + UPower.conf.d drop-ins + the
+// fallback HybridSleep -> Hibernate -> PowerOff when logind says it is unavailable + Auto). Returns the
+// bare word ("" when absent).
+function parseCriticalAction(upowerText) {
+    var m = /^\s*critical-action:\s*([A-Za-z-]+)\s*$/m.exec(String(upowerText || ""));
+    return m ? m[1] : "";
+}
+
+// The action in words a person uses. Only the two that write memory to disk say "saved"; sleep and
+// shut-down never promise it, and an unknown answer promises nothing.
 function actionPhrase(act) {
-    switch (String(act)) {
-    case "HybridSleep": return "save your session and hibernate";
-    case "Hibernate":   return "hibernate";
-    case "PowerOff":    return "shut down";
-    case "Suspend":     return "sleep";
-    default:            return "hibernate or shut down";
+    switch (String(act).toLowerCase()) {
+    case "hybridsleep":
+    case "hybrid-sleep": return "save your session to disk and go to sleep";
+    case "hibernate":    return "save your session to disk and switch off";
+    case "poweroff":
+    case "power-off":    return "shut down (unsaved work is lost)";
+    case "sleep":
+    case "suspend":
+    case "suspendthenhibernate": return "go to sleep (unsaved work is lost if the battery runs out)";
+    case "ignore":       return "do nothing, so the battery will run flat";
+    default:             return "go to sleep or shut down";
     }
 }
 
