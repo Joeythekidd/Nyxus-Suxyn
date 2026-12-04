@@ -622,6 +622,15 @@ ShellRoot {
                 onPressed: WinCtl.rmb(true)
                 onReleased: WinCtl.rmb(false)
             }
+            // Keys that move, resize or centre a window without Hyprland announcing it (centerwindow, resizeactive,
+            // the snap script): bindn … global, nyxus:winpoke. Wakes the title-bar re-check for its hot window, so
+            // the bars follow with zero polling while the desktop is idle.
+            GlobalShortcut {
+                appid: "nyxus"
+                name: "winpoke"
+                description: "Window moved or resized by a key (title bars re-check)"
+                onPressed: WinDeco.warm()
+            }
         }
     }
     Toasts {}
