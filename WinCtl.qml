@@ -288,6 +288,9 @@ Singleton {
             case "workspacev2":
             case "focusedmonv2":
             case "monitoraddedv2":
+                ctl.settleNewScreen(dt);
+                ctl.touch();
+                break;
             case "monitorremoved":
             case "moveworkspacev2":
                 ctl.touch();
@@ -299,6 +302,26 @@ Singleton {
         }
     }
     Component.onCompleted: { ctl._loadStore(); ctl.sync(); }
+
+    // ── a screen just plugged in: scale (head decision 37) ───────────────
+    // The catch-all monitor rule gives a new screen `auto` scale. A screen that reports no physical
+    // size (0 x 0 mm, as some TVs, projectors and AV receivers do) gets 100% instead, the way Windows
+    // treats a 1080p TV. The helper leaves a screen with a saved line alone: a Keep always wins.
+    property string _settleName: ""
+    function settleNewScreen(data) {
+        var p = String(data || "").split(",");
+        if (p.length < 2 || String(p[1]).trim() === "")
+            return;
+        ctl._settleName = String(p[1]).trim();
+        settleWait.restart();
+    }
+    Timer { id: settleWait; interval: 900; onTriggered: { settleProc.running = false; settleProc.running = true; } }
+    Process {
+        id: settleProc
+        command: ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH"),
+                  "nyxus-monitor-plan", "--settle-new", ctl._settleName, "--apply"]
+        stderr: StdioCollector { onStreamFinished: { var t = String(this.text).trim(); if (t !== "") console.warn("WinCtl: new-screen scale: " + t); } }
+    }
 
     // ── ownership: which address is which AppWindow ──────────────────────
     property var owners: ({})       // addr -> AppWindow

@@ -997,6 +997,10 @@ SetPage {
                 // the screen's name first: the six chips leave this caption about thirty characters
                 sub: page.monitors.length > 1 ? qsTr("%1 · text and app size").arg(String(modelData.name))
                                               : qsTr("Make text and apps larger or smaller")
+                // a screen that reports no physical size (some TVs, projectors, AV receivers) starts at 100%
+                // instead of Hyprland's automatic pick; say why, so a bigger or smaller choice is not a puzzle
+                + (Number(modelData.physicalWidth) === 0 && Number(modelData.physicalHeight) === 0
+                   ? " · " + qsTr("size not reported by the screen") : "")
 
                 SetChoice {
                     tone: page.tone
