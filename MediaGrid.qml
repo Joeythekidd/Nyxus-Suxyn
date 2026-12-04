@@ -90,11 +90,12 @@ Item {
 
             Item {
                 id: face
-                width: grid.tile; height: grid.tile
+                // hover grows sharp: the cover's real size in whole pixels, about its centre
+                property real hv: tileHov.hovered ? 1.025 : 1.0
+                Behavior on hv { NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutCubic } }
+                width: Theme.grow(grid.tile, hv); height: Theme.grow(grid.tile, hv)
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Theme.s2
-                scale: tileHov.hovered ? 1.025 : 1.0
-                Behavior on scale { NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutCubic } }
+                y: Theme.s2 - Math.floor((height - grid.tile) / 2)
 
                 MediaArt {
                     anchors.fill: parent

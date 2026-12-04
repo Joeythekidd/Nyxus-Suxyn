@@ -214,11 +214,12 @@ Item {
                             color: line.cur ? Theme.text : (lineHov.hovered && np.a.lyricSynced ? Theme.textMuted
                                  : (np.a.lyricSynced ? (line.past ? Theme.soften(Theme.textDim, 0.6) : Theme.textDim) : Theme.textMuted))
                             font.family: Theme.uiFont(Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui))
-                            font.pixelSize: Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui)
+                            // the lines that are not being sung sit a touch smaller: a real font size in whole
+                            // pixels, not a scaled picture of the line (that was soft for every resting line)
+                            property real hv: line.cur ? 1.0 : 0.97
+                            Behavior on hv { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                            font.pixelSize: Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui * hv)
                             font.weight: line.cur ? Font.Bold : Font.DemiBold
-                            scale: line.cur ? 1.0 : 0.97
-                            transformOrigin: Item.Left
-                            Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: 240 } }
                             renderType: Theme.textCrisp
                             HoverHandler { id: lineHov; cursorShape: np.a.lyricSynced ? Qt.PointingHandCursor : Qt.ArrowCursor }

@@ -144,12 +144,13 @@ Item {
                 readonly property bool focused: pin.modelData.places.some(function (p) { return p.place + "|" + p.country === map.focusPlace; })
                 readonly property string th: (pin.lead.cover && map.lib.thumbs[pin.lead.cover]) || pin.lead.th || ""
                 Component.onCompleted: if (!pin.th.length && pin.lead.cover) map.lib.need(pin.lead.cover)
+                // hover grows sharp: the pin's real size in whole pixels, about its centre
+                property real hv: pin.hot ? 1.12 : 1
+                Behavior on hv { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 x: Theme.px(pin.modelData.sx - width / 2)
-                y: pin.modelData.sy - height - 6
-                width: 56; height: 56
+                y: pin.modelData.sy - 56 - 6 - Math.floor((height - 56) / 2)
+                width: Theme.grow(56, hv); height: Theme.grow(56, hv)
                 z: pin.hot || pin.focused ? 10 : 1
-                scale: pin.hot ? 1.12 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 // the pointer under the pin
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
