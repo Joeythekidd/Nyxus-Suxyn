@@ -40,7 +40,10 @@ Item {
     width: size
     height: size
 
-    readonly property bool small: g.size <= Theme.iconSmallMax
+    // `bare`: stay the glyph alone at any size. A tile that grows on hover draws its 20 px glyph again at
+    // 21 px; without this it crossed into the disc tier and came back with a ring and in another colour.
+    property bool bare: false
+    readonly property bool small: g.bare || g.size <= Theme.iconSmallMax
     readonly property var res: SetIcons.resolve(g.name)
     readonly property bool mono: !Qt.colorEqual(g.color, Theme.textBase)
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1

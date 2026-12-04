@@ -740,6 +740,7 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 name: act.modelData.icon
                                 size: Theme.grow(Theme.iconSmallMax, act.hv)
+                                bare: true
                                 color: act.armed ? Theme.danger
                                      : (hov.hovered || tap.pressed
                                         ? root.icePrimary
