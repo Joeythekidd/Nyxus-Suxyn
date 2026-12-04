@@ -149,7 +149,7 @@ function build(s) {
             series: [ { tone: 0, area: true, cap: CAP_SNAP, pts: scaled(h.rx, nTop) },
                       { tone: 1, area: false, cap: CAP_SNAP, pts: scaled(h.tx || [], nTop) } ] });
     } else if (sys.hasNet && (sys.netHist || []).length > 1) {
-        graphs.push({ id: "net", title: "Network", note: sys.linkDetail || "", top: "recent peak", legend: [ { tone: 0, text: sys.netText || "" } ],
+        graphs.push({ id: "net", title: "Network", note: sys.linkDetail || "", top: scaleOf("recent peak"), legend: [ { tone: 0, text: sys.netText || "" } ],
             series: [ { tone: 0, area: true, cap: CAP_SYS, pts: scaled(sys.netHist, 100) } ] });
     }
 
