@@ -937,6 +937,7 @@ Item {
                                 color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20
                                 text: Sys.btScanning
                                       ? (Sys.btNearby.length > 0 ? qsTr("Searching · %1 found").arg(Sys.btNearby.length) : qsTr("Searching for devices nearby…"))
+                                      : BtScan.why === "paused" ? qsTr("Search paused while a device connects")
                                       : (Sys.btNearby.length > 0 ? qsTr("Scan finished · %1 found").arg(Sys.btNearby.length) : qsTr("Nothing found nearby")) } }
                         Repeater { model: fly.opened === "bluetooth" ? Sys.btNearby : []
                             delegate: Row_ { id: nd
