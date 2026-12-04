@@ -2805,6 +2805,15 @@ Singleton {
         if ((Math.abs((outerNow - r) - (outerRest - inner)) % 2) === 0) return r;
         return (t >= r) ? r + 1 : r - 1;
     }
+    // GLASS EDGE STRENGTH (owner 12-04, decision 42: a preview to choose from; 1.0 = the edge as built).
+    // The 1 px glacier seam that outlines every pane of glass is drawn at `seamA(alpha)`, and the edge
+    // layer's lip at `edgeG(edging)`. Raising the gain makes the edge brighter and changes nothing else:
+    // not the body, the ramp or the glow, and never a width. Steps prepared for the owner: 1.0 (today),
+    // 1.33, 1.67. It stays 1.0 until the owner picks one.
+    readonly property real glassEdgeGain: 1.0
+    function seamA(a) { return Math.min(1, a * glassEdgeGain); }
+    // the same gain on the edge layer's own strength (GlassEdge `edging`: the lip of light along the top edge)
+    function edgeG(e) { return Math.min(1.5, e * glassEdgeGain); }
     function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
 
     // ── literals lifted out of surface files (Q-042, tools/pixel-lint.sh: no hex outside the token modules) ──

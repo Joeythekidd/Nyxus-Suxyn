@@ -90,7 +90,7 @@ Item {
     GlassEdge {
         anchors.fill: parent
         radiusTL: t.rad; radiusTR: t.rad; radiusBR: t.rad; radiusBL: t.rad
-        body: 0; wash: 0; edging: t.hot ? 1.0 : 0.85
+        body: 0; wash: 0; edging: Theme.edgeG(t.hot ? 1.0 : 0.85)
     }
     MirrorEdge {
         radiusTL: t.rad; radiusTR: t.rad; radiusBR: t.rad; radiusBL: t.rad

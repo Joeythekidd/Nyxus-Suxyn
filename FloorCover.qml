@@ -95,7 +95,7 @@ Item {
                 radiusBL: Theme.r2
                 body: 0
                 wash: 0
-                edging: 0.70
+                edging: Theme.edgeG(0.70)
             }
 
             CutRect {
@@ -103,7 +103,7 @@ Item {
                 radius: Theme.r2
                 color: "transparent"
                 borderWidth: Theme.lookOutlineW
-                borderColor: Theme.soften(Theme.lookSeam, cover.hot ? 0.95 : 0.45)
+                borderColor: Theme.soften(Theme.lookSeam, Theme.seamA(cover.hot ? 0.95 : 0.45))
                 Behavior on borderColor {
                     ColorAnimation { duration: Theme.durQuick }
                 }

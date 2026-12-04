@@ -449,7 +449,7 @@ Item {
             anchors.fill: parent
             radiusTL: 0; radiusTR: 0
             radiusBR: Theme.r3; radiusBL: Theme.r3
-            body: 0; wash: 0; edging: 0.85
+            body: 0; wash: 0; edging: Theme.edgeG(0.85)
         }
         MirrorEdge {
             radiusTL: 0; radiusTR: 0
@@ -461,7 +461,7 @@ Item {
             radius: Theme.r3
             color: "transparent"
             borderWidth: Theme.lookOutlineW
-            borderColor: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.62 : 0.45)
+            borderColor: Theme.soften(Theme.lookSeam, Theme.seamA(Theme.lookMagma ? 0.62 : 0.45))
         }
     }
 
