@@ -122,8 +122,8 @@ Item {
                 width: parent.width
                 text: cover.title
                 color: cover.hot ? Theme.tealGlow : Theme.textMuted
-                font.family: Theme.fUiTitle
-                font.pixelSize: 24
+                font.family: Theme.uiFont(24)
+                font.pixelSize: Math.round(24 * cover.hv)      // set again at the cover's size, never stretched
                 font.weight: cover.selected ? Theme.wStrong : Theme.wBody
                 elide: Text.ElideRight
             }
@@ -134,7 +134,7 @@ Item {
                 text: cover.subtitle
                 color: Theme.textDim
                 font.family: Theme.uiFont(Theme.typePx(18))
-                font.pixelSize: Theme.typePx(18)
+                font.pixelSize: Math.round(Theme.typePx(18) * cover.hv)
                 elide: Text.ElideRight
             }
         }

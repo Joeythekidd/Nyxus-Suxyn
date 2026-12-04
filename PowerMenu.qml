@@ -751,8 +751,8 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: parent.width
                                 text: act.modelData.label
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tLabel
+                                font.family: Theme.uiFont(Theme.tLabel)
+                                font.pixelSize: Math.round(Theme.tLabel * act.hv)      // set again at the tile's size, never stretched
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
                                 clip: true
