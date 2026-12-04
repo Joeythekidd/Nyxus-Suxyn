@@ -103,6 +103,14 @@ if INST:
     r = inst(h2, "--undo")
     check("installer --undo: original lines + autostart file back, nothing deleted",
           "exec-once = /usr/bin/kdeconnectd" in (h2 / ".config/hypr/hyprland.conf").read_text() and au.read_text() == "MINE\n")
+    # D9: an existing ~/.local/bin/nyxus-phone is backed up and comes back byte-identical after --undo
+    h3 = home / "i3"; (h3 / ".config/hypr").mkdir(parents=True); (h3 / ".local/bin").mkdir(parents=True)
+    (h3 / ".config/hypr/hyprland.conf").write_text("a\nexec-once = /usr/bin/kdeconnectd\nexec-once = kdeconnect-indicator\nb\n")
+    ph = h3 / ".local/bin/nyxus-phone"; orig = bytes(range(256)) + b"#original\n"; ph.write_bytes(orig); ph.chmod(0o755)
+    r = inst(h3); bk = list(ph.parent.glob("nyxus-phone.bak-phonelink-*"))
+    check("installer: existing nyxus-phone backed up before overwrite", r.returncode == 0 and len(bk) == 1 and bk[0].read_bytes() == orig and ph.read_bytes() != orig)
+    r = inst(h3, "--undo")
+    check("installer --undo: nyxus-phone byte-identical to the original", r.returncode == 0 and ph.exists() and ph.read_bytes() == orig)
 else:
     print("SKIP installer checks: set PHONE_GATE_INSTALLER=/path/to/install-phone-link-gate.sh")
 
