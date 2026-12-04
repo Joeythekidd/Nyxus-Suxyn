@@ -45,6 +45,10 @@ AppWindow {
     property bool fetching: false
     property bool offline: false
     property bool finding: false
+    property bool findDone: false                  // a search has answered for the text in the box
+    property var here: ({})                        // { on, active, name, admin, source }: "My location"
+    property string hereErr: ""                    // why the last location lookup failed, in plain words
+    property bool locating: false
     property int selDay: 0
     property real skyPhase: 0
     property int tick: 0                    // bumps every 30 s: "now" moves without a refetch
@@ -287,6 +291,7 @@ AppWindow {
     function apply(j) {
         if (!j) return;
         if (j.places !== undefined) win.places = j.places || [];
+        if (j.here !== undefined) win.here = j.here || ({});
         if (j.empty) {
             win.wx = ({});
             win.offline = false;
@@ -294,6 +299,9 @@ AppWindow {
             return;
         }
         if (j.ok === false) {
+            // the place on show was changed (a city was just added) but its forecast did not come: drop the
+            // forecast of the OLD place so the page says what is wrong with the NEW one
+            if (j.active && win.has && win.wx.name !== j.active) win.wx = ({});
             win.failed(j.error, j.kind);
             return;
         }
@@ -323,18 +331,49 @@ AppWindow {
     function searchCity() {
         var q = win.query.trim();
         if (!q.length) return;
+        findTimer.stop();
         win.finding = true;
+        win.findDone = false;
         win.findNote = "";
         findProc.command = ["python3", win.io(), "find", q];
         findProc.running = false;
         findProc.running = true;
     }
+    function foundLabel(r) { return r.name + ((r.state || r.admin) ? ", " + (r.state || r.admin) : ""); }
+    function foundSub(r) {
+        var bits = [];
+        if (r.county) bits.push(r.county + (r.cc === "US" ? " County" : ""));
+        if (r.admin && r.state) bits.push(r.admin);
+        else if (r.admin && !r.county) bits.push(r.admin);
+        if (r.country) bits.push(r.country);
+        return bits.join(" · ");
+    }
     function pick(r) {
+        findTimer.stop();
         win.found = [];
+        win.findDone = false;
         win.query = "";
         qField.text = "";
         win.fetching = true;
         win.run("pick", [String(r.lat), String(r.lon), r.name, r.admin || r.country || ""]);
+        win.hereErr = "";
+    }
+    // ── My location ──────────────────────────────────────────────────
+    function locate(force) {
+        if (locProc.running || (win.here.on === false && !force)) return;
+        win.locating = true;
+        locProc.command = ["python3", win.io(), "locate"].concat(force ? ["--force"] : []);
+        locProc.running = true;
+    }
+    function setHere(on) {
+        if (hereProc.running) return;
+        win.locating = on;
+        win.hereErr = "";
+        hereProc.command = ["python3", win.io(), "here", on ? "on" : "off"].concat(win.alertsOn ? [] : ["--no-alerts"]);
+        hereProc.running = true;
+    }
+    function movePlace(name, d) {
+        win.run("move", [name, String(d)]);
     }
     function loadRadar(force) {
         if (!win.has || rdProc.running) return;
@@ -346,6 +385,7 @@ AppWindow {
 
     onOpenChanged: if (open) {
         win.tick++;
+        locDelay.restart();
         win.run("deepshow");
         ovProc.running = false;
         ovProc.running = true;
@@ -449,8 +489,18 @@ AppWindow {
         var o = win.ovFor(p.name);
         if (o)
             rows.push({ label: qsTr("Copy its weather now"), icon: "clip", action: function () { win.copyText(p.name + " — " + win.deg(o.temp) + (o.hi !== undefined ? qsTr(", today %1 / %2").arg(win.deg(o.hi)).arg(win.deg(o.lo)) : "")); } });
-        rows.push({ separator: true },
-                  { label: qsTr("Remove from the list"), icon: "x", action: function () { win.removePlace(p.name); } });
+        var pos = -1;
+        for (var q = 0; q < win.places.length; q++) if (win.places[q].name === p.name) pos = q;
+        var lo = (win.places.length && win.places[0].here) ? 1 : 0;
+        if (!p.here && pos > lo)
+            rows.push({ label: qsTr("Move up"), icon: "up", action: function () { win.movePlace(p.name, -1); } });
+        if (!p.here && pos >= 0 && pos < win.places.length - 1)
+            rows.push({ label: qsTr("Move down"), icon: "down", action: function () { win.movePlace(p.name, 1); } });
+        rows.push({ separator: true });
+        if (p.here)
+            rows.push({ label: qsTr("Stop using my location"), icon: "x", action: function () { win.setHere(false); } });
+        else
+            rows.push({ label: qsTr("Remove from the list"), icon: "x", action: function () { win.removePlace(p.name); } });
         Menu.openAtPointer(rows, null, p.name, 0, 0);
     }
     function dayMenu(d, i) {
@@ -524,19 +574,59 @@ AppWindow {
             }
         }
     }
+    Timer { id: findTimer; interval: 350; repeat: false; onTriggered: win.searchCity() }
+    Timer { id: locDelay; interval: 1500; repeat: false; onTriggered: win.locate(false) }
+    Timer { interval: 30 * 60 * 1000; running: win.open; repeat: true; onTriggered: win.locate(false) }
+    Process {
+        id: locProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                win.locating = false;
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.here !== undefined) win.here = j.here || ({});
+                    if (j.ok === false) { win.hereErr = j.error || qsTr("Your location could not be found."); return; }
+                    win.hereErr = "";
+                    if (j.changed && win.here.active) win.refresh();
+                    else if (j.changed) { ovProc.running = false; ovProc.running = true; }
+                } catch (e) { win.hereErr = qsTr("Your location could not be found."); }
+            }
+        }
+    }
+    Process {
+        id: hereProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                win.locating = false;
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.here !== undefined) win.here = j.here || ({});
+                    if (j.ok === false) { win.hereErr = j.error || qsTr("Your location could not be found."); return; }
+                    win.hereErr = "";
+                    win.run("deepshow");
+                    ovProc.running = false; ovProc.running = true;
+                } catch (e) { win.hereErr = qsTr("Your location could not be found."); }
+            }
+        }
+    }
     Process {
         id: findProc
         running: false
         command: ["python3", win.io(), "find", ""]
         stdout: StdioCollector {
             onStreamFinished: {
-                win.finding = false;
                 try {
                     var j = JSON.parse(String(this.text));
+                    if (j.query !== undefined && j.query !== win.query.trim().replace(/\s+/g, " ")) return;   // an older answer: the box has moved on
+                    win.finding = false;
+                    win.findDone = true;
                     if (j.ok === false) { win.found = []; win.findNote = j.error || qsTr("Could not search."); return; }
                     win.found = j.results || [];
-                    win.findNote = win.found.length ? "" : qsTr("No place called “%1”.").arg(j.query || win.query);
-                } catch (e) { win.found = []; win.findNote = qsTr("Could not search."); }
+                    win.findNote = win.found.length ? ""
+                        : qsTr("No place called “%1”. Try the town and state, like Gaylord, MI, or a ZIP code.").arg(j.query || win.query);
+                } catch (e) { win.finding = false; win.found = []; win.findNote = qsTr("Could not search. Try again."); }
             }
         }
     }
@@ -964,7 +1054,7 @@ AppWindow {
                     AppNav {
                         id: pnav
                         anchors.fill: parent
-                        icon: win.ovFor(pr.modelData.name) ? win.glyph(win.ovFor(pr.modelData.name).kind, win.ovFor(pr.modelData.name).day) : "cloud"
+                        icon: pr.modelData.here ? "globe" : (win.ovFor(pr.modelData.name) ? win.glyph(win.ovFor(pr.modelData.name).kind, win.ovFor(pr.modelData.name).day) : "cloud")
                         label: pr.modelData.name || "—"
                         count: prHov.hovered && win.places.length > 0 ? "" : (win.ovFor(pr.modelData.name) ? win.deg(win.ovFor(pr.modelData.name).temp) : "")
                         current: pr.modelData.name === win.shownName
@@ -1002,7 +1092,12 @@ AppWindow {
                 Layout.rightMargin: Theme.s4
                 FieldMenu { target: qField.inputItem }
                 placeholder: qsTr("City, e.g. Kyoto")
-                onEdited: function (t) { win.query = t; if (t.trim() === "") { win.found = []; win.findNote = ""; } }
+                onEdited: function (t) {
+                    win.query = t;
+                    win.findDone = false;
+                    if (t.trim() === "") { findTimer.stop(); win.found = []; win.findNote = ""; win.finding = false; }
+                    else if (t.trim().length >= 2) findTimer.restart();
+                }
                 onAccepted: win.searchCity()
             }
             Ghost {
@@ -1015,13 +1110,32 @@ AppWindow {
             }
             Repeater {
                 model: win.found
-                AppNav {
+                ColumnLayout {
+                    id: fr
                     required property var modelData
-                    icon: "plus"
-                    label: modelData.name + (modelData.admin ? ", " + modelData.admin : "")
-                    count: modelData.country ? modelData.country.substring(0, 3).toUpperCase() : ""
-                    onTapped: win.pick(modelData)
+                    Layout.fillWidth: true
+                    spacing: 0
+                    AppNav {
+                        icon: "plus"
+                        label: win.foundLabel(fr.modelData)
+                        count: fr.modelData.cc || ""
+                        onTapped: win.pick(fr.modelData)
+                    }
+                    Dim {
+                        visible: win.foundSub(fr.modelData).length > 0
+                        Layout.leftMargin: Theme.s5 + 24
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: -4
+                        text: win.foundSub(fr.modelData)
+                        elide: Text.ElideRight
+                    }
                 }
+            }
+            Dim {
+                visible: win.finding && win.found.length === 0
+                Layout.leftMargin: Theme.s5
+                Layout.rightMargin: Theme.s4
+                text: qsTr("Searching…")
             }
             Dim {
                 visible: win.findNote.length > 0
@@ -1030,6 +1144,23 @@ AppWindow {
                 text: win.findNote
             }
 
+            AppNav { cap: qsTr("My location") }
+            AppNav {
+                icon: "globe"
+                label: qsTr("Use my location")
+                count: win.locating ? qsTr("…") : (win.here.on === true ? qsTr("On") : qsTr("Off"))
+                current: win.here.on === true
+                onTapped: win.setHere(win.here.on !== true)
+            }
+            Dim {
+                Layout.leftMargin: Theme.s5
+                Layout.rightMargin: Theme.s4
+                wrapMode: Text.WordWrap
+                color: win.hereErr.length > 0 ? Theme.warn : Theme.textDim
+                text: win.hereErr.length > 0 ? win.hereErr
+                      : win.here.on === true && win.here.name ? qsTr("You are in %1. Updates by itself.").arg(win.here.name + (win.here.admin ? ", " + win.here.admin : ""))
+                      : qsTr("Show the weather where you are, and keep it current as you travel.")
+            }
             AppNav { cap: qsTr("Units") }
             AppSeg {
                 Layout.leftMargin: Theme.s4
