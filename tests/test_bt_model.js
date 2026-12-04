@@ -62,6 +62,14 @@ r = ctx.split(items);
 eq(r.mine[0].key === "jbl" || r.mine[1].key === "jbl", true, "connected JBL in the connected block");
 eq(ctx.stateWord(items.find(x => x.key === "jbl")), "Connected", "JBL connected");
 
+// a tapped device that starts connecting does NOT jump above the others (the row under the pointer stays)
+r = ctx.split([
+    { key: "kb", label: "Keychron K3", paired: true, connected: true, rssi: -58 },
+    { key: "jbl", label: "JBL CINEMA SB580", paired: true, connected: false, connecting: true, rssi: null },
+    { key: "lock", label: "Yale Assure Lock", paired: true, connected: false, rssi: -66 },
+]);
+eq(r.mine.map(x => x.key), ["kb", "lock", "jbl"], "order while JBL connects = order before the tap");
+
 // ── failures, in words (the errors of 2026-12-03/04) ──
 eq(ctx.failWord("connect", "org.bluez.Error.Failed: br-connection-page-timeout"), "Couldn't connect · not in range or switched off", "JBL away");
 eq(ctx.failWord("pair", "org.bluez.Error.AuthenticationFailed: Page Timeout"), "Couldn't pair · not in range or switched off", "TV page timeout");

@@ -104,9 +104,15 @@ function split(items) {
     }
     function byName(a, b) { return String(a.label).localeCompare(String(b.label)); }
     function rs(x) { return (x.rssi === undefined || x.rssi === null) ? -999 : Number(x.rssi); }
+    // rows do not jump while something is IN FLIGHT: a tap on JBL made it "Connecting…" and sorted it to the
+    // top, the Keychron row slid under the pointer and the second tap disconnected it (fence run C,
+    // 2026-12-04). Only a real Connected (the outcome) moves a row; Connecting… stays where it was tapped.
+    function rank(x) {
+        var linked = x.connected && !x.connecting;
+        return linked ? 0 : (rs(x) > -999 || x.connecting ? 1 : 2);
+    }
     mine.sort(function (a, b) {
-        var ra = a.connected || a.connecting || a.disconnecting ? 0 : (rs(a) > -999 ? 1 : 2);
-        var rb = b.connected || b.connecting || b.disconnecting ? 0 : (rs(b) > -999 ? 1 : 2);
+        var ra = rank(a), rb = rank(b);
         if (ra !== rb) return ra - rb;
         if (ra === 1 && rs(a) !== rs(b)) return rs(b) - rs(a);
         return byName(a, b);
