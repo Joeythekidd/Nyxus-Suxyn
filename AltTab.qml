@@ -501,7 +501,7 @@ Scope {
                                     id: headIcon
                                     width: 18; height: 18
                                     anchors.verticalCenter: parent.verticalCenter
-                                    sourceSize.width: 36; sourceSize.height: 36
+                                    sourceSize: Theme.iconTex(18)   // decoded at exactly the size shown, never a scaled bitmap
                                     source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
                                     fillMode: Image.PreserveAspectFit
                                 }
@@ -557,7 +557,7 @@ Scope {
                                     anchors.centerIn: parent
                                     visible: !thumb.has
                                     width: Theme.px(Math.min(56, thumb.height * 0.5)); height: width
-                                    sourceSize.width: 112; sourceSize.height: 112
+                                    sourceSize: Theme.iconTex(width)
                                     source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
                                     fillMode: Image.PreserveAspectFit
                                     opacity: 0.9
