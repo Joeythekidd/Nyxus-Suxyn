@@ -20,7 +20,7 @@ GridLayout {
                 "F2", qsTr("Rename (many: batch)"), "Del / Shift+Del", qsTr("Trash / delete for good"),
                 "Ctrl+C / X / V", qsTr("Copy / cut / paste"), "Ctrl+Z / Shift+Z", qsTr("Undo / redo"),
                 "Ctrl+T / W", qsTr("New / close tab"), "Ctrl+Shift+T", qsTr("Reopen closed tab"),
-                "Ctrl+Tab", qsTr("Next tab"), "F3 / Tab", qsTr("Split view / other pane"),
+                "Ctrl+Tab", qsTr("Next tab"), "Ctrl+Shift+PgUp / PgDn", qsTr("Move tab left / right"), "F6", qsTr("Other pane"), "F3 / Tab", qsTr("Split view / other pane"),
                 "Ctrl+1 / 2 / 3", qsTr("List / grid / columns"), "Ctrl + / -", qsTr("Zoom"),
                 "Ctrl+L", qsTr("Type a path (Tab completes)"), "Ctrl+F", qsTr("Search"),
                 "Ctrl+A / Shift+I", qsTr("Select all / invert"), "Ctrl+H", qsTr("Hidden files"),

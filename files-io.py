@@ -228,9 +228,13 @@ def _mounts() -> list[dict]:
                     continue
                 seen.add(mp)
                 b = by_path.get(parts[0]) or {}
+                opts = parts[3].split(",") if len(parts) > 3 else []
                 rows.append({"label": os.path.basename(mp) or mp, "path": mp,
                              "kind": "drive", "fs": parts[2], "state": "mounted",
-                             "removable": bool(b.get("removable")), "dev": parts[0]})
+                             "removable": bool(b.get("removable")), "dev": parts[0],
+                             # mounted read-only (a write-protected card, a damaged filesystem the kernel
+                             # remounted ro) or not ours to write: the sidebar says so before a copy fails
+                             "readOnly": "ro" in opts or bool(b.get("ro")) or not os.access(mp, os.W_OK)})
     except OSError:
         pass
     mounted_devs = {r["dev"] for r in rows}
@@ -1842,8 +1846,12 @@ def cmd_mount(target: str) -> None:
             return
         low = txt.lower()
         if "not authorized" in low or "authentication" in low:
-            err = "This disk needs administrator permission to open, so it was not mounted."
-        elif "already mounted" in low:
+            # --no-user-interaction: polkit is never asked, so no password box. The window keeps the
+            # drive listed (locked) and says why.
+            out({"ok": False, "needsAdmin": True,
+                 "error": "This disk needs administrator permission to open, so it was not mounted."})
+            return
+        if "already mounted" in low:
             err = "It is already mounted."
         else:
             err = "It could not be mounted."

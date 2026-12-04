@@ -525,7 +525,7 @@ Item {
                     win.queueThumbs();
                     pn.loadCols();
                     if (pn.isActive) { win.infoKey = ""; win.selChanged(); }
-                    win.tabs = win.tabs.slice();
+                    win.layoutRev += 1;
                 } catch (e) { }
             }
         }

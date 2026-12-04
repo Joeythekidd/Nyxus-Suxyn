@@ -9,20 +9,36 @@ import QtQuick.Layouts
 Item {
     id: tc
     required property var win
+    required property var strip
     property var tab: null
     property int idx: 0
     readonly property bool current: tc.idx === win.tabIndex
-    readonly property var face: tc.tab ? ((tc.tab.focus === 1 && tc.tab.right) ? tc.tab.right : tc.tab.left) : null
+    readonly property var face: { win.layoutRev; return tc.tab ? ((tc.tab.focus === 1 && tc.tab.right) ? tc.tab.right : tc.tab.left) : null; }
+    // reorder drag (see FiTabStrip): this chip is the one held, or it slides one slot aside for it
+    readonly property bool dragged: strip.dragFrom === tc.idx
+    readonly property real aside: strip.dragFrom < 0 || tc.dragged ? 0
+        : (strip.dragFrom < tc.idx && tc.idx <= strip.dragTo ? -strip.slot
+           : (strip.dragTo <= tc.idx && tc.idx < strip.dragFrom ? strip.slot : 0))
+    property real asideNow: tc.aside
+    Behavior on asideNow { enabled: strip.dragFrom >= 0; NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
     height: 32
+    z: tc.dragged ? 5 : 0
+    transform: Translate {
+        x: tc.dragged ? Math.max(-tc.idx * strip.slot, Math.min((win.tabs.length - 1 - tc.idx) * strip.slot, strip.dragDx)) : tc.asideNow
+    }
+    // the held tab is lifted off the row: an opaque floor, so the tabs it passes over do not show through
+    SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: tc.dragged; color: Theme.elevated }
     SmoothRect {
         anchors.fill: parent
         radius: Theme.r2
         color: tcDrop.containsDrag ? Theme.soften(Theme.accent, 0.30)
-               : (tc.current ? Theme.soften(Theme.accent, 0.20) : Theme.soften(Theme.textDim, 0.06))
+               : (tc.dragged ? Theme.soften(Theme.accent, 0.34)
+                  : (tc.current ? Theme.soften(Theme.accent, 0.20) : Theme.soften(Theme.textDim, 0.06)))
         border.width: 1
-        border.color: Theme.soften(tc.current ? Theme.lookSeam : Theme.lookSeam, tc.current ? 0.8 : 0.35)
+        border.color: tc.dragged ? Theme.soften(Theme.accent, 0.9)
+                                 : Theme.soften(Theme.lookSeam, tc.current ? 0.8 : 0.35)
     }
-    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: tcHov.hovered && !tc.current }
+    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: tcHov.hovered && !tc.current && strip.dragFrom < 0; pressed: tcMouse.pressed && !tc.current }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.s4
@@ -56,13 +72,30 @@ Item {
     }
     HoverHandler { id: tcHov; cursorShape: Qt.PointingHandCursor }
     MouseArea {
+        id: tcMouse
         anchors.fill: parent
         anchors.rightMargin: 26
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        preventStealing: true
+        property real pressAt: 0             // in the strip's coordinates (the chip itself moves under the pointer)
+        // a tab answers on the press, as in a browser; holding on and moving sideways then carries it
+        onPressed: function (m) {
+            if (m.button !== Qt.LeftButton) return;
+            tcMouse.pressAt = tcMouse.mapToItem(tc.strip, m.x, m.y).x;
+            if (!tc.current) win.switchTab(tc.idx);
+        }
+        onPositionChanged: function (m) {
+            if (!(tcMouse.pressedButtons & Qt.LeftButton) || win.tabs.length < 2) return;
+            var dx = tcMouse.mapToItem(tc.strip, m.x, m.y).x - tcMouse.pressAt;
+            if (tc.strip.dragFrom < 0 && Math.abs(dx) < 10) return;
+            tc.strip.dragFrom = tc.idx;
+            tc.strip.dragDx = dx;
+        }
+        onReleased: if (tc.strip.dragFrom === tc.idx) tc.strip.endDrag(true)
+        onCanceled: if (tc.strip.dragFrom === tc.idx) tc.strip.endDrag(false)
         onClicked: function (m) {
             if (m.button === Qt.MiddleButton) { win.closeTab(tc.idx); return; }
-            if (m.button === Qt.RightButton) { win.openMenuAt(tc, Qt.point(m.x, m.y), win.tabEntries(tc.idx), qsTr("Tab")); return; }
-            win.switchTab(tc.idx);
+            if (m.button === Qt.RightButton) win.openMenuAt(tc, Qt.point(m.x, m.y), win.tabEntries(tc.idx), qsTr("Tab"));
         }
     }
     DropArea {

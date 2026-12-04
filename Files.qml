@@ -84,8 +84,13 @@ AppWindow {
     property var closedTabs: []                 // paths, newest last (Ctrl+Shift+T)
     property int paneSerial: 0
     readonly property var at: (win.tabIndex >= 0 && win.tabIndex < win.tabs.length) ? win.tabs[win.tabIndex] : null
-    readonly property bool split: !!(win.at && win.at.right)
-    readonly property var otherPane: !win.at || !win.at.right ? null : (win.ap === win.at.left ? win.at.right : win.at.left)
+    // A tab is a plain object ({left, right, focus}): giving it a second pane changes nothing QML can see,
+    // so everything read off a tab also reads layoutRev (bumped in relayout / focusPane). Without it `split`
+    // stayed false with two panes on screen, and Tab / "Copy to other pane" / the toolbar light never woke up.
+    property int layoutRev: 0
+    readonly property bool split: { win.layoutRev; return !!(win.at && win.at.right); }
+    readonly property var otherPane: { win.layoutRev; return !win.at || !win.at.right ? null : (win.ap === win.at.left ? win.at.right : win.at.left); }
+    property var lockedDevs: ({})               // device path -> true once udisks said "an administrator must unlock this"
 
     // ── pick mode (other apps ask Files for a file) ──────────────────
     property bool pickMode: false
@@ -459,13 +464,14 @@ AppWindow {
         var t = win.at;
         if (t) { v.push(t.left); if (t.right) v.push(t.right); }
         win.visPanes = v;
-        win.tabs = win.tabs.slice();             // tab titles re-read
+        win.layoutRev += 1;                      // tab titles, split, otherPane re-read (the chips stay alive: a tab drag survives)
     }
     function focusPane(pn) {
         if (!pn || win.ap === pn) return;
         win.ap = pn;
         var t = win.at;
         if (t) t.focus = (pn === t.right) ? 1 : 0;
+        win.layoutRev += 1;
         win.selChanged();
     }
     function newTab(path, activate) {
@@ -522,6 +528,21 @@ AppWindow {
         var p = win.closedTabs[win.closedTabs.length - 1];
         win.closedTabs = win.closedTabs.slice(0, -1);
         win.newTab(p);
+    }
+    // Reorder: tab `from` lands at position `to` (drag a tab, Ctrl+Shift+PgUp/PgDn, or the tab menu).
+    // The tab he is looking at stays the one he is looking at.
+    function moveTab(from, to) {
+        var n = win.tabs.length;
+        if (win.pickMode || n < 2 || from < 0 || from >= n) return;
+        to = Math.max(0, Math.min(n - 1, to));
+        if (to === from) return;
+        var cur = win.tabs[win.tabIndex];
+        var list = win.tabs.slice();
+        var t = list.splice(from, 1)[0];
+        list.splice(to, 0, t);
+        win.tabs = list;
+        win.tabIndex = list.indexOf(cur);
+        win.relayout();
     }
     function cycleTab(d) {
         if (win.tabs.length < 2) return;
@@ -1490,7 +1511,15 @@ AppWindow {
         win.say(qsTr("Mounting “%1”…").arg(info.label));
         win.runOp(["mount", target], function (r) {
             win.loadPlaces();
-            if (!r.ok) { win.say(r.error || qsTr("It could not be mounted.")); return; }
+            if (!r.ok) {
+                // Opening it would need an administrator's password. Files never asks for one: the drive stays
+                // in the sidebar, marked locked, and the line below says why.
+                if (r.needsAdmin && info.dev) { var lk = Object.assign({}, win.lockedDevs); lk[info.dev] = true; win.lockedDevs = lk; }
+                win.say(r.needsAdmin ? qsTr("“%1” is locked: opening it needs an administrator, and Files does not ask for that password. It stays listed here.").arg(info.label)
+                                     : (r.error || qsTr("It could not be mounted.")));
+                return;
+            }
+            if (info.dev && win.lockedDevs[info.dev]) { var ul = Object.assign({}, win.lockedDevs); delete ul[info.dev]; win.lockedDevs = ul; }
             win.say(r.message || qsTr("Mounted."));
             if (r.path && r.path.length) win.go(r.path);
         });
@@ -1736,6 +1765,9 @@ AppWindow {
             { label: qsTr("Reopen closed tab"), icon: "undo", hint: "Ctrl+Shift+T", enabled: win.closedTabs.length > 0,
               action: function () { win.reopenTab(); } },
             { separator: true },
+            { label: qsTr("Move tab left"), icon: "chevl", hint: "Ctrl+Shift+PgUp", enabled: i > 0, action: function () { win.moveTab(i, i - 1); } },
+            { label: qsTr("Move tab right"), icon: "chev", hint: "Ctrl+Shift+PgDn", enabled: i < win.tabs.length - 1, action: function () { win.moveTab(i, i + 1); } },
+            { separator: true },
             { label: qsTr("Close other tabs"), enabled: win.tabs.length > 1, action: function () { win.closeOtherTabs(i); } },
             { label: qsTr("Close tab"), icon: "x", hint: "Ctrl+W", action: function () { win.closeTab(i); } }
         ];
@@ -1882,9 +1914,11 @@ AppWindow {
             break;
         case Qt.Key_W: if (ctrl) { win.closeTab(); return true; } break;
         case Qt.Key_PageUp:
+            if (ctrl && shift) { win.moveTab(win.tabIndex, win.tabIndex - 1); return true; }
             if (ctrl) { win.cycleTab(-1); return true; }
             pn.moveCursor(-pn.pageRows(), shift); return true;
         case Qt.Key_PageDown:
+            if (ctrl && shift) { win.moveTab(win.tabIndex, win.tabIndex + 1); return true; }
             if (ctrl) { win.cycleTab(1); return true; }
             pn.moveCursor(pn.pageRows(), shift); return true;
         case Qt.Key_1: case Qt.Key_2: case Qt.Key_3: case Qt.Key_4: case Qt.Key_5:
@@ -2086,7 +2120,10 @@ AppWindow {
                                     "preview": win.previewPath, "network": win.network.length,
                                     "sel": pn ? pn.selPaths.map(function (x) { return win.baseName(x); }) : [],
                                     "clipHas": win.clipHas, "inTrash": win.inTrash,
-                                    "undo": win.undoLabel, "redo": win.redoLabel });
+                                    "undo": win.undoLabel, "redo": win.redoLabel,
+                                    "order": win.tabs.map(function (t) { return win.baseName(t.left.currentPath); }),
+                                    "other": win.otherPane ? win.otherPane.currentPath : "",
+                                    "locked": Object.keys(win.lockedDevs) });
         }
         function select(path: string): string {
             var s = {};
