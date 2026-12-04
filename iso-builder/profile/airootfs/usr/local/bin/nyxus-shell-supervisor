@@ -193,16 +193,127 @@ fi
 # audit caught as its own outage: one hotplug/GPU hiccup could spend all five
 # starts and leave the session shell-less. Restart forever, but slow a storm
 # exponentially, cap it at five minutes, and reset after one healthy stretch.
-BACKOFF_INITIAL=2
-BACKOFF_MAX=300
-HEALTHY_RESET=120
+#
+# The NYXUS_SHELL_* overrides exist for the state-machine test
+# (tests/test-shell-supervisor-fallback.sh) only; a session never sets them.
+_int() { [[ "$1" =~ ^[0-9]+$ ]] && printf '%s' "$1" || printf '%s' "$2"; }
+BACKOFF_INITIAL=$(_int "${NYXUS_SHELL_BACKOFF_INITIAL:-}" 2)
+BACKOFF_MAX=$(_int "${NYXUS_SHELL_BACKOFF_MAX:-}" 300)
+HEALTHY_RESET=$(_int "${NYXUS_SHELL_HEALTHY_RESET:-}" 120)
+
+# ── the fallback card (Q-009, 2026-12-04) ────────────────────────────────────
+# While the shell is down there is no bar, no Start menu and no power menu: a
+# bare compositor with no visible way out. After FALLBACK_AFTER failed starts
+# in a row this shows `nyxus-shell-fallback`, a small card that does NOT depend
+# on quickshell (GTK3 + gtk-layer-shell, both in packages.x86_64): Open
+# terminal, Restart shell, Sign out, and one line saying why. It is hidden
+# again once a restarted shell has stayed up FALLBACK_HIDE_AFTER seconds.
+#
+#   · It also shows when the next wait is FALLBACK_LONG_WAIT s or more.
+#   · A "failed start" is any exit before HEALTHY_RESET, except rc 130/143
+#     (SIGINT/SIGTERM): those are deliberate (nyxus-shell-restart) and neither
+#     advance nor reset the count, so routine restarts never raise the card.
+#   · The card never fights the user. If they close it (Hide / Esc) it stays
+#     closed until the shell has been healthy again; it takes no keyboard focus
+#     unless clicked; it is (re)raised only at a shell exit, and exits are
+#     already slowed by the backoff above, so it cannot flash in a loop.
+#   · "Restart shell" sends SIGUSR1: it cuts the CURRENT backoff wait short
+#     (or, if a shell is starting right now, skips the next one). It never
+#     kills a running shell and never resets the backoff ladder.
+#   · The card reads the live state from STATE_FILE (one small JSON line).
+FALLBACK_AFTER=$(_int "${NYXUS_SHELL_FALLBACK_AFTER:-}" 2)
+FALLBACK_HIDE_AFTER=$(_int "${NYXUS_SHELL_FALLBACK_HIDE_AFTER:-}" 20)
+# ...and whenever the next wait is this long, whatever the count: the backoff
+# only resets after HEALTHY_RESET, so a shell that ran 30 s and then died can
+# face a 64 s wait on its first exit — a minute with no way out.
+FALLBACK_LONG_WAIT=$(_int "${NYXUS_SHELL_FALLBACK_LONG_WAIT:-}" 10)
+(( FALLBACK_AFTER < 1 )) && FALLBACK_AFTER=1
+_self_dir="$(dirname "$(readlink -f "$0")")"
+if [[ -n "${NYXUS_SHELL_FALLBACK:-}" ]]; then
+  FALLBACK_CMD="${NYXUS_SHELL_FALLBACK}"
+elif [[ -x "${_self_dir}/nyxus-shell-fallback" ]]; then
+  FALLBACK_CMD="${_self_dir}/nyxus-shell-fallback"
+else
+  FALLBACK_CMD="nyxus-shell-fallback"
+fi
+STATE_DIR="${XDG_RUNTIME_DIR:-${CACHE_DIR}}"
+STATE_FILE="${STATE_DIR}/nyxus-shell-state-${WL}.json"
 
 child=0
+napper=0
+hide_timer=0
+fb_pid=0
+fb_dismissed=0
+streak=0
+restart_now=0
+last_rc=0
+last_ran=0
+
+write_state() {   # phase next_at
+  local tmp="${STATE_FILE}.tmp.$$"
+  printf '{"phase":"%s","rc":%s,"ran":%s,"streak":%s,"next_at":%s,"sup":%s,"at":%s,"backoff":%s}\n' \
+    "$1" "${last_rc}" "${last_ran}" "${streak}" "${2:-0}" "$$" "$(date +%s)" "${backoff:-0}" \
+    >"${tmp}" 2>/dev/null && mv -f "${tmp}" "${STATE_FILE}" 2>/dev/null || rm -f "${tmp}" 2>/dev/null
+}
+
+want_card() { (( streak >= FALLBACK_AFTER || backoff >= FALLBACK_LONG_WAIT )); }
+
+fallback_alive() { (( fb_pid > 0 )) && kill -0 "${fb_pid}" 2>/dev/null; }
+
+# Collect a card that ended by itself: rc 0 = the user closed it.
+fallback_reap() {
+  (( fb_pid > 0 )) || return 0
+  fallback_alive && return 0
+  local st=0
+  wait "${fb_pid}" 2>/dev/null; st=$?
+  if (( st == 0 )); then
+    fb_dismissed=1
+    log "fallback card closed by the user — staying hidden until the shell is healthy again"
+  else
+    log "fallback card exited ${st}"
+  fi
+  fb_pid=0
+}
+
+fallback_show() {
+  fallback_reap
+  fallback_alive && return 0
+  (( fb_dismissed )) && return 0
+  # The card may have to start a NEW supervisor (if this one is gone): hand it the
+  # exact supervised command line, shell-quoted, so it can repeat it.
+  NYXUS_SHELL_CMDLINE="$(printf '%q ' "${SHELL_CMD[@]}")" \
+    "${FALLBACK_CMD}" --state "${STATE_FILE}" >>"${LOG}" 2>&1 &
+  fb_pid=$!
+  log "fallback card shown (pid ${fb_pid}, ${streak} failed start(s) in a row)"
+}
+
+fallback_hide() {   # reason
+  if fallback_alive; then
+    kill -TERM "${fb_pid}" 2>/dev/null
+    wait "${fb_pid}" 2>/dev/null
+    log "fallback card hidden ($1)"
+  fi
+  fb_pid=0
+}
+
 cleanup() {
   [[ "${child}" -gt 0 ]] && kill "${child}" 2>/dev/null
+  [[ "${napper}" -gt 0 ]] && kill "${napper}" 2>/dev/null
+  [[ "${hide_timer}" -gt 0 ]] && kill "${hide_timer}" 2>/dev/null
+  fallback_hide "supervisor exiting"
+  rm -f "${STATE_FILE}" 2>/dev/null
   exit 0
 }
 trap cleanup TERM INT HUP
+
+# SIGUSR1 = "restart the shell now" (the card's button). Ends a backoff nap
+# early; with a shell starting it is remembered for the next exit instead.
+on_restart_request() {
+  restart_now=1
+  log "restart requested (SIGUSR1)"
+  [[ "${napper}" -gt 0 ]] && kill "${napper}" 2>/dev/null
+}
+trap on_restart_request USR1
 
 backoff=${BACKOFF_INITIAL}
 
@@ -211,10 +322,14 @@ while :; do
     # Someone already serves this display: the single-session/ISO duplicate
     # case, or the owner started a shell by hand. Not ours to supervise.
     log "a shell already serves wayland/${WL} — nothing to start"
+    fallback_hide "another shell serves wayland/${WL}"
+    rm -f "${STATE_FILE}" 2>/dev/null
     exit 0
   fi
   if ! session_alive; then
     log "wayland/${WL} is gone — session over, supervisor exiting"
+    fallback_hide "session over"
+    rm -f "${STATE_FILE}" 2>/dev/null
     exit 0
   fi
 
@@ -223,19 +338,60 @@ while :; do
   # exec. Doing it from here against a pid would race the exec.
   started_at=$(date +%s)
   (
+    trap - USR1
     printf '%s\n' "${OOM_PREFERRED}" > /proc/self/oom_score_adj 2>/dev/null \
       || printf '%s\n' "${OOM_FLOOR}" > /proc/self/oom_score_adj 2>/dev/null \
       || true
     exec "${SHELL_CMD[@]}"
   ) >>"${LOG}" 2>&1 &
   child=$!
+  write_state running 0
   log "shell started (pid ${child}, oom_score_adj $(cat "/proc/${child}/oom_score_adj" 2>/dev/null || echo '?'))"
 
-  wait "${child}"
-  rc=$?
+  # Block until the shell exits. A signal (SIGUSR1) interrupts `wait` with no
+  # pid reported; that is not an exit, so wait again. While the card is up a
+  # timer runs beside the shell: if the shell outlives it, the shell is
+  # healthy again and the card goes away.
+  hide_timer=0
+  # Collect a card the user closed during the wait FIRST: until it is reaped,
+  # fb_dismissed is still 0 and fb_pid is stale, so no timer would run and the
+  # "closed until healthy again" state would never be cleared (Gate 2 D1).
+  fallback_reap
+  if fallback_alive || (( fb_dismissed )); then
+    sleep "${FALLBACK_HIDE_AFTER}" & hide_timer=$!
+  fi
+  while :; do
+    wpid=""
+    if (( hide_timer > 0 )); then
+      wait -n -p wpid "${child}" "${hide_timer}"; st=$?
+    else
+      wait -n -p wpid "${child}"; st=$?
+    fi
+    if [[ "${wpid:-}" == "${child}" ]]; then
+      rc=${st}; break
+    elif (( hide_timer > 0 )) && [[ "${wpid:-}" == "${hide_timer}" ]]; then
+      hide_timer=0
+      fallback_reap
+      if fallback_alive; then
+        fallback_hide "shell up ${FALLBACK_HIDE_AFTER}s — healthy again"
+      else
+        log "shell up ${FALLBACK_HIDE_AFTER}s — healthy again; card re-armed (count reset)"
+      fi
+      streak=0; fb_dismissed=0
+      write_state healthy 0
+    elif [[ -z "${wpid:-}" ]] && ! kill -0 "${child}" 2>/dev/null; then
+      # Defensive: no pid reported and the shell is gone (should not happen
+      # with -p, but never spin): collect its status the plain way.
+      wait "${child}" 2>/dev/null; rc=$?; break
+    fi
+  done
+  if (( hide_timer > 0 )); then
+    kill "${hide_timer}" 2>/dev/null; wait "${hide_timer}" 2>/dev/null; hide_timer=0
+  fi
   ended_at=$(date +%s)
   ran=$(( ended_at - started_at ))
   child=0
+  last_rc=${rc}; last_ran=${ran}
 
   # REL-21 (2026-09-16): quickshell can exit 0 for accidental reasons too
   # (config reload failure, a direct SIGTERM to `qs`). The deliberate shutdown
@@ -244,7 +400,18 @@ while :; do
   # exists, every shell exit is recoverable and gets a restart.
   if ! session_alive; then
     log "shell exited ${rc} after ${ran}s and wayland/${WL} is gone — session over, not restarting"
+    fallback_hide "session over"
+    rm -f "${STATE_FILE}" 2>/dev/null
     exit 0
+  fi
+
+  # Recovery (2026-12-02): leave a one-line record of HOW the shell ended so the next shell can offer to
+  # reopen the apps that were open. rc 0/130/143 are deliberate (restart script, SIGINT/SIGTERM): the
+  # shell treats those as clean. Anything else (SIGABRT 134, SIGKILL/OOM 137, SIGSEGV 139 ...) is a problem.
+  _st="${XDG_STATE_HOME:-$HOME/.local/state}/nyxus"
+  if mkdir -p "${_st}" 2>/dev/null; then
+    printf '{"rc":%s,"at":%s,"ran":%s}\n' "${rc}" "${ended_at}" "${ran}" >"${_st}/shell-exit.json.tmp" 2>/dev/null \
+      && mv -f "${_st}/shell-exit.json.tmp" "${_st}/shell-exit.json" 2>/dev/null || true
   fi
 
   if (( ran >= HEALTHY_RESET && backoff != BACKOFF_INITIAL )); then
@@ -252,12 +419,47 @@ while :; do
     backoff=${BACKOFF_INITIAL}
   fi
 
+  # Q-009: count failed starts in a row; deliberate stops (130/143) are neutral.
+  if (( ran >= HEALTHY_RESET )); then
+    streak=0; fb_dismissed=0
+  fi
+  if (( rc != 130 && rc != 143 )); then
+    streak=$(( streak + 1 ))
+  fi
+
   if (( rc == 0 )); then
     log "shell exited 0 after ${ran}s while wayland/${WL} is alive — treating as accidental, restarting in ${backoff}s"
   else
     log "shell exited ${rc} after ${ran}s — restarting in ${backoff}s"
   fi
-  sleep "${backoff}"
+
+  if (( restart_now )); then
+    restart_now=0
+    log "restart requested — skipping the ${backoff}s wait"
+    write_state starting 0
+    want_card && fallback_show
+  else
+    write_state waiting $(( $(date +%s) + backoff ))
+    want_card && fallback_show
+    # The nap is a child so SIGUSR1 can end it early (on_restart_request).
+    # Ending this `sleep` by pid from outside still works the way it always has.
+    sleep "${backoff}" & napper=$!
+    # A request that landed between the check above and this nap must not
+    # wait out the whole nap.
+    (( restart_now )) && kill "${napper}" 2>/dev/null
+    while :; do
+      wpid=""
+      wait -n -p wpid "${napper}"
+      [[ "${wpid:-}" == "${napper}" ]] && break
+      kill -0 "${napper}" 2>/dev/null || { wait "${napper}" 2>/dev/null; break; }
+    done
+    napper=0
+    if (( restart_now )); then
+      restart_now=0
+      log "restart requested — backoff wait cut short"
+    fi
+    write_state starting 0
+  fi
   (( backoff < BACKOFF_MAX )) && backoff=$(( backoff * 2 ))
   (( backoff > BACKOFF_MAX )) && backoff=${BACKOFF_MAX}
 done

@@ -1,0 +1,584 @@
+#!/usr/bin/env python3
+"""nyxus-shell-fallback - the "shell stopped" card (Q-009, 2026-12-04).
+
+WHY: when quickshell (the bar, Start menu, power menu, notifications) crashes
+or crash-loops, the session is a bare compositor with no visible way out.
+nyxus-shell-supervisor starts THIS after FALLBACK_AFTER failed starts in a row
+and ends it once a restarted shell has stayed up. It offers:
+
+    Open terminal   the default terminal, exactly like Super+Return
+                    (nyxus-default-app terminal; ghostty if that fails)
+    Restart shell   SIGUSR1 to the supervisor: cut its backoff wait short
+    Sign out        asks once, then `hyprctl dispatch exit`
+                    (`loginctl terminate-session` if Hyprland does not answer)
+    Hide            closes the card; the supervisor keeps it closed until the
+                    shell has been healthy again (it never fights the user)
+
+and one line saying why (rc, how long the shell ran, how many tries, when the
+next automatic try is), read once a second from the supervisor's state file.
+
+WHY THIS SURFACE: it must not depend on quickshell, Qt Quick or the shell's
+own QML. GTK3 + gtk-layer-shell through python-gobject are all in
+packages.x86_64 (gtk3, gtk-layer-shell, python-gobject) and need no LD_PRELOAD
+(gtk4-layer-shell from Python does). A layer-shell OVERLAY surface sits above
+every window, needs no window rules, takes keyboard focus only when clicked,
+and works on any wlroots/Hyprland compositor. Degrades, in order, to a plain
+GTK3 window, then `hyprland-dialog` (Hyprland's own Qt helper), then a
+notify-send line, so a broken Python GI stack still leaves something on screen.
+
+Colours come only from named GTK colours (the user's gtk-3.0/gtk.css tokens);
+an unresolved name falls back to the GTK theme, never to a raw value.
+
+    nyxus-shell-fallback --state FILE      (what the supervisor runs)
+    nyxus-shell-fallback --print-reason --state FILE   (text only; for tests)
+"""
+
+import argparse
+import json
+import os
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+CONFIRM_Q = "Sign out now? Apps that are still open will close, and unsaved work in them is lost."
+EXIT_HIDDEN = 0       # the user closed the card
+EXIT_TOLD = 3         # SIGTERM/SIGINT from the supervisor (shell healthy again)
+
+SIGNAL_WORDS = {
+    0: "quit unexpectedly",
+    1: "stopped with an error",
+    130: "was interrupted",
+    134: "crashed (aborted)",
+    135: "crashed (bus error)",
+    136: "crashed (arithmetic error)",
+    137: "was killed (out of memory or forced)",
+    139: "crashed (memory fault)",
+    143: "was stopped",
+}
+
+
+def default_state_file():
+    wl = os.environ.get("WAYLAND_DISPLAY", "")
+    base = os.environ.get("XDG_RUNTIME_DIR") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "nyxus")
+    return os.path.join(base, "nyxus-shell-state-%s.json" % wl)
+
+
+def read_state(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.loads(fh.readline() or "{}")
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _int(data, key):
+    try:
+        return int(data.get(key, 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def supervisor_alive(pid):
+    """True only for a live nyxus-shell-supervisor with this pid (never signal a stranger)."""
+    if pid <= 1:
+        return False
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as fh:
+            argv = fh.read().split(b"\0")
+    except OSError:
+        return False
+    return any(os.path.basename(a) == b"nyxus-shell-supervisor" for a in argv[:3])
+
+
+def plural(n, word):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+def reason_line(st):
+    """One line saying why the card is up."""
+    rc, ran, streak = _int(st, "rc"), _int(st, "ran"), _int(st, "streak")
+    if not st:
+        return "The desktop shell is not running."
+    what = SIGNAL_WORDS.get(rc, "exited with code %d" % rc)
+    if rc > 128 and rc not in SIGNAL_WORDS:
+        what = "ended on signal %d" % (rc - 128)
+    tries = " %s in a row" % plural(streak, "time") if streak > 1 else ""
+    if ran < 1:
+        after = "less than a second"
+    elif ran < 120:
+        after = plural(ran, "second")
+    else:
+        after = plural(ran // 60, "minute")
+    return "The shell %s%s, last after %s." % (what, tries, after)
+
+
+def status_line(st, now, requested):
+    phase = st.get("phase", "")
+    sup = _int(st, "sup")
+    if not st or not supervisor_alive(sup):
+        return "The shell supervisor is not running. Restart shell starts it again."
+    if phase == "waiting":
+        left = max(0, _int(st, "next_at") - int(now))
+        if requested:
+            return "Restart requested..."
+        return "Trying again automatically in %s." % plural(left, "second")
+    if phase in ("starting", "running"):
+        return "Starting the shell..." if not requested else "Restart requested. Starting the shell..."
+    if phase == "healthy":
+        return "The shell is back."
+    return ""
+
+
+# ── actions (shared by every tier) ──────────────────────────────────────────
+
+def _detach(argv):
+    return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def open_terminal(direct=False):
+    """Returns (process or None, error text). Follows Settings > Apps & defaults exactly
+    like Super+Return (nyxus-default-app terminal); `direct` = ghostty itself, the
+    shipped terminal, used when the default-app helper is missing or fails."""
+    helper = None if direct else shutil.which("nyxus-default-app")
+    argv = [helper, "terminal"] if helper else None
+    if argv is None:
+        exe = shutil.which("ghostty")
+        if not exe:
+            return None, "The terminal (ghostty) is not installed."
+        argv = [exe]
+    try:
+        return _detach(argv), ""
+    except OSError as exc:
+        if helper:
+            return open_terminal(direct=True)
+        return None, "The terminal could not start: %s" % exc.strerror
+
+
+def supervisor_argv(exe):
+    """The command line to start a NEW supervisor with: the exact supervised command the
+    old one handed over (NYXUS_SHELL_CMDLINE, shell-quoted), else plain `qs`."""
+    try:
+        cmd = shlex.split(os.environ.get("NYXUS_SHELL_CMDLINE", ""))
+    except ValueError:
+        cmd = []
+    return [exe] + (cmd or ["qs"])
+
+
+def supervisor_env():
+    """The supervisor appends its translator plugin to QT_QPA_GENERIC_PLUGINS; drop the copy
+    it already added to OUR environment so the new one does not list it twice."""
+    env = dict(os.environ)
+    env.pop("NYXUS_SHELL_CMDLINE", None)
+    plugins = [p for p in env.get("QT_QPA_GENERIC_PLUGINS", "").split(",") if p and p != "nyxustranslator"]
+    if plugins:
+        env["QT_QPA_GENERIC_PLUGINS"] = ",".join(plugins)
+    else:
+        env.pop("QT_QPA_GENERIC_PLUGINS", None)
+    return env
+
+
+def restart_shell(state_path):
+    """Ask the supervisor to restart now; start a new supervisor if it is gone.
+    Returns (ok, error text, started_new_supervisor)."""
+    st = read_state(state_path)
+    sup = _int(st, "sup")
+    if supervisor_alive(sup):
+        try:
+            os.kill(sup, signal.SIGUSR1)
+            return True, "", False
+        except OSError as exc:
+            return False, "Could not reach the shell supervisor: %s" % exc.strerror, False
+    exe = shutil.which("nyxus-shell-supervisor")
+    if not exe:
+        return False, "nyxus-shell-supervisor is not installed.", False
+    try:
+        subprocess.Popen(supervisor_argv(exe), env=supervisor_env(), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return True, "", True
+    except OSError as exc:
+        return False, "Could not start the shell supervisor: %s" % exc.strerror, False
+
+
+def sign_out():
+    """End the session. Returns an error text, or "" when the request went out."""
+    hyprctl = shutil.which("hyprctl")
+    if hyprctl:
+        try:
+            r = subprocess.run([hyprctl, "dispatch", "exit"], capture_output=True, text=True, timeout=5)
+            if r.returncode == 0 and "error" not in (r.stdout or "").lower():
+                return ""
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    sid = os.environ.get("XDG_SESSION_ID", "")
+    loginctl = shutil.which("loginctl")
+    if sid and loginctl:
+        try:
+            if subprocess.run([loginctl, "terminate-session", sid], timeout=10).returncode == 0:
+                return ""
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return "Signing out did not work. Open a terminal and run: hyprctl dispatch exit"
+
+
+# ── tier 1/2: GTK3 (+ gtk-layer-shell) ──────────────────────────────────────
+
+CSS = b"""
+window.nyxus-fallback { background-color: transparent; }
+.fb-card {
+  background-color: alpha(@theme_bg_color, 0.97);
+  border: 1px solid alpha(@nyx_accent_hairline, 0.75);
+  border-radius: 18px;
+  padding: 26px 30px 20px 30px;
+  box-shadow: 0 18px 46px @nyx_ambient_scrim;
+}
+.fb-eyebrow { font-family: "Inter"; font-size: 11px; font-weight: 600; letter-spacing: 2px;
+  color: @nyx_accent_primary; }
+.fb-title { font-family: "Inter Display"; font-size: 23px; font-weight: 600; color: @theme_fg_color; }
+.fb-reason { font-family: "Inter"; font-size: 14px; color: @warning_color; }
+.fb-status { font-family: "Inter"; font-size: 13px; color: alpha(@theme_fg_color, 0.74); }
+.fb-hint { font-family: "Inter"; font-size: 12px; color: alpha(@theme_fg_color, 0.56); }
+.fb-error { font-family: "Inter"; font-size: 13px; color: @error_color; }
+button.fb-btn {
+  font-family: "Inter"; font-size: 14px; font-weight: 500;
+  border-image: none;
+  outline-color: alpha(@nyx_accent_interactive, 0.6);
+  color: @theme_fg_color;
+  background-image: none;
+  background-color: alpha(@nyx_accent_primary, 0.07);
+  border: 1px solid alpha(@nyx_accent_hairline, 0.85);
+  border-radius: 10px;
+  padding: 9px 18px;
+  box-shadow: none;
+  text-shadow: none;
+}
+button.fb-btn:hover { background-color: alpha(@nyx_accent_interactive, 0.16); border-color: @nyx_accent_interactive; }
+button.fb-btn:active { background-color: alpha(@nyx_accent_interactive, 0.26); }
+button.fb-btn:focus { border-color: @nyx_accent_interactive; }
+button.fb-btn:disabled { color: alpha(@theme_fg_color, 0.40); background-color: alpha(@nyx_accent_primary, 0.03); }
+button.fb-btn.fb-primary { border-color: @nyx_accent_interactive; background-color: alpha(@nyx_accent_interactive, 0.12); }
+button.fb-btn.fb-danger { border-color: alpha(@error_color, 0.85); color: @error_color; }
+button.fb-btn.fb-danger:hover { background-color: alpha(@error_color, 0.14); border-color: @error_color; }
+button.fb-btn.fb-link { font-size: 12px; color: alpha(@theme_fg_color, 0.70);
+  background-color: transparent; border-color: transparent; padding: 4px 10px; }
+button.fb-btn.fb-link:hover { color: @nyx_accent_interactive; background-color: alpha(@nyx_accent_interactive, 0.08);
+  border-color: alpha(@nyx_accent_hairline, 0.6); }
+"""
+
+
+def run_gtk(args):
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk, GLib
+    if not Gtk.init_check(sys.argv[:1])[0]:
+        raise RuntimeError("no display for GTK")
+    try:
+        gi.require_version("GtkLayerShell", "0.1")
+        from gi.repository import GtkLayerShell
+        layer = GtkLayerShell.is_supported()
+    except (ValueError, ImportError):
+        GtkLayerShell, layer = None, False
+
+    state = {"requested": False, "asked_at": 0, "term": None, "exit": EXIT_HIDDEN, "cornered": False}
+
+    win = Gtk.Window(title="Shell stopped")
+    win.get_style_context().add_class("nyxus-fallback")
+    win.set_default_size(560, -1)
+    win.set_resizable(False)
+    screen = win.get_screen()
+    visual = screen.get_rgba_visual()
+    if visual is not None:
+        win.set_visual(visual)
+    win.set_app_paintable(True)
+    if layer:
+        GtkLayerShell.init_for_window(win)
+        GtkLayerShell.set_namespace(win, "nyxus-shell-fallback")
+        GtkLayerShell.set_layer(win, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_keyboard_mode(win, GtkLayerShell.KeyboardMode.ON_DEMAND)
+    else:
+        win.set_keep_above(True)
+        win.set_position(Gtk.WindowPosition.CENTER)
+
+    prov = Gtk.CssProvider()
+    prov.load_from_data(CSS)
+    # Above PRIORITY_USER: the user's gtk-3.0/gtk.css styles every button and would otherwise win
+    # over the card's own classes (danger / link / primary) whatever their specificity.
+    Gtk.StyleContext.add_provider_for_screen(screen, prov, Gtk.STYLE_PROVIDER_PRIORITY_USER + 10)
+
+    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    card.get_style_context().add_class("fb-card")
+    card.set_size_request(560, -1)
+    win.add(card)
+
+    def label(text, cls, wrap=False):
+        lab = Gtk.Label(label=text, xalign=0)
+        lab.get_style_context().add_class(cls)
+        if wrap:
+            lab.set_line_wrap(True)
+            lab.set_max_width_chars(60)
+        card.pack_start(lab, False, False, 0)
+        return lab
+
+    label("NYXUS DESKTOP", "fb-eyebrow")
+    label("The desktop shell stopped", "fb-title")
+    reason = label("", "fb-reason", wrap=True)
+    status = label("", "fb-status", wrap=True)
+    error = label("", "fb-error", wrap=True)
+    error.set_no_show_all(True)
+
+    stack = Gtk.Stack()
+    stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+    stack.set_transition_duration(140)
+    stack.set_margin_top(10)
+    card.pack_start(stack, False, False, 0)
+
+    def btn(text, cls, cb, tip=""):
+        b = Gtk.Button.new_with_mnemonic(text)
+        for c in ("fb-btn",) + tuple(cls):
+            b.get_style_context().add_class(c)
+        if tip:
+            b.set_tooltip_text(tip)
+        b.connect("clicked", cb)
+        return b
+
+    def to_corner():
+        # A terminal is open now: step out of its way (top-right corner) instead of
+        # covering the middle of the screen. Layer-shell only; a plain window stays put.
+        if layer and not state["cornered"]:
+            state["cornered"] = True
+            for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.RIGHT):
+                GtkLayerShell.set_anchor(win, edge, True)
+                GtkLayerShell.set_margin(win, edge, 24)
+
+    def keyboard(exclusive):
+        # Exclusive only while the sign-out question is showing (the user opened it and
+        # Esc / Cancel ends it), so the keyboard cannot wander off to another window
+        # between Tab, Return and Esc. Every other state: focus only when clicked.
+        if layer:
+            GtkLayerShell.set_keyboard_mode(win, GtkLayerShell.KeyboardMode.EXCLUSIVE if exclusive
+                                            else GtkLayerShell.KeyboardMode.ON_DEMAND)
+
+    def show_error(text):
+        error.set_text(text)
+        error.set_visible(bool(text))
+
+    def on_terminal(_b, direct=False):
+        proc, err = open_terminal(direct)
+        show_error(err)
+        state["term"] = proc
+        if proc is not None:
+            def check():
+                rc = proc.poll()
+                if rc not in (None, 0):
+                    if not direct:
+                        on_terminal(None, direct=True)   # the default terminal failed: ghostty itself
+                    else:
+                        show_error("The terminal (ghostty) closed straight away (code %d)." % rc)
+                else:
+                    to_corner()
+                return False
+            GLib.timeout_add(1500, check)
+
+    def on_restart(_b):
+        ok, err, new_sup = restart_shell(args.state)
+        show_error(err)
+        if ok and new_sup:
+            # The old supervisor is gone; the new one owns the shell and raises its own card
+            # if it has to. This one steps aside so two cards never stack.
+            status.set_text("Shell supervisor started again. This card closes in a moment.")
+            b_restart.set_sensitive(False)
+            GLib.timeout_add(3000, lambda: (on_signal(), False)[1])
+            return
+        if ok:
+            state["requested"] = True
+            state["asked_at"] = int(time.time())
+            b_restart.set_sensitive(False)
+            b_restart.set_label("Restarting...")
+            refresh()
+
+    def on_signout(_b):
+        confirm_text.set_text(CONFIRM_Q)          # not a stale "Signing out..." from an earlier try
+        b_now.set_sensitive(True)
+        b_cancel.set_sensitive(True)
+        show_error("")
+        stack.set_visible_child_name("confirm")
+        keyboard(True)
+        b_cancel.grab_focus()
+
+    def on_cancel(_b):
+        stack.set_visible_child_name("main")
+        keyboard(False)
+        b_signout.grab_focus()
+
+    def on_signout_now(_b):
+        # hyprctl / loginctl can take seconds: run them off the GTK loop so the card never freezes.
+        confirm_text.set_text("Signing out...")
+        b_now.set_sensitive(False)
+
+        def done(err):
+            b_now.set_sensitive(True)
+            if err:
+                confirm_text.set_text(CONFIRM_Q)
+                show_error(err)
+            return False
+
+        threading.Thread(target=lambda: GLib.idle_add(done, sign_out()), daemon=True).start()
+
+    def on_hide(_b):
+        state["exit"] = EXIT_HIDDEN
+        Gtk.main_quit()
+
+    main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    b_term = btn("Open _terminal", (), on_terminal, "Opens your terminal (Super+Return also works)")
+    b_restart = btn("_Restart shell", ("fb-primary",), on_restart, "Starts the desktop shell again now")
+    b_signout = btn("_Sign out...", (), on_signout, "Ends this session (asks first)")
+    for b in (b_term, b_restart, b_signout):
+        row.pack_start(b, False, False, 0)
+    main.pack_start(row, False, False, 0)
+    foot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    hint = Gtk.Label(label="Super+Return opens a terminal at any time.", xalign=0)
+    hint.get_style_context().add_class("fb-hint")
+    foot.pack_start(hint, True, True, 0)
+    b_hide = btn("_Hide", ("fb-link",), on_hide, "Close this card (Esc)")
+    foot.pack_end(b_hide, False, False, 0)
+    main.pack_start(foot, False, False, 0)
+    stack.add_named(main, "main")
+
+    conf = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    confirm_text = Gtk.Label(label=CONFIRM_Q, xalign=0)
+    confirm_text.set_line_wrap(True)
+    confirm_text.set_max_width_chars(60)
+    confirm_text.get_style_context().add_class("fb-status")
+    conf.pack_start(confirm_text, False, False, 0)
+    crow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    b_cancel = btn("_Cancel", (), on_cancel)
+    b_now = btn("Sign _out now", ("fb-danger",), on_signout_now)
+    crow.pack_start(b_cancel, False, False, 0)
+    crow.pack_start(b_now, False, False, 0)
+    conf.pack_start(crow, False, False, 0)
+    stack.add_named(conf, "confirm")
+
+    def refresh():
+        st = read_state(args.state)
+        reason.set_text(reason_line(st))
+        status.set_text(status_line(st, time.time(), state["requested"]))
+        phase = st.get("phase", "")
+        if phase == "running" and state["requested"] and _int(st, "at") >= state["asked_at"]:
+            # honoured: a shell was started after the request. Re-arm the button (a click
+            # while a shell is starting asks the supervisor to skip its next wait).
+            state["requested"] = False
+        if not state["requested"] and not b_restart.get_sensitive():
+            b_restart.set_sensitive(True)
+            b_restart.set_label("_Restart shell")
+            b_restart.set_use_underline(True)
+        if phase == "healthy":
+            state["exit"] = EXIT_TOLD
+            Gtk.main_quit()
+        return True
+
+    def on_key(_w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            if stack.get_visible_child_name() == "confirm":
+                on_cancel(None)
+            else:
+                on_hide(None)
+            return True
+        return False
+
+    def on_signal():
+        state["exit"] = EXIT_TOLD
+        Gtk.main_quit()
+        return False
+
+    win.connect("key-press-event", on_key)
+    win.connect("delete-event", lambda *_: (on_hide(None), True)[1])
+    try:
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+        sig_add = GLibUnix.signal_add
+    except (ValueError, ImportError):
+        sig_add = GLib.unix_signal_add
+    sig_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, on_signal)
+    sig_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, on_signal)
+    refresh()
+    GLib.timeout_add(1000, refresh)
+    win.show_all()
+    error.set_visible(False)
+    b_restart.grab_focus()
+    print("nyxus-shell-fallback: card up (%s)" % ("layer-shell overlay" if layer else "plain window"),
+          file=sys.stderr, flush=True)
+    Gtk.main()
+    return state["exit"]
+
+
+# ── tier 3: hyprland-dialog / tier 4: notify-send ───────────────────────────
+
+def run_dialog(args):
+    exe = shutil.which("hyprland-dialog")
+    if not exe:
+        return run_notify(args)
+    while True:
+        st = read_state(args.state)
+        if st.get("phase") == "healthy":
+            return EXIT_TOLD
+        try:
+            r = subprocess.run([exe, "--title", "Shell stopped", "--apptitle", "The desktop shell stopped",
+                                "--text", reason_line(st) + " Super+Return opens a terminal at any time.",
+                                "--buttons", "Open terminal;Restart shell;Sign out;Hide"],
+                               capture_output=True, text=True)
+        except OSError:
+            return run_notify(args)
+        choice = (r.stdout or "").strip()
+        if choice == "Open terminal":
+            open_terminal()
+        elif choice == "Restart shell":
+            restart_shell(args.state)
+            return EXIT_HIDDEN
+        elif choice == "Sign out":
+            sign_out()
+            return EXIT_HIDDEN
+        else:
+            return EXIT_HIDDEN
+
+
+def run_notify(args):
+    exe = shutil.which("notify-send")
+    if exe:
+        subprocess.run([exe, "-u", "critical", "-a", "Nyxus", "The desktop shell stopped",
+                        reason_line(read_state(args.state)) + " Press Super+Return for a terminal."])
+    return EXIT_HIDDEN
+
+
+def main():
+    ap = argparse.ArgumentParser(description="The Nyxus 'shell stopped' card.")
+    ap.add_argument("--state", default=default_state_file(), help="supervisor state file")
+    ap.add_argument("--print-reason", action="store_true", help="print the reason/status lines and exit")
+    ap.add_argument("--tier", choices=("auto", "gtk", "dialog", "notify"), default="auto")
+    args = ap.parse_args()
+    if args.print_reason:
+        st = read_state(args.state)
+        print(reason_line(st))
+        print(status_line(st, time.time(), False))
+        return 0
+    if args.tier in ("auto", "gtk"):
+        try:
+            return run_gtk(args)
+        except Exception as exc:  # any GI/GTK failure: degrade, never leave the user with nothing
+            print("nyxus-shell-fallback: GTK card failed (%s: %s) — using hyprland-dialog"
+                  % (type(exc).__name__, exc), file=sys.stderr, flush=True)
+            if args.tier == "gtk":
+                return 1
+    if args.tier in ("auto", "dialog"):
+        return run_dialog(args)
+    return run_notify(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
