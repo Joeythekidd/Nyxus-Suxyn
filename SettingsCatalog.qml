@@ -197,7 +197,8 @@ Singleton {
           blurb: qsTr("Saver, Balanced, Performance, and the battery"),
           glyph: "", cat: "system", module: 6, page: "SetPagePower.qml",
           keywords: "power mode,power plan,battery saver,battery saver mode,battery,battery life,battery health,power saver mode,performance mode,power button,close lid,laptop lid,power,battery,sleep,suspend,hibernate,lid,timeout,"
-                  + "performance,balanced,power saver,ppd,charge,thermal" },
+                  + "performance,balanced,power saver,ppd,charge,thermal,"
+                  + "battery usage,app usage,energy use,what uses battery,screen off,turn off screen,running hot,overheating,throttle,keeping awake,graphics card" },
         { key: "storage", title: qsTr("Storage"),
           blurb: qsTr("Disks, free space, and what is mounted"),
           glyph: "", cat: "system", module: 3, page: "SetPageStorage.qml",

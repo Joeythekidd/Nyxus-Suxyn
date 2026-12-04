@@ -735,6 +735,8 @@ ShellRoot {
             HyprApply.apply();
             UsbWatch.refresh();
             BatteryWatch.start();
+            ThermalWatch.start();     // Q-031: one notice when the CPU throttles (Settings > Power > Heat)
+            PowerUsage.start();       // Q-031: 5-min sampler for Settings > Power > Battery usage
             LinkWatch.start();
             RecordWatch.start();
             UpdateWatch.start();
