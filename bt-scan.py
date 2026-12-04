@@ -12,7 +12,17 @@ the radio is actually hearing, with their signal.
 
 Run by the shell (BtScan.qml) while a Bluetooth list is on screen. BlueZ ties a discovery session to the
 D-Bus client that started it, so if this process dies the scan ends with it: it can never leave the
-radio scanning. It never powers the adapter, pairs, connects, trusts or removes anything.
+radio scanning. It never powers the adapter or removes anything on its own.
+
+PAIR / CONNECT GO THROUGH HERE TOO (S04-02, 2026-12-04). Every pairing tried that night failed, and the
+shell caused part of it: (1) Pair/Connect were sent WHILE discovery ran — an inquiry starves the page
+window, so classic devices answer "Page Timeout" / br-connection-page-timeout; (2) a second tap on a row
+whose device was mid-pairing saw Connected=true (BlueZ brings the link up to pair) and called
+Disconnect(), killing the pairing ("Authentication Canceled", 23:40:23 and 00:09:55); (3) taps on two
+surfaces called Pair() twice ("is already pairing"); (4) Quickshell's Pair() gives up after the 25 s D-Bus
+default while the person is still reading the code ("Did not receive a reply"). So, as GNOME/Windows do:
+one operation per device at a time, discovery paused for it (and resumed after), Pair with a 120 s
+timeout, then Trusted=true + Connect (so it comes back by itself next time), all on a person's tap only.
 
 stdout (one JSON object per line, to the shell):
   {"ev":"hello","adapter":path,"powered":bool}
@@ -23,10 +33,12 @@ stdout (one JSON object per line, to the shell):
         after >= 1 s, or a keep-alive every 5 s while it keeps advertising)
   {"ev":"lost","addr":..,"why":"removed|stale|off"}
         BlueZ dropped the object, or nothing was heard from it for STALE seconds, or the radio went off
+  {"ev":"op","addr":..,"kind":"pair|connect|disconnect|cancel","state":"start|ok|fail|busy","err":name?}
   {"ev":"bye"}
 stdin (one JSON object per line, from the shell):
   {"cmd":"scan","secs":S}    (re)start a session for S seconds (default: --timeout)
   {"cmd":"stop"}             end the session now, keep watching (devices still drop out)
+  {"cmd":"pair"|"connect"|"disconnect"|"cancel","addr":A}   a person's tap on a device row
   {"cmd":"quit"} / EOF        end the session and exit
 
 argv: [--timeout S]  (default 60; the session stops itself, the surface offers "Scan again")
@@ -53,6 +65,8 @@ TRANSIENT = ("org.bluez.Error.NotReady", "org.bluez.Error.InProgress", "org.blue
 STALE = float(os.environ.get("NYXUS_BT_SCAN_STALE", "35"))
 RETRY_MS = 700
 RETRY_MAX = 20
+PAIR_TIMEOUT = 120               # s: the person reads the code, walks to the device, presses its button
+CONNECT_TIMEOUT = 60
 
 
 def out(obj):
@@ -87,6 +101,8 @@ class Scanner:
         self.stop_src = None
         self.devs = {}               # path -> {"addr","name","paired","connected"}
         self.seen = {}               # addr -> {"t": last heard (monotonic), "emit": last line, "rssi": int}
+        self.ops = {}                # addr -> kind, one operation per device
+        self.resume = False          # discovery was paused for an operation: start it again after
         self.loop = GLib.MainLoop()
 
     # ── objects ────────────────────────────────────────────────────────────
@@ -227,6 +243,10 @@ class Scanner:
     def maybe_start(self):
         if not self.want or self.on or self.starting or not self.adapter:
             return
+        if any(k in ("pair", "connect") for k in self.ops.values()):
+            # never scan while reaching a device; it starts again when the operation ends
+            self.resume = True
+            return
         if not self.powered:
             self.set_on(False, "off")
             return
@@ -278,6 +298,76 @@ class Scanner:
                 pass
         self.set_on(False, why)
 
+    # ── a person's tap: pair / connect / disconnect / cancel ─────────────────
+    def path_of(self, addr):
+        a = str(addr).upper()
+        for p, d in self.devs.items():
+            if d["addr"].upper() == a:
+                return p
+        if self.adapter:
+            return self.adapter + "/dev_" + a.replace(":", "_")
+        return None
+
+    def op(self, kind, addr):
+        addr = str(addr or "").upper()
+        path = self.path_of(addr)
+        if not addr or not path:
+            out({"ev": "op", "addr": addr, "kind": kind, "state": "fail", "err": "no-device"})
+            return
+        if kind == "cancel":
+            out({"ev": "op", "addr": addr, "kind": kind, "state": "start"})
+            try:
+                dbus.Interface(self.bus.get_object(BLUEZ, path), DEVICE).CancelPairing()
+            except dbus.DBusException:
+                pass
+            return
+        if addr in self.ops:
+            # one operation per device: a second tap (or the other surface) must not start another, and
+            # above all must not Disconnect a device that is Connected only because it is mid-pairing
+            out({"ev": "op", "addr": addr, "kind": kind, "state": "busy", "running": self.ops[addr]})
+            return
+        self.ops[addr] = kind
+        out({"ev": "op", "addr": addr, "kind": kind, "state": "start"})
+        if kind in ("pair", "connect") and self.on:
+            # an inquiry starves the page window: pause discovery while we reach the device
+            self.resume = self.resume or self.want
+            self.want = False
+            self.stop_session("paused")
+        dev = dbus.Interface(self.bus.get_object(BLUEZ, path), DEVICE)
+        props = dbus.Interface(self.bus.get_object(BLUEZ, path), PROPS)
+
+        def done(ok, err=""):
+            self.ops.pop(addr, None)
+            line = {"ev": "op", "addr": addr, "kind": kind, "state": "ok" if ok else "fail"}
+            if err:
+                line["err"] = err
+            out(line)
+            if not self.ops and self.resume:
+                self.resume = False
+                self.want = True
+                self.tries = 0
+                self.maybe_start()
+
+        def fail(e):
+            done(False, e.get_dbus_name() + ((": " + e.get_dbus_message()) if e.get_dbus_message() else ""))
+
+        if kind == "pair":
+            def paired():
+                # remember it like every desktop does (it reconnects by itself), then use it
+                try:
+                    props.Set(DEVICE, "Trusted", dbus.Boolean(True))
+                except dbus.DBusException:
+                    pass
+                dev.Connect(reply_handler=lambda: done(True), timeout=CONNECT_TIMEOUT,
+                            error_handler=lambda e: done(True, "paired; connect: " + e.get_dbus_name()))
+            dev.Pair(reply_handler=paired, error_handler=fail, timeout=PAIR_TIMEOUT)
+        elif kind == "connect":
+            dev.Connect(reply_handler=lambda: done(True), error_handler=fail, timeout=CONNECT_TIMEOUT)
+        elif kind == "disconnect":
+            dev.Disconnect(reply_handler=lambda: done(True), error_handler=fail, timeout=20)
+        else:
+            done(False, "unknown-op")
+
     def sweep(self):
         now = time.monotonic()
         for addr, s in list(self.seen.items()):
@@ -320,6 +410,8 @@ class Scanner:
             elif cmd == "stop":
                 self.want = False
                 self.stop_session("stopped")
+            elif cmd in ("pair", "connect", "disconnect", "cancel"):
+                self.op(cmd, c.get("addr"))
             elif cmd == "quit":
                 self.quit("quit")
                 return False

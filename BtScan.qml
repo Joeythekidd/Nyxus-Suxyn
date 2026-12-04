@@ -12,6 +12,8 @@ pragma Singleton
 //   BtScan.drop(tag)    it went away: the helper exits, BlueZ ends the session with it
 //   BtScan.rssi(addr)   dBm heard during this session, or null (not heard / gone quiet)
 //   BtScan.scanning     our session is running
+//   BtScan.op(kind, addr)  pair | connect | disconnect | cancel — one per device, discovery paused for it
+//   BtScan.opOf(addr)      the operation running on it ("" = none); BtScan.failOf(addr) the last failure
 //
 // The process only runs while something holds it; nothing polls. NYXUS_BT_SCAN_BUS (tests) is passed
 // through by the environment.
@@ -35,6 +37,8 @@ Singleton {
     property real startedAt: 0
     property var seen: ({})                 // "AA:BB:..." (upper) -> { rssi, t }
     property var _m: ({})
+    property var ops: ({})                  // ADDR -> "pair" | "connect" | "disconnect"
+    property var fails: ({})                // ADDR -> { kind, err, t } (shown for a while, then forgotten)
     property bool _dirty: false
 
     function key(addr) { return String(addr || "").toUpperCase(); }
@@ -53,6 +57,16 @@ Singleton {
         var h = Object.assign({}, bs.holders);
         delete h[tag];
         bs.holders = h;
+    }
+    function opOf(addr) { return bs.ops[bs.key(addr)] || ""; }
+    function failOf(addr) {
+        var f = bs.fails[bs.key(addr)];
+        return (f && Date.now() - f.t < 12000) ? f : null;
+    }
+    function op(kind, addr) {
+        if (!proc.running) return false;
+        bs.send({ cmd: kind, addr: bs.key(addr) });
+        return true;
     }
     function send(o) { if (proc.running) proc.write(JSON.stringify(o) + "\n"); }
     function rescan() { bs.send({ cmd: "scan", secs: bs.secs }); }
@@ -74,6 +88,15 @@ Singleton {
             delete bs._m[bs.key(e.addr)];
             bs._dirty = true;
             if (!flush.running) flush.start();
+        } else if (e.ev === "op") {
+            var k = bs.key(e.addr), o = Object.assign({}, bs.ops), f = Object.assign({}, bs.fails);
+            if (e.state === "start") { o[k] = e.kind; delete f[k]; }
+            else if (e.state === "ok") { delete o[k]; if (e.err) f[k] = { kind: e.kind, err: String(e.err), t: Date.now() }; }
+            else if (e.state === "fail") { delete o[k]; f[k] = { kind: e.kind, err: String(e.err || ""), t: Date.now() }; }
+            bs.ops = o;
+            bs.fails = f;
+            if (e.state === "fail" || e.err) failClear.restart();
+            console.info("[BtScan] " + e.kind + " " + k + " " + e.state + (e.err ? " " + e.err : ""));
         } else if (e.ev === "retry") {
             console.info("[BtScan] discovery refused (" + e.err + "), retry " + e.n);
         }
@@ -86,6 +109,9 @@ Singleton {
         interval: 300
         onTriggered: if (bs._dirty) { bs._dirty = false; bs.seen = Object.assign({}, bs._m); }
     }
+
+    // a failure line stays on the row for 12 s, then the row goes back to its plain state
+    Timer { id: failClear; interval: 12500; onTriggered: bs.fails = Object.assign({}, bs.fails) }
 
     Process {
         id: proc
@@ -101,6 +127,7 @@ Singleton {
                 bs._m = {};
                 bs._dirty = false;
                 bs.seen = {};
+                bs.ops = {};
             }
         }
     }

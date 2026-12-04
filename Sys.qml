@@ -1761,9 +1761,10 @@ Singleton {
             label: sys.btLabel(d),
             connected: !!d.connected,
             paired: !!d.paired || !!d.bonded,
-            pairing: !!d.pairing,
-            connecting: st === BluetoothDeviceState.Connecting,
-            disconnecting: st === BluetoothDeviceState.Disconnecting,
+            pairing: !!d.pairing || BtScan.opOf(d.address) === "pair",
+            connecting: st === BluetoothDeviceState.Connecting || BtScan.opOf(d.address) === "connect",
+            disconnecting: st === BluetoothDeviceState.Disconnecting || BtScan.opOf(d.address) === "disconnect",
+            failed: BtScan.failOf(d.address),
             rssi: BtScan.rssi(d.address)
         };
     }
@@ -1793,10 +1794,32 @@ Singleton {
     readonly property var btNearby: btLists.nearby
 
     // One entry point, so the UI never has to decide between pair and connect.
+    //
+    // S04-02 (2026-12-04, every pairing failed that night): ONE operation per device. A device being paired
+    // is Connected=true (BlueZ brings the link up to pair), so a second tap used to land in the
+    // `d.connected` branch and Disconnect() it — "Authentication Canceled" at 23:40:23 and 00:09:55. And
+    // Pair/Connect went out while discovery ran (Page Timeout). With a Bluetooth list open the action goes
+    // through bt-scan.py (BtScan.op): discovery paused for it, Pair waits 120 s for the person (Quickshell's
+    // gives up at 25 s: "Did not receive a reply"), then Trusted + Connect. Elsewhere (the Sound
+    // flyout's headphones) Quickshell's own call, behind the same busy guard.
+    property var _btTapAt: ({})
+    function btBusy(d) {
+        if (!d) return true;
+        var st = d.state;
+        return !!d.pairing || st === BluetoothDeviceState.Connecting || st === BluetoothDeviceState.Disconnecting
+            || BtScan.opOf(d.address) !== "";
+    }
     function btActivate(d) {
-        if (!d) return;
-        if (d.connected) { if (d.disconnect) d.disconnect(); return; }
-        if (!d.paired && d.pair) { d.pair(); return; }
+        if (!d || sys.btBusy(d)) return;
+        var a = String(d.address || "");
+        // a double click / two surfaces within 1.5 s are one tap
+        var now = Date.now();
+        if (a && sys._btTapAt[a] && now - sys._btTapAt[a] < 1500) return;
+        var m = Object.assign({}, sys._btTapAt); m[a] = now; sys._btTapAt = m;
+        var kind = d.connected ? "disconnect" : ((!d.paired && !d.bonded) ? "pair" : "connect");
+        if (a && BtScan.op(kind, a)) return;
+        if (kind === "disconnect") { if (d.disconnect) d.disconnect(); return; }
+        if (kind === "pair" && d.pair) { d.pair(); return; }
         if (d.connect) d.connect();
     }
 

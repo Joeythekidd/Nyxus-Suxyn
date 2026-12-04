@@ -21,6 +21,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCAN = os.path.join(os.path.dirname(HERE), "bt-scan.py")
 FAKE = os.path.join(HERE, "fake_bluez_radio.py")
+AGENT = os.path.join(os.path.dirname(HERE), "bt-agent.py")
+KEYB = "DC:2C:26:00:0B:03"
+TV65 = "00:7D:3B:14:EC:F7"
 JBL = "34:D0:B8:82:52:76"
 STALE_GOVEE = "D4:AD:FC:7C:1E:00"
 LIVE_GOVEE = "C7:01:AE:1B:44:6B"
@@ -168,6 +171,102 @@ class ScanTest(unittest.TestCase):
         self.fake.send({"cmd": "connect", "addr": JBL})
         self.fake.send({"cmd": "rssi", "addr": JBL, "rssi": -58})
         s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == JBL and o.get("connected") is True, timeout=6)
+
+
+    # ── S04-02: pairing ────────────────────────────────────────────────────
+    def agent(self, timeout="40"):
+        a = Proc([sys.executable, "-u", AGENT], dict(self.env, NYXUS_BT_AGENT_BUS=self.addr, NYXUS_BT_AGENT_TIMEOUT=timeout))
+        self.procs.append(a)
+        self.fake.wait(lambda o: o.get("ev") == "agent-default", timeout=8)
+        return a
+
+    def pair_events(self):
+        return [o for o in self.fake.log if o.get("ev") in ("Pair", "Connect", "Disconnect", "StopDiscovery", "StartDiscovery")]
+
+    def test_pair_justworks_pauses_discovery_then_resumes(self):
+        s = self.scan("--timeout", "40")
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == BUDS, timeout=6)
+        s.send({"cmd": "pair", "addr": BUDS})
+        s.send({"cmd": "pair", "addr": BUDS})           # the double tap / the other surface
+        s.wait(lambda o: o.get("ev") == "op" and o.get("state") == "busy" and o.get("addr") == BUDS)
+        s.wait(lambda o: o.get("ev") == "op" and o.get("kind") == "pair" and o.get("state") == "ok", timeout=10)
+        pe = [o for o in self.fake.log if o.get("ev") == "Pair"]
+        self.assertEqual(len(pe), 1, "Pair() must be sent once")
+        self.assertFalse(pe[0]["while_discovering"], "Pair() sent while discovering")
+        sets = [o for o in self.fake.log if o.get("ev") == "Set" and o.get("prop") == "Trusted"]
+        self.assertTrue(sets and sets[0]["value"] is True, "paired device not trusted")
+        self.fake.wait(lambda o: o.get("ev") == "paired" and o.get("addr") == BUDS)
+        # discovery comes back after the operation
+        s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is True and o.get("why") == "started",
+               timeout=8, after=[i for i, o in enumerate(s.log) if o.get("ev") == "op" and o.get("state") == "ok"][0])
+
+    def test_pair_numeric_compare_through_the_agent(self):
+        a = self.agent()
+        s = self.scan("--timeout", "40")
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == PIXEL, timeout=6)
+        s.send({"cmd": "pair", "addr": PIXEL})
+        req = a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "confirm", timeout=8)
+        self.assertEqual(str(req.get("code")).zfill(6), "482913")
+        a.send({"cmd": "accept", "id": req["id"]})
+        s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == PIXEL and o.get("state") == "ok", timeout=10)
+
+    def test_pair_passkey_entry_and_display(self):
+        a = self.agent()
+        s = self.scan("--timeout", "40")
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == KEYB, timeout=6)
+        s.send({"cmd": "pair", "addr": KEYB})
+        a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "display_passkey", timeout=8)
+        s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == KEYB and o.get("state") == "ok", timeout=12)
+
+    def test_pair_passkey_entry(self):
+        a = self.agent()
+        s = self.scan("--timeout", "40")
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == "E4:5F:01:AA:20:07", timeout=6)
+        s.send({"cmd": "pair", "addr": "E4:5F:01:AA:20:07"})
+        req = a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "passkey", timeout=8)
+        a.send({"cmd": "passkey", "id": req["id"], "value": 123456})
+        s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == "E4:5F:01:AA:20:07" and o.get("state") == "ok", timeout=12)
+        self.fake.wait(lambda o: o.get("ev") == "agent-reply" and o.get("value") == 123456)
+
+    def test_refused_code_is_cancelled_not_hung(self):
+        a = self.agent()
+        s = self.scan("--timeout", "40")
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == PIXEL, timeout=6)
+        s.send({"cmd": "pair", "addr": PIXEL})
+        req = a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "confirm", timeout=8)
+        a.send({"cmd": "reject", "id": req["id"]})
+        f = s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == PIXEL and o.get("state") == "fail", timeout=10)
+        self.assertIn("Canceled", f.get("err", ""))
+
+    def test_stranger_tv_times_out_cleanly(self):
+        a = self.agent()
+        s = self.scan("--timeout", "60")
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == TV65, timeout=6)
+        s.send({"cmd": "pair", "addr": TV65})
+        req = a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "confirm", timeout=8)
+        a.send({"cmd": "accept", "id": req["id"]})
+        # the TV never confirms: BlueZ ends it with AuthenticationTimeout (fake: 10 s) — well inside our 120 s,
+        # so the error is the device's, not "Did not receive a reply"
+        f = s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == TV65 and o.get("state") == "fail", timeout=20)
+        self.assertIn("AuthenticationTimeout", f.get("err", ""))
+
+    def test_connect_absent_jbl_fails_in_words_and_never_while_scanning(self):
+        s = self.scan("--timeout", "40")
+        s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is True)
+        s.send({"cmd": "connect", "addr": JBL})
+        f = s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == JBL and o.get("state") == "fail", timeout=10)
+        self.assertIn("page-timeout", f.get("err", ""))
+        c = [o for o in self.fake.log if o.get("ev") == "Connect"]
+        self.assertFalse(c[0]["while_discovering"])
+
+    def test_incoming_just_works_asks_the_person(self):
+        a = self.agent()
+        self.scan("--timeout", "40")
+        time.sleep(1.5)
+        self.fake.send({"cmd": "incoming", "addr": JBL})
+        req = a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "authorize", timeout=8)
+        a.send({"cmd": "accept", "id": req["id"]})
+        self.fake.wait(lambda o: o.get("ev") == "incoming-allowed")
 
 
 if __name__ == "__main__":

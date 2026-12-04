@@ -54,7 +54,23 @@ function signal(rssi) {
     return { bars: 1, word: tr("Weak signal") };
 }
 
-// i: { connected, paired, pairing, connecting, disconnecting, rssi (null = not heard this scan) }
+// A failed operation, in words a person can act on (BlueZ's error names / messages -> why).
+function failWord(kind, err) {
+    var e = String(err || "");
+    var what = kind === "pair" ? tr("Couldn't pair") : kind === "disconnect" ? tr("Couldn't disconnect") : tr("Couldn't connect");
+    if (/paired; connect/.test(e)) return tr("Paired · couldn't connect yet");
+    if (/page-timeout|Page Timeout|HostDown|Host is down|ConnectionAttemptFailed|NotAvailable/i.test(e))
+        return what + " · " + tr("not in range or switched off");
+    if (/Canceled|Cancelled/i.test(e)) return tr("Pairing cancelled");
+    if (/Rejected/i.test(e)) return tr("Pairing refused");
+    if (/AuthenticationTimeout|NoReply|Timeout/i.test(e)) return what + " · " + tr("the device didn't answer");
+    if (/AuthenticationFailed/i.test(e)) return what + " · " + tr("the code didn't match");
+    if (/InProgress|AlreadyExists/i.test(e)) return tr("Already in progress");
+    return what;
+}
+
+// i: { connected, paired, pairing, connecting, disconnecting, rssi (null = not heard this scan),
+//      failed: { kind, err } | null }
 function stateWord(i) {
     if (!i)
         return "";
@@ -62,6 +78,7 @@ function stateWord(i) {
     if (i.disconnecting) return tr("Disconnecting…");
     if (i.connecting) return tr("Connecting…");
     if (i.connected) return tr("Connected");
+    if (i.failed) return failWord(i.failed.kind, i.failed.err);
     var heard = i.rssi !== undefined && i.rssi !== null;
     if (i.paired) return heard ? tr("Not connected · in range") : tr("Not connected");
     var s = signal(i.rssi);

@@ -135,36 +135,190 @@ class Device(PropObj):
         self.heard_at = time.monotonic()
         self.reachable = False         # is it actually advertising / answering pages now
         self.base_rssi = rssi
+        self.op = None                 # "pair" | "connect" while one is in flight
+        self.pending = None
 
     @property
     def temporary(self):
-        return not bool(self.props["Paired"]) and not bool(self.props["Connected"])
+        return not bool(self.props["Paired"]) and not bool(self.props["Connected"]) and not self.op
 
     def ifaces(self):
         return {DEV: self.typed()}
 
+    # ── the pairing conversation (what bluetoothd + the remote device do) ──
+    # PAIR_MODE[addr]: justworks | confirm | display | entry | confirm-never (the remote never confirms:
+    # a stranger's TV). Default for unknown devices: confirm.
+    def busy_err(self):
+        return Err("org.bluez.Error.InProgress", "In Progress")
+
     @dbus.service.method(DEV, in_signature="", out_signature="", async_callbacks=("ok", "fail"))
     def Connect(self, ok, fail):
-        out({"ev": "Connect", "addr": self.addr})
-        if self.reachable:
-            GLib.timeout_add(800, lambda: (self.change(Connected=dbus.Boolean(True),
-                                                       ServicesResolved=dbus.Boolean(True)), ok(), False)[2])
+        r = self.radio
+        out({"ev": "Connect", "addr": self.addr, "while_discovering": r.discovering})
+        if self.op:
+            return fail(self.busy_err())
+        if r.discovering and r.page_interference:
+            # an inquiry running while we page a BR/EDR device: the page window is starved (modelled
+            # deterministically so the race shows; real radios fail this way often, not always)
+            self.op = "connect"
+            GLib.timeout_add(2500, lambda: (self.end_op(), fail(Err("org.bluez.Error.Failed", "br-connection-page-timeout")), False)[2])
+            return
+        self.op = "connect"
+        if self.reachable or bool(self.props["Connected"]):
+            def done():
+                self.end_op()
+                self.change(Connected=dbus.Boolean(True), ServicesResolved=dbus.Boolean(True))
+                ok()
+                return False
+            GLib.timeout_add(800, done)
         else:
-            GLib.timeout_add(4000, lambda: (fail(Err("org.bluez.Error.Failed", "br-connection-page-timeout")), False)[1])
+            GLib.timeout_add(4000, lambda: (self.end_op(), fail(Err("org.bluez.Error.Failed", "br-connection-page-timeout")), False)[2])
+
+    def end_op(self):
+        self.op = None
+        self.pending = None
 
     @dbus.service.method(DEV, in_signature="", out_signature="")
     def Disconnect(self):
-        out({"ev": "Disconnect", "addr": self.addr})
+        out({"ev": "Disconnect", "addr": self.addr, "during": self.op})
+        if self.op == "pair" and self.pending:
+            # cutting the link mid-pairing kills it — what a second tap did on the real machine (23:40:23)
+            f = self.pending
+            self.end_op()
+            f(Err("org.bluez.Error.AuthenticationCanceled", "Authentication Canceled"))
         self.change(Connected=dbus.Boolean(False), ServicesResolved=dbus.Boolean(False))
 
     @dbus.service.method(DEV, in_signature="", out_signature="", async_callbacks=("ok", "fail"))
     def Pair(self, ok, fail):
-        out({"ev": "Pair", "addr": self.addr})
-        GLib.timeout_add(3000, lambda: (fail(Err("org.bluez.Error.AuthenticationFailed", "Page Timeout")), False)[1])
+        r = self.radio
+        mode = PAIR_MODE.get(self.addr, "confirm")
+        out({"ev": "Pair", "addr": self.addr, "mode": mode, "while_discovering": r.discovering, "busy": self.op})
+        if self.op:
+            return fail(self.busy_err())
+        if bool(self.props["Paired"]):
+            return fail(Err("org.bluez.Error.AlreadyExists", "Already Exists"))
+        if not self.reachable:
+            return GLib.timeout_add(3000, lambda: (fail(Err("org.bluez.Error.AuthenticationFailed", "Page Timeout")), False)[1])
+        self.op = "pair"
+        self.pending = fail
+        if r.discovering and r.page_interference and not str(self.props["AddressType"]) == "random":
+            GLib.timeout_add(3000, lambda: (self.end_op(), fail(Err("org.bluez.Error.AuthenticationFailed", "Page Timeout")), False)[2])
+            return
+        # the link comes up first (BlueZ shows Connected=true while pairing)
+        GLib.timeout_add(400, lambda: (self.change(Connected=dbus.Boolean(True)), False)[1])
+
+        def success():
+            if self.op != "pair":
+                return False
+            self.end_op()
+            self.change(Paired=dbus.Boolean(True), Bonded=dbus.Boolean(True), Connected=dbus.Boolean(True),
+                        ServicesResolved=dbus.Boolean(True))
+            out({"ev": "paired", "addr": self.addr})
+            ok()
+            return False
+
+        def failed(name, msg):
+            if self.op != "pair":
+                return
+            self.end_op()
+            self.change(Connected=dbus.Boolean(False))
+            out({"ev": "pair-failed", "addr": self.addr, "err": name})
+            fail(Err(name, msg))
+
+        if mode == "justworks":
+            GLib.timeout_add(1500, success)
+            return
+        agent = r.agents.default()
+        if not agent:
+            GLib.timeout_add(600, lambda: (failed("org.bluez.Error.AuthenticationRejected", "Authentication Rejected"), False)[1])
+            return
+        dev = dbus.ObjectPath(self.path)
+        code = 482913 if mode != "entry" else 0
+
+        def answered(*a):
+            out({"ev": "agent-reply", "addr": self.addr, "value": (int(a[0]) if a and not isinstance(a[0], str) else (str(a[0]) if a else None))})
+            if mode == "confirm-never":
+                GLib.timeout_add(int(r.auth_timeout * 1000), lambda: (failed("org.bluez.Error.AuthenticationTimeout", "Authentication Timeout"), False)[1])
+            else:
+                GLib.timeout_add(900, success)
+
+        def refused(e):
+            out({"ev": "agent-error", "addr": self.addr, "err": e.get_dbus_name()})
+            failed("org.bluez.Error.AuthenticationCanceled", "Authentication Canceled")
+
+        a_s, a_p = agent
+        if mode in ("confirm", "confirm-never"):
+            r.bus.call_async(a_s, a_p, "org.bluez.Agent1", "RequestConfirmation", "ou", [dev, dbus.UInt32(code)],
+                             answered, refused, timeout=70)
+        elif mode == "entry":
+            r.bus.call_async(a_s, a_p, "org.bluez.Agent1", "RequestPasskey", "o", [dev], answered, refused, timeout=70)
+        elif mode == "display":
+            # we show the code; the keyboard user types it: DisplayPasskey again per key, then done
+            for k in range(0, 7):
+                GLib.timeout_add(300 + k * 450, lambda k=k: (r.bus.call_async(
+                    a_s, a_p, "org.bluez.Agent1", "DisplayPasskey", "ouq", [dev, dbus.UInt32(code), dbus.UInt16(k)],
+                    lambda *x: None, lambda e: None), False)[1])
+            GLib.timeout_add(300 + 7 * 450, lambda: (r.bus.call_async(a_s, a_p, "org.bluez.Agent1", "Cancel", "", [],
+                                                                       lambda *x: None, lambda e: None), success())[1])
 
     @dbus.service.method(DEV, in_signature="", out_signature="")
     def CancelPairing(self):
-        pass
+        out({"ev": "CancelPairing", "addr": self.addr})
+        if self.op == "pair" and self.pending:
+            f = self.pending
+            self.end_op()
+            self.change(Connected=dbus.Boolean(False))
+            f(Err("org.bluez.Error.AuthenticationCanceled", "Authentication Canceled"))
+
+    def on_set(self, name, value):
+        out({"ev": "Set", "addr": self.addr, "prop": name, "value": bool(value)})
+        if name in ("Trusted", "Blocked", "WakeAllowed"):
+            self.change(**{name: dbus.Boolean(bool(value))})
+        else:
+            raise Err("org.freedesktop.DBus.Error.PropertyReadOnly", name)
+
+
+class AgentMgr(dbus.service.Object):
+    def __init__(self, radio):
+        super().__init__(radio.bus, "/org/bluez")
+        self.radio = radio
+        self.list = []                 # [(sender, path)], the default first
+
+    def default(self):
+        return self.list[0] if self.list else None
+
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="os", sender_keyword="sender")
+    def RegisterAgent(self, path, cap, sender=None):
+        if (str(sender), str(path)) in self.list:
+            raise Err("org.bluez.Error.AlreadyExists", "Already Exists")
+        self.list.append((str(sender), str(path)))
+        out({"ev": "agent-registered", "path": str(path), "capability": str(cap)})
+
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="o", sender_keyword="sender")
+    def RequestDefaultAgent(self, path, sender=None):
+        k = (str(sender), str(path))
+        if k not in self.list:
+            raise Err("org.bluez.Error.DoesNotExist", "Does Not Exist")
+        self.list.remove(k)
+        self.list.insert(0, k)
+        out({"ev": "agent-default", "path": str(path)})
+
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="o", sender_keyword="sender")
+    def UnregisterAgent(self, path, sender=None):
+        k = (str(sender), str(path))
+        if k in self.list:
+            self.list.remove(k)
+        out({"ev": "agent-unregistered", "path": str(path)})
+
+    def incoming(self, dev, ok_cb):
+        a = self.default()
+        if not a:
+            out({"ev": "incoming-no-agent"})
+            return
+        self.radio.bus.call_async(a[0], a[1], "org.bluez.Agent1", "RequestAuthorization", "o", [dbus.ObjectPath(dev.path)],
+                                  lambda *x: (out({"ev": "incoming-allowed", "addr": dev.addr}), ok_cb()),
+                                  lambda e: out({"ev": "incoming-refused", "addr": dev.addr, "err": e.get_dbus_name()}),
+                                  timeout=70)
 
 
 class Adapter(PropObj):
@@ -279,7 +433,19 @@ AWAY_NEARBY = [
     (0.4, "61:15:2A:11:5D:CE", "", "", -35, True),
     (0.6, "56:81:BF:0C:7A:BB", "", "", -41, True),
     (2.2, "78:15:58:34:C1:33", "730445c3", "", -89, True),
+    (1.8, "DC:2C:26:00:0B:03", "Keychron K3", "input-keyboard", -58, False),
+    (2.4, "E4:5F:01:AA:20:07", "Yale Assure Lock", "", -66, False),
 ]
+
+
+PAIR_MODE = {
+    "A0:B1:C2:D3:E4:01": "justworks",       # Galaxy Buds2 Pro
+    "5C:11:22:33:44:88": "confirm",         # Pixel 8 (numeric comparison)
+    "DC:2C:26:00:0B:03": "display",         # Keychron K3 (type the code on the keyboard)
+    "E4:5F:01:AA:20:07": "entry",           # Yale lock (enter the code the device shows)
+    "04:CB:01:8B:08:38": "confirm-never",   # a stranger's TV: it never confirms
+    "00:7D:3B:14:EC:F7": "confirm-never",
+}
 
 
 class Radio:
@@ -292,6 +458,11 @@ class Radio:
         self.script = []              # pending (due monotonic, fn)
         self.root = Root(self)
         self.adapter = Adapter(self)
+        self.agents = AgentMgr(self)
+        # an inquiry running while we page a classic device fails the page (see Device.Connect)
+        self.page_interference = os.environ.get("FAKE_BT_INTERFERENCE", "1") == "1"
+        self.auth_timeout = float(os.environ.get("FAKE_BT_AUTH_TIMEOUT", "10"))
+        self.keep_stale_until = time.monotonic() + float(os.environ.get("FAKE_BT_STALE_KEEP", "45"))
         self.scenario = scenario
         self.n = 0
         self.fail_next = 0            # {"cmd":"notready","n":k}: the next k StartDiscovery calls fail NotReady
@@ -345,7 +516,7 @@ class Radio:
             self.scan_started = None
             self.script = [s for s in self.script if s[1][0] not in ("hear", "rssi", "leave")]
             for d in list(self.devs.values()):
-                d.reachable = d.reachable and bool(d.props["Connected"])
+                # (reachable is the device's own state — it still answers pages; we just stop hearing it)
                 d.invalidate("RSSI")
                 d.heard_at = now if d.temporary else d.heard_at
 
@@ -387,7 +558,9 @@ class Radio:
                     d.change(RSSI=dbus.Int16(r))
         # BlueZ's temporary timeout: an unpaired, unconnected object not heard for TEMP seconds goes
         for a, d in list(self.devs.items()):
-            if d.temporary and not d.reachable and now - d.heard_at > TEMP:
+            if a == "D4:AD:FC:7C:1E:00" and now < self.keep_stale_until:
+                continue                  # the stale leftover stays long enough to be looked at
+            if d.temporary and now - d.heard_at > TEMP:
                 self.remove(a, "temporary-timeout")
         return True
 
@@ -416,6 +589,8 @@ class Radio:
                     self.remove(a, "power-off")
 
     def owner_changed(self, name, old, new):
+        if old and not new:
+            self.agents.list = [x for x in self.agents.list if x[0] != name]
         if old and not new and name in self.sessions:
             del self.sessions[name]
             self.filters.pop(name, None)
@@ -442,6 +617,10 @@ class Radio:
             self.hear(a, c.get("name", ""), c.get("icon", ""), int(c.get("rssi", -60)), bool(c.get("random")))
         elif k == "rssi" and a in self.devs:
             self.devs[a].base_rssi = int(c.get("rssi", -60))
+        elif k == "incoming" and a in self.devs:
+            d = self.devs[a]
+            self.agents.incoming(d, lambda: d.change(Paired=dbus.Boolean(True), Bonded=dbus.Boolean(True),
+                                                     Connected=dbus.Boolean(True)))
         elif k == "notready":
             self.fail_next = int(c.get("n", 1))
         elif k == "power":

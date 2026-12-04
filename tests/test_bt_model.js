@@ -62,6 +62,16 @@ r = ctx.split(items);
 eq(r.mine[0].key === "jbl" || r.mine[1].key === "jbl", true, "connected JBL in the connected block");
 eq(ctx.stateWord(items.find(x => x.key === "jbl")), "Connected", "JBL connected");
 
+// ── failures, in words (the errors of 2026-12-03/04) ──
+eq(ctx.failWord("connect", "org.bluez.Error.Failed: br-connection-page-timeout"), "Couldn't connect · not in range or switched off", "JBL away");
+eq(ctx.failWord("pair", "org.bluez.Error.AuthenticationFailed: Page Timeout"), "Couldn't pair · not in range or switched off", "TV page timeout");
+eq(ctx.failWord("pair", "org.bluez.Error.AuthenticationCanceled: Authentication Canceled"), "Pairing cancelled", "cancelled");
+eq(ctx.failWord("pair", "org.bluez.Error.AuthenticationTimeout"), "Couldn't pair · the device didn't answer", "no answer");
+eq(ctx.failWord("pair", "paired; connect: org.bluez.Error.Failed"), "Paired · couldn't connect yet", "paired, connect failed");
+eq(ctx.stateWord({ paired: false, rssi: -79, failed: { kind: "pair", err: "org.bluez.Error.AuthenticationTimeout" } }),
+   "Couldn't pair · the device didn't answer", "row shows the failure");
+eq(ctx.stateWord({ paired: true, connected: true, failed: { kind: "connect", err: "x" } }), "Connected", "connected wins over a stale failure");
+
 // ── headline ──
 eq(ctx.headline(false, [], false), "Off", "off");
 eq(ctx.headline(true, [], true), "On · nothing connected · searching…", "searching");

@@ -182,7 +182,7 @@ PanelWindow {
         if (i.indexOf("mouse") >= 0) return "mouse";
         if (i.indexOf("phone") >= 0) return "phone";
         if (i.indexOf("audio") >= 0 || i.indexOf("speaker") >= 0) return "speaker";
-        return "bluetooth";
+        return "bt";                  // SetGlyph has no "bluetooth": it drew a gear (S04-02)
     }
     readonly property string eyebrow: bp.isAllow && bp.kind === "service" ? qsTr("BLUETOOTH · ACCESS")
         : bp.isAllow ? qsTr("BLUETOOTH · PAIRING REQUEST") : qsTr("BLUETOOTH · PAIRING")
