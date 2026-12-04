@@ -54,6 +54,7 @@ python3 -I -X pycache_prefix="$TMP/pyc" "$HERE/check_qml.py" "$QROOT" || FAIL=$(
 
 echo "== 4b. a11y: every interactive kit control has an Accessible.name"
 python3 -I "$HERE/check-a11y-names.py" "$QROOT" || fail "check-a11y-names: interactive kit controls without Accessible.name"
+python3 -I "$HERE/../tests/test_check_a11y_names.py" || fail "check-a11y-names self-test (planted unnamed MouseArea must fail)"
 
 if [ "$FENCE" = 1 ]; then
   echo "== 5. fence cold-load"
