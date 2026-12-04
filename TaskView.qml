@@ -21,6 +21,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
+import "TaskViewModel.js" as TVModel
 
 PanelWindow {
     id: root
@@ -67,7 +68,10 @@ PanelWindow {
     onVisibleChanged: if (visible) refresh()
 
     property int activeId: 1
-    property var desks: []
+    // Q-037: desktops are DYNAMIC (TaskViewModel.js): the ones with windows, the one you are on, desktop 1 and one
+    // more "+" tile that leads to the next free number. `wsRaw` is what hyprctl last said.
+    property var wsRaw: []
+    readonly property var desks: TVModel.desktopList(root.wsRaw, root.activeId, 10)
 
     function refresh() {
         activeProc.running = false
@@ -156,7 +160,7 @@ PanelWindow {
             for (k = 0; k < root.clients.length; k++)
                 if (root.clients[k].ws === d.id)
                     ws.push(root.clients[k])
-            out.push({ id: d.id, name: String(d.id), windows: ws, parked: false })
+            out.push({ id: d.id, name: d.name, windows: ws, parked: false, isNew: d.isNew === true })
         }
         var parked = []
         for (k = 0; k < root.clients.length; k++)
@@ -280,6 +284,48 @@ PanelWindow {
         var cs = root.cols
         if (cs.length && root.kbRow >= 0)
             root.closeClient(cs[root.kbCol].windows[root.kbRow])
+        else if (cs.length && !cs[root.kbCol].parked && cs[root.kbCol].isNew !== true)
+            root.removeDesktop(cs[root.kbCol].id)
+    }
+    // Q-037: remove a desktop. Its windows move to a neighbour (TaskViewModel.removeTarget); if you were on it you
+    // follow them. Nothing is closed. The only desktop cannot be removed.
+    function removeDesktop(id) {
+        var target = TVModel.removeTarget(root.desks, id)
+        if (!target)
+            return
+        var next = []
+        for (var i = 0; i < root.clients.length; i++) {
+            var x = root.clients[i]
+            if (x.ws === id) {
+                HyprCompat.dispatch("movetoworkspacesilent " + target + ",address:" + x.address)
+                x = { address: x.address, title: x.title, cls: x.cls, app: x.app, icon: x.icon, ws: target, focusId: x.focusId }
+            }
+            next.push(x)
+        }
+        root.clients = next
+        if (root.activeId === id)
+            HyprCompat.dispatch("workspace " + target)
+        root.activeId = root.activeId === id ? target : root.activeId
+        root.wsRaw = root.wsRaw.filter(function (w) { return w.id !== id })
+        root.clampCursor()
+        refetch.restart()
+        relist.restart()
+    }
+    Timer {
+        id: relist
+        interval: 450
+        onTriggered: {
+            listProc.running = false
+            listProc.running = true
+        }
+    }
+    function deskMenu(c) {
+        var rows = [{ label: c.isNew === true ? qsTr("Create and switch to it") : qsTr("Switch to this desktop"),
+                      action: function () { root.go(c.id) } }]
+        if (!c.parked && c.isNew !== true && TVModel.removeTarget(root.desks, c.id) > 0)
+            rows.push({ label: qsTr("Remove desktop (windows move to desktop %1)").arg(TVModel.removeTarget(root.desks, c.id)),
+                        danger: true, confirm: false, why: "recoverable", action: function () { root.removeDesktop(c.id) } })
+        return rows
     }
     // Start on the desktop you are on.
     function kbHome() {
@@ -321,36 +367,9 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    var arr = JSON.parse(text)
-                    // Numbered desktops only — named stations (HOME/START/…)
-                    // are retired and must not reappear as tiles.
-                    var nums = []
-                    var seen = {}
-                    for (var i = 0; i < arr.length; i++) {
-                        var id = arr[i].id
-                        if (typeof id !== "number" || id < 1 || id > 10) continue
-                        if (seen[id]) continue
-                        seen[id] = true
-                        nums.push({
-                            id: id,
-                            windows: arr[i].windows || 0,
-                            name: String(id)
-                        })
-                    }
-                    // Always offer 1–4 even if empty, so a fresh session has
-                    // somewhere to go without learning hyprctl.
-                    for (var n = 1; n <= 4; n++) {
-                        if (!seen[n]) nums.push({ id: n, windows: 0, name: String(n) })
-                    }
-                    nums.sort(function (a, b) { return a.id - b.id })
-                    root.desks = nums
+                    root.wsRaw = JSON.parse(text)
                 } catch (e) {
-                    root.desks = [
-                        { id: 1, windows: 0, name: "1" },
-                        { id: 2, windows: 0, name: "2" },
-                        { id: 3, windows: 0, name: "3" },
-                        { id: 4, windows: 0, name: "4" }
-                    ]
+                    root.wsRaw = []
                 }
             }
         }
@@ -504,7 +523,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     id: tvHelp
-                    text: qsTr("Arrows to move · Enter to open · Del closes a window · drag a window to another desktop · Esc to close")
+                    text: qsTr("Arrows to move · Enter to open · Del closes a window or removes a desktop · drag a window to another desktop · Esc to close")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     color: Theme.textDim
@@ -564,7 +583,8 @@ PanelWindow {
                                 width: parent.width
                                 height: 72
                                 reading: colItem.modelData.name
-                                caption: colItem.modelData.windows.length === 0
+                                caption: colItem.modelData.isNew === true ? qsTr("New desktop")
+                                         : colItem.modelData.windows.length === 0
                                          ? qsTr("empty")
                                          : (colItem.modelData.windows.length
                                             + (colItem.modelData.windows.length === 1 ? qsTr(" window") : qsTr(" windows")))
@@ -573,6 +593,15 @@ PanelWindow {
                                 onActivated: {
                                     if (!colItem.modelData.parked)
                                         root.go(colItem.modelData.id)
+                                }
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: function (pt) {
+                                        var gp = desk.mapToItem(null, pt.position.x, pt.position.y)
+                                        Menu.openAtPointer(root.deskMenu(colItem.modelData), root.screen,
+                                                           colItem.modelData.isNew === true ? qsTr("New desktop") : qsTr("Desktop %1").arg(colItem.modelData.id),
+                                                           gp.x, gp.y)
+                                    }
                                 }
                             }
 

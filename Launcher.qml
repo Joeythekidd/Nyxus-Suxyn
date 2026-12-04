@@ -528,7 +528,7 @@ PanelWindow {
         return p.indexOf(app.exec) >= 0 || (!!app.pinExec && p.indexOf(app.pinExec) >= 0);
     }
     function startPin(app) {
-        if (!app || root.isStartPinned(app) || root.pinnedExecs.length >= root.pinCap) return;
+        if (!app || root.isStartPinned(app) || root.pinnedApps.length >= root.pinCap) return;
         var a = Array.prototype.slice.call(root.pinnedExecs, 0);
         a.push(app.exec);
         SettingsStore.setValue("start_pins", a);
@@ -540,15 +540,23 @@ PanelWindow {
             if (p[i] !== app.exec && p[i] !== app.pinExec) a.push(p[i]);
         SettingsStore.setValue("start_pins", a);
     }
-    function startPinMove(app, d) {
-        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
-        var i = a.indexOf(app.exec);
-        if (i < 0 && app.pinExec) i = a.indexOf(app.pinExec);
-        var j = i + d;
-        if (i < 0 || j < 0 || j >= a.length) return;
-        var t = a[i]; a[i] = a[j]; a[j] = t;
-        SettingsStore.setValue("start_pins", a);
+    // Move by what is ON SCREEN: start_pins can hold a command with no app behind it on this machine, and a swap
+    // with such an entry would change nothing you can see.
+    function pinScreenIndex(app) {
+        for (var k = 0; k < root.pinnedApps.length; k++) {
+            var q = root.pinnedApps[k];
+            if (q.exec === app.exec || (!!app.pinExec && q.exec === app.pinExec) || (!!q.pinExec && q.pinExec === app.exec)
+                    || (!!q.pinExec && q.pinExec === app.pinExec)) return k;
+        }
+        return -1;
     }
+    function startPinMove(app, d) {
+        var k = root.pinScreenIndex(app);
+        if (k < 0) return;
+        root.startPinMoveTo(app, k + d);
+    }
+    readonly property bool pinsAreDefault: JSON.stringify(Array.prototype.slice.call(root.pinnedExecs, 0)) === JSON.stringify(root.pinDefault)
+    function startPinsReset() { SettingsStore.setValue("start_pins", root.pinDefault.slice(0)); }
     // Drag re-order (INTERACTION_GAPS 12): the dragged pin takes the slot it was dropped on.
     // `to` is an index into pinnedApps (what is on screen); start_pins can also hold a
     // command that resolves to nothing on this machine, so the move is done by command.
@@ -1794,13 +1802,20 @@ PanelWindow {
         rows.push({ separator: true });
         // r2: Start's own pins
         var sp = root.isStartPinned(app);
-        if (sp || root.pinnedExecs.length < root.pinCap)
-            rows.push({ label: sp ? qsTr("Unpin from Start") : qsTr("Pin to Start"),
-                        action: function () { if (sp) root.startUnpin(app); else root.startPin(app); } });
-        if (sp && root.pinnedApps.length > 1) {
+        var full = !sp && root.pinnedApps.length >= root.pinCap;
+        rows.push({ label: sp ? qsTr("Unpin from Start") : qsTr("Pin to Start"),
+                    action: function () {
+                        if (sp) root.startUnpin(app);
+                        else if (full) Sys.announce(qsTr("Start is full"), qsTr("Start holds %1 pins. Unpin one first.").arg(root.pinCap), "", "", true);
+                        else root.startPin(app);
+                    } });
+        var pk = sp ? root.pinScreenIndex(app) : -1;
+        if (pk > 0)
             rows.push({ label: qsTr("Move left"), action: function () { root.startPinMove(app, -1); } });
+        if (pk >= 0 && pk < root.pinnedApps.length - 1)
             rows.push({ label: qsTr("Move right"), action: function () { root.startPinMove(app, 1); } });
-        }
+        if (sp && !root.pinsAreDefault)
+            rows.push({ label: qsTr("Reset Start pins"), action: function () { root.startPinsReset(); } });
         rows.push({ label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
               action: function () {
                   if (pinned)
@@ -2087,10 +2102,27 @@ PanelWindow {
         when: Bus.launcherOpen
     }
 
+    // Q-037 (startup-perf): `NYXUS_START_PROBE=1` logs how long Start takes from "open" to the first frame
+    // that carries it ("[START-PROBE] open->first-frame N ms"), cold (the first open) and warm. Off by default.
+    readonly property bool startProbe: Quickshell.env("NYXUS_START_PROBE") === "1"
+    property double probeT0: 0
+    property int probeN: 0
+    Connections {
+        target: root.startProbe ? card.Window.window : null
+        function onFrameSwapped() {
+            if (root.probeT0 > 0) {
+                root.probeN += 1;
+                console.log("[START-PROBE] " + (root.probeN === 1 ? "cold" : "warm") + " open->first-frame "
+                            + (Date.now() - root.probeT0) + " ms (open #" + root.probeN + ")");
+                root.probeT0 = 0;
+            }
+        }
+    }
     Connections {
         target: Bus
         function onLauncherOpenChanged() {
             if (Bus.launcherOpen) {
+                if (root.startProbe) root.probeT0 = Date.now();
                 root.probeExecs();
                 root.probeDoors();
                 // `card.search.text` as well as `root.query`. Clearing only the
@@ -2151,7 +2183,8 @@ PanelWindow {
             open: Bus.launcherOpen, style: root.daily ? "daily" : "classic",
             view: root.daily ? dStart.view : "", query: root.query, cat: root.activeCat,
             sec: root.kbSec, idx: root.kbIdx, item: a ? a.name : "",
-            pins: root.pinnedApps.length, recent: root.recentFiles.length,
+            pins: root.pinnedApps.length, pinNames: root.pinnedApps.map(function (a) { return a.name; }),
+            recent: root.recentFiles.length,
             places: root.startPlaces.length, rows: root.rosterApps.length,
             sections: root.kbSections()
         });
@@ -2192,6 +2225,19 @@ PanelWindow {
             // Enter with the cursor still in the box is the text field's own `accepted`
             if (name === "Enter" && (root.kbSec === "" || root.kbIdx < 0)) root.acceptSearch();
             else root.kbKey({ key: map[name] });
+            return root.startState();
+        }
+        // pin / unpin by name (what the right-click menu does), for scripts and the fence
+        function pin(name: string): string {
+            var all = root.everyApp, w = String(name).toLowerCase();
+            for (var i = 0; i < all.length; i++)
+                if (String(all[i].name).toLowerCase() === w) { root.startPin(all[i]); break; }
+            return root.startState();
+        }
+        function unpin(name: string): string {
+            var w = String(name).toLowerCase();
+            for (var i = 0; i < root.pinnedApps.length; i++)
+                if (String(root.pinnedApps[i].name).toLowerCase() === w) { root.startUnpin(root.pinnedApps[i]); break; }
             return root.startState();
         }
         function movePin(from: int, to: int): string {
