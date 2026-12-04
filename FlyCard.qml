@@ -643,8 +643,9 @@ Item {
                     sourceSize: Qt.size(Math.round(40 * fly.dpr), Math.round(40 * fly.dpr))
                     fillMode: Image.PreserveAspectCrop; cache: false
                     layer.enabled: true
+                    layer.textureSize: Theme.texSize(width, height)
                     layer.effect: MultiEffect { maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 } }
-                Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
+                Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
                     Rectangle { anchors.fill: parent; radius: width / 2 } }
             }
             Column { x: av.width + Theme.s4; y: 0; height: 40; width: parent.width - x
@@ -1266,8 +1267,8 @@ Item {
         opacity: (fl.moving || scrollAnim.running) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         x: fly.width - Theme.s2 - 1; width: 3; radius: 2
-        y: fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height))
-        height: Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight))
+        y: Theme.px(fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height)))
+        height: Theme.px(Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight)))
         color: Theme.soften(Theme.text, Theme.aHover)
     }
 
