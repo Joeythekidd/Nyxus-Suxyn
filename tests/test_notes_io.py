@@ -98,5 +98,40 @@ for i in range(30):
 left = [x for x in os.listdir(os.path.dirname(a)) if x.endswith(".tmp") or x.startswith(".")]
 check("no temp files left after 30 writes", all(not x.endswith(".tmp") for x in left), left)
 check("all 30 appends present", all(("n%d" % i) in open(a).read() for i in range(30)))
+
+# crash drafts: a 0700 folder, 0600 files, never emptied by prep; recover-draft keeps BOTH texts
+import stat  # noqa: E402
+DR = os.path.join(HOME, ".config/nyxus/notes-drafts")
+dp = os.path.join(DR, "notes-draft-abc.txt")
+r = io("draft-prep", dp, os.path.join(DR, "spell-in.txt"))
+check("draft-prep ok", r.get("ok"), r)
+check("drafts folder is 0700", stat.S_IMODE(os.stat(DR).st_mode) == 0o700, oct(os.stat(DR).st_mode))
+check("draft and spell files are 0600", all(stat.S_IMODE(os.stat(os.path.join(DR, f)).st_mode) == 0o600
+                                             for f in ("notes-draft-abc.txt", "spell-in.txt")))
+open(dp, "w").write(a + "\nnyxus-draft-base 3:abc\n# Alpha plan\nTYPED-BEFORE-CRASH\n")
+os.chmod(dp, 0o644)
+io("draft-prep", dp)
+check("draft-prep never empties an existing draft", "TYPED-BEFORE-CRASH" in open(dp).read())
+check("draft-prep tightens an old 0644 draft to 0600", stat.S_IMODE(os.stat(dp).st_mode) == 0o600)
+check("draft-prep refuses a path outside the drafts folder",
+      subprocess.run([sys.executable, os.path.join(WT, "notes-io.py"), "draft-prep", os.path.join(HOME, "x.txt")],
+                     capture_output=True, text=True, env=os.environ, cwd=WT).returncode != 0
+      and not os.path.exists(os.path.join(HOME, "x.txt")))
+orig = open(a).read()
+rv = io("recover-draft", dp, "Notes", q(" (recovered)"))
+check("recover-draft makes a separate note", rv.get("ok") and os.path.isfile(rv["path"]) and rv["path"] != a, rv)
+check("the recovered note holds the draft text with a marked title",
+      open(rv["path"]).read() == "# Alpha plan (recovered)\nTYPED-BEFORE-CRASH\n", open(rv["path"]).read())
+check("the original note is untouched", open(a).read() == orig)
+check("the draft is emptied in place, still 0600", open(dp).read() == "" and stat.S_IMODE(os.stat(dp).st_mode) == 0o600)
+check("recover-draft names the original note", rv.get("note") == a, rv)
+check("an empty draft is refused (nothing to keep, nothing made)", io("recover-draft", dp, "Notes").get("ok") is False)
+open(dp, "w").write(a + "\nnyxus-draft-base 3:abc\nSECOND\n")
+rv2 = io("recover-draft", dp, "Notes", q(" (recovered)"))
+check("a second recovery never overwrites the first", rv2.get("ok") and rv2["path"] != rv["path"]
+      and open(rv["path"]).read().endswith("TYPED-BEFORE-CRASH\n"), rv2)
+open(dp, "w").write("x\nkept")
+check("draft-clear empties a draft", io("draft-clear", dp).get("ok") and open(dp).read() == ""
+      and stat.S_IMODE(os.stat(dp).st_mode) == 0o600)
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

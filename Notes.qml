@@ -48,6 +48,8 @@ AppWindow {
 
     property var notes: []
     property string selectedPath: ""
+    onSelectedPathChanged: { win.recovered = null; win.recoverFail = ""; if (win.selectedPath.length) win.prepDraft(win.selectedPath); }
+    Component.onCompleted: win.runOp(["python3", win.io(), "draft-prep", win.spellPath()], function (j) { win.spellReady = !!(j && j.ok); })
     property string query: ""
     property string savedAt: ""
     property bool dirty: false
@@ -295,6 +297,8 @@ AppWindow {
             return;
         }
         noteFile.setText(editor.text);
+        win.savedDraft = win.draftPathFor(win.selectedPath);
+        win.diskSig = win.textSig(editor.text);
         win.dirty = false;
         win.liveText = editor.text;
         win.savedAt = Qt.formatTime(new Date(), Prefs.timeFmt);
@@ -706,36 +710,99 @@ AppWindow {
         win.recomputeFind();
     }
 
+    // Note text written outside the notes store (crash drafts, the spell checker's input) lives in ONE 0700 folder
+    // next to the notes, each file 0600 (notes-io draft-prep sets that up before anything is written there).
+    function draftDir() {
+        return (Quickshell.env("HOME") || "") + "/.config/nyxus/notes-drafts";
+    }
     function spellPath() {
-        return (Quickshell.env("HOME") || "") + "/.cache/nyxus/spell-in.txt";
+        return win.draftDir() + "/spell-in.txt";
     }
     // Crash-safe draft: while a note is dirty its text is mirrored (at most every ~0.8 s) to a recovery file, so a killed
-    // shell loses at most a second of typing. Opening the note again offers the draft back; it is emptied once the note is saved.
+    // shell loses at most a second of typing. The draft's header names the note AND the on-disk text it was typed on top
+    // of (length + hash). Opening the note again restores the draft silently ONLY if the file on disk still matches that
+    // base; if the file changed after the shell died (another editor, a sync, notes-io append), BOTH are kept: the file
+    // stays as it is and the draft becomes a separate "(recovered)" note, and the window says so. It is emptied on save.
     function draftPathFor(p) {
         if (!p || p.length === 0) return "";
         var h = 5381;
         for (var i = 0; i < p.length; i++) h = ((h * 33) ^ p.charCodeAt(i)) >>> 0;
-        return (Quickshell.env("HOME") || "") + "/.cache/nyxus/notes-draft-" + h.toString(16) + ".txt";
+        return win.draftDir() + "/notes-draft-" + h.toString(16) + ".txt";
     }
+    // length + 32-bit FNV-1a of the text: computed when a note is loaded or saved, never per keystroke
+    function textSig(t) {
+        var s = String(t || ""), h = 2166136261;
+        for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+        return s.length + ":" + h.toString(16);
+    }
+    readonly property string draftBaseMark: "nyxus-draft-base "
     property string recChecked: ""
+    property string diskSig: ""          // signature of the text this window last read from / wrote to the note file
+    property string draftReady: ""       // the draft file that draft-prep has made 0600 (nothing is written before)
+    property bool spellReady: false
+    property string recovering: ""       // a draft being turned into a "(recovered)" note: never overwrite it meanwhile
+    property var recovered: null         // { path, title } of the note made from a draft, for the banner
+    property string recoverFail: ""
+    property var prepped: ({})
+    property string savedDraft: ""       // the draft of the note the last flush wrote (cleared when that write lands)
+    function prepDraft(p) {
+        var dp = win.draftPathFor(p);
+        if (!dp.length) return;
+        if (win.prepped[dp] === true) { win.draftReady = dp; return; }
+        win.runOp(["python3", win.io(), "draft-prep", dp], function (j) {
+            if (j && j.ok) { win.prepped[dp] = true; if (win.draftPathFor(win.selectedPath) === dp) win.draftReady = dp; }
+            else console.warn("[Notes] draft folder not ready: " + (j && j.error ? j.error : "no answer"));
+        });
+    }
     function writeDraft() {
         if (!win.dirty || win.noteLocked || win.selectedPath.length === 0 || win.loading) return;
-        draftFile.setText(win.selectedPath + "\n" + editor.text);
+        var dp = win.draftPathFor(win.selectedPath);
+        if (win.draftReady !== dp || win.recovering === dp) { draftTimer.restart(); return; }
+        draftFile.setText(win.selectedPath + "\n" + win.draftBaseMark + win.diskSig + "\n" + editor.text);
     }
-    function tryRecover() {
+    function tryRecover(diskText) {
         if (win.recChecked === win.selectedPath || win.selectedPath.length === 0) return;
         win.recChecked = win.selectedPath;
         var d = draftFile.text() || "";
         var nl = d.indexOf("\n");
         if (nl < 0 || d.substring(0, nl) !== win.selectedPath) return;
-        var body = d.substring(nl + 1);
-        if (body.length === 0 || body === editor.text) return;
-        editor.text = body;
-        win.dirty = true;
-        win.liveText = body;
-        win.flash = qsTr("Recovered an unsaved edit from before the shell closed");
-        flashTimer.restart();
-        saveTimer.restart();
+        var rest = d.substring(nl + 1), base = null;
+        if (rest.indexOf(win.draftBaseMark) === 0) {
+            var nl2 = rest.indexOf("\n");
+            base = nl2 < 0 ? rest.substring(win.draftBaseMark.length) : rest.substring(win.draftBaseMark.length, nl2);
+            rest = nl2 < 0 ? "" : rest.substring(nl2 + 1);
+        }
+        var body = rest;
+        if (body.length === 0) return;
+        if (body === diskText) { win.runOp(["python3", win.io(), "draft-clear", win.draftPathFor(win.selectedPath)], null); return; }
+        if (base !== null && base === win.textSig(diskText)) {
+            // the file is exactly what the draft was typed on: the draft is simply the newer text
+            editor.text = body;
+            win.dirty = true;
+            win.liveText = body;
+            win.flash = qsTr("Recovered an unsaved edit from before the shell closed");
+            flashTimer.restart();
+            saveTimer.restart();
+            return;
+        }
+        // the file changed after the shell closed: keep both, never write one over the other
+        var dp = win.draftPathFor(win.selectedPath);
+        win.recovering = dp;
+        win.recoverFail = "";
+        win.runOp(["python3", win.io(), "recover-draft", dp, win.currentNote ? String(win.currentNote.book || "Notes") : "Notes",
+                   win.enc(qsTr(" (recovered)"))], function (j) {
+            win.recovering = "";
+            if (j && j.ok) {
+                if (String(j.note) === win.selectedPath)
+                    win.recovered = { path: String(j.path), title: String(j.title || "") };
+                else
+                    win.say(qsTr("An unsaved edit was kept as a separate note: %1").arg(String(j.title || "")));
+                win.refreshSoon();
+            } else {
+                win.recoverFail = dp;
+                console.warn("[Notes] could not keep the recovered edit as a note: " + (j && j.error ? j.error : "no answer"));
+            }
+        });
     }
     function spellIo() {
         return (Quickshell.env("HOME") || "") + "/.config/quickshell/spell-io.py";
@@ -743,6 +810,7 @@ AppWindow {
     function runSpell() {
         if (win.noteLocked || !win.visible)
             return;
+        if (!win.spellReady) { spellDebounce.restart(); return; }
         spellDraft.setText(editor.text);
     }
     function missAt(pos) {
@@ -1431,7 +1499,19 @@ AppWindow {
         printErrors: false
         onFileChanged: noteFile.reload()
         onLoadFailed: function (error) { win.loading = false; }
-        onSaved: { win.saveError = ""; if (!win.dirty) draftFile.setText(""); }
+        onSaved: {
+            win.saveError = "";
+            // empty the draft of the note that was just written. If the window has moved to another note meanwhile,
+            // draftFile now points at THAT note's draft (maybe a crash draft not yet read): clear the saved one by path.
+            var sd = win.savedDraft;
+            win.savedDraft = "";
+            if (!sd.length) return;
+            if (sd === win.draftPathFor(win.selectedPath)) {
+                if (!win.dirty && win.draftReady === sd && win.recovering !== sd) draftFile.setText("");
+            } else {
+                win.runOp(["python3", win.io(), "draft-clear", sd], null);
+            }
+        }
         onSaveFailed: function (error) {
             // The note is NOT on disk: keep it marked unsaved, keep retrying on the
             // autosave timer, and say so in plain words.
@@ -1463,8 +1543,9 @@ AppWindow {
             win.liveText = t;
             win.dirty = false;
             win.loading = false;
+            win.diskSig = win.textSig(t);
             win.recomputeFind();
-            win.tryRecover();
+            win.tryRecover(t);
             spellDebounce.restart();
             if (win.newNotePath.length > 0 && win.newNotePath === win.selectedPath) {
                 win.newNotePath = "";
@@ -2026,7 +2107,7 @@ AppWindow {
                     Ghost { icon: "lock"; visible: win.noteLocked; on: true; onTapped: win.unlockCurrent() },
                     Ghost { icon: "img"; visible: !win.noteLocked && win.wide; onTapped: win.pickPicture() },
                     Ghost { icon: "printer"; visible: !win.noteLocked && win.wide; onTapped: win.printNote() },
-                    Ghost { icon: "dl"; visible: !win.noteLocked; onTapped: win.openExportMenu() },
+                    Ghost { icon: "dl"; tip: qsTr("Export"); visible: !win.noteLocked; onTapped: win.openExportMenu() },
                     Ghost { icon: "more"; visible: !win.noteLocked; onTapped: win.openMoreMenu() },
                     AppDiv {},
                     Ghost { icon: "trash"; danger: true; onTapped: win.trashCurrent() }
@@ -2050,6 +2131,20 @@ AppWindow {
                     anchors.margins: Theme.hair
                     spacing: 0
                     visible: !win.noteLocked && win.selectedPath.length > 0
+
+                    // the note changed on disk after the shell closed with unsaved text: both were kept, say so plainly
+                    SetBanner {
+                        Layout.fillWidth: true
+                        Layout.margins: Theme.s3
+                        visible: win.recovered !== null || win.recoverFail.length > 0
+                        kind: win.recoverFail.length ? "error" : "warn"
+                        icon: "warn"
+                        text: win.recoverFail.length
+                              ? qsTr("This note changed outside Notes after the shell closed, and your unsaved edit could not be saved as a note. Nothing was overwritten: the edit is still in %1.").arg(win.recoverFail)
+                              : qsTr("This note changed outside Notes after the shell closed. Nothing was overwritten: the file is shown as it is now, and your unsaved edit was kept as a separate note, “%1”.").arg(win.recovered ? win.recovered.title : "")
+                        Ghost { mark: qsTr("Open the recovered note"); visible: win.recovered !== null; onTapped: { var p = win.recovered.path; win.recovered = null; win.select(p); } }
+                        Ghost { mark: qsTr("Dismiss"); onTapped: { win.recovered = null; win.recoverFail = ""; } }
+                    }
 
                     // writing aids
                     Item {

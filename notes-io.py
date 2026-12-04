@@ -7,6 +7,7 @@ glass window refuses the body until unlock strips it.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -20,6 +21,9 @@ import nyxus_safe as _safe
 ROOT = Path.home() / ".config/nyxus/notes"
 # One previous copy of each note lives OUTSIDE the notes folder (so it never shows up as a note).
 BAK = Path.home() / ".config/nyxus/notes-backup"
+# Crash drafts (and the spell checker's input) hold note text too: they live in a 0700 folder, each file 0600.
+DRAFTS = Path.home() / ".config/nyxus/notes-drafts"
+DRAFT_BASE = "nyxus-draft-base "
 LOCK = "NYXUS-NOTE-LOCK-v1\n"
 MEDIA = "_media"
 DEFAULT_BOOK = "Notes"
@@ -952,6 +956,95 @@ def cmd_export(path: str, fmt: str, dest: str = "") -> None:
         json.dump({"ok": False, "error": str(e)}, sys.stdout)
 
 
+def _in_drafts(path: str) -> Path:
+    p = Path(path).expanduser()
+    if p.parent.resolve() != DRAFTS.resolve() or not p.name.endswith(".txt"):
+        sys.exit("refusing a file outside the drafts folder")
+    return p
+
+
+def cmd_draft_prep(paths: list[str]) -> None:
+    """Make the drafts folder 0700 and each named draft file 0600 BEFORE the window writes note text into it.
+    An existing draft is never emptied or changed, only its mode (an older 0644 one is tightened)."""
+    try:
+        DRAFTS.mkdir(parents=True, exist_ok=True)
+        os.chmod(DRAFTS, 0o700)
+        for raw in paths:
+            p = _in_drafts(raw)
+            os.close(os.open(p, os.O_WRONLY | os.O_CREAT, 0o600))
+            os.chmod(p, 0o600)
+        json.dump({"ok": True, "dir": str(DRAFTS)}, sys.stdout)
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+
+
+def cmd_draft_clear(path: str) -> None:
+    """Empty a draft in place once its note is saved (the file and its 0600 mode stay; nothing is deleted)."""
+    p = _in_drafts(path)
+    try:
+        if p.exists():
+            with open(p, "r+", encoding="utf-8") as f:
+                f.truncate(0)
+        json.dump({"ok": True}, sys.stdout)
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+
+
+def _read_draft(p: Path) -> tuple[str, str | None, str]:
+    """(note path, base signature or None, body). The base is the on-disk text the draft was typed on top of."""
+    d = p.read_text(encoding="utf-8", errors="replace")
+    nl = d.find("\n")
+    if nl < 0:
+        return d, None, ""
+    note, rest = d[:nl], d[nl + 1:]
+    if rest.startswith(DRAFT_BASE):
+        nl2 = rest.find("\n")
+        if nl2 < 0:
+            return note, rest[len(DRAFT_BASE):], ""
+        return note, rest[len(DRAFT_BASE):nl2], rest[nl2 + 1:]
+    return note, None, rest
+
+
+def cmd_recover_draft(draft: str, book: str, suffix: str) -> None:
+    """The note changed on disk after the shell died with unsaved text in its draft: keep BOTH. The draft's text
+    becomes a NEW note next to the original (its first line gets SUFFIX); the original is not touched. The draft
+    is emptied only once the new note is safely on disk, so a failure here loses nothing."""
+    p = _in_drafts(draft)
+    try:
+        note, _base, body = _read_draft(p)
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return
+    if not body.strip():
+        json.dump({"ok": False, "error": "the draft is empty"}, sys.stdout)
+        return
+    nl = body.find("\n")
+    first, rest = (body, "\n") if nl < 0 else (body[:nl], body[nl:])
+    if not first.strip():
+        first = Path(note).stem or "Note"
+    text = first + suffix + rest
+    ROOT.mkdir(parents=True, exist_ok=True)
+    d = _book_dir(book)
+    d.mkdir(parents=True, exist_ok=True)
+    stem = re.sub(r"[^A-Za-z0-9._ -]", "-", Path(note).stem).strip(". ") or "note"
+    ext = Path(note).suffix if Path(note).suffix in (".md", ".txt") else ".txt"
+    out = d / f"{stem} (recovered){ext}"
+    n = 1
+    while out.exists():
+        n += 1
+        out = d / f"{stem} (recovered {n}){ext}"
+    err = _safe.write_text(out, text, keep_bak=False)
+    if err or out.read_text(encoding="utf-8") != text:
+        json.dump({"ok": False, "error": err or "the recovered note did not read back"}, sys.stdout)
+        return
+    try:
+        with open(p, "r+", encoding="utf-8") as f:          # empty in place: the 0600 file and its mode stay
+            f.truncate(0)
+    except OSError:
+        pass
+    json.dump({"ok": True, "path": out.as_posix(), "title": first + suffix, "note": note}, sys.stdout)
+
+
 def main() -> int:
     op = sys.argv[1] if len(sys.argv) > 1 else "list"
     if op == "list":
@@ -1012,10 +1105,19 @@ def main() -> int:
     if op == "unlock" and len(sys.argv) > 2:
         cmd_unlock(sys.argv[2])
         return 0
+    if op == "draft-prep" and len(sys.argv) > 2:
+        cmd_draft_prep(sys.argv[2:])
+        return 0
+    if op == "draft-clear" and len(sys.argv) > 2:
+        cmd_draft_clear(sys.argv[2])
+        return 0
+    if op == "recover-draft" and len(sys.argv) > 3:
+        cmd_recover_draft(sys.argv[2], sys.argv[3], _arg(sys.argv[4]) if len(sys.argv) > 4 else " (recovered)")
+        return 0
     if op == "find" and len(sys.argv) > 2:
         cmd_find(sys.argv[2], " ".join(sys.argv[3:]))
         return 0
-    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find ...",
+    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find|draft-prep|draft-clear|recover-draft ...",
           file=sys.stderr)
     return 2
 
