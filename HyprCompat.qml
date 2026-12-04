@@ -214,6 +214,8 @@ Singleton {
             return "hl.dsp.window.pin(" + (arg === "" ? "" : "{ window = " + luaStr(arg) + " }") + ")";
         case "bringactivetotop":
             return "hl.dsp.window.bring_to_top()";
+        case "dpms":   // Q-031 screen off: the same form hypridle.conf's after_sleep_cmd uses on 0.57
+            return "hl.dsp.dpms({ action = " + luaStr(arg === "" ? "toggle" : arg) + " })";
         }
         console.warn("HyprCompat: no 0.57 translation for dispatcher '" + name + "', sending as-is");
         return s;

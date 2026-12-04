@@ -62,6 +62,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import "PowerRule.js" as PowerRule
 
 Item {
     id: saver
@@ -239,6 +240,136 @@ Item {
         lockReArm.restart();
     }
 
+    // ── STAGE 3: THE SCREEN GOES DARK (Q-031, decision #4) ───────────────────
+    // "Display off after 10 min idle (no sleep)". The panel is switched off with
+    // DPMS; nothing suspends, nothing locks, and the lock chain above is
+    // untouched (nyxus-lock-guard stays the only lock route). It runs whatever
+    // the screensaver switch says (his saver_on is 0) and also while locked:
+    // `blocked` is NOT read here, a locked machine is exactly the one whose
+    // panel should go dark.
+    //
+    // What keeps it on:
+    //   · a Wayland idle inhibitor (a playing video, a call, a fullscreen window
+    //     through the `idle_inhibit fullscreen` rule): `respectInhibitors` keeps
+    //     `isIdle` false, the same courtesy the saver extends;
+    //   · a logind `idle` block (the flyout's Keep awake, or any app that asks
+    //     logind): checked with `systemd-inhibit --list` at the moment the
+    //     timer fires, and again every minute while still idle;
+    //   · Never (0) on Settings ▸ Keep awake.
+    // Any key or pointer motion ends `isIdle` and the panel is switched back
+    // on here (Hyprland's key_press/mouse_move_enables_dpms do the same on
+    // their own; both are fine). If the shell starts and finds a panel left off
+    // (a crash while dark), it switches it on rather than leave a black screen.
+    //
+    // fence: NYXUS_DISPLAY_TEST=1 lets `qs ipc call display testSecs N` set a
+    // seconds timeout; without it the hook refuses.
+    readonly property bool onBattery: Sys.hasBattery && !Sys.batteryCharging
+    property int _testSecs: 0
+    readonly property int displayTimeout: saver._testSecs > 0 ? saver._testSecs
+        : PowerRule.displaySecs(saver.onBattery, Prefs.displaySecs, Prefs.displaySecsBattery)
+    readonly property bool displayWanted: saver.displayTimeout > 0
+    property bool displayOff: false
+    property string displayHeldBy: ""      // who kept it on, for `display state` and Settings
+    property string displayNote: ""        // last failure, said plainly
+
+    function _dpms(on) {
+        dpmsProc.command = HyprCompat.dispatchArgv(on ? "dpms on" : "dpms off");
+        dpmsProc.running = true;
+    }
+    function _blank() {
+        if (!displayIdle.isIdle || !saver.displayWanted || saver.displayOff)
+            return;
+        saver.displayOff = true;
+        saver.displayHeldBy = "";
+        saver._dpms(false);
+    }
+    function _wake() {
+        heldRetry.stop();
+        saver.displayHeldBy = "";
+        if (!saver.displayOff)
+            return;
+        saver.displayOff = false;
+        saver._dpms(true);
+    }
+
+    IdleMonitor {
+        id: displayIdle
+        enabled: saver.displayWanted && !displayReArm.running
+        respectInhibitors: true
+        timeout: Math.max(1, saver.displayTimeout)
+        onTimeoutChanged: displayReArm.restart()
+        onIsIdleChanged: {
+            if (displayIdle.isIdle)
+                inhibCheck.running = true;
+            else
+                saver._wake();
+        }
+    }
+    Timer { id: displayReArm; interval: 1 }
+    onDisplayWantedChanged: if (!saver.displayWanted) saver._wake()
+
+    Process {
+        id: inhibCheck
+        running: false
+        command: ["systemd-inhibit", "--list", "--no-pager", "--json=short"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var held = PowerRule.parseInhibitors(this.text);
+                if (held === null) {
+                    // logind did not answer: say so and go dark anyway — an unreadable
+                    // list is not a reason to burn the panel all night.
+                    saver.displayNote = "could not read logind inhibitors";
+                    saver._blank();
+                } else if (held.length > 0) {
+                    saver.displayHeldBy = held[0].who + (held[0].why !== "" ? " (" + held[0].why + ")" : "");
+                    heldRetry.restart();
+                } else {
+                    saver.displayNote = "";
+                    saver._blank();
+                }
+            }
+        }
+    }
+    Timer {
+        id: heldRetry
+        interval: 60000
+        onTriggered: if (displayIdle.isIdle && !saver.displayOff) inhibCheck.running = true
+    }
+
+    Process {
+        id: dpmsProc
+        running: false
+        stderr: StdioCollector {
+            onStreamFinished: {
+                var m = String(this.text).trim();
+                if (m !== "") {
+                    saver.displayNote = m.split("\n")[0];
+                    console.warn("Screensaver display: " + saver.displayNote);
+                }
+            }
+        }
+    }
+
+    // A panel left dark by a crash comes back on when the shell starts.
+    Process {
+        id: dpmsProbe
+        running: true
+        command: ["hyprctl", "monitors", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var mons = JSON.parse(String(this.text));
+                    for (var i = 0; i < mons.length; ++i)
+                        if (mons[i].dpmsStatus === false) {
+                            saver.displayOff = true;
+                            saver._wake();
+                            return;
+                        }
+                } catch (e) { /* not Hyprland, or no answer: nothing to recover */ }
+            }
+        }
+    }
+
     Variants {
         model: saver.shown ? Quickshell.screens : []
 
@@ -290,7 +421,8 @@ Item {
             HeadlinerSky {
                 id: sky
                 anchors.fill: parent
-                active: win.visible
+                // Q-031: no frames for a panel that is switched off.
+                active: win.visible && !saver.displayOff
                 // TRK-1221: reduced motion holds the sky still — the
                 // twinkle Timer stops, uTime freezes, zero scheduled
                 // frames. The hour still shows; the saver still engages.
@@ -420,5 +552,25 @@ Item {
         function hide(): string   { saver.hide(); return "hidden"; }
         function state(): string  { return saver.shown ? "shown" : "idle"; }
         function ready(): string  { return "ready"; }
+    }
+
+    // `qs ipc call display state|wake|testSecs N`. `wake` is the way back from a
+    // terminal if a panel ever stays dark; testSecs is the fence hook (refused
+    // unless NYXUS_DISPLAY_TEST=1).
+    IpcHandler {
+        target: "display"
+        function state(): string {
+            return JSON.stringify({ wanted: saver.displayWanted, timeout: saver.displayTimeout,
+                                    onBattery: saver.onBattery, idle: displayIdle.isIdle,
+                                    off: saver.displayOff, heldBy: saver.displayHeldBy,
+                                    note: saver.displayNote, lua: HyprCompat.lua });
+        }
+        function wake(): string { saver.displayOff = true; saver._wake(); return "on"; }
+        function testSecs(secs: int): string {
+            if (Quickshell.env("NYXUS_DISPLAY_TEST") !== "1")
+                return "refused: test hook off";
+            saver._testSecs = Math.max(0, secs);
+            return "testSecs=" + saver._testSecs;
+        }
     }
 }
