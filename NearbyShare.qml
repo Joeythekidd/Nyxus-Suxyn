@@ -15,7 +15,7 @@ import "NetLogic.js" as L
 Singleton {
     id: ns
 
-    readonly property string io: String(Qt.resolvedUrl("nearby-io.py")).replace(/^file:\/\//, "")
+    readonly property string io: String(Quickshell.env("NYXUS_NEARBY_IO") || "") !== "" ? String(Quickshell.env("NYXUS_NEARBY_IO")) : String(Qt.resolvedUrl("nearby-io.py")).replace(/^file:\/\//, "")
     readonly property bool enabled: SettingsStore.boolValue("nearby_enabled", false)
     readonly property string alias: String(SettingsStore.value("nearby_name", "") || "")
     readonly property string folder: String(SettingsStore.value("nearby_dir", "") || "") !== ""
