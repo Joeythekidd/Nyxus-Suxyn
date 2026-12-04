@@ -46,6 +46,8 @@ singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton UpdateReport    1.0 UpdateReport.qml
 singleton DiskGuardian    1.0 DiskGuardian.qml
 singleton SessionRestore  1.0 SessionRestore.qml
+# Q-035 — is this the safe session (NYXUS_SAFE_MODE from nyxus-session-start)?
+singleton SafeMode        1.0 SafeMode.qml
 singleton HyprApply       1.0 HyprApply.qml
 # to-do S2 — re-applies the user's own Hyprland binds at start and after a reload.
 singleton UserBinds       1.0 UserBinds.qml
