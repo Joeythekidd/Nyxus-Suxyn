@@ -46,6 +46,9 @@ Singleton {
     readonly property bool tpTap:     SettingsStore.boolValue("touchpad_tap", true)
     readonly property bool tpDwt:     SettingsStore.boolValue("touchpad_dwt", true)
     readonly property real tpScroll:  SettingsStore.numberValue("touchpad_scroll_factor", 1.0)
+    // Q-023 inp-touchpad (additive keys): tap-and-drag, and two-finger click = right click
+    readonly property bool tpTapDrag: SettingsStore.boolValue("touchpad_tap_drag", true)
+    readonly property bool tpTwoFinger: SettingsStore.boolValue("touchpad_two_finger_click", false)
 
     // ── keyboard ────────────────────────────────────────────────────────
     readonly property string kbLayout:  SettingsStore.stringValue("kb_layout", "us")
@@ -309,6 +312,8 @@ Singleton {
         k.push("keyword input:touchpad:tap-to-click " + applier._b(applier.tpTap));
         k.push("keyword input:touchpad:disable_while_typing " + applier._b(applier.tpDwt));
         k.push("keyword input:touchpad:scroll_factor " + applier.tpScroll.toFixed(2));
+        k.push("keyword input:touchpad:tap-and-drag " + applier._b(applier.tpTapDrag));
+        k.push("keyword input:touchpad:clickfinger_behavior " + applier._b(applier.tpTwoFinger));
 
         // A layout that does not exist leaves you unable to type, and you
         // cannot type your way out of it. Anything that is not a plain XKB
