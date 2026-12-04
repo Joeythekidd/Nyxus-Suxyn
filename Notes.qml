@@ -709,6 +709,34 @@ AppWindow {
     function spellPath() {
         return (Quickshell.env("HOME") || "") + "/.cache/nyxus/spell-in.txt";
     }
+    // Crash-safe draft: while a note is dirty its text is mirrored (at most every ~0.8 s) to a recovery file, so a killed
+    // shell loses at most a second of typing. Opening the note again offers the draft back; it is emptied once the note is saved.
+    function draftPathFor(p) {
+        if (!p || p.length === 0) return "";
+        var h = 5381;
+        for (var i = 0; i < p.length; i++) h = ((h * 33) ^ p.charCodeAt(i)) >>> 0;
+        return (Quickshell.env("HOME") || "") + "/.cache/nyxus/notes-draft-" + h.toString(16) + ".txt";
+    }
+    property string recChecked: ""
+    function writeDraft() {
+        if (!win.dirty || win.noteLocked || win.selectedPath.length === 0 || win.loading) return;
+        draftFile.setText(win.selectedPath + "\n" + editor.text);
+    }
+    function tryRecover() {
+        if (win.recChecked === win.selectedPath || win.selectedPath.length === 0) return;
+        win.recChecked = win.selectedPath;
+        var d = draftFile.text() || "";
+        var nl = d.indexOf("\n");
+        if (nl < 0 || d.substring(0, nl) !== win.selectedPath) return;
+        var body = d.substring(nl + 1);
+        if (body.length === 0 || body === editor.text) return;
+        editor.text = body;
+        win.dirty = true;
+        win.liveText = body;
+        win.flash = qsTr("Recovered an unsaved edit from before the shell closed");
+        flashTimer.restart();
+        saveTimer.restart();
+    }
     function spellIo() {
         return (Quickshell.env("HOME") || "") + "/.config/quickshell/spell-io.py";
     }
@@ -1385,13 +1413,20 @@ AppWindow {
     }
 
     FileView {
+        id: draftFile
+        path: win.draftPathFor(win.selectedPath)
+        blockLoading: true
+        printErrors: false
+    }
+    Timer { id: draftTimer; interval: 800; repeat: false; onTriggered: win.writeDraft() }
+    FileView {
         id: noteFile
         path: win.selectedPath
         watchChanges: true
         printErrors: false
         onFileChanged: noteFile.reload()
         onLoadFailed: function (error) { win.loading = false; }
-        onSaved: win.saveError = ""
+        onSaved: { win.saveError = ""; if (!win.dirty) draftFile.setText(""); }
         onSaveFailed: function (error) {
             // The note is NOT on disk: keep it marked unsaved, keep retrying on the
             // autosave timer, and say so in plain words.
@@ -1424,6 +1459,7 @@ AppWindow {
             win.dirty = false;
             win.loading = false;
             win.recomputeFind();
+            win.tryRecover();
             spellDebounce.restart();
             if (win.newNotePath.length > 0 && win.newNotePath === win.selectedPath) {
                 win.newNotePath = "";
@@ -2222,6 +2258,7 @@ AppWindow {
                                     win.dirty = true;
                                     if (win.autosaveSecs > 0)
                                         saveTimer.restart();
+                                    if (!draftTimer.running) draftTimer.start();
                                     liveTimer.restart();
                                     win.recomputeFind();
                                     spellDebounce.restart();
