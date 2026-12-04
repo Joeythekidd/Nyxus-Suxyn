@@ -3631,7 +3631,6 @@ When plugged in, after	Sur secteur, après
 When the screen turns off, and when the screensaver and the lock screen take over.	Quand l'écran s'éteint, et quand l'économiseur et l'écran de verrouillage prennent le relais.
 Your computer is running hot	Votre ordinateur chauffe
 Could not check	Impossible de vérifier
-%1 (right after the lock)	%1 (juste après le verrouillage)
 It never goes dark before the lock: the computer locks first, then the screen turns off.	Il ne s’éteint jamais avant le verrouillage : l’ordinateur se verrouille d’abord, puis l’écran s’éteint.
 Off · the screen stays on while the computer is idle	Désactivé · l’écran reste allumé quand l’ordinateur est inactif
 Waits for the lock: turns off right after it locks, at %1	Attend le verrouillage : s’éteint juste après, à %1
@@ -3642,3 +3641,7 @@ Answer the power button and lid	Répondent au bouton d’alimentation et au capo
 %1 · this does not keep the computer awake	%1 · cela ne garde pas l’ordinateur éveillé
 Saver, Balanced, Performance, the battery, and screen off	Économie, Équilibré, Performances, la batterie et l’extinction de l’écran
 When the screen turns off, and when the screensaver and the lock take over	Quand l’écran s’éteint, et quand l’économiseur et le verrouillage prennent le relais
+right after the lock (%1)	juste après le verrouillage (%1)
+after %1	après %1
+On · plugged in %1, on battery %2	Activé · sur secteur %1, sur batterie %2
+On · %1	Activé · %1

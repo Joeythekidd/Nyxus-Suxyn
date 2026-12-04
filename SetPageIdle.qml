@@ -91,7 +91,7 @@ SetPage {
         if (secs <= 0)
             return qsTr("never");
         return page.lockOn && PowerRule.waitsForLock(secs, page.lockSecs)
-            ? qsTr("%1 (right after the lock)").arg(page._mins(page.lockSecs)) : page._mins(secs);
+            ? qsTr("right after the lock (%1)").arg(page._mins(page.lockSecs)) : qsTr("after %1").arg(page._mins(secs));
     }
 
     // Minutes, as a person reads a timeout ("5 min", "1 h 30 min"); the slider used to print "300 s".
@@ -163,9 +163,9 @@ SetPage {
             title: qsTr("Turn the screen off")
             sub: !page.displayOn ? qsTr("Off · the screen stays on while the computer is idle")
                  : page.hasBattery
-                   ? qsTr("On · after %1 plugged in, %2 on battery")
+                   ? qsTr("On · plugged in %1, on battery %2")
                          .arg(page._offWords(page.displayAc)).arg(page._offWords(page.displayBattery))
-                   : qsTr("On · after %1 idle").arg(page._offWords(page.displayAc))
+                   : qsTr("On · %1").arg(page._offWords(page.displayAc))
             SetSwitch {
                 tone: page.tone
                 checked: page.displayOn
