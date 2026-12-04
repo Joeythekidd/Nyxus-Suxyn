@@ -562,7 +562,8 @@ PanelWindow {
                                 id: desk
                                 width: parent.width
                                 height: 72
-                                reading: colItem.modelData.add ? "+" : colItem.modelData.name
+                                // while the name field is open the badge steps aside (it showed through the field)
+                                reading: colItem.modelData.add ? "+" : (root.renaming === colItem.modelData.id ? "" : colItem.modelData.name)
                                 caption: colItem.modelData.add ? qsTr("New desktop")
                                          : colItem.modelData.windows.length === 0
                                          ? qsTr("empty")
@@ -604,9 +605,18 @@ PanelWindow {
                                     height: 36
                                     radius: 18
                                     z: 10
-                                    color: Theme.panelMid
+                                    color: Theme.panelDeep
                                     border.width: 1.6
                                     border.color: root.iceFocus
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        anchors.centerIn: parent
+                                        visible: renameIn.text.length === 0
+                                        text: qsTr("Name this desktop")
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tBody
+                                        color: Theme.textMuted
+                                    }
                                     TextInput {
                                         id: renameIn
                                         anchors.fill: parent

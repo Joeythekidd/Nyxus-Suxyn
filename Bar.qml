@@ -1746,11 +1746,12 @@ PanelWindow {
                                 }
                                 color: slot.modelData.attention ? Theme.copper : slot.tone
                                 opacity: slot.modelData.focused ? 1.0 : (slot.modelData.attention ? attnPulse : 0.62)
-                                // Q-033: a program asked for attention and was not let take focus: copper, breathing
+                                // Q-033: a program asked for attention and was not let take focus: copper, it flashes
+                                // three times and then stays lit (like Windows), so an idle bar never keeps repainting
                                 property real attnPulse: 1.0
                                 SequentialAnimation on attnPulse {
                                     running: slot.modelData.attention === true
-                                    loops: Animation.Infinite
+                                    loops: 3
                                     NumberAnimation { from: 1.0; to: 0.35; duration: 700; easing.type: Easing.InOutSine }
                                     NumberAnimation { from: 0.35; to: 1.0; duration: 700; easing.type: Easing.InOutSine }
                                 }

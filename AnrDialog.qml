@@ -288,23 +288,22 @@ Scope {
                                 color: Theme.textMuted
                                 wrapMode: Text.WordWrap
                             }
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.fillWidth: true
-                                visible: anr.asks.length > 1
-                                text: anr.asks.length === 2 ? qsTr("One more app is not responding; it is asked next.")
-                                                            : qsTr("%1 more apps are not responding; each is asked in turn.").arg(anr.asks.length - 1)
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                color: Theme.copper
-                                wrapMode: Text.WordWrap
-                            }
                         }
                     }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s4
-                        Item { Layout.fillWidth: true }
+                        // more frozen apps wait their turn: said beside the buttons, so the card keeps its size
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: anr.asks.length === 2 ? qsTr("1 more app waiting")
+                                  : anr.asks.length > 2 ? qsTr("%1 more apps waiting").arg(anr.asks.length - 1) : ""
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            color: Theme.copper
+                            elide: Text.ElideRight
+                        }
                         SetButton {
                             text: qsTr("Close the app")
                             danger: true
