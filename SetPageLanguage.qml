@@ -200,7 +200,7 @@ SetPage {
         running: false
         command: ["sh", "-c",
             'f="$HOME/.config/nyxus/locale.conf"; '
-          + 'if [ -r "$f" ]; then v=$(grep -iE "^[[:space:]]*LANGUAGE[[:space:]]*=" "$f" | tail -n1 | cut -d= -f2 | sed "s/[^A-Za-z_]//g"); echo "c\t$v"; else echo "c\t"; fi; '
+          + 'if [ -r "$f" ]; then v=$(grep -iE "^[[:space:]]*LANGUAGE[[:space:]]*=" "$f" | head -n1 | cut -d= -f2- | tr -d "\\"\'[:space:]" | cut -d: -f1 | cut -d. -f1 | sed "s/[^A-Za-z_]//g"); echo "c\t$v"; else echo "c\t"; fi; '
           + 'for q in "' + String(Qt.resolvedUrl("i18n")).replace(/^file:\/\//, "") + '"/*.qm; do '
           + '[ -e "$q" ] && { b=${q##*/}; echo "q\t${b%.qm}"; }; done; true']
         stdout: StdioCollector {

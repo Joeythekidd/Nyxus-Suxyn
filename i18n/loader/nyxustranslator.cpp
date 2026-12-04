@@ -87,26 +87,34 @@ static QString nyxusResolveLang()
     //     LANGUAGE=es
     // Python's reader (nyxus_i18n._read_user_conf) takes the LANGUAGE= line; this reader used to
     // take the WHOLE body as the tag, so that file read as garbage and the shell stayed English.
-    // Now: skip blanks and "#" comments; accept `LANGUAGE=xx` or a bare `xx` tag.
+    // Now it reads the file exactly as _read_user_conf does: skip blanks and "#" comments and any
+    // line without "=" (a bare tag is ignored there, so it is ignored here); the FIRST line whose
+    // key is LANGUAGE (any case) decides; its value is trimmed, then every leading/trailing `"`,
+    // then every leading/trailing `'` is removed (str.strip().strip('"').strip("'")). An empty
+    // value falls through to $LANGUAGE / $LANG, as Python's `if not src: continue` does.
     QFile conf(QDir::homePath() + QLatin1String("/.config/nyxus/locale.conf"));
     if (conf.open(QIODevice::ReadOnly | QIODevice::Text)) {
         const QStringList lines = QString::fromUtf8(conf.readAll()).split(QLatin1Char('\n'));
         for (const QString &raw : lines) {
-            QString line = raw.trimmed();
+            const QString line = raw.trimmed();
             if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
                 continue;
             const int eq = line.indexOf(QLatin1Char('='));
-            if (eq >= 0) {
-                if (line.left(eq).trimmed().compare(QLatin1String("LANGUAGE"), Qt::CaseInsensitive) != 0)
-                    continue;
-                line = line.mid(eq + 1).trimmed();
-                if (line.size() >= 2 && (line.startsWith(QLatin1Char('"')) || line.startsWith(QLatin1Char('\'')))
-                    && line.endsWith(line.at(0)))
-                    line = line.mid(1, line.size() - 2);
+            if (eq < 0)
+                continue;
+            if (line.left(eq).trimmed().compare(QLatin1String("LANGUAGE"), Qt::CaseInsensitive) != 0)
+                continue;
+            QString v = line.mid(eq + 1).trimmed();
+            for (const QChar q : { QLatin1Char('"'), QLatin1Char('\'') }) {
+                while (v.startsWith(q))
+                    v.remove(0, 1);
+                while (v.endsWith(q))
+                    v.chop(1);
             }
-            if (!line.isEmpty())
-                return line.section(QLatin1Char(':'), 0, 0).section(QLatin1Char('.'), 0, 0)
+            if (!v.isEmpty())
+                return v.section(QLatin1Char(':'), 0, 0).section(QLatin1Char('.'), 0, 0)
                            .section(QLatin1Char('_'), 0, 0);
+            break;
         }
     }
 
