@@ -606,7 +606,7 @@ def main():
         # `transform: Scale` mirrors (-1) are not this. A scale that only differs from 1 while the item
         # is fading in or out, or that is the motion itself, carries a written `motion` exemption.
         for i, c in enumerate(qf.code):
-            m = re.match(r"\s*scale\s*:\s*(.+)$", c)
+            m = re.match(r"\s*(?:scale|xScale|yScale)\s*:\s*(.+)$", c)
             if not m:
                 continue
             expr = m.group(1)
@@ -617,6 +617,8 @@ def main():
             if "vector3d" in expr:
                 continue
             nums = [float(x) for x in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", expr)]
+            if re.match(r"\s*[xy]Scale", c) and "?" not in expr:
+                continue      # a fixed Scale transform is a drawing's shape (a mirror, an ellipse), not a state
             if any(abs(n - 1.0) > 1e-9 and n != 0 for n in nums) and ("?" in expr or len(nums) == 1):
                 note("GEOM", i, "scale: %s  [can rest on a value other than 1: grow the real size, Theme.grow]" % expr[:80], "motion")
 
