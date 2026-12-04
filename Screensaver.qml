@@ -303,7 +303,8 @@ Item {
         }
         saver.displayWaitingLock = true;
         saver.displayHeldBy = "waiting for the lock";
-        saver._lockTries = 15;
+        // ask fast only when the lock is due or under way; before that, the lock firing is what asks again
+        saver._lockTries = (lockIdle.isIdle || idleLock.running || saver.blocked) ? 15 : 0;
         lockedProc.running = true;
     }
     function _lockEvent() {
