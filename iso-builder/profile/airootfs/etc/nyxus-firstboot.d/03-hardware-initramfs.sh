@@ -58,12 +58,14 @@ if [[ -d /run/archiso ]] || [[ -e /etc/mkinitcpio.conf.d/archiso.conf ]]; then
   exit 0
 fi
 
-if [[ ! -x /usr/local/bin/nyxus-hwdetect ]]; then
-  say "nyxus-hwdetect absent — leaving the shipped initramfs alone"
+HWS=/usr/local/bin/nyxus-hwsetup
+[[ -x "${HWS}" ]] || HWS=/usr/local/bin/nyxus-hwdetect   # older image: MODULES only
+if [[ ! -x "${HWS}" ]]; then
+  say "nyxus-hwsetup/nyxus-hwdetect absent — leaving the shipped initramfs alone"
   exit 0
 fi
 
-/usr/local/bin/nyxus-hwdetect
+"${HWS}"
 rc=$?
 
 case "${rc}" in

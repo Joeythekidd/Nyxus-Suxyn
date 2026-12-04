@@ -102,13 +102,15 @@ cmd_json() {
 cmd_list() { usbguard list-devices 2>/dev/null || die "usbguard not running"; }
 
 cmd_enable() {
-  pkexec systemctl enable --now usbguard \
+  # S-1: pkexec and the program it runs are absolute, root-owned paths (a bare name is looked
+  # up in the CALLER's PATH, whose first entry is the user-writable ~/.local/bin).
+  /usr/bin/pkexec /usr/bin/systemctl enable --now usbguard \
     || die "pkexec failed (admin denied?)"
   printf 'usbguard enabled.\n'
 }
 
 cmd_disable() {
-  pkexec systemctl disable --now usbguard \
+  /usr/bin/pkexec /usr/bin/systemctl disable --now usbguard \
     || die "pkexec failed (admin denied?)"
   printf 'usbguard disabled.\n'
 }
@@ -127,39 +129,40 @@ cmd_mode() {
     *) die "unknown mode: ${mode} (permissive/audit/lockdown)" ;;
   esac
   log "switch mode -> ${mode} (Inserted=${policy}, Implicit=${implicit})"
-  local tmp_rules=""
+  # S-5/S-6: the rules go to the root side on STDIN and are staged there in a root-made temp
+  # file beside the target; no user-owned /tmp file exists that a same-user process could swap
+  # between the password prompt and the install. policy/implicit come from the fixed table
+  # above and are passed as positional arguments, never spliced into the root shell string.
+  local body=""
   if [[ ${seed} -eq 1 ]]; then
     command -v usbguard >/dev/null || die "usbguard not installed"
-    # Snapshot rules to a temp file so we can hand a clean path to pkexec
-    # without quoting hell.
-    tmp_rules="$(mktemp -t nyxus-usbguard-XXXXXX.rules)"
-    {
-      printf '# auto-seeded by nyxus-usbguard-helper --mode lockdown · %s\n' \
-        "$(date -Iseconds)"
+    body="$(
+      printf '# auto-seeded by nyxus-usbguard-helper --mode lockdown · %s\n' "$(date -Iseconds)"
       usbguard generate-policy 2>/dev/null || true
-    } >"${tmp_rules}"
-    if ! grep -qE '^[[:space:]]*allow' "${tmp_rules}"; then
-      rm -f "${tmp_rules}"
+    )"
+    if ! grep -qE '^[[:space:]]*allow' <<<"${body}"; then
       die "could not snapshot devices (usbguard daemon down? run --enable first)"
     fi
   else
-    tmp_rules="$(mktemp -t nyxus-usbguard-XXXXXX.rules)"
-    printf '# %s mode · no rules (managed by nyxus-usbguard-helper)\n' \
-      "${mode}" >"${tmp_rules}"
+    body="$(printf '# %s mode · no rules (managed by nyxus-usbguard-helper)' "${mode}")"
   fi
-  # Hand the prepared file to pkexec; pkexec only needs to mutate /etc.
-  pkexec sh -c "
+  local rc=0
+  printf '%s\n' "${body}" | /usr/bin/pkexec /usr/bin/sh -c '
     set -e
-    sed -i 's|^InsertedDevicePolicy=.*|InsertedDevicePolicy=${policy}|' '${CONF}'
-    sed -i 's|^ImplicitPolicyTarget=.*|ImplicitPolicyTarget=${implicit}|' '${CONF}'
-    install -m 0600 -o root -g root '${tmp_rules}' '${RULES}'
+    conf=$1; rules=$2; policy=$3; implicit=$4
+    case "$policy" in allow|apply-policy) ;; *) echo "bad policy" >&2; exit 2 ;; esac
+    case "$implicit" in allow|block) ;; *) echo "bad implicit target" >&2; exit 2 ;; esac
+    t=$(mktemp "$rules.XXXXXX")
+    trap '"'"'rm -f "$t"'"'"' EXIT
+    cat > "$t"
+    chown root:root "$t"; chmod 0600 "$t"
+    sed -i "s|^InsertedDevicePolicy=.*|InsertedDevicePolicy=$policy|" "$conf"
+    sed -i "s|^ImplicitPolicyTarget=.*|ImplicitPolicyTarget=$implicit|" "$conf"
+    mv -f "$t" "$rules"
     if systemctl is-active --quiet usbguard; then
-      systemctl reload usbguard 2>/dev/null \
-        || systemctl restart usbguard
+      systemctl reload usbguard 2>/dev/null || systemctl restart usbguard
     fi
-  "
-  local rc=$?
-  rm -f "${tmp_rules}"
+  ' sh "${CONF}" "${RULES}" "${policy}" "${implicit}" || rc=$?
   [[ ${rc} -eq 0 ]] || die "pkexec failed"
   printf 'mode -> %s (Inserted=%s, Implicit=%s)\n' "${mode}" "${policy}" "${implicit}"
 }

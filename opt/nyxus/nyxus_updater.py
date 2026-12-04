@@ -68,6 +68,24 @@ _h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
 log.addHandler(_h)
 
 
+def root_owned(cmd: str) -> Optional[str]:
+    """Absolute path of `cmd` in a root-only system folder, or None (audit S-1).
+
+    Anything that will run as root (or that asks for root itself) is named by a
+    path only root can change; never a PATH lookup, whose first entry is the
+    user-writable ~/.local/bin."""
+    for d in ("/usr/local/sbin", "/usr/local/bin", "/usr/bin", "/usr/sbin"):
+        p = os.path.join(d, cmd)
+        try:
+            st, dst = os.stat(p), os.stat(d)
+        except OSError:
+            continue
+        if (st.st_uid == 0 and dst.st_uid == 0 and os.access(p, os.X_OK)
+                and not (st.st_mode & 0o022) and not (dst.st_mode & 0o022)):
+            return p
+    return None
+
+
 def have(cmd: str) -> Optional[str]:
     return shutil.which(cmd)
 
@@ -1140,22 +1158,29 @@ class UpdaterWindow(Adw.ApplicationWindow):
         # detail — and the transaction stays whole.
         helper = "/usr/local/libexec/nyxus-backup-helper"
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        if have("nyxus-update"):
-            if any(u.repo == "official" for u in self.updates):
-                cmds.append("nyxus-update --yes")
+        # S-1: every program here is named by a root-owned absolute path.
+        nyxus_update = root_owned("nyxus-update")
+        snapper = root_owned("snapper")
+        if nyxus_update:
+            if any(u.repo in ("official", "Nyxus") for u in self.updates):
+                cmds.append(f"{nyxus_update} --yes")
         else:
             # Pre-update restore point when snapper is available — the one-click
             # answer to "an update broke my machine" lives in Settings → Backup.
             if Path(helper).exists():
                 cmds.append(
-                    f"pkexec {helper} create pre-update-{stamp} || true")
-            elif have("snapper"):
+                    f"/usr/bin/pkexec {helper} create pre-update-{stamp} || true")
+            elif snapper:
                 cmds.append(
-                    f"pkexec snapper create -d pre-update-{stamp} || true")
-            if any(u.repo == "official" for u in self.updates):
-                cmds.append("pkexec pacman -Syu --noconfirm")
+                    f"/usr/bin/pkexec {snapper} create -d pre-update-{stamp} || true")
+            if any(u.repo in ("official", "Nyxus") for u in self.updates):
+                cmds.append("/usr/bin/pkexec /usr/bin/pacman -Syu --noconfirm")
+        # S-3: AUR packages are NOT part of "update all". An AUR update runs a new
+        # community build script; the Store updates them one at a time after the
+        # build script has been shown and its hash pinned.
         if AUR_HELPER and any(u.repo == "AUR" for u in self.updates):
-            cmds.append(f"{AUR_HELPER} -Sua --noconfirm")
+            self.toast.add_toast(Adw.Toast.new(
+                "AUR packages are updated one at a time in the Store, after you review each build script."))
         if HAS_FLATPAK and any(u.repo == "flatpak" for u in self.updates):
             cmds.append("flatpak update -y")
         if not cmds:

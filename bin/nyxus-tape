@@ -727,6 +727,88 @@ def player_sink() -> str:
     return ""
 
 
+
+# ── 2026-12-02: record the PLAYER'S OWN STREAM, not the whole sink ─────────
+# A sink .monitor carries the sum of every stream on that sink AFTER the
+# sink's volume and mute. Two consequences the owner hit: (1) UI/event sounds
+# (volume ticks, notifications) were baked into songs; (2) lowering or muting
+# the volume lowered or silenced the recording. `parec --monitor-stream=N`
+# taps ONE sink-input: only the player, and BEFORE the sink volume/mute.
+# MEASURED in a private PipeWire (docs: scratch/tape-fix-1202/proof.sh):
+# sink at 10% / muted -> recording unchanged; a 1 kHz "ding" on the same sink
+# is absent from the stream tap and present in the plain monitor.
+# The player's OWN per-app volume is still applied by PipeWire at that point
+# (cubic); stream_gain() undoes it. A per-app MUTE cannot be undone.
+EVENT_APPS = ("nyxus-sound", "canberra", "libcanberra", "speech-dispatcher",
+              "notify", "quickshell", "EventDing")
+
+
+def _blocks() -> list:
+    out = run(["pactl", "list", "sink-inputs"])
+    return [b for b in out.split("Sink Input #") if b.strip()]
+
+
+def player_stream() -> tuple:
+    """(index, sink_name, gain, muted) of the player's sink-input, or
+    ("", "", 1.0, False). Event/UI streams are never chosen."""
+    best = None
+    for b in _blocks():
+        m = re.match(r"\s*(\d+)", b)
+        sk = re.search(r"^\s*Sink:\s*(\d+)\s*$", b, re.M)
+        if not m or not sk:
+            continue
+        app = re.search(r'application\.name\s*=\s*"([^"]*)"', b)
+        app = app.group(1) if app else ""
+        if re.search(r'media\.role\s*=\s*"?(event|notification|a11y|phone)', b):
+            continue
+        if any(x.lower() in app.lower() for x in EVENT_APPS):
+            continue
+        if re.search(r'media\.name\s*=\s*"(?:ui-|nyxus-|bell|audio-volume)', b):
+            continue
+        score = 1
+        if re.search(r"media\.role\s*=\s*\"?music", b) or \
+           re.search(r'media\.name\s*=\s*"Playback"', b):
+            score = 2
+        if best is None or score > best[0]:
+            best = (score, m.group(1), sk.group(1), b)
+    if not best:
+        return ("", "", 1.0, False)
+    _, idx, sink_no, b = best
+    sink = ""
+    for line in run(["pactl", "list", "short", "sinks"]).splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2 and parts[0].strip() == sink_no:
+            sink = parts[1].strip()
+    muted = bool(re.search(r"^\s*Mute:\s*yes", b, re.M))
+    pcts = [int(x) for x in re.findall(r"/\s*(\d+)%\s*/", b.split("Volume:")[1]
+                                       .split("\n\t", 1)[0] if "Volume:" in b else "")]
+    gain = 1.0
+    if pcts:
+        v = (sum(pcts) / len(pcts)) / 100.0
+        # PipeWire applies the pulse percentage cubed; undo it, but never
+        # amplify beyond 1000x (the 10% slider).
+        if 0.10 <= v < 0.999:
+            gain = 1.0 / (v ** 3)
+        elif v < 0.10:
+            gain = 1.0 / (0.10 ** 3)
+    return (idx, sink, min(gain, 1000.0), muted)
+
+
+def apply_gain(data: bytes, gain: float) -> bytes:
+    """float32le from the stream tap -> s16le, with the player's own
+    per-app volume undone. Float capture keeps full precision even when the
+    slider is low (an int16 tap at 10% would be 1000x quantised)."""
+    import array
+    n = len(data) - (len(data) % 4)
+    a = array.array("f")
+    a.frombytes(data[:n])
+    out = array.array("h", bytes(2 * len(a)))
+    for i, x in enumerate(a):
+        y = int(x * gain * 32767.0)
+        out[i] = 32767 if y > 32767 else (-32767 if y < -32767 else y)
+    return out.tobytes()
+
+
 def monitor_source() -> str:
     """Resolve to a `.monitor` name. Falls back down a chain rather than
     failing, because 'no source' means the whole feature silently does
@@ -874,8 +956,35 @@ def kept_songs() -> dict:
     return _kept_cache[1]
 
 
+_LIBDB = DATA_HOME / "nyxus" / "media" / "library.db"
+_lib_cache: tuple[float, dict] = (0.0, {})
+
+
+def library_songs() -> dict:
+    """{song_key: [durations]} from Media's library.db (read-only), re-read at most every 5 min.
+    the owner 2026-12-03: songs he already had in Old Library / loose files were kept again,
+    because already_kept() only knew keeps.json."""
+    global _lib_cache
+    if time.time() - _lib_cache[0] < 300:
+        return _lib_cache[1]
+    table: dict = {}
+    try:
+        import sqlite3
+        con = sqlite3.connect("file:%s?mode=ro" % _LIBDB, uri=True, timeout=5)
+        try:
+            for a, ti, d in con.execute("SELECT artist, title, duration FROM tracks"):
+                table.setdefault(song_key(a or "", ti or ""), []).append(float(d or 0))
+        finally:
+            con.close()
+    except Exception:
+        table = _lib_cache[1]          # keep the last good table
+    _lib_cache = (time.time(), table)
+    return table
+
+
 def already_kept(now) -> bool:
-    durs = kept_songs().get(song_key(now.artist, now.title))
+    key = song_key(now.artist, now.title)
+    durs = (kept_songs().get(key) or []) + (library_songs().get(key) or [])
     if not durs:
         return False
     L = float(now.length or 0)
@@ -1240,6 +1349,7 @@ class Tape:
         self.art: Path | None = None
         self.art_url = ""
         self.opened = time.time()
+        self.prev_albums: set = set()   # previous song's album + title (album-lag guard, 12-03)
         # ⚠ COPY THE COVER NOW. `mpris:artUrl` points at a Chromium temp file
         # (/tmp/.org.chromium.Chromium.XXXXXX) that is replaced or unlinked
         # at the next track change. Reading it at finalise time reads either
@@ -1282,6 +1392,20 @@ class Tape:
         """
         if time.time() - self.opened <= ART_SETTLE_SEC:
             self.grab_art(now)
+
+    def settle_album(self, now: Now) -> None:
+        """Take a LATER album for the same track, inside ART_SETTLE_SEC.     the owner 2026-12-03
+
+        MPRIS publishes the new artist + title BEFORE the new album, so the line a tape opens on
+        usually still carries the PREVIOUS song's album (measured: >= 31 % of keeps were filed
+        under the wrong album, e.g. Kendrick "HUMBLE." under "Pink Friday 2"). Same bounded window
+        as the art, and never "settle" back to the previous song's album/title.
+        """
+        if time.time() - self.opened > ART_SETTLE_SEC:
+            return
+        a = (now.album or "").strip()
+        if a and a != self.now.album and a not in self.prev_albums:
+            self.now.album = a
 
     @property
     def seconds(self) -> float:
@@ -1424,6 +1548,10 @@ class Deck:
         self.stop = threading.Event()
         self.source = monitor_source()
         self.parec: subprocess.Popen | None = None
+        self.gain = 1.0
+        self.stream_muted = False
+        self.stream_idx = ""
+        self._gain_t = 0.0
         self.follow: subprocess.Popen | None = None
         # ⚠ ARMING MID-SONG MUST NOT TAPE THAT SONG. `playerctl --follow`
         # emits the CURRENT track immediately on connect, so without this the
@@ -1436,6 +1564,7 @@ class Deck:
         # he is going to get. The first observation is a BASELINE, never a
         # boundary.
         self.primed = False
+        self.have = ""        # "Artist — Title" when the playing song is already kept
 
     # ── state file, the one thing both surfaces read ──────────────────────
     def publish(self, taping: str = None) -> None:
@@ -1456,6 +1585,7 @@ class Deck:
             # process spawned on the bar.
             "beat": int(time.time()),
             "taping": label, "kept": self.kept, "last": self.last,
+            "have": getattr(self, "have", ""),   # the owner 12-03: shown as SAVED
             "source": self.source, "format": self.fmt,
             "dir": str(KEEPS_DIR),
         })
@@ -1476,8 +1606,22 @@ class Deck:
         library froze at 2371 while KEEPING stayed lit."""
         old = self.parec
         try:
+            dev = self.source
+            extra = []
+            if opt_source() == "player":
+                idx, sink, g, mu = player_stream()
+                if not idx:
+                    # no player stream right now: capture NOTHING rather
+                    # than the whole sink (which would let event sounds in)
+                    self.parec = None
+                    return
+                dev = sink + ".monitor"
+                extra = ["--monitor-stream=" + idx]
+                self.gain = g
+                self.stream_muted = mu
+                self.stream_idx = idx
             self.parec = subprocess.Popen(
-                ["parec", "--device=" + self.source, "--format=s16le",
+                ["parec", "--device=" + dev] + extra + ["--format=" + ("float32le" if extra else "s16le"),
                  "--rate=%d" % RATE, "--channels=%d" % CHANNELS,
                  "--latency-msec=50"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
@@ -1512,6 +1656,14 @@ class Deck:
                 if self.stop.wait(0.4):
                     return
                 continue
+            if opt_source() == "player":
+                now_t = time.time()
+                if now_t - self._gain_t > 1.0:
+                    self._gain_t = now_t
+                    idx, _s, g, mu = player_stream()
+                    if idx and idx == self.stream_idx:
+                        self.gain, self.stream_muted = g, mu
+                data = apply_gain(data, self.gain)   # float32 -> s16
             with self.lock:
                 t = self.tape
                 if t is None:
@@ -1527,9 +1679,18 @@ class Deck:
     def open_tape(self, now: Now) -> None:
         with self.lock:
             t = Tape(now, self.scratch)
+            prev = getattr(self, "_prev_seen", None)       # (artist, title, album) of the song before
+            if prev:
+                pa, pt, palb = prev
+                t.prev_albums = {x for x in (palb, pt) if x}
+                al = t.now.album
+                if al and ((now.artist != pa and al in t.prev_albums)
+                           or (al == pt and palb == pt)):
+                    t.now.album = ""    # lagged: wait for the real one (settle_album); else Unknown album
             t.feed(bytes(self.preroll))
             self.preroll.clear()
             self.tape = t
+            self.have = ""
         self.publish()
 
     def close_tape(self, save: bool) -> None:
@@ -1550,11 +1711,17 @@ class Deck:
         self.publish("")
 
     def on(self, now: Now) -> None:
+        # remember the previous song (its LAST line = its settled album) for the album-lag guard
+        if now.ident != getattr(self, "_seen_ident", None):
+            self._prev_seen = getattr(self, "_seen", None)
+            self._seen_ident = now.ident
+        self._seen = (now.artist, now.title, now.album)
         if not self.primed:
             # baseline only: whatever is playing at the moment of arming is
             # already past its start and can never be a whole track
             self.primed = True
             self.base = now.ident
+            self.have = self._have_label(now)
             self.publish("")
             return
         if now.ident == getattr(self, "base", None) and self.tape is None:
@@ -1565,6 +1732,7 @@ class Deck:
             if now.same_track(t.ident, t.now.length) and now.playing:
                 t.gate(True)
                 t.settle_art(now)            # TRK-3859 — a later, better look
+                t.settle_album(now)          # 12-03 — the album arrives after the title
                 return
             # ⚠ deviation: an advert, a boundary, a blank, or a skip.
             t.gate(False)
@@ -1585,7 +1753,17 @@ class Deck:
             self.base = None
             self.open_tape(now)
         else:
+            self.have = self._have_label(now)
             self.publish("")
+
+    def _have_label(self, now) -> str:
+        """"Artist — Title" if this real, playing song is already in the keeps, else ""."""
+        try:
+            if now.playing and now.eligible(self.floor) and already_kept(now):
+                return "%s — %s" % (now.artist, now.title)
+        except Exception:
+            pass
+        return ""
 
     # ── the metadata thread: every track boundary arrives here ───────────
     def follow_loop(self, env: dict) -> None:

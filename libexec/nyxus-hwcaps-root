@@ -1,0 +1,217 @@
+#!/usr/bin/python3 -I
+"""nyxus-hwcaps-root -- the ONLY part of Settings > Hardware that runs as root.
+
+Install as root:  /usr/local/libexec/nyxus-hwcaps-root   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-hwcaps-root set <target> <value>
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.hwcaps.policy
+                  (exact path, so the password prompt names THIS program)
+
+Why it exists (fix-apps 2026-11-27): the old route made pkexec re-run the whole
+772-line, user-owned ~/.local/bin/nyxus-hwcaps as root. Anything of the user's that
+can write that folder could swap the script and wait for the next password. This
+file is root-owned in a root-owned folder, takes no environment, no config, no
+plug-ins, imports only the standard library, and does exactly seven things:
+
+    set backlight         <0-100>               panel brightness, percent
+    set kbd-led           <0-100>               keyboard backlight, percent
+    set platform-profile  <one of the kernel's own choices>
+    set governor          <one of scaling_available_governors>
+    set epp               <one of energy_performance_available_preferences>
+    set battery-end       <20-100>              charge limit, percent
+    set fan               auto | low | max      (never below the 128 duty floor)
+
+Every value is checked against a fixed rule BEFORE any file is opened; every file
+it may open is chosen by this script from a fixed list of /sys globs, never from
+an argument. Nothing else can be reached. -I = no user site, no PYTHON* variables,
+no script-directory imports.
+"""
+import glob
+import json
+import os
+import re
+import sys
+import time
+
+FAN_FLOOR = 128
+FAN_MODES = {"low": 128, "max": 255}
+FAN_ALIASES = {"full": "max", "maximum": "max", "high": "max", "automatic": "auto"}
+FAN_STEPS_PATH = "/run/nyxus/fan-steps.json"
+
+
+def die(msg, code=2):
+    sys.stderr.write("nyxus-hwcaps: " + msg + "\n")
+    sys.exit(code)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def read_int(path):
+    try:
+        return int(read(path))
+    except (TypeError, ValueError):
+        return None
+
+
+def write(path, value):
+    real = os.path.realpath(path)
+    if not real.startswith("/sys/"):
+        die("refusing to write outside /sys: " + real)
+    with open(real, "w") as f:
+        f.write(value)
+
+
+def first(pattern):
+    g = sorted(glob.glob(pattern))
+    return g[0] if g else None
+
+
+def percent(value):
+    if not re.fullmatch(r"\d{1,3}(\.\d+)?", value):
+        die("a percentage 0-100 is required")
+    return max(0, min(100, int(round(float(value)))))
+
+
+def choice(value, available, what):
+    if value not in (available or "").split():
+        die("%s must be one of: %s" % (what, available or "(none offered by this kernel)"))
+    return value
+
+
+def set_scaled(target, node, value):
+    path = node
+    mx = read_int(os.path.join(os.path.dirname(path), "max_brightness"))
+    pct = percent(value)
+    raw = pct if not mx else int(round(pct * mx / 100.0))
+    if target == "backlight" and pct > 0:
+        raw = max(1, raw)          # 0 is a black screen with no way back
+    write(path, str(raw))
+
+
+def set_fan(value):
+    v = FAN_ALIASES.get(value.lower(), value.lower())
+    if v != "auto" and v not in FAN_MODES:
+        die("fan takes auto, low or max")
+    mode = "2" if v == "auto" else "1"
+    duty = None if v == "auto" else FAN_MODES[v]
+    if duty is not None and duty < FAN_FLOOR:
+        die("refusing a fan duty below the %d floor" % FAN_FLOOR)
+    wrote = failed = False
+    steps_known = False
+    try:
+        with open(FAN_STEPS_PATH) as f:
+            steps_known = bool(json.load(f))
+    except (OSError, ValueError):
+        pass
+    calibrate = duty is not None and not steps_known
+    for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        for en in sorted(glob.glob(hw + "/pwm[0-9]_enable")):
+            try:
+                write(en, mode)
+            except OSError:
+                continue
+            if duty is not None:
+                pw = en[:-len("_enable")]
+                if calibrate:
+                    found = {}
+                    for cand in sorted(set(FAN_MODES.values())):
+                        try:
+                            write(pw, str(cand))
+                            time.sleep(0.05)
+                            back = read_int(pw)
+                        except OSError:
+                            back = None
+                        found[cand] = back if back is not None else cand
+                    try:
+                        os.makedirs(os.path.dirname(FAN_STEPS_PATH), exist_ok=True)
+                        with open(FAN_STEPS_PATH, "w") as f:
+                            json.dump({str(k): x for k, x in found.items()}, f)
+                        os.chmod(FAN_STEPS_PATH, 0o644)
+                    except OSError:
+                        pass
+                    calibrate = False
+                try:
+                    write(pw, str(duty))
+                except OSError:
+                    try:
+                        write(en, "2")      # never leave manual-with-no-duty: hand back to firmware
+                    except OSError:
+                        pass
+                    failed = True
+                    continue
+            wrote = True
+    if not wrote:
+        die("no writable fan control on this machine" if not failed else
+            "could not set a fan duty; fans were left under firmware control", 1)
+    if failed:
+        die("one or more fans would not take a duty and were handed back to the firmware", 1)
+
+
+def main():
+    if len(sys.argv) != 4 or sys.argv[1] != "set":
+        die("usage: nyxus-hwcaps-root set <target> <value>")
+    target, value = sys.argv[2], sys.argv[3]
+    if len(value) > 64 or "\n" in value or "\0" in value:
+        die("bad value")
+    try:
+        if target == "backlight":
+            node = first("/sys/class/backlight/*/brightness")
+            if not node:
+                die("no backlight on this machine", 1)
+            set_scaled(target, node, value)
+        elif target == "kbd-led":
+            node = None
+            for led in sorted(glob.glob("/sys/class/leds/*")):
+                n = os.path.basename(led).lower()
+                if "kbd" in n or "keyboard" in n:
+                    node = led + "/brightness"
+                    break
+            if not node:
+                die("no keyboard backlight on this machine", 1)
+            set_scaled(target, node, value)
+        elif target == "platform-profile":
+            choice(value, read("/sys/firmware/acpi/platform_profile_choices"), "profile")
+            write("/sys/firmware/acpi/platform_profile", value)
+        elif target == "governor":
+            choice(value, read("/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors"), "governor")
+            n = 0
+            for g in glob.glob("/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor"):
+                try:
+                    write(g, value); n += 1
+                except OSError:
+                    pass
+            if not n:
+                die("no governor to set", 1)
+        elif target == "epp":
+            choice(value, read("/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_available_preferences"), "preference")
+            n = 0
+            for e in glob.glob("/sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference"):
+                try:
+                    write(e, value); n += 1
+                except OSError:
+                    pass
+            if not n:
+                die("no preference to set", 1)
+        elif target == "battery-end":
+            if not re.fullmatch(r"\d{2,3}", value) or not 20 <= int(value) <= 100:
+                die("the charge limit must be 20-100")
+            node = first("/sys/class/power_supply/BAT*/charge_control_end_threshold")
+            if not node:
+                die("this battery has no charge limit control", 1)
+            write(node, value)
+        elif target == "fan":
+            set_fan(value)
+        else:
+            die("unknown target")
+    except OSError as e:
+        die("could not write %s: %s" % (target, e), 1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

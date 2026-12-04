@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""nyxus-media-index: add newly saved songs to the Media library between Media-app scans.
+
+the owner 2026-12-03: "will the app update with new songs as they come in". The C++ Media engine
+(~/Nyxus-Suxyn/engine) only scans ~/Music while the desktop Media app is open, so songs the Tape
+keeps never reached the phone app (Nyxus Music / Helm Media read library.db) until Media was opened.
+
+This ONLY ADDS rows for audio files that are not in `tracks` yet. It never updates or deletes rows
+(the engine owns that). Rows are written with mtime=0 on purpose: the engine's next scan sees the
+mtime mismatch and re-reads the file with TagLib, so its own data always wins. Same table, same
+upsert key (path), WAL + busy timeout, so it cannot clash with a running engine scan.
+Tags + duration come from ffprobe; cover = embedded picture (extracted with ffmpeg into the engine's
+art dir) or cover/folder/front/album/albumart.* beside the file, like the engine.
+Run by nyxus-media-index.timer every 3 minutes. `--dry-run` lists what it would add.
+"""
+import hashlib, json, os, pathlib, sqlite3, subprocess, sys, time
+
+HOME = pathlib.Path.home()
+ROOT = HOME / "Music"
+KEEPS = str(HOME / "Music" / "NYXUS Keeps")
+DB = HOME / ".local/share/nyxus/media/library.db"
+ART = HOME / ".cache/nyxus/media-art"
+AUDIO = {"mp3", "flac", "ogg", "oga", "opus", "m4a", "mp4", "aac", "wav", "wma",
+         "aiff", "aif", "ape", "wv", "mpc", "alac", "m4b", "spx"}   # engine's kAudioExt
+SETTLE = 90          # skip files written in the last 90 s (the Tape may still be finishing them)
+STEMS, EXTS = ("cover", "folder", "front", "album", "albumart"), ("jpg", "jpeg", "png", "webp")
+
+
+def audio_files():
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        # hidden dirs (".dupes-hold-*", ".raw") stay out; album names like "...And Then There Was X" do not
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") or d.startswith("...")]
+        for f in filenames:
+            if not f.startswith(".") and f.rsplit(".", 1)[-1].lower() in AUDIO:
+                yield os.path.join(dirpath, f)
+
+
+def probe(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "format=duration:format_tags=title,artist,album,genre:stream=codec_type",
+                        "-of", "json", path], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip()[:200])
+    j = json.loads(r.stdout or "{}")
+    fmt = j.get("format", {})
+    tags = {k.lower(): (v or "").strip() for k, v in (fmt.get("tags") or {}).items()}
+    has_pic = any(s.get("codec_type") == "video" for s in j.get("streams", []))
+    return tags, int(float(fmt.get("duration") or 0)), has_pic
+
+
+def cover(path, has_pic):
+    if has_pic:
+        ART.mkdir(parents=True, exist_ok=True)
+        out = ART / ("nxi-" + hashlib.sha1(path.encode()).hexdigest()[:20] + ".jpg")
+        if not out.exists():
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-an", "-frames:v", "1",
+                            str(out)], capture_output=True, timeout=60)
+        if out.exists() and out.stat().st_size > 0:
+            return str(out)
+    d = os.path.dirname(path)
+    for st in STEMS:
+        for ex in EXTS:
+            c = os.path.join(d, f"{st}.{ex}")
+            if os.path.exists(c):
+                return c
+    return ""
+
+
+def main():
+    dry = "--dry-run" in sys.argv
+    if not DB.exists():
+        print("no library.db yet; open Media once"); return 0
+    con = sqlite3.connect(str(DB), timeout=10)
+    con.execute("PRAGMA busy_timeout=10000")
+    known = {r[0] for r in con.execute("SELECT path FROM tracks")}
+    now = time.time()
+    new = []
+    for p in audio_files():
+        if p in known:
+            continue
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        if now - st.st_mtime < SETTLE or st.st_size == 0:
+            continue
+        new.append((p, st.st_size))
+    if dry:
+        for p, _ in new: print(p)
+        print(f"{len(new)} new"); return 0
+    added = failed = 0
+    for p, size in new:
+        try:
+            tags, dur, has_pic = probe(p)
+        except Exception as exc:
+            print(f"skip {p}: {exc}", file=sys.stderr); failed += 1; continue
+        title = tags.get("title") or pathlib.Path(p).stem
+        artist, album, genre = tags.get("artist", ""), tags.get("album", ""), tags.get("genre", "")
+        parts = [x for x in p.split("/") if x]
+        if len(parts) >= 3:
+            if not album: album = parts[-2]
+            if not artist and parts[-3] not in ("Music", "NYXUS Keeps"): artist = parts[-3]
+        art = cover(p, has_pic)
+        kept = 1 if p.startswith(KEEPS) else 0
+        # ON CONFLICT DO NOTHING: if the engine added it meanwhile, its row wins.
+        con.execute("INSERT INTO tracks(path,title,artist,album,genre,art,duration,mtime,size,kept) "
+                    "VALUES(?,?,?,?,?,?,?,0,?,?) ON CONFLICT(path) DO NOTHING",
+                    (p, title, artist, album, genre, art, dur, size, kept))
+        con.commit()
+        added += 1
+    con.close()
+    if added or failed:
+        print(f"added {added}, failed {failed}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -889,10 +889,29 @@ def _clam_excludes() -> list[str]:
     the vault forever and reports the same threat every Sunday. clamscan
     takes a regex against the full path.
     """
-    root = str(hemera_home()).replace("\\", "\\\\")
-    for ch in ".^$*+?()[]{}|":
-        root = root.replace(ch, "\\" + ch)
-    return [f"--exclude-dir=^{root}"]
+    def _esc(x: str) -> str:
+        x = x.replace("\\", "\\\\")
+        for ch in ".^$*+?()[]{}|":
+            x = x.replace(ch, "\\" + ch)
+        return x
+    ex = [f"--exclude-dir=^{_esc(str(hemera_home()))}"]
+    # Media folders are big and not where malware hides; skipping them keeps
+    # the weekly full scan to minutes instead of hours (owner, 2026-11-22).
+    # Extra folders (relative to home, or absolute) can be listed one per
+    # line in ~/.config/nyxus/hemera-exclude-dirs.
+    home = Path.home()
+    names = ["Music", "Pictures", "Videos", "Movies"]
+    try:
+        extra = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "nyxus" / "hemera-exclude-dirs"
+        for ln in extra.read_text(encoding="utf-8").splitlines():
+            ln = ln.strip()
+            if ln and not ln.startswith("#"):
+                names.append(ln)
+    except OSError:
+        pass
+    for d in names:
+        ex.append("--exclude-dir=^" + _esc(str(home / d)))
+    return ex
 
 
 def run_clamscan(targets: list[Path]) -> tuple[int, list[tuple[Path, str]],

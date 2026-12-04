@@ -515,7 +515,7 @@ PanelWindow {
                                            + Theme.s5
                     radius: 9
                     readonly property bool hot: TapeState.phase === "keeping"
-                    readonly property bool warm: TapeState.phase === "waiting"
+                    readonly property bool warm: TapeState.phase === "waiting" || TapeState.phase === "saved"
                     readonly property bool broke: TapeState.phase === "stopped"
                     color: hot ? Theme.soften(Theme.spectrumTip, 0.20)
                            : broke ? Theme.soften(Theme.spectrumTip, 0.12)

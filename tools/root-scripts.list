@@ -1,0 +1,71 @@
+# Programs that run AS ROOT on an installed Nyxus (audit S-1, 2026-12-04).
+#
+# Every line names a file in this build source and the root-owned place it is
+# installed to:
+#     bin      <name>   ->  /usr/local/bin/<name>
+#     libexec  <name>   ->  /usr/local/libexec/<name>
+# A third word `check` = lockout-class (login / greeter): the check verifies it,
+# the installer never replaces it (main / the owner installs those by hand).
+# A third word `user` = not run as root, but called by FULL PATH (desktop files,
+# keys), so the installed copy must be the current one; a different ~/.local/bin
+# copy is only a note for these.
+#
+# A program belongs here if root can end up executing it: a polkit action's
+# exec.path, a pkexec target the shell resolves with the root-only PATH
+# (/usr/local/sbin:/usr/local/bin:/usr/bin), something a system unit /
+# NetworkManager dispatcher runs, or a script that elevates ITSELF or another
+# program through pkexec.
+#
+# scripts/install-root-scripts.sh installs exactly these (backup first, never
+# deletes); tools/nyxus-rootcopy-check proves the installed copies match, are
+# root-owned, and that no ~/.local/bin shadow is stale or ever what root runs.
+
+# polkit exec.path targets
+bin nyxus-autotz
+bin nyxus-secure
+bin nyxus-guest-create
+bin nyxus-install-live
+# pkexec targets from Settings (root-only PATH)
+bin nyxus-undo
+bin nyxus-set-grub-default-kage
+# run by root from units / dispatcher / the update helper
+bin nyxus-recover
+bin nyxus-plymouth-hold-until-greeter
+bin nyxus-selfcheck
+bin nyxus-verify-installed
+# elevate themselves or a helper through pkexec
+bin nyxus-doh
+bin nyxus-hemera
+bin nyxus-hwcaps
+bin nyxus-kernel-switch
+bin nyxus-loginscreen
+bin nyxus-mac-randomize
+bin nyxus-plymouth
+bin nyxus-secboot
+bin nyxus-share
+bin nyxus-sound
+bin nyxus-store-install
+bin nyxus-update
+bin nyxus-usbguard-helper
+
+# called by full path (legacy-keys P2): the dispatcher and the retired-launcher redirect
+# (nyxus-tape, P11, is a symlink to the user's copy since 12-03 -- not listed)
+bin nyxus user
+bin nyxus-launcher user
+
+# root helpers (polkit exec.path, one job each)
+libexec nyxus-account-helper
+libexec nyxus-backup-helper
+libexec nyxus-greet-auth check
+libexec nyxus-hwcaps-root
+libexec nyxus-loginconfig-helper check
+libexec nyxus-parental-helper
+libexec nyxus-recovery-helper
+libexec nyxus-sound-system-default
+libexec nyxus-update-helper
+libexec nyxus-usbwatch-helper
+libexec nyxus-welcome-helper
+libexec nyxus-widevine-helper
+# NOT listed on purpose: nyxus-pkg-helper. The build copy changes behaviour
+# (every Store install becomes a full -Syu upgrade); that is an owner decision,
+# not a security fix, so the installed copy is left alone until it is made.

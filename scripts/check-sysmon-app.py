@@ -30,9 +30,14 @@ def main() -> int:
         failures.append("Sysmon.qml hardcodes colour hex literals: " + ", ".join(hexes))
     if '["python3", win.io(), "snapshot"' not in qml:
         failures.append("QML does not call the backend snapshot subcommand explicitly")
-    for token in ('["signal", String(win.selPid), "TERM"]',
-                  '["kill", String(win.selPid), "KILL"]',
-                  '["renice", String(win.selPid), "5"]'):
+    # The action menu (2026-12) routes every process action through
+    # win.doAction(), which prepends ["python3", win.io()]; the tokens below are
+    # the argument vectors it builds for TERM/KILL, renice and pause.
+    if 'act.command = ["python3", win.io()].concat(args)' not in qml:
+        failures.append("QML doAction does not route through the backend")
+    for token in ('[sig === "KILL" ? "kill" : "signal", pid, sig]',
+                  '["renice", pid, String(nv)]',
+                  '["signal", pid, "STOP"]'):
         if token not in qml:
             failures.append(f"QML action path missing {token}")
     for token in ('cmd in ("kill", "signal")', 'elif cmd == "renice"', 'elif cmd == "metrics"', 'else:  # "snapshot"'):

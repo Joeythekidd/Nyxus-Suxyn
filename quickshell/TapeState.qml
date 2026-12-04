@@ -73,6 +73,9 @@ Singleton {
     readonly property string taping: adapter.taping || ""
     readonly property int kept: adapter.kept
     readonly property string last: adapter.last || ""
+    // the owner 2026-12-03: a song already in NYXUS Keeps is skipped on purpose, and ARMED looked
+    // stuck. nyxus-tape publishes `have` for it; the phase says "saved".
+    readonly property string have: adapter.have || ""
     readonly property string keepsDir: adapter.dir || ""
     // The monitor source actually resolved at arm time — a fact, not the
     // preference. The preference is Prefs.tapeSource; this is what it became.
@@ -110,7 +113,7 @@ Singleton {
     // the shipped state of a fresh machine and a fact, not an unknown.
     readonly property bool stopped: stale
     readonly property string phase: armed
-                                    ? (waitingForNextTrack ? "waiting"
+                                    ? (waitingForNextTrack ? (have.length ? "saved" : "waiting")
                                                            : "keeping")
                                     : (stopped ? "stopped" : "off")
 
@@ -120,6 +123,8 @@ Singleton {
     // ("please use the same sentence rather than inventing a third").
     readonly property string phrase: phase === "keeping"
         ? qsTr("Keeping: %1").arg(taping)
+        : phase === "saved"
+          ? qsTr("Already saved: %1").arg(have)
         : phase === "waiting"
           ? qsTr("On — starts with the next song")
           : phase === "stopped"
@@ -129,6 +134,7 @@ Singleton {
     // The same fact at badge length, for a surface that has room for a word
     // but not a sentence.
     readonly property string word: phase === "keeping" ? qsTr("KEEPING")
+                                 : phase === "saved" ? qsTr("SAVED")
                                  : phase === "waiting" ? qsTr("ARMED")
                                  : phase === "stopped" ? qsTr("STOPPED")
                                                        : qsTr("NOT KEEPING")
@@ -151,6 +157,8 @@ Singleton {
             // unix seconds, re-stamped every 10 s by the running daemon
             property double beat: 0
             property string last: ""
+            // "Artist — Title" of the playing song when it is ALREADY kept (skipped on purpose)
+            property string have: ""
             property string dir: ""
             property string source: ""
         }

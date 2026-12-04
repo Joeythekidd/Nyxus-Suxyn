@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# ============================================================================
+# nyxus-hwsetup — set an installed Nyxus up for the machine it is on
+#
+# One entry point, two callers, same code (the two-path rule):
+#   · Calamares, inside the target chroot, from shellprocess@initramfs, right
+#     before its own `mkinitcpio -P`;
+#   · first boot, from /etc/nyxus-firstboot.d/03-hardware-initramfs.sh, which
+#     rebuilds the initramfs ONCE when this exits 10 (disk moved to another
+#     machine, an ISO dd'd straight to disk, an eGPU appeared).
+#
+# What it decides, each from this machine's own hardware:
+#   1. initramfs MODULES           nyxus-hwdetect (iGPU-only on hybrids,
+#                                  i915 vs xe, nouveau on pre-Turing NVIDIA,
+#                                  virtual GPUs)
+#   2. pre-Turing NVIDIA           nvidia-open cannot drive GTX 10xx and older,
+#                                  and nvidia-utils blacklists nouveau image-
+#                                  wide, which left those cards with NO driver.
+#                                  /etc/modprobe.d/nvidia-utils.conf (same name
+#                                  overrides /usr/lib/modprobe.d) lifts that
+#                                  blacklist and keeps nvidia.ko off the card.
+#   3. thermald                    Intel-only daemon; disabled on AMD CPUs,
+#                                  where it only ever fails at boot.
+#   4. laptop vs desktop           DMI chassis type → recorded for the shell,
+#                                  and decides the backlight token below.
+#   5. kernel command-line extras  `--cmdline` prints the machine-specific
+#                                  tokens (acpi_backlight=native on hybrid /
+#                                  double-registered laptops); nyxus-boot-look
+#                                  folds them into GRUB. Never copied from the
+#                                  owner's laptop — computed here.
+# Record: /var/lib/nyxus/hardware-setup.txt
+#
+# Exit contract (same as nyxus-hwdetect):
+#   0  nothing that is in the initramfs changed — caller must NOT rebuild
+#   10 something the initramfs carries changed — caller SHOULD rebuild once
+#   1  detection failed — caller must leave the initramfs alone
+#
+# Modes:
+#   nyxus-hwsetup                 apply (as root)
+#   nyxus-hwsetup --print         show what it would do, change nothing
+#   nyxus-hwsetup --cmdline       print machine-specific kernel tokens only
+#   nyxus-hwsetup --udev-legacy   (udev, live stick) load nouveau on a
+#                                 pre-Turing NVIDIA card; the rule passes
+#                                 the device's sysfs path as $2
+#
+# Test hooks: NYXUS_HWSETUP_ROOT (prefix for every file written),
+# NYXUS_HWSETUP_DMI, NYXUS_HWSETUP_BACKLIGHT, NYXUS_HWSETUP_CPUINFO, and every
+# NYXUS_HWDETECT_* variable (passed through to nyxus-hwdetect).
+# ============================================================================
+set -uo pipefail
+
+ROOT="${NYXUS_HWSETUP_ROOT:-}"
+DMI="${NYXUS_HWSETUP_DMI:-/sys/class/dmi/id}"
+BL="${NYXUS_HWSETUP_BACKLIGHT:-/sys/class/backlight}"
+CPUINFO="${NYXUS_HWSETUP_CPUINFO:-/proc/cpuinfo}"
+HWDETECT="${NYXUS_HWSETUP_HWDETECT:-$(dirname "$(readlink -f "$0")")/nyxus-hwdetect}"
+[[ -x "${HWDETECT}" ]] || HWDETECT=/usr/local/bin/nyxus-hwdetect
+MODE="${1:-apply}"
+
+log() { printf '[nyxus-hwsetup] %s\n' "$*"; }
+
+# ── udev helper (live stick and installed) ──────────────────────────────────
+if [[ "${MODE}" == "--udev-legacy" ]]; then
+  dev="${2:-}"
+  [[ -r "/sys${dev}/device" ]] || exit 0
+  did="$(<"/sys${dev}/device")"
+  if (( 16#${did#0x} < 16#1e00 )); then
+    # An explicit modprobe ignores a blacklist (blacklists only stop alias
+    # autoloading), so this works on the stick without touching modprobe.d.
+    /usr/bin/modprobe nouveau || true
+  fi
+  exit 0
+fi
+
+# ── facts ───────────────────────────────────────────────────────────────────
+facts="$("${HWDETECT}" --facts)" || { log "FATAL nyxus-hwdetect --facts failed"; exit 1; }
+fact() { sed -n "s/^$1=//p" <<<"${facts}"; }
+NV="$(fact nvidia)"; NV_LEGACY="$(fact nvidia_legacy)"; HYBRID="$(fact hybrid)"
+
+chassis="$(cat "${DMI}/chassis_type" 2>/dev/null || echo 0)"
+case "${chassis}" in
+  8|9|10|11|14|30|31|32) form=laptop ;;   # portable, laptop, notebook, hand-held, sub-notebook, tablet, convertible, detachable
+  *) form=desktop ;;
+esac
+# A battery is the tie-breaker when the firmware reports "Other" (1/2).
+if [[ "${form}" == desktop && "${chassis}" =~ ^(1|2)$ ]] && compgen -G "${NYXUS_HWSETUP_PSU:-/sys/class/power_supply}/BAT*" >/dev/null; then
+  form=laptop
+fi
+
+cpu_vendor="$(sed -n 's/^vendor_id[[:space:]]*:[[:space:]]*//p' "${CPUINFO}" | head -1)"
+
+# Backlight: native raw controls vs firmware ones registered at the same time.
+bl_raw=0 bl_fw=0
+for b in "${BL}"/*; do
+  [[ -e "$b" ]] || continue
+  case "$(basename "$b")" in
+    amdgpu_bl*|intel_backlight|radeon_bl*|nouveau_bl*) bl_raw=1 ;;
+    acpi_video*|nvidia_wmi_ec*|dell_backlight) bl_fw=1 ;;
+  esac
+done
+cmdline=()
+if [[ "${form}" == laptop ]] && { [[ "${HYBRID}" == 1 ]] || (( bl_raw && bl_fw )); }; then
+  # Hybrid laptops drive the panel from the iGPU; firmware/WMI backlight
+  # interfaces registered alongside it move a slider that changes nothing
+  # (the owner's Alienware needed exactly this). Native = the iGPU's own.
+  cmdline+=("acpi_backlight=native")
+fi
+
+if [[ "${MODE}" == "--cmdline" ]]; then
+  printf '%s\n' "${cmdline[*]}"
+  exit 0
+fi
+
+summary() {
+  echo "form_factor=${form} (dmi chassis_type=${chassis})"
+  echo "cpu_vendor=${cpu_vendor:-unknown}"
+  echo "${facts}"
+  echo "backlight raw=${bl_raw} firmware=${bl_fw}"
+  echo "kernel_cmdline_extra=${cmdline[*]}"
+}
+
+if [[ "${MODE}" == "--print" ]]; then
+  summary
+  "${HWDETECT}" --print
+  [[ "${NV_LEGACY}" == 1 ]] && echo "would write ${ROOT}/etc/modprobe.d/nvidia-utils.conf (nouveau allowed, nvidia kept off)"
+  [[ "${cpu_vendor}" != GenuineIntel ]] && echo "would disable thermald.service (CPU is ${cpu_vendor:-unknown})"
+  exit 0
+fi
+
+[[ -z "${ROOT}" && "$(id -u)" != 0 ]] && { log "run as root (or --print)"; exit 1; }
+
+rebuild=0
+# 1. MODULES
+NYXUS_HWDETECT_DROPIN="${NYXUS_HWDETECT_DROPIN:-${ROOT}/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf}" "${HWDETECT}"
+rc=$?
+case "${rc}" in
+  0) ;;
+  10) rebuild=1 ;;
+  *) log "WARN nyxus-hwdetect failed (rc=${rc}) — MODULES left as they were" ;;
+esac
+
+# 2. pre-Turing NVIDIA
+MP="${ROOT}/etc/modprobe.d/nvidia-utils.conf"
+MARK="# nyxus-hwsetup: pre-Turing NVIDIA"
+if [[ "${NV_LEGACY}" == 1 ]]; then
+  want="${MARK} (GTX 10xx or older) — nvidia-open cannot drive this card.
+# This file has the same name as /usr/lib/modprobe.d/nvidia-utils.conf and so
+# replaces it: nouveau is NOT blacklisted here, and nvidia.ko is kept off.
+blacklist nvidia
+blacklist nvidia_drm
+blacklist nvidia_modeset
+blacklist nvidia_uvm"
+  if [[ "$(cat "${MP}" 2>/dev/null)" != "${want}" ]]; then
+    mkdir -p "$(dirname "${MP}")" && printf '%s\n' "${want}" > "${MP}" && chmod 0644 "${MP}"
+    log "wrote ${MP} (nouveau for a pre-Turing NVIDIA card)"
+    rebuild=1
+  fi
+elif [[ -f "${MP}" ]] && head -1 "${MP}" | grep -qF "${MARK}"; then
+  # The legacy card is gone (disk moved, card swapped): our override would
+  # now stop nvidia-open on a supported card. Park it, never delete it.
+  mv -f "${MP}" "${MP}.parked-by-hwsetup"
+  log "parked ${MP} (no pre-Turing NVIDIA card any more)"
+  rebuild=1
+fi
+
+# 3. thermald
+if [[ "${cpu_vendor}" != GenuineIntel ]]; then
+  if [[ -z "${ROOT}" ]] && systemctl is-enabled thermald.service >/dev/null 2>&1; then
+    systemctl disable thermald.service >/dev/null 2>&1 && log "thermald disabled (CPU is ${cpu_vendor:-unknown}, thermald is Intel-only)"
+  fi
+fi
+
+# 4/5. record
+REC="${ROOT}/var/lib/nyxus/hardware-setup.txt"
+mkdir -p "$(dirname "${REC}")"
+{ echo "# written by nyxus-hwsetup $(date -u '+%Y-%m-%d %H:%M:%SZ')"; summary; } > "${REC}"
+log "recorded ${REC}"
+
+(( rebuild )) && exit 10
+exit 0

@@ -1,0 +1,6 @@
+# Nyxus: a pre-Turing NVIDIA card (GTX 10xx and older, device id < 0x1e00)
+# cannot be driven by nvidia-open, and nvidia-utils blacklists nouveau, so
+# such a card would get NO driver. Load nouveau explicitly for it (an explicit
+# modprobe ignores the blacklist). Installed systems also get the modprobe
+# override from nyxus-hwsetup; this rule is what makes the live stick work.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x03*", RUN+="/usr/local/bin/nyxus-hwsetup --udev-legacy %p"

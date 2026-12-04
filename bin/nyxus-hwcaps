@@ -17,8 +17,8 @@ TWO MODES, exactly the contract HardwareCaps.qml expects:
   nyxus-hwcaps set <target> <value>
       Apply one change. Targets (from SetPageHardware.qml): backlight,
       platform-profile, epp, governor, fan, kbd-led, battery-end. If the write
-      needs root, the script RE-EXECS ITSELF through pkexec — the page never
-      builds a pkexec line (one privilege path for the whole build). After a
+      needs root, the change is handed to the root-owned
+      /usr/local/libexec/nyxus-hwcaps-root through pkexec (never this script). After a
       write the page always re-probes and reads back, so we only need to write.
 
 Everything is read straight from /sys; nothing is assumed. A subsystem the
@@ -30,6 +30,7 @@ import glob
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -481,7 +482,9 @@ def build_providers(doc):
 def do_json():
     doc = {
         "machine": probe_machine(),
-        "tools": {"pkexec": shutil.which("pkexec") is not None},
+        "tools": {"pkexec": shutil.which("pkexec") is not None,
+                  # False until the root-owned helper is installed (see ADMIN_HELPER).
+                  "adminHelper": _admin_helper_ok()},
         "backlight": probe_backlight(),
         "thermal": probe_thermal(),
         "leds": probe_leds(),
@@ -496,6 +499,27 @@ def do_json():
 
 
 # ── the writer ───────────────────────────────────────────────────────────────
+# ── the ONE privileged route (fix-apps 2026-11-27) ───────────────────────────
+# This script never re-runs ITSELF as root any more: it lives in a folder that
+# the user (and anything running as the user) can write, so letting pkexec
+# elevate it handed root to whoever last edited it. Root work is done by a tiny
+# root-owned program that only writes seven validated /sys settings.
+ADMIN_HELPER = "/usr/local/libexec/nyxus-hwcaps-root"
+PKEXEC = "/usr/bin/pkexec"
+
+
+def _admin_helper_ok():
+    """True only if the helper exists, is a regular file owned by root, and nobody
+    but root can write it (nor the folder it lives in)."""
+    try:
+        st = os.lstat(ADMIN_HELPER)
+        dst = os.lstat(os.path.dirname(ADMIN_HELPER))
+    except OSError:
+        return False
+    return (stat.S_ISREG(st.st_mode) and st.st_uid == 0 and not (st.st_mode & 0o022)
+            and dst.st_uid == 0 and not (dst.st_mode & 0o022) and os.path.exists(PKEXEC))
+
+
 def _needs_root(path):
     return os.path.exists(path) and not os.access(path, os.W_OK)
 
@@ -748,22 +772,16 @@ def do_set(target, value):
     if os.geteuid() == 0 or not _write_needs_root(target):
         return _apply_write(target, value)
 
-    # Needs root and we're not — re-exec THIS script through pkexec. The page
-    # never builds a pkexec line; the one privilege path lives here.
-    pkexec = "/usr/bin/pkexec"        # S-1: absolute, root-owned
-    if not os.access(pkexec, os.X_OK):
-        sys.stderr.write("nyxus-hwcaps: this change needs administrator rights, "
-                         "and pkexec is not available\n")
-        return 1
-    me = os.path.realpath(__file__)
-    try:
-        st, dst = os.stat(me), os.stat(os.path.dirname(me))
-    except OSError:
-        return 1
-    if st.st_uid != 0 or dst.st_uid != 0 or (st.st_mode | dst.st_mode) & 0o022:
-        sys.stderr.write("nyxus-hwcaps: refusing to run %s as administrator: not a root-owned copy\n" % me)
-        return 1
-    return subprocess.call([pkexec, me, "set", target, value])
+    # Needs root and we are not. Hand ONLY this one validated change to the
+    # root-owned helper; never pkexec this (user-writable) script.
+    if not _admin_helper_ok():
+        sys.stderr.write(
+            "nyxus-hwcaps: the administrator helper for hardware settings is not "
+            "installed on this computer, so this change was NOT made. "
+            "It needs a one-time install by the administrator "
+            "(see INSTALL-hwcaps.txt).\n")
+        return 3
+    return subprocess.call([PKEXEC, ADMIN_HELPER, "set", target, str(value)])
 
 
 def main():

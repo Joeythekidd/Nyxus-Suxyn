@@ -219,8 +219,87 @@ def to_uri(path: str) -> str:
 
 
 # ── the shell ────────────────────────────────────────────────────────────────
+PROC = "/proc"             # a variable so the tests can point it at a fake tree
+_no_shell_logged = False
+
+
+def _proc_cmd(pid: int) -> list[str]:
+    try:
+        raw = Path(f"{PROC}/{pid}/cmdline").read_bytes()
+    except OSError:
+        return []
+    return [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
+
+
+def _proc_stat(pid: int) -> list[str]:
+    """fields 3.. of /proc/PID/stat (index 0 = state, 1 = ppid, 19 = starttime); the comm field may hold spaces,
+    so split after the last ")"."""
+    try:
+        return Path(f"{PROC}/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    except (OSError, IndexError):
+        return []
+
+
+def _stat_int(pid: int, idx: int) -> int:
+    try:
+        return int(_proc_stat(pid)[idx])
+    except (ValueError, IndexError):
+        return 0
+
+
+def _is_qs(cmd: list[str]) -> bool:
+    return bool(cmd) and os.path.basename(cmd[0]) in ("qs", "quickshell")
+
+
+def find_shell_pid() -> int:
+    """pid of the live shell, or 0. Looked up for EVERY request, so a shell restarted mid-session is found.
+
+    The unit starts at user-manager start, before Hyprland exports WAYLAND_DISPLAY, so `qs ipc` without --pid
+    filters instances by a display this process does not have and finds none (AUD-001). The shell is the qs whose
+    parent is the nyxus-shell-supervisor bash; --pid skips the display filter. A nested Hyprland preview runs its
+    own supervised qs, so among those the one whose supervisor started EARLIEST (the real session's) wins.
+    Reads /proc only (no pgrep). An unsupervised qs (e.g. a passing `qs list`) is never taken."""
+    me = os.getuid()
+    try:
+        pids = [int(n) for n in os.listdir(PROC) if n.isdigit()]
+    except OSError:
+        return 0
+    best: tuple[int, int] | None = None            # (supervisor start time, qs pid)
+    for pid in pids:
+        try:
+            if os.stat(f"{PROC}/{pid}").st_uid != me:
+                continue
+        except OSError:
+            continue
+        cmd = _proc_cmd(pid)
+        if not _is_qs(cmd) or "ipc" in cmd[1:2]:
+            continue
+        ppid = _stat_int(pid, 1)
+        if not ppid or not any("nyxus-shell-supervisor" in a for a in _proc_cmd(ppid)):
+            continue
+        key = (_stat_int(ppid, 19), pid)
+        if best is None or key < best:
+            best = key
+    return best[1] if best else 0
+
+
+def qs_prefix() -> list[str]:
+    global _no_shell_logged
+    env = os.environ.get("NYXUS_PORTAL_QS")
+    if env:
+        return shlex.split(env)
+    pid = find_shell_pid()
+    if pid:
+        _no_shell_logged = False
+        return ["qs", "ipc", "--pid", str(pid), "call"]
+    if not _no_shell_logged:                        # once per outage, not once per qs call
+        _no_shell_logged = True
+        log("no running Nyxus shell found (no qs under nyxus-shell-supervisor); trying --any-display")
+    return ["qs", "ipc", "--any-display", "call"]
+
+
 def qs_call(*args: str, timeout: float = 8.0) -> tuple[int, str]:
-    prefix = shlex.split(os.environ.get("NYXUS_PORTAL_QS", "qs ipc call"))
+    prefix = qs_prefix()
     try:
         r = subprocess.run(prefix + list(args), capture_output=True, text=True, timeout=timeout)
         return r.returncode, ((r.stdout or "") + (r.stderr or "")).strip()
@@ -272,7 +351,8 @@ class Job:
         if out.strip().endswith("busy"):
             return False
         if rc != 0 or "pick" not in out:
-            log("Files did not open the dialog:", out)
+            log("Files did not open the dialog (the shell is not running or Files is not loaded; "
+                "xdg-desktop-portal does not fall back to gtk at runtime, so the request fails with response 2):", out)
             self.finish(2, {})
             return True
         self.started = True

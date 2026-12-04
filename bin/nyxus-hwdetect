@@ -64,8 +64,10 @@ set -uo pipefail
 
 DROPIN="${NYXUS_HWDETECT_DROPIN:-/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf}"
 SYSFS="${NYXUS_HWDETECT_SYSFS:-/sys/bus/pci/devices}"
-DRY=0
+DRY=0 FACTS=0
 [[ "${1:-}" == "--print" ]] && DRY=1
+# --facts: machine-readable classification for nyxus-hwsetup (key=value).
+[[ "${1:-}" == "--facts" ]] && FACTS=1
 
 log() { printf '[nyxus-hwdetect] %s\n' "$*"; }
 
@@ -86,6 +88,12 @@ if [[ -z "${KVER}" ]]; then
   done
 fi
 have_module() {
+  # Test hook: NYXUS_HWDETECT_HAVE="i915 amdgpu ..." replaces modinfo, so the
+  # fake-sysfs tests in scripts/test-nyxus-hwdetect run on any machine.
+  if [[ -n "${NYXUS_HWDETECT_HAVE+x}" ]]; then
+    [[ " ${NYXUS_HWDETECT_HAVE} " == *" $1 "* ]]
+    return
+  fi
   [[ -n "${KVER}" ]] || return 1
   modinfo -k "${KVER}" "$1" >/dev/null 2>&1
 }
@@ -93,13 +101,21 @@ have_module() {
 # ── read the PCI bus ───────────────────────────────────────────────────────
 # sysfs rather than lspci: pciutils is not guaranteed inside the chroot, and
 # sysfs is the same data without the dependency. class 0x03xxxx == display.
+# For every display device we keep vendor, device id and the driver the LIVE
+# kernel bound to it (Calamares runs on the live stick, so that is a real
+# answer about this machine: i915 vs xe on Intel is decided there).
 vendors=""
+devices=()          # "vendor:device:driver" per display device
 if [[ -d "${SYSFS}" ]]; then
   for dev in "${SYSFS}"/*; do
     [[ -r "${dev}/class" && -r "${dev}/vendor" ]] || continue
     cls="$(<"${dev}/class")"
     [[ "${cls}" == 0x03* ]] || continue
-    vendors+=" $(<"${dev}/vendor")"
+    ven="$(<"${dev}/vendor")"
+    did="0x0000"; [[ -r "${dev}/device" ]] && did="$(<"${dev}/device")"
+    drv="-"; [[ -L "${dev}/driver" ]] && drv="$(basename "$(readlink "${dev}/driver")")"
+    vendors+=" ${ven}"
+    devices+=("${ven}:${did}:${drv}")
   done
 else
   log "FATAL ${SYSFS} is unreadable — cannot detect hardware"
@@ -114,35 +130,71 @@ if [[ -z "${vendors// /}" ]]; then
   exit 1
 fi
 
+# ── classify ───────────────────────────────────────────────────────────────
+# NVIDIA generations: the open kernel module (nvidia-open, the only NVIDIA
+# driver this image ships) supports Turing and newer. Turing's first device
+# id is 0x1e00 (TU102); every id below that is Volta or older (GTX 10xx and
+# earlier) and gets nouveau instead — nvidia-open refuses those cards and
+# nvidia-utils blacklists nouveau, which used to leave them with no driver.
+# nyxus-hwsetup writes the matching modprobe override (it lifts the
+# blacklist); this script only picks the early-boot module.
+has_intel=0 has_amd=0 has_nv=0 nv_legacy=0 intel_xe=0
+for d in "${devices[@]}"; do
+  IFS=: read -r ven did drv <<<"${d}"
+  case "${ven}" in
+    0x8086) has_intel=1; [[ "${drv}" == xe ]] && intel_xe=1 ;;
+    0x1002|0x1022) has_amd=1 ;;
+    0x10de)
+      has_nv=1
+      if (( 16#${did#0x} < 16#1e00 )); then nv_legacy=1; fi
+      ;;
+  esac
+done
+hybrid=0
+(( has_nv && (has_intel || has_amd) )) && hybrid=1
+
 # ── derive the set ─────────────────────────────────────────────────────────
-# ORDER IS LOAD-BEARING and is the existing comment's rule, kept verbatim in
-# effect: integrated GPU drivers come BEFORE nvidia_*, so that on a hybrid
-# machine card0 binds to the iGPU (TRK-1205, Alienware 15). Building the
-# array in this fixed sequence is what preserves it — never sort this.
+# ORDER IS LOAD-BEARING: integrated GPU drivers come BEFORE anything NVIDIA,
+# so that on a hybrid machine card0 binds to the iGPU (TRK-1205, Alienware
+# 15). Building the array in this fixed sequence is what preserves it —
+# never sort this.
+#
+# HYBRID (iGPU + NVIDIA): only the iGPU module goes into the initramfs. The
+# panel, the splash and the greeter run on the iGPU; nvidia.ko (~100 MB of
+# module + GSP firmware) loads from the root filesystem a second later via
+# udev, exactly as on the owner's Alienware (30-nyxus-lean-early.conf,
+# MODULES=(amdgpu)) — measured there as the difference between a 170 MB and
+# a 60 MB early image and a visibly slower splash. NVIDIA-only machines
+# (desktops, MUX laptops in dGPU mode) still get nvidia early, because that
+# card IS the display. NYXUS_HWDETECT_NVIDIA_EARLY=1 restores the old set.
 mods=()
 add() { have_module "$1" && mods+=("$1"); }
 
-case " ${vendors} " in *" 0x8086 "*) add i915  ;; esac   # Intel
-case " ${vendors} " in *" 0x1002 "*) add amdgpu;; esac   # AMD  (ATI id)
-case " ${vendors} " in *" 0x1022 "*) add amdgpu;; esac   # AMD  (AMD  id)
+if (( has_intel )); then
+  if (( intel_xe )); then add xe; else add i915; fi       # Intel (xe on Lunar Lake/Battlemage+)
+fi
+(( has_amd )) && add amdgpu                                 # AMD (ATI 0x1002 / AMD 0x1022)
 case " ${vendors} " in *" 0x1a03 "*) add ast   ;; esac   # ASPEED server BMC
 
-# Virtual display adapters — the VM class the hardcoded set served not at all.
+# Virtual display adapters.
 case " ${vendors} " in *" 0x1af4 "*) add virtio_gpu;; esac  # virtio (KVM)
-case " ${vendors} " in *" 0x15ad "*) add vmwgfx    ;; esac  # VMware
+case " ${vendors} " in *" 0x1b36 "*) add qxl       ;; esac  # QXL (SPICE)
+case " ${vendors} " in *" 0x15ad "*) add vmwgfx    ;; esac  # VMware / VirtualBox VMSVGA
+case " ${vendors} " in *" 0x80ee "*) add vboxvideo ;; esac  # VirtualBox VBoxVGA
 case " ${vendors} " in *" 0x1234 "*) add bochs     ;; esac  # QEMU stdvga
 
-# NVIDIA last, so the iGPU rule above holds. The proprietary stack is only
-# named when it is actually installed; otherwise nouveau covers the card.
-case " ${vendors} " in
-  *" 0x10de "*)
-    if have_module nvidia; then
-      add nvidia; add nvidia_modeset; add nvidia_uvm; add nvidia_drm
-    else
-      add nouveau
-    fi
-    ;;
-esac
+# NVIDIA last, so the iGPU rule above holds.
+if (( has_nv )); then
+  if (( nv_legacy )); then
+    add nouveau                       # pre-Turing: nvidia-open cannot drive it
+  elif (( hybrid )) && [[ "${NYXUS_HWDETECT_NVIDIA_EARLY:-0}" != 1 ]]; then
+    :                                 # hybrid: nvidia loads from the root fs
+  elif have_module nvidia; then
+    add nvidia; add nvidia_modeset; add nvidia_uvm; add nvidia_drm
+  else
+    add nouveau
+  fi
+fi
 
 if (( ${#mods[@]} == 0 )); then
   log "FATAL derived an empty module set from vendors:${vendors} — refusing to write"
@@ -150,6 +202,12 @@ if (( ${#mods[@]} == 0 )); then
 fi
 
 derived="MODULES=(${mods[*]})"
+
+if (( FACTS )); then
+  printf 'intel=%s\nintel_xe=%s\namd=%s\nnvidia=%s\nnvidia_legacy=%s\nhybrid=%s\ndevices=%s\nmodules=%s\n' \
+    "${has_intel}" "${intel_xe}" "${has_amd}" "${has_nv}" "${nv_legacy}" "${hybrid}" "${devices[*]}" "${mods[*]}"
+  exit 0
+fi
 
 if (( DRY )); then
   printf '%s\n' "${derived}"
@@ -177,7 +235,8 @@ mkdir -p "$(dirname "${DROPIN}")" || { log "FATAL cannot create $(dirname "${DRO
   echo "#"
   echo "# Generated: $(date -u '+%Y-%m-%d %H:%M:%SZ')"
   echo "# Kernel queried for module availability: ${KVER:-<unknown>}"
-  echo "# Display-class PCI vendors seen:${vendors}"
+  echo "# Display devices (vendor:device:live-driver): ${devices[*]}"
+  echo "# hybrid=${hybrid} nvidia_legacy=${nv_legacy} intel_xe=${intel_xe}"
   echo "# ==========================================================================="
   echo "${derived}"
 } > "${DROPIN}" || { log "FATAL could not write ${DROPIN}"; exit 1; }

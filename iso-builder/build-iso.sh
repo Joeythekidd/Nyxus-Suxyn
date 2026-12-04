@@ -242,7 +242,7 @@ fi
 # /etc/mkinitcpio.conf.d/20-nyxus-hardware.conf from the baker.
 install -d "${STAGE}/airootfs/usr/local/bin" "${STAGE}/airootfs/usr/local/sbin"
 install -d "${STAGE}/airootfs/etc/nyxus-firstboot.d"
-for bin in nyxus-hwdetect nyxus-hwcaps nyxus-gpu-probe; do
+for bin in nyxus-hwdetect nyxus-hwsetup nyxus-hwcaps nyxus-gpu-probe; do
     if [[ -f "${REPO_ROOT}/bin/${bin}" ]]; then
         install -m755 "${REPO_ROOT}/bin/${bin}" "${STAGE}/airootfs/usr/local/bin/${bin}"
         log "staged repo bin/${bin}"
@@ -395,9 +395,6 @@ if [[ -d "${_HPIN}" ]]; then
     cp -P --no-preserve=ownership "${_HPIN}/lib/"* "${STAGE}/airootfs/opt/hyprland-0.56.2/lib/"
     chmod 755 "${STAGE}/airootfs/opt/hyprland-0.56.2/lib/"*.so.*[0-9] 2>/dev/null || true
     install -m644 "${_HPIN}/README" "${STAGE}/airootfs/opt/hyprland-0.56.2/README"
-    # licence texts + NOTICE must travel with the third-party binaries
-    install -m644 "${_HPIN}/NOTICE" "${STAGE}/airootfs/opt/hyprland-0.56.2/NOTICE"
-    cp -r --no-preserve=ownership "${_HPIN}/licenses" "${STAGE}/airootfs/opt/hyprland-0.56.2/licenses"
     for _w in Hyprland hyprctl start-hyprland; do
         install -m755 "${_HPIN}/wrappers/${_w}" "${STAGE}/airootfs/usr/local/bin/${_w}"
     done
@@ -1195,6 +1192,8 @@ if grep -RIl --include='*.conf' -E '^[[:space:]]*(LIBVA_DRIVER_NAME|__GLX_VENDOR
 fi
 
 [[ -x "${ROOT}/usr/local/bin/nyxus-hwdetect" ]] || die "nyxus-hwdetect not staged"
+[[ -x "${ROOT}/usr/local/bin/nyxus-hwsetup" ]] || die "nyxus-hwsetup not staged — install-time hardware setup would not run"
+[[ -f "${ROOT}/etc/udev/rules.d/80-nyxus-legacy-nvidia.rules" ]] || die "legacy NVIDIA udev rule not staged — GTX 10xx cards would get no driver on the stick"
 [[ -x "${ROOT}/usr/local/bin/nyxus-hwcaps" ]] || die "nyxus-hwcaps not staged"
 [[ -f "${ROOT}/etc/calamares/settings.conf" ]] || die "Calamares settings.conf not staged"
 [[ -f "${ROOT}/etc/calamares/modules/shellprocess_initramfs.conf" ]] || die "shellprocess@initramfs missing"

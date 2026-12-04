@@ -141,4 +141,22 @@ done
 # Both inhibitors follow the installer lifetime, including cancellation and
 # failure. The Wayland inhibitor reaches the shell's own IdleMonitor timers;
 # a logind inhibitor alone does not stop that screensaver/idle-lock path.
-exec /usr/bin/python /opt/nyxus/nyxus_install_awake.py "${_cala}"
+#
+# S-1 (12-04): this runs AS ROOT, and com.nyxus.install is password-free for the live user
+# (49-nyxus-calamares.rules). Root may only execute the awake supervisor when it is a
+# root-owned file in a root-owned folder that nobody else can write — on the ISO /opt/nyxus
+# is package-owned, but a hand-synced machine can have a user-owned /opt/nyxus, and a
+# user-writable file run here would be a password-free root shell. Otherwise start
+# Calamares directly (only the idle inhibitors are lost).
+_awake=/opt/nyxus/nyxus_install_awake.py
+_root_only() {   # $1 = path: owned by root, not writable by group/other
+  local _st
+  _st="$(stat -Lc '%u %a' -- "$1" 2>/dev/null)" || return 1
+  [[ "${_st%% *}" == 0 ]] || return 1
+  (( (8#${_st##* } & 8#022) == 0 ))
+}
+if _root_only "${_awake}" && _root_only "${_awake%/*}" && _root_only /opt; then
+  exec /usr/bin/python "${_awake}" "${_cala}"
+fi
+_say "awake supervisor missing or not root-owned (${_awake}); starting Calamares without it"
+exec "${_cala}"

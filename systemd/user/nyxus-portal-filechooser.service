@@ -1,10 +1,12 @@
 [Unit]
 Description=Nyxus Files as xdg-desktop-portal FileChooser
-After=graphical-session.target
+# graphical-session.target is never reached in this profile (Hyprland is started without it), so this unit
+# cannot hang off it. It does not need to: the script finds the shell per request via `qs ipc --pid`.
 
 [Service]
 ExecStart=%h/.local/bin/nyxus-portal-filechooser
 Restart=on-failure
+RestartSec=2
 
 [Install]
 WantedBy=default.target

@@ -281,94 +281,47 @@ def read_location() -> tuple[tuple[float, float, float] | None, str]:
     if forced is not None:
         return forced, ""
 
+    loc = _helper()
+    if loc is None:
+        return None, "the shared location helper (nyxus_location.py) is not installed"
+    r = loc.locate(GC_DESKTOP_ID, timeout=GC_TIMEOUT_S)
+    _LAST.clear()
+    _LAST.update(r)
+    if not r["ok"]:
+        return None, "; ".join(r["errors"]) or r["error"]
+    return (r["lat"], r["lon"], r["acc"]), ""
+
+
+_LAST: dict = {}
+
+
+def _root_only(path: str) -> bool:
     try:
-        import gi
-        gi.require_version("Gio", "2.0")
-        gi.require_version("GLib", "2.0")
-        from gi.repository import Gio, GLib
-    except (ImportError, ValueError):
-        return None, "the location library (python-gobject) is not available"
-
-    try:
-        mgr = Gio.DBusProxy.new_for_bus_sync(
-            Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-            GC_BUS, GC_MANAGER_PATH, GC_BUS + ".Manager", None)
-        client_path = mgr.call_sync(
-            "GetClient", None, Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
-    except Exception:
-        # geoclue is D-Bus activated, so this is what a MASKED service
-        # looks like from here — and masking it is a real thing the Privacy
-        # page offers, so it is named rather than lumped in with "failed".
-        return None, ("the location service is switched off — see "
-                      "Settings ▸ Privacy ▸ Location services")
-
-    try:
-        client = Gio.DBusProxy.new_for_bus_sync(
-            Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-            GC_BUS, client_path, GC_BUS + ".Client", None)
-        props = Gio.DBusProxy.new_for_bus_sync(
-            Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-            GC_BUS, client_path, "org.freedesktop.DBus.Properties", None)
-        props.call_sync("Set", GLib.Variant(
-            "(ssv)", (GC_BUS + ".Client", "DesktopId",
-                      GLib.Variant("s", GC_DESKTOP_ID))),
-            Gio.DBusCallFlags.NONE, 5000, None)
-        props.call_sync("Set", GLib.Variant(
-            "(ssv)", (GC_BUS + ".Client", "RequestedAccuracyLevel",
-                      GLib.Variant("u", GC_ACCURACY_CITY))),
-            Gio.DBusCallFlags.NONE, 5000, None)
-    except Exception as exc:
-        return None, f"the location service refused the request ({exc})"
-
-    loop = GLib.MainLoop()
-    got: dict = {}
-
-    def on_update(_p, _sender, signal, params):
-        if signal != "LocationUpdated":
-            return
-        try:
-            got["path"] = params.unpack()[1]
-        except Exception:
-            pass
-        loop.quit()
-
-    client.connect("g-signal", on_update)
-    timed_out = {"yes": True}
-
-    def bail():
-        timed_out["yes"] = True
-        loop.quit()
+        st = os.stat(path)
+    except OSError:
         return False
+    return st.st_uid == 0 and not (st.st_mode & 0o022)
 
-    GLib.timeout_add_seconds(GC_TIMEOUT_S, bail)
-    try:
-        client.call_sync("Start", None, Gio.DBusCallFlags.NONE, 5000, None)
-    except Exception:
-        return None, ("the location service would not start — it may be "
-                      "masked, or this program may not be allowed to use it")
-    timed_out["yes"] = False
-    loop.run()
 
-    try:
-        client.call_sync("Stop", None, Gio.DBusCallFlags.NONE, 5000, None)
-    except Exception:
-        pass
-
-    path = got.get("path")
-    if not path or path == "/":
-        return None, ("no location source answered in "
-                      f"{GC_TIMEOUT_S} seconds — this usually means the "
-                      "machine is not online yet")
-    try:
-        loc = Gio.DBusProxy.new_for_bus_sync(
-            Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-            GC_BUS, path, GC_BUS + ".Location", None)
-        lat = float(loc.get_cached_property("Latitude").unpack())
-        lon = float(loc.get_cached_property("Longitude").unpack())
-        acc = float(loc.get_cached_property("Accuracy").unpack())
-    except Exception:
-        return None, "the location service returned something unreadable"
-    return (lat, lon, acc), ""
+def _helper():
+    """nyxus_location.py: the one shared 'where am I' (GeoClue, then the internet address). Weather uses it too."""
+    here = Path(__file__).resolve().parent
+    dirs = ["/usr/local/lib/nyxus", str(here.parent / "lib" / "nyxus"), str(here), str(here.parent),
+            str(Path.home() / ".config/quickshell")]
+    if os.geteuid() == 0:
+        # S-1: as root (NetworkManager dispatcher, pkexec) import only a root-owned copy in a
+        # root-owned folder; a user-writable module imported here would run as root.
+        dirs = [d for d in dirs[:1] if _root_only(d) and _root_only(str(Path(d) / "nyxus_location.py"))]
+    for d in dirs:
+        if (Path(d) / "nyxus_location.py").exists():
+            if d not in sys.path:
+                sys.path.insert(0, d)
+            try:
+                import nyxus_location
+                return nyxus_location
+            except ImportError:
+                return None
+    return None
 
 
 # ── the clock ────────────────────────────────────────────────────────────
@@ -429,6 +382,39 @@ def notify(title: str, body: str, *, urgency: str = "low",
         pass
 
 
+def notify_failure(title: str, body: str) -> None:
+    """Toast every logged-in user (this runs as root from the network dispatcher, which has no session).
+    Remembered in /var/lib/nyxus/autotz-last-error so it is said once per reason, not on every network join."""
+    import glob
+    mark = Path(os.environ.get("NYXUS_AUTOTZ_LASTERR") or "/var/lib/nyxus/autotz-last-error")
+    try:
+        if mark.exists() and mark.read_text() == body:
+            return
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(body)
+    except OSError:
+        pass
+    exe = shutil.which("notify-send")
+    if not exe:
+        return
+    if os.geteuid() != 0:
+        notify(title, body, urgency="normal")
+        return
+    for sock in glob.glob("/run/user/*/bus"):
+        uid = sock.split("/")[3]
+        try:
+            import pwd
+            name = pwd.getpwuid(int(uid)).pw_name
+        except (KeyError, ValueError):
+            continue
+        try:
+            subprocess.run(["runuser", "-u", name, "--", "env", f"DBUS_SESSION_BUS_ADDRESS=unix:path={sock}",
+                            exe, "--app-name", APP_NAME, "--urgency", "normal", "--icon", "preferences-system-time",
+                            title, body], capture_output=True, check=False, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
 # ── the commands ─────────────────────────────────────────────────────────
 
 def do_resolve() -> dict:
@@ -438,6 +424,12 @@ def do_resolve() -> dict:
         return {"ok": False, "reason": REASON_NO_LOCATION, "detail": why,
                 "zone": "", "current": current_zone()}
     lat, lon, acc = fix
+    if _LAST.get("source") in ("ip", "test") and _LAST.get("tz") and Path("/usr/share/zoneinfo", _LAST["tz"]).exists():
+        # the internet-address provider named the zone itself: use it (it is exact, the nearest-city method is not)
+        return {"ok": True, "zone": _LAST["tz"], "current": current_zone(), "latitude": round(lat, 4),
+                "longitude": round(lon, 4), "accuracy_m": acc, "km_to_zone_city": 0.0,
+                "runner_up": "", "runner_up_km": 0.0, "source": _LAST.get("source"),
+                "method": "the zone named by the internet-address lookup", "reason": "", "detail": ""}
     if acc and acc > MAX_ACCURACY_M:
         return {"ok": False, "reason": REASON_NO_LOCATION,
                 "detail": (f"the fix is only accurate to {acc / 1000:.0f} km, "
@@ -472,12 +464,20 @@ def do_apply(*, force: bool, quiet: bool) -> tuple[int, dict]:
                    "zone": "", "current": current_zone()}
     r = do_resolve()
     if not r["ok"]:
+        # never silent: say why in the journal, and tell the person once per distinct reason
+        print("nyxus-autotz: " + r["reason"] + " - " + r["detail"], file=sys.stderr)
+        notify_failure("Time zone not updated", r["detail"] or r["reason"])
         return 1, r
     if r["zone"] == r["current"]:
         r["changed"] = False
         r["note"] = "the time zone was already correct"
         return 0, r
     ok, err = set_zone(r["zone"])
+    if ok:
+        try:
+            Path(os.environ.get("NYXUS_AUTOTZ_LASTERR") or "/var/lib/nyxus/autotz-last-error").unlink(missing_ok=True)
+        except OSError:
+            pass
     r["changed"] = bool(ok)
     if not ok:
         r["ok"] = False

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS Hardware settings polkit policy   2026-11-27 (fix-apps)
+     One exact program, a root-owned file: /usr/local/libexec/nyxus-hwcaps-root.
+     It only writes seven validated /sys settings (brightness, keyboard light,
+     power profile, CPU governor, CPU energy preference, charge limit, fan mode).
+     auth_admin_keep: one password covers a few quick changes in a row. -->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <icon_name>cpu</icon_name>
+  <action id="com.nyxus.hwcaps.helper">
+    <description>Change a hardware setting</description>
+    <message>Changing brightness, power profile, fans or the charge limit needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

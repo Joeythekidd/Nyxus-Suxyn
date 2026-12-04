@@ -400,6 +400,7 @@ def _sheet() -> str:
 
 POLICY_PATH = Path("/etc/nyxus/parental.toml")
 HELPER = "/usr/local/libexec/nyxus-parental-helper"
+PKEXEC = "/usr/bin/pkexec"   # S-1: absolute, never a PATH lookup
 
 
 # ── helper-call wrapper ─────────────────────────────────────────────────
@@ -408,11 +409,11 @@ def _pkexec(*args: str) -> tuple[bool, str]:
 
     args are passed as a flat argv list, never composed with ``shell=True``.
     """
-    if not shutil.which("pkexec"):
+    if not os.access(PKEXEC, os.X_OK):
         return False, "pkexec not available"
     if not Path(HELPER).exists():
         return False, f"helper missing: {HELPER}"
-    cmd = ["pkexec", HELPER, *args]
+    cmd = [PKEXEC, HELPER, *args]
     log.info("invoking helper: %s", shlex.join(cmd))
     try:
         proc = subprocess.run(
@@ -755,7 +756,7 @@ class ParentalWindow(Adw.ApplicationWindow):
             return
         try:
             proc = subprocess.run(
-                ["pkexec", HELPER, "apply", "-"],
+                [PKEXEC, HELPER, "apply", "-"],
                 input=json.dumps(snap),
                 capture_output=True, text=True, check=False, timeout=30,
             )

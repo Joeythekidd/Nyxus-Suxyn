@@ -1719,8 +1719,10 @@ class NetworkStep(Step):
                     self.result.set_label("connection cancelled")
                     return
                 pw = ent.get_text()
-                rc, _, err = run(["nmcli", "device", "wifi", "connect", ssid,
-                                  "password", pw])
+                # S-10: the password goes to nmcli on stdin (`--ask`), never on the
+                # command line, where any local user could read it in /proc/<pid>/cmdline.
+                rc, _, err = run(["nmcli", "--ask", "device", "wifi", "connect", ssid],
+                                 input=pw + "\n")
                 if rc == 0:
                     self.wizard.cfg["wifi"] = ssid
                     self.result.set_label(f"connected to {ssid}")

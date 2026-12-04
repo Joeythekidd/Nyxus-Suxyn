@@ -48,81 +48,81 @@ MOD="$1"; shift
 MOD="${MOD//-/_}"
 # Owner 2026-08-19: Settings is glass QML, never GTK nyxus_settings.py.
 if [ "${MOD}" = "settings" ]; then
-  exec /usr/local/bin/nyxus-settings "$@"
+  exec nyxus-settings "$@"
 fi
 # Next Cut: Notes is glass QML, never GTK nyxus_notes.py.
 if [ "${MOD}" = "notes" ]; then
-  exec /usr/local/bin/nyxus-notes "$@"
+  exec nyxus-notes "$@"
 fi
 
 # Next Cut: Calculator is glass QML, never GTK nyxus_calculator.py.
 if [ "${MOD}" = "calculator" ]; then
-  exec /usr/local/bin/nyxus-calculator "$@"
+  exec nyxus-calculator "$@"
 fi
 
 # Next Cut: Media is glass QML, never GTK nyxus_media.py. Popup unchanged.
 if [ "${MOD}" = "media" ]; then
-  exec /usr/local/bin/nyxus-media "$@"
+  exec nyxus-media "$@"
 fi
 
 # Next Cut: Files is glass QML, never GTK nyxus_files.py.
 if [ "${MOD}" = "files" ]; then
-  exec /usr/local/bin/nyxus-files "$@"
+  exec nyxus-files "$@"
 fi
 
 # Next Cut: Store is glass QML, never GTK nyxus_store.py.
 if [ "${MOD}" = "store" ]; then
-  exec /usr/local/bin/nyxus-store "$@"
+  exec nyxus-store "$@"
 fi
 
 # Next Cut: Reader is glass QML, never GTK nyxus_reader.py.
 if [ "${MOD}" = "reader" ]; then
-  exec /usr/local/bin/nyxus-reader "$@"
+  exec nyxus-reader "$@"
 fi
 
 # Next Cut: Calendar is glass QML, never GTK nyxus_calendar.py.
 if [ "${MOD}" = "calendar" ]; then
-  exec /usr/local/bin/nyxus-calendar "$@"
+  exec nyxus-calendar "$@"
 fi
 
 # Next Cut: Viewer is glass QML, never GTK nyxus_viewer.py.
 if [ "${MOD}" = "viewer" ]; then
-  exec /usr/local/bin/nyxus-viewer "$@"
+  exec nyxus-viewer "$@"
 fi
 
 # Next Cut: Archive is glass QML, never GTK nyxus_archive.py.
 if [ "${MOD}" = "archive" ]; then
-  exec /usr/local/bin/nyxus-archive "$@"
+  exec nyxus-archive "$@"
 fi
 
 # Next Cut: Weather is glass QML, never GTK nyxus_weather.py.
 if [ "${MOD}" = "weather" ]; then
-  exec /usr/local/bin/nyxus-weather "$@"
+  exec nyxus-weather "$@"
 fi
 
 # Next Cut: Clock app is glass QML, never GTK nyxus_clock.py.
 # Bar overlay remains `qs ipc call nyxus clock`.
 if [ "${MOD}" = "clock" ]; then
-  exec /usr/local/bin/nyxus-clock "$@"
+  exec nyxus-clock "$@"
 fi
 
 # Next Cut: Screenshot is glass QML, never GTK nyxus_screenshot.py.
 if [ "${MOD}" = "screenshot" ]; then
-  exec /usr/local/bin/nyxus-screenshot "$@"
+  exec nyxus-screenshot "$@"
 fi
 # Next Cut: Help is glass QML, never GTK nyxus_help.py.
 if [ "${MOD}" = "help" ]; then
-  exec /usr/local/bin/nyxus-help "$@"
+  exec nyxus-help "$@"
 fi
 
 if [ "${MOD}" = "brain" ]; then
-  exec /usr/local/bin/nyxus-brain "$@"
+  exec nyxus-brain "$@"
 fi
 if [ "${MOD}" = "control" ] || [ "${MOD}" = "hardware" ]; then
-  exec /usr/local/bin/nyxus-control "$@"
+  exec nyxus-control "$@"
 fi
 if [ "${MOD}" = "sysmon" ]; then
-  exec /usr/local/bin/nyxus-sysmon "$@"
+  exec nyxus-sysmon "$@"
 fi
 # TRK-1230: `nyxus status` is a script, not a module. Resolved through PATH
 # first so a preview HOME's ~/.local/bin copy wins over the host's, then the
@@ -161,6 +161,9 @@ if [ "${MOD}" = "selfcheck" ]; then
   fi
   exec /usr/local/bin/nyxus-selfcheck "$@"
 fi
+# The old GTK launcher (nyxus_launcher.py) is retired: `nyxus launcher` opens the shell's Start
+# (legacy-keys P1/P2, 2026-11-27); the .py stays on disk.
+if [ "${MOD}" = "launcher" ]; then exec qs ipc call nyxus launcher; fi
 TARGET="${NYXUS_HOME}/nyxus_${MOD}.py"
 if [ ! -f "${TARGET}" ]; then
   echo "${PROG}: unknown module '${MOD}' (no ${TARGET})" >&2

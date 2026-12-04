@@ -1301,7 +1301,7 @@ PanelWindow {
             id: sigil
             z: bar.zChrome
             clip: false
-            // 2026-11-28 (Joseph): in the Quiet bar Start rests away too, with the icons; only the
+            // 2026-11-28 (the owner): in the Quiet bar Start rests away too, with the icons; only the
             // clock stays. It rises with everything else (pointer, menus, Super+grave); Super opens Start.
             opacity: bar.reveal
             anchors {
@@ -3326,7 +3326,8 @@ PanelWindow {
                 // says so out loud rather than letting him expect a file that
                 // is never going to arrive.
                 { label: TapeState.waitingForNextTrack
-                         ? qsTr("Starts with the next song")
+                         ? (TapeState.have.length ? qsTr("Already saved: %1").arg(TapeState.have)
+                                                  : qsTr("Starts with the next song"))
                          : TapeState.armed
                            ? qsTr("Keeping: %1").arg(TapeState.taping)
                            : qsTr("Not keeping anything"),
