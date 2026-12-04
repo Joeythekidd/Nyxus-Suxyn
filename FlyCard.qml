@@ -349,7 +349,7 @@ Item {
         signal moved(real v)
         signal iconTapped()
         width: col.width; height: 36
-        Glyph { activeFocusOnTab: sl.iconTaps; Accessible.role: Accessible.Button; Accessible.name: sl.label; Accessible.focusable: true; Accessible.onPressAction: sl.iconTapped(); Keys.onReturnPressed: function (e) { sl.iconTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { sl.iconTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; anchors.margins: -Theme.s1; radius: Theme.r1; active: parent.activeFocus } y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
+        Glyph { activeFocusOnTab: sl.iconTaps; Accessible.role: Accessible.Button; Accessible.name: sl.label; Accessible.focusable: true; Accessible.onPressAction: sl.iconTapped(); Keys.onReturnPressed: function (e) { sl.iconTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { sl.iconTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2; active: parent.activeFocus } y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
             HoverHandler { id: slIc; enabled: sl.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: sl.iconTaps; onTapped: sl.iconTapped() } }
         Bar { id: sbar; x: 32; y: 10; width: parent.width - 32 - 48; value: sl.value; onMoved: function (v) { sl.moved(v); } }
