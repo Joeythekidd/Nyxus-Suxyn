@@ -7,9 +7,9 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: b.tip.length > 0 ? b.tip : b.icon
     Accessible.focusable: true
-    Accessible.onPressAction: b.tapped() onPressedChanged: b.pressedChanged2(tap.pressed)
-    Keys.onReturnPressed: function (e) { b.tapped() onPressedChanged: b.pressedChanged2(tap.pressed); e.accepted = true; }
-    Keys.onSpacePressed: function (e) { b.tapped() onPressedChanged: b.pressedChanged2(tap.pressed); e.accepted = true; }
+    Accessible.onPressAction: b.tapped()
+    Keys.onReturnPressed: function (e) { b.tapped(); e.accepted = true; }
+    Keys.onSpacePressed: function (e) { b.tapped(); e.accepted = true; }
     FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
     id: b
     property string icon: ""
