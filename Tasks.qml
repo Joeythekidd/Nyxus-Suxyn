@@ -756,13 +756,14 @@ Singleton {
     }
     // Q-011 / AUD-024: the shipped "Web" and "Terminal" pins open the user's chosen default
     // (Settings > Apps & defaults) through nyxus-default-app; the old program stays as the
-    // fallback when the helper is not installed. A user's own pin is never rewritten.
+    // fallback only when the helper is not installed (the helper is exec'd, so a failing
+    // chosen app never starts a second one). A user's own pin is never rewritten.
     function doorExec(entry, ex) {
         var k = entry ? String(entry.key || "") : "";
         if (k === "browser" && ex === "chromium")
-            return "nyxus-default-app browser || chromium";
+            return "command -v nyxus-default-app >/dev/null && exec nyxus-default-app browser; exec chromium";
         if (k === "terminal" && ex === "ghostty")
-            return "nyxus-default-app terminal || ghostty";
+            return "command -v nyxus-default-app >/dev/null && exec nyxus-default-app terminal; exec ghostty";
         return ex;
     }
 
