@@ -131,6 +131,11 @@ Item {
     }
     function moreEntries() {
         var rows = [];
+        if (lv.lib.section === "people") {
+            rows.push({ label: lv.lib.showHiddenPeople ? qsTr("Back to People") : qsTr("Hidden people"), icon: lv.lib.showHiddenPeople ? "user" : "eye-off",
+                        action: function () { lv.lib.showHiddenPeople = !lv.lib.showHiddenPeople; lv.lib.loadPeople(); } });
+            rows.push({ separator: true });
+        }
         if (lv.lib.items.length && lv.lib.gridSection) rows.push({ label: qsTr("Slideshow"), icon: "play", action: function () { lv.slideshow(lv.lib.paths(), 0); } });
         rows.push({ label: qsTr("Rescan library"), icon: "refresh", hint: "F5", action: function () { lv.lib.scan(); } });
         rows.push({ label: qsTr("Library folders"), icon: "folder", items: lv.rootEntries() });
@@ -404,7 +409,6 @@ Item {
                     // the section's own verbs
                     AppGhost { visible: lv.lib.section === "album"; icon: "pen"; mark: qsTr("Rename"); onTapped: lv.askName("rename", [], { id: lv.lib.arg.album, name: lv.lib.arg.name }) }
                     AppGhost { visible: lv.lib.section === "album"; icon: "trash"; mark: qsTr("Delete album"); onTapped: lv.askDelAlbum({ id: lv.lib.arg.album, name: lv.lib.arg.name }) }
-                    AppGhost { visible: lv.lib.section === "people"; icon: lv.lib.showHiddenPeople ? "user" : "eye-off"; mark: lv.lib.showHiddenPeople ? qsTr("Back to People") : qsTr("Hidden people"); onTapped: { lv.lib.showHiddenPeople = !lv.lib.showHiddenPeople; lv.lib.loadPeople(); } }
                     AppGhost { visible: lv.lib.section === "albums"; icon: "plus"; mark: qsTr("New album"); onTapped: lv.askName("new", []) }
                     AppGhost {
                         visible: lv.lib.section === "trash" && lv.lib.items.length > 0
