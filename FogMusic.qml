@@ -70,10 +70,10 @@ Item {
     Repeater {
         id: slots
         model: 2
-        Text {
+        Text {   // pixel-lint: type — neon lyric line living inside the bar fog: a glow source, fitted and in motion, intentionally soft
             property real depth: 1
             x: fm.lyricX0; width: fm.lyricX1 - fm.lyricX0
-            height: fm.linePx * 1.5
+            height: Theme.px(fm.linePx * 1.5)
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             font.family: fm.fontFamily; font.pixelSize: fm.linePx; font.weight: Font.DemiBold  // heavier: a script needs it to read as neon
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 17
@@ -165,7 +165,7 @@ Item {
     Repeater {
         id: pool
         model: fm.poolSize
-        Text {
+        Text {   // pixel-lint: type — floating note glyphs inside the bar fog: glow sources in motion, intentionally soft
             property real depth: 1
             property bool cool: false
             font.family: "DejaVu Sans"; font.pixelSize: 26

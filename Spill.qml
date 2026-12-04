@@ -56,7 +56,7 @@ PanelWindow {
         id: field
         x: 0
         y: spill.height - spill.fieldH
-        width: spill.width / 2
+        width: Theme.px(spill.width / 2)
         height: spill.fieldH
         transformOrigin: Item.TopLeft
         scale: 2

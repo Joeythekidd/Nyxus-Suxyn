@@ -33,7 +33,7 @@ Item {
     property real glyphSize: 20
     property bool alarmed: false
 
-    implicitHeight: glyphSize * 1.4
+    implicitHeight: Theme.px(glyphSize * 1.4)
     implicitWidth: row.width
 
     // Random Latin letters — never derived from the key that was typed.
@@ -66,7 +66,7 @@ Item {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: track.glyphSize * 0.42
+        spacing: Theme.px(track.glyphSize * 0.42)
 
         Repeater {
             model: track._glyphs
