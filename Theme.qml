@@ -50,6 +50,7 @@ pragma Singleton
 // The single-value tokens exist because some things genuinely cannot take a
 // gradient (a one-pixel border, an icon tint).
 import Quickshell
+import Quickshell.Io
 import QtQuick
 
 Singleton {
@@ -503,6 +504,12 @@ Singleton {
     property real   _driftTo:    paintCenter
     property double _driftStart: 0
 
+    FileView {
+        id: shellFontBlock
+        path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/fontconfig/fonts.conf"
+        blockLoading: true
+        printErrors: false
+    }
     Timer {
         id: driftStep
         interval: theme._driftStepMs
@@ -3248,7 +3255,19 @@ Singleton {
     // with harder stem edges (measured +15..20% edge, no wider layout, no colour fringes), and it
     // stays sharp under scale and rotation. Change this ONE line to Text.QtRendering to undo the
     // whole pass. (textRender above stays as it was for the apps that already chose it.)
-    readonly property int textCrisp: Text.CurveRendering
+    // TEXT, HINTED (owner 12-04, decision 42): the shell's text is drawn by FreeType with every stem
+    // snapped to whole pixels and grey antialiasing. That needs a font setting for the shell alone
+    // (the NYXUS-SHELL-TEXT block in the user's fonts.conf: hintfull + autohint + rgba none, matched on
+    // the shell's program name; Settings > Fonts writes it, the installer adds it once). Without that
+    // block the native renderer would use the desktop-wide sub-pixel setting and fringe every glyph
+    // with colour, so the renderer follows the block: present = native (hinted), absent = the curve
+    // renderer as before. fontconfig is read when the shell starts, and so is this.
+    readonly property bool textHinted: {
+        const t = shellFontBlock.text();
+        const a = t.indexOf("NYXUS-SHELL-TEXT-BEGIN"), b = t.indexOf("NYXUS-SHELL-TEXT-END");
+        return a >= 0 && b > a && t.substring(a, b).indexOf("autohint") >= 0;
+    }
+    readonly property int textCrisp: textHinted ? Text.NativeRendering : Text.CurveRendering
     // THE TYPE RULE (owner 12-04): Inter (text) below 20 px, Inter Display at 20 px and over.
     // Use uiFont(size) wherever the size is not a fixed number; tools/pixel-lint.sh enforces the rule.
     readonly property int displayFromPx: 20
