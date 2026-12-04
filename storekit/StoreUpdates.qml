@@ -205,7 +205,6 @@ ColumnLayout {
                                up.lu.pair ? qsTr("snapshots %1 → %2").arg(up.lu.pre).arg(up.lu.post) : qsTr("no snapshot pair recorded"),
                                up.lu.kernel ? qsTr("kernel or driver included") : "",
                                up.lu.status !== "completed" ? qsTr("did not finish") : ""].filter(function (x) { return x.length; }).join("  ·  ")
-                               + (up.lu.undo && up.lu.undo !== "ok" ? "\n" + up.s.noUndoReason(up.lu) : "")
                         color: up.lu.found && up.lu.status !== "completed" ? Theme.warn : Theme.textMuted
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                     }
@@ -218,6 +217,16 @@ ColumnLayout {
                             enabled: up.s && !(up.s.txCur && up.s.txCur.action === "rollback"); onClicked: up.s.askRollback() }
                 SetButton { small: true; ghost: true; icon: "history"; visible: !!up.lu.found && up.lu.undo !== "ok"; text: qsTr("Open Recovery")
                             onClicked: up.s.openRecovery() }
+            }
+            // why there is no Undo for this one (Q-021 D5): said in full, under the row
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                Layout.leftMargin: 14 + Theme.s5
+                visible: !!up.lu.found && !!up.lu.undo && up.lu.undo !== "ok"
+                text: visible && up.s ? up.s.noUndoReason(up.lu) : ""
+                color: Theme.textMuted
+                font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
             }
             Flow {
                 Layout.fillWidth: true
