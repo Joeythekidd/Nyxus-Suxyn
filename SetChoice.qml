@@ -286,6 +286,7 @@ Item {
     // ── many options: the value pill with a chevron (approved StChoice) ─────
     // It replaces the 26 px glass capsule with its living-paint chip, sheen and lip.
     SmoothRect {
+        Accessible.ignored: true
         id: btn
         visible: !choice.segmented
         anchors.right: parent.right
@@ -413,6 +414,7 @@ Item {
             // list. Without it the only way to dismiss is to pick something,
             // which is not a choice, it is a demand.
             Item {
+                Accessible.ignored: true
                 parent: pop.parent
                 anchors.fill: parent
                 z: pop.z - 1
@@ -440,6 +442,10 @@ Item {
                 onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                 HoverHandler { onHoveredChanged: menu.pointerInside = hovered }
                 delegate: Item {
+                    Accessible.role: Accessible.MenuItem
+                    Accessible.name: opt.modelData.label
+                    Accessible.focusable: true
+                    Accessible.onPressAction: choice.select(opt.modelData.value)
                     id: opt
                     required property var modelData
                     required property int index

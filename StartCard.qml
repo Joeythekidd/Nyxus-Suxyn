@@ -449,6 +449,10 @@ Item {
 
     // a pinned / grid app tile: icon on top, one label line
     component Tile: Item {
+        Accessible.role: Accessible.Button
+        Accessible.name: tl.app ? String(tl.app.name || "") : ""
+        Accessible.focusable: true
+        Accessible.onPressAction: tl.activated()
         id: tl
         property var app: null
         property bool hot: false
@@ -500,6 +504,10 @@ Item {
 
     // a list row: icon, name (with the match in bold), an optional hint line, the kind on the right
     component AppRow: Item {
+        Accessible.role: Accessible.Button
+        Accessible.name: ar.app ? String(ar.app.name || "") : ""
+        Accessible.focusable: true
+        Accessible.onPressAction: ar.activated()
         id: ar
         property var app: null
         property string kind: ""
@@ -627,6 +635,10 @@ Item {
                     id: titleCol
                     spacing: Theme.s2
                     Item {
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Back to Start")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: start.showStart()
                         id: backLink
                         visible: start.view === "all"
                         width: backRow.width; height: backRow.height
@@ -763,6 +775,10 @@ Item {
                             // it) or Tab to it, and the count gives way to "All apps ›"; a click or Enter
                             // goes there. The approved frame shows no link, so none is drawn until asked for.
                             Item {
+                                Accessible.role: Accessible.Link
+                                Accessible.name: qsTr("All apps")
+                                Accessible.focusable: true
+                                Accessible.onPressAction: start.showAll()
                                 id: moreLink
                                 anchors.fill: parent
                                 readonly property bool hot: launcher.kbIs("more", 0) || moreHov.hovered
@@ -822,6 +838,10 @@ Item {
                                     id: recentRep
                                     model: start.recent
                                     Item {
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: String(rc.modelData.name || rc.modelData.path)
+                                        Accessible.focusable: true
+                                        Accessible.onPressAction: launcher.openPath(rc.modelData.path)
                                         id: rc
                                         required property var modelData
                                         required property int index
@@ -860,6 +880,10 @@ Item {
                                     id: placeRep
                                     model: start.folders
                                     Item {
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: String(pl.modelData.name || pl.modelData.path)
+                                        Accessible.focusable: true
+                                        Accessible.onPressAction: start.openPlace(pl.modelData.path)
                                         id: pl
                                         required property var modelData
                                         required property int index
@@ -986,6 +1010,10 @@ Item {
                             bottomPadding: Theme.s9
                             SecLabel { label: qsTr("Answer") }
                             Item {
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Copy answer: %1").arg(launcher.answer ? launcher.answer.text : "")
+                                Accessible.focusable: true
+                                Accessible.onPressAction: launcher.copyAnswer()
                                 width: body.colW; height: start.gramRowHero
                                 Wash { anchors.fill: parent }
                                 Column {
@@ -1070,6 +1098,10 @@ Item {
                 Rectangle { y: -Theme.s6; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aRule) }
 
                 Item {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Account settings")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: launcher.openQmlSettings("account")
                     id: account
                     width: Theme.s10 + Theme.s4 + Math.max(nameText.implicitWidth, hostText.implicitWidth) + Theme.s4
                     height: parent.height
@@ -1114,6 +1146,10 @@ Item {
                         // Power is accented: its edge and glyph take the look's interactive accent.
                         // Hover / press are the shared HoverWash; the keyboard cursor lights the edge.
                         SmoothRect {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: String(fb.modelData.label || fb.modelData.key)
+                            Accessible.focusable: true
+                            Accessible.onPressAction: start.footAct(fb.modelData.key)
                             id: fb
                             required property var modelData
                             required property int index

@@ -117,6 +117,7 @@ Scope {
         implicitHeight: 8
 
         Item {
+            Accessible.ignored: true
             id: strip
             width: parent.width
             height: 2
@@ -222,6 +223,14 @@ Scope {
 
     // A glyph button with all three states: hover, pressed, focus.
     component GlyphButton: Item {
+        activeFocusOnTab: gb.enabled
+        Accessible.role: Accessible.Button
+        Accessible.name: gb.hint.length > 0 ? gb.hint : gb.glyph
+        Accessible.focusable: true
+        Accessible.onPressAction: gb.activated()
+        Keys.onReturnPressed: function (e) { gb.activated(); e.accepted = true; }
+        Keys.onSpacePressed: function (e) { gb.activated(); e.accepted = true; }
+        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
         id: gb
         property string glyph: ""
         property int px: Theme.tBody
@@ -464,6 +473,14 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                     }
                     // the way to the full panel
                     Item {
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("More quick settings")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: moreLink.activated()
+                        Keys.onReturnPressed: function (e) { moreLink.activated(); e.accepted = true; }
+                        Keys.onSpacePressed: function (e) { moreLink.activated(); e.accepted = true; }
+                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                         id: moreLink
                         signal activated()
                         onActivated: Bus.openFlyoutAt("quick")
@@ -637,6 +654,14 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             return out;
                         }
                         delegate: Item {
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Open notifications")
+                            Accessible.focusable: true
+                            Accessible.onPressAction: Bus.openFlyoutAt("notifications")
+                            Keys.onReturnPressed: function (e) { Bus.openFlyoutAt("notifications"); e.accepted = true; }
+                            Keys.onSpacePressed: function (e) { Bus.openFlyoutAt("notifications"); e.accepted = true; }
+                            FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                             id: note
                             required property var modelData
                             Layout.fillWidth: true

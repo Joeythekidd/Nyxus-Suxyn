@@ -42,7 +42,8 @@ GATED="check-deps check-display-features check-gtk-css check-live-ssh check-read
 if [ -d scripts ] && ls scripts/check-*.py >/dev/null 2>&1; then
   for l in scripts/check-*.py; do
     b=$(basename "$l" .py)
-    if [[ " $GATED " == *" $b "* ]]; then
+    if [ "$b" = check-a11y-names ]; then :   # run in step 4b with the qml root
+    elif [[ " $GATED " == *" $b "* ]]; then
       python3 -I -X pycache_prefix="$TMP/pyc" "$l" >"$TMP/out" 2>&1 </dev/null || { fail "$l: $(tail -1 "$TMP/out")"; }
     else echo "   (not gated, fails on baseline) $b"; fi
   done
@@ -50,6 +51,9 @@ else echo "   no scripts/check-*.py in this tree (they live in the build source)
 
 echo "== 4. qml: qmldir + IPC-hidden functions"
 python3 -I -X pycache_prefix="$TMP/pyc" "$HERE/check_qml.py" "$QROOT" || FAIL=$((FAIL+1))
+
+echo "== 4b. a11y: every interactive kit control has an Accessible.name"
+python3 -I "$HERE/check-a11y-names.py" "$QROOT" || fail "check-a11y-names: interactive kit controls without Accessible.name"
 
 if [ "$FENCE" = 1 ]; then
   echo "== 5. fence cold-load"
