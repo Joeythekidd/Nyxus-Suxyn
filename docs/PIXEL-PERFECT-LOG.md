@@ -207,9 +207,11 @@ behave the same in bindings and in JavaScript. Names are generated from hue and 
 - **Vertically centred text inside a taller box** (52 places use `verticalAlignment: Text.AlignVCenter`,
   2 of them on the main surfaces) may sit on a half pixel with the curve renderer when the box and the
   line differ by an odd number of pixels. Suspected from reading the code, not measured. Not changed.
-- **Store and Photos are not captured.** The step that opens the Store ends the fenced shell on the
-  current rollout as well as on this branch (same last line in both logs), so the captures after it
-  (Store, Photos) do not exist for either side. Not caused by this pass; reported to the head.
+- **The Store is not captured.** The step that opens the Store never returns in the sealed fence, on
+  the current rollout as well as on this branch (same last line in both run logs), and the run is ended
+  by its time limit. Not caused by this pass; reported to the head. The surfaces that came after it in
+  the list (Help, Hardware, the power menu, the task view) were captured in a separate short run.
+- **Photos** is not captured: the fence has no pictures folder.
 - **Music mode ON** cannot be produced in the sealed fence (no session bus, so no player).
   The bar's music-mode text and fog lyrics were checked by lint and code only, not by capture.
 - **The Floor lobby and arcade scenes** need an external display or arcade mode and were not
@@ -299,6 +301,12 @@ Visible changes from this pass:
   at the size shown instead of twice the size;
 - hairlines that were 1.2 / 1.5 / 1.6 px wide in Photos, Reader, Media, the reminder and task faces,
   the vitals and the monitor charts: now 1 or 2 px;
+- the type rule: 90 text sites changed cut (19 to Inter Display, 21 to Inter, 50 pick by size at run
+  time; list `EV/gate1/type-rule-face-changes.txt`). On the main surfaces the one place it shows is
+  the chevron at the end of a Settings row, a 20 px text glyph: it is now the Display cut, 1 px shorter
+  with a solid tip (`EV/gate2/settings/row-chevron-800.png`). It is one line in `SetRow.qml` if the
+  old chevron is preferred;
+- sliders with tick marks in Settings: ticks sit on whole-pixel cells, so some moved by 1 px;
 - 22 text elements that were on a fuzzier renderer;
 - calendar, forecast and table columns: whole-pixel cells.
 
