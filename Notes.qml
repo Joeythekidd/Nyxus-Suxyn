@@ -892,6 +892,11 @@ AppWindow {
         if (!n) return;
         var rows = [{ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicateCurrent(); } },
                     { label: qsTr("Lock the note"), icon: "lock", action: function () { win.lockCurrent(); } }];
+        // at the stock window width the toolbar has no room for these two buttons: they live here instead
+        if (!win.wide) {
+            rows.splice(0, 0, { label: qsTr("Insert a picture"), icon: "img", action: function () { win.pickPicture(); } },
+                              { label: qsTr("Print"), icon: "printer", action: function () { win.printNote(); } });
+        }
         for (var i = 0; i < win.books.length; i++) {
             (function (b) {
                 if (b !== String(n.book || "Notes"))
@@ -2019,8 +2024,8 @@ AppWindow {
                 trailing: [
                     Ghost { icon: "star"; on: win.currentNote ? win.currentNote.pinned === true : false; onTapped: win.togglePin("") },
                     Ghost { icon: "lock"; visible: win.noteLocked; on: true; onTapped: win.unlockCurrent() },
-                    Ghost { icon: "img"; visible: !win.noteLocked; onTapped: win.pickPicture() },
-                    Ghost { icon: "printer"; visible: !win.noteLocked; onTapped: win.printNote() },
+                    Ghost { icon: "img"; visible: !win.noteLocked && win.wide; onTapped: win.pickPicture() },
+                    Ghost { icon: "printer"; visible: !win.noteLocked && win.wide; onTapped: win.printNote() },
                     Ghost { icon: "dl"; visible: !win.noteLocked; onTapped: win.openExportMenu() },
                     Ghost { icon: "more"; visible: !win.noteLocked; onTapped: win.openMoreMenu() },
                     AppDiv {},
