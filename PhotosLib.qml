@@ -60,6 +60,7 @@ Item {
 
     signal notice(string text)
     signal noticeUndo(string text, var run)     // a notice with an Undo button (the window shows it a little longer)
+    signal noticeSoft(string text)              // background news (a rescan): never pushes an Undo notice away
     signal opened(var paths, int index)   // the viewer is asked to show `paths` from `index`
     signal changed()                      // something on disk / in the index changed (the viewer re-reads)
 
@@ -283,7 +284,7 @@ Item {
                 if (!lib._firstShown) { lib._firstShown = true; lib.reload(); }
                 if (!liveReloadT.running) liveReloadT.start();
             } else if (j.ok) {
-                if (j.added || j.removed) lib.notice(j.added && j.removed ? qsTr("%1 new, %2 gone").arg(j.added).arg(j.removed)
+                if (j.added || j.removed) lib.noticeSoft(j.added && j.removed ? qsTr("%1 new, %2 gone").arg(j.added).arg(j.removed)
                                                     : j.added ? qsTr("%1 new pictures").arg(j.added) : qsTr("%1 pictures are gone").arg(j.removed));
             }
         }, function () {

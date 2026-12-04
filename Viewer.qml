@@ -127,6 +127,7 @@ AppWindow {
         onOpened: function (paths, index) { win.openList(paths, index, "view"); }
         onNotice: function (t) { win.say(t); }
         onNoticeUndo: function (t, run) { win.sayUndo(t, run); }
+        onNoticeSoft: function (t) { if (!win.noticeRun) win.say(t); }
     }
     function videoPath(p) { return /\.(mp4|mov|m4v|mkv|webm|avi|3gp)$/i.test(String(p || "")); }
     function poke() { win.idle = false; idleTimer.restart(); }
@@ -366,6 +367,25 @@ AppWindow {
         win.noticeRun = run || null;
         noticeTimer.interval = 7000;
         noticeTimer.restart();
+    }
+    // Undo for the folder viewer's Trash (it trashes through viewer-io): find those files in the Trash by where
+    // they came from (newest first), put them back, and show the first one again
+    property var trashGone: []
+    function undoTrashOf(paths, wasIdx) {
+        plib.call(["trashlist"], function (j) {
+            var items = (j && j.items) || [], ids = [];
+            for (var k = 0; k < paths.length; k++)
+                for (var t = 0; t < items.length; t++)
+                    if (items[t].orig === paths[k] && ids.indexOf(items[t].id) < 0) { ids.push(items[t].id); break; }
+            if (!ids.length) { win.say(qsTr("That is no longer in the Trash.")); return; }
+            plib.restore(ids, function (back) {
+                if (win.libraryOn || !back.length) return;
+                var g = win.files.slice(), at = Math.max(0, Math.min(wasIdx, g.length));
+                for (var b = back.length - 1; b >= 0; b--) if (g.indexOf(back[b]) < 0) g.splice(at, 0, back[b]);
+                win.files = g; win.index = Math.max(0, g.indexOf(back[0]));
+                win.newPicture(); win.showCurrent(); win.loadThumbs();
+            });
+        });
     }
     function holdNotice() { if (win.noticeRun) noticeTimer.restart(); }
     function runNoticeUndo() {
@@ -939,6 +959,7 @@ AppWindow {
             });
             return;
         }
+        win.trashGone = [win.current];
         trashProc.command = ["python3", win.io(), "trash", win.current];
         trashProc.running = false;
         trashProc.running = true;
@@ -1261,7 +1282,8 @@ AppWindow {
                         win.shown = win.current.length ? win.shown : "";
                         if (win.files.length) {
                             win.refreshInfo();
-                            win.say(qsTr("Moved to the Trash"));
+                            var gone = win.trashGone.slice();
+                            win.sayUndo(qsTr("Moved to the Trash"), function () { win.undoTrashOf(gone, wasIdx); });
                         } else {
                             win.imgW = 0; win.imgH = 0;
                             win.status = qsTr("No more pictures in that folder.");
@@ -1293,8 +1315,11 @@ AppWindow {
                         if (win.files.length) { win.refreshInfo(); win.showCurrent(); }
                         else { win.imgW = 0; win.imgH = 0; win.shown = ""; win.status = qsTr("No more pictures in that folder."); }
                         win.loadThumbs();
-                        win.say(j.failed.length ? qsTr("Moved %1 to the Trash, %2 could not be moved").arg(j.moved.length).arg(j.failed.length)
-                                                : qsTr("Moved %1 pictures to the Trash").arg(j.moved.length));
+                        var went = (j.moved || []).slice(), at = win.index;
+                        var tmsg = j.failed.length ? qsTr("Moved %1 to the Trash, %2 could not be moved").arg(j.moved.length).arg(j.failed.length)
+                                                   : qsTr("Moved %1 pictures to the Trash").arg(j.moved.length);
+                        if (went.length) win.sayUndo(tmsg, function () { win.undoTrashOf(went, at); });
+                        else win.say(tmsg);
                     } else
                         win.say(qsTr("Those pictures could not be moved to the Trash."));
                 } catch (e) { win.say(qsTr("Those pictures could not be moved to the Trash.")); }
