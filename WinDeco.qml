@@ -242,6 +242,8 @@ Singleton {
     function _rebuild() {
         var wins = WinCtl.wins, out = [], shown = {}, stack = [];
         var i, w, v;
+        // a drag whose window has gone (closed, or taken away mid-press) ends here: nothing will release it
+        if (deco.drag && !WinCtl.byAddr[deco.drag.addr]) deco.cancelDrag();
         // anything left over from windows that are gone
         for (var k in deco.probed) if (!WinCtl.byAddr[k]) delete deco.probed[k];
         for (k in deco._roomed) if (!WinCtl.byAddr[k]) delete deco._roomed[k];
@@ -259,6 +261,10 @@ Singleton {
             w = stack[i];
             var g = deco._geom(w);
             var m = WinCtl.monAt(g.x + g.w / 2, g.y + Math.min(g.h, 40) / 2) || WinCtl.monById(w.mon);
+            // while the bar is held, its plate stays on the screen where the press began (the surface that holds
+            // the press must not be taken away from under the pointer); it moves to the new screen on release
+            var dr = deco.drag;
+            if (dr && dr.moved && dr.addr === w.address && dr.home) m = WinCtl.monById(dr.home) || m;
             v = fsWs[w.wsName] ? { show: false } : deco.verdict(w);
             // asked once for every real window, also where the answer is already known (it brings the program's
             // name, which finds the icon of a window whose class matches no desktop entry)
@@ -382,10 +388,12 @@ Singleton {
 
     Connections {
         target: WinCtl
-        function onWinsChanged() { deco.refresh(); }
-        function onMonsChanged() { deco.refresh(); }
-        function onActiveAddrChanged() { deco.refresh(); }
-        function onLiveChanged() { if (deco.count > 0 || WinCtl.live === null) deco.refresh(); }
+        function onWinsChanged() { deco.warm(); deco.refresh(); }
+        function onMonsChanged() { deco.warm(); deco.refresh(); }
+        function onActiveAddrChanged() { deco.warm(); deco.refresh(); }
+        function onLiveChanged() { deco.warm(); if (deco.count > 0 || WinCtl.live === null) deco.refresh(); }
+        function onLmbDownChanged() { deco.warm(); }
+        function onRmbDownChanged() { deco.warm(); }
         function onSnapRevChanged() { deco._glide(); deco.refresh(); }
     }
     // A plate GLIDES only when the shell itself has just placed its window (snap, maximise, restore, make room):
@@ -399,11 +407,17 @@ Singleton {
     onNeverListChanged: deco.refresh()
     Component.onCompleted: { deco.refresh(); deco._readAnim(); }
 
-    // The quiet check for windows that moved or resized without an event (see the header). Only with a bar up.
+    // The quiet check for windows that moved or resized without an event (see the header). Only with a bar up,
+    // and only for a few seconds after something happened (a window event, any compositor event, a press or
+    // release): once nothing has changed for `warmMs` it stops, so an idle desktop asks for nothing.
+    property bool hot: false
+    property int warmMs: 5000
+    function warm() { deco.hot = true; coolDown.restart(); }
+    Timer { id: coolDown; interval: deco.warmMs; onTriggered: deco.hot = false }
     Timer {
         interval: 330
         repeat: true
-        running: deco.count > 0 && !deco.dragging && !WinCtl.lmbDown && !WinCtl.rmbDown && !deco.locked
+        running: deco.hot && deco.count > 0 && !deco.dragging && !WinCtl.lmbDown && !WinCtl.rmbDown && !deco.locked
         onTriggered: WinCtl.recheck()
     }
 
@@ -436,7 +450,10 @@ Singleton {
     }
     Connections {
         target: Hyprland
-        function onRawEvent(ev) { if (String(ev.name || "") === "configreloaded") deco._readAnim(); }
+        function onRawEvent(ev) {
+            if (deco.count > 0) deco.warm();
+            if (String(ev.name || "") === "configreloaded") deco._readAnim();
+        }
     }
 
     // ── actions ──────────────────────────────────────────────────────────
@@ -484,7 +501,7 @@ Singleton {
         WinCtl._dragOff = true;         // this press is ours (the button's own event may come before or after)
         WinCtl.drag = null;
         deco.drag = { addr: a, px: px, py: py, ox: w.x, oy: w.y, x: w.x, y: w.y, w: w.w, h: w.h,
-                      moved: false, sentX: w.x, sentY: w.y, zone: "", mon: null, pre: null };
+                      moved: false, sentX: w.x, sentY: w.y, zone: "", mon: null, pre: null, home: w.mon };
     }
     function motion(px, py) {
         if (!deco.drag) return;

@@ -116,6 +116,8 @@ PanelWindow {
                     id: slot
                     required property string addr
                     readonly property string modelData: slot.addr
+                    // the MouseArea that holds a press goes with the slot: its own release would never come
+                    Component.onDestruction: if (WinDeco.drag && WinDeco.drag.addr === slot.addr) WinDeco.cancelDrag()
                     readonly property var b: root.barBy[slot.modelData] || null
                     readonly property bool live: slot.b !== null
                     readonly property bool dragged: WinDeco.drag !== null && WinDeco.drag.addr === slot.modelData && WinDeco.drag.moved
