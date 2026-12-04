@@ -1359,7 +1359,7 @@ AppWindow {
             side: "below"
             text: tool.tip
             kbd: tool.keys
-            x: Math.min(0, tool.width / 2 - 16)
+            x: Theme.px(Math.min(0, tool.width / 2 - 16))
             y: tool.height + 6
             z: 100
         }
@@ -1703,7 +1703,7 @@ AppWindow {
                     z: 21
                     width: formRow.implicitWidth + 2 * Theme.s4
                     height: 40
-                    x: Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2))
+                    x: Theme.px(Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2)))
                     y: Theme.s4
                     StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; floorOn: true; floorAlpha: Theme.floorAlpha; seam: true }
                     RowLayout {
@@ -1728,7 +1728,7 @@ AppWindow {
                     z: 20
                     width: selRow.implicitWidth + 2 * Theme.s4
                     height: 40
-                    x: Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2))
+                    x: Theme.px(Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2)))
                     y: stage.height - height - Theme.s6
                     StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; floorOn: true; floorAlpha: Theme.floorAlpha; seam: true }
                     RowLayout {
@@ -1851,7 +1851,7 @@ AppWindow {
             }
             SetSlider {
                 visible: win.mode === "read" && win.hasDoc
-                Layout.preferredWidth: Math.min(360, keyHost.width * 0.34)
+                Layout.preferredWidth: Theme.px(Math.min(360, keyHost.width * 0.34))
                 live: false
                 from: 0
                 to: 1

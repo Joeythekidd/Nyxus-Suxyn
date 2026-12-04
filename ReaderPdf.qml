@@ -398,7 +398,7 @@ Item {
             width: lv.contentWidth
             height: pv.rowH(rowItem.row)
             Row {
-                x: Math.max(pv.margin, (lv.contentWidth - pv.rowW(rowItem.row)) / 2)
+                x: Theme.px(Math.max(pv.margin, (lv.contentWidth - pv.rowW(rowItem.row)) / 2))
                 spacing: pv.gap
                 Repeater {
                     model: rowItem.inRow
@@ -511,7 +511,7 @@ Item {
                 Rectangle {
                     visible: !!(hl.modelData.note && hl.modelData.note.length) && hl.modelData.rects.length > 0
                     readonly property var d: pv.disp(hl.modelData.rects[0] || [0, 0, 0, 0])
-                    x: Math.max(3, Math.min(10, d[0] * pg.width - 14)); y: d[1] * pg.height + d[3] * pg.height / 2 - 4
+                    x: Math.max(3, Math.min(10, d[0] * pg.width - 14)); y: Theme.px(d[1] * pg.height + d[3] * pg.height / 2 - 4)
                     width: 8; height: 8; radius: 4
                     color: (Pal.marks[hl.modelData.color] || Pal.marks.yellow).fill
                     border.width: 1
@@ -530,7 +530,7 @@ Item {
                 radius: 2
                 color: modelData.now ? Pal.findNow : Pal.findAll
                 opacity: modelData.now ? 0.45 : 0.25
-                border.width: modelData.now ? 1.5 : 0
+                border.width: Theme.strokeW(modelData.now ? 1.5 : 0)
                 border.color: Pal.findNow
             }
         }
@@ -654,7 +654,7 @@ Item {
                     border.color: inp.activeFocus ? Theme.tokenAccentPrimary : Qt.alpha(Theme.tokenAccentPrimary, 0.6)
                 }
                 // text
-                TextInput {
+                TextInput { renderType: Theme.textCrisp
                     id: inp
                     visible: ff.f.type === "text"
                     anchors.fill: parent
@@ -667,7 +667,7 @@ Item {
                     maximumLength: ff.f.maxlen > 0 ? ff.f.maxlen : 32767
                     color: pv.tone === "night" ? Pal.formInk.dark : Pal.formInk.light
                     selectionColor: Theme.tokenAccentPrimary
-                    font.family: Theme.fUi
+                    font.family: Theme.uiFont(Math.max(8, Math.min(ff.height * 0.62, 28)))
                     font.pixelSize: Math.max(8, Math.min(ff.height * 0.62, 28))
                     clip: true
                     onTextEdited: pv.formEdit(ff.f, inp.text)
@@ -680,7 +680,7 @@ Item {
                     Rectangle {
                         visible: ff.val === true
                         anchors.centerIn: parent
-                        width: ff.f.type === "radio" ? Math.min(parent.width, parent.height) * 0.5 : Math.min(parent.width, parent.height) * 0.7
+                        width: Theme.px(ff.f.type === "radio" ? Math.min(parent.width, parent.height) * 0.5 : Math.min(parent.width, parent.height) * 0.7)
                         height: width
                         radius: ff.f.type === "radio" ? width / 2 : 2
                         color: Theme.tokenAccentPrimary
@@ -700,11 +700,11 @@ Item {
                         text: String(ff.val)
                         elide: Text.ElideRight
                         color: pv.tone === "night" ? Pal.formInk.dark : Pal.formInk.light
-                        font.family: Theme.fUi
+                        font.family: Theme.uiFont(Math.max(8, Math.min(ff.height * 0.62, 28)))
                         font.pixelSize: Math.max(8, Math.min(ff.height * 0.62, 28))
                         renderType: Theme.textCrisp
                     }
-                    Text {
+                    Text { renderType: Theme.textCrisp
                         visible: ff.live
                         anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter
                         text: "\u25BE"
