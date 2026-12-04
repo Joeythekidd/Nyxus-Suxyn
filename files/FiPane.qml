@@ -560,7 +560,7 @@ Item {
     function rewatch() {
         dirWatch.running = false;
         if (!win.visible || !pn.visible || pn.currentPath.length === 0 || pn.currentPath.indexOf(":///") > 0) return;
-        dirWatch.command = ["inotifywait", "-mq", "-e", "create,delete,moved_to,moved_from,close_write,attrib",
+        dirWatch.command = ["setpriv", "--pdeathsig", "TERM", "inotifywait", "-mq", "-e", "create,delete,moved_to,moved_from,close_write,attrib",
                             "--format", "%e", pn.currentPath];
         dirWatch.running = true;
     }

@@ -29,7 +29,7 @@ Singleton {
         // across several lines, and SplitParser never reconstructs the
         // object — the Overlay mapped, pts stayed empty, the owner saw
         // nothing. Measured 2026-08-20 on wayland-1.
-        command: ["sh", "-c",
+        command: ["setpriv", "--pdeathsig", "TERM", "sh", "-c",
                   "while :; do hyprctl cursorpos 2>/dev/null; sleep " + (Prefs.pointerTrailEnabled ? "0.016" : "0.033") + "; done"]
         stdout: SplitParser {
             splitMarker: "\n"

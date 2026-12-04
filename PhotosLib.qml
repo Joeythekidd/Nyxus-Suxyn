@@ -307,7 +307,7 @@ Item {
         lib._watching = key;
         if (watcher.running) watcher.running = false;
         if (!lib.watchRoots.length) return;
-        watcher.command = ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
+        watcher.command = ["setpriv", "--pdeathsig", "TERM", "nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
                            "--format", "%e|%w%f"].concat(lib.watchRoots);
         watcher.running = true;
     }

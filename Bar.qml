@@ -2952,7 +2952,7 @@ PanelWindow {
                 // Only while the opt-in clock dial is showing. Beat.qml's
                 // cava is a different process (living paint).
                 running: Sys.playerHasTrack && midClock.showDial
-                command: ["cava", "-p", midClock.cavaConfPath]
+                command: ["setpriv", "--pdeathsig", "TERM", "cava", "-p", midClock.cavaConfPath]
                 stdout: SplitParser {
                     onRead: data => midClock._onCavaFrame(data)
                 }

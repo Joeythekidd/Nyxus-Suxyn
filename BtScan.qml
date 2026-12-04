@@ -122,7 +122,7 @@ Singleton {
 
     Process {
         id: proc
-        command: ["python3", "-u", Quickshell.shellPath("bt-scan.py"), "--timeout", String(bs.secs)]
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-u", Quickshell.shellPath("bt-scan.py"), "--timeout", String(bs.secs)]
         running: bs.wanted && bs.hasAdapter
         stdinEnabled: true
         stdout: SplitParser { onRead: function (line) { bs.onLine(String(line)); } }
