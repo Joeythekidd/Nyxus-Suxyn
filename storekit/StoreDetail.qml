@@ -114,7 +114,7 @@ Flickable {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: dt.a ? (dt.as_.name || dt.a.name || dt.a.id) : ""
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
+                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {

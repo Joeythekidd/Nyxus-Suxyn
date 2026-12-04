@@ -136,7 +136,7 @@ Flickable {
                             Layout.fillWidth: true
                             text: home.hero ? home.hero.name : ""
                             color: Theme.text
-                            font.family: Theme.fUi
+                            font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tDisplay
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
