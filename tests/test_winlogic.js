@@ -69,4 +69,21 @@ const cs = [{ "class": "kitty", title: "kitty", address: "0x1" }, { "class": "ch
 eq(W.anrWindow(W.anrText(args), cs).address, "0x2", "anr window found by class");
 eq(W.anrWindow("nothing here", cs), null, "no match");
 
+// the shell's own launches (D3, D10)
+const T0 = 100000;
+const term = { cls: "com.mitchellh.ghostty", initCls: "com.mitchellh.ghostty", pid: 500 };
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], term, T0 + 900, "open"), 0, "door launch: the next new window is the shell's");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], term, T0 + 11000, "open"), -1, "too late: not the shell's");
+eq(W.claimLaunch([], term, T0, "open"), -1, "no launch: a stranger");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 500 }], { cls: "x", pid: 500 }, T0 + 2000, "open"), 0, "second window of the claimed program");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 500 }], { cls: "x", pid: 501 }, T0 + 2000, "open"), -1, "a claimed launch is not given twice");
+eq(W.claimLaunch([{ t: T0, hint: "firefox.desktop", pid: 0 }, { t: T0 + 10, hint: "org.gnome.Nautilus", pid: 0 }],
+                 { cls: "firefox", pid: 9 }, T0 + 500, "open"), 0, "the hint that fits wins over the newer one");
+eq(W.claimLaunch([{ t: T0, hint: "org.gnome.Nautilus", pid: 0 }], { cls: "org.gnome.Nautilus", pid: 9 }, T0 + 8000, "urgent"), 0, "already running app asked forward: hint fits");
+eq(W.claimLaunch([{ t: T0, hint: "chromium", pid: 0 }], { cls: "discord", pid: 9 }, T0 + 5000, "urgent"), -1, "a chat app pinging during another start is not it");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], { cls: "ghostty", pid: 9 }, T0 + 1500, "urgent"), 0, "door + single instance: asked forward right after the click");
+ok(W.hintFits("sh -c exec /usr/bin/gimp-2.10 %U", { cls: "gimp-2.10" }), "exec line hint");
+ok(!W.hintFits("", { cls: "x" }), "empty hint fits nothing");
+eq(W.pruneLaunches([{ t: 0 }, { t: T0 }], T0 + 1000).length, 1, "old launches forgotten");
+
 console.log(n + " checks, " + bad + " failed"); process.exit(bad ? 1 : 0);

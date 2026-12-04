@@ -670,7 +670,8 @@ Singleton {
             return;
         }
         if (!entry.running) {
-            if (entry.exec) Quickshell.execDetached(["sh", "-c", tasks.doorExec(entry, entry.exec)]);
+            // Q-033: started through WinCtl.spawn, so the window it opens keeps focus even while you type
+            if (entry.exec) WinCtl.spawn(["sh", "-c", tasks.doorExec(entry, entry.exec)], String(entry.appId || "") + " " + entry.exec);
             return;
         }
         if (entry.focused) {
@@ -764,7 +765,7 @@ Singleton {
         }
         var ex = tasks.execFor(entry);
         if (ex)
-            Quickshell.execDetached(["sh", "-c", tasks.doorExec(entry, ex)]);
+            WinCtl.spawn(["sh", "-c", tasks.doorExec(entry, ex)], String(entry.appId || "") + " " + ex);
     }
     // Q-011 / AUD-024: the shipped "Web" and "Terminal" pins open the user's chosen default
     // (Settings > Apps & defaults) through nyxus-default-app; the old program stays as the

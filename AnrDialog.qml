@@ -7,10 +7,15 @@
 //
 //   the frozen window   dimmed in place (a veil the size of the window, with a small "Not responding" tag)
 //   the question        a card over it: Wait (the safe default: Enter, Esc) / Close the app (asks twice)
-//   it clears itself    when the program answers again Hyprland stops the wrapper and it tells us (anr hide)
+//   it clears itself    when the program answers again Hyprland SIGKILLs the wrapper (no signal handler runs), so
+//                       the shell watches the wrapper's pid itself (pidfd, no polling) and drops that card when it goes
+//   one card per app    Hyprland asks once per frozen program; each question carries its own token and answer file
+//                       (answer-<token>), the cards queue and are shown one at a time, each naming its app, so "Close
+//                       the app" only ever reaches the program the card names
 //
-//   qs ipc call anr ask <address> <name>   demo <name>   hide <address>   answer keep|close   state
-// The answer travels as a file in $XDG_RUNTIME_DIR/nyxus/anr/ (answer, ack) that the wrapper watches.
+//   qs ipc call anr ask <address> <name> <token> <wrapper-pid>   demo <name>   hide <token|address>
+//                   answer keep|close   has <token>   state
+// The answer travels as files in $XDG_RUNTIME_DIR/nyxus/anr/ (ack-<token>, answer-<token>) that the wrapper watches.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
@@ -21,17 +26,23 @@ import QtQuick.Layouts
 Scope {
     id: anr
 
-    property bool open: false
-    property string addr: ""
-    property string app: ""
-    property string outcome: ""          // "" | wait | close
-    property int shown: 0                // how many times a question was shown (for state())
+    // the questions, oldest first: { token, addr, app, pid, t }. The card shows asks[0]; the rest wait their turn.
+    property var asks: []
+    readonly property var cur: anr.asks.length > 0 ? anr.asks[0] : null
+    readonly property bool open: anr.cur !== null
+    readonly property string addr: anr.cur ? anr.cur.addr : ""
+    readonly property string app: anr.cur ? anr.cur.app : ""
+    readonly property string token: anr.cur ? anr.cur.token : ""
+    property string outcome: ""          // "" | wait | close | woke  (the last question's end)
+    property int shown: 0                // how many questions were taken (for state())
+    property int woke: 0                 // how many cleared themselves because the program answered again
     property var demoRect: null          // { x, y, w, h } when there is no compositor to ask (the fence)
+    property int _seq: 0
 
     readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/anr"
     readonly property var win: anr.addr !== "" ? WinCtl.byAddr[WinCtl.addr(anr.addr)] : null
     readonly property var rect: {
-        if (anr.demoRect) return anr.demoRect;
+        if (anr.demoRect && anr.addr === "") return anr.demoRect;
         if (anr.win) return { x: anr.win.x, y: anr.win.y, w: anr.win.w, h: anr.win.h };
         return null;
     }
@@ -44,38 +55,95 @@ Scope {
         return all.length ? all[0] : null;
     }
 
+    // a token is ours to use in a file name only if it is plain: letters, digits, dash (the wrapper makes hex)
+    function _cleanTok(t) { var s = String(t || ""); return /^[A-Za-z0-9-]{1,64}$/.test(s) ? s : ""; }
     function _write(name, text) {
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && printf %s \"$3\" > \"$1/$2\"", "sh", anr.dir, name, text]);
+        // written aside and moved in, so the wrapper never reads half a word
+        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && printf %s \"$3\" > \"$1/.$2\" && mv -f \"$1/.$2\" \"$1/$2\"",
+                                 "sh", anr.dir, name, text]);
     }
-    function show(address: string, name: string): string {
-        anr.addr = String(address || "");
-        anr.app = String(name || "");
-        if (anr.app === "" && anr.win) anr.app = String(anr.win.title || anr.win.cls || "");
-        if (anr.app === "") anr.app = qsTr("This program");
+    function _find(key) {
+        var k = String(key || "");
+        for (var i = 0; i < anr.asks.length; i++)
+            if (anr.asks[i].token === k) return i;
+        if (k !== "")
+            for (i = 0; i < anr.asks.length; i++)
+                if (anr.asks[i].addr !== "" && WinCtl.addr(anr.asks[i].addr) === WinCtl.addr(k)) return i;
+        return -1;
+    }
+    function _drop(i) {
+        if (i < 0 || i >= anr.asks.length) return;
+        var a = anr.asks.slice();
+        a.splice(i, 1);
+        anr.asks = a;
+        if (a.length === 0) anr.demoRect = null;
+    }
+    function show(address: string, name: string, token: string, pid: int): string {
+        var tok = anr._cleanTok(token);
+        if (tok === "") return "refused";
+        if (anr._find(tok) >= 0) return "already " + tok;
+        var a = String(address || "");
+        var nm = String(name || "");
+        var w = a !== "" ? WinCtl.byAddr[WinCtl.addr(a)] : null;
+        if (nm === "" && w) nm = String(w.title || w.cls || "");
+        if (nm === "") nm = qsTr("This program");
+        anr.asks = anr.asks.concat([{ token: tok, addr: a, app: nm, pid: pid > 1 ? pid : 0, t: Date.now() }]);
         anr.outcome = "";
-        anr.open = true;
         anr.shown++;
-        anr._write("ack", String(anr.shown));       // "I have it": without this the wrapper runs the stock dialog
-        return "shown " + anr.app;
+        anr._write("ack-" + tok, String(anr.shown));    // "I have it" (queued counts): without this the wrapper runs the stock dialog
+        if (pid > 1)
+            watchC.createObject(anr, { tok: tok, command: ["python3", "-I", "-c", anr.watchPy, String(pid)] }).running = true;
+        return (anr.asks.length > 1 ? "queued " : "shown ") + nm;
     }
-    function hide(address: string): string {
-        if (anr.open && (address === "" || WinCtl.addr(address) === WinCtl.addr(anr.addr))) {
-            anr.open = false;
-            anr.demoRect = null;
-            return "hidden";
-        }
-        return "none";
+    function demo(name: string): string {
+        anr.demoRect = { x: 160, y: 120, w: 720, h: 420 };
+        anr._seq++;
+        return anr.show("", name, "demo-" + anr._seq, 0);
+    }
+    // the program answered again (the wrapper says so, or its pid is gone): that card goes, the next one shows
+    function hide(key: string): string {
+        var i = key === "" ? 0 : anr._find(key);
+        if (i < 0 || !anr.open) return "none";
+        anr._drop(i);
+        return "hidden";
+    }
+    function _gone(tok) {
+        var i = anr._find(tok);
+        if (i < 0) return;                  // answered already: the wrapper printed it and ended
+        anr._drop(i);
+        anr.outcome = "woke";
+        anr.woke++;
     }
     function answer(kind: string): string {
         if (!anr.open) return "none";
+        var c = anr.cur;
         anr.outcome = kind === "close" ? "close" : "wait";
-        anr._write("answer", anr.outcome === "close" ? "Terminate" : "Wait");
-        anr.open = false;
-        anr.demoRect = null;
-        return anr.outcome;
+        anr._write("answer-" + c.token, anr.outcome === "close" ? "Terminate" : "Wait");
+        anr._drop(0);
+        return anr.outcome + " " + c.app;
     }
+    function has(token: string): string { return anr._find(anr._cleanTok(token)) >= 0 && anr._cleanTok(token) !== "" ? "yes" : "no"; }
     function stateLine(): string {
-        return (anr.open ? "open " + anr.app : "closed") + " shown=" + anr.shown + (anr.outcome !== "" ? " last=" + anr.outcome : "");
+        return (anr.open ? "open " + anr.app : "closed") + " queued=" + Math.max(0, anr.asks.length - 1) + " shown=" + anr.shown
+               + " woke=" + anr.woke + (anr.outcome !== "" ? " last=" + anr.outcome : "");
+    }
+
+    // Waits on the wrapper's pid with a pidfd (no polling) and ends when it does: Hyprland SIGKILLs the wrapper the
+    // moment the program answers again. A pid that is gone already, or now belongs to something that is not the
+    // dialog (reused), counts as gone. Read-only.
+    readonly property string watchPy: "import os,select,sys\n"
+        + "p=int(sys.argv[1])\n"
+        + "try:\n fd=os.pidfd_open(p)\nexcept OSError:\n sys.exit(0)\n"
+        + "try:\n c=open('/proc/%d/cmdline'%p,'rb').read()\nexcept OSError:\n sys.exit(0)\n"
+        + "if b'dialog' not in c:\n sys.exit(0)\n"
+        + "q=select.poll()\nq.register(fd,select.POLLIN)\nq.poll()\n"
+    Component {
+        id: watchC
+        Process {
+            id: wp
+            property string tok: ""
+            onExited: { anr._gone(wp.tok); wp.destroy(100); }
+        }
     }
 
     property real _p: anr.open ? 1 : 0
@@ -137,7 +205,8 @@ Scope {
             screen: anr.scr
             anchors { top: true; left: true }
             readonly property real cw: 460
-            readonly property real ch: col.implicitHeight + 2 * Theme.s7
+            property real colH: 160              // the current card's column (the card lives in the Repeater below)
+            readonly property real ch: dlg.colH + 2 * Theme.s7
             implicitWidth: cw
             implicitHeight: ch
             margins {
@@ -150,10 +219,19 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             WlrLayershell.namespace: "nyxus-anr"
 
-            FocusScope {
+            // one fresh card per question: a "Close the app" armed on one app's card can never carry over to the
+            // next app's card (the Repeater builds a new delegate for every token)
+            Repeater {
+              model: anr.token !== "" ? [anr.token] : []
+              FocusScope {
                 id: card
+                required property string modelData
+                // a click that lands in the first moments after a card appears was aimed at the one before it
+                readonly property double bornAt: Date.now()
+                function pick(kind) { if (Date.now() - card.bornAt >= 350) anr.answer(kind); }
                 focus: true
-                anchors.fill: parent
+                width: dlg.width
+                height: dlg.height
                 opacity: anr._p
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: qsTr("%1 is not responding").arg(anr.app)
@@ -161,6 +239,7 @@ Scope {
                 Keys.onEscapePressed: function (ev) { anr.answer("wait"); ev.accepted = true; }
                 Keys.onReturnPressed: function (ev) { anr.answer("wait"); ev.accepted = true; }
                 Keys.onEnterPressed: function (ev) { anr.answer("wait"); ev.accepted = true; }
+                Binding { target: dlg; property: "colH"; value: col.implicitHeight }
                 Component.onCompleted: card.forceActiveFocus()
 
                 StartSlab {
@@ -209,6 +288,17 @@ Scope {
                                 color: Theme.textMuted
                                 wrapMode: Text.WordWrap
                             }
+                            Text {
+                                renderType: Theme.textCrisp
+                                Layout.fillWidth: true
+                                visible: anr.asks.length > 1
+                                text: anr.asks.length === 2 ? qsTr("One more app is not responding; it is asked next.")
+                                                            : qsTr("%1 more apps are not responding; each is asked in turn.").arg(anr.asks.length - 1)
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tCaption
+                                color: Theme.copper
+                                wrapMode: Text.WordWrap
+                            }
                         }
                     }
                     RowLayout {
@@ -219,15 +309,16 @@ Scope {
                             text: qsTr("Close the app")
                             danger: true
                             confirmText: qsTr("Click again to close it")
-                            onClicked: anr.answer("close")
+                            onClicked: card.pick("close")
                         }
                         SetButton {
                             text: qsTr("Wait")
                             primary: true
-                            onClicked: anr.answer("wait")
+                            onClicked: card.pick("wait")
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -734,7 +734,7 @@ PanelWindow {
         Quickshell.execDetached(["sh", "-c",
             "f=\"$2\"; mkdir -p \"$(dirname \"$f\")\"; { printf '%s\\n' \"$1\"; grep -vxF -- \"$1\" \"$f\" 2>/dev/null; } | head -30 > \"$f.new\" && mv \"$f.new\" \"$f\"",
             "h", cmd, root.runHistFile]);
-        Quickshell.execDetached(["sh", "-c", cmd]);
+        WinCtl.spawn(["sh", "-c", cmd], cmd);           // Q-033: the window it opens is the user's (focus guard)
         Bus.appLaunched();
     }
 
@@ -1383,6 +1383,7 @@ PanelWindow {
             var id = cmd.substring(6);
             var de = DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id);
             Bus.launcherOpen = false;
+            WinCtl.noteLaunch(id);                          // Q-033: the window it opens is the user's (focus guard)
             if (de)
                 de.execute();
             Bus.appLaunched();
@@ -1540,7 +1541,7 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
-        Quickshell.execDetached(["sh", "-c", root.doorCmd(cmd)]);
+        WinCtl.spawn(["sh", "-c", root.doorCmd(cmd)], cmd);   // Q-033: noted, so the new window keeps focus
         Bus.launcherOpen = false;
         Bus.appLaunched();
     }
@@ -1713,7 +1714,7 @@ PanelWindow {
         if (plain)
             rows.push({ label: qsTr("Open new window"), action: function () {
                 Bus.launcherOpen = false;
-                Quickshell.execDetached(["sh", "-c", app.exec]);
+                WinCtl.spawn(["sh", "-c", app.exec], app.exec);
                 Bus.appLaunched();
             } });
         rows.push({ separator: true });

@@ -166,6 +166,7 @@ Item {
     function invoke(a) {
         if (!a)
             return;
+        WinCtl.noteLaunch("");          // Q-033: the app the action opens or brings forward is the user's
         try {
             a.invoke();
         } catch (e) {

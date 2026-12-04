@@ -895,17 +895,17 @@ ShellRoot {
     // `nyxus-alttab` (the Alt+Tab binds) and `nyxus-snap-window` (Super+arrows) call these; every function
     // returns a string so the caller can tell "done" from "the shell is not answering" and fall back.
     // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
-    // Q-033: not-responding dialog. `qs ipc call anr ask <address> <name>` (what nyxus-hyprland-dialog sends),
-    // `hide <address>` (the program answered), `answer keep|close`, `demo <name>` (no compositor needed), `state`.
+    // Q-033: not-responding dialog. `qs ipc call anr ask <address> <name> <token> <wrapper-pid>` (what
+    // nyxus-hyprland-dialog sends: one token per question, the cards queue), `hide <token|address>`,
+    // `answer keep|close` (the card on screen), `has <token>` (the wrapper's "is my question still up?"),
+    // `demo <name>` (no compositor needed), `state`.
     IpcHandler {
         target: "anr"
-        function ask(address: string, name: string): string { return anrDialog.show(address, name); }
-        function hide(address: string): string { return anrDialog.hide(address); }
+        function ask(address: string, name: string, token: string, pid: int): string { return anrDialog.show(address, name, token, pid); }
+        function hide(key: string): string { return anrDialog.hide(key); }
         function answer(kind: string): string { return anrDialog.answer(kind); }
-        function demo(name: string): string {
-            anrDialog.demoRect = { x: 160, y: 120, w: 720, h: 420 };
-            return anrDialog.show("", name);
-        }
+        function has(token: string): string { return anrDialog.has(token); }
+        function demo(name: string): string { return anrDialog.demo(name); }
         function state(): string { return anrDialog.stateLine(); }
     }
     // Q-033: the virtual desktops. `state` = what is shown; add / remove / rename / move are what Task View does.

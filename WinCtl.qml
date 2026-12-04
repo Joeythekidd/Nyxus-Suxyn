@@ -264,6 +264,7 @@ Singleton {
     readonly property bool noStealOn: SettingsStore.boolValue("win_no_steal", true)
     IdleMonitor { id: typingMon; enabled: ctl.noStealOn && ctl.haveHypr; timeout: 1; respectInhibitors: false }
     property int stealsBlocked: 0
+    property int urgentRaised: 0
     property int guardChecks: 0
     property string guardLast: ""
     Component {
@@ -286,16 +287,59 @@ Singleton {
     }
     function _guardOpen(addr) {
         if (!ctl.noStealOn || !ctl.haveHypr || !addr) return;
-        if (typingMon.isIdle) return;                       // nobody is typing: the new window takes focus
+        var typing = !typingMon.isIdle;
         var prev = ctl.activeAddr;
-        if (!prev || prev === addr) return;
-        ctl.guardChecks++;
         ctl.sync(function () {
-            var w = ctl.byAddr[addr], pw = ctl.byAddr[prev];
-            if (!w || !pw || w.pid < 2) return;
+            var w = ctl.byAddr[addr], pw = prev ? ctl.byAddr[prev] : null;
+            if (!w) return;
+            // a window the shell itself started (Start, a pin, Run, an "open" action) is the user's: it keeps focus,
+            // whatever the parent chain says (execDetached double-forks, so the chain ends at PID 1)
+            if (ctl._claim(w, "open")) { if (typing && prev && prev !== addr) { ctl.guardChecks++; ctl.guardLast = "launch keep"; } return; }
+            if (!typing || !prev || prev === addr || !pw || w.pid < 2) return;     // nobody typing: the new window takes focus
+            ctl.guardChecks++;
             originC.createObject(ctl, { addr: addr, prev: prev,
-                command: ["nyxus-win-origin", String(w.pid), String(Quickshell.processId), String(pw.pid)] }).running = true;
+                command: ["nyxus-win-origin", String(w.pid), String(Quickshell.processId), String(pw.pid), "--launched", ctl.launchDir] }).running = true;
         });
+    }
+
+    // ── the shell's own launches (Q-033 D3/D10) ────────────────────────────
+    // Every app the shell starts for the user (Start, taskbar pins, Run, Store "Open", notification actions) is
+    // written down here: { t, hint, pid }. A window that opens from it keeps focus even while the user types, and an
+    // already-running app that asks to be brought forward right after (focus_on_activate is off) is brought forward.
+    // spawn() also leaves the started program's pid in $XDG_RUNTIME_DIR/nyxus/launch/<pid> (an empty file; its time
+    // is the launch time) so nyxus-win-origin can tell a slow app's window is the shell's long after the time window.
+    readonly property string launchDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/launch"
+    property var launches: []
+    property int launchesNoted: 0
+    function noteLaunch(hint) {
+        var now = Date.now();
+        ctl.launches = WL.pruneLaunches(ctl.launches, now).concat([{ t: now, hint: String(hint || ""), pid: 0 }]);
+        ctl.launchesNoted++;
+    }
+    // run argv for the user: noted, and started through a one-line stub that records its own pid, then becomes argv
+    function spawn(argv, hint) {
+        if (!argv || !argv.length) return;
+        ctl.noteLaunch(hint !== undefined ? hint : argv.join(" "));
+        Quickshell.execDetached(["sh", "-c",
+            "d=$1; shift; mkdir -p \"$d\" && : > \"$d/$$\"; find \"$d\" -maxdepth 1 -type f -mmin +30 -delete; exec \"$@\"",
+            "nyxus-launch", ctl.launchDir].concat(argv));
+    }
+    // every Start path ends in Bus.appLaunched(): one that did not go through spawn()/noteLaunch() is noted here
+    Connections {
+        target: Bus
+        function onAppLaunched() {
+            var L = ctl.launches;
+            if (!L.length || Date.now() - L[L.length - 1].t > 600) ctl.noteLaunch("");
+        }
+    }
+    function _claim(w, kind) {
+        var now = Date.now();
+        var i = WL.claimLaunch(ctl.launches, w, now, kind);
+        if (i < 0) return false;
+        var L = ctl.launches.slice();
+        L[i] = { t: L[i].t, hint: L[i].hint, pid: (w.pid | 0) || -1 };
+        ctl.launches = L;
+        return true;
     }
 
     // ── compositor events ────────────────────────────────────────────────
@@ -322,7 +366,16 @@ Singleton {
             case "urgent": {
                 // a program asked for attention (it was not allowed to take focus): the taskbar button says so
                 var ua = ctl.addr(dt.trim());
-                if (ua.length > 2 && ua !== ctl.activeAddr) { ctl.attn[ua] = Date.now(); ctl.attnRev++; }
+                if (ua.length > 2 && ua !== ctl.activeAddr) {
+                    ctl.attn[ua] = Date.now(); ctl.attnRev++;
+                    // the user just asked for this app (Start, a pin, an "open" action) and it is already running:
+                    // it asked to come forward and Hyprland only marked it. The shell brings it forward (Q-033 D10).
+                    if (ctl.launches.length)
+                        ctl.sync(function () {
+                            var uw = ctl.byAddr[ua];
+                            if (uw && ctl._claim(uw, "urgent")) { ctl.urgentRaised++; ctl.focus(ua); }
+                        });
+                }
                 break;
             }
             case "openwindow": {
@@ -933,7 +986,8 @@ Singleton {
             remembered: Object.keys(ctl.store.apps).length, restored: ctl.restored,
             snapDrag: ctl.snapDragOn, remember: ctl.rememberOn,
             spots: Object.keys(ctl.spots).length, restoredSpots: ctl.restoredSpots, attention: Object.keys(ctl.attn).length,
-            noSteal: ctl.noStealOn, guardChecks: ctl.guardChecks, stealsBlocked: ctl.stealsBlocked, guardLast: ctl.guardLast
+            noSteal: ctl.noStealOn, guardChecks: ctl.guardChecks, stealsBlocked: ctl.stealsBlocked, guardLast: ctl.guardLast,
+            launches: ctl.launchesNoted, urgentRaised: ctl.urgentRaised
         });
     }
     function dump() {

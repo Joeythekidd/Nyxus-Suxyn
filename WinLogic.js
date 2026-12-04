@@ -83,6 +83,70 @@ function originOf(chain, shellPid, focusedPid) {
     return chain.length > 1 ? "other" : "unknown";
 }
 
+// ── the shell's own launches (Q-033 D3/D10) ─────────────────────────────────
+// The shell starts apps detached (double fork), so a window it started has PID 1 as its parent and the parent
+// chain cannot tell it from a stranger. So the shell writes its launches down instead: { t, hint, pid } where
+// hint is what was started (a desktop id, an exec line, a door like "terminal") and pid is filled in by the first
+// window that claims it. A window claims a launch when
+//   1. the launch was already claimed by this window's program (its second window, a splash then the main one)
+//   2. the launch's hint fits the window (class or initial class), within LAUNCH_MS
+//   3. (a new window only) it is the newest unclaimed launch within LAUNCH_MS: a door such as "terminal" opens
+//      whatever app the user chose, whose class the shell cannot know beforehand
+// An app that is already running and asks to be brought forward (urgent: focus_on_activate is off) claims a launch
+// by 1 or 2, or by 3 within the shorter LAUNCH_ANY_MS, so a chat app pinging during someone else's start is not it.
+var LAUNCH_MS = 10000, LAUNCH_ANY_MS = 3000;
+
+function hintTokens(h) {
+    h = String(h || "").toLowerCase().replace(/\.desktop\b/g, "").trim();
+    if (!h) return [];
+    var out = [h];
+    var first = h.split(/\s+/)[0];
+    first = first.substring(first.lastIndexOf("/") + 1);
+    if (first && out.indexOf(first) < 0) out.push(first);
+    var dot = first.lastIndexOf(".");
+    if (dot >= 0 && first.length - dot > 3 && out.indexOf(first.substring(dot + 1)) < 0) out.push(first.substring(dot + 1));
+    return out.filter(function (x) { return x.length >= 3; });
+}
+function hintFits(hint, win) {
+    var toks = hintTokens(hint);
+    if (!toks.length || !win) return false;
+    var names = [win.cls, win.initCls, win.initialClass].map(function (x) { return String(x || "").toLowerCase(); })
+                                                         .filter(function (x) { return x.length >= 3; });
+    for (var i = 0; i < toks.length; i++)
+        for (var j = 0; j < names.length; j++) {
+            var t = toks[i], n = names[j];
+            if (n === t || n.indexOf(t) >= 0 || t.indexOf(n) >= 0) return true;
+            var nd = n.lastIndexOf(".");
+            if (nd >= 0 && n.substring(nd + 1) === t) return true;
+        }
+    return false;
+}
+// launches: the list (newest last). kind: "open" | "urgent". Returns the index of the launch the window claims, or -1.
+function claimLaunch(launches, win, now, kind) {
+    if (!launches || !win) return -1;
+    var i, L, age, pid = win.pid | 0;
+    for (i = launches.length - 1; i >= 0; i--) {
+        L = launches[i]; age = now - L.t;
+        if (age < 0 || age > LAUNCH_MS) continue;
+        if (pid > 1 && L.pid === pid) return i;
+    }
+    for (i = launches.length - 1; i >= 0; i--) {
+        L = launches[i]; age = now - L.t;
+        if (age < 0 || age > LAUNCH_MS || L.pid) continue;
+        if (hintFits(L.hint, win)) return i;
+    }
+    var limit = kind === "urgent" ? LAUNCH_ANY_MS : LAUNCH_MS;
+    for (i = launches.length - 1; i >= 0; i--) {
+        L = launches[i]; age = now - L.t;
+        if (age < 0 || age > limit || L.pid) continue;
+        return i;
+    }
+    return -1;
+}
+function pruneLaunches(launches, now) {
+    return (launches || []).filter(function (L) { return now - L.t <= 3 * LAUNCH_MS; }).slice(-16);
+}
+
 // ── desktops ────────────────────────────────────────────────────────────────
 var MAXD = 10;
 
