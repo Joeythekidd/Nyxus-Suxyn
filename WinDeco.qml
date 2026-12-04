@@ -414,6 +414,7 @@ Singleton {
     property int dragSends: 0
     property int drags: 0
     property int swaps: 0
+    property int frames: 0          // frames drawn by the bars' surfaces (WinBars), for the idle check
     property double _flushedAt: 0
     // If the frame signal ever stops coming (a surface that is not being redrawn), the window still follows.
     Timer {
@@ -594,7 +595,7 @@ Singleton {
                 return { address: b.address, cls: b.cls, title: b.title, x: b.x, y: b.y, w: b.w, h: b.h,
                          active: b.active, zone: b.zone, cuts: b.cuts.length, tucked: b.tucked, mon: b.mon };
             }),
-            inputRects: deco.inputRects.length, probes: deco.probes, roomed: deco.roomed, drags: deco.drags, dragSends: deco.dragSends, swaps: deco.swaps,
+            inputRects: deco.inputRects.length, probes: deco.probes, roomed: deco.roomed, drags: deco.drags, dragSends: deco.dragSends, swaps: deco.swaps, frames: deco.frames,
             dragging: deco.dragging, always: deco.alwaysList, never: deco.neverList,
             moveMs: deco.moveMs, rechecks: WinCtl.rechecks, recheckHits: WinCtl.recheckHits
         });

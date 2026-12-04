@@ -293,9 +293,11 @@ def ghostty_decoration(home):
     return val
 
 
-def judge_wayland(cls, toolkit, home, evidence=None):
+def judge_wayland(cls, toolkit, home, evidence=None, exe=""):
     c = (cls or "").lower()
-    if c == "com.mitchellh.ghostty" or c == "ghostty":
+    # by its class, or by the program itself: ghostty started with its own `class`, or without a session bus
+    # (then GTK names it "GTK Application"), is still ghostty and still reads the same config
+    if c == "com.mitchellh.ghostty" or c == "ghostty" or exe == "ghostty":
         v = ghostty_decoration(home)
         if v == "client":
             return False, "ghostty: window-decoration = client (its own header bar)"
@@ -356,7 +358,7 @@ def main(argv):
         err = str(e)
     tk = toolkit_of(maps, exe) if maps else "unknown"
     ev = headerbar_evidence(pid, maps) if tk in ("gtk3", "gtk4") else None
-    bare, why = judge_wayland(cls, tk, home, ev)
+    bare, why = judge_wayland(cls, tk, home, ev, exe)
     print(json.dumps({"bare": bare, "why": why, "toolkit": tk, "exe": exe}))
     return 0
 
@@ -407,6 +409,11 @@ def selftest():
             check("ghostty decoration client", judge_wayland("com.mitchellh.ghostty", "libadwaita", t)[0], False)
             open(p, "w").write("window-decoration = server\n")
             check("ghostty decoration server", judge_wayland("com.mitchellh.ghostty", "libadwaita", t)[0], True)
+            open(p, "w").write("window-decoration = false\n")
+            check("ghostty by program, other class", judge_wayland("GTK Application", "libadwaita", t, None, "ghostty")[0], True)
+            open(p, "w").write("window-decoration = client\n")
+            check("ghostty by program, own bar", judge_wayland("my.term", "libadwaita", t, None, "ghostty")[0], False)
+            check("other adwaita app by program", judge_wayland("GTK Application", "libadwaita", t, None, "nautilus")[0], False)
             os.makedirs(os.path.join(t, ".config", "Code - OSS", "User"))
             check("code default", judge_wayland("code-oss", "electron", t)[0], False)
             open(os.path.join(t, ".config", "Code - OSS", "User", "settings.json"), "w").write('{ "window.titleBarStyle": "native" }')

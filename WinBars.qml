@@ -95,7 +95,10 @@ PanelWindow {
         Connections {
             target: scene.Window.window
             ignoreUnknownSignals: true
-            function onFrameSwapped() { if (WinDeco.dragging) { WinDeco.swaps++; WinDeco.flush(); } }
+            function onFrameSwapped() {
+                WinDeco.frames++;       // every frame this surface draws (idle must add none: `winbar status`)
+                if (WinDeco.dragging) { WinDeco.swaps++; WinDeco.flush(); }
+            }
         }
 
         // nothing is ever drawn over the taskbar's strip or outside the screen's work area
@@ -196,7 +199,7 @@ PanelWindow {
                             anchors.fill: parent
                             radius: Theme.r2
                             borderWidth: 1
-                            borderColor: Theme.soften(Theme.lookSeam, slot.active ? 0.62 : 0.34)
+                            borderColor: Theme.soften(Theme.lookSeam, slot.active ? Theme.aBorder : Theme.aHover)
                         }
                         // the window you are in: two short copper ends on the plate's foot
                         Repeater {
@@ -206,7 +209,7 @@ PanelWindow {
                                 width: 18; height: 1
                                 x: index === 0 ? Theme.r2 + 2 : plate.width - Theme.r2 - 2 - width
                                 y: plate.height - 1
-                                color: Theme.soften(Theme.copper, 0.9)
+                                color: Theme.soften(Theme.copper, Theme.aFocus)
                                 opacity: slot.active ? 1 : 0
                                 Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
                             }
@@ -293,8 +296,9 @@ PanelWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: slot.live ? (slot.b.title.length ? slot.b.title : slot.b.app) : ""
                                 color: FaceKit.text
-                                font.family: Theme.fUiTitle
-                                font.pixelSize: 13
+                                // Inter at the body size: Inter Display is for titles of 20 px and up (Theme.fUiTitle)
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tBody
                                 font.weight: Font.DemiBold
                                 font.hintingPreference: Theme.textHint
                                 renderType: Theme.textRender
