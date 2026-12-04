@@ -518,6 +518,7 @@ AppWindow {
             win.ed.reset();
             win.editRot0 = win.rot;
             win.editFlip0 = win.flip;
+            histT.stop(); win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig;
             // the picture's own turn / mirror stay and are part of the edit
         } else if (m === "compare") {
             win.playing = false;
@@ -1036,7 +1037,7 @@ AppWindow {
         function undo(): string { return win.undoEdit() ? "undone" : "nothing to undo"; }
         function redo(): string { return win.redoEdit() ? "redone" : "nothing to redo"; }
         function editdepth(): string { win.histCommit(); return "undo=" + win.undoStack.length + " redo=" + win.redoStack.length + " dirty=" + win.editDirty + " rot=" + win.rot + " bright=" + win.ed.bright.toFixed(2) + " angle=" + win.ed.angle.toFixed(1); }
-        function adjust(prop: string, v: real): string { win.ed[prop] = v; return prop + "=" + v; }
+        function adjust(kv: string): string { var a = kv.split("="); win.ed[a[0]] = parseFloat(a[1]); return kv; }
         function click(): string { win.clickZoomAt(picFlick.width / 2, picFlick.height / 2); return "clicked"; }
         function menu(): string {
             var r = win.fileContextEntries(win.current), out = [];
