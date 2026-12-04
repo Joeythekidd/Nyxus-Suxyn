@@ -578,6 +578,16 @@ ShellRoot {
             screen: modelData
         }
     }
+    // ── title bars for windows that have none (2026-12-04, win-titlebar) ──
+    // One surface per screen; which windows get a bar and how it stays on its window: WinDeco.qml.
+    Variants {
+        model: Quickshell.screens
+        WinBars {
+            required property var modelData
+            screen: modelData
+        }
+    }
+    Binding { target: WinDeco; property: "locked"; value: nyxLock.locked }
     // The left mouse button, as the compositor sees it (bindn … global, nyxus:lmb): drag-to-edge snapping
     // samples the pointer only while it is held. Only with Hyprland; the protocol does not exist elsewhere.
     Loader {
@@ -589,6 +599,15 @@ ShellRoot {
                 description: "Left mouse button (window drag snapping)"
                 onPressed: WinCtl.lmb(true)
                 onReleased: WinCtl.lmb(false)
+            }
+            // Super + right button (resize): bindn $mod, mouse:273, global, nyxus:rmb — so a title bar follows
+            // the resize. Without that bind this simply never fires.
+            GlobalShortcut {
+                appid: "nyxus"
+                name: "rmb"
+                description: "Right mouse button (window resize tracking)"
+                onPressed: WinCtl.rmb(true)
+                onReleased: WinCtl.rmb(false)
             }
         }
     }
@@ -922,6 +941,22 @@ ShellRoot {
         // the left button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
         function lmb(down: string): string { WinCtl.lmb(down === "1"); return down === "1" ? "down" : "up"; }
         function preview(): string { return JSON.stringify(WinCtl.preview); }
+    }
+    IpcHandler {
+        target: "winbar"
+        function status(): string { return WinDeco.status(); }
+        // every window, whether it has a Nyxus title bar, and why
+        function why(): string { return WinDeco.why(); }
+        // the window menu for the window you are in (Alt+Space)
+        function menu(): string { return WinDeco.menuForActive(); }
+        // always | never | auto for an app (its window class)
+        function mode(cls: string, m: string): string {
+            if (["always", "never", "auto"].indexOf(m) < 0) return "always | never | auto";
+            WinDeco.setMode(cls, m);
+            return cls + " = " + m;
+        }
+        // the right button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
+        function rmb(down: string): string { WinCtl.rmb(down === "1"); return down === "1" ? "down" : "up"; }
     }
     IpcHandler {
         target: "winctl"
