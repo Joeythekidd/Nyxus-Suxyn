@@ -91,6 +91,7 @@ RowLayout {
                     id: faceMask
                     anchors.fill: parent
                     layer.enabled: true
+                    layer.textureSize: Theme.texSize(width, height)
                     visible: false
                     Rectangle {
                         anchors.fill: parent

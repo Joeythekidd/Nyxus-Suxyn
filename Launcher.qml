@@ -2355,7 +2355,7 @@ PanelWindow {
             }
         }
 
-        x: Math.max(Theme.s7, Math.min(root.width - width - Theme.s7, anchorX - width / 2))
+        x: Theme.px(Math.max(Theme.s7, Math.min(root.width - width - Theme.s7, anchorX - width / 2)))
         y: gemCap.baseY - gemCap.lift - height
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
