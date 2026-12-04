@@ -56,7 +56,6 @@ Item {
         if (pc.busy) return;
         pc.busy = true; pc.failed = false; pc.note = ""; pc.want = v;
         if (pc.kind === "crash") {
-            SettingsStore.setValue("privacy_crash_reports", v);
             setCrash.command = ["python3", Quickshell.shellPath("recovery-io.py"), "crash-reports", v ? "on" : "off"];
             setCrash.running = true;
         } else if (pc.kind === "weather") {
