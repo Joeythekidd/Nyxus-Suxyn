@@ -1745,7 +1745,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     Layout.topMargin: Theme.s4
                                     // width allowance for hinted text (Theme.textRoom), shared left and right: the first line only just fitted
-                                    Layout.leftMargin: -Math.ceil((Theme.textRoom(parent.width) - parent.width) / 2)
+                                    Layout.leftMargin: -Math.ceil((Theme.textRoom(parent.width, 2 * Theme.s4) - parent.width) / 2)
                                     Layout.rightMargin: Layout.leftMargin
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap

@@ -471,7 +471,7 @@ Item {
             hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
         AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
             x: Theme.px((parent.width - Theme.s10) / 2); y: Theme.s4 }
-        Text { width: Theme.textRoom(parent.width - 2 * Theme.s2); x: Math.round((parent.width - width) / 2); y: Theme.s4 + Theme.s10 + Theme.s4
+        Text { width: Theme.textRoom(parent.width - 2 * Theme.s2, 2 * Theme.s2); x: Math.round((parent.width - width) / 2); y: Theme.s4 + Theme.s10 + Theme.s4
             text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
