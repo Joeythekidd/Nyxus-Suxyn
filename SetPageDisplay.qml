@@ -79,6 +79,8 @@ SetPage {
     property var monitors: []
     property bool probed: false
     property string lastError: ""
+    // the screens that take room on the desk: one showing a copy of another has no place of its own
+    readonly property var layoutList: page.monitors.filter(function (m) { return page.mirrorOf(m) === ""; })
     property var arrangeDraft: ({})
     property var arrangeFrame: ({ minX: 0, minY: 0, w: 1, h: 1 })
     property string arrangePicked: ""
@@ -132,7 +134,11 @@ SetPage {
     Process {
         id: mon
         running: false
-        command: ["hyprctl", "monitors", "-j"]
+        // `monitors all`, not `monitors`: the plain list leaves out a screen that is showing a copy of
+        // another, so the moment a mirror was applied that screen vanished from this page ("1 display",
+        // "Needs two") and nothing here could un-mirror it (Q-010, seen in the fence). `all` also lists
+        // screens that are switched off; those are dropped below, as before.
+        command: ["hyprctl", "-j", "monitors", "all"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var d;
@@ -143,7 +149,7 @@ SetPage {
                     page.probed = true;
                     return;
                 }
-                page.monitors = Array.isArray(d) ? d : [];
+                page.monitors = (Array.isArray(d) ? d : []).filter(function (m) { return m && !m.disabled; });
                 page.resetArrangement();
                 page.resetMirrorDraft();
                 page.probed = true;
@@ -251,13 +257,14 @@ SetPage {
     // Exact positions, not the 20 px drag grid: a 1536-wide screen has no edge on that grid.
     function snapDraft(name) {
         var me = page.monitorByName(name);
-        if (!me || page.monitors.length < 2)
+        var list = page.layoutList;
+        if (!me || list.length < 2)
             return;
         var p = page.draftPos(me);
         var w = Math.round(page.logicalW(me)), h = Math.round(page.logicalH(me));
         var others = [];
-        for (var i = 0; i < page.monitors.length; ++i) {
-            var o = page.monitors[i];
+        for (var i = 0; i < list.length; ++i) {
+            var o = list[i];
             if (String(o.name || "") === String(name))
                 continue;
             var q = page.draftPos(o);
@@ -301,8 +308,8 @@ SetPage {
         if (best !== null)
             next[String(name)] = { x: best.x, y: best.y };
         var minX = null, minY = null;
-        for (var n = 0; n < page.monitors.length; ++n) {
-            var pos = next[String(page.monitors[n].name || "")];
+        for (var n = 0; n < list.length; ++n) {
+            var pos = next[String(list[n].name || "")];
             if (pos === undefined)
                 continue;
             minX = minX === null ? pos.x : Math.min(minX, pos.x);
@@ -350,8 +357,9 @@ SetPage {
 
     function draftBounds() {
         var minX = 0, minY = 0, maxX = 1, maxY = 1;
-        for (var i = 0; i < page.monitors.length; ++i) {
-            var m = page.monitors[i];
+        var list = page.layoutList;
+        for (var i = 0; i < list.length; ++i) {
+            var m = list[i];
             var p = page.draftPos(m);
             if (i === 0) {
                 minX = p.x; minY = p.y;
@@ -405,8 +413,8 @@ SetPage {
     }
 
     function arrangementDirty() {
-        for (var i = 0; i < page.monitors.length; ++i) {
-            var m = page.monitors[i];
+        for (var i = 0; i < page.layoutList.length; ++i) {
+            var m = page.layoutList[i];
             var p = page.draftPos(m);
             if (Math.round(Number(m.x) || 0) !== p.x
                 || Math.round(Number(m.y) || 0) !== p.y)
@@ -539,9 +547,21 @@ SetPage {
             var name = String(row.name || "");
             var was = page.mirrorOf(m);                                  // by name (see mirrorOf)
             row.mirrorOf = was !== "" ? was : "none";
-            if (name === picked)
+            if (name === picked) {
                 row.mirrorOf = source !== "" ? source : "none";
-            else if (source !== "" && name === source && was === picked)
+                if (source === "" && was !== "") {
+                    // back to a desktop of its own: to the right of the others. While it mirrored it
+                    // sat at its source's position, and extending it there would lay one over the other.
+                    var right = 0, top = null;
+                    for (var j = 0; j < page.layoutList.length; ++j) {
+                        var o = page.layoutList[j];
+                        right = Math.max(right, Math.round(Number(o.x) + page.logicalW(o)));
+                        top = top === null ? Math.round(Number(o.y)) : Math.min(top, Math.round(Number(o.y)));
+                    }
+                    row.x = right;
+                    row.y = top === null ? 0 : top;
+                }
+            } else if (source !== "" && name === source && was === picked)
                 row.mirrorOf = "none";
             out.push(row);
         }
@@ -849,6 +869,8 @@ SetPage {
                      + (Number(monRow.modelData.scale) !== 1
                         ? " · " + qsTr("scale %1×").arg(String(Number(monRow.modelData.scale).toFixed(2)).replace(/0+$/, "").replace(/\.$/, ""))
                         : "")
+                     + (page.mirrorOf(monRow.modelData) !== ""
+                        ? " · " + qsTr("shows a copy of %1").arg(page.mirrorOf(monRow.modelData)) : "")
                 chip: page.monitors.length < 2 ? (monRow.picked ? qsTr("Primary") : "")
                       : page.isMain(monRow.modelData) ? (monRow.picked ? qsTr("Main · selected") : qsTr("Main"))
                       : (monRow.picked ? qsTr("Selected") : "")
@@ -1315,7 +1337,7 @@ SetPage {
         heading: qsTr("Arrange displays")
         tone: page.tone
         // one screen has nothing to arrange (the canvas showed a lone tile)
-        visible: page.probed && page.monitors.length > 1
+        visible: page.probed && page.layoutList.length > 1
         note: qsTr("Drag each screen to where it stands on the desk. It clicks into place beside its neighbour. The layout is applied and then confirmed, exactly like a resolution change, so a bad one rolls back instead of becoming the next sign-in. A screen you plug in for the first time is added on the right.")
 
         Item {
@@ -1348,7 +1370,7 @@ SetPage {
             }
 
             Repeater {
-                model: page.monitors
+                model: page.layoutList
 
                 delegate: Rectangle {
                     id: tile
