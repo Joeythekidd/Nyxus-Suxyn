@@ -673,7 +673,8 @@ SetPage {
             title: qsTr("Keep songs while they play")
             sub: TapeState.armed
                  ? (TapeState.waitingForNextTrack
-                    ? qsTr("On · starts with the next song")
+                    ? (TapeState.have.length ? qsTr("On · already saved: %1").arg(TapeState.have)
+                                             : qsTr("On · starts with the next song"))
                     : qsTr("On · keeping: %1").arg(TapeState.taping))
                  : qsTr("Off · nothing is being recorded")
             available: page.tapeOk
