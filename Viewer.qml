@@ -395,6 +395,8 @@ AppWindow {
         if (r) r();
     }
     function takeKeys() { keyHost.forceActiveFocus(); }
+    // after a sheet: the library's grid takes the keys again (its own Esc, arrows, Delete), else the picture
+    function keysBack() { if (win.libraryOn) library.focusGrid(); else win.takeKeys(); }
     // Print: the shared sheet, as photos: a print size (several to a sheet), a full page, or a contact sheet
     // of a selection. The file on disk is what is printed (a turn that is not saved yet is not in it).
     function printPaths(paths) {
@@ -735,6 +737,8 @@ AppWindow {
         if (win.libraryOn) {
             if (ctrl && key === Qt.Key_O) { win.pick(); return true; }
             if (ctrl && key === Qt.Key_P) { var sp = plib.selected(); if (sp.length) { win.printPaths(sp); return true; } win.say(qsTr("Select the pictures to print.")); return true; }
+            // Esc with pictures selected clears the selection (wherever focus is, e.g. after a sheet closed)
+            if (key === Qt.Key_Escape && plib.selCount > 0) { plib.clearSel(); return true; }
             return false;                       // Esc with nothing selected: the window closes
         }
         // a clip on the stage: its own transport keys first
@@ -2499,6 +2503,6 @@ AppWindow {
     }
 
     PrintSheet { id: prn; anchors.fill: parent; z: 91
-        onPrinted: function (m) { win.say(m); win.takeKeys(); }
-        onCancelled: win.takeKeys() }
+        onPrinted: function (m) { win.say(m); win.keysBack(); }
+        onCancelled: win.keysBack() }
 }
