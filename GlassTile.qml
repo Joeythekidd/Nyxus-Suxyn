@@ -71,15 +71,16 @@ Item {
 
     Item {
         id: cab
-        width: tile.gemPx
-        height: tile.gemPx
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: prize ? 6 : 4
-        scale: tile.down ? 0.96 : (tile.hot ? 1.06 : 1.0)
-        Behavior on scale {
+        // hover grows sharp (pressed sinks sharp): the gem's real size in whole pixels, about its centre
+        property real hv: tile.down ? 0.96 : (tile.hot ? 1.06 : 1.0)
+        Behavior on hv {
             NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
         }
+        width: Theme.grow(tile.gemPx, hv)
+        height: Theme.grow(tile.gemPx, hv)
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: (prize ? 6 : 4) - Math.floor((height - tile.gemPx) / 2)
 
         CrystalGem {
             anchors.fill: parent
@@ -109,8 +110,8 @@ Item {
             // The margins put it back on the silhouette's own corner. The
             // tile is rounded, so a 7 px dot there straddles the curve the
             // way a badge should instead of hovering off the diagonal.
-            anchors.rightMargin: tile.gemInset
-            anchors.bottomMargin: tile.gemInset
+            anchors.rightMargin: Math.round(cab.width * 0.1328)
+            anchors.bottomMargin: Math.round(cab.height * 0.1328)
             visible: tile.pip
             kind: tile.pipKind
         }
