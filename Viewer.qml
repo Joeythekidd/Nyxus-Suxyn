@@ -601,7 +601,6 @@ AppWindow {
     readonly property bool canRedo: win.editing && win.redoStack.length > 0
     onEditSigChanged: { if (win.editing && !win.histBusy) histT.restart(); }
     onEditingChanged: { win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig; histT.stop(); }
-    onCurrentChanged: { if (win.editing) { win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig; } }
     function histCommit() {
         histT.stop();
         if (!win.editing || win.histBusy || win.editSig === win.histSettled) return;
@@ -974,6 +973,7 @@ AppWindow {
         else plib.pause();
     }
     onCurrentChanged: {
+        if (win.editing) { win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig; }
         win.poke();
         win.showCurrent();
         if (win.comparing && win.current === win.cmpPath) win.cmpPath = win.otherPicture(1);
