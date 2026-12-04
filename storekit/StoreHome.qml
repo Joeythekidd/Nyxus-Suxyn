@@ -435,11 +435,14 @@ Flickable {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                id: rcWhy
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: rc.modelData.why || rc.modelData.summary || ""
                                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
+                                // cut with an ellipsis: the whole line shows when the pointer rests on the row
+                                KitTip { hovered: rcHov.hovered && rcWhy.truncated; text: rcWhy.text; side: "above" }
                             }
                         }
                         StoreAction { store: home.s; app: rc.modelData }

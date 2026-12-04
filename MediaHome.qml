@@ -177,7 +177,7 @@ Item {
                                     renderType: Theme.textCrisp
                                 }
                                 Text {
-                                    width: parent.width
+                                    width: Theme.textRoom(parent.width)
                                     text: home.a.shownSub.length ? home.a.shownSub : (home.a.tracks.length ? qsTr("Shuffle the library or pick an album") : qsTr("Add a music folder to begin"))
                                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                     elide: Text.ElideRight; renderType: Theme.textCrisp

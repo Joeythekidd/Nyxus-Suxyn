@@ -1744,6 +1744,9 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     Layout.topMargin: Theme.s4
+                                    // width allowance for hinted text (Theme.textRoom), shared left and right: the first line only just fitted
+                                    Layout.leftMargin: -Math.ceil((Theme.textRoom(parent.width) - parent.width) / 2)
+                                    Layout.rightMargin: Layout.leftMargin
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
                                     text: qsTr("Opens ZIP · 7z · RAR · TAR (.gz .bz2 .xz .zst) · ISO · split .001 sets\nMakes ZIP · 7z · TAR — with a password, hidden names and split volumes")

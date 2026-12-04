@@ -538,6 +538,8 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // width allowance for hinted text (Theme.textRoom): it reaches a few pixels into the tile's right margin
+                Layout.rightMargin: -(Theme.textRoom(tile.width - 2 * Theme.s4) - (tile.width - 2 * Theme.s4))
                 text: tile.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
