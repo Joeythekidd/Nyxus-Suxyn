@@ -63,6 +63,6 @@ Item {
         radius: isle.radius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam, Theme.seamA((Theme.lookMagma ? 0.62 : 0.45) + 0.40 * isle.lit))
+        borderColor: Theme.seamC((Theme.lookMagma ? 0.62 : 0.45) + 0.40 * isle.lit)
     }
 }

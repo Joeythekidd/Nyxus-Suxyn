@@ -2800,13 +2800,20 @@ Singleton {
     // Something centred inside a grown box grows by the same rule (Theme.grow of its own size); when the
     // two margins cannot be equal it sits on the whole pixel nearest the centre, never on a half pixel.
     // GLASS EDGE STRENGTH (owner 12-04, decision 42: a preview to choose from; 1.0 = the edge as built).
-    // The 1 px glacier seam that outlines every pane of glass is drawn at `seamA(alpha)`, and the edge
-    // layer's lip at `edgeG(edging)`. Raising the gain makes the edge brighter and changes nothing else:
-    // not the body, the ramp or the glow, and never a width. Steps prepared for the owner: 1.0 (today),
-    // 1.33, 1.67. It stays 1.0 until the owner picks one.
+    // One gain for the edge of every pane of glass, and for nothing else: not the body, the ramp or the
+    // glow, and never a width.
+    //   seamC(alpha)  the 1 px glacier seam that outlines a pane. Above 1.0 its alpha rises with the gain,
+    //                 and its colour moves from the seam rung toward the next brighter rung of the same
+    //                 ladder (lookPale), so an edge that is already near full strength still gets brighter.
+    //   edgeG(edging) the edge layer's own strength (GlassEdge `edging`: the lip of light along the top).
+    // Steps rendered for the owner: 1.0 (today), 1.33, 1.67. It stays 1.0 until the owner picks one;
+    // at 1.0 both functions return exactly what the callers used to write.
     readonly property real glassEdgeGain: 1.0
-    function seamA(a) { return Math.min(1, a * glassEdgeGain); }
-    // the same gain on the edge layer's own strength (GlassEdge `edging`: the lip of light along the top edge)
+    function seamC(a) {
+        if (glassEdgeGain === 1.0) return soften(lookSeam, a);
+        var c = mix(lookSeam, lookPale, Math.max(0, Math.min(0.6, (glassEdgeGain - 1) * 0.9)));
+        return Qt.rgba(c.r, c.g, c.b, Math.min(1, a * glassEdgeGain));
+    }
     function edgeG(e) { return Math.min(1.5, e * glassEdgeGain); }
     function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
 

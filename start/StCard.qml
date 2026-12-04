@@ -351,7 +351,7 @@ Pane {
         radius: Theme.r3
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam, Theme.seamA(0.45))
+        borderColor: Theme.seamC(0.45)
     }
 
     // Colour may move; legibility may not (accent.json _swirl rule 5).

@@ -209,9 +209,9 @@ Item {
         radius: slab.cornerRadius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam,
-                                  Theme.seamA(slab.lifted ? 0.85
-                                  : (Theme.lookMagma ? 0.62 : 0.45)))
+        borderColor: Theme.seamC(
+                                 slab.lifted ? 0.85
+                                  : (Theme.lookMagma ? 0.62 : 0.45))
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
     }
 

@@ -103,7 +103,7 @@ Item {
                 radius: Theme.r2
                 color: "transparent"
                 borderWidth: Theme.lookOutlineW
-                borderColor: Theme.soften(Theme.lookSeam, Theme.seamA(cover.hot ? 0.95 : 0.45))
+                borderColor: Theme.seamC(cover.hot ? 0.95 : 0.45)
                 Behavior on borderColor {
                     ColorAnimation { duration: Theme.durQuick }
                 }

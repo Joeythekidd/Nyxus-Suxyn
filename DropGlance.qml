@@ -461,7 +461,7 @@ Item {
             radius: Theme.r3
             color: "transparent"
             borderWidth: Theme.lookOutlineW
-            borderColor: Theme.soften(Theme.lookSeam, Theme.seamA(Theme.lookMagma ? 0.62 : 0.45))
+            borderColor: Theme.seamC(Theme.lookMagma ? 0.62 : 0.45)
         }
     }
 
