@@ -2746,6 +2746,38 @@ Singleton {
                                 ? Quickshell.screens[0].devicePixelRatio : 1.0
     readonly property real hair: 1 / dpr
     function px(v) { return Math.round(v * dpr) / dpr; }
+    // ── THE PIXEL-GRID SPEC (Q-042, 2026-12-04) ─────────────────────────
+    // One place for every rule that keeps an edge on a device pixel. tools/pixel-lint.sh
+    // (run by scripts/check-all.sh) fails on geometry that can leave the grid and does not go
+    // through one of these, so the rule cannot drift.
+    //   px(v)      nearest whole device pixel           positions, sizes, margins, spacing
+    //   pxUp(v)    next whole device pixel up           a size that must not clip its content
+    //   pxDown(v)  next whole device pixel down         a size that must fit inside something
+    //   pxMid(a,b) the snapped offset that centres b inside a
+    //   strokeW(v) a stroke: whole device pixels, never thinner than one
+    //   texSize(w,h) the device-pixel size of a layer / effect-source texture for an item w × h
+    function pxUp(v)   { return Math.ceil(v * dpr - 0.001) / dpr; }
+    function pxDown(v) { return Math.floor(v * dpr + 0.001) / dpr; }
+    function pxMid(outer, inner) { return Math.round((outer - inner) * dpr / 2) / dpr; }
+    function strokeW(v) { return Math.max(1, Math.round(v * dpr)) / dpr; }
+    function texSize(w, h) {
+        return Qt.size(Math.max(1, Math.ceil(w * dpr - 0.001)), Math.max(1, Math.ceil(h * dpr - 0.001)));
+    }
+    // Allowed stroke widths. `hair` (above) is exactly one device pixel; nothing is drawn thinner.
+    readonly property real strokeHair: hair          // rules, dividers, borders, rims
+    readonly property real strokeBold: 2 * hair      // focus rings, selected / active outlines
+    readonly property var  gridStrokes: [strokeHair, strokeBold]
+    // Allowed spacing steps: the s1…s12 scale below this block, all whole device pixels at 1x.
+    readonly property var  gridSpace: [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48]
+    // Allowed icon sizes. A glyph is drawn AT one of these (sourceSize = the size × dpr, see iconTex),
+    // never scaled from a bitmap of another size. 16/20/24 have their own pixel-fitted drawings.
+    readonly property int iconXs: 12
+    readonly property int iconSm: 16
+    readonly property int iconMd: 20
+    readonly property int iconLg: 24
+    readonly property int iconXl: 32
+    readonly property var  gridIcons: [iconXs, iconSm, iconMd, iconLg, iconXl]
+    function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
     function up4(v) { return Math.ceil(v / 4 - 0.001) * 4; }     // control widths
     readonly property int s12: 48
 
@@ -3195,6 +3227,10 @@ Singleton {
     // stays sharp under scale and rotation. Change this ONE line to Text.QtRendering to undo the
     // whole pass. (textRender above stays as it was for the apps that already chose it.)
     readonly property int textCrisp: Text.CurveRendering
+    // THE TYPE RULE (owner 12-04): Inter (text) below 20 px, Inter Display at 20 px and over.
+    // Use uiFont(size) wherever the size is not a fixed number; tools/pixel-lint.sh enforces the rule.
+    readonly property int displayFromPx: 20
+    function uiFont(px) { return px >= displayFromPx ? fUiTitle : fUi; }
 
     // ── weight ───────────────────────────────────────────────────────
     // Four weights, named by their job rather than their number, because
