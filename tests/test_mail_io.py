@@ -29,7 +29,7 @@ def ok(c, what, extra=""):
 ACC = {"email": "sam@example.org", "name": "Sam Sample", "imapHost": "127.0.0.1", "imapPort": 11143, "imapSec": "none",
        "smtpHost": "127.0.0.1", "smtpPort": 11025, "smtpSec": "none", "provider": "other"}
 try:
-    ok(run("presets")["presets"][0]["id"] == "gmail", "presets")
+    ok({"gmail", "icloud", "outlook", "yahoo", "aol", "fastmail", "proton", "other"} <= {p["id"] for p in run("presets")["presets"]}, "presets")
     r = run("test", json.dumps(ACC), stdin="wrong"); ok(not r["ok"] and r["step"] == "password" and "app password" in r["error"], "bad password plain words", r)
     r = run("test", json.dumps(dict(ACC, imapHost="mail.example.org", imapSec="none")), stdin="x"); ok(not r["ok"] and "only allowed" in r["error"], "no plain text to a remote host", r)
     r = run("test", json.dumps(dict(ACC, email="not-an-address")), stdin="x"); ok(not r["ok"] and r["step"] == "email", "bad email")

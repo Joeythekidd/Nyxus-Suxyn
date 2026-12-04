@@ -1,43 +1,57 @@
 #!/usr/bin/env python3
-"""Mail backend for Mail.qml (Q-039a, 2026-12-04): IMAP + SMTP with the standard library only.
+"""Mail backend for Mail.qml (Q-039a + Q-039a2, 2026-12-04): IMAP + SMTP with the standard library only.
 
-Every command prints ONE JSON object. Nothing waits on a keyboard; every network step has a timeout.
+Every command prints ONE JSON object (except `idle`, which prints one JSON line per event). Nothing waits on a
+keyboard; every network step has a timeout. Passwords only ever arrive on STDIN, never in argv, logs or prefs.
 
 Accounts
-  presets                             the providers the setup sheet knows (servers, ports, help text)
-  accounts                            the accounts (never the passwords)
+  presets                             the providers the setup sheet knows (servers, ports, plain-words help, links)
+  detect <email>                      the server settings for an address: presets, then (only for that domain, and
+                                      the answer says so) the provider's DNS (MX, SRV) and Mozilla's public list
+  accounts                            the accounts in their order (never the passwords)
   test <json>                         STDIN = password. Signs in to IMAP and SMTP with those settings
-  addaccount <json>                   STDIN = password. Tests, then keeps the account; the password goes to
-                                      the system keyring (secret-tool) when there is one, else to a 0600 file
-  editaccount <id> <json>             name, signature, colour, check interval ... (STDIN = new password, optional)
-  removeaccount <id>                  forgets the account, its password and its cached mail (the server is untouched)
-Mail (one account / folder at a time; everything read is cached in ~/.cache/nyxus/mail, 0700)
-  folders <acct>                      folder tree with special uses and unread counts (from the server)
-  sync <acct> <folder> [n]            the newest n (default 300) message headers + flags -> cache
+  addaccount <json>                   STDIN = password (or {"pending": id} from oauthpoll). Tests, then keeps it;
+                                      the secret goes to the system keyring (secret-tool), else a 0600 file
+  editaccount <id> <json>             label, name, colour, signature, identities, servers ... (STDIN = new password)
+  reorder <json ids>                  the order of the accounts (rail, unified inbox, From menu)
+  removeaccount <id>                  forgets the account, its secret and its cached mail (the server is untouched)
+  oauthstart <json> | oauthpoll <json> <device_code>
+                                      a Microsoft-style device-code sign-in (XOAUTH2) for providers that no longer
+                                      take passwords; the refresh token never leaves this program
+Mail (everything read is cached in ~/.cache/nyxus/mail, 0700: offline reading)
+  folders <acct>                      folders with special uses (SPECIAL-USE, XLIST, then names: iCloud "Sent
+                                      Messages" / "Deleted Messages", Gmail "[Gmail]/..."), unread counts
+  sync <acct> <folder> [n]            incremental: new headers + previews, changed flags, gone messages; rules,
+                                      blocked senders and muted threads run on newly arrived mail
   list <acct> <folder>                the cached headers, newest first (instant, offline)
-  body <acct> <folder> <uid> [remote 0|1]
-                                      one message: plain text, safe rich text (scripts, forms and remote
-                                      pictures removed unless remote=1), attachments, headers
-  flag <acct> <folder> <uids> <+|-> <seen|flagged|answered>
-  move <acct> <folder> <uids> <dest>  (MOVE, or COPY + delete when the server lacks MOVE)
-  trash <acct> <folder> <uids>        to the account's Trash; in Trash itself: deleted for good
-  search <acct> <folder> <query>      the server's own search (subject, from, to, body)
-  att <acct> <folder> <uid> <n> <dest>
-                                      one attachment written to dest ("-" = a private temp file to open)
-  check                               new unread mail in every account's Inbox since the last check
-  contacts                            addresses seen in cached mail, for To: completion
-  prefs | setprefs <json>             check every n minutes, notify, mark read after n s, remote pictures, threads
+  body <acct> <folder> <uid> [remote] one message: text, safe rich text, attachments (with a "risky" mark),
+                                      deceptive links, unsubscribe options (acct "@file" + folder PATH = an .eml file)
+  prefetch <acct> <folder> <n>        download the newest n bodies for reading offline
+  flag <acct> <folder> <uids> <+|-> <seen|flagged|answered>      flagall <acct> <folder> <+|-> seen
+  move | trash | empty | search | localsearch | mkfolder | renfolder | rmfolder
+  att <acct> <folder> <uid> <n> <dest>     one attachment ("-" = a private temp copy to open); safe names
+  saveeml <acct> <folder> <uid> <dest>     the whole message as an .eml file;  openeml <path>
+  unsub <acct> <folder> <uid> [go]    how to leave a mailing list (one-click POST, mailto, or the web page)
+  check                               new mail in every Inbox (incremental sync), for notifications + the badge
+  idle <acct>                         IMAP IDLE (push) on the Inbox: one JSON line per change; reconnects by itself
+  contacts                            addresses from mail + the ones mail was sent to, for To: completion
+  prefs | setprefs <json>             see DEFAULT_PREFS
+  kv <name> | setkv <name> <json>     rules, vip, blocked, templates, searches (lists kept in ~/.config/nyxus/mail)
+  marks | setmark <json>              colour flags, muted threads, snoozes and reminders (~/.local/state/nyxus/mail)
+  due                                 snoozes that are over, reminders that are due, follow-ups nobody answered
 Sending
-  send <acct> <json>                  {to, cc, bcc, subject, text, inReplyTo, references, attachments[]}
-                                      over SMTP; then a copy is put in Sent (except Gmail, which does it)
-  drafts | savedraft <json> | dropdraft <id>
-                                      local drafts (~/.local/state/nyxus/mail/drafts): never lost
+  send <acct> <json>                  {from, to, cc, bcc, subject, text, html, inline[], attachments[], followUp}
+  queue <acct> <json> | outbox | unqueue <id> | sendqueue          send later (scheduled)
+  drafts | savedraft <json> | dropdraft <id>                         local drafts: never lost
+  fileinfo <json paths>               sizes of files to attach (big-attachment warning)
+  spell <lang>                        STDIN = text; misspelled words with UTF-16 offsets and suggestions (hunspell)
+  addword <word>                      into the personal dictionary
 Dialogs
-  pickatt                             the Nyxus Open dialog for attachments
-  picksave <name>                     the Nyxus Save dialog for an attachment
+  pickatt | pickimg | picksave <name> | pickeml
 """
 from __future__ import annotations
 
+import base64
 import email
 import email.header
 import email.policy
@@ -48,15 +62,21 @@ import imaplib
 import json
 import mimetypes
 import os
+import quopri
+import random
 import re
+import select
 import shutil
 import smtplib
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
+import urllib.request
 from email.message import EmailMessage
 from html.parser import HTMLParser
 from pathlib import Path
@@ -69,31 +89,73 @@ CACHE = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "ny
 STATE = Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state")) / "nyxus" / "mail"
 TIMEOUT = int(os.environ.get("NYXUS_MAIL_TIMEOUT") or 25)
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+MS_AUTHORITY = "https://login.microsoftonline.com/consumers/oauth2/v2.0"
+MS_SCOPE = "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access"
 
 PRESETS = [
-    {"id": "gmail", "name": "Gmail", "domains": ["gmail.com", "googlemail.com"],
-     "imap": ["imap.gmail.com", 993, "ssl"], "smtp": ["smtp.gmail.com", 465, "ssl"],
-     "help": "Gmail needs an app password: Google Account → Security → 2-Step Verification → App passwords. "
-             "Your normal Google password will not work here.", "url": "https://myaccount.google.com/apppasswords"},
-    {"id": "outlook", "name": "Outlook / Hotmail", "domains": ["outlook.com", "hotmail.com", "live.com", "msn.com"],
-     "imap": ["outlook.office365.com", 993, "ssl"], "smtp": ["smtp-mail.outlook.com", 587, "starttls"],
-     "help": "Microsoft accounts need an app password (account.microsoft.com → Security → Advanced security options).",
-     "url": "https://account.microsoft.com/security"},
     {"id": "icloud", "name": "iCloud Mail", "domains": ["icloud.com", "me.com", "mac.com"],
-     "imap": ["imap.mail.me.com", 993, "ssl"], "smtp": ["smtp.mail.me.com", 587, "starttls"],
-     "help": "iCloud needs an app-specific password (appleid.apple.com → Sign-In and Security).", "url": "https://appleid.apple.com"},
-    {"id": "yahoo", "name": "Yahoo Mail", "domains": ["yahoo.com", "ymail.com"],
-     "imap": ["imap.mail.yahoo.com", 993, "ssl"], "smtp": ["smtp.mail.yahoo.com", 465, "ssl"],
-     "help": "Yahoo needs an app password (Account security → Generate app password).", "url": "https://login.yahoo.com/account/security"},
-    {"id": "fastmail", "name": "Fastmail", "domains": ["fastmail.com", "fastmail.fm"],
-     "imap": ["imap.fastmail.com", 993, "ssl"], "smtp": ["smtp.fastmail.com", 465, "ssl"],
-     "help": "Fastmail needs an app password (Settings → Privacy & Security → Integrations).", "url": "https://www.fastmail.com/settings/security/devicekeys"},
-    {"id": "proton", "name": "Proton Mail Bridge", "domains": ["proton.me", "protonmail.com", "pm.me"],
-     "imap": ["127.0.0.1", 1143, "starttls"], "smtp": ["127.0.0.1", 1025, "starttls"],
-     "help": "Proton Mail works through Proton Mail Bridge running on this computer. Use the password the Bridge shows.", "url": "https://proton.me/mail/bridge"},
-    {"id": "other", "name": "Other (IMAP)", "domains": [], "imap": ["", 993, "ssl"], "smtp": ["", 465, "ssl"],
-     "help": "Your mail provider's settings page lists the IMAP and SMTP servers.", "url": ""},
+     "imap": ["imap.mail.me.com", 993, "ssl"], "smtp": ["smtp.mail.me.com", 587, "starttls"], "maxMB": 20,
+     "user": "email", "secret": "App-specific password",
+     "help": "iCloud needs an app-specific password, not your Apple Account password. On account.apple.com sign in, "
+             "open Sign-In and Security → App-Specific Passwords, press +, name it “Nyxus Mail” and copy the "
+             "password it shows (four groups of letters) into the box below. Your Apple Account needs two-factor "
+             "authentication, which almost every account already has. Use your full @icloud.com address.",
+     "url": "https://account.apple.com/account/manage"},
+    {"id": "gmail", "name": "Gmail", "domains": ["gmail.com", "googlemail.com"],
+     "imap": ["imap.gmail.com", 993, "ssl"], "smtp": ["smtp.gmail.com", 465, "ssl"], "maxMB": 25,
+     "user": "email", "secret": "App password",
+     "help": "Gmail needs an app password, and Google only offers those once 2-Step Verification is on. On "
+             "myaccount.google.com open Security → 2-Step Verification (turn it on if it is off), then search "
+             "“App passwords”, make one called “Nyxus Mail” and copy the 16 letters into the box below. "
+             "Archive moves mail to All Mail, the way Gmail does it.",
+     "url": "https://myaccount.google.com/apppasswords"},
+    {"id": "outlook", "name": "Outlook.com / Hotmail", "domains": ["outlook.com", "hotmail.com", "live.com", "msn.com",
+                                                                    "hotmail.co.uk", "outlook.co.uk", "live.co.uk"],
+     "imap": ["outlook.office365.com", 993, "ssl"], "smtp": ["smtp-mail.outlook.com", 587, "starttls"], "maxMB": 20,
+     "user": "email", "secret": "Password", "auth": "oauth", "oauth": {"authority": MS_AUTHORITY, "scope": MS_SCOPE, "client": ""},
+     "help": "Microsoft no longer lets mail apps sign in with a password for Outlook.com and Hotmail; it wants a "
+             "Microsoft sign-in in the browser. Choose “Sign in with Microsoft”: Mail shows a short code, you open "
+             "microsoft.com/link, type the code and approve. Microsoft asks every app to have its own app ID for "
+             "this; paste yours under Server settings (one-time, free: entra.microsoft.com → App registrations → "
+             "New, “Personal Microsoft accounts”, allow public client flows). Work or school accounts on "
+             "Microsoft 365 use the same button.",
+     "url": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"},
+    {"id": "yahoo", "name": "Yahoo Mail", "domains": ["yahoo.com", "ymail.com", "rocketmail.com", "yahoo.co.uk"],
+     "imap": ["imap.mail.yahoo.com", 993, "ssl"], "smtp": ["smtp.mail.yahoo.com", 465, "ssl"], "maxMB": 25,
+     "user": "email", "secret": "App password",
+     "help": "Yahoo needs an app password. On login.yahoo.com open Account security → Generate app password, name "
+             "it “Nyxus Mail” and copy it into the box below.",
+     "url": "https://login.yahoo.com/account/security"},
+    {"id": "aol", "name": "AOL Mail", "domains": ["aol.com", "aim.com"],
+     "imap": ["imap.aol.com", 993, "ssl"], "smtp": ["smtp.aol.com", 465, "ssl"], "maxMB": 25,
+     "user": "email", "secret": "App password",
+     "help": "AOL needs an app password. On login.aol.com open Account security → Generate app password, name it "
+             "“Nyxus Mail” and copy it into the box below.",
+     "url": "https://login.aol.com/account/security"},
+    {"id": "fastmail", "name": "Fastmail", "domains": ["fastmail.com", "fastmail.fm", "messagingengine.com"],
+     "imap": ["imap.fastmail.com", 993, "ssl"], "smtp": ["smtp.fastmail.com", 465, "ssl"], "maxMB": 50,
+     "user": "email", "secret": "App password",
+     "help": "Fastmail needs an app password: Settings → Privacy & Security → Manage app passwords → New app "
+             "password, access “Mail (IMAP/POP/SMTP)”. Copy it into the box below.",
+     "url": "https://app.fastmail.com/settings/security/apppasswords"},
+    {"id": "proton", "name": "Proton Mail (Bridge)", "domains": ["proton.me", "protonmail.com", "pm.me", "protonmail.ch"],
+     "imap": ["127.0.0.1", 1143, "starttls"], "smtp": ["127.0.0.1", 1025, "starttls"], "maxMB": 25,
+     "user": "email", "secret": "Bridge password",
+     "help": "Proton Mail works through Proton Mail Bridge running on this computer (a paid Proton plan). Open the "
+             "Bridge, pick your account and copy the password the Bridge shows (not your Proton password).",
+     "url": "https://proton.me/mail/bridge"},
+    {"id": "other", "name": "Other (IMAP)", "domains": [], "imap": ["", 993, "ssl"], "smtp": ["", 465, "ssl"], "maxMB": 25,
+     "user": "email", "secret": "Password",
+     "help": "Most providers work with the address and password. If sign-in fails, your provider's help page "
+             "lists the IMAP and SMTP servers (Server settings below) and whether it wants an app password.",
+     "url": ""},
 ]
+# a domain whose mail is handled by a big provider (Google Workspace, Microsoft 365, iCloud custom domains ...)
+MX_PROVIDERS = [("google.com", "gmail"), ("googlemail.com", "gmail"), ("outlook.com", "outlook"), ("icloud.com", "icloud"),
+                ("yahoodns.net", "yahoo"), ("messagingengine.com", "fastmail"), ("protonmail.ch", "proton"), ("aol.com", "aol")]
+RISKY = {".desktop", ".sh", ".bash", ".run", ".bin", ".appimage", ".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".pif",
+         ".vbs", ".vbe", ".js", ".jse", ".wsf", ".ps1", ".jar", ".py", ".pl", ".lnk", ".reg", ".hta", ".deb", ".rpm",
+         ".dmg", ".pkg", ".iso", ".img", ".html", ".htm", ".svg"}
 
 
 def out(obj) -> None:
@@ -111,7 +173,7 @@ def _private_dir(p: Path) -> Path:
 
 def _atomic(path: Path, data: bytes, mode: int = 0o600) -> None:
     _private_dir(path.parent)
-    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", dir=str(path.parent))
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name[:40] + ".", dir=str(path.parent))
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
@@ -135,8 +197,12 @@ def _jload(p: Path, default):
         return default
 
 
-def _jsave(p: Path, v) -> None:
-    _atomic(p, (json.dumps(v, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+def _jsave(p: Path, v, indent: int | None = 1) -> None:
+    _atomic(p, (json.dumps(v, ensure_ascii=False, indent=indent, separators=None if indent else (",", ":")) + "\n").encode("utf-8"))
+
+
+def _nid() -> str:
+    return hashlib.sha1(("%s-%s" % (time.time(), random.random())).encode()).hexdigest()[:10]
 
 
 # ── accounts and secrets ────────────────────────────────────────────────────────────────────────
@@ -152,7 +218,7 @@ def _account(aid: str) -> dict:
 
 
 def _public(a: dict) -> dict:
-    return {k: v for k, v in a.items() if k not in ("password",)}
+    return {k: v for k, v in a.items() if k not in ("password", "pending")}
 
 
 def _secret_tool() -> str:
@@ -205,12 +271,113 @@ def _forget_secret(aid: str) -> None:
         except (OSError, subprocess.TimeoutExpired):
             pass
     _drop_file_secret(aid)
+    t = _jload(STATE / "tokens.json", {})
+    if aid in t:
+        del t[aid]
+        _jsave(STATE / "tokens.json", t)
 
 
-# ── connections ─────────────────────────────────────────────────────────────────────────────────
+# ── OAuth 2.0 (device code, RFC 8628) for XOAUTH2 ───────────────────────────────────────────────
+def _oauth_conf(a: dict) -> dict:
+    o = dict(a.get("oauth") or {})
+    o.setdefault("authority", MS_AUTHORITY)
+    o.setdefault("scope", MS_SCOPE)
+    auth = str(o.get("authority") or "").rstrip("/")
+    u = urllib.parse.urlparse(auth)
+    if u.scheme != "https" and not (u.scheme == "http" and u.hostname in LOCAL_HOSTS):
+        raise ValueError("The sign-in server has to be an https:// address.")
+    o["authority"] = auth
+    if not str(o.get("client") or "").strip():
+        raise ValueError("Paste the app ID (client ID) under Server settings first. The help above says where it comes from.")
+    return o
+
+
+def _post_form(url: str, fields: dict, timeout: int = 20) -> tuple[int, dict]:
+    data = urllib.parse.urlencode(fields).encode()
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/x-www-form-urlencoded",
+                                                          "Accept": "application/json", "User-Agent": "Nyxus-Mail"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (https, or the loopback in tests)
+            return r.status, json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read().decode() or "{}")
+        except ValueError:
+            return e.code, {"error": "http %d" % e.code}
+
+
+def cmd_oauthstart(blob: str) -> dict:
+    o = _oauth_conf(json.loads(blob))
+    code, r = _post_form(o["authority"] + "/devicecode", {"client_id": o["client"], "scope": o["scope"]})
+    if code != 200 or not r.get("device_code"):
+        return {"ok": False, "error": "The sign-in server said no: %s" % (r.get("error_description") or r.get("error") or code)}
+    return {"ok": True, "user_code": r["user_code"], "verification_uri": r.get("verification_uri") or r.get("verification_url", ""),
+            "device_code": r["device_code"], "interval": int(r.get("interval") or 5), "expires_in": int(r.get("expires_in") or 900)}
+
+
+def cmd_oauthpoll(blob: str, device_code: str) -> dict:
+    o = _oauth_conf(json.loads(blob))
+    t_end = time.monotonic() + 900
+    wait = 2
+    while time.monotonic() < t_end:
+        code, r = _post_form(o["authority"] + "/token", {"client_id": o["client"], "device_code": device_code,
+                                                         "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        if code == 200 and r.get("refresh_token"):
+            pid = _nid()
+            _jsave(_private_dir(STATE / "pending") / (pid + ".json"),
+                   {"oauth": 1, "refresh": r["refresh_token"], "access": r.get("access_token", ""),
+                    "exp": time.time() + int(r.get("expires_in") or 0) - 60})
+            return {"ok": True, "pending": pid}
+        err = r.get("error", "")
+        if err == "authorization_pending":
+            time.sleep(wait)
+            continue
+        if err == "slow_down":
+            wait += 5
+            time.sleep(wait)
+            continue
+        if err in ("authorization_declined", "access_denied"):
+            return {"ok": False, "error": "The sign-in was turned down in the browser."}
+        if err == "expired_token":
+            return {"ok": False, "error": "The code ran out of time. Start the sign-in again."}
+        return {"ok": False, "error": "The sign-in didn't finish: %s" % (r.get("error_description") or err or code)}
+    return {"ok": False, "error": "The code ran out of time. Start the sign-in again."}
+
+
+def _access_token(a: dict, secret: str) -> str:
+    try:
+        s = json.loads(secret)
+    except ValueError:
+        raise ValueError("This account's Microsoft sign-in is missing. Remove the account and add it again.")
+    toks = _jload(STATE / "tokens.json", {})
+    t = toks.get(a.get("id", "")) or {}
+    if t.get("access") and float(t.get("exp") or 0) > time.time():
+        return t["access"]
+    if s.get("access") and float(s.get("exp") or 0) > time.time():
+        return s["access"]
+    o = _oauth_conf(a)
+    code, r = _post_form(o["authority"] + "/token", {"client_id": o["client"], "grant_type": "refresh_token",
+                                                     "refresh_token": s.get("refresh", ""), "scope": o["scope"]})
+    if code != 200 or not r.get("access_token"):
+        raise imaplib.IMAP4.error("AUTHENTICATIONFAILED the sign-in has expired: %s" % (r.get("error") or code))
+    if a.get("id"):
+        toks[a["id"]] = {"access": r["access_token"], "exp": time.time() + int(r.get("expires_in") or 3600) - 60}
+        _jsave(STATE / "tokens.json", toks)
+        if r.get("refresh_token") and r["refresh_token"] != s.get("refresh"):
+            s["refresh"] = r["refresh_token"]
+            s.pop("access", None)
+            _store_secret(a["id"], json.dumps(s))
+    return r["access_token"]
+
+
+def _xoauth(user: str, token: str) -> str:
+    return "user=%s\x01auth=Bearer %s\x01\x01" % (user, token)
+
+
+# ── connections + plain-words errors ────────────────────────────────────────────────────────────
 def _ctx(host: str) -> ssl.SSLContext:
-    ctx = ssl.create_default_context()
-    if host in LOCAL_HOSTS:          # a bridge on this computer (Proton) uses its own certificate
+    ctx = ssl.create_default_context()           # TLS certificates are always verified ...
+    if host in LOCAL_HOSTS:                       # ... except a bridge on this computer (Proton) with its own certificate
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
     return ctx
@@ -221,23 +388,61 @@ def _auth_failed(e: Exception) -> bool:
     s = str(e)
     low = s.lower()
     return ("authenticationfailed" in low or "auth" in low and ("fail" in low or "invalid" in low) or "535" in s
-            or "credentials" in low or "login" in low and "fail" in low)
+            or "534" in s or "credentials" in low or "login" in low and "fail" in low or "application-specific" in low)
+
+
+def _offline() -> bool:
+    """No default route at all: the computer is not on any network (only used to explain an error)."""
+    try:
+        for ln in Path("/proc/net/route").read_text().splitlines()[1:]:
+            f = ln.split()
+            if len(f) > 2 and f[1] == "00000000":
+                return False
+        for ln in Path("/proc/net/ipv6_route").read_text().splitlines():
+            f = ln.split()
+            if f and f[0] == "0" * 32 and f[1] == "00" and not f[-1].startswith("lo"):
+                return False
+    except OSError:
+        return False
+    return True
+
+
+def _err(e: Exception, what: str) -> tuple[str, str]:
+    """(kind, plain words). kind: auth | offline | server | tls | quota | other."""
+    s = str(e)
+    low = s.lower()
+    if "552" in s and ("size" in low or "too large" in low or "exceed" in low):
+        return "size", "The message is too big for the %s server. Send the big files another way (a share link) or in parts." % what
+    if "overquota" in low or "quota" in low or "552" in s or "mailbox is full" in low:
+        return "quota", "Your mailbox is full, so the server refused that. Empty Trash or delete big messages, then try again."
+    if "application-specific password required" in low or "534-5.7.9" in s or "app password" in low:
+        return "auth", "The %s server wants an app password, not your normal password. The help in the account setup says where to make one." % what
+    if "web browser" in low or "webloginrequired" in low or "please log in via" in low:
+        return "auth", "The %s server wants you to sign in once on its website first (a security check). Then try again." % what
+    if isinstance(e, socket.gaierror) or "name or service not known" in low or "temporary failure in name" in low \
+            or "network is unreachable" in low or getattr(e, "errno", 0) in (101, 113):
+        if _offline():
+            return "offline", "You're offline. Mail shows what's saved on this computer and reconnects by itself."
+        return "server", "Couldn't find the %s server. Check the server name; Mail keeps trying." % what
+    if isinstance(e, ConnectionRefusedError) or "refused" in low:
+        return "server", "The %s server isn't answering right now (connection refused). Mail keeps trying." % what
+    if isinstance(e, (socket.timeout, TimeoutError)) or "timed out" in low:
+        return "server", "The %s server didn't answer in time. Mail keeps trying." % what
+    if "unavailable" in low or "too many" in low or "try again later" in low or "421" in s:
+        return "server", "The %s server is busy and asked to try again later. Mail will." % what
+    if isinstance(e, ssl.SSLCertVerificationError) or "certificate" in low:
+        return "tls", "The %s server's security certificate isn't valid, so Mail didn't send your password to it. (%s)" % (what, s[:80])
+    if isinstance(e, ssl.SSLError) or "ssl" in low:
+        return "tls", "A secure connection to the %s server couldn't be made. Check SSL / STARTTLS and the port. (%s)" % (what, s[:80])
+    if _auth_failed(e):
+        return "auth", "The %s server didn't accept that email and password. Many providers need an app password (see the help)." % what
+    if isinstance(e, (ConnectionResetError, BrokenPipeError, EOFError)) or "eof" in low or "reset" in low:
+        return "server", "The connection to the %s server dropped. Mail keeps trying." % what
+    return "other", "%s: %s" % (what.capitalize(), s[:160])
 
 
 def _plain_net(e: Exception, what: str) -> str:
-    s = str(e)
-    low = s.lower()
-    if isinstance(e, (socket.gaierror,)) or "name or service not known" in low or "temporary failure in name" in low:
-        return "Couldn't find the %s server. Check the server name and your internet connection." % what
-    if isinstance(e, (ConnectionRefusedError,)) or "refused" in low:
-        return "The %s server refused the connection. Check the server and port." % what
-    if isinstance(e, (socket.timeout, TimeoutError)) or "timed out" in low:
-        return "The %s server didn't answer in time." % what
-    if isinstance(e, ssl.SSLError) or "certificate" in low or "ssl" in low:
-        return "A secure connection to the %s server couldn't be made (%s)." % (what, s[:80])
-    if _auth_failed(e):
-        return "The %s server didn't accept that email and password. Many providers need an app password." % what
-    return "%s: %s" % (what.capitalize(), s[:160])
+    return _err(e, what)[1]
 
 
 def _imap(a: dict, pw: str | None = None) -> imaplib.IMAP4:
@@ -250,7 +455,13 @@ def _imap(a: dict, pw: str | None = None) -> imaplib.IMAP4:
         m = imaplib.IMAP4(host, port, timeout=TIMEOUT)
         if sec == "starttls":
             m.starttls(ssl_context=_ctx(host))
-    m.login(a.get("user") or a["email"], pw if pw is not None else _secret(a["id"]))
+    secret = pw if pw is not None else _secret(a["id"])
+    user = a.get("user") or a["email"]
+    if a.get("auth") == "oauth":
+        tok = _access_token(a, secret)
+        m.authenticate("XOAUTH2", lambda _c: _xoauth(user, tok).encode())
+    else:
+        m.login(user, secret)
     return m
 
 
@@ -266,8 +477,21 @@ def _smtp(a: dict, pw: str | None = None) -> smtplib.SMTP:
         if sec == "starttls":
             s.starttls(context=_ctx(host))
             s.ehlo()
-    s.login(a.get("user") or a["email"], pw if pw is not None else _secret(a["id"]))
+    secret = pw if pw is not None else _secret(a["id"])
+    user = a.get("user") or a["email"]
+    if a.get("auth") == "oauth":
+        tok = _access_token(a, secret)
+        s.auth("XOAUTH2", lambda challenge=None: _xoauth(user, tok), initial_response_ok=True)
+    else:
+        s.login(user, secret)
     return s
+
+
+def _bye(m) -> None:
+    try:
+        m.logout()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _q(name: str) -> str:
@@ -276,47 +500,49 @@ def _q(name: str) -> str:
 
 
 def _utf7_enc(s: str) -> str:
-    out, buf = [], ""
+    out_, buf = [], ""
 
     def flush():
         nonlocal buf
         if buf:
-            import base64
             b = base64.b64encode(buf.encode("utf-16-be")).decode().rstrip("=").replace("/", ",")
-            out.append("&" + b + "-")
+            out_.append("&" + b + "-")
             buf = ""
     for ch in s:
         if 0x20 <= ord(ch) <= 0x7e:
             flush()
-            out.append("&-" if ch == "&" else ch)
+            out_.append("&-" if ch == "&" else ch)
         else:
             buf += ch
     flush()
-    return "".join(out)
+    return "".join(out_)
 
 
 def _utf7_dec(s: str) -> str:
-    import base64
-    out, i = [], 0
+    out_, i = [], 0
     while i < len(s):
         if s[i] == "&":
             j = s.find("-", i)
+            if j < 0:
+                out_.append(s[i:])
+                break
             if j == i + 1:
-                out.append("&")
+                out_.append("&")
             else:
                 b = s[i + 1:j].replace(",", "/")
                 b += "=" * (-len(b) % 4)
                 try:
-                    out.append(base64.b64decode(b).decode("utf-16-be"))
+                    out_.append(base64.b64decode(b).decode("utf-16-be"))
                 except Exception:  # noqa: BLE001
-                    out.append(s[i:j + 1])
+                    out_.append(s[i:j + 1])
             i = j + 1
         else:
-            out.append(s[i])
+            out_.append(s[i])
             i += 1
-    return "".join(out)
+    return "".join(out_)
 
 
+imaplib.Commands.setdefault("XLIST", ("AUTH", "SELECTED"))
 LIST_RE = re.compile(rb'\((?P<flags>[^)]*)\) (?P<delim>"[^"]*"|NIL) (?P<name>.+)')
 
 
@@ -333,32 +559,66 @@ def _parse_list(line: bytes) -> dict | None:
     return {"flags": flags, "delim": d, "name": raw, "label": _utf7_dec(raw)}
 
 
-SPECIAL = {"\\Inbox": "inbox", "\\Sent": "sent", "\\Drafts": "drafts", "\\Trash": "trash", "\\Junk": "junk",
-           "\\Archive": "archive", "\\All": "all", "\\Flagged": "flagged"}
-GUESS = {"sent": "sent", "sent items": "sent", "sent mail": "sent", "drafts": "drafts", "trash": "trash",
-         "deleted items": "trash", "bin": "trash", "junk": "junk", "spam": "junk", "archive": "archive", "all mail": "all"}
+SPECIAL = {"\\Inbox": "inbox", "\\Sent": "sent", "\\Drafts": "drafts", "\\Trash": "trash", "\\Junk": "junk", "\\Spam": "junk",
+           "\\Archive": "archive", "\\All": "all", "\\AllMail": "all", "\\Flagged": "flagged", "\\Starred": "flagged",
+           "\\Important": "important"}
+GUESS = {"sent": "sent", "sent items": "sent", "sent mail": "sent", "sent messages": "sent", "outbox": "",
+         "drafts": "drafts", "draft": "drafts", "trash": "trash", "deleted items": "trash", "deleted messages": "trash",
+         "deleted": "trash", "bin": "trash", "junk": "junk", "spam": "junk", "junk e-mail": "junk", "junk email": "junk",
+         "bulk mail": "junk", "archive": "archive", "archives": "archive", "all mail": "all", "starred": "flagged",
+         "important": "important"}
+ORDER = {"inbox": 0, "drafts": 1, "sent": 2, "archive": 3, "all": 4, "flagged": 5, "important": 6, "junk": 7, "trash": 8}
 
 
 def _folders(m: imaplib.IMAP4) -> list:
-    typ, data = m.list()
-    res = []
-    for line in data or []:
+    caps = _caps(m)
+    lines = []
+    if "XLIST" in caps and "SPECIAL-USE" not in caps:      # older Gmail / iCloud servers flag special folders here
+        try:
+            typ, data = m._simple_command("XLIST", '""', '"*"')
+            if typ == "OK":
+                lines = m._untagged_response(typ, data, "XLIST")[1] or []
+        except Exception:  # noqa: BLE001
+            lines = []
+    if not [x for x in lines if isinstance(x, bytes)]:
+        typ, lines = m.list()
+    res, gmail_root = [], ""
+    for line in lines or []:
         if not isinstance(line, bytes):
             continue
         f = _parse_list(line)
-        if not f or "\\Noselect" in f["flags"] or "\\NonExistent" in f["flags"]:
+        if not f:
+            continue
+        if f["name"] in ("[Gmail]", "[Google Mail]"):
+            gmail_root = f["name"]
+        if "\\Noselect" in f["flags"] or "\\NonExistent" in f["flags"]:
             continue
         use = ""
         for fl in f["flags"]:
             if fl in SPECIAL:
                 use = SPECIAL[fl]
+        if use == "inbox" and f["name"].upper() != "INBOX":
+            use = ""
         leaf = f["label"].split(f["delim"])[-1] if f["delim"] else f["label"]
         if not use:
-            use = "inbox" if f["name"].upper() == "INBOX" else GUESS.get(leaf.lower(), "")
+            use = "inbox" if f["name"].upper() == "INBOX" else GUESS.get(leaf.lower(), "") if f["label"].count(f["delim"] or "\0") <= 1 else ""
         res.append({"name": f["name"], "label": "Inbox" if f["name"].upper() == "INBOX" else leaf, "path": f["label"],
-                    "delim": f["delim"] or "", "depth": f["label"].count(f["delim"]) if f["delim"] else 0, "use": use})
-    order = {"inbox": 0, "drafts": 1, "sent": 2, "archive": 3, "all": 4, "flagged": 5, "junk": 6, "trash": 7}
-    res.sort(key=lambda x: (order.get(x["use"], 50), x["path"].lower()))
+                    "delim": f["delim"] or "", "depth": f["label"].count(f["delim"]) if f["delim"] else 0, "use": use, "group": ""})
+    # Gmail: "[Gmail]/Sent Mail" sits under a hidden parent; show it at the top level; other folders are labels
+    if gmail_root or any(x["path"].startswith(("[Gmail]", "[Google Mail]")) for x in res):
+        for x in res:
+            if x["path"].startswith(("[Gmail]/", "[Google Mail]/")):
+                x["depth"] = max(0, x["depth"] - 1)
+            elif x["use"] != "inbox":
+                x["group"] = "labels"
+    # one folder per special use (the first one the server flagged wins; a name guess never beats a flag)
+    seen = set()
+    for x in res:
+        if x["use"] and x["use"] in seen:
+            x["use"] = ""
+        elif x["use"]:
+            seen.add(x["use"])
+    res.sort(key=lambda x: (1 if x["group"] else 0, ORDER.get(x["use"], 50), x["path"].lower()))
     return res
 
 
@@ -372,6 +632,10 @@ def _status(m: imaplib.IMAP4, name: str) -> dict:
         return {"total": 0, "unread": 0, "uidnext": 0}
 
 
+def _caps(m: imaplib.IMAP4) -> set:
+    return {c.upper() for c in (m.capabilities or ())}
+
+
 # ── cache ───────────────────────────────────────────────────────────────────────────────────────
 def _fkey(folder: str) -> str:
     return hashlib.sha1(folder.encode()).hexdigest()[:16]
@@ -383,6 +647,10 @@ def _cdir(aid: str) -> Path:
 
 def _hdrs_path(aid: str, folder: str) -> Path:
     return _cdir(aid) / ("h-" + _fkey(folder) + ".json")
+
+
+def _meta_path(aid: str, folder: str) -> Path:
+    return _cdir(aid) / ("m-" + _fkey(folder) + ".json")
 
 
 def _body_path(aid: str, folder: str, uid: str) -> Path:
@@ -406,54 +674,196 @@ def _norm_subject(s: str) -> str:
     return re.sub(r"^\s*((re|fwd?|aw|sv|tr)\s*(\[\d+\])?\s*:\s*)+", "", s or "", flags=re.I).strip().lower()
 
 
-FETCH_HDR = "(UID FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES CONTENT-TYPE LIST-UNSUBSCRIBE)])"
+HDR_FIELDS = "FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES CONTENT-TYPE CONTENT-TRANSFER-ENCODING LIST-UNSUBSCRIBE"
+FETCH_HDR = "(UID FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER.FIELDS (%s)] BODY.PEEK[TEXT]<0.2048>%s)"
 
 
-def _parse_fetch(data: list) -> list:
-    rows = []
+def _fetch_items(gmail: bool) -> str:
+    return FETCH_HDR % (HDR_FIELDS, " X-GM-LABELS" if gmail else "")
+
+
+def _gm_labels(meta: str) -> list:
+    m = re.search(r"X-GM-LABELS \(((?:[^()\"]|\"(?:[^\"\\]|\\.)*\")*)\)", meta)
+    if not m:
+        return []
+    out_ = []
+    for t in re.findall(r'"((?:[^"\\]|\\.)*)"|(\S+)', m.group(1)):
+        v = (t[0] or t[1]).replace('\\"', '"').replace("\\\\", "\\")
+        if v and not v.startswith("\\"):
+            out_.append(_utf7_dec(v))
+        elif v == "\\Important":
+            out_.append("Important")
+    return out_
+
+
+def _split_fetch(data: list) -> list:
+    """imaplib's FETCH answer as one dict per message: meta text + header / text literals."""
+    msgs, cur = [], None
     for part in data or []:
-        if not isinstance(part, tuple) or len(part) < 2:
+        if isinstance(part, tuple) and len(part) >= 2:
+            meta = part[0].decode(errors="replace")
+            if re.match(r"^\d+ \(", meta):
+                cur = {"meta": meta, "hdr": b"", "text": b""}
+                msgs.append(cur)
+            elif cur is None:
+                continue
+            else:
+                cur["meta"] += " " + meta
+            nm = re.search(r"(BODY\[[^\]]*\](?:<\d+>)?) \{\d+\}$", meta)
+            which = nm.group(1).upper() if nm else ""
+            if "HEADER" in which:
+                cur["hdr"] = part[1]
+            elif "TEXT" in which:
+                cur["text"] = part[1]
+        elif isinstance(part, bytes):
+            t = part.decode(errors="replace")
+            if re.match(r"^\d+ \(", t):
+                cur = {"meta": t, "hdr": b"", "text": b""}
+                msgs.append(cur)
+            elif cur is not None:
+                cur["meta"] += " " + t
+    return msgs
+
+
+def _flags_of(meta: str) -> list:
+    fm = re.search(r"FLAGS \(([^)]*)\)", meta)
+    return fm.group(1).split() if fm else []
+
+
+def _decode_part(body: bytes, cte: str, charset: str) -> str:
+    cte = (cte or "").strip().lower()
+    try:
+        if cte == "quoted-printable":
+            body = quopri.decodestring(body)
+        elif cte == "base64":
+            b = re.sub(rb"[^A-Za-z0-9+/=]", b"", body)
+            b = b[: len(b) - len(b) % 4]
+            body = base64.b64decode(b) if b else b""
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        return body.decode(charset or "utf-8", errors="replace")
+    except LookupError:
+        return body.decode("utf-8", errors="replace")
+
+
+def _html_to_text(h: str) -> str:
+    h = re.sub(r"(?is)<(script|style|head|title)[^>]*>.*?</\1>", " ", h)
+    h = re.sub(r"(?is)<(style|script)[^>]*>.*$", " ", h)            # a cut-off style block in a partial
+    h = re.sub(r"(?i)<li[^>]*>", "\n• ", h)
+    h = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</h\d>|</tr>|</li>|</ul>|</ol>", "\n", h)
+    h = re.sub(r"(?i)<blockquote[^>]*>", "\n> ", h)
+    h = re.sub(r"<[^>]*>?", "", h)
+    return htmlmod.unescape(h)
+
+
+def _snippet(hdr, text: bytes) -> str:
+    """The first readable words of a message from the first 2 KB of its body (no full download)."""
+    ctype_hdr = (hdr.get("Content-Type", "") if hdr is not None else "") or "text/plain"
+    ct = hdr.get_content_type() if hdr is not None else "text/plain"
+    cte = hdr.get("Content-Transfer-Encoding", "") if hdr is not None else ""
+    charset = (hdr.get_content_charset() if hdr is not None else "") or ""
+    body = text
+    for _depth in range(3):
+        if not ct.startswith("multipart/"):
+            break
+        bnd = re.search(r'boundary="?([^";\r\n]+)"?', str(ctype_hdr), re.I)
+        if not bnd:
+            return ""
+        pieces = re.split(rb"(?m)^--" + re.escape(bnd.group(1).encode()) + rb"(?:--)?[ \t]*\r?$", body)
+        chosen = None
+        for p in pieces[1:]:
+            p = p.lstrip(b"\r\n")
+            sep = re.search(rb"\r?\n\r?\n", p)
+            if not sep:
+                continue
+            ph = email.message_from_bytes(p[:sep.start()] + b"\r\n\r\n", policy=email.policy.compat32)
+            pct = ph.get_content_type()
+            if pct.startswith("multipart/") or pct in ("text/plain", "text/html"):
+                if chosen is None or (pct == "text/plain" and chosen[1] != "text/plain"):
+                    chosen = (p[sep.end():], pct, ph.get("Content-Transfer-Encoding", ""), ph.get_content_charset() or "", ph.get("Content-Type", ""))
+                if pct == "text/plain" or pct.startswith("multipart/"):
+                    break
+        if not chosen:
+            return ""
+        body, ct, cte, charset, ctype_hdr = chosen
+    if not ct.startswith("text/"):
+        return ""
+    s = _decode_part(body, cte, charset)
+    if ct == "text/html":
+        s = _html_to_text(s)
+    lines = [ln.strip() for ln in s.splitlines() if ln.strip() and not ln.strip().startswith(">")]
+    return re.sub(r"\s+", " ", " ".join(lines)).strip()[:220]
+
+
+def _rows(data: list, labels: bool = False) -> list:
+    rows = []
+    for x in _split_fetch(data):
+        um = re.search(r"UID (\d+)", x["meta"])
+        if not um or not x["hdr"]:
             continue
-        meta = part[0].decode(errors="replace")
-        um = re.search(r"UID (\d+)", meta)
-        if not um:
-            continue
-        fm = re.search(r"FLAGS \(([^)]*)\)", meta)
-        sm = re.search(r"RFC822\.SIZE (\d+)", meta)
-        flags = fm.group(1).split() if fm else []
-        h = email.message_from_bytes(part[1], policy=email.policy.compat32)
+        flags = _flags_of(x["meta"])
+        sm = re.search(r"RFC822\.SIZE (\d+)", x["meta"])
+        h = email.message_from_bytes(x["hdr"], policy=email.policy.compat32)
         frm = _addr_list(h.get("From", ""))
         date = h.get("Date", "")
         try:
             ts = email.utils.parsedate_to_datetime(date).timestamp() if date else 0
         except Exception:  # noqa: BLE001
             ts = 0
+        if not ts:
+            im = re.search(r'INTERNALDATE "([^"]+)"', x["meta"])
+            try:
+                ts = email.utils.parsedate_to_datetime(im.group(1)).timestamp() if im else 0
+            except Exception:  # noqa: BLE001
+                ts = 0
         ct = (h.get("Content-Type", "") or "").lower()
         refs = (h.get("References", "") or "").split()
-        irt = (h.get("In-Reply-To", "") or "").strip()
+        irt = (h.get("In-Reply-To", "") or "").strip().split(" ")[0]
         mid = (h.get("Message-ID", "") or "").strip()
         subj = _dec(h.get("Subject", "")).replace("\r", "").replace("\n", " ")
-        rows.append({"uid": int(um.group(1)), "subject": subj, "from": frm[0] if frm else {"name": "", "email": ""},
-                     "to": _addr_list(h.get("To", "")), "cc": _addr_list(h.get("Cc", "")), "date": ts,
-                     "seen": "\\Seen" in flags, "flagged": "\\Flagged" in flags, "answered": "\\Answered" in flags,
-                     "size": int(sm.group(1)) if sm else 0, "attach": "multipart/mixed" in ct, "mid": mid,
-                     "thread": (refs[0] if refs else irt) or mid or ("s:" + _norm_subject(subj)),
-                     "tsubj": _norm_subject(subj), "list": bool(h.get("List-Unsubscribe"))})
+        try:
+            snip = _snippet(h, x["text"]) if x["text"] else ""
+        except Exception:  # noqa: BLE001
+            snip = ""
+        r = {"uid": int(um.group(1)), "subject": subj, "from": frm[0] if frm else {"name": "", "email": ""},
+             "to": _addr_list(h.get("To", ""))[:8], "cc": _addr_list(h.get("Cc", ""))[:8], "date": ts,
+             "seen": "\\Seen" in flags, "flagged": "\\Flagged" in flags, "answered": "\\Answered" in flags,
+             "size": int(sm.group(1)) if sm else 0, "attach": "multipart/mixed" in ct, "mid": mid, "irt": irt,
+             "thread": (refs[0] if refs else irt) or mid or ("s:" + _norm_subject(subj)), "list": bool(h.get("List-Unsubscribe")),
+             "snippet": snip}
+        if labels:
+            r["labels"] = _gm_labels(x["meta"])
+        rows.append(r)
     return rows
 
 
+# kept for callers of the Q-039a name
+def _parse_fetch(data: list) -> list:
+    return _rows(data)
+
+
 # ── body → safe rich text ───────────────────────────────────────────────────────────────────────
+def _host(u: str) -> str:
+    try:
+        h = (urllib.parse.urlparse(u if "://" in u else "http://" + u).hostname or "").lower()
+    except ValueError:
+        return ""
+    return h[4:] if h.startswith("www.") else h
+
+
 class _Clean(HTMLParser):
     KEEP = {"p", "br", "div", "span", "b", "strong", "i", "em", "u", "s", "a", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol",
             "li", "blockquote", "pre", "code", "table", "tr", "td", "th", "thead", "tbody", "img", "hr", "center", "small", "big", "sub", "sup", "font"}
     DROP = {"script", "style", "head", "title", "iframe", "object", "embed", "form", "input", "button", "select", "textarea",
-            "svg", "math", "noscript", "template", "video", "audio", "canvas", "link", "meta", "base"}
+            "svg", "math", "noscript", "template", "video", "audio", "canvas", "link", "meta", "base", "frame", "frameset", "applet"}
     VOID = {"br", "img", "hr"}
 
     def __init__(self, remote: bool, cids: dict, colours: bool):
         super().__init__(convert_charrefs=True)
         self.remote, self.cids, self.colours = remote, cids, colours
         self.out, self.skip, self.blocked, self.links = [], 0, 0, 0
+        self.a_href, self.a_text, self.deceptive = None, [], {}
 
     def handle_starttag(self, tag, attrs):
         if tag in self.DROP:
@@ -466,15 +876,16 @@ class _Clean(HTMLParser):
         keep = []
         if tag == "a":
             href = (a.get("href") or "").strip()
-            if re.match(r"^(https?:|mailto:)", href, re.I):
+            if re.match(r"^(https?:|mailto:)", href, re.I) and not re.search(r"[\s\"'<>]", href):
                 keep.append('href="%s"' % htmlmod.escape(href, quote=True))
                 self.links += 1
+                self.a_href, self.a_text = href, []
         if tag == "img":
             src = (a.get("src") or "").strip()
             alt = a.get("alt") or ""
             if src.lower().startswith("cid:") and src[4:].strip("<>") in self.cids:
                 keep.append('src="file://%s"' % htmlmod.escape(self.cids[src[4:].strip("<>")], quote=True))
-            elif re.match(r"^https?:", src, re.I) and self.remote:
+            elif re.match(r"^https?:", src, re.I) and self.remote and not re.search(r"[\s\"'<>]", src):
                 keep.append('src="%s"' % htmlmod.escape(src, quote=True))
             else:
                 if re.match(r"^https?:", src, re.I):
@@ -487,13 +898,14 @@ class _Clean(HTMLParser):
         if tag in ("td", "th") and (a.get("colspan") or "").isdigit():
             keep.append('colspan="%s"' % a["colspan"])
         if self.colours:
-            if a.get("color"):
+            if a.get("color") and re.match(r"^#?[\w]{1,20}$", a["color"]):
                 keep.append('color="%s"' % htmlmod.escape(a["color"], quote=True))
-            if a.get("bgcolor") and tag in ("table", "tr", "td", "th"):
+            if a.get("bgcolor") and tag in ("table", "tr", "td", "th") and re.match(r"^#?[\w]{1,20}$", a["bgcolor"]):
                 keep.append('bgcolor="%s"' % htmlmod.escape(a["bgcolor"], quote=True))
             css = []
             for prop, val in re.findall(r"(?:^|;)\s*(color|background-color|font-weight|font-style|text-align)\s*:\s*([#\w%(),. -]{1,40})", a.get("style") or "", re.I):
-                css.append("%s:%s" % (prop.lower(), val.strip()))
+                if "url" not in val.lower() and "expression" not in val.lower():
+                    css.append("%s:%s" % (prop.lower(), val.strip()))
             if css:
                 keep.append('style="%s"' % htmlmod.escape(";".join(css), quote=True))
         if tag == "font":
@@ -507,10 +919,20 @@ class _Clean(HTMLParser):
             return
         if self.skip or tag not in self.KEEP or tag in self.VOID:
             return
+        if tag == "a" and self.a_href is not None:
+            shown = "".join(self.a_text).strip()
+            # the text of the link looks like an address, but the link goes somewhere else: a classic phishing trick
+            if re.match(r"^(https?://)?[\w-]+(\.[\w-]+)+(/\S*)?$", shown, re.I) and _host(shown) and _host(self.a_href) \
+                    and not self.a_href.lower().startswith("mailto:") \
+                    and _host(shown) != _host(self.a_href) and not _host(self.a_href).endswith("." + _host(shown)):
+                self.deceptive[self.a_href] = shown
+            self.a_href = None
         self.out.append("</%s>" % ("span" if tag == "font" else tag))
 
     def handle_data(self, data):
         if not self.skip:
+            if self.a_href is not None:
+                self.a_text.append(data)
             self.out.append(htmlmod.escape(data))
 
 
@@ -521,7 +943,7 @@ def clean_html(src: str, remote: bool = False, cids: dict | None = None, colours
         p.close()
     except Exception:  # noqa: BLE001
         pass
-    return {"html": "".join(p.out), "blocked": p.blocked, "links": p.links}
+    return {"html": "".join(p.out), "blocked": p.blocked, "links": p.links, "deceptive": p.deceptive}
 
 
 def text_to_html(t: str) -> str:
@@ -532,6 +954,44 @@ def text_to_html(t: str) -> str:
         q = len(re.match(r"^(&gt;\s?)*", ln).group(0).replace(" ", "")) // 4
         lines.append(('<span style="color:@@QUOTE@@">' + ln + "</span>") if q else ln)
     return "<div style=\"white-space:pre-wrap\">" + "<br>".join(lines) + "</div>"
+
+
+def _safe_name(name: str, default: str = "attachment") -> str:
+    """A file name that can only ever be a plain name in the chosen folder."""
+    n = str(name or "").replace("\\", "/").split("/")[-1]
+    n = re.sub(r"[\x00-\x1f\x7f]", "", n).strip().lstrip(".").strip()
+    n = re.sub(r"\s+", " ", n)
+    if len(n) > 180:
+        stem, ext = os.path.splitext(n)
+        n = stem[: 180 - len(ext[:20])] + ext[:20]
+    return n or default
+
+
+def _unique(p: Path) -> Path:
+    if not p.exists():
+        return p
+    stem, ext = os.path.splitext(p.name)
+    for i in range(2, 1000):
+        q = p.with_name("%s (%d)%s" % (stem, i, ext))
+        if not q.exists():
+            return q
+    return p.with_name("%s-%s%s" % (stem, _nid(), ext))
+
+
+def _risky(name: str, ctype: str) -> bool:
+    ext = os.path.splitext(name.lower())[1]
+    return ext in RISKY or ctype in ("application/x-executable", "application/x-sharedlib", "application/x-msdownload",
+                                     "application/x-sh", "application/x-desktop", "text/html")
+
+
+def _unsub_info(msg) -> dict:
+    v = (msg.get("List-Unsubscribe") or "").strip()
+    post = (msg.get("List-Unsubscribe-Post") or "").strip().lower()
+    links = re.findall(r"<([^>]+)>", v)
+    web = next((u for u in links if re.match(r"^https?://", u, re.I)), "")
+    mto = next((u for u in links if u.lower().startswith("mailto:")), "")
+    how = "oneclick" if web and "list-unsubscribe=one-click" in post else ("mailto" if mto else ("web" if web else ""))
+    return {"how": how, "url": web, "mailto": mto}
 
 
 def _parse_body(raw: bytes, aid: str, folder: str, uid: str, remote: bool) -> dict:
@@ -546,9 +1006,11 @@ def _parse_body(raw: bytes, aid: str, folder: str, uid: str, remote: bool) -> di
         disp = (part.get_content_disposition() or "")
         fname = part.get_filename()
         cid = (part.get("Content-ID") or "").strip().strip("<>")
-        if disp == "attachment" or (fname and disp != "inline") or (fname and not ctype.startswith(("text/", "image/"))):
+        if disp == "attachment" or (fname and disp != "inline") or (fname and not ctype.startswith(("text/", "image/"))) \
+                or ctype == "message/rfc822":
             payload = part.get_payload(decode=True) or b""
-            atts.append({"n": n, "name": _dec(fname) or "attachment", "type": ctype, "size": len(payload)})
+            nm = _safe_name(_dec(fname) or ("message.eml" if ctype == "message/rfc822" else "attachment"))
+            atts.append({"n": n, "name": nm, "type": ctype, "size": len(payload), "risky": _risky(nm, ctype)})
             n += 1
             continue
         if cid and ctype.startswith("image/"):
@@ -572,14 +1034,16 @@ def _parse_body(raw: bytes, aid: str, folder: str, uid: str, remote: bool) -> di
                 html_s = (part.get_payload(decode=True) or b"").decode("utf-8", errors="replace")
         elif fname:
             payload = part.get_payload(decode=True) or b""
-            atts.append({"n": n, "name": _dec(fname), "type": ctype, "size": len(payload)})
+            nm = _safe_name(_dec(fname))
+            atts.append({"n": n, "name": nm, "type": ctype, "size": len(payload), "risky": _risky(nm, ctype)})
             n += 1
+    deceptive = {}
     if html_s:
         c = clean_html(html_s, remote, cids)
         c2 = clean_html(html_s, remote, cids, colours=True)
-        rich, blocked, original = c["html"], c["blocked"], c2["html"]
+        rich, blocked, original, deceptive = c["html"], c["blocked"], c2["html"], c["deceptive"]
         if not text:
-            text = re.sub(r"\n{3,}", "\n\n", re.sub(r"<[^>]+>", "", htmlmod.unescape(re.sub(r"<br\s*/?>|</p>|</div>", "\n", html_s, flags=re.I)))).strip()
+            text = re.sub(r"\n{3,}", "\n\n", _html_to_text(html_s)).strip()
     else:
         rich, blocked, original = text_to_html(text), 0, ""
     frm = _addr_list(msg.get("From", ""))
@@ -588,14 +1052,17 @@ def _parse_body(raw: bytes, aid: str, folder: str, uid: str, remote: bool) -> di
         ts = email.utils.parsedate_to_datetime(date).timestamp() if date else 0
     except Exception:  # noqa: BLE001
         ts = 0
+    us = _unsub_info(msg)
     return {"ok": True, "uid": int(uid), "subject": _dec(msg.get("Subject", "")), "from": frm[0] if frm else {"name": "", "email": ""},
             "to": _addr_list(msg.get("To", "")), "cc": _addr_list(msg.get("Cc", "")), "replyTo": _addr_list(msg.get("Reply-To", "")),
             "date": ts, "mid": (msg.get("Message-ID") or "").strip(), "references": (msg.get("References") or "").strip(),
             "text": text, "html": rich, "original": original, "hasHtml": bool(html_s), "blocked": blocked, "attachments": atts,
-            "unsubscribe": (msg.get("List-Unsubscribe") or "").strip()[:400], "words": len((text or "").split())}
+            "unsubscribe": (msg.get("List-Unsubscribe") or "").strip()[:400], "unsub": us, "deceptive": deceptive,
+            "listName": _dec(msg.get("List-Id", "")).split("<")[0].strip().strip('"'),
+            "words": len((text or "").split()), "inline": len(cids)}
 
 
-# ── commands ────────────────────────────────────────────────────────────────────────────────────
+# ── commands: accounts ──────────────────────────────────────────────────────────────────────────
 def _read_pw() -> str:
     return sys.stdin.read().rstrip("\n") if not sys.stdin.isatty() else ""
 
@@ -615,6 +1082,14 @@ def _norm_account(a: dict) -> dict:
             a[k] = "ssl"
     a["imapHost"] = str(a.get("imapHost", "")).strip()
     a["smtpHost"] = str(a.get("smtpHost", "")).strip()
+    if a.get("auth") not in ("basic", "oauth"):
+        a["auth"] = "basic"
+    ids = []
+    for i in a.get("identities") or []:
+        if isinstance(i, dict) and re.match(r"^[^@\s]+@[^@\s]+$", str(i.get("email", "")).strip()):
+            ids.append({"name": str(i.get("name") or "").strip(), "email": str(i["email"]).strip(),
+                        "signature": str(i.get("signature") or ""), "replyTo": str(i.get("replyTo") or "").strip()})
+    a["identities"] = ids
     return a
 
 
@@ -626,45 +1101,71 @@ def _save_dir() -> str:
     return str(Path.home())
 
 
+def _pending_secret(pid: str) -> str:
+    p = STATE / "pending" / (re.sub(r"[^\w]", "", pid) + ".json")
+    v = _jload(p, {})
+    return json.dumps(v) if v else ""
+
+
 def cmd_test(blob: str, pw: str) -> dict:
     a = _norm_account(json.loads(blob))
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", a["email"]):
-        return {"ok": False, "step": "email", "error": "That doesn't look like an email address."}
+        return {"ok": False, "step": "email", "kind": "input", "error": "That doesn't look like an email address."}
     if not a["imapHost"] or not a["smtpHost"]:
-        return {"ok": False, "step": "servers", "error": "Type the incoming (IMAP) and outgoing (SMTP) servers."}
-    if not pw:
-        return {"ok": False, "step": "password", "error": "Type the password (or app password)."}
+        return {"ok": False, "step": "servers", "kind": "input", "error": "Type the incoming (IMAP) and outgoing (SMTP) servers."}
+    if a["auth"] == "oauth":
+        pw = _pending_secret(str(json.loads(blob).get("pending") or "")) or pw
+        if not pw:
+            return {"ok": False, "step": "password", "kind": "input", "error": "Sign in with the button first."}
+    elif not pw:
+        return {"ok": False, "step": "password", "kind": "input", "error": "Type the password (or app password)."}
     try:
         m = _imap(a, pw)
         fl = _folders(m)
-        m.logout()
+        _bye(m)
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "step": "password" if _auth_failed(e) else "imap", "error": _plain_net(e, "incoming mail")}
+        k, w = _err(e, "incoming mail")
+        return {"ok": False, "step": "password" if k == "auth" else "imap", "kind": k, "error": w}
     try:
         s = _smtp(a, pw)
         s.quit()
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "step": "password" if _auth_failed(e) else "smtp", "error": _plain_net(e, "outgoing mail")}
-    return {"ok": True, "folders": len(fl)}
+        k, w = _err(e, "outgoing mail")
+        return {"ok": False, "step": "password" if k == "auth" else "smtp", "kind": k, "error": w}
+    return {"ok": True, "folders": len(fl), "secret": pw if a["auth"] == "oauth" else None}
 
 
 def cmd_addaccount(blob: str, pw: str) -> dict:
     t = cmd_test(blob, pw)
+    secret = t.pop("secret", None) or pw
     if not t["ok"]:
         return t
-    a = _norm_account(json.loads(blob))
+    v = json.loads(blob)
+    a = _norm_account(v)
     accts = _accounts()
     if any(x["email"].lower() == a["email"].lower() for x in accts):
         return {"ok": False, "step": "email", "error": "%s is already set up." % a["email"]}
-    a["id"] = re.sub(r"[^\w]", "-", a["email"].lower())[:40] + "-" + hashlib.sha1(str(time.time()).encode()).hexdigest()[:6]
+    a["id"] = re.sub(r"[^\w]", "-", a["email"].lower())[:40] + "-" + _nid()[:6]
     a.setdefault("signature", "")
-    a.setdefault("colour", len(accts) % 6)
+    used = {x.get("colour") for x in accts}
+    a["colour"] = next((i for i in range(8) if i not in used), len(accts) % 8) if a.get("colour") is None else a["colour"]
     a["provider"] = str(a.get("provider") or "other")
-    where = _store_secret(a["id"], pw)
+    a.setdefault("label", "")
+    a.pop("pending", None)
+    where = _store_secret(a["id"], secret)
+    if v.get("pending"):
+        try:
+            (STATE / "pending" / (re.sub(r"[^\w]", "", v["pending"]) + ".json")).unlink()
+        except OSError:
+            pass
     a["secretIn"] = where
     accts.append(a)
     _jsave(CONF / "accounts.json", accts)
     return {"ok": True, "account": _public(a), "secretIn": where}
+
+
+EDITABLE = ("name", "label", "signature", "colour", "imapHost", "imapPort", "imapSec", "smtpHost", "smtpPort", "smtpSec", "user",
+            "identities", "notify", "oauth", "sigAbove")
 
 
 def cmd_editaccount(aid: str, blob: str, pw: str) -> dict:
@@ -672,18 +1173,28 @@ def cmd_editaccount(aid: str, blob: str, pw: str) -> dict:
     v = json.loads(blob or "{}")
     for a in accts:
         if a["id"] == aid:
-            for k in ("name", "signature", "colour", "imapHost", "imapPort", "imapSec", "smtpHost", "smtpPort", "smtpSec", "user"):
+            for k in EDITABLE:
                 if k in v:
                     a[k] = v[k]
             a.update(_norm_account(a))
-            if pw:
-                t = cmd_test(json.dumps(a), pw)
+            if pw or v.get("pending"):
+                t = cmd_test(json.dumps(dict(a, pending=v.get("pending", ""))), pw)
+                secret = t.pop("secret", None) or pw
                 if not t["ok"]:
                     return t
-                a["secretIn"] = _store_secret(aid, pw)
+                a["secretIn"] = _store_secret(aid, secret)
             _jsave(CONF / "accounts.json", accts)
             return {"ok": True, "account": _public(a)}
     return {"ok": False, "error": "That mail account is no longer set up."}
+
+
+def cmd_reorder(blob: str) -> dict:
+    order = [str(x) for x in json.loads(blob or "[]")]
+    accts = _accounts()
+    pos = {aid: i for i, aid in enumerate(order)}
+    accts.sort(key=lambda a: pos.get(a["id"], 999))
+    _jsave(CONF / "accounts.json", accts)
+    return {"ok": True, "accounts": [_public(a) for a in accts]}
 
 
 def cmd_removeaccount(aid: str) -> dict:
@@ -699,6 +1210,173 @@ def cmd_removeaccount(aid: str) -> dict:
     return {"ok": True}
 
 
+# ── autodetect: presets, then DNS (MX / SRV) and autoconfig, for the typed domain only ──────────
+def _nameserver() -> tuple[str, int]:
+    env = os.environ.get("NYXUS_MAIL_DNS", "")
+    if env:
+        h, _, p = env.rpartition(":")
+        return h or env, int(p or 53)
+    try:
+        for ln in Path("/etc/resolv.conf").read_text().splitlines():
+            f = ln.split()
+            if len(f) >= 2 and f[0] == "nameserver":
+                return f[1], 53
+    except OSError:
+        pass
+    return "127.0.0.53", 53
+
+
+def _dns_name(b: bytes, i: int) -> tuple[str, int]:
+    labels, jumped, end = [], False, i
+    for _ in range(64):
+        n = b[i]
+        if n == 0:
+            i += 1
+            break
+        if n & 0xC0 == 0xC0:
+            if not jumped:
+                end = i + 2
+            i = ((n & 0x3F) << 8) | b[i + 1]
+            jumped = True
+            continue
+        labels.append(b[i + 1:i + 1 + n].decode(errors="replace"))
+        i += 1 + n
+    return ".".join(labels), (end if jumped else i)
+
+
+def dns_query_packet(name: str, qtype: int, qid: int) -> bytes:
+    q = b"".join(bytes([len(x)]) + x.encode() for x in name.strip(".").split(".")) + b"\0"
+    return struct.pack(">HHHHHH", qid, 0x0100, 1, 0, 0, 0) + q + struct.pack(">HH", qtype, 1)
+
+
+def dns_parse(b: bytes, qtype: int) -> list:
+    qd, an = struct.unpack(">HH", b[4:8])
+    i = 12
+    for _ in range(qd):
+        _, i = _dns_name(b, i)
+        i += 4
+    res = []
+    for _ in range(an):
+        _, i = _dns_name(b, i)
+        t, _c, _ttl, ln = struct.unpack(">HHIH", b[i:i + 10])
+        i += 10
+        rd = i
+        if t == qtype == 15:
+            pref = struct.unpack(">H", b[rd:rd + 2])[0]
+            res.append((pref, _dns_name(b, rd + 2)[0].lower()))
+        elif t == qtype == 33:
+            prio, w, port = struct.unpack(">HHH", b[rd:rd + 6])
+            res.append((prio, w, port, _dns_name(b, rd + 6)[0].lower()))
+        i = rd + ln
+    return sorted(res)
+
+
+def _dns(name: str, qtype: int) -> list:
+    host, port = _nameserver()
+    qid = random.randrange(65536)
+    s = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_DGRAM)
+    s.settimeout(3)
+    try:
+        s.sendto(dns_query_packet(name, qtype, qid), (host, port))
+        b, _ = s.recvfrom(4096)
+    finally:
+        s.close()
+    if struct.unpack(">H", b[:2])[0] != qid:
+        return []
+    return dns_parse(b, qtype)
+
+
+def parse_autoconfig(xml: str, addr: str) -> dict | None:
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return None
+    local = addr.split("@")[0]
+
+    def srv(kind):
+        for s in root.iter(kind):
+            if s.get("type") not in ("imap", "smtp"):
+                continue
+            host = (s.findtext("hostname") or "").strip()
+            port = int((s.findtext("port") or "0").strip() or 0)
+            sock = (s.findtext("socketType") or "").strip().upper()
+            user = (s.findtext("username") or "%EMAILADDRESS%").strip()
+            auth = [x.text or "" for x in s.findall("authentication")]
+            if host and port:
+                return {"host": host, "port": port, "sec": {"SSL": "ssl", "STARTTLS": "starttls"}.get(sock, "none"),
+                        "user": user.replace("%EMAILADDRESS%", addr).replace("%EMAILLOCALPART%", local),
+                        "oauth": any("OAuth2" in x for x in auth) and not any(x.startswith("password") for x in auth)}
+        return None
+    i, o = srv("incomingServer"), srv("outgoingServer")
+    if not i or not o:
+        return None
+    name = (root.findtext(".//displayName") or "").strip()
+    return {"imap": [i["host"], i["port"], i["sec"]], "smtp": [o["host"], o["port"], o["sec"]], "user": i["user"], "name": name,
+            "oauth": i["oauth"]}
+
+
+def _http_get(url: str, timeout: int = 5) -> str:
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "https" and not (u.scheme == "http" and u.hostname in LOCAL_HOSTS):
+        return ""
+    req = urllib.request.Request(url, headers={"User-Agent": "Nyxus-Mail", "Accept": "application/xml"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
+        return r.read(200000).decode("utf-8", errors="replace")
+
+
+def _preset(pid: str) -> dict | None:
+    return next((p for p in PRESETS if p["id"] == pid), None)
+
+
+def cmd_detect(addr: str) -> dict:
+    addr = addr.strip()
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", addr):
+        return {"ok": False, "error": "That doesn't look like an email address."}
+    dom = addr.split("@")[1].lower().strip(".")
+    for p in PRESETS:
+        if dom in p["domains"]:
+            return {"ok": True, "provider": p["id"], "source": "preset", "asked": [], "domain": dom}
+    asked, found = [], None
+    # 1. who handles this domain's mail (MX): Google Workspace, Microsoft 365, iCloud custom domains ...
+    try:
+        asked.append("dns-mx")
+        mx = _dns(dom, 15)
+        for _pref, host in mx:
+            for suffix, pid in MX_PROVIDERS:
+                if host == suffix or host.endswith("." + suffix):
+                    return {"ok": True, "provider": pid, "source": "mx", "mx": host, "asked": asked, "domain": dom}
+    except (OSError, struct.error, IndexError, ValueError):
+        pass
+    # 2. Mozilla's public provider list, then the provider's own autoconfig files
+    urls = [os.environ.get("NYXUS_MAIL_ISPDB", "https://autoconfig.thunderbird.net/v1.1/{domain}").replace("{domain}", dom)]
+    if not os.environ.get("NYXUS_MAIL_ISPDB"):
+        urls += ["https://autoconfig.%s/mail/config-v1.1.xml" % dom, "https://%s/.well-known/autoconfig/mail/config-v1.1.xml" % dom]
+    for u in urls:
+        try:
+            asked.append("ispdb" if "thunderbird.net" in u or u == urls[0] else "autoconfig")
+            found = parse_autoconfig(_http_get(u), addr)
+        except (OSError, ValueError):
+            found = None
+        if found:
+            return {"ok": True, "provider": "other", "source": asked[-1], "settings": found, "asked": asked, "domain": dom}
+    # 3. RFC 6186 SRV records
+    try:
+        asked.append("dns-srv")
+        im = _dns("_imaps._tcp." + dom, 33)
+        sm = _dns("_submissions._tcp." + dom, 33) or _dns("_submission._tcp." + dom, 33)
+        if im and im[0][3] not in ("", ".") and sm and sm[0][3] not in ("", "."):
+            return {"ok": True, "provider": "other", "source": "srv", "asked": asked, "domain": dom,
+                    "settings": {"imap": [im[0][3], im[0][2], "ssl"], "smtp": [sm[0][3], sm[0][2], "ssl" if sm[0][2] == 465 else "starttls"],
+                                 "user": addr, "name": ""}}
+    except (OSError, struct.error, IndexError, ValueError):
+        pass
+    # 4. the usual names
+    return {"ok": True, "provider": "other", "source": "guess", "asked": asked, "domain": dom,
+            "settings": {"imap": ["imap." + dom, 993, "ssl"], "smtp": ["smtp." + dom, 587, "starttls"], "user": addr, "name": ""}}
+
+
+# ── commands: folders ───────────────────────────────────────────────────────────────────────────
 def cmd_folders(aid: str) -> dict:
     a = _account(aid)
     m = _imap(a)
@@ -707,49 +1385,271 @@ def cmd_folders(aid: str) -> dict:
         for f in fl:
             f.update(_status(m, f["name"]))
     finally:
-        try:
-            m.logout()
-        except Exception:  # noqa: BLE001
-            pass
+        _bye(m)
     _jsave(_cdir(aid) / "folders.json", fl)
-    return {"ok": True, "folders": fl}
+    return {"ok": True, "folders": fl, "gmail": "X-GM-EXT-1" in _caps(m)}
 
 
-def cmd_sync(aid: str, folder: str, n: int = 300) -> dict:
+def cmd_cachedfolders(aid: str) -> dict:
+    return {"ok": True, "folders": _jload(_cdir(aid) / "folders.json", []), "cached": True}
+
+
+def _folder_op(aid: str, fn) -> dict:
     a = _account(aid)
     m = _imap(a)
     try:
+        typ, data = fn(m)
+    finally:
+        _bye(m)
+    if typ != "OK":
+        return {"ok": False, "error": "The server said no: %s" % ((data or [b""])[0] or b"").decode(errors="replace")[:120]}
+    return cmd_folders(aid)
+
+
+def cmd_mkfolder(aid: str, name: str) -> dict:
+    name = name.strip()
+    if not name or len(name) > 200 or any(c in name for c in "\r\n\0*%"):
+        return {"ok": False, "error": "That name can't be a folder name."}
+    return _folder_op(aid, lambda m: m.create(_q(name)))
+
+
+def cmd_renfolder(aid: str, old: str, new: str) -> dict:
+    new = new.strip()
+    if not new or len(new) > 200 or any(c in new for c in "\r\n\0*%") or old.upper() == "INBOX":
+        return {"ok": False, "error": "That folder can't be renamed to that."}
+    return _folder_op(aid, lambda m: m.rename(_q(old), _q(new)))
+
+
+def cmd_rmfolder(aid: str, name: str) -> dict:
+    if name.upper() == "INBOX":
+        return {"ok": False, "error": "The Inbox can't be deleted."}
+    return _folder_op(aid, lambda m: m.delete(_q(name)))
+
+
+# ── commands: sync (incremental) + rules ────────────────────────────────────────────────────────
+def _prefs() -> dict:
+    p = dict(DEFAULT_PREFS)
+    p.update({k: v for k, v in _jload(CONF / "prefs.json", {}).items() if k in DEFAULT_PREFS})
+    return p
+
+
+def _addr_match(addr: str, pats: list) -> bool:
+    a = (addr or "").lower()
+    for p in pats:
+        p = str(p or "").lower().strip()
+        if p and (a == p or (p.startswith("@") and a.endswith(p)) or ("@" not in p and a.endswith("@" + p))):
+            return True
+    return False
+
+
+def rule_matches(rule: dict, r: dict) -> bool:
+    conds = [c for c in rule.get("conds") or [] if str(c.get("value") or "").strip()]
+    if not conds:
+        return False
+    res = []
+    for c in conds:
+        f, op, v = c.get("field", "from"), c.get("op", "contains"), str(c.get("value")).lower().strip()
+        if f == "from":
+            hay = [(r.get("from") or {}).get("email", ""), (r.get("from") or {}).get("name", "")]
+        elif f == "to":
+            hay = [x.get("email", "") for x in (r.get("to") or []) + (r.get("cc") or [])] + [x.get("name", "") for x in (r.get("to") or [])]
+        elif f == "subject":
+            hay = [r.get("subject", "")]
+        else:
+            hay = [r.get("subject", ""), (r.get("from") or {}).get("email", ""), (r.get("from") or {}).get("name", ""), r.get("snippet", "")]
+        hay = [str(h or "").lower() for h in hay]
+        if op == "is":
+            hit = any(h == v for h in hay)
+        elif op == "ends":
+            hit = any(h.endswith(v) for h in hay)
+        elif op == "starts":
+            hit = any(h.startswith(v) for h in hay)
+        elif op == "not":
+            hit = not any(v in h for h in hay)
+        else:
+            hit = any(v in h for h in hay)
+        res.append(hit)
+    return all(res) if rule.get("match", "all") == "all" else any(res)
+
+
+def plan_rules(aid: str, rows: list, use_of: dict) -> list:
+    """What happens to newly arrived messages: [(row, actions)]. Blocked senders and muted threads first."""
+    rules = [r for r in _jload(CONF / "rules.json", []) if r.get("enabled", True) and (not r.get("accounts") or aid in r.get("accounts"))]
+    blocked = [b.get("email", b) if isinstance(b, dict) else b for b in _jload(CONF / "blocked.json", [])]
+    muted = _jload(STATE / "marks.json", {}).get("muted", {})
+    prefs = _prefs()
+    plan = []
+    for r in rows:
+        acts = []
+        if _addr_match((r.get("from") or {}).get("email", ""), blocked):
+            acts.append({"do": prefs.get("blockAction", "junk")})
+            acts.append({"do": "read"})
+        elif r.get("thread") in muted:
+            acts.append({"do": "read"})
+            if prefs.get("muteArchive"):
+                acts.append({"do": "archive"})
+        else:
+            for ru in rules:
+                if rule_matches(ru, r):
+                    acts += [dict(x, rule=ru.get("name", "")) for x in ru.get("actions") or []]
+                    if ru.get("stop", True):
+                        break
+        if acts:
+            plan.append((r, acts))
+    return plan
+
+
+def _apply_plan(m, aid: str, folder: str, plan: list, use_of: dict) -> list:
+    """Carry the actions out on the server (the folder is selected read-write). Returns what was done."""
+    done = []
+    for r, acts in plan:
+        u = str(r["uid"])
+        did, moved = [], False
+        for a in acts:
+            d = a.get("do")
+            try:
+                if d in ("read", "unread", "star", "unstar"):
+                    flag = "\\Seen" if d in ("read", "unread") else "\\Flagged"
+                    m.uid("STORE", u, ("+" if d in ("read", "star") else "-") + "FLAGS.SILENT", "(%s)" % flag)
+                    r["seen" if flag == "\\Seen" else "flagged"] = d in ("read", "star")
+                    did.append(d)
+                elif d in ("move", "junk", "trash", "archive") and not moved:
+                    dest = a.get("folder") if d == "move" else (use_of.get("archive") or use_of.get("all") if d == "archive" else use_of.get(d))
+                    if dest and dest != folder and _move(m, u, dest) == "OK":
+                        moved = True
+                        did.append("%s:%s" % (d, dest))
+                elif d == "flag":
+                    did.append("flag:%s" % a.get("colour", 0))
+            except Exception:  # noqa: BLE001
+                continue
+        done.append({"uid": r["uid"], "mid": r.get("mid", ""), "subject": r.get("subject", ""), "did": did, "moved": moved,
+                     "flag": next((a.get("colour", 0) for a in acts if a.get("do") == "flag"), None),
+                     "rule": next((a.get("rule") for a in acts if a.get("rule")), "")})
+    flags = [x for x in done if x["flag"] is not None and x["mid"]]
+    if flags:
+        mk = _jload(STATE / "marks.json", {})
+        fl = mk.setdefault("flags", {})
+        for x in flags:
+            fl[x["mid"]] = int(x["flag"])
+        _jsave(STATE / "marks.json", mk)
+    return done
+
+
+def _uidvalidity(m) -> int:
+    try:
+        v = m.untagged_responses.get("UIDVALIDITY") or [b"0"]
+        return int(v[-1])
+    except (ValueError, TypeError):
+        return 0
+
+
+def cmd_sync(aid: str, folder: str, n: int | None = None) -> dict:
+    a = _account(aid)
+    keep = int(n if n is not None else _prefs().get("keep", 2000) or 0)
+    fl = _jload(_cdir(aid) / "folders.json", [])
+    use_of = {f["use"]: f["name"] for f in fl if f.get("use")}
+    this_use = next((f.get("use") for f in fl if f["name"] == folder), "inbox" if folder.upper() == "INBOX" else "")
+    meta = _jload(_meta_path(aid, folder), {})
+    cached = {r["uid"]: r for r in _jload(_hdrs_path(aid, folder), [])}
+    m = _imap(a)
+    arrived, ruled = [], []
+    try:
+        gmail = "X-GM-EXT-1" in _caps(m)
         typ, _ = m.select(_q(folder), readonly=True)
         if typ != "OK":
             return {"ok": False, "error": "The folder “%s” couldn't be opened." % folder}
+        uv = _uidvalidity(m)
+        if meta.get("uidvalidity") != uv:
+            cached = {}                                   # the server renumbered the folder: start again
         typ, data = m.uid("SEARCH", None, "ALL")
-        uids = [int(x) for x in (data[0] or b"").split()] if typ == "OK" else []
-        uids = sorted(uids)[-n:]
-        rows = []
-        if uids:
-            typ, data = m.uid("FETCH", ",".join(str(u) for u in uids), FETCH_HDR)
-            rows = _parse_fetch(data)
+        uids = sorted(int(x) for x in (data[0] or b"").split()) if typ == "OK" else []
+        want = uids[-keep:] if keep > 0 else uids
+        wset = set(want)
+        new = [u for u in want if u not in cached]
+        # flags of what is already cached (cheap: one line per message)
+        old = [u for u in want if u in cached]
+        if old:
+            lo = min(old)
+            typ, data = m.uid("FETCH", "%d:*" % lo, "(UID FLAGS%s)" % (" X-GM-LABELS" if gmail else ""))
+            for x in _split_fetch(data):
+                um = re.search(r"UID (\d+)", x["meta"])
+                if um and int(um.group(1)) in cached:
+                    r = cached[int(um.group(1))]
+                    f = _flags_of(x["meta"])
+                    r["seen"], r["flagged"], r["answered"] = "\\Seen" in f, "\\Flagged" in f, "\\Answered" in f
+                    if gmail:
+                        r["labels"] = _gm_labels(x["meta"])
+        rows_new = []
+        for i in range(0, len(new), 400):
+            chunk = new[-(i + 400):len(new) - i] if i else new[-400:]
+            typ, data = m.uid("FETCH", ",".join(str(u) for u in chunk), _fetch_items(gmail))
+            rows_new += _rows(data, gmail)
+        maxuid = int(meta.get("maxuid") or 0)
+        if meta.get("uidvalidity") == uv and maxuid:
+            arrived = [r for r in rows_new if r["uid"] > maxuid]
+        if arrived and this_use == "inbox":
+            plan = plan_rules(aid, arrived, use_of)
+            if plan:
+                m.select(_q(folder))
+                ruled = _apply_plan(m, aid, folder, plan, use_of)
+                gone = {x["uid"] for x in ruled if x["moved"]}
+                rows_new = [r for r in rows_new if r["uid"] not in gone]
+                wset -= gone
     finally:
-        try:
-            m.logout()
-        except Exception:  # noqa: BLE001
-            pass
+        _bye(m)
+    rows = [cached[u] for u in cached if u in wset] + rows_new
     rows.sort(key=lambda r: (r["date"], r["uid"]), reverse=True)
-    old = {r["uid"]: r for r in _jload(_hdrs_path(aid, folder), [])}
-    for r in rows:
-        o = old.get(r["uid"])
-        if o and o.get("snippet"):
-            r["snippet"] = o["snippet"]
-    _jsave(_hdrs_path(aid, folder), rows)
-    return {"ok": True, "messages": rows, "folder": folder, "at": time.time()}
+    _jsave(_hdrs_path(aid, folder), rows, indent=None)
+    _jsave(_meta_path(aid, folder), {"uidvalidity": uv, "maxuid": max(uids) if uids else 0, "at": time.time(), "total": len(uids)})
+    moved_uids = {x["uid"] for x in ruled if x["moved"]}
+    return {"ok": True, "messages": rows, "folder": folder, "at": time.time(), "total": len(uids),
+            "arrived": [_brief(r) for r in arrived if r["uid"] not in moved_uids and not r.get("seen")], "ruled": ruled, "new": len(rows_new)}
+
+
+def _brief(r: dict) -> dict:
+    return {"uid": r["uid"], "subject": r.get("subject", ""), "from": r.get("from"), "mid": r.get("mid", ""),
+            "thread": r.get("thread", ""), "seen": r.get("seen", False), "snippet": r.get("snippet", "")[:120]}
 
 
 def cmd_list(aid: str, folder: str) -> dict:
     rows = _jload(_hdrs_path(aid, folder), [])
-    return {"ok": True, "messages": rows, "folder": folder, "cached": True}
+    meta = _jload(_meta_path(aid, folder), {})
+    return {"ok": True, "messages": rows, "folder": folder, "cached": True, "at": meta.get("at", 0)}
 
 
+def cmd_runrules(aid: str, folder: str) -> dict:
+    """Run the rules on what is in a folder now (Rules sheet → Run now)."""
+    a = _account(aid)
+    fl = _jload(_cdir(aid) / "folders.json", [])
+    use_of = {f["use"]: f["name"] for f in fl if f.get("use")}
+    rows = _jload(_hdrs_path(aid, folder), [])
+    plan = plan_rules(aid, rows, use_of)
+    if not plan:
+        return {"ok": True, "ruled": []}
+    m = _imap(a)
+    try:
+        m.select(_q(folder))
+        ruled = _apply_plan(m, aid, folder, plan, use_of)
+    finally:
+        _bye(m)
+    gone = {x["uid"] for x in ruled if x["moved"]}
+    byuid = {x["uid"]: x for x in ruled}
+    keep = []
+    for r in rows:
+        if r["uid"] in gone:
+            continue
+        keep.append(r)
+    _jsave(_hdrs_path(aid, folder), keep, indent=None)
+    return {"ok": True, "ruled": list(byuid.values())}
+
+
+# ── commands: bodies, flags, moves ──────────────────────────────────────────────────────────────
 def _fetch_raw(a: dict, folder: str, uid: str) -> bytes:
+    if a.get("id") == "@file":
+        p = Path(folder)
+        if not p.is_file() or p.stat().st_size > 60 * 1048576:
+            raise LookupError("That file isn't a mail message Mail can open.")
+        return p.read_bytes()
     bp = _body_path(a["id"], folder, uid)
     if bp.exists():
         return bp.read_bytes()
@@ -763,30 +1663,66 @@ def _fetch_raw(a: dict, folder: str, uid: str) -> bytes:
                 raw = part[1]
                 break
     finally:
-        try:
-            m.logout()
-        except Exception:  # noqa: BLE001
-            pass
+        _bye(m)
     if not raw:
         raise LookupError("That message is no longer on the server.")
     _atomic(bp, raw)
     return raw
 
 
+def _acct_or_file(aid: str) -> dict:
+    return {"id": "@file"} if aid == "@file" else _account(aid)
+
+
 def cmd_body(aid: str, folder: str, uid: str, remote: str = "0") -> dict:
-    a = _account(aid)
+    a = _acct_or_file(aid)
     raw = _fetch_raw(a, folder, uid)
-    r = _parse_body(raw, aid, folder, uid, remote == "1")
-    # the list shows the first words of what has been read
-    rows = _jload(_hdrs_path(aid, folder), [])
-    snip = re.sub(r"\s+", " ", r["text"] or "")[:160]
-    for row in rows:
-        if row["uid"] == int(uid) and row.get("snippet") != snip:
-            row["snippet"] = snip
-            _jsave(_hdrs_path(aid, folder), rows)
-            break
+    r = _parse_body(raw, aid, folder if aid != "@file" else "file:" + folder, uid, remote == "1")
+    if aid != "@file":
+        rows = _jload(_hdrs_path(aid, folder), [])
+        snip = re.sub(r"\s+", " ", " ".join(x for x in (r["text"] or "").splitlines() if not x.strip().startswith(">")))[:220].strip()
+        for row in rows:
+            if row["uid"] == int(uid) and not row.get("snippet") and snip:
+                row["snippet"] = snip
+                _jsave(_hdrs_path(aid, folder), rows, indent=None)
+                break
     r["folder"] = folder
+    r["size"] = len(raw)
     return r
+
+
+def cmd_openeml(path: str) -> dict:
+    p = Path(path).expanduser()
+    if not p.is_file():
+        return {"ok": False, "error": "That file is no longer there."}
+    r = cmd_body("@file", str(p.resolve()), "0", "0")
+    r["acct"] = "@file"
+    r["path"] = str(p.resolve())
+    return r
+
+
+def cmd_prefetch(aid: str, folder: str, n: str) -> dict:
+    """Bodies of the newest n messages, for reading offline (skips big ones and ones already here)."""
+    a = _account(aid)
+    rows = _jload(_hdrs_path(aid, folder), [])[: max(0, int(n))]
+    need = [r["uid"] for r in rows if not _body_path(aid, folder, str(r["uid"])).exists() and int(r.get("size") or 0) < 3 * 1048576]
+    if not need:
+        return {"ok": True, "fetched": 0}
+    m = _imap(a)
+    got = 0
+    try:
+        m.select(_q(folder), readonly=True)
+        for i in range(0, len(need), 25):
+            typ, data = m.uid("FETCH", ",".join(str(u) for u in need[i:i + 25]), "(UID BODY.PEEK[])")
+            for part in data or []:
+                if isinstance(part, tuple) and len(part) > 1:
+                    um = re.search(rb"UID (\d+)", part[0])
+                    if um and part[1]:
+                        _atomic(_body_path(aid, folder, um.group(1).decode()), part[1])
+                        got += 1
+    finally:
+        _bye(m)
+    return {"ok": True, "fetched": got}
 
 
 FLAG = {"seen": "\\Seen", "flagged": "\\Flagged", "answered": "\\Answered"}
@@ -800,21 +1736,20 @@ def _update_cache(aid: str, folder: str, uids: list, fn) -> None:
     rows = _jload(_hdrs_path(aid, folder), [])
     s = set(uids)
     rows = [r for r in (fn(r) if r["uid"] in s else r for r in rows) if r is not None]
-    _jsave(_hdrs_path(aid, folder), rows)
+    _jsave(_hdrs_path(aid, folder), rows, indent=None)
 
 
 def cmd_flag(aid: str, folder: str, uids: str, sign: str, which: str) -> dict:
     a = _account(aid)
     us = _uidset(uids)
+    if which not in FLAG or not us:
+        return {"ok": False, "error": "Nothing to change."}
     m = _imap(a)
     try:
         m.select(_q(folder))
         typ, _ = m.uid("STORE", us, ("+" if sign == "+" else "-") + "FLAGS.SILENT", "(%s)" % FLAG[which])
     finally:
-        try:
-            m.logout()
-        except Exception:  # noqa: BLE001
-            pass
+        _bye(m)
     if typ != "OK":
         return {"ok": False, "error": "The server didn't change that."}
 
@@ -825,8 +1760,19 @@ def cmd_flag(aid: str, folder: str, uids: str, sign: str, which: str) -> dict:
     return {"ok": True}
 
 
-def _caps(m: imaplib.IMAP4) -> set:
-    return {c.upper() for c in (m.capabilities or ())}
+def cmd_flagall(aid: str, folder: str, sign: str, which: str) -> dict:
+    a = _account(aid)
+    m = _imap(a)
+    try:
+        m.select(_q(folder))
+        typ, _ = m.uid("STORE", "1:*", ("+" if sign == "+" else "-") + "FLAGS.SILENT", "(%s)" % FLAG.get(which, "\\Seen"))
+    finally:
+        _bye(m)
+    rows = _jload(_hdrs_path(aid, folder), [])
+    for r in rows:
+        r[which] = sign == "+"
+    _jsave(_hdrs_path(aid, folder), rows, indent=None)
+    return {"ok": typ == "OK"}
 
 
 def _move(m: imaplib.IMAP4, us: str, dest: str) -> str:
@@ -854,10 +1800,7 @@ def cmd_move(aid: str, folder: str, uids: str, dest: str) -> dict:
         typ, _ = m.select(_q(folder))
         typ = _move(m, us, dest)
     finally:
-        try:
-            m.logout()
-        except Exception:  # noqa: BLE001
-            pass
+        _bye(m)
     if typ != "OK":
         return {"ok": False, "error": "The server couldn't move that message."}
     _update_cache(aid, folder, [int(u) for u in us.split(",")], lambda r: None)
@@ -888,39 +1831,152 @@ def cmd_trash(aid: str, folder: str, uids: str) -> dict:
         else:
             m.expunge()
     finally:
-        try:
-            m.logout()
-        except Exception:  # noqa: BLE001
-            pass
+        _bye(m)
     _update_cache(aid, folder, [int(u) for u in us.split(",")], lambda r: None)
     return {"ok": True, "forever": True}
 
 
-def cmd_search(aid: str, folder: str, query: str) -> dict:
+def cmd_empty(aid: str, folder: str) -> dict:
     a = _account(aid)
-    q = query.replace("\\", "").replace('"', "")
     m = _imap(a)
     try:
+        typ, data = m.select(_q(folder))
+        n = int((data or [b"0"])[0] or 0)
+        if n:
+            m.uid("STORE", "1:*", "+FLAGS.SILENT", "(\\Deleted)")
+            m.expunge()
+    finally:
+        _bye(m)
+    _jsave(_hdrs_path(aid, folder), [], indent=None)
+    return {"ok": True, "deleted": n}
+
+
+def _imap_date(ts: float) -> str:
+    t = time.localtime(ts)
+    return "%d-%s-%d" % (t.tm_mday, ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][t.tm_mon - 1], t.tm_year)
+
+
+def _istr(s: str) -> str:
+    return '"%s"' % str(s).replace("\\", "").replace('"', "")[:200]
+
+
+def search_criteria(q: dict) -> list:
+    """IMAP SEARCH keys for a parsed query {text, from, to, subject, unread, starred, after, before, larger}."""
+    c = []
+    for k, key in (("from", "FROM"), ("to", "TO"), ("subject", "SUBJECT")):
+        for v in (q.get(k) if isinstance(q.get(k), list) else [q.get(k)] if q.get(k) else []):
+            c += [key, _istr(v)]
+    for w in q.get("words") or ([q["text"]] if q.get("text") else []):
+        if w:
+            c += ["OR", "OR", "SUBJECT", _istr(w), "FROM", _istr(w), "TEXT", _istr(w)]
+    if q.get("unread"):
+        c.append("UNSEEN")
+    if q.get("read"):
+        c.append("SEEN")
+    if q.get("starred"):
+        c.append("FLAGGED")
+    if q.get("after"):
+        c += ["SINCE", _imap_date(float(q["after"]))]
+    if q.get("before"):
+        c += ["BEFORE", _imap_date(float(q["before"]))]
+    if q.get("larger"):
+        c += ["LARGER", str(int(q["larger"]))]
+    return c or ["ALL"]
+
+
+def cmd_search(aid: str, folder: str, query: str) -> dict:
+    a = _account(aid)
+    try:
+        q = json.loads(query) if query.strip().startswith("{") else {"text": query}
+    except ValueError:
+        q = {"text": query}
+    crit = search_criteria(q)
+    m = _imap(a)
+    try:
+        gmail = "X-GM-EXT-1" in _caps(m)
         m.select(_q(folder), readonly=True)
-        typ, data = m.uid("SEARCH", "CHARSET", "UTF-8", "OR", "OR", "SUBJECT", '"%s"' % q, "FROM", '"%s"' % q, "TEXT", '"%s"' % q)
-        if typ != "OK":
-            typ, data = m.uid("SEARCH", None, "TEXT", '"%s"' % q)
+        ascii_only = all(str(c).isascii() for c in crit)
+        typ, data = "NO", []
+        if ascii_only:
+            try:
+                typ, data = m.uid("SEARCH", "CHARSET", "UTF-8", *crit)
+            except imaplib.IMAP4.error:
+                typ, data = "NO", []
+            if typ != "OK":
+                typ, data = m.uid("SEARCH", None, *crit)
+        else:                                   # words with accents: the copy on this computer answers instead
+            rows = [r for r in _jload(_hdrs_path(aid, folder), []) if local_match(q, r)]
+            return {"ok": True, "messages": rows, "query": q, "local": True}
         uids = [int(x) for x in (data[0] or b"").split()] if typ == "OK" else []
         rows = []
         if uids:
-            typ, data = m.uid("FETCH", ",".join(str(u) for u in uids[-300:]), FETCH_HDR)
-            rows = _parse_fetch(data)
+            typ, data = m.uid("FETCH", ",".join(str(u) for u in uids[-500:]), _fetch_items(gmail))
+            rows = _rows(data, gmail)
     finally:
-        try:
-            m.logout()
-        except Exception:  # noqa: BLE001
-            pass
+        _bye(m)
+    if q.get("attach"):
+        rows = [r for r in rows if r.get("attach")]
     rows.sort(key=lambda r: (r["date"], r["uid"]), reverse=True)
-    return {"ok": True, "messages": rows, "query": query}
+    return {"ok": True, "messages": rows, "query": q}
+
+
+def local_match(q: dict, r: dict) -> bool:
+    f = r.get("from") or {}
+    def has(v, *hay):
+        v = str(v).lower()
+        return any(v in str(h or "").lower() for h in hay)
+    for v in q.get("from") if isinstance(q.get("from"), list) else ([q["from"]] if q.get("from") else []):
+        if not has(v, f.get("email"), f.get("name")):
+            return False
+    for v in q.get("to") if isinstance(q.get("to"), list) else ([q["to"]] if q.get("to") else []):
+        if not has(v, *[x.get("email") for x in r.get("to") or []], *[x.get("name") for x in r.get("to") or []], *[x.get("email") for x in r.get("cc") or []]):
+            return False
+    for v in q.get("subject") if isinstance(q.get("subject"), list) else ([q["subject"]] if q.get("subject") else []):
+        if not has(v, r.get("subject")):
+            return False
+    for w in q.get("words") or ([q["text"]] if q.get("text") else []):
+        if w and not has(w, r.get("subject"), f.get("email"), f.get("name"), r.get("snippet"), *[x.get("name") for x in r.get("to") or []]):
+            return False
+    if q.get("unread") and r.get("seen"):
+        return False
+    if q.get("read") and not r.get("seen"):
+        return False
+    if q.get("starred") and not r.get("flagged"):
+        return False
+    if q.get("attach") and not r.get("attach"):
+        return False
+    if q.get("after") and float(r.get("date") or 0) < float(q["after"]):
+        return False
+    if q.get("before") and float(r.get("date") or 0) >= float(q["before"]):
+        return False
+    if q.get("larger") and int(r.get("size") or 0) <= int(q["larger"]):
+        return False
+    return True
+
+
+def cmd_localsearch(blob: str) -> dict:
+    """Search everything saved on this computer: every account, every folder that has been opened."""
+    q = json.loads(blob or "{}")
+    only = q.get("account") or ""
+    out_ = []
+    for a in _accounts():
+        if only and a["id"] != only:
+            continue
+        names = {_fkey(f["name"]): f for f in _jload(_cdir(a["id"]) / "folders.json", [])}
+        for p in _cdir(a["id"]).glob("h-*.json"):
+            f = names.get(p.stem[2:])
+            if not f or f.get("use") in ("trash", "junk", "all") and not q.get("everything"):
+                continue
+            for r in _jload(p, []):
+                if local_match(q, r):
+                    r["acct"], r["folder"] = a["id"], f["name"]
+                    out_.append(r)
+    out_.sort(key=lambda r: r.get("date", 0), reverse=True)
+    return {"ok": True, "messages": out_[:1000], "more": max(0, len(out_) - 1000)}
 
 
 def cmd_att(aid: str, folder: str, uid: str, n: str, dest: str) -> dict:
-    a = _account(aid)
+    a = _acct_or_file(aid)
     raw = _fetch_raw(a, folder, uid)
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     i = 0
@@ -931,54 +1987,155 @@ def cmd_att(aid: str, folder: str, uid: str, n: str, dest: str) -> dict:
         disp = part.get_content_disposition() or ""
         fname = part.get_filename()
         cid = (part.get("Content-ID") or "").strip()
-        is_att = disp == "attachment" or (fname and disp != "inline") or (fname and not ctype.startswith(("text/", "image/")))
+        is_att = disp == "attachment" or (fname and disp != "inline") or (fname and not ctype.startswith(("text/", "image/"))) \
+            or ctype == "message/rfc822"
         is_cid = cid and ctype.startswith("image/") and not is_att
         if not (is_att or is_cid or (fname and ctype not in ("text/plain", "text/html"))):
             continue
         if i == int(n):
-            data = part.get_payload(decode=True) or b""
-            name = os.path.basename(_dec(fname) or "attachment").replace("/", "_") or "attachment"
+            if ctype == "message/rfc822":
+                pl = part.get_payload()
+                data = (pl[0].as_bytes() if isinstance(pl, list) and pl else part.get_payload(decode=True)) or b""
+            else:
+                data = part.get_payload(decode=True) or b""
+            name = _safe_name(_dec(fname) or ("message.eml" if ctype == "message/rfc822" else "attachment"))
             if dest == "-":
-                d = _private_dir(CACHE / "open")
+                d = _private_dir(CACHE / "open" / hashlib.sha1(("%s|%s|%s|%s" % (aid, folder, uid, n)).encode()).hexdigest()[:10])
                 p = d / name
             else:
                 p = Path(dest)
                 if p.is_dir():
-                    p = p / name
+                    p = _unique(p / name)
             _atomic(p, data, 0o600 if dest == "-" else 0o644)
-            return {"ok": True, "path": str(p), "name": name, "size": len(data)}
+            return {"ok": True, "path": str(p), "name": p.name, "size": len(data), "risky": _risky(name, ctype)}
         i += 1
     return {"ok": False, "error": "That attachment is no longer in the message."}
 
 
+def cmd_saveeml(aid: str, folder: str, uid: str, dest: str) -> dict:
+    raw = _fetch_raw(_acct_or_file(aid), folder, uid)
+    p = Path(dest)
+    if p.is_dir():
+        p = _unique(p / "message.eml")
+    _atomic(p, raw, 0o644)
+    return {"ok": True, "path": str(p), "size": len(raw)}
+
+
+def cmd_unsub(aid: str, folder: str, uid: str, go: str = "0") -> dict:
+    a = _acct_or_file(aid)
+    msg = email.message_from_bytes(_fetch_raw(a, folder, uid), policy=email.policy.default)
+    u = _unsub_info(msg)
+    if not u["how"]:
+        return {"ok": False, "error": "This message doesn't say how to unsubscribe."}
+    if go != "1" or u["how"] == "web":
+        return dict(u, ok=True, done=False)
+    if u["how"] == "oneclick":
+        p = urllib.parse.urlparse(u["url"])
+        if p.scheme != "https" and not (p.scheme == "http" and p.hostname in LOCAL_HOSTS):
+            return dict(u, ok=True, done=False, how="web")
+        req = urllib.request.Request(u["url"], data=b"List-Unsubscribe=One-Click", method="POST",
+                                     headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Nyxus-Mail"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:  # noqa: S310
+                ok = 200 <= r.status < 300
+        except (OSError, urllib.error.HTTPError) as e:
+            return dict(u, ok=False, error="The list's server didn't answer the request (%s). Its web page can do it instead." % str(e)[:80])
+        return dict(u, ok=ok, done=ok)
+    # mailto: send the list a short message from this account
+    if aid == "@file":
+        return dict(u, ok=False, error="Open the message from an account to send the unsubscribe request.")
+    mt = urllib.parse.urlparse(u["mailto"])
+    to = urllib.parse.unquote(mt.path)
+    qs = urllib.parse.parse_qs(mt.query)
+    r = cmd_send(aid, json.dumps({"to": to, "subject": (qs.get("subject") or ["unsubscribe"])[0], "text": (qs.get("body") or ["unsubscribe"])[0],
+                                  "noSentCopy": True, "noLearn": True}))
+    return dict(u, ok=r.get("ok", False), done=r.get("ok", False), error=r.get("error", ""))
+
+
+# ── composing + sending ─────────────────────────────────────────────────────────────────────────
 def _addrs(v) -> list:
     if isinstance(v, list):
         v = ", ".join(v)
-    return [e for _, e in email.utils.getaddresses([v or ""]) if e]
+    return [e for _, e in email.utils.getaddresses([v]) if e] if v else []
+
+
+def _qt_html(h: str) -> str:
+    """Qt's rich text as plain mail HTML: no Qt markers, no local file links."""
+    h = re.sub(r"(?is)<!DOCTYPE[^>]*>", "", h)
+    h = re.sub(r'(?is)<meta name="qrichtext"[^>]*/?>', "", h)
+    h = re.sub(r"(?is)<style[^>]*>.*?</style>", "", h)
+    h = re.sub(r"-qt-[\w-]+:[^;\"]*;?", "", h)
+    h = re.sub(r'(?i)<a\s+href="file:[^"]*"', "<a", h)
+    return h.strip()
 
 
 def build_message(a: dict, d: dict) -> EmailMessage:
     msg = EmailMessage()
-    msg["From"] = email.utils.formataddr((a.get("name") or "", a["email"]))
+    ident = d.get("from") if isinstance(d.get("from"), dict) and d["from"].get("email") else {"name": a.get("name") or "", "email": a["email"]}
+    msg["From"] = email.utils.formataddr((ident.get("name") or "", ident["email"]))
+    if ident.get("replyTo"):
+        msg["Reply-To"] = ident["replyTo"]
     if d.get("to"):
         msg["To"] = d["to"]
     if d.get("cc"):
         msg["Cc"] = d["cc"]
     msg["Subject"] = d.get("subject") or ""
     msg["Date"] = email.utils.formatdate(localtime=True)
-    msg["Message-ID"] = email.utils.make_msgid(domain=a["email"].split("@")[-1])
+    msg["Message-ID"] = email.utils.make_msgid(domain=ident["email"].split("@")[-1])
     if d.get("inReplyTo"):
         msg["In-Reply-To"] = d["inReplyTo"]
         msg["References"] = ((d.get("references") or "") + " " + d["inReplyTo"]).strip()
     msg["User-Agent"] = "Nyxus Mail"
-    msg.set_content(d.get("text") or "")
+    html_s = d.get("html") or ""
+    if html_s:
+        html_s = _qt_html(html_s)
+        inline = {}
+        for p in d.get("inline") or []:
+            pp = Path(str(p))
+            if pp.is_file() and (mimetypes.guess_type(pp.name)[0] or "").startswith("image/"):
+                inline[str(pp)] = email.utils.make_msgid(domain="nyxus.local")[1:-1]
+
+        def sub(mm):
+            src = urllib.parse.unquote(mm.group(2))
+            src = src[7:] if src.startswith("file://") else src
+            cid = inline.get(src)
+            return mm.group(1) + ("cid:" + cid if cid else "") + mm.group(3)
+        html_s = re.sub(r'(?i)(<img[^>]*\ssrc=")([^"]*)(")', sub, html_s)
+        html_s = re.sub(r'(?i)<img[^>]*\ssrc=""[^>]*>', "", html_s)
+        text = d.get("text") or re.sub(r"\n{3,}", "\n\n", _html_to_text(html_s)).strip()
+        msg.set_content(text)
+        msg.add_alternative(html_s if "<html" in html_s.lower() else "<html><body>%s</body></html>" % html_s, subtype="html")
+        if inline:
+            hp = msg.get_payload()[1]
+            for path, cid in inline.items():
+                if "cid:" + cid not in html_s:
+                    continue
+                ctype = mimetypes.guess_type(path)[0] or "image/png"
+                hp.add_related(Path(path).read_bytes(), maintype=ctype.split("/")[0], subtype=ctype.split("/")[1], cid="<%s>" % cid,
+                               filename=Path(path).name)
+    else:
+        msg.set_content(d.get("text") or "")
     for p in d.get("attachments") or []:
         path = Path(p)
         data = path.read_bytes()
         ctype, _ = mimetypes.guess_type(path.name)
-        maj, sub = (ctype or "application/octet-stream").split("/", 1)
-        msg.add_attachment(data, maintype=maj, subtype=sub, filename=path.name)
+        maj, sub_ = (ctype or "application/octet-stream").split("/", 1)
+        msg.add_attachment(data, maintype=maj, subtype=sub_, filename=path.name)
     return msg
+
+
+def _learn(addrs: list) -> None:
+    c = _jload(CONF / "contacts.json", {})
+    for n, e in addrs:
+        k = e.lower()
+        x = c.setdefault(k, {"email": e, "name": "", "n": 0})
+        x["n"] = int(x.get("n") or 0) + 1
+        x["at"] = time.time()
+        if n and not x.get("name"):
+            x["name"] = n
+    if len(c) > 3000:
+        c = dict(sorted(c.items(), key=lambda kv: -kv[1].get("at", 0))[:3000])
+    _jsave(CONF / "contacts.json", c, indent=None)
 
 
 def cmd_send(aid: str, blob: str) -> dict:
@@ -997,26 +2154,30 @@ def cmd_send(aid: str, blob: str) -> dict:
         msg = build_message(a, d)
     except OSError as e:
         return {"ok": False, "error": "An attachment couldn't be read: %s" % e}
+    env_from = (d.get("from") or {}).get("email") if isinstance(d.get("from"), dict) else ""
     try:
         s = _smtp(a)
         try:
-            s.send_message(msg, from_addr=a["email"], to_addrs=rcpts)
+            s.send_message(msg, from_addr=env_from or a["email"], to_addrs=rcpts)
         finally:
             try:
                 s.quit()
             except Exception:  # noqa: BLE001
                 pass
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "error": _plain_net(e, "outgoing mail")}
-    saved = ""
-    if a.get("provider") != "gmail":
+        k, w = _err(e, "outgoing mail")
+        return {"ok": False, "kind": k, "error": w}
+    saved, sent_uid = "", 0
+    if a.get("provider") != "gmail" and not d.get("noSentCopy"):
         sent = _use_folder(aid, "sent")
         if sent:
             try:
                 m = _imap(a)
-                m.append(_q(sent), "(\\Seen)", imaplib.Time2Internaldate(time.time()), msg.as_bytes())
-                m.logout()
-                saved = sent
+                typ, data = m.append(_q(sent), "(\\Seen)", imaplib.Time2Internaldate(time.time()), msg.as_bytes())
+                um = re.search(rb"APPENDUID \d+ (\d+)", (data or [b""])[0] or b"")
+                sent_uid = int(um.group(1)) if um else 0
+                _bye(m)
+                saved = sent if typ == "OK" else ""
             except Exception:  # noqa: BLE001
                 saved = ""
     if d.get("replyTo") and d.get("replyFolder"):
@@ -1026,7 +2187,69 @@ def cmd_send(aid: str, blob: str) -> dict:
             pass
     if d.get("draft"):
         cmd_dropdraft(str(d["draft"]))
+    if not d.get("noLearn"):
+        _learn([(n, e) for f in ("to", "cc", "bcc") if d.get(f) for n, e in email.utils.getaddresses([d[f]]) if e])
+    if d.get("followUp"):
+        mk = _jload(STATE / "marks.json", {})
+        mk.setdefault("remind", []).append({"id": _nid(), "kind": "noreply", "acct": aid, "mid": msg["Message-ID"],
+                                            "thread": ((d.get("references") or "").split() or [d.get("inReplyTo") or msg["Message-ID"]])[0],
+                                            "subject": d.get("subject") or "", "to": d.get("to") or "", "at": time.time(),
+                                            "until": time.time() + float(d["followUp"]) * 86400, "folder": saved, "uid": sent_uid})
+        _jsave(STATE / "marks.json", mk)
     return {"ok": True, "to": rcpts, "savedIn": saved, "mid": msg["Message-ID"]}
+
+
+def cmd_queue(aid: str, blob: str) -> dict:
+    d = json.loads(blob)
+    _account(aid)
+    if not float(d.get("sendAt") or 0):
+        return {"ok": False, "error": "Pick when to send it."}
+    i = re.sub(r"[^\w-]", "", str(d.get("id") or "")) or ("q" + _nid())
+    d["id"], d["account"] = i, aid
+    _jsave(_private_dir(STATE / "outbox") / (i + ".json"), d)
+    if d.get("draft"):
+        cmd_dropdraft(str(d["draft"]))
+    return {"ok": True, "id": i, "sendAt": d["sendAt"]}
+
+
+def cmd_outbox() -> dict:
+    d = STATE / "outbox"
+    rows = []
+    if d.is_dir():
+        for p in d.glob("*.json"):
+            v = _jload(p, {})
+            if v:
+                v["id"] = p.stem
+                rows.append(v)
+    rows.sort(key=lambda r: float(r.get("sendAt") or 0))
+    return {"ok": True, "outbox": rows}
+
+
+def cmd_unqueue(i: str) -> dict:
+    p = STATE / "outbox" / (re.sub(r"[^\w-]", "", i) + ".json")
+    v = _jload(p, {})
+    if p.exists():
+        p.unlink()
+    return {"ok": True, "message": v}
+
+
+def cmd_sendqueue() -> dict:
+    sent, failed = [], []
+    for v in cmd_outbox()["outbox"]:
+        if float(v.get("sendAt") or 0) > time.time():
+            continue
+        r = cmd_send(v.get("account", ""), json.dumps(v)) if any(a["id"] == v.get("account") for a in _accounts()) \
+            else {"ok": False, "error": "Its account is no longer set up."}
+        if r.get("ok"):
+            cmd_unqueue(v["id"])
+            sent.append({"id": v["id"], "subject": v.get("subject", ""), "to": v.get("to", "")})
+        else:
+            v["error"] = r.get("error", "")
+            v["tries"] = int(v.get("tries") or 0) + 1
+            v["sendAt"] = time.time() + min(3600, 60 * 2 ** min(v["tries"], 6))   # try again later, backing off
+            _jsave(STATE / "outbox" / (v["id"] + ".json"), v)
+            failed.append({"id": v["id"], "subject": v.get("subject", ""), "error": v["error"], "kind": r.get("kind", "")})
+    return {"ok": True, "sent": sent, "failed": failed}
 
 
 def cmd_drafts() -> dict:
@@ -1044,7 +2267,7 @@ def cmd_drafts() -> dict:
 
 def cmd_savedraft(blob: str) -> dict:
     v = json.loads(blob)
-    i = re.sub(r"[^\w-]", "", str(v.get("id") or "")) or ("d" + hashlib.sha1(str(time.time()).encode()).hexdigest()[:10])
+    i = re.sub(r"[^\w-]", "", str(v.get("id") or "")) or ("d" + _nid())
     v["id"] = i
     _jsave(_private_dir(STATE / "drafts") / (i + ".json"), v)
     return {"ok": True, "id": i, "at": time.time()}
@@ -1057,61 +2280,328 @@ def cmd_dropdraft(i: str) -> dict:
     return {"ok": True}
 
 
+def cmd_fileinfo(blob: str) -> dict:
+    res = []
+    for p in json.loads(blob or "[]"):
+        try:
+            st = os.stat(p)
+            res.append({"path": p, "size": st.st_size, "ok": os.path.isfile(p),
+                        "image": (mimetypes.guess_type(p)[0] or "").startswith("image/")})
+        except OSError:
+            res.append({"path": p, "size": 0, "ok": False, "image": False})
+    return {"ok": True, "files": res}
+
+
+# ── spelling (hunspell) ─────────────────────────────────────────────────────────────────────────
+def _u16(s: str) -> int:
+    return len(s.encode("utf-16-le")) // 2
+
+
+def cmd_spell(lang: str, text: str) -> dict:
+    hs = shutil.which("hunspell")
+    if not hs:
+        return {"ok": False, "error": "Spelling needs hunspell (not installed).", "words": []}
+    lang = re.sub(r"[^\w-]", "", lang or "en_US") or "en_US"
+    personal = _private_dir(CONF) / "words.txt"
+    if not personal.exists():
+        _atomic(personal, b"", 0o600)
+    lines = text.split("\n")
+    feed = []
+    for ln in lines:
+        # quoted lines, links and addresses are not checked: only what is being written now
+        clean = re.sub(r"(https?://\S+|\S+@\S+\.\S+)", lambda m: " " * len(m.group(0)), ln)
+        feed.append("" if ln.lstrip().startswith(">") else clean)
+    try:
+        r = subprocess.run([hs, "-a", "-i", "utf-8", "-d", lang, "-p", str(personal)], input="".join("^" + x + "\n" for x in feed),
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "error": str(e), "words": []}
+    words, li, base = [], 0, 0
+    offsets, acc = [], 0
+    for ln in lines:
+        offsets.append(acc)
+        acc += len(ln) + 1
+    out_lines = r.stdout.split("\n")[1:]                    # first line = version banner
+    for ol in out_lines:
+        if ol == "":
+            li += 1
+            continue
+        if ol[0] not in "&#":
+            continue
+        m = re.match(r"^[&#] (\S+)(?: \d+)? (\d+)(?:: (.*))?$", ol)
+        if not m or li >= len(lines):
+            continue
+        w, off = m.group(1), int(m.group(2)) - 1
+        ln = lines[li]
+        pos = ln.find(w, max(0, off - 2))
+        if pos < 0:
+            pos = ln.find(w)
+        if pos < 0 or (len(w) <= 2) or w.isupper() or any(ch.isdigit() for ch in w):
+            continue
+        start = offsets[li] + pos
+        words.append({"word": w, "start": _u16(text[:start]), "len": _u16(w),
+                      "sugg": [x.strip() for x in (m.group(3) or "").split(",") if x.strip()][:6]})
+    return {"ok": True, "words": words[:300], "lang": lang}
+
+
+def cmd_addword(word: str) -> dict:
+    w = word.strip()
+    if not w or len(w) > 60 or re.search(r"\s", w):
+        return {"ok": False, "error": "Only one word at a time."}
+    p = _private_dir(CONF) / "words.txt"
+    have = p.read_text(encoding="utf-8").split("\n") if p.exists() else []
+    if w not in have:
+        _atomic(p, ("\n".join([x for x in have if x] + [w]) + "\n").encode(), 0o600)
+    return {"ok": True}
+
+
+# ── local lists and marks ───────────────────────────────────────────────────────────────────────
+KV = {"rules": [], "vip": [], "blocked": [], "templates": [], "searches": []}
+
+
+def cmd_kv(name: str) -> dict:
+    if name not in KV:
+        return {"ok": False, "error": "unknown list"}
+    return {"ok": True, "name": name, "value": _jload(CONF / (name + ".json"), [])}
+
+
+def cmd_setkv(name: str, blob: str) -> dict:
+    if name not in KV:
+        return {"ok": False, "error": "unknown list"}
+    v = json.loads(blob or "[]")
+    if not isinstance(v, list):
+        return {"ok": False, "error": "a list is needed"}
+    _jsave(CONF / (name + ".json"), v[:2000])
+    return {"ok": True, "name": name, "value": v[:2000]}
+
+
+def cmd_marks() -> dict:
+    mk = _jload(STATE / "marks.json", {})
+    return {"ok": True, "flags": mk.get("flags", {}), "muted": mk.get("muted", {}), "snooze": mk.get("snooze", []), "remind": mk.get("remind", [])}
+
+
+def cmd_setmark(blob: str) -> dict:
+    """{op: flag|unflag|mute|unmute|snooze|unsnooze|remind|unremind, ...}"""
+    v = json.loads(blob)
+    mk = _jload(STATE / "marks.json", {})
+    op = v.get("op")
+    if op == "flag":
+        for mid in v.get("mids") or []:
+            mk.setdefault("flags", {})[mid] = int(v.get("colour", 0))
+    elif op == "unflag":
+        for mid in v.get("mids") or []:
+            mk.setdefault("flags", {}).pop(mid, None)
+    elif op == "mute":
+        for t in v.get("threads") or []:
+            mk.setdefault("muted", {})[t] = time.time()
+    elif op == "unmute":
+        for t in v.get("threads") or []:
+            mk.setdefault("muted", {}).pop(t, None)
+    elif op == "snooze":
+        sz = [s for s in mk.get("snooze", []) if s.get("mid") not in {x.get("mid") for x in v.get("items") or []}]
+        for x in v.get("items") or []:
+            sz.append({"mid": x.get("mid", ""), "acct": x.get("acct", ""), "folder": x.get("folder", ""), "uid": x.get("uid", 0),
+                       "subject": x.get("subject", ""), "from": x.get("from") or {}, "until": float(v.get("until") or 0), "at": time.time()})
+        mk["snooze"] = sz
+    elif op == "unsnooze":
+        mk["snooze"] = [s for s in mk.get("snooze", []) if s.get("mid") not in set(v.get("mids") or [])]
+    elif op == "remind":
+        rm = [r for r in mk.get("remind", []) if not (r.get("kind") == "remind" and r.get("mid") in {x.get("mid") for x in v.get("items") or []})]
+        for x in v.get("items") or []:
+            rm.append({"id": _nid(), "kind": "remind", "mid": x.get("mid", ""), "acct": x.get("acct", ""), "folder": x.get("folder", ""),
+                       "uid": x.get("uid", 0), "subject": x.get("subject", ""), "from": x.get("from") or {}, "until": float(v.get("until") or 0),
+                       "at": time.time()})
+        mk["remind"] = rm
+    elif op == "unremind":
+        ids = set(v.get("ids") or [])
+        mids = set(v.get("mids") or [])
+        mk["remind"] = [r for r in mk.get("remind", []) if r.get("id") not in ids and r.get("mid") not in mids]
+    else:
+        return {"ok": False, "error": "unknown mark"}
+    _jsave(STATE / "marks.json", mk)
+    return dict(cmd_marks(), ok=True)
+
+
+def _replied(rem: dict) -> bool:
+    """Has anyone answered a sent message since? (any cached message in that thread that came later, not from me)"""
+    try:
+        a = _account(rem.get("acct", ""))
+    except LookupError:
+        return True
+    me = {a["email"].lower()} | {i["email"].lower() for i in a.get("identities") or []}
+    for p in _cdir(a["id"]).glob("h-*.json"):
+        for r in _jload(p, []):
+            if float(r.get("date") or 0) <= float(rem.get("at") or 0):
+                continue
+            if (r.get("from") or {}).get("email", "").lower() in me:
+                continue
+            if r.get("irt") == rem.get("mid") or r.get("thread") in (rem.get("thread"), rem.get("mid")):
+                return True
+    return False
+
+
+def cmd_due() -> dict:
+    mk = _jload(STATE / "marks.json", {})
+    now = time.time()
+    woke = [s for s in mk.get("snooze", []) if float(s.get("until") or 0) <= now]
+    mk["snooze"] = [s for s in mk.get("snooze", []) if float(s.get("until") or 0) > now]
+    due, keep, answered = [], [], []
+    for r in mk.get("remind", []):
+        if r.get("kind") == "noreply" and _replied(r):
+            answered.append(r)
+            continue
+        keep.append(r)
+        if float(r.get("until") or 0) <= now and not r.get("told"):
+            r["told"] = now
+            due.append(r)
+    mk["remind"] = keep
+    _jsave(STATE / "marks.json", mk)
+    return {"ok": True, "woke": woke, "due": due, "answered": answered, "remind": keep, "snooze": mk["snooze"]}
+
+
+# ── background: check + IDLE ────────────────────────────────────────────────────────────────────
 def cmd_check() -> dict:
-    seen = _jload(STATE / "seen.json", {})
-    news, total = [], 0
+    news, errors, unread = [], [], {}
     for a in _accounts():
         try:
-            m = _imap(a)
-            try:
-                m.select("INBOX", readonly=True)
-                typ, data = m.uid("SEARCH", None, "UNSEEN")
-                uids = [int(x) for x in (data[0] or b"").split()] if typ == "OK" else []
-                total += len(uids)
-                last = int(seen.get(a["id"], 0))
-                fresh = [u for u in uids if u > last]
-                if fresh:
-                    typ, data = m.uid("FETCH", ",".join(str(u) for u in fresh[-5:]), FETCH_HDR)
-                    for r in _parse_fetch(data):
-                        news.append({"account": a["id"], "email": a["email"], "from": r["from"], "subject": r["subject"], "uid": r["uid"]})
-                if uids:
-                    seen[a["id"]] = max(uids + [last])
-            finally:
-                m.logout()
+            r = cmd_sync(a["id"], "INBOX")
+            unread[a["id"]] = sum(1 for x in r["messages"] if not x["seen"])
+            for x in r["arrived"]:
+                if not x["seen"]:
+                    news.append(dict(x, account=a["id"], email=a["email"]))
         except Exception as e:  # noqa: BLE001
-            news.append({"account": a["id"], "error": _plain_net(e, "incoming mail")})
-    _jsave(STATE / "seen.json", seen)
-    return {"ok": True, "new": [n for n in news if "error" not in n], "errors": [n for n in news if "error" in n], "unread": total}
+            k, w = _err(e, "incoming mail")
+            errors.append({"account": a["id"], "kind": k, "error": w})
+    return {"ok": True, "new": news, "errors": errors, "unread": sum(unread.values()), "byAccount": unread}
 
 
+def _say(obj) -> None:
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def _buffered(m, sock) -> bool:
+    rb = getattr(m, "_readbuf", None)
+    if rb and any(rb):
+        return True
+    try:
+        return bool(sock.pending())               # TLS: bytes already decrypted
+    except AttributeError:
+        return False
+
+
+def cmd_idle(aid: str) -> int:
+    """Stay connected to the Inbox; print {"event": "changed"} whenever the server says something changed.
+    Reconnects by itself after a dropped connection (5 s, 15 s, 30 s, 1 min, 2 min, then every 5 min)."""
+    backoff = [5, 15, 30, 60, 120, 300]
+    fails = 0
+    while True:
+        try:
+            a = _account(aid)
+        except LookupError:
+            _say({"event": "gone", "acct": aid})
+            return 0
+        m = None
+        try:
+            m = _imap(a)
+            typ, data = m.select("INBOX", readonly=True)
+            exists = int((data or [b"0"])[0] or 0)
+            _say({"event": "online", "acct": aid, "push": "IDLE" in _caps(m)})
+            fails = 0
+            if "IDLE" not in _caps(m):
+                while True:                               # no push on this server: ask every minute
+                    time.sleep(60)
+                    typ, data = m.noop()
+                    n = m.untagged_responses.get("EXISTS")
+                    if n and int(n[-1]) != exists:
+                        exists = int(n[-1])
+                        _say({"event": "changed", "acct": aid})
+            sock = m.socket()
+            while True:
+                tag = m._new_tag()
+                m.send(tag + b" IDLE\r\n")
+                ln = m.readline()
+                if not ln.startswith(b"+"):
+                    raise imaplib.IMAP4.error("IDLE refused: %r" % ln[:60])
+                t_end = time.monotonic() + 25 * 60          # servers drop IDLE after ~30 min: renew before
+                changed = False
+                while time.monotonic() < t_end:
+                    if not _buffered(m, sock):
+                        r, _, _ = select.select([sock], [], [], 30)
+                        if not r:
+                            continue
+                    ln = m.readline()
+                    if not ln:
+                        raise EOFError("connection closed")
+                    if re.search(rb"^\* \d+ (EXISTS|EXPUNGE|FETCH)|^\* BYE", ln):
+                        if ln.startswith(b"* BYE"):
+                            raise EOFError("server said bye")
+                        changed = True
+                        break
+                m.send(b"DONE\r\n")
+                while True:
+                    ln = m.readline()
+                    if not ln:
+                        raise EOFError("connection closed")
+                    if ln.startswith(tag):
+                        break
+                if changed:
+                    _say({"event": "changed", "acct": aid})
+        except Exception as e:  # noqa: BLE001
+            k, w = _err(e, "incoming mail")
+            wait = backoff[min(fails, len(backoff) - 1)]
+            _say({"event": "offline", "acct": aid, "kind": k, "error": w, "retry": wait})
+            fails += 1
+            if m is not None:
+                try:
+                    m.shutdown()
+                except Exception:  # noqa: BLE001
+                    pass
+            if k == "auth" and fails > 2:
+                wait = 900
+            time.sleep(wait)
+
+
+# ── contacts, prefs ─────────────────────────────────────────────────────────────────────────────
 def cmd_contacts() -> dict:
     seen = {}
+    me = {a["email"].lower() for a in _accounts()}
     if CACHE.is_dir():
         for p in CACHE.glob("*/h-*.json"):
             for r in _jload(p, []):
                 for x in [r.get("from") or {}] + (r.get("to") or []) + (r.get("cc") or []):
                     e = (x.get("email") or "").lower()
-                    if e and "noreply" not in e and "no-reply" not in e:
+                    if e and e not in me and not re.search(r"no-?reply|donotreply|mailer-daemon|bounce", e):
                         c = seen.setdefault(e, {"email": x.get("email"), "name": x.get("name") or "", "n": 0})
                         c["n"] += 1
                         if not c["name"] and x.get("name"):
                             c["name"] = x["name"]
-    rows = sorted(seen.values(), key=lambda c: -c["n"])[:500]
+    for e, x in _jload(CONF / "contacts.json", {}).items():
+        c = seen.setdefault(e, {"email": x.get("email") or e, "name": x.get("name") or "", "n": 0})
+        c["n"] += 3 * int(x.get("n") or 1)                 # people you write to come first
+        c["sent"] = True
+        if not c["name"] and x.get("name"):
+            c["name"] = x["name"]
+    rows = sorted(seen.values(), key=lambda c: -c["n"])[:1500]
     return {"ok": True, "contacts": rows}
 
 
-DEFAULT_PREFS = {"checkEvery": 5, "notify": True, "markRead": 1, "remote": "block", "threads": True}
+DEFAULT_PREFS = {"checkEvery": 5, "notify": True, "markRead": 1, "remote": "block", "threads": True,
+                 # Q-039a2 (additive)
+                 "notifyVip": False, "density": "comfortable", "previewLines": 2, "pane": "right", "undoSeconds": 10,
+                 "push": True, "keep": 2000, "offline": 50, "compose": "rich", "spell": True, "spellLang": "en_US",
+                 "quickReplies": ["Thanks!", "Sounds good.", "Got it, I'll get back to you soon."],
+                 "blockAction": "junk", "muteArchive": False, "followDays": 3, "background": True, "badge": True,
+                 "attachWarn": True, "threadOrder": "newest"}
 
 
 def cmd_prefs() -> dict:
-    p = dict(DEFAULT_PREFS)
-    p.update({k: v for k, v in _jload(CONF / "prefs.json", {}).items() if k in DEFAULT_PREFS})
-    return {"ok": True, "prefs": p, "keyring": bool(_secret_tool())}
+    return {"ok": True, "prefs": _prefs(), "keyring": bool(_secret_tool()), "hunspell": bool(shutil.which("hunspell"))}
 
 
 def cmd_setprefs(blob: str) -> dict:
     v = json.loads(blob)
-    p = cmd_prefs()["prefs"]
+    p = _prefs()
     p.update({k: v[k] for k in v if k in DEFAULT_PREFS})
     _jsave(CONF / "prefs.json", p)
     return {"ok": True, "prefs": p}
@@ -1123,6 +2613,8 @@ def main() -> int:
     try:
         if op == "presets":
             out({"ok": True, "presets": PRESETS, "keyring": bool(_secret_tool())})
+        elif op == "detect" and a:
+            out(cmd_detect(a[0]))
         elif op == "prefs":
             out(cmd_prefs())
         elif op == "setprefs" and a:
@@ -1130,58 +2622,125 @@ def main() -> int:
         elif op == "accounts":
             out({"ok": True, "accounts": [_public(x) for x in _accounts()]})
         elif op == "test" and a:
-            out(cmd_test(a[0], _read_pw()))
+            r = cmd_test(a[0], _read_pw())
+            r.pop("secret", None)
+            out(r)
         elif op == "addaccount" and a:
             out(cmd_addaccount(a[0], _read_pw()))
         elif op == "editaccount" and len(a) >= 2:
             out(cmd_editaccount(a[0], a[1], _read_pw()))
+        elif op == "reorder" and a:
+            out(cmd_reorder(a[0]))
         elif op == "removeaccount" and a:
             out(cmd_removeaccount(a[0]))
+        elif op == "oauthstart" and a:
+            out(cmd_oauthstart(a[0]))
+        elif op == "oauthpoll" and len(a) >= 2:
+            out(cmd_oauthpoll(a[0], a[1]))
         elif op == "folders" and a:
             out(cmd_folders(a[0]))
+        elif op == "cachedfolders" and a:
+            out(cmd_cachedfolders(a[0]))
+        elif op == "mkfolder" and len(a) >= 2:
+            out(cmd_mkfolder(a[0], a[1]))
+        elif op == "renfolder" and len(a) >= 3:
+            out(cmd_renfolder(a[0], a[1], a[2]))
+        elif op == "rmfolder" and len(a) >= 2:
+            out(cmd_rmfolder(a[0], a[1]))
         elif op == "sync" and len(a) >= 2:
-            out(cmd_sync(a[0], a[1], int(a[2]) if len(a) > 2 else 300))
+            out(cmd_sync(a[0], a[1], int(a[2]) if len(a) > 2 else None))
         elif op == "list" and len(a) >= 2:
             out(cmd_list(a[0], a[1]))
+        elif op == "runrules" and len(a) >= 2:
+            out(cmd_runrules(a[0], a[1]))
         elif op == "body" and len(a) >= 3:
             out(cmd_body(a[0], a[1], a[2], a[3] if len(a) > 3 else "0"))
+        elif op == "openeml" and a:
+            out(cmd_openeml(a[0]))
+        elif op == "prefetch" and len(a) >= 3:
+            out(cmd_prefetch(a[0], a[1], a[2]))
         elif op == "flag" and len(a) >= 5:
             out(cmd_flag(a[0], a[1], a[2], a[3], a[4]))
+        elif op == "flagall" and len(a) >= 4:
+            out(cmd_flagall(a[0], a[1], a[2], a[3]))
         elif op == "move" and len(a) >= 4:
             out(cmd_move(a[0], a[1], a[2], a[3]))
         elif op == "trash" and len(a) >= 3:
             out(cmd_trash(a[0], a[1], a[2]))
+        elif op == "empty" and len(a) >= 2:
+            out(cmd_empty(a[0], a[1]))
         elif op == "search" and len(a) >= 3:
             out(cmd_search(a[0], a[1], a[2]))
+        elif op == "localsearch" and a:
+            out(cmd_localsearch(a[0]))
         elif op == "att" and len(a) >= 5:
             out(cmd_att(a[0], a[1], a[2], a[3], a[4]))
+        elif op == "saveeml" and len(a) >= 4:
+            out(cmd_saveeml(a[0], a[1], a[2], a[3]))
+        elif op == "unsub" and len(a) >= 3:
+            out(cmd_unsub(a[0], a[1], a[2], a[3] if len(a) > 3 else "0"))
         elif op == "send" and len(a) >= 2:
             out(cmd_send(a[0], a[1]))
+        elif op == "queue" and len(a) >= 2:
+            out(cmd_queue(a[0], a[1]))
+        elif op == "outbox":
+            out(cmd_outbox())
+        elif op == "unqueue" and a:
+            out(cmd_unqueue(a[0]))
+        elif op == "sendqueue":
+            out(cmd_sendqueue())
         elif op == "drafts":
             out(cmd_drafts())
         elif op == "savedraft" and a:
             out(cmd_savedraft(a[0]))
         elif op == "dropdraft" and a:
             out(cmd_dropdraft(a[0]))
+        elif op == "fileinfo" and a:
+            out(cmd_fileinfo(a[0]))
+        elif op == "spell":
+            out(cmd_spell(a[0] if a else "en_US", sys.stdin.read() if not sys.stdin.isatty() else ""))
+        elif op == "addword" and a:
+            out(cmd_addword(a[0]))
+        elif op == "kv" and a:
+            out(cmd_kv(a[0]))
+        elif op == "setkv" and len(a) >= 2:
+            out(cmd_setkv(a[0], a[1]))
+        elif op == "marks":
+            out(cmd_marks())
+        elif op == "setmark" and a:
+            out(cmd_setmark(a[0]))
+        elif op == "due":
+            out(cmd_due())
         elif op == "check":
             out(cmd_check())
+        elif op == "idle" and a:
+            return cmd_idle(a[0])
         elif op == "contacts":
             out(cmd_contacts())
         elif op == "pickatt":
             out(nyxus_pick.pick("open", title="Attach files", accept="Attach", multiple=True, filters=[("All files", ["*"])]))
+        elif op == "pickimg":
+            out(nyxus_pick.pick("open", title="Insert a picture", accept="Insert", multiple=True,
+                                filters=[("Pictures", ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp"])]))
+        elif op == "pickeml":
+            out(nyxus_pick.pick("open", title="Open a mail message", accept="Open", filters=[("Mail messages", ["*.eml"]), ("All files", ["*"])]))
         elif op == "picksave" and a:
-            out(nyxus_pick.pick("save", title="Save attachment", accept="Save", name=a[0], directory=_save_dir()))
+            out(nyxus_pick.pick("save", title=a[1] if len(a) > 1 else "Save attachment", accept="Save", name=_safe_name(a[0]), directory=_save_dir()))
         else:
             out({"ok": False, "error": "unknown command"})
             return 2
     except LookupError as e:
         out({"ok": False, "error": str(e)})
         return 1
-    except (imaplib.IMAP4.error, OSError, smtplib.SMTPException, ssl.SSLError, ValueError) as e:
-        out({"ok": False, "error": _plain_net(e, "mail") if not isinstance(e, ValueError) else str(e)})
+    except (imaplib.IMAP4.error, OSError, smtplib.SMTPException, ssl.SSLError, ValueError, EOFError) as e:
+        if isinstance(e, ValueError) and not isinstance(e, json.JSONDecodeError):
+            out({"ok": False, "kind": "input", "error": str(e)})
+        else:
+            k, w = _err(e, "mail")
+            out({"ok": False, "kind": k, "error": w})
         return 1
     except Exception as e:  # noqa: BLE001
-        out({"ok": False, "error": "Something went wrong: %s" % e})
+        out({"ok": False, "kind": "other", "error": "Something went wrong: %s" % e})
         return 1
     return 0
 
