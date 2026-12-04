@@ -51,12 +51,16 @@ Singleton {
     // show a bar that cannot move its window.
     readonly property bool supported: !HyprCompat.lua
     readonly property bool on: deco.supported && SettingsStore.boolValue("win_bars", true)
-    function _csv(key) {
-        return String(SettingsStore.stringValue(key, "")).split(",")
+    function _csv(text) {
+        return String(text || "").split(",")
             .map(function (s) { return s.trim().toLowerCase(); }).filter(function (s) { return s.length > 0; });
     }
-    readonly property var alwaysList: deco._csv("win_bars_always")
-    readonly property var neverList: deco._csv("win_bars_never")
+    // read as strings first: a string only announces a change when it IS one, so a write of any other setting
+    // does not hand out new lists (and a rebuild of every bar)
+    readonly property string _alwaysCsv: SettingsStore.stringValue("win_bars_always", "")
+    readonly property string _neverCsv: SettingsStore.stringValue("win_bars_never", "")
+    readonly property var alwaysList: deco._csv(deco._alwaysCsv)
+    readonly property var neverList: deco._csv(deco._neverCsv)
 
     // ── measures ─────────────────────────────────────────────────────────
     readonly property int barH: 36          // the plate
@@ -266,11 +270,22 @@ Singleton {
                     rects.push({ mon: b.mon, x: vis[q].x, y: vis[q].y, w: vis[q].w, h: vis[q].h, address: b.address });
             out.push(b);
         }
-        deco.shown = shown;
-        deco.bars = out;
-        deco.inputRects = rects;
+        // Nothing changed (the usual case for a re-read with no news): assign nothing, so no binding, mask or
+        // frame of the bars' surface is touched. Idle must cost the bars nothing (decision 12-04 #20).
+        deco.rebuilds++;
+        var sig = JSON.stringify(out) + "|" + JSON.stringify(rects);
+        if (sig !== deco._sig) {
+            deco._sig = sig;
+            deco.changes++;
+            deco.shown = shown;
+            deco.bars = out;
+            deco.inputRects = rects;
+        }
         deco._convertMax();
     }
+    property string _sig: ""
+    property int rebuilds: 0        // how often the bar list was worked out …
+    property int changes: 0         // … and how often that changed anything on screen
     // A window that gets a bar while it stands too close to the top of the screen is moved down once, so the
     // bar has its place above it (what any window frame does). Once per window: if you then push it back up
     // yourself, it stays where you put it and the bar sits on the window's top edge instead.
@@ -595,7 +610,7 @@ Singleton {
                 return { address: b.address, cls: b.cls, title: b.title, x: b.x, y: b.y, w: b.w, h: b.h,
                          active: b.active, zone: b.zone, cuts: b.cuts.length, tucked: b.tucked, mon: b.mon };
             }),
-            inputRects: deco.inputRects.length, probes: deco.probes, roomed: deco.roomed, drags: deco.drags, dragSends: deco.dragSends, swaps: deco.swaps, frames: deco.frames,
+            inputRects: deco.inputRects.length, probes: deco.probes, roomed: deco.roomed, drags: deco.drags, dragSends: deco.dragSends, swaps: deco.swaps, frames: deco.frames, rebuilds: deco.rebuilds, changes: deco.changes,
             dragging: deco.dragging, always: deco.alwaysList, never: deco.neverList,
             moveMs: deco.moveMs, rechecks: WinCtl.rechecks, recheckHits: WinCtl.recheckHits
         });
