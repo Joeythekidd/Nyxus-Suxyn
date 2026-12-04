@@ -554,7 +554,10 @@ function glyphSvg(name, ink, faint, slash, g) {
             // a POINT: r 1.1 (1.0x the line at 16), or its own r (round 5: "D x y r", at most 1.6 = 1.46x the line at 16)
             // a dot sits like a stroke of its own width: on a pixel centre when it is about 1 px (or 3) across, else on a boundary
             var dr = (a.length > 2 ? +a[2] : 1.1) * K, dodd = (Math.max(1, Math.round(2 * dr)) % 2) === 1;
-            var qd = g ? [g.p(+a[0], dodd), g.p(+a[1], dodd)] : [+a[0], +a[1]];
+            // ...but a dot ON a fitted line (the dot of an "i" over its stem) or on the glyph's centre goes where that
+            // line went: placed by its own width it can land half a pixel beside the stroke it belongs to
+            var qd = g ? [ax.x[+a[0]] !== undefined ? ax.x[+a[0]] : (+a[0] === 12 ? g.c : g.p(+a[0], dodd)),
+                          ax.y[+a[1]] !== undefined ? ax.y[+a[1]] : (+a[1] === 12 ? g.c : g.p(+a[1], dodd))] : [+a[0], +a[1]];
             out += '<circle cx="' + n(qd[0]) + '" cy="' + n(qd[1]) + '" r="' + n((a.length > 2 ? +a[2] : 1.1) * K) + '" fill="' + (ink || "currentColor") + '" stroke="none"/>';
         }
         if (dim) out += '</g>';
@@ -757,6 +760,7 @@ function fitArt(markup, px) {
     }
     var WX = warp(0), WY = warp(1);
     function P(pt) { return n(WX(pt[0])) + " " + n(WY(pt[1])); }
+    function onStem(ax, v) { for (var kk in stems[ax]) if (Math.abs(+kk - v) < 0.05) return true; return false; }
     function edge(v, odd) { var c2 = centre(odd), d = v - mid; return c2 + (d < 0 ? -1 : 1) * Math.round(Math.abs(d)); }
     // pass 2: write it out in device pixels
     var out = "";
@@ -786,7 +790,12 @@ function fitArt(markup, px) {
             if (!e2.stroked && dia < 3.2) {
                 // a dot: on a pixel centre when about 1 px (or 3) across, else on a boundary
                 var dodd = (Math.max(1, Math.round(dia)) % 2) === 1, sh = centre(tOdd) - mid;
-                cxx = dodd ? Math.floor(cxx + sh) + 0.5 : Math.round(cxx + sh); cyy = dodd ? Math.floor(cyy + sh) + 0.5 : Math.round(cyy + sh);
+                // ...unless it sits ON a stem's line (a keyhole's dot over its slot, the dot of an "i"): then it goes
+                // where that stem went, or the two part company by half a pixel and the pair reads as bent
+                // ...and a dot on the drawing's own centre line (the dot under a Wi-Fi fan) stays on the fit's centre,
+                // where the arcs around it are centred: symmetry first, even if its sides then fall on half pixels
+                cxx = onStem(0, cxx) ? WX(cxx) : Math.abs(cxx - mid) < 0.05 ? centre(tOdd) : (dodd ? Math.floor(cxx + sh) + 0.5 : Math.round(cxx + sh));
+                cyy = onStem(1, cyy) ? WY(cyy) : Math.abs(cyy - mid) < 0.05 ? centre(tOdd) : (dodd ? Math.floor(cyy + sh) + 0.5 : Math.round(cyy + sh));
             } else {
                 var od = e2.stroked ? e2.odd : false;
                 var l = edge(cxx - r0, od), r = edge(cxx + r0, od), tp = edge(cyy - r1, od), bt = edge(cyy + r1, od);
