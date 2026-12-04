@@ -44,6 +44,7 @@ SetPage {
     ]
 
     function load() { statusProc.running = true; }
+    property bool asked: false          // Working/Done on the button only for a check the owner asked for
     Component.onCompleted: page.load()
     onReshown: page.load()
 
@@ -163,8 +164,8 @@ SetPage {
             SetButton {
                 small: true; ghost: true; icon: "refresh"
                 text: qsTr("Check again")
-                busy: statusProc.running
-                onClicked: page.load()
+                busy: statusProc.running && page.asked
+                onClicked: { page.asked = true; page.load(); }
             }
         }
         SetRow {
@@ -224,18 +225,23 @@ SetPage {
         tone: page.tone
         SetRow {
             icon: "minus"
+            title: qsTr("What to switch off")
+            sub: qsTr("The microphone, the camera or screen sharing")
+            SetChoice {
+                id: addChoice
+                tone: page.tone
+                readonly property var labels: [qsTr("Microphone"), qsTr("Camera"), qsTr("Screen")]
+                options: addChoice.labels
+                value: addChoice.labels[["mic", "camera", "screen"].indexOf(page.addKind)]
+                onChosen: function (v) { page.addKind = ["mic", "camera", "screen"][Math.max(0, addChoice.labels.indexOf(v))]; }
+            }
+        }
+        SetRow {
+            icon: "apps"
             title: qsTr("Program name")
-            sub: qsTr("As it runs, e.g. discord, zoom, firefox (any case). It is denied the moment it starts.")
+            sub: qsTr("As it runs, e.g. discord, zoom or firefox (any case); denied the moment it starts")
             RowLayout {
                 spacing: Theme.s3
-                SetChoice {
-                    id: addChoice
-                    tone: page.tone
-                    readonly property var labels: [qsTr("Microphone"), qsTr("Camera"), qsTr("Screen")]
-                    options: addChoice.labels
-                    value: addChoice.labels[["mic", "camera", "screen"].indexOf(page.addKind)]
-                    onChosen: function (v) { page.addKind = ["mic", "camera", "screen"][Math.max(0, addChoice.labels.indexOf(v))]; }
-                }
                 SetField {
                     id: addField
                     Layout.preferredWidth: 180

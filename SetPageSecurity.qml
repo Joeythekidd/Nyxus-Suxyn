@@ -140,6 +140,7 @@ SetPage {
     ]
     property var ids: ({})              // unit -> { active, sub, since, restarts, known }
     property bool idsRead: false
+    property bool idsAsked: false      // the button shows Working/Done only for a check the owner asked for
     readonly property bool idsGreen: page.idsRead && page.idsUnits.every(function (u) {
         var s = page.ids[u.unit]; return s && s.active === "active"; })
     readonly property bool idsInstalled: page.idsRead && page.idsUnits.some(function (u) {
@@ -506,8 +507,8 @@ SetPage {
             SetButton {
                 small: true; ghost: true; icon: "refresh"
                 text: qsTr("Check again")
-                busy: idsProc.running
-                onClicked: idsProc.running = true
+                busy: idsProc.running && page.idsAsked
+                onClicked: { page.idsAsked = true; idsProc.running = true; }
             }
         }
         Repeater {

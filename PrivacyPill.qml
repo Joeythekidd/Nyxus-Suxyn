@@ -25,7 +25,7 @@ PanelWindow {
     id: root
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "nyxus-privacy-pill"
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None   // open: Esc reaches the card (the focus grab gives it back on a click outside)
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
 
@@ -44,6 +44,7 @@ PanelWindow {
     readonly property bool screenOn: PrivacyWatch.screen
     readonly property bool anyOn: root.micOn || root.camShown || root.screenOn
     property bool open: false
+    onOpenChanged: if (root.open) card.forceActiveFocus()
     onAnyOnChanged: if (!root.anyOn) root.open = false
 
     visible: root.anyOn

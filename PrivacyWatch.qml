@@ -96,7 +96,7 @@ Singleton {
             var n = all[i];
             var nm = String((n && n.name) || "");
             if (nm.indexOf("xdph-streaming") === 0 || nm.indexOf("xdpw-stream") === 0)
-                out.push({ app: qsTr("Screen sharing (an app asked through the share picker)"), id: n.id });
+                out.push({ app: qsTr("Through the share picker"), id: n.id });
         }
         if (RecordWatch.active)
             out.push({ app: qsTr("Screen recording (Nyxus)"), id: -1 });
