@@ -1360,7 +1360,7 @@ AppWindow {
         visible: win.composeOn
         z: 70
         Rectangle { anchors.fill: parent; color: Theme.void_; opacity: 0.45 }
-        TapHandler { }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = true; } }   // nothing behind the message is clickable
         DropArea {
             anchors.fill: parent
             keys: ["text/uri-list"]
@@ -1533,7 +1533,8 @@ AppWindow {
         visible: win.sheet === "setup" || win.sheet === "account" || win.sheet === "prefs"
         z: 85
         Rectangle { anchors.fill: parent; color: Theme.void_; opacity: 0.55 }
-        TapHandler { onTapped: { if (!setup.busy && (win.accounts.length || win.sheet !== "setup")) win.sheet = ""; } }
+        // a click OUTSIDE the card closes it; the card's own MouseArea keeps clicks inside from reaching this one
+        MouseArea { anchors.fill: parent; onClicked: { if (!setup.busy && (win.accounts.length || win.sheet !== "setup")) win.sheet = ""; } }
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(parent.width - Theme.s8 * 2, 640)
@@ -1542,7 +1543,7 @@ AppWindow {
             color: Theme.elevated
             border.width: Theme.hair
             border.color: Theme.lookSeam
-            TapHandler { }
+            MouseArea { anchors.fill: parent }
             Flickable {
                 id: sheetFlick
                 anchors.fill: parent

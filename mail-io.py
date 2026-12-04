@@ -618,6 +618,14 @@ def _norm_account(a: dict) -> dict:
     return a
 
 
+def _save_dir() -> str:
+    """Where attachments are saved by default: the XDG download folder, else Downloads, else home."""
+    for d in (os.environ.get("XDG_DOWNLOAD_DIR", ""), str(Path.home() / "Downloads")):
+        if d and os.path.isdir(d):
+            return d
+    return str(Path.home())
+
+
 def cmd_test(blob: str, pw: str) -> dict:
     a = _norm_account(json.loads(blob))
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", a["email"]):
@@ -1162,7 +1170,7 @@ def main() -> int:
         elif op == "pickatt":
             out(nyxus_pick.pick("open", title="Attach files", accept="Attach", multiple=True, filters=[("All files", ["*"])]))
         elif op == "picksave" and a:
-            out(nyxus_pick.pick("save", title="Save attachment", accept="Save", name=a[0], directory=str(Path.home() / "Downloads")))
+            out(nyxus_pick.pick("save", title="Save attachment", accept="Save", name=a[0], directory=_save_dir()))
         else:
             out({"ok": False, "error": "unknown command"})
             return 2
