@@ -125,6 +125,7 @@ check("the recovered note holds the draft text with a marked title",
 check("the original note is untouched", open(a).read() == orig)
 check("the draft is emptied in place, still 0600", open(dp).read() == "" and stat.S_IMODE(os.stat(dp).st_mode) == 0o600)
 check("recover-draft names the original note", rv.get("note") == a, rv)
+check("the banner title is plain words (no heading marks)", rv.get("title") == "Alpha plan (recovered)", rv)
 check("an empty draft is refused (nothing to keep, nothing made)", io("recover-draft", dp, "Notes").get("ok") is False)
 open(dp, "w").write(a + "\nnyxus-draft-base 3:abc\nSECOND\n")
 rv2 = io("recover-draft", dp, "Notes", q(" (recovered)"))

@@ -1042,7 +1042,8 @@ def cmd_recover_draft(draft: str, book: str, suffix: str) -> None:
             f.truncate(0)
     except OSError:
         pass
-    json.dump({"ok": True, "path": out.as_posix(), "title": first + suffix, "note": note}, sys.stdout)
+    json.dump({"ok": True, "path": out.as_posix(), "title": (first.lstrip("#").strip() or out.stem) + suffix, "note": note},
+              sys.stdout)
 
 
 def main() -> int:
