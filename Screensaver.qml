@@ -273,7 +273,13 @@ Item {
     property string displayNote: ""        // last failure, said plainly
 
     function _dpms(on) {
-        dpmsProc.command = HyprCompat.dispatchArgv(on ? "dpms on" : "dpms off");
+        var legacy = on ? "dpms on" : "dpms off";
+        // Until HyprCompat has heard `hyprctl version` (the first second after a shell start, which is exactly
+        // when a crash-recovery wake runs) both spellings go out, as hypridle.conf's after_sleep_cmd does: each
+        // Hyprland rejects the other one harmlessly.
+        dpmsProc.command = HyprCompat.confirmed ? HyprCompat.dispatchArgv(legacy)
+            : ["sh", "-c", 'hyprctl dispatch "$1" >/dev/null; hyprctl dispatch "$2" >/dev/null', "dpms",
+               legacy, HyprCompat.toLua(legacy)];
         dpmsProc.running = true;
     }
     function _blank() {
