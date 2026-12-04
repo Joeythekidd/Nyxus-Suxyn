@@ -66,7 +66,7 @@ PKG_HELPER = "/usr/local/libexec/nyxus-pkg-helper"
 # nyxus-autoupdate.timer both go through it, so the Store does too.
 # S-1: never shutil.which() for something that will run as root; only a root-owned copy counts.
 NYXUS_UPDATE = _root_or_empty("nyxus-update")
-AUTOUPDATE_LOG = Path("/var/log/nyxus-autoupdate.log")
+AUTOUPDATE_LOG = Path(os.environ.get("STORE_AUTOUPDATE_LOG") or "/var/log/nyxus-autoupdate.log")
 LOCAL_PKG = _re.compile(r"^/[^\0\n]+\.pkg\.tar(\.(zst|xz|gz|bz2))?$")
 
 
@@ -86,7 +86,7 @@ def _aur_flags() -> list[str]:
     """Flags for the AUR helper on a closed stdin; polkit (pkexec) instead of a terminal sudo."""
     if not AUR_HELPER:
         return []
-    pk = rootbin("pkexec")
+    pk = _rb("pkexec")
     if os.path.basename(AUR_HELPER) == "paru":
         return ["--noconfirm", "--skipreview", "--sudo", pk]
     return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", pk]
@@ -129,8 +129,14 @@ def _aur_gate(pkgs: list[str]) -> None:
 #   "mock" : everything comes from store-mock.json beside this script, and
 #            simulated transactions are remembered in a small overlay so the
 #            Store can be driven through install -> installed -> remove offline.
-# Nothing in either mode ever runs pkexec / pacman / flatpak / the AUR helper
-# to change the system. The Store shows a banner while either is on.
+#   "stub" : (Q-021, fence proofs) the mock data for browsing, but every
+#            transaction runs the REAL code path — the same command list,
+#            output streaming, error explanation and after-check — against
+#            stand-ins in $STORE_STUB_DIR (pkexec, pacman, nyxus-pkg-helper,
+#            nyxus-update, ...). A stand-in runs as the user, so this mode
+#            can only ever run LESS as root than the real one, never more.
+# Nothing in any mode ever runs pkexec / pacman / flatpak / the AUR helper
+# to change the system. The Store shows a banner while one is on.
 MARK = Path.home() / ".config/nyxus/store-mock"
 STATE_DIR = Path.home() / ".cache/nyxus"
 STATE = STATE_DIR / "store-state.json"
@@ -147,12 +153,16 @@ def _mode() -> str:
             t = MARK.read_text().strip().lower()
         except OSError:
             return ""
-    return "mock" if t.startswith("mock") else ("dry" if t.startswith("dry") else "")
+    return "mock" if t.startswith("mock") else ("dry" if t.startswith("dry") else ("stub" if t.startswith("stub") else ""))
 
 
 MODE = _mode()
-MOCK = MODE == "mock"
+STUB = MODE == "stub"
+MOCK = MODE in ("mock", "stub")
 DRY = MODE in ("mock", "dry")
+STUB_DIR = os.environ.get("STORE_STUB_DIR", "") if STUB else ""
+# the logs the Store reads (read-only); a test points them at sample files
+PACMAN_LOG = Path(os.environ.get("STORE_PACMAN_LOG") or "/var/log/pacman.log")
 _FIX = None
 
 
@@ -181,6 +191,82 @@ def _save_overlay(o: dict) -> None:
 if MOCK:
     AUR_HELPER = "/usr/bin/paru"
     HAS_FLATPAK = True
+if STUB:
+    # the AUR helper is a stand-in too (it would otherwise be a real binary)
+    AUR_HELPER = os.path.join(STUB_DIR, "paru") if STUB_DIR and os.access(os.path.join(STUB_DIR, "paru"), os.X_OK) else ""
+
+
+def _stub_env() -> dict:
+    """The environment a stub-mode command runs in: the stand-ins come first
+    on PATH, so nothing the helpers start by name can be the real one."""
+    return dict(os.environ, PATH=STUB_DIR + ":" + ROOT_PATH, LC_ALL="C", LANG="C")
+
+
+def _stub_guard(cmd: list[str]) -> list[str]:
+    """Stub mode: the command must BE a stand-in. A bare name is resolved in
+    STORE_STUB_DIR; anything else (an absolute real path) is refused."""
+    if not STUB:
+        return cmd
+    head = cmd[0]
+    if "/" not in head:
+        head = os.path.join(STUB_DIR, head)
+    if not STUB_DIR or os.path.dirname(os.path.realpath(head)) != os.path.realpath(STUB_DIR) or not os.access(head, os.X_OK):
+        raise RuntimeError(f"stub mode refused a real program: {cmd[0]}")
+    return [head, *cmd[1:]]
+
+
+def _rb(name: str) -> str:
+    """The program a transaction runs: rootbin() (absolute, root-owned), or
+    in stub mode the stand-in of the same name in $STORE_STUB_DIR."""
+    if STUB:
+        p = os.path.join(STUB_DIR, os.path.basename(name))
+        if not STUB_DIR or not os.access(p, os.X_OK):
+            raise RuntimeError(f"stub mode: no stand-in for {os.path.basename(name)} in STORE_STUB_DIR")
+        return p
+    return rootbin(name)
+
+
+def _rb_or_empty(name: str) -> str:
+    try:
+        return _rb(name)
+    except (RuntimeError, RootBinError):
+        return ""
+
+
+def _nyxus_update() -> str:
+    return _rb_or_empty("nyxus-update") if STUB else NYXUS_UPDATE
+
+
+def _helper_verbs() -> set[str]:
+    """What the installed nyxus-pkg-helper can do. Its `# verbs:` line says
+    so; an older copy without that line knows install/remove/update only.
+    Missing (or not root-owned) = nothing: the Store then falls back to
+    pkexec pacman (polkit action com.nyxus.updater.helper)."""
+    path = _rb_or_empty(PKG_HELPER)
+    if not path:
+        return set()
+    try:
+        with open(path, errors="replace") as fh:
+            head = fh.read(8192)
+    except OSError:
+        return set()
+    for line in head.splitlines():
+        if line.startswith("# verbs:"):
+            return set(line.split(":", 1)[1].split())
+    return {"install", "remove", "update"}
+
+
+def _update_knows(flag: str) -> bool:
+    """Does the installed nyxus-update accept `flag`? (read, never run)"""
+    nu = _nyxus_update()
+    try:
+        with open(nu, errors="replace") as fh:
+            return f"{flag})" in fh.read()
+    except (OSError, TypeError):
+        return False
+
+
+ROLLBACK_EXPECT = ""
 
 
 def _run(cmd: list[str], timeout: int = 20) -> str:
@@ -757,7 +843,9 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         files = [p for p in pkgs if LOCAL_PKG.match(p) and os.path.isfile(p)]
         if not files:
             raise ValueError("not a package file (.pkg.tar.zst or .flatpakref)")
-        return [rootbin("pkexec"), rootbin("pacman"), "-U", "--needed", "--noconfirm", *files]
+        if "install-file" in _helper_verbs():
+            return [_rb("pkexec"), _rb(PKG_HELPER), "install-file", files[0]]
+        return [_rb("pkexec"), _rb("pacman"), "-U", "--needed", "--noconfirm", *files]
     if act == "appstream":
         # Flathub's app catalog (names, descriptions, screenshots): metadata
         # only, nothing is installed
@@ -768,20 +856,34 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         # Undo the last system update: nyxus-update finds its own pre/post
         # snapshot pair and reverts between them (polkit, one prompt); it
         # refuses in plain words when there is no pair to revert.
-        if not NYXUS_UPDATE:
+        nu = _nyxus_update()
+        if not nu:
             raise RuntimeError("Undo needs nyxus-update, which is not on this computer.")
-        return [NYXUS_UPDATE, "--rollback", "--yes"]
+        # --expect pins the update the person was shown (Q-021): if another
+        # update landed since, the helper refuses (23) instead of undoing it
+        if ROLLBACK_EXPECT and _re.fullmatch(r"\d+\.\.\d+", ROLLBACK_EXPECT) and _update_knows("--expect"):
+            return [nu, "--rollback", "--expect", ROLLBACK_EXPECT, "--yes"]
+        return [nu, "--rollback", "--yes"]
     if act not in ("upgrade", "cache", "appstream"):
         pkgs = [p for p in pkgs if not _bad_pkg(p)]
         if not pkgs:
             raise ValueError("bad package")
+    # Root goes through ONE fixed, validating binary: nyxus-pkg-helper
+    # (polkit com.nyxus.pkg.manage, auth_admin_keep). Only when the installed
+    # copy predates a verb does the Store fall back to pkexec pacman, which
+    # is polkit com.nyxus.updater.helper (exec.path /usr/bin/pacman).
+    verbs = _helper_verbs()
     if act == "cache":
-        if _root_or_empty("paccache"):
-            return [rootbin("pkexec"), rootbin("paccache"), "-rk2"]
-        return [rootbin("pkexec"), rootbin("pacman"), "-Sc", "--noconfirm"]
+        if "clean-cache" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "clean-cache"]
+        if _rb_or_empty("paccache"):
+            return [_rb("pkexec"), _rb("paccache"), "-rk2"]
+        return [_rb("pkexec"), _rb("pacman"), "-Sc", "--noconfirm"]
     if act == "orphans":
         # -Rs, not -Rns: changed config files are kept as .pacsave
-        return [rootbin("pkexec"), rootbin("pacman"), "-Rs", "--noconfirm", *pkgs]
+        if "remove-deps" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "remove-deps", *pkgs]
+        return [_rb("pkexec"), _rb("pacman"), "-Rs", "--noconfirm", *pkgs]
     if act == "update":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -806,10 +908,13 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             if not AUR_UNATTENDED:
                 raise RuntimeError("AUR packages are updated one at a time so each build script can be reviewed.")
             return [AUR_HELPER, "-Sua", *_aur_flags()]
-        if NYXUS_UPDATE:
+        nu = _nyxus_update()
+        if nu:
             # one polkit prompt; snapshots + the [nyxus] channel + self-check
-            return [rootbin("pkexec"), NYXUS_UPDATE, "--yes"]
-        return [rootbin("pkexec"), rootbin("pacman"), "-Syu", "--noconfirm"]
+            return [_rb("pkexec"), nu, "--yes"]
+        if "update" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "update"]
+        return [_rb("pkexec"), _rb("pacman"), "-Syu", "--noconfirm"]
     if act == "remove":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -817,7 +922,9 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             return ["flatpak", "uninstall", "-y", "--noninteractive", *pkgs]
         # -Rs: remove it and the dependencies nothing else needs; changed
         # config files are kept as .pacsave (never -n, which deletes them)
-        return [rootbin("pkexec"), rootbin("pacman"), "-Rs", "--noconfirm", *pkgs]
+        if "remove-deps" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "remove-deps", *pkgs]
+        return [_rb("pkexec"), _rb("pacman"), "-Rs", "--noconfirm", *pkgs]
     if src == "aur":
         helper = AUR_HELPER
         if not helper:
@@ -828,9 +935,9 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
         return ["flatpak", "install", "-y", "--noninteractive", "flathub", *pkgs]
-    if _root_or_empty(PKG_HELPER):
-        return [rootbin("pkexec"), rootbin(PKG_HELPER), "install", *pkgs]
-    return [rootbin("pkexec"), rootbin("pacman"), "-S", "--needed", "--noconfirm", *pkgs]
+    if "install" in verbs:
+        return [_rb("pkexec"), _rb(PKG_HELPER), "install", *pkgs]
+    return [_rb("pkexec"), _rb("pacman"), "-S", "--needed", "--noconfirm", *pkgs]
 
 
 def _emit(event: dict) -> None:
@@ -939,6 +1046,111 @@ def _simulate(action: str, source: str, cmd: list[str], pkgs: list[str]) -> int:
     return 0
 
 
+# ── honest results (Q-021) ────────────────────────────────────────────────
+# A failure is said in plain words, with the backend's own line under it and,
+# when there is one, the ONE thing that fixes it ("fix" = a Store action the
+# window offers as a button). Matched on the output pacman / flatpak / the
+# helpers really print, in English (LC_ALL=C), newest line first.
+_EXPLAIN = (
+    (r"target not found: (\S+)", "{0} is not in this computer's package lists. They may be out of date: update the system first, then try again.", "upgrade"),
+    (r"failed retrieving file|error 404|The requested URL returned error", "A package could not be downloaded. The package lists are probably out of date (or the mirror is down): update the system first, then try again.", "upgrade"),
+    (r"Could not resolve host|could not resolve host|Network is unreachable|Connection timed out|Failed to connect|No address associated", "This computer is offline, so nothing could be downloaded. Nothing was changed.", "retry"),
+    (r"unable to lock database|database is locked|db\.lck", "Another install or update is running right now (the package manager is busy). Wait for it to finish, then try again.", "retry"),
+    (r"exists in filesystem", "A file this package brings is already on the computer and belongs to something else. Nothing was installed.", ""),
+    (r"are in conflict|conflicting dependencies", "It conflicts with a program that is already installed. Nothing was changed.", ""),
+    (r"removing (\S+) breaks dependency .*required by (\S+)", "{1} needs {0}, so it cannot be uninstalled on its own. Nothing was removed.", ""),
+    (r"could not satisfy dependencies|unable to satisfy dependency", "Something it needs (or something that needs it) cannot be satisfied. Nothing was changed.", "upgrade"),
+    (r"not enough free disk space|No space left on device", "There is not enough free disk space. Nothing was changed. Free some space (Clean up in Sources helps), then try again.", "cache"),
+    (r"invalid or corrupted package|signature from .* is (invalid|unknown trust)|key .* could not be looked up", "A package failed its signature check, so it was not installed. Updating the system usually refreshes the keys.", "upgrade"),
+    (r"target not found|was not found|No remote refs found|Nothing matches", "That package was not found in its source. Nothing was changed.", ""),
+    (r"nyxus-pkg-helper: invalid package name: (\S+)", "{0} is not a valid package name, so it was refused before anything ran.", ""),
+    (r"nyxus-pkg-helper: not a package file", "That file is not a package file the Store can install.", ""),
+    (r"you cannot perform this operation unless you are root", "The package manager was started without administrator rights. Nothing was changed.", ""),
+)
+# nyxus-update --rollback: the helper's and nyxus-undo's own exit codes
+_ROLLBACK_RC = {
+    13: "There is no update with a snapshot pair to undo. Nothing was changed. Settings > System > Recovery lists the restore points.",
+    14: "The last update did not finish, so it cannot be undone as one change. Nothing was changed. A full restore of the snapshot before it is in Settings > System > Recovery.",
+    10: "Undo needs the btrfs install, and this system does not have it. Nothing was changed.",
+    11: "snapper is not installed, so there is no snapshot to undo with. Nothing was changed.",
+    12: "snapper has no configuration for the system volume. Nothing was changed.",
+    15: "The last update changed the kernel and /boot is outside the system snapshot, so undoing it could leave the computer unbootable. It was refused; nothing was changed.",
+    16: "The last update changed the kernel and mkinitcpio is missing, so the boot image could not be rebuilt. It was refused; nothing was changed.",
+    18: "The safety snapshot before the undo could not be taken, so NOTHING was reverted.",
+    19: "snapper could not revert the update. The safety snapshot taken just before is the way back; see the log below.",
+    20: "The update was reverted, but the boot image could not be rebuilt. Do not restart until it is fixed; the log below says why.",
+    21: "The snapshot pair of that update no longer exists (it was cleaned up). Nothing was changed.",
+    22: "A full rollback was refused: the last self-check did not fail boot-critically. Nothing was changed.",
+    23: "The last update is not the one you were shown (another one landed since). Nothing was changed; look again.",
+}
+
+
+def _explain(action: str, lines: list[str], rc: int) -> dict:
+    """The plain-words reason a transaction failed, the backend's own line,
+    and the one fix the window can offer. Never invents success."""
+    if rc in (126, 127):
+        return {"error": "The password was cancelled or not accepted. Nothing was changed.", "fix": "retry", "detail": ""}
+    if action == "rollback" and rc in _ROLLBACK_RC:
+        last = next((l for l in reversed(lines) if l.strip()), "")
+        return {"error": _ROLLBACK_RC[rc], "fix": "", "detail": last}
+    for line in reversed(lines[-200:]):
+        for pat, text, fix in _EXPLAIN:
+            m = _re.search(pat, line)
+            if m:
+                return {"error": text.format(*m.groups()) if m.groups() else text, "fix": fix, "detail": line.strip()[:300]}
+    last = next((l for l in reversed(lines) if l.strip() and not l.startswith("::")), "")
+    return {"error": f"It did not finish (error {rc}). Nothing is claimed; the last thing it said is below.", "fix": "retry",
+            "detail": last.strip()[:300]}
+
+
+def _local_name(path: str) -> str:
+    m = _re.match(r"^(.+)-[^-]+-[^-]+-[^-]+\.pkg\.tar", os.path.basename(path))
+    return m.group(1) if m else ""
+
+
+def _verify(action: str, source: str, pkgs: list[str]) -> str:
+    """After a backend says 0: is the system really in the promised state?
+    Returns "" when it is, else the sentence to show. Never a fake success."""
+    src = (source or "pacman").lower()
+    if action not in ("install", "remove", "local", "orphans"):
+        return ""
+    names = [_local_name(p) for p in pkgs] if action == "local" else list(pkgs)
+    names = [n for n in names if n and not n.endswith(".flatpakref")]
+    if not names:
+        return ""
+    want = action != "remove" and action != "orphans"
+    if src in ("flatpak", "flathub"):
+        if not HAS_FLATPAK:
+            return ""
+        miss = []
+        for n in names:
+            try:
+                r = subprocess.run(_stub_guard(["flatpak", "info", n]), capture_output=True, text=True, timeout=20,
+                                   env=_stub_env() if STUB else dict(os.environ, LC_ALL="C"))
+                there = r.returncode == 0
+            except Exception:
+                return ""
+            if there != want:
+                miss.append(n)
+    else:
+        pac = _rb_or_empty("pacman") if STUB else (shutil.which("pacman") or "")
+        if not pac:
+            return ""
+        try:
+            r = subprocess.run([pac, "-Q", *names], capture_output=True, text=True, timeout=20,
+                               env=_stub_env() if STUB else dict(os.environ, LC_ALL="C"))
+        except Exception:
+            return ""
+        present = {ln.split()[0] for ln in (r.stdout or "").splitlines() if ln.strip()}
+        miss = [n for n in names if (n in present) != want]
+    if not miss:
+        return ""
+    who = ", ".join(miss[:4]) + ("…" if len(miss) > 4 else "")
+    if want:
+        return f"The package manager said it finished, but {who} is not installed. It is not reported as done; the log below shows what happened."
+    return f"The package manager said it finished, but {who} is still installed. It is not reported as done; the log below shows what happened."
+
+
 def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool = True, include_flatpak: bool = True) -> None:
     import signal
     try:
@@ -964,6 +1176,11 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
 
     signal.signal(signal.SIGTERM, _on_term)
     signal.signal(signal.SIGINT, _on_term)
+    try:
+        commands = [_stub_guard(c) for c in commands]
+    except RuntimeError as exc:
+        _emit({"event": "done", "ok": False, "error": str(exc)})
+        return
     for idx, cmd in enumerate(commands):
         _emit({
             "event": "start", "action": action, "source": source, "command": cmd[0], "step": idx + 1, "steps": len(commands),
@@ -975,17 +1192,22 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
                 _emit({"event": "done", "ok": False, "cancelled": True, "error": "Cancelled."})
                 return
             continue
+        env = _stub_env() if STUB else dict(os.environ, PATH=ROOT_PATH, LC_ALL="C", LANG="C")
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
-                                    errors="replace", bufsize=1, env=dict(os.environ, PATH=ROOT_PATH))
-        except FileNotFoundError as exc:
-            _emit({"event": "done", "ok": False, "error": str(exc)})
+                                    errors="replace", bufsize=1, env=env)
+        except OSError as exc:
+            _emit({"event": "done", "ok": False, "error": f"It could not be started: {exc.strerror or exc}. Nothing was changed.", "fix": ""})
             return
         state["proc"] = proc
         assert proc.stdout is not None
+        seen: list[str] = []
         for line in proc.stdout:
             text = line.rstrip("\r\n")
             if text:
+                seen.append(text)
+                if len(seen) > 400:
+                    del seen[:100]
                 _emit({"event": "line", "text": text})
                 pr = _progress_of(text)
                 if pr:
@@ -995,12 +1217,23 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
             _emit({"event": "done", "ok": False, "cancelled": True, "returncode": rc, "error": "Cancelled."})
             return
         if rc != 0:
-            _emit({"event": "done", "ok": False, "returncode": rc})
+            _emit(dict({"event": "done", "ok": False, "returncode": rc}, **_explain(action, seen, rc)))
             return
-    _emit({"event": "done", "ok": True, "returncode": 0, "dry": DRY})
+    # the backend said 0: check the promise before saying so
+    bad = "" if DRY else _verify(action, source, pkgs)
+    if bad:
+        _emit({"event": "done", "ok": False, "returncode": 0, "verified": False, "error": bad, "fix": "retry", "detail": ""})
+        return
+    if STUB:
+        _apply_overlay(action, source, pkgs)     # the mock catalogue follows what the stand-in did
+    _emit({"event": "done", "ok": True, "returncode": 0, "dry": DRY,
+           "verified": not DRY and action in ("install", "remove", "local", "orphans")})
 
 
 def cmd_install(source: str, pkgs: list[str]) -> None:
+    if STUB:                    # the old one-shot ops have no stand-in path: transaction is the tested one
+        json.dump({"ok": False, "error": "stub mode: use `transaction`"}, sys.stdout)
+        return
     if DRY:
         json.dump({"ok": True, "pkg": " ".join(pkgs), "error": "", "dry": True}, sys.stdout)
         return
@@ -1020,6 +1253,9 @@ def cmd_install(source: str, pkgs: list[str]) -> None:
 
 
 def cmd_upgrade(include_aur: bool, include_flatpak: bool) -> None:
+    if STUB:                    # the old one-shot ops have no stand-in path: transaction is the tested one
+        json.dump({"ok": False, "error": "stub mode: use `transaction`"}, sys.stdout)
+        return
     if DRY:
         json.dump({"ok": True, "error": "", "dry": True}, sys.stdout)
         return
@@ -1815,22 +2051,91 @@ def _changelog_links(src: str, pkg: str) -> list[dict]:
             {"label": "Packaging history", "url": f"https://gitlab.archlinux.org/archlinux/packaging/packages/{pkg}/-/commits/main"}]
 
 
+_AU_START = _re.compile(r"^===== (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) nyxus-autoupdate start =====")
+_AU_SENT = _re.compile(r"^sent: \[auto-update [^\]]*\] (.*)$")
+
+
+def _blocks_of(lines: list[str]) -> list[dict]:
+    """Runs of the machine-local nyxus-autoupdate (the Alienware's): one block
+    per "===== <time> nyxus-autoupdate start =====". The result is the phone
+    message it sent (or its plain status line); the snapshots are snap-pac's
+    "==> root: N" pair around the pacman run. (The ISO's script writes one
+    RESULT line per run instead; the loop after this reads those.)"""
+    out = []
+    cur = None
+
+    def close():
+        if cur and (cur["text"] or cur["kind"]):
+            if len(cur["snaps"]) >= 2:
+                cur["snapshots"] = [cur["snaps"][0], cur["snaps"][-1]]
+            cur.pop("snaps", None)
+            out.append(cur)
+    for raw in lines:
+        line = raw.strip()
+        m = _AU_START.match(line)
+        if m:
+            close()
+            try:
+                ts = int(_time.mktime(_time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")))
+            except ValueError:
+                ts = 0
+            cur = {"ts": ts, "kind": "", "text": "", "selfcheck": "", "snapshots": [], "snaps": []}
+            continue
+        if cur is None:
+            continue
+        sm = _re.match(r"^==> root: (\d+)$", line)
+        if sm:
+            cur["snaps"].append(int(sm.group(1)))
+            continue
+        msg = ""
+        sm = _AU_SENT.match(line)
+        if sm:
+            msg = sm.group(1)
+        elif line in ("nothing to update", "only the held Qt set is pending — nothing to update"):
+            cur["kind"], cur["text"] = cur["kind"] or "NONE", cur["text"] or "nothing to update"
+            continue
+        elif line.startswith("on battery") or line.startswith("pacman busy"):
+            cur["kind"], cur["text"] = "SKIP", line
+            continue
+        if not msg:
+            continue
+        up = msg.upper()
+        if msg.startswith("updated "):
+            cur["kind"], cur["text"] = "OK", msg
+        elif up.startswith("UPDATE FAILED") or up.startswith("FAILED"):
+            cur["kind"], cur["text"] = "FAIL", msg
+        elif up.startswith("SKIPPED"):
+            cur["kind"], cur["text"] = "SKIP", msg
+        elif up.startswith("WARNING"):
+            cur["kind"], cur["text"] = "WARN", msg
+        elif not cur["text"]:
+            cur["kind"], cur["text"] = "NOTE", msg      # a held-back notice, when nothing else is said
+    close()
+    return out
+
+
 def _autoupdate() -> dict:
     """The daily nyxus-autoupdate.timer: schedule, next/last run and the last
     RESULT lines of its log (one per run). The Store works WITH it: it shows
     it and links to Settings > Updates; it never edits the schedule."""
-    if MOCK:
+    if MOCK and not STUB:
         return dict(_fix().get("autoupdate") or {"present": False}, ok=True)
-    out = _timer_info()
+    if STUB:                    # the timer from the sample data, the runs from the real-format log
+        out = dict(_fix().get("autoupdate") or {"present": True, "enabled": "enabled"})
+        out.pop("runs", None)
+    else:
+        out = _timer_info()
     if not out.get("present"):
         return out
-    cal = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "TimersCalendar"], 6)
-    m = _re.search(r"OnCalendar=([^;]+?)\s*;", cal)
-    out["calendar"] = m.group(1).strip() if m else ""
+    if not STUB:
+        cal = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "TimersCalendar"], 6)
+        m = _re.search(r"OnCalendar=([^;]+?)\s*;", cal)
+        out["calendar"] = m.group(1).strip() if m else ""
     runs = []
     try:
         with open(AUTOUPDATE_LOG, errors="replace") as fh:
             tail = fh.readlines()[-4000:]
+        runs.extend(_blocks_of(tail))
         for line in tail:
             m = _re.match(r"^RESULT (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (\S+?):?\s+(.*)$", line.strip())
             if not m:
@@ -1849,9 +2154,99 @@ def _autoupdate() -> dict:
                          "snapshots": [int(snaps.group(1)), int(snaps.group(2))] if snaps else []})
     except OSError:
         out["logUnreadable"] = True
+    runs.sort(key=lambda r: r["ts"])
     out["runs"] = runs[-10:][::-1]
     out["log"] = str(AUTOUPDATE_LOG)
     return out
+
+
+# ── the LAST UPDATE, read from pacman.log (Q-021) ──────────────────────────
+# What "Undo last update" would revert, shown BEFORE anyone is asked for a
+# password: the newest pacman SYSTEM UPGRADE (a command with -S...u or
+# --sysupgrade — the daily automatic update runs `pacman -Su`, nyxus-update
+# runs `pacman -Syu`), every package it changed, and the snapshot pair
+# snap-pac took around it (its "==> root: N" lines before the transaction
+# and after it). The root helper finds the same pair from snapper itself and
+# is handed it with --expect, so what is shown is what is undone.
+_RUN_RE = _re.compile(r"^\[(\S+)\] \[PACMAN\] Running '(.*)'\s*$")
+_SNAP_RE = _re.compile(r"^\[(\S+)\] \[ALPM-SCRIPTLET\] ==> root: (\d+)\s*$")
+_TX_RE = _re.compile(r"^\[(\S+)\] \[ALPM\] transaction (started|completed|interrupted|failed)")
+
+
+def _is_upgrade_cmd(cmd: str) -> bool:
+    t = cmd.split()
+    if not t or os.path.basename(t[0]) != "pacman":
+        return False
+    return any(a == "--sysupgrade" or (_re.fullmatch(r"-[A-Za-z]+", a) and "S" in a and "u" in a) for a in t[1:])
+
+
+def _log_ts(raw: str) -> int:
+    from datetime import datetime
+    try:
+        return int(datetime.strptime(raw, "%Y-%m-%dT%H:%M:%S%z").timestamp())
+    except ValueError:
+        return 0
+
+
+def _last_update(lines: list[str]) -> dict:
+    """The newest system upgrade in pacman.log lines -> a dict (see above)."""
+    runs = [i for i, l in enumerate(lines) if _RUN_RE.match(l)]
+    for k in range(len(runs) - 1, -1, -1):
+        i = runs[k]
+        m = _RUN_RE.match(lines[i])
+        if not _is_upgrade_cmd(m.group(2)):
+            continue
+        end = runs[k + 1] if k + 1 < len(runs) else len(lines)
+        out = {"found": True, "ts": _log_ts(m.group(1)), "command": m.group(2), "pre": 0, "post": 0,
+               "status": "", "upgraded": [], "installed": [], "removed": [], "downgraded": [], "reinstalled": []}
+        started = False
+        for l in lines[i + 1:end]:
+            t = _TX_RE.match(l)
+            if t:
+                if t.group(2) == "started":
+                    started = True
+                else:
+                    out["status"] = t.group(2)
+                continue
+            sm = _SNAP_RE.match(l)
+            if sm:
+                if not started and not out["pre"]:
+                    out["pre"] = int(sm.group(2))
+                elif out["status"] and not out["post"]:
+                    out["post"] = int(sm.group(2))
+                continue
+            lm = _LOG_RE.match(l)
+            if lm:
+                ver = lm.group(4)
+                frm, to = ("", ver)
+                if "->" in ver:
+                    frm, _, to = [x.strip() for x in ver.partition("->")]
+                out[lm.group(2)].append({"name": lm.group(3), "from": frm, "to": to})
+        if not started:
+            continue        # a sync that changed nothing ("there is nothing to do") is not an update
+        out["count"] = sum(len(out[k2]) for k2 in ("upgraded", "installed", "removed", "downgraded", "reinstalled"))
+        out["pair"] = f"{out['pre']}..{out['post']}" if out["pre"] and out["post"] else ""
+        out["kernel"] = any(p["name"] in ("linux", "linux-lts", "linux-zen", "linux-hardened") or p["name"].startswith("nvidia")
+                            for p in out["upgraded"] + out["downgraded"])
+        return out
+    return {"found": False}
+
+
+def cmd_lastupdate() -> None:
+    if MOCK and not STUB:
+        json.dump(dict(_fix().get("lastUpdate") or {"found": False}, ok=True), sys.stdout)
+        return
+    try:
+        with open(PACMAN_LOG, errors="replace") as fh:
+            lines = fh.readlines()[-60000:]
+    except OSError as e:
+        json.dump({"ok": False, "found": False, "error": f"Could not read {PACMAN_LOG}: {e.strerror}"}, sys.stdout)
+        return
+    out = _last_update([l.rstrip("\n") for l in lines])
+    out["ok"] = True
+    out["canExpect"] = _update_knows("--expect")
+    out["undoTool"] = bool(_nyxus_update())
+    json.dump(out, sys.stdout)
 
 
 def cmd_autoupdate() -> None:
@@ -2224,7 +2619,7 @@ def cmd_pkgbuild(pkg: str) -> None:
 
 
 def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
-    global AUR_UNATTENDED, AUR_REVIEWED
+    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT
     include_aur = False
     include_flatpak = True
     rest: list[str] = []
@@ -2235,6 +2630,8 @@ def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
             include_aur = False
         elif a == "--aur-unattended":
             AUR_UNATTENDED = True
+        elif a.startswith("--expect="):
+            ROLLBACK_EXPECT = a.split("=", 1)[1].strip()
         elif a.startswith("--reviewed="):
             AUR_REVIEWED = a.split("=", 1)[1].strip().lower()
         elif a in ("--flatpak", "--include-flatpak"):
@@ -2294,8 +2691,10 @@ if __name__ == "__main__":
         cmd_changelog(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
     elif op == "autoupdate":
         cmd_autoupdate()
+    elif op == "lastupdate":
+        cmd_lastupdate()
     elif op == "mode":
-        json.dump({"mode": MODE, "dry": DRY, "nyxusUpdate": NYXUS_UPDATE, "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK}, sys.stdout)
+        json.dump({"mode": MODE, "dry": DRY, "stub": STUB, "nyxusUpdate": _nyxus_update(), "helperVerbs": sorted(_helper_verbs()), "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK}, sys.stdout)
     elif op == "pkgbuild":
         cmd_pkgbuild(argv[1] if len(argv) > 1 else "")
     elif op == "upgrade":
