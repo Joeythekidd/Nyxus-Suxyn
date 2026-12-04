@@ -563,7 +563,7 @@ SetPage {
         SetRow {
             icon: "battery"
             title: qsTr("Battery warnings")
-            sub: qsTr("Low at %1%, critical at %2% (a card you cannot miss), and at %3% this computer will %4 by itself")
+            sub: qsTr("Cards at %1% and %2% · at %3% it will %4 by itself")
                      .arg(BatteryWatch.lowPercent).arg(BatteryWatch.criticalPercent)
                      .arg(BatteryWatch.actionPercent).arg(BatteryWatch.actionPhrase)
             valueText: BatteryWatch.lowPercent + " · " + BatteryWatch.criticalPercent + " · " + BatteryWatch.actionPercent + "%"
