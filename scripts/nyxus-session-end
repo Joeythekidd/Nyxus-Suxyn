@@ -131,8 +131,11 @@ final_logout() {
 cmd=${1:-}; shift || true
 case "$cmd" in
   ask)      ask "${1:-}" ;;
-  menu)     r=$(timeout 4 qs ipc call nyxus power 2>&1); rc=$?; log "menu -> rc=$rc '$r'"
-            [ $rc -eq 0 ] || { command -v nyxus-powermenu >/dev/null 2>&1 && exec nyxus-powermenu; fallback shutdown; } ;;
+  menu)     # `qs ipc call` exits 0 even when a target is missing: ask for the shell's pong first
+            p=$(timeout 4 qs ipc call nyxus ping 2>&1); log "menu: ping -> '$p'"
+            if [ "$p" = pong ]; then timeout 4 qs ipc call nyxus power >> "$LOG" 2>&1
+            elif command -v nyxus-powermenu >/dev/null 2>&1; then log "menu: the old power menu"; exec nyxus-powermenu
+            else fallback shutdown; fi ;;
   powerkey) r=$(timeout 4 qs ipc call session powerkey 2>&1); log "powerkey -> rc=$? '$r'" ;;
   final)    case "${1:-}" in logout) final_logout ;; *) echo "usage: nyxus-session-end final logout" >&2; exit 2 ;; esac ;;
   direct)   direct "${1:-}" ;;

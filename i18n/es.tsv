@@ -3471,3 +3471,74 @@ The router gives out the address	El router asigna la dirección
 Pick a network first	Elige primero una red
 Address and prefix	Dirección y prefijo
 Prefix 24 means 255.255.255.0	El prefijo 24 significa 255.255.255.0
+%1 %2 · %3 %	%1 %2 · %3 %
+%1 · %2 windows	%1 · %2 ventanas
+%1 anyway	%1 de todos modos
+1 app is open. It is asked to close first, so it can save your work.	Hay 1 app abierta. Se le pide que se cierre primero para que pueda guardar tu trabajo.
+1 app is still open	1 app sigue abierta
+%1 apps are open. They are asked to close first, so they can save your work.	Hay %1 apps abiertas. Se les pide que se cierren primero para que puedan guardar tu trabajo.
+%1 apps are still open	%1 apps siguen abiertas
+%1 did not happen	%1 no se realizó
+%1 is running	%1 está en curso
+%1 windows	%1 ventanas
+A card asks “Log out now?” with a countdown · Esc cancels	Una tarjeta pregunta «¿Cerrar sesión ahora?» con una cuenta atrás · Esc cancela
+A few seconds at most.	Unos segundos como mucho.
+and %1 more	y %1 más
+Annotate	Anotar
+Asked %1 to quit. A few seconds at most.	Se pidió a %1 que se cerrara. Unos segundos como mucho.
+Ask first	Preguntar primero
+Asking %1 apps to close. If an app asks to save, answer it.	Pidiendo a %1 apps que se cierren. Si una app pide guardar, respóndele.
+Asking 1 app to close. If it asks to save, answer it.	Pidiendo a 1 app que se cierre. Si pide guardar, respóndele.
+Asks every app to close so it can save, then starts the computer again	Pide a cada app que se cierre para que pueda guardar y luego reinicia el equipo
+Asks every app to close so it can save, then turns the computer off	Pide a cada app que se cierre para que pueda guardar y luego apaga el equipo
+Closing…	Cerrando…
+Countdown	Cuenta atrás
+ENTER %1 · ESC CANCEL	INTRO %1 · ESC CANCELAR
+ESC CANCEL · F %1 ANYWAY	ESC CANCELAR · F %1 DE TODOS MODOS
+Letting background apps finish	Dejando terminar las apps en segundo plano
+Logging out…	Cerrando sesión…
+Logging out now may stop it.	Cerrar sesión ahora puede detenerlo.
+Log out now?	¿Cerrar sesión ahora?
+Log out, restart and shut down	Cerrar sesión, reiniciar y apagar
+Marks not saved	Marcas sin guardar
+No apps are open.	No hay apps abiertas.
+Nothing happens by itself while this is running.	No pasará nada automáticamente mientras esto esté en curso.
+Nyxus will %1 by itself when it is done. You can keep working.	Nyxus hará «%1» por sí solo cuando termine. Puedes seguir trabajando.
+Off · the card waits for you	Desactivada · la tarjeta te espera
+Open apps are always asked to close first, so they can save. An app that is waiting on you is listed with “Waiting for …”, and nothing is forced unless you choose “… anyway”.	Siempre se pide primero a las apps abiertas que se cierren, para que puedan guardar. Una app que te está esperando aparece con «Esperando a …», y no se fuerza nada salvo que elijas «… de todos modos».
+Open apps are asked to close first, so they can save · the system restarts with the older files	Primero se pide a las apps abiertas que se cierren para que puedan guardar · el sistema se reinicia con los archivos anteriores
+Press again to %1	Pulsa otra vez para %1
+Pressing it opens the same card (Nyxus holds the button while the shell runs)	Pulsarlo abre la misma tarjeta (Nyxus gestiona el botón mientras el shell funciona)
+Restart…	Reiniciar…
+Restarting…	Reiniciando…
+Restarting now may interrupt it.	Reiniciar ahora puede interrumpirlo.
+Restart now?	¿Reiniciar ahora?
+Restart now…	Reiniciar ahora…
+Restart to firmware settings?	¿Reiniciar en la configuración del firmware?
+Saving Nyxus apps…	Guardando las apps de Nyxus…
+Set under Lid and power button · only Shut down / Restart open the card	Se ajusta en Tapa y botón de encendido · solo Apagar / Reiniciar abren la tarjeta
+Shut down…	Apagar…
+Shut down now?	¿Apagar ahora?
+Shutting down…	Apagando…
+Shutting down now may interrupt it.	Apagar ahora puede interrumpirlo.
+Switch to %1	Cambiar a %1
+The action starts by itself when it runs out	La acción empieza sola cuando se agota
+The computer will restart automatically in 1 second.	El equipo se reiniciará automáticamente en 1 segundo.
+The computer will restart automatically in %1 seconds.	El equipo se reiniciará automáticamente en %1 segundos.
+The computer will shut down automatically in 1 second.	El equipo se apagará automáticamente en 1 segundo.
+The computer will shut down automatically in %1 seconds.	El equipo se apagará automáticamente en %1 segundos.
+Then the apps still open are listed, with “… anyway”	Luego se listan las apps que siguen abiertas, con «… de todos modos»
+The power button	El botón de encendido
+The system did not act on the request. Something may be holding it (an update, a copy), or permission was refused.	El sistema no atendió la petición. Algo puede estar reteniéndolo (una actualización, una copia) o se denegó el permiso.
+The system refused: %1	El sistema lo rechazó: %1
+Turn on Ask first	Activa Preguntar primero
+Wait for apps to close	Esperar a que se cierren las apps
+Waiting for %1 — %2	Esperando a %1 — %2
+Waiting for %1 — it is asking you something	Esperando a %1 — te está preguntando algo
+Waiting for %1 — it may have unsaved work	Esperando a %1 — puede tener trabajo sin guardar
+Waiting for %1 jobs to finish	Esperando a que terminen %1 tareas
+Waiting for %1 to finish	Esperando a que termine %1
+W WAIT · ESC CANCEL	W ESPERAR · ESC CANCELAR
+Your session is saved to disk.	Tu sesión se guarda en el disco.
+You will be logged out automatically in 1 second.	Se cerrará tu sesión automáticamente en 1 segundo.
+You will be logged out automatically in %1 seconds.	Se cerrará tu sesión automáticamente en %1 segundos.

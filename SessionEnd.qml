@@ -786,9 +786,8 @@ Scope {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: se.inhib.length > 0
-                              ? qsTr("W WAIT · ENTER TWICE %1 ANYWAY · ESC CANCEL").arg(se.verb.toUpperCase())
-                              : qsTr("ENTER %1 · ESC CANCEL").arg(se.verb.toUpperCase())
+                        text: se.inhib.length > 0 ? qsTr("W WAIT · ESC CANCEL")
+                                                  : qsTr("ENTER %1 · ESC CANCEL").arg(se.verb.toUpperCase())
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro

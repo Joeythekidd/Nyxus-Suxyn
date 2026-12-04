@@ -3468,3 +3468,74 @@ The router gives out the address	Le routeur attribue l'adresse
 Pick a network first	Choisissez d'abord un réseau
 Address and prefix	Adresse et préfixe
 Prefix 24 means 255.255.255.0	Le préfixe 24 signifie 255.255.255.0
+%1 %2 · %3 %	%1 %2 · %3 %
+%1 · %2 windows	%1 · %2 fenêtres
+%1 anyway	%1 quand même
+1 app is open. It is asked to close first, so it can save your work.	1 app est ouverte. Elle est invitée à se fermer d’abord pour enregistrer votre travail.
+1 app is still open	1 app est encore ouverte
+%1 apps are open. They are asked to close first, so they can save your work.	%1 apps sont ouvertes. Elles sont invitées à se fermer d’abord pour enregistrer votre travail.
+%1 apps are still open	%1 apps sont encore ouvertes
+%1 did not happen	%1 n’a pas eu lieu
+%1 is running	%1 est en cours
+%1 windows	%1 fenêtres
+A card asks “Log out now?” with a countdown · Esc cancels	Une carte demande « Se déconnecter maintenant ? » avec un compte à rebours · Échap annule
+A few seconds at most.	Quelques secondes au plus.
+and %1 more	et %1 de plus
+Annotate	Annoter
+Asked %1 to quit. A few seconds at most.	%1 a été invité à quitter. Quelques secondes au plus.
+Ask first	Demander d’abord
+Asking %1 apps to close. If an app asks to save, answer it.	%1 apps sont invitées à se fermer. Si une app demande d’enregistrer, répondez-lui.
+Asking 1 app to close. If it asks to save, answer it.	1 app est invitée à se fermer. Si elle demande d’enregistrer, répondez-lui.
+Asks every app to close so it can save, then starts the computer again	Invite chaque app à se fermer pour enregistrer, puis redémarre l’ordinateur
+Asks every app to close so it can save, then turns the computer off	Invite chaque app à se fermer pour enregistrer, puis éteint l’ordinateur
+Closing…	Fermeture…
+Countdown	Compte à rebours
+ENTER %1 · ESC CANCEL	ENTRÉE %1 · ÉCHAP ANNULER
+ESC CANCEL · F %1 ANYWAY	ÉCHAP ANNULER · F %1 QUAND MÊME
+Letting background apps finish	Les apps en arrière-plan se terminent
+Logging out…	Déconnexion…
+Logging out now may stop it.	Se déconnecter maintenant peut l’arrêter.
+Log out now?	Se déconnecter maintenant ?
+Log out, restart and shut down	Déconnexion, redémarrage et arrêt
+Marks not saved	Annotations non enregistrées
+No apps are open.	Aucune app n’est ouverte.
+Nothing happens by itself while this is running.	Rien ne se fera tout seul tant que ceci est en cours.
+Nyxus will %1 by itself when it is done. You can keep working.	Nyxus fera « %1 » tout seul une fois terminé. Vous pouvez continuer à travailler.
+Off · the card waits for you	Désactivé · la carte vous attend
+Open apps are always asked to close first, so they can save. An app that is waiting on you is listed with “Waiting for …”, and nothing is forced unless you choose “… anyway”.	Les apps ouvertes sont toujours invitées à se fermer d’abord, pour enregistrer. Une app qui vous attend est listée avec « En attente de … », et rien n’est forcé sauf si vous choisissez « … quand même ».
+Open apps are asked to close first, so they can save · the system restarts with the older files	Les apps ouvertes sont d’abord invitées à se fermer pour enregistrer · le système redémarre avec les anciens fichiers
+Press again to %1	Appuyez encore pour %1
+Pressing it opens the same card (Nyxus holds the button while the shell runs)	L’appui ouvre la même carte (Nyxus gère le bouton tant que le shell tourne)
+Restart…	Redémarrer…
+Restarting…	Redémarrage…
+Restarting now may interrupt it.	Redémarrer maintenant peut l’interrompre.
+Restart now?	Redémarrer maintenant ?
+Restart now…	Redémarrer maintenant…
+Restart to firmware settings?	Redémarrer dans les réglages du micrologiciel ?
+Saving Nyxus apps…	Enregistrement des apps Nyxus…
+Set under Lid and power button · only Shut down / Restart open the card	Se règle dans Capot et bouton d’alimentation · seuls Éteindre / Redémarrer ouvrent la carte
+Shut down…	Éteindre…
+Shut down now?	Éteindre maintenant ?
+Shutting down…	Arrêt…
+Shutting down now may interrupt it.	Éteindre maintenant peut l’interrompre.
+Switch to %1	Basculer vers %1
+The action starts by itself when it runs out	L’action démarre toute seule à la fin du compte
+The computer will restart automatically in 1 second.	L’ordinateur redémarrera automatiquement dans 1 seconde.
+The computer will restart automatically in %1 seconds.	L’ordinateur redémarrera automatiquement dans %1 secondes.
+The computer will shut down automatically in 1 second.	L’ordinateur s’éteindra automatiquement dans 1 seconde.
+The computer will shut down automatically in %1 seconds.	L’ordinateur s’éteindra automatiquement dans %1 secondes.
+Then the apps still open are listed, with “… anyway”	Ensuite, les apps encore ouvertes sont listées, avec « … quand même »
+The power button	Le bouton d’alimentation
+The system did not act on the request. Something may be holding it (an update, a copy), or permission was refused.	Le système n’a pas donné suite. Quelque chose le retient peut-être (une mise à jour, une copie), ou l’autorisation a été refusée.
+The system refused: %1	Le système a refusé : %1
+Turn on Ask first	Activez Demander d’abord
+Wait for apps to close	Attendre la fermeture des apps
+Waiting for %1 — %2	En attente de %1 — %2
+Waiting for %1 — it is asking you something	En attente de %1 — elle vous pose une question
+Waiting for %1 — it may have unsaved work	En attente de %1 — elle a peut-être du travail non enregistré
+Waiting for %1 jobs to finish	En attente de la fin de %1 tâches
+Waiting for %1 to finish	En attente de la fin de %1
+W WAIT · ESC CANCEL	W ATTENDRE · ÉCHAP ANNULER
+Your session is saved to disk.	Votre session est enregistrée sur le disque.
+You will be logged out automatically in 1 second.	Vous serez déconnecté automatiquement dans 1 seconde.
+You will be logged out automatically in %1 seconds.	Vous serez déconnecté automatiquement dans %1 secondes.
