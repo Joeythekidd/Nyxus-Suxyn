@@ -116,5 +116,58 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
     check(aw["dgpu"] == {"present": False}, f"no NVIDIA card in the fake sys: {aw['dgpu']}")
     check(aw["battery"]["present"] is True, "battery present")
 
+    # Q-031 r1 (D4): the history is private. A fresh folder is 0700 and every file in it 0600 ...
+    import stat as _st
+
+    def mode(x):
+        return _st.S_IMODE(x.stat().st_mode)
+    pd = ST / "nyxus" / "power-usage"
+    check(mode(pd) == 0o700, f"fresh history folder 0700: {oct(mode(pd))}")
+    for f in sorted(pd.iterdir()):
+        check(mode(f) == 0o600, f"fresh {f.name} 0600: {oct(mode(f))}")
+    # ... and an existing loose one (0755 folder, 0644 files, as round 0 left it) is tightened, including the
+    # file the 8-day pruning rewrites through a .tmp. The script runs with the caller's umask 022 on purpose.
+    ST2 = td / "state2"
+    pd2 = ST2 / "nyxus" / "power-usage"
+    pd2.mkdir(parents=True)
+    os.chmod(pd2, 0o755)
+    hist = pd2 / "history.jsonl"
+    hist.write_text('{"t":0,"dt":300,"bat":false,"w":null,"busy":1,"apps":{}}\n')
+    os.chmod(hist, 0o644)
+    env2 = dict(env, XDG_STATE_HOME=str(ST2), NYXUS_POWER_NOW=str(2000000))
+    old_umask = os.umask(0o022)
+    try:
+        run(env2, "sample")
+        env2["NYXUS_POWER_NOW"] = str(2000000 + 300)
+        out = run(env2, "sample")
+    finally:
+        os.umask(old_umask)
+    check(out.get("baseline") is False, f"second sample in the loose folder measured: {out}")
+    check(mode(pd2) == 0o700, f"existing folder tightened to 0700: {oct(mode(pd2))}")
+    names = sorted(f.name for f in pd2.iterdir())
+    check(names == ["history.jsonl", "last.json"], f"files: {names}")
+    for f in pd2.iterdir():
+        check(mode(f) == 0o600, f"existing {f.name} 0600: {oct(mode(f))}")
+    check('"t":0,' not in hist.read_text(), "the 8-day pruning dropped the old line (rewritten through .tmp)")
+
+    # Q-031 r1 (minor 11): the shell's supervisor script is the shell, by name
+    tdp = td / "proc2"
+    tdp.mkdir()
+    (tdp / "uptime").write_text("1000.00 900.00\n")
+    (tdp / "stat").write_text("cpu  1000 0 500 90000 100 0 0 0 0 0\n")
+    proc(tdp, 1, "systemd", 0, 50, 1, uid=0)
+    proc(tdp, 100, "Hyprland", 1, 400, 100)
+    proc(tdp, 500, "sh", 100, 5, 500, cmd=["sh", "/x/nyxus-shell-supervisor"])
+    proc(tdp, 501, "qs", 500, 300, 501)
+    env3 = dict(env, NYXUS_POWER_PROC=str(tdp), XDG_STATE_HOME=str(td / "state3"), NYXUS_POWER_NOW="3000000")
+    run(env3, "sample")
+    proc(tdp, 501, "qs", 500, 400, 501)
+    (tdp / "stat").write_text("cpu  1100 0 500 90000 100 0 0 0 0 0\n")
+    env3["NYXUS_POWER_NOW"] = str(3000000 + 300)
+    run(env3, "sample")
+    rep4 = run(env3, "report", "--hours", "24")
+    names4 = [a["name"] for a in rep4["apps"]]
+    check("Nyxus shell" in names4 and "nyxus-shell-supervisor" not in names4, f"supervisor named: {names4}")
+
 print(f"power_usage: {'FAILED ' + str(fails) if fails else 'all checks OK'}")
 sys.exit(1 if fails else 0)

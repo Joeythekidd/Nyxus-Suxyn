@@ -44,7 +44,17 @@ def _now() -> float:
 def _state_dir() -> Path:
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
     d = Path(base) / "nyxus" / "power-usage"
-    d.mkdir(parents=True, exist_ok=True)
+    # Q-031 r1 (D4): eight days of which app ran when (and every PID) is nobody else's business. The folder is
+    # 0700 (an existing one is tightened) and every file in it is written 0600 (umask 077 for this process).
+    d.parent.mkdir(parents=True, exist_ok=True)
+    d.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(d, 0o700)
+    for f in d.iterdir():
+        try:
+            if f.is_file() and not f.is_symlink() and (f.stat().st_mode & 0o077):
+                os.chmod(f, 0o600)
+        except OSError:
+            pass
     return d
 
 
@@ -63,6 +73,8 @@ FRIENDLY = {
     "easyeffects": "EasyEffects", "pipewire": "Sound (PipeWire)", "wireplumber": "Sound (PipeWire)",
     "pipewire-pulse": "Sound (PipeWire)", "hypridle": "Desktop (Hyprland)", "hyprpolkitagent": "Desktop (Hyprland)",
     "steam": "Steam", "code": "Code", "thunderbird": "Thunderbird",
+    # scripts, named by _cmd_name from their command line (Q-031 r1: the shell runs under its supervisor)
+    "nyxus-shell-supervisor": "Nyxus shell", "nyxus-desktop": "Desktop icons", "nyxus_desktop.py": "Desktop icons",
 }
 # Session roots: a process whose parent is one of these is an "app" in its own right.
 ROOT_COMMS = {"Hyprland", "systemd", "sway", "cage", "uwsm", "Hyprland-wrapped"}
@@ -136,6 +148,7 @@ def snapshot() -> dict:
             cur, seen = parent, seen + 1
         if s["uid"] == me:
             name = FRIENDLY.get(cur["comm"]) or _cmd_name(cur["pid"], cur["comm"])
+            name = FRIENDLY.get(name, name)
             kind = "app"
         else:
             name = FRIENDLY.get(s["comm"]) or s["comm"]
@@ -430,6 +443,7 @@ def cmd_awake() -> dict:
 
 
 def main(argv: list[str]) -> int:
+    os.umask(0o077)            # Q-031 r1 (D4): last.json, history.jsonl and their .tmp files are born 0600
     cmd = argv[1] if len(argv) > 1 else ""
     try:
         if cmd == "sample":
