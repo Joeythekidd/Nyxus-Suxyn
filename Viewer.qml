@@ -595,40 +595,40 @@ AppWindow {
         : qsTr("Editing “%1”. The original is never changed: Save a copy writes a new picture.").arg(win.currentName)
     // ── undo / redo of the edit session: every settled change (a pause after a drag or slider move) is one step ──
     readonly property string editSig: win.editing ? JSON.stringify(win.ed.snapshot(win.rot, win.flip)) : ""
-    property var hist: PhotosHistory.fresh("")
+    property var editHist: PhotosHistory.fresh("")
     property bool histBusy: false
-    readonly property int undoDepth: win.hist.undo.length
-    readonly property int redoDepth: win.hist.redo.length
-    readonly property bool canUndo: win.editing && PhotosHistory.canUndo(win.hist, win.editSig)
-    readonly property bool canRedo: win.editing && PhotosHistory.canRedo(win.hist)
-    function histClear() { histT.stop(); win.hist = PhotosHistory.fresh(win.editSig); }
-    onEditSigChanged: { if (win.editing && !win.histBusy) histT.restart(); }
-    onEditingChanged: win.histClear()
+    readonly property int undoDepth: win.editHist.undo.length
+    readonly property int redoDepth: win.editHist.redo.length
+    readonly property bool canUndo: win.editing && PhotosHistory.canUndo(win.editHist, win.editSig)
+    readonly property bool canRedo: win.editing && PhotosHistory.canRedo(win.editHist)
+    function histClear() { histT.stop(); win.editHist = PhotosHistory.fresh(win.editSig); }
+    onEditSigChanged: { if (win.editing && !win.editHistBusy) histT.restart(); }
+    onEditingChanged: win.editHistClear()
     function histCommit() {
         histT.stop();
-        if (!win.editing || win.histBusy) return;
-        win.hist = PhotosHistory.commit(win.hist, win.editSig);
+        if (!win.editing || win.editHistBusy) return;
+        win.editHist = PhotosHistory.commit(win.editHist, win.editSig);
     }
     function histApply(sig) {
         var o = JSON.parse(sig);
-        win.histBusy = true;
+        win.editHistBusy = true;
         win.ed.restore(o);
         win.rot = o.rot; win.flip = o.flip;
-        win.histBusy = false;
+        win.editHistBusy = false;
         win.persist();
     }
     function undoEdit() {
-        var r = PhotosHistory.undo(win.hist, win.editSig);
-        win.hist = r.h;
+        var r = PhotosHistory.undo(win.editHist, win.editSig);
+        win.editHist = r.h;
         if (r.apply === null) return false;
-        win.histApply(r.apply);
+        win.editHistApply(r.apply);
         return true;
     }
     function redoEdit() {
-        var r = PhotosHistory.redo(win.hist, win.editSig);
-        win.hist = r.h;
+        var r = PhotosHistory.redo(win.editHist, win.editSig);
+        win.editHist = r.h;
         if (r.apply === null) return false;
-        win.histApply(r.apply);
+        win.editHistApply(r.apply);
         return true;
     }
     Timer { id: histT; interval: 450; onTriggered: win.histCommit() }
