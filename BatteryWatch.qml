@@ -130,6 +130,7 @@ Singleton {
             watch._apply(Number(pct), charging === "1", true);
             return "fed " + pct + (charging === "1" ? " charging" : " on battery");
         }
+        function action(a: string): string { watch.criticalAction = a; return "action " + a; }
         function reset(): string { watch.logic = BL.newState(); return "reset"; }
         function state(): string { return JSON.stringify({ low: watch.lowPercent, critical: watch.criticalPercent,
             action: watch.actionPercent, criticalAction: watch.criticalAction, logic: watch.logic }); }
