@@ -118,7 +118,7 @@ Item {
             width: parent.width
             text: cover.title
             color: cover.hot ? Theme.tealGlow : Theme.textMuted
-            font.family: Theme.fUi
+            font.family: Theme.fUiTitle
             font.pixelSize: 24
             font.weight: cover.selected ? Theme.wStrong : Theme.wBody
             elide: Text.ElideRight

@@ -387,7 +387,7 @@ Item {
                                     visible: PathView.isCurrentItem
                                     text: String(modelData.artist || "")
                                     color: Theme.icePlumGlow
-                                    font.family: Theme.fUi
+                                    font.family: Theme.fUiTitle
                                     font.pixelSize: Theme.tTitle
                                     elide: Text.ElideRight
                                 }
@@ -451,7 +451,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: String(modelData.title || "")
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUi
+                                font.family: Theme.fUiTitle
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }
@@ -515,7 +515,7 @@ Item {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: String(modelData.name || modelData.title || qsTr("Mix"))
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUi
+                                font.family: Theme.fUiTitle
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }
