@@ -564,8 +564,7 @@ SetPage {
             visible: Sys.hasBattery === true
             icon: "battery"
             title: qsTr("Battery warnings")
-            sub: qsTr("Cards at %1% and %2% · at %3% it will %4 by itself")
-                     .arg(BatteryWatch.lowPercent).arg(BatteryWatch.criticalPercent)
+            sub: qsTr("At %1% it will %2 by itself")
                      .arg(BatteryWatch.actionPercent).arg(BatteryWatch.actionPhrase)
             valueText: BatteryWatch.lowPercent + " · " + BatteryWatch.criticalPercent + " · " + BatteryWatch.actionPercent + "%"
         }
