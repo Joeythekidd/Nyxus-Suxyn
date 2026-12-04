@@ -155,6 +155,8 @@ def db() -> sqlite3.Connection:
             CREATE TABLE IF NOT EXISTS album_items(album INTEGER, path TEXT, added REAL, PRIMARY KEY(album, path));
             CREATE TABLE IF NOT EXISTS edits(copy TEXT PRIMARY KEY, orig TEXT);
             CREATE TABLE IF NOT EXISTS dirs(path TEXT PRIMARY KEY, mtime REAL, n INTEGER);
+            CREATE TABLE IF NOT EXISTS album_cover(album INTEGER PRIMARY KEY, path TEXT);
+            CREATE TABLE IF NOT EXISTS person_pref(id INTEGER PRIMARY KEY, name TEXT, hidden INTEGER DEFAULT 0, merge_into INTEGER);
             """)
             cols = {r[1] for r in con.execute("PRAGMA table_info(items)")}
             for col, decl in (("place", "TEXT DEFAULT ''"), ("country", "TEXT DEFAULT ''"), ("lens", "TEXT DEFAULT ''"),
@@ -1039,6 +1041,14 @@ def cmd_albums(args):
         for p in paths:
             t = con.execute("SELECT th FROM items WHERE path=?", (p,)).fetchone()
             ths.append(thumb_file(t[0]) if t and t[0] else "")
+        cv = con.execute("SELECT c.path FROM album_cover c JOIN album_items i ON i.album=c.album AND i.path=c.path WHERE c.album=?", (r[0],)).fetchone()
+        if cv:
+            cp = cv[0]
+            paths = [cp] + [x for x in paths if x != cp][:3]
+            ths = []
+            for q in paths:
+                t = con.execute("SELECT th FROM items WHERE path=?", (q,)).fetchone()
+                ths.append(thumb_file(t[0]) if t and t[0] else "")
         res.append({"id": r[0], "name": r[1], "created": r[2], "n": r[3], "paths": paths, "th": ths,
                     "from": r[5] or 0, "to": r[6] or 0})
     out({"ok": True, "albums": res})
@@ -1072,7 +1082,10 @@ def cmd_album(args):
             con.execute("UPDATE albums SET name=? WHERE id=?", (args[2].strip() or "Untitled album", aid))
         except sqlite3.IntegrityError:
             con.close(); out({"ok": False, "error": "An album with that name already exists."}); return
+    elif act == "cover":
+        con.execute("INSERT OR REPLACE INTO album_cover VALUES(?,?)", (aid, args[2]))
     elif act == "delete":
+        con.execute("DELETE FROM album_cover WHERE album=?", (aid,))
         # the album goes; the pictures in it stay in the library
         con.execute("DELETE FROM album_items WHERE album=?", (aid,))
         con.execute("DELETE FROM albums WHERE id=?", (aid,))
@@ -1524,10 +1537,30 @@ def cmd_people(args):
         rows = con.execute("""SELECT p.Z_PK, COALESCE(NULLIF(p.ZFULLNAME,''), NULLIF(p.ZDISPLAYNAME,'')), p.ZFACECOUNT
             FROM ZPERSON p WHERE COALESCE(NULLIF(p.ZFULLNAME,''), NULLIF(p.ZDISPLAYNAME,'')) IS NOT NULL
             AND p.ZMERGETARGETPERSON IS NULL ORDER BY p.ZFACECOUNT DESC LIMIT 200""").fetchall()
-        people = []
+        pc = db()
+        pref = {r[0]: r for r in pc.execute("SELECT id, name, hidden, merge_into FROM person_pref")}
+        want_hidden = "hidden" in args
+        people, byid = [], {}
         for pid, name, n in rows:
+            pr = pref.get(pid)
+            if pr and pr[3] is not None:
+                continue                      # merged into someone else
+            hid = bool(pr and pr[2])
+            if hid != want_hidden:
+                continue
+            nm = (pr[1] if pr and pr[1] else name)
             av = _avatar_file(pid)
-            people.append({"id": pid, "name": name, "faces": n or 0, "avatar": str(av) if av.exists() else ""})
+            e = {"id": pid, "name": nm, "faces": n or 0, "avatar": str(av) if av.exists() else "", "hidden": hid}
+            byid[pid] = e; people.append(e)
+        for pid, name, n in rows:             # a merged person's faces count toward the person they joined
+            pr = pref.get(pid)
+            if pr and pr[3] is not None:
+                t = pr[3]
+                while t in pref and pref[t][3] is not None:
+                    t = pref[t][3]
+                if t in byid:
+                    byid[t]["faces"] += n or 0
+        people.sort(key=lambda e: -e["faces"])
         out({"ok": True, "available": True, "people": people})
     except Exception as e:
         out({"ok": False, "available": False, "error": str(e)[:200], "people": []})
@@ -1554,9 +1587,46 @@ def cmd_avatars(args):
     out({"ok": True})
 
 
+def _merged_from(con, pid):
+    """ids merged into `pid` by the person's own choice (kept in Photos' data; the phone's database is read-only)"""
+    ids, todo = [], [pid]
+    while todo:
+        cur = todo.pop()
+        for (i,) in con.execute("SELECT id FROM person_pref WHERE merge_into=?", (cur,)):
+            if i not in ids and i != pid:
+                ids.append(i); todo.append(i)
+    return ids
+
+
 def cmd_person(args):
-    paths = _person_paths(int(args[0])) or []
+    pid = int(args[0])
+    con = db()
+    paths, seen = [], set()
+    for i in [pid] + _merged_from(con, pid):
+        for x in _person_paths(i) or []:
+            if x not in seen:
+                seen.add(x); paths.append(x)
     out({"ok": True, "paths": paths})
+
+
+def cmd_personpref(args):
+    """personpref <id> rename <name> | hide | unhide | merge <target id> | unmerge  (stored in Photos' own data)"""
+    pid, act = int(args[0]), args[1]
+    con = db()
+    con.execute("INSERT OR IGNORE INTO person_pref(id) VALUES(?)", (pid,))
+    if act == "rename":
+        con.execute("UPDATE person_pref SET name=? WHERE id=?", (args[2].strip() or None, pid))
+    elif act in ("hide", "unhide"):
+        con.execute("UPDATE person_pref SET hidden=? WHERE id=?", (1 if act == "hide" else 0, pid))
+    elif act == "merge":
+        tgt = int(args[2])
+        if tgt == pid or tgt in _merged_from(con, pid):
+            con.close(); out({"ok": False, "error": "Cannot merge a person into themselves."}); return
+        con.execute("UPDATE person_pref SET merge_into=? WHERE id=?", (tgt, pid))
+    elif act == "unmerge":
+        con.execute("UPDATE person_pref SET merge_into=NULL WHERE id=?", (pid,))
+    con.commit()
+    out({"ok": True, "act": act, "id": pid})
 
 
 # ── misc ────────────────────────────────────────────────────────────────────

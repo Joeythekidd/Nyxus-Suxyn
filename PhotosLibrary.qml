@@ -83,6 +83,7 @@ Item {
                     action: function () { lv.lib.favourite(paths, !fav); } });
         rows.push({ label: qsTr("Add to album"), icon: "layers", items: lv.albumEntries(paths) });
         if (lv.lib.section === "album")
+            if (one) rows.push({ label: qsTr("Make album cover"), icon: "img", action: function () { lv.lib.setAlbumCover(lv.lib.arg.album, paths[0]); } });
             rows.push({ label: qsTr("Remove from this album"), icon: "minus", action: function () { lv.lib.removeFromAlbum(paths); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("Share"), icon: "share", items: lv.shareEntries(paths) });
@@ -160,6 +161,20 @@ Item {
         rows.push({ label: qsTr("Rescan library"), icon: "refresh", action: function () { lv.lib.scan(); } });
         return rows;
     }
+    function personMenu(c) {
+        var rows = [{ label: qsTr("Show their pictures"), icon: "user", action: function () { lv.lib.open("person", { person: c.id, name: c.name }); } },
+                    { label: qsTr("Rename…"), icon: "pen", action: function () { lv.askName("person", [], c); } }];
+        if (c.hidden) rows.push({ label: qsTr("Show in People again"), icon: "eye", action: function () { lv.lib.personPref(c.id, "unhide", undefined, qsTr("“%1” is back in People.").arg(c.name)); } });
+        else rows.push({ label: qsTr("Hide from People"), icon: "eye-off", action: function () { lv.lib.personPref(c.id, "hide", undefined, qsTr("“%1” is hidden. Hidden people are under More ▸ Hidden people.").arg(c.name)); } });
+        var others = lv.lib.people.filter(function (o) { return o.id !== c.id; }).slice(0, 8);
+        if (others.length && !c.hidden) {
+            rows.push({ separator: true });
+            for (var i = 0; i < others.length; i++)
+                rows.push({ label: qsTr("Merge into %1").arg(others[i].name), icon: "user",
+                            action: (function (o) { return function () { lv.lib.personPref(c.id, "merge", o.id, qsTr("“%1” merged into “%2”. Their pictures are together now.").arg(c.name).arg(o.name)); }; })(others[i]) });
+        }
+        return rows;
+    }
     function albumMenu(a) {
         return [{ label: qsTr("Open"), icon: "layers", action: function () { lv.lib.open("album", { album: a.id, name: a.name }); } },
                 { label: qsTr("Slideshow"), icon: "play", action: function () { if (a.n) { lv.lib.call(["list", JSON.stringify({ section: "album", album: a.id })], function (j) { if (j && j.items) lv.slideshow(j.items.map(function (x) { return x[0]; }), 0); }); } } },
@@ -177,7 +192,7 @@ Item {
         nameSheet.shown = true;
         Qt.callLater(function () {
             nameSheet.passwordBox.inputItem.echoMode = TextInput.Normal;
-            nameSheet.passwordBox.text = mode === "rename" && album ? album.name : "";
+            nameSheet.passwordBox.text = (mode === "rename" || mode === "person") && album ? album.name : "";
             nameSheet.passwordBox.inputItem.selectAll();
         });
     }
@@ -389,6 +404,7 @@ Item {
                     // the section's own verbs
                     AppGhost { visible: lv.lib.section === "album"; icon: "pen"; mark: qsTr("Rename"); onTapped: lv.askName("rename", [], { id: lv.lib.arg.album, name: lv.lib.arg.name }) }
                     AppGhost { visible: lv.lib.section === "album"; icon: "trash"; mark: qsTr("Delete album"); onTapped: lv.askDelAlbum({ id: lv.lib.arg.album, name: lv.lib.arg.name }) }
+                    AppGhost { visible: lv.lib.section === "people"; icon: lv.lib.showHiddenPeople ? "user" : "eye-off"; mark: lv.lib.showHiddenPeople ? qsTr("Back to People") : qsTr("Hidden people"); onTapped: { lv.lib.showHiddenPeople = !lv.lib.showHiddenPeople; lv.lib.loadPeople(); } }
                     AppGhost { visible: lv.lib.section === "albums"; icon: "plus"; mark: qsTr("New album"); onTapped: lv.askName("new", []) }
                     AppGhost {
                         visible: lv.lib.section === "trash" && lv.lib.items.length > 0
@@ -480,7 +496,7 @@ Item {
                                     lv.menuAt([{ label: qsTr("Open"), icon: "folder", action: function () { lv.lib.open("folder", { folder: c.folder, name: c.name }); } },
                                               { label: qsTr("Show in Files"), icon: "folder", cmd: ["nyxus-context-menu.sh", "act", "open-folder", c.folder] },
                                               { label: qsTr("Copy path"), icon: "code", cmd: ["nyxus-context-menu.sh", "act", "copy-path", c.folder] }], c.name, x, y);
-                                else lv.menuAt([{ label: qsTr("Show their pictures"), icon: "user", action: function () { lv.lib.open("person", { person: c.id, name: c.name }); } }], c.name, x, y);
+                                else lv.menuAt(lv.personMenu(c), c.name, x, y);
                             }
                             onDroppedOn: function (c, paths) { if (lv.lib.section === "albums") lv.lib.addToAlbum(c.id, c.name, paths); }
                         }
@@ -707,15 +723,16 @@ Item {
 
     AppSheet {
         id: nameSheet
-        title: lv.nameMode === "rename" ? qsTr("Rename the album") : (lv.namePaths.length ? qsTr("New album with %1").arg(lv.namePaths.length === 1 ? qsTr("1 picture") : qsTr("%1 pictures").arg(lv.namePaths.length)) : qsTr("New album"))
+        title: lv.nameMode === "person" ? qsTr("Rename this person") : lv.nameMode === "rename" ? qsTr("Rename the album") : (lv.namePaths.length ? qsTr("New album with %1").arg(lv.namePaths.length === 1 ? qsTr("1 picture") : qsTr("%1 pictures").arg(lv.namePaths.length)) : qsTr("New album"))
         password: true
-        passwordLabel: qsTr("Album name")
-        primaryText: lv.nameMode === "rename" ? qsTr("Rename") : qsTr("Make album")
+        passwordLabel: lv.nameMode === "person" ? qsTr("Name") : qsTr("Album name")
+        primaryText: lv.nameMode === "rename" || lv.nameMode === "person" ? qsTr("Rename") : qsTr("Make album")
         onPrimary: {
             var nm = String(nameSheet.value).trim();
             nameSheet.shown = false;
             if (!nm.length) return;
-            if (lv.nameMode === "rename" && lv.nameAlbum) lv.lib.renameAlbum(lv.nameAlbum.id, nm);
+            if (lv.nameMode === "person" && lv.nameAlbum) lv.lib.personPref(lv.nameAlbum.id, "rename", nm);
+            else if (lv.nameMode === "rename" && lv.nameAlbum) lv.lib.renameAlbum(lv.nameAlbum.id, nm);
             else lv.lib.newAlbum(nm, lv.namePaths, function (j) { if (lv.namePaths.length) lv.lib.clearSel(); });
         }
         onCancelled: nameSheet.shown = false

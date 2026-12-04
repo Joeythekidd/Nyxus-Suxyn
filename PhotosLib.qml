@@ -225,8 +225,23 @@ Item {
             lib.pruneSel();
         });
     }
+    property bool showHiddenPeople: false
+    function personPref(id, act, arg, note) {
+        var a = ["personpref", String(id), act]; if (arg !== undefined) a.push(String(arg));
+        lib.call(a, function (j) {
+            if (j && j.ok === false) { lib.notice(j.error); return; }
+            if (note) lib.notice(note);
+            lib.loadPeople();
+        });
+    }
+    function setAlbumCover(albumId, path) {
+        lib.call(["album", "cover", String(albumId), path], function () {
+            lib.notice(qsTr("Album cover changed."));
+            if (lib.section === "albums") lib.loadAlbums();
+        });
+    }
     function loadPeople() {
-        lib.call(["people"], function (j) {
+        lib.call(lib.showHiddenPeople ? ["people", "hidden"] : ["people"], function (j) {
             lib.loaded = true;
             lib.peopleAvailable = !!(j && j.available);
             lib.people = (j && j.people) ? j.people : [];

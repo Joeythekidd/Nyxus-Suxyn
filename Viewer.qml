@@ -24,6 +24,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import "NyxOpen.js" as NyxOpen
+import "PhotosHistory.js" as PhotosHistory
 import QtQuick
 import QtQuick.Layouts
 import "./appkit"
@@ -518,7 +519,7 @@ AppWindow {
             win.ed.reset();
             win.editRot0 = win.rot;
             win.editFlip0 = win.flip;
-            histT.stop(); win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig;
+            win.histClear();
             // the picture's own turn / mirror stay and are part of the edit
         } else if (m === "compare") {
             win.playing = false;
@@ -594,47 +595,40 @@ AppWindow {
         : qsTr("Editing “%1”. The original is never changed: Save a copy writes a new picture.").arg(win.currentName)
     // ── undo / redo of the edit session: every settled change (a pause after a drag or slider move) is one step ──
     readonly property string editSig: win.editing ? JSON.stringify(win.ed.snapshot(win.rot, win.flip)) : ""
-    property var undoStack: []
-    property var redoStack: []
-    property string histSettled: ""
+    property var hist: PhotosHistory.fresh("")
     property bool histBusy: false
-    readonly property bool canUndo: win.editing && (win.undoStack.length > 0 || win.editSig !== win.histSettled)
-    readonly property bool canRedo: win.editing && win.redoStack.length > 0
+    readonly property int undoDepth: win.hist.undo.length
+    readonly property int redoDepth: win.hist.redo.length
+    readonly property bool canUndo: win.editing && PhotosHistory.canUndo(win.hist, win.editSig)
+    readonly property bool canRedo: win.editing && PhotosHistory.canRedo(win.hist)
+    function histClear() { histT.stop(); win.hist = PhotosHistory.fresh(win.editSig); }
     onEditSigChanged: { if (win.editing && !win.histBusy) histT.restart(); }
-    onEditingChanged: { win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig; histT.stop(); }
+    onEditingChanged: win.histClear()
     function histCommit() {
         histT.stop();
-        if (!win.editing || win.histBusy || win.editSig === win.histSettled) return;
-        var u = win.undoStack.slice(); u.push(win.histSettled);
-        if (u.length > 100) u.shift();
-        win.undoStack = u; win.redoStack = [];
-        win.histSettled = win.editSig;
+        if (!win.editing || win.histBusy) return;
+        win.hist = PhotosHistory.commit(win.hist, win.editSig);
     }
     function histApply(sig) {
         var o = JSON.parse(sig);
         win.histBusy = true;
         win.ed.restore(o);
         win.rot = o.rot; win.flip = o.flip;
-        win.histSettled = win.editSig;
         win.histBusy = false;
         win.persist();
     }
     function undoEdit() {
-        win.histCommit();
-        if (!win.undoStack.length) return false;
-        var u = win.undoStack.slice(), prev = u.pop();
-        var r = win.redoStack.slice(); r.push(win.histSettled);
-        win.undoStack = u; win.redoStack = r;
-        win.histApply(prev);
+        var r = PhotosHistory.undo(win.hist, win.editSig);
+        win.hist = r.h;
+        if (r.apply === null) return false;
+        win.histApply(r.apply);
         return true;
     }
     function redoEdit() {
-        win.histCommit();
-        if (!win.redoStack.length) return false;
-        var r = win.redoStack.slice(), nxt = r.pop();
-        var u = win.undoStack.slice(); u.push(win.histSettled);
-        win.undoStack = u; win.redoStack = r;
-        win.histApply(nxt);
+        var r = PhotosHistory.redo(win.hist, win.editSig);
+        win.hist = r.h;
+        if (r.apply === null) return false;
+        win.histApply(r.apply);
         return true;
     }
     Timer { id: histT; interval: 450; onTriggered: win.histCommit() }
@@ -974,7 +968,7 @@ AppWindow {
         else plib.pause();
     }
     onCurrentChanged: {
-        if (win.editing) { win.undoStack = []; win.redoStack = []; win.histSettled = win.editSig; }
+        if (win.editing) win.histClear();
         win.poke();
         win.showCurrent();
         if (win.comparing && win.current === win.cmpPath) win.cmpPath = win.otherPicture(1);
@@ -1036,7 +1030,7 @@ AppWindow {
         }
         function undo(): string { return win.undoEdit() ? "undone" : "nothing to undo"; }
         function redo(): string { return win.redoEdit() ? "redone" : "nothing to redo"; }
-        function editdepth(): string { win.histCommit(); return "undo=" + win.undoStack.length + " redo=" + win.redoStack.length + " dirty=" + win.editDirty + " rot=" + win.rot + " bright=" + win.ed.bright.toFixed(2) + " angle=" + win.ed.angle.toFixed(1); }
+        function editdepth(): string { win.histCommit(); return "undo=" + win.undoDepth + " redo=" + win.redoDepth + " dirty=" + win.editDirty + " rot=" + win.rot + " bright=" + win.ed.bright.toFixed(2) + " angle=" + win.ed.angle.toFixed(1); }
         function adjust(kv: string): string { var a = kv.split("="); win.ed[a[0]] = parseFloat(a[1]); return kv; }
         function click(): string { win.clickZoomAt(picFlick.width / 2, picFlick.height / 2); return "clicked"; }
         function menu(): string {
