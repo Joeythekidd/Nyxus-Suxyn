@@ -47,6 +47,7 @@ eq(ctx.matchWindows("not", W)[0].exec, "@win:0x4", "exec token");
 eq(ctx.webRow("a"), null, "too short");
 eq(ctx.webRow("> ls"), null, "run mode has no web row");
 eq(ctx.webRow("tea & cake").exec, "@web:https://duckduckgo.com/?q=tea%20%26%20cake", "encoded");
+eq(ctx.webRow("x y", "https://e.org/s?q=", "Look up %1").name, "Look up x y", "label");
 eq(ctx.webRow("x y", "https://example.org/s?q=").exec, "@web:https://example.org/s?q=x%20y", "engine override");
 
 console.log(fails ? fails + " FAILED of " + n : "OK " + n + " checks");

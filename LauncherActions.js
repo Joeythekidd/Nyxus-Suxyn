@@ -72,9 +72,9 @@ function matchWindows(q, windows, cap) {
 }
 
 // The web row. engine: the URL up to and including "q=".
-function webRow(q, engine) {
+function webRow(q, engine, label) {
     var t = String(q || "").trim();
     if (t.length < 2 || t.charAt(0) === ">") return null;
-    return { kind: "web", name: t, sub: "", glyph: "globe", keys: "",
+    return { kind: "web", name: label ? String(label).replace("%1", t) : t, sub: "", glyph: "globe", keys: "",
              exec: "@web:" + String(engine || "https://duckduckgo.com/?q=") + encodeURIComponent(t) };
 }

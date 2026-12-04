@@ -849,7 +849,7 @@ PanelWindow {
         }
         var res = root.withHomeHits(out);
         // the last row of any search: look it up on the web (nothing leaves until Enter)
-        var wr = root.daily && !root.answer ? LauncherActions.webRow(root.query, root.webEngine) : null;
+        var wr = root.daily && !root.answer ? LauncherActions.webRow(root.query, root.webEngine, qsTr("Search the web for “%1”")) : null;
         if (wr) { wr.group = "web"; wr.head = true; res.push(wr); }
         return res;
     }
