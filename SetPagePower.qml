@@ -758,8 +758,10 @@ SetPage {
     SetCard {
         heading: qsTr("Keeping it awake")
         tone: page.tone
-        summary: page.blockers.length > 0 ? qsTr("%n holding", "", page.blockers.length) : (page.awake ? qsTr("Nothing holding") : "")
-        summaryTone: page.blockers.length > 0 ? "warn" : "ok"
+        readonly property bool listFailed: page.awake !== null && page.awake.inhibitors && page.awake.inhibitors.ok === false
+        summary: page.blockers.length > 0 ? qsTr("%n holding", "", page.blockers.length)
+                 : listFailed ? qsTr("Could not check") : (page.awake ? qsTr("Nothing holding") : "")
+        summaryTone: page.blockers.length > 0 || listFailed ? "warn" : "ok"
         note: qsTr("Apps and services can ask the computer not to sleep, not to turn the screen off, or to ask first before the power button acts. Checked again every 30 seconds while this page is open.")
 
         SetRow {

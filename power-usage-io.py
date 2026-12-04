@@ -341,8 +341,8 @@ def inhibitors() -> dict:
     except (OSError, subprocess.SubprocessError) as e:
         return {"ok": False, "reason": f"could not ask logind: {e}", "rows": []}
     if r.returncode != 0:
-        return {"ok": False, "reason": (r.stderr or "").strip().splitlines()[-1:] or ["logind did not answer"],
-                "rows": []}
+        last = (r.stderr or "").strip().splitlines()
+        return {"ok": False, "reason": last[-1] if last else "logind did not answer", "rows": []}
     try:
         raw = json.loads(r.stdout or "[]")
     except ValueError:
