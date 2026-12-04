@@ -72,9 +72,10 @@ AppRail {
             section: "device"
             dimmed: modelData.state === "unmounted"
             ejectable: modelData.state !== "unmounted"
+            // a mounted drive's free space is the meter under its name (and the footer once it is open): with the
+            // eject button there is no room for the number too without cutting the drive's name ("KINGS…")
             count: locked ? qsTr("locked")
-                 : (modelData.state === "unmounted" ? qsTr("mount")
-                    : (modelData.readOnly ? qsTr("read-only") : (modelData.freeText ? String(modelData.freeText).replace(" free", "") : "")))
+                 : (modelData.state === "unmounted" ? qsTr("mount") : (modelData.readOnly ? qsTr("read-only") : ""))
             meter: modelData.usedFrac !== undefined ? modelData.usedFrac : -1
         }
     }
