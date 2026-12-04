@@ -2133,17 +2133,48 @@ AppWindow {
                     visible: !win.noteLocked && win.selectedPath.length > 0
 
                     // the note changed on disk after the shell closed with unsaved text: both were kept, say so plainly
-                    SetBanner {
+                    Item {
+                        id: recBanner
                         Layout.fillWidth: true
-                        Layout.margins: Theme.s3
+                        Layout.leftMargin: Theme.s3
+                        Layout.rightMargin: Theme.s3
+                        Layout.topMargin: Theme.s3
+                        Layout.preferredHeight: recCol.implicitHeight + 2 * Theme.s4
                         visible: win.recovered !== null || win.recoverFail.length > 0
-                        kind: win.recoverFail.length ? "error" : "warn"
-                        icon: "warn"
-                        text: win.recoverFail.length
-                              ? qsTr("This note changed outside Notes after the shell closed, and your unsaved edit could not be saved as a note. Nothing was overwritten: the edit is still in %1.").arg(win.recoverFail)
-                              : qsTr("This note changed outside Notes after the shell closed. Nothing was overwritten: the file is shown as it is now, and your unsaved edit was kept as a separate note, “%1”.").arg(win.recovered ? win.recovered.title : "")
-                        Ghost { mark: qsTr("Open the recovered note"); visible: win.recovered !== null; onTapped: { var p = win.recovered.path; win.recovered = null; win.select(p); } }
-                        Ghost { mark: qsTr("Dismiss"); onTapped: { win.recovered = null; win.recoverFail = ""; } }
+                        readonly property color tone: win.recoverFail.length ? Theme.danger : Theme.warn
+                        StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; floorOn: true; ground: Theme.elevated }
+                        SmoothRect {
+                            anchors.fill: parent; radius: Theme.r2
+                            color: Theme.soften(recBanner.tone, Theme.gVeil)
+                            border.width: 1; border.color: Theme.soften(recBanner.tone, Theme.aRule)
+                        }
+                        ColumnLayout {
+                            id: recCol
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s4 }
+                            spacing: Theme.s3
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s4
+                                SetGlyph { Layout.alignment: Qt.AlignTop; Layout.topMargin: 2; name: "warn"; size: 16; color: recBanner.tone }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: win.recoverFail.length
+                                          ? qsTr("This note changed outside Notes after the shell closed, and your unsaved edit could not be saved as a note. Nothing was overwritten: the edit is still in %1.").arg(win.recoverFail)
+                                          : qsTr("This note changed outside Notes after the shell closed. Nothing was overwritten: the note is shown as it is on disk now, and your unsaved edit was kept as a separate note, “%1”.").arg(win.recovered ? win.recovered.title : "")
+                                    color: Theme.text
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tBody
+                                    renderType: Theme.textCrisp
+                                }
+                            }
+                            RowLayout {
+                                Layout.alignment: Qt.AlignRight
+                                spacing: Theme.s3
+                                Ghost { mark: qsTr("Open the recovered note"); visible: win.recovered !== null; onTapped: { var p = win.recovered.path; win.recovered = null; win.select(p); } }
+                                Ghost { mark: qsTr("Dismiss"); onTapped: { win.recovered = null; win.recoverFail = ""; } }
+                            }
+                        }
                     }
 
                     // writing aids
