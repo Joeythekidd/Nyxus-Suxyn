@@ -11,6 +11,7 @@ Item {
     property string transition: "kenburns"
     property int every: 5
     signal ready()
+    signal failed()                            // the picture could not be decoded: the show drops it
 
     opacity: ly.onTop ? 1 : 0
     z: ly.onTop ? 1 : 0
@@ -28,7 +29,10 @@ Item {
         sourceSize: Qt.size(ly.width * 1.25, ly.height * 1.25)
         scale: ly.transition === "kenburns" ? 1.0 + 0.08 * ly.drift : 1.0
         transformOrigin: Item.Center
-        onStatusChanged: if (status === Image.Ready && !ly.onTop) ly.ready()
+        onStatusChanged: {
+            if (status === Image.Ready && !ly.onTop) ly.ready();
+            else if (status === Image.Error && ly.src.length) ly.failed();
+        }
     }
     NumberAnimation on drift {
         id: kb

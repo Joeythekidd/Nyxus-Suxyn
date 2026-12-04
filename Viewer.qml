@@ -126,6 +126,7 @@ AppWindow {
         id: plib
         onOpened: function (paths, index) { win.openList(paths, index, "view"); }
         onNotice: function (t) { win.say(t); }
+        onNoticeUndo: function (t, run) { win.sayUndo(t, run); }
     }
     function videoPath(p) { return /\.(mp4|mov|m4v|mkv|webm|avi|3gp)$/i.test(String(p || "")); }
     function poke() { win.idle = false; idleTimer.restart(); }
@@ -166,6 +167,8 @@ AppWindow {
         win.playing = false;
         if (!show.start(paths, index)) { win.say(qsTr("A slideshow needs pictures (clips are skipped).")); return; }
         win.goFullscreen(true);
+        // the library (or a menu closing) may take focus back as it hides: the show keeps the keys
+        Qt.callLater(function () { if (show.running) show.forceActiveFocus(); });
     }
     function toggleFav() {
         if (!win.current.length || !win.pinfo.indexed) return;
@@ -349,20 +352,40 @@ AppWindow {
         return false;
     }
     function say(text) {
+        win.noticeRun = null;
         win.notice = text;
         win.status = text;
+        noticeTimer.interval = 2800;
         noticeTimer.restart();
     }
-    function takeKeys() { keyHost.forceActiveFocus(); }
-    // Print: the shared sheet. A picture prints fitted to the page; the file on disk is what is printed
-    // (a turn that is not saved yet is not in it).
-    function printPath(path) {
-        if (!path || !path.length || win.videoPath(path) || win.isArchivePath(path)) return;
-        prn.open({ kind: "file", path: path, title: String(path).split("/").pop() });
+    // a notice with an Undo button: `run` puts it back (it stays a little longer so there is time to reach it)
+    property var noticeRun: null
+    function sayUndo(text, run) {
+        win.notice = text;
+        win.status = text;
+        win.noticeRun = run || null;
+        noticeTimer.interval = 7000;
+        noticeTimer.restart();
     }
+    function runNoticeUndo() {
+        var r = win.noticeRun;
+        win.noticeRun = null;
+        win.notice = "";
+        if (r) r();
+    }
+    function takeKeys() { keyHost.forceActiveFocus(); }
+    // Print: the shared sheet, as photos: a print size (several to a sheet), a full page, or a contact sheet
+    // of a selection. The file on disk is what is printed (a turn that is not saved yet is not in it).
+    function printPaths(paths) {
+        var ps = (paths || []).filter(function (p) { return p && p.length && !win.videoPath(p) && !win.isArchivePath(p); });
+        if (!ps.length) { win.say(qsTr("There is no picture to print (clips cannot be printed).")); return; }
+        prn.open({ kind: "photos", paths: ps, layout: ps.length > 12 ? "contact" : "full",
+                   title: ps.length === 1 ? String(ps[0]).split("/").pop() : qsTr("%1 pictures").arg(ps.length) });
+    }
+    function printPath(path) { win.printPaths([path]); }
     function printCurrent() {
         if (!win.current.length || win.isVideo || win.isArchivePath(win.current)) { win.say(qsTr("There is no picture to print.")); return; }
-        prn.open({ kind: "file", path: win.current, title: win.currentName });
+        win.printPaths([win.current]);
     }
     // `fullscreen` is the window's own property (Quickshell FloatingWindow): it asks the compositor
     function goFullscreen(on) { win.fullscreen = on; }
@@ -683,13 +706,16 @@ AppWindow {
         var shift = (mods & Qt.ShiftModifier) !== 0;
         if (mods & Qt.AltModifier) return false;
         win.poke();
+        // a running slideshow owns every key (Esc ends the show, never the window), wherever focus is
+        if (show.running) return show.key(key, mods);
+        // Undo a move to Recently Deleted while its notice is up
+        if (ctrl && !shift && key === Qt.Key_Z && win.noticeRun && !win.editing) { win.runNoticeUndo(); return true; }
         // the library has its own keys (the grid's, PhotosLibrary.key); what reaches here is unused there
         if (win.libraryOn) {
             if (ctrl && key === Qt.Key_O) { win.pick(); return true; }
-            if (ctrl && key === Qt.Key_P) { var sp = plib.selected(); if (sp.length === 1) { win.printPath(sp[0]); return true; } win.say(qsTr("Select one picture to print.")); return true; }
+            if (ctrl && key === Qt.Key_P) { var sp = plib.selected(); if (sp.length) { win.printPaths(sp); return true; } win.say(qsTr("Select the pictures to print.")); return true; }
             return false;                       // Esc with nothing selected: the window closes
         }
-        if (show.running) return false;
         // a clip on the stage: its own transport keys first
         if (win.isVideo && win.mode === "view" && !ctrl && videoItem.key(key, mods)) return true;
         if (key === Qt.Key_Backspace) { win.backToLibrary(); return true; }
@@ -896,7 +922,17 @@ AppWindow {
                 win.index = Math.max(0, Math.min(wasIdx, f.length - 1));
                 win.newPicture();
                 win.showCurrent();
-                win.say(qsTr("Moved to Recently Deleted"));
+                var ids = j.ids || [];
+                if (ids.length) win.sayUndo(qsTr("Moved to Recently Deleted"), function () {
+                    plib.restore(ids, function (back) {
+                        if (win.libraryOn || !back.length) return;
+                        var g = win.files.slice();
+                        g.splice(Math.min(wasIdx, g.length), 0, back[0]);
+                        win.files = g; win.index = Math.min(wasIdx, g.length - 1);
+                        win.newPicture(); win.showCurrent();
+                    });
+                });
+                else win.say(qsTr("Moved to Recently Deleted"));
                 plib.reload();
                 if (!f.length) win.backToLibrary();
             });
@@ -909,16 +945,25 @@ AppWindow {
     function trashPicks() {
         if (!win.picks.length) return;
         if (win.listMode === "library") {
-            var ps = win.picks.slice(), cur = win.current;
+            var ps = win.picks.slice(), cur = win.current, before = win.files.slice();
             win.picks = [];
             plib.call(["trash"].concat(ps), function (j) {
-                var moved = j && j.moved ? j.moved : [];
+                var moved = j && j.moved ? j.moved : [], ids = j && j.ids ? j.ids : [];
                 var f = win.files.filter(function (x) { return moved.indexOf(x) < 0; });
                 win.files = f;
                 var i = f.indexOf(cur);
                 win.index = i >= 0 ? i : Math.max(0, Math.min(win.index, f.length - 1));
                 win.newPicture(); win.showCurrent();
-                win.say(qsTr("Moved %1 to Recently Deleted").arg(moved.length));
+                if (ids.length) win.sayUndo(qsTr("Moved %1 to Recently Deleted").arg(moved.length), function () {
+                    plib.restore(ids, function (back) {
+                        if (win.libraryOn || !back.length) return;
+                        var at = win.current;
+                        win.files = before.filter(function (x) { return moved.indexOf(x) < 0 || back.indexOf(x) >= 0; });
+                        win.index = Math.max(0, win.files.indexOf(at));
+                        win.newPicture(); win.showCurrent();
+                    });
+                });
+                else win.say(qsTr("Moved %1 to Recently Deleted").arg(moved.length));
                 plib.reload();
                 if (!f.length) win.backToLibrary();
             });
@@ -1366,7 +1411,7 @@ AppWindow {
             }
         }
     }
-    Timer { id: noticeTimer; interval: 2800; onTriggered: win.notice = "" }
+    Timer { id: noticeTimer; interval: 2800; onTriggered: { win.notice = ""; win.noticeRun = null; } }
 
     // ── APP KIT · the figures the summary strip carries ──────────────────
     // Derived from what the app already holds (files, index, imgW/imgH, bytes,
@@ -1843,18 +1888,33 @@ AppWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: (stripCap.visible ? stripCap.height + Theme.s4 : 0) + (videoItem.visible ? 60 : 0) + Theme.s5
-                    width: noticeText.implicitWidth + 2 * Theme.s5
-                    height: noticeText.implicitHeight + 2 * Theme.s3
+                    width: noticeRow.implicitWidth + 2 * Theme.s5
+                    height: Math.max(noticeText.implicitHeight + 2 * Theme.s3, win.noticeRun ? 44 : 0)
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, 0.8)
-                    Text {
-                        id: noticeText
-                        renderType: Theme.textCrisp
+                    HoverHandler { onHoveredChanged: if (hovered && win.noticeRun) noticeTimer.restart() }
+                    Row {
+                        id: noticeRow
                         anchors.centerIn: parent
-                        text: win.notice
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
+                        spacing: Theme.s4
+                        Text {
+                            id: noticeText
+                            renderType: Theme.textCrisp
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: win.notice
+                            color: Theme.text
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tBody
+                        }
+                        PhotosBtn {
+                            visible: !!win.noticeRun
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: 32
+                            icon: "undo"
+                            mark: qsTr("Undo")
+                            tip: qsTr("Put it back (Ctrl+Z)")
+                            onTapped: win.runNoticeUndo()
+                        }
                     }
                 }
                 TapHandler {
@@ -1918,7 +1978,9 @@ AppWindow {
                         z: 20
                         x: Theme.s4; y: Theme.s4
                         height: 52
-                        width: Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5)
+                        // never under the verbs: the room left of them (the sub-line elides in the middle)
+                        width: Math.max(0, Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5,
+                                                    chromeArea.width - (verbCap.visible ? verbCap.width + Theme.s4 : 0) - 2 * Theme.s4))
                         opacity: win.chromeShown || titleHov.hovered ? 1 : 0
                         visible: opacity > 0.01 && (win.current.length > 0 || win.files.length > 0)
                         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
@@ -2289,6 +2351,7 @@ AppWindow {
             anchors.fill: parent
             z: 50
             lib: plib
+            onSkipped: function (left) { if (!left) win.say(qsTr("None of these pictures can be shown.")); }
             onFinished: function (last) {
                 win.goFullscreen(false);
                 var i = win.files.indexOf(last);

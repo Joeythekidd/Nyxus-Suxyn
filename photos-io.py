@@ -716,29 +716,60 @@ MONTHS = ["january", "february", "march", "april", "may", "june", "july", "augus
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 
+def _person_ids(pcon, name_or_id) -> list[int]:
+    """The phone People ids one person stands for: their own and everyone merged into them (Merge is kept in
+    Photos' own data, the phone's database is read-only). An id opens that person; a name matches the name
+    given with Rename, or the phone's name when they were not renamed. A merged-away person's name leads to
+    the person they joined."""
+    own = db()
+    pref = {r[0]: (r[1], r[2]) for r in own.execute("SELECT id, name, merge_into FROM person_pref")}
+
+    def root(i):
+        seen = set()
+        while i in pref and pref[i][1] is not None and i not in seen:
+            seen.add(i)
+            i = pref[i][1]
+        return i
+    if isinstance(name_or_id, int):
+        roots = [root(name_or_id)]
+    else:
+        q = name_or_id.lower()
+        roots = []
+        for pk, full, disp in pcon.execute("SELECT Z_PK, ZFULLNAME, ZDISPLAYNAME FROM ZPERSON WHERE ZMERGETARGETPERSON IS NULL"):
+            given = pref.get(pk, (None, None))[0]
+            names = [given] if given else [full or "", disp or ""]
+            if any(q in (n or "").lower() for n in names):
+                r = root(pk)
+                if r not in roots:
+                    roots.append(r)
+    ids = []
+    for r in roots:
+        for i in [r] + _merged_from(own, r):
+            if i not in ids:
+                ids.append(i)
+    own.close()
+    return ids
+
+
 def _person_paths(name_or_id) -> list[str] | None:
+    """every picture of a person (by id) or of the people a name matches, merges included"""
     p = _people_db()
     if not p:
         return None
     try:
         con = _pcon(p)
-        if isinstance(name_or_id, int):
-            pids = [name_or_id]
-        else:
-            q = f"%{name_or_id.lower()}%"
-            pids = [r[0] for r in con.execute(
-                "SELECT Z_PK FROM ZPERSON WHERE ZMERGETARGETPERSON IS NULL AND (lower(ZFULLNAME) LIKE ? OR lower(ZDISPLAYNAME) LIKE ?)",
-                (q, q))]
+        pids = _person_ids(con, name_or_id)
         if not pids:
             return None
         roots = cfg()["roots"]
-        res = []
+        res, seen = [], set()
         for pid in pids:
             for d, fn in con.execute("""SELECT DISTINCT a.ZDIRECTORY, a.ZFILENAME FROM ZDETECTEDFACE f
                     JOIN ZASSET a ON a.Z_PK=f.ZASSETFORFACE WHERE f.ZPERSONFORFACE=? AND COALESCE(f.ZHIDDEN,0)=0
                     AND COALESCE(a.ZTRASHEDSTATE,0)=0""", (pid,)):
                 x = _asset_path(roots, d, fn)
-                if x:
+                if x and x not in seen:
+                    seen.add(x)
                     res.append(x)
         return res
     except Exception:
@@ -1213,11 +1244,18 @@ def cmd_trash(args):
         except OSError:
             ok = False
         (moved if ok else failed).append(raw)
+    ids = []
     if moved:
         con = db()
         con.executemany("DELETE FROM items WHERE path=?", [(m,) for m in moved])
         con.commit()
-    out({"ok": bool(moved), "moved": moved, "failed": failed})
+        # the Trash names of what just went, so Undo can put exactly these back (newest entry per path)
+        want = {str(Path(m).absolute()): m for m in moved}
+        for name, orig, _stored, _ts in _trash_rows():
+            if orig in want:
+                ids.append(name)
+                del want[orig]
+    out({"ok": bool(moved), "moved": moved, "failed": failed, "ids": ids})
 
 
 def cmd_restore(args):
@@ -1550,7 +1588,8 @@ def cmd_people(args):
                 continue
             nm = (pr[1] if pr and pr[1] else name)
             av = _avatar_file(pid)
-            e = {"id": pid, "name": nm, "faces": n or 0, "avatar": str(av) if av.exists() else "", "hidden": hid}
+            e = {"id": pid, "name": nm, "faces": n or 0, "avatar": str(av) if av.exists() else "", "hidden": hid,
+                 "merged": []}
             byid[pid] = e; people.append(e)
         for pid, name, n in rows:             # a merged person's faces count toward the person they joined
             pr = pref.get(pid)
@@ -1560,6 +1599,8 @@ def cmd_people(args):
                     t = pref[t][3]
                 if t in byid:
                     byid[t]["faces"] += n or 0
+                    nm = pr[1] if pr[1] else name
+                    byid[t].setdefault("merged", []).append({"id": pid, "name": nm})
         people.sort(key=lambda e: -e["faces"])
         out({"ok": True, "available": True, "people": people})
     except Exception as e:
@@ -1599,14 +1640,7 @@ def _merged_from(con, pid):
 
 
 def cmd_person(args):
-    pid = int(args[0])
-    con = db()
-    paths, seen = [], set()
-    for i in [pid] + _merged_from(con, pid):
-        for x in _person_paths(i) or []:
-            if x not in seen:
-                seen.add(x); paths.append(x)
-    out({"ok": True, "paths": paths})
+    out({"ok": True, "paths": _person_paths(int(args[0])) or []})
 
 
 def cmd_personpref(args):

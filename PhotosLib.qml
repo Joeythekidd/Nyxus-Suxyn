@@ -59,6 +59,7 @@ Item {
     property bool selecting: false        // the Select button: a click ticks instead of opening
 
     signal notice(string text)
+    signal noticeUndo(string text, var run)     // a notice with an Undo button (the window shows it a little longer)
     signal opened(var paths, int index)   // the viewer is asked to show `paths` from `index`
     signal changed()                      // something on disk / in the index changed (the viewer re-reads)
 
@@ -498,20 +499,24 @@ Item {
         if (!paths.length) return;
         lib.call(["trash"].concat(paths), function (j) {
             var n = j && j.moved ? j.moved.length : 0, f = j && j.failed ? j.failed.length : 0;
-            lib.notice(f ? qsTr("Moved %1 to Recently Deleted, %2 could not be moved").arg(n).arg(f)
-                         : (n === 1 ? qsTr("Moved to Recently Deleted") : qsTr("Moved %1 to Recently Deleted").arg(n)));
+            var ids = j && j.ids ? j.ids : [];
+            var msg = f ? qsTr("Moved %1 to Recently Deleted, %2 could not be moved").arg(n).arg(f)
+                        : (n === 1 ? qsTr("Moved to Recently Deleted") : qsTr("Moved %1 to Recently Deleted").arg(n));
+            if (ids.length) lib.noticeUndo(msg, function () { lib.restore(ids); });
+            else lib.notice(msg);
             lib.clearSel();
             lib.reload();
             lib.changed();
         });
     }
-    function restore(ids) {
+    function restore(ids, then) {
         if (!ids.length) return;
         lib.call(["restore"].concat(ids), function (j) {
             lib.notice(j && j.restored === 1 ? qsTr("Put back") : qsTr("Put back %1").arg(j ? j.restored : 0));
             lib.clearSel();
             lib.reload();
             lib.changed();
+            if (then) then(j && j.paths ? j.paths : []);
         });
     }
     function purge(ids) {

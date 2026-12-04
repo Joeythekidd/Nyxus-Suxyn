@@ -82,16 +82,19 @@ Item {
         rows.push({ label: fav ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"), icon: "heart", hint: "F",
                     action: function () { lv.lib.favourite(paths, !fav); } });
         rows.push({ label: qsTr("Add to album"), icon: "layers", items: lv.albumEntries(paths) });
-        if (lv.lib.section === "album")
+        if (lv.lib.section === "album") {
             if (one) rows.push({ label: qsTr("Make album cover"), icon: "img", action: function () { lv.lib.setAlbumCover(lv.lib.arg.album, paths[0]); } });
             rows.push({ label: qsTr("Remove from this album"), icon: "minus", action: function () { lv.lib.removeFromAlbum(paths); } });
+        }
         rows.push({ separator: true });
         rows.push({ label: qsTr("Share"), icon: "share", items: lv.shareEntries(paths) });
         rows.push({ label: one ? (video ? qsTr("Copy") : qsTr("Copy picture")) : qsTr("Copy %1 files").arg(paths.length), icon: "copy", hint: "Ctrl+C",
                     action: function () { lv.lib.share(paths); } });
         if (one) rows.push({ label: qsTr("Copy path"), icon: "code", cmd: ["nyxus-context-menu.sh", "act", "copy-path", p] });
         rows.push({ label: qsTr("Export"), icon: "dl", items: lv.exportEntries(paths) });
-        if (one && !video) rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { lv.win.printPath(p); } });
+        var stills = paths.filter(function (x) { var t = lv.lib.itemOf(x); return !(t && t[4] === "video"); });
+        if (stills.length) rows.push({ label: stills.length === 1 ? qsTr("Print…") : qsTr("Print %1 pictures…").arg(stills.length), icon: "printer", hint: "Ctrl+P",
+                                       action: function () { lv.win.printPaths(stills); } });
         if (one && !video) rows.push({ label: qsTr("Set as wallpaper"), icon: "screen", action: function () { lv.lib.wallpaper(p); } });
         if (one) rows.push({ label: qsTr("Show in Files"), icon: "folder", hint: "Ctrl+R", cmd: ["nyxus-context-menu.sh", "act", "open-folder", p] });
         rows.push({ separator: true });
@@ -171,6 +174,13 @@ Item {
                     { label: qsTr("Rename…"), icon: "pen", action: function () { lv.askName("person", [], c); } }];
         if (c.hidden) rows.push({ label: qsTr("Show in People again"), icon: "eye", action: function () { lv.lib.personPref(c.id, "unhide", undefined, qsTr("“%1” is back in People.").arg(c.name)); } });
         else rows.push({ label: qsTr("Hide from People"), icon: "eye-off", action: function () { lv.lib.personPref(c.id, "hide", undefined, qsTr("“%1” is hidden. Hidden people are under More ▸ Hidden people.").arg(c.name)); } });
+        var merged = c.merged || [];
+        if (merged.length) {
+            rows.push({ separator: true });
+            for (var m = 0; m < merged.length; m++)
+                rows.push({ label: qsTr("Separate %1").arg(merged[m].name), icon: "user",
+                            action: (function (o) { return function () { lv.lib.personPref(o.id, "unmerge", undefined, qsTr("“%1” is a person of their own again.").arg(o.name)); if (lv.lib.section === "person") lv.lib.reload(); }; })(merged[m]) });
+        }
         var others = lv.lib.people.filter(function (o) { return o.id !== c.id; }).slice(0, 8);
         if (others.length && !c.hidden) {
             rows.push({ separator: true });

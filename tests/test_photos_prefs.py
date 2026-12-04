@@ -53,10 +53,25 @@ try:
     check("merge: photos of both", len(io("person", "1")["paths"]) == 3)
     check("merge into self refused", io("personpref", "1", "merge", "1")["ok"] is False)
     check("merge cycle refused", io("personpref", "1", "merge", "2")["ok"] is False)
+    # the window's own paths (Q-019 D3/D4): it opens a person with `list` section=person and searches with `list` q
+    io("scan")
+    lst = lambda **q: [os.path.basename(r[0]) for r in io("list", json.dumps(q))["items"]]
+    check("merge: the person section shows both people's pictures", sorted(lst(section="person", person=1)) == ["p0.jpg", "p1.jpg", "p2.jpg"])
+    check("merge: the card lists who was merged in", [m["name"] for m in io("people")["people"][0]["merged"]] == ["Benjamin"])
+    check("merge: searching the merged-away name finds the joined person", sorted(lst(q="benjamin")) == ["p0.jpg", "p1.jpg", "p2.jpg"])
+    io("personpref", "3", "rename", "Cleopatra")
+    check("rename: search finds the new name", lst(q="cleopatra") == ["p3.jpg"])
+    io("personpref", "1", "rename", "Ada Lovelace")
+    check("rename: two-word name, both words", sorted(lst(q="ada lovelace")) == ["p0.jpg", "p1.jpg", "p2.jpg"])
     io("personpref", "2", "unmerge")
     check("unmerge restores", len(io("people")["people"]) == 3)
+    check("unmerge: the person section is theirs alone again", sorted(lst(section="person", person=1)) == ["p0.jpg", "p1.jpg"])
     check("people database untouched", pdb.read_bytes() == before)
-    io("scan")
+    # Move to Recently Deleted gives the Trash names back, so Undo puts exactly those back (D5)
+    tr = io("trash", str(pics / "p3.jpg"))
+    check("trash returns the ids for Undo", tr["ok"] and len(tr["ids"]) == 1)
+    rs = io("restore", *tr["ids"])
+    check("Undo (restore those ids) puts the picture back", rs["restored"] == 1 and (pics / "p3.jpg").exists() and "p3.jpg" in lst())
     a = io("album", "create", "Trip", *[str(pics / f"p{i}.jpg") for i in range(3)])["id"]
     io("album", "cover", str(a), str(pics / "p2.jpg"))
     al = io("albums")["albums"][0]
