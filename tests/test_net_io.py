@@ -108,6 +108,29 @@ class Airplane(Base):
         self.assertEqual(r["mode"], "none")
         self.assertFalse(self.io("airplane", "set", "on")["ok"])
 
+    def test_shell_owned_bluetooth_never_touches_rfkill(self):
+        r = self.io("airplane", "set", "on", "--bt", "on")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["bt_target"], False)
+        self.assertEqual(r["mode"], "on")
+        self.assertEqual([c for c in self.calls() if c.startswith("rfkill")], [])
+        self.assertTrue(json.loads(self.state.read_text())["bt"])          # the stand-in's own radio untouched
+        r = self.io("airplane", "set", "off", "--bt", "off")
+        self.assertEqual(r["bt_target"], True)
+        self.assertEqual(r["mode"], "off")
+
+    def test_shell_owned_bluetooth_restore_only_if_it_was_on(self):
+        self.io("airplane", "set", "on", "--bt", "off")                      # bluetooth was already off
+        r = self.io("airplane", "set", "off", "--bt", "off")
+        self.assertEqual(r["bt_target"], False)
+        self.assertTrue(json.loads(self.state.read_text())["wifi"])
+
+    def test_status_with_bt_flag_and_none(self):
+        self.assertEqual(self.io("airplane", "status", "--bt", "off")["mode"], "partial")
+        r = self.io("airplane", "status", "--bt", "none")
+        self.assertEqual(sorted(r["radios"]), ["wifi"])
+        self.assertEqual([c for c in self.calls() if c.startswith("rfkill")], [])
+
     def test_only_stand_ins_were_called(self):
         self.io("airplane", "set", "on")
         self.assertTrue(all(c.startswith(("nmcli", "rfkill")) for c in self.calls()))

@@ -1,0 +1,193 @@
+pragma Singleton
+// NearbyShare — send and receive files and links with phones and other computers on the same network
+// (Q-034). It speaks the open LocalSend protocol, so the LocalSend app on an iPhone, an Android phone or
+// another computer shows up here and this computer shows up there. The work is nearby-io.py; this
+// file is the shell side: the switch, the device list, the Accept / Decline prompt, progress cards.
+//
+// SAFE BY DEFAULT: the daemon only exists while Settings > Sharing > Nearby Share is ON (default OFF),
+// nothing is written until you press Accept (no answer in 60 seconds is a Decline), files land in one
+// folder and never overwrite anything, and you can trust a device so it skips the prompt.
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import "NetLogic.js" as L
+
+Singleton {
+    id: ns
+
+    readonly property string io: String(Qt.resolvedUrl("nearby-io.py")).replace(/^file:\/\//, "")
+    readonly property bool enabled: SettingsStore.boolValue("nearby_enabled", false)
+    readonly property string alias: String(SettingsStore.value("nearby_name", "") || "")
+    readonly property string folder: String(SettingsStore.value("nearby_dir", "") || "") !== ""
+        ? String(SettingsStore.value("nearby_dir", "")) : (Quickshell.env("HOME") + "/Downloads/Nearby")
+    readonly property var trusted: SettingsStore.value("nearby_trusted", [])
+    property bool started: false
+    function start() { ns.started = true; }
+
+    property bool ready: false
+    property string myName: ""
+    property string error: ""
+    property var devices: []
+    property var pending: null            // the offer waiting for Accept / Decline
+    property var transfers: ({})          // id -> { dir, name, done, total }
+    property string note: ""
+    property int received: 0
+    readonly property bool visible_: ns.ready
+    readonly property int deviceCount: ns.devices.length
+
+    function setEnabled(on) { SettingsStore.setValue("nearby_enabled", !!on); }
+    function setName(n) { SettingsStore.setValue("nearby_name", String(n || "").trim()); }
+    function setFolder(p) { SettingsStore.setValue("nearby_dir", String(p || "").trim()); }
+    function isTrusted(fp) { return ns.trusted.indexOf(fp) >= 0; }
+    function trust(fp, on) {
+        var t = ns.trusted.slice(), i = t.indexOf(fp);
+        if (on && i < 0) t.push(fp);
+        if (!on && i >= 0) t.splice(i, 1);
+        SettingsStore.setValue("nearby_trusted", t);
+        ns._sendTrust(t);
+    }
+    function _sendTrust(t) { ns._cmd({ cmd: "trust", fps: t }); }
+
+    function _cmd(o) { if (daemon.running) daemon.write(JSON.stringify(o) + "\n"); }
+    function scan() { ns.note = ""; ns._cmd({ cmd: "scan" }); }
+    function addAddress(text) {
+        var a = L.validAddress(text);
+        if (!a) { ns.note = qsTr("That is not an address. Try 192.168.1.20 or 192.168.1.20:53317."); return false; }
+        ns.note = qsTr("Looking for a device at %1…").arg(a.ip);
+        ns._cmd({ cmd: "add", ip: a.ip, port: a.port });
+        return true;
+    }
+    function accept(id) { ns._cmd({ cmd: "accept", id: id }); ns.pending = null; }
+    function decline(id) { ns._cmd({ cmd: "decline", id: id }); ns.pending = null; }
+    function cancel(id) { ns._cmd({ cmd: "cancel", id: id }); }
+    function deviceByFp(fp) { for (var i = 0; i < ns.devices.length; i++) if (ns.devices[i].fingerprint === fp) return ns.devices[i]; return null; }
+    function sendFiles(fp, paths) {
+        var d = ns.deviceByFp(fp);
+        if (!d || !paths || paths.length === 0) return;
+        ns.note = qsTr("Asking %1…").arg(d.alias);
+        ns._cmd({ cmd: "send", id: "s" + Date.now(), to: fp, paths: paths });
+    }
+    function sendText(fp, text) {
+        var d = ns.deviceByFp(fp);
+        if (!d || String(text || "") === "") return;
+        ns.note = qsTr("Asking %1…").arg(d.alias);
+        ns._cmd({ cmd: "send", id: "s" + Date.now(), to: fp, text: String(text) });
+    }
+
+    // The right-click "Share" list. Off → the first row turns it on; nobody around → says so.
+    function menuEntries(paths, text) {
+        var rows = [];
+        if (!ns.enabled) {
+            rows.push({ label: qsTr("Turn on Nearby Share…"), icon: "share", action: function () { Bus.openSettings("sharing"); } });
+            return rows;
+        }
+        if (!ns.ready) {
+            rows.push({ label: qsTr("Nearby Share is starting…"), icon: "share", action: function () { ns.scan(); } });
+            return rows;
+        }
+        var list = L.sortDevices(ns.devices);
+        if (list.length === 0) {
+            rows.push({ label: qsTr("No devices found · look again"), icon: "refresh", action: function () { ns.scan(); } });
+        }
+        for (var i = 0; i < list.length; i++) {
+            (function (d) {
+                rows.push({ label: d.alias + "  ·  " + L.deviceKind(d), icon: d.type === "mobile" ? "phone" : "window",
+                            action: function () { if (text !== undefined && text !== null) ns.sendText(d.fingerprint, text); else ns.sendFiles(d.fingerprint, paths); } });
+            })(list[i]);
+        }
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Nearby Share settings…"), icon: "gear", action: function () { Bus.openSettings("sharing"); } });
+        return rows;
+    }
+    function openSendMenu(paths, text) { Menu.openAtPointer(ns.menuEntries(paths, text), null, qsTr("Send to a nearby device"), 0, 0); }
+
+    function _event(line) {
+        var e = null;
+        try { e = JSON.parse(String(line)); } catch (x) { return; }
+        if (!e || !e.event) return;
+        var who = e.from ? String(e.from.alias || "") : "";
+        switch (e.event) {
+        case "ready":
+            ns.ready = true; ns.error = ""; ns.myName = String(e.alias || "");
+            ns._sendTrust(ns.trusted);
+            break;
+        case "devices":
+            ns.devices = L.sortDevices(e.devices || []);
+            if (ns.note.indexOf("Looking") === 0 || ns.note.indexOf("Asking") === 0) ns.note = "";
+            break;
+        case "incoming":
+            ns.pending = e;
+            var sum = e.kind === "text" ? qsTr("%1 wants to send you a message").arg(who) : qsTr("%1 wants to send you %2").arg(who).arg(L.filesSummary(e.files));
+            var body = e.kind === "text" ? String(e.text || "").slice(0, 160) : qsTr("Nearby Share · saved to %1").arg(ns.folder);
+            Bus.announceWith(sum, body, "Nearby Share", "notification",
+                             [{ text: qsTr("Accept"), invoke: function () { ns.accept(e.id); } },
+                              { text: qsTr("Decline"), invoke: function () { ns.decline(e.id); } }], true, false);
+            break;
+        case "progress":
+            var t = ns.transfers, k = String(e.id);
+            if (e.done >= e.total) { delete t[k]; Bus.toastProgress("nearby:" + k, "", "", -2, null); }
+            else {
+                t[k] = { dir: e.dir, name: e.name, done: e.done, total: e.total };
+                Bus.toastProgress("nearby:" + k, e.dir === "in" ? qsTr("Receiving") : qsTr("Sending"), e.name + " · " + L.bytesText(e.done) + " / " + L.bytesText(e.total),
+                                  L.pct(e.done, e.total), function () { ns.cancel(k); });
+            }
+            ns.transfers = t;
+            break;
+        case "received":
+            ns.pending = null; ns.received += e.count; ns.transfers = ({});
+            Bus.announceWith(qsTr("Received %1 from %2").arg(e.count === 1 ? qsTr("1 file") : qsTr("%1 files").arg(e.count)).arg(who), ns.folder, "Nearby Share", "complete",
+                             [{ text: qsTr("Open folder"), invoke: function () { Quickshell.execDetached(["xdg-open", ns.folder]); } }], false, false);
+            break;
+        case "text":
+            var txt = String(e.text || ""), url = L.urlOf(txt), acts = [{ text: qsTr("Copy"), invoke: function () { Run.copy(txt, function () {}, function () {}); } }];
+            if (url !== "") acts.push({ text: qsTr("Open"), invoke: function () { Quickshell.execDetached(["xdg-open", url]); } });
+            Bus.announceWith(qsTr("%1 sent you a message").arg(who), txt.slice(0, 200), "Nearby Share", "notification", acts, true, false);
+            break;
+        case "sent":
+            ns.note = ""; ns.transfers = ({});
+            Sys.announce(qsTr("Sent"), qsTr("%1 received it").arg(String(e.to || "")), "Nearby Share", "complete", false);
+            break;
+        case "declined":
+            ns.pending = null; ns.note = e.to ? qsTr("%1 declined").arg(String(e.to)) : "";
+            if (e.to) Sys.announce(qsTr("Declined"), qsTr("%1 did not accept it").arg(String(e.to)), "Nearby Share", "notification", false);
+            break;
+        case "cancelled":
+            ns.pending = null; ns.transfers = ({}); ns.note = qsTr("Cancelled");
+            break;
+        case "failed":
+            ns.note = String(e.error || "");
+            Sys.announce(qsTr("Nearby Share"), ns.note, "Nearby Share", "notification", true);
+            break;
+        case "error":
+            ns.error = String(e.error || "");
+            break;
+        }
+    }
+
+    Process {
+        id: daemon
+        running: ns.started && ns.enabled
+        stdinEnabled: true
+        command: {
+            var c = ["python3", ns.io, "daemon", "--dir", ns.folder];
+            if (ns.alias !== "") c = c.concat(["--alias", ns.alias]);
+            var extra = String(Quickshell.env("NYXUS_NEARBY_EXTRA") || "");     // the fence / tests: --http --no-multicast --port N
+            if (extra !== "") c = c.concat(extra.split(" ").filter(function (x) { return x !== ""; }));
+            return c;
+        }
+        stdout: SplitParser { onRead: function (line) { ns._event(line); } }
+        onRunningChanged: if (!running) { ns.ready = false; ns.devices = []; ns.pending = null; ns.transfers = ({}); }
+    }
+
+    IpcHandler {
+        target: "nearby"
+        function state(): string { return JSON.stringify({ enabled: ns.enabled, ready: ns.ready, error: ns.error, devices: ns.devices, pending: ns.pending ? ns.pending.id : "", note: ns.note, received: ns.received }); }
+        function enable(on: string): string { ns.setEnabled(on === "on"); return on; }
+        function scan(): string { ns.scan(); return "scanning"; }
+        function add(addr: string): string { return ns.addAddress(addr) ? "adding" : "bad address"; }
+        function sendText(fp: string, text: string): string { ns.sendText(fp, text); return "sent"; }
+        function accept(): string { if (!ns.pending) return "none"; ns.accept(ns.pending.id); return "accepted"; }
+        function decline(): string { if (!ns.pending) return "none"; ns.decline(ns.pending.id); return "declined"; }
+        function menu(): string { ns.openSendMenu([], null); return "menu"; }
+    }
+}

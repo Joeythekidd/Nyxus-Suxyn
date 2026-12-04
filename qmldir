@@ -40,6 +40,8 @@ singleton SettingsIndex   1.0 SettingsIndex.qml
 singleton UsbWatch        1.0 UsbWatch.qml
 singleton BatteryWatch    1.0 BatteryWatch.qml
 singleton LinkWatch       1.0 LinkWatch.qml
+singleton NetWatch        1.0 NetWatch.qml
+singleton NearbyShare     1.0 NearbyShare.qml
 singleton BtScan          1.0 BtScan.qml
 singleton RecordWatch     1.0 RecordWatch.qml
 singleton UpdateWatch     1.0 UpdateWatch.qml

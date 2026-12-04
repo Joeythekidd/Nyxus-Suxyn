@@ -4,7 +4,7 @@
 One small helper behind the flyout tiles and Settings > Network, so the logic is in one place and
 every piece can be tested against stand-in tools:
 
-    net-io.py airplane status | set on|off
+    net-io.py airplane status | set on|off   [--bt on|off|none]  (the shell reports Bluetooth; see bt_target)
     net-io.py portal   status | open [URI] | stream
     net-io.py hotspot  status | band bg|a | qr
     net-io.py vpn      list | auto NAME yes|no | route NAME all|only | import FILE | tailscale [up|down]
@@ -106,7 +106,7 @@ def nm_split(line: str) -> list[str]:
 # Bluetooth through rfkill. "On" means EVERY radio this machine has is off; a mix is "partial" and
 # is reported as such (the old check only looked at Wi-Fi + Bluetooth and ignored WWAN).
 
-def read_radios() -> dict:
+def read_radios(bt: str | None = None) -> dict:
     out = {"wifi": None, "wwan": None, "bt": None, "wifi_hw": True, "wwan_hw": True, "bt_hw": True,
            "wwan_present": False, "nm": True}
     rc, so, _ = run(["nmcli", "-t", "-f", "WIFI-HW,WIFI,WWAN-HW,WWAN", "radio"])
@@ -122,10 +122,13 @@ def read_radios() -> dict:
     rc, so, _ = run(["nmcli", "-t", "-f", "TYPE", "device"])
     if rc == 0:
         out["wwan_present"] = any(t.strip() in ("gsm", "cdma", "wwan") for t in so.splitlines())
-    rc, so, _ = run(["rfkill", "list", "bluetooth"])
-    if rc == 0 and "Soft blocked" in so:
-        out["bt"] = "Soft blocked: no" in so and "Hard blocked: no" in so
-        out["bt_hw"] = "Hard blocked: no" in so
+    if bt in ("on", "off"):
+        out["bt"] = bt == "on"          # the shell owns Bluetooth (BlueZ adapter): it tells us, we never rfkill it
+    elif bt != "none":
+        rc, so, _ = run(["rfkill", "list", "bluetooth"])
+        if rc == 0 and "Soft blocked" in so:
+            out["bt"] = "Soft blocked: no" in so and "Hard blocked: no" in so
+            out["bt_hw"] = "Hard blocked: no" in so
     return out
 
 
@@ -153,14 +156,14 @@ def airplane_view(r: dict, saved: dict) -> dict:
             "will_restore": sorted(k for k, v in saved.items() if v and k in present) if mode == "on" else []}
 
 
-def airplane_status() -> dict:
-    r = read_radios()
+def airplane_status(bt: str | None = None) -> dict:
+    r = read_radios(bt)
     return airplane_view(r, load_json(state_dir() / "airplane.json", {}))
 
 
-def airplane_set(want_on: bool) -> dict:
+def airplane_set(want_on: bool, bt: str | None = None) -> dict:
     sp = state_dir() / "airplane.json"
-    r = read_radios()
+    r = read_radios(bt)
     view = airplane_view(r, load_json(sp, {}))
     errors = []
     if view["mode"] == "none":
@@ -181,16 +184,29 @@ def airplane_set(want_on: bool) -> dict:
     for k, v in targets.items():
         if view["radios"].get(k) == v:
             continue
+        if k == "bt" and bt in ("on", "off"):
+            continue                    # the caller applies it (see bt_target)
         if k in ("wifi", "wwan"):
             rc, _, err = run(["nmcli", "radio", k, "on" if v else "off"])
         else:
             rc, _, err = run(["rfkill", "unblock" if v else "block", "bluetooth"])
         if rc != 0:
             errors.append("%s: %s" % (k, (err or "refused").strip().splitlines()[0] if (err or "").strip() else "refused"))
-    after = airplane_view(read_radios(), load_json(sp, {}))
+    after = airplane_view(read_radios(bt), load_json(sp, {}))
+    if bt in ("on", "off") and "bt" in targets:
+        after["bt_target"] = targets["bt"]
+        after["radios"]["bt"] = targets["bt"]            # what it will be once the caller has applied it
+        after = airplane_view_fix(after)
     if errors:
         return {"ok": False, "error": "; ".join(errors), **after}
     return {"ok": True, **after}
+
+
+def airplane_view_fix(v: dict) -> dict:
+    on = [k for k, x in v["radios"].items() if x]
+    v["mode"] = "on" if not on else ("off" if len(on) == len(v["radios"]) else "partial")
+    v["on"] = v["mode"] == "on"
+    return v
 
 
 # ───────────────────────────── captive portal ─────────────────────────────
@@ -593,10 +609,15 @@ def tailscale(action: str | None) -> dict:
 def main(argv: list[str]) -> int:
     a = argv[1:]
     try:
+        bt = None
+        if "--bt" in a:
+            i = a.index("--bt")
+            bt = a[i + 1] if i + 1 < len(a) and a[i + 1] in ("on", "off", "none") else None
+            a = a[:i] + a[i + 2:]
         if a[:2] == ["airplane", "status"]:
-            return say(airplane_status())
+            return say(airplane_status(bt))
         if a[:2] == ["airplane", "set"] and len(a) == 3 and a[2] in ("on", "off"):
-            return say(airplane_set(a[2] == "on"))
+            return say(airplane_set(a[2] == "on", bt))
         if a[:2] == ["portal", "status"]:
             return say(portal_snapshot())
         if a[:2] == ["portal", "open"]:
