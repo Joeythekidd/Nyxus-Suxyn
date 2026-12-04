@@ -1520,7 +1520,7 @@ AppWindow {
     // ══ SHEETS: account setup, account settings, preferences ════════════════════════════════════
     Item {
         anchors.fill: parent
-        visible: win.sheet.length > 0
+        visible: win.sheet === "setup" || win.sheet === "account" || win.sheet === "prefs"
         z: 85
         Rectangle { anchors.fill: parent; color: Theme.void_; opacity: 0.55 }
         TapHandler { onTapped: { if (!setup.busy && (win.accounts.length || win.sheet !== "setup")) win.sheet = ""; } }

@@ -1731,8 +1731,10 @@ AppWindow {
                                 x: edit.x + modelData.x - 1; y: edit.y + modelData.y
                                 width: modelData.w + 2; height: modelData.h
                                 radius: 2
-                                color: modelData.cur ? Theme.copper : Theme.gold
-                                opacity: modelData.cur ? 0.55 : 0.28
+                                // the current match is the selection too: a copper ring, so the word stays readable
+                                color: modelData.cur ? "transparent" : Qt.rgba(Theme.gold.r, Theme.gold.g, Theme.gold.b, 0.26)
+                                border.width: modelData.cur ? Math.max(1, Theme.hair) : 0
+                                border.color: Theme.copper
                             }
                         }
                         // matching brackets

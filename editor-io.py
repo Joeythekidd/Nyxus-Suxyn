@@ -153,7 +153,7 @@ def encode(text: str, encoding: str, bom: bool, eol: str) -> bytes:
 def _stat(p: Path) -> dict:
     try:
         st = p.stat()
-        return {"exists": True, "mtime": st.st_mtime_ns, "size": st.st_size,
+        return {"exists": True, "mtime": st.st_mtime_ns // 1000, "size": st.st_size,
                 "writable": os.access(p, os.W_OK), "dir": p.is_dir()}
     except OSError:
         return {"exists": False, "mtime": 0, "size": 0, "writable": os.access(p.parent, os.W_OK), "dir": False}
@@ -177,7 +177,7 @@ def cmd_open(path: str) -> None:
     eol = eol_of(text)
     text = normalise(text)
     out({"ok": True, "path": str(p), "name": p.name, "text": text, "encoding": enc, "bom": bom, "eol": "lf" if eol == "mixed" else eol,
-         "mixedEol": eol == "mixed", "mtime": st.st_mtime_ns, "size": st.st_size, "writable": os.access(p, os.W_OK),
+         "mixedEol": eol == "mixed", "mtime": st.st_mtime_ns // 1000, "size": st.st_size, "writable": os.access(p, os.W_OK),
          "lines": text.count("\n") + 1, "large": len(raw) > 1_500_000})
 
 
@@ -216,7 +216,7 @@ def cmd_save(path: str, meta_s: str, text: str) -> None:
     except OSError as e:
         out({"ok": False, "error": _plain_err(e, str(p), "save")}); return
     _add_recent(str(p))
-    out({"ok": True, "path": str(p), "name": p.name, "mtime": st.st_mtime_ns, "size": st.st_size})
+    out({"ok": True, "path": str(p), "name": p.name, "mtime": st.st_mtime_ns // 1000, "size": st.st_size})
 
 
 def cmd_stat(paths: list[str]) -> None:
