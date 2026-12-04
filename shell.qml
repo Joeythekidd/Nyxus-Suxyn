@@ -894,6 +894,18 @@ ShellRoot {
         }
         function state(): string { return anrDialog.stateLine(); }
     }
+    // Q-033: the virtual desktops. `state` = what is shown; add / remove / rename / move are what Task View does.
+    IpcHandler {
+        target: "desktops"
+        function state(): string {
+            return JSON.stringify({ shown: Desktops.shown, active: Desktops.active, names: Desktops.names,
+                                    counts: Desktops.counts, autoclean: Desktops.autoclean, canAdd: Desktops.canAdd });
+        }
+        function add(): string { return "added " + Desktops.add(); }
+        function remove(id: string): string { return Desktops.remove(parseInt(id)) ? "removed" : "refused"; }
+        function rename(id: string, name: string): string { Desktops.rename(parseInt(id), name); return "renamed"; }
+        function move(id: string, dir: string): string { return Desktops.move(parseInt(id), parseInt(dir)) ? "moved" : "refused"; }
+    }
     IpcHandler {
         target: "recovery"
         function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(","); }

@@ -369,6 +369,23 @@ Singleton {
                         && target.windows[wi].hyprAddress === ht.address)
                     already = true;
             }
+            // A compositor without hyprland-toplevel-mapping (a test sway, a future change) cannot tie the
+            // foreign-toplevel window to its Hyprland address; the same window would be listed twice and the
+            // taskbar would offer a picker of one. Count it once: a foreign-toplevel window of the same app
+            // and title that no earlier Hyprland entry has claimed IS this window.
+            if (!already && !ht.wayland) {
+                var oc = String(ipc["class"] || "").toLowerCase(), ot = String(ipc.title || "");
+                target._claimed = target._claimed || {};
+                for (wi = 0; wi < target.windows.length && !already; wi++) {
+                    var tw = target.windows[wi];
+                    if (tw.hyprAddress || target._claimed[wi])
+                        continue;
+                    if (String(tw.appId || "").toLowerCase() === oc && String(tw.title || "") === ot) {
+                        target._claimed[wi] = true;
+                        already = true;
+                    }
+                }
+            }
             if (!already)
                 target.windows.push(wobj);
             target.running = target.windows.length > 0;
