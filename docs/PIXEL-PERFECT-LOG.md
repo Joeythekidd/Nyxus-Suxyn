@@ -140,6 +140,13 @@ behave the same in bindings and in JavaScript. Names are generated from hue and 
   files this pass must never read. Nothing was edited; the lines were removed from the saved
   capture. All later searches use an explicit file list that leaves those files out.
 
+- **A regression this pass introduced, caught late.** The type-rule change wrote
+  `font.family: Theme.uiFont(font.pixelSize)` in five places. Family and size are one `font` property,
+  so that binding re-triggers itself; the Notes heading logged "Binding loop detected" in the fenced
+  apps run. It was missed at first because the error search was case-sensitive (`binding loop`) and Qt
+  writes a capital B. Fixed in its own commit (both bindings read one named size), the lint now fails
+  on it, and the error searches in the run helpers ignore case. All earlier runs were searched again
+  without case: no other hit outside the hand-built golden sample page (scratch, not in the branch).
 - A wildcard search over the shader folder (looking for other glows cut off by their quad) printed
   six comment lines from the lock screen's own shader files. Nothing was opened further or edited.
   Searches over shaders now name their files, as the QML searches already did.
@@ -200,6 +207,9 @@ behave the same in bindings and in JavaScript. Names are generated from hue and 
 - **Vertically centred text inside a taller box** (52 places use `verticalAlignment: Text.AlignVCenter`,
   2 of them on the main surfaces) may sit on a half pixel with the curve renderer when the box and the
   line differ by an odd number of pixels. Suspected from reading the code, not measured. Not changed.
+- **Store and Photos are not captured.** The step that opens the Store ends the fenced shell on the
+  current rollout as well as on this branch (same last line in both logs), so the captures after it
+  (Store, Photos) do not exist for either side. Not caused by this pass; reported to the head.
 - **Music mode ON** cannot be produced in the sealed fence (no session bus, so no player).
   The bar's music-mode text and fog lyrics were checked by lint and code only, not by capture.
 - **The Floor lobby and arcade scenes** need an external display or arcade mode and were not
