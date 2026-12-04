@@ -580,6 +580,7 @@ PanelWindow {
                                     acceptedButtons: Qt.RightButton
                                     enabled: !colItem.modelData.parked && !colItem.modelData.add
                                     onTapped: function (pt) {
+                                        console.warn("[Q033dbg] desk right tap " + colItem.modelData.id)
                                         var gp = desk.mapToItem(null, pt.position.x, pt.position.y)
                                         Menu.openAtPointer(root.deskMenu(colItem.modelData), root.screen,
                                                            colItem.modelData.name, gp.x, gp.y)
@@ -588,7 +589,7 @@ PanelWindow {
                                 TapHandler {
                                     acceptedButtons: Qt.LeftButton
                                     enabled: !colItem.modelData.parked && !colItem.modelData.add
-                                    onDoubleTapped: root.beginRename(colItem.modelData.id)
+                                    onDoubleTapped: { console.warn("[Q033dbg] desk double tap " + colItem.modelData.id); root.beginRename(colItem.modelData.id) }
                                 }
 
                                 // the name field, in place

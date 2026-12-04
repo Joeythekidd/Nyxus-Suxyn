@@ -521,11 +521,19 @@ Singleton {
         }
         var want = String(w.appId || "").toLowerCase();
         if (want) {
+            // no address to go by (the compositor cannot map toplevels to Hyprland windows): the app's class,
+            // and among several windows of one app the one that carries the same title
+            var wt = String(w.title || ""), first = null;
             for (i = 0; i < all.length; i++) {
                 var ipc = all[i].lastIpcObject || {};
-                if (String(ipc["class"] || "").toLowerCase() === want)
+                if (String(ipc["class"] || "").toLowerCase() !== want)
+                    continue;
+                if (String(ipc.title || "") === wt)
                     return all[i];
+                if (!first)
+                    first = all[i];
             }
+            return first;
         }
         return null;
     }

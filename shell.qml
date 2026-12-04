@@ -882,7 +882,7 @@ ShellRoot {
     // returns a string so the caller can tell "done" from "the shell is not answering" and fall back.
     // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
     // Q-033: not-responding dialog. `qs ipc call anr ask <address> <name>` (what nyxus-hyprland-dialog sends),
-    // `hide <address>` (the program answered), `answer wait|close`, `demo <name>` (no compositor needed), `state`.
+    // `hide <address>` (the program answered), `answer keep|close`, `demo <name>` (no compositor needed), `state`.
     IpcHandler {
         target: "anr"
         function ask(address: string, name: string): string { return anrDialog.show(address, name); }
