@@ -1025,6 +1025,11 @@ def cmd_recover_draft(draft: str, book: str, suffix: str) -> None:
     text = first + suffix + rest
     ROOT.mkdir(parents=True, exist_ok=True)
     d = _book_dir(book)
+    try:                                                  # next to the original note when it is in the store
+        d = Path(note).resolve().parent
+        d.relative_to(ROOT.resolve())
+    except (OSError, ValueError):
+        d = _book_dir(book)
     d.mkdir(parents=True, exist_ok=True)
     stem = re.sub(r"[^A-Za-z0-9._ -]", "-", Path(note).stem).strip(". ") or "note"
     ext = Path(note).suffix if Path(note).suffix in (".md", ".txt") else ".txt"
