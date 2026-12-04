@@ -111,11 +111,11 @@ Item {
             // the graticule: every 30 degrees
             Repeater {
                 model: 11
-                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.soften(Theme.lookSeam, 0.10) }
+                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.soften(Theme.lookSeam, 0.10) }   // pixel-lint: vector — graticule inside the zoomed map: world units under the map's own scale
             }
             Repeater {
                 model: 5
-                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.soften(Theme.lookSeam, 0.10) }
+                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.soften(Theme.lookSeam, 0.10) }   // pixel-lint: vector — graticule inside the zoomed map: world units under the map's own scale
             }
             Shape {
                 anchors.fill: parent
@@ -144,7 +144,7 @@ Item {
                 readonly property bool focused: pin.modelData.places.some(function (p) { return p.place + "|" + p.country === map.focusPlace; })
                 readonly property string th: (pin.lead.cover && map.lib.thumbs[pin.lead.cover]) || pin.lead.th || ""
                 Component.onCompleted: if (!pin.th.length && pin.lead.cover) map.lib.need(pin.lead.cover)
-                x: pin.modelData.sx - width / 2
+                x: Theme.px(pin.modelData.sx - width / 2)
                 y: pin.modelData.sy - height - 6
                 width: 56; height: 56
                 z: pin.hot || pin.focused ? 10 : 1
@@ -171,10 +171,10 @@ Item {
                 }
                 // how many
                 Rectangle {
-                    x: parent.width - width / 2 - 4; y: -height / 2 + 4
+                    x: Theme.px(parent.width - width / 2 - 4); y: Theme.px(-height / 2 + 4)
                     width: Math.max(22, cnt.implicitWidth + 10); height: 22; radius: 11
                     color: Theme.accent
-                    border.width: 1.5
+                    border.width: Theme.strokeW(1.5)
                     border.color: Theme.void_
                     Text {
                         id: cnt

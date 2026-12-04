@@ -95,8 +95,8 @@ Item {
                 readonly property real zm: 1.6
                 readonly property real px: (pi.info.lon + 180) * 10
                 readonly property real py: (90 - pi.info.lat) * 10
-                x: parent.width / 2 - mini.px * mini.zm
-                y: parent.height / 2 - mini.py * mini.zm
+                x: Theme.px(parent.width / 2 - mini.px * mini.zm)
+                y: Theme.px(parent.height / 2 - mini.py * mini.zm)
                 width: World.W; height: World.H
                 transformOrigin: Item.TopLeft
                 scale: mini.zm
@@ -106,7 +106,7 @@ Item {
                     ShapePath {
                         fillColor: Theme.soften(Theme.accent, 0.18)
                         strokeColor: Theme.soften(Theme.accent, 0.45)
-                        strokeWidth: 0.8
+                        strokeWidth: 0.8   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                         fillRule: ShapePath.WindingFill
                         PathSvg { path: World.LAND }
                     }

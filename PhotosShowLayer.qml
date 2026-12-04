@@ -16,7 +16,7 @@ Item {
     z: ly.onTop ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: ly.transition === "slide" ? 650 : 1100; easing.type: Easing.InOutQuad } }
     transform: Translate {
-        x: ly.transition === "slide" ? (1 - ly.opacity) * (ly.onTop ? ly.width * 0.06 : -ly.width * 0.06) : 0
+        x: Theme.px(ly.transition === "slide" ? (1 - ly.opacity) * (ly.onTop ? ly.width * 0.06 : -ly.width * 0.06) : 0)
     }
     Image {
         anchors.fill: parent
