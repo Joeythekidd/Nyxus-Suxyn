@@ -1538,9 +1538,19 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
-        Quickshell.execDetached(["sh", "-c", cmd]);
+        Quickshell.execDetached(["sh", "-c", root.doorCmd(cmd)]);
         Bus.launcherOpen = false;
         Bus.appLaunched();
+    }
+    // Q-011 / AUD-024: the Web Browser and Terminal tiles (and pins of the same exec) open
+    // the user's chosen default app from Settings > Apps & defaults, through
+    // nyxus-default-app; the old program is the fallback when the helper is absent.
+    function doorCmd(cmd) {
+        if (cmd === "chromium")
+            return "nyxus-default-app browser || chromium";
+        if (cmd === "ghostty")
+            return "nyxus-default-app terminal || ghostty";
+        return cmd;
     }
     // argv directly, never `sh -c` — filenames contain spaces and quotes and
     // this must not be a shell injection point.

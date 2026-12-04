@@ -15,7 +15,7 @@ SetPage {
     property var entry: null
 
     title: qsTr("Apps & defaults")
-    blurb: qsTr("Which app opens web pages, photos, mail and files.")
+    blurb: qsTr("Which app opens web pages, photos, mail, files and the terminal.")
 
     property var everyday: []
     property var media: []
@@ -27,7 +27,7 @@ SetPage {
     property bool probeFailed: false
     property bool lastFailed: false
 
-    readonly property var everydayIds: ["browser", "mail", "files"]
+    readonly property var everydayIds: ["browser", "mail", "files", "terminal"]
     readonly property var mediaIds: ["photos", "video", "music"]
     readonly property var documentIds: ["pdf", "text"]
 

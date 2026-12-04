@@ -161,6 +161,12 @@ ROLES = [
                "application/x-extension-eml"]},
     {"id": "files", "title": "Files", "mime": "inode/directory",
      "types": ["inode/directory"]},
+    # Q-011: the terminal has no file type; freedesktop (and KDE/GNOME) keep the
+    # chosen one under x-scheme-handler/terminal. Offered apps are the ones
+    # whose desktop entry says Categories=TerminalEmulator. Super+Return,
+    # "Open terminal here" and the taskbar pin read it through nyxus-default-app.
+    {"id": "terminal", "title": "Terminal", "mime": "x-scheme-handler/terminal",
+     "types": ["x-scheme-handler/terminal"], "category": "TerminalEmulator"},
     {"id": "photos", "title": "Photos", "mime": "image/jpeg", "prefix": "image/"},
     {"id": "video", "title": "Video", "mime": "video/mp4", "prefix": "video/"},
     {"id": "music", "title": "Music", "mime": "audio/mpeg", "prefix": "audio/"},
@@ -235,13 +241,17 @@ def cmd_defaults_list(_args) -> int:
             if e.get("Type", "Application") != "Application":
                 continue
             declared = split_list(e.get("MimeType"))
-            if role["mime"] not in declared:
+            cat = role.get("category")
+            if cat:
+                if cat not in split_list(e.get("Categories")):
+                    continue
+            elif role["mime"] not in declared:
                 continue
             if is_true(e.get("NoDisplay")) or is_true(e.get("Hidden")):
                 continue
             fam = role_types(role, declared)
             options.append({"value": name, "label": e.get("Name") or name[:-8],
-                            "sub": "%d type%s" % (len(fam), "" if len(fam) == 1 else "s"),
+                            "sub": "terminal" if cat else "%d type%s" % (len(fam), "" if len(fam) == 1 else "s"),
                             "count": len(fam)})
         options.sort(key=lambda o: o["label"].lower())
         cur = xdg_query(role["mime"])

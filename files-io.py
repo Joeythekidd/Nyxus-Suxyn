@@ -2026,17 +2026,43 @@ def _uri_path(uri: str) -> str:
 
 
 OPEN_IMAGE_VIEWER = "nyxus-viewer"
+OPEN_IMAGE_VIEWER_DESKTOP = "nyxus-viewer.desktop"
+
+
+def _user_default_for(path: str) -> str:
+    """The .desktop id the user's mimeapps resolves for this file's type ('' if none)."""
+    try:
+        mime = gio().content_type_guess(path, None)[0]
+    except Exception:  # noqa: BLE001
+        return ""
+    if not mime:
+        return ""
+    try:
+        r = subprocess.run(["xdg-mime", "query", "default", mime], capture_output=True,
+                           text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
 
 
 def cmd_open(raw: str) -> None:
-    """Open with the system default. A picture goes to the Nyxus Viewer, which
-    loads the other pictures in the same folder so the arrow keys step through them."""
+    """Open with the user's default app (Settings > Apps & defaults / Open with > Always).
+    A picture goes to the Nyxus Viewer ONLY when nothing else is chosen for its type: the
+    Viewer loads the other pictures in the same folder so the arrow keys step through them.
+    Every other choice goes through nyxus-open (xdg-open) like any other file."""
     ext = raw.rsplit(".", 1)[-1].lower() if "." in os.path.basename(raw) else ""
     if _EXT_KIND.get(ext) == "image" and os.path.isfile(raw) and shutil.which(OPEN_IMAGE_VIEWER):
-        subprocess.Popen([OPEN_IMAGE_VIEWER, raw], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
-        out({"ok": True, "viewer": True})
-        return
+        chosen = _user_default_for(raw)
+        if chosen in ("", OPEN_IMAGE_VIEWER_DESKTOP):
+            subprocess.Popen([OPEN_IMAGE_VIEWER, raw], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            # The Viewer registers nothing itself: record it for Start > RECENT (AUD-020).
+            reg = os.path.expanduser("~/.local/bin/nyxus-open")
+            if os.access(reg, os.X_OK):
+                subprocess.run([reg, "--register-only", raw], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=10)
+            out({"ok": True, "viewer": True})
+            return
     # Through nyxus-open when it is there, so Start's RECENT lists what Files opened
     # (it registers the path, then runs xdg-open itself). Without it: xdg-open, as before.
     helper = os.path.expanduser("~/.local/bin/nyxus-open")

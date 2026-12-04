@@ -641,7 +641,7 @@ Singleton {
             return;
         }
         if (!entry.running) {
-            if (entry.exec) Quickshell.execDetached(["sh", "-c", entry.exec]);
+            if (entry.exec) Quickshell.execDetached(["sh", "-c", tasks.doorExec(entry, entry.exec)]);
             return;
         }
         if (entry.focused) {
@@ -752,7 +752,18 @@ Singleton {
         }
         var ex = tasks.execFor(entry);
         if (ex)
-            Quickshell.execDetached(["sh", "-c", ex]);
+            Quickshell.execDetached(["sh", "-c", tasks.doorExec(entry, ex)]);
+    }
+    // Q-011 / AUD-024: the shipped "Web" and "Terminal" pins open the user's chosen default
+    // (Settings > Apps & defaults) through nyxus-default-app; the old program stays as the
+    // fallback when the helper is not installed. A user's own pin is never rewritten.
+    function doorExec(entry, ex) {
+        var k = entry ? String(entry.key || "") : "";
+        if (k === "browser" && ex === "chromium")
+            return "nyxus-default-app browser || chromium";
+        if (k === "terminal" && ex === "ghostty")
+            return "nyxus-default-app terminal || ghostty";
+        return ex;
     }
 
     // The right-click menu for ONE app's icon. `ctx` = { x, y, screen } in the
