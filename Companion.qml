@@ -101,7 +101,7 @@ PanelWindow {
         // he is never stretched.
         height: 250
         width: Math.round(height * 278 / 560)
-        x: root.posX - width / 2
+        x: Theme.px(root.posX - width / 2)
         y: root.height - height
         transformOrigin: Item.Bottom
 
@@ -136,7 +136,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: -6
-            width: parent.width * 0.52
+            width: Theme.px(parent.width * 0.52)
             height: 12
             radius: height / 2
             color: Theme.soften(Theme.void_, 0.55)

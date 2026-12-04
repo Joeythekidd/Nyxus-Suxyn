@@ -61,7 +61,7 @@ Item {
     Pool {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: parent.width * 0.88
+        width: Theme.px(parent.width * 0.88)
         height: 16
         tone: tile.coreTint
         coreTone: Theme.plumGlow

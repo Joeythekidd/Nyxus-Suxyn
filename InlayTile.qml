@@ -116,7 +116,7 @@ Item {
         sourceSize: Qt.size(104, 104)
         smooth: true; mipmap: true
         source: t.markUrl !== "" ? t.markUrl
-              : (t.glyphName !== "" ? SetIcons.glyphEtchUrl(t.glyphName, "#ffffff", Theme.aGlyphFaint) : "")
+              : (t.glyphName !== "" ? SetIcons.glyphEtchUrl(t.glyphName, Theme.etchInkHex, Theme.aGlyphFaint) : "")
     }
     ShaderEffect {
         id: glyphLit
