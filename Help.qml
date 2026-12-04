@@ -157,10 +157,9 @@ AppWindow {
     readonly property string shownBody: {
         var ls = String(win.body || "").split("\n"), out = [], seen = false;
         for (var i = 0; i < ls.length; i++) {
-            if (/^#{2,4}\s+/.test(ls[i])) {
-                if (seen) out.push("", "&nbsp;", "");
-                seen = true;
-            }
+            if (/^#{2,4}\s+/.test(ls[i]) && seen)
+                out.push("", "&nbsp;", "");
+            if (ls[i].trim() !== "") seen = true;
             out.push(ls[i]);
         }
         return out.join("\n");
