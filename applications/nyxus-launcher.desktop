@@ -1,0 +1,15 @@
+[Desktop Entry]
+# Start menu door. Hidden from app lists (the Start menu is reached by Super+Space);
+# opens the shell's Start directly, never the retired GTK launcher. (Q-007)
+NoDisplay=true
+Type=Application
+Name=Start
+GenericName=Start
+Comment=Start menu and app search
+Exec=qs ipc call nyxus launcher
+TryExec=qs
+Icon=nyxus-launcher
+Terminal=false
+Categories=Utility;
+Keywords=NYXUS;NYX;Spotlight;
+StartupNotify=false
