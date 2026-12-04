@@ -762,9 +762,7 @@ def cmd_units_deep(alerts: bool) -> None:
 #           scripts/weather-geoclue-allow.sh).
 # Source 2: the internet address, city level, from a keyless provider (geojs.io, then ipwho.is).
 # Nothing is sent but the request itself; no account, no key. The result is rounded to ~1 km.
-GC_BUS = "org.freedesktop.GeoClue2"
 GC_DESKTOP_ID = "nyxus-weather"
-GC_TIMEOUT_S = 20
 HERE_MIN_MOVE_KM = 3.0
 
 
@@ -774,86 +772,6 @@ def _km(a_lat: float, a_lon: float, b_lat: float, b_lon: float) -> float:
     x = (math.sin((b_lat - a_lat) * p / 2) ** 2
          + math.cos(a_lat * p) * math.cos(b_lat * p) * math.sin((b_lon - a_lon) * p / 2) ** 2)
     return 12742 * math.asin(math.sqrt(x))
-
-
-def _geoclue() -> tuple[tuple[float, float, float] | None, str]:
-    """((lat, lon, accuracy_m), "") or (None, why). NYXUS_WX_FIX="lat,lon,acc" stands in for the bus in tests."""
-    forced = os.environ.get("NYXUS_WX_FIX", "").strip()
-    if forced:
-        try:
-            v = [float(x) for x in forced.split(",")]
-            return (v[0], v[1], v[2] if len(v) > 2 else 0.0), ""
-        except (ValueError, IndexError):
-            return None, "test fix unreadable"
-    if os.environ.get("NYXUS_WX_NO_GEOCLUE"):
-        return None, "geoclue not used"
-    try:
-        import gi
-        gi.require_version("Gio", "2.0")
-        gi.require_version("GLib", "2.0")
-        from gi.repository import Gio, GLib
-    except (ImportError, ValueError):
-        return None, "python-gobject is not available"
-    try:
-        mgr = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-                                             GC_BUS, "/org/freedesktop/GeoClue2/Manager", GC_BUS + ".Manager", None)
-        cpath = mgr.call_sync("GetClient", None, Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
-        client = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-                                                GC_BUS, cpath, GC_BUS + ".Client", None)
-        props = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-                                               GC_BUS, cpath, "org.freedesktop.DBus.Properties", None)
-        for k, v in (("DesktopId", GLib.Variant("s", GC_DESKTOP_ID)), ("RequestedAccuracyLevel", GLib.Variant("u", 4))):
-            props.call_sync("Set", GLib.Variant("(ssv)", (GC_BUS + ".Client", k, v)), Gio.DBusCallFlags.NONE, 5000, None)
-    except Exception as e:
-        return None, "the location service is not available (" + str(e).split(":")[-1].strip()[:80] + ")"
-    loop, got = GLib.MainLoop(), {}
-
-    def on_sig(_p, _s, sig, params):
-        if sig == "LocationUpdated":
-            got["path"] = params.unpack()[1]
-            loop.quit()
-
-    client.connect("g-signal", on_sig)
-    GLib.timeout_add_seconds(GC_TIMEOUT_S, lambda: (loop.quit(), False)[1])
-    try:
-        client.call_sync("Start", None, Gio.DBusCallFlags.NONE, 5000, None)
-    except Exception:
-        return None, "this app is not allowed to use the location service yet"
-    loop.run()
-    try:
-        client.call_sync("Stop", None, Gio.DBusCallFlags.NONE, 5000, None)
-    except Exception:
-        pass
-    path = got.get("path")
-    if not path or path == "/":
-        return None, "the location service did not answer in time"
-    try:
-        loc = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
-                                             GC_BUS, path, GC_BUS + ".Location", None)
-        return (float(loc.get_cached_property("Latitude").unpack()),
-                float(loc.get_cached_property("Longitude").unpack()),
-                float(loc.get_cached_property("Accuracy").unpack())), ""
-    except Exception:
-        return None, "the location service returned something unreadable"
-
-
-def _ip_place() -> tuple[dict | None, str]:
-    """City-level place from the internet address. Two keyless providers; first that answers wins."""
-    errs, offline = [], 0
-    for url, kind in (("https://get.geojs.io/v1/ip/geo.json", "geojs"), ("https://ipwho.is/", "ipwho")):
-        try:
-            j = _get(url, 8)
-            if kind == "ipwho" and not j.get("success", True):
-                raise ValueError(j.get("message") or "refused")
-            lat, lon = float(j["latitude"]), float(j["longitude"])
-            return {"lat": lat, "lon": lon, "name": j.get("city") or "", "admin": j.get("region") or "",
-                    "country": j.get("country") or ""}, ""
-        except Exception as e:
-            offline += _why(e)[0] == "offline"
-            errs.append(kind + ": " + str(e)[:60])
-    if offline == len(errs):
-        return None, "offline"
-    return None, "the internet-address lookup failed (" + "; ".join(errs) + ")"
 
 
 def _reverse(lat: float, lon: float) -> dict | None:
@@ -875,25 +793,20 @@ def _reverse(lat: float, lon: float) -> dict | None:
 
 
 def _resolve_here() -> tuple[dict | None, str, str]:
-    """-> (place {lat,lon,name,admin,source}, error words, ""). Round to 2 places (about 1 km)."""
-    fix, why = _geoclue()
-    if fix:
-        lat, lon = round(fix[0], 2), round(fix[1], 2)
+    """-> (place {lat,lon,name,admin,source}, error words, ""). Rounded to 2 places (about 1 km)."""
+    import nyxus_location as loc
+    r = loc.locate(GC_DESKTOP_ID, fetch=lambda u, t=8: _get(u, t))
+    if not r["ok"]:
+        return None, r["error"], ""
+    lat, lon = round(r["lat"], 2), round(r["lon"], 2)
+    src = "geoclue" if r["source"] in ("geoclue", "test") else "ip"
+    if r["city"]:
+        nm = {"name": r["city"], "admin": r["region"]}
+    else:
         nm = _reverse(lat, lon)
         if nm is None:
-            ip, _w = _ip_place()
-            if ip and _km(lat, lon, ip["lat"], ip["lon"]) < 80:
-                nm = {"name": ip["name"], "admin": ip["admin"]}
-        if nm is None:
             nm = {"name": f"{lat:.2f}, {lon:.2f}", "admin": ""}
-        return {"lat": lat, "lon": lon, "name": nm["name"], "admin": nm.get("admin", ""), "source": "geoclue"}, "", ""
-    ip, why2 = _ip_place()
-    if ip:
-        return {"lat": round(ip["lat"], 2), "lon": round(ip["lon"], 2), "name": ip["name"] or f"{ip['lat']:.2f}, {ip['lon']:.2f}",
-                "admin": ip["admin"], "source": "ip"}, "", ""
-    if why2 == "offline":
-        return None, "No internet connection, so your location could not be found.", ""
-    return None, "Your location could not be found (" + (why or "no location service") + "; " + why2 + ").", ""
+    return {"lat": lat, "lon": lon, "name": nm["name"], "admin": nm.get("admin", ""), "source": src}, "", ""
 
 
 def _here_state(conf: dict) -> dict:
