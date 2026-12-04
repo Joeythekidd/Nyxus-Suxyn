@@ -1338,6 +1338,8 @@ def cmd_detect(addr: str) -> dict:
         if dom in p["domains"]:
             return {"ok": True, "provider": p["id"], "source": "preset", "asked": [], "domain": dom}
     asked, found = [], None
+    guess = {"ok": True, "provider": "other", "source": "guess", "asked": asked, "domain": dom,
+             "settings": {"imap": ["imap." + dom, 993, "ssl"], "smtp": ["smtp." + dom, 587, "starttls"], "user": addr, "name": ""}}
     # 1. who handles this domain's mail (MX): Google Workspace, Microsoft 365, iCloud custom domains ...
     try:
         asked.append("dns-mx")
@@ -1347,7 +1349,8 @@ def cmd_detect(addr: str) -> dict:
                 if host == suffix or host.endswith("." + suffix):
                     return {"ok": True, "provider": pid, "source": "mx", "mx": host, "asked": asked, "domain": dom}
     except (OSError, struct.error, IndexError, ValueError):
-        pass
+        # no answer from DNS at all: everything after this needs it too, so don't sit through their timeouts
+        return dict(guess, offline=True)
     # 2. Mozilla's public provider list, then the provider's own autoconfig files
     urls = [os.environ.get("NYXUS_MAIL_ISPDB", "https://autoconfig.thunderbird.net/v1.1/{domain}").replace("{domain}", dom)]
     if not os.environ.get("NYXUS_MAIL_ISPDB"):
@@ -1372,8 +1375,7 @@ def cmd_detect(addr: str) -> dict:
     except (OSError, struct.error, IndexError, ValueError):
         pass
     # 4. the usual names
-    return {"ok": True, "provider": "other", "source": "guess", "asked": asked, "domain": dom,
-            "settings": {"imap": ["imap." + dom, 993, "ssl"], "smtp": ["smtp." + dom, 587, "starttls"], "user": addr, "name": ""}}
+    return guess
 
 
 # ── commands: folders ───────────────────────────────────────────────────────────────────────────

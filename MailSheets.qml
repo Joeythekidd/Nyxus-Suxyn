@@ -34,7 +34,7 @@ ColumnLayout {
         id: r2
         property string label: ""
         property string hint: ""
-        default property alias right: r2slot.data
+        default property alias slotItems: r2slot.data
         Layout.fillWidth: true
         spacing: Theme.s3
         ColumnLayout {

@@ -70,7 +70,7 @@ Item {
             spellT.restart();
         });
     }
-    function plainText() { return body.getText(0, body.length).replace(/ | /g, "\n"); }
+    function plainText() { return body.getText(0, body.length).split("\u2029").join("\n").split("\u2028").join("\n"); }
     function read() {
         var d = Object.assign({}, cmp.draft);
         d.to = cTo.text; d.cc = cCc.text; d.bcc = cBcc.text; d.subject = cSubj.text;
@@ -177,7 +177,7 @@ Item {
         }
         cmp.selBlock();
         var s = body.selectionStart, e = body.selectionEnd;
-        var lines = body.getText(s, e).replace(/ /g, "\n").split("\n");
+        var lines = body.getText(s, e).split("\u2029").join("\n").split("\n");
         body.remove(s, e);
         var inner = item === "q" ? lines.map(ML.esc).join("<br>") : lines.map(function (l) { return "<li>" + ML.esc(l) + "</li>"; }).join("");
         body.insert(s, open + inner + close);
@@ -224,7 +224,7 @@ Item {
             var pics = ML.inlineImages(body.text);
             cmp.rich = false;
             body.textFormat = TextEdit.PlainText;
-            body.text = plain.replace(/￼/g, "");
+            body.text = plain.split("\ufffc").join("");
             if (pics.length) { cmp.addFiles(pics); cmp.app.say(qsTr("Plain text has no pictures in the text: they were attached instead.")); }
         } else {
             var t = body.text;
@@ -663,7 +663,7 @@ Item {
         }
     }
     // for the fence: what the composer holds right now
-    function state() {
+    function snapshot() {
         var d = cmp.read();
         return { to: d.to, cc: d.cc, subject: d.subject, rich: cmp.rich, html: d.html.length, text: d.text.substring(0, 200), files: cmp.files.length,
                  bytes: cmp.totalBytes, tooBig: cmp.tooBig, spell: cmp.spell.map(function (w) { return w.word; }), hits: cmp.hits.map(function (h) { return h.email; }),

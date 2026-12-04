@@ -299,6 +299,8 @@ try:
     ok(d3["source"] == "ispdb" and d3["settings"]["imap"] == ["imap.corp.example", 993, "ssl"] and d3["settings"]["smtp"] == ["smtp.corp.example", 587, "starttls"]
        and d3["settings"]["user"] == "ann", "detect: autoconfig XML (Mozilla list format)", d3)
     d4 = run("detect", "x@nothing.example", e=e2); ok(d4["source"] == "guess" and d4["settings"]["imap"][0] == "imap.nothing.example" and "dns-srv" in d4["asked"], "detect: falls back to the usual names", d4)
+    t0 = time.monotonic(); d5 = run("detect", "x@offline.example", e=dict(e2, NYXUS_MAIL_DNS="127.0.0.1:28196"))
+    ok(d5.get("offline") and d5["source"] == "guess" and d5["asked"] == ["dns-mx"] and time.monotonic() - t0 < 6, "detect: no DNS answer = no waiting on the rest", d5)
     ok(mio.dns_parse(mio.dns_query_packet("a.example", 15, 7)[:2] + b"\x81\x80\x00\x01\x00\x00\x00\x00\x00\x00" + mio.dns_query_packet("a.example", 15, 7)[12:], 15) == [], "dns parser: empty answer")
 
     # ── errors in plain words ────────────────────────────────────────────────────────────────

@@ -123,7 +123,7 @@ ColumnLayout {
             su.app.added(r);
         }, su.isOauth ? "" : sPass.text);
     }
-    function state() { return { mode: su.mode, step: su.step, provider: su.provider, busy: su.busy, err: su.err, errStep: su.errStep, advanced: su.advanced, found: su.found ? su.found.source : "", imap: sImapHost.text + ":" + sImapPort.text + ":" + su.imapSec, smtp: sSmtpHost.text + ":" + sSmtpPort.text + ":" + su.smtpSec, code: su.oauth ? su.oauth.user_code : "", looking: su.looking }; }
+    function snapshot() { return { mode: su.mode, step: su.step, provider: su.provider, busy: su.busy, err: su.err, errStep: su.errStep, advanced: su.advanced, found: su.found ? su.found.source : "", imap: sImapHost.text + ":" + sImapPort.text + ":" + su.imapSec, smtp: sSmtpHost.text + ":" + sSmtpPort.text + ":" + su.smtpSec, code: su.oauth ? su.oauth.user_code : "", looking: su.looking }; }
     function fill(name, addr, pw) { sName.text = name; sEmail.text = addr; if (pw !== undefined) sPass.text = pw; }
     function setServers(ih, ip, isec, sh, sp, ssec) { sImapHost.text = ih; sImapPort.text = ip; su.imapSec = isec; sSmtpHost.text = sh; sSmtpPort.text = sp; su.smtpSec = ssec; }
     function setClient(c) { sClient.text = c; }
@@ -280,6 +280,7 @@ ColumnLayout {
                     : su.found.source === "ispdb" ? qsTr("Found %1's servers in Mozilla's public provider list.").arg(su.found.domain)
                     : su.found.source === "autoconfig" ? qsTr("Found %1's servers in its own setup file.").arg(su.found.domain)
                     : su.found.source === "srv" ? qsTr("Found %1's servers in its DNS records.").arg(su.found.domain)
+                    : su.found.offline ? qsTr("There is no internet connection to look up %1, so these are the usual names. Check them with your provider if signing in fails.").arg(su.found.domain)
                     : qsTr("Nothing was published for %1, so these are the usual names. Check them with your provider if signing in fails.").arg(su.found.domain)
             }
             Box {

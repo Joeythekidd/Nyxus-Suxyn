@@ -1439,7 +1439,8 @@ AppWindow {
         function setupnext(): string { setupView.next(); return "next"; }
         function setupservers(ih: string, ip: string, sh: string, sp: string, sec: string): string { setupView.advanced = true; setupView.setServers(ih, ip, sec, sh, sp, sec); return "servers"; }
         function setupclient(c: string): string { setupView.setClient(c); return "client"; }
-        function signin(pw: string): string { if (pw.length) setupView.setPass(pw); setupView.signIn(); return "signing in"; }
+        function signin(): string { setupView.signIn(); return "signing in"; }
+        function setpass(pw: string): string { setupView.setPass(pw); return "set"; }
         function composeset(field: string, v: string): string {
             if (!win.composeOn) return "no compose";
             if (field === "body") composer.setBody(v); else if (field === "selectall") composer.selectAllBody(); else if (field === "word") composer.selectWordAt(Number(v));
@@ -1447,9 +1448,9 @@ AppWindow {
             else if (field === "attach") composer.addFiles([v]); else if (field === "picture") composer.insertPictures([v]); else if (field === "follow") composer.followUp = v === "true";
             else if (field === "spellnow") composer.checkSpelling();
             else return "unknown field";
-            return JSON.stringify(composer.state());
+            return JSON.stringify(composer.snapshot());
         }
-        function composestate(): string { return win.composeOn ? JSON.stringify(composer.state()) : "{}"; }
+        function composestate(): string { return win.composeOn ? JSON.stringify(composer.snapshot()) : "{}"; }
         function send(when: string): string { if (!win.composeOn) return "no compose"; if (when === "now") composer.sendNow(); else win.trySend(composer.read(), Date.now() + Number(when) * 1000); return "sending"; }
         function undo(): string { win.undoSend(); return "undone"; }
         function closecompose(): string { win.closeCompose(true); return "closed"; }
@@ -1494,7 +1495,7 @@ AppWindow {
                                     marks: { flags: Object.keys(win.marks.flags || {}).length, muted: Object.keys(win.marks.muted || {}).length, snooze: (win.marks.snooze || []).length, remind: (win.marks.remind || []).length },
                                     vip: win.vip, blocked: win.blocked, rules: win.rules.length, templates: win.templates.length, searches: win.searches.map(function (s) { return s.name; }),
                                     conn: win.conn, unread: win.inboxUnread, badge: Bus.mailUnread, pushOn: win.pushOn, defaultMailer: win.defaultMailer,
-                                    setup: setupView.state(), lanes: { net: net.active, reading: reading.active, local: local.active } });
+                                    setup: setupView.snapshot(), lanes: { net: net.active, reading: reading.active, local: local.active } });
         }
     }
 
