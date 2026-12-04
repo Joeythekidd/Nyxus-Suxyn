@@ -224,7 +224,7 @@ PanelWindow {
             border.width: 1
             border.color: Theme.soften(Theme.lookSeam, 0.55)
             opacity: root.shown ? 1 : 0
-            scale: root.shown ? 1 : 0.97
+            scale: root.shown ? 1 : 0.97   // pixel-lint: motion — the open/close move only: it is 0.97 while the card is fully transparent and settles on exactly 1 when shown
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
             Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 

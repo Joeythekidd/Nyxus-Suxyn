@@ -26,7 +26,7 @@ Item {
         autoTransform: true
         smooth: true
         sourceSize: Qt.size(ly.width * 1.25, ly.height * 1.25)
-        scale: ly.transition === "kenburns" ? 1.0 + 0.08 * ly.drift : 1.0
+        scale: ly.transition === "kenburns" ? 1.0 + 0.08 * ly.drift : 1.0   // pixel-lint: motion — the slow zoom of a slideshow photo is the effect itself; it never rests and a photo is content, not interface
         transformOrigin: Item.Center
         onStatusChanged: if (status === Image.Ready && !ly.onTop) ly.ready()
     }

@@ -407,7 +407,7 @@ Scope {
             width: Math.max(360, root.lay.w + 2 * root.pad)
             height: root.lay.h + 2 * root.pad + footer.height + Theme.s5
             opacity: root.reveal ? 1 : 0
-            scale: root.reveal ? 1 : 0.97
+            scale: root.reveal ? 1 : 0.97   // pixel-lint: motion — the open/close move only: it is 0.97 while the panel is fully transparent and settles on exactly 1 when shown
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
             Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 

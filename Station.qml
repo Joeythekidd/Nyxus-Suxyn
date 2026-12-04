@@ -275,7 +275,7 @@ Scope {
             font.weight: Font.DemiBold
             renderType: Text.NativeRendering
             opacity: plateWin.plateV
-            scale: hud.plateText !== "" ? 1 : 0.96
+            scale: hud.plateText !== "" ? 1 : 0.96   // pixel-lint: motion — the plate's arrive/leave move only: it is 0.96 while the plate has no text and is transparent, exactly 1 when it shows
             Behavior on scale { NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
         }
     }

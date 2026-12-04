@@ -59,7 +59,7 @@ PanelWindow {
         width: Theme.px(spill.width / 2)
         height: spill.fieldH
         transformOrigin: Item.TopLeft
-        scale: 2
+        scale: 2   // pixel-lint: motion — soft light under the bar, drawn at half size and stretched on purpose (cheaper, and it is a glow, never an edge or a glyph)
 
         // A's second finding: ~15% of screen height is the top end of tasteful
         // and will smear on a bright wallpaper, and the default set includes

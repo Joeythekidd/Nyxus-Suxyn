@@ -38,6 +38,8 @@ import sys
 LOOK_LOCKED = {
     "CrystalGem.qml": ("5f9e732cf58a87a054b9966adccf8d9e7a0e814dd27fa573095cb3c021987b74",
                        "etched-crystal tile, owner-locked byte for byte; the image is a hidden texture read by the crystal shader, never drawn 1:1"),
+    "GlowingCard.qml": ("8a7327333f2b6305c080071f59648556b2b801621d1d33ade9c52f055ae6062f", "card look file, owner-locked byte for byte; its pressed scale is listed for the owner (docs/PIXEL-PERFECT-LOG.md, section 12)"),
+    "FrostedGlassCard.qml": ("573c8d3a7697c05f7fec8a60d24963d35b0862eec577ae498c17ec3198cb1a98", "card look file under the owner's look lock; its hover scale is listed for the owner (docs/PIXEL-PERFECT-LOG.md, section 12)"),
     "FaceSlab.qml": ("34c48f3e08c8cfd88ff54eea72a554b90cc63d19c5770b7cd68f79e18a59bfe3",
                      "themed widget-face ground, owner-locked byte for byte; the half-pixel rim fix is written up for the owner (docs/PIXEL-PERFECT-LOG.md, section 7)"),
 }
@@ -597,6 +599,26 @@ def main():
                                ("explicit" if re.search(r"textureSize\s*:", body) else "default")))
             if not ok:
                 note("LAYER", i, "%s without textureSize: Theme.texSize(...)" % what, "soft")
+
+        # ---- SCALE: nothing rests under a scale transform (owner 12-04: hover grows sharp) -----------
+        # A `scale:` that can settle on a value other than 1 leaves a stretched picture on screen for as
+        # long as the state lasts. Grow the real size instead (Theme.grow). 3D scales (vector3d) and
+        # `transform: Scale` mirrors (-1) are not this. A scale that only differs from 1 while the item
+        # is fading in or out, or that is the motion itself, carries a written `motion` exemption.
+        for i, c in enumerate(qf.code):
+            m = re.match(r"\s*scale\s*:\s*(.+)$", c)
+            if not m:
+                continue
+            expr = m.group(1)
+            j = i
+            while j + 1 < len(qf.code) and re.match(r"\s*[:?(]", qf.code[j + 1]):
+                j += 1
+                expr += " " + qf.code[j].strip()
+            if "vector3d" in expr:
+                continue
+            nums = [float(x) for x in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", expr)]
+            if any(abs(n - 1.0) > 1e-9 and n != 0 for n in nums) and ("?" in expr or len(nums) == 1):
+                note("GEOM", i, "scale: %s  [can rest on a value other than 1: grow the real size, Theme.grow]" % expr[:80], "motion")
 
         # ---- TYPE ---------------------------------------------------------------------------------
         if not is_token:
