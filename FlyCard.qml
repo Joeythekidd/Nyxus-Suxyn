@@ -301,7 +301,10 @@ Item {
         }
         SmoothRect { width: 16; height: 16; radius: 8; y: 0
             x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.shown - width / 2)))
-            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.copperGlow : Theme.copper }
+            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.copperGlow : Theme.copper
+            // keyboard focus: the shared lit ring, one gap outside the knob (it used to only shift the knob's
+            // edge between two near-identical coppers, which no one can see)
+            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s1; radius: 9; active: b.activeFocus } }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: function (pt) { b.moved(b.fromX(pt.position.x)); } }
         DragHandler { id: bDrag; target: null; yAxis.enabled: false
@@ -346,7 +349,7 @@ Item {
         signal moved(real v)
         signal iconTapped()
         width: col.width; height: 36
-        Glyph { activeFocusOnTab: sl.iconTaps; Accessible.role: Accessible.Button; Accessible.name: sl.label; Accessible.focusable: true; Accessible.onPressAction: sl.iconTapped(); Keys.onReturnPressed: function (e) { sl.iconTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { sl.iconTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus } y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
+        Glyph { activeFocusOnTab: sl.iconTaps; Accessible.role: Accessible.Button; Accessible.name: sl.label; Accessible.focusable: true; Accessible.onPressAction: sl.iconTapped(); Keys.onReturnPressed: function (e) { sl.iconTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { sl.iconTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; anchors.margins: -Theme.s1; radius: Theme.r1; active: parent.activeFocus } y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
             HoverHandler { id: slIc; enabled: sl.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: sl.iconTaps; onTapped: sl.iconTapped() } }
         Bar { id: sbar; x: 32; y: 10; width: parent.width - 32 - 48; value: sl.value; onMoved: function (v) { sl.moved(v); } }
