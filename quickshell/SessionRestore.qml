@@ -22,7 +22,7 @@ Singleton {
         "help": "helpOpen", "hardware": "hardwareOpen", "sysmon": "sysmonOpen", "settings": "settingsOpen"
     })
     readonly property var names: ({
-        "notes": qsTr("Notes"), "cards": qsTr("Cards"), "calculator": qsTr("Calculator"), "media": qsTr("Media"),
+        "notes": qsTr("Notes"), "calculator": qsTr("Calculator"), "media": qsTr("Media"),
         "files": qsTr("Files"), "store": qsTr("Store"), "reader": qsTr("Reader"), "calendar": qsTr("Calendar"),
         "viewer": qsTr("Photos"), "archive": qsTr("Archive"), "weather": qsTr("Weather"), "clockApp": qsTr("Clock"),
         "help": qsTr("Help"), "hardware": qsTr("Hardware"), "sysmon": qsTr("System Monitor"), "settings": qsTr("Settings")
