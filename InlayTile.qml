@@ -113,8 +113,9 @@ Item {
         id: glyph
         visible: false
         width: 26; height: 26
-        sourceSize: Qt.size(104, 104)
-        smooth: true; mipmap: true
+        // drawn from the vector at exactly the device pixels the lit glyph covers (was a 104 px bitmap, mipmapped down)
+        sourceSize: Theme.iconTex(26)
+        smooth: true
         source: t.markUrl !== "" ? t.markUrl
               : (t.glyphName !== "" ? SetIcons.glyphEtchUrl(t.glyphName, Theme.etchInkHex, Theme.aGlyphFaint) : "")
     }
