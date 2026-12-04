@@ -38,7 +38,7 @@ eq(feed(4, false), "critical", "jump straight to critical"); eq(feed(3, false), 
 st = JSON.parse(JSON.stringify(ctx.newState())); feed(50, true); eq(feed(4, true), "", "charging at 4 silent");
 st = JSON.parse(JSON.stringify(ctx.newState())); feed(50, false, false); eq(feed(4, false, false), "", "notify off silent");
 eq(ctx.step(ctx.newState(), 4, false, false, true).events.length, 0, "no battery");
-eq(ctx.criticalBody(5, "HybridSleep").indexOf("at 3% this computer will save your session and hibernate") > 0, true, "body text");
+eq(ctx.criticalBody(5, "HybridSleep").indexOf("at 3% this computer will save your session to disk and go to sleep") > 0, true, "body text");
 console.log("ok");
 // D1: what we tell the user follows UPower's resolved action; "saved" is promised only when it is real
 eq(ctx.parseCriticalAction("  critical-action:       Sleep\n"), "Sleep", "parse Sleep");
@@ -54,3 +54,4 @@ eq(/shut down/.test(ctx.actionPhrase("PowerOff")) && /lost/.test(ctx.actionPhras
 eq(/do nothing/.test(ctx.actionPhrase("Ignore")), true, "Ignore says nothing will happen");
 eq(/sleep/.test(ctx.criticalBody(5, "Sleep")) && !/hibernate/.test(ctx.criticalBody(5, "Sleep")), true, "Sleep body");
 console.log("ok-D1");
+eq(ctx.step(ctx.newState(), NaN, false, true, true).state.primed, false, "NaN reading does not prime");

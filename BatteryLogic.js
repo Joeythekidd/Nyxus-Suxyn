@@ -56,7 +56,7 @@ function step(prev, pct, charging, hasBattery, notify) {
     var s = { primed: prev.primed, lowArmed: prev.lowArmed, criticalArmed: prev.criticalArmed,
               lastCharging: prev.lastCharging };
     var ev = [];
-    if (!hasBattery || pct <= 0)
+    if (!hasBattery || !isFinite(pct) || pct <= 0)
         return { state: s, events: ev };
 
     var wasCharging = s.lastCharging, first = !s.primed;
