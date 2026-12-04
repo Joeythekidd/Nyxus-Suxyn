@@ -144,6 +144,9 @@ def _aur_flags() -> list[str]:
 
 def _pkgbuild(pkg: str) -> tuple[str, str]:
     """(PKGBUILD text, error) for an AUR package, fetched without building anything."""
+    if MOCK:   # test mode: the build script comes from the fixture ("pkgbuild": {pkg: text}); nothing is fetched
+        text = (_fix().get("pkgbuild") or {}).get(pkg, "")
+        return (text, "") if text else ("", "no build script for %s in the fixture" % pkg)
     if not AUR_HELPER:
         return "", "No AUR helper (yay or paru)."
     if _bad_pkg(pkg):
