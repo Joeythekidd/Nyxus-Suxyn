@@ -98,7 +98,7 @@ Item {
                     var j = JSON.parse(String(this.text));
                     pc.state = j.on === true; pc.known = true; pc.busy = false;
                     if (j.ok === false) { pc.failed = true; pc.note = j.error || qsTr("Could not change crash reports."); }
-                    else if (j.note) { pc.failed = true; pc.note = qsTr("Switched on, but the crash watcher did not start: %1").arg(String(j.note).split("\n")[0].slice(0, 48)); }
+                    else if (j.note) { pc.failed = true; pc.note = qsTr("Switched on, but the watcher did not start: %1").arg(String(j.note).split("\n")[0].slice(0, 22)); }
                 } catch (e) { pc._fail(qsTr("Could not change crash reports.")); }
             }
         }
