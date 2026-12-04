@@ -1163,6 +1163,7 @@ Item {
                                                     : Theme.soften(fb.kb ? start.hot0 : Theme.lookSeam, Theme.aBorder)
                             HoverWash { anchors.fill: parent; radius: fb.radius
                                 hovered: fbHov.hovered; pressed: fbTap.pressed }
+                            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s1; radius: Theme.r2 + Theme.s1; active: fb.kb }
                             SetGlyph { anchors.centerIn: parent
                                 name: fb.modelData.key === "settings" ? "gear" : (fb.modelData.key === "lock" ? "lock" : "power")
                                 size: Theme.iconSmallMax
