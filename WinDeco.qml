@@ -46,7 +46,11 @@ Singleton {
     id: deco
 
     // ── switches ─────────────────────────────────────────────────────────
-    readonly property bool on: SettingsStore.boolValue("win_bars", true)
+    // Moving and raising a window by address are sent as classic dispatchers; the Lua dispatch API of Hyprland
+    // 0.57 has no checked translation for them yet (HyprCompat.toLua), so there the bars stay off rather than
+    // show a bar that cannot move its window.
+    readonly property bool supported: !HyprCompat.lua
+    readonly property bool on: deco.supported && SettingsStore.boolValue("win_bars", true)
     function _csv(key) {
         return String(SettingsStore.stringValue(key, "")).split(",")
             .map(function (s) { return s.trim().toLowerCase(); }).filter(function (s) { return s.length > 0; });
@@ -58,7 +62,7 @@ Singleton {
     readonly property int barH: 36          // the plate
     readonly property int gap: 6            // air between the plate and the window's top edge
     readonly property int inset: deco.barH + deco.gap
-    readonly property int winRadius: 18     // decoration:rounding in the Hyprland config (for the cut-outs)
+    property int winRadius: 18              // the compositor's window corner radius, read from it (for the cut-outs)
     readonly property int minW: 200         // narrower than this is not a window anyone drags by a bar
     readonly property int minH: 90
 
@@ -240,10 +244,8 @@ Singleton {
                 var o = items[j];
                 var cut = { x: o.g.x, y: o.g.y, w: o.g.w, h: o.g.h, r: deco.winRadius };
                 if (deco._hits(cut, b)) { b.cuts.push(cut); vis = deco._minus(vis, cut); }
-                if (o.bar) {
-                    var pc = { x: o.bar.x, y: o.bar.y, w: o.bar.w, h: o.bar.h, r: Theme.r2 };
-                    if (deco._hits(pc, b)) { b.cuts.push(pc); vis = deco._minus(vis, pc); }
-                }
+                // (a higher plate is simply drawn over this one; only the pointer needs to know)
+                if (o.bar) vis = deco._minus(vis, { x: o.bar.x, y: o.bar.y, w: o.bar.w, h: o.bar.h });
             }
             // a tucked plate sits over its own window's top edge: that part is not cut
             for (var q = 0; q < vis.length; q++)
@@ -264,6 +266,7 @@ Singleton {
     function _makeRoom(w, m) {
         deco._roomed[w.address] = true;
         deco.roomed++;
+        deco._glide();
         var ny = m.wy + deco.inset;
         var nh = Math.min(w.h, m.wy + m.wh - ny);
         WinCtl.d("movewindowpixel exact " + Math.round(w.x) + " " + Math.round(ny) + ",address:" + w.address);
@@ -319,8 +322,14 @@ Singleton {
         function onMonsChanged() { deco.refresh(); }
         function onActiveAddrChanged() { deco.refresh(); }
         function onLiveChanged() { if (deco.count > 0 || WinCtl.live === null) deco.refresh(); }
-        function onSnapRevChanged() { deco.refresh(); }
+        function onSnapRevChanged() { deco._glide(); deco.refresh(); }
     }
+    // A plate GLIDES only when the shell itself has just placed its window (snap, maximise, restore, make room):
+    // the compositor eases those, and the plate uses the same curve and time. Any other change of place (the
+    // program resized itself, something moved it at once) is followed at once.
+    property bool gliding: false
+    function _glide() { deco.gliding = true; glideEnd.restart(); }
+    Timer { id: glideEnd; interval: deco.moveMs + 200; onTriggered: deco.gliding = false }
     onOnChanged: deco.refresh()
     onAlwaysListChanged: deco.refresh()
     onNeverListChanged: deco.refresh()
@@ -340,6 +349,13 @@ Singleton {
     property var moveCurve: [0.16, 1.0, 0.2, 1.0, 1.0, 1.0]
     property bool moveAnimated: true
     function _readAnim() {
+        WinCtl.ask("j/getoption decoration:rounding", function (t) {
+            var o = WinCtl._json(t);
+            if (o && typeof o["int"] === "number" && o["int"] >= 0 && o["int"] !== deco.winRadius) {
+                deco.winRadius = o["int"];
+                deco.refresh();
+            }
+        });
         WinCtl.ask("j/animations", function (t) {
             var a = WinCtl._json(t);
             if (!a || !a.length || !a[0]) return;
@@ -561,7 +577,7 @@ Singleton {
     // ── what main can ask (`qs ipc call winbar status`) ──────────────────
     function status() {
         return JSON.stringify({
-            on: deco.on, bars: deco.bars.map(function (b) {
+            on: deco.on, supported: deco.supported, bars: deco.bars.map(function (b) {
                 return { address: b.address, cls: b.cls, title: b.title, x: b.x, y: b.y, w: b.w, h: b.h,
                          active: b.active, zone: b.zone, cuts: b.cuts.length, tucked: b.tucked, mon: b.mon };
             }),

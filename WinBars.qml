@@ -120,7 +120,7 @@ PanelWindow {
                     readonly property bool active: slot.live && slot.b.active
                     // glide with the compositor's own move animation, except while following the pointer
                     property bool placed: false
-                    readonly property bool glide: slot.placed && !slot.dragged && !slot.tracked && WinDeco.moveAnimated
+                    readonly property bool glide: slot.placed && !slot.dragged && !slot.tracked && WinDeco.moveAnimated && WinDeco.gliding
 
                     z: slot.live ? slot.b.rank : 0
                     x: slot.live ? slot.b.x - root.ox - work.x : 0

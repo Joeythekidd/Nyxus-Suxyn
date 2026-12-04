@@ -176,6 +176,8 @@ SetPage {
         SetRow {
             icon: "win"
             title: qsTr("Give bare windows a title bar")
+            available: WinDeco.supported
+            unavailableReason: qsTr("Not on this Hyprland version yet (0.57 needs its own move commands)")
             sub: WinDeco.on
                  ? (WinDeco.count === 1 ? qsTr("On · 1 window is wearing one now")
                                         : qsTr("On · %1 windows are wearing one now").arg(WinDeco.count))
@@ -206,7 +208,7 @@ SetPage {
             }
         }
         SetRow {
-            visible: page.barApps.length === 0
+            available: WinDeco.on && page.barApps.length === 0
             icon: "info"
             title: qsTr("No other apps are open")
             sub: qsTr("Open a program and it is listed here, with what was decided for it and why")
