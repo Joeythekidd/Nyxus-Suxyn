@@ -207,7 +207,7 @@ behave the same in bindings and in JavaScript. Names are generated from hue and 
 - **Vertically centred text inside a taller box** (52 places use `verticalAlignment: Text.AlignVCenter`,
   2 of them on the main surfaces) may sit on a half pixel with the curve renderer when the box and the
   line differ by an odd number of pixels. Suspected from reading the code, not measured. Not changed.
-- **The long apps run ends at the fence's memory cap.** The shell keeps roughly 35 MB for every app
+- **The long apps run ends at the fence's memory cap.** The shell keeps roughly 40 MB for every app
   it has opened, so a run that opens ten apps in a row sits at the fence's 2 GB cap. On this branch the
   run was ended there twice, at the Store step; on the current rollout the same run got through with
   its memory peak at the cap. A rollout-against-branch memory test on the bench machine read the same
