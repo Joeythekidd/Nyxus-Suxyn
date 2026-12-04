@@ -11,6 +11,8 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
+
 
 SetPage {
     id: page
@@ -95,7 +97,9 @@ SetPage {
         SetRow {
             icon: "shield"
             title: qsTr("Expert: build AUR packages without review")
-            sub: qsTr("Off: you read each build script first and AUR stays out of Update all. On: AUR builds run unattended.")
+            sub: page.sign.required
+                 ? qsTr("Off: you read each build script first. On: builds run unreviewed, are never signed, and so cannot install here")
+                 : qsTr("Off: you read each build script first and AUR stays out of Update all. On: AUR builds run unattended.")
             SetSwitch { key: "app_store_aur_unattended"; defaultValue: false }
         }
         SetRow {
@@ -166,8 +170,8 @@ SetPage {
             visible: page.sign.key === true
             title: qsTr("Trusted by the package manager")
             sub: page.sign.pacman_trusts_key === "yes"
-                 ? qsTr("Yes · AUR installs are signed and pacman accepts them")
-                 : qsTr("Not yet · an administrator runs these two commands once:") + "\n" + page.trustCommands
+                 ? qsTr("Yes · AUR builds you reviewed are signed and pacman accepts them")
+                 : qsTr("Not yet · an administrator runs the two commands below once")
             chip: page.sign.pacman_trusts_key === "yes" ? qsTr("Trusted") : qsTr("Waiting")
             chipTone: page.sign.pacman_trusts_key === "yes" ? "ok" : "warn"
             SetButton {
@@ -183,12 +187,45 @@ SetPage {
                 }
             }
         }
+        // the commands and the rules in full, wrapped: a row caption is one line (Q-032 fix round 1)
+        Column {
+            Layout.fillWidth: true
+            visible: page.signRead && !page.sign.missing
+            padding: Theme.s5
+            spacing: Theme.s3
+            Text {
+                visible: page.sign.key === true && page.sign.pacman_trusts_key !== "yes" && page.trustCommands !== ""
+                width: parent.width - 2 * parent.padding
+                text: page.trustCommands
+                color: Theme.text
+                wrapMode: Text.WrapAnywhere
+                font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                renderType: Theme.textCrisp
+            }
+            Text {
+                width: parent.width - 2 * parent.padding
+                text: qsTr("What gets signed: only an AUR build you reviewed in the Store, one package at a time; the build script must still be the one you read. A build you start yourself (makepkg, yay) is not signed, so while this is on pacman refuses to install it: install AUR packages and their updates from the Store.")
+                color: Theme.textMuted
+                wrapMode: Text.Wrap
+                font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                renderType: Theme.textCrisp
+            }
+            Text {
+                width: parent.width - 2 * parent.padding
+                text: qsTr("The limit: the build key has no password (the Store uses it on its own) and lives in your home folder, so a program that already runs as you could use it. This stops mistakes and tricked installs; it is no wall against software already running as you.")
+                color: Theme.textMuted
+                wrapMode: Text.Wrap
+                font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                renderType: Theme.textCrisp
+            }
+        }
         SetRow {
             visible: page.signNote !== ""
             icon: "check"
             title: page.signNote
         }
     }
+
 
     SetResetRow {
         what: qsTr("Store")

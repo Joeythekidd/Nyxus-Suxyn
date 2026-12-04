@@ -103,9 +103,14 @@ SetPage {
     }
     readonly property int localCount: ((page.listen && page.listen.listeners) || [])
                                       .filter(function (r) { return r.verdict === "local"; }).length
+    // Q-032 D6: the zone rules mean nothing while firewalld is not running (nyxus-listeners-check asks
+    // systemd, read-only); every listener that is not local-only is then open on every network.
+    readonly property bool fwOff: page.listenRead && page.listenError === "" && !!page.listen.firewall
+                                  && page.listen.firewall.running === false
     function listenWho(r) {
         if (r.verdict === "local") return qsTr("This computer only");
         if (r.verdict === "tailnet-only") return qsTr("Your own devices (Tailscale) only");
+        if (page.fwOff) return qsTr("Anyone on every network you are on: the firewall is not running");
         var open = (r.reach || []).filter(function (x) { return x.state !== "blocked"; });
         if (open.length === 0) return qsTr("Blocked by the firewall on every network you are on");
         return open.map(function (x) {
@@ -709,14 +714,16 @@ SetPage {
             icon: "net"
             title: !page.listenRead ? qsTr("Checking…")
                    : page.listenError !== "" ? page.listenError
+                   : page.fwOff ? qsTr("The firewall is not running, so nothing is blocked")
                    : page.listen.ok ? qsTr("Only expected programs can be reached")
                    : qsTr("%1 need a look").arg(page.listen.findings)
-            sub: page.listenRead && page.listenError === ""
-                 ? qsTr("%1 reachable from outside · %2 on this computer only").arg(
+            sub: !page.listenRead || page.listenError !== "" ? ""
+                 : page.fwOff ? qsTr("firewalld is %1: every program below that is not local-only can be reached from every network you join").arg(page.listen.firewall.state)
+                 : qsTr("%1 reachable from outside · %2 on this computer only").arg(
                        ((page.listen.listeners || []).length - page.localCount)).arg(page.localCount)
-                 : ""
-            chip: !page.listenRead || page.listenError !== "" ? "" : (page.listen.ok ? qsTr("Clean") : qsTr("Check"))
-            chipTone: page.listen.ok ? "ok" : "warn"
+            chip: !page.listenRead || page.listenError !== "" ? "" : page.fwOff ? qsTr("Firewall off")
+                  : (page.listen.ok ? qsTr("Clean") : qsTr("Check"))
+            chipTone: page.fwOff ? "hot" : page.listen.ok ? "ok" : "warn"
             SetButton {
                 text: qsTr("Check again")
                 icon: "refresh"
@@ -730,24 +737,61 @@ SetPage {
 
         Repeater {
             model: page.listenRows
-            delegate: SetRow {
-                id: lr
+            // Q-032 D7: the row keeps its one approved caption line (who can reach it); the finding and
+            // the program sit UNDER the row, wrapped, never cut off. The wrapper says isSetRow so the
+            // card draws no second slab under it (the row draws its own).
+            delegate: Column {
+                id: lw
                 required property var modelData
-                icon: lr.modelData.verdict === "unexpected" || lr.modelData.verdict === "too-open" ? "warn"
-                      : lr.modelData.verdict === "local" ? "lock" : "net"
-                title: page.listenTitle(lr.modelData)
-                sub: page.listenWho(lr.modelData)
-                     + (lr.modelData.problems && lr.modelData.problems.length ? "\n" + lr.modelData.problems.join("\n") : "")
-                     + (lr.modelData.process ? "\n" + qsTr("Program: %1").arg(lr.modelData.process) : "")
-                chip: lr.modelData.verdict === "unexpected" ? qsTr("Unexpected")
-                      : lr.modelData.verdict === "too-open" ? qsTr("Too open")
-                      : lr.modelData.verdict === "blocked" ? qsTr("Blocked")
-                      : lr.modelData.verdict === "local" ? qsTr("Local")
-                      : lr.modelData.verdict === "tailnet-only" ? qsTr("Your devices") : qsTr("Expected")
-                chipTone: lr.modelData.verdict === "unexpected" || lr.modelData.verdict === "too-open" ? "hot"
-                          : lr.modelData.verdict === "blocked" ? "warn" : lr.modelData.verdict === "local" ? "dim" : "ok"
+                readonly property bool isSetRow: true
+                readonly property bool available: true
+                readonly property string caption: lr.caption
+                Layout.fillWidth: true
+                width: parent ? parent.width : 0
+                spacing: Theme.s2
+                SetRow {
+
+                    id: lr
+                    width: lw.width
+                    icon: lw.modelData.verdict === "unexpected" || lw.modelData.verdict === "too-open" ? "warn"
+                          : lw.modelData.verdict === "local" ? "lock" : "net"
+                    title: page.listenTitle(lw.modelData)
+                    sub: page.listenWho(lw.modelData)
+                    chip: lw.modelData.verdict === "unexpected" ? qsTr("Unexpected")
+                          : lw.modelData.verdict === "too-open" ? qsTr("Too open")
+                          : lw.modelData.verdict === "blocked" ? qsTr("Blocked")
+                          : lw.modelData.verdict === "local" ? qsTr("Local")
+                          : lw.modelData.verdict === "tailnet-only" ? qsTr("Your devices") : qsTr("Expected")
+                    chipTone: lw.modelData.verdict === "unexpected" || lw.modelData.verdict === "too-open" ? "hot"
+                              : lw.modelData.verdict === "blocked" ? "warn" : lw.modelData.verdict === "local" ? "dim" : "ok"
+                }
+                Repeater {
+                    model: lw.modelData.problems || []
+                    Text {
+                        required property string modelData
+                        x: Theme.s6 + 32 + Theme.s5          // under the row's text (icon slot + gap)
+                        width: lw.width - x - Theme.s6
+                        text: modelData
+                        color: Theme.warn
+                        wrapMode: Text.Wrap
+                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                        renderType: Theme.textCrisp
+                    }
+                }
+                Text {
+                    visible: !!lw.modelData.process
+                    x: Theme.s6 + 32 + Theme.s5
+                    width: lw.width - x - Theme.s6
+                    bottomPadding: Theme.s3
+                    text: qsTr("Program: %1").arg(lw.modelData.process || "")
+                    color: Theme.textMuted
+                    wrapMode: Text.Wrap
+                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                    renderType: Theme.textCrisp
+                }
             }
         }
+
 
         SetRow {
             visible: page.listenRead && page.localCount > 0

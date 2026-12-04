@@ -100,36 +100,44 @@ def _local_sig_required(conf: str = "/etc/pacman.conf") -> bool:
 
 
 def _aur_sign() -> tuple[list[str], list[str]]:
-    """(command prefix, helper flags) that make makepkg sign what it builds with this
-    computer's own build key (nyxus-pkgsign). pacman's LocalFileSigLevel = Required refuses
-    an unsigned package file, so with no key the build is refused BEFORE it starts."""
-    tool = _root_or_empty("nyxus-pkgsign")
-    env: dict[str, str] = {}
-    if tool:
+    """(command prefix, helper flags) that sign a REVIEWED AUR build with this computer's own
+    build key (sec-sigs; Q-032 fix round 1, D3 + D4).
+
+    Only a build the person reviewed on the Store's sheet (AUR_REVIEWED = the PKGBUILD's sha256)
+    is signed. The helper runs nyxus-pkgsign-makepkg in place of makepkg: it refuses any PKGBUILD
+    but the reviewed one, builds with the person's own environment (GNUPGHOME untouched, so the
+    developers' source signatures - validpgpkeys - are checked against the person's own keyring)
+    and signs the package files afterwards with the key's own keyring. --rebuild: a package file
+    left over from an earlier, unreviewed build is never what gets installed.
+    pacman's LocalFileSigLevel = Required refuses an unsigned package file, so a build that could
+    not be signed is refused BEFORE it starts, in words."""
+    if not _local_sig_required():
+        return ([], [])             # pacman takes unsigned package files here: nothing to sign for
+    if not AUR_REVIEWED:
+        raise RuntimeError("This computer only installs signed package files, and only builds you "
+                           "reviewed in the Store are signed. Turn off “build AUR packages without "
+                           "review” in Settings > Store and install it from its page, one at a time.")
+    tool, wrap = _root_or_empty("nyxus-pkgsign"), _root_or_empty("nyxus-pkgsign-makepkg")
+    ok = False
+    if tool and wrap:
         try:
-            r = subprocess.run([tool, "env"], capture_output=True, text=True, timeout=20,
-                               stdin=subprocess.DEVNULL)
-            if r.returncode == 0:
-                for ln in r.stdout.splitlines():
-                    k, _, v = ln.partition("=")
-                    if k in ("GNUPGHOME", "GPGKEY") and v:
-                        env[k] = v
+            ok = subprocess.run([tool, "fingerprint"], capture_output=True, text=True, timeout=20,
+                                stdin=subprocess.DEVNULL).returncode == 0
         except Exception:
-            env = {}
-    if len(env) == 2:
-        return ([rootbin("env"), f"GNUPGHOME={env['GNUPGHOME']}", f"GPGKEY={env['GPGKEY']}"],
-                ["--mflags", "--sign"])
-    if _local_sig_required():
-        raise RuntimeError("This computer only installs signed package files, and the key that signs "
-                           "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
-                           "then ask an administrator to trust it (Settings > Store shows how).")
-    return ([], [])
+            ok = False
+    if ok:
+        return ([rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED], ["--makepkg", wrap, "--rebuild"])
+    raise RuntimeError("This computer only installs signed package files, and the key that signs "
+                       "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
+                       "then ask an administrator to trust it (Settings > Store shows how).")
+
 
 
 def _aur_cmd(*args: str) -> list[str]:
-    """The AUR helper command, signed when this computer has a build key."""
+    """The AUR helper command; a reviewed build is signed (see _aur_sign)."""
     prefix, sign = _aur_sign()
     return [*prefix, AUR_HELPER, *args[:1], *_aur_flags(), *sign, *args[1:]]
+
 
 
 def _aur_flags() -> list[str]:
@@ -810,7 +818,17 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         files = [p for p in pkgs if LOCAL_PKG.match(p) and os.path.isfile(p)]
         if not files:
             raise ValueError("not a package file (.pkg.tar.zst or .flatpakref)")
+        # Q-032 D8: with LocalFileSigLevel = Required pacman refuses a file without a signature -
+        # but only AFTER the password. Say so first, and ask for nothing.
+        unsigned = [p for p in files if not os.path.isfile(p + ".sig")]
+        if unsigned and _local_sig_required():
+            raise RuntimeError("%s has no signature (no %s beside it), and this computer installs only "
+                               "signed package files. Nothing was installed and no password was asked. Get "
+                               "the file together with its .sig from where it came from, or install the "
+                               "app from the Store." % (os.path.basename(unsigned[0]),
+                                                        os.path.basename(unsigned[0]) + ".sig"))
         return [rootbin("pkexec"), rootbin("pacman"), "-U", "--needed", "--noconfirm", *files]
+
     if act == "appstream":
         # Flathub's app catalog (names, descriptions, screenshots): metadata
         # only, nothing is installed

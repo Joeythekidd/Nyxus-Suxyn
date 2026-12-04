@@ -56,7 +56,20 @@ Singleton {
         var s = p["application.name"] || p["application.process.binary"] || n.description || n.nickname || n.name;
         return String(s || qsTr("An app"));
     }
+    // nyxus-permguard's stand-in (Q-032 fix round 1): a silent capture stream, linked to nothing, that
+    // clears a mute WirePlumber remembered for an app switched back on. Hidden only while it has no link:
+    // anything copying the marker and actually listening still shows.
+    function _standin(n) {
+        var p = n.properties || ({});
+        if (String(p["nyxus.permguard.release"] || "") !== "true")
+            return false;
+        var groups = Pipewire.linkGroups ? Pipewire.linkGroups.values : [];
+        for (var i = 0; i < groups.length; ++i)
+            if (groups[i] && groups[i].target === n) return false;
+        return true;
+    }
     function _fromSinkOnly(n) {
+
         var p = n.properties || ({});
         if (String(p["stream.capture.sink"] || "") === "true")
             return true;
@@ -78,7 +91,7 @@ Singleton {
         var all = pw.streamNodes;
         for (var i = 0; i < all.length; ++i) {
             var n = all[i];
-            if (pw._cls(n) !== "Stream/Input/Audio" || pw._fromSinkOnly(n))
+            if (pw._cls(n) !== "Stream/Input/Audio" || pw._fromSinkOnly(n) || pw._standin(n))
                 continue;
             var l = pw._label(n);
             if (seen[l]) continue;
