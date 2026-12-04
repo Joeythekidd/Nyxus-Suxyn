@@ -383,6 +383,7 @@ SetPage {
                     page.viewNote = v.path ? qsTr("Saved on this computer as %1 · nothing is sent").arg(String(v.path).replace(/^.*\//, ""))
                                            : qsTr("Shown only: it could not be saved (%1)").arg(v.saveError || "");
                     crashProc.running = true;
+                    Qt.callLater(page.reveal, reportRow);
                 } else {
                     page.viewApp = qsTr("No report");
                     page.viewText = "";
@@ -393,6 +394,15 @@ SetPage {
         onExited: function (code) { if (code !== 0) { page.viewBusy = false; page.viewNote = page.exitText(code); } }
     }
     Timer { interval: 90000; running: reportProc.running; onTriggered: reportProc.running = false }
+
+    // bring an item of this page into view (the report, wherever it was asked for: a row, a notification)
+    function reveal(it) {
+        var f = it ? it.parent : null;
+        while (f && f.contentY === undefined) f = f.parent;
+        if (!f || !f.contentItem) return;
+        var y = it.mapToItem(f.contentItem, 0, 0).y - Theme.s8;
+        f.contentY = Math.max(0, Math.min(y, f.contentHeight - f.height));
+    }
 
     // ── Q-035 · safe mode at the next sign-in ───────────────────────────────────────
     property bool safeThenSignOut: false
@@ -528,7 +538,7 @@ SetPage {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 page.resetDone = "";
-                page.resetMsg = v && v.ok ? qsTr("Put back: %1. Sign out to see all of it again.").arg(page.plural(v.files, qsTr("1 file"), qsTr("%1 files")))
+                page.resetMsg = v && v.ok ? qsTr("Put back · %1 · sign out to see all of it").arg(page.plural(v.files, qsTr("1 file"), qsTr("%1 files")))
                                           : qsTr("It could not be put back. %1").arg(v && v.error ? v.error : "");
                 bundlesProc.running = true;
             }
@@ -968,6 +978,7 @@ SetPage {
 
         // Q-035: the readable report, right here (what crashed, where, the logs before it, this system)
         SetRow {
+            id: reportRow
             visible: page.viewApp !== "" || page.viewBusy
             icon: "log"
             title: page.viewBusy ? qsTr("Collecting the report…") : qsTr("Report · %1").arg(page.viewApp)

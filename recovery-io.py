@@ -405,7 +405,8 @@ def build_crash_report(f: Path) -> dict:
         return ""
     frames = [l.strip() for l in info.splitlines() if re.match(r"\s*#\d+\s", l)][:25]
     storage = field("Storage")
-    core = "kept (%s)" % storage if storage and "missing" not in storage and "none" not in storage.lower() else "not kept"
+    core = ("kept · %s" % re.sub(r"\s*\((present|journal)\)\s*$", "", storage)
+            if storage and "missing" not in storage and "none" not in storage.lower() else "not kept")
     sig = str(d.get("signal") or field("Signal") or "unknown")
     lines = ["NYXUS CRASH REPORT", "=" * 64,
              "Program     : %s" % comm,

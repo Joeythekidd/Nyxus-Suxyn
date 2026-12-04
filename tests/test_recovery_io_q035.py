@@ -178,7 +178,7 @@ class CrashReport(Base):
         self.assertTrue(r["ok"], r)
         t = r["text"]
         for want in ("NYXUS CRASH REPORT", "Program     : demo", "crash_here", "about to fail", "THIS SYSTEM",
-                     "Nothing was sent anywhere", "kept ("):
+                     "Nothing was sent anywhere", "kept · "):
             self.assertIn(want, t)
         self.assertNotIn(str(self.home), t)
         self.assertNotIn("tester", t)
