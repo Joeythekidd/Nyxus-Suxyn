@@ -1,3 +1,11 @@
+//@ pragma DefaultEnv QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi
+//@ pragma DefaultEnv QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi
+// ↑ Q-002 / S04-06 (2026-12-04): Quickshell reads `//@ pragma` lines before the first import and sets
+// these in its own environment before Qt starts (DefaultEnv = only if the session has not set them).
+// Without them Qt Multimedia's FFmpeg backend probes every hardware decoder it knows, CUDA included,
+// and the live shell held /dev/nvidia0, nvidia-uvm and libcuda (a `cuda000` thread) for its whole
+// life: one of the holders that keep the NVIDIA card from ever runtime-suspending. VA-API is the
+// AMD iGPU (Mesa), which is what plays the shell's video previews anyway.
 // NYXUS Daily Driver — Quickshell shell entry point.
 //
 // This is the file `qs` loads (default config, ~/.config/quickshell/shell.qml).

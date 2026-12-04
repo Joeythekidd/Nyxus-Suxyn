@@ -305,6 +305,7 @@ Singleton {
         onExited: function (code) {
             if (beat._destroying)
                 return;
+            beat._tapAnswered = true;
             if (beat._tapAgain) {           // Q-002: an event landed while this run was in flight
                 beat._tapAgain = false;
                 if (beat.enabled)
@@ -406,7 +407,7 @@ Singleton {
         // without an event. Now the events below ask for it the moment one happens, and this only re-checks
         // every 15 s, for the one case no event announces (a long-lived stream with no MPRIS player that
         // un-corks; games and old browser tabs).
-        interval: (beat.haveAudioCandidate || !beat._liveReady) ? 2000 : 15000
+        interval: (beat.haveAudioCandidate || !beat._tapAnswered) ? 2000 : 15000
         repeat: true
         triggeredOnStart: true
         running: beat.enabled
@@ -454,6 +455,9 @@ Singleton {
         }
     }
     property bool _tapAgain: false
+    // The first run has ended, with an answer or without one (no sink at all is an answer too: exit 1 and
+    // nothing on stdout). Until then the poll stays at 2 s.
+    property bool _tapAnswered: false
     Timer {
         // Still used by feedRestartTap, which restarts the tap deliberately
         // after a sink or route change. The 20 ms gap gives the process a
