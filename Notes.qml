@@ -2197,7 +2197,7 @@ AppWindow {
                                 z: 1
                                 wrapMode: TextEdit.Wrap
                                 color: Theme.text
-                                font.family: Theme.fUi
+                                font.family: Theme.uiFont(win.editorSize)
                                 font.pixelSize: win.editorSize
                                 selectByMouse: true
                                 persistentSelection: true
@@ -2263,7 +2263,7 @@ AppWindow {
                                     visible: editor.text.length === 0 && !editor.activeFocus
                                     text: qsTr("Nothing noted. Click to write.")
                                     color: Theme.textDim
-                                    font.family: Theme.fUi
+                                    font.family: Theme.uiFont(win.editorSize)
                                     font.italic: true
                                     font.pixelSize: win.editorSize
                                     wrapMode: Text.Wrap
