@@ -323,7 +323,7 @@ PanelWindow {
         var rows = [{ label: c.isNew === true ? qsTr("Create and switch to it") : qsTr("Switch to this desktop"),
                       action: function () { root.go(c.id) } }]
         if (!c.parked && c.isNew !== true && TVModel.removeTarget(root.desks, c.id) > 0)
-            rows.push({ label: qsTr("Remove desktop (windows move to desktop %1)").arg(TVModel.removeTarget(root.desks, c.id)),
+            rows.push({ label: qsTr("Remove desktop"), hint: qsTr("windows go to %1").arg(TVModel.removeTarget(root.desks, c.id)),
                         danger: true, confirm: false, why: "recoverable", action: function () { root.removeDesktop(c.id) } })
         return rows
     }
