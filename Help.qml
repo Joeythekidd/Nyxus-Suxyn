@@ -538,9 +538,9 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                // width allowance for hinted text (Theme.textRoom): it reaches a few pixels into the tile's right margin
-                // (never closer than 2 px to the tile's edge)
-                Layout.rightMargin: -(Theme.textRoom(tile.width - 2 * Theme.s4, Theme.s4 - 2) - (tile.width - 2 * Theme.s4))
+                // width allowance for hinted text (Theme.textRoom): it reaches at most half way into the tile's right
+                // margin (4 of 8 px); a line that needs more wraps, which this text box is built for
+                Layout.rightMargin: -(Theme.textRoom(tile.width - 2 * Theme.s4, Theme.s2) - (tile.width - 2 * Theme.s4))
                 text: tile.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi

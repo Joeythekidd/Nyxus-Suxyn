@@ -3299,7 +3299,10 @@ Singleton {
     // under +8 %, the worst +10 %. A label that only just fitted would now wrap or be cut.
     // `textRoom(w)` is the slot's width with 8 % added (rounded up) while the hinted renderer is on,
     // and exactly `w` otherwise; `textRoom(w, cap)` never adds more than `cap` pixels, for a slot whose
-    // neighbour or edge is that close. Never a smaller font.
+    // neighbour or edge is that close. THE RULE FOR `cap`: at most HALF of the clear space the slot has
+    // to its neighbour or edge today (an 8 px gap gives 4), so text never comes to touch what is beside
+    // it. A label that needs more is cut with an ellipsis and has a tooltip, or wraps where its box is
+    // built for it. Never a smaller font.
     function textRoom(w, cap) {
         if (!textHinted) return w;
         var r = Math.ceil(w * 1.08);

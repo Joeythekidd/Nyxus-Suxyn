@@ -493,10 +493,10 @@ Item {
             border.width: 1; border.color: Theme.soften(c.on ? Theme.lookSeam : Theme.text, c.on ? Theme.aFocus : Theme.aWash)
             T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
                 font.pixelSize: Theme.tCaption; color: c.on ? Theme.text : Theme.textMuted } }
-        // the label's allowance is 5 px of the chip's 8 px padding: measured on the target laptop, "Night Light"
+        // the label's allowance is half of the chip's 8 px padding: measured on the target laptop, "Night Light"
         // (67 px hinted) stays on one line and "Keep Awake" (72 px) keeps its two lines, both as they are today
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
-            T { width: Theme.textRoom(parent.width, Theme.s4 - 3); text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            T { width: Theme.textRoom(parent.width, Theme.s2); text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
             T { width: parent.width; text: c.state; elide: Text.ElideRight; color: Theme.textMuted
                 font.pixelSize: Theme.tCaption; lineHeight: 13 } }
