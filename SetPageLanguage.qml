@@ -694,12 +694,28 @@ SetPage {
             }
         }
 
-        // No settings.json key for this yet: HyprApply.qml does not apply
-        // `input:kb_options`, and a key with no reader is a control that lies.
+        // Q-023 inp-layouts: the key combination that cycles layouts (`kb_switch`, applied by
+        // HyprApply as the XKB `grp:` option). Needs two or more layouts to mean anything.
         SetRow {
+            icon: "kb"
             title: qsTr("Switch shortcut")
-            available: false
-            unavailableReason: qsTr("Not available yet · use Next layout above")
+            sub: qsTr("Press this to move to the next layout · the bar shows which one is active")
+            available: page.kbList.length > 1
+            unavailableReason: qsTr("Add a second layout first")
+            SetChoice {
+                key: "kb_switch"
+                defaultValue: ""
+                tone: page.tone
+                segmentLimit: 0
+                options: [
+                    { value: "",                 label: qsTr("None") },
+                    { value: "alt_shift_toggle", label: qsTr("Alt + Shift") },
+                    { value: "ctrl_shift_toggle", label: qsTr("Ctrl + Shift") },
+                    { value: "alt_space_toggle", label: qsTr("Alt + Space") },
+                    { value: "caps_toggle",      label: qsTr("Caps Lock") },
+                    { value: "ralt_toggle",      label: qsTr("Right Alt") }
+                ]
+            }
         }
     }
 

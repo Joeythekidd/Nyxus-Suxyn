@@ -50,6 +50,8 @@ Singleton {
     // ── keyboard ────────────────────────────────────────────────────────
     readonly property string kbLayout:  SettingsStore.stringValue("kb_layout", "us")
     readonly property string kbVariant: SettingsStore.stringValue("kb_variant", "")
+    // Q-023: the key that cycles layouts, as an XKB `grp:` option ("" = none). Additive key `kb_switch`.
+    readonly property string kbSwitch:  SettingsStore.stringValue("kb_switch", "")
     readonly property int    kbRate:    SettingsStore.numberValue("kb_repeat_rate", 25)
     readonly property int    kbDelay:   SettingsStore.numberValue("kb_repeat_delay", 600)
     readonly property bool   kbNumlock: SettingsStore.boolValue("kb_numlock", false)
@@ -330,6 +332,10 @@ Singleton {
             console.warn("HyprApply: refusing kb_layout '" + applier.kbLayout
                          + "' — not an XKB layout name. Keeping the current layout.");
         k.push("keyword input:kb_variant " + applier.kbVariant);
+        // only the five known grp: options reach the compositor; anything else clears it
+        k.push("keyword input:kb_options "
+               + (["alt_shift_toggle", "ctrl_shift_toggle", "caps_toggle", "ralt_toggle", "alt_space_toggle"]
+                      .indexOf(applier.kbSwitch) !== -1 ? "grp:" + applier.kbSwitch : ""));
         k.push("keyword input:repeat_rate " + applier.kbRate);
         k.push("keyword input:repeat_delay " + applier.kbDelay);
         k.push("keyword input:numlock_by_default " + applier._b(applier.kbNumlock));

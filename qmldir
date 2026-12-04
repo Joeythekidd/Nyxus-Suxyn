@@ -537,6 +537,7 @@ NoteRender      1.0 NoteRender.qml
 NotesTasks      1.0 NotesTasks.qml
 singleton BarGeo 1.0 BarGeo.qml
 BarInlay 1.0 BarInlay.qml
+BarKbLayout 1.0 BarKbLayout.qml
 InlayTile 1.0 InlayTile.qml
 SigilMark 1.0 SigilMark.qml
 EdgeDissolve 1.0 EdgeDissolve.qml
