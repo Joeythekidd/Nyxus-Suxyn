@@ -763,6 +763,8 @@ PanelWindow {
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap      // Q-036: "Update and shut down" is two lines, not "Update and s..."
+                            maximumLineCount: 2
                             elide: Text.ElideRight
                             clip: true
                             color: hov.hovered || tap.pressed || act.armed ? Theme.text : Theme.textMuted
