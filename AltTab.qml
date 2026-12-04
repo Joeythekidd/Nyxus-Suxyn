@@ -556,7 +556,7 @@ Scope {
                                 Image {
                                     anchors.centerIn: parent
                                     visible: !thumb.has
-                                    width: Math.min(56, thumb.height * 0.5); height: width
+                                    width: Theme.px(Math.min(56, thumb.height * 0.5)); height: width
                                     sourceSize.width: 112; sourceSize.height: 112
                                     source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
                                     fillMode: Image.PreserveAspectFit

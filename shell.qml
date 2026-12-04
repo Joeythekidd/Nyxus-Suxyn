@@ -428,6 +428,7 @@ ShellRoot {
                 twinkling: !Prefs.reducedMotion
                 twinkleDepth: 0.45
                 layer.enabled: visible
+                layer.textureSize: Theme.texSize(width, height)
                 layer.effect: ShaderEffect {
                     fragmentShader: Qt.resolvedUrl("shaders/starlight-add.frag.qsb")
                 }

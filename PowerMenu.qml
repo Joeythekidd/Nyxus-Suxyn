@@ -404,7 +404,7 @@ PanelWindow {
     Item {
         id: sea
         anchors { left: parent.left; right: parent.right }
-        y: parent.height * (Bus.powerOpen ? 0.52 : 1.0)
+        y: Theme.px(parent.height * (Bus.powerOpen ? 0.52 : 1.0))
         height: 1
         opacity: Bus.powerOpen ? 1 : 0
 
