@@ -20,7 +20,7 @@ SetPage {
         + ":" + Quickshell.env("PATH")
 
     title: qsTr("File sharing")
-    blurb: qsTr("Send files and links to phones and computers nearby, open shared folders on other computers, and see what is missing to share this one.")
+    blurb: qsTr("Send files to nearby devices, open network shares, share a folder.")
 
     // Nearby Share: which device row is open, and the typed address
     property string openDev: ""
@@ -256,7 +256,7 @@ SetPage {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 SetRow {
-                    icon: drow.modelData.type === "mobile" ? "phone" : "computer"
+                    icon: drow.modelData.type === "mobile" ? "phone" : "screen"
                     title: String(drow.modelData.alias)
                     sub: L.deviceSub(drow.modelData) + (NearbyShare.isTrusted(drow.modelData.fingerprint) ? " · " + qsTr("trusted") : "")
                     navigates: true

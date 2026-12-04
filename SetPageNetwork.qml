@@ -1041,6 +1041,32 @@ SetPage {
     }
 
     SetCard {
+        heading: qsTr("Sign in to this network")
+        tone: page.tone
+        visible: page.portal
+        note: qsTr("Hotel, airport and cafe Wi-Fi look connected until you sign in on a web page. Signing in happens in a small window of its own, so nothing you are logged into is involved.")
+
+        SetIceFace {
+            kicker: qsTr("SIGN-IN")
+            caption: NetWatch.portalSsid !== "" ? qsTr("%1 is waiting for you to sign in").arg(NetWatch.portalSsid) : qsTr("This network is waiting for a sign-in")
+            SetButton {
+                text: qsTr("Sign in…")
+                primary: true
+                tone: page.tone
+                busy: NetWatch.portalBusy
+                onClicked: NetWatch.portalOpen()
+            }
+        }
+
+        SetIceFace {
+            visible: page.portalNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.portalNote
+        }
+    }
+
+    SetCard {
         heading: qsTr("Other networks")
         // as approved: how many networks are in range (the joined one counted), and no chip while
         // nothing has answered the scan (the row below says "Looking for networks…")
@@ -1485,6 +1511,38 @@ SetPage {
             icon: "refresh"
             title: qsTr("Coming back when you turn it off")
             sub: (NetWatch.apView.will_restore || []).map(L.radioWord).join(", ")
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Sign-in pages")
+        tone: page.tone
+        note: qsTr("When a network wants a sign-in, you always get a notification. This also opens the page for you, once per network. Do Not Disturb holds it back.")
+
+        SetRow {
+            icon: "globe"
+            title: qsTr("Open sign-in pages by themselves")
+            sub: SettingsStore.boolValue("portal_autoopen", true) ? qsTr("On · a small window opens when a network asks for a sign-in")
+                                                                  : qsTr("Off · use the notification or the Wi-Fi tile")
+            SetSwitch { key: "portal_autoopen"; defaultValue: true; tone: page.tone }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Network sign-in check")
+        tone: page.tone
+        note: qsTr("Whether you can reach the internet comes from the system's own connection check.")
+        visible: !page.portal
+
+        SetIceFace {
+            compact: true
+            icon: "globe"      // reaching the internet, by any connection (it wore the Wi-Fi arcs on Ethernet)
+            kicker: qsTr("CONNECTION CHECK")
+            reading: page.connectivityState !== "" ? page.connectivityState : qsTr("Unknown")
+            caption: page.connectivityCheck
+                     ? qsTr("Internet checking is on")
+                     : qsTr("Internet checking is off or not available")
+            selected: page.connectivityState === "online"
         }
     }
 
@@ -1987,7 +2045,8 @@ SetPage {
                 required property var modelData
                 icon: "phone"
                 title: L.clientName(modelData)
-                sub: (modelData.ip && modelData.name ? modelData.ip + " · " : "") + modelData.mac + (modelData.signal !== null && modelData.signal !== undefined ? " · " + modelData.signal + " dBm" : "")
+                sub: [(modelData.ip && modelData.name) ? modelData.ip : "", L.clientName(modelData) !== modelData.mac ? modelData.mac : "",
+                      (modelData.signal !== null && modelData.signal !== undefined) ? modelData.signal + " dBm" : ""].filter(function (x) { return x !== ""; }).join(" · ")
             }
         }
 
