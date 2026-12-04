@@ -121,7 +121,7 @@ Singleton {
                          qsTr("The processor is at %1 °C and is slowing itself down to cool off. Make sure the vents are not covered; the System monitor shows what is keeping it busy.")
                              .arg(Math.round(tw.tempC)),
                          qsTr("Power"), "notification",
-                         [{ text: qsTr("Show what is busy"), invoke: function () { Bus.openSysmon(); } }],
+                         [{ text: qsTr("Busy apps"), invoke: function () { Bus.openSysmon(); } }],
                          false, false);
     }
 
