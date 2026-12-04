@@ -151,6 +151,16 @@ Item {
             n = n + 1;
         }
     }
+    // a card whose question has been answered elsewhere (Nearby Share: the offer was accepted in Settings,
+    // or timed out) leaves by itself instead of sitting there with dead buttons
+    function closeBySummary(summary) {
+        var s = String(summary);
+        for (var i = 0; i < toastModel.count; i++) {
+            var r = toastModel.get(i);
+            if (!r.gone && r.summary === s && r.progId === "")
+                stack.closeKey(r.key);
+        }
+    }
     function closeAllCards() {
         var keys = stack.liveKeys();
         for (var k = 0; k < keys.length; k++)

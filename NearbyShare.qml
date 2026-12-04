@@ -29,6 +29,8 @@ Singleton {
     property string error: ""
     property var devices: []
     property var pending: null            // the offer waiting for Accept / Decline
+    property string pendingTitle: ""      // its toast, withdrawn when the offer is answered or gives up
+    function _clearPending() { if (ns.pendingTitle !== "") Bus.toastWithdraw(ns.pendingTitle); ns.pendingTitle = ""; ns.pending = null; }
     property var transfers: ({})          // id -> { dir, name, done, total }
     property string note: ""
     property int received: 0
@@ -62,8 +64,8 @@ Singleton {
         ns._cmd({ cmd: "add", ip: a.ip, port: a.port });
         return true;
     }
-    function accept(id) { ns._cmd({ cmd: "accept", id: id }); ns.pending = null; }
-    function decline(id) { ns._cmd({ cmd: "decline", id: id }); ns.pending = null; }
+    function accept(id) { ns._cmd({ cmd: "accept", id: id }); ns._clearPending(); }
+    function decline(id) { ns._cmd({ cmd: "decline", id: id }); ns._clearPending(); }
     function cancel(id) { ns._cmd({ cmd: "cancel", id: id }); }
     function deviceByFp(fp) { for (var i = 0; i < ns.devices.length; i++) if (ns.devices[i].fingerprint === fp) return ns.devices[i]; return null; }
     function sendFiles(fp, paths) {
@@ -121,9 +123,11 @@ Singleton {
             if (ns.note.indexOf("Looking") === 0 || ns.note.indexOf("Asking") === 0) ns.note = "";
             break;
         case "incoming":
+            ns._clearPending();
             ns.pending = e;
             var sum = e.kind === "text" ? qsTr("%1 wants to send you a message").arg(who) : qsTr("%1 wants to send you %2").arg(who).arg(L.filesSummary(e.files));
             var body = e.kind === "text" ? String(e.text || "").slice(0, 160) : qsTr("Nearby Share · saved to %1").arg(ns.folder);
+            ns.pendingTitle = sum;
             Bus.announceWith(sum, body, "Nearby Share", "notification",
                              [{ text: qsTr("Accept"), invoke: function () { ns.accept(e.id); } },
                               { text: qsTr("Decline"), invoke: function () { ns.decline(e.id); } }], true, false);
@@ -139,11 +143,12 @@ Singleton {
             ns.transfers = t;
             break;
         case "received":
-            ns.pending = null; ns.received += e.count; ns.transfers = ({});
+            ns._clearPending(); ns.received += e.count; ns.transfers = ({});
             Bus.announceWith(qsTr("Received %1 from %2").arg(e.count === 1 ? qsTr("1 file") : qsTr("%1 files").arg(e.count)).arg(who), ns.folder, "Nearby Share", "complete",
                              [{ text: qsTr("Open folder"), invoke: function () { Quickshell.execDetached(["xdg-open", ns.folder]); } }], false, false);
             break;
         case "text":
+            ns._clearPending();
             var txt = String(e.text || ""), url = L.urlOf(txt), acts = [{ text: qsTr("Copy"), invoke: function () { Run.copy(txt, function () {}, function () {}); } }];
             if (url !== "") acts.push({ text: qsTr("Open"), invoke: function () { Quickshell.execDetached(["xdg-open", url]); } });
             Bus.announceWith(qsTr("%1 sent you a message").arg(who), txt.slice(0, 200), "Nearby Share", "notification", acts, true, false);
@@ -153,11 +158,11 @@ Singleton {
             Sys.announce(qsTr("Sent"), qsTr("%1 received it").arg(String(e.to || "")), "Nearby Share", "complete", false);
             break;
         case "declined":
-            ns.pending = null; ns.note = e.to ? qsTr("%1 declined").arg(String(e.to)) : "";
+            ns._clearPending(); ns.note = e.to ? qsTr("%1 declined").arg(String(e.to)) : "";
             if (e.to) Sys.announce(qsTr("Declined"), qsTr("%1 did not accept it").arg(String(e.to)), "Nearby Share", "notification", false);
             break;
         case "cancelled":
-            ns.pending = null; ns.transfers = ({}); ns.note = qsTr("Cancelled");
+            ns._clearPending(); ns.transfers = ({}); ns.note = qsTr("Cancelled");
             break;
         case "failed":
             ns.note = String(e.error || "");
@@ -181,7 +186,7 @@ Singleton {
             return c;
         }
         stdout: SplitParser { onRead: function (line) { ns._event(line); } }
-        onRunningChanged: if (!running) { ns.ready = false; ns.devices = []; ns.pending = null; ns.transfers = ({}); }
+        onRunningChanged: if (!running) { ns.ready = false; ns.devices = []; ns._clearPending(); ns.transfers = ({}); }
     }
 
     IpcHandler {

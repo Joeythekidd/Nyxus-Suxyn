@@ -33,6 +33,7 @@ Singleton {
     property string portalKey: ""
     property string portalNote: ""
     property string portalError: ""
+    property string portalTitle: ""        // its toast, taken back once you are signed in
     property int portalOpens: 0
     readonly property bool portalBusy: portalOpenProc.running
     readonly property bool autoOpen: SettingsStore.boolValue("portal_autoopen", true)
@@ -49,8 +50,9 @@ Singleton {
         nw.portal = !!d.portal;
         var step = L.portalStep(nw.portalKey, d);
         nw.portalKey = step.key;
-        if (step.cleared) nw.portalNote = "";
+        if (step.cleared) { nw.portalNote = ""; if (nw.portalTitle !== "") Bus.toastWithdraw(nw.portalTitle); nw.portalTitle = ""; }
         if (!step.fresh) return;
+        nw.portalTitle = L.portalSummary(d);
         Bus.announceWith(L.portalSummary(d), L.portalBody(), "Network", "notification",
                          [{ text: qsTr("Sign in"), invoke: function () { nw.portalOpen(); } }], true, false);
         if (nw.autoOpen && !Sys.holdToasts) nw.portalOpen();

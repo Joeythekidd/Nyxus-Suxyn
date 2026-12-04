@@ -197,16 +197,19 @@ SetPage {
             icon: "share"
             title: NearbyShare.pending ? qsTr("%1 wants to send you %2").arg(String(NearbyShare.pending.from.alias)).arg(NearbyShare.pending.kind === "text" ? qsTr("a message") : L.filesSummary(NearbyShare.pending.files)) : ""
             sub: NearbyShare.pending && NearbyShare.pending.kind === "text" ? String(NearbyShare.pending.text || "").slice(0, 120) : qsTr("It is saved to %1 once you accept").arg(NearbyShare.folder)
-            SetButton {
-                text: qsTr("Accept")
-                primary: true
-                tone: page.tone
-                onClicked: NearbyShare.accept(NearbyShare.pending.id)
-            }
-            SetButton {
-                text: qsTr("Decline")
-                tone: page.tone
-                onClicked: NearbyShare.decline(NearbyShare.pending.id)
+            Row {
+                spacing: Theme.s3
+                SetButton {
+                    text: qsTr("Accept")
+                    primary: true
+                    tone: page.tone
+                    onClicked: { var o = NearbyShare.pending; if (o) NearbyShare.accept(o.id); }
+                }
+                SetButton {
+                    text: qsTr("Decline")
+                    tone: page.tone
+                    onClicked: { var o = NearbyShare.pending; if (o) NearbyShare.decline(o.id); }
+                }
             }
         }
 
