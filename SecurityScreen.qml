@@ -52,7 +52,7 @@ PanelWindow {
           desc: qsTr("Locks the screen. Your apps keep running.") },
         { id: "switch",   label: qsTr("Switch user"),     icon: "user",   disabled: true,
           desc: qsTr("Not available here: the login screen runs one session at a time. Sign out, then sign in as the other account.") },
-        { id: "signout",  label: qsTr("Sign out"),        icon: "logout", hint: qsTr("Super+Shift+M"),
+        { id: "signout",  label: qsTr("Log out"),        icon: "logout", hint: qsTr("Super+Shift+M"),
           desc: qsTr("Asks your apps to close so they can save, then signs you out.") },
         { id: "password", label: qsTr("Change password"), icon: "key",
           desc: qsTr("The password you sign in and unlock with.") },
