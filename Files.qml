@@ -279,6 +279,9 @@ AppWindow {
     property string sheetTitle: ""
     property string sheetTarget: ""
     property string sheetSeed: ""
+    property string sheetErr: ""                // why the name in the prompt was refused: shown IN the sheet, which stays open
+    property bool sheetBusy: false
+    onSheetChanged: { win.sheetErr = ""; win.sheetBusy = false; }
     property var sheetData: ({})
 
     readonly property string homePath: Quickshell.env("HOME") || "/"
@@ -1251,21 +1254,35 @@ AppWindow {
             });
             return;
         }
-        if (name.indexOf("/") >= 0 || name === "." || name === "..") { win.say(qsTr("A name cannot contain “/”")); return; }
+        if (name.indexOf("/") >= 0 || name === "." || name === "..") {
+            win.sheetErr = name.indexOf("/") >= 0 ? qsTr("A name cannot contain “/”.") : qsTr("That name cannot be used.");
+            return;
+        }
+        if (win.sheetBusy) return;
         var pn = win.ap;
-        win.closeSheet();
+        // A refused name (taken, too long, no permission) keeps the sheet open with the reason under the
+        // box, so the name can be fixed in place. It used to close and leave one dim line in the footer.
+        function refused(r) {
+            win.sheetBusy = false;
+            if (win.sheet === "prompt" && win.sheetAction === act) win.sheetErr = r.error || qsTr("That did not work.");
+            else win.say(r.error);
+        }
         if (act === "rename") {
-            if (name === win.baseName(target)) return;
+            if (name === win.baseName(target)) { win.closeSheet(); return; }
+            win.sheetBusy = true;
             win.runOp(["rename", target, name], function (r) {
-                if (!r.ok) { win.say(r.error); return; }
+                if (!r.ok) { refused(r); return; }
+                win.closeSheet();
                 win.say(qsTr("Renamed to “%1”").arg(name), true);
                 if (pn) pn.selectAfter = r.path;
                 win.refreshAll();
             });
         } else {
             var dest = (target === "/" ? "" : target) + "/" + name;
+            win.sheetBusy = true;
             win.runOp([act, dest], function (r) {
-                if (!r.ok) { win.say(r.error); return; }
+                if (!r.ok) { refused(r); return; }
+                win.closeSheet();
                 win.say(act === "mkdir" ? qsTr("Folder “%1” made").arg(name) : qsTr("File “%1” made").arg(name), true);
                 if (pn) pn.selectAfter = r.path;
                 win.refreshAll();
@@ -1335,6 +1352,8 @@ AppWindow {
     function closeSheet() {
         if (win.sheet === "clash" && win.xferPending) { win.cancelClash(); return; }
         win.sheet = "";
+        win.sheetErr = "";
+        win.sheetBusy = false;
         win.sheetData = ({});
         body.forceActiveFocus();
     }

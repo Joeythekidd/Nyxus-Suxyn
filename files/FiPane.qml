@@ -56,6 +56,7 @@ Item {
     property real usedFrac: -1
     property bool listing: false
     property bool writable: true
+    property string loadError: ""           // the folder could not be read (gone, no permission): the well says so
     property var history: []
     property int histIndex: -1
     property string filter: ""
@@ -496,6 +497,7 @@ Item {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (j.ok === false && j.error) win.say(j.error);
+                    pn.loadError = j.ok === false ? String(j.error || qsTr("This folder could not be read.")) : "";
                     pn.currentPath = j.path || pn.currentPath;
                     pn.crumb = j.label || pn.crumb;
                     pn.entries = j.entries || [];
@@ -617,6 +619,15 @@ Item {
                 border.width: Theme.hair
                 border.color: Theme.soften(pn.isActive && win.split ? Theme.accent : Theme.text, pn.isActive && win.split ? 0.45 : Theme.aWash)
             }
+            // a drag is over this pane and letting go would put the files in the folder shown: the well lights up
+            SmoothRect {
+                anchors.fill: parent
+                radius: Theme.r2
+                visible: areaDrop.hot
+                color: Theme.soften(Theme.accent, 0.08)
+                border.width: 2
+                border.color: Theme.soften(Theme.accent, 0.85)
+            }
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: Theme.hair
@@ -640,9 +651,11 @@ Item {
                     FiListView { id: listView; win: pn.win; headerItem: header; paneDrag: paneDrag; pn: pn }
                     // Drop on the empty part of the list = into the folder shown (from another pane or app).
                     DropArea {
+                        id: areaDrop
+                        readonly property bool hot: areaDrop.containsDrag && !(win.ownDrag && win.dragPane === pn && win.dragFrom === pn.currentPath)
                         anchors.fill: parent
                         z: -1
-                        enabled: !pn.virtualView && pn.currentPath.length > 0
+                        enabled: !pn.virtualView && pn.currentPath.length > 0 && !pn.loadError.length
                         onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
                         onDropped: function (drop) {
                             if (win.ownDrag && win.dragPane === pn && win.dragFrom === pn.currentPath) return;   // dropped back where it came from
@@ -653,9 +666,21 @@ Item {
                     // >> GridView: files/FiGridView.qml
                     FiGridView { id: gridView; win: pn.win; paneDrag: paneDrag; pn: pn }
 
+                    // the folder is gone or may not be read: say that (it used to say "This folder is empty")
                     SetEmpty {
                         anchors.fill: parent
-                        visible: !pn.listing && pn.shown.length === 0
+                        visible: !pn.listing && pn.loadError.length > 0 && !pn.searchMode
+                        error: true
+                        icon: "folder"
+                        title: qsTr("This folder cannot be shown")
+                        text: pn.loadError
+                        SetButton { text: qsTr("Go up"); primary: true; onClicked: pn.up() }
+                        SetButton { text: qsTr("Home"); onClicked: pn.go(win.homePath) }
+                        SetButton { text: qsTr("Try again"); onClicked: pn.refresh() }
+                    }
+                    SetEmpty {
+                        anchors.fill: parent
+                        visible: !pn.listing && pn.shown.length === 0 && !pn.loadError.length
                                  && (!pn.searchMode || pn.searching || pn.searchNote.length > 0)
                         icon: pn.searchMode ? "search" : (pn.inTrash ? "trash" : (pn.inRecent ? "clock" : (pn.inStarred ? "star" : "folder")))
                         title: pn.searchMode ? (pn.searching ? qsTr("Searching…") : qsTr("No results"))
