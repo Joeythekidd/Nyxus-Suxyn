@@ -43,7 +43,7 @@ RECENT_MAX = 30
 DISCARD_KEEP = 30
 DEFAULT_PREFS = {"wrap": True, "fontSize": 14, "tabWidth": 4, "spaces": True, "autosave": False,
                  "lineNumbers": True, "currentLine": True, "brackets": True, "whitespace": False,
-                 "autoIndent": True, "autoClose": True, "minimap": False, "preview": False}
+                 "autoIndent": True, "autoClose": True, "preview": False}
 
 
 def out(obj) -> None:
