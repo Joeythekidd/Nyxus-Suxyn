@@ -1,3 +1,11 @@
+//@ pragma DefaultEnv QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi
+//@ pragma DefaultEnv QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi
+// ↑ Q-002 / S04-06 (2026-12-04): Quickshell reads `//@ pragma` lines before the first import and sets
+// these in its own environment before Qt starts (DefaultEnv = only if the session has not set them).
+// Without them Qt Multimedia's FFmpeg backend probes every hardware decoder it knows, CUDA included,
+// and the live shell held /dev/nvidia0, nvidia-uvm and libcuda (a `cuda000` thread) for its whole
+// life: one of the holders that keep the NVIDIA card from ever runtime-suspending. VA-API is the
+// AMD iGPU (Mesa), which is what plays the shell's video previews anyway.
 // NYXUS Daily Driver — Quickshell shell entry point.
 //
 // This is the file `qs` loads (default config, ~/.config/quickshell/shell.qml).
@@ -517,7 +525,12 @@ ShellRoot {
     // ae206c and yellow fffe42), and the two fight. bin/nyxus-supernova:162
     // carries the same warning. Note that `nyxus-beat off` reports
     // "beat: off" while leaving the daemon alive on a stale pidfile.
-    BorderPulse {}
+    // Q-002: it writes only while a rim can be seen (not locked, no screensaver over it, somebody there,
+    // a window on screen) and only the keywords that changed. See BorderPulse.qml § WHEN NOBODY CAN SEE A RIM.
+    BorderPulse {
+        locked: nyxLock.locked
+        covered: nyxSaver.shown
+    }
 
     // ── the Spill · REMOVED on the owner's instruction, 2026-08-05 ──────
     // HORIZON §5.35 argued this was bias lighting for an operating system —
@@ -665,7 +678,7 @@ ShellRoot {
     // chip, so with no settings.json this is dormant — no windows mapped,
     // no timers running.
     // Widget themes: the faces' ambient motion stands down under the lock.
-    Widgets { locked: nyxLock.locked }
+    Widgets { locked: nyxLock.locked; covered: nyxSaver.shown }
 
     // The Rail (WIP-127). One instance: a single edge-docked surface like the
     // Launcher and the Flyout, shown on the focused output.
@@ -886,6 +899,7 @@ ShellRoot {
     // `lock_secs` listener is what hands over to it. See Screensaver.qml for
     // why splitting the chain across the two is the safe arrangement.
     Screensaver {
+        id: nyxSaver
         // The one wire between the two stages. With the lock up the saver
         // stands down: it could never obscure a session-lock surface anyway,
         // but left alone it would sit underneath it stepping a 25 Hz twinkle
