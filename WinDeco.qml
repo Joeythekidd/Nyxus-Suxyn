@@ -187,19 +187,30 @@ Singleton {
     // The desktop entry that STARTS this program (its Exec's program is `exe`), for a window whose class names
     // no app: ghostty started with its own class or without a session bus ("GTK Application"), a Java or Wine
     // window. Interpreters never match (python3 is not "the Python app"). Worked out once per program.
+    // Several entries can start the same program: a terminal is also the program behind every "open X in a
+    // terminal" entry (`ghostty -e …`). Those name something else, so the program's own entry wins: an Exec
+    // that hands the program another command (-e, -x, -c, --command, --) or another identity (--class) ranks
+    // last, a hidden entry below a shown one.
     property var _progCache: ({})
     readonly property var _interpRx: /^(python[0-9.]*|perl[0-9.]*|ruby[0-9.]*|node(js)?|java|sh|bash|dash|zsh|env|gjs.*|lua.*|wine.*|flatpak|electron[0-9]*)$/
+    readonly property var _launchArgRx: /^(-e|-x|-c|--|--command(=.*)?|-e=.*|--class(=.*)?|--app-id(=.*)?|--title(=.*)?)$/
     function _byProgram(exe) {
         exe = String(exe || "").toLowerCase();
         if (!exe.length || deco._interpRx.test(exe)) return null;
         if (deco._progCache[exe] !== undefined) return deco._progCache[exe];
-        var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [], hit = null;
-        for (var i = 0; i < vals.length && !hit; i++) {
+        var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [], hit = null, best = 0;
+        for (var i = 0; i < vals.length; i++) {
             var cmd = vals[i].command || [];
             var k = 0;
             if (cmd.length && String(cmd[0]).replace(/^.*\//, "") === "env")
                 for (k = 1; k < cmd.length && String(cmd[k]).indexOf("=") > 0; k++) {}
-            if (k < cmd.length && String(cmd[k]).replace(/^.*\//, "").toLowerCase() === exe) hit = vals[i];
+            if (k >= cmd.length || String(cmd[k]).replace(/^.*\//, "").toLowerCase() !== exe) continue;
+            var own = true;
+            for (var j = k + 1; j < cmd.length; j++) if (deco._launchArgRx.test(String(cmd[j]))) own = false;
+            // (a tie goes to the entry named after the program: the same one its own class would have found)
+            var score = 1 + (own ? 2 : 0) + (vals[i].noDisplay ? 0 : 1)
+                      + (String(vals[i].id || "").toLowerCase().indexOf(exe) >= 0 ? 0.5 : 0);
+            if (score > best) { best = score; hit = vals[i]; }
         }
         deco._progCache[exe] = hit;
         return hit;
