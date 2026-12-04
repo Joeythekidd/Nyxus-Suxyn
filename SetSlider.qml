@@ -129,9 +129,13 @@ Item {
         font.family: Theme.fNum
         font.pixelSize: Theme.tLabel
         horizontalAlignment: Text.AlignRight
-        width: Math.max(34, metrics.width)
-        TextMetrics {
-            id: metrics
+        // as wide as its widest value really is in the renderer in use (TextMetrics measures the unhinted
+        // outline, 1 to 3 px short of the hinted line: the value spilled past its box)
+        width: Math.max(34, Math.ceil(widest.implicitWidth), Math.ceil(implicitWidth))
+        Text {
+            id: widest
+            visible: false
+            renderType: readout.renderType
             font: readout.font
             text: sld.format(sld.to) + sld.suffix
         }

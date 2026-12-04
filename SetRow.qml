@@ -186,7 +186,9 @@ Item {
         // ONE caption line, as approved: every row with a caption is the same height. A caption
         // too long for the line is cut with an ellipsis and shown in full when the pointer rests
         // on the row (and it is what Copy takes).
-        Text { id: capText; visible: row.caption !== ""; width: parent.width; text: row.caption
+        // Width allowance for hinted text (Theme.textRoom): the caption may reach up to s4 into the gap
+        // that separates it from the row's controls (that gap is s6 + s4, so s6 always stays clear).
+        Text { id: capText; visible: row.caption !== ""; width: Math.min(Theme.textRoom(parent.width), parent.width + Theme.s4); text: row.caption
             color: Theme.textMuted
             elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
