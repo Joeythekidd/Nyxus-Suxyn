@@ -55,7 +55,7 @@ Singleton {
         var all = Sys.btDevices;
         for (var i = 0; i < all.length; i++) {
             var d = all[i];
-            if (!d || !d.connected)
+            if (!d || !Sys.btLinked(d))
                 continue;
             parts.push(String(d.address || Sys.btLabel(d)));
         }
@@ -207,7 +207,7 @@ Singleton {
         var all = Sys.btDevices;
         for (var i = 0; i < all.length; i++) {
             var d = all[i];
-            if (!d || !d.connected)
+            if (!d || !Sys.btLinked(d))
                 continue;
             var addr = String(d.address || Sys.btLabel(d));
             if (!addr)

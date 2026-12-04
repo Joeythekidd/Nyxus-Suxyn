@@ -1802,6 +1802,12 @@ Singleton {
     // through bt-scan.py (BtScan.op): discovery paused for it, Pair waits 120 s for the person (Quickshell's
     // gives up at 25 s: "Did not receive a reply"), then Trusted + Connect. Elsewhere (the Sound
     // flyout's headphones) Quickshell's own call, behind the same busy guard.
+    // linked = really connected for the person: BlueZ brings the link up to PAIR (Connected=true while the
+    // code is on screen), and that must not read / toast as "Connected" (it toasted "Yale Assure Lock ·
+    // Connected" under the passkey sheet in the fence)
+    function btLinked(d) {
+        return !!d && !!d.connected && !d.pairing && BtScan.opOf(d.address) !== "pair";
+    }
     property var _btTapAt: ({})
     function btBusy(d) {
         if (!d) return true;

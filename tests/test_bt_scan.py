@@ -215,8 +215,12 @@ class ScanTest(unittest.TestCase):
         s = self.scan("--timeout", "40")
         s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == KEYB, timeout=6)
         s.send({"cmd": "pair", "addr": KEYB})
-        a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "display_passkey", timeout=8)
+        req = a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "display_passkey", timeout=8)
         s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == KEYB and o.get("state") == "ok", timeout=12)
+        # the sheet ends as PAIRED (BlueZ's Cancel() after success read "stopped pairing" before)
+        d = a.wait(lambda o: o.get("ev") == "done" and o.get("id") == req["id"], timeout=5)
+        self.assertEqual(d["result"], "paired")
+        self.assertFalse([o for o in a.log if o.get("ev") == "cancel"], "a successful pairing was reported as cancelled")
 
     def test_pair_passkey_entry(self):
         a = self.agent()

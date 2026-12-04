@@ -1373,7 +1373,7 @@ FloatingWindow {
             readonly property int btConnected: {
                 var n = 0, d = Sys.btDevices;
                 for (var i = 0; i < d.length; i++)
-                    if (d[i] && d[i].connected) n++;
+                    if (d[i] && Sys.btLinked(d[i])) n++;
                 return n;
             }
 

@@ -171,7 +171,7 @@ PanelWindow {
         if (!Sys.btOn) return qsTr("Off");
         var d = Sys.btDevices || [], names = [];
         for (var i = 0; i < d.length; i++)
-            if (d[i] && d[i].connected) names.push(Sys.btLabel(d[i]));
+            if (d[i] && Sys.btLinked(d[i])) names.push(Sys.btLabel(d[i]));
         if (names.length === 1) return names[0];
         if (names.length > 1) return qsTr("%1 devices").arg(names.length);
         return qsTr("On");

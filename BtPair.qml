@@ -153,7 +153,7 @@ PanelWindow {
             var keep = [], now = Date.now(), changed = false;
             for (var i = 0; i < bp.reqs.length; i++) {
                 var r = bp.reqs[i];
-                var hold = r.result === "accepted" ? 900 : r.result === "rejected" ? 600 : 3200;
+                var hold = r.result === "accepted" ? 900 : r.result === "paired" ? 1600 : r.result === "rejected" ? 600 : 3200;
                 if (r.endAt && now - r.endAt > hold) { changed = true; continue; }
                 keep.push(r);
             }
@@ -187,6 +187,7 @@ PanelWindow {
     readonly property string eyebrow: bp.isAllow && bp.kind === "service" ? qsTr("BLUETOOTH · ACCESS")
         : bp.isAllow ? qsTr("BLUETOOTH · PAIRING REQUEST") : qsTr("BLUETOOTH · PAIRING")
     readonly property string titleText: {
+        if (bp.res === "paired") return qsTr("%1 is paired").arg(bp.dev);
         if (bp.res === "accepted") return bp.isAllow ? qsTr("Allowed") : qsTr("Pairing with %1…").arg(bp.dev);
         if (bp.res === "rejected") return bp.isAllow ? qsTr("Denied") : qsTr("Pairing cancelled");
         if (bp.res === "timeout") return qsTr("No answer — timed out");
@@ -208,6 +209,7 @@ PanelWindow {
         if (bp.res === "cancelled") return qsTr("Nothing was paired. Start again from the device or from Settings › Bluetooth.");
         if (bp.res === "rejected") return bp.isAllow ? qsTr("%1 was not allowed.").arg(bp.dev) : qsTr("Nothing was paired.");
         if (bp.res === "accepted") return qsTr("Finishing up with the device.");
+        if (bp.res === "paired") return qsTr("It is ready to use and will reconnect by itself.");
         switch (bp.kind) {
         case "confirm": return qsTr("Does this code match the one shown on %1? Only pair if it does.").arg(bp.dev);
         case "pin": return qsTr("Type the PIN printed on the device or in its manual. Older devices often use 0000 or 1234.");
@@ -321,9 +323,9 @@ PanelWindow {
                 spacing: Theme.s5
                 SetGlyph {
                     Layout.alignment: Qt.AlignTop
-                    name: bp.res === "accepted" ? "check" : bp.glyph
+                    name: bp.res === "accepted" || bp.res === "paired" ? "check" : bp.glyph
                     size: Theme.iconRow
-                    color: bp.res === "accepted" ? Theme.ok : (bp.res === "timeout" || bp.res === "rejected" || bp.res === "cancelled") ? Theme.warn : Theme.textBase
+                    color: bp.res === "accepted" || bp.res === "paired" ? Theme.ok : (bp.res === "timeout" || bp.res === "rejected" || bp.res === "cancelled") ? Theme.warn : Theme.textBase
                 }
                 ColumnLayout {
                     Layout.fillWidth: true

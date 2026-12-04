@@ -1260,12 +1260,12 @@ Item {
     readonly property int notifCount: fly.h("notifCount", 0)
     readonly property int btConnected: {
         var d = Sys.btDevices || [], n = 0;
-        for (var i = 0; i < d.length; i++) if (d[i] && d[i].connected) n++;
+        for (var i = 0; i < d.length; i++) if (d[i] && Sys.btLinked(d[i])) n++;
         return n;
     }
     readonly property var btFirst: {
         var d = Sys.btDevices || [];
-        for (var i = 0; i < d.length; i++) if (d[i] && d[i].connected) return d[i];
+        for (var i = 0; i < d.length; i++) if (d[i] && Sys.btLinked(d[i])) return d[i];
         return null;
     }
     function profileName(id) {
