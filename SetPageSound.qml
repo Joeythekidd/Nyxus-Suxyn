@@ -353,11 +353,22 @@ SetPage {
         SetRow {
             icon: "clock"
             title: qsTr("Every hour")
-            sub: qsTr("The time, the weather where your Weather widget is, and how many emails came in")
+            sub: qsTr("The time, the weather where you are right now, and how many emails came in")
             SetSwitch {
                 tone: page.tone
                 checked: SettingsStore.boolValue("homepod_voice_hourly", true)
                 onToggled: function (v) { SettingsStore.setValue("homepod_voice_hourly", v); }
+            }
+        }
+
+        SetRow {
+            icon: "clock"
+            title: qsTr("Morning briefing and evening wrap-up")
+            sub: qsTr("A short spoken briefing the first time you are at the computer each morning, and a wrap-up in the evening")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_briefing", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_briefing", v); }
             }
         }
 
