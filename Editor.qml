@@ -1401,8 +1401,11 @@ AppWindow {
             var block = edit.text.substring(sp[0], sp[1]), ls = block.split("\n");
             var out = fn(ls);
             var nb = out.join("\n");
+            var hadSel = edit.selectionStart !== edit.selectionEnd, fromEnd = sp[1] - edit.cursorPosition;
             pane.replaceRange(sp[0], sp[1], nb);
-            if (keepSel !== false) edit.select(sp[0], sp[0] + nb.length);
+            // like VS Code / Sublime: a selection stays selected; a bare caret stays a caret where it was in the line
+            if (hadSel && keepSel !== false) edit.select(sp[0], sp[0] + nb.length);
+            else edit.cursorPosition = Math.max(sp[0], sp[0] + nb.length - fromEnd);
         }
         function indentLines(dir) {
             var u = pane.indentUnit(), tw = win.prefs.tabWidth;
