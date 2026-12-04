@@ -174,7 +174,7 @@ ColumnLayout {
                                 required property var modelData
                                 readonly property string cid: cell.modelData.id
                                 height: pr.height
-                                width: cell.modelData.w ? win.colWidth(cell.modelData) : Math.max(cell.modelData.min || 30, (procList.width - win.fixedColsW) / Math.max(1, win.flexCols))
+                                width: Theme.pxDown(cell.modelData.w ? win.colWidth(cell.modelData) : Math.max(cell.modelData.min || 30, (procList.width - win.fixedColsW) / Math.max(1, win.flexCols)))
                                 // name cell: tree indent, fold arrow, state bar
                                 Rectangle {
                                     visible: cell.cid === "name"
@@ -234,7 +234,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            width: Math.min(380, parent.width * 0.48)
+            width: Theme.px(Math.min(380, parent.width * 0.48))
             z: 10
             SmoothRect {
                 anchors.fill: parent
