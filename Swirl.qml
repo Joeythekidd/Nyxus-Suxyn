@@ -1887,20 +1887,28 @@ Item {
         format: ShaderEffectSource.RGBA16F
     }
 
-    // 6 ── the Jacobi chain. 22 links, each one layer.
+    // 6 ── the Jacobi chain. 22 iterations, TWO per layer (11 links).
+    // IDLE COST (Q-002, 2026-12-04): shaders/swirl_pressure2.frag does two iterations in one layer and gives
+    // the same bits as two single links (it recomputes the first iteration's four neighbours and rounds them
+    // the way the RGBA16F layer between them did — proved texel for texel on this machine, see the shader's
+    // header). A layer pass is mostly CPU; at the bar's ~82 steps a second this is ~900 fewer passes a second
+    // for the same solve. An odd iteration count ends on one single-iteration link.
+    readonly property int _pLinks: Math.ceil(pressureIterations / 2)
     Repeater {
         id: pChain
-        model: root.pressureIterations
+        model: root._pLinks
         delegate: Item {
             id: link
             required property int index
             readonly property ShaderEffectSource out: pBuf
             readonly property ShaderEffect fx: pFx
+            readonly property bool single: root.pressureIterations % 2 === 1 && link.index === root._pLinks - 1
             ShaderEffect {
                 id: pFx
                 width: root._simW; height: root._simH
                 blending: false
-                fragmentShader: Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
+                fragmentShader: link.single ? Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
+                                            : Qt.resolvedUrl("shaders/swirl_pressure2.frag.qsb")
                 property variant uPressure: link.index === 0 ? pClearBuf
                                                              : pChain.itemAt(link.index - 1).out
                 property variant uDivergence: divBuf
