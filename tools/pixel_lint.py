@@ -10,6 +10,8 @@ It fails on four things (owner lock-in rule 2):
          Math.round|floor|ceil / a Theme grid token)
   LAYER  layer.enabled (or a ShaderEffectSource) without textureSize: Theme.texSize(...)
   TYPE   Inter Display (Theme.fUiTitle) under 20 px, or Inter (Theme.fUi) at 20 px and over
+  TEXT   a text element that does not go through the shell text pipeline (no renderType, or QtRendering)
+  ICON   an interface icon (app icon, drawn glyph, SVG) decoded at a size other than the device pixels shown
   HEX    a hex colour outside the token module
 
 Exemptions are written IN the source, on the line or the line above, as
@@ -26,11 +28,13 @@ import re
 import subprocess
 import sys
 
-TOKEN_MODULES = ("Theme.qml", "FaceKit.qml", "ContentPalette.qml")
+# Theme = interface tokens; FaceKit = widget-face tokens; ContentPalette = the one content-colour file;
+# cards/Theme.qml = the card binder's own, deliberately separate token singleton.
+TOKEN_MODULES = ("Theme.qml", "FaceKit.qml", "ContentPalette.qml", "cards/Theme.qml")
 # Never read (owner hard rule: lock screen and greeter are off-limits) — counted and printed, not scanned.
 NEVER_READ = re.compile(r"(^|/)Lock[^/]*\.qml$|^greeter/")
 # Not shipped surfaces: archived backups and old lane harnesses (not in qmldir, not loaded by shell.qml).
-NOT_LOADED = re.compile(r"\.bak|^\.setpage-bak|^\.tape-bak|^lanes/|^tests/|^tools/|^pv/")
+NOT_LOADED = re.compile(r"\.bak|^\.setpage-bak|^\.tape-bak|^lanes/|^tests/|^tools/|^pv/|^vizprobe\.qml$")  # vizprobe = standalone developer probe
 
 GEOM_KEYS = (
     r"x|y|width|height|implicitWidth|implicitHeight|border\.width|strokeWidth|"
@@ -49,8 +53,8 @@ VECTOR_ELEMS = {
     "LinearGradient", "RadialGradient", "ConicalGradient", "GradientStop", "Gradient",
     "Scale", "Rotation", "Matrix4x4", "Shear",
 }
-SNAP_CALLS = ("Math.round", "Math.floor", "Math.ceil", "Math.trunc", "Theme.px", "Theme.pxUp", "Theme.pxDown",
-              "Theme.pxOdd", "Theme.pxEven", "Theme.up4", "Theme.texSize", "parseInt", "Theme.strokeW",
+SNAP_CALLS = ("crop.snap", "col.snap", "sr.snap", "Math.round", "Math.floor", "Math.ceil", "Math.trunc", "Theme.px", "Theme.pxUp", "Theme.pxDown",
+              "Theme.pxCell", "Theme.pxMid", "Theme.up4", "Theme.texSize", "parseInt", "Theme.strokeW",
               "Theme.pxHalf")
 FRAC_LIT = re.compile(r"(?<![\w.])(?:\d+\.\d*[1-9]\d*|\.\d*[1-9]\d*)(?![\w.])")
 EXEMPT_RE = re.compile(r"//\s*pixel-lint:\s*([a-z]+)\s*(?:—|--|-|:)?\s*(.*)$")
@@ -150,6 +154,11 @@ def frac_reason(expr, tainted):
     return ""
 
 
+TEXTFIX = []  # (file, line index, column after the opening brace) of text elements with no renderType
+TYPEFIX = {}  # (file, line index) -> the family expression the type rule asks for
+SPANS = {}  # (file, line index, key, expr) -> (start col, end col) of a single-line expression, else None
+
+
 class QmlFile:
     def __init__(self, path, text):
         self.path = path
@@ -173,10 +182,34 @@ class QmlFile:
         return None, False
 
 
+JS_WORDS = {"return", "else", "do", "try", "finally", "in", "of", "typeof", "new", "function", "case", "default", "var", "let", "const"}
+
+
+def block_name(head, parent):
+    """Name of the block opened by the `{` that follows `head`: a QML type, 'grp:<group>' or 'js'."""
+    head = head.rstrip()
+    m = re.search(r"([A-Za-z_][\w.]*)$", head)
+    if not m:
+        return "js"
+    w = m.group(1)
+    before = head[:m.start()].rstrip()
+    if w in JS_WORDS:
+        return "js"
+    if w[0].isupper():
+        if before.endswith(("new", "=", "(", ",", "return", "?", "&&", "||", "[")) and not re.search(r"\bproperty\s+\w+\s+\w+\s*:$", before):
+            return "js"
+        return w
+    if parent == "js":
+        return "js"
+    # grouped property block:  anchors { … }  font { … }  border { … }  layer { … }
+    if re.fullmatch(r"[a-z][\w.]*", w) and (before == "" or before.endswith((";", "{", "}"))):
+        return "grp:" + w
+    return "js"
+
+
 def elem_stack_walk(qf):
-    """Yield (line_index, stack) where stack is the list of enclosing block names (QML types or 'js')."""
+    """Yield (line_index, stack) where stack is the list of enclosing block names (QML types, grp:x or 'js')."""
     stack = []
-    opener = re.compile(r"([A-Za-z_][\w.]*)?\s*(\([^(){}]*\))?\s*(=>)?\s*\{")
     for i, code in enumerate(qf.code):
         yield i, list(stack)
         pos = 0
@@ -190,26 +223,7 @@ def elem_stack_walk(qf):
                     stack.pop()
                 pos = cb + 1
                 continue
-            head = code[:ob].rstrip()
-            m = re.search(r"([A-Za-z_][\w.]*)$", head)
-            name = "js"
-            if m:
-                w = m.group(1)
-                before = head[:m.start()].rstrip()
-                if w[0].isupper() and not before.endswith(("new", "=", "(", ",", "return", "?", "&&", "||")) \
-                        and not (before.endswith(":") and re.search(r"\b(case|default)\s*$", before[:-1] + " ")):
-                    name = w
-                    # `property Type name: Type {` and `id: Type {` are still elements
-                elif w in ("else", "do", "try", "finally"):
-                    name = "js"
-                elif re.fullmatch(r"[a-z][\w.]*", w) and before.endswith("") and not re.search(r"[)=:]$|=>$", head):
-                    # grouped property block:  anchors { … }  font { … }  border { … }  layer { … }
-                    name = "grp:" + w
-            if (stack and stack[-1] == "js") and not name[0].isupper():
-                name = "js"
-            if head.endswith((")", "=>", "=", ":", "(", ",", "[", "?", "return")) and not name[0].isupper():
-                name = "js"
-            stack.append(name)
+            stack.append(block_name(code[:ob], stack[-1] if stack else ""))
             pos = ob + 1
 
 
@@ -226,13 +240,12 @@ def property_exprs(qf):
             if pre.strip() and not re.search(r"[;{]\s*$", pre):
                 continue
             key = m.group(1)
-            # inline element on the same line?  Rectangle { width: 1 … }
+            # blocks opened / closed earlier on this same line
             local_stack = list(stack)
-            for om in re.finditer(r"([A-Za-z_][\w.]*)\s*\{", pre):
-                w = om.group(1)
-                local_stack.append(w if w[0].isupper() else ("grp:" + w if not re.search(r"[)=:]\s*$", pre[:om.start()]) else "js"))
-            for _ in range(pre.count("}")):
-                if local_stack:
+            for k, ch in enumerate(pre):
+                if ch == "{":
+                    local_stack.append(block_name(pre[:k], local_stack[-1] if local_stack else ""))
+                elif ch == "}" and local_stack:
                     local_stack.pop()
             if local_stack and local_stack[-1] == "js":
                 continue
@@ -272,10 +285,65 @@ def property_exprs(qf):
                     rest = " " + qf.code[j]
                     continue
                 break
+            span = (m.end(), m.end() + len(expr)) if j == i else None
             expr = expr.strip()
             if not expr or expr.startswith("{"):
                 continue
+            SPANS[(qf.path, i, key, expr)] = span
             yield i, key, expr, local_stack
+
+
+def flat_block(qf, i, col):
+    """The own (depth-1) text of the element whose opening brace is at code[i][col]; children are left out."""
+    depth = 0
+    flat = []
+    j = i
+    seg = qf.code[i][col:]
+    raw = qf.raw[i][col:]
+    while True:
+        stop = False
+        for k, ch in enumerate(seg):
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    stop = True
+                    break
+            elif depth == 1:
+                flat.append(raw[k] if k < len(raw) else ch)
+        flat.append("\n")
+        if stop or j + 1 >= len(qf.code):
+            break
+        j += 1
+        seg = qf.code[j]
+        raw = qf.raw[j]
+    return "".join(flat)
+
+
+def eval_sizes(expr, tvals):
+    """Every pixel size a font.pixelSize expression can take (nominal, text scale 1), or None if it cannot be told."""
+    if expr is None:
+        return None
+    e = re.sub(r"Theme\.(\w+)", lambda mm: repr(tvals[mm.group(1)]) if mm.group(1) in tvals else mm.group(0), expr)
+    e = re.sub(r"Math\.(round|floor|ceil)", "", e)
+    # ternaries: every literal branch
+    parts = re.split(r"[?:]", e) if "?" in e else [e]
+    out = []
+    for i, part in enumerate(parts):
+        part = part.strip()
+        if "?" in e and i == 0:
+            continue  # the condition
+        if re.fullmatch(r"[\d\s.+\-*/()]+", part or "x"):
+            try:
+                out.append(float(eval(part, {"__builtins__": {}}, {})))
+            except Exception:
+                return None
+        elif "?" in e and re.search(r"[<>=!&|]", part):
+            continue  # a nested condition
+        else:
+            return None
+    return out or None
 
 
 def theme_values(root):
@@ -291,6 +359,10 @@ def theme_values(root):
         if not m:
             continue
         typ, name, expr = m.groups()
+        tm = re.fullmatch(r"typePx\((\d+(?:\.\d+)?)\)", expr)   # the type scale: nominal px at text scale 1
+        if tm:
+            vals[name] = float(tm.group(1))
+            continue
         if re.fullmatch(r"-?\d+(\.\d+)?", expr):
             vals[name] = float(expr)
             if typ != "int" and float(expr) != int(float(expr)):
@@ -314,6 +386,36 @@ def git_files(root):
     return sorted(x for x in out.stdout.split("\n") if x)
 
 
+def grid_report(root, files):
+    """--list grid: whole-pixel spacing / stroke literals that are not on the Theme grid (information, never a failure:
+    moving one onto the scale changes the design's spacing, which is the owner's decision, not a snap)."""
+    space = {0, 1, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48}
+    off = {}
+    n = on = 0
+    for rel in files:
+        qf = QmlFile(rel, open(os.path.join(root, rel), encoding="utf-8", errors="replace").read())
+        for i, key, expr, stack in property_exprs(qf):
+            if not re.fullmatch(r"-?\d+", expr.strip()):
+                continue
+            v = abs(int(expr))
+            if re.search(r"spacing|[Mm]argin|[Pp]adding", key):
+                n += 1
+                if v in space:
+                    on += 1
+                else:
+                    off.setdefault("space %d" % v, []).append("%s:%d" % (rel, i + 1))
+            elif key in ("border.width", "strokeWidth"):
+                n += 1
+                if v in (0, 1, 2):
+                    on += 1
+                else:
+                    off.setdefault("stroke %d" % v, []).append("%s:%d" % (rel, i + 1))
+    print("# grid report: %d literal spacing/stroke bindings, %d on the Theme grid, %d off it" % (n, on, n - on))
+    for k in sorted(off, key=lambda t: -len(off[t])):
+        print("%-10s %4d  e.g. %s" % (k, len(off[k]), ", ".join(off[k][:4])))
+    return 0
+
+
 def main():
     args = sys.argv[1:]
     mode = "lint"
@@ -327,8 +429,10 @@ def main():
     notloaded = [f for f in allfiles if not NEVER_READ.search(f) and NOT_LOADED.search(f)]
     files = [f for f in allfiles if not NEVER_READ.search(f) and not NOT_LOADED.search(f)]
     tvals, tfrac = theme_values(root)
+    if mode == "list" and kind == "grid":
+        return grid_report(root, files)
 
-    hits = {"GEOM": [], "LAYER": [], "TYPE": [], "HEX": [], "EXEMPT-NO-REASON": []}
+    hits = {"GEOM": [], "LAYER": [], "TYPE": [], "TEXT": [], "ICON": [], "HEX": [], "EXEMPT-NO-REASON": []}
     exempt = []
     counts = {"geom_bindings": 0, "layers": 0, "texts": 0, "files": len(files)}
     listing = []
@@ -489,10 +593,12 @@ def main():
                 counts["texts"] += 1
                 # the pixel size of the same element: nearest font.pixelSize within the element (±12 lines, same depth walk)
                 size_expr = None
+                size_raw = None
                 for j in list(range(i, min(len(qf.code), i + 10))) + list(range(i - 1, max(-1, i - 10), -1)):
-                    sm = re.search(r"(?:font\.)?pixelSize\s*:\s*([^;]+)", qf.code[j])
+                    sm = re.search(r"(?:font\.)?pixelSize\s*:\s*([^;}]+)", qf.code[j])
                     if sm:
                         size_expr = sm.group(1).strip()
+                        size_raw = qf.raw[j][sm.start(1):sm.end(1)].strip()
                         break
                     if j != i and re.search(r"(?<![\w.])(Text|TextInput|TextEdit|Label|TextField|TextArea|TextMetrics|FontMetrics)\s*\{", qf.code[j]) and j > i:
                         break
@@ -500,23 +606,76 @@ def main():
                 display = bool(re.search(r"Theme\.fUiTitle\b|Inter Display", rawfam))
                 text_only = bool(re.search(r"Theme\.fUi\b", rawfam)) and not display
                 both = bool(re.search(r"Theme\.fUiTitle\b", rawfam)) and bool(re.search(r"Theme\.fUi\b", rawfam))
-                sizes = []
-                if size_expr is not None:
-                    e = re.sub(r"Theme\.(\w+)", lambda mm: repr(tvals[mm.group(1)]) if mm.group(1) in tvals else mm.group(0), size_expr)
-                    sizes = [float(x) for x in re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", e)]
-                    unresolved = bool(re.search(r"[A-Za-z_]", re.sub(r"Math\.\w+|\?|:", "", e)))
-                else:
-                    unresolved = True
+                sizes = eval_sizes(size_expr, tvals)
+                unresolved = sizes is None
+                sizes = sizes or []
                 if mode == "list" and kind == "type":
                     listing.append("%s:%d: family=%s  pixelSize=%s" % (rel, i + 1, fam[:70], size_expr))
                 if both:
                     continue  # a size-switched family (Theme.fontFor / ternary on the size): checked by its own rule below
-                if display and sizes and min(sizes) < 20 and not unresolved:
-                    note("TYPE", i, "Inter Display at %s px (< 20): use Theme.fUi" % size_expr, "type")
-                elif display and unresolved:
-                    note("TYPE", i, "Inter Display with a size the lint cannot resolve (%s): use Theme.uiFont(size)" % size_expr, "type")
-                elif text_only and sizes and min(sizes) >= 20 and not unresolved:
-                    note("TYPE", i, "Inter (text) at %s px (>= 20): use Theme.fUiTitle" % size_expr, "type")
+                fix = ""
+                if display and not unresolved and max(sizes) < 20:
+                    fix = "Theme.fUi"
+                    msg = "Inter Display at %s px (< 20): use Theme.fUi" % size_expr
+                elif text_only and not unresolved and min(sizes) >= 20:
+                    fix = "Theme.fUiTitle"
+                    msg = "Inter (text) at %s px (>= 20): use Theme.fUiTitle" % size_expr
+                elif unresolved or (display and min(sizes) < 20) or (text_only and max(sizes) >= 20):
+                    fix = "Theme.uiFont(%s)" % size_raw if size_raw else ""
+                    msg = "%s with a size that is not one fixed side of 20 px (%s): use Theme.uiFont(size)" % (
+                        "Inter Display" if display else "Inter (text)", size_expr)
+                if fix or (unresolved and (display or text_only)):
+                    TYPEFIX[(rel, i)] = fix
+                    note("TYPE", i, msg, "type")
+
+        # ---- TEXT: every text element goes through the shell text pipeline -------------------------------
+        local_label = re.search(r"component\s+Label\s*:", text) is not None
+        for i, c in enumerate(qf.code):
+            for m in re.finditer(r"(?<![\w.])(Text|TextInput|TextEdit|TextField|TextArea|Label)\s*\{", c):
+                if m.group(1) == "Label" and local_label:
+                    continue  # this file's own inline `component Label`, checked where it is declared
+                depth = 0
+                flat = []
+                j = i
+                seg = c[m.end() - 1:]
+                while True:
+                    stop = False
+                    for ch in seg:
+                        if ch == "{":
+                            depth += 1
+                        elif ch == "}":
+                            depth -= 1
+                            if depth == 0:
+                                stop = True
+                                break
+                        elif depth == 1:
+                            flat.append(ch)
+                    flat.append("\n")
+                    if stop or j + 1 >= len(qf.code):
+                        break
+                    j += 1
+                    seg = qf.code[j]
+                counts["textitems"] = counts.get("textitems", 0) + 1
+                rm = re.search(r"renderType\s*:\s*([^;\n]+)", "".join(flat))
+                if not rm:
+                    TEXTFIX.append((rel, i, m.end()))
+                    note("TEXT", i, "%s without renderType: Theme.textCrisp (falls back to the fuzzy distance-field renderer)" % m.group(1), "type")
+                elif rm.group(1).strip() == "Text.QtRendering":
+                    note("TEXT", i, "%s on Text.QtRendering (fuzzy, colour-fringed): use Theme.textCrisp" % m.group(1), "type")
+
+        # ---- ICON: an interface icon is decoded at exactly the device pixels it covers ------------------
+        for i, c in enumerate(qf.code):
+            for m in re.finditer(r"(?<![\w.])(Image|IconImage)\s*\{", c):
+                body = flat_block(qf, i, m.end() - 1)
+                sm = re.search(r"(?<![\w.])source\s*:\s*([^\n]+(?:\n\s*[?:][^\n]+)*)", body)
+                if not sm or not re.search(r"iconPath\(|glyph\w*Url\(|_svg\(|LookIcons\.path\(|\.svg", sm.group(1)):
+                    continue
+                counts["icons"] = counts.get("icons", 0) + 1
+                zm = re.search(r"sourceSize(?:\.width)?\s*:\s*([^\n;]+)", body)
+                if not zm:
+                    note("ICON", i, "icon Image without sourceSize (decoded at the file's size, then scaled)", "soft")
+                elif not re.search(r"dpr|Theme\.iconTex\(|Theme\.texSize\(|TrayPx", zm.group(1)):
+                    note("ICON", i, "icon decoded at %s, not at the device pixels it is shown at: use Theme.iconTex(size)" % zm.group(1).strip(), "soft")
 
         # ---- HEX ----------------------------------------------------------------------------------
         if not is_token:
@@ -529,6 +688,11 @@ def main():
                             listing.append("%s:%d: %s" % (rel, i + 1, m.group(0)))
                         note("HEX", i, "hex %s outside the token module" % m.group(0), "content")
                         break
+                else:
+                    # a colour written inside a longer string (SVG / CSS text built in QML)
+                    em = re.search(r"#[0-9a-fA-F]{6}(?![0-9a-zA-Z])", raw)
+                    if em and em.start() < len(cm) and cm[em.start()] == "_":
+                        note("HEX", i, "hex %s inside a string, outside the token module" % em.group(0), "content")
 
     if mode == "list":
         print("\n".join(listing))
@@ -537,15 +701,17 @@ def main():
         return 0
 
     print("pixel-lint: %d shell QML files scanned · %d geometry bindings · %d layers/effect sources · %d Inter text sites"
-          % (counts["files"], counts["geom_bindings"], counts["layers"], counts["texts"]))
+          " · %d text elements · %d icon images"
+          % (counts["files"], counts["geom_bindings"], counts["layers"], counts["texts"],
+             counts.get("textitems", 0), counts.get("icons", 0)))
     print("  never read (owner hard rule, lock screen + greeter): %d files" % len(never))
     print("  not loaded (archived backups, old lane harnesses, tests, pv, tools): %d files" % len(notloaded))
     total = 0
-    for k in ("GEOM", "LAYER", "TYPE", "HEX", "EXEMPT-NO-REASON"):
+    for k in ("GEOM", "LAYER", "TYPE", "TEXT", "ICON", "HEX", "EXEMPT-NO-REASON"):
         print("%-17s %d" % (k, len(hits[k])))
         total += len(hits[k])
     lim = int(os.environ.get("PIXEL_LINT_MAX", "40"))
-    for k in ("GEOM", "LAYER", "TYPE", "HEX", "EXEMPT-NO-REASON"):
+    for k in ("GEOM", "LAYER", "TYPE", "TEXT", "ICON", "HEX", "EXEMPT-NO-REASON"):
         for rel, ln, msg in hits[k][:lim]:
             print("  %s %s:%d: %s" % (k, rel, ln, msg))
         if len(hits[k]) > lim:
@@ -566,7 +732,8 @@ def main():
     if total:
         print("PIXEL-LINT: %d HIT(S)" % total)
         return 1
-    if counts["geom_bindings"] < 1000 or counts["layers"] < 10 or counts["texts"] < 100:
+    if (counts["geom_bindings"] < 1000 or counts["layers"] < 10 or counts["texts"] < 100
+            or counts.get("textitems", 0) < 1000 or counts.get("icons", 0) < 10):
         print("PIXEL-LINT: FAIL (vacuous: the scan saw too little to mean anything)")
         return 1
     print("PIXEL-LINT: PASS")
