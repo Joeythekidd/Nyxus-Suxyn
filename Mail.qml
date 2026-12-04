@@ -102,6 +102,7 @@ AppWindow {
     property var pendingOpen: null           // {acct, folder, uid, then} from a notification button
     property string defaultMailer: ""
     property var attPaths: ({})              // "acct:folder:uid:n" -> a private temp copy (drag out)
+    property string lastSaved: ""
     property string benchResult: ""
 
     readonly property var vipSet: { var s = {}; win.vip.forEach(function (e) { s[String(e).toLowerCase()] = true; }); return s; }
@@ -838,13 +839,15 @@ AppWindow {
             });
         });
     }
-    function saveEml(m) {
+    function saveEml(m, to) {
         if (!m) return;
         var nm = (String(m.subject || "message").replace(/[\/\\:*?"<>|]+/g, " ").trim().substring(0, 80) || "message") + ".eml";
-        dialog.run(["picksave", nm, qsTr("Save the message")], function (p) {
+        var done = function (p) {
             if (!p.ok) { if (p.error) win.say(p.error); return; }
-            reading.run(["saveeml", m.acct, m.folder, String(m.uid), p.path], function (r) { win.say(r.ok ? qsTr("Saved “%1”").arg(String(r.path || p.path).split("/").pop()) : r.error); });
-        });
+            reading.run(["saveeml", m.acct, m.folder, String(m.uid), p.path], function (r) { win.lastSaved = r.ok ? String(r.path || p.path) : ""; win.say(r.ok ? qsTr("Saved “%1”").arg(String(r.path || p.path).split("/").pop()) : r.error); });
+        };
+        if (to) done({ ok: true, path: to });                 // the fence names the file; a person picks it below
+        else dialog.run(["picksave", nm, qsTr("Save the message")], done);
     }
 
     // search: words and chips; Enter asks the server (or everything on this computer)
@@ -1034,7 +1037,7 @@ AppWindow {
         var a = win.acctById(b.acct), id = win.identityFor(b.acct, b.to || []), sig = win.sigFor(id), rich = win.prefs.compose !== "plain";
         var headT = qsTr("---------- Forwarded message ----------") + "\n" + qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("Date: %1").arg(Qt.formatDateTime(new Date(b.date * 1000), "d MMM yyyy, hh:mm")) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n" + qsTr("To: %1").arg(win.addrList(b.to));
         var text = (sig ? "\n\n-- \n" + sig : "") + "\n\n" + headT + "\n\n" + (b.text || "");
-        var html = (sig ? "<br><br>-- <br>" + ML.textToHtml(sig) : "") + "<br><br>" + ML.textToHtml(headT) + "<br><br>" + (b.hasHtml ? String(b.html).replace(/@@QUOTE@@/g, "#888") : ML.textToHtml(b.text || ""));
+        var html = (sig ? "<br><br>-- <br>" + ML.textToHtml(sig) : "") + "<br><br>" + ML.textToHtml(headT) + "<br><br>" + (b.hasHtml ? String(b.html).replace(/@@QUOTE@@/g, Paper.sentQuote) : ML.textToHtml(b.text || ""));
         var fwd = /^fwd?:/i.test(b.subject) ? b.subject : "Fwd: " + b.subject;
         win.compose({ account: b.acct === "@file" ? win.acctId : b.acct, fromEmail: id ? id.email : "", subject: fwd, text: text, html: rich ? html : "", rich: rich, caretTop: true });
         b.attachments.forEach(function (at) {
@@ -1467,7 +1470,11 @@ AppWindow {
             else if (what === "unsub") win.showUnsub();
             else if (what === "link") win.openLink(arg);
             else if (what === "att") { if (win.body && win.body.attachments[Number(arg)]) win.openAttachment(win.body.attachments[Number(arg)], false); }
-            else if (what === "quick") win.quickReply(arg);
+            else if (what === "quick") win.quickReply(/^[0-9]+$/.test(arg) ? (win.prefs.quickReplies[Number(arg)] || "") : arg);
+            else if (what === "rulesave") sheets.saveRules();
+            else if (what === "saveeml") win.saveEml(win.curMsg, arg);
+            else if (what === "rulesrun") win.runRulesNow();
+            else if (what === "identity") { setupView.addIdentity(); setupView.setId(setupView.ids.length - 1, "email", arg); setupView.saveAcct(); }
             else if (what === "rule") { if (t.length) win.ruleFrom(t[0]); }
             else if (what === "archive") win.archive();
             else if (what === "due") dueT.triggered();
@@ -1481,6 +1488,7 @@ AppWindow {
         }
         function menu(which: string): string {
             var rows = which === "msg" && win.curMsg ? win.msgMenu(win.curMsg) : which === "search" ? win.searchMenu() : which === "acct" && win.curAcct ? win.acctMenu(win.curAcct)
+                     : which === "from" && win.composeOn ? composer.fromMenu()
                      : which === "folder" && win.curFolderRow ? win.folderMenu(win.acctId, win.curFolderRow) : win.moreRows(), out = [];
             for (var i = 0; i < rows.length; i++) if (rows[i].enabled !== false) out.push(rows[i].separator ? "|" : String(rows[i].label) + (rows[i].items ? " >" : ""));
             return out.join(" / ");

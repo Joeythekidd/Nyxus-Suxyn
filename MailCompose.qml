@@ -422,16 +422,22 @@ Item {
                 columnSpacing: Theme.s3
                 rowSpacing: Theme.s2
                 Lbl { Layout.preferredWidth: 58; text: qsTr("From") }
-                Tool {
-                    id: fromBtn
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.maximumWidth: 560
-                    icon: "user"
-                    mark: cmp.ident ? (cmp.ident.name ? cmp.ident.name + " <" + cmp.ident.email + ">" : cmp.ident.email) : ""
-                    tip: qsTr("Send from another address")
-                    onTapped: { var g = fromBtn.mapToItem(null, 0, fromBtn.height); Menu.openAtPointer(cmp.fromMenu(), null, qsTr("From"), cmp.app.x + g.x, cmp.app.y + g.y); }
+                    spacing: Theme.s2
+                    // the account colour, next to the address it sends from
+                    Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10; radius: 5; color: cmp.app.acctTone(cmp.draft.account) }
+                    Tool {
+                        id: fromBtn
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 560
+                        icon: "user"
+                        mark: cmp.ident ? (cmp.ident.name ? cmp.ident.name + " <" + cmp.ident.email + ">" : cmp.ident.email) : ""
+                        tip: qsTr("Send from another address")
+                        onTapped: { var g = fromBtn.mapToItem(null, 0, fromBtn.height); Menu.openAtPointer(cmp.fromMenu(), null, qsTr("From"), cmp.app.x + g.x, cmp.app.y + g.y); }
+                    }
                 }
-                Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10; radius: 5; color: cmp.app.acctTone(cmp.draft.account) }
+                Item { Layout.preferredWidth: 1 }
                 Lbl { Layout.preferredWidth: 58; text: qsTr("To") }
                 SetField {
                     id: cTo

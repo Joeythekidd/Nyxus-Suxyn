@@ -4,3 +4,5 @@
 // These are the only colour literals Mail has.
 .pragma library
 var paper = { bg: "#FFFFFF", ink: "#1F2328", dim: "#6A737D", link: "#0B62C4", rule: "#E1E4E8" };
+// the grey of quoted lines inside a reply that is SENT (the recipient's mail app shows it, so it is content)
+var sentQuote = "#888888";

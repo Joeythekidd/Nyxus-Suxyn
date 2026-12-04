@@ -38,7 +38,7 @@ Item {
 
     // app name -> glyph name. Unknown names fall through to the themed logo.
     readonly property var alias_: ({
-        "thunderbird": "mail", "mail": "mail", "org.mozilla.thunderbird": "mail",
+        "thunderbird": "mail", "mail": "mail", "org.mozilla.thunderbird": "mail", "nyxus-mail": "mail", "@mail": "mail",
         "chromium": "globe", "web-browser": "globe", "firefox": "globe", "browser": "globe",
         "files": "folder", "@files": "folder", "nyxus-files": "folder",
         "settings": "gear", "@settings": "gear", "nyxus-settings": "gear",
