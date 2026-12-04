@@ -180,7 +180,7 @@ Singleton {
           blurb: qsTr("Units, location and the live sky"),
           glyph: "", cat: "apps", module: 6, page: "SetPageWeather.qml",
           group: "Nyxus apps",
-          keywords: "weather,fahrenheit,celsius,units,forecast,open-meteo" },
+          keywords: "weather,fahrenheit,celsius,units,forecast,open-meteo,location,my location,gps,where am i,city,travel" },
         // batch 5: "Hardware" alone was also About's "This machine's hardware" (key `hardware`);
         // this page sets up the Hardware APP, and its name says so
         { key: "app-control", title: qsTr("Hardware app"),

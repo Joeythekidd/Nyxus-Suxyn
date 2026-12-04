@@ -445,6 +445,8 @@ Singleton {
         { key: "app-weather", kind: "section",
           label: qsTranslate("SetPageWeather", "Reading"), sub: "" },
         { key: "app-weather", kind: "control",
+          label: qsTranslate("SetPageWeather", "Use my location"), sub: "" },
+        { key: "app-weather", kind: "control",
           label: qsTranslate("SetPageWeather", "Units"), sub: "" },
         { key: "app-weather", kind: "control",
           label: qsTranslate("SetPageWeather", "Live sky in the window"), sub: "" },
