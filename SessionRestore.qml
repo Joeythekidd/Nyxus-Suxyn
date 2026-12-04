@@ -39,6 +39,9 @@ Singleton {
         String(Qt.resolvedUrl("recovery-io.py")).replace(/^file:\/\//, ""))
 
     property bool checked: false
+    // Q-035: a crash report someone asked to see (nyxus-crash-view -> `qs ipc call recovery crash FILE`);
+    // Settings ▸ Recovery takes it and shows the readable report
+    property string pendingCrash: ""
     // id -> where that window is (a page key, a folder, a file); written by the apps through note()
     property var where: ({})
     signal reopenAt(string app, string where)

@@ -910,6 +910,13 @@ ShellRoot {
         target: "recovery"
         function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(",")
                                           + " | where=" + JSON.stringify(SessionRestore.where) + " | safe=" + (SafeMode.on ? (SafeMode.reason || "1") : "0"); }
+        // Q-035: open Settings ▸ Recovery on a readable report (FILE = a digest in ~/.cache/nyxus/crashes, or "last")
+        function crash(file: string): string {
+            SessionRestore.pendingCrash = "";
+            SessionRestore.pendingCrash = file === "" ? "last" : file;
+            Bus.openSettings("recovery");
+            return "showing";
+        }
         // Q-035 test door: reopen a list the way the crash path does ("files,settings" + a where JSON)
         function reopen(list: string, where: string): string {
             var w = {};
