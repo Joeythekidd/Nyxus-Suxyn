@@ -1,0 +1,631 @@
+#!/usr/bin/env python3
+"""net-io.py — the network backend of the shell (Q-034).
+
+One small helper behind the flyout tiles and Settings > Network, so the logic is in one place and
+every piece can be tested against stand-in tools:
+
+    net-io.py airplane status | set on|off
+    net-io.py portal   status | open [URI] | stream
+    net-io.py hotspot  status | band bg|a | qr
+    net-io.py vpn      list | auto NAME yes|no | route NAME all|only | import FILE | tailscale [up|down]
+
+Everything prints ONE JSON document (stream prints one JSON line per change) and exits 0 when the
+answer is valid, even when the answer is "no". Real tools (nmcli, rfkill, iw, ip, qrencode,
+tailscale, a browser) are found ONLY through PATH, so a test seals PATH to a stand-in directory and
+nothing real can be reached. Secrets never travel in argv: the hotspot password is read from nmcli
+with `-s -g` and handed back on stdout only for the QR payload.
+
+Environment hooks (tests and the fence): NYXUS_NET_STATE (state dir), NYXUS_PORTAL_FEED (a file
+whose lines are connectivity events, replaces D-Bus), NYXUS_PORTAL_BROWSER, NYXUS_NM_CONF (dir that
+holds the connectivity-check conf), NYXUS_NET_LEASES (dir of dnsmasq lease files).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOTSPOT = "Nyxus hotspot"
+DEFAULT_CHECK_URI = "http://nmcheck.gnome.org/check_network_status.txt"
+WG_IFACE_RE = re.compile(r"[^A-Za-z0-9_=+.-]+")
+
+
+def say(doc) -> int:
+    print(json.dumps(doc, sort_keys=True))
+    return 0
+
+
+def which(name: str) -> str | None:
+    return shutil.which(name)
+
+
+def run(argv: list[str], *, timeout: int = 20, stdin: str | None = None):
+    """Run a tool found on PATH. Returns (rc, stdout, stderr); rc 127 = tool absent."""
+    exe = which(argv[0])
+    if exe is None:
+        return 127, "", argv[0] + ": not installed"
+    env = dict(os.environ, LC_ALL="C", LANG="C")
+    try:
+        p = subprocess.run([exe] + argv[1:], capture_output=True, text=True, timeout=timeout,
+                           input=stdin, env=env, check=False)
+    except subprocess.TimeoutExpired:
+        return 124, "", argv[0] + ": timed out"
+    except OSError as e:
+        return 126, "", str(e)
+    return p.returncode, p.stdout, p.stderr
+
+
+def state_dir() -> Path:
+    d = os.environ.get("NYXUS_NET_STATE")
+    if d:
+        return Path(d)
+    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(base) / "nyxus"
+
+
+def load_json(p: Path, default):
+    try:
+        v = json.loads(p.read_text(encoding="utf-8"))
+        return v if isinstance(v, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(p: Path, v) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(v, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def nm_split(line: str) -> list[str]:
+    """Split one `nmcli -t` line on unescaped colons."""
+    out, cur, esc = [], "", False
+    for ch in line:
+        if esc:
+            cur += ch
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    return out
+
+
+# ───────────────────────────── airplane mode ─────────────────────────────
+# The three radios a laptop can have: Wi-Fi and mobile broadband (WWAN) go through NetworkManager,
+# Bluetooth through rfkill. "On" means EVERY radio this machine has is off; a mix is "partial" and
+# is reported as such (the old check only looked at Wi-Fi + Bluetooth and ignored WWAN).
+
+def read_radios() -> dict:
+    out = {"wifi": None, "wwan": None, "bt": None, "wifi_hw": True, "wwan_hw": True, "bt_hw": True,
+           "wwan_present": False, "nm": True}
+    rc, so, _ = run(["nmcli", "-t", "-f", "WIFI-HW,WIFI,WWAN-HW,WWAN", "radio"])
+    if rc == 0 and so.strip():
+        p = nm_split(so.strip().splitlines()[0])
+        if len(p) >= 4:
+            out["wifi_hw"] = p[0] == "enabled"
+            out["wifi"] = p[1] == "enabled"
+            out["wwan_hw"] = p[2] == "enabled"
+            out["wwan"] = p[3] == "enabled"
+    else:
+        out["nm"] = False
+    rc, so, _ = run(["nmcli", "-t", "-f", "TYPE", "device"])
+    if rc == 0:
+        out["wwan_present"] = any(t.strip() in ("gsm", "cdma", "wwan") for t in so.splitlines())
+    rc, so, _ = run(["rfkill", "list", "bluetooth"])
+    if rc == 0 and "Soft blocked" in so:
+        out["bt"] = "Soft blocked: no" in so and "Hard blocked: no" in so
+        out["bt_hw"] = "Hard blocked: no" in so
+    return out
+
+
+def airplane_view(r: dict, saved: dict) -> dict:
+    """What the UI shows. Radios that do not exist (None) never count either way."""
+    present = {}
+    if r["wifi"] is not None:
+        present["wifi"] = r["wifi"]
+    if r["bt"] is not None:
+        present["bt"] = r["bt"]
+    if r["wwan"] is not None and r["wwan_present"]:
+        present["wwan"] = r["wwan"]
+    on_radios = [k for k, v in present.items() if v]
+    hard = [k for k, hw in (("wifi", r["wifi_hw"]), ("wwan", r["wwan_hw"]), ("bt", r["bt_hw"]))
+            if k in present and not hw]
+    if not present:
+        mode = "none"
+    elif not on_radios:
+        mode = "on"
+    elif len(on_radios) == len(present):
+        mode = "off"
+    else:
+        mode = "partial"
+    return {"mode": mode, "radios": present, "on": mode == "on", "hard_blocked": hard,
+            "will_restore": sorted(k for k, v in saved.items() if v and k in present) if mode == "on" else []}
+
+
+def airplane_status() -> dict:
+    r = read_radios()
+    return airplane_view(r, load_json(state_dir() / "airplane.json", {}))
+
+
+def airplane_set(want_on: bool) -> dict:
+    sp = state_dir() / "airplane.json"
+    r = read_radios()
+    view = airplane_view(r, load_json(sp, {}))
+    errors = []
+    if view["mode"] == "none":
+        return {"ok": False, "error": "This computer has no radio to switch.", **view}
+    if want_on:
+        # remember what was on so turning airplane mode off brings back exactly that
+        if view["mode"] != "on":
+            save_json(sp, dict(view["radios"]))
+        targets = {k: False for k in view["radios"]}
+    else:
+        saved = load_json(sp, {})
+        if saved and any(saved.values()):
+            targets = {k: bool(saved.get(k, False)) for k in view["radios"]}
+        else:
+            targets = {k: True for k in view["radios"]}
+        if not any(targets.values()):
+            targets = {k: True for k in view["radios"]}
+    for k, v in targets.items():
+        if view["radios"].get(k) == v:
+            continue
+        if k in ("wifi", "wwan"):
+            rc, _, err = run(["nmcli", "radio", k, "on" if v else "off"])
+        else:
+            rc, _, err = run(["rfkill", "unblock" if v else "block", "bluetooth"])
+        if rc != 0:
+            errors.append("%s: %s" % (k, (err or "refused").strip().splitlines()[0] if (err or "").strip() else "refused"))
+    after = airplane_view(read_radios(), load_json(sp, {}))
+    if errors:
+        return {"ok": False, "error": "; ".join(errors), **after}
+    return {"ok": True, **after}
+
+
+# ───────────────────────────── captive portal ─────────────────────────────
+
+def check_uri() -> str:
+    d = Path(os.environ.get("NYXUS_NM_CONF") or "/etc/NetworkManager")
+    files = sorted((d / "conf.d").glob("*.conf")) if (d / "conf.d").is_dir() else []
+    files.append(d / "NetworkManager.conf")
+    uri = ""
+    for f in files:
+        try:
+            sect = ""
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                s = line.strip()
+                if s.startswith("[") and s.endswith("]"):
+                    sect = s[1:-1]
+                elif sect == "connectivity" and s.startswith("uri="):
+                    uri = s[4:].strip()
+        except OSError:
+            continue
+    return uri or DEFAULT_CHECK_URI
+
+
+def wifi_ssid() -> str:
+    rc, so, _ = run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"])
+    if rc != 0:
+        return ""
+    for line in so.splitlines():
+        p = nm_split(line)
+        if len(p) >= 2 and p[1] == "802-11-wireless" and p[0] != HOTSPOT:
+            rc, s2, _ = run(["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "id", p[0]])
+            return (s2.strip() if rc == 0 and s2.strip() else p[0])
+    return ""
+
+
+PORTAL_WORDS = {"portal": "sign-in required", "full": "online", "limited": "connected, no internet",
+                "none": "no connection", "unknown": "unknown"}
+
+
+def portal_snapshot(conn: str | None = None) -> dict:
+    if conn is None:
+        rc, so, _ = run(["nmcli", "-t", "-f", "CONNECTIVITY", "general", "status"])
+        conn = so.strip().splitlines()[0].strip().lower() if rc == 0 and so.strip() else "unknown"
+    return {"state": conn, "portal": conn == "portal", "word": PORTAL_WORDS.get(conn, conn),
+            "ssid": wifi_ssid() if conn in ("portal", "limited", "full") else "", "uri": check_uri()}
+
+
+def browser_cmd(uri: str) -> list[str] | None:
+    """A CLEAN browser window: a profile of its own (no cookies, no extensions, no sync), app-style,
+    small, so the sign-in page cannot be mistaken for browsing."""
+    override = os.environ.get("NYXUS_PORTAL_BROWSER")
+    if override:
+        return [override, uri]
+    prof = Path(os.environ.get("XDG_RUNTIME_DIR") or state_dir()) / "nyxus-portal-profile"
+    for name in ("chromium", "chromium-browser", "google-chrome-stable", "google-chrome", "brave"):
+        exe = which(name)
+        if exe:
+            return [exe, "--app=" + uri, "--user-data-dir=" + str(prof), "--no-first-run",
+                    "--no-default-browser-check", "--disable-extensions", "--disable-sync",
+                    "--window-size=520,720"]
+    exe = which("firefox")
+    if exe:
+        return [exe, "--private-window", uri]
+    exe = which("xdg-open")
+    if exe:
+        return [exe, uri]
+    return None
+
+
+def portal_open(uri: str | None) -> dict:
+    uri = uri or check_uri()
+    if not re.match(r"^https?://", uri):
+        return {"ok": False, "error": "Only a web address can be opened for sign-in.", "uri": uri}
+    cmd = browser_cmd(uri)
+    if cmd is None:
+        return {"ok": False, "error": "No web browser was found to open the sign-in page.", "uri": uri}
+    try:
+        subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        return {"ok": False, "error": "The browser would not start: %s" % e, "uri": uri}
+    return {"ok": True, "uri": uri, "browser": os.path.basename(cmd[0])}
+
+
+def portal_stream() -> int:
+    """One JSON line per connectivity change, driven by NetworkManager's own signal (no polling).
+    NYXUS_PORTAL_FEED replaces D-Bus with a file of events (one connectivity word per line)."""
+    def emit(conn):
+        print(json.dumps(portal_snapshot(conn), sort_keys=True), flush=True)
+    feed = os.environ.get("NYXUS_PORTAL_FEED")
+    if feed:
+        pos = 0
+        seen_any = False
+        while True:
+            try:
+                with open(feed, "r", encoding="utf-8") as f:
+                    f.seek(pos)
+                    for line in f:
+                        if line.endswith("\n"):
+                            pos += len(line.encode("utf-8"))
+                            w = line.strip().lower()
+                            if w == "quit":
+                                return 0
+                            if w:
+                                emit(w)
+                                seen_any = True
+            except OSError:
+                pass
+            if not seen_any and pos == 0:
+                pass
+            time.sleep(0.25)
+    try:
+        import gi
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio, GLib
+    except (ImportError, ValueError):
+        print(json.dumps({"state": "unknown", "portal": False, "error": "python-gobject is missing"}), flush=True)
+        return 1
+    words = {0: "unknown", 1: "none", 2: "portal", 3: "limited", 4: "full"}
+    try:
+        proxy = Gio.DBusProxy.new_for_bus_sync(
+            Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, None,
+            "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
+            "org.freedesktop.NetworkManager", None)
+    except Exception as e:
+        print(json.dumps({"state": "unknown", "portal": False, "error": "NetworkManager is not on the bus: %s" % e}), flush=True)
+        return 1
+
+    def cur():
+        v = proxy.get_cached_property("Connectivity")
+        return words.get(int(v.unpack()) if v is not None else 0, "unknown")
+
+    last = [None]
+
+    def changed(_p, props, _inv):
+        keys = list(props.keys()) if hasattr(props, "keys") else []
+        if "Connectivity" in keys or "ActiveConnections" in keys:
+            snap = portal_snapshot(cur())
+            sig = (snap["state"], snap["ssid"])
+            if sig != last[0]:
+                last[0] = sig
+                print(json.dumps(snap, sort_keys=True), flush=True)
+
+    proxy.connect("g-properties-changed", changed)
+    snap = portal_snapshot(cur())
+    last[0] = (snap["state"], snap["ssid"])
+    print(json.dumps(snap, sort_keys=True), flush=True)
+    GLib.MainLoop().run()
+    return 0
+
+
+# ───────────────────────────── hotspot ─────────────────────────────
+
+def hotspot_profile() -> dict:
+    rc, so, _ = run(["nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "connection", "show"])
+    info = {"exists": False, "active": False, "device": "", "ssid": "", "band": "", "clients": []}
+    if rc != 0:
+        return info
+    for line in so.splitlines():
+        p = nm_split(line)
+        if len(p) >= 3 and p[0] == HOTSPOT:
+            info["exists"] = True
+            info["device"] = p[2]
+            info["active"] = p[2] != ""
+    if info["exists"]:
+        rc, s, _ = run(["nmcli", "-g", "802-11-wireless.ssid,802-11-wireless.band", "connection", "show", "id", HOTSPOT])
+        rows = s.splitlines() if rc == 0 else []
+        info["ssid"] = rows[0].strip() if rows else ""
+        info["band"] = rows[1].strip() if len(rows) > 1 else ""
+    return info
+
+
+def hotspot_clients(dev: str) -> list[dict]:
+    if not dev or not re.match(r"^[A-Za-z0-9_.:-]{1,15}$", dev):
+        return []
+    rc, so, _ = run(["iw", "dev", dev, "station", "dump"])
+    macs = {}
+    if rc == 0:
+        cur = None
+        for line in so.splitlines():
+            m = re.match(r"^Station ([0-9a-f:]{17}) ", line)
+            if m:
+                cur = m.group(1).lower()
+                macs[cur] = {"mac": cur, "signal": None}
+            elif cur and "signal:" in line and "avg" not in line:
+                m2 = re.search(r"signal:\s+(-?\d+)", line)
+                if m2:
+                    macs[cur]["signal"] = int(m2.group(1))
+    ips = {}
+    rc, so, _ = run(["ip", "-4", "neigh", "show", "dev", dev])
+    if rc == 0:
+        for line in so.splitlines():
+            m = re.match(r"^(\d+\.\d+\.\d+\.\d+)\s+lladdr\s+([0-9a-f:]{17})", line)
+            if m:
+                ips[m.group(2).lower()] = m.group(1)
+    names = {}
+    ld = Path(os.environ.get("NYXUS_NET_LEASES") or "/var/lib/NetworkManager")
+    try:
+        for f in ld.glob("dnsmasq-%s.leases" % dev):
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                p = line.split()
+                if len(p) >= 4 and p[3] != "*":
+                    names[p[1].lower()] = p[3]
+    except OSError:
+        pass
+    out = []
+    for mac, d in sorted(macs.items()):
+        d["ip"] = ips.get(mac, "")
+        d["name"] = names.get(mac, "")
+        out.append(d)
+    return out
+
+
+def hotspot_status() -> dict:
+    info = hotspot_profile()
+    if info["active"]:
+        info["clients"] = hotspot_clients(info["device"])
+    info["count"] = len(info["clients"])
+    return info
+
+
+def wifi_qr_payload(ssid: str, psk: str) -> str:
+    def esc(s):
+        return re.sub(r'([\\;,:"])', r"\\\1", s)
+    if psk:
+        return "WIFI:T:WPA;S:%s;P:%s;;" % (esc(ssid), esc(psk))
+    return "WIFI:T:nopass;S:%s;;" % esc(ssid)
+
+
+def qr_matrix(payload: str):
+    """Rows of 0/1 from qrencode (-t ASCII is two characters per module)."""
+    rc, so, err = run(["qrencode", "-t", "ASCII", "-m", "0", "-l", "M", "-o", "-", payload])
+    if rc != 0:
+        return None, (err.strip() or "qrencode failed") if rc != 127 else "qrencode is not installed"
+    rows = []
+    lines = so.splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    for line in lines:
+        rows.append([1 if line[i:i + 2] == "##" else 0 for i in range(0, len(line) - 1, 2)])
+    return (rows or None), ("" if rows else "qrencode printed nothing")
+
+
+def hotspot_qr() -> dict:
+    info = hotspot_profile()
+    if not info["active"]:
+        return {"ok": False, "error": "The hotspot is not on."}
+    rc, so, _ = run(["nmcli", "-s", "-g", "802-11-wireless-security.psk", "connection", "show", "id", HOTSPOT])
+    psk = so.strip() if rc == 0 else ""
+    rows, err = qr_matrix(wifi_qr_payload(info["ssid"], psk))
+    if rows is None:
+        return {"ok": False, "error": err}
+    return {"ok": True, "ssid": info["ssid"], "secured": bool(psk), "size": len(rows), "rows": ["".join(map(str, r)) for r in rows]}
+
+
+def hotspot_band(band: str) -> dict:
+    if band not in ("bg", "a"):
+        return {"ok": False, "error": "Band is bg (2.4 GHz) or a (5 GHz)."}
+    info = hotspot_profile()
+    if not info["exists"]:
+        return {"ok": False, "error": "Start the hotspot once first."}
+    rc, _, err = run(["nmcli", "connection", "modify", "id", HOTSPOT, "802-11-wireless.band", band])
+    if rc != 0:
+        return {"ok": False, "error": err.strip() or "refused"}
+    return {"ok": True, "band": band, "note": "Takes effect the next time the hotspot starts." if info["active"] else ""}
+
+
+# ───────────────────────────── VPN ─────────────────────────────
+
+def vpn_list() -> dict:
+    rc, so, err = run(["nmcli", "-t", "-f", "NAME,UUID,TYPE", "connection", "show"])
+    if rc != 0:
+        return {"ok": False, "error": (err.strip() or "NetworkManager is not available"), "rows": []}
+    rc2, act, _ = run(["nmcli", "-t", "-f", "UUID", "connection", "show", "--active"])
+    active = set(x.strip() for x in act.splitlines()) if rc2 == 0 else set()
+    rows = []
+    for line in so.splitlines():
+        p = nm_split(line)
+        if len(p) < 3 or p[2] not in ("vpn", "wireguard"):
+            continue
+        name, uuid, typ = p[0], p[1], p[2]
+        row = {"name": name, "uuid": uuid, "type": typ, "active": uuid in active,
+               "state": "up" if uuid in active else "down", "autoconnect": False, "route_all": True,
+               "endpoint": "", "kind": "wireguard" if typ == "wireguard" else "openvpn"}
+        rc3, d, _ = run(["nmcli", "-g", "connection.autoconnect,ipv4.never-default,vpn.service-type,vpn.data,wireguard.peers",
+                         "connection", "show", "uuid", uuid])
+        lines = d.splitlines() if rc3 == 0 else []
+        if lines:
+            row["autoconnect"] = (lines[0].strip() == "yes")
+            if len(lines) > 1:
+                row["route_all"] = (lines[1].strip() != "yes")
+            blob = " ".join(lines[2:])
+            m = re.search(r"remote\s*=\s*([^,\s]+)", blob)
+            if m:
+                row["endpoint"] = m.group(1)
+            m = re.search(r"endpoint=([^\s,;]+)", blob)
+            if m:
+                row["endpoint"] = m.group(1)
+            if "openvpn" in (lines[2] if len(lines) > 2 else ""):
+                row["kind"] = "openvpn"
+        rows.append(row)
+    return {"ok": True, "rows": rows}
+
+
+def find_vpn(name: str):
+    for r in vpn_list().get("rows", []):
+        if r["name"] == name:
+            return r
+    return None
+
+
+def vpn_set(name: str, prop: str, val: str, ok_note: str) -> dict:
+    row = find_vpn(name)
+    if row is None:
+        return {"ok": False, "error": "No VPN called %s." % name}
+    rc, _, err = run(["nmcli", "connection", "modify", "uuid", row["uuid"], prop, val])
+    if rc != 0:
+        return {"ok": False, "error": err.strip() or "refused"}
+    return {"ok": True, "note": ok_note}
+
+
+def vpn_validate(text: str):
+    """(kind, problem). WireGuard needs [Interface]+PrivateKey and a [Peer]+Endpoint; OpenVPN a remote line."""
+    t = text.replace("\r\n", "\n")
+    if re.search(r"^\s*\[Interface\]", t, re.M):
+        if not re.search(r"^\s*PrivateKey\s*=\s*\S+", t, re.M):
+            return "wireguard", "This WireGuard file has no PrivateKey, so it cannot connect."
+        if not re.search(r"^\s*\[Peer\]", t, re.M):
+            return "wireguard", "This WireGuard file has no [Peer] section."
+        if not re.search(r"^\s*Endpoint\s*=\s*\S+", t, re.M):
+            return "wireguard", "This WireGuard file has no Endpoint (the server to connect to)."
+        return "wireguard", ""
+    if re.search(r"^\s*remote\s+\S+", t, re.M) or re.search(r"^\s*client\s*$", t, re.M):
+        if not re.search(r"^\s*remote\s+\S+", t, re.M):
+            return "openvpn", "This OpenVPN file has no remote line (the server to connect to)."
+        return "openvpn", ""
+    return "", "This does not look like a WireGuard (.conf) or OpenVPN (.ovpn) file."
+
+
+def vpn_import(path: str) -> dict:
+    p = Path(path)
+    if not p.is_file():
+        return {"ok": False, "error": "That file is not there any more."}
+    if p.stat().st_size > 1024 * 1024:
+        return {"ok": False, "error": "That file is too big to be a VPN configuration."}
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError as e:
+        return {"ok": False, "error": "The file could not be read: %s" % e}
+    kind, problem = vpn_validate(text)
+    if problem:
+        return {"ok": False, "error": problem, "kind": kind}
+    base = p.stem
+    if kind == "wireguard":
+        # NetworkManager names the connection and the interface after the file, and a Linux interface
+        # name is 15 characters at most, so a long name is shortened on a private copy.
+        base = WG_IFACE_RE.sub("-", base).strip("-") or "wg-vpn"
+        base = base[:15]
+    existing = {r["name"] for r in vpn_list().get("rows", [])}
+    name, n = base, 1
+    while name in existing:
+        n += 1
+        name = (base[:12] + "-%d" % n) if kind == "wireguard" else "%s-%d" % (base, n)
+    stage = state_dir() / "vpn-import"
+    stage.mkdir(parents=True, exist_ok=True)
+    os.chmod(stage, 0o700)
+    ext = ".conf" if kind == "wireguard" else ".ovpn"
+    copy = stage / (name + ext)
+    copy.write_text(text, encoding="utf-8")
+    os.chmod(copy, 0o600)
+    rc, so, err = run(["nmcli", "connection", "import", "type", "wireguard" if kind == "wireguard" else "openvpn", "file", str(copy)], timeout=40)
+    if rc != 0:
+        msg = (err or so).strip().splitlines()
+        return {"ok": False, "error": msg[-1] if msg else "NetworkManager refused the file", "kind": kind}
+    return {"ok": True, "name": name, "kind": kind, "note": "Imported as %s. Your original file is untouched." % name}
+
+
+def tailscale(action: str | None) -> dict:
+    if which("tailscale") is None:
+        return {"installed": False}
+    if action in ("up", "down"):
+        rc, _, err = run(["tailscale", action], timeout=40)
+        if rc != 0:
+            return {"installed": True, "ok": False, "error": err.strip().splitlines()[0] if err.strip() else "refused"}
+    rc, so, err = run(["tailscale", "status", "--json"])
+    if rc != 0:
+        return {"installed": True, "ok": False, "error": (err.strip() or "tailscale is not running")[:200], "running": False}
+    try:
+        j = json.loads(so)
+    except ValueError:
+        return {"installed": True, "ok": False, "error": "unreadable status"}
+    me = j.get("Self") or {}
+    return {"installed": True, "ok": True, "running": j.get("BackendState") == "Running",
+            "state": j.get("BackendState", ""), "host": me.get("HostName", ""),
+            "ips": me.get("TailscaleIPs", []), "peers": len(j.get("Peer") or {})}
+
+
+# ───────────────────────────── entry ─────────────────────────────
+
+def main(argv: list[str]) -> int:
+    a = argv[1:]
+    try:
+        if a[:2] == ["airplane", "status"]:
+            return say(airplane_status())
+        if a[:2] == ["airplane", "set"] and len(a) == 3 and a[2] in ("on", "off"):
+            return say(airplane_set(a[2] == "on"))
+        if a[:2] == ["portal", "status"]:
+            return say(portal_snapshot())
+        if a[:2] == ["portal", "open"]:
+            return say(portal_open(a[2] if len(a) > 2 else None))
+        if a[:2] == ["portal", "stream"]:
+            return portal_stream()
+        if a[:2] == ["hotspot", "status"]:
+            return say(hotspot_status())
+        if a[:2] == ["hotspot", "qr"]:
+            return say(hotspot_qr())
+        if a[:2] == ["hotspot", "band"] and len(a) == 3:
+            return say(hotspot_band(a[2]))
+        if a[:2] == ["vpn", "list"]:
+            return say(vpn_list())
+        if a[:2] == ["vpn", "auto"] and len(a) == 4 and a[3] in ("yes", "no"):
+            return say(vpn_set(a[2], "connection.autoconnect", a[3],
+                               "Connects by itself at login." if a[3] == "yes" else "Connects only when you ask."))
+        if a[:2] == ["vpn", "route"] and len(a) == 4 and a[3] in ("all", "only"):
+            return say(vpn_set(a[2], "ipv4.never-default", "no" if a[3] == "all" else "yes",
+                               "All traffic goes through the VPN." if a[3] == "all" else "Only the VPN's own network goes through it."))
+        if a[:2] == ["vpn", "import"] and len(a) == 3:
+            return say(vpn_import(a[2]))
+        if a[:2] == ["vpn", "tailscale"]:
+            return say(tailscale(a[2] if len(a) > 2 else None))
+    except Exception as e:  # a helper must answer, never traceback into the UI
+        return say({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
