@@ -64,7 +64,7 @@ Singleton {
     // result row is worded.
     readonly property var controls: [
         { key: "display", kind: "section",
-          label: qsTranslate("SetPageDisplay", "Keep this display setting?"),
+          label: qsTranslate("SetPageDisplay", "Keep these display settings?"),
           sub: qsTranslate("SetPageDisplay", "If you cannot read this, wait — the previous setting comes back") },
         { key: "display", kind: "action",
           label: qsTranslate("SetPageDisplay", "Keep"), sub: "" },
@@ -72,7 +72,10 @@ Singleton {
           label: qsTranslate("SetPageDisplay", "Undo"), sub: "" },
         { key: "display", kind: "section",
           label: qsTranslate("SetPageDisplay", "Arrange displays"),
-          sub: qsTranslate("SetPageDisplay", "Drag each output to match the desk. The command is staged and then confirmed, exactly like a resolution change, so a bad layout rolls back instead of becoming the next boot.") },
+          sub: qsTranslate("SetPageDisplay", "Drag each screen to where it stands on the desk. It clicks into place beside its neighbour.") },
+        { key: "display", kind: "control",
+          label: qsTranslate("SetPageDisplay", "Main screen"),
+          sub: qsTranslate("SetPageDisplay", "Home of desktop notes and the pull-down · the taskbar and widgets are on every screen") },
         { key: "display", kind: "control",
           label: qsTranslate("SetPageDisplay", "Selected output"),
           sub: qsTranslate("SetPageDisplay", "Click or drag a rectangle, then apply the staged layout.") },
