@@ -752,6 +752,17 @@ Item {
         onCancelled: nameSheet.shown = false
         onClosed: lv.focusGrid()
     }
+    // the window's short message, over the library too (it used to show only on the picture)
+    PhotosNotice {
+        z: 40
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.s6
+        text: lv.win ? lv.win.notice : ""
+        canUndo: !!(lv.win && lv.win.noticeRun)
+        onUndo: lv.win.runNoticeUndo()
+        onHeld: lv.win.holdNotice()
+    }
     AppSheet {
         id: trashSheet
         title: lv.trashAsk.length === 1 ? qsTr("Move this to Recently Deleted?") : qsTr("Move %1 items to Recently Deleted?").arg(lv.trashAsk.length)

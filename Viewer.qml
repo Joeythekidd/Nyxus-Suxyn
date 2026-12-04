@@ -367,6 +367,7 @@ AppWindow {
         noticeTimer.interval = 7000;
         noticeTimer.restart();
     }
+    function holdNotice() { if (win.noticeRun) noticeTimer.restart(); }
     function runNoticeUndo() {
         var r = win.noticeRun;
         win.noticeRun = null;
@@ -1882,40 +1883,14 @@ AppWindow {
                     }
                 }
                 // short message (copied, moved to the Trash …) — also in full screen
-                Rectangle {
-                    visible: win.notice.length > 0
-                    z: 30
+                PhotosNotice {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: (stripCap.visible ? stripCap.height + Theme.s4 : 0) + (videoItem.visible ? 60 : 0) + Theme.s5
-                    width: noticeRow.implicitWidth + 2 * Theme.s5
-                    height: Math.max(noticeText.implicitHeight + 2 * Theme.s3, win.noticeRun ? 44 : 0)
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.8)
-                    HoverHandler { onHoveredChanged: if (hovered && win.noticeRun) noticeTimer.restart() }
-                    Row {
-                        id: noticeRow
-                        anchors.centerIn: parent
-                        spacing: Theme.s4
-                        Text {
-                            id: noticeText
-                            renderType: Theme.textCrisp
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: win.notice
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
-                        }
-                        PhotosBtn {
-                            visible: !!win.noticeRun
-                            anchors.verticalCenter: parent.verticalCenter
-                            size: 32
-                            icon: "undo"
-                            mark: qsTr("Undo")
-                            tip: qsTr("Put it back (Ctrl+Z)")
-                            onTapped: win.runNoticeUndo()
-                        }
-                    }
+                    text: win.notice
+                    canUndo: !!win.noticeRun
+                    onUndo: win.runNoticeUndo()
+                    onHeld: if (win.noticeRun) noticeTimer.restart()
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
