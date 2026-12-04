@@ -29,6 +29,8 @@ PanelWindow {
     exclusiveZone: 0
     // See Bar.qml: the blur floor only matches ^(nyxus.*)$.
     WlrLayershell.namespace: "nyxus-taskview"
+    // Naming a desktop needs the keyboard on THIS surface whatever the compositor's grab does (Q-033).
+    WlrLayershell.keyboardFocus: root.renaming !== 0 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     anchors { left: true; right: true; bottom: true; top: true }
 
