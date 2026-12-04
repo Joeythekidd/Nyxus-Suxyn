@@ -99,6 +99,9 @@ Item {
             }
         }
     }
+    // `switchxkblayout` is a hyprctl REQUEST, not a keyword or a dispatcher, so HyprCompat has nothing to
+    // translate: 0.57.2 keeps it unchanged (hyprctl usage "switchxkblayout <device> <cmd>"; the compositor
+    // still answers /switchxkblayout). Same argv on 0.56 and 0.57.
     Process {
         id: switcher
         running: false
