@@ -1560,7 +1560,11 @@ AppWindow {
             win.say(r.ok ? (r.message || qsTr("Unmounted.")) : (r.error || qsTr("It could not be unmounted.")));
             if (!r.ok)
                 moved.forEach(function (m) {
-                    try { if (m.pn && m.pn.currentPath === win.homePath) m.pn.go(m.path, true, true); } catch (e) { }   // its tab may be closed by now
+                    // still Home, or the Home listing has not even landed yet (a fast refusal): go back.
+                    // A pane he has taken somewhere else since is left alone.
+                    try {
+                        if (m.pn && (m.pn.currentPath === win.homePath || m.pn.currentPath === m.path)) m.pn.go(m.path, true, true);
+                    } catch (e) { }   // its tab may be closed by now
                 });
             win.loadPlaces();
         });
