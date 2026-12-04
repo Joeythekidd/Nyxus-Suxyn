@@ -483,6 +483,7 @@ AppWindow {
         var aid = (seed && seed.account) || win.acctId || win.accounts[0].id;
         win.draft = Object.assign({ id: "", account: aid, to: "", cc: "", bcc: "", subject: "", text: win.signatureFor(aid), attachments: [], inReplyTo: "", references: "", replyTo: 0, replyFolder: "" }, seed || {});
         win.showCc = !!(win.draft.cc || win.draft.bcc);
+        local.run(["contacts"], function (r) { if (r.ok) win.contacts = r.contacts; });   // addresses seen since the last sync
         win.sendError = "";
         win.composeOn = true;
         cTo.text = win.draft.to; cCc.text = win.draft.cc; cBcc.text = win.draft.bcc; cSubj.text = win.draft.subject; cBody.text = win.draft.text;
@@ -1079,7 +1080,7 @@ AppWindow {
 
                 ColumnLayout {
                     anchors.centerIn: parent
-                    visible: !win.body && !win.bodyLoading
+                    visible: (!win.body && !win.bodyLoading) || win.selRows.length > 1
                     width: parent.width - Theme.s8 * 2
                     spacing: Theme.s3
                     NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.bodyError.length ? "warn" : "mail"; size: 40; color: win.bodyError.length ? Theme.warn : Theme.textDim }
@@ -1087,7 +1088,7 @@ AppWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
-                        text: win.bodyError.length ? win.bodyError : win.selRows.length > 1 ? qsTr("%1 messages selected").arg(win.selRows.length) : qsTr("Pick a message to read it here.")
+                        text: win.selRows.length > 1 ? qsTr("%1 messages selected").arg(win.selRows.length) : win.bodyError.length ? win.bodyError : qsTr("Pick a message to read it here.")
                         color: Theme.textMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
@@ -1116,7 +1117,7 @@ AppWindow {
 
                 Flickable {
                     id: readFlick
-                    visible: !!win.body && !win.bodyLoading
+                    visible: !!win.body && !win.bodyLoading && win.selRows.length < 2
                     anchors.fill: parent
                     anchors.margins: Theme.s6
                     contentHeight: readCol.implicitHeight + Theme.s6
@@ -1562,7 +1563,7 @@ AppWindow {
                     property string err: ""
                     property string errStep: ""
                     readonly property var preset: { for (var i = 0; i < win.presets.length; i++) if (win.presets[i].id === setup.provider) return win.presets[i]; return null; }
-                    function reset() { setup.provider = ""; setup.advanced = false; setup.err = ""; setup.busy = false; }
+                    function reset() { setup.provider = ""; setup.advanced = false; setup.err = ""; setup.errStep = ""; setup.busy = false; }
                     function choose(id) {
                         setup.provider = id;
                         var p = setup.preset;
@@ -1662,7 +1663,7 @@ AppWindow {
                         SetField {
                             id: sPass
                             Layout.fillWidth: true
-                            invalid: setup.errStep === "password" || setup.errStep === "imap" && /accept/.test(setup.err)
+                            invalid: setup.errStep === "password"
                             placeholder: qsTr("Paste the password here")
                             Component.onCompleted: sPass.inputItem.echoMode = TextInput.Password
                             onAccepted: if (!setup.busy) setup.signIn()

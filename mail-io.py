@@ -216,6 +216,14 @@ def _ctx(host: str) -> ssl.SSLContext:
     return ctx
 
 
+def _auth_failed(e: Exception) -> bool:
+    """The server answered but said no to the email + password (as opposed to an unreachable server)."""
+    s = str(e)
+    low = s.lower()
+    return ("authenticationfailed" in low or "auth" in low and ("fail" in low or "invalid" in low) or "535" in s
+            or "credentials" in low or "login" in low and "fail" in low)
+
+
 def _plain_net(e: Exception, what: str) -> str:
     s = str(e)
     low = s.lower()
@@ -227,7 +235,7 @@ def _plain_net(e: Exception, what: str) -> str:
         return "The %s server didn't answer in time." % what
     if isinstance(e, ssl.SSLError) or "certificate" in low or "ssl" in low:
         return "A secure connection to the %s server couldn't be made (%s)." % (what, s[:80])
-    if "authenticationfailed" in low or "auth" in low and ("fail" in low or "invalid" in low) or "535" in s or "credentials" in low or "login" in low and "fail" in low:
+    if _auth_failed(e):
         return "The %s server didn't accept that email and password. Many providers need an app password." % what
     return "%s: %s" % (what.capitalize(), s[:160])
 
@@ -623,12 +631,12 @@ def cmd_test(blob: str, pw: str) -> dict:
         fl = _folders(m)
         m.logout()
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "step": "imap", "error": _plain_net(e, "incoming mail")}
+        return {"ok": False, "step": "password" if _auth_failed(e) else "imap", "error": _plain_net(e, "incoming mail")}
     try:
         s = _smtp(a, pw)
         s.quit()
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "step": "smtp", "error": _plain_net(e, "outgoing mail")}
+        return {"ok": False, "step": "password" if _auth_failed(e) else "smtp", "error": _plain_net(e, "outgoing mail")}
     return {"ok": True, "folders": len(fl)}
 
 

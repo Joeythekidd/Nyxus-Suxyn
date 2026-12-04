@@ -30,7 +30,7 @@ ACC = {"email": "sam@example.org", "name": "Sam Sample", "imapHost": "127.0.0.1"
        "smtpHost": "127.0.0.1", "smtpPort": 11025, "smtpSec": "none", "provider": "other"}
 try:
     ok(run("presets")["presets"][0]["id"] == "gmail", "presets")
-    r = run("test", json.dumps(ACC), stdin="wrong"); ok(not r["ok"] and r["step"] == "imap" and "app password" in r["error"], "bad password plain words", r)
+    r = run("test", json.dumps(ACC), stdin="wrong"); ok(not r["ok"] and r["step"] == "password" and "app password" in r["error"], "bad password plain words", r)
     r = run("test", json.dumps(dict(ACC, imapHost="mail.example.org", imapSec="none")), stdin="x"); ok(not r["ok"] and "only allowed" in r["error"], "no plain text to a remote host", r)
     r = run("test", json.dumps(dict(ACC, email="not-an-address")), stdin="x"); ok(not r["ok"] and r["step"] == "email", "bad email")
     r = run("addaccount", json.dumps(ACC), stdin="app-pass-1234"); ok(r["ok"], "add account", r)
