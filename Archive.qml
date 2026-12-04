@@ -1598,7 +1598,7 @@ AppWindow {
                                                 visible: win.renaming !== row.modelData.p
                                                 renderType: Theme.textCrisp
                                                 Layout.fillWidth: !pathText.visible
-                                                Layout.preferredWidth: pathText.visible ? Math.min(implicitWidth + 2, row.width * 0.4) : -1
+                                                Layout.preferredWidth: Theme.px(pathText.visible ? Math.min(implicitWidth + 2, row.width * 0.4) : -1)
                                                 text: win.leaf(row.modelData.p)
                                                 color: FaceKit.text
                                                 font.family: Theme.fUi; font.pixelSize: Theme.instTBody
@@ -1909,7 +1909,7 @@ AppWindow {
                         Rectangle {
                             id: bar
                             height: parent.height; radius: 2
-                            width: win.prog >= 0 ? parent.width * win.prog : parent.width * 0.28
+                            width: Theme.px(win.prog >= 0 ? parent.width * win.prog : parent.width * 0.28)
                             x: win.prog >= 0 ? 0 : sweep.pos * (parent.width - width)
                             color: win.warm
                             Behavior on width { enabled: win.prog >= 0; NumberAnimation { duration: 120 } }
