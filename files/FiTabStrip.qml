@@ -27,6 +27,11 @@ Item {
         tabStrip.dragDx = 0;
         if (commit && f >= 0 && t >= 0 && t !== f) Qt.callLater(function () { win.moveTab(f, t); });
     }
+    // the tabs changed under a held tab (Ctrl+W, a tab opened from elsewhere): the drag is off, nothing stays shifted
+    Connections {
+        target: win
+        function onTabsChanged() { tabStrip.dragFrom = -1; tabStrip.dragDx = 0; }
+    }
     Row {
         id: tabRow
         spacing: Theme.s2
