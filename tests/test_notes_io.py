@@ -117,6 +117,11 @@ check("draft-prep refuses a path outside the drafts folder",
       subprocess.run([sys.executable, os.path.join(WT, "notes-io.py"), "draft-prep", os.path.join(HOME, "x.txt")],
                      capture_output=True, text=True, env=os.environ, cwd=WT).returncode != 0
       and not os.path.exists(os.path.join(HOME, "x.txt")))
+rd = io("draft-read", dp)
+check("draft-read returns note, base and text fresh from disk", rd.get("ok") and rd["note"] == a and rd["base"] == "3:abc"
+      and rd["body"] == "# Alpha plan\nTYPED-BEFORE-CRASH\n", rd)
+check("draft-read of a missing draft is an empty answer, not an error",
+      io("draft-read", os.path.join(DR, "notes-draft-none.txt")) == {"ok": True, "note": "", "base": None, "body": ""})
 orig = open(a).read()
 rv = io("recover-draft", dp, "Notes", q(" (recovered)"))
 check("recover-draft makes a separate note", rv.get("ok") and os.path.isfile(rv["path"]) and rv["path"] != a, rv)

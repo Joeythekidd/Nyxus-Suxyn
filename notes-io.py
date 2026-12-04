@@ -1005,6 +1005,18 @@ def _read_draft(p: Path) -> tuple[str, str | None, str]:
     return note, None, rest
 
 
+def cmd_draft_read(path: str) -> None:
+    """The draft as the window must judge it: which note, the on-disk base it was typed on, the text. Read here,
+    fresh from disk, so the window never decides on a cached copy of another note's draft."""
+    p = _in_drafts(path)
+    try:
+        note, base, body = _read_draft(p) if p.exists() else ("", None, "")
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return
+    json.dump({"ok": True, "note": note, "base": base, "body": body}, sys.stdout)
+
+
 def cmd_recover_draft(draft: str, book: str, suffix: str) -> None:
     """The note changed on disk after the shell died with unsaved text in its draft: keep BOTH. The draft's text
     becomes a NEW note next to the original (its first line gets SUFFIX); the original is not touched. The draft
@@ -1114,6 +1126,9 @@ def main() -> int:
     if op == "draft-prep" and len(sys.argv) > 2:
         cmd_draft_prep(sys.argv[2:])
         return 0
+    if op == "draft-read" and len(sys.argv) > 2:
+        cmd_draft_read(sys.argv[2])
+        return 0
     if op == "draft-clear" and len(sys.argv) > 2:
         cmd_draft_clear(sys.argv[2])
         return 0
@@ -1123,7 +1138,7 @@ def main() -> int:
     if op == "find" and len(sys.argv) > 2:
         cmd_find(sys.argv[2], " ".join(sys.argv[3:]))
         return 0
-    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find|draft-prep|draft-clear|recover-draft ...",
+    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find|draft-prep|draft-read|draft-clear|recover-draft ...",
           file=sys.stderr)
     return 2
 

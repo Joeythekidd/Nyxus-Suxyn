@@ -760,36 +760,38 @@ AppWindow {
         if (win.draftReady !== dp || win.recovering === dp) { draftTimer.restart(); return; }
         draftFile.setText(win.selectedPath + "\n" + win.draftBaseMark + win.diskSig + "\n" + editor.text);
     }
+    // The draft is read FRESH by notes-io (never through draftFile: after a path change a FileView can still hand back
+    // the previous note's cached draft). Until the answer is in, nothing is written to that draft.
     function tryRecover(diskText) {
         if (win.recChecked === win.selectedPath || win.selectedPath.length === 0) return;
         win.recChecked = win.selectedPath;
-        var d = draftFile.text() || "";
-        var nl = d.indexOf("\n");
-        if (nl < 0 || d.substring(0, nl) !== win.selectedPath) return;
-        var rest = d.substring(nl + 1), base = null;
-        if (rest.indexOf(win.draftBaseMark) === 0) {
-            var nl2 = rest.indexOf("\n");
-            base = nl2 < 0 ? rest.substring(win.draftBaseMark.length) : rest.substring(win.draftBaseMark.length, nl2);
-            rest = nl2 < 0 ? "" : rest.substring(nl2 + 1);
-        }
-        var body = rest;
-        if (body.length === 0) return;
-        if (body === diskText) { win.runOp(["python3", win.io(), "draft-clear", win.draftPathFor(win.selectedPath)], null); return; }
-        if (base !== null && base === win.textSig(diskText)) {
-            // the file is exactly what the draft was typed on: the draft is simply the newer text
-            editor.text = body;
-            win.dirty = true;
-            win.liveText = body;
-            win.flash = qsTr("Recovered an unsaved edit from before the shell closed");
-            flashTimer.restart();
-            saveTimer.restart();
-            return;
-        }
-        // the file changed after the shell closed: keep both, never write one over the other
-        var dp = win.draftPathFor(win.selectedPath);
+        var note = win.selectedPath, dp = win.draftPathFor(note);
+        win.recovering = dp;
+        win.runOp(["python3", win.io(), "draft-read", dp], function (j) {
+            if (win.recovering === dp) win.recovering = "";
+            if (!j || !j.ok || String(j.note) !== note || String(j.body || "").length === 0) return;
+            var body = String(j.body);
+            if (win.selectedPath !== note) { win.recoverAsNote(dp, note); return; }      // moved on: keep it, never drop it
+            if (win.textSig(body) === win.diskSig) { win.runOp(["python3", win.io(), "draft-clear", dp], null); return; }
+            if (j.base !== null && String(j.base) === win.diskSig && !win.dirty && !win.loading) {
+                // the file is exactly what the draft was typed on: the draft is simply the newer text
+                editor.text = body;
+                win.dirty = true;
+                win.liveText = body;
+                win.flash = qsTr("Recovered an unsaved edit from before the shell closed");
+                flashTimer.restart();
+                saveTimer.restart();
+                if (!draftTimer.running) draftTimer.start();
+                return;
+            }
+            win.recoverAsNote(dp, note);
+        });
+    }
+    function recoverAsNote(dp, note) {
+        // the file changed after the shell closed (or the window has moved on): keep both, never write one over the other
         win.recovering = dp;
         win.recoverFail = "";
-        win.runOp(["python3", win.io(), "recover-draft", dp, win.currentNote ? String(win.currentNote.book || "Notes") : "Notes",
+        win.runOp(["python3", win.io(), "recover-draft", dp, "Notes",
                    win.enc(qsTr(" (recovered)"))], function (j) {
             win.recovering = "";
             if (j && j.ok) {
