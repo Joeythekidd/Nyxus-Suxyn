@@ -261,7 +261,7 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             text: dcol.d && dcol.d.name ? dcol.d.name : (dcol.p ? dcol.p.name : qsTr("Process %1").arg(win.detailPid))
-                            color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Theme.wTitle
+                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead + 2; font.weight: Theme.wTitle
                             elide: Text.ElideRight; renderType: Theme.textCrisp
                         }
                         Text {
