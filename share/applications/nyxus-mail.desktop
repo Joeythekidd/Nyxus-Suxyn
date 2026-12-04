@@ -2,14 +2,14 @@
 Type=Application
 Name=Mail
 GenericName=Mail Client
-Comment=Read and send email (IMAP / SMTP) — glass Mail
+Comment=Read and send email — iCloud, Gmail, Outlook, Yahoo and any IMAP account
 Exec=nyxus-mail %u
 TryExec=nyxus-mail
 Icon=nyxus-mail
 Terminal=false
 Categories=Network;Email;
-MimeType=x-scheme-handler/mailto;
-Keywords=NYXUS;mail;email;inbox;imap;
+MimeType=x-scheme-handler/mailto;message/rfc822;application/x-extension-eml;
+Keywords=NYXUS;mail;email;inbox;imap;icloud;gmail;outlook;eml;
 StartupNotify=true
 StartupWMClass=org.quickshell
 X-NYXUS-Module=mail

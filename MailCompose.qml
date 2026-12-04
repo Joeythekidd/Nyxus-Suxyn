@@ -336,7 +336,7 @@ Item {
         }
         var has = body.selectionStart !== body.selectionEnd;
         rows.push({ label: qsTr("Cut"), icon: "clip", hint: "Ctrl+X", enabled: has, action: function () { body.cut(); } });
-        rows.push({ label: qsTr("Copy"), icon: "copy", hint: "Ctrl+C", enabled: has, action: function () { body.copy(); } });
+        rows.push({ label: qsTr("Copy"), icon: "clip", hint: "Ctrl+C", enabled: has, action: function () { body.copy(); } });
         rows.push({ label: qsTr("Paste"), icon: "note", hint: "Ctrl+V", enabled: body.canPaste, action: function () { body.paste(); } });
         rows.push({ label: qsTr("Select all"), icon: "check", hint: "Ctrl+A", action: function () { body.selectAll(); } });
         if (cmp.rich) {

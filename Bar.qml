@@ -1610,6 +1610,32 @@ PanelWindow {
                             // value is what leaves a tail on the fade.
                             opacity: slot.rv
                         }
+                        // Q-039a2: Mail's unread count, top-right of its gem (Mail ▸ Preferences ▸ Unread count)
+                        Rectangle {
+                            readonly property bool isMail: slot.modelData.icon === "nyxus-mail" || slot.modelData.exec === "@mail"
+                            visible: isMail && Bus.mailUnread > 0
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.rightMargin: -2
+                            anchors.topMargin: -2
+                            height: 16
+                            width: Math.max(16, mailBadgeText.implicitWidth + 8)
+                            radius: 8
+                            color: Theme.copper
+                            border.width: 1
+                            border.color: Theme.void_
+                            opacity: slot.rv
+                            Text {
+                                id: mailBadgeText
+                                anchors.centerIn: parent
+                                text: Bus.mailUnread > 99 ? "99+" : String(Bus.mailUnread)
+                                color: Theme.void_
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                font.weight: Font.DemiBold
+                                renderType: Theme.textCrisp
+                            }
+                        }
                         visible: slot.rv > 0.004
                         opacity: (slot.modelData.running || slot.hovered) ? 1.0 : Theme.dockIdle
                         transform: [

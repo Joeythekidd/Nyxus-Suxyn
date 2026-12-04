@@ -1937,6 +1937,8 @@ def local_match(q: dict, r: dict) -> bool:
     for w in q.get("words") or ([q["text"]] if q.get("text") else []):
         if w and not has(w, r.get("subject"), f.get("email"), f.get("name"), r.get("snippet"), *[x.get("name") for x in r.get("to") or []]):
             return False
+    if q.get("mids") and r.get("mid") not in set(q["mids"]):
+        return False
     if q.get("fromAny") and str(f.get("email") or "").lower() not in {str(x).lower() for x in q["fromAny"]}:
         return False
     if q.get("unread") and r.get("seen"):
@@ -2282,13 +2284,47 @@ def cmd_dropdraft(i: str) -> dict:
     return {"ok": True}
 
 
+def _img_size(p: str) -> tuple[int, int]:
+    """Width and height of a PNG / GIF / JPEG / WebP from its first bytes (0, 0 when unknown)."""
+    try:
+        with open(p, "rb") as f:
+            h = f.read(64 * 1024)
+        if h[:8] == b"\x89PNG\r\n\x1a\n":
+            return struct.unpack(">II", h[16:24])
+        if h[:6] in (b"GIF87a", b"GIF89a"):
+            return struct.unpack("<HH", h[6:10])
+        if h[:4] == b"RIFF" and h[8:12] == b"WEBP":
+            if h[12:16] == b"VP8X":
+                return 1 + int.from_bytes(h[24:27], "little"), 1 + int.from_bytes(h[27:30], "little")
+            if h[12:16] == b"VP8 ":
+                w, hh = struct.unpack("<HH", h[26:30])
+                return w & 0x3FFF, hh & 0x3FFF
+        if h[:2] == b"\xff\xd8":
+            i = 2
+            while i + 9 < len(h):
+                if h[i] != 0xFF:
+                    i += 1
+                    continue
+                mk = h[i + 1]
+                if mk in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    hh, w = struct.unpack(">HH", h[i + 5:i + 9])
+                    return w, hh
+                i += 2 + struct.unpack(">H", h[i + 2:i + 4])[0]
+    except (OSError, struct.error):
+        pass
+    return 0, 0
+
+
 def cmd_fileinfo(blob: str) -> dict:
     res = []
     for p in json.loads(blob or "[]"):
         try:
             st = os.stat(p)
-            res.append({"path": p, "size": st.st_size, "ok": os.path.isfile(p),
-                        "image": (mimetypes.guess_type(p)[0] or "").startswith("image/")})
+            img = (mimetypes.guess_type(p)[0] or "").startswith("image/")
+            row = {"path": p, "size": st.st_size, "ok": os.path.isfile(p), "image": img}
+            if img and row["ok"]:
+                row["width"], row["height"] = _img_size(p)
+            res.append(row)
         except OSError:
             res.append({"path": p, "size": 0, "ok": False, "image": False})
     return {"ok": True, "files": res}
@@ -2598,7 +2634,11 @@ DEFAULT_PREFS = {"checkEvery": 5, "notify": True, "markRead": 1, "remote": "bloc
 
 
 def cmd_prefs() -> dict:
-    return {"ok": True, "prefs": _prefs(), "keyring": bool(_secret_tool()), "hunspell": bool(shutil.which("hunspell"))}
+    dicts = set()
+    for d in ("/usr/share/hunspell", "/usr/share/myspell/dicts", str(Path.home() / ".local/share/hunspell")):
+        if os.path.isdir(d):
+            dicts |= {f[:-4] for f in os.listdir(d) if f.endswith(".dic") and not f.startswith("hyph")}
+    return {"ok": True, "prefs": _prefs(), "keyring": bool(_secret_tool()), "hunspell": bool(shutil.which("hunspell")), "dicts": sorted(dicts)}
 
 
 def cmd_setprefs(blob: str) -> dict:
