@@ -2790,6 +2790,21 @@ Singleton {
     readonly property int iconLg: 24
     readonly property int iconXl: 32
     readonly property var  gridIcons: [iconXs, iconSm, iconMd, iconLg, iconXl]
+    // HOVER GROWS SHARP (owner 12-04, decision 42). A tile that grows under the pointer (or sinks when
+    // pressed) changes its real SIZE by whole device pixels, and what is inside is drawn again at that
+    // size. No scale transform rests on screen: a scaled picture of a tile is soft for as long as the
+    // pointer stays there. Use: `property real hv: hot ? 1.06 : 1.0` with a Behavior, then
+    // `width: Theme.grow(base, hv)`. The size steps through whole pixels while hv animates and lands
+    // within half a pixel of base x factor.
+    function grow(base, f) { return Math.round(base * f * dpr) / dpr; }
+    // Something centred inside a box that grew from outerRest to outerNow: its own size at the same
+    // factor, nudged by one pixel when that is needed to keep the margin even, so it stays centred on
+    // whole pixels instead of half a pixel off.
+    function growInner(inner, f, outerRest, outerNow) {
+        var t = inner * f, r = Math.round(t);
+        if ((Math.abs((outerNow - r) - (outerRest - inner)) % 2) === 0) return r;
+        return (t >= r) ? r + 1 : r - 1;
+    }
     function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
 
     // ── literals lifted out of surface files (Q-042, tools/pixel-lint.sh: no hex outside the token modules) ──

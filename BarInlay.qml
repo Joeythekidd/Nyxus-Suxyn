@@ -80,8 +80,11 @@ Item {
             on: modelData.focused || modelData.running
             rv: rvv
             lift: isHot ? 3 : 0
-            scale: isHot ? 1.08 : 1.0
-            Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
+            // hover grows sharp: the tile's real size in whole pixels, the glyph drawn again at its size
+            property real hv: isHot ? 1.08 : 1.0
+            Behavior on hv { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
+            size: Theme.grow(40, hv)
+            glyphPx: Theme.growInner(26, hv, 40, size)
         }
     }
 
