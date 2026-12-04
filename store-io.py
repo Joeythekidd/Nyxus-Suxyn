@@ -199,7 +199,8 @@ if STUB:
 def _stub_env() -> dict:
     """The environment a stub-mode command runs in: the stand-ins come first
     on PATH, so nothing the helpers start by name can be the real one."""
-    return dict(os.environ, PATH=STUB_DIR + ":" + ROOT_PATH, LC_ALL="C", LANG="C")
+    return dict(os.environ, PATH=STUB_DIR + ":" + ROOT_PATH, LC_ALL="C", LANG="C",
+                NYXUS_PKG_PACMAN=os.path.join(STUB_DIR, "pacman"), NYXUS_PKG_PACCACHE=os.path.join(STUB_DIR, "paccache"))
 
 
 def _stub_guard(cmd: list[str]) -> list[str]:
