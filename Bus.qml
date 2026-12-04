@@ -381,6 +381,10 @@ Singleton {
     function openReader() { readerOpen = true; }
     function toggleReader() { readerOpen = !readerOpen; }
 
+    property bool editorOpen: false
+    function openEditor() { editorOpen = true; }
+    function toggleEditor() { editorOpen = !editorOpen; }
+
     property bool calendarOpen: false
     function openCalendar() { calendarOpen = true; }
     function toggleCalendar() { calendarOpen = !calendarOpen; }
