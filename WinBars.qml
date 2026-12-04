@@ -260,7 +260,7 @@ PanelWindow {
                         Item {
                             id: face
                             anchors.fill: parent
-                            opacity: slot.active ? 1 : 0.62
+                            opacity: slot.active ? 1 : Theme.aInactive
                             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
 
                             // the app's own icon (by look: LookIcons); a program with none gets the house window glyph
