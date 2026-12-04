@@ -527,7 +527,7 @@ Item {
                             source: !lead.drawn ? ""
                                   : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink)
                                   : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn)
-                            sourceSize: Qt.size(card.glyphPx, card.glyphPx)
+                            sourceSize: Theme.iconTex(card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
                         }
@@ -539,7 +539,7 @@ Item {
                             visible: !lead.drawn && lead.name.length > 0
                             anchors.fill: parent
                             source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : String(Theme.textBase)) : ""
-                            sourceSize: Qt.size(card.glyphPx, card.glyphPx)
+                            sourceSize: Theme.iconTex(card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
                         }
@@ -580,7 +580,7 @@ Item {
                             width: card.glyphPx; height: card.glyphPx
                             y: Math.round((row.height - card.glyphPx) / 2)
                             source: row.opens ? SetIcons.glyphSmUrl("chev", String(Theme.textMuted)) : ""
-                            sourceSize: Qt.size(card.glyphPx, card.glyphPx)
+                            sourceSize: Theme.iconTex(card.glyphPx)
                             smooth: true; mipmap: true
                         }
                         SmoothRect {
