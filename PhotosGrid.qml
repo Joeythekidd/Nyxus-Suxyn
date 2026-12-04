@@ -501,7 +501,7 @@ Item {
                                     Text {
                                         text: memo.modelData.ago === 1 ? qsTr("1 year ago") : qsTr("%1 years ago").arg(memo.modelData.ago)
                                         color: Theme.text
-                                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
                                     }
                                     Text {
