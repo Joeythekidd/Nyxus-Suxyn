@@ -7,7 +7,8 @@ pragma ComponentBehavior: Bound
 // prompt cannot hang the page; passwords only ever travel on chpasswd's
 // stdin, never argv. Auto-login is banned by the build (greetd config,
 // gate 13q14). Q-023: the page now SAYS so, read-only (no switch), and a
-// display-name row renames the account via `pkexec usermod -c`.
+// display-name row renames the account through the fixed-verb root helper
+// `nyxus-account-helper set-name` (polkit action com.nyxus.account.helper).
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -160,14 +161,22 @@ SetPage {
     }
 
 
-    // ── Q-023 · display name (usermod -c) ───────────────────────────────
-    // Same pkexec pattern as the other account writes. The name travels as
-    // one argv element after `--`; a leading "-" or a ":" / newline is refused first.
+    // ── Q-023 · display name (nyxus-account-helper set-name) ────────────
+    // The write goes ONLY through the root-owned fixed-verb helper
+    // /usr/local/libexec/nyxus-account-helper (exact-path polkit action
+    // com.nyxus.account.helper: refuses root, checks the user name, runs
+    // `chfn -f`, logs) — never a generic `pkexec usermod`, which would
+    // authorise usermod with ANY arguments. The name travels as one argv
+    // element. Checked here first so a bad name never raises a prompt:
+    // control characters (tab, ESC, newline… which could put terminal escape
+    // codes into GECOS) and the GECOS separators : , = and backslash.
+    readonly property string accountHelper: "/usr/local/libexec/nyxus-account-helper"
     function nameProblem(n) {
         var t = String(n).trim();
         if (t === "") return qsTr("A name cannot be empty");
         if (t.length > 60) return qsTr("Keep it under 60 characters");
-        if (/[:,\n\r\\=]/.test(t)) return qsTr("Leave out : , = and backslash");
+        if (/[\x00-\x1f\x7f]/.test(t)) return qsTr("Leave out tabs and other control characters");
+        if (/[:,\\=]/.test(t)) return qsTr("Leave out : , = and backslash");
         return "";
     }
     function saveName() {
@@ -179,7 +188,7 @@ SetPage {
         }
         page.nameNote = "";
         nameProc.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
-                            "/usr/bin/pkexec", "usermod", "-c", t, "--", page.userName];
+                            "/usr/bin/pkexec", page.accountHelper, "set-name", page.userName, t];
         nameProc.running = true;
     }
     Process {
@@ -738,7 +747,10 @@ SetPage {
             Field {
                 hint: qsTr("Your name")
                 text: page.nameDirty ? page.nameDraft : page.realName
-                onTextChanged: if (activeFocus) { page.nameDraft = text; page.nameDirty = true; page.nameNote = ""; }
+                // `edited` is SetField's signal for a USER edit (TextInput.textEdited);
+                // the wrapper's own activeFocus is false while its inner input has focus.
+                onEdited: function (t) { page.nameDraft = t; page.nameDirty = true; page.nameNote = ""; }
+                onAccepted: if (page.nameDirty && page.nameProblem(page.nameDraft) === "" && !nameProc.running) page.saveName()
             }
             Row {
                 SetButton {
