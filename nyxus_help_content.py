@@ -1382,7 +1382,8 @@ every NYXUS app behaves*.
 
 * **Chromium** — the web browser links open in by default. Streaming
   sites need Widevine fetched on this machine; see *Installing apps*.
-* **Thunderbird** — email.
+* **Thunderbird** — the big desktop mail program. The built-in **Mail** covers
+  everyday mail and can be made the default in Settings ▸ Apps & defaults.
 * **Steam** — games, including a great many Windows games through Proton. It is
   installed from the Store; it is not on every machine.
 * **mpv** — video playback.
@@ -2311,40 +2312,81 @@ them to change it. Ctrl+? lists every shortcut.
 
     Topic(
         "mail-app", "Mail", "Apps",
-        "Read and send email from your own mail accounts.",
-        "mail,email,inbox,imap,smtp,gmail,outlook,icloud,app password,compose,reply,attachments",
+        "Read and send email from all your accounts in one place.",
+        "mail,email,inbox,imap,smtp,gmail,outlook,icloud,yahoo,aol,fastmail,proton,app password,compose,reply,attachments,snooze,schedule,send later,undo send,rules,filters,vip,signature,unsubscribe,mailto,eml,default mail app",
         """
 # Mail
 
-Open **Mail** and add an account. Pick your provider: Gmail, Outlook, iCloud,
-Yahoo, Fastmail, Proton (through its Bridge) or any other IMAP provider.
+Open **Mail** and type your address. Mail knows the big providers (iCloud,
+Gmail, Outlook and Hotmail, Yahoo, AOL, Fastmail, Proton through its Bridge)
+and fills in their servers by itself. For any other address it asks only
+that address's own domain where its mail lives, and says so while it looks.
+Adding an account takes well under a minute.
 
-## App passwords
+## Passwords
 
-Most providers ask for an **app password** for mail apps: the sign-in sheet
-says where to make one and has a link to that page. The password is kept in
-the system keyring (or a private file only you can read).
+* **iCloud** — make an *app-specific password* at account.apple.com
+  (Sign-In and Security ▸ App-Specific Passwords) and use your full iCloud
+  address as the user name. The sign-in sheet links straight to that page.
+* **Gmail** — turn on 2-Step Verification, then make an *app password*.
+  Archive in Gmail means *All Mail*, and your labels are listed under
+  **Labels**.
+* **Outlook / Hotmail** — Microsoft only allows its own sign-in page. Mail
+  shows a short code and the page to type it on.
+
+Passwords stay in the system keyring (or a private file only you can read);
+they never appear in settings or logs. Connections are always checked
+(TLS), and Mail warns before using a server without encryption.
+
+## Many accounts
+
+Every account gets its own colour. **All inboxes** shows them together, and
+**VIP**, **Flagged**, **Snoozed**, **Follow-ups**, **Drafts** and
+**Scheduled** gather mail across them all. Right-click an account to rename
+it, change its colour, signature or extra *From* addresses, move it up or
+down, or remove it.
 
 ## Reading
 
-Folders are on the left with their unread counts, the messages in the middle
-(newest first, grouped by day, conversations together) and the message on the
-right. Pictures from the internet are blocked until you choose **Show
-pictures**, so senders can't see you opened their mail. **Original** shows a
-message in the sender's own colours. Attachments open or save with one click.
+Choose the reading pane on the right, below or off, the list density and
+how many preview lines show (More ▸ Preferences). Conversations are grouped,
+or switch that off. Pictures from the internet are blocked until you choose
+**Show pictures**. A link whose text names one site but goes to another is
+flagged before it opens, and every link's real address shows at the bottom
+of the window first. Risky attachments ask before they open. Mailing lists
+get a one-click **Unsubscribe**.
 
 ## Writing
 
-**New** (Ctrl+N), **Reply** (Ctrl+R), **Reply all** and **Forward**. Addresses
-complete as you type, files can be attached or dropped in, and drafts are
-saved every couple of seconds. After **Send** (Ctrl+Enter) you have five
-seconds to **Undo**.
+**New** (Ctrl+N), **Reply** (Ctrl+R), **Reply all** (Ctrl+Shift+R) and
+**Forward** (Ctrl+Shift+F). Write in rich text (bold, lists, links,
+pictures) or plain text; spelling is underlined as you type. Addresses
+complete from people you have written to. Drop files in to attach them, and
+drag attachments out to save them. Mail warns if the message says
+"attached" but nothing is, or if the files are too big for your provider.
+After **Send** you have a few seconds to **Undo**; **Send later** picks a
+time, and **Follow up** reminds you if nobody answers. Templates hold the
+replies you send often.
 
-## Tidying
+## Staying on top of it
 
-Archive (E), delete (Del), star (S), mark as unread (Ctrl+U), move, or drag
-messages onto a folder. **Preferences** in the More menu set how often new
-mail is checked and how you are told about it.
+* **Snooze** (B) hides a message until later; **Remind me** brings it back.
+* **Flag** in seven colours, **star** (S), **mute** a noisy conversation (M).
+* **VIP** senders get their own list and can be the only ones that notify.
+* **Block** a sender, or make a **rule** from any message (More ▸ Rules)
+  to file, flag, mark read or forward mail as it arrives.
+* **Search** understands from:, to:, subject:, has:attachment, is:unread,
+  before: and after:; save any search to the side list.
+
+New mail arrives instantly (push), notifications have **Reply** and
+**Archive** buttons, and the taskbar shows how many are unread. Mail keeps
+working with its window closed, and reconnects by itself after a drop.
+
+## Default mail app
+
+Settings ▸ Apps & defaults ▸ Email makes Mail open *mailto:* links and saved
+*.eml* messages; switching back to Thunderbird is the same place. Press **?**
+in Mail for every keyboard shortcut.
 """,
     ),
 

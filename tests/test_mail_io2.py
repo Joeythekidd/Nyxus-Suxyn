@@ -370,6 +370,21 @@ try:
     t0 = time.time(); bl = run("list", ba, "INBOX"); ok(len(bl["messages"]) == 5024 and time.time() - t0 < 2, "cached list of 5,000 is quick", time.time() - t0)
     ok(run("setprefs", json.dumps({"keep": 500}))["prefs"]["keep"] == 500 and len(run("sync", ba, "INBOX")["messages"]) == 500, "keep-newest setting")
     ok(run("kv", "nope")["ok"] is False, "unknown list refused")
+    # picture sizes for inline images (no image library): PNG, GIF, JPEG, and a broken file
+    import struct as _st, zlib as _z
+    pd = base / "pics"; pd.mkdir(exist_ok=True)
+    png = b"\x89PNG\r\n\x1a\n" + _st.pack(">I", 13) + b"IHDR" + _st.pack(">IIBBBBB", 320, 200, 8, 2, 0, 0, 0) + b"\0\0\0\0"
+    (pd / "a.png").write_bytes(png); (pd / "b.gif").write_bytes(b"GIF89a" + _st.pack("<HH", 64, 48) + b"\0" * 8)
+    (pd / "c.jpg").write_bytes(b"\xff\xd8\xff\xe0" + _st.pack(">H", 16) + b"JFIF\0" + b"\0" * 9 + b"\xff\xc0" + _st.pack(">HBHH", 17, 8, 90, 120) + b"\0" * 12)
+    (pd / "d.png").write_bytes(b"not a picture")
+    fi = {Path(x["path"]).name: x for x in run("fileinfo", json.dumps([str(pd / n) for n in ("a.png", "b.gif", "c.jpg", "d.png", "missing.png")]))["files"]}
+    ok((fi["a.png"]["width"], fi["a.png"]["height"]) == (320, 200) and (fi["b.gif"]["width"], fi["b.gif"]["height"]) == (64, 48)
+       and (fi["c.jpg"]["width"], fi["c.jpg"]["height"]) == (120, 90), "picture sizes: PNG, GIF, JPEG", fi)
+    ok(fi["d.png"]["ok"] and not fi["d.png"].get("width") and fi["missing.png"]["ok"] is False, "picture sizes: broken or missing file is safe", fi)
+    r0 = {"mid": "<m1@x>", "from": {"email": "Ada@Example.org", "name": "Ada"}, "subject": "s", "seen": True}
+    ok(mio.local_match({"mids": ["<m1@x>"]}, r0) and not mio.local_match({"mids": ["<m2@x>"]}, r0), "local search by message id (VIP/flag views)")
+    ok(mio.local_match({"fromAny": ["ada@example.org"]}, r0) and not mio.local_match({"fromAny": ["bob@example.org"]}, r0), "local search by sender list (VIPs)")
+    pr = run("prefs"); ok(isinstance(pr.get("dicts"), list) and "hunspell" in pr, "prefs lists the installed spelling dictionaries", pr.get("dicts"))
     allcfg = "".join(p.read_text() for p in (base / "cfg").rglob("*.json") if p.name != "secrets.json")
     ok("app-pass-1234" not in allcfg and "fake-refresh" not in allcfg, "no password or token in any config file")
 finally:

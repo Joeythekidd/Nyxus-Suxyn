@@ -489,8 +489,8 @@ AppWindow {
                      date: d.mtime || 0, seen: true, flagged: false, attach: (d.attachments || []).length > 0, snippet: String(d.text || "").substring(0, 220), acct: d.account, folder: "@drafts" };
         });
         if (win.folder === "@scheduled") return win.outbox.map(function (d) {
-            return { uid: d.id, outId: d.id, subject: d.subject || qsTr("(no subject)"), from: { name: qsTr("To: %1").arg(d.to || "—"), email: "" }, date: (d.sendAt || 0) / 1000, sortAt: (d.sendAt || 0) / 1000,
-                     seen: true, attach: (d.attachments || []).length > 0, snippet: (d.error ? qsTr("Didn't go: %1 — trying again.").arg(d.error) + " " : qsTr("Goes %1. ").arg(win.whenWords(d.sendAt))) + String(d.text || "").substring(0, 160),
+            return { uid: d.id, outId: d.id, subject: d.subject || qsTr("(no subject)"), from: { name: qsTr("To: %1").arg(d.to || "—"), email: "" }, date: d.sendAt || 0, sortAt: d.sendAt || 0,
+                     seen: true, attach: (d.attachments || []).length > 0, snippet: (d.error ? qsTr("Didn't go: %1 — trying again.").arg(d.error) + " " : qsTr("Goes %1. ").arg(win.whenWords(d.sendAt * 1000))) + String(d.text || "").substring(0, 160),
                      acct: d.account, folder: "@scheduled", sched: d };
         });
         if (win.folder === "@snoozed") return (win.marks.snooze || []).map(function (s) {
@@ -1089,7 +1089,7 @@ AppWindow {
         win.composeOn = false;
         win.takeKeys();
         if (at) {
-            local.run(["queue", d.account, JSON.stringify(Object.assign({}, d, { sendAt: at, id: "" }))], function (r) {
+            local.run(["queue", d.account, JSON.stringify(Object.assign({}, d, { sendAt: at / 1000, id: "" }))], function (r) {
                 if (!r.ok) { win.say(r.error); win.compose(d); return; }
                 win.loadOutbox(); win.loadDrafts();
                 win.say(qsTr("Scheduled for %1. It goes out while the shell is running (Mail can be closed).").arg(win.whenWords(at)));
@@ -1119,7 +1119,7 @@ AppWindow {
             }
             if (r.kind === "offline" || r.kind === "server") {
                 // no connection: it waits in Scheduled and goes as soon as it can
-                local.run(["queue", d.account, JSON.stringify(Object.assign({}, d, { sendAt: Date.now() + 60000, id: "", error: r.error }))], function () { win.loadOutbox(); win.loadDrafts(); });
+                local.run(["queue", d.account, JSON.stringify(Object.assign({}, d, { sendAt: (Date.now() + 60000) / 1000, id: "", error: r.error }))], function () { win.loadOutbox(); win.loadDrafts(); });
                 win.say(qsTr("Not sent yet: %1 It waits in Scheduled and goes by itself.").arg(r.error));
             } else {
                 win.say(qsTr("Not sent: %1").arg(r.error));
@@ -1135,7 +1135,7 @@ AppWindow {
         win.undoLeft = 0;
         if (d) { win.compose(d); win.say(qsTr("Not sent. You can keep writing.")); }
     }
-    function sendScheduledNow(s) { local.run(["queue", s.account, JSON.stringify(Object.assign({}, s, { sendAt: Date.now() - 1000 }))], function () { win.sendQueue(); }); }
+    function sendScheduledNow(s) { local.run(["queue", s.account, JSON.stringify(Object.assign({}, s, { sendAt: (Date.now() - 1000) / 1000 }))], function () { win.sendQueue(); }); }
     function unschedule(s, edit) {
         local.run(["unqueue", s.id], function (r) {
             win.loadOutbox();
@@ -1145,7 +1145,7 @@ AppWindow {
             else local.run(["savedraft", JSON.stringify(d)], function () { win.loadDrafts(); win.say(qsTr("It's back in Drafts")); });
         });
     }
-    function reschedule(s) { win.pickWhen(qsTr("Send it on"), function (ms) { local.run(["queue", s.account, JSON.stringify(Object.assign({}, s, { sendAt: ms }))], function () { win.loadOutbox(); win.say(qsTr("Goes %1").arg(win.whenWords(ms))); }); }); }
+    function reschedule(s) { win.pickWhen(qsTr("Send it on"), function (ms) { local.run(["queue", s.account, JSON.stringify(Object.assign({}, s, { sendAt: ms / 1000 }))], function () { win.loadOutbox(); win.say(qsTr("Goes %1").arg(win.whenWords(ms))); }); }); }
 
     // ══ SHEETS ══════════════════════════════════════════════════════════════════════════════════
     function openSheet(k) {
@@ -1224,7 +1224,7 @@ AppWindow {
         repeat: true
         triggeredOnStart: true
         running: win.alive && win.booted && win.outbox.length > 0
-        onTriggered: { var due = win.outbox.some(function (o) { return o.sendAt <= Date.now() + 1000; }); if (due) win.sendQueue(); }
+        onTriggered: { var due = win.outbox.some(function (o) { return o.sendAt * 1000 <= Date.now() + 1000; }); if (due) win.sendQueue(); }
     }
     function sendQueue() {
         net.run(["sendqueue"], function (r) {
@@ -1422,21 +1422,22 @@ AppWindow {
         function account(i: int): string { if (i < 0 || i >= win.accounts.length) return "no account"; win.openFolder(win.accounts[i].id, "INBOX"); return win.accounts[i].email; }
         function select(i: int): string { win.selectAt(i, 0); return win.curKey; }
         function setfilter(f: string): string { win.filter = f; return String(win.shown.length); }
-        function search(q: string): string { searchField.text = q; win.query = q; return String(win.shown.length); }
+        function search(q: string): string { searchField.text = q; win.query = q; if (win.serverResults && !q.length) win.clearSearch(); return String(win.shown.length); }
         function serversearch(q: string): string { searchField.text = q; win.query = q; win.serverSearch(); return "asked"; }
         function setsheet(s: string): string { if (s === "none") win.closeSheet(); else if (s === "account") win.openAccount(win.curAcct); else win.openSheet(s); return win.sheet; }
         function setpref(k: string, v: string): string { var val = v === "true" ? true : v === "false" ? false : isNaN(Number(v)) ? v : Number(v); win.setPref(k, val); return JSON.stringify(win.prefs); }
         function key(name: string, mods: string): string {
             var map = { "N": Qt.Key_N, "R": Qt.Key_R, "F": Qt.Key_F, "U": Qt.Key_U, "S": Qt.Key_S, "E": Qt.Key_E, "M": Qt.Key_M, "Delete": Qt.Key_Delete, "Down": Qt.Key_Down, "Up": Qt.Key_Up,
-                        "F5": Qt.Key_F5, "Escape": Qt.Key_Escape, "Return": Qt.Key_Return, "A": Qt.Key_A, "1": Qt.Key_1, "2": Qt.Key_2, "0": Qt.Key_0, "O": Qt.Key_O, "End": Qt.Key_End };
+                        "F5": Qt.Key_F5, "Escape": Qt.Key_Escape, "Return": Qt.Key_Return, "A": Qt.Key_A, "1": Qt.Key_1, "2": Qt.Key_2, "0": Qt.Key_0, "O": Qt.Key_O, "End": Qt.Key_End, "P": Qt.Key_P, "B": Qt.Key_B, "V": Qt.Key_V, "L": Qt.Key_L, "H": Qt.Key_H, "J": Qt.Key_J, "K": Qt.Key_K, "Home": Qt.Key_Home };
             var txt = name === "?" || name === "#" || name === "!" || name === "/" ? name : "";
             if (map[name] === undefined && !txt) return "unknown key";
             var m = (mods.indexOf("ctrl") >= 0 ? Qt.ControlModifier : 0) | (mods.indexOf("shift") >= 0 ? Qt.ShiftModifier : 0);
             return win.onKey(txt ? 0 : map[name], m, txt) ? "handled" : "not handled";
         }
-        function answer(id: string): string { if (!ask.shown) return "no question"; ask.chosen(id); return "answered " + id; }
+        function answer(id: string): string { if (!ask.shown) return "no question"; ask.pick(id); return "answered " + id; }
         function setup(name: string, addr: string, pw: string): string { win.openSheet("setup"); setupView.fill(name, addr, pw); return "filled"; }
         function setupnext(): string { setupView.next(); return "next"; }
+        function setupstep(st: string): string { setupView.step = st; setupView.err = ""; return st; }
         function setupservers(ih: string, ip: string, sh: string, sp: string, sec: string): string { setupView.advanced = true; setupView.setServers(ih, ip, sec, sh, sp, sec); return "servers"; }
         function setupclient(c: string): string { setupView.setClient(c); return "client"; }
         function signin(): string { setupView.signIn(); return "signing in"; }
@@ -1447,6 +1448,7 @@ AppWindow {
             else if (field === "fmt") composer.fmt(v); else if (field === "rich") composer.setRich(v === "true"); else if (field === "list") composer.wrapLines("<ul>", "</ul>", "ul");
             else if (field === "attach") composer.addFiles([v]); else if (field === "picture") composer.insertPictures([v]); else if (field === "follow") composer.followUp = v === "true";
             else if (field === "spellnow") composer.checkSpelling();
+            else if (field === "typeto") composer.typeTo(v); else if (field === "pickhit") composer.pickHit(Number(v));
             else return "unknown field";
             return JSON.stringify(composer.snapshot());
         }
@@ -1482,6 +1484,20 @@ AppWindow {
                      : which === "folder" && win.curFolderRow ? win.folderMenu(win.acctId, win.curFolderRow) : win.moreRows(), out = [];
             for (var i = 0; i < rows.length; i++) if (rows[i].enabled !== false) out.push(rows[i].separator ? "|" : String(rows[i].label) + (rows[i].items ? " >" : ""));
             return out.join(" / ");
+        }
+        // fence: run a row of a real menu by its label path ("Colour>Copper"), exactly as a click on it would
+        function menurun(which: string, path: string): string {
+            var rows = which === "msg" && win.curMsg ? win.msgMenu(win.curMsg) : which === "search" ? win.searchMenu() : which === "acct" && win.curAcct ? win.acctMenu(win.curAcct)
+                     : which === "folder" && win.curFolderRow ? win.folderMenu(win.acctId, win.curFolderRow) : win.moreRows();
+            var parts = path.split(">");
+            for (var p = 0; p < parts.length; p++) {
+                var row = null;
+                for (var i = 0; i < rows.length; i++) if (!rows[i].separator && rows[i].enabled !== false && String(rows[i].label) === parts[p]) { row = rows[i]; break; }
+                if (!row) return "no row " + parts[p];
+                if (p === parts.length - 1) { if (row.action) row.action(); return "ran " + path; }
+                rows = typeof row.items === "function" ? row.items() : (row.items || []);
+            }
+            return "nothing";
         }
         function bench(frames: int): string { benchAnim.start(frames); return "running"; }
         function benchresult(): string { return win.benchResult; }
@@ -1552,7 +1568,7 @@ AppWindow {
     readonly property string density: win.prefs.density
     readonly property int rowH: win.density === "compact" ? 36 + win.pl * 15 : win.density === "roomy" ? 62 + win.pl * 17 : 52 + win.pl * 16
     readonly property bool showAvatar: win.density !== "compact"
-    readonly property bool multiAcct: win.folder === "@all" || (win.virtualFolder && win.accounts.length > 1) || (win.serverResults && win.parsedQuery.everywhere)
+    readonly property bool multiAcct: win.folder === "@all" || (win.virtualFolder && win.accounts.length > 1) || (!!win.serverResults && !!win.parsedQuery.everywhere)
 
     ColumnLayout {
         id: keyHost
@@ -1774,7 +1790,7 @@ AppWindow {
                                     onClosed: win.dropChip(modelData)
                                 }
                             }
-                            Chip { visible: win.serverResults; text: qsTr("Asked the server — Esc to go back"); tint: Theme.copper }
+                            Chip { visible: win.serverResults; text: qsTr("Server results · Esc"); tint: Theme.copper }
                         }
                         // offline / error banner
                         Rectangle {
@@ -1903,7 +1919,7 @@ AppWindow {
                                             name: "star"; size: 14
                                             color: row.m.flagged ? Theme.copper : Theme.textDim
                                             opacity: row.m.flagged || rowHov.hovered ? 1 : 0
-                                            visible: row.m.folder.charAt(0) !== "@" || row.m.flagged
+                                            visible: row.m.folder.charAt(0) !== "@" || !!row.m.flagged
                                             TapHandler { onTapped: win.flag([row.m], "flagged", !row.m.flagged, true) }
                                         }
                                     }
@@ -2031,7 +2047,7 @@ AppWindow {
                         anchors.margins: Theme.s6
                         spacing: Theme.s3
                         Text { Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
-                        Label { Layout.fillWidth: true; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt)) : "" ; color: Theme.accent }
+                        Label { Layout.fillWidth: true; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.accent }
                         Label { Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.warn; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
                         RowLayout {
                             spacing: Theme.s2

@@ -663,6 +663,9 @@ Item {
         }
     }
     // for the fence: what the composer holds right now
+    // fence: type into To the way a person does (completion runs), and take a suggestion
+    function typeTo(t) { cTo.text = t; cmp.edited(); cmp.complete(cTo, t); }
+    function pickHit(i) { if (cmp.hits[i]) cmp.pick(cmp.hits[i]); }
     function snapshot() {
         var d = cmp.read();
         return { to: d.to, cc: d.cc, subject: d.subject, rich: cmp.rich, html: d.html.length, text: d.text.substring(0, 200), files: cmp.files.length,
