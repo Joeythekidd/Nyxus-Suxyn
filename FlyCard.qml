@@ -969,7 +969,7 @@ Item {
                                 text: fly.btShowDistant ? qsTr("Hide distant devices")
                                       : (Sys.btDistant.length === 1 ? qsTr("Show 1 distant device") : qsTr("Show %1 distant devices").arg(Sys.btDistant.length))
                                 onTapped: fly.btShowDistant = !fly.btShowDistant } }
-                        // paired devices that are not connected and not heard take NO row of their own (Joseph,
+                        // paired devices that are not connected and not heard take NO row of their own (owner,
                         // 3 h from home: "JBL none of that"): one collapsed line, opened on request. A saved
                         // device that is heard or connects comes back up to My devices by itself.
                         Row_ { visible: Sys.btSaved.length > 0

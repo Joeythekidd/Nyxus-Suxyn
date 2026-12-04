@@ -84,7 +84,7 @@ function stateWord(i, short) {
     if (i.connected) return tr("Connected");
     if (i.failed) return failWord(i.failed.kind, i.failed.err, short);
     var heard = i.rssi !== undefined && i.rssi !== null;
-    // a paired device the radio does not hear is "Not nearby" (Joseph, 3 h from home: "JBL none of that");
+    // a paired device the radio does not hear is "Not nearby" (owner, away from home);
     // one he just disconnected here is plainly "Not connected"
     if (i.paired) return heard ? tr("Not connected · in range") : (i.recent ? tr("Not connected") : tr("Not nearby"));
     var s = signal(i.rssi);
