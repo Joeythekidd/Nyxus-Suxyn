@@ -640,10 +640,10 @@ Item {
             Accessible.onPressAction: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account")
             Keys.onReturnPressed: function (e) { if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account"); e.accepted = true; }
             Keys.onSpacePressed: function (e) { if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account"); e.accepted = true; }
-            FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
+            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2; active: parent.activeFocus }
             id: who
             x: Theme.s8; y: 16; height: 40
-            width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth))
+            width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth) + Theme.s4)
             // it opens Account, so it answers the pointer like a row: the house wash + sheen and press dim,
             // s2 around the avatar and the name (it stays s2 clear of the battery chip: `width` keeps s4)
             HoverWash { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
