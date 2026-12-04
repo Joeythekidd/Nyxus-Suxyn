@@ -2321,7 +2321,7 @@ AppWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("No note open")
                         color: Theme.text
-                        font.family: Theme.fUiTitle
+                        font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
                         renderType: Theme.textCrisp
@@ -2364,7 +2364,7 @@ AppWindow {
                             width: parent.width
                             text: qsTr("This note is locked")
                             color: Theme.text
-                            font.family: Theme.fUiTitle
+                            font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter
