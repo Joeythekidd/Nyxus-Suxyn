@@ -9,7 +9,7 @@
 //   the question        a card over it: Wait (the safe default: Enter, Esc) / Close the app (asks twice)
 //   it clears itself    when the program answers again Hyprland stops the wrapper and it tells us (anr hide)
 //
-//   qs ipc call anr show <address> <name>   demo <name>   hide <address>   answer wait|close   state
+//   qs ipc call anr ask <address> <name>   demo <name>   hide <address>   answer wait|close   state
 // The answer travels as a file in $XDG_RUNTIME_DIR/nyxus/anr/ (answer, ack) that the wrapper watches.
 pragma ComponentBehavior: Bound
 import Quickshell
