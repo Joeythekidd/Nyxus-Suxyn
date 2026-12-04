@@ -365,6 +365,7 @@ PanelWindow {
                     anchors.fill: parent
                     visible: false
                     layer.enabled: true
+                    layer.textureSize: Theme.texSize(width, height)
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r2
@@ -540,7 +541,7 @@ PanelWindow {
                             radius: 4
                             color: keepChip.hot ? Theme.spectrumTip
                                                 : "transparent"
-                            border.width: keepChip.warm ? 1.5 : 1
+                            border.width: Theme.strokeW(keepChip.warm ? 1.5 : 1)
                             border.color: (keepChip.hot || keepChip.warm
                                            || keepChip.broke)
                                           ? Theme.spectrumTip : Theme.textDim

@@ -112,7 +112,7 @@ Item {
                 Layout.fillWidth: true
                 ColumnLayout {
                     spacing: 2
-                    Text { text: home.greeting; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * home.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: home.greeting; color: Theme.text; font.family: Theme.uiFont(Math.round(Theme.tDisplay * home.a.ui)); font.pixelSize: Math.round(Theme.tDisplay * home.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     Text {
                         text: home.a.loaded ? qsTr("%1 songs · %2 albums · %3 artists · %4 of music").arg(home.a.lib.trackCount || 0).arg(home.a.lib.albumCount || 0)
                                               .arg(home.a.lib.artistCount || 0).arg(ML.fmtLong(home.a.lib.totalSec || 0)) : ""

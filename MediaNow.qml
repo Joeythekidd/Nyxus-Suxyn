@@ -84,7 +84,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: np.hasSong ? np.a.shownTitle : qsTr("Nothing playing")
-                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tTitle * 1.2 * np.a.ui); font.weight: Font.DemiBold
+                        color: Theme.text; font.family: Theme.uiFont(Math.round(Theme.tTitle * 1.2 * np.a.ui)); font.pixelSize: Math.round(Theme.tTitle * 1.2 * np.a.ui); font.weight: Font.DemiBold
                         elide: Text.ElideRight; renderType: Theme.textCrisp
                     }
                     Text {
@@ -194,7 +194,7 @@ Item {
                         currentIndex: np.a.lyricIdx
                         header: Item { width: lyr.width; height: Theme.s6 }
                         footer: Item {
-                            width: lyr.width; height: Math.max(Theme.s8, lyr.height * 0.4)
+                            width: lyr.width; height: Theme.px(Math.max(Theme.s8, lyr.height * 0.4))
                             Text {
                                 anchors.bottom: parent.bottom
                                 text: np.a.lyr.found ? qsTr("Lyrics from %1").arg(np.a.lyr.source === "tag" ? qsTr("the song's own tags") : np.a.lyr.source)
@@ -213,7 +213,7 @@ Item {
                             wrapMode: Text.WordWrap
                             color: line.cur ? Theme.text : (lineHov.hovered && np.a.lyricSynced ? Theme.textMuted
                                  : (np.a.lyricSynced ? (line.past ? Theme.soften(Theme.textDim, 0.6) : Theme.textDim) : Theme.textMuted))
-                            font.family: Theme.fUiTitle
+                            font.family: Theme.uiFont(Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui))
                             font.pixelSize: Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui)
                             font.weight: line.cur ? Font.Bold : Font.DemiBold
                             scale: line.cur ? 1.0 : 0.97

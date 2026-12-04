@@ -108,6 +108,7 @@ Item {
                     anchors.fill: parent
                     visible: cell.collage
                     layer.enabled: cell.collage
+                    layer.textureSize: Theme.texSize(width, height)
                     clip: true
                     Grid {
                         columns: 2
@@ -115,7 +116,7 @@ Item {
                             model: cell.collage ? cell.arts.slice(0, 4) : []
                             Image {
                                 required property var modelData
-                                width: face.width / 2; height: face.height / 2
+                                width: Theme.px(face.width / 2); height: Theme.px(face.height / 2)
                                 source: ML.artUrl(modelData)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
@@ -146,7 +147,7 @@ Item {
                     visible: tileHov.hovered || dropArea.containsDrag
                     width: 40; height: 40; radius: 20
                     anchors.right: parent.right; anchors.bottom: parent.bottom
-                    anchors.margins: cell.round ? grid.tile * 0.12 : Theme.s4
+                    anchors.margins: Theme.px(cell.round ? grid.tile * 0.12 : Theme.s4)
                     color: playHov.hovered ? Theme.tealGlow : Theme.soften(Theme.tokenAccentPrimary, 0.92)
                     border.width: 1; border.color: Theme.soften(Theme.text, 0.35)
                     MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.void_ }
@@ -164,7 +165,7 @@ Item {
             Text {
                 id: ttl
                 anchors.top: face.bottom; anchors.topMargin: Theme.s3
-                x: (parent.width - grid.tile) / 2
+                x: Theme.px((parent.width - grid.tile) / 2)
                 width: grid.tile
                 horizontalAlignment: cell.round ? Text.AlignHCenter : Text.AlignLeft
                 text: grid.titleOf(cell.it)
