@@ -51,6 +51,18 @@ Scope {
     // shell.qml hands the session lock in. Under the lock every poll here stands down (the lock surface
     // covers the desktop; a clock ticking behind it is cost with no picture) and resumes on unlock.
     property bool locked: false
+    // Q-002 / AUD-027: the screensaver is an opaque Overlay over every output, so while it is up no card can be
+    // seen. Like the lock it stops every card's clock, the 2 s vitals pass and the 8 s system snapshot; the
+    // timers that matter fire on start, so the cards are current again the moment it goes. It takes hold
+    // 1.5 s after the saver comes up (its window is mapped by then, so no card is ever seen emptying) and
+    // lets go at once.
+    property bool covered: false
+    property bool _coverHeld: false
+    onCoveredChanged: {
+        if (root.covered) coverHold.restart();
+        else { coverHold.stop(); root._coverHeld = false; }
+    }
+    Timer { id: coverHold; interval: 1500; onTriggered: root._coverHeld = root.covered }
 
     // ══ which widgets, in what order ═════════════════════════════════════════════════════════════════
     readonly property var defaultOrder: ["clock", "vitals", "sticky", "calendar", "weather", "nowplaying"]
@@ -73,7 +85,7 @@ Scope {
         return true;
     }
     readonly property var shownSlugs: root.order.filter(function (s) { return root.shown(s); })
-    readonly property bool live: win.visible && !root.locked
+    readonly property bool live: win.visible && !root.locked && !root._coverHeld
     function on(slug) { return root.live && root.shownSlugs.indexOf(slug) >= 0; }
 
     function saveOrder(o) { SettingsStore.setValue("widget_order", o.join(",")); }
@@ -375,7 +387,17 @@ Scope {
         soundText: Sys.playbackSink !== null ? Sys.sinkLabel(Sys.playbackSink) : "", soundMuted: Sys.muted,
         btText: root.vsBtText
     })
-    readonly property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    // IDLE COST (shell-cpu-1204, port of shell-idle-cost 2026-12-01): ONE build per pass of the event loop, not one
+    // per Sys property. `vsSys` reads ~30 Sys properties and Sys assigns them one at a time on each tick, so a plain
+    // binding re-ran VitalsModel.build (every graph, row and fact) once per assignment and handed the vitals face a
+    // new view each time (fence qmlprofiler 12 s idle: VitalsModel 11.6k JS calls). The first build is the binding
+    // (the face never sees `null` at start); later input changes go through Qt.callLater, which runs once after the
+    // whole tick has landed, so the face shows exactly the same numbers, built once.
+    property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    function _vitBuild() { root.vitView = VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys }); }
+    onVsSysChanged: Qt.callLater(root._vitBuild)
+    onVsSnapChanged: Qt.callLater(root._vitBuild)
+    onVsHistChanged: Qt.callLater(root._vitBuild)
     readonly property var vitCopyExtra: VitalsModel.copyExtra(root.vitView)
     // ══ end of the enriched VITALS block ════════════════════════════════════════════════════════════════
 

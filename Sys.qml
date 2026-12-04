@@ -1011,78 +1011,72 @@ Singleton {
             sys.urgent(sum, body, "Health");
     }
 
+    // ── THE VITALS SAMPLE, WITHOUT THE FORKS (Q-002 / AUD-027, 2026-12-04) ─────────────────────
+    // Same seven (nine) output lines, byte for byte, read by the same parser below. What changed is
+    // how they are made: every `$(cat file)` was a fork of a subshell plus a `cat` — about 109
+    // processes per sample on the Alienware (strace -f), every 2 s while the Vitals card is on the
+    // desktop, i.e. all day: ~144 ms of CPU a sample, 7 % of a core for a clock and three rings.
+    // Files are now read with the shell's own `read` (rd), the three /proc readers are one awk, and
+    // `basename` is a parameter expansion: 6 processes and ~34 ms a sample (measured, 10 runs each).
+    //   · The LINK the owner is actually using: first carrier-up interface, preferring a wired one
+    //     (a laptop with both up should report the wire). `speed` is the negotiated rate in Mb/s;
+    //     wifi has no usable value there, so it reports 0 and the readout says "Wi-Fi". Only
+    //     PHYSICAL links count ($d/device exists): tailscale0 / tun / wg have carrier=1 and no
+    //     wireless dir, and were named "Wired" (2026-11-20).
+    //   · Wi-Fi has no usable `speed`, so carry SIGNAL instead: link quality out of 70 from
+    //     /proc/net/wireless. A file read, not an `iw` spawn.
     readonly property string _vitalsCore:
-        "awk '/^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8}' /proc/stat; "
-        + "awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t, a}' /proc/meminfo; "
-        + "awk '{print int($1)}' /proc/uptime; "
+        "awk 'FILENAME==\"/proc/stat\" && /^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8} FILENAME==\"/proc/meminfo\" && /^MemTotal:/{t=$2} FILENAME==\"/proc/meminfo\" && /^MemAvailable:/{a=$2} FILENAME==\"/proc/uptime\"{print t, a; print int($1)}' /proc/stat /proc/meminfo /proc/uptime; "
         + "df -P / | awk 'NR==2{print $3, $2}'; "
-        + "awk -F'[: ]+' '/:/ && $2 !~ /^(lo|veth|virbr|docker|br-)/ "
-        + "{rx+=$3; tx+=$11} END{print rx+tx}' /proc/net/dev; "
-        + "m=0; for f in /sys/class/hwmon/hwmon*/temp*_input; do "
-        + "[ -r \"$f\" ] || continue; v=$(cat \"$f\" 2>/dev/null || echo 0); "
-        + "[ \"$v\" -ge 15000 ] && [ \"$v\" -le 120000 ] && [ \"$v\" -gt \"$m\" ] && m=$v; "
-        + "done; "
+        + "awk -F'[: ]+' '/:/ && $2 !~ /^(lo|veth|virbr|docker|br-)/ {rx+=$3; tx+=$11} END{print rx+tx}' /proc/net/dev; "
+        + "rd() { r=; read -r r 2>/dev/null < \"$1\"; }; "
+        + "m=0; for f in /sys/class/hwmon/hwmon*/temp*_input; do [ -r \"$f\" ] || continue; rd \"$f\"; v=${r:-0}; [ \"$v\" -ge 15000 ] && [ \"$v\" -le 120000 ] && [ \"$v\" -gt \"$m\" ] && m=$v; done; "
         + "cpu=0; gpu=0; mem=0; amb=0; "
-        + "for d in /sys/class/hwmon/hwmon*; do "
-        + "[ -r \"$d/name\" ] || continue; nm=$(cat \"$d/name\" 2>/dev/null); "
+        + "for d in /sys/class/hwmon/hwmon*; do [ -r \"$d/name\" ] || continue; rd \"$d/name\"; nm=$r; "
         + "case \"$nm\" in "
-        + "k10temp) cpu=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0);; "
-        + "amdgpu) gpu=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0);; "
-        + "spd5118) v=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0); "
-        + "[ \"$v\" -gt \"$mem\" ] 2>/dev/null && mem=$v;; "
-        + "dell_smm) for t in \"$d\"/temp*_input; do "
-        + "[ -r \"$t\" ] || continue; "
-        + "v=$(cat \"$t\" 2>/dev/null || echo 0); "
-        + "lb=$(cat \"${t%_input}_label\" 2>/dev/null); "
-        + "case \"$lb\" in "
-        + "CPU) [ \"$cpu\" -eq 0 ] && cpu=$v;; "
-        + "GPU) [ \"$gpu\" -eq 0 ] && gpu=$v;; "
-        + "Ambient) amb=$v;; "
-        + "esac; done;; "
-        + "coretemp) for t in \"$d\"/temp*_input; do "
-        + "[ -r \"$t\" ] || continue; "
-        + "v=$(cat \"$t\" 2>/dev/null || echo 0); "
-        + "lb=$(cat \"${t%_input}_label\" 2>/dev/null); "
-        + "[ \"$lb\" = \"Package id 0\" ] && [ \"$cpu\" -eq 0 ] && cpu=$v; "
-        + "done;; "
+        + "k10temp) rd \"$d/temp1_input\"; cpu=${r:-0};; "
+        + "amdgpu) rd \"$d/temp1_input\"; gpu=${r:-0};; "
+        + "spd5118) rd \"$d/temp1_input\"; v=${r:-0}; [ \"$v\" -gt \"$mem\" ] 2>/dev/null && mem=$v;; "
+        + "dell_smm) for t in \"$d\"/temp*_input; do [ -r \"$t\" ] || continue; rd \"$t\"; v=${r:-0}; rd \"${t%_input}_label\"; lb=$r; "
+        + "case \"$lb\" in CPU) [ \"$cpu\" -eq 0 ] && cpu=$v;; GPU) [ \"$gpu\" -eq 0 ] && gpu=$v;; Ambient) amb=$v;; esac; done;; "
+        + "coretemp) for t in \"$d\"/temp*_input; do [ -r \"$t\" ] || continue; rd \"$t\"; v=${r:-0}; rd \"${t%_input}_label\"; lb=$r; "
+        + "[ \"$lb\" = \"Package id 0\" ] && [ \"$cpu\" -eq 0 ] && cpu=$v; done;; "
         + "esac; done; echo $m $cpu $gpu $mem $amb; "
-        + "n=0; up=0; ifn=-; spd=0; knd=-; for d in /sys/class/net/*; do "
-        + "b=$(basename \"$d\"); "
+        + "n=0; up=0; ifn=-; spd=0; knd=-; for d in /sys/class/net/*; do b=${d##*/}; "
         + "case \"$b\" in lo|veth*|docker*|br-*|virbr*) continue ;; esac; "
-        + "n=$((n+1)); "
-        + "[ \"$(cat \"$d/operstate\" 2>/dev/null)\" = up ] && up=$((up+1)); "
-        // The LINK the owner is actually using: first carrier-up interface,
-        // preferring a wired one (a laptop with both up should report the
-        // wire). `speed` is the negotiated rate in Mb/s; wifi has no usable
-        // value there, so it reports 0 and the readout says "Wi-Fi".
-        // Only PHYSICAL links count ($d/device exists): tailscale0 / tun / wg
-        // have carrier=1 and no wireless dir, and were named "Wired" (2026-11-20).
-        + "if [ -e \"$d/device\" ] && [ \"$(cat \"$d/carrier\" 2>/dev/null)\" = 1 ]; then "
+        + "n=$((n+1)); rd \"$d/operstate\"; [ \"$r\" = up ] && up=$((up+1)); "
+        + "rd \"$d/carrier\"; if [ -e \"$d/device\" ] && [ \"$r\" = 1 ]; then "
         + "  if [ -d \"$d/wireless\" ]; then k=wifi; else k=wired; fi; "
-        + "  s=$(cat \"$d/speed\" 2>/dev/null | tr -dc 0-9); [ -n \"$s\" ] || s=0; "
-        + "  if [ \"$ifn\" = - ] || { [ \"$knd\" = wifi ] && [ \"$k\" = wired ]; }; then "
-        + "    ifn=$b; spd=$s; knd=$k; fi; "
+        + "  rd \"$d/speed\"; s=${r#-}; case \"$s\" in *[!0-9]*) s=$(printf '%s' \"$s\" | tr -dc 0-9);; esac; [ -n \"$s\" ] || s=0; "
+        + "  if [ \"$ifn\" = - ] || { [ \"$knd\" = wifi ] && [ \"$k\" = wired ]; }; then ifn=$b; spd=$s; knd=$k; fi; "
         + "fi; "
         + "done; "
-        // Wi-Fi has no usable `speed`, so carry SIGNAL instead: link quality
-        // out of 70 from /proc/net/wireless. A file read, not an `iw` spawn.
         + "wq=$(awk 'NR>2{gsub(/\\./,\"\",$3); print $3; exit}' /proc/net/wireless 2>/dev/null); "
         + "[ -n \"$wq\" ] || wq=-1; "
         + "echo $n $up $ifn $spd $knd $wq"
     // Lines 6–7 only while Start / flyout SYSTEM is looking.
-    readonly property string _vitalsGpuFans: "; "
+    // Q-002 / S04-06: nvidia-smi WAKES a runtime-suspended NVIDIA card (it opens /dev/nvidiactl and
+    // queries the device), so asking it every 2 s kept the dGPU from ever powering down. When the
+    // card's PCI runtime_status says `suspended` it is off: 0 % and no temperature, without waking it.
+    // The temperature is the integer part: the 5xx driver prints `52.56`, which the old digits-only
+    // filter turned into 5256 and the parser then threw away.
+    readonly property string _vitalsGpuFans:
+        "; "
         + "if [ -d /proc/driver/nvidia ] && command -v nvidia-smi >/dev/null 2>&1; then "
+        + "nvst=; for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; "
+        + "if [ \"$nvst\" = suspended ]; then echo nv 0 0; else "
         + "line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); "
-        + "u=$(printf '%s' \"$line\" | awk -F',' '{gsub(/ /,\"\",$1); print $1}' | tr -dc 0-9); "
-        + "gt=$(printf '%s' \"$line\" | awk -F',' '{gsub(/ /,\"\",$2); print $2}' | tr -dc 0-9); "
+        + "u=; gt=; case \"$line\" in *,*) u=${line%%,*}; gt=${line#*,}; gt=${gt%%,*};; *) u=$line;; esac; "
+        + "u=${u%%.*}; gt=${gt%%.*}; u=${u#\"${u%%[! ]*}\"}; gt=${gt#\"${gt%%[! ]*}\"}; "
+        + "case \"$u\" in ''|*[!0-9]*) u=;; esac; case \"$gt\" in ''|*[!0-9]*) gt=;; esac; "
         + "if [ -n \"$u\" ]; then echo nv $u ${gt:-0}; else echo none; fi; "
+        + "fi; "
         + "else g=; "
-        + "for p in /sys/class/drm/card*/device/gpu_busy_percent; do "
-        + "[ -r \"$p\" ] && g=\"amd $(cat \"$p\")\" && break; done; "
+        + "for p in /sys/class/drm/card*/device/gpu_busy_percent; do [ -r \"$p\" ] || continue; rd \"$p\"; g=\"amd $r\"; break; done; "
         + "if [ -z \"$g\" ]; then for card in /sys/class/drm/card*; do "
         + "act=$card/gt/gt0/rps_act_freq_mhz; mx=$card/gt/gt0/rps_max_freq_mhz; "
         + "[ -r \"$act\" ] && [ -r \"$mx\" ] || continue; "
-        + "a=$(cat \"$act\"); m=$(cat \"$mx\"); "
+        + "rd \"$act\"; a=$r; rd \"$mx\"; m=$r; "
         + "[ \"$m\" -gt 0 ] 2>/dev/null && g=\"igpu $((a * 100 / m)) $a\" && break; "
         + "done; fi; echo ${g:-none}; fi; "
         + "max=0; n=0; cf=0; gf=0; fmax=0; "
@@ -1090,11 +1084,11 @@ Singleton {
         + "[ -r \"$d/name\" ] || continue; "
         + "for f in \"$d\"/fan*_input; do "
         + "[ -r \"$f\" ] || continue; n=$((n+1)); "
-        + "v=$(cat \"$f\" 2>/dev/null || echo 0); "
+        + "rd \"$f\"; v=${r:-0}; "
         + "[ \"$v\" -gt \"$max\" ] 2>/dev/null && max=$v; "
-        + "mx=$(cat \"${f%_input}_max\" 2>/dev/null || echo 0); "
+        + "rd \"${f%_input}_max\"; mx=${r:-0}; "
         + "[ \"$mx\" -gt \"$fmax\" ] 2>/dev/null && fmax=$mx; "
-        + "lb=$(cat \"${f%_input}_label\" 2>/dev/null); "
+        + "rd \"${f%_input}_label\"; lb=$r; "
         + "case \"$lb\" in "
         + "*rocessor*|*CPU*) cf=$v;; "
         + "*ideo*|*GPU*|*raphic*) gf=$v;; "
