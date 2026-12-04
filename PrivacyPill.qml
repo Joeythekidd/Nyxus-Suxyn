@@ -57,7 +57,8 @@ PanelWindow {
 
     function names(list) {
         var out = [];
-        for (var i = 0; i < list.length; ++i) out.push(String(list[i].app));
+        for (var i = 0; i < list.length; ++i)
+            out.push(list[i].blocked ? qsTr("%1 (switched off)").arg(String(list[i].app)) : String(list[i].app));
         return out.join(", ");
     }
     readonly property string summary: {
@@ -113,7 +114,8 @@ PanelWindow {
         }
     }
 
-    readonly property color micTone: Theme.copper
+    // an app switched off in App permissions still holds the mic but hears silence: dimmed, not lit
+    readonly property color micTone: PrivacyWatch.micLive ? Theme.copper : Theme.textMuted
     readonly property color camTone: Theme.ok
     readonly property color screenTone: Theme.stateLayer[6]
 
@@ -225,7 +227,8 @@ PanelWindow {
                         { k: "mic", on: root.micOn, glyph: "mic", tone: root.micTone, title: qsTr("Microphone"),
                           apps: PrivacyWatch.micApps,
                           action: Sys.micMuted ? qsTr("Unmute") : qsTr("Mute"),
-                          note: Sys.micMuted ? qsTr("Muted · the app hears silence") : "" },
+                          note: Sys.micMuted ? qsTr("Muted · the app hears silence")
+                              : (!PrivacyWatch.micLive ? qsTr("Switched off in App permissions · it hears silence") : "") },
                         { k: "cam", on: root.camShown, glyph: "cam", tone: root.camTone, title: qsTr("Camera"),
                           apps: PrivacyWatch.camApps, action: "", note: "" },
                         { k: "screen", on: root.screenOn, glyph: "display", tone: root.screenTone, title: qsTr("Screen"),

@@ -83,9 +83,48 @@ Singleton {
             var l = pw._label(n);
             if (seen[l]) continue;
             seen[l] = true;
-            out.push({ app: l, id: n.id });
+            out.push({ app: l, id: n.id, blocked: pw._denied("mic", n) });
         }
         return out;
+    }
+    // true while at least one app is really hearing the microphone (not one switched off in
+    // Settings > App permissions, which nyxus-permguard keeps muted: it records silence)
+    readonly property bool micLive: {
+        for (var i = 0; i < pw.micApps.length; ++i)
+            if (!pw.micApps[i].blocked) return true;
+        return false;
+    }
+
+    // ── the owner's App permissions choices (nyxus-permguard's file; read only here) ──
+    // Matched like the guard matches: the program, the app name, its app id, case ignored.
+    readonly property string permPath: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config"))
+        + "/nyxus/app-permissions.json"
+    property var perm: ({})
+    FileView {
+        id: permFile
+        path: pw.permPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: permFile.reload()
+        onLoaded: {
+            try { pw.perm = JSON.parse(permFile.text()) || ({}); }
+            catch (e) { pw.perm = ({}); }
+        }
+        onLoadFailed: pw.perm = ({})
+    }
+    function _denied(kind, n) {
+        var d = ((pw.perm || {})[kind] || {}).deny || [];
+        if (!d.length || !n) return false;
+        var p = n.properties || ({});
+        var ids = [p["application.process.binary"], p["application.name"], p["application.id"],
+                   p["pipewire.access.portal.app_id"], p["flatpak.app-id"]];
+        for (var i = 0; i < ids.length; ++i) {
+            if (!ids[i]) continue;
+            var v = String(ids[i]).toLowerCase();
+            for (var j = 0; j < d.length; ++j)
+                if (String(d[j]).toLowerCase() === v) return true;
+        }
+        return false;
     }
 
     // ── screen ──────────────────────────────────────────────────────────

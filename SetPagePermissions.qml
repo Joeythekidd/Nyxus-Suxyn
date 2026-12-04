@@ -68,7 +68,7 @@ SetPage {
         stdout: StdioCollector { id: setOut }
         stderr: StdioCollector { id: setErr }
         onExited: function (code) {
-            page.note = code === 0 ? String(setOut.text || "").trim()
+            page.note = code === 0 ? (setProc.want || String(setOut.text || "").trim())
                                    : qsTr("Not changed: %1").arg(String(setErr.text || "").trim());
             page.busyKey = "";
             page.load();
@@ -77,12 +77,18 @@ SetPage {
     function setAllowed(kind, app, allowed) {
         if (setProc.running) return;
         page.busyKey = kind + "|" + app;
+        // what the row will say once it worked, in words (the tool's own line is for a terminal)
+        var what = ({ mic: qsTr("the microphone"), camera: qsTr("the camera"), screen: qsTr("screen sharing") })[kind] || kind;
+        setProc.want = allowed ? qsTr("%1 may use %2 again").arg(app).arg(what)
+                     : (kind === "mic" ? qsTr("%1 is switched off from %2 · it hears silence from now on").arg(app).arg(what)
+                        : qsTr("%1 is switched off from %2 · it gets no picture from now on").arg(app).arg(what));
         setProc.command = ["env", page.execPath, "nyxus-permguard", allowed ? "allow" : "deny", kind, app];
         setProc.running = true;
     }
     function setFlatpak(gate, app, yes) {
         if (setProc.running) return;
         page.busyKey = gate + "|" + app;
+        setProc.want = "";
         setProc.command = ["env", page.execPath, "nyxus-permguard", "flatpak-set", gate, app, yes ? "yes" : "no"];
         setProc.running = true;
     }
@@ -239,7 +245,7 @@ SetPage {
         SetRow {
             icon: "apps"
             title: qsTr("Program name")
-            sub: qsTr("As it runs, e.g. discord, zoom or firefox (any case); denied the moment it starts")
+            sub: qsTr("As it runs: discord, zoom, firefox (any case)")
             RowLayout {
                 spacing: Theme.s3
                 SetField {
