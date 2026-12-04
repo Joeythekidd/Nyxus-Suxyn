@@ -113,6 +113,8 @@ Scope {
         anr._drop(i);
         anr.outcome = "woke";
         anr.woke++;
+        // the wrapper was SIGKILLed and could not tidy up: its two hand-over files go with its card
+        Quickshell.execDetached(["rm", "-f", "--", anr.dir + "/ack-" + tok, anr.dir + "/answer-" + tok]);
     }
     function answer(kind: string): string {
         if (!anr.open) return "none";
@@ -154,14 +156,17 @@ Scope {
         active: anr.open && anr.rect !== null && anr.scr !== null
         PanelWindow {
             id: veil
+            // the rectangle can go null for a moment while the card moves to the next question (the loader is then
+            // on its way out): read it through a fallback so no binding touches null
+            readonly property var r: anr.rect || ({ x: 0, y: 0, w: 80, h: 60 })
             screen: anr.scr
             anchors { top: true; left: true }
             margins {
-                left: Math.max(0, Math.round(anr.rect.x - (anr.mon ? anr.mon.x : 0)))
-                top: Math.max(0, Math.round(anr.rect.y - (anr.mon ? anr.mon.y : 0)))
+                left: Math.max(0, Math.round(veil.r.x - (anr.mon ? anr.mon.x : 0)))
+                top: Math.max(0, Math.round(veil.r.y - (anr.mon ? anr.mon.y : 0)))
             }
-            implicitWidth: Math.max(80, Math.round(anr.rect.w))
-            implicitHeight: Math.max(60, Math.round(anr.rect.h))
+            implicitWidth: Math.max(80, Math.round(veil.r.w))
+            implicitHeight: Math.max(60, Math.round(veil.r.h))
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Top
