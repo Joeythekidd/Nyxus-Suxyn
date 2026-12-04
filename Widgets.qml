@@ -1402,7 +1402,8 @@ Scope {
         Binding { target: BarGeo; property: "colBottom"
                   value: win.screen ? win.screen.height - win.margins.top - column.inputBottom : 0 }
         // the pointer is back in this column: menus and a carried note belong to this screen again
-        Item { anchors.fill: parent; HoverHandler { onHoveredChanged: if (hovered) root.hotWin = null } }
+        // (a handler of the window itself, as Bar.qml does: it hears the pointer whatever card is under it)
+        HoverHandler { onHoveredChanged: if (hovered) root.hotWin = null }
         WidgetColumn {
             id: column
             height: win.height
@@ -1449,7 +1450,7 @@ Scope {
                 width: mcol.width
                 height: Math.max(0, Math.ceil(mcol.inputBottom) - Math.floor(mcol.inputTop))
             }
-            Item { anchors.fill: parent; HoverHandler { onHoveredChanged: if (hovered) root.hotWin = mwin } }
+            HoverHandler { onHoveredChanged: if (hovered) root.hotWin = mwin }
             WidgetColumn {
                 id: mcol
                 height: mwin.height

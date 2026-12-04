@@ -213,11 +213,21 @@ SetPage {
                          page.transformOf(m));
     }
 
+    // The NAME of the screen `m` shows a copy of, or "". Hyprland reports the source as its numeric
+    // id ("mirrorOf": "0") while the monitor keyword takes a name, so an id is looked up in the list
+    // (Q-010: read as a name, "0" matched no screen, so a mirrored screen looked un-mirrored here and
+    // the next layout change was refused for "mirrors unknown output '0'").
     function mirrorOf(m) {
         var s = String((m && m.mirrorOf !== undefined && m.mirrorOf !== null) ? m.mirrorOf : "").trim();
         if (s === "" || s.toLowerCase() === "none" || s.toLowerCase() === "false")
             return "";
-        return s;
+        for (var i = 0; i < page.monitors.length; ++i) {
+            var o = page.monitors[i];
+            if (o !== m && String(o.name || "") !== String(m.name || "")
+                && (s === String(o.name || "") || s === String(o.id)))
+                return String(o.name || "");
+        }
+        return "";
     }
 
     // The room a screen takes on the desk: its pixels over its scale, and turned on its side when it
@@ -415,6 +425,7 @@ SetPage {
                 row[k] = m[k];
             row.x = p.x;
             row.y = p.y;
+            row.mirrorOf = page.mirrorOf(m) !== "" ? page.mirrorOf(m) : "none";   // by name (see mirrorOf)
             out.push(row);
         }
         return out;
@@ -526,9 +537,11 @@ SetPage {
             for (var k in m)
                 row[k] = m[k];
             var name = String(row.name || "");
+            var was = page.mirrorOf(m);                                  // by name (see mirrorOf)
+            row.mirrorOf = was !== "" ? was : "none";
             if (name === picked)
                 row.mirrorOf = source !== "" ? source : "none";
-            else if (source !== "" && name === source && page.mirrorOf(row) === picked)
+            else if (source !== "" && name === source && was === picked)
                 row.mirrorOf = "none";
             out.push(row);
         }
