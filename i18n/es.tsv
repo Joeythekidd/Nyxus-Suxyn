@@ -3631,3 +3631,14 @@ When plugged in, after	Enchufado, tras
 When the screen turns off, and when the screensaver and the lock screen take over.	Cuándo se apaga la pantalla y cuándo entran el salvapantallas y la pantalla de bloqueo.
 Your computer is running hot	Tu equipo se está calentando
 Could not check	No se pudo comprobar
+%1 (right after the lock)	%1 (justo después del bloqueo)
+It never goes dark before the lock: the computer locks first, then the screen turns off.	Nunca se apaga antes del bloqueo: primero se bloquea el equipo y después se apaga la pantalla.
+Off · the screen stays on while the computer is idle	Desactivado · la pantalla sigue encendida mientras el equipo está inactivo
+Waits for the lock: turns off right after it locks, at %1	Espera al bloqueo: se apaga justo después de bloquearse, a los %1
+Switch on “Turn the screen off” first	Activa primero «Apagar la pantalla»
+Right after it locks, at %1	Justo después de bloquearse, a los %1
+%1 · after the lock	%1 · después del bloqueo
+Answer the power button and lid	Responden al botón de encendido y a la tapa
+%1 · this does not keep the computer awake	%1 · esto no mantiene el equipo activo
+Saver, Balanced, Performance, the battery, and screen off	Ahorro, Equilibrado, Rendimiento, la batería y el apagado de pantalla
+When the screen turns off, and when the screensaver and the lock take over	Cuándo se apaga la pantalla y cuándo entran el salvapantallas y el bloqueo

@@ -7,6 +7,7 @@ pragma ComponentBehavior: Bound
 // timers and still hands locking to nyxus-lock-guard.
 import Quickshell
 import QtQuick
+import "PowerRule.js" as PowerRule
 
 SetPage {
     id: page
@@ -82,6 +83,16 @@ SetPage {
     onDisplayAcChanged: if (page.displayAc > 0) page.lastDisplayAc = page.displayAc;
     onDisplayBatteryChanged: if (page.displayBattery > 0) page.lastDisplayBattery = page.displayBattery;
     readonly property bool hasBattery: Sys.hasBattery === true
+    // Q-031 r1 (D5): with the lock on, the screen goes dark only after the computer has locked. A display time
+    // shorter than the lock time therefore means "right after the lock", and the page says so.
+    readonly property bool acWaits: page.lockOn && PowerRule.waitsForLock(page.displayAc, page.lockSecs)
+    readonly property bool batteryWaits: page.lockOn && PowerRule.waitsForLock(page.displayBattery, page.lockSecs)
+    function _offWords(secs) {
+        if (secs <= 0)
+            return qsTr("never");
+        return page.lockOn && PowerRule.waitsForLock(secs, page.lockSecs)
+            ? qsTr("%1 (right after the lock)").arg(page._mins(page.lockSecs)) : page._mins(secs);
+    }
 
     // Minutes, as a person reads a timeout ("5 min", "1 h 30 min"); the slider used to print "300 s".
     function _mins(sec) {
@@ -145,16 +156,16 @@ SetPage {
         heading: qsTr("Screen")
         tone: page.tone
         note: qsTr("Only the screen goes dark: the computer keeps running and does not go to sleep. A playing video, a call, a full-screen window or Keep awake keeps it on, and any key or mouse movement brings it back.")
+              + (page.lockOn ? " " + qsTr("It never goes dark before the lock: the computer locks first, then the screen turns off.") : "")
 
         SetRow {
             icon: "screen"
             title: qsTr("Turn the screen off")
-            sub: !page.displayOn ? qsTr("Off · the screen stays on until you lock or close it")
+            sub: !page.displayOn ? qsTr("Off · the screen stays on while the computer is idle")
                  : page.hasBattery
                    ? qsTr("On · after %1 plugged in, %2 on battery")
-                         .arg(page.displayAc > 0 ? page._mins(page.displayAc) : qsTr("never"))
-                         .arg(page.displayBattery > 0 ? page._mins(page.displayBattery) : qsTr("never"))
-                   : qsTr("On · after %1 idle").arg(page._mins(page.displayAc))
+                         .arg(page._offWords(page.displayAc)).arg(page._offWords(page.displayBattery))
+                   : qsTr("On · after %1 idle").arg(page._offWords(page.displayAc))
             SetSwitch {
                 tone: page.tone
                 checked: page.displayOn
@@ -168,9 +179,10 @@ SetPage {
         SetRow {
             icon: "clock"
             title: page.hasBattery ? qsTr("When plugged in, after") : qsTr("Turn off after")
-            sub: qsTr("How long the computer sits idle first")
+            sub: page.acWaits ? qsTr("Waits for the lock: turns off right after it locks, at %1").arg(page._mins(page.lockSecs))
+                              : qsTr("How long the computer sits idle first")
             available: page.displayOn
-            unavailableReason: qsTr("Turn on Turn the screen off first")
+            unavailableReason: qsTr("Switch on “Turn the screen off” first")
 
             SetSlider {
                 width: 220
@@ -192,9 +204,10 @@ SetPage {
             visible: page.hasBattery
             icon: "plug"
             title: qsTr("On battery, after")
-            sub: qsTr("A shorter time saves battery")
+            sub: page.batteryWaits ? qsTr("Waits for the lock: turns off right after it locks, at %1").arg(page._mins(page.lockSecs))
+                                   : qsTr("A shorter time saves battery")
             available: page.displayOn
-            unavailableReason: qsTr("Turn on Turn the screen off first")
+            unavailableReason: qsTr("Switch on “Turn the screen off” first")
 
             SetSlider {
                 width: 220

@@ -37,6 +37,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "PowerRule.js" as PowerRule
 
 SetPage {
     id: page
@@ -522,6 +523,13 @@ SetPage {
     onDisplayAcChanged: if (page.displayAc > 0) page.lastDisplayAc = page.displayAc;
     onDisplayBatteryChanged: if (page.displayBattery > 0) page.lastDisplayBattery = page.displayBattery;
     readonly property bool heatOn: page._powerKey("heat_toast", 1) !== 0
+    // Q-031 r1 (D5): with the idle lock on, the screen goes dark only after the computer has locked, so a time
+    // before the lock means "right after the lock". The choices and the rows say so.
+    readonly property int lockSecs: Math.max(0, Math.round(page._powerKey("lock_secs", 600)))
+    function _offWords(secs) {
+        return PowerRule.waitsForLock(secs, page.lockSecs)
+            ? qsTr("Right after it locks, at %1").arg(page._mins(page.lockSecs)) : "";
+    }
 
     function _mins(sec) {
         var m = Math.round(Number(sec) / 60);
@@ -538,7 +546,8 @@ SetPage {
         }
         var out = [];
         for (var i = 0; i < vals.length; ++i)
-            out.push({ value: vals[i], label: page._mins(vals[i]) });
+            out.push({ value: vals[i], label: PowerRule.waitsForLock(vals[i], page.lockSecs)
+                                              ? qsTr("%1 · after the lock").arg(page._mins(vals[i])) : page._mins(vals[i]) });
         return out;
     }
 
@@ -606,14 +615,12 @@ SetPage {
         return t;
     }
     readonly property bool usageByEnergy: page.usage !== null && page.usage.battery_wh > 0
-    readonly property var blockers: {
-        var out = [];
-        var rows = page.awake && page.awake.inhibitors && page.awake.inhibitors.rows ? page.awake.inhibitors.rows : [];
-        for (var i = 0; i < rows.length; ++i)
-            if (rows[i].mode === "block")
-                out.push(rows[i]);
-        return out;
-    }
+    // Q-031 r1 (minor 7): only a block on idle / sleep / shutdown keeps it awake. Nyxus's own power-button
+    // hold (handle-power-key) is listed apart, in plain words, and never counted as "holding".
+    readonly property var blockers: PowerRule.awakeHolders(
+        page.awake && page.awake.inhibitors && page.awake.inhibitors.rows ? page.awake.inhibitors.rows : [])
+    readonly property var keyHandlers: PowerRule.keyHandlers(
+        page.awake && page.awake.inhibitors && page.awake.inhibitors.rows ? page.awake.inhibitors.rows : [])
     readonly property var delayers: {
         var out = [];
         var rows = page.awake && page.awake.inhibitors && page.awake.inhibitors.rows ? page.awake.inhibitors.rows : [];
@@ -788,6 +795,14 @@ SetPage {
             icon: "x-circle"
             title: qsTr("Could not ask the system")
             sub: page.awake && page.awake.inhibitors ? String(page.awake.inhibitors.reason || "") : ""
+        }
+
+        SetRow {
+            visible: page.keyHandlers.length > 0
+            icon: "power"
+            title: qsTr("Answer the power button and lid")
+            sub: qsTr("%1 · this does not keep the computer awake").arg(page.keyHandlers.join(", "))
+            valueText: String(page.keyHandlers.length)
         }
 
         SetRow {
@@ -1100,6 +1115,7 @@ SetPage {
         heading: qsTr("While away")
         tone: page.tone
         note: qsTr("Only the screen goes dark; the computer does not go to sleep. Videos, calls and Keep awake keep it on. Screensaver and lock timers live on Keep awake.")
+              + (page.lockSecs > 0 ? " " + qsTr("It never goes dark before the lock: the computer locks first, then the screen turns off.") : "")
 
         SetRow {
             icon: "screen"
@@ -1119,8 +1135,9 @@ SetPage {
         SetRow {
             icon: "clock"
             title: Sys.hasBattery ? qsTr("Plugged in, after") : qsTr("After")
+            sub: page._offWords(page.displayAc)
             available: page.displayOn
-            unavailableReason: qsTr("Turn on Turn the screen off first")
+            unavailableReason: qsTr("Switch on “Turn the screen off” first")
             SetChoice {
                 tone: page.tone
                 value: page.displayAc > 0 ? page.displayAc : page.lastDisplayAc
@@ -1136,8 +1153,9 @@ SetPage {
             visible: Sys.hasBattery === true
             icon: "plug"
             title: qsTr("On battery, after")
+            sub: page._offWords(page.displayBattery)
             available: page.displayOn
-            unavailableReason: qsTr("Turn on Turn the screen off first")
+            unavailableReason: qsTr("Switch on “Turn the screen off” first")
             SetChoice {
                 tone: page.tone
                 value: page.displayBattery > 0 ? page.displayBattery : page.lastDisplayBattery

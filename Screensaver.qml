@@ -98,6 +98,8 @@ Item {
             'command -v nyxus-sound >/dev/null 2>&1 && nyxus-sound lock; '
           + 'command -v nyxus-lock-weather >/dev/null 2>&1 && (nyxus-lock-weather update &); '
           + 'exec nyxus-lock-guard']
+        // Q-031 r1 (D5): the guard has finished (locked, or refused): a screen waiting for the lock asks again now.
+        onRunningChanged: if (!idleLock.running) saver._lockEvent()
         stderr: StdioCollector {
             onStreamFinished: {
                 var m = String(this.text).trim();
@@ -120,7 +122,11 @@ Item {
     // it is handled where it can be seen rather than left to a `pkill` in a
     // config file.
     property bool blocked: false
-    onBlockedChanged: if (saver.blocked) saver.hide()
+    onBlockedChanged: {
+        if (saver.blocked)
+            saver.hide();
+        saver._lockEvent();            // Q-031 r1 (D5)
+    }
 
     function show(): void { saver.shown = true; }
 
@@ -226,6 +232,7 @@ Item {
                 saver.lockFired = true;
                 idleLock.running = true;
             }
+            saver._lockEvent();        // Q-031 r1 (D5)
         }
     }
     Timer { id: lockReArm; interval: 1 }
@@ -261,6 +268,17 @@ Item {
     // their own; both are fine). If the shell starts and finds a panel left off
     // (a crash while dark), it switches it on rather than leave a black screen.
     //
+    // ORDER (Q-031 r1, D5): screensaver → lock → screen off, never the other
+    // way round. Whenever the idle lock is on (lock_secs > 0) the panel goes
+    // dark ONLY once Hyprland itself answers `hyprctl locked` = true. When the
+    // display time comes first (Settings offers 2 min against a 10 min lock),
+    // or both come in the same turn (the defaults, 600/600), the stage waits:
+    // it asks again when the lock fires, when nyxus-lock-guard finishes, when
+    // Lock.locked turns true (1 s apart, 15 times) and then once a minute while
+    // the lock is overdue. A lock that never comes (the guard refused) keeps the
+    // screen ON: an unlocked machine never goes dark behind the owner's back,
+    // and the lock guard never has to verify a lock on a dark panel.
+    //
     // fence: NYXUS_DISPLAY_TEST=1 lets `qs ipc call display testSecs N` set a
     // seconds timeout; without it the hook refuses.
     readonly property bool onBattery: Sys.hasBattery && !Sys.batteryCharging
@@ -271,6 +289,30 @@ Item {
     property bool displayOff: false
     property string displayHeldBy: ""      // who kept it on, for `display state` and Settings
     property string displayNote: ""        // last failure, said plainly
+    readonly property bool displayNeedsLock: Prefs.lockSecs > 0
+    property bool displayWaitingLock: false
+    property int _lockTries: 0             // fast (1 s) confirmations left after a lock event
+
+    // The panel is due to go dark and nothing holds it: dark now, or once the lock is confirmed.
+    function _blankWhenSafe() {
+        if (!displayIdle.isIdle || !saver.displayWanted || saver.displayOff)
+            return;
+        if (!saver.displayNeedsLock) {
+            saver._blank();
+            return;
+        }
+        saver.displayWaitingLock = true;
+        saver.displayHeldBy = "waiting for the lock";
+        saver._lockTries = 15;
+        lockedProc.running = true;
+    }
+    function _lockEvent() {
+        if (!saver.displayWaitingLock)
+            return;
+        saver._lockTries = 15;
+        if (!lockedProc.running)
+            lockedProc.running = true;
+    }
 
     function _dpms(on) {
         var legacy = on ? "dpms on" : "dpms off";
@@ -285,12 +327,17 @@ Item {
     function _blank() {
         if (!displayIdle.isIdle || !saver.displayWanted || saver.displayOff)
             return;
+        saver.displayWaitingLock = false;
+        lockPoll.stop();
         saver.displayOff = true;
         saver.displayHeldBy = "";
         saver._dpms(false);
     }
     function _wake() {
         heldRetry.stop();
+        lockPoll.stop();
+        saver.displayWaitingLock = false;
+        saver._lockTries = 0;
         saver.displayHeldBy = "";
         if (!saver.displayOff)
             return;
@@ -325,13 +372,13 @@ Item {
                     // logind did not answer: say so and go dark anyway — an unreadable
                     // list is not a reason to burn the panel all night.
                     saver.displayNote = "could not read logind inhibitors";
-                    saver._blank();
+                    saver._blankWhenSafe();
                 } else if (held.length > 0) {
                     saver.displayHeldBy = held[0].who + (held[0].why !== "" ? " (" + held[0].why + ")" : "");
                     heldRetry.restart();
                 } else {
                     saver.displayNote = "";
-                    saver._blank();
+                    saver._blankWhenSafe();
                 }
             }
         }
@@ -340,6 +387,45 @@ Item {
         id: heldRetry
         interval: 60000
         onTriggered: if (displayIdle.isIdle && !saver.displayOff) inhibCheck.running = true
+    }
+
+    // Q-031 r1 (D5): is the session locked, by the compositor's own word? `hyprctl locked` is a request, not a
+    // dispatcher, so it is the same on 0.56 and 0.57. Only "true" (or {"locked": true}) counts; an error, an
+    // empty answer or "false" keeps the screen on and waits.
+    Process {
+        id: lockedProc
+        running: false
+        command: ["hyprctl", "locked"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text).trim();
+                var yes = t === "true";
+                if (!yes) {
+                    try { yes = JSON.parse(t).locked === true; } catch (e) { yes = false; }
+                }
+                if (!saver.displayWaitingLock)
+                    return;
+                if (yes && displayIdle.isIdle) {
+                    saver.displayHeldBy = "";
+                    saver._blank();
+                    return;
+                }
+                if (saver._lockTries > 0)
+                    saver._lockTries -= 1;
+                lockPoll.restart();
+            }
+        }
+    }
+    Timer {
+        id: lockPoll
+        // fast right after a lock event (the guard waits up to 2 s for Hyprland), then once a minute, and only
+        // while the lock is due (its idle time has passed) or Lock.locked says so; before that the lock firing
+        // is the event that asks again.
+        interval: saver._lockTries > 0 ? 1000 : 60000
+        onTriggered: {
+            if (saver.displayWaitingLock && (saver._lockTries > 0 || lockIdle.isIdle || saver.blocked))
+                lockedProc.running = true;
+        }
     }
 
     Process {
@@ -569,6 +655,7 @@ Item {
             return JSON.stringify({ wanted: saver.displayWanted, timeout: saver.displayTimeout,
                                     onBattery: saver.onBattery, idle: displayIdle.isIdle,
                                     off: saver.displayOff, heldBy: saver.displayHeldBy,
+                                    needsLock: saver.displayNeedsLock, waitingLock: saver.displayWaitingLock,
                                     note: saver.displayNote, lua: HyprCompat.lua });
         }
         function wake(): string { saver.displayOff = true; saver._wake(); return "on"; }

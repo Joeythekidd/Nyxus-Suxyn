@@ -37,8 +37,52 @@ function parseInhibitors(text) {
         var v = JSON.parse(String(text || "").trim() || "[]");
         return idleBlockers(v);
     } catch (e) {
-        return null;          // could not read: the caller says so and keeps the screen on
+        return null;          // could not read: the caller says so (and does not treat it as a hold)
     }
+}
+
+// ── screen off and the lock (Q-031 r1, D5) ─────────────────────────────────────────────────────────────────────
+// Order: screensaver → lock → screen off. When the idle lock is on, Screensaver.qml turns the panel off only
+// after Hyprland confirms the lock, so a display time shorter than the lock time really means "right after the
+// lock". These two give Settings the honest words for it. Seconds in, 0 = never.
+function screenOffAt(displaySecs, lockSecs) {
+    var d = Number(displaySecs), l = Number(lockSecs);
+    if (!isFinite(d) || d <= 0)
+        return 0;
+    return (isFinite(l) && l > d) ? Math.round(l) : Math.round(d);
+}
+// True when the chosen display time comes before the lock, so the screen waits for the lock.
+function waitsForLock(displaySecs, lockSecs) {
+    var d = Number(displaySecs), l = Number(lockSecs);
+    return isFinite(d) && d > 0 && isFinite(l) && l > 0 && d < l;
+}
+
+// ── keeping it awake (Settings ▸ Power) ────────────────────────────────────────────────────────────────────────
+// power-usage-io.py `awake` rows ({who, why, what: [..], mode}). Only a BLOCK on idle, sleep or shutdown keeps
+// the computer (or its screen) awake. A block on handle-power-key / handle-lid-switch / … only says which program
+// answers that key (Nyxus's own power-button card holds one all session) and is listed apart, not as a warning.
+var AWAKE_WHATS = ["idle", "sleep", "shutdown"];
+function _holds(r) {
+    var w = (r && typeof r.what === "object" && r.what !== null && typeof r.what.length === "number") ? r.what
+          : String((r && r.what) || "").split(":");
+    for (var i = 0; i < w.length; ++i)
+        if (AWAKE_WHATS.indexOf(String(w[i])) >= 0)
+            return true;
+    return false;
+}
+function awakeHolders(rows) {
+    var out = [];
+    for (var i = 0; rows && i < rows.length; ++i)
+        if (rows[i] && rows[i].mode === "block" && _holds(rows[i]))
+            out.push(rows[i]);
+    return out;
+}
+function keyHandlers(rows) {
+    var out = [];
+    for (var i = 0; rows && i < rows.length; ++i)
+        if (rows[i] && rows[i].mode === "block" && !_holds(rows[i]) && out.indexOf(rows[i].who) < 0)
+            out.push(rows[i].who);
+    return out;
 }
 
 // ── heat ────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -14,6 +14,17 @@ eq(ctx.displaySecs(false, 3, 300), 15, "hand edit under 15 s raised to 15");
 eq(ctx.displaySecs(false, "abc", 300), 0, "garbage = never (screen stays on)");
 eq(ctx.displaySecs(false, 600.4, 300), 600, "rounded");
 
+// ── screen off waits for the lock (r1, D5) ──
+eq(ctx.screenOffAt(600, 600), 600, "defaults: off at 10 min, after the lock");
+eq(ctx.screenOffAt(120, 600), 600, "2 min against a 10 min lock: off right after the lock");
+eq(ctx.screenOffAt(900, 600), 900, "later than the lock: its own time");
+eq(ctx.screenOffAt(120, 0), 120, "no idle lock: its own time");
+eq(ctx.screenOffAt(0, 600), 0, "never stays never");
+eq(ctx.waitsForLock(120, 600), true, "2 min waits for the lock");
+eq(ctx.waitsForLock(600, 600), false, "equal: same moment, order kept by the stage");
+eq(ctx.waitsForLock(120, 0), false, "no lock: nothing to wait for");
+eq(ctx.waitsForLock(0, 600), false, "never: nothing to wait for");
+
 // ── idle blockers (systemd-inhibit --list --json=short, as the real tool prints it) ──
 const live = [
   {"who":"NetworkManager","uid":0,"user":"root","pid":1115,"comm":"NetworkManager","what":"sleep","why":"NetworkManager needs to turn off networks","mode":"delay"},
@@ -28,6 +39,17 @@ eq(ctx.idleBlockers(null), [], "null");
 eq(ctx.parseInhibitors(JSON.stringify(keep)).length, 1, "parse json");
 eq(ctx.parseInhibitors(""), [], "empty output = none");
 eq(ctx.parseInhibitors("Failed to connect to bus"), null, "unreadable = null (caller keeps the screen on)");
+
+// ── keeping it awake (r1, minor 7): Nyxus's own power-key hold is not a warning ──
+const awakeRows = [
+  {who:"Nyxus", why:"Nyxus asks before shutting down", what:["handle-power-key"], mode:"block"},
+  {who:"NetworkManager", why:"", what:["sleep"], mode:"delay"}];
+eq(ctx.awakeHolders(awakeRows).length, 0, "live machine: nothing holding");
+eq(ctx.keyHandlers(awakeRows), ["Nyxus"], "power key handled by Nyxus, listed apart");
+const awakeRows2 = awakeRows.concat([{who:"Nyxus Suxyn", why:"Keep awake", what:["idle","sleep"], mode:"block"},
+                                    {who:"mpv", why:"video", what:"idle", mode:"block"}]);
+eq(ctx.awakeHolders(awakeRows2).map(r => r.who), ["Nyxus Suxyn", "mpv"], "Keep awake and a video hold it");
+eq(ctx.awakeHolders(null), [], "null rows");
 
 // ── heat limit ──
 eq(ctx.heatLimit("k10temp", NaN), 95, "AMD Tctl");
