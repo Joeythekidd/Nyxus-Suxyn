@@ -1168,8 +1168,9 @@ Item {
                         model: [
                             { id: "lock",     label: qsTr("Lock"),      icon: "lock",     danger: false, cmd: ["loginctl", "lock-session"] },
                             { id: "sleep",    label: qsTr("Sleep"),     icon: "sleep",    danger: false, cmd: ["systemctl", "suspend"] },
-                            { id: "restart",  label: qsTr("Restart"),   icon: "restart",  danger: true,  cmd: ["systemctl", "reboot"] },
-                            { id: "shutdown", label: qsTr("Shut down"), icon: "shutdown", danger: true,  cmd: ["systemctl", "poweroff"] } ]
+                            // the one session-end flow (SessionEnd.qml): its confirm card is the question
+                            { id: "restart",  label: qsTr("Restart"),   icon: "restart",  danger: true, confirm: false, why: "asks-itself", cmd: ["systemctl", "reboot"] },
+                            { id: "shutdown", label: qsTr("Shut down"), icon: "shutdown", danger: true, confirm: false, why: "asks-itself", cmd: ["systemctl", "poweroff"] } ]
                         delegate: Row_ { id: pa
                             required property var modelData
                             readonly property bool armed: fly.armedPower === pa.modelData.id
@@ -1252,6 +1253,13 @@ Item {
     }
     function powerPress(a) {
         if (!a) return;
+        // Restart / Shut down: the session-end flow asks (confirm card, then apps close so they can save)
+        if (a.id === "restart" || a.id === "shutdown") {
+            fly.disarmPower();
+            fly.collapse();
+            Bus.requestSessionEnd(a.id);
+            return;
+        }
         if (a.danger === true && !fly.confirmStep(a.id)) return;
         fly.disarmPower();
         fly.collapse();

@@ -318,7 +318,6 @@ SetPage {
                                       : qsTr("Done. The next restart opens the Nyxus recovery menu once; the one after that is normal.");
         }
     }
-    Process { id: rebootProc; running: false; command: ["systemctl", "reboot"] }
 
     // crash reports
     function copyReport(path) {
@@ -392,10 +391,9 @@ SetPage {
                 }
                 SetButton {
                     visible: page.restored
-                    text: qsTr("Restart now")
-                    danger: true
-                    confirmText: qsTr("Restart the computer")
-                    onClicked: rebootProc.running = true
+                    text: qsTr("Restart now…")
+                    // the Nyxus session-end flow: its confirm card asks, then apps close so they can save
+                    onClicked: Bus.requestSessionEnd("restart")
                 }
                 SetButton {
                     text: page.restored ? qsTr("Later") : qsTr("Cancel")

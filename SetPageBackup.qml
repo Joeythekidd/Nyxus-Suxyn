@@ -460,12 +460,6 @@ SetPage {
         }
     }
 
-    Process {
-        id: rebootProc
-        running: false
-        command: ["systemctl", "reboot"]
-        onExited: function (code) { page.rebootNote = code === 0 ? "" : qsTr("Could not restart the computer · restart it from the power menu"); }
-    }
 
     readonly property int _snapCount: page.diskRead ? page.shownSnaps.length : page.snaps.length
     readonly property int _driveReady: {
@@ -732,14 +726,13 @@ SetPage {
             icon: "restart"
             title: qsTr("Restart to finish")
             sub: page.rebootNote !== "" ? page.rebootNote
-                 : qsTr("Save your work first · the system restarts with the older files")
+                 : qsTr("Open apps are asked to close first, so they can save · the system restarts with the older files")
 
             SetButton {
-                text: qsTr("Restart now")
+                text: qsTr("Restart now…")
                 tone: page.tone
-                danger: true
-                confirmText: qsTr("Restart now · open apps close")
-                onClicked: rebootProc.running = true
+                // the Nyxus session-end flow: its confirm card asks, then apps close so they can save
+                onClicked: { page.rebootNote = ""; Bus.requestSessionEnd("restart"); }
             }
         }
 

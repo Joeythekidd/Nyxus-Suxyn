@@ -237,6 +237,7 @@ SetPage {
         page.logindRead = page.lidBattery !== "";
 
         if (page.lidWant) {
+            Bus.logindPolicyChanged();      // SessionEnd re-reads HandlePowerKey (power-button inhibitor)
             var w = page.lidWant;
             page.lidWant = null;
             if (page.logindFromFile) {
@@ -398,12 +399,7 @@ SetPage {
         }
     }
 
-    // Restart / Shut down: the same systemctl verbs PowerMenu runs; the buttons are
-    // danger two-taps (the second tap is the confirmation).
-    Process { id: rebooter; running: false; command: ["systemctl", "reboot"]
-        onExited: function (code) { if (code !== 0) page.sleepNote = qsTr("Restart was refused (exit %1).").arg(code); } }
-    Process { id: powerer; running: false; command: ["systemctl", "poweroff"]
-        onExited: function (code) { if (code !== 0) page.sleepNote = qsTr("Shut down was refused (exit %1).").arg(code); } }
+    // Restart / Shut down go through Bus.requestSessionEnd (SessionEnd.qml shows any refusal itself).
 
     Process {
         id: hibernator
@@ -738,41 +734,83 @@ SetPage {
             }
         }
 
-        // Restart / Shut down: the same systemctl verbs PowerMenu runs. `danger` makes the
-        // button ask a second time, in place (the second press is the confirmation).
+        // Restart / Shut down (2026-12-04): the one Nyxus session-end flow (SessionEnd.qml) — its
+        // confirm card is the confirmation, then every app is asked to close so it can save.
         SetRow {
             icon: "restart"
             title: qsTr("Restart")
-            sub: qsTr("Closes every app and starts the computer again")
+            sub: qsTr("Asks every app to close so it can save, then starts the computer again")
 
             SetButton {
-                text: qsTr("Restart")
+                text: qsTr("Restart…")
                 icon: "restart"
-                danger: true
-                confirmText: qsTr("Restart now")
-                busy: rebooter.running
-                onClicked: { page.sleepNote = ""; rebooter.running = true; }
+                onClicked: { page.sleepNote = ""; Bus.requestSessionEnd("restart"); }
             }
         }
 
         SetRow {
             icon: "power"
             title: qsTr("Shut down")
-            sub: qsTr("Closes every app and turns the computer off")
+            sub: qsTr("Asks every app to close so it can save, then turns the computer off")
 
             SetButton {
-                text: qsTr("Shut down")
+                text: qsTr("Shut down…")
                 icon: "power"
-                danger: true
-                confirmText: qsTr("Shut down now")
-                busy: powerer.running
-                onClicked: { page.sleepNote = ""; powerer.running = true; }
+                onClicked: { page.sleepNote = ""; Bus.requestSessionEnd("shutdown"); }
             }
         }
 
         SetBanner {
             visible: page.sleepNote !== ""
             text: page.sleepNote
+        }
+    }
+
+    // The session-end flow (SessionEnd.qml, 2026-12-04): every Log out / Restart / Shut down — power menu,
+    // Start, side panel, Super+Shift+M, Ctrl+Alt+Delete, the power button — goes through it.
+    SetCard {
+        heading: qsTr("Log out, restart and shut down")
+        tone: page.tone
+        note: qsTr("Open apps are always asked to close first, so they can save. An app that is waiting on you is listed with “Waiting for …”, and nothing is forced unless you choose “… anyway”.")
+
+        SetRow {
+            icon: "logout"
+            title: qsTr("Ask first")
+            sub: qsTr("A card asks “Log out now?” with a countdown · Esc cancels")
+            SetSwitch { key: "session_confirm"; defaultValue: true }
+        }
+        SetRow {
+            icon: "clock"
+            title: qsTr("Countdown")
+            sub: SettingsStore.value("session_confirm_secs", 60) > 0
+                 ? qsTr("The action starts by itself when it runs out")
+                 : qsTr("Off · the card waits for you")
+            available: SettingsStore.value("session_confirm", true) !== false
+            unavailableReason: qsTr("Turn on Ask first")
+            SetSlider {
+                key: "session_confirm_secs"
+                defaultValue: 60
+                from: 0; to: 120; snap: 10
+                format: function (v) { return v <= 0 ? qsTr("Off") : qsTr("%1 s").arg(Math.round(v)); }
+            }
+        }
+        SetRow {
+            icon: "apps"
+            title: qsTr("Wait for apps to close")
+            sub: qsTr("Then the apps still open are listed, with “… anyway”")
+            SetSlider {
+                key: "session_close_wait"
+                defaultValue: 8
+                from: 2; to: 60; snap: 1
+                suffix: " s"
+            }
+        }
+        SetRow {
+            icon: "power"
+            title: qsTr("The power button")
+            sub: page.powerKey === "poweroff" || page.powerKey === "reboot"
+                 ? qsTr("Pressing it opens the same card (Nyxus holds the button while the shell runs)")
+                 : qsTr("Set under Lid and power button · only Shut down / Restart open the card")
         }
     }
 

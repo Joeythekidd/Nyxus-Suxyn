@@ -210,10 +210,52 @@ Singleton {
     // `sessionEnding` is the shell's own "save now": every Nyxus app with a
     // debounced write (Notes, Settings, Calculator, Reader, sticky notes)
     // flushes on it, before any window is asked to close.
-    property var sessionEndReq: null          // { id, label, argv, at } or null
+    //
+    // 2026-12-04 (sess-logout-confirm + pow-graceful): ONE entry for every caller —
+    // requestSessionEnd("logout" | "restart" | "shutdown" | "firmware"). SessionEnd.qml
+    // first shows the confirm dialog (60 s countdown, Esc = Cancel, systemd inhibitors
+    // listed), then runs the close-apps flow above. Lockout care: if SessionEnd is not
+    // there to take the request (it failed to load), the old direct action runs.
+    property var sessionEndReq: null          // { id, at } or null
+    property bool sessionEndAlive: false      // set by SessionEnd.qml once it is loaded
     signal sessionEnding()
-    function beginSessionEnd(id, label, argv) {
-        sessionEndReq = { id: String(id), label: String(label), argv: argv, at: Date.now() };
+    function requestSessionEnd(id) {
+        id = String(id);
+        if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return;
+        if (!sessionEndAlive) {
+            console.warn("[Bus] session end '" + id + "': SessionEnd is not loaded, running the direct action");
+            Quickshell.execDetached(sessionEndDirectArgv(id));
+            return;
+        }
+        sessionEndReq = { id: id, at: Date.now() };
+    }
+    // the old instant actions: the fallback, and SessionEnd's own "do it now" when the flow is stuck
+    function sessionEndDirectArgv(id) {
+        if (id === "logout") return HyprCompat.dispatchArgv("exit");
+        if (id === "restart") return ["systemctl", "reboot"];
+        if (id === "firmware") return ["systemctl", "reboot", "--firmware-setup"];
+        return ["systemctl", "poweroff"];
+    }
+    function beginSessionEnd(id, label, argv) { requestSessionEnd(id); }   // the 12-02 name, kept for callers
+
+    // Nyxus's own windows are not closed by Hyprland (the shell owns them); an app with work that
+    // would be lost (Screenshot editor marks, a Files copy) HOLDS the session end while it lasts:
+    // holdSession("shot-editor", qsTr("Annotate"), qsTr("Marks not saved")). SessionEnd lists the
+    // holds with the open windows and waits for them; showSessionHold(key) asks the app to come forward.
+    property var sessionHolds: ({})           // key -> { key, name, reason, icon }
+    signal showSessionHold(string key)
+    // Settings > Power wrote a new lid / power-key policy: SessionEnd re-reads HandlePowerKey
+    signal logindPolicyChanged()
+    function holdSession(key, name, reason, icon) {
+        var h = Object.assign({}, sessionHolds);
+        h[key] = { key: String(key), name: String(name), reason: String(reason || ""), icon: String(icon || "") };
+        sessionHolds = h;
+    }
+    function releaseSession(key) {
+        if (sessionHolds[key] === undefined) return;
+        var h = Object.assign({}, sessionHolds);
+        delete h[key];
+        sessionHolds = h;
     }
 
     function toggleTaskView() {

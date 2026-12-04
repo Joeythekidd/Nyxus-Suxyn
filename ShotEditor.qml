@@ -70,6 +70,25 @@ AppWindow {
         else ed.closeNow();
     }
 
+    // ── log out / restart / shut down (SessionEnd.qml, 2026-12-04) ──────
+    // The shell's own windows are not closed by Hyprland, so unsaved marks HOLD the session end
+    // (listed as "Annotate · Marks not saved") and the editor asks its own "Close without saving?"
+    // the moment the end begins — the same question its ✕ asks. Save a copy / Discard releases it.
+    readonly property bool _holdsSession: ed.shown && ed.dirty
+    on_HoldsSessionChanged: {
+        if (ed._holdsSession) Bus.holdSession("shot-editor", qsTr("Annotate"), qsTr("Marks not saved"), "nyxus-screenshot");
+        else Bus.releaseSession("shot-editor");
+    }
+    Component.onDestruction: Bus.releaseSession("shot-editor")
+    Connections {
+        target: Bus
+        function onSessionEnding() { if (ed.shown && ed.dirty) { ed.requestClose(); ed.raiseForSession(); } }
+        function onShowSessionHold(key) { if (key === "shot-editor") ed.raiseForSession(); }
+    }
+    function raiseForSession() {
+        if (ed.hyprAddress !== "") HyprCompat.dispatch("focuswindow address:" + ed.hyprAddress);
+    }
+
     // ── the document ────────────────────────────────────────────────
     property var items: []
     property var crop: null                // {x,y,w,h} in picture pixels, null = the whole picture

@@ -33,3 +33,13 @@ SAFE|Media.qml|Remove from queue|removes a queue entry, the song itself stays (r
 SAFE|Sysmon.qml|End task|only opens Sysmon's own confirm sheet (askAction "term")
 SAFE|Sysmon.qml|Force quit|only opens Sysmon's own confirm sheet (askAction "kill")
 SAFE|Launcher.qml|Uninstall…|only opens the Store's Installed page; the Store asks before removing (Launcher.qml comment)
+
+# ── the session-end flow asks itself (sess-logout-confirm, 2026-12-04) ──
+# Log out / Restart / Shut down open SessionEnd.qml's confirm card (60 s countdown, Esc = Cancel, inhibitors
+# listed), then every app is asked to close so it can save. The card IS the question: no second press here.
+SKIP|PowerMenu.qml|Log out|asks-itself
+SKIP|PowerMenu.qml|Restart|asks-itself
+SKIP|PowerMenu.qml|Shut down|asks-itself
+SKIP|PowerMenu.qml|Restart to firmware settings|asks-itself
+SKIP|FlyCard.qml|Restart|asks-itself
+SKIP|FlyCard.qml|Shut down|asks-itself

@@ -146,16 +146,21 @@ PanelWindow {
         // Phase 10: Log out goes through HyprCompat (see run()): a raw `hyprctl dispatch exit` is the 0.56 form
         // and does nothing in the 0.57 Lua session, where the dispatcher is `hl.dsp.exit()`. `cmd` stays the
         // 0.56 form for readers and tests; run() swaps in HyprCompat.dispatchArgv("exit") at press time.
-        { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true,
+        // 2026-12-04 (sess-logout-confirm): Log out / Restart / Shut down open the ONE session-end flow
+        // (SessionEnd.qml), whose confirm card IS the question (60 s countdown, Esc = Cancel), so the tile
+        // acts on one press: `confirm: false, why: "asks-itself"` (reviewed: tools/menu-confirm-allow.txt).
+        // `cmd` is the old direct action, kept for readers and as Bus.sessionEndDirectArgv's twin.
+        { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true, confirm: false, why: "asks-itself",
           cmd: ["hyprctl", "dispatch", "exit"] },
-        { id: "restart",  label: qsTr("Restart"),   icon: "refresh", danger: true,
+        { id: "restart",  label: qsTr("Restart"),   icon: "refresh", danger: true, confirm: false, why: "asks-itself",
           cmd: ["systemctl", "reboot"] },
-        { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true,
+        { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true, confirm: false, why: "asks-itself",
           cmd: ["systemctl", "poweroff"] },
         // Phase 10: Windows' Shift+Restart. Shift+click Restart (or Shift+R) restarts straight into the
         // computer's UEFI firmware settings. No tile of its own: it rides the Restart tile, and it is only
         // offered on an EFI machine (fwOk). Asks twice like Restart.
         { id: "firmware", label: qsTr("Restart to firmware settings"), icon: "refresh", danger: true, hidden: true,
+          confirm: false, why: "asks-itself",
           cmd: ["systemctl", "reboot", "--firmware-setup"] }
     ]
     // The keyboard letters of every OS shutdown dialog (Phase 10). Same press as a click: a danger
@@ -283,15 +288,15 @@ PanelWindow {
         }
         root.disarm();
         Bus.powerOpen = false;
-        var argv = a.id === "logout" ? HyprCompat.dispatchArgv("exit") : a.cmd;
-        // Audit G1 (2026-12-02): the actions that END the session first ask every open app to close and
-        // wait for them (SessionEnd.qml), like Windows' "these apps are preventing shutdown". Lock, Sleep
-        // and Hibernate keep the session and its apps, so they still run at once.
+        // Audit G1 (2026-12-02) + sess-logout-confirm (2026-12-04): the actions that END the session go
+        // through the one flow (SessionEnd.qml): confirm card with a countdown, inhibitors, then every open
+        // app is asked to close and waited for, like Windows' "these apps are preventing shutdown". Lock,
+        // Sleep and Hibernate keep the session and its apps, so they still run at once.
         if (a.id === "logout" || a.id === "restart" || a.id === "shutdown" || a.id === "firmware") {
-            Bus.beginSessionEnd(a.id, a.id === "firmware" ? qsTr("Restart") : a.label, argv);
+            Bus.requestSessionEnd(a.id);
             return;
         }
-        Quickshell.execDetached(argv);
+        Quickshell.execDetached(a.cmd);
     }
 
     onVisibleChanged: {
@@ -550,8 +555,7 @@ PanelWindow {
             elide: Text.ElideNone
             text: root.pendingAction
                   ? qsTr("%1? Press again to confirm.").arg(root.pendingAction.label) + "\n"
-                    + (root.pendingAction.id === "hibernate" ? qsTr("Your session is saved to disk.")
-                                                             : qsTr("Open apps are asked to close first, so they can save."))
+                    + qsTr("Your session is saved to disk.")
                   : qsTr("What would you like to do?")
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tTitle

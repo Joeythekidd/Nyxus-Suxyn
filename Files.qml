@@ -243,6 +243,24 @@ AppWindow {
     property var xferQueue: []                  // [{op, dest, paths}]
     property var xferPolicy: ({})
     property var xferPending: null              // { op, dest, paths, clashes, i }
+    // Log out / restart / shut down (SessionEnd.qml, 2026-12-04): a copy or move in flight HOLDS the session
+    // end ("Files · Copying 3 items · 45 %"), so it is never cut off mid-file; Cancel or the end of the
+    // transfer releases it. A click on the row in the session card brings Files forward.
+    readonly property string _holdReason: !win.xferActive ? ""
+        : qsTr("%1 %2 · %3 %").arg(win.xferOp === "move" ? qsTr("Moving") : qsTr("Copying"))
+              .arg(win.xferCount === 1 ? qsTr("1 item") : qsTr("%1 items").arg(win.xferCount))
+              .arg(Math.round(win.xferProgress * 100))
+    on_HoldReasonChanged: {
+        if (win._holdReason !== "") Bus.holdSession("files-xfer", qsTr("Files"), win._holdReason, "nyxus-files");
+        else Bus.releaseSession("files-xfer");
+    }
+    Component.onDestruction: Bus.releaseSession("files-xfer")
+    Connections {
+        target: Bus
+        function onShowSessionHold(key) {
+            if (key === "files-xfer" && win.hyprAddress !== "") HyprCompat.dispatch("focuswindow address:" + win.hyprAddress);
+        }
+    }
 
     // ── quick look (Space) and the preview pane ──────────────────────
     property string previewPath: ""
