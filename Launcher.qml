@@ -173,6 +173,9 @@ PanelWindow {
         { name: qsTr("Photos"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
         { name: qsTr("Reader"),         icon: "nyxus-reader"   ,          exec: "@reader",                cat: "media"  },
         { name: qsTr("Screenshot"),     icon: "nyxus-screenshot"     ,    exec: "@screenshot",            cat: "media"  },
+        // Q-037 (start-apps-complete): the screen recorder was installed (nyxus-record, wf-recorder) and had no tile.
+        // Region pick first, as the Screenshot tool does; `req` hides the tile on a machine without wf-recorder.
+        { name: qsTr("Screen Recorder"), icon: "media-record",             exec: "nyxus-record region", req: "wf-recorder", cat: "media", keys: "record screen capture video screencast wf-recorder" },
         // Wallpaper Studio folded 2026-08-12 (WIP-490) — Settings' picker
         // and the desktop right-click menu both exec the binary.
 

@@ -4,7 +4,7 @@ const src = fs.readFileSync(__dirname + "/../RunLogic.js", "utf8").replace(/^\.p
 const ctx = {}; vm.createContext(ctx); vm.runInContext(src, ctx);
 let fails = 0, n = 0;
 const eq = (a, b, m) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("FAIL", m, JSON.stringify(a), "!=", JSON.stringify(b)); fails++; } };
-const H = "/home/sample";
+const H = "/srv/sample";
 
 // classification
 eq(ctx.classify("", { home: H }).kind, "empty", "empty");
@@ -21,7 +21,7 @@ eq(ctx.classify("~/Documents", { home: H }), { kind: "path", path: H + "/Documen
 eq(ctx.classify("$HOME/bin/tool", { home: H }), { kind: "path", path: H + "/bin/tool" }, "HOME var");
 eq(ctx.classify("/etc", { home: H }), { kind: "path", path: "/etc" }, "abs path");
 eq(ctx.classify("~", { home: H }), { kind: "path", path: H }, "tilde alone");
-eq(ctx.classify("'/home/sample/My Docs/a b.txt'", { home: H }), { kind: "path", path: "/home/sample/My Docs/a b.txt" }, "quoted path with spaces");
+eq(ctx.classify("'/srv/sample/My Docs/a b.txt'", { home: H }), { kind: "path", path: "/srv/sample/My Docs/a b.txt" }, "quoted path with spaces");
 eq(ctx.classify("~/My\\ Docs", { home: H }), { kind: "path", path: H + "/My Docs" }, "escaped space");
 eq(ctx.classify("/usr/bin/ls -la", { home: H }).kind, "command", "path with args is a command line");
 eq(ctx.classify("ls ~ | wc -l", { home: H }).kind, "command", "pipe");
