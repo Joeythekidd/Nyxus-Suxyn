@@ -59,8 +59,10 @@ AppWindow {
 
     readonly property string io: decodeURIComponent(String(Qt.resolvedUrl("clip-io.py")).replace(/^file:\/\//, ""))
     readonly property string nc: "/usr/local/bin/nyxus-clipboard"
+    // the entry the preview shows: only one that the current search / filter still lists, so a search with no
+    // matches never leaves a stale entry (and its Copy / Pin / Remove) beside "Nothing matches"
     readonly property var curEntry: {
-        for (var i = 0; i < win.entries.length; i++) if (win.entries[i].ref === win.cur) return win.entries[i];
+        for (var i = 0; i < win.shown.length; i++) if (win.shown[i].ref === win.cur) return win.shown[i];
         return null;
     }
     readonly property var shown: {
