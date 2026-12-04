@@ -207,7 +207,8 @@ SetPage {
         SetRow {
             icon: "phone"
             title: qsTr("Turn on phone link")
-            sub: page.linkNote !== "" ? page.linkNote : qsTr("Starts KDE Connect so a phone on this network can ask to pair. You still approve each phone.")
+            sub: page.linkNote !== "" ? page.linkNote : page.linkDaemon ? qsTr("KDE Connect is still running until you sign out; turn on to keep it")
+                 : qsTr("Starts KDE Connect so a phone on this network can ask to pair")
             SetButton {
                 text: qsTr("Turn on")
                 busy: page.linkBusy
