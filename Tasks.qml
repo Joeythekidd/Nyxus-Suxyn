@@ -204,7 +204,7 @@ Singleton {
     readonly property int _hyprN: (Hyprland.toplevels && Hyprland.toplevels.values)
                                   ? Hyprland.toplevels.values.length : 0
 
-    readonly property var entries: _assemble(_live, active, tasks._hyprN, pinned)
+    readonly property var entries: _assemble(_live, active, tasks._hyprN, pinned, WinCtl.attnRev)
 
     // lastIpcObject is stale until Hyprland.refreshToplevels() (13pu3 / Frame
     // WIP-117). Event-driven debounce, not a heartbeat: one fetch per burst.
@@ -223,7 +223,7 @@ Singleton {
     // Rebuilt whenever the window set or the focus changes. The list is short
     // (a desktop with 40 windows is a rare day) so a plain rebuild is cheaper
     // and far easier to reason about than an incrementally patched model.
-    function _assemble(live, act, hyprN, pinList) {
+    function _assemble(live, act, hyprN, pinList, attnRev) {
         var out = [];
         var taken = {};
         var pins = pinList || pinned;
@@ -374,6 +374,13 @@ Singleton {
             target.running = target.windows.length > 0;
             if (Hyprland.activeToplevel === ht)
                 target.focused = true;
+        }
+        // a window that asked for attention (and was not let take focus) lights its button
+        for (var ai = 0; ai < out.length; ai++) {
+            var aw = out[ai].windows || [], hot = false;
+            for (var aj = 0; aj < aw.length && !hot; aj++)
+                if (!out[ai].focused && WinCtl.wantsAttention(tasks.winAddr(aw[aj]))) hot = true;
+            out[ai].attention = hot;
         }
         return out;
     }

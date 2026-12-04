@@ -25,7 +25,7 @@ SetPage {
     property bool listFailed: false
     property string pollText: ""
 
-    readonly property bool follow: SettingsStore.numberValue("mouse_follow", 1) !== 0
+    readonly property bool follow: SettingsStore.numberValue("mouse_follow", 2) === 1
 
     Process {
         id: devices
@@ -160,11 +160,12 @@ SetPage {
         SetRow {
             icon: "cur"
             title: qsTr("Focus follows pointer")
-            sub: qsTr("Windows become active when the pointer moves over them")
+            sub: page.follow ? qsTr("On · windows become active when the pointer moves over them")
+                             : qsTr("Off · a click makes a window active; the pointer only decides where you scroll")
             SetSwitch {
                 tone: page.tone
                 checked: page.follow
-                onToggled: function (v) { SettingsStore.setValue("mouse_follow", v ? 1 : 0); }
+                onToggled: function (v) { SettingsStore.setValue("mouse_follow", v ? 1 : 2); }
             }
         }
     }
