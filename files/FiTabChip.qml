@@ -13,7 +13,12 @@ Item {
     property var tab: null
     property int idx: 0
     readonly property bool current: tc.idx === win.tabIndex
-    readonly property var face: { win.layoutRev; return tc.tab ? ((tc.tab.focus === 1 && tc.tab.right) ? tc.tab.right : tc.tab.left) : null; }
+    // The Repeater hands each chip a COPY of its tab as modelData, so later changes to focus/right never reach `tab`.
+    // Read the live tab object out of win.tabs instead. Its fields are plain JS (no change signals), and `live` keeps the
+    // same object when they change, so every reader below names win.layoutRev itself (relayout bumps it).
+    readonly property var live: { win.layoutRev; var ts = win.tabs; return (tc.idx >= 0 && tc.idx < ts.length) ? ts[tc.idx] : tc.tab; }
+    readonly property var face: { win.layoutRev; var t = tc.live; return t ? ((t.focus === 1 && t.right) ? t.right : t.left) : null; }
+    readonly property bool split: { win.layoutRev; var t = tc.live; return !!(t && t.right); }
     // reorder drag (see FiTabStrip): this chip is the one held, or it slides one slot aside for it
     readonly property bool dragged: strip.dragFrom === tc.idx
     readonly property real aside: strip.dragFrom < 0 || tc.dragged ? 0
@@ -52,7 +57,7 @@ Item {
         Text {
             Layout.fillWidth: true
             text: !tc.face ? "" : (tc.face.searchMode ? qsTr("Search: %1").arg(tc.face.filter || "…") : (tc.face.crumb || qsTr("Loading…")))
-                  + (tc.tab && tc.tab.right ? "  ⇆" : "")
+                  + (tc.split ? "  ⇆" : "")
             color: tc.current ? Theme.text : Theme.textMuted
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
