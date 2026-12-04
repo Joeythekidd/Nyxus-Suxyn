@@ -82,6 +82,56 @@ AUR_UNATTENDED = False
 AUR_REVIEWED = ""
 
 
+def _local_sig_required(conf: str = "/etc/pacman.conf") -> bool:
+    """pacman's [options] LocalFileSigLevel names Required (sec-sigs, Q-032)."""
+    section = ""
+    try:
+        lines = Path(os.environ.get("NYXUS_PACMAN_CONF", conf)).read_text(errors="replace").splitlines()
+    except OSError:
+        return False
+    req = False
+    for raw in lines:
+        ln = raw.split("#", 1)[0].strip()
+        if ln.startswith("["):
+            section = ln
+        elif section == "[options]" and _re.match(r"LocalFileSigLevel\s*=", ln):
+            req = "Required" in ln.split("=", 1)[1].split()
+    return req
+
+
+def _aur_sign() -> tuple[list[str], list[str]]:
+    """(command prefix, helper flags) that make makepkg sign what it builds with this
+    computer's own build key (nyxus-pkgsign). pacman's LocalFileSigLevel = Required refuses
+    an unsigned package file, so with no key the build is refused BEFORE it starts."""
+    tool = _root_or_empty("nyxus-pkgsign")
+    env: dict[str, str] = {}
+    if tool:
+        try:
+            r = subprocess.run([tool, "env"], capture_output=True, text=True, timeout=20,
+                               stdin=subprocess.DEVNULL)
+            if r.returncode == 0:
+                for ln in r.stdout.splitlines():
+                    k, _, v = ln.partition("=")
+                    if k in ("GNUPGHOME", "GPGKEY") and v:
+                        env[k] = v
+        except Exception:
+            env = {}
+    if len(env) == 2:
+        return ([rootbin("env"), f"GNUPGHOME={env['GNUPGHOME']}", f"GPGKEY={env['GPGKEY']}"],
+                ["--mflags", "--sign"])
+    if _local_sig_required():
+        raise RuntimeError("This computer only installs signed package files, and the key that signs "
+                           "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
+                           "then ask an administrator to trust it (Settings > Store shows how).")
+    return ([], [])
+
+
+def _aur_cmd(*args: str) -> list[str]:
+    """The AUR helper command, signed when this computer has a build key."""
+    prefix, sign = _aur_sign()
+    return [*prefix, AUR_HELPER, *args[:1], *_aur_flags(), *sign, *args[1:]]
+
+
 def _aur_flags() -> list[str]:
     """Flags for the AUR helper on a closed stdin; polkit (pkexec) instead of a terminal sudo."""
     if not AUR_HELPER:
@@ -791,7 +841,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             if not AUR_HELPER:
                 raise RuntimeError("No AUR helper (yay or paru).")
             _aur_gate(pkgs)
-            return [AUR_HELPER, "-S", *_aur_flags(), *pkgs]
+            return _aur_cmd("-S", *pkgs)
         # Arch does not support partial upgrades: one repo package alone
         # would be built against libraries this machine does not have yet.
         raise RuntimeError("Packages from the official repositories update together (Arch does not support updating just one). Use Update system.")
@@ -805,7 +855,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
                 raise RuntimeError("No AUR helper (yay or paru).")
             if not AUR_UNATTENDED:
                 raise RuntimeError("AUR packages are updated one at a time so each build script can be reviewed.")
-            return [AUR_HELPER, "-Sua", *_aur_flags()]
+            return _aur_cmd("-Sua")
         if NYXUS_UPDATE:
             # one polkit prompt; snapshots + the [nyxus] channel + self-check
             return [rootbin("pkexec"), NYXUS_UPDATE, "--yes"]
@@ -823,7 +873,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not helper:
             raise RuntimeError("No AUR helper (yay or paru).")
         _aur_gate(pkgs)
-        return [helper, "-S", "--needed", *_aur_flags(), *pkgs]
+        return _aur_cmd("-S", "--needed", *pkgs)
     if src in ("flatpak", "flathub"):
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
