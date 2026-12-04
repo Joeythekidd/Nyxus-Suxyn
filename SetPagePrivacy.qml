@@ -562,7 +562,7 @@ SetPage {
     SetCard {
         heading: qsTr("Location")
         tone: page.tone
-        note: qsTr("Two things can look up where this computer is, each with its own switch. They ask the location service, then your internet address, city level only. Nothing runs in the background otherwise.")
+        note: qsTr("Two things look up where this computer is, each with its own switch: automatic time zone when you join a network, and Weather at start and every 30 minutes. They ask the location service (nearby Wi-Fi, through BeaconDB), then your internet address (geojs.io, ipwho.is); Weather names the town through OpenStreetMap.")
 
         SetRow {
             icon: "clock"
@@ -587,7 +587,7 @@ SetPage {
     SetCard {
         heading: qsTr("Crash reports and Phone link")
         tone: page.tone
-        note: qsTr("Both stay on this computer. Phone link is the only one that opens a network port, and only while it is on.")
+        note: qsTr("Crash reports stay on this computer. Phone link sends files, notifications and clipboard to a phone you pair, over your local network, and opens a network port while it is on.")
 
         SetRow {
             icon: "log"

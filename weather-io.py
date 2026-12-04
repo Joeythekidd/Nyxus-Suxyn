@@ -810,12 +810,17 @@ def _resolve_here() -> tuple[dict | None, str, str]:
 
 
 SETTINGS = Path.home() / ".config/nyxus/settings.json"
+_FORCE_ALLOW = False       # `here on --allow`: the caller just switched the setting on, settings.json is saved a moment later
+
+
 
 
 def _auto_alias():
     """settings.json `weather_auto_location` (the first-run Welcome / Settings > Privacy switch).
     The same choice as weather.json `here_on`, written beside it by the QML switches. -> True / False / None (never set).
     A False here is a hard stop: no location lookup of any kind."""
+    if _FORCE_ALLOW:
+        return True
     d, _n = _safe.read_json(SETTINGS, validate=lambda x: isinstance(x, dict))
     v = d.get("weather_auto_location") if isinstance(d, dict) else None
     return v if isinstance(v, bool) else None
@@ -1001,8 +1006,11 @@ def cmd_radar(force: bool) -> None:
 
 
 def _deep_main(op: str, argv: list[str]) -> bool:
+    global _FORCE_ALLOW
     alerts = "--no-alerts" not in argv
     a = [x for x in argv if not x.startswith("--")]
+    if op == "here" and a[:1] == ["on"] and "--allow" in argv:
+        _FORCE_ALLOW = True
     if op == "deep":
         cmd_deep(a[0] if a else None, True, alerts)
     elif op == "deepshow":

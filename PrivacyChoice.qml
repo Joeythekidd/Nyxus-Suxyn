@@ -29,16 +29,18 @@ Item {
     property string place: ""             // weather: the town it found, when it has one
     property bool want: false             // what the last flip asked for (settings.json is saved a moment later, so a read-back right after a flip would be stale)
 
+    property bool daemon: false           // phone: is kdeconnectd actually running right now
     readonly property string sub: pc.failed && pc.note !== "" ? pc.note
         : pc.kind === "crash"
             ? (pc.state ? qsTr("On: reports are kept on this computer only, never sent")
-                        : qsTr("Off: no new reports are saved; old ones stay until you remove them"))
+                        : qsTr("Off: no new Nyxus reports; the system keeps its own crash dumps"))
         : pc.kind === "weather"
-            ? (pc.busy ? qsTr("Finding where you are…")
-               : pc.state ? qsTr("On: Weather looks up where you are when it opens")
-                          : qsTr("Off: Weather never looks up your place; you type a city"))
-        : (pc.state ? qsTr("On: phones on this network can find this computer; you approve each")
-                    : qsTr("Off: KDE Connect is not running and nothing listens for phones"))
+            ? (pc.state ? qsTr("On: Weather checks where you are at start, every 30 min, on Wi-Fi change")
+                        : qsTr("Off: Weather never looks up your place; you type a city"))
+        : pc.state ? (pc.daemon ? qsTr("On: phones on this network can find this computer; you approve each")
+                                : qsTr("On, but KDE Connect is not running yet; it starts at your next sign-in"))
+                   : (pc.daemon ? qsTr("Off, but KDE Connect is still running until you sign out")
+                                : qsTr("Off: KDE Connect is not running and nothing listens for phones"))
 
     implicitWidth: sw.implicitWidth
     implicitHeight: sw.implicitHeight
@@ -96,6 +98,7 @@ Item {
                     var j = JSON.parse(String(this.text));
                     pc.state = j.on === true; pc.known = true; pc.busy = false;
                     if (j.ok === false) { pc.failed = true; pc.note = j.error || qsTr("Could not change crash reports."); }
+                    else if (j.note) { pc.failed = true; pc.note = qsTr("Switched on, but the crash watcher did not start: %1").arg(j.note); }
                 } catch (e) { pc._fail(qsTr("Could not change crash reports.")); }
             }
         }
@@ -123,7 +126,7 @@ Item {
         command: ["nyxus-phone-link", "status"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { var j = JSON.parse(String(this.text)); pc.state = j.enabled === true; pc.known = true; } catch (e) { }
+                try { var j = JSON.parse(String(this.text)); pc.state = j.enabled === true; pc.daemon = j.daemon === true; pc.known = true; } catch (e) { }
             }
         }
     }
@@ -133,7 +136,7 @@ Item {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
-                    pc.state = pc.want; pc.known = true; pc.busy = false;
+                    pc.state = pc.want; pc.daemon = j.daemon === true; pc.known = true; pc.busy = false;
                 } catch (e) { pc._fail(qsTr("The phone-link helper is not installed yet.")); }
             }
         }

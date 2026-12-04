@@ -48,7 +48,7 @@ SetPage {
         id: hereSet
         property bool want: true
         running: false
-        command: ["python3", page.io(), "here", hereSet.want ? "on" : "off", "--no-alerts"]
+        command: ["python3", page.io(), "here", hereSet.want ? "on" : "off", "--no-alerts"].concat(hereSet.want ? ["--allow"] : [])
         stdout: StdioCollector {
             onStreamFinished: {
                 page.hereBusy = false;

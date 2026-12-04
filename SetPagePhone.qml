@@ -33,11 +33,19 @@ SetPage {
     // Q-014: Phone link is a choice (Welcome / Settings > Privacy). While it is off this page must not talk to
     // KDE Connect at all: a D-Bus call would start kdeconnectd and open its network port by itself.
     readonly property bool phoneOn: SettingsStore.boolValue("phone_link_enabled", false)
+    property bool linkDaemon: false       // kdeconnectd really running (nyxus-phone-link status), for honest wording
     property bool linkBusy: false
     property string linkNote: ""
     onPhoneOnChanged: { if (page.phoneOn) page.refresh(); else page.devices = []; }
-    onReshown: page.refresh()
-    Component.onCompleted: page.refresh()
+    onReshown: { linkRead.running = true; page.refresh(); }
+    Component.onCompleted: { linkRead.running = true; page.refresh(); }
+    Process {
+        id: linkRead
+        command: ["nyxus-phone-link", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.linkDaemon = JSON.parse(String(this.text)).daemon === true; } catch (e) { } }
+        }
+    }
 
     function lookupDevice(id) {
         for (var i = 0; i < page.devices.length; i++)
@@ -193,7 +201,8 @@ SetPage {
         heading: qsTr("Phone link")
         tone: page.tone
         visible: !page.phoneOn
-        note: qsTr("Phone link is off, so KDE Connect is not running and nothing listens for phones. Nothing on this page talks to it until you turn it on.")
+        note: page.linkDaemon ? qsTr("Phone link is off, but KDE Connect is still running until you sign out. Nothing on this page talks to it.")
+                           : qsTr("Phone link is off, so KDE Connect is not running and nothing listens for phones. Nothing on this page talks to it until you turn it on.")
 
         SetRow {
             icon: "phone"
@@ -212,13 +221,15 @@ SetPage {
         }
     }
 
+    Timer { id: linkRefresh; interval: 700; onTriggered: page.refresh() }
+
     Process {
         id: linkOn
         command: ["nyxus-phone-link", "on"]
         onExited: function (code) {
             page.linkBusy = false;
             if (code !== 0) page.linkNote = qsTr("The phone-link helper is not installed yet.");
-            else page.refresh();
+            else { linkRead.running = true; linkRefresh.restart(); }     // settings.json is saved ~0.3 s after the switch; nyxus-phone reads the file
         }
     }
 

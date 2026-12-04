@@ -669,7 +669,7 @@ PanelWindow {
                 spacing: Theme.s4
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
-                    text: qsTr("Three choices. Each switch shows what this computer is doing right now, and changes it as soon as you flip it. Nothing here sends anything to anyone.")
+                    text: qsTr("Three choices. Each switch shows what this computer is doing right now and changes it as soon as you flip it. Crash reports never leave this computer. Weather location asks outside services, and Phone link talks to a phone you pair.")
                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 SetRow {

@@ -63,4 +63,47 @@ else:
     settings({}); pl.main(["start"]); check("phone: key absent -> nothing started", not started)
     settings({"phone_link_enabled": False}); pl.main(["start"]); check("phone: off -> nothing started", not started)
     settings({"phone_link_enabled": True}); pl.main(["start"]); check("phone: on -> daemon + indicator started", started == ["kdeconnectd", "kdeconnect-indicator"])
+# ---- D5: `here on --allow` works even though settings.json (saved ~0.3 s later) still says false
+settings({"weather_auto_location": False})
+w._conf = lambda: {"here_on": False}; calls.clear()
+w._FORCE_ALLOW = False; check("race: stale alias false, no --allow -> no lookup", (w.cmd_locate(True, False), len(calls))[1] == 0)
+w._FORCE_ALLOW = True; w.cmd_locate(True, False); check("race: --allow -> lookup attempted", len(calls) == 1)
+w._FORCE_ALLOW = False
+
+# ---- D1: nothing asks KDE Connect while Phone link is off (stub gdbus logs every call)
+import stat
+stubd = home / "stub2"; stubd.mkdir(); glog = home / "gdbus.log"
+(stubd / "gdbus").write_text("#!/bin/sh\necho \"$@\" >> %s\nexit 1\n" % glog); (stubd / "gdbus").chmod(0o755)
+penv = dict(os.environ, PATH="%s:/usr/bin:/bin" % stubd)
+NP = os.environ.get("NYXUS_PHONE") or shutil.which("nyxus-phone")
+if NP:
+    settings({}); r = subprocess.run([sys.executable, NP, "status"], capture_output=True, text=True, env=penv)
+    check("phone backend off: says Phone link is off, no gdbus call", "Phone link is off" in r.stdout and not glog.exists())
+else:
+    print("SKIP nyxus-phone checks: set NYXUS_PHONE=/path/to/nyxus-phone")
+pio = load("photos_io", "photos-io.py")
+pio._phone_tool = lambda: (_ for _ in ()).throw(AssertionError("asked the phone tool while off"))
+outs = []; pio.out = lambda o: outs.append(o)
+settings({}); pio.cmd_phones([]); pio.cmd_sendphone(["dev", "f"])
+check("photos-io phones/sendphone off: no phone tool call", len(outs) == 2 and all(o.get("off") for o in outs))
+
+# ---- D6/D7: installer writes nothing without its anchor; backs up an existing autostart file
+INST = os.environ.get("PHONE_GATE_INSTALLER")
+if INST:
+    def inst(h, *a):
+        return subprocess.run(["bash", INST, *a], capture_output=True, text=True, env=dict(os.environ, HOME=str(h)))
+    h1 = home / "i1"; (h1 / ".config/hypr").mkdir(parents=True); (h1 / ".config/hypr/hyprland.conf").write_text("x\n")
+    r = inst(h1); files = sorted(str(p.relative_to(h1)) for p in h1.rglob("*") if p.is_file())
+    check("installer: anchor missing -> exit 1 and nothing written", r.returncode == 1 and files == [".config/hypr/hyprland.conf"])
+    h2 = home / "i2"; (h2 / ".config/hypr").mkdir(parents=True); (h2 / ".config/autostart").mkdir(parents=True)
+    (h2 / ".config/hypr/hyprland.conf").write_text("a\nexec-once = /usr/bin/kdeconnectd\nexec-once = kdeconnect-indicator\nb\n")
+    au = h2 / ".config/autostart/org.kde.kdeconnect.daemon.desktop"; au.write_text("MINE\n")
+    r = inst(h2); bak = list(au.parent.glob("*.bak-phonelink-*"))
+    check("installer: existing autostart file backed up first", r.returncode == 0 and len(bak) == 1 and bak[0].read_text() == "MINE\n" and "Hidden=true" in au.read_text())
+    r = inst(h2, "--undo")
+    check("installer --undo: original lines + autostart file back, nothing deleted",
+          "exec-once = /usr/bin/kdeconnectd" in (h2 / ".config/hypr/hyprland.conf").read_text() and au.read_text() == "MINE\n")
+else:
+    print("SKIP installer checks: set PHONE_GATE_INSTALLER=/path/to/install-phone-link-gate.sh")
+
 print("RESULT", "FAIL %s" % fails if fails else "ALL PASS"); sys.exit(1 if fails else 0)
