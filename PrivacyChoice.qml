@@ -27,6 +27,7 @@ Item {
     property bool failed: false
     property string note: ""              // why the last change did not work
     property string place: ""             // weather: the town it found, when it has one
+    property bool want: false             // what the last flip asked for (settings.json is saved a moment later, so a read-back right after a flip would be stale)
 
     readonly property string sub: pc.failed && pc.note !== "" ? pc.note
         : pc.kind === "crash"
@@ -54,7 +55,7 @@ Item {
 
     function change(v) {
         if (pc.busy) return;
-        pc.busy = true; pc.failed = false; pc.note = "";
+        pc.busy = true; pc.failed = false; pc.note = ""; pc.want = v;
         if (pc.kind === "crash") {
             SettingsStore.setValue("privacy_crash_reports", v);
             setCrash.command = ["python3", Quickshell.shellPath("recovery-io.py"), "crash-reports", v ? "on" : "off"];
@@ -104,7 +105,7 @@ Item {
     function _weatherApply(txt, fromSet) {
         try {
             var j = JSON.parse(txt), h = j.here || ({});
-            pc.state = h.allowed === true ? h.on !== false : h.on === true;
+            pc.state = fromSet ? (j.ok === false ? pc.state : pc.want) : (h.allowed === true ? h.on !== false : h.on === true);
             pc.place = (h.name || "") + (h.admin ? ", " + h.admin : "");
             pc.known = true;
             if (fromSet) { pc.busy = false; if (j.ok === false) { pc.failed = true; pc.note = j.error || qsTr("Could not change this."); } }
@@ -134,7 +135,7 @@ Item {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
-                    pc.state = j.enabled === true; pc.known = true; pc.busy = false;
+                    pc.state = pc.want; pc.known = true; pc.busy = false;
                 } catch (e) { pc._fail(qsTr("The phone-link helper is not installed yet.")); }
             }
         }
