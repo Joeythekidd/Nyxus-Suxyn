@@ -89,9 +89,13 @@ Row {
                 strokeColor: sun.c
                 strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 fillColor: "transparent"
+                // DRAWN FOR 16 px, ON THE PIXEL GRID (owner 12-04, decision 42). A 1.5 px stroke is crisp when its
+                // centre line runs through pixel centres, so the sun's centre is (7.5, 7.5), the disc's radius
+                // is 3 (its four tangent points at 4.5 / 10.5) and the upright and level rays run on x = 7.5
+                // and y = 7.5. It was centred on (8, 8) with r 3.2: every one of those lines fell between pixels.
                 PathAngleArc {
-                    centerX: vitals.iconSize / 2; centerY: vitals.iconSize / 2
-                    radiusX: 3.2; radiusY: 3.2
+                    centerX: 7.5; centerY: 7.5
+                    radiusX: 3; radiusY: 3
                     startAngle: 0; sweepAngle: 360
                 }
             }
@@ -100,15 +104,15 @@ Row {
                 strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
-                // eight rays, r 5.4 → 7.2 from the centre (8, 8)
-                startX: 8;     startY: 2.6;  PathLine { x: 8;     y: 0.8 }
-                PathMove { x: 8;     y: 13.4 } PathLine { x: 8;     y: 15.2 }
-                PathMove { x: 2.6;   y: 8 }    PathLine { x: 0.8;   y: 8 }
-                PathMove { x: 13.4;  y: 8 }    PathLine { x: 15.2;  y: 8 }
-                PathMove { x: 4.18;  y: 4.18 } PathLine { x: 2.91;  y: 2.91 }
-                PathMove { x: 11.82; y: 11.82 } PathLine { x: 13.09; y: 13.09 }
-                PathMove { x: 11.82; y: 4.18 } PathLine { x: 13.09; y: 2.91 }
-                PathMove { x: 4.18;  y: 11.82 } PathLine { x: 2.91;  y: 13.09 }
+                // eight rays, r 5.5 → 7 from the centre (7.5, 7.5); the diagonal ones end on pixel centres too
+                startX: 7.5;   startY: 2;    PathLine { x: 7.5;   y: 0.5 }
+                PathMove { x: 7.5;   y: 13 }   PathLine { x: 7.5;   y: 14.5 }
+                PathMove { x: 2;     y: 7.5 }  PathLine { x: 0.5;   y: 7.5 }
+                PathMove { x: 13;    y: 7.5 }  PathLine { x: 14.5;  y: 7.5 }
+                PathMove { x: 3.5;   y: 3.5 }  PathLine { x: 2.5;   y: 2.5 }
+                PathMove { x: 11.5;  y: 11.5 } PathLine { x: 12.5;  y: 12.5 }
+                PathMove { x: 11.5;  y: 3.5 }  PathLine { x: 12.5;  y: 2.5 }
+                PathMove { x: 3.5;   y: 11.5 } PathLine { x: 2.5;   y: 12.5 }
             }
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor
@@ -141,9 +145,11 @@ Row {
                 strokeWidth: 1.6   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
+                // drawn for 16 px on the pixel grid: the fan's centre is (7.5, 13.5), so the crown of each arc
+                // (6.5 and 9.5) runs through pixel centres, and the dot below sits centred on the same column
                 PathAngleArc {
-                    centerX: vitals.iconSize / 2
-                    centerY: vitals.iconSize - 2
+                    centerX: 7.5
+                    centerY: 13.5
                     radiusX: 7
                     radiusY: 7
                     startAngle: -145
@@ -156,22 +162,22 @@ Row {
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
-                    centerX: vitals.iconSize / 2
-                    centerY: vitals.iconSize - 2
-                    radiusX: 4.2
-                    radiusY: 4.2
+                    centerX: 7.5
+                    centerY: 13.5
+                    radiusX: 4
+                    radiusY: 4
                     startAngle: -140
                     sweepAngle: 100
                 }
             }
         }
         Rectangle {
-            width: Theme.px(2.6)
-            height: Theme.px(2.6)
-            radius: 1.3
+            width: 3
+            height: 3
+            radius: 1.5
             color: wifi.c
-            x: Theme.px((parent.width - width) / 2)
-            y: Theme.px(parent.height - 3.2)
+            x: 6
+            y: 12
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor
             onHoveredChanged: if (hovered) vitals.hint(qsTr("Wi-Fi"), wifi) }
@@ -215,16 +221,17 @@ Row {
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 fillColor: "transparent"
-                startX: 8; startY: 1.8
-                PathLine { x: 12.4; y: 5.4 }
-                PathLine { x: 8; y: 8 }
-                PathLine { x: 12.4; y: 10.6 }
-                PathLine { x: 8; y: 14.2 }
-                PathMove { x: 8; y: 1.8 }
-                PathLine { x: 8; y: 14.2 }
-                PathMove { x: 3.8; y: 5.4 }
-                PathLine { x: 8; y: 8 }
-                PathLine { x: 3.8; y: 10.6 }
+                // drawn for 16 px on the pixel grid: the spine runs on x = 7.5 and every corner is a pixel centre
+                startX: 7.5; startY: 1.5
+                PathLine { x: 11.5; y: 4.5 }
+                PathLine { x: 7.5; y: 7.5 }
+                PathLine { x: 11.5; y: 10.5 }
+                PathLine { x: 7.5; y: 13.5 }
+                PathMove { x: 7.5; y: 1.5 }
+                PathLine { x: 7.5; y: 13.5 }
+                PathMove { x: 3.5; y: 4.5 }
+                PathLine { x: 7.5; y: 7.5 }
+                PathLine { x: 3.5; y: 10.5 }
             }
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor
@@ -295,13 +302,16 @@ Row {
             ShapePath {
                 fillColor: vol.c
                 strokeColor: "transparent"
-                startX: 2; startY: 6
-                PathLine { x: 5;  y: 6 }
-                PathLine { x: 9;  y: 2.5 }
-                PathLine { x: 9;  y: 13.5 }
-                PathLine { x: 5;  y: 10 }
-                PathLine { x: 2;  y: 10 }
-                PathLine { x: 2;  y: 6 }
+                // drawn for 16 px on the pixel grid: the filled body's upright and level edges are pixel
+                // boundaries (x 1 / 4 / 8, y 6 / 10), and the two waves are centred on (8, 8) with radii 3.5
+                // and 6.5, so the outermost point of each wave is a pixel centre (11.5 and 14.5)
+                startX: 1; startY: 6
+                PathLine { x: 4;  y: 6 }
+                PathLine { x: 8;  y: 2.5 }
+                PathLine { x: 8;  y: 13.5 }
+                PathLine { x: 4;  y: 10 }
+                PathLine { x: 1;  y: 10 }
+                PathLine { x: 1;  y: 6 }
             }
             // one wave per half of the level, so the icon is a readout
             ShapePath {
@@ -310,10 +320,10 @@ Row {
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
-                    centerX: 9
+                    centerX: 8
                     centerY: 8
-                    radiusX: 3.4
-                    radiusY: 3.4
+                    radiusX: 3.5
+                    radiusY: 3.5
                     startAngle: -52
                     sweepAngle: 104
                 }
@@ -324,10 +334,10 @@ Row {
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
-                    centerX: 9
+                    centerX: 8
                     centerY: 8
-                    radiusX: 6
-                    radiusY: 6
+                    radiusX: 6.5
+                    radiusY: 6.5
                     startAngle: -48
                     sweepAngle: 96
                 }
