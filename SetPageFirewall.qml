@@ -18,6 +18,13 @@ pragma ComponentBehavior: Bound
 // a page load must never prompt (see readLists()).
 // ufw and bare nft are NOT driven from here — this machine runs firewalld;
 // on any other backend the card says so instead of pretending.
+//
+// sec-clean-listeners (Q-032, 2026-12-04) · LISTENING ON THIS COMPUTER. Every
+// program that waits for connections, put together with what the firewall lets
+// in on each network it is on, from `nyxus-listeners-check --json` (read-only:
+// sockets + the zone XML files, no password). Each row says WHO can reach it:
+// this computer only / your own devices (Tailscale) / this network / blocked,
+// and whether it is expected. "Too open" and "unexpected" are the findings.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -71,11 +78,63 @@ SetPage {
     onReshown: {
         page.reload();
         backendProbe.running = true;
+        listenProc.running = true;
     }
 
     Component.onCompleted: {
         page.reload();
         backendProbe.running = true;
+        listenProc.running = true;
+    }
+
+    // ── listening programs (nyxus-listeners-check) ──────────────────────
+    property var listen: ({})
+    property bool listenRead: false
+    property string listenError: ""
+    property bool showLocal: false
+    readonly property var listenRows: {
+        var all = (page.listen && page.listen.listeners) || [];
+        return all.filter(function (r) { return page.showLocal || r.verdict !== "local"; })
+                  .sort(function (a, b) {
+                      function rank(r) { return r.verdict === "unexpected" ? 0 : r.verdict === "too-open" ? 1
+                                             : r.verdict === "blocked" ? 2 : r.verdict === "local" ? 5 : 3; }
+                      return rank(a) - rank(b) || a.port - b.port;
+                  });
+    }
+    readonly property int localCount: ((page.listen && page.listen.listeners) || [])
+                                      .filter(function (r) { return r.verdict === "local"; }).length
+    function listenWho(r) {
+        if (r.verdict === "local") return qsTr("This computer only");
+        if (r.verdict === "tailnet-only") return qsTr("Your own devices (Tailscale) only");
+        var open = (r.reach || []).filter(function (x) { return x.state !== "blocked"; });
+        if (open.length === 0) return qsTr("Blocked by the firewall on every network you are on");
+        return open.map(function (x) {
+            var w = x.where === "tailnet" ? qsTr("your devices (Tailscale)")
+                  : qsTr("%1 network (%2 zone)").arg(x.iface).arg(x.zone);
+            return (x.state === "restricted" ? qsTr("%1, %2").arg(w).arg(x.via) : w);
+        }).join(" · ");
+    }
+    function listenTitle(r) {
+        var n = r.name && r.name !== "" ? r.name : (r.process ? String(r.process).split(" (pid")[0] : qsTr("Unknown program"));
+        return qsTr("%1 · %2 %3").arg(n).arg(String(r.proto).toUpperCase()).arg(r.port);
+    }
+
+    Process {
+        id: listenProc
+        running: false
+        command: ["sh", "-c",
+            'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
+          + 'command -v nyxus-listeners-check >/dev/null 2>&1 || { echo __NOTOOL__; exit 0; }; '
+          + 'nyxus-listeners-check --json; true']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text).trim();
+                page.listenRead = true;
+                if (t.indexOf("__NOTOOL__") >= 0) { page.listenError = qsTr("The listening check (nyxus-listeners-check) is not installed"); return; }
+                try { page.listen = JSON.parse(t); page.listenError = ""; }
+                catch (e) { page.listenError = qsTr("The listening check gave no answer"); }
+            }
+        }
     }
 
     function zoneLabel(z) {
@@ -638,6 +697,75 @@ SetPage {
                    : (ruleReload.running ? qsTr("Reloading the firewall…")
                       : (page.ruleOk ? qsTr("Done") : qsTr("Not changed")))
             sub: ruleWrite.running || ruleReload.running ? page.pendingWhat : page.ruleNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Listening on this computer")
+        tone: page.tone
+        note: qsTr("Programs that wait for connections, and who can reach each one on the networks you are on now. Read from the system, no password.")
+
+        SetRow {
+            icon: "net"
+            title: !page.listenRead ? qsTr("Checking…")
+                   : page.listenError !== "" ? page.listenError
+                   : page.listen.ok ? qsTr("Only expected programs can be reached")
+                   : qsTr("%1 need a look").arg(page.listen.findings)
+            sub: page.listenRead && page.listenError === ""
+                 ? qsTr("%1 reachable from outside · %2 on this computer only").arg(
+                       ((page.listen.listeners || []).length - page.localCount)).arg(page.localCount)
+                 : ""
+            chip: !page.listenRead || page.listenError !== "" ? "" : (page.listen.ok ? qsTr("Clean") : qsTr("Check"))
+            chipTone: page.listen.ok ? "ok" : "warn"
+            SetButton {
+                text: qsTr("Check again")
+                icon: "refresh"
+                small: true
+                ghost: true
+                tone: page.tone
+                busy: listenProc.running
+                onClicked: listenProc.running = true
+            }
+        }
+
+        Repeater {
+            model: page.listenRows
+            delegate: SetRow {
+                id: lr
+                required property var modelData
+                icon: lr.modelData.verdict === "unexpected" || lr.modelData.verdict === "too-open" ? "warn"
+                      : lr.modelData.verdict === "local" ? "lock" : "net"
+                title: page.listenTitle(lr.modelData)
+                sub: page.listenWho(lr.modelData)
+                     + (lr.modelData.problems && lr.modelData.problems.length ? "\n" + lr.modelData.problems.join("\n") : "")
+                     + (lr.modelData.process ? "\n" + qsTr("Program: %1").arg(lr.modelData.process) : "")
+                chip: lr.modelData.verdict === "unexpected" ? qsTr("Unexpected")
+                      : lr.modelData.verdict === "too-open" ? qsTr("Too open")
+                      : lr.modelData.verdict === "blocked" ? qsTr("Blocked")
+                      : lr.modelData.verdict === "local" ? qsTr("Local")
+                      : lr.modelData.verdict === "tailnet-only" ? qsTr("Your devices") : qsTr("Expected")
+                chipTone: lr.modelData.verdict === "unexpected" || lr.modelData.verdict === "too-open" ? "hot"
+                          : lr.modelData.verdict === "blocked" ? "warn" : lr.modelData.verdict === "local" ? "dim" : "ok"
+            }
+        }
+
+        SetRow {
+            visible: page.listenRead && page.localCount > 0
+            icon: "lock"
+            title: page.showLocal ? qsTr("Hide programs only this computer can reach")
+                                  : qsTr("Show %1 programs only this computer can reach").arg(page.localCount)
+            sub: qsTr("They listen on 127.0.0.1 or ::1: nothing from outside can connect to them")
+            SetSwitch {
+                checked: page.showLocal
+                onToggled: page.showLocal = !page.showLocal
+            }
+        }
+
+        SetRow {
+            visible: page.listenRead && page.listenError === ""
+            icon: "doc"
+            title: qsTr("Expected programs")
+            sub: qsTr("Built-in system services, plus /etc/nyxus/listeners.allow and ~/.config/nyxus/listeners.allow for your own. One line each: protocol, port, name, where it may be reached.")
         }
     }
 }
