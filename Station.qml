@@ -203,7 +203,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("ROOMS")
                     color: Theme.textDim
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: 3
                     font.weight: Font.DemiBold
@@ -269,7 +269,7 @@ Scope {
             anchors.centerIn: parent
             text: hud.plateText.toUpperCase()
             color: Theme.text
-            font.family: Theme.fUiTitle
+            font.family: Theme.fUi
             font.pixelSize: Theme.tHead
             font.letterSpacing: 8
             font.weight: Font.DemiBold

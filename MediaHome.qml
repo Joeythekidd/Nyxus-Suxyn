@@ -172,7 +172,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     text: home.a.shownTitle.length ? home.a.shownTitle : qsTr("Nothing playing")
-                                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Font.DemiBold
+                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead + 2; font.weight: Font.DemiBold
                                     elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.WordWrap
                                     renderType: Theme.textCrisp
                                 }

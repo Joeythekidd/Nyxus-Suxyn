@@ -204,7 +204,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("CARRYING")
                 color: Theme.text
-                font.family: Theme.fUiTitle
+                font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: 2
                 font.weight: Font.DemiBold
