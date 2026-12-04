@@ -771,7 +771,14 @@ Singleton {
             } else {
                 g = { x: w.x, y: w.y, w: w.w, h: w.h, max: false };
             }
-            if (!old || old.x !== g.x || old.y !== g.y || old.w !== g.w || old.h !== g.h || (old.max === true) !== g.max) {
+            // the spot is kept together with where its screen sat in the layout, so that it still
+            // means the same place on that screen after the screens are arranged differently
+            g.mx = m.x; g.my = m.y;
+            if (w.fs === 1 && !ctl.snapRec[w.address] && !ctl._normal[w.address] && old && typeof old.mx === "number") {
+                g.mx = old.mx; g.my = old.my;      // an old spot carried over keeps the layout it was taken in
+            }
+            if (!old || old.x !== g.x || old.y !== g.y || old.w !== g.w || old.h !== g.h || (old.max === true) !== g.max
+                    || old.mx !== g.mx || old.my !== g.my) {
                 app[m.name] = g;
                 changed = true;
             }
@@ -806,7 +813,9 @@ Singleton {
                         && (area < was * 0.8)) continue;
             }
             // other windows of the same app already there: cascade, the way a second window opens on Windows
-            var x = g.x, y = g.y, step = 0;
+            // remembered against the screen's old place in the layout: follow the screen to where it is now
+            var x = g.x + (typeof g.mx === "number" ? m.x - g.mx : 0);
+            var y = g.y + (typeof g.my === "number" ? m.y - g.my : 0), step = 0;
             for (var guard = 0; guard < 8; guard++) {
                 var hit = false;
                 for (var i = 0; i < ctl.wins.length; i++) {
