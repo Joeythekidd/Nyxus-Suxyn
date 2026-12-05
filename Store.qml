@@ -1412,6 +1412,7 @@ AppWindow {
         function cancel(): string { win.cancelTx(); return win.txCur ? (win.txCantStop ? "cannot-stop" : "stopping") : "idle"; }
         function retry(): string { return win.retryTx() ? "queued" : "nothing"; }
         function net(): string { win.loadNet(); return win.online ? "online" : "offline"; }
+        function showMore(): string { win.showMoreResults(); return String(win.searchLimit); }
         function lastUpdate(): string { win.loadLastUpdate(); return JSON.stringify({ undo: win.lastUpdate.undo || "", pair: win.lastUpdate.pair || "", status: win.lastUpdate.status || "" }); }
         function key(name: string): string { return win.pressKey(name); }
         function state(): string {
