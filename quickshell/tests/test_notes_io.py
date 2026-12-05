@@ -332,5 +332,32 @@ io("draft-scan", "Notes", SUF)
 check("a second tmp with the same name never overwrites the quarantined one", open(q).read() == "STALE-TMP-TEXT"
       and open(q + ".1").read() == "SECOND")
 check("quarantine folder is hidden from the note list", all(".quarantine" not in json.dumps(x) for x in [io("list", "Notes")]))
+
+# ── Q-020d ──
+def dn(n):                      # a note's own draft file name (same hash as the window)
+    u = n.encode("utf-16-le", "surrogatepass"); h = 5381
+    for i in range(0, len(u), 2): h = ((h * 33) & 0xFFFFFFFF) ^ (u[i] | (u[i + 1] << 8))
+    return os.path.join(DR, "notes-draft-%x.txt" % h)
+tn = io("create", "Notes", "--name", "Trashme.md", "--text-uri", "# Trash me\nthrowaway\n")
+other = io("create", "Notes", "--name", "Keep.md", "--text-uri", "# Keep\nstay\n")
+open(dn(tn), "w").write(tn + "\nnyxus-draft-base 1:0\n# Trash me\nTYPED-AFTER\n")
+open(dn(other), "w").write(other + "\nnyxus-draft-base 1:0\n# Keep\nKEEP-DRAFT\n")
+check("Q-020d trash succeeds", io("trash", tn).get("ok") is True and not os.path.exists(tn))
+check("Q-020d trash empties THAT note's draft only", open(dn(tn)).read() == "" and "KEEP-DRAFT" in open(dn(other)).read())
+rs = io("draft-scan", "Notes", SUF)
+check("Q-020d a trashed note is not brought back as (recovered)", rs["recovered"] == [] and
+      not any("Trash me" in n for r, d, fs in os.walk(ROOT) for n in fs), rs)
+# odd hidden names never kill draft-scan
+for nm in (".x.tmp" + "9" * 30, ".y.tmp" + "9" * 12 + "-1"):
+    open(os.path.join(ROOT, nm), "w").write("odd"); open(os.path.join(DR, nm), "w").write("odd")
+r = subprocess.run([sys.executable, os.path.join(WT, "notes-io.py"), "draft-scan", "Notes", SUF], capture_output=True, text=True, env=os.environ, cwd=WT)
+check("Q-020d draft-scan survives .x.tmp<huge pid> names", r.returncode == 0 and json.loads(r.stdout).get("ok") is True, r.stderr[-300:])
+# the failure reason is named: a symlinked draft slot (never followed) on a note being opened
+sn = io("create", "Notes", "--name", "Sym.md", "--text-uri", "# Sym\n")
+tgt = os.path.join(HOME, "slot-target.txt"); open(tgt, "w").write(sn + "\nnyxus-draft-base 1:0\n# Sym\nSYM\n")
+os.symlink(tgt, dn(sn))
+rs = io("draft-slot", sn, "Notes", SUF)
+check("Q-020d a symlinked draft slot is reported with reason symlink", any(f.get("reason") == "symlink" for f in rs.get("failed", [])), rs)
+check("Q-020d the symlink target text is untouched", "SYM" in open(tgt).read())
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

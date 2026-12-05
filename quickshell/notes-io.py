@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import errno
 import os
 import re
 import shutil
@@ -204,10 +205,28 @@ def cmd_trash(path: str) -> None:
     except subprocess.TimeoutExpired:
         ok, why = False, "the Trash tool did not answer"
     if ok:
+        _clear_note_drafts(path)
         json.dump({"ok": True}, sys.stdout)
     else:
         json.dump({"ok": False, "error": "Could not move the note to the Trash" + (": " + why if why else "")
                    + ". The note was NOT deleted; it is still in your notes."}, sys.stdout)
+
+
+def _clear_note_drafts(note: str) -> None:
+    """The note is in the Trash (with its latest saved text): empty every draft slot that names THIS note, so the
+    next start does not bring it back as "(recovered)". Drafts of other notes are never touched."""
+    try:
+        for c in _slots_of(note):
+            try:
+                if c.is_symlink() or not c.is_file():
+                    continue
+                if _read_draft(c)[0] == note:
+                    with open(c, "r+", encoding="utf-8") as f:
+                        f.truncate(0)
+            except (OSError, ValueError):
+                continue
+    except OSError:
+        pass
 
 
 def _backup_quiet(p: Path) -> None:
@@ -1127,6 +1146,18 @@ def _recover_fd(fd: int, book: str, suffix: str) -> dict:
             "note": note}
 
 
+# Why a draft could not be kept as a note (the window words each one differently):
+#   "symlink"  the draft slot is a link (never followed), "nolink" the notes folder has no hard links, else "write".
+_NOLINK_MARK = "no hard links"
+_NOLINK_ERRNOS = (errno.EPERM, errno.EOPNOTSUPP, errno.EXDEV, errno.EMLINK, errno.ENOSYS)
+
+
+def _fail_reason(err) -> str:
+    if isinstance(err, OSError):
+        return "symlink" if err.errno == errno.ELOOP else "write"
+    return "nolink" if str(err).startswith(_NOLINK_MARK) else "write"
+
+
 def _create_exclusive(d: Path, stem: str, ext: str, text: str) -> tuple:
     """Write TEXT to a NEW "(recovered...)" file in D, never onto a name that exists or appears meanwhile (D8):
     the text goes to a fsynced tmp file, then os.link() publishes it under the first free name. link() fails with
@@ -1154,7 +1185,8 @@ def _create_exclusive(d: Path, stem: str, ext: str, text: str) -> tuple:
                     pass
                 n += 1
     except OSError as e:
-        return None, f"could not save {stem}: {e.strerror or e}"
+        mark = f"{_NOLINK_MARK}: " if e.errno in _NOLINK_ERRNOS else ""
+        return None, f"{mark}could not save {stem}: {e.strerror or e}"
     finally:
         try:
             tmp.unlink()
@@ -1256,11 +1288,11 @@ def cmd_draft_slot(note: str, book: str, suffix: str) -> None:
                     free.append(c)
                 else:
                     held.add(c)
-                    failed.append({"draft": c.as_posix(), "error": r.get("error", "")})
+                    failed.append({"draft": c.as_posix(), "error": r.get("error", ""), "reason": _fail_reason(r.get("error", ""))})
             _with_draft(c, judge)
         except OSError as e:
             held.add(c)
-            failed.append({"draft": c.as_posix(), "error": str(e)})
+            failed.append({"draft": c.as_posix(), "error": str(e), "reason": _fail_reason(e)})
     slot = mine or mine_empty
     if slot is None:
         for c in cands:
@@ -1322,8 +1354,8 @@ def _sweep_tmp(top: Path, recurse: bool, quarantine: Path) -> list:
             continue                                      # that process is still running: it may be mid-write
         except ProcessLookupError:
             pass
-        except OSError:
-            continue                                      # permission: it exists
+        except (OSError, OverflowError, ValueError):
+            continue                                      # permission (it exists), or a PID too odd to be ours
         try:
             if time.time() - f.stat().st_mtime < 60:
                 continue
@@ -1370,13 +1402,13 @@ def cmd_draft_scan(book: str, suffix: str) -> None:
                 return _recover_fd(fd, book, suffix)
             r = _with_draft(f, judge)
         except OSError as e:
-            r = {"ok": False, "error": str(e)}
+            r = {"ok": False, "error": str(e), "reason": _fail_reason(e)}
         if r is None or r.get("empty"):
             continue
         if r.get("ok"):
             recovered.append(r)
         else:
-            failed.append({"draft": f.as_posix(), "error": r.get("error", "")})
+            failed.append({"draft": f.as_posix(), "error": r.get("error", ""), "reason": _fail_reason(r.get("error", ""))})
     json.dump({"ok": True, "recovered": recovered, "failed": failed, "swept": swept}, sys.stdout)
 
 
