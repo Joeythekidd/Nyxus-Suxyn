@@ -510,6 +510,24 @@ Item {
         Menu.openAtPointer(rows, null, e.name, 0, 0);
     }
 
+    // the result of the last restore / undo: shown right above the list it is about (list or folder), so it is
+    // seen where the work happened, not below the fold
+    Component {
+        id: resultComp
+        RowLayout {
+            spacing: Theme.s5
+            SetGlyph { name: br.resultOk ? "check" : "warn"; size: 14; color: br.resultOk ? Theme.ok : Theme.warn; Layout.alignment: Qt.AlignTop }
+            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: br.resultText
+                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+            SetButton { visible: br.lastIds.length > 0; text: qsTr("Undo"); icon: "undo"; small: true; tone: br.tone; busy: undoProc.running; busyText: qsTr("Undoing…"); keys: qsTr("Ctrl+Z")
+                        Layout.alignment: Qt.AlignTop; onClicked: br.undoLast() }
+            SetButton { visible: br.lastFolder !== ""; text: qsTr("Show in Files"); icon: "folder"; small: true; ghost: true; tone: br.tone
+                        Layout.alignment: Qt.AlignTop; onClicked: br.showInFiles(br.lastFolder) }
+            SetButton { text: qsTr("Close"); small: true; ghost: true; tone: br.tone; Layout.alignment: Qt.AlignTop
+                        onClicked: { br.resultText = ""; br.lastIds = []; br.lastFolder = ""; } }
+        }
+    }
+
     // ═════════════════════════════════════════════════════════════════════════════════════════════
     ColumnLayout {
         id: col
@@ -580,6 +598,8 @@ Item {
             font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             wrapMode: Text.WordWrap
         }
+
+        Loader { Layout.fillWidth: true; active: br.resultText !== "" && br.mode === "list"; visible: active; sourceComponent: resultComp }
 
         // ── LIST MODE: the points ──
         Item {
@@ -712,6 +732,8 @@ Item {
                 }
             }
         }
+
+        Loader { Layout.fillWidth: true; active: br.resultText !== "" && br.mode === "files"; visible: active; sourceComponent: resultComp }
 
         // ── FILES MODE: the folder ──
         Item {
@@ -866,22 +888,6 @@ Item {
             }
             SetButton { visible: br.isSystem && br.openPt !== null && br.openPt.num < br.latest; text: qsTr("Restore system…"); icon: "refresh"; ghost: true; tone: br.tone
                         Layout.alignment: Qt.AlignTop; onClicked: br.systemRestore(br.openPt.num) }
-        }
-
-        // the result of the last restore / undo
-        RowLayout {
-            visible: br.resultText !== ""
-            Layout.fillWidth: true
-            spacing: Theme.s5
-            SetGlyph { name: br.resultOk ? "check" : "warn"; size: 14; color: br.resultOk ? Theme.ok : Theme.warn; Layout.alignment: Qt.AlignTop }
-            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: br.resultText
-                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
-            SetButton { visible: br.lastIds.length > 0; text: qsTr("Undo"); icon: "undo"; small: true; tone: br.tone; busy: undoProc.running; busyText: qsTr("Undoing…"); keys: qsTr("Ctrl+Z")
-                        Layout.alignment: Qt.AlignTop; onClicked: br.undoLast() }
-            SetButton { visible: br.lastFolder !== ""; text: qsTr("Show in Files"); icon: "folder"; small: true; ghost: true; tone: br.tone
-                        Layout.alignment: Qt.AlignTop; onClicked: br.showInFiles(br.lastFolder) }
-            SetButton { text: qsTr("Close"); small: true; ghost: true; tone: br.tone; Layout.alignment: Qt.AlignTop
-                        onClicked: { br.resultText = ""; br.lastIds = []; br.lastFolder = ""; } }
         }
 
         // earlier restores made from here that can still be undone
