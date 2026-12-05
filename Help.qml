@@ -151,6 +151,19 @@ AppWindow {
         Menu.openAtPointer(rows, null, qsTr("On this page"), 0, 0);
     }
 
+    // The page as SHOWN: win.body with a spacer paragraph before every heading but the first (Qt's
+    // Markdown adds no block margins, so headings sat flush on the paragraph above). win.body stays
+    // untouched: the headings list, jump-to and find all read heading TEXT, which is unchanged.
+    readonly property string shownBody: {
+        var ls = String(win.body || "").split("\n"), out = [], seen = false;
+        for (var i = 0; i < ls.length; i++) {
+            if (/^#{2,4}\s+/.test(ls[i]) && seen)
+                out.push("", "&nbsp;", "");
+            if (ls[i].trim() !== "") seen = true;
+            out.push(ls[i]);
+        }
+        return out.join("\n");
+    }
     // ── on this page: the headings; find ───────────────────────────────────
     readonly property var headings: {
         var out = [], ls = String(win.body || "").split("\n");
@@ -963,7 +976,7 @@ AppWindow {
                             readOnly: true
                             selectByMouse: true
                             persistentSelection: true
-                            text: win.body
+                            text: win.shownBody
                             color: FaceKit.text
                             selectionColor: Theme.soften(Theme.accent, 0.40)
                             selectedTextColor: Theme.text

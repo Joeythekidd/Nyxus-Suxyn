@@ -98,22 +98,41 @@ ColumnLayout {
                     Layout.fillHeight: true
                     Layout.minimumHeight: 34
                     readonly property var f: win.cpuInfo.freqMhz ? win.cpuInfo.freqMhz[cc.index] : null
-                    Text {
+                    // each cell owns its header row: name | % | GHz, with a gap between each, so a narrow
+                    // cell never runs one core's numbers into the next core's name. GHz drops when the cell is narrow.
+                    readonly property bool roomy: cc.width >= 132
+                    RowLayout {
                         id: ccLbl
-                        text: qsTr("cpu%1").arg(cc.index)
-                        color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tMicro
-                        renderType: Theme.textCrisp
-                    }
-                    Text {
-                        anchors.right: parent.right
-                        text: win.pctInt(win.cores[cc.index]) + (win.hasNum(cc.f) ? "  " + (cc.f / 1000).toFixed(1) + " GHz" : "")
-                        color: win.hasNum(win.cores[cc.index]) && win.cores[cc.index] >= 85 ? win.cWarmGlow : FaceKit.instMuted
-                        font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 })
-                        renderType: Theme.textCrisp
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.leftMargin: 2; anchors.rightMargin: 2
+                        height: Theme.tMicro + 4
+                        spacing: Theme.s2
+                        Text {
+                            text: qsTr("cpu%1").arg(cc.index)
+                            color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tMicro
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            visible: cc.roomy && win.hasNum(cc.f)
+                            text: win.hasNum(cc.f) ? (cc.f / 1000).toFixed(1) + " GHz" : ""
+                            color: FaceKit.instDim
+                            font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 })
+                            renderType: Theme.textCrisp
+                        }
+                        Text {
+                            text: win.pctInt(win.cores[cc.index])
+                            color: win.hasNum(win.cores[cc.index]) && win.cores[cc.index] >= 85 ? win.cWarmGlow : FaceKit.instMuted
+                            font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 })
+                            Layout.minimumWidth: 30
+                            horizontalAlignment: Text.AlignRight
+                            renderType: Theme.textCrisp
+                        }
                     }
                     SmChart { win: smRoot.win;
                         anchors.top: ccLbl.bottom
-                        anchors.topMargin: 2
+                        anchors.topMargin: 3
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         axis: false
                         series: [{ key: "core" + cc.index, color: win.cTeal, label: qsTr("cpu%1").arg(cc.index) }]
