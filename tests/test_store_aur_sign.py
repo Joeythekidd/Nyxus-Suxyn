@@ -138,11 +138,20 @@ def test_local_file_without_sig_refused_before_password():
     try:
         _raises(lambda: _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg])),
                 "no signature")
+        # Q-021c: through nyxus-pkg-helper install-file when the installed helper knows it, else pacman -U
         cmd = _with("LocalFileSigLevel = Optional", {}, lambda: sio._plan("local", "pacman", [pkg]))
-        assert cmd[-1] == pkg and "-U" in cmd, cmd
+        assert cmd[-1] == pkg and ("-U" in cmd or cmd[-2] == "install-file"), cmd
         open(pkg + ".sig", "wb").close()
         cmd = _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg]))
-        assert cmd[-1] == pkg and "-U" in cmd, cmd
+        assert cmd[-1] == pkg and ("-U" in cmd or cmd[-2] == "install-file"), cmd
+        old_verbs = sio._helper_verbs
+        try:
+            for verbs, want in (({"install-file"}, "install-file"), (set(), "-U")):
+                sio._helper_verbs = lambda verbs=verbs: verbs
+                cmd = _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg]))
+                assert cmd[-1] == pkg and want in cmd, (verbs, cmd)
+        finally:
+            sio._helper_verbs = old_verbs
     finally:
         for f in (pkg, pkg + ".sig"):
             if os.path.exists(f):

@@ -1982,8 +1982,22 @@ Item {
     Repeater {
         id: pChain
         model: root._pLinks
+        // set-coverage-1205: each link learns its predecessor (and the chain its tail) when the Repeater ADDS the
+        // item, not from an itemAt() inside a binding. When a host is rebuilt (Settings ▸ Appearance ▸ Living paint
+        // off → on) the links are created before itemAt() can return them, the bindings threw "Cannot read
+        // property 'out' of null" for links 1..N and, since itemAt() notifies nothing, never ran again.
+        onItemAdded: function (index, item) {
+            if (index > 0)
+                item.prev = pChain.itemAt(index - 1);
+            const nx = pChain.itemAt(index + 1);
+            if (nx)
+                nx.prev = item;
+            if (index === pChain.count - 1)
+                root._pTail = item;
+        }
         delegate: Item {
             id: link
+            property Item prev: null
             required property int index
             readonly property ShaderEffectSource out: pBuf
             readonly property ShaderEffect fx: pFx
@@ -1998,8 +2012,7 @@ Item {
                               : link.single ? Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
                                             : Qt.resolvedUrl("shaders/swirl_pressure2.frag.qsb")
                 property variant uPressure: link.warm ? ((root._primed && root._pTail) ? root._pTail.out : divBuf)
-                                          : link.index === 0 ? pClearBuf
-                                                             : pChain.itemAt(link.index - 1).out
+                                          : (link.index === 0 || !link.prev) ? pClearBuf : link.prev.out
                 property variant uDivergence: divBuf
                 property vector4d texel: root._texel
                 property real value: root.pressureScale   // swirl_pressure2c only (the other two have no such uniform)
@@ -2013,7 +2026,7 @@ Item {
             }
         }
     }
-    readonly property var _pTail: pChain.count > 0 ? pChain.itemAt(pChain.count - 1) : null
+    property var _pTail: null      // the last link; set by pChain.onItemAdded (see there)
 
     // 7 ── gradient subtract (the projection)
     ShaderEffect {
