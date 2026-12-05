@@ -122,9 +122,12 @@ Singleton {
     // (Restart now / Tonight / Remind me later) and a persistent card in Settings > Updates, and
     // feeds the power menu's "Update and restart / shut down". Nothing here restarts by itself
     // except "Tonight", which restarts AT ONCE at 03:00 (no confirm card, no countdown: chosen
-    // the time in advance), only if it is still within 30 minutes of that time. Apps are asked to
+    // the time in advance), only if it is still within 5 minutes of that time AND the session has had no input
+    // for 5 minutes (otherwise the Restart now / Tonight / Remind me later prompt shows). Apps are asked to
     // close and nothing is force-killed: if one holds back, the restart is skipped and a morning
     // notice says which app, and that the update still needs a restart.
+    // how late a planned restart may still run by itself (and only if the machine has been idle for 5 minutes: AwayWatch.idle)
+    readonly property int restartWindowSecs: 300
     property bool restartNeeded: false
     property bool restartChecked: false
     property string restartWhat: ""
@@ -256,9 +259,15 @@ Singleton {
             var now = watch._now();
             var at = watch.tonightAt;                          // read BEFORE clearing: tonightAt is a binding to the same key
             if (now < at) return;
+            var late = now - at;
+            // Q-036b: somebody is at the machine (input within the last 5 minutes, or something holds an idle
+            // inhibit such as a film) and we are still inside the window: keep the plan and look again next
+            // minute; the machine may go idle before the window closes. A restart is never sprung on a person.
+            if (late <= watch.restartWindowSecs && !AwayWatch.idle && watch.restartNeeded) return;
             SettingsStore.setValue("restart_tonight_at", 0);
             if (!watch.restartNeeded) return;
-            if (now - at > 1800) { SettingsStore.setValue("restart_prompt_sig", ""); watch._restartPrompt(); return; }
+            // missed the time (asleep, clock jumped) or the person is still using the machine: ask, don't restart
+            if (late > watch.restartWindowSecs || !AwayWatch.idle) { SettingsStore.setValue("restart_prompt_sig", ""); watch._restartPrompt(); return; }
             Bus.requestSessionEndPlanned("restart");           // at once at the planned time (decision #46): apps asked to close, nothing force-killed
         }
     }
