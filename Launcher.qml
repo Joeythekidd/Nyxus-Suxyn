@@ -206,11 +206,10 @@ PanelWindow {
         // with Settings and Hardware rather than with the calculator. Its
         // accent is coral for exactly that reason — see APP_ACCENTS.
         { name: qsTr("Hardware"),       icon: "nyxus-control",                      exec: "@hardware",              cat: "system" },
-        // WIP-463 / GAP-945: gnome-disk-utility. Arch extra desktop id is
-        // org.gnome.DiskUtility.desktop (Exec=gnome-disks). The GNOME extra
-        // entries (image mounter/writer + that desktop) are NoDisplay'd in
-        // customize_airootfs — this tile is the findable path.
-        { name: qsTr("Disks"),          icon: "drive-harddisk",           exec: "gnome-disks",            cat: "system" },
+        // aud-B6: the Disks tile opens Nyxus Settings > Drives (the stock
+        // gnome-disk-utility desktop entry stays NoDisplay'd; this tile is
+        // the findable path and no longer launches the GNOME tool).
+        { name: qsTr("Disks"),          icon: "drive-harddisk",           exec: "@settings:drives",       cat: "system" },
         // WIP-495: Clock returns to the Start Menu. It is the only alarm,
         // timer, stopwatch and world clock on the build; the bar clock and
         // the desktop widget only print the time and cannot wake you up.
