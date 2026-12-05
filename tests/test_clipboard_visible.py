@@ -9,7 +9,8 @@ def ok(c, m):
     bad += 0 if c else 1
 def body(name):
     i = src.index("function " + name)
-    j = src.index("\n    function ", i + 10)
+    j = src.find("\n    function ", i + 10)
+    j = len(src) if j < 0 else j
     return src[i:j]
 ok("readonly property string visCur: win.curEntry ? win.cur : \"\"" in src, "visCur gated on curEntry")
 for fn in ("copyCurrent", "pasteCurrent", "targets", "deleteKey", "saveCurrent"):
