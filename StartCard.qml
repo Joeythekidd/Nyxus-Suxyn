@@ -1074,7 +1074,10 @@ Item {
 
                         Repeater {
                             id: listRep
-                            model: start.view === "search" ? launcher.rosterApps : []
+                            // D10: resultRows, never rosterApps: the moment `view` turns to "search", rosterApps can still
+                            // hold the idle app list for one binding pass, and the list used to build (and throw away)
+                            // a row for every app before the first frame. resultRows is [] until the rows are due.
+                            model: (start.view === "search" && launcher.searching) ? launcher.resultRows : []
                             Column {
                                 id: rw
                                 required property var modelData

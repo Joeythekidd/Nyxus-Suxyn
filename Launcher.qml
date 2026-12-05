@@ -895,11 +895,27 @@ PanelWindow {
             }
         }
         var res = root.withHomeHits(out);
-        if (res.length === 0 && !root.answer) return root.noMatchRows();     // aud-C2: never a dead end
+        if (res.length === 0 && !root.answer) return root.sameRows(root.noMatchRows());     // aud-C2: never a dead end
         // Q-037: the last row of any other search is the same web row (one row, one handler: launch "@web:")
         var wr = root.daily && root.webResults && !root.answer ? root.webRow(root.query) : null;
         if (wr) res.push(Object.assign(wr, { group: "web", head: true }));
-        return res;
+        return root.sameRows(res);
+    }
+    // D10: the result list is rebuilt (every row made again) whenever resultRows is a NEW array. Opening Start
+    // refreshes Places / Recent, which re-ran the search and rebuilt identical rows a second time. sameRows hands
+    // back the previous array when nothing a row shows has changed. (A plain holder object: no notifications.)
+    readonly property var _rowMemo: ({ key: "", rows: [] })
+    function sameRows(rows) {
+        var k = [];
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            k.push([r.exec, r.name, r.icon, r.kind, r.group, r.head, r.sub, r.confirm, r.glyph].join("\u001f"));
+        }
+        var key = k.join("\u001e");
+        if (key === root._rowMemo.key) return root._rowMemo.rows;
+        root._rowMemo.key = key;
+        root._rowMemo.rows = rows;
+        return rows;
     }
     // the open windows, for "switch to" results: read only while a search is showing
     function windowList() {
