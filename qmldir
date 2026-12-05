@@ -389,6 +389,7 @@ PhotosInfo      1.0 PhotosInfo.qml
 PhotosNav       1.0 PhotosNav.qml
 PhotosGlass     1.0 PhotosGlass.qml
 PhotosBtn       1.0 PhotosBtn.qml
+PhotosNotice    1.0 PhotosNotice.qml
 PhotosSliderRow 1.0 PhotosSliderRow.qml
 AppSheet       1.0 AppSheet.qml
 OcrSheet       1.0 OcrSheet.qml
