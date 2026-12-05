@@ -533,7 +533,7 @@ Singleton {
 
     Timer {
         interval: theme._driftMs
-        running: !theme.stillMotion
+        running: !theme.stillMotion && !theme._awayHold
         repeat: true
         onTriggered: {
             // Re-rolled every hop, so the rhythm never becomes a pattern
