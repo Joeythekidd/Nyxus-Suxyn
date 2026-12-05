@@ -579,6 +579,10 @@ Item {
     property string phoneErr: ""
     Timer { interval: 1500; running: true; onTriggered: lib.loadPhones() }
     function loadPhones() {
+        if (!SettingsStore.boolValue("phone_link_enabled", false)) {     // Q-014: asking KDE Connect would start it
+            lib.phones = []; lib.phonesOffline = 0; lib.phoneErr = "";
+            return;
+        }
         lib.call(["phones"], function (j) {
             lib.phones = (j && j.phones) ? j.phones : [];
             lib.phonesOffline = (j && j.pairedOffline) || 0;
