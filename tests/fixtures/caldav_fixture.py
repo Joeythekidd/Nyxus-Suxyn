@@ -131,11 +131,13 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/cal/u/":
             rs = ['<d:response><d:href>/cal/u/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>'
                   '</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>']
-            for k, (name, comp, _w) in CALS.items():
+            for k, (name, comp, w) in CALS.items():
+                privs = '<d:privilege><d:read/></d:privilege>' + ('<d:privilege><d:write/></d:privilege>' if w else '')
                 rs.append('<d:response><d:href>/cal/u/%s/</d:href><d:propstat><d:prop><d:displayname>%s</d:displayname>'
                           '<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set>'
-                          '<c:comp name="%s"/></c:supported-calendar-component-set></d:prop><d:status>HTTP/1.1 200 OK</d:status>'
-                          '</d:propstat></d:response>' % (k, name, comp))
+                          '<c:comp name="%s"/></c:supported-calendar-component-set><d:current-user-privilege-set>%s'
+                          '</d:current-user-privilege-set></d:prop><d:status>HTTP/1.1 200 OK</d:status>'
+                          '</d:propstat></d:response>' % (k, name, comp, privs))
             return self._send(207, '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
                               + "".join(rs) + '</d:multistatus>')
         return self._send(404, "")
