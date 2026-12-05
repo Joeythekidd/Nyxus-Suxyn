@@ -63,9 +63,25 @@ Singleton {
     // that one back out and keeps everything else; a config reload puts hyprland.conf's own value back,
     // so after a reload nothing of ours is live any more.
     property string _kbApplied: ""
+    // set-coverage-1205: what the Caps Lock key and the Compose key do (Settings ▸ Keyboard). Additive keys
+    // `kb_caps` / `kb_compose`, an XKB `caps:` / `compose:` value ("" = no option of that family). Same rules as
+    // kb_switch: never set = nothing sent; set = that family merged into what is live; Reset = only ours taken out.
+    readonly property string kbCaps:    SettingsStore.stringValue("kb_caps", "")
+    readonly property bool   kbCapsSet: SettingsStore.value("kb_caps", null) !== null
+    readonly property string kbCompose:    SettingsStore.stringValue("kb_compose", "")
+    readonly property bool   kbComposeSet: SettingsStore.value("kb_compose", null) !== null
+    property string _kbCapsApplied: ""
+    property string _kbComposeApplied: ""
     function _kbReread() { applier._kbRead = false; kbReader.running = false; kbReader.running = true; }
     onKbSwitchChanged: if (applier.kbSwitchSet) applier._kbReread()
     onKbSwitchSetChanged: if (applier.kbSwitchSet || applier._kbApplied !== "") applier._kbReread()
+    onKbCapsChanged: if (applier.kbCapsSet) applier._kbReread()
+    onKbCapsSetChanged: if (applier.kbCapsSet || applier._kbCapsApplied !== "") applier._kbReread()
+    onKbComposeChanged: if (applier.kbComposeSet) applier._kbReread()
+    onKbComposeSetChanged: if (applier.kbComposeSet || applier._kbComposeApplied !== "") applier._kbReread()
+    readonly property bool _kbOursAny: applier.kbSwitchSet || applier._kbApplied !== ""
+                                       || applier.kbCapsSet || applier._kbCapsApplied !== ""
+                                       || applier.kbComposeSet || applier._kbComposeApplied !== ""
     // called once per batch built: a kb_options value is sent from ONE fresh read only, then the next
     // change reads again (so an edit made meanwhile in hyprland.conf is never overwritten by a stale copy)
     function _kbBook() {
@@ -74,6 +90,8 @@ Singleton {
             applier._kbApplied = KbOpts.isToggle(applier.kbSwitch) ? applier.kbSwitch : "";
         else
             applier._kbApplied = "";
+        applier._kbCapsApplied = applier.kbCapsSet && KbOpts.isFamilyValue("caps", applier.kbCaps) ? applier.kbCaps : "";
+        applier._kbComposeApplied = applier.kbComposeSet && KbOpts.isFamilyValue("compose", applier.kbCompose) ? applier.kbCompose : "";
         applier._kbRead = false;
     }
     Process {
@@ -162,7 +180,7 @@ Singleton {
     Component.onCompleted: Qt.callLater(function () {
         applier.applyNight();
         applier.applyIcc();
-        if (applier.kbSwitchSet) kbReader.running = true;
+        if (applier.kbSwitchSet || applier.kbCapsSet || applier.kbComposeSet) kbReader.running = true;
         if (SettingsStore.loaded)
             applier.apply();
     })
@@ -376,9 +394,18 @@ Singleton {
         // Q-023: kb_options is the compositor's, not ours. Never set (kb_switch absent) = send nothing at all;
         // once the user has picked a shortcut (or None) the grp: toggle is merged into what is live now
         // (read just before). After Reset, only the toggle we added is taken back out.
-        if (applier._kbRead && (applier.kbSwitchSet || applier._kbApplied !== "")) {
-            const kbo = applier.kbSwitchSet ? KbOpts.merge(applier._kbLive, applier.kbSwitch)
-                                            : KbOpts.without(applier._kbLive, applier._kbApplied);
+        if (applier._kbRead && applier._kbOursAny) {
+            let kbo = applier._kbLive;
+            if (applier.kbSwitchSet || applier._kbApplied !== "")
+                kbo = applier.kbSwitchSet ? KbOpts.merge(kbo, applier.kbSwitch)
+                                          : KbOpts.without(kbo, applier._kbApplied);
+            // set-coverage-1205: then the Caps Lock and Compose families, each on what the step before left
+            if (kbo !== null && (applier.kbCapsSet || applier._kbCapsApplied !== ""))
+                kbo = applier.kbCapsSet ? KbOpts.mergeFamily(kbo, "caps", applier.kbCaps)
+                                        : KbOpts.withoutFamily(kbo, "caps", applier._kbCapsApplied);
+            if (kbo !== null && (applier.kbComposeSet || applier._kbComposeApplied !== ""))
+                kbo = applier.kbComposeSet ? KbOpts.mergeFamily(kbo, "compose", applier.kbCompose)
+                                           : KbOpts.withoutFamily(kbo, "compose", applier._kbComposeApplied);
             if (kbo === null)
                 console.warn("HyprApply: kb_options from the compositor has characters an XKB option never has;"
                              + " leaving it exactly as it is");
@@ -585,7 +612,9 @@ Singleton {
                 // Q-023 (Gate 2 D6): the reload put hyprland.conf's kb_options back. Never re-send a copy
                 // read before the reload (it would undo an edit just made in the file): read again first.
                 applier._kbApplied = "";
-                if (applier.kbSwitchSet)
+                applier._kbCapsApplied = "";
+                applier._kbComposeApplied = "";
+                if (applier.kbSwitchSet || applier.kbCapsSet || applier.kbComposeSet)
                     applier._kbReread();
                 applier.apply();
             }
