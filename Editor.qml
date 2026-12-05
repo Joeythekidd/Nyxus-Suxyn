@@ -1061,7 +1061,9 @@ AppWindow {
         property var lineStarts: [0]
         property var states: [""]            // the scanner state at the start of each line, known up to statesTo
         property int statesTo: 0
-        property string prevText: ""
+        // a JS string held by reference: a `string` property hands JS a fresh copy of the whole text on EVERY read
+        // (~0.1 ms per read at 20k lines), which made per-line work quadratic (Q-039a D3); a `var` read is free
+        property var prevText: ""
         property int rowCount: 0
         readonly property real charW: fm.advanceWidth("M")
         readonly property real lineH: fm.height
@@ -1108,8 +1110,8 @@ AppWindow {
             while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (a[mid] <= pos) lo = mid; else hi = mid - 1; }
             return lo;
         }
-        function lineText(k) {
-            var a = pane.lineStarts, t = pane.curText();
+        function lineText(k, txt) {
+            var a = pane.lineStarts, t = txt === undefined ? pane.curText() : txt;
             return t.substring(a[k], k + 1 < a.length ? a[k + 1] - 1 : t.length);
         }
         function lineCol() {
@@ -1317,19 +1319,21 @@ AppWindow {
         function resetStates() { pane.states = [""]; pane.statesTo = 0; }
         // highlighting state is worked out line by line from the top; a far jump does it a slice per frame (D3),
         // so the shell never stalls: rows past the slice show uncoloured for a frame or two, then catch up
-        property int stepBudget: 0
-        function stateAt(k) {
+        property double stepUntil: 0          // each pass works at most ~8 ms, then yields a frame
+        function stateAt(k, txt) {
             if (!pane.highlighting) return "";
-            var multi = ["py", "js", "c", "rust", "go", "css", "html", "md", "sql", "json"].indexOf(pane.lang) >= 0;
+            var lang = pane.lang;
+            var multi = ["py", "js", "c", "rust", "go", "css", "html", "md", "sql", "json"].indexOf(lang) >= 0;
             if (!multi) return "";
-            var st = pane.states;
-            while (pane.statesTo < k) {
-                if (pane.stepBudget <= 0) { statesMoreT.restart(); return null; }
-                pane.stepBudget--;
-                var j = pane.statesTo;
-                st[j + 1] = Syn.step(pane.lineText(j), pane.lang, st[j] || "");
-                pane.statesTo = j + 1;
+            var st = pane.states, j = pane.statesTo;
+            if (j >= k) return st[k] || "";
+            var t = txt === undefined ? pane.curText() : txt, a = pane.lineStarts, n = a.length, until = pane.stepUntil;
+            while (j < k) {
+                if ((j & 63) === 0 && Date.now() > until) { pane.statesTo = j; statesMoreT.restart(); return null; }
+                st[j + 1] = Syn.step(t.substring(a[j], j + 1 < n ? a[j + 1] - 1 : t.length), lang, st[j] || "");
+                j++;
             }
+            pane.statesTo = j;
             return st[k] || "";
         }
         // ── what is on screen: line numbers, coloured text, current line, matches, brackets ──
@@ -1339,13 +1343,13 @@ AppWindow {
             var top = flick.contentY - edit.y, bot = top + flick.height + pane.lineH;
             var p0 = edit.positionAt(0, Math.max(0, top));
             var l = pane.lineOf(p0), out = [], tw = win.prefs.tabWidth;
-            var hl = pane.highlighting;
-            pane.stepBudget = 2500;
+            var hl = pane.highlighting, txt = hl ? pane.curText() : "";
+            pane.stepUntil = Date.now() + 8;
             for (; l < pane.lineStarts.length && out.length < rowPool.count; l++) {
                 var r = edit.positionToRectangle(pane.lineStarts[l]);
                 if (r.y > bot) break;
                 var row = { n: l + 1, y: r.y, html: "" };
-                if (hl) { var sa = pane.stateAt(l); row.html = Syn.html(pane.lineText(l), pane.lang, sa === null ? "" : sa, win.pal, tw); }
+                if (hl) { var sa = pane.stateAt(l, txt); row.html = Syn.html(pane.lineText(l, txt), pane.lang, sa === null ? "" : sa, win.pal, tw); }
                 out.push(row);
             }
             pane.rows = out;
