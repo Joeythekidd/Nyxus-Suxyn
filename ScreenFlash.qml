@@ -12,7 +12,8 @@
 // short steady glow instead of a fade.
 //
 // Test door: `qs ipc call screenflash test` asks for a pulse through the same gate (answers "off" while the
-// setting is off, "flash" when it pulsed); `state` says whether a pulse is showing.
+// setting is off, "flash" when it pulsed); `alertTest` posts a real Nyxus notification (Sys.announce: DND and
+// quiet hours apply) so the whole path is exercised; `state` says whether a pulse is showing and how many have run.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -24,11 +25,13 @@ Scope {
     readonly property bool wanted: SettingsStore.boolValue("a11y_flash_alerts", false)
     property bool showing: false
     property real level: 0
+    property int pulses: 0          // how many pulses this session (the test door reports it)
 
     function pulse() {
         if (!root.wanted)
             return false;
         root.showing = true;
+        root.pulses++;
         if (Theme.durBase <= 0) {          // Reduce motion: a short steady glow, no fade
             root.level = 0.22;
             steady.restart();
@@ -77,6 +80,11 @@ Scope {
     IpcHandler {
         target: "screenflash"
         function test(): string { return root.pulse() ? "flash" : "off"; }
-        function state(): string { return JSON.stringify({ wanted: root.wanted, showing: root.showing }); }
+        // the whole path: a real (quiet-hours-respecting) Nyxus notification, as a battery or Wi-Fi alert posts one
+        function alertTest(): string {
+            Sys.announce(qsTr("Screen flash"), qsTr("This is how an alert looks"), "Nyxus", "notification", false);
+            return JSON.stringify({ wanted: root.wanted, pulses: root.pulses });
+        }
+        function state(): string { return JSON.stringify({ wanted: root.wanted, showing: root.showing, pulses: root.pulses }); }
     }
 }

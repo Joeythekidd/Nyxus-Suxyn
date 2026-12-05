@@ -113,15 +113,18 @@ SetPage {
             icon: "warn"
             title: qsTr("Turn off automatic mixes?")
             sub: qsTr("The mixes Media made for you (named \"Auto · …\") are removed from your mixes list. Your music files are not touched. Turning this back on makes them again.")
-            SetButton {
-                text: qsTr("Keep them")
-                onClicked: page.autoAsk = false
-            }
-            SetButton {
-                text: qsTr("Turn off and remove them")
-                danger: true
-                confirmText: qsTr("Remove the Auto mixes")
-                onClicked: page.setAuto(false)
+            Row {
+                spacing: Theme.s4
+                SetButton {
+                    text: qsTr("Keep them")
+                    onClicked: page.autoAsk = false
+                }
+                SetButton {
+                    text: qsTr("Turn off and remove them")
+                    danger: true
+                    confirmText: qsTr("Remove the Auto mixes")
+                    onClicked: page.setAuto(false)
+                }
             }
         }
         SetRow {

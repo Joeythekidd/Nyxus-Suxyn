@@ -612,6 +612,7 @@ FloatingWindow {
                     var c = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
                     var o = { t: k, row: rowOf(it), key: String(it.key || ""), en: it.enabled === true,
                               x: Math.round(c.x), y: Math.round(c.y), w: Math.round(it.width), h: Math.round(it.height) };
+                    if (it.activeFocus === true) o.f = true;      // keyboard focus is on (or inside) it
                     if (k === "SetSwitch") o.v = it.checked === true;
                     else if (k === "SetSlider") { o.v = Number(it.value); o.from = Number(it.from); o.to = Number(it.to); }
                     else if (k === "SetChoice") {

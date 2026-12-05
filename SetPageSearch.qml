@@ -70,12 +70,36 @@ SetPage {
         id: buildProc
         running: false
         command: ["nice", "-n", "19", "python3", Quickshell.shellPath("startfind.py"), "build"]
-        onExited: { page.rebuilding = false; statProc.running = true; }
+        onExited: {
+            if (page.buildAgain) {          // a change landed while it ran: build once more with it
+                page.buildAgain = false;
+                buildProc.running = true;
+                return;
+            }
+            page.rebuilding = false;
+            statProc.running = true;
+        }
     }
+    property bool buildAgain: false
     function rebuild() {
-        if (buildProc.running) return;
         page.rebuilding = true;
+        if (buildProc.running) { page.buildAgain = true; return; }
         buildProc.running = true;
+    }
+    // The index is rebuilt once the store has WRITTEN a search key (startfind.py reads settings.json itself, and
+    // the store writes 260 ms after a change: a build started at once read the old list). Covers the switches,
+    // Add, Remove and Reset alike.
+    Connections {
+        target: SettingsStore
+        function onCommitted(keys) {
+            for (var i = 0; i < keys.length; ++i) {
+                var k = String(keys[i]);
+                if (k === "search_files" || k === "search_hidden" || k === "search_exclude") {
+                    page.rebuild();
+                    return;
+                }
+            }
+        }
     }
 
     // ── left-out folders: ~ is expanded; the folder must exist and be inside the home folder ──
@@ -91,7 +115,6 @@ SetPage {
             SettingsStore.setValue("search_exclude", next);
             page.addText = "";
             page.addError = "";
-            page.rebuild();
         }
     }
     function addFolder() {
@@ -110,7 +133,6 @@ SetPage {
     function removeFolder(p) {
         var next = page.excludes.filter(function (x) { return x !== p; });
         SettingsStore.setValue("search_exclude", next);
-        page.rebuild();
     }
 
     // ── run history ──
@@ -228,19 +250,22 @@ SetPage {
             icon: "plus"
             title: qsTr("Leave out a folder")
             sub: page.addError !== "" ? page.addError : qsTr("A folder in your home folder, for example ~/Private")
-            SetField {
-                implicitWidth: 220
-                placeholder: qsTr("~/Folder")
-                text: page.addText
-                invalid: page.addError !== ""
-                onTextChanged: { page.addText = text; if (page.addError !== "") page.addError = ""; }
-                onAccepted: page.addFolder()
-            }
-            SetButton {
-                text: qsTr("Add")
-                tone: page.tone
-                enabled: String(page.addText).trim() !== ""
-                onClicked: page.addFolder()
+            Row {
+                spacing: Theme.s4
+                SetField {
+                    implicitWidth: 220
+                    placeholder: qsTr("~/Folder")
+                    text: page.addText
+                    invalid: page.addError !== ""
+                    onTextChanged: { page.addText = text; if (page.addError !== "") page.addError = ""; }
+                    onAccepted: page.addFolder()
+                }
+                SetButton {
+                    text: qsTr("Add")
+                    tone: page.tone
+                    enabled: String(page.addText).trim() !== ""
+                    onClicked: page.addFolder()
+                }
             }
         }
     }
@@ -271,6 +296,5 @@ SetPage {
     SetResetRow {
         what: qsTr("Search")
         keys: ["search_files", "search_hidden", "search_exclude"]
-        onCleared: page.rebuild()
     }
 }
