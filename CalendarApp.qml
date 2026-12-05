@@ -521,6 +521,20 @@ AppWindow {
     // Delete removes the event the keyboard is on, the wheel turns the months, an event can be
     // dragged to another day, and an .ics file dropped on the window is imported. ──
     property int evCur: -1                   // the keyboard's row among the chosen day's events
+    // the chosen event (one click, Tab): "id|occurrence", drawn with a ring in every view; Enter / double click opens it
+    readonly property string chosenKey: {
+        var d = win.selEvents();
+        return win.evCur >= 0 && win.evCur < d.length ? d[win.evCur].id + "|" + (d[win.evCur].occ || d[win.evCur].iso) : "";
+    }
+    function chooseEvent(ev) {
+        if (!ev) return;
+        var iso = String(ev.iso || ev.occStart || "");
+        if (iso.length === 10 && iso !== win.selIso) win.pickIso(iso);
+        var d = win.selEvents();
+        for (var i = 0; i < d.length; i++)
+            if (d[i].id === ev.id && (d[i].occ || d[i].iso) === (ev.occ || ev.iso)) { win.evCur = i; break; }
+        win.takeKeys();
+    }
     function takeKeys() { keyHost.forceActiveFocus(); }
     function moveSel(days) {
         var d = new Date(win.selYear, win.selMonth, win.selDay + days);
@@ -2308,7 +2322,8 @@ AppWindow {
             }
         }
         HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: { if (evRow.showDate) win.pickIso(evRow.ev.iso); win.openEdit(evRow.ev); } }
+        TapHandler { onTapped: win.chooseEvent(evRow.ev)
+                     onDoubleTapped: { if (evRow.showDate) win.pickIso(evRow.ev.iso); win.openEdit(evRow.ev); } }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (!evRow.compact) win.evCur = evRow.index; win.openEventMenu(evRow.ev); } }
         DragHandler {
             id: rowDrag
@@ -2751,7 +2766,10 @@ AppWindow {
                                                 }
                                                 HoverHandler { id: pillHov; cursorShape: win.canMove(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
                                                 Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; border.width: pillHov.hovered ? Theme.hair : 0; border.color: Theme.soften(pill.c, Theme.aFocus) }
-                                                TapHandler { onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); } }
+                                                TapHandler { onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.chooseEvent(pill.ev); }
+                                                             onDoubleTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); } }
+                                                Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: win.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
+                                                            border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.openEventMenu(pill.ev) }
                                                 DragHandler {
                                                     id: pillDrag
@@ -2813,7 +2831,9 @@ AppWindow {
                     tz2Abbr: win.tz2.abbr || ""
                     tz2Offset: win.tz2.offset || 0
                     zoneAbbr: win.zone.abbr || ""
-                    onEventTapped: function (ev) { win.openEdit(ev); }
+                    onEventTapped: function (ev) { win.chooseEvent(ev); }
+                    onEventOpened: function (ev) { win.openEdit(ev); }
+                    chosenKey: win.chosenKey
                     onEventMenu: function (ev) { win.openEventMenu(ev); }
                     onDayTapped: function (iso) { win.pickIso(iso); win.takeKeys(); }
                     onDayDoubleTapped: function (iso) { win.pickIso(iso); win.view = "day"; }
@@ -2916,7 +2936,9 @@ AppWindow {
                                                   : qsTr("Nothing in the next three months.")
                         emptyHint: win.searching ? qsTr("Title, place, notes, category and calendar name are searched, hidden calendars included.")
                                                  : qsTr("Press N for a new event, or Q to type one in plain words.")
-                        onEventTapped: function (ev) { win.openEdit(ev); }
+                        onEventTapped: function (ev) { win.chooseEvent(ev); }
+                    onEventOpened: function (ev) { win.openEdit(ev); }
+                    chosenKey: win.chosenKey
                         onEventMenu: function (ev) { win.openEventMenu(ev); }
                         onDayTapped: function (iso) { win.searching ? (win.clearSearch(), win.pickIso(iso), win.view = "day") : win.pickIso(iso); }
                     }
