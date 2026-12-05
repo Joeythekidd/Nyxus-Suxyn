@@ -49,6 +49,7 @@ singleton PrivacyWatch    1.0 PrivacyWatch.qml
 singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton UpdateReport    1.0 UpdateReport.qml
 singleton DiskGuardian    1.0 DiskGuardian.qml
+singleton HdmiWatch        1.0 HdmiWatch.qml
 singleton SessionRestore  1.0 SessionRestore.qml
 singleton HyprApply       1.0 HyprApply.qml
 # to-do S2 — re-applies the user's own Hyprland binds at start and after a reload.
