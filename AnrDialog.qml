@@ -10,7 +10,11 @@
 //                       is not on screen, there is no veil and the card offers "Show it" (WinLogic.veilFits)
 //   the question        a card over it: Wait (the safe default: Enter, Esc) / Close the app (asks twice). A new card
 //                       ignores every press and key for its first READY_MS: a click aimed at the card before it
-//                       (whose app woke up, or was answered) never arms or confirms anything on the next one
+//                       (whose app woke up, or was answered) never arms or confirms anything on the next one. The
+//                       second ask of "Close the app" counts only CONFIRM_GAP after the press before it, so a stray
+//                       double-click can at most arm it; a key that is not Tab/Return/Space in between disarms it.
+//                       The card holds the keyboard while it is up (an exclusive layer, so Esc/Enter answer it without
+//                       a click first, on Hyprland and sway alike); Esc (Wait, the safe answer) gives it back
 //   it clears itself    when the program answers again Hyprland SIGKILLs the wrapper (no signal handler runs), so
 //                       the shell watches the wrapper's pid itself (pidfd, no polling) and drops that card when it goes
 //   one card per app    Hyprland asks once per frozen program; each question carries its own token and answer file
@@ -44,7 +48,9 @@ Scope {
     property var demoRect: null          // { x, y, w, h } when there is no compositor to ask (the fence)
     property int _seq: 0
     property bool keys: false            // the card on screen has the keyboard (Esc/Enter reach it); for state()
-    readonly property int readyMs: 600   // READY_MS: a new card takes no press or key before this (R2-1)
+    readonly property int readyMs: 1000  // READY_MS: a new card takes no press or key before this (R2-1)
+    readonly property int confirmGapMs: 400  // "Close the app" confirms only on a press this long after the one before
+                                             // (a double-click never arms and confirms; Q-033c-fix defect 1)
 
     readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/anr"
     readonly property var win: anr.addr !== "" ? WinCtl.byAddr[WinCtl.addr(anr.addr)] : null
@@ -237,7 +243,10 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            // the compositor gives the card the keyboard while it is up, clicked or not (Q-033c-fix defect 2: with
+            // OnDemand a card that was never clicked got no keys at all, they went to the focused window). Only
+            // Wait answers by keyboard alone; Esc is one key and safe. The window goes when the last question does.
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             WlrLayershell.namespace: "nyxus-anr"
 
             // ONE card that moves on from question to question. Every change of question starts it afresh: "Close the
@@ -254,6 +263,7 @@ Scope {
               function pick(kind) { if (card.ready && Date.now() - card.bornAt >= anr.readyMs) anr.answer(kind); }
               function fresh() {
                   closeBtn._armed = false;
+                  closeBtn._lastPress = 0;
                   card.ready = false;
                   card.bornAt = Date.now();
                   readyT.restart();
@@ -270,7 +280,9 @@ Scope {
                   function onTokenChanged() { if (anr.token !== "") card.fresh(); }
               }
               focus: true
-              onActiveFocusChanged: anr.keys = card.activeFocus
+              // keys= in state() is the COMPOSITOR's keyboard (the window is active) and the card's own focus
+              readonly property bool hasKeys: card.activeFocus && card.Window.active
+              onHasKeysChanged: anr.keys = card.hasKeys
               width: dlg.width
               height: dlg.height
               opacity: anr._p
@@ -280,9 +292,15 @@ Scope {
               Keys.onEscapePressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
               Keys.onReturnPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
               Keys.onEnterPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
-              Keys.onPressed: function (ev) { if (!card.ready) ev.accepted = true; }   // Tab, Space: nothing yet
+              Keys.onPressed: function (ev) {
+                  if (!card.ready) { ev.accepted = true; return; }   // Tab, Space: nothing yet
+                  // typing that lands here (letters, digits...) is not an answer: an armed Close goes back to safe
+                  if (closeBtn._armed && ev.key !== Qt.Key_Tab && ev.key !== Qt.Key_Backtab && ev.key !== Qt.Key_Shift)
+                      closeBtn._armed = false;
+              }
               Binding { target: dlg; property: "colH"; value: col.implicitHeight }
-              Component.onCompleted: card.forceActiveFocus()
+              Component.onCompleted: { card.forceActiveFocus(); anr.keys = card.hasKeys; }
+              Component.onDestruction: anr.keys = false
 
               StartSlab {
                   anchors.fill: parent
@@ -365,6 +383,7 @@ Scope {
                           text: qsTr("Close the app")
                           danger: true
                           confirmText: qsTr("Click again to close it")
+                          confirmGapMs: anr.confirmGapMs
                           onClicked: card.pick("close")
                       }
                       SetButton {
