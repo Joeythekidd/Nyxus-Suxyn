@@ -40,7 +40,7 @@ FocusScope {
     property real _p: shown ? 1 : 0
     Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: sh.shown ? Theme.curveRise : Theme.curveSink } }
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/ocr-io.py"; }
+    function io() { return Quickshell.shellPath("ocr-io.py"); }
 
     function open(p, r) {
         sh.path = String(p || "");

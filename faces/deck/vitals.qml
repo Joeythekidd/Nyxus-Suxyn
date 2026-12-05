@@ -88,7 +88,7 @@ Item {
             }
             Rectangle {
                 readonly property real mw: msg.implicitWidth + 20
-                x: 152 - mw / 2; y: 3; width: mw; height: 16
+                x: Theme.px(152 - mw / 2); y: 3; width: mw; height: 16
                 color: FaceKit.a(FaceKit.elev, 0.96)
                 border.width: 1
                 border.color: face.state === 0 ? FaceKit.a(FaceKit.ok, 0.6) : face.state === 1 ? FaceKit.a(FaceKit.warn, 0.8) : FaceKit.hot
@@ -104,6 +104,7 @@ Item {
         Item {
             width: 348; height: m.height
             layer.enabled: true
+            layer.textureSize: Theme.texSize(width, height)
             layer.smooth: true
             // ── 01 · LOAD ──────────────────────────────────────────────
             SectionLabel { ly: 80; text: qsTr("01 · LOAD") }
@@ -129,8 +130,8 @@ Item {
                             readonly property real pos: (index + 0.5) / 24
                             readonly property int zone: pos >= 0.9 ? 2 : pos >= 0.75 ? 1 : 0
                             readonly property bool on: pos <= lrow.modelData[1] / 100
-                            x: 56 + index * 8.5; y: lrow.ry
-                            width: 6.5; height: 11
+                            x: Theme.px(56 + index * 8.5); y: lrow.ry
+                            width: Theme.px(6.5); height: 11
                             color: on ? FaceKit.tone(zone ? zone : lrow.lv) : FaceKit.zoneOff(zone, 0.16)
                         }
                     }
@@ -197,7 +198,7 @@ Item {
                             readonly property int zone: cMid >= stack.hotAt ? 2 : cMid >= stack.warnAt ? 1 : 0
                             readonly property bool on: cMid <= stack.c
                             x: stack.sx; y: 184 + 96 - (index + 1) * 6 + 1
-                            width: 44; height: 6 - 1.8
+                            width: 44; height: Theme.px(6 - 1.8)
                             color: on ? (zone ? FaceKit.tone(zone) : FaceKit.mix(FaceKit.l4, FaceKit.l5, index / 16))
                                       : FaceKit.zoneOff(zone, 0.14)
                         }
@@ -205,7 +206,7 @@ Item {
                     Rectangle {
                         x: stack.sx - 3
                         y: Math.round(184 + 96 - FaceKit.clamp((stack.peak - 30) / 70) * 96)
-                        width: 50; height: 1.5
+                        width: 50; height: Theme.px(1.5)
                         color: FaceKit.l6
                     }
                     FaceLabel { bx: stack.sx + 22; by: 294; align: "center"; text: stack.modelData[0]; fam: "tech"; px: 7.5; w: 700; color: FaceKit.dim; track: 1.2 }
@@ -257,7 +258,7 @@ Item {
                     readonly property real pos: (index + 0.5) / 30
                     readonly property int zone: pos >= 0.9 ? 2 : pos >= 0.75 ? 1 : 0
                     readonly property bool on: face.ok && pos <= face.sy.diskPercent / 100
-                    x: 56 + index * 6.2; y: 492; width: 4.4; height: 11
+                    x: Theme.px(56 + index * 6.2); y: 492; width: Theme.px(4.4); height: 11
                     color: on ? (zone ? FaceKit.tone(zone) : FaceKit.l5) : FaceKit.zoneOff(zone, 0.16)
                 }
             }
@@ -277,7 +278,7 @@ Item {
             readonly property real by: 516
             FaceLabel { bx: 22; by: batt.by + 10; text: qsTr("BATT"); fam: "num"; px: 9; w: 600; color: FaceKit.muted }
             Rectangle {
-                x: 56.5; y: batt.by + 0.5; width: 180; height: 14
+                x: Theme.px(56.5); y: Theme.px(batt.by + 0.5); width: 180; height: 14
                 color: "transparent"; border.width: 1; border.color: FaceKit.a(FaceKit.l5, 0.8)
             }
             Rectangle { x: 237; y: batt.by + 4; width: 3; height: 7; color: FaceKit.a(FaceKit.l5, 0.8) }
@@ -289,7 +290,7 @@ Item {
                     readonly property bool pulsing: batt.chg && face.motion && batt.p < 99.5
                                                     && index === Math.min(9, Math.floor(batt.p / 10))
                     readonly property real aa: pulsing ? Math.max(a, 0.35 + 0.35 * Math.sin(amb.t * 5)) : a
-                    x: 59 + index * 17.6; y: batt.by + 3; width: 15.6; height: 9
+                    x: Theme.px(59 + index * 17.6); y: batt.by + 3; width: Theme.px(15.6); height: 9
                     color: FaceKit.a(batt.col, aa > 0 ? (aa >= 1 ? 1 : 0.35 + 0.6 * aa) : 0.08)
                 }
             }
@@ -315,6 +316,7 @@ Item {
         Item {
             width: 348; height: m.height
             layer.enabled: true
+            layer.textureSize: Theme.texSize(width, height)
             layer.smooth: true
             // ── 05 · COMMS ─────────────────────────────────────────────
             SectionLabel { ly: 548; text: qsTr("05 · COMMS") }

@@ -61,7 +61,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.s4
             Text {
-                Layout.preferredWidth: (sheetCol.width - 40) / 2
+                Layout.preferredWidth: Theme.px((sheetCol.width - 40) / 2)
                 text: brow.modelData[0]
                 color: Theme.textMuted
                 font.family: Theme.fUi

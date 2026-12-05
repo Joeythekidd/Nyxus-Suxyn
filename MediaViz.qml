@@ -171,20 +171,22 @@ Item {
                 required property int index
                 readonly property real slot: viz.width / viz.barCount
                 readonly property real lvl: viz._at(index)
-                x: index * slot
-                width: slot
+                // each slot starts and ends on a whole pixel (the row still spans the full width; a slot is
+                // the nearest whole pixel to its share, so neighbouring gaps differ by at most one pixel)
+                x: Math.round(index * slot)
+                width: Math.round((index + 1) * slot) - Math.round(index * slot)
                 height: viz.height
 
                 Rectangle {
                     id: bar
-                    width: Math.max(2, parent.slot * (1 - viz.gap))
-                    x: (parent.width - width) / 2
+                    width: Math.max(2, Math.round(parent.slot * (1 - viz.gap)))
+                    x: Theme.px((parent.width - width) / 2)
                     radius: width / 2
                     // Never zero: a bar that vanishes leaves a gap-toothed
                     // baseline. At rest every bar is the same short stub,
                     // which reads as "armed and quiet".
-                    height: Math.max(viz.height * viz.floorLevel,
-                                     parent.lvl * viz.height * 0.88)
+                    height: Theme.px(Math.max(viz.height * viz.floorLevel,
+                                     parent.lvl * viz.height * 0.88))
                     anchors.bottom: parent.bottom
                     color: viz.ramp(parent.index / viz.barCount)
                     opacity: viz.live ? 0.92 : 0.40
@@ -203,8 +205,8 @@ Item {
                     radius: 1
                     color: Qt.lighter(bar.color, 1.5)
                     opacity: 0.85
-                    y: viz.height - Math.max(viz.height * viz.floorLevel,
-                                             viz._peakAt(parent.index) * viz.height * 0.88) - height
+                    y: Theme.px(viz.height - Math.max(viz.height * viz.floorLevel,
+                                             viz._peakAt(parent.index) * viz.height * 0.88) - height)
                 }
             }
         }
@@ -215,7 +217,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.bottom
-            height: parent.height * 0.34
+            height: Theme.px(parent.height * 0.34)
             clip: true
             opacity: 0.20
             Repeater {
@@ -223,16 +225,17 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     readonly property real slot: viz.width / viz.barCount
-                    width: Math.max(2, slot * (1 - viz.gap))
-                    x: index * slot + (slot - width) / 2
+                    width: Math.max(2, Math.round(slot * (1 - viz.gap)))
+                    x: Theme.px(index * slot + (slot - width) / 2)
                     y: 0
                     radius: width / 2
-                    height: Math.max(viz.height * viz.floorLevel,
-                                     viz._at(index) * viz.height * 0.88) * 0.5
+                    height: Theme.px(Math.max(viz.height * viz.floorLevel,
+                                     viz._at(index) * viz.height * 0.88) * 0.5)
                     color: viz.ramp(index / viz.barCount)
                 }
             }
             layer.enabled: true
+            layer.textureSize: Theme.texSize(width, height)
             layer.effect: MultiEffect {
                 maskEnabled: true
                 maskSource: fadeMask
@@ -241,9 +244,10 @@ Item {
         Item {
             id: fadeMask
             width: viz.width
-            height: viz.height * 0.34
+            height: Theme.px(viz.height * 0.34)
             visible: false
             layer.enabled: true
+            layer.textureSize: Theme.texSize(width, height)
             Rectangle {
                 anchors.fill: parent
                 gradient: Gradient {
@@ -276,13 +280,13 @@ Item {
                 readonly property real lvl: viz._at(fold * 2 < viz.barCount ? fold * 2 : viz.barCount - 1)
 
                 Rectangle {
-                    width: Math.max(2, (2 * Math.PI * viz.innerRadius / viz.barCount) * 0.52)
+                    width: Math.max(2, (2 * Math.PI * viz.innerRadius / viz.barCount) * 0.52)   // pixel-lint: vector — a spoke of the radial visualiser: it is rotated, so its width is a weight, not a grid edge
                     radius: width / 2
-                    height: Math.max(3, parent.lvl * viz.spokeLength * 3.2)
+                    height: Theme.px(Math.max(3, parent.lvl * viz.spokeLength * 3.2))
                     color: viz.ramp(parent.fold / (viz.barCount / 2))
                     opacity: viz.live ? 0.95 : 0.35
                     Behavior on opacity { NumberAnimation { duration: 320 } }
-                    x: -width / 2
+                    x: Theme.px(-width / 2)
                     y: -viz.innerRadius - height
                 }
                 transform: Rotation {

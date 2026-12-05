@@ -84,7 +84,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: np.hasSong ? np.a.shownTitle : qsTr("Nothing playing")
-                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tTitle * 1.2 * np.a.ui); font.weight: Font.DemiBold
+                        color: Theme.text; font.family: Theme.uiFont(Math.round(Theme.tTitle * 1.2 * np.a.ui)); font.pixelSize: Math.round(Theme.tTitle * 1.2 * np.a.ui); font.weight: Font.DemiBold
                         elide: Text.ElideRight; renderType: Theme.textCrisp
                     }
                     Text {
@@ -194,7 +194,7 @@ Item {
                         currentIndex: np.a.lyricIdx
                         header: Item { width: lyr.width; height: Theme.s6 }
                         footer: Item {
-                            width: lyr.width; height: Math.max(Theme.s8, lyr.height * 0.4)
+                            width: lyr.width; height: Theme.px(Math.max(Theme.s8, lyr.height * 0.4))
                             Text {
                                 anchors.bottom: parent.bottom
                                 text: np.a.lyr.found ? qsTr("Lyrics from %1").arg(np.a.lyr.source === "tag" ? qsTr("the song's own tags") : np.a.lyr.source)
@@ -213,12 +213,13 @@ Item {
                             wrapMode: Text.WordWrap
                             color: line.cur ? Theme.text : (lineHov.hovered && np.a.lyricSynced ? Theme.textMuted
                                  : (np.a.lyricSynced ? (line.past ? Theme.soften(Theme.textDim, 0.6) : Theme.textDim) : Theme.textMuted))
-                            font.family: Theme.fUiTitle
-                            font.pixelSize: Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui)
+                            font.family: Theme.uiFont(Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui))
+                            // the lines that are not being sung sit a touch smaller: a real font size in whole
+                            // pixels, not a scaled picture of the line (that was soft for every resting line)
+                            property real hv: line.cur ? 1.0 : 0.97
+                            Behavior on hv { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                            font.pixelSize: Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui * hv)
                             font.weight: line.cur ? Font.Bold : Font.DemiBold
-                            scale: line.cur ? 1.0 : 0.97
-                            transformOrigin: Item.Left
-                            Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: 240 } }
                             renderType: Theme.textCrisp
                             HoverHandler { id: lineHov; cursorShape: np.a.lyricSynced ? Qt.PointingHandCursor : Qt.ArrowCursor }

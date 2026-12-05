@@ -51,7 +51,7 @@ Item {
     signal backRequested()
 
     function io() {
-        return (Quickshell.env("HOME") || "") + "/.config/quickshell/media-io.py"
+        return Quickshell.shellPath("media-io.py")
     }
     function artUrl(p) {
         if (!p || p.length === 0)
@@ -329,6 +329,7 @@ Item {
                             readonly property var modelData: (page.albums && page.albums[index]) ? page.albums[index] : ({})
                             width: page.coverPx
                             height: page.coverPx + 72
+                            // pixel-lint: content — cover-flow depth: the centre cover rests at exactly 1, the side covers are the same cover shown smaller (0.58) along the path. Listed for the owner (PIXEL-PERFECT-LOG, section 22): the Floor cannot be captured in the fence, so it is not rebuilt unseen
                             scale: PathView.itemScale
                             z: PathView.itemZ
                             readonly property string cover: page.artUrl(modelData.art || "")
@@ -387,7 +388,7 @@ Item {
                                     visible: PathView.isCurrentItem
                                     text: String(modelData.artist || "")
                                     color: Theme.icePlumGlow
-                                    font.family: Theme.fUi
+                                    font.family: Theme.fUiTitle
                                     font.pixelSize: Theme.tTitle
                                     elide: Text.ElideRight
                                 }
@@ -451,7 +452,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: String(modelData.title || "")
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUi
+                                font.family: Theme.fUiTitle
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }
@@ -515,7 +516,7 @@ Item {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: String(modelData.name || modelData.title || qsTr("Mix"))
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUi
+                                font.family: Theme.fUiTitle
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }

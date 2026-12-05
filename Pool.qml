@@ -66,7 +66,7 @@ Item {
         delegate: Rectangle {
             id: dome
             required property var modelData
-            x: (pool.width - width) / 2
+            x: Theme.px((pool.width - width) / 2)
             y: pool.height - height
             width: Math.max(2, pool.width * dome.modelData.w)
             height: Math.max(2, pool.height * dome.modelData.h)

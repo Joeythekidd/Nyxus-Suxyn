@@ -23,7 +23,7 @@ Item {
     Rectangle {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         anchors.margins: 1
-        height: Math.min(parent.height / 2, 22)
+        height: Theme.px(Math.min(parent.height / 2, 22))
         radius: gl.radius
         gradient: Gradient {
             GradientStop { position: 0; color: Theme.soften(Theme.text, 0.07) }

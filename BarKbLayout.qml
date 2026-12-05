@@ -51,7 +51,7 @@ Item {
         anchors.centerIn: parent
         renderType: Theme.textCrisp
         text: chip.label
-        font.family: Theme.fUi
+        font.family: Theme.uiFont(Theme.typePx(11))
         font.pixelSize: Theme.typePx(11)
         font.weight: Font.DemiBold
         font.letterSpacing: 0.6

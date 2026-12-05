@@ -12,6 +12,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 import QtQuick
+import "NetLogic.js" as L
 import QtQuick.Layouts
 
 SetPage {
@@ -23,6 +24,7 @@ SetPage {
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
 
+    readonly property string netIo: String(Qt.resolvedUrl("net-io.py")).replace(/^file:\/\//, "")
     title: qsTr("Wi-Fi")
     // Wi-Fi is joined to a network right now (it may or may not be the one carrying the traffic)
     readonly property bool wifiJoined: Sys.wifiOn && String(Sys.wifiName || "") !== ""
@@ -43,10 +45,11 @@ SetPage {
     property string ipv4: ""
     property string linkSpeed: ""
     property string actSsid: ""
-    property bool portal: false
-    property string portalNote: ""
-    property string connectivityState: ""
-    property bool connectivityCheck: false
+    // the captive-portal facts come from NetWatch (one watcher for the whole shell, not one per page)
+    readonly property bool portal: NetWatch.portal
+    readonly property string portalNote: NetWatch.portalNote
+    readonly property string connectivityState: ({ portal: "sign-in required", full: "online", limited: "connected, no internet", none: "no connection" })[NetWatch.portalState] || ""
+    readonly property bool connectivityCheck: NetWatch.portalState !== "" && NetWatch.portalState !== "unknown"
     property string proxyMode: "none"
     property string proxyHttpHost: ""
     property string proxyHttpPort: ""
@@ -77,10 +80,8 @@ SetPage {
     // goes in on stdin to a tiny sh and on to the nmcli editor, and an empty field lets
     // NetworkManager generate one (no secret in any argv at all). See the hotspot note.
     readonly property string hotspotName: "Nyxus hotspot"
-    property string airNote: ""
-    property bool airWant: false
-    readonly property bool airplaneOn: !Sys.wifiOn && !Sys.btOn
-    readonly property bool airAvailable: Sys.hasWifi || Sys.btAdapter !== null
+    readonly property bool airplaneOn: NetWatch.airplaneOn
+    readonly property bool airAvailable: NetWatch.airplaneAvailable
 
     property var vpnRows: []
     property bool vpnRead: false
@@ -240,6 +241,9 @@ SetPage {
 
     function refreshNet() {
         vpnProbe.running = true;
+        tsProc.command = ["python3", page.netIo, "vpn", "tailscale"];
+        tsProc.running = true;
+        hsInfoProc.running = hotspotOn;
         detailsProc.running = true;
         connList.running = true;
     }
@@ -557,43 +561,9 @@ SetPage {
         }
     }
 
-    Process {
-        id: portalProbe
-        running: false
-        command: ["env", page.execPath, "nyxus-portal-watch", "--json"]   // TRK-3435
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var raw = String(this.text || "").trim();
-                try {
-                    var d = JSON.parse(raw);
-                    page.portal = !!(d.portal || d.state === "PORTAL"
-                                     || d.connectivity === "PORTAL");
-                    page.connectivityState = String(d.state || "");
-                    page.connectivityCheck = !!d.check_enabled;
-                } catch (e) {
-                    page.portal = false;
-                    page.connectivityState = "";
-                    page.connectivityCheck = false;
-                }
-            }
-        }
-    }
-
-    Process {
-        id: portalOpen
-        running: false
-        command: ["env", page.execPath, "nyxus-portal-watch", "--open"]   // TRK-3435
-        onExited: function (code) {
-            page.portalNote = code === 0
-                              ? qsTr("Opened the sign-in page")
-                              : qsTr("Could not open the sign-in page");
-            portalProbe.running = true;
-        }
-    }
-
+    Component.onDestruction: { page.hsQrRows = []; }
     Component.onCompleted: {
         ipProc.running = true;
-        portalProbe.running = true;
         proxyRead.running = true;
         page.refreshNet();
         // the list is fresh when the page opens, as the flyout's is (Sys.wifiScan on open): the
@@ -658,50 +628,21 @@ SetPage {
     }
 
     Process {
-        id: radioProc
-        running: false
-        stderr: StdioCollector { id: radioErr }
-        onExited: function (code) {
-            page.airNote = code === 0 ? ""
-                : qsTr("The radio change was refused: %1").arg(
-                      String(radioErr.text || "").trim() || ("exit " + code));
-            airCheck.restart();
-        }
-    }
-    // Read back after the radios settle; say so if the state did not move.
-    Timer {
-        id: airCheck
-        interval: 1500
-        onTriggered: {
-            if (page.airplaneOn !== page.airWant && page.airNote === "")
-                page.airNote = page.airWant
-                    ? qsTr("A radio is still on · a hardware switch or another app may be holding it")
-                    : qsTr("A radio is still off · check for a Wi-Fi switch or key");
-            page.refreshNet();
-        }
-    }
-
-    Process {
         id: vpnProbe
         running: false
-        command: ["env", page.execPath, "sh", "-c",
-            "command -v nyxus-vpn >/dev/null 2>&1 || { echo __NOVPN__; exit 0; }; exec nyxus-vpn --json"]
+        command: ["python3", page.netIo, "vpn", "list"]
         stdout: StdioCollector {
             onStreamFinished: {
-                var t = String(this.text).trim();
                 page.vpnRead = true;
-                if (t.indexOf("__NOVPN__") >= 0) {
-                    page.vpnTool = false;
-                    page.vpnRows = [];
-                    return;
-                }
                 page.vpnTool = true;
                 try {
-                    var rows = JSON.parse(t || "[]");
-                    page.vpnRows = rows.map(function (r) {
-                        var on = r.active === true || r.state === "up" || r.state === "activated";
-                        return { name: String(r.name || ""), type: String(r.type || ""), on: on,
-                                 busyState: r.state === "activating" || r.state === "deactivating" };
+                    var d = JSON.parse(String(this.text || "{}"));
+                    if (d.ok === false && (d.rows || []).length === 0 && d.error)
+                        page.vpnNote = qsTr("Could not read the VPN list: %1").arg(String(d.error));
+                    page.vpnRows = (d.rows || []).map(function (r) {
+                        return { name: String(r.name || ""), type: String(r.type || ""), on: r.active === true,
+                                 busyState: false, kind: String(r.kind || ""), endpoint: String(r.endpoint || ""),
+                                 autoconnect: r.autoconnect === true, route_all: r.route_all !== false };
                     });
                 } catch (e) {
                     page.vpnRows = [];
@@ -711,6 +652,32 @@ SetPage {
         }
     }
 
+    // per-VPN options and Tailscale, all through net-io.py
+    Process {
+        id: vpnSet
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var d = {};
+                try { d = JSON.parse(String(this.text || "{}")); } catch (e) { d = { ok: false, error: qsTr("The VPN helper did not answer.") }; }
+                page.vpnNote = d.ok ? String(d.note || "") : String(d.error || qsTr("That was refused."));
+                page.vpnBusyName = "";
+                page.refreshNet();
+            }
+        }
+    }
+    property var tsInfo: ({ installed: false })
+    Process {
+        id: tsProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { page.tsInfo = JSON.parse(String(this.text || "{}")); } catch (e) { page.tsInfo = { installed: false }; }
+                if (page.tsInfo.installed && page.tsInfo.ok === false && page.tsInfo.error && page.tsInfo.running !== false)
+                    page.vpnNote = qsTr("Tailscale: %1").arg(String(page.tsInfo.error));
+            }
+        }
+    }
     Process {
         id: vpnAct
         running: false
@@ -763,8 +730,7 @@ SetPage {
                     return;
                 }
                 page.vpnNote = qsTr("Importing %1…").arg(p);
-                vpnImport.command = ["env", page.execPath, "nyxus-vpn",
-                                     page.vpnKind === "wg" ? "--import-wg" : "--import-ovpn", p];
+                vpnImport.command = ["python3", page.netIo, "vpn", "import", p];
                 vpnImport.running = true;
             }
         }
@@ -773,17 +739,14 @@ SetPage {
     Process {
         id: vpnImport
         running: false
-        stderr: StdioCollector { id: vpnImportErr }
-        stdout: StdioCollector { id: vpnImportOut }
-        onExited: function (code) {
-            var err = String(vpnImportErr.text || "").trim();
-            page.vpnNote = code === 0
-                ? qsTr("Imported. It is listed below · connect when you are ready.")
-                : qsTr("Import failed: %1").arg(err !== "" ? err.split("\n").slice(-2).join(" ") : ("exit " + code))
-                  + (page.vpnKind === "wg"
-                     ? qsTr(" (WireGuard uses the file name, so it must be short, like wg0.conf.)")
-                     : "");
-            page.refreshNet();
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var d = {};
+                try { d = JSON.parse(String(this.text || "{}")); } catch (e) { d = { ok: false, error: qsTr("The import helper did not answer.") }; }
+                page.vpnNote = d.ok ? qsTr("%1 It is listed above, connect when you are ready.").arg(String(d.note || ""))
+                                    : qsTr("Not imported: %1").arg(String(d.error || ""));
+                page.refreshNet();
+            }
         }
     }
 
@@ -967,6 +930,54 @@ SetPage {
         }
     }
 
+    // ── hotspot extras: who is connected, the band, and the join-by-scanning code (net-io.py) ──
+    property var hsInfo: ({ exists: false, active: false, clients: [], count: 0, band: "" })
+    property bool hsQrOpen: false
+    property var hsQrRows: []
+    property string hsQrNote: ""
+    Process {
+        id: hsInfoProc
+        running: false
+        command: ["python3", page.netIo, "hotspot", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.hsInfo = JSON.parse(String(this.text || "{}")); } catch (e) { } }
+        }
+    }
+    Process {
+        id: hsQrProc
+        running: false
+        command: ["python3", page.netIo, "hotspot", "qr"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var d = {};
+                try { d = JSON.parse(String(this.text || "{}")); } catch (e) { d = { ok: false, error: qsTr("The code helper did not answer.") }; }
+                page.hsQrRows = d.ok ? d.rows : [];
+                page.hsQrNote = d.ok ? "" : String(d.error || "");
+            }
+        }
+    }
+    Process {
+        id: hsBandProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var d = {};
+                try { d = JSON.parse(String(this.text || "{}")); } catch (e) { d = { ok: false, error: qsTr("The helper did not answer.") }; }
+                page.hsNote = d.ok ? (String(d.note || "") !== "" ? String(d.note) : qsTr("Band saved.")) : String(d.error || qsTr("The band was not changed."));
+                hsInfoProc.running = true;
+            }
+        }
+    }
+    // while the hotspot is on and this page is open: who has joined (a local read, every 6 s)
+    Timer {
+        interval: 6000
+        repeat: true
+        running: page.hotspotOn && page.visible
+        triggeredOnStart: true
+        onTriggered: { if (!hsInfoProc.running) hsInfoProc.running = true; }
+    }
+    onHotspotOnChanged: { if (!hotspotOn) { page.hsQrOpen = false; page.hsQrRows = []; } hsInfoProc.running = true; }
+
     Process {
         id: hsStart
         running: false
@@ -1026,6 +1037,32 @@ SetPage {
         onRadioToggle: {
             wifiMark.request(!Sys.wifiOn);
             Sys.toggleWifi();
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Sign in to this network")
+        tone: page.tone
+        visible: page.portal
+        note: qsTr("Hotel, airport and cafe Wi-Fi look connected until you sign in on a web page. Signing in happens in a small window of its own, so nothing you are logged into is involved.")
+
+        SetIceFace {
+            kicker: qsTr("SIGN-IN")
+            caption: NetWatch.portalSsid !== "" ? qsTr("%1 is waiting for you to sign in").arg(NetWatch.portalSsid) : qsTr("This network is waiting for a sign-in")
+            SetButton {
+                text: qsTr("Sign in…")
+                primary: true
+                tone: page.tone
+                busy: NetWatch.portalBusy
+                onClicked: NetWatch.portalOpen()
+            }
+        }
+
+        SetIceFace {
+            visible: page.portalNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.portalNote
         }
     }
 
@@ -1339,7 +1376,7 @@ SetPage {
                 SetRow {
                     disc: "network-vpn"
                     title: String(vrow.modelData.name)
-                    sub: (vrow.modelData.type === "wireguard" ? "WireGuard" : "OpenVPN")
+                    sub: L.vpnSub({ kind: vrow.modelData.kind, endpoint: vrow.modelData.endpoint, autoconnect: vrow.modelData.autoconnect, route_all: vrow.modelData.route_all })
                          + " · " + (vrow.modelData.on ? qsTr("Connected") : qsTr("Not connected"))
                     navigates: true
                     chevron: false
@@ -1354,6 +1391,38 @@ SetPage {
                             vpnAct.command = ["env", page.execPath, "nyxus-vpn",
                                               vrow.modelData.on ? "--down" : "--up", page.vpnBusyName];
                             vpnAct.running = true;
+                        }
+                    }
+                }
+                SetRow {
+                    visible: page.vpnEditName === String(vrow.modelData.name)
+                    icon: "power"
+                    title: qsTr("Connect at login")
+                    sub: qsTr("Brings this VPN up by itself when you sign in")
+                    SetSwitch {
+                        checked: !!vrow.modelData.autoconnect
+                        enabled: !vpnSet.running
+                        tone: page.tone
+                        onToggled: function (v) {
+                            page.vpnBusyName = String(vrow.modelData.name);
+                            vpnSet.command = ["python3", page.netIo, "vpn", "auto", page.vpnBusyName, v ? "yes" : "no"];
+                            vpnSet.running = true;
+                        }
+                    }
+                }
+                SetRow {
+                    visible: page.vpnEditName === String(vrow.modelData.name)
+                    icon: "globe"
+                    title: qsTr("Send all traffic through the VPN")
+                    sub: vrow.modelData.route_all ? qsTr("Everything you do online goes through it") : qsTr("Only the VPN's own network goes through it; the rest uses your normal connection")
+                    SetSwitch {
+                        checked: !!vrow.modelData.route_all
+                        enabled: !vpnSet.running
+                        tone: page.tone
+                        onToggled: function (v) {
+                            page.vpnBusyName = String(vrow.modelData.name);
+                            vpnSet.command = ["python3", page.netIo, "vpn", "route", page.vpnBusyName, v ? "all" : "only"];
+                            vpnSet.running = true;
                         }
                     }
                 }
@@ -1379,6 +1448,23 @@ SetPage {
             }
         }
 
+        SetRow {
+            visible: page.tsInfo.installed === true
+            icon: "globe"
+            title: "Tailscale"
+            sub: page.tsInfo.running ? qsTr("Connected · %1 · %2 other devices").arg(String((page.tsInfo.ips || [""])[0])).arg(page.tsInfo.peers || 0)
+                 : (page.tsInfo.error ? qsTr("Not connected · %1").arg(String(page.tsInfo.error)) : qsTr("Not connected"))
+            SetSwitch {
+                checked: page.tsInfo.running === true
+                pending: tsProc.running
+                enabled: !tsProc.running
+                tone: page.tone
+                onToggled: function (v) {
+                    tsProc.command = ["python3", page.netIo, "vpn", "tailscale", v ? "up" : "down"];
+                    tsProc.running = true;
+                }
+            }
+        }
         SetRow {
             visible: page.vpnOpen && page.vpnTool
             icon: "dl"
@@ -1411,56 +1497,59 @@ SetPage {
     SetCard {
         heading: qsTr("Airplane mode")
         tone: page.tone
-        note: qsTr("Turns off Wi-Fi and Bluetooth together, like the flyout switch. Turning it off brings both back.")
+        note: qsTr("Turns off every radio together: Wi-Fi, Bluetooth and mobile data. Turning it off brings back exactly the ones that were on before. You can still switch one radio back on while airplane mode is on.")
 
         SetRow {
             icon: "share"
             disc: "airplane-mode"    // the approved airplane disc (the old font code resolved to a share glyph)
             title: qsTr("Airplane mode")
-            sub: page.airNote !== "" ? page.airNote
-                 : qsTr("Turns off Wi-Fi and Bluetooth together · %1").arg(page.airplaneOn ? qsTr("on") : qsTr("off"))
+            sub: NetWatch.apNote !== "" ? NetWatch.apNote
+                 : NetWatch.airplaneSub + (NetWatch.airplaneOn || NetWatch.airplanePartial ? "" : " · " + L.airplaneDetail(NetWatch.apView))
             available: page.airAvailable
-            unavailableReason: qsTr("This computer has no Wi-Fi or Bluetooth")
+            unavailableReason: qsTr("This computer has no Wi-Fi, Bluetooth or mobile data")
 
             SetSwitch {
                 checked: page.airplaneOn
-                enabled: page.airAvailable && !radioProc.running
+                pending: NetWatch.apBusy
+                enabled: page.airAvailable && !NetWatch.apBusy
                 tone: page.tone
-                onToggled: function (v) {
-                    page.airWant = v;
-                    page.airNote = "";
-                    radioProc.command = ["nmcli", "radio", "all", v ? "off" : "on"];
-                    radioProc.running = true;
-                    if (Sys.btAdapter)
-                        Sys.btAdapter.enabled = !v;
-                }
+                onToggled: function (v) { NetWatch.airplaneSet(v); }
             }
+        }
+
+        Repeater {
+            model: page.airAvailable ? Object.keys(NetWatch.apView.radios || ({})).sort() : []
+            delegate: SetRow {
+                id: rrow
+                required property string modelData
+                icon: modelData === "wifi" ? "wifi" : modelData === "bt" ? "bt" : "phone"
+                title: L.radioWord(modelData)
+                sub: (NetWatch.apView.hard_blocked || []).indexOf(modelData) >= 0 ? qsTr("Held off by a hardware switch or key")
+                     : (NetWatch.apView.radios[modelData] ? qsTr("On") : qsTr("Off"))
+                chip: NetWatch.apView.radios[modelData] ? qsTr("On") : qsTr("Off")
+                chipTone: NetWatch.apView.radios[modelData] ? "ok" : "dim"
+            }
+        }
+
+        SetRow {
+            visible: NetWatch.airplaneOn && (NetWatch.apView.will_restore || []).length > 0
+            icon: "refresh"
+            title: qsTr("Coming back when you turn it off")
+            sub: (NetWatch.apView.will_restore || []).map(L.radioWord).join(", ")
         }
     }
 
     SetCard {
-        heading: qsTr("Sign in to this network")
+        heading: qsTr("Sign-in pages")
         tone: page.tone
-        visible: page.portal
-        note: qsTr("Hotel and cafe Wi-Fi can look connected until you sign in on a page. This opens that page. It never opens a browser by itself.")
+        note: qsTr("When a network wants a sign-in, you always get a notification. This also opens the page for you, once per network. Do Not Disturb holds it back.")
 
-        // the sign-in button on the row that asks for it (it stood loose under the card)
-        SetIceFace {
-            kicker: qsTr("SIGN-IN")
-            caption: qsTr("This network is waiting for a sign-in")
-            SetButton {
-                text: qsTr("Sign in…")
-                tone: page.tone
-                busy: portalOpen.running
-                onClicked: portalOpen.running = true
-            }
-        }
-
-        SetIceFace {
-            visible: page.portalNote !== ""
-            compact: true
-            kicker: qsTr("NOTE")
-            caption: page.portalNote
+        SetRow {
+            icon: "globe"
+            title: qsTr("Open sign-in pages by themselves")
+            sub: SettingsStore.boolValue("portal_autoopen", true) ? qsTr("On · a small window opens when a network asks for a sign-in")
+                                                                  : qsTr("Off · use the notification or the Wi-Fi tile")
+            SetSwitch { key: "portal_autoopen"; defaultValue: true; tone: page.tone }
         }
     }
 
@@ -1947,6 +2036,68 @@ SetPage {
                     pskProc.running = true;
                 }
             }
+        }
+
+        SetRow {
+            visible: page.hsInfo.exists
+            icon: "wifi"
+            title: qsTr("Band")
+            sub: page.hotspotOn ? qsTr("Takes effect the next time the hotspot starts") : qsTr("5 GHz is faster, 2.4 GHz reaches further and works with every device")
+            SetChoice {
+                tone: page.tone
+                value: page.hsInfo.band === "a" ? "a" : page.hsInfo.band === "bg" ? "bg" : "auto"
+                options: [{ value: "auto", label: qsTr("Auto") }, { value: "bg", label: "2.4 GHz" }, { value: "a", label: "5 GHz" }]
+                onChosen: function (v) {
+                    hsBandProc.command = ["python3", page.netIo, "hotspot", "band", String(v)];
+                    hsBandProc.running = true;
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.hotspotOn
+            icon: "phone"
+            title: qsTr("Connected devices")
+            sub: L.clientsText(page.hsInfo.count || 0)
+            chip: String(page.hsInfo.count || 0)
+            chipTone: (page.hsInfo.count || 0) > 0 ? "ok" : "dim"
+        }
+
+        Repeater {
+            model: page.hotspotOn ? (page.hsInfo.clients || []) : []
+            delegate: SetRow {
+                id: crow
+                required property var modelData
+                icon: "phone"
+                title: L.clientName(modelData)
+                sub: [(modelData.ip && modelData.name) ? modelData.ip : "", L.clientName(modelData) !== modelData.mac ? modelData.mac : "",
+                      (modelData.signal !== null && modelData.signal !== undefined) ? modelData.signal + " dBm" : ""].filter(function (x) { return x !== ""; }).join(" · ")
+            }
+        }
+
+        SetRow {
+            visible: page.hotspotOn
+            icon: "phone"
+            title: qsTr("Join by scanning")
+            sub: page.hsQrNote !== "" ? page.hsQrNote : qsTr("Point a phone camera at the code and it joins, no typing")
+            SetButton {
+                text: page.hsQrOpen ? qsTr("Hide code") : qsTr("Show code")
+                tone: page.tone
+                busy: hsQrProc.running
+                onClicked: {
+                    if (page.hsQrOpen) { page.hsQrOpen = false; page.hsQrRows = []; return; }
+                    page.hsQrOpen = true;
+                    hsQrProc.running = true;
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.hotspotOn && page.hsQrOpen && page.hsQrRows.length > 0
+            title: qsTr("Scan to join %1").arg(page.hsInfo.ssid || "")
+            sub: qsTr("The code holds the password, so keep it to yourself. It hides again when you leave this page.")
+            minH: 168
+            NetQr { rows: page.hsQrRows; implicitWidth: 144; implicitHeight: 144 }
         }
 
         SetIceFace {

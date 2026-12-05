@@ -92,17 +92,17 @@ Item {
                 readonly property bool past: inMonth && dayKey < face.todayKey
                 readonly property bool hasEv: inMonth && face.host && face.host.countForDay
                                               && face.host.countForDay(face.viewY, face.viewM, n) > 0
-                x: 22 + c * 43.4; y: 54 + r * 27
-                width: 43.4 - 3; height: 25
+                x: Theme.px(22 + c * 43.4); y: 54 + r * 27
+                width: Theme.px(43.4 - 3); height: 25
 
                 Chamfer {
                     visible: !cell.inMonth
-                    width: 43.4 - 3; height: 25; c1: 4; c2: 0
+                    width: Theme.px(43.4 - 3); height: 25; c1: 4; c2: 0
                     fill: FaceKit.a(FaceKit.l4, 0.08)
                 }
                 Chamfer {
                     visible: cell.inMonth
-                    x: 0.5; y: 0.5; width: 43.4 - 4; height: 24; c1: 4; c2: 0
+                    x: Theme.px(0.5); y: Theme.px(0.5); width: Theme.px(43.4 - 4); height: 24; c1: 4; c2: 0
                     fill: cell.isT ? FaceKit.l5 : FaceKit.a(FaceKit.void_, 0.4)
                     stroke: cell.isT ? "transparent" : FaceKit.a(FaceKit.l4, cell.past ? 0.2 : 0.4)
                 }
@@ -115,8 +115,8 @@ Item {
                 // struck through: a finished day
                 Rectangle {
                     visible: cell.past
-                    x: 22 + 6 - 7.2; y: 25 / 2 - 0.5
-                    width: 14.4; height: 1
+                    x: Theme.px(22 + 6 - 7.2); y: Theme.px(25 / 2 - 0.5)
+                    width: Theme.px(14.4); height: 1
                     rotation: -56
                     antialiasing: true
                     color: FaceKit.a(FaceKit.l4, 0.45)
@@ -124,12 +124,12 @@ Item {
                 // a reminder: the warm corner
                 Rectangle {
                     visible: cell.hasEv
-                    x: 43.4 - 12; y: 25 - 8; width: 7; height: 7
+                    x: Theme.px(43.4 - 12); y: 25 - 8; width: 7; height: 7
                     color: "transparent"
                     clip: true
                     Rectangle {
                         width: 10; height: 10
-                        x: 2.1; y: 2.1
+                        x: Theme.px(2.1); y: Theme.px(2.1)
                         rotation: 45
                         transformOrigin: Item.Center
                         color: cell.isT ? FaceKit.void_ : FaceKit.warn

@@ -70,10 +70,10 @@ Item {
     Repeater {
         id: slots
         model: 2
-        Text {
+        Text {   // pixel-lint: type — neon lyric line living inside the bar fog: a glow source, fitted and in motion, intentionally soft
             property real depth: 1
             x: fm.lyricX0; width: fm.lyricX1 - fm.lyricX0
-            height: fm.linePx * 1.5
+            height: Theme.px(fm.linePx * 1.5)
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             font.family: fm.fontFamily; font.pixelSize: fm.linePx; font.weight: Font.DemiBold  // heavier: a script needs it to read as neon
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 17
@@ -121,6 +121,7 @@ Item {
         if (slot === 0) stage0 = on ? st.stage : -1; else stage1 = on ? st.stage : -1;
         if (!st || st.a <= 0.002) { it.opacity = 0; return 0; }
         if (it.text !== text) { it.text = text; fm._placeLine(it); }
+        // pixel-lint: soft — this item is never drawn 1:1: it is the mask the fog shader reads (see the head of this file), and st.s is the note's or line's size on its way through the fog
         it.depth = st.stage; it.opacity = st.a; it.scale = st.s;
         it.y = slot * fm.layerH + fm.barTop + fm.barH * 0.46 - it.height / 2;
         return 1;
@@ -165,7 +166,7 @@ Item {
     Repeater {
         id: pool
         model: fm.poolSize
-        Text {
+        Text {   // pixel-lint: type — floating note glyphs inside the bar fog: glow sources in motion, intentionally soft
             property real depth: 1
             property bool cool: false
             font.family: "DejaVu Sans"; font.pixelSize: 26
@@ -222,6 +223,7 @@ Item {
             n.u += dt;                                   // seconds lived
             if (n.u >= n.life) { N[i] = null; it.opacity = 0; continue; }
             const st = FM.note(n.u, n.life, n.seed);
+            // pixel-lint: soft — this item is never drawn 1:1: it is the mask the fog shader reads (see the head of this file), and st.s is the note's or line's size on its way through the fog
             it.depth = st.stage; it.opacity = st.a * n.gain; it.scale = st.s;
             it.x = n.x + st.x - it.width / 2;
             it.y = n.y0 - riseAbove * st.y - it.height / 2;

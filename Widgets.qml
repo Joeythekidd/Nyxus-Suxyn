@@ -348,7 +348,7 @@ Scope {
     }
     Process {
         id: vsProc
-        command: ["python3", (Quickshell.env("HOME") || "") + "/.config/quickshell/sysmon-io.py", "snapshot", "12"]
+        command: ["python3", Quickshell.shellPath("sysmon-io.py"), "snapshot", "12"]
         environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card" })
         stdout: StdioCollector {
             onStreamFinished: {

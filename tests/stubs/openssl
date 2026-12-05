@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stand-in for openssl (tests only). nearby-io.py needs ONE pure-crypto call to make a test device's
+# self-signed certificate; that exact call, with output files under the test's own state folder, is
+# passed to the real encoder. Anything else is refused. It is not a privileged tool and reaches
+# nothing outside the files it is told to write.
+if [ "$1" = req ] && [ "$2" = -x509 ] && [ "$3" = -newkey ] && [ "$4" = ec ] && [ "$5" = -pkeyopt ] \
+   && [ "$6" = ec_paramgen_curve:prime256v1 ] && [ "$7" = -nodes ] && [ "$8" = -keyout ] && [ "${10}" = -out ] \
+   && [ "${12}" = -days ] && [ "${13}" = 3650 ] && [ "${14}" = -subj ] && [ "${15}" = "/CN=Nyxus Nearby" ] && [ $# -eq 15 ]; then
+  case "$9" in */key.pem) ;; *) echo "openssl stand-in: unexpected key path" >&2; exit 3 ;; esac
+  case "${11}" in */cert.pem) ;; *) echo "openssl stand-in: unexpected cert path" >&2; exit 3 ;; esac
+  exec /usr/bin/openssl "$@"
+fi
+echo "openssl stand-in: refused: $*" >&2
+exit 3
