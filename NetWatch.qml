@@ -76,10 +76,14 @@ Singleton {
             }
         }
     }
+    // setpriv --pdeathsig (the Q-043 rule): the kernel ends the stream the moment the shell dies, and
+    // stdin is the shell's pipe, so the stream also ends on EOF. Either way it takes its portal-owner
+    // marker back and the system's own captive-portal notice works again after a shell crash.
     Process {
         id: portalStream
         running: nw.started
-        command: ["python3", nw.io, "portal", "stream"]
+        stdinEnabled: true
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", nw.io, "portal", "stream"]
         stdout: SplitParser { onRead: function (line) { nw._snap(line); } }
         onExited: if (nw.started) portalRetry.restart()
     }

@@ -120,7 +120,22 @@ function deviceKind(d) {
 }
 function deviceSub(d) {
     var m = String((d && d.model) || "");
-    return (m !== "" && m !== "Nyxus" ? m : deviceKind(d)) + " · " + String((d && d.ip) || "");
+    return (m !== "" && m !== "Nyxus" ? m : deviceKind(d)) + " · " + String((d && d.ip) || "") + deviceMark(d);
+}
+// Q-034c: how far a device is known to be who it says. https + certificate proven = nothing to add;
+// https not proven yet = "not verified" (a send still pins the certificate first); plain http =
+// "unencrypted" (a send asks first).
+function deviceMark(d) {
+    if (!d) return "";
+    if (String(d.protocol || "") === "http") return "  ·  unencrypted";
+    return d.verified ? "" : "  ·  not verified";
+}
+// the line under an incoming offer: where it came from, and that nobody can prove the sender
+function offerOrigin(from) {
+    var f = from || {}, ip = String(f.ip || "");
+    return f.trusted_label
+        ? "Says it is a device you trust · can't be verified · from " + ip
+        : "Unverified sender · from " + ip;
 }
 // the chip / row order: phones first (the common target), then by name
 function sortDevices(list) {

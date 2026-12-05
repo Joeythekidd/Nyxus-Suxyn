@@ -99,7 +99,7 @@ class Transfer(Base):
     def test_send_accept_receive_exact_bytes(self):
         a, b = self.pair()
         data = os.urandom(700_000)
-        a.cmd(cmd="send", id="j1", to=b.fp, paths=[self.file("photo.jpg", data)])
+        a.cmd(cmd="send", id="j1", to=b.fp, paths=[self.file("photo.jpg", data)], plain_ok=True)
         inc = b.wait("incoming")
         self.assertEqual(inc["from"]["alias"], "alpha")
         self.assertEqual(inc["files"][0]["name"], "photo.jpg")
@@ -115,7 +115,7 @@ class Transfer(Base):
 
     def test_progress_events_reach_both_sides(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("big.bin", b"x" * 3_000_000)])
+        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("big.bin", b"x" * 3_000_000)], plain_ok=True)
         b.cmd(cmd="accept", id=b.wait("incoming")["id"])
         last = a.wait("progress", pred=lambda e: e["done"] == e["total"])
         self.assertEqual(last["dir"], "out")
@@ -123,14 +123,14 @@ class Transfer(Base):
 
     def test_decline(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"hi")])
+        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"hi")], plain_ok=True)
         b.cmd(cmd="decline", id=b.wait("incoming")["id"])
         self.assertEqual(a.wait("declined")["id"], "j")
         self.assertFalse(b.dir.exists() and any(b.dir.iterdir()))
 
     def test_no_answer_is_decline(self):
         a, b = self.pair(ask="1")
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"hi")])
+        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"hi")], plain_ok=True)
         b.wait("incoming")
         a.wait("declined", timeout=6)
         self.assertFalse(b.dir.exists() and any(b.dir.iterdir()))
@@ -138,7 +138,7 @@ class Transfer(Base):
     def test_never_overwrites(self):
         a, b = self.pair()
         for n in (1, 2):
-            a.cmd(cmd="send", id="j%d" % n, to=b.fp, paths=[self.file("same.txt", b"v%d" % n)])
+            a.cmd(cmd="send", id="j%d" % n, to=b.fp, paths=[self.file("same.txt", b"v%d" % n)], plain_ok=True)
             b.cmd(cmd="accept", id=b.wait("incoming")["id"])
             b.wait("received")
         self.assertEqual(sorted(p.name for p in b.dir.iterdir()), ["same (2).txt", "same.txt"])
@@ -146,7 +146,7 @@ class Transfer(Base):
 
     def test_text_and_link(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="t", to=b.fp, text="https://example.test/page?x=1")
+        a.cmd(cmd="send", id="t", to=b.fp, text="https://example.test/page?x=1", plain_ok=True)
         inc = b.wait("incoming")
         self.assertEqual(inc["kind"], "text")
         self.assertEqual(inc["text"], "https://example.test/page?x=1")
@@ -155,29 +155,55 @@ class Transfer(Base):
         self.assertTrue(a.wait("sent")["text"])
         self.assertFalse(b.dir.exists() and any(b.dir.iterdir()))
 
-    def test_trusted_device_skips_the_prompt(self):
-        # over https the sender PROVES it is the trusted device (we connect back, its cert hashes to the fp)
+    def test_trusted_device_still_asks_and_decline_writes_nothing(self):
+        # Q-034c: LocalSend v2 can not authenticate the sender, so "trusted" is a label, never an auto-accept
         a, b = self.pair(http=False)
         b.cmd(cmd="trust", fps=[a.fp])
         time.sleep(0.2)
         a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")])
         inc = b.wait("incoming")
-        self.assertTrue(inc["trusted"])
-        self.assertTrue(inc["from"]["verified"])
+        self.assertFalse(inc["trusted"])
+        self.assertFalse(inc["from"]["verified"])
+        self.assertTrue(inc["from"]["trusted_label"])
+        time.sleep(1.0)
+        self.assertNotIn("received", [e["event"] for e in b.seen])
+        self.assertFalse(b.dir.exists() and any(b.dir.iterdir()), "nothing is written before Accept")
+        b.cmd(cmd="decline", id=inc["id"])
+        a.wait("declined")
+        self.assertFalse(b.dir.exists() and any(b.dir.iterdir()), "a Decline writes nothing")
+
+    def test_trusted_device_accept_then_writes(self):
+        a, b = self.pair(http=False)
+        b.cmd(cmd="trust", fps=[a.fp])
+        time.sleep(0.2)
+        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")])
+        inc = b.wait("incoming")
+        b.cmd(cmd="accept", id=inc["id"])
         b.wait("received")
         self.assertEqual((b.dir / "auto.txt").read_bytes(), b"ok")
 
     def test_trust_over_plain_http_never_skips_the_prompt(self):
-        a, b = self.pair(http=True)            # http: nothing can be proven, so trust is not honoured
+        a, b = self.pair(http=True)
         b.cmd(cmd="trust", fps=[a.fp])
         time.sleep(0.2)
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")])
+        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")], plain_ok=True)
         inc = b.wait("incoming")
         self.assertFalse(inc["trusted"])
         time.sleep(0.5)
         self.assertNotIn("received", [e["event"] for e in b.seen])
         b.cmd(cmd="decline", id=inc["id"])
         a.wait("declined")
+
+    def test_plain_http_send_asks_first(self):
+        # Q-034c: nothing leaves for a plain-http device until the person says yes ("confirm" first)
+        a, b = self.pair(http=True)
+        a.cmd(cmd="send", id="j", to=b.fp, text="the wifi password is hunter2")
+        c = a.wait("confirm")
+        self.assertEqual((c["id"], c["reason"], c["fingerprint"]), ("j", "plain", b.fp))
+        time.sleep(0.8)
+        self.assertNotIn("incoming", [e["event"] for e in b.seen], "not even the offer may leave")
+        a.cmd(cmd="send", id="j", to=b.fp, text="hello", plain_ok=True)
+        self.assertEqual(b.wait("incoming")["text"], "hello")
 
     def test_unknown_target(self):
         a, b = self.pair()
@@ -191,7 +217,7 @@ class Transfer(Base):
 
     def test_cancel_from_sender_while_waiting(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"x")])
+        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"x")], plain_ok=True)
         b.wait("incoming")
         b.cmd(cmd="decline", id=b.seen[-1]["id"])
         a.wait("declined")
@@ -350,15 +376,35 @@ class Hostile(Base):
         s.close()
 
     def test_device_table_is_capped_and_updates_are_coalesced(self):
-        # Gate 2 D4: 300 fake /register calls -> at most 64 devices, a handful of device events
+        # Gate 2 D4: 300 fake /register calls -> at most 64 devices, a handful of device events.
+        # Q-034c: one address holds at most 4 entries, so the flood comes from 30 loopback addresses.
         b = Daemon(self.t, "beta")
         self.ds.append(b)
-        c = http.client.HTTPConnection("127.0.0.1", b.port, timeout=10)
+        one = http.client.HTTPConnection("127.0.0.1", b.port, timeout=10, source_address=("127.0.0.9", 0))
+        for i in range(20):
+            one.request("POST", API + "/register", json.dumps({"alias": "one%d" % i, "fingerprint": os.urandom(32).hex(), "port": 1}),
+                        {"Content-Type": "application/json"})
+            one.getresponse().read()
+        one.close()
+        time.sleep(1.5)
+        b.cmd(cmd="scan")
+        self.assertEqual(len(b.wait("devices", pred=lambda e: len(e["devices"]) >= 4)["devices"]), 4)
+        b.cmd(cmd="scan")
+        time.sleep(1.2)
+        while True:
+            try:
+                b.seen.append(b.q.get_nowait())
+            except queue.Empty:
+                break
+        self.assertEqual(max(len(e["devices"]) for e in b.seen if e["event"] == "devices"), 4, "one address: 4 entries at most")
         for i in range(300):
+            if i % 10 == 0:
+                c = http.client.HTTPConnection("127.0.0.1", b.port, timeout=10, source_address=("127.0.0.%d" % (10 + i // 10), 0))
             c.request("POST", API + "/register", json.dumps({"alias": "spam%d" % i, "fingerprint": os.urandom(32).hex(), "port": 1}),
                       {"Content-Type": "application/json"})
             c.getresponse().read()
-        c.close()
+            if i % 10 == 9:
+                c.close()
         time.sleep(2.5)
         b.cmd(cmd="scan")
         last = b.wait("devices", pred=lambda e: len(e["devices"]) >= 64)

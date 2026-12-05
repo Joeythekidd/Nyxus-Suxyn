@@ -149,7 +149,7 @@ class Portal(Base):
         feed = self.t / "feed"
         feed.write_text("")
         e = dict(self.env, NYXUS_PORTAL_FEED=str(feed))
-        p = subprocess.Popen(["/usr/bin/python3", "-I", str(IO), "portal", "stream"], stdout=subprocess.PIPE, text=True, env=e)
+        p = subprocess.Popen(["/usr/bin/python3", "-I", str(IO), "portal", "stream"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=e)
         try:
             marker = self.t / "nyxus" / "portal-owner"
             for _ in range(40):
@@ -157,14 +157,127 @@ class Portal(Base):
                     break
                 time.sleep(0.1)
             self.assertTrue(marker.exists())
-            self.assertEqual(marker.read_text().strip(), str(p.pid))
+            self.assertEqual(marker.read_text().split(), [str(p.pid), str(os.getpid())])   # "<pid> <parent pid>"
             feed.write_text("quit\n")
             p.wait(timeout=5)
+            self.assertFalse(marker.exists(), "a stream that ends takes its marker back")
         finally:
             if p.poll() is None:
                 p.terminate()
                 p.wait()
             p.stdout.close()
+            p.stdin.close()
+
+    # Q-034c (the Q-043 rule): the stream lives exactly as long as the shell
+    def _stream(self, **kw):
+        import time
+        feed = self.t / "feed"
+        feed.write_text("")
+        e = dict(self.env, NYXUS_PORTAL_FEED=str(feed))
+        p = subprocess.Popen(["/usr/bin/python3", "-I", str(IO), "portal", "stream"], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, text=True, env=e, **kw)
+        marker = self.t / "nyxus" / "portal-owner"
+        for _ in range(50):
+            if marker.exists():
+                break
+            time.sleep(0.1)
+        self.assertTrue(marker.exists())
+        return p, feed, marker
+
+    def _gone(self, p, marker, why):
+        try:
+            p.wait(timeout=4)
+        finally:
+            if p.poll() is None:
+                p.kill(); p.wait()
+            for f in (p.stdin, p.stdout):
+                try:
+                    f.close()
+                except (OSError, AttributeError):
+                    pass
+        self.assertFalse(marker.exists(), why)
+
+    def test_stream_ends_on_stdin_eof_and_releases_the_marker(self):
+        p, feed, marker = self._stream()
+        p.stdin.close()
+        self._gone(p, marker, "stdin EOF: the shell is gone, the system notice must work again")
+        self.assertEqual(p.returncode, 0)
+
+    def test_stream_ends_on_sigterm_and_releases_the_marker(self):
+        import signal
+        p, feed, marker = self._stream()
+        p.send_signal(signal.SIGTERM)
+        self._gone(p, marker, "SIGTERM (what --pdeathsig sends) releases the marker")
+
+    def test_stream_ends_on_epipe_and_releases_the_marker(self):
+        p, feed, marker = self._stream()
+        p.stdout.close()                                 # nobody reads any more
+        with open(feed, "a") as f:
+            f.write("portal\nfull\nportal\n")
+        self._gone(p, marker, "EPIPE on stdout releases the marker")
+
+    def test_newer_marker_is_not_taken_by_an_older_stream(self):
+        p, feed, marker = self._stream()
+        marker.write_text("999999 1")                    # a newer stream claimed it meanwhile
+        p.stdin.close()
+        try:
+            p.wait(timeout=4)
+        finally:
+            p.stdout.close()
+        self.assertEqual(marker.read_text(), "999999 1")
+
+    def test_stream_under_pdeathsig_dies_with_its_parent(self):
+        """The shell is SIGKILLed (a crash): the kernel ends the stream, the marker goes. setpriv is
+        called by absolute path; --pdeathsig needs no privilege (prctl PR_SET_PDEATHSIG)."""
+        import signal, time
+        setpriv = "/usr/bin/setpriv"
+        if not os.path.exists(setpriv):
+            self.skipTest("util-linux setpriv not installed")
+        feed = self.t / "feed"
+        feed.write_text("")
+        parent = self.t / "parent.py"
+        parent.write_text(
+            "import subprocess, sys, time\n"
+            "c = subprocess.Popen([%r, '--pdeathsig', 'TERM', '/usr/bin/python3', '-I', %r, 'portal', 'stream'],"
+            " stdin=subprocess.PIPE, stdout=subprocess.PIPE)\n"
+            "print(c.pid, flush=True)\n"
+            "time.sleep(600)\n" % (setpriv, str(IO)))
+        e = dict(self.env, NYXUS_PORTAL_FEED=str(feed))
+        par = subprocess.Popen(["/usr/bin/python3", "-I", str(parent)], stdout=subprocess.PIPE, text=True, env=e)
+        child = int(par.stdout.readline())
+        marker = self.t / "nyxus" / "portal-owner"
+        for _ in range(50):
+            if marker.exists():
+                break
+            time.sleep(0.1)
+        self.assertEqual(marker.read_text().split(), [str(child), str(par.pid)])
+        par.send_signal(signal.SIGKILL)
+        par.wait()
+        par.stdout.close()
+        alive = True
+        for _ in range(40):
+            try:
+                os.kill(child, 0)
+                with open("/proc/%d/stat" % child) as fh:
+                    st = fh.read()
+                if st.rsplit(")", 1)[1].split()[0] == "Z":
+                    alive = False
+                    break
+            except (OSError, IndexError):
+                alive = False
+                break
+            time.sleep(0.1)
+        self.assertFalse(alive, "the stream outlived the shell")
+        self.assertFalse(marker.exists(), "the marker outlived the shell")
+
+    def test_shell_starts_long_running_helpers_through_pdeathsig(self):
+        qml = (IO.parent / "NetWatch.qml").read_text()
+        i = qml.index("id: portalStream")
+        blk = qml[i:i + 900]
+        self.assertIn('"setpriv", "--pdeathsig", "TERM", "python3", nw.io, "portal", "stream"', blk)
+        self.assertRegex(blk, r"stdinEnabled:\s*true")       # stdin must be the shell's pipe (EOF on crash)
+        ns = (IO.parent / "NearbyShare.qml").read_text()
+        self.assertIn('["setpriv", "--pdeathsig", "TERM", "python3", ns.io, "daemon"', ns)
 
     def test_status_portal(self):
         self.set(connectivity="portal", conns=[{"name": "Hotel Guest", "uuid": "u1", "type": "802-11-wireless", "active": True,
@@ -219,7 +332,7 @@ class Portal(Base):
         feed = self.t / "feed"
         feed.write_text("")
         e = dict(self.env, NYXUS_PORTAL_FEED=str(feed))
-        p = subprocess.Popen(["/usr/bin/python3", "-I", str(IO), "portal", "stream"], stdout=subprocess.PIPE, text=True, env=e)
+        p = subprocess.Popen(["/usr/bin/python3", "-I", str(IO), "portal", "stream"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=e)
         try:
             with open(feed, "a") as f:
                 f.write("portal\n")
@@ -235,6 +348,7 @@ class Portal(Base):
             p.kill()
             p.wait()
             p.stdout.close()
+            p.stdin.close()
 
 
 class Hotspot(Base):

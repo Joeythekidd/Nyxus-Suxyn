@@ -261,7 +261,7 @@ SetPage {
                 SetRow {
                     icon: drow.modelData.type === "mobile" ? "phone" : "screen"
                     title: String(drow.modelData.alias)
-                    sub: L.deviceSub(drow.modelData) + (NearbyShare.isTrusted(drow.modelData.fingerprint) ? " · " + qsTr("trusted") : "")
+                    sub: L.deviceSub(drow.modelData) + (NearbyShare.isTrusted(drow.modelData.fingerprint) ? " · " + qsTr("marked trusted") : "")
                     navigates: true
                     chevron: false
                     onActivated: page.openDev = page.openDev === drow.modelData.fingerprint ? "" : drow.modelData.fingerprint
@@ -285,8 +285,8 @@ SetPage {
                 SetRow {
                     visible: page.openDev === drow.modelData.fingerprint
                     icon: "check"
-                    title: qsTr("Trust this device")
-                    sub: qsTr("What it sends arrives without asking. Only for your own phone and computers.")
+                    title: qsTr("Mark as trusted")
+                    sub: qsTr("A label on its offers, and never sent to unencrypted. Offers still ask: LocalSend can't prove who is sending.")
                     SetSwitch {
                         checked: NearbyShare.isTrusted(drow.modelData.fingerprint)
                         tone: page.tone

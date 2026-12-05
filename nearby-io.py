@@ -10,25 +10,35 @@ The daemon is driven by the shell over stdio, one JSON document per line.
 Commands in:  {"cmd":"accept","id":S} {"cmd":"decline","id":S} {"cmd":"scan"}
               {"cmd":"add","ip":"x.x.x.x","port":53317}                 (connect by address)
               {"cmd":"send","to":FINGERPRINT,"paths":[...]}  or  {"cmd":"send","to":FP,"text":"..."}
+                  + "plain_ok":true  only after the person said yes to sending WITHOUT encryption
               {"cmd":"cancel","id":S} {"cmd":"trust","fps":[...]} {"cmd":"quit"}
 Events out:   ready devices incoming progress received text sent declined cancelled failed error
+              confirm (a send to a plain-http device waits for the person's yes; nothing has left)
 
 What it refuses to do (each one tested):
   * It only listens while the shell has switched Nearby Share on (the shell starts and stops it).
-  * Nothing is written until the person says Accept; no answer in 60 s is a Decline.
+  * Nothing is written until the person says Accept; no answer in 60 s is a Decline. EVERY offer asks,
+    from every device, "trusted" or not: LocalSend v2 gives the receiver no way to authenticate the
+    sender (no client certificate; a connect-back to the claimed address is defeated by a plain TCP
+    relay to the real device), so "trusted" is a label the prompt shows, marked as unverified.
   * One incoming offer at a time (a second one is told it is blocked), never overwrites a file,
     keeps only the base name of what the sender calls a file, never writes outside --dir.
   * A sender can not talk to us with a session id or token it was not given; each token works once,
     and a session nobody sends anything on for a minute is closed.
-  * "Trust this device" only skips the prompt when the sender PROVES it is that device: we connect
-    back over https to the address it came from and its certificate must hash to the fingerprint it
-    claims (fingerprints are public, so a claimed one alone proves nothing).
-  * A device proven over https keeps its address: a later announce or /register for the same
-    fingerprint from another address, another port or over plain http is ignored unless the new
-    address presents the same certificate.
+  * No downgrade to plain http: a claim over http never replaces a device seen over https (verified
+    or not), a fingerprint ever seen over https, proven or trusted is never sent to over http, and any
+    send over http waits for the person's explicit yes ("confirm"). Over https every send pins the
+    certificate to the fingerprint BEFORE a byte of the offer leaves.
+  * A device entry never moves to another address on a mere claim: the new address must present the
+    certificate that hashes to the fingerprint. Verification is fair: work is queued per source
+    address (at most VERIFY_PER_SRC endpoints each, served round-robin by VERIFY_WORKERS threads),
+    one endpoint is probed once however many claims point at it (results cached), and an address
+    whose probe went nowhere is not probed again for VERIFY_BACKOFF seconds, so a flood from one or
+    many addresses can not starve a real device's proof.
   * One idle or slow connection can not stop the listener (TLS handshake in the request thread, with
-    timeouts), at most MAX_CONNS connections at a time, bodies are capped, the device table is capped
-    and its updates to the shell are coalesced.
+    timeouts), at most MAX_CONNS connections at a time and PER_IP_CONNS from one address, an idle
+    socket is closed after HEAD_TIMEOUT, bodies are capped, the device table is capped (and at most
+    PER_IP_DEVICES entries per address) and its updates to the shell are coalesced.
   * Received files are written to a fresh private temp file (O_EXCL|O_NOFOLLOW) and linked into place
     without replacing anything, so an existing "<name>.part" or a planted symlink is never touched.
 """
@@ -51,6 +61,7 @@ import sys
 import threading
 import time
 import uuid
+from collections import OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -62,10 +73,22 @@ API = "/api/localsend/v2"
 ASK_TIMEOUT = float(os.environ.get("NYXUS_NEARBY_ASK", "60"))
 MAX_FILES = 1000
 MAX_TOTAL = 64 * 1024 ** 3
-DEVICE_TTL = 150
+DEVICE_TTL = float(os.environ.get("NYXUS_NEARBY_TTL", "150"))
 MAX_DEVICES = 64                 # the table the shell sees; a flood of fake devices stops here
-MAX_CONNS = 32                   # connections served at once; more are closed straight away
-REQ_TIMEOUT = float(os.environ.get("NYXUS_NEARBY_REQ_TIMEOUT", "20"))     # idle socket, per read
+MAX_CONNS = 64                   # connections served at once; more are closed straight away
+PER_IP_CONNS = 6                 # ... and from one address (one host can not take every slot)
+HEAD_TIMEOUT = float(os.environ.get("NYXUS_NEARBY_HEAD_TIMEOUT", "5"))    # handshake, request line, idle keep-alive
+REQ_TIMEOUT = float(os.environ.get("NYXUS_NEARBY_REQ_TIMEOUT", "20"))     # per read, once a body is flowing
+PER_IP_DEVICES = 4               # device-table entries one address may hold
+HTTPS_MEMORY = 4096              # fingerprints remembered as "speaks https" (never sent to over http)
+VERIFY_WORKERS = 8               # certificate probes at once
+VERIFY_TIMEOUT = float(os.environ.get("NYXUS_NEARBY_VERIFY_TIMEOUT", "2.5"))
+VERIFY_PER_SRC = 2               # endpoints waiting for a probe, per source address
+VERIFY_MAX_SRCS = 512            # source addresses waiting at once
+VERIFY_CLAIMS = 4                # fingerprints one endpoint may claim while it waits
+VERIFY_CACHE = 30.0              # an endpoint's certificate is known for this long
+VERIFY_BACKOFF = float(os.environ.get("NYXUS_NEARBY_VERIFY_BACKOFF", "30"))   # an address whose probe went nowhere
+REGISTER_OUT = 8                 # our own /register calls to announcers, at once
 BODY_DEADLINE = 15.0             # a JSON body must arrive whole within this
 SESSION_IDLE = float(os.environ.get("NYXUS_NEARBY_IDLE", "60"))           # accepted, but nothing arrives
 REGISTER_LIMIT = 64 * 1024
@@ -169,7 +192,17 @@ class Node:
         self.devices: dict[str, dict] = {}
         self.dlock = threading.Lock()
         self.proven: set[str] = set()     # fingerprints this daemon has seen prove themselves over https
-        self.vq: queue.Queue = queue.Queue(maxsize=128)
+        self.https_seen: OrderedDict = OrderedDict()   # fingerprints ever claimed over https (LRU, capped)
+        # fair verification: source address -> {endpoint (ip, port): {fp: claim}}, served round-robin
+        self.vlock = threading.Lock()
+        self.vwake = threading.Condition(self.vlock)
+        self.vpending: OrderedDict = OrderedDict()
+        self.vflight: set = set()         # endpoints being probed right now
+        self.vcache: dict = {}            # (ip, port) -> (cert hash or "", until)
+        self.vbad: dict = {}              # ip -> until: its last probe went nowhere
+        self.vids: dict = {}              # ip -> (fingerprints it claimed lately, since): a real device has ONE
+        self.vprobes = 0                  # probes made (tests read it through the "stats" command)
+        self.reg_slots = threading.BoundedSemaphore(REGISTER_OUT)
         self.dirty = threading.Event()
         self.trusted: set[str] = set()
         self.session = None          # the one incoming offer
@@ -183,10 +216,27 @@ class Node:
                 "fingerprint": self.fp, "port": self.port, "protocol": "https" if self.tls else "http", "download": False}
 
     # ---- device table ----
+    def speaks_https(self, fp: str) -> bool:
+        """This fingerprint is known to speak https: proven, trusted, in the table over https, or ever
+        claimed over https. Such a device is never sent anything over plain http."""
+        with self.dlock:
+            cur = self.devices.get(fp)
+            return (fp in self.proven or fp in self.trusted or fp in self.https_seen
+                    or (cur is not None and cur["protocol"] == "https"))
+
+    def _seen_https_locked(self, fp: str) -> None:
+        self.https_seen[fp] = True
+        self.https_seen.move_to_end(fp)
+        while len(self.https_seen) > HTTPS_MEMORY:
+            self.https_seen.popitem(last=False)
+
     def remember(self, d: dict, ip: str, proven: bool = False) -> bool:
         """Add or refresh a device. `proven`: the fingerprint IS the certificate hash we just saw at
-        ip:port over https. Returns True when the table changed. A device proven over https never
-        moves (address, port, protocol) on a mere claim: the new address must prove the same cert."""
+        ip:port over https. Returns True when the table changed.
+        - A claim over plain http never replaces a device seen over https (verified or not), and a
+          fingerprint known to speak https is never entered as http at all.
+        - An entry never moves (address, port, protocol) on a mere claim: the new address is queued for
+          a certificate probe and only a proof moves it."""
         if not isinstance(d, dict):
             return False
         fp = str(d.get("fingerprint") or "")
@@ -199,29 +249,45 @@ class Node:
         if not 0 < port < 65536:
             return False
         proto = "http" if d.get("protocol") == "http" else "https"
-        if proto == "http" and (fp in self.proven or fp in self.trusted):
-            return False                         # a device known to speak https is never downgraded
+        if proven:
+            proto = "https"
         rec = {"fingerprint": fp, "alias": str(d.get("alias") or "Unknown")[:60], "ip": ip, "port": port, "protocol": proto,
                "type": str(d.get("deviceType") or "desktop")[:20], "model": str(d.get("deviceModel") or "")[:40],
                "seen": time.time(), "verified": bool(proven)}
+        probe = False
         with self.dlock:
             old = self.devices.get(fp)
+            if proto == "http" and (fp in self.proven or fp in self.trusted or fp in self.https_seen
+                                    or (old is not None and old["protocol"] == "https")):
+                return False                     # a device known to speak https is never downgraded
+            if proto == "https":
+                self._seen_https_locked(fp)
             if old is not None and not proven and (old["ip"], old["port"], old["protocol"]) != (ip, port, proto):
-                if old["verified"]:
-                    if proto == "https":
-                        self.queue_verify(fp, ip, port, d)      # moved? it has to show the same certificate
+                # someone says this device is somewhere else now: only a proof at the new place moves it
+                if proto == "https":
+                    probe = True
+                    rec = None
+                else:
                     return False
-            if old is not None and old["verified"] and (old["ip"], old["port"], old["protocol"]) == (ip, port, proto):
-                rec["verified"] = True
-            if old is None and len(self.devices) >= MAX_DEVICES:
-                self._prune_locked()
-                if len(self.devices) >= MAX_DEVICES:
-                    return False
-            changed = old is None or any(old.get(k) != rec[k] for k in ("alias", "ip", "port", "protocol", "verified", "type", "model"))
-            self.devices[fp] = rec
-            if proven:
-                self.proven.add(fp)
-        if not rec["verified"] and proto == "https":
+            if rec is not None:
+                if old is not None and old["verified"] and (old["ip"], old["port"], old["protocol"]) == (ip, port, proto):
+                    rec["verified"] = True
+                if old is None:
+                    if sum(1 for v in self.devices.values() if v["ip"] == ip) >= PER_IP_DEVICES and not proven:
+                        return False             # one address does not fill the table
+                    if len(self.devices) >= MAX_DEVICES:
+                        self._prune_locked()
+                        if len(self.devices) >= MAX_DEVICES:
+                            return False
+                changed = old is None or any(old.get(k) != rec[k] for k in ("alias", "ip", "port", "protocol", "verified", "type", "model"))
+                self.devices[fp] = rec
+                if proven:
+                    self.proven.add(fp)
+                if not rec["verified"] and proto == "https":
+                    probe = True
+            else:
+                changed = False
+        if probe:
             self.queue_verify(fp, ip, port, d)
         if changed:
             self.mark_devices()
@@ -236,19 +302,69 @@ class Node:
             for _seen, k in unv[: len(self.devices) - MAX_DEVICES + 1]:
                 del self.devices[k]
 
+    # ---- verification: is the certificate at ip:port the one that hashes to the claimed fingerprint? ----
     def queue_verify(self, fp: str, ip: str, port: int, d: dict) -> None:
-        try:
-            self.vq.put_nowait((fp, ip, port, d))
-        except queue.Full:
-            pass                                  # a flood; real devices announce again within 30 s
+        now = time.time()
+        ep = (ip, port)
+        with self.vlock:
+            hit = self.vcache.get(ep)
+            if hit is not None and hit[1] > now:
+                cached = hit[0]                   # this endpoint was probed a moment ago: no new probe
+            elif self.vbad.get(ip, 0) > now:
+                return                            # its last probe went nowhere; it may try again later
+            else:
+                cached = None
+                eps = self.vpending.get(ip)
+                if eps is None:
+                    if len(self.vpending) >= VERIFY_MAX_SRCS:
+                        return                    # very many addresses at once; each real one comes back
+                    eps = self.vpending[ip] = OrderedDict()
+                claims = eps.get(ep)
+                if claims is None:
+                    if len(eps) >= VERIFY_PER_SRC:
+                        return                    # this address already waits for enough probes
+                    claims = eps[ep] = {}
+                if fp not in claims and len(claims) >= VERIFY_CLAIMS:
+                    return
+                claims[fp] = d
+                ids, since = self.vids.get(ip, (set(), now))
+                if now - since > 60:
+                    ids, since = set(), now
+                if len(ids) < 8:
+                    ids.add(fp)
+                self.vids[ip] = (ids, since)
+                self.vwake.notify()
+        if cached is not None:
+            self._verdict(ep, cached, {fp: d})
 
-    def cert_hash_at(self, ip: str, port: int, timeout: float = 4.0) -> str:
-        """The SHA-256 of the certificate whoever listens at ip:port presents over https ("" if none)."""
+    def _next_probe(self):
+        """Round-robin over source addresses: the next one's oldest endpoint not being probed already.
+        Addresses that claimed ONE identity lately (what a real phone or computer does) go before
+        addresses that claimed many (what a flood of made-up devices looks like)."""
+        for single in (True, False):
+            for _ in range(len(self.vpending)):
+                ip, eps = next(iter(self.vpending.items()))
+                self.vpending.move_to_end(ip)
+                if (len(self.vids.get(ip, ((), 0))[0]) <= 1) != single:
+                    continue
+                for ep in list(eps):
+                    if ep not in self.vflight:
+                        claims = eps.pop(ep)
+                        if not eps:
+                            del self.vpending[ip]
+                        self.vflight.add(ep)
+                        return ep, claims
+        return None
+
+    def cert_hash_at(self, ip: str, port: int, timeout: float = VERIFY_TIMEOUT) -> str:
+        """The SHA-256 of the certificate whoever listens at ip:port presents over https ("" if none).
+        The whole probe (connect + handshake) is bounded by `timeout`."""
         try:
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
             with socket.create_connection((ip, port), timeout=timeout) as raw:
+                raw.settimeout(timeout)
                 with ctx.wrap_socket(raw) as t:
                     der = t.getpeercert(binary_form=True)
             return hashlib.sha256(der).hexdigest() if der else ""
@@ -257,12 +373,30 @@ class Node:
 
     def verifier(self) -> None:
         while not self.stop.is_set():
-            try:
-                fp, ip, port, d = self.vq.get(timeout=1.0)
-            except queue.Empty:
-                continue
-            got = self.cert_hash_at(ip, port)
-            if got == fp:
+            with self.vlock:
+                job = self._next_probe()
+                if job is None:
+                    self.vwake.wait(1.0)
+                    continue
+            ep, claims = job
+            got = self.cert_hash_at(*ep)
+            with self.vlock:
+                self.vprobes += 1
+                self.vflight.discard(ep)
+                self.vcache[ep] = (got, time.time() + VERIFY_CACHE)
+                if not got:
+                    self.vbad[ep[0]] = time.time() + VERIFY_BACKOFF
+                if len(self.vcache) > 4096:
+                    now = time.time()
+                    self.vcache = {k: v for k, v in self.vcache.items() if v[1] > now}
+                    self.vbad = {k: v for k, v in self.vbad.items() if v > now}
+                    self.vids = {k: v for k, v in self.vids.items() if now - v[1] <= 60}
+            self._verdict(ep, got, claims)
+
+    def _verdict(self, ep, got: str, claims: dict) -> None:
+        ip, port = ep
+        for fp, d in claims.items():
+            if got and got == fp:
                 self.remember(dict(d, protocol="https", port=port), ip, proven=True)
             elif got:
                 with self.dlock:                  # someone else's certificate: that claim was a lie
@@ -332,7 +466,9 @@ class Node:
                 continue
             with self.dlock:
                 known = str(d.get("fingerprint") or "") in self.devices
-            if self.remember(d, ip) and not known:
+            if self.remember(d, ip) and not known and self.reg_slots.acquire(blocking=False):
+                # answer a new announcer with our own /register, a few at a time (a flood of
+                # announces from made-up addresses must not become a flood of threads)
                 threading.Thread(target=self.register_with, args=(ip, d), daemon=True).start()
 
     def conn(self, ip: str, port: int, proto: str, timeout=8):
@@ -358,6 +494,8 @@ class Node:
             c.close()
         except (OSError, ssl.SSLError, http.client.HTTPException, ValueError):
             pass
+        finally:
+            self.reg_slots.release()
 
     def add_by_address(self, ip: str, port: int) -> None:
         """Connect by address: ask the other side who it is (works where multicast does not)."""
@@ -388,13 +526,12 @@ class Node:
         emit(event="failed", id="add", error="Nothing answered at %s:%d." % (ip, port))
 
     # ---- sending ----
-    def send(self, to: str, paths: list, text: str | None, job: str) -> None:
+    def send(self, to: str, paths: list, text: str | None, job: str, plain_ok: bool = False) -> None:
         with self.dlock:
             dev = self.devices.get(to)
+            dev = dict(dev) if dev is not None else None
         if dev is None:
             return emit(event="failed", id=job, error="That device is not visible any more.")
-        if dev["protocol"] != "https" and (to in self.proven or to in self.trusted):
-            return emit(event="failed", id=job, error="This device's identity changed since it was found. Nothing was sent.")
         files, meta = {}, {}
         if text is not None:
             fid = uuid.uuid4().hex
@@ -410,6 +547,15 @@ class Node:
                 meta[fid] = pp
         if not files:
             return emit(event="failed", id=job, error="Nothing to send.")
+        if dev["protocol"] != "https":
+            # plain http: nothing on the wire is encrypted and nothing proves who listens there
+            with self.dlock:
+                known_tls = to in self.proven or to in self.trusted or to in self.https_seen
+            if known_tls:
+                return emit(event="failed", id=job, error="This device's identity changed since it was found. Nothing was sent.")
+            if not plain_ok:
+                return emit(event="confirm", id=job, to=dev["alias"], fingerprint=to, ip=dev["ip"], reason="plain",
+                            count=len(files), text=text is not None)
         total = sum(f["size"] for f in files.values())
         try:
             c = self.conn(dev["ip"], dev["port"], dev["protocol"], 70)
@@ -537,15 +683,22 @@ class Node:
 def make_handler(node: Node):
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
-        timeout = REQ_TIMEOUT
+        timeout = HEAD_TIMEOUT          # handshake, request line + headers, idle keep-alive: short
 
         def setup(self):
             # the TLS handshake happens HERE, in this connection's own thread and under a timeout, never
             # in accept() on the listener thread (one idle connection used to stop the whole listener)
-            self.request.settimeout(REQ_TIMEOUT)
+            self.request.settimeout(HEAD_TIMEOUT)
             if isinstance(self.request, ssl.SSLSocket):
                 self.request.do_handshake()
             super().setup()
+
+        def flowing(self, on: bool) -> None:
+            """A body is flowing: a longer per-read timeout (a phone on weak Wi-Fi), back to short after."""
+            try:
+                self.connection.settimeout(REQ_TIMEOUT if on else HEAD_TIMEOUT)
+            except OSError:
+                pass
 
         def log_message(self, *a):
             pass
@@ -566,6 +719,7 @@ def make_handler(node: Node):
                 self.close_connection = True
                 raise ValueError("bad length")
             buf, end = bytearray(), time.time() + BODY_DEADLINE
+            self.flowing(True)
             while len(buf) < n:
                 if time.time() > end:
                     self.close_connection = True
@@ -578,6 +732,7 @@ def make_handler(node: Node):
                     self.close_connection = True
                     raise ValueError("cut short")
                 buf += chunk
+            self.flowing(False)
             d = json.loads(bytes(buf) or b"{}")
             if not isinstance(d, dict):
                 raise ValueError("not an object")
@@ -633,9 +788,11 @@ def make_handler(node: Node):
             if total > MAX_TOTAL:
                 return self.reply(413, {"message": "too large"})
             text_only = all(i["preview"] and i["type"].startswith("text/") for i in items)
+            claimed = str(sender.get("fingerprint") or "")[:128]
+            # "verified" is always False: LocalSend v2 can not prove who is sending (see the top of the file)
             who = {"alias": str(sender.get("alias") or "Unknown")[:60], "ip": self.client_address[0],
-                   "fingerprint": str(sender.get("fingerprint") or "")[:128], "type": str(sender.get("deviceType") or "")[:20],
-                   "verified": False}
+                   "fingerprint": claimed, "type": str(sender.get("deviceType") or "")[:20],
+                   "verified": False, "trusted_label": bool(claimed) and claimed in node.trusted}
             with node.slock:
                 if node.session is not None:
                     return self.reply(409, {"message": "blocked by another session"})
@@ -644,22 +801,13 @@ def make_handler(node: Node):
                         "tokens": {}, "got": set(), "failed": set(), "who": who, "text_only": text_only, "cancelled": False,
                         "paths": [], "last": time.time()}
                 node.session = sess
-            # Trust skips the prompt ONLY when the sender proves it holds that device's key: the claimed
-            # fingerprint is public (every LocalSend device broadcasts it), so connect back over https to
-            # the address this offer came from and compare the certificate there with the claim.
-            auto = False
-            if who["fingerprint"] in node.trusted and node.tls and sender.get("protocol") != "http":
-                try:
-                    back = int(sender.get("port") or DEFAULT_PORT)
-                except (TypeError, ValueError):
-                    back = 0
-                if 0 < back < 65536 and node.cert_hash_at(self.client_address[0], back) == who["fingerprint"]:
-                    who["verified"] = auto = True
+            # EVERY offer waits for the person. There is no auto-accept, not even for a "trusted" device:
+            # the claimed fingerprint is public, and a connect-back to the sender's address only proves
+            # that the address can reach the real device (a dumb TCP relay passes that test). "trusted"
+            # travels as a label for the prompt, never as a decision.
             emit(event="incoming", id=sid, **{"from": who}, files=[{k: v for k, v in i.items() if k != "preview"} for i in items],
                  total=total, text=(items[0]["preview"] if text_only and len(items) == 1 else None), kind="text" if text_only else "files",
-                 trusted=auto)
-            if auto:
-                node.decide(sid, True)
+                 trusted=False)
             sess["event"].wait(ASK_TIMEOUT)
             if sess["cancelled"]:
                 return self.reply(403, {"message": "cancelled"})
@@ -697,6 +845,7 @@ def make_handler(node: Node):
                 return self.fail(s, fid, item, "Could not open %s: %s" % (node.dir, e))
             tmp = ".nearby-%s.part" % secrets.token_hex(8)
             got, last, fd = 0, 0.0, -1
+            self.flowing(True)
             try:
                 # a fresh private temp file: never an existing "<name>.part", never through a symlink
                 fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
@@ -739,6 +888,7 @@ def make_handler(node: Node):
                 return self.reply(500, {"message": "could not save"})
             finally:
                 os.close(dfd)
+                self.flowing(False)
             dest = str(node.dir / name)
             with node.slock:
                 s["got"].add(fid)
@@ -775,16 +925,43 @@ class Server(ThreadingHTTPServer):
 
     def __init__(self, addr, handler):
         self.slots = threading.BoundedSemaphore(MAX_CONNS)
+        self.per_ip: dict[str, int] = {}
+        self.ip_lock = threading.Lock()
         super().__init__(addr, handler)
 
+    def _take(self, ip: str) -> bool:
+        with self.ip_lock:
+            if self.per_ip.get(ip, 0) >= PER_IP_CONNS:
+                return False
+            self.per_ip[ip] = self.per_ip.get(ip, 0) + 1
+            return True
+
+    def _give(self, ip: str) -> None:
+        with self.ip_lock:
+            n = self.per_ip.get(ip, 0) - 1
+            if n > 0:
+                self.per_ip[ip] = n
+            else:
+                self.per_ip.pop(ip, None)
+
+    def conn_counts(self) -> dict:
+        with self.ip_lock:
+            return dict(self.per_ip)
+
     def process_request(self, request, client_address):
+        ip = client_address[0]
+        if not self._take(ip):
+            self.shutdown_request(request)       # this address already holds its share of slots
+            return
         if not self.slots.acquire(blocking=False):
+            self._give(ip)
             self.shutdown_request(request)       # full: this one is closed at once, the rest keep going
             return
         try:
             super().process_request(request, client_address)
         except BaseException:
             self.slots.release()
+            self._give(ip)
             raise
 
     def process_request_thread(self, request, client_address):
@@ -792,6 +969,7 @@ class Server(ThreadingHTTPServer):
             super().process_request_thread(request, client_address)
         finally:
             self.slots.release()
+            self._give(client_address[0])
 
     def handle_error(self, request, client_address):
         pass                                     # a peer that hangs up or speaks nonsense is not our error
@@ -812,7 +990,7 @@ def serve(a) -> int:
     threading.Thread(target=node.server.serve_forever, kwargs={"poll_interval": 0.25}, daemon=True).start()
     if node.multicast:
         threading.Thread(target=node.listen_multicast, daemon=True).start()
-    for fn in (node.verifier, node.pusher, node.session_watch):
+    for fn in [node.pusher, node.session_watch] + [node.verifier] * VERIFY_WORKERS:
         threading.Thread(target=fn, daemon=True).start()
     emit(event="ready", alias=node.alias, fingerprint=node.fp, port=node.port, protocol=node.info()["protocol"], dir=str(node.dir))
     node.announce()
@@ -852,7 +1030,12 @@ def serve(a) -> int:
                 node.decide(str(c.get("id")), False)
         elif cmd == "send":
             job = str(c.get("id") or uuid.uuid4().hex[:8])
-            threading.Thread(target=node.send, args=(str(c.get("to", "")), list(c.get("paths") or []), c.get("text"), job), daemon=True).start()
+            threading.Thread(target=node.send, args=(str(c.get("to", "")), list(c.get("paths") or []), c.get("text"), job,
+                                                     c.get("plain_ok") is True), daemon=True).start()
+        elif cmd == "stats":                     # tests: how much verification work was done
+            with node.vlock:
+                emit(event="stats", probes=node.vprobes, pending=sum(len(v) for v in node.vpending.values()),
+                     sources=len(node.vpending), conns=node.server.conn_counts())
     # stdin closed (the shell quit or crashed) or "quit": stop listening NOW, whatever the peers do
     node.stop.set()
     node.server.shutdown()

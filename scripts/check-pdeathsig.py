@@ -2,12 +2,17 @@
 """check-pdeathsig.py [ROOT] -- Q-043: every long-running child the shell starts must die with the shell.
 
 A QML Process that follows/monitors something (inotifywait -m, udevadm/gdbus monitor, cava, a
-`while :` loop, `sleep infinity`, tail -f ...) is NOT killed when quickshell is killed or crashes:
+`while :` loop, `sleep infinity`, tail -f, a Python daemon/stream ...) is NOT killed when quickshell is killed or crashes:
 it is re-parented to init and leaks. The fix is to start it through
     setpriv --pdeathsig TERM <command ...>
 so the kernel sends it SIGTERM the moment the shell dies. This linter flags a long-running pattern
-with no `pdeathsig` within the 220 characters before it. Opt out with a `pdeathsig-ok` comment
+with no quoted `"--pdeathsig"` argument within the 220 characters before it (a comment that merely
+mentions pdeathsig does not count). Opt out with a `pdeathsig-ok` comment
 within 400 characters before the pattern (say why, e.g. a one-shot that really ends by itself).
+Python children (Q-034c): a `python3` command is long-running when its argument list names a
+long-running mode -- a subcommand word such as daemon / stream / monitor / watch / follow / listen /
+serve / subscribe / agent / loop, or `-u` (unbuffered: a line stream). One-shot helpers
+(`net-io.py portal open`, `... status`) are not flagged.
 Exit 0 = clean, 1 = findings.
 """
 import os, re, sys
@@ -27,7 +32,9 @@ PATS = [
     (re.compile(r'"sleep",\s*"infinity"'), "sleep infinity"),
     (re.compile(r'while\s+(?::|true)\s*;'), "unbounded while loop"),
     (re.compile(r'wl-paste[^"\]]*--watch|"--watch"'), "watch mode"),
-    (re.compile(r'"(?:python3?)"[^\]]{0,60}"-u"'), None),  # python daemons: handled below (informational only)
+    # a python child whose argument list (up to the closing bracket) names a long-running mode
+    (re.compile(r'"(?:python3?)"(?=[^\]]{0,300}"(?:-u|daemon|stream|monitor|watch|follow|listen|serve|subscribe|agent|loop|--follow|--watch)")'),
+     "python daemon/stream"),
 ]
 bad = 0
 n = 0
@@ -52,7 +59,8 @@ for dp, dn, fn in os.walk(root):
                 if line.startswith("//"):
                     continue
                 n += 1
-                if "pdeathsig" in s[max(0, m.start() - 220):m.start()] or "pdeathsig-ok" in s[max(0, m.start() - 400):m.start() + 200]:
+                # the real argument ("--pdeathsig" as a quoted command word), not a comment that mentions it
+                if '"--pdeathsig"' in s[max(0, m.start() - 220):m.start()] or "pdeathsig-ok" in s[max(0, m.start() - 400):m.start() + 200]:
                     continue
                 bad += 1
                 print("FAIL  %s:%d  long-running '%s' not started via `setpriv --pdeathsig TERM`" % (os.path.relpath(p, root), ln, name))

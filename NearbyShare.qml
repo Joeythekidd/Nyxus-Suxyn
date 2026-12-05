@@ -6,7 +6,10 @@ pragma Singleton
 //
 // SAFE BY DEFAULT: the daemon only exists while Settings > Sharing > Nearby Share is ON (default OFF),
 // nothing is written until you press Accept (no answer in 60 seconds is a Decline), files land in one
-// folder and never overwrite anything, and you can trust a device so it skips the prompt.
+// folder and never overwrite anything. EVERY offer asks, from every device: LocalSend can not prove who
+// is sending, so "trusted" is a label the prompt shows (marked unverified), never an auto-accept.
+// Sending: over https the other device's certificate is pinned before anything leaves; a device that
+// only speaks plain http is marked "unencrypted" in the Share menu and a send to it asks first.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -77,17 +80,37 @@ Singleton {
     function decline(id) { ns._cmd({ cmd: "decline", id: id }); ns._clearPending(); }
     function cancel(id) { ns._cmd({ cmd: "cancel", id: id }); }
     function deviceByFp(fp) { for (var i = 0; i < ns.devices.length; i++) if (ns.devices[i].fingerprint === fp) return ns.devices[i]; return null; }
+    // sends waiting for the person's yes to plain http (the daemon answered "confirm"): id -> command
+    property var outbox: ({})
+    property string confirmTitle: ""
+    function _send(o) {
+        var ob = ns.outbox; ob[o.id] = o; ns.outbox = ob;
+        ns._cmd(o);
+    }
+    function _confirmSend(id, yes) {
+        var ob = ns.outbox, o = ob[id];
+        delete ob[id]; ns.outbox = ob;
+        if (ns.confirmTitle !== "") Bus.toastWithdraw(ns.confirmTitle);
+        ns.confirmTitle = "";
+        if (!o) return;
+        if (!yes) { ns.note = qsTr("Not sent"); return; }
+        var c = {}; for (var k in o) c[k] = o[k];
+        c.plain_ok = true;                     // the person said yes, for THIS send only
+        ns.note = qsTr("Sending…");
+        ns._cmd(c);
+    }
+    function _done(id) { var ob = ns.outbox; if (ob[id]) { delete ob[id]; ns.outbox = ob; } }
     function sendFiles(fp, paths) {
         var d = ns.deviceByFp(fp);
         if (!d || !paths || paths.length === 0) return;
         ns.note = qsTr("Asking %1…").arg(d.alias);
-        ns._cmd({ cmd: "send", id: "s" + Date.now(), to: fp, paths: paths });
+        ns._send({ cmd: "send", id: "s" + Date.now(), to: fp, paths: paths });
     }
     function sendText(fp, text) {
         var d = ns.deviceByFp(fp);
         if (!d || String(text || "") === "") return;
         ns.note = qsTr("Asking %1…").arg(d.alias);
-        ns._cmd({ cmd: "send", id: "s" + Date.now(), to: fp, text: String(text) });
+        ns._send({ cmd: "send", id: "s" + Date.now(), to: fp, text: String(text) });
     }
 
     // The right-click "Share" list. Off → the first row turns it on; nobody around → says so.
@@ -107,7 +130,7 @@ Singleton {
         }
         for (var i = 0; i < list.length; i++) {
             (function (d) {
-                rows.push({ label: d.alias + "  ·  " + L.deviceKind(d), icon: d.type === "mobile" ? "phone" : "window",
+                rows.push({ label: d.alias + "  ·  " + L.deviceKind(d) + L.deviceMark(d), icon: d.type === "mobile" ? "phone" : "window",
                             action: function () { if (text !== undefined && text !== null) ns.sendText(d.fingerprint, text); else ns.sendFiles(d.fingerprint, paths); } });
             })(list[i]);
         }
@@ -134,10 +157,9 @@ Singleton {
             break;
         case "incoming":
             ns._clearPending();
-            if (e.trusted) break;            // a trusted device that PROVED who it is: no question, the result toast follows
-            ns.pending = e;
+            ns.pending = e;                  // ALWAYS a question: there is no auto-accept (see the top)
             var sum = e.kind === "text" ? qsTr("%1 wants to send you a message").arg(who) : qsTr("%1 wants to send you %2").arg(who).arg(L.filesSummary(e.files));
-            var body = e.kind === "text" ? String(e.text || "").slice(0, 160) : qsTr("Nearby Share · saved to %1").arg(ns.folder);
+            var body = L.offerOrigin(e.from) + " · " + (e.kind === "text" ? String(e.text || "").slice(0, 160) : qsTr("Nearby Share · saved to %1").arg(ns.folder));
             ns.pendingTitle = sum;
             Bus.announceWith(sum, body, "Nearby Share", "notification",
                              [{ text: qsTr("Accept"), invoke: function () { ns.accept(e.id); } },
@@ -171,11 +193,25 @@ Singleton {
             if (url !== "") acts.push({ text: qsTr("Open"), invoke: function () { Quickshell.execDetached(["xdg-open", url]); } });
             Bus.announceWith(qsTr("%1 sent you a message").arg(who), String(e.text || "").slice(0, 200), "Nearby Share", "notification", acts, true, false);
             break;
+        case "confirm":
+            // a plain-http device: nothing has left yet. Ask, and only a yes sends (with plain_ok)
+            var job = ns.outbox[String(e.id)];
+            if (!job) break;
+            ns.note = "";
+            var ct = qsTr("Send to %1 without encryption?").arg(String(e.to || ""));
+            ns.confirmTitle = ct;
+            Bus.announceWith(ct, qsTr("%1 (%2) only accepts unencrypted transfers. Anyone on this network could read what you send, and Nyxus can't confirm it is really that device.").arg(String(e.to || "")).arg(String(e.ip || "")),
+                             "Nearby Share", "notification",
+                             [{ text: qsTr("Send anyway"), invoke: function () { ns._confirmSend(String(e.id), true); } },
+                              { text: qsTr("Cancel"), invoke: function () { ns._confirmSend(String(e.id), false); } }], true, false);
+            break;
         case "sent":
+            ns._done(String(e.id));
             ns.note = ""; ns.transfers = ({}); ns._closeCard(String(e.id));
             Sys.announce(qsTr("Sent"), qsTr("%1 received it").arg(String(e.to || "")), "Nearby Share", "complete", false);
             break;
         case "declined":
+            ns._done(String(e.id));
             ns._clearPending(); ns._closeCard(String(e.id)); ns.note = e.to ? qsTr("%1 declined").arg(String(e.to)) : "";
             if (e.to) Sys.announce(qsTr("Declined"), qsTr("%1 did not accept it").arg(String(e.to)), "Nearby Share", "notification", false);
             break;
@@ -188,6 +224,7 @@ Singleton {
             }
             break;
         case "failed":
+            ns._done(String(e.id));
             ns._closeCard(String(e.id));
             ns.note = String(e.error || "");
             Sys.announce(qsTr("Nearby Share"), ns.note, "Nearby Share", "notification", true);
@@ -203,7 +240,8 @@ Singleton {
         running: ns.started && ns.enabled && !ns.paused
         stdinEnabled: true
         command: {
-            var c = ["python3", ns.io, "daemon", "--dir", ns.folder];
+            // setpriv --pdeathsig (the Q-043 rule): the listener dies with the shell, never orphaned
+            var c = ["setpriv", "--pdeathsig", "TERM", "python3", ns.io, "daemon", "--dir", ns.folder];
             if (ns.alias !== "") c = c.concat(["--alias", ns.alias]);
             var extra = String(Quickshell.env("NYXUS_NEARBY_EXTRA") || "");     // the fence / tests: --http --no-multicast --port N
             if (extra !== "") c = c.concat(extra.split(" ").filter(function (x) { return x !== ""; }));
@@ -223,5 +261,6 @@ Singleton {
         function accept(): string { if (!ns.pending) return "none"; ns.accept(ns.pending.id); return "accepted"; }
         function decline(): string { if (!ns.pending) return "none"; ns.decline(ns.pending.id); return "declined"; }
         function menu(): string { ns.openSendMenu([], null); return "menu"; }
+        function confirmSend(yes: string): string { for (var k in ns.outbox) { ns._confirmSend(k, yes === "yes"); return "answered"; } return "none"; }
     }
 }

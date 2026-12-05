@@ -43,8 +43,16 @@ eq([ctx.urlOf("https://a.test/x?y=1"), ctx.urlOf(" http://a.test "), ctx.urlOf("
 // devices
 eq(ctx.deviceKind({ type: "mobile" }), "Phone", "phone");
 eq(ctx.deviceKind({ type: "desktop" }), "Computer", "computer");
-eq(ctx.deviceSub({ type: "mobile", model: "iPhone", ip: "10.0.0.5" }), "iPhone · 10.0.0.5", "model shown");
-eq(ctx.deviceSub({ type: "desktop", model: "Nyxus", ip: "10.0.0.6" }), "Computer · 10.0.0.6", "own model hidden");
+eq(ctx.deviceSub({ type: "mobile", model: "iPhone", ip: "10.0.0.5", protocol: "https", verified: true }), "iPhone · 10.0.0.5", "model shown");
+eq(ctx.deviceSub({ type: "desktop", model: "Nyxus", ip: "10.0.0.6", protocol: "https", verified: true }), "Computer · 10.0.0.6", "own model hidden");
+// Q-034c: the Share menu and Settings say how far a device is known to be who it says
+eq(ctx.deviceMark({ protocol: "https", verified: true }), "", "proven: no mark");
+eq(ctx.deviceMark({ protocol: "https", verified: false }), "  ·  not verified", "https, not proven yet");
+eq(ctx.deviceMark({ protocol: "http", verified: false }), "  ·  unencrypted", "plain http");
+eq(ctx.deviceMark({ protocol: "http", verified: true }), "  ·  unencrypted", "http is unencrypted whatever else");
+eq(ctx.deviceSub({ type: "mobile", ip: "10.0.0.7", protocol: "http" }), "Phone · 10.0.0.7  ·  unencrypted", "sub carries the mark");
+eq(ctx.offerOrigin({ ip: "10.0.0.8", trusted_label: true }), "Says it is a device you trust · can't be verified · from 10.0.0.8", "trusted is a label");
+eq(ctx.offerOrigin({ ip: "10.0.0.9" }), "Unverified sender · from 10.0.0.9", "unknown sender");
 eq(ctx.sortDevices([{ alias: "zeta", type: "desktop" }, { alias: "Alpha", type: "desktop" }, { alias: "Pixel", type: "mobile" }]).map(d => d.alias), ["Pixel", "Alpha", "zeta"], "phones first");
 eq(ctx.validAddress("192.168.1.20"), { ip: "192.168.1.20", port: 53317 }, "addr");
 eq(ctx.validAddress("10.0.0.2:8080"), { ip: "10.0.0.2", port: 8080 }, "addr port");

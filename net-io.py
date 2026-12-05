@@ -297,32 +297,100 @@ def portal_open(uri: str | None) -> dict:
     return {"ok": True, "uri": uri, "browser": os.path.basename(cmd[0])}
 
 
-def claim_portal_owner() -> None:
-    """Tell the system's own portal watcher that the shell is handling sign-in (it then stays quiet)."""
+def _owner_path() -> str | None:
     base = os.environ.get("XDG_RUNTIME_DIR")
-    if not base:
+    return os.path.join(base, "nyxus", "portal-owner") if base else None
+
+
+def claim_portal_owner() -> None:
+    """Tell the system's own portal watcher that the shell is handling sign-in (it then stays quiet).
+    The marker holds "<our pid> <our parent's pid>": the watcher only believes it while this process is
+    alive AND still the child of that parent, so a stream orphaned by a shell crash (re-parented to init
+    or a subreaper) stops counting even before it notices and exits."""
+    owner = _owner_path()
+    if not owner:
         return
     try:
-        d = os.path.join(base, "nyxus")
+        d = os.path.dirname(owner)
         os.makedirs(d, mode=0o700, exist_ok=True)
         tmp = os.path.join(d, "portal-owner.%d" % os.getpid())
         with open(tmp, "w", encoding="utf-8") as f:
-            f.write(str(os.getpid()))
-        os.replace(tmp, os.path.join(d, "portal-owner"))
+            f.write("%d %d" % (os.getpid(), os.getppid()))
+        os.replace(tmp, owner)
     except OSError:
         pass
 
 
+def release_portal_owner() -> None:
+    """Take the marker back, but only if it is still ours (a newer stream may have claimed it)."""
+    owner = _owner_path()
+    if not owner:
+        return
+    try:
+        with open(owner, "r", encoding="utf-8") as f:
+            mine = f.read().split()[:1] == [str(os.getpid())]
+        if mine:
+            os.unlink(owner)
+    except OSError:
+        pass
+
+
+_ENDING = []
+
+
+def _end_stream(code: int = 0) -> None:
+    """The shell is gone (stdin closed, stdout broken, SIGTERM from --pdeathsig, SIGHUP): give the
+    portal notice back to the system watcher and stop, from whichever thread noticed first."""
+    if _ENDING:
+        return
+    _ENDING.append(code)
+    release_portal_owner()
+    try:
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        pass
+    os._exit(code)
+
+
+def _watch_parent() -> None:
+    """stdin is the pipe from the shell: it reads EOF the moment the shell closes it or dies."""
+    import signal
+    import threading
+
+    def on_sig(_n, _f):
+        _end_stream(0)
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, on_sig)
+
+    def reader():
+        try:
+            while os.read(0, 4096):
+                pass
+        except OSError:
+            pass
+        _end_stream(0)
+    threading.Thread(target=reader, name="parent-pipe", daemon=True).start()
+
+
+def _say_line(doc) -> None:
+    try:
+        print(json.dumps(doc, sort_keys=True), flush=True)
+    except (BrokenPipeError, OSError, ValueError):
+        _end_stream(0)                            # nobody reads us any more (EPIPE): the shell is gone
+
+
 def portal_stream() -> int:
     """One JSON line per connectivity change, driven by NetworkManager's own signal (no polling).
-    NYXUS_PORTAL_FEED replaces D-Bus with a file of events (one connectivity word per line)."""
+    NYXUS_PORTAL_FEED replaces D-Bus with a file of events (one connectivity word per line).
+    The stream lives exactly as long as the shell: it ends on stdin EOF, on EPIPE, on SIGTERM (the
+    shell starts it through `setpriv --pdeathsig TERM`) and on SIGHUP, and takes its owner marker back."""
     def emit(conn):
-        print(json.dumps(portal_snapshot(conn), sort_keys=True), flush=True)
+        _say_line(portal_snapshot(conn))
+    _watch_parent()
     claim_portal_owner()
     feed = os.environ.get("NYXUS_PORTAL_FEED")
     if feed:
         pos = 0
-        seen_any = False
         while True:
             try:
                 with open(feed, "r", encoding="utf-8") as f:
@@ -332,13 +400,11 @@ def portal_stream() -> int:
                             pos += len(line.encode("utf-8"))
                             w = line.strip().lower()
                             if w == "quit":
+                                release_portal_owner()
                                 return 0
                             if w:
                                 emit(w)
-                                seen_any = True
             except OSError:
-                pass
-            if not seen_any and pos == 0:
                 pass
             time.sleep(0.25)
     try:
@@ -346,7 +412,8 @@ def portal_stream() -> int:
         gi.require_version("Gio", "2.0")
         from gi.repository import Gio, GLib
     except (ImportError, ValueError):
-        print(json.dumps({"state": "unknown", "portal": False, "error": "python-gobject is missing"}), flush=True)
+        _say_line({"state": "unknown", "portal": False, "error": "python-gobject is missing"})
+        release_portal_owner()
         return 1
     words = {0: "unknown", 1: "none", 2: "portal", 3: "limited", 4: "full"}
     try:
@@ -355,7 +422,8 @@ def portal_stream() -> int:
             "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
             "org.freedesktop.NetworkManager", None)
     except Exception as e:
-        print(json.dumps({"state": "unknown", "portal": False, "error": "NetworkManager is not on the bus: %s" % e}), flush=True)
+        _say_line({"state": "unknown", "portal": False, "error": "NetworkManager is not on the bus: %s" % e})
+        release_portal_owner()
         return 1
 
     def cur():
@@ -371,13 +439,17 @@ def portal_stream() -> int:
             sig = (snap["state"], snap["ssid"])
             if sig != last[0]:
                 last[0] = sig
-                print(json.dumps(snap, sort_keys=True), flush=True)
+                _say_line(snap)
 
     proxy.connect("g-properties-changed", changed)
     snap = portal_snapshot(cur())
     last[0] = (snap["state"], snap["ssid"])
-    print(json.dumps(snap, sort_keys=True), flush=True)
+    _say_line(snap)
+    import signal
+    for sig in (signal.SIGTERM, signal.SIGHUP):       # the GLib loop does not run Python handlers by itself
+        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, lambda *_x: _end_stream(0) or False)
     GLib.MainLoop().run()
+    release_portal_owner()
     return 0
 
 
