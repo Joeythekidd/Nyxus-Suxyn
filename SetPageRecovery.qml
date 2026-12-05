@@ -1028,6 +1028,7 @@ SetPage {
                 contentHeight: reportText.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
                 TextEdit {
+                    renderType: Theme.textCrisp
                     id: reportText
                     width: reportFlick.width
                     readOnly: true

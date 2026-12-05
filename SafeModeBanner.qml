@@ -73,6 +73,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: qsTr("Safe mode")
                     color: Theme.text
                     font.family: Theme.fUiTitle
@@ -81,6 +82,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     text: SafeMode.reasonText
                     color: Theme.textMuted
                     font.family: Theme.fUi
@@ -92,6 +94,7 @@ PanelWindow {
             }
 
             Text {
+                renderType: Theme.textCrisp
                 id: body
                 width: col.width
                 wrapMode: Text.WordWrap
@@ -169,6 +172,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
+                renderType: Theme.textCrisp
                 text: qsTr("Safe mode")
                 color: pillMouse.containsMouse ? Theme.text : Theme.textMuted
                 font.family: Theme.fUi
