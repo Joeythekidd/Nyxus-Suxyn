@@ -342,7 +342,7 @@ Singleton {
           blurb: qsTr("Layout, repeat rate and delay, num lock at sign-in"),
           glyph: "", cat: "devices", module: 3, page: "SetPageKeyboard.qml",
           group: "Input",
-          keywords: "keyboard,keyboard layout,key repeat,repeat rate,caps lock,num lock,typing speed,input language,keyboard settings,keyboard,layout,repeat,delay,rate,shortcut,keybind,"
+          keywords: "keyboard,keyboard layout,key repeat,repeat rate,caps lock,caps lock key,modifier keys,compose key,compose,special characters,accents,num lock,typing speed,input language,keyboard settings,keyboard,layout,repeat,delay,rate,shortcut,keybind,"
                   + "numlock,capslock,compose,polling,xkb,variant" },
 
         { key: "shortcuts", title: qsTr("Keyboard shortcuts"),
