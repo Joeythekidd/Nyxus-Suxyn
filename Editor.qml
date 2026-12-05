@@ -1084,7 +1084,10 @@ AppWindow {
             return { id: pane.tid, title: pane.title, path: pane.path, dirty: pane.dirty, enc: pane.enc, bom: pane.bom, eol: pane.eol,
                      mtime: pane.mtime, lang: pane.langPinned ? pane.lang : "", cursor: edit.cursorPosition, scroll: flick.contentY };
         }
-        function text() { return edit.text; }
+        // edit.text copies the whole document on every read; prevText is the same text, kept in step by onEdited
+        // (and loadText), so the per-line work below reads it instead (Q-039a D3: 20k-line files froze the shell)
+        function curText() { return pane.prevText.length === edit.length ? pane.prevText : edit.text; }
+        function text() { return pane.curText(); }
         function textLength() { return edit.length; }
         function caret() { return edit.cursorPosition; }
         function selStart() { return edit.selectionStart; }
@@ -1106,13 +1109,13 @@ AppWindow {
             return lo;
         }
         function lineText(k) {
-            var a = pane.lineStarts, t = edit.text;
+            var a = pane.lineStarts, t = pane.curText();
             return t.substring(a[k], k + 1 < a.length ? a[k + 1] - 1 : t.length);
         }
         function lineCol() {
             var p = edit.cursorPosition, l = pane.lineOf(p);
-            var col = 1, s = pane.lineStarts[l];
-            for (var i = s; i < p; i++) col += edit.text.charAt(i) === "\t" ? (win.prefs.tabWidth - ((col - 1) % win.prefs.tabWidth)) : 1;
+            var col = 1, s = pane.lineStarts[l], t = pane.curText();
+            for (var i = s; i < p; i++) col += t.charAt(i) === "\t" ? (win.prefs.tabWidth - ((col - 1) % win.prefs.tabWidth)) : 1;
             return qsTr("Ln %1, Col %2").arg(l + 1).arg(col);
         }
         function gotoLine(n, c) {
@@ -1135,7 +1138,7 @@ AppWindow {
         function loadText(t, dirtyNow) {
             pane.loading = true;
             edit.text = t;
-            pane.prevText = t;
+            pane.prevText = edit.text;
             pane.rebuildLines();
             pane.resetStates();
             pane.loading = false;
@@ -1261,7 +1264,7 @@ AppWindow {
                 if (done) done(false);
             }, snapshot);
         }
-        function markDirty() { pane.savedText = null; pane.dirty = true; pane.syncTab(); backupT.restart(); }
+        function markDirty() { pane.savedText = null; pane.dirty = true; pane.syncTab(); pane.backupSoon(); }
         function syncTab() {
             var i = pane.paneIndex;
             if (i < 0 || i >= tabsModel.count) return;
@@ -1274,13 +1277,20 @@ AppWindow {
         function backupNow(evenClean) {
             if (!pane.tid.length) return;
             if (!pane.dirty && !evenClean && !(pane.untitled && edit.length)) return;
-            win.runOp(["backup", pane.tid], function (r) { if (r.ok && pane) pane.backedUp = true; }, edit.text);   // the tab may be closed by the time it answers
+            var q = win.opQueue, txt = pane.curText();
+            for (var i = 0; i < q.length; i++) if (q[i].args[0] === "backup" && q[i].args[1] === pane.tid) { q[i].input = txt; return; }   // still waiting: newer text, one write
+            win.runOp(["backup", pane.tid], function (r) { if (r.ok && pane) pane.backedUp = true; }, txt);   // the tab may be closed by the time it answers
         }
         // ── text changes ──
-        Timer { id: backupT; interval: 1000; onTriggered: { if (pane.dirty || (pane.untitled && edit.length)) pane.backupNow(false); win.touchSession(); } }
+        // crash copy: 400 ms after typing stops, AND at most backupMaxT after the first unsaved key, even while the
+        // typing never pauses (Q-039a D2: a pure debounce lost a whole burst to kill -9)
+        function backupTick() { backupT.stop(); backupMaxT.stop(); if (pane.dirty || (pane.untitled && edit.length)) pane.backupNow(false); win.touchSession(); }
+        function backupSoon() { backupT.restart(); if (!backupMaxT.running) { backupMaxT.interval = edit.length > 2000000 ? 3000 : 1000; backupMaxT.start(); } }
+        Timer { id: backupT; interval: 400; onTriggered: pane.backupTick() }
+        Timer { id: backupMaxT; interval: 1000; onTriggered: pane.backupTick() }
         Timer { id: autoSaveT; interval: 2000; onTriggered: if (win.prefs.autosave && pane.dirty && pane.path.length && !pane.readOnly && pane.banner !== "changed") pane.writeTo(pane.path, false, null) }
-        Timer { id: countT; interval: 400; onTriggered: { var m = edit.text.match(/\S+/g); pane.wordCount = m ? m.length : 0; } }
-        Timer { id: dirtyT; interval: 60; onTriggered: { var d = pane.savedText === null || edit.text !== pane.savedText; if (d !== pane.dirty) { pane.dirty = d; pane.syncTab(); } } }
+        Timer { id: countT; interval: 400; onTriggered: { var m = pane.curText().match(/\S+/g); pane.wordCount = m ? m.length : 0; } }
+        Timer { id: dirtyT; interval: 60; onTriggered: { var d = pane.savedText === null || pane.curText() !== pane.savedText; if (d !== pane.dirty) { pane.dirty = d; pane.syncTab(); } } }
         function onEdited() {
             if (pane.loading) return;
             // the first line that differs from before: states above it stay valid
@@ -1292,7 +1302,7 @@ AppWindow {
             var l = pane.lineOf(lo);
             if (pane.statesTo > l) { pane.statesTo = l; pane.states = pane.states.slice(0, l + 1); }
             dirtyT.restart();
-            backupT.restart();
+            pane.backupSoon();
             autoSaveT.restart();
             countT.restart();
             if (win.findOn) findRefresh.restart();
@@ -1300,17 +1310,22 @@ AppWindow {
         }
         Timer { id: findRefresh; interval: 200; onTriggered: { var keep = win.matchAt; win.runFind(false); if (keep >= 0 && keep < win.matches.length) win.matchAt = keep; } }
         function rebuildLines() {
-            var t = edit.text, a = [0];
+            var t = pane.curText(), a = [0];
             for (var i = t.indexOf("\n"); i >= 0; i = t.indexOf("\n", i + 1)) a.push(i + 1);
             pane.lineStarts = a;
         }
         function resetStates() { pane.states = [""]; pane.statesTo = 0; }
+        // highlighting state is worked out line by line from the top; a far jump does it a slice per frame (D3),
+        // so the shell never stalls: rows past the slice show uncoloured for a frame or two, then catch up
+        property int stepBudget: 0
         function stateAt(k) {
             if (!pane.highlighting) return "";
             var multi = ["py", "js", "c", "rust", "go", "css", "html", "md", "sql", "json"].indexOf(pane.lang) >= 0;
             if (!multi) return "";
             var st = pane.states;
             while (pane.statesTo < k) {
+                if (pane.stepBudget <= 0) { statesMoreT.restart(); return null; }
+                pane.stepBudget--;
                 var j = pane.statesTo;
                 st[j + 1] = Syn.step(pane.lineText(j), pane.lang, st[j] || "");
                 pane.statesTo = j + 1;
@@ -1325,11 +1340,12 @@ AppWindow {
             var p0 = edit.positionAt(0, Math.max(0, top));
             var l = pane.lineOf(p0), out = [], tw = win.prefs.tabWidth;
             var hl = pane.highlighting;
+            pane.stepBudget = 2500;
             for (; l < pane.lineStarts.length && out.length < rowPool.count; l++) {
                 var r = edit.positionToRectangle(pane.lineStarts[l]);
                 if (r.y > bot) break;
                 var row = { n: l + 1, y: r.y, html: "" };
-                if (hl) row.html = Syn.html(pane.lineText(l), pane.lang, pane.stateAt(l), win.pal, tw);
+                if (hl) { var sa = pane.stateAt(l); row.html = Syn.html(pane.lineText(l), pane.lang, sa === null ? "" : sa, win.pal, tw); }
                 out.push(row);
             }
             pane.rows = out;
@@ -1338,6 +1354,7 @@ AppWindow {
             pane.paintBrackets();
         }
         Timer { id: rowsT; interval: 16; onTriggered: pane.updateRows() }
+        Timer { id: statesMoreT; interval: 1; onTriggered: pane.updateRows() }
         onVisibleChanged: if (visible) Qt.callLater(pane.updateRows)
         Connections {
             target: win
@@ -1361,7 +1378,7 @@ AppWindow {
         property var bracketRects: []
         function paintBrackets() {
             if (!win.prefs.brackets || !pane.visible) { if (pane.bracketRects.length) pane.bracketRects = []; return; }
-            var t = edit.text, p = edit.cursorPosition, OPEN = "([{", CLOSE = ")]}";
+            var t = pane.curText(), p = edit.cursorPosition, OPEN = "([{", CLOSE = ")]}";
             var at = -1, ch = "";
             if (p > 0 && (OPEN + CLOSE).indexOf(t.charAt(p - 1)) >= 0) { at = p - 1; ch = t.charAt(p - 1); }
             else if ((OPEN + CLOSE).indexOf(t.charAt(p)) >= 0) { at = p; ch = t.charAt(p); }
@@ -1389,7 +1406,7 @@ AppWindow {
         function blockSpan(a, b) { return [pane.lineStarts[a], b + 1 < pane.lineStarts.length ? pane.lineStarts[b + 1] - 1 : edit.length]; }
         function replaceRange(a, b, s) {
             if (pane.readOnly) return;
-            var cur = edit.text.substring(a, b);
+            var cur = pane.curText().substring(a, b);
             if (cur === s) return;
             // one remove + one insert: the smallest change that turns the old text into the new one
             var pre = 0, n = Math.min(cur.length, s.length);
@@ -1403,7 +1420,7 @@ AppWindow {
         function mapLines(fn, keepSel) {
             if (pane.readOnly) return;
             var lr = pane.lineRange(), sp = pane.blockSpan(lr[0], lr[1]);
-            var block = edit.text.substring(sp[0], sp[1]), ls = block.split("\n");
+            var block = pane.curText().substring(sp[0], sp[1]), ls = block.split("\n");
             var out = fn(ls);
             var nb = out.join("\n");
             var hadSel = edit.selectionStart !== edit.selectionEnd, fromEnd = sp[1] - edit.cursorPosition;
@@ -1452,7 +1469,7 @@ AppWindow {
         function duplicateLines() {
             if (pane.readOnly) return;
             if (edit.selectedText.length && edit.selectedText.indexOf("\n") < 0) { var s = edit.selectedText, e = edit.selectionEnd; edit.insert(e, s); edit.select(e, e + s.length); return; }
-            var lr = pane.lineRange(), sp = pane.blockSpan(lr[0], lr[1]), block = edit.text.substring(sp[0], sp[1]);
+            var lr = pane.lineRange(), sp = pane.blockSpan(lr[0], lr[1]), block = pane.curText().substring(sp[0], sp[1]);
             var keep = edit.cursorPosition - sp[0];
             edit.insert(sp[1], "\n" + block);
             edit.cursorPosition = sp[1] + 1 + Math.max(0, Math.min(block.length, keep));
@@ -1471,7 +1488,7 @@ AppWindow {
             if ((d < 0 && lr[0] === 0) || (d > 0 && lr[1] >= pane.lineCount - 1)) return;
             var s0 = edit.selectionStart - pane.lineStarts[lr[0]], s1 = edit.selectionEnd - pane.lineStarts[lr[0]];
             var a = d < 0 ? lr[0] - 1 : lr[0], b = d < 0 ? lr[1] : lr[1] + 1;
-            var sp = pane.blockSpan(a, b), ls = edit.text.substring(sp[0], sp[1]).split("\n");
+            var sp = pane.blockSpan(a, b), ls = pane.curText().substring(sp[0], sp[1]).split("\n");
             if (d < 0) ls.push(ls.shift()); else ls.unshift(ls.pop());
             pane.replaceRange(sp[0], sp[1], ls.join("\n"));
             var ns = pane.lineStarts[lr[0] + d];
@@ -1482,7 +1499,7 @@ AppWindow {
             if (["upper", "lower", "title"].indexOf(kind) >= 0) {
                 var a = edit.selectionStart, b = edit.selectionEnd;
                 if (a === b) { var lr = pane.lineRange(); var sp = pane.blockSpan(lr[0], lr[1]); a = sp[0]; b = sp[1]; }
-                var t = edit.text.substring(a, b);
+                var t = pane.curText().substring(a, b);
                 var n = kind === "upper" ? t.toUpperCase() : kind === "lower" ? t.toLowerCase() : t.toLowerCase().replace(/(^|[\s\-_(\["'])(\S)/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
                 pane.replaceRange(a, b, n);
                 edit.select(a, a + n.length);
@@ -1522,9 +1539,9 @@ AppWindow {
         }
         function newline() {
             var p = edit.cursorPosition, l = pane.lineOf(p);
-            var before = edit.text.substring(pane.lineStarts[l], p);
+            var before = pane.curText().substring(pane.lineStarts[l], p);
             var ind = win.prefs.autoIndent ? /^[ \t]*/.exec(before)[0] : "";
-            var t = before.replace(/\s+$/, ""), nxt = edit.text.charAt(p);
+            var t = before.replace(/\s+$/, ""), nxt = pane.curText().charAt(p);
             var opens = /[{\[(]$/.test(t) || (pane.lang === "py" && /:$/.test(t)) || (pane.lang === "yaml" && /:$/.test(t));
             if (win.prefs.autoIndent && opens) {
                 if ("}])".indexOf(nxt) >= 0 && "{[(".indexOf(t.charAt(t.length - 1)) >= 0) {
@@ -1555,7 +1572,7 @@ AppWindow {
             if (ctrl && k === Qt.Key_Y) { edit.redo(); return true; }
             if (ctrl && !shift && k === Qt.Key_L) { var lr = pane.lineRange(), sp = pane.blockSpan(lr[0], lr[1]); edit.select(sp[0], Math.min(edit.length, sp[1] + 1)); return true; }
             if (alt && !ctrl && (k === Qt.Key_Up || k === Qt.Key_Down)) {
-                if (shift) { var lr2 = pane.lineRange(), sp2 = pane.blockSpan(lr2[0], lr2[1]), blk = edit.text.substring(sp2[0], sp2[1]); edit.insert(sp2[0], blk + "\n"); if (k === Qt.Key_Down) edit.select(sp2[1] + 1, sp2[1] + 1 + blk.length); }
+                if (shift) { var lr2 = pane.lineRange(), sp2 = pane.blockSpan(lr2[0], lr2[1]), blk = pane.curText().substring(sp2[0], sp2[1]); edit.insert(sp2[0], blk + "\n"); if (k === Qt.Key_Down) edit.select(sp2[1] + 1, sp2[1] + 1 + blk.length); }
                 else pane.moveLines(k === Qt.Key_Up ? -1 : 1);
                 return true;
             }
@@ -1569,18 +1586,18 @@ AppWindow {
             if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !ctrl && !alt) { pane.newline(); return true; }
             if (k === Qt.Key_Home && !ctrl) { pane.smartHome(shift); return true; }
             if (k === Qt.Key_Backspace && !ctrl && edit.selectionStart === edit.selectionEnd && win.prefs.autoClose) {
-                var p = edit.cursorPosition, a = edit.text.charAt(p - 1), b = edit.text.charAt(p);
+                var p = edit.cursorPosition, a = pane.curText().charAt(p - 1), b = pane.curText().charAt(p);
                 if ((a === "(" && b === ")") || (a === "[" && b === "]") || (a === "{" && b === "}") || (a === "\"" && b === "\"") || (a === "'" && b === "'")) { edit.remove(p - 1, p + 1); return true; }
                 // a run of indent spaces goes back one indent at a time
                 if (win.prefs.spaces && a === " ") {
-                    var l = pane.lineOf(p), before = edit.text.substring(pane.lineStarts[l], p);
+                    var l = pane.lineOf(p), before = pane.curText().substring(pane.lineStarts[l], p);
                     if (/^ +$/.test(before)) { var cut = ((before.length - 1) % win.prefs.tabWidth) + 1; edit.remove(p - cut, p); return true; }
                 }
                 return false;
             }
             if (win.prefs.autoClose && !ctrl && ev.text.length === 1) {
                 var t = ev.text, pairs = { "(": ")", "[": "]", "{": "}", "\"": "\"", "'": "'", "`": "`" };
-                var nx = edit.text.charAt(edit.cursorPosition), pv = edit.text.charAt(edit.cursorPosition - 1);
+                var nx = pane.curText().charAt(edit.cursorPosition), pv = pane.curText().charAt(edit.cursorPosition - 1);
                 if (")]}\"'`".indexOf(t) >= 0 && nx === t && edit.selectionStart === edit.selectionEnd) { edit.cursorPosition++; return true; }
                 if (pairs[t] !== undefined) {
                     if ((t === "'" || t === "`") && (/\w/.test(pv) || pane.lang === "plain" || pane.lang === "md")) return false;
