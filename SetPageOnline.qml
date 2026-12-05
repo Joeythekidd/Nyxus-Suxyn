@@ -233,7 +233,7 @@ SetPage {
         SetRow {
             icon: "plus"
             title: qsTr("Add the ticked calendars")
-            sub: qsTr("They appear in Calendar, read-only, and refresh every 6 hours")
+            sub: qsTr("They appear in Calendar and stay in sync every 15 minutes; what you change there goes back to the server")
             SetButton { text: qsTr("Add account"); primary: true; tone: page.tone; busy: page.busy; onClicked: page.addAccount() }
         }
     }
