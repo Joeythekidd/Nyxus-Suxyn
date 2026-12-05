@@ -881,6 +881,12 @@ Singleton {
     readonly property bool  saverEnabled: adapter.power.saver_on !== 0
     readonly property int   saverSecs:    Math.max(15, adapter.power.saver_secs)
     readonly property int   lockSecs:     adapter.power.lock_secs
+    // Q-031 (decision #4): the screen goes dark after this long idle, plugged in / on battery. 0 = never.
+    // Screensaver.qml owns the stage; PowerRule.displaySecs picks the one that applies and floors hand edits.
+    readonly property int   displaySecs:        adapter.power.display_secs
+    readonly property int   displaySecsBattery: adapter.power.display_secs_battery
+    // Q-031 (pow-thermal): ThermalWatch's "running hot" notice. 1 = on (default).
+    readonly property bool  heatNotice:         adapter.power.heat_toast !== 0
 
     // Is the chain coherent? A lock timer at or below the saver timer means
     // the screensaver would be replaced by the lock in the same breath, or
@@ -1267,6 +1273,10 @@ Singleton {
                 property int saver_on:   1
                 property int saver_secs: 300
                 property int lock_secs:  600
+                // Q-031, additive: screen off (decision #4: 10 min, "Never" = 0) and the heat notice.
+                property int display_secs:         600
+                property int display_secs_battery: 600
+                property int heat_toast:           1
             }
         }
     }

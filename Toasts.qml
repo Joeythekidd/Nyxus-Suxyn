@@ -384,6 +384,7 @@ PanelWindow {
         function onUrgent(summary, body, appName) {
             stack.markNewestCritical();
         }
+        function onRetracted(summary, appName) { stack.closeMatching(summary, appName); }
     }
 
     // a task card with a progress bar (Store): drawn from Bus.toastProgress, never a server notification

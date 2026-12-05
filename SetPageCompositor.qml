@@ -16,6 +16,7 @@ SetPage {
     property string version: ""
     property string lastNote: ""
     property string forgotNote: ""
+    readonly property var barApps: WinDeco.apps
     property bool versionFailed: false
 
     // Read through SettingsStore, the same writer the rows below call, so the
@@ -164,6 +165,56 @@ SetPage {
         }
     }
 
+    // ── TITLE BARS (2026-12-04, win-titlebar) ────────────────────────────
+    // A program that draws no title bar of its own (the Terminal, players, most Qt and X11 programs) gets a
+    // Nyxus one. The rows under the switch are the apps that are open now, plus every app you have set.
+    SetCard {
+        heading: qsTr("Title bars")
+        tone: page.tone
+        note: qsTr("A program with no title bar of its own gets a Nyxus one: drag it to move, double-click to maximise, right-click for the window menu. Programs that draw their own are left alone.")
+
+        SetRow {
+            icon: "win"
+            title: qsTr("Give bare windows a title bar")
+            available: WinDeco.supported
+            unavailableReason: qsTr("Not on this Hyprland version yet (0.57 needs its own move commands)")
+            sub: WinDeco.on
+                 ? (WinDeco.count === 1 ? qsTr("On · 1 window is wearing one now")
+                                        : qsTr("On · %1 windows are wearing one now").arg(WinDeco.count))
+                 : qsTr("Off · a window with no title bar is moved with Super+drag and closed with Alt+F4")
+            SetSwitch { key: "win_bars"; defaultValue: true; tone: page.tone }
+        }
+        Repeater {
+            model: page.barApps
+            delegate: SetRow {
+                id: appRow
+                required property var modelData
+                available: WinDeco.on
+                unavailableReason: qsTr("Turn on title bars first")
+                title: appRow.modelData.name
+                sub: appRow.modelData.why
+                lead: SetAppIcon { icon: appRow.modelData.icon; name: appRow.modelData.name; size: Theme.s9 }
+                SetChoice {
+                    tone: page.tone
+                    segmentLimit: 3
+                    defaultValue: appRow.modelData.mode
+                    options: [
+                        { value: "auto", label: qsTr("Automatic") },
+                        { value: "always", label: qsTr("Always") },
+                        { value: "never", label: qsTr("Never") }
+                    ]
+                    onChosen: function (v) { WinDeco.setMode(appRow.modelData.cls, v); }
+                }
+            }
+        }
+        SetRow {
+            available: WinDeco.on && page.barApps.length === 0
+            icon: "info"
+            title: qsTr("No other apps are open")
+            sub: qsTr("Open a program and it is listed here, with what was decided for it and why")
+        }
+    }
+
     SetCard {
         heading: qsTr("Window positions")
         tone: page.tone
@@ -250,6 +301,7 @@ SetPage {
     SetResetRow {
         what: qsTr("Windowing")
         keys: ["frost_enabled", "frost_strength", "alttab_on", "alttab_thumbs", "alttab_all_desktops",
-               "win_snap_drag", "win_snap_layouts", "win_remember"]
+               "win_snap_drag", "win_snap_layouts", "win_remember",
+               "win_bars", "win_bars_always", "win_bars_never"]
     }
 }

@@ -57,7 +57,9 @@ PanelWindow {
     visible: !Prefs.arcadeMode
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "nyxus-side"
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // Exclusive while OPEN on purpose (key, bar, Start, ipc): the flyout takes keyboard focus at once, so Tab
+    // works without a click (Q-015b). A peek (revealed, not open) takes none.
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // read by the shell's `flyoutGeom` debug door (shell.qml), which names the old pane's figures
     readonly property int panelCap: root.cardH
@@ -594,6 +596,8 @@ PanelWindow {
         Bus.flyoutOpen = true;
         card.showSection(key, key !== "quick");
     }
+    // an explicit focus grab once the layer has taken keyboard focus (Tab needs an active-focus item)
+    onOpenChanged: if (open) Qt.callLater(function () { keyRoot.forceActiveFocus(); })
     function collapse() {
         root.open = false;
         root.revealed = false;
@@ -710,6 +714,7 @@ PanelWindow {
 
     // ── the card ──
     Item {
+        id: keyRoot
         anchors.fill: parent
         focus: root.open
         Keys.onEscapePressed: root.collapse()
@@ -831,9 +836,9 @@ PanelWindow {
     // — there is no flag to fall out of sync with reality, and a crashed shell
     // releases the lock rather than leaving the machine awake forever.
     Process { id: idle
-        command: ["systemd-inhibit", "--what=idle:sleep",
+        command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=idle:sleep",
                   "--who=Nyxus Suxyn", "--why=Keep awake",
-                  "sleep", "infinity"] }
+                  "setpriv", "--pdeathsig", "TERM", "sleep", "infinity"] }
 
     // ── clipboard ────────────────────────────────────────────────────
     // Re-read when the section OPENS, not on a timer. A clipboard history is

@@ -58,8 +58,12 @@ import "start"
 PanelWindow {
     id: root
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-    // Held OnDemand. Binding Exclusive to launcherOpen remapped the
+    // Q-015c: OnDemand only gets the keyboard once the compositor chooses to hand it over; after the
+    // flyout (Exclusive) lets go, nothing did, and typing in a freshly opened Start went nowhere.
+    // So Start takes an Exclusive claim for the first moments of every open, then settles to OnDemand.
+    property bool kbClaim: false
+    WlrLayershell.keyboardFocus: root.kbClaim ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    // Held OnDemand once settled. Binding Exclusive to launcherOpen remapped the
     // layer — nested grim of nyxus-launcher was wallpaper only.
     // forceActiveFocus on open still runs.
     // See Bar.qml: the blur floor only matches ^(nyxus.*)$.
@@ -2038,10 +2042,15 @@ PanelWindow {
                 // caret and a 1 px rest ring, i.e. a field that does not
                 // look focused. One tick later, after the grab, put the
                 // caret in the field that is actually showing.
+                root.kbClaim = true;
+                kbClaimOff.restart();
                 searchFocusSoon.restart();
+            } else {
+                root.kbClaim = false;
             }
         }
     }
+    Timer { id: kbClaimOff; interval: 350; onTriggered: root.kbClaim = false }
     Timer {
         id: searchFocusSoon
         interval: 80
