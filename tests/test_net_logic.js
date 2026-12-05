@@ -68,6 +68,20 @@ eq(ctx.menuWord(clone, T).indexOf("NOT trusted"), 0, "menu: clone warning first"
 eq(ctx.menuIcon(clone, T), "warn", "menu: clone icon");
 for (const n of ["robin  PHONE", "Robin\u200bphone", "R\u043ebin ph\u043ene", "Robin phone\u202e", "Ｒｏｂｉｎ ｐｈｏｎｅ", "Robin-phone", "R0bin phone"])
     eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "look-alike name " + JSON.stringify(n));
+// Q-034d: the verifier's round-2 look-alikes: invisible code points and rarer look-alike letters
+for (const n of ["Robin phone\u2800", "Robin\u2800phone", "Robin phone\u{E0020}", "R\u{E0041}obin phone", "Robin phone\u3164", "Robin phone\u115f",
+                 "Robin phone\u034f", "Robin\u2060phone", "Robin phone\u180e", "R\u00adobin phone".replace("R\u00ado", "Ro"),
+                 "R\u0585bin ph\u0585ne", "Robin p\u029cone", "\u0280obin phone", "Robin phone\ufe0f", "Robin\u3000phone", "Robin\u2009phone",
+                 "\ud835\udc11obin phone", "Rob\u0131n phone", "Robin  ph\u00f3ne", "Robin phone\u0301"])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "Q-034d look-alike " + JSON.stringify(n));
+const J = { fps: ["aa"], names: { aa: "Joseph phone" } };
+for (const n of ["Joseph phone\u2800", "Joseph phone\u{E0020}", "Joseph ph\u0585ne", "Joseph p\u029cone", "\u0237oseph phone", "Joseph pho\u2800ne",
+                 "Joseph p\u04bbone", "Joseph phone\u200b", "Joseph phone\u2062"])
+    eq(ctx.trustKind({ fingerprint: "bb", alias: n }, J), "lookalike", "Q-034d verifier list " + JSON.stringify(n));
+eq(ctx.trustKind({ fingerprint: "bb", alias: "Josef phone" }, J), "", "a near name is not a copy");
+eq(ctx.trustKind({ fingerprint: "bb", alias: "Joseph phones" }, J), "", "an extra letter is not a copy");
+eq(ctx.trustKind({ fingerprint: "bb", alias: "\u2800\u200b" }, J), "", "an all-invisible name matches nothing");
+eq(ctx.nameKey("\u2800"), "", "braille blank folds to empty");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, T), "", "a different name is fine");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, null), "", "no trusted list");
 eq(ctx.menuWord({ fingerprint: "aa11", alias: "Robin phone", protocol: "https", verified: false }, T), "trusted · not verified", "trusted, proof pending");
