@@ -369,7 +369,7 @@ AppWindow {
     Process {
         id: watch
         running: win.visible
-        command: ["inotifywait", "-mq", "-e", "close_write,modify,moved_to", "--format", "%e",
+        command: ["setpriv", "--pdeathsig", "TERM", "inotifywait", "-mq", "-e", "close_write,modify,moved_to", "--format", "%e",
                   (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/cliphist"]
         stdout: SplitParser { onRead: function () { settle.restart(); } }
     }

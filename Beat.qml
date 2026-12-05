@@ -634,7 +634,7 @@ Singleton {
     // This is only a tiny local UDP sender; it does not capture or analyze audio.
     Process {
         id: neonTelemetryProc
-        command: ["python3", "-u", "-c",
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-u", "-c",
                   "import socket,sys\n" +
                   "s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)\n" +
                   "for line in sys.stdin.buffer:\n" +
@@ -670,7 +670,7 @@ Singleton {
         // NOT a binding -- see 2. above. Started by Component.onCompleted,
         // by onEnabledChanged and by the retry timer, which together cover
         // every path back to life.
-        command: ["sh", "-c", beat._engineResolver,
+        command: ["setpriv", "--pdeathsig", "TERM", "sh", "-c", beat._engineResolver,
                   "nyxus-beat-engine", beat._tapPath, beat._shellDir]
         stdout: SplitParser {
             onRead: data => beat._engineFrame(data)
@@ -862,7 +862,7 @@ Singleton {
         // Only while the engine is NOT delivering -- never both ears at once.
         running: beat.enabled && beat.haveAudioCandidate && beat._liveReady
                  && !beat.engineOk
-        command: ["cava", "-p", beat._liveConf]
+        command: ["setpriv", "--pdeathsig", "TERM", "cava", "-p", beat._liveConf]
         stdout: SplitParser {
             onRead: data => beat._frame(data)
         }

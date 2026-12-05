@@ -831,9 +831,9 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
     // — there is no flag to fall out of sync with reality, and a crashed shell
     // releases the lock rather than leaving the machine awake forever.
     Process { id: idle
-        command: ["systemd-inhibit", "--what=idle:sleep",
+        command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=idle:sleep",
                   "--who=Nyxus Suxyn", "--why=Keep awake",
-                  "sleep", "infinity"] }
+                  "setpriv", "--pdeathsig", "TERM", "sleep", "infinity"] }
 
     // ── clipboard ────────────────────────────────────────────────────
     // Re-read when the section OPENS, not on a timer. A clipboard history is
