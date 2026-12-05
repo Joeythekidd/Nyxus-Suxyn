@@ -10,8 +10,8 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 // ── right: the machine, at a glance ──────────────────────
-// TRK-3370 — side column card onto the widgets' stack.
-// TRK-4145 — was `visible: !Theme.lookMagma` here too. Same
+// side column card onto the widgets' stack.
+// was `visible: !Theme.lookMagma` here too. Same
 // lift as Daily's; see the long note at that site.
 SetSlab {
     id: stRoot

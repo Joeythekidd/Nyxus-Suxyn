@@ -65,7 +65,7 @@ Item {
 
     // Emitted when a day is tapped. The calendar does not own what happens
     // next — a month grid is the wrong place to host an editor — so it reports
-    // the day and whoever embedded it decides. WIP-108: one store, many views.
+    // the day and whoever embedded it decides. one store, many views.
     signal daySelected(int y, int m, int d)
 
     function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
@@ -81,7 +81,7 @@ Item {
         calRoot.viewMonth = calRoot.now.getMonth();
     }
 
-    // ── TRK-2902 · THE GRID IS AS MANY ROWS AS THE MONTH HAS ────────────
+    // ── THE GRID IS AS MANY ROWS AS THE MONTH HAS ────────────
     // Computed from the month, not counted by hand: offset + length, rounded
     // up to whole weeks. A 28-day February that begins on a Monday resolves
     // to FOUR rows.
@@ -280,7 +280,7 @@ Item {
                             x: 6; y: 3
                             width: 8
                             height: 1
-                            // TRK-3057 — teal catch, not glacier[6] ice.
+                            // teal catch, not glacier[6] ice.
                             color: Theme.soften(Theme.teal, cellHov.hovered ? 0.70 : 0.38)
                         }
 

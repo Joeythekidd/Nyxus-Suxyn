@@ -56,7 +56,7 @@ Item {
     property real baseStrength: 0.30
     property real gain: 0.60
 
-    // TRK-3649 · Does the OUTER halo draw when nothing is happening?
+    // Does the OUTER halo draw when nothing is happening?
     //
     // The four halo rectangles below sit OUTSIDE this item's bounds, and
     // `haloH` has a constant 8 in it, so at rest — no beat, no CPU band —
@@ -80,7 +80,7 @@ Item {
 
     anchors.fill: parent
 
-    // WIP-249: QWindow.visible is show(), not a mapped surface. Settle
+    // QWindow.visible is show(), not a mapped surface. Settle
     // before any kick copy so unmapped panes stay still.
     readonly property var _win: Window.window
     readonly property bool _winVisible: _win !== null && _win.visible
@@ -124,7 +124,7 @@ Item {
     // ── the beat strike ──────────────────────────────────────────────
     // Bind ONLY a local copy of Beat.kick, and only while this window is
     // exposed. Binding Beat.kick itself on unmapped panes crashed qs
-    // (WIP-230). The smoothed pulse+energy blend is a loudness wash — it
+    // The smoothed pulse+energy blend is a loudness wash — it
     // is not a beat. Owner 10:30: real onsets, glow that fades out.
     property real _kick: 0
     property real _depth: 0

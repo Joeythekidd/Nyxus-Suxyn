@@ -463,7 +463,7 @@ AppWindow {
 
     // Label · bar · value. The bar track is the accent at low alpha so an
     // empty run reads as the channel the fill runs in, not a scuff — the same
-    // reasoning AppCard's meter carries (TRK-4149).
+    // reasoning AppCard's meter carries.
 
     component ChipTag: Item {
         property string text: ""

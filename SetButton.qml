@@ -40,7 +40,7 @@ Item {
     property string text: ""
     property string glyph: ""
     property bool danger: false
-    // ── TRK-3645 · THE PAGE NEEDS A PRIMARY ─────────────────────────────
+    // ── THE PAGE NEEDS A PRIMARY ─────────────────────────────
     // Owner ruling 2026-09-01. A Settings page had no way to say which
     // control is the one you came for: "Save changes" (which COMMITS the
     // page) and "Reload shell" (disabled) drew identically at rest, both a
@@ -125,7 +125,7 @@ Item {
     // (glacier[6] × tealGlow 0.30); lip stays glacier[0]. Magma numbers
     // do not move.
     property real tone: 0.35
-    // TRK-3060 — 5 px sheen only: glacier peak toward swirl teal glow.
+    // 5 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
     readonly property color markDanger: Theme.paintLayers.magma[5]
     readonly property color markDangerCap: Theme.paintLayers.magma[0]
@@ -139,7 +139,7 @@ Item {
     // ruling is about: it is what the user sees BEFORE the first tap.
     readonly property bool _dangerRest: btn.danger && !btn._armed
 
-    // TRK-3645 — primary paints only when nothing louder is happening.
+    // primary paints only when nothing louder is happening.
     // `danger` and `_armed` both outrank it, so a destructive button never
     // acquires an inviting glacier ground by a caller setting both flags.
     readonly property bool _primaryRest: btn.primary && !btn.danger && !btn._armed

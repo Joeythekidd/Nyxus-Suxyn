@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — THE ROOMS HUD (TRK-1702): the little map, the arrival
+// Nyxus Suxyn — THE ROOMS HUD: the little map, the arrival
 // nameplate, and the `house` IPC fast path.
 //
 // Three surfaces and no more:
@@ -53,7 +53,7 @@ Scope {
 
     readonly property bool mapUp: enabled && mapMode !== "off"
                                  && (pinned || mapMode === "pinned" || showing)
-    // TRK-4214: shell.log counted 96 loops on `PanelWindow.visible` here.
+    // shell.log counted 96 loops on `PanelWindow.visible` here.
     // The old visible binding read `mapWin.v`, a property owned by the same
     // layer-shell window whose map/unmap it controlled. Keep the fade state on
     // the Scope instead: visibility can still wait for the fade-to-zero, but
@@ -141,7 +141,7 @@ Scope {
             implicitWidth: Math.round(roomGrid.implicitWidth + 2 * Theme.s6)
             implicitHeight: Math.round(roomGrid.implicitHeight + head.height + 3 * Theme.s5)
             radius: Theme.r3
-            // TRK-3370 — the ground and seam come from SetSlab below (the
+            // the ground and seam come from SetSlab below (the
             // widgets' stack: floor + panelMid + swellGround + glacier[4]
             // seam), replacing the glassFillStrong wash and the teal border.
             color: "transparent"

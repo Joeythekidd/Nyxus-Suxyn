@@ -114,7 +114,7 @@ PanelWindow {
     readonly property var tileDefault: ["wifi", "bluetooth", "dnd", "nightlight",
                                         "mute", "mic", "airplane", "keepawake", "vpn", "hotspot", "nearby", "access", "project"]
     // r2 polish · ONE row height and ONE small-button height for the whole panel, both on the
-    // 4 px grid the panel's own geometry uses (TRK-1801). Rows were 34 (and one 46, one 30).
+    // 4 px grid the panel's own geometry uses. Rows were 34 (and one 46, one 30).
     readonly property var tileOrder: {
         var saved = (SettingsStore.doc && SettingsStore.doc.flyout_tiles) || [];
         var out = [];
@@ -471,7 +471,7 @@ PanelWindow {
     }
 
 
-    // ── BRIGHTNESS · ONE WRITER, TWO SLIDERS (TRK-2403) ──────────────
+    // ── BRIGHTNESS · ONE WRITER, TWO SLIDERS ──────────────
     // The mockup's overview pane carries Volume and Brightness, and the
     // Sound section keeps them too. TRK-980's rule is that there is exactly
     // ONE writer to the backlight for the whole build — so the writer, the
@@ -496,7 +496,7 @@ PanelWindow {
         function kick() {
             if (pending < 0)
                 return;
-            // TRK-980: `nyxus-brightness` picks the backlight-class device
+            // `nyxus-brightness` picks the backlight-class device
             // with the largest max_brightness (never brightnessctl's own
             // first-found pick, which on the 08-20 Alienware boot drove the
             // panel dark at 100%), clamps to a floor, and logs
@@ -605,7 +605,7 @@ PanelWindow {
         Bus.flyoutSection = "";
         Bus.flyoutOpen = false;
     }
-    // Glass Settings via Bus.openSettings (emit-only, TRK-3090). Never exec PATH `nyxus-settings`.
+    // Glass Settings via Bus.openSettings (emit-only). Never exec PATH `nyxus-settings`.
     function openQmlSettings(key) {
         root.collapse();
         Bus.openSettings(key || "");

@@ -1,4 +1,4 @@
-// Nyxus Suxyn — the account picture (TRK-4300). The real ~/.face when there
+// Nyxus Suxyn — the account picture. The real ~/.face when there
 // is one; otherwise the login name's initials on the look's own ice ramp.
 // Never a stock silhouette pretending to be a photo.
 import QtQuick
