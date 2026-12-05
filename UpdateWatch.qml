@@ -121,7 +121,7 @@ Singleton {
     // updates-io.py `restartneeded` (read-only) says what is stale; this turns it into ONE toast
     // (Restart now / Tonight / Remind me later) and a persistent card in Settings > Updates, and
     // feeds the power menu's "Update and restart / shut down". Nothing here restarts by itself
-    // except "Tonight", which restarts AT ONCE at 03:00 (no confirm card, no countdown: Joseph chose
+    // except "Tonight", which restarts AT ONCE at 03:00 (no confirm card, no countdown: chosen
     // the time in advance), only if it is still within 30 minutes of that time. Apps are asked to
     // close and nothing is force-killed: if one holds back, the restart is skipped and a morning
     // notice says which app, and that the update still needs a restart.
