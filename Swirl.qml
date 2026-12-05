@@ -1505,13 +1505,13 @@ Item {
     Timer {
         interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_START") || "9000") || 9000)
         running: root.detSeed !== 0
-        onTriggered: { console.warn("SWIRLDET start", root.width, root.height, root.simW, root.simH, root._detS); root._detHold = false; }
+        onTriggered: { console.warn("SWIRLDET start", root.width, root.height, root._simW, root._simH, root._detS); root._detHold = false; }
     }
     property int _detS: 0
     property int _detStep: 0
     function _detPause(k) {
         _detHold = true; _detStep = k; detHold.restart();
-        console.warn("SWIRLDET pause at", k, "time", time.toFixed(4), "rng", _detS, "size", width, height, simW, simH);
+        console.warn("SWIRLDET pause at", k, "time", time.toFixed(4), "rng", _detS, "size", width, height, _simW, _simH);
     }
     Timer {
         id: detHold
