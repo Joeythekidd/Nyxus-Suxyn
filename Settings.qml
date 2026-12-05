@@ -948,6 +948,7 @@ FloatingWindow {
                                 spacing: Theme.s4
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    textFormat: Text.PlainText
                                     text: crumb.modelData.label
                                     color: crumb.last || crumbHov.hovered ? Theme.text : Theme.textMuted
                                     font.family: crumb.last ? Theme.fUiTitle : Theme.fUi
@@ -1140,6 +1141,7 @@ FloatingWindow {
                     Layout.leftMargin: Theme.s5
                     Layout.topMargin: Theme.s2
                     Layout.bottomMargin: Theme.s3
+                    textFormat: Text.PlainText
                     text: win.results.length === 0
                           ? qsTr("Nothing matches “%1”").arg(win.query.trim())
                           : qsTr("%1 RESULTS").arg(win.results.length)
@@ -1178,6 +1180,7 @@ FloatingWindow {
                                 renderType: Theme.textCrisp
                                 Layout.preferredWidth: 18
                                 horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
                                 text: hit.modelData.glyph
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tBody
@@ -1190,6 +1193,7 @@ FloatingWindow {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: hit.modelData.hit ? hit.modelData.hit.label : hit.modelData.title
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
@@ -1200,6 +1204,7 @@ FloatingWindow {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: (hit.cat ? hit.cat.title : "")
                                           + (hit.modelData.hit ? "  ›  " + hit.modelData.title : "")
                                     font.family: Theme.fUi

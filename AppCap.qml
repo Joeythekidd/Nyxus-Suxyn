@@ -13,6 +13,7 @@ import QtQuick
 // Theme tokens only. Both looks follow, because every token below follows.
 Text {
     id: cap
+    textFormat: Text.PlainText
     property string label: ""
 
     text: cap.label.toUpperCase()

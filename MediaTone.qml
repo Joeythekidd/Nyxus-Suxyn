@@ -41,7 +41,7 @@ Item {
                 visible: card.title.length > 0
                 AppCap { label: card.title }
                 Item { Layout.fillWidth: true }
-                Text { visible: card.note.length > 0; text: card.note; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { visible: card.note.length > 0; textFormat: Text.PlainText; text: card.note; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             }
         }
     }
@@ -346,7 +346,7 @@ Item {
                             x: Theme.s2 + 22
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - loadBtn.width - Theme.s3
-                            Text { width: parent.width; text: pr.modelData.name; color: pr.active ? Theme.tealGlow : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                            Text { width: parent.width; textFormat: Text.PlainText; text: pr.modelData.name; color: pr.active ? Theme.tealGlow : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
                             Text {
                                 visible: text.length > 0
                                 text: pr.modelData.locked ? qsTr("Your approved Deep Bass · locked, Media never edits it")

@@ -53,6 +53,7 @@ AppWindow {
                 }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: mini.a.lyricIdx >= 0 ? String(mini.a.lyricRows[mini.a.lyricIdx][1] || "")
                         : (mini.a.upNext.length ? qsTr("Next: %1 — %2").arg(mini.a.upNext[0].title).arg(mini.a.upNext[0].artist || qsTr("Unknown artist"))
                         : qsTr("Nothing after this one"))

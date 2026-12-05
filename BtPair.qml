@@ -342,6 +342,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: bp.titleText
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle

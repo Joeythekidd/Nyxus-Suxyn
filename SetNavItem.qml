@@ -63,6 +63,7 @@ Item {
             renderType: Theme.textCrisp
             Layout.preferredWidth: 20
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: nav.glyph
             font.family: Theme.fIcon
             font.pixelSize: Theme.tBody
@@ -73,6 +74,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: nav.title
             elide: Text.ElideRight
             font.family: Theme.fUi

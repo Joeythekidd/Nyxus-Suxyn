@@ -131,6 +131,7 @@ ColumnLayout {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.preferredWidth: 190
+                    textFormat: Text.PlainText
                     text: modelData.name
                     color: modelData.dim ? FaceKit.instDim : Theme.text
                     font.family: Theme.fUi

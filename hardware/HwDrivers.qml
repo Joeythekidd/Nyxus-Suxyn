@@ -162,6 +162,7 @@ ColumnLayout {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: win.selMod ? win.selMod.name : qsTr("Pick a driver")
                 color: Theme.text
                 font.family: FaceKit.fTech
@@ -219,6 +220,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             Layout.topMargin: Theme.s3
                             visible: !!(win.modInfo && win.modInfo.note && win.selMod && win.modInfo.name === win.selMod.name)
+                            textFormat: Text.PlainText
                             text: win.modInfo.note || ""
                             color: FaceKit.instMuted
                             font.family: Theme.fUi

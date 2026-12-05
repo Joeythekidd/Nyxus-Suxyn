@@ -58,6 +58,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: ll.title
                 color: ll.head ? FaceKit.instDim : Theme.text
                 font.family: ll.head ? Theme.fUi : Theme.fUi
@@ -70,6 +71,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: ll.sub.length > 0
+                textFormat: Text.PlainText
                 text: ll.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi

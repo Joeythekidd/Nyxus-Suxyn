@@ -72,6 +72,7 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: String(pcard.modelData.name || qsTr("Profile"))
                             color: Theme.text
                             font.family: FaceKit.fTech

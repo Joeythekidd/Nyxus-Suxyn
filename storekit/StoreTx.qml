@@ -139,6 +139,7 @@ Item {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: text.length > 0
+                    textFormat: Text.PlainText
                     text: tx.running ? (tx.pr && tx.pr.label ? tx.pr.label : qsTr("Waiting for the package manager…"))
                                      : (tx.s && tx.s.txLog.count ? tx.s.txLog.get(tx.s.txLog.count - 1).line : "")
                     color: Theme.textMuted
@@ -242,6 +243,7 @@ Item {
                     required property string line
                     width: lv.width - Theme.s5
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: line
                     color: line.indexOf("error") >= 0 || line.indexOf("failed") >= 0 ? Theme.danger
                          : line.indexOf("warning") >= 0 ? Theme.warn : Theme.textMuted

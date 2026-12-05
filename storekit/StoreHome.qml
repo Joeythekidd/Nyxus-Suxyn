@@ -134,6 +134,7 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: home.hero ? home.hero.name : ""
                             color: Theme.text
                             font.family: Theme.fUi
@@ -145,6 +146,7 @@ Flickable {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: home.hero ? home.hero.summary : ""
                         color: Theme.textMuted
                         font.family: Theme.fUi
@@ -365,6 +367,7 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: cc.modelData.name
                             color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -372,12 +375,14 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: cc.modelData.blurb
                             color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                         }
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: qsTr("%1 of %2 installed").arg(cc.modelData.installed).arg(cc.modelData.apps.length)
                             color: cc.modelData.installed ? Theme.ok : Theme.textDim
                             font.family: Theme.fNum; font.pixelSize: Theme.tCaption
@@ -430,6 +435,7 @@ Flickable {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: rc.modelData.name
                                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                 elide: Text.ElideRight
@@ -437,6 +443,7 @@ Flickable {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: rc.modelData.why || rc.modelData.summary || ""
                                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
@@ -482,6 +489,7 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: ct.modelData.name
                             color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -547,6 +555,7 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: nw.modelData.title
                             color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
@@ -555,6 +564,7 @@ Flickable {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            textFormat: Text.PlainText
                             text: nw.modelData.text
                             color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             wrapMode: Text.WordWrap; elide: Text.ElideRight

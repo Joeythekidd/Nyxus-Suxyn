@@ -43,6 +43,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: tp.text
             font.family: Theme.fUi
             font.pixelSize: Theme.instTCap

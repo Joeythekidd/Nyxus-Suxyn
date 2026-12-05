@@ -230,6 +230,7 @@ AppWindow {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: ch.alignRight ? undefined : parent.left
             anchors.right: ch.alignRight ? parent.right : undefined
+            textFormat: Text.PlainText
             text: ch.label + (win.sortKey === ch.key ? (win.sortDesc ? " ↓" : " ↑") : "")
             color: win.sortKey === ch.key ? Theme.text : (chHov.hovered ? FaceKit.instMuted : FaceKit.instDim)
             font.family: FaceKit.fNum
@@ -336,6 +337,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: win.note
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
@@ -439,6 +441,7 @@ AppWindow {
                                         Text {
                                             renderType: Theme.textCrisp
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: row.modelData.name
                                             color: Theme.text
                                             font.family: Theme.fUi
@@ -526,6 +529,7 @@ AppWindow {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: win.card ? win.card.name : ""
                                 color: Theme.text
                                 font.family: Theme.fUiTitle
@@ -580,6 +584,7 @@ AppWindow {
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.preferredWidth: 104
+                                        textFormat: Text.PlainText
                                         text: tierRow.modelData.name
                                         color: FaceKit.instMuted
                                         font.family: Theme.fUi

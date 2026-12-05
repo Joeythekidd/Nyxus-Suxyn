@@ -107,6 +107,7 @@ ColumnLayout {
                             renderType: Theme.textCrisp
                             Layout.alignment: Qt.AlignHCenter
                             Layout.maximumWidth: hero.width - Theme.s5
+                            textFormat: Text.PlainText
                             text: hero.modelData.name
                             color: heroHover.hovered ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi
@@ -171,6 +172,7 @@ ColumnLayout {
                     renderType: Theme.textCrisp
                     id: chipText
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: chip.modelData.label
                     color: chip.on ? Theme.text : Theme.textMuted
                     font.family: Theme.fUi
@@ -333,6 +335,7 @@ ColumnLayout {
                 anchors.top: plate.bottom
                 anchors.topMargin: Theme.s3
                 width: parent.width - Theme.s2
+                textFormat: Text.PlainText
                 text: tile.modelData.name
                 color: appHover.hovered ? Theme.text : Theme.textMuted
                 font.family: Theme.fUi
@@ -385,6 +388,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.s6
         visible: root.searching && root.filteredApps.length === 0
+        textFormat: Text.PlainText
         text: "Nothing matches “" + root.query.trim() + "”.  Press Enter to stSearch.search everything installed."
         color: Theme.textDim
         font.family: Theme.fUi

@@ -122,6 +122,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 2
+        textFormat: Text.PlainText
         text: tile.label
         color: tile.hot ? Theme.text : Theme.textMuted
         font.family: Theme.fUi

@@ -246,6 +246,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     visible: face.status !== Image.Ready
+                    textFormat: Text.PlainText
                     text: String(sec.fullName || sec.login).charAt(0).toUpperCase()
                     color: Theme.text
                     font.family: Theme.fUi; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
@@ -269,6 +270,7 @@ PanelWindow {
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: sec.fullName || sec.login
             color: Theme.text
             font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.Light; font.letterSpacing: Theme.trackTitle
@@ -351,6 +353,7 @@ PanelWindow {
                             spacing: 0
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: row.modelData.label
                                 color: row.off ? Theme.textDim : Theme.text
                                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.Medium
@@ -368,6 +371,7 @@ PanelWindow {
                         }
                         Text {
                             visible: !!row.modelData.hint
+                            textFormat: Text.PlainText
                             text: row.modelData.hint || ""
                             color: Theme.textDim
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.letterSpacing: Theme.trackMicro
@@ -416,6 +420,7 @@ PanelWindow {
             Text {
                 Layout.fillWidth: true
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: sec.pwBusy ? qsTr("Changing…")
                     : sec.pwNote !== "" ? sec.pwNote
                     : (pwAgain.text !== "" && pwAgain.text !== pwNew.text) ? qsTr("The two new passwords do not match.") : ""
@@ -535,7 +540,7 @@ PanelWindow {
                         x: Theme.s4
                         spacing: Theme.s4
                         SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.icon; size: Theme.iconMenu; color: Theme.text }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: pr.modelData.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: prh; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.powerKb = pr.index }
                     TapHandler { onTapped: sec.act(pr.modelData.id) }

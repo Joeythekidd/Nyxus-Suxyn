@@ -86,6 +86,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: chip.glyph
             font.family: Theme.fIcon
             font.pixelSize: Theme.tLabel
@@ -100,6 +101,7 @@ Item {
         anchors.topMargin: 4
         anchors.left: parent.left
         anchors.right: parent.right
+        textFormat: Text.PlainText
         text: chip.label
         color: chip.hot ? Theme.text : Theme.textMuted
         font.family: Theme.fUi

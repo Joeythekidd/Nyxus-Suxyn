@@ -231,6 +231,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: row.modelData.name
                             color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -253,6 +254,7 @@ ColumnLayout {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.modelData.summary || ""
                         color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight

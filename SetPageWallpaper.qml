@@ -650,6 +650,7 @@ SetPage {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             anchors.margins: Theme.s3
+                            textFormat: Text.PlainText
                             text: tile.modelData.label
                             color: tile.isCurrent ? page.iceFocus : (tile.isPreview ? page.copper : Theme.text)
                             font.family: Theme.fUi

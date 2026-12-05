@@ -433,6 +433,7 @@ FloatingWindow {
                     Text {
                         id: ttl
                         width: Math.min(implicitWidth, parent.width)
+                        textFormat: Text.PlainText
                         text: win.titleText
                         color: FaceKit.text
                         font.family: Theme.fUiTitle
@@ -449,6 +450,7 @@ FloatingWindow {
                         visible: win.subtitleText.length > 0
                         anchors.baseline: ttl.baseline
                         width: Math.max(0, Math.min(implicitWidth, parent.width - ttl.width - Theme.s3))
+                        textFormat: Text.PlainText
                         text: win.subtitleText
                         color: Theme.textMuted
                         font.family: Theme.fUi

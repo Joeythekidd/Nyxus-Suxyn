@@ -168,6 +168,7 @@ Item {
                 }
                 Text {
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: page.featured
                          ? (page.featured.title + "  ·  " + page.featured.sub)
                          : qsTr("Mounted library  ·  Return opens the cabinet")

@@ -210,6 +210,7 @@ Scope {
         spacing: Theme.s4
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: head.text
             color: Theme.textDim
             font.family: Theme.fUi
@@ -240,6 +241,7 @@ Scope {
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: gb.glyph
             font.family: Theme.fIcon
             font.pixelSize: gb.px
@@ -542,6 +544,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: Sys.playerHasTrack ? Sys.playerTitle : qsTr("Nothing playing")
                                 elide: Text.ElideRight
                                 font.family: Theme.fUi
@@ -553,6 +556,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 visible: Sys.playerHasTrack && Sys.playerArtist !== ""
+                                textFormat: Text.PlainText
                                 text: Sys.playerArtist
                                 elide: Text.ElideRight
                                 font.family: Theme.fUi
@@ -657,6 +661,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                     renderType: Theme.textCrisp
                                     width: parent.width
                                     elide: Text.ElideRight
+                                    textFormat: Text.PlainText
                                     text: String(note.modelData.appName || qsTr("Notice"))
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
@@ -667,6 +672,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                     renderType: Theme.textCrisp
                                     width: parent.width
                                     elide: Text.ElideRight
+                                    textFormat: Text.PlainText
                                     text: String(note.modelData.summary || note.modelData.body || "")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption

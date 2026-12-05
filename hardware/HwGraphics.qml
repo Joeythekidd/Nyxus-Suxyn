@@ -40,6 +40,7 @@ ColumnLayout {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: win.shortGpu(gpuPanel.g.name)
                     color: Theme.text
                     font.family: FaceKit.fTech
@@ -143,6 +144,7 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: win.shortGpu(modelData.name) + (modelData.sleeping ? qsTr(" · sleeping") : "")
                             color: FaceKit.instDim
                             font.family: Theme.fUi

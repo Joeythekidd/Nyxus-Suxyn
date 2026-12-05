@@ -2108,7 +2108,7 @@ AppWindow {
                         anchors.margins: Theme.s6
                         spacing: Theme.s3
                         Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
-                        Label { Layout.fillWidth: true; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.accent }
+                        Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.accent }
                         Label { Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.warn; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
                         RowLayout {
                             spacing: Theme.s2
@@ -2187,10 +2187,10 @@ AppWindow {
                                         Layout.fillWidth: true
                                         Text { textFormat: Text.PlainText; Layout.maximumWidth: readCol.width * 0.45; text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         NyxIcon { visible: !!win.body && !!win.body.from && !!win.vipSet[String(win.body.from.email).toLowerCase()]; name: "heart"; size: 12; color: Theme.copper }
-                                        Label { Layout.fillWidth: true; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
-                                        Label { text: win.body ? win.fmtStamp(win.body.date || (win.curMsg ? win.curMsg.date : 0), "ddd d MMM yyyy, hh:mm") : "" }
+                                        Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
+                                        Label { textFormat: Text.PlainText; text: win.body ? win.fmtStamp(win.body.date || (win.curMsg ? win.curMsg.date : 0), "ddd d MMM yyyy, hh:mm") : "" }
                                     }
-                                    Label { Layout.fillWidth: true; text: win.body ? qsTr("To: %1").arg(win.whoList(win.body.to)) + (win.body.cc.length ? "   " + qsTr("Cc: %1").arg(win.whoList(win.body.cc)) : "") : "" }
+                                    Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body ? qsTr("To: %1").arg(win.whoList(win.body.to)) + (win.body.cc.length ? "   " + qsTr("Cc: %1").arg(win.whoList(win.body.cc)) : "") : "" }
                                 }
                             }
                             RowLayout {
@@ -2225,7 +2225,7 @@ AppWindow {
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
                                     NyxIcon { name: "shield"; size: 16; color: Theme.accent }
-                                    Label { Layout.fillWidth: true; color: Theme.text; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
+                                    Label { Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
                                     Tool { mark: qsTr("Show pictures"); onTapped: { win.showRemote = true; if (win.curMsg) win.loadBody(win.curMsg); } }
                                 }
                             }
@@ -2243,7 +2243,7 @@ AppWindow {
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
                                     NyxIcon { name: "list"; size: 16; color: Theme.textMuted }
-                                    Label { Layout.fillWidth: true; color: Theme.text; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
+                                    Label { Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
                                     Tool { icon: "x"; mark: qsTr("Unsubscribe"); onTapped: win.showUnsub() }
                                 }
                             }
@@ -2262,7 +2262,7 @@ AppWindow {
                                     selectByMouse: true
                                     textFormat: TextEdit.RichText
                                     wrapMode: TextEdit.Wrap
-                                    text: !win.body ? "" : win.original && win.body.original ? win.body.original : String(win.body.html).replace(/@@QUOTE@@/g, String(Theme.textMuted))
+                                    text: !win.body ? "" : win.original && win.body.original ? win.body.original : String(win.body.html).replace(/@@QUOTE@@/g, String(Theme.textMuted))   // plaintext-ok: mail-io rebuilds the body from an allow-list, remote pictures blocked (Q-039a D1)
                                     color: win.original ? Paper.paper.ink : Theme.text
                                     selectionColor: Theme.soften(Theme.accent, 0.35)
                                     font.family: Theme.fUi

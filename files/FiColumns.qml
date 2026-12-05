@@ -87,6 +87,7 @@ Flickable {
                             anchors.right: colChevron.left
                             anchors.rightMargin: Theme.s2
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: colRowItem.modelData.name
                             color: colRowItem.onPath ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi

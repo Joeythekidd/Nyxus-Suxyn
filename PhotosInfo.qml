@@ -169,7 +169,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: Theme.s2
                         SetGlyph { name: "layers"; size: 12; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
-                        Text { text: chip.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; text: chip.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: chipH; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: pi.openAlbum(chip.modelData.id, chip.modelData.name) }
@@ -200,7 +200,7 @@ Item {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             textFormat: Text.StyledText
-            text: qsTr("An edited copy of <b>%1</b>").arg(String(pi.info.orig || "").split("/").pop())
+            text: qsTr("An edited copy of <b>%1</b>").arg(String(pi.info.orig || "").split("/").pop().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))   // plaintext-ok: the file name is escaped (Q-039f D1)
             color: Theme.textMuted
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1

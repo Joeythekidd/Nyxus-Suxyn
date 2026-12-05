@@ -14,6 +14,7 @@ RowLayout {
     spacing: Theme.s3
     Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: {
             var pn = win.ap;
             if (!pn) return "";

@@ -100,12 +100,14 @@ ColumnLayout {
                     readonly property var f: win.cpuInfo.freqMhz ? win.cpuInfo.freqMhz[cc.index] : null
                     Text {
                         id: ccLbl
+                        textFormat: Text.PlainText
                         text: qsTr("cpu%1").arg(cc.index)
                         color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tMicro
                         renderType: Theme.textCrisp
                     }
                     Text {
                         anchors.right: parent.right
+                        textFormat: Text.PlainText
                         text: win.pctInt(win.cores[cc.index]) + (win.hasNum(cc.f) ? "  " + (cc.f / 1000).toFixed(1) + " GHz" : "")
                         color: win.hasNum(win.cores[cc.index]) && win.cores[cc.index] >= 85 ? win.cWarmGlow : FaceKit.instMuted
                         font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 })

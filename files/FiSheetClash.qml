@@ -15,6 +15,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
         text: (win.sheetData.dir ? qsTr("A folder with this name is already in %1.") : qsTr("A file with this name is already in %1."))
               .arg(win.baseName(win.sheetData.dest || "") || "/")
               + " " + qsTr("Replace moves the old one to the Trash first, so nothing is lost.")

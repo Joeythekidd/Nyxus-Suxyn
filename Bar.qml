@@ -1419,6 +1419,7 @@ PanelWindow {
                     }
                     // Bound to the wordmark, never retyped: the product
                     // signature exists once in this file.
+                    textFormat: Text.PlainText
                     text: wordmark.text
                     font: wordmark.font
                     color: wordmark.color
@@ -2405,9 +2406,11 @@ PanelWindow {
 
                     property string noticeSummary: ""
                     property string noticeApp: ""
+                    // Q-039f D1: a summary/app name comes from any app or mail server. Both Texts below are
+                    // PlainText; here it is also flattened to one plain line (no newlines/tabs, bounded).
                     function announce(summary, appName) {
-                        noticeSummary = summary;
-                        noticeApp = appName;
+                        noticeSummary = String(summary || "").replace(/\s+/g, " ").trim().substring(0, 300);
+                        noticeApp = String(appName || "").replace(/\s+/g, " ").trim().substring(0, 60);
                         noticeLife.restart();
                     }
                     Timer {
@@ -2459,6 +2462,7 @@ PanelWindow {
 
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: crest.mode === 1 ? qsTr("BATTERY LOW")
                                 : crest.mode === 2 ? (crest.noticeApp || "NOTICE").toUpperCase()
                                 : crest.mode === 4 ? qsTr("NO NETWORK")
@@ -2474,6 +2478,7 @@ PanelWindow {
                             renderType: Theme.textCrisp
                             id: crestText
                             width: Math.min(implicitWidth, 260)
+                            textFormat: Text.PlainText
                             text: crest.mode === 1 ? Sys.batteryPercent + "% remaining"
                                 : crest.mode === 2 ? crest.noticeSummary
                                 : crest.mode === 4 ? qsTr("Wi-Fi is on, not connected")
@@ -2724,6 +2729,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: midClockTime.text
                         font: midClockTime.font
                         color: midClockTime.color
@@ -2731,6 +2737,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: midClockDate.text
                         font: midClockDate.font
                         color: midClockDate.color
@@ -2765,6 +2772,7 @@ PanelWindow {
                     renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(implicitWidth, 260)
+                    textFormat: Text.PlainText
                     text: (Sys.playerTitle || qsTr("Unknown track"))
                           + (Sys.playerArtist ? "  ·  " + Sys.playerArtist : "")
                     font.family: Theme.fUi
@@ -2795,6 +2803,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: midNoticeLabel.text
                         font: midNoticeLabel.font
                         color: midNoticeLabel.color
@@ -2803,6 +2812,7 @@ PanelWindow {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: midNoticeLine.width
+                        textFormat: Text.PlainText
                         text: midNoticeLine.text
                         font: midNoticeLine.font
                         color: midNoticeLine.color
@@ -2859,6 +2869,7 @@ PanelWindow {
                             // here could never render, and reading it invited the
                             // WIP-640(b) mistake back in. Gone; the title is the
                             // title.
+                            textFormat: Text.PlainText
                             text: Sys.playerTitle
                             elide: Text.ElideRight
                             font.family: Theme.fUi
@@ -2869,6 +2880,7 @@ PanelWindow {
                         Text {
                             renderType: Theme.textCrisp
                             width: 108
+                            textFormat: Text.PlainText
                             text: Sys.playerArtist
                             elide: Text.ElideRight
                             font.family: Theme.fUi
@@ -2916,6 +2928,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: Sys.playerPlaying ? "" : ""
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tHead

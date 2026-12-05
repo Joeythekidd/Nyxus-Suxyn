@@ -36,6 +36,7 @@ Item {
     Text {
         id: lab
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: tab.text.toUpperCase()
         color: tab.current ? FaceKit.text : hh.hovered ? FaceKit.text : FaceKit.instDim
         font.family: FaceKit.fNum

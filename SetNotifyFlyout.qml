@@ -249,6 +249,7 @@ Item {
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: String(entryRow.modelData.summary || "")
                                         color: Theme.text
                                         font.family: Theme.fUi
@@ -270,6 +271,7 @@ Item {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: String(entryRow.modelData.appName || "")
                                     visible: text !== ""
                                     color: Theme.textDim
@@ -377,6 +379,7 @@ Item {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         visible: Sys.notifyApps.length > 4
+                        textFormat: Text.PlainText
                         text: (Sys.notifyApps.length - 4) + qsTr(" more in Settings ▸ Notifications")
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -419,6 +422,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: line.label
             color: Theme.text
             font.family: Theme.fUi
@@ -428,6 +432,7 @@ Item {
 
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: line.reading
             visible: line.reading !== ""
             color: Theme.textDim

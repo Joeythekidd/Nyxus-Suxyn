@@ -119,6 +119,7 @@ ColumnLayout {
                     spacing: Theme.s3
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: sr.modelData.head ? String(sr.modelData.label).toUpperCase() : ""
                         color: FaceKit.instAcc
                         font.family: Theme.fUi
@@ -129,6 +130,7 @@ ColumnLayout {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: sr.modelData.head ? sr.modelData.sub : ""
                         color: FaceKit.instDim
                         font.family: Theme.fUi
@@ -149,6 +151,7 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: sr.ch ? sr.ch.label : ""
                             color: Theme.text
                             font.family: Theme.fUi
@@ -159,6 +162,7 @@ ColumnLayout {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: !!(sr.ch && (sr.ch.note || (sr.ch.raw && sr.ch.raw !== sr.ch.label)))
+                            textFormat: Text.PlainText
                             text: sr.ch ? (sr.ch.note ? sr.ch.note : (sr.ch.raw && sr.ch.raw !== sr.ch.label ? sr.ch.raw : "")) : ""
                             color: FaceKit.instDim
                             font.family: Theme.fUi

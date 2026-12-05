@@ -199,11 +199,11 @@ ColumnLayout {
                                 spacing: 0
                                 RowLayout {
                                     spacing: Theme.s3
-                                    Text { renderType: Theme.textCrisp; text: mr.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                    Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: mr.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                            font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 190 }
                                     StoreChip { text: br.s.srcLabel(mr.modelData); tone: br.s.srcColor(mr.modelData) }
                                 }
-                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: mr.modelData.summary || ""
+                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: mr.modelData.summary || ""
                                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                             }
                             StoreAction { store: br.s; app: mr.modelData; useOverride: true; installedOverride: mr.modelData.installed === true }

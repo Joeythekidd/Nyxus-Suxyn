@@ -196,6 +196,7 @@ ColumnLayout {
                             spacing: Theme.s3
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: row.isCap ? "" : (row.a.name || row.a.id)
                                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                 elide: Text.ElideRight
@@ -219,6 +220,7 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: row.isCap ? "" : (row.a.summary || "")
                             color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight

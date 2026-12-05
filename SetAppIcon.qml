@@ -85,6 +85,7 @@ Item {
     }
     Text {
         visible: ai.src === ""; anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: ai.mark !== "" ? ai.mark : ai.name.charAt(0).toUpperCase()
         color: ai.ink5
         opacity: ai.letterPlate ? Theme.aLogo : 1

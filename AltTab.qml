@@ -512,6 +512,7 @@ Scope {
                                     anchors.rightMargin: Theme.s3
                                     anchors.verticalCenter: parent.verticalCenter
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: cardSlot.modelData.title
                                     color: cardSlot.picked ? Theme.text : Theme.textMuted
                                     font.family: Theme.fUi
@@ -630,6 +631,7 @@ Scope {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.cur ? (root.cur.app && root.cur.app !== root.cur.title ? root.cur.app + "  ·  " + root.cur.title : root.cur.title) : ""
                     color: Theme.text
                     font.family: Theme.fUi

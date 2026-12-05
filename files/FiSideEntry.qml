@@ -57,6 +57,7 @@ Item {
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: se.label
             color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
             font.family: Theme.fUi

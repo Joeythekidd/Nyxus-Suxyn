@@ -107,6 +107,7 @@ Item {
                     spacing: 0
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: chip.modelData.name || ""
                         color: CardsTheme.textPrimary
                         font.pixelSize: Theme.typePx(12)

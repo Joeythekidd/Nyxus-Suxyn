@@ -48,6 +48,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.maximumWidth: col.width
             visible: em.title !== ""
+            textFormat: Text.PlainText
             text: em.title
             elide: Text.ElideRight
             font.family: Theme.fUi
@@ -60,6 +61,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.maximumWidth: Math.min(360, col.width)
             visible: em.text !== ""
+            textFormat: Text.PlainText
             text: em.text
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter

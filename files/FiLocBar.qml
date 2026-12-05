@@ -98,6 +98,7 @@ Item {
                             id: crumbLabel
                             x: Theme.s3 + (crumbIcon.visible ? 22 : 0)
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: crumbItem.modelData.label
                             color: crumbItem.last ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi

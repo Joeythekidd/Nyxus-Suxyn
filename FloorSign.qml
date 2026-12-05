@@ -17,6 +17,7 @@ Rectangle {
         spacing: 8
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: sign.title
             color: sign.neon
             font.pixelSize: 42
@@ -26,6 +27,7 @@ Rectangle {
         Text {
             renderType: Theme.textCrisp
             visible: sign.sub !== ""
+            textFormat: Text.PlainText
             text: sign.sub
             color: "#e8e4dc"
             font.pixelSize: 22

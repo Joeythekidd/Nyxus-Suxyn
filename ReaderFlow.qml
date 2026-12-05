@@ -414,6 +414,7 @@ Item {
                     color: nm.containsMouse ? fv.th.link : fv.th.ink
                     font.family: fv.family
                     font.pixelSize: Math.round(fv.fs * 1.1)
+                    textFormat: Text.PlainText
                     text: fv.ch + 1 < fv.chapters.length ? (fv.chapters[fv.ch + 1].title || qsTr("Next chapter")) + "  →"
                                                          : qsTr("You have finished this book.")
                     MouseArea {
@@ -502,6 +503,7 @@ Item {
             font.family: fv.family
             font.pixelSize: Math.max(11, Math.round(fv.fs * 0.66))
             font.italic: true
+            textFormat: Text.PlainText
             text: fv.ch >= 0 && fv.chapters[fv.ch] ? fv.chapters[fv.ch].title : ""
         }
         Text {

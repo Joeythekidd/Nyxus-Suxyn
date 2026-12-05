@@ -338,6 +338,7 @@ Item {
                         spacing: 0
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: lv.lib.title
                             elide: Text.ElideRight
                             color: Theme.text
@@ -349,6 +350,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
+                            textFormat: Text.PlainText
                             text: lv.subtitle
                             color: Theme.textMuted
                             font.family: Theme.fUi

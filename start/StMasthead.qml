@@ -59,6 +59,7 @@ RowLayout {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: facePic.status !== Image.Ready
+                        textFormat: Text.PlainText
                         text: (root.userName.length > 0 ? root.userName.charAt(0) : "n").toUpperCase()
                         color: Theme.text
                         font.family: Theme.fUiTitle
@@ -103,6 +104,7 @@ RowLayout {
                 spacing: 2
                 Text {
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.userName
                     color: Theme.text
                     font.family: Theme.fUiTitle
@@ -119,6 +121,7 @@ RowLayout {
                     }
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: Sys.wifiName.toUpperCase()
                         color: Theme.textDim
                         font.family: Theme.fUi
@@ -174,6 +177,7 @@ RowLayout {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.alignment: Qt.AlignHCenter
+                    textFormat: Text.PlainText
                     text: idBtn.modelData.glyph
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tBody
@@ -185,6 +189,7 @@ RowLayout {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.alignment: Qt.AlignHCenter
+                    textFormat: Text.PlainText
                     text: idBtn.modelData.label
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro

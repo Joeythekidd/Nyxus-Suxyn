@@ -1888,7 +1888,7 @@ AppWindow {
                             width: prevFlick.width
                             textFormat: Text.MarkdownText
                             wrapMode: Text.WordWrap
-                            text: parent.parent.visible ? edit.text : ""
+                            text: parent.parent.visible ? Syn.safeMarkdown(edit.text) : ""   // plaintext-ok: Syn.safeMarkdown turns raw HTML and pictures into text/links (Q-039f D1)
                             color: Theme.text
                             linkColor: Theme.accent
                             font.family: Theme.fUi

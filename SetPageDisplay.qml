@@ -1273,6 +1273,7 @@ SetPage {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         width: parent.width - 2 * Theme.s4
+                        textFormat: Text.PlainText
                         text: String(tile.modelData.name || "DISPLAY") + "\n"
                               + tile.modelData.width + "×" + tile.modelData.height
                         color: Theme.text

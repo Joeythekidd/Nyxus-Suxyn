@@ -158,10 +158,11 @@ ColumnLayout {
                     }
                     Text { renderType: Theme.textCrisp; Layout.preferredWidth: 92; text: row.modelData.cap ? "" : hp.word(row.modelData.e.kind)
                            color: row.modelData.cap ? Theme.textDim : hp.tone(row.modelData.e.kind); font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
-                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 260; text: row.modelData.cap ? "" : row.modelData.e.name
+                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 260; textFormat: Text.PlainText; text: row.modelData.cap ? "" : row.modelData.e.name
                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.modelData.cap ? "" : (row.modelData.e.from ? row.modelData.e.from + "  →  " + row.modelData.e.to : row.modelData.e.to)
                         color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
                     }

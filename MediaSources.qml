@@ -38,7 +38,7 @@ Item {
                 visible: card.title.length > 0
                 AppCap { label: card.title }
                 Item { Layout.fillWidth: true }
-                Text { visible: card.note.length > 0; text: card.note; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { visible: card.note.length > 0; textFormat: Text.PlainText; text: card.note; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             }
         }
     }
@@ -46,8 +46,8 @@ Item {
         property string title: ""
         property string sub: ""
         spacing: 2
-        Text { text: parent.title; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * src.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-        Text { text: parent.sub; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+        Text { textFormat: Text.PlainText; text: parent.title; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * src.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+        Text { textFormat: Text.PlainText; text: parent.sub; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
     }
 
     // ══ RADIO ═══════════════════════════════════════════════════════════════
@@ -88,8 +88,8 @@ Item {
                     x: Theme.s4 + 40 + Theme.s4
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - x - 200
-                    Text { width: parent.width; text: st.modelData.name; color: st.on ? Theme.tealGlow : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                    Text { width: parent.width; text: (st.modelData.genre ? st.modelData.genre + "  ·  " : "") + st.modelData.url + (st.on && src.a.ipc.title ? "  ·  ♪ " + src.a.ipc.title : "")
+                    Text { width: parent.width; textFormat: Text.PlainText; text: st.modelData.name; color: st.on ? Theme.tealGlow : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                    Text { width: parent.width; textFormat: Text.PlainText; text: (st.modelData.genre ? st.modelData.genre + "  ·  " : "") + st.modelData.url + (st.on && src.a.ipc.title ? "  ·  ♪ " + src.a.ipc.title : "")
                            color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                 }
                 Row {
@@ -235,9 +235,9 @@ Item {
                         x: Theme.s2 + 44 + Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x - 120
-                        Text { width: parent.width; text: (pl.p ? (pl.p.identity || pl.p.dbusName) : "") + (pl.ours ? qsTr(" (this app)") : ""); color: pl.p && pl.p.isPlaying ? Theme.tealGlow : Theme.text
+                        Text { width: parent.width; textFormat: Text.PlainText; text: (pl.p ? (pl.p.identity || pl.p.dbusName) : "") + (pl.ours ? qsTr(" (this app)") : ""); color: pl.p && pl.p.isPlaying ? Theme.tealGlow : Theme.text
                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                        Text { width: parent.width; text: pl.p ? ([pl.p.trackTitle, pl.p.trackArtist].filter(function (x) { return !!x; }).join(" — ") || qsTr("No track details")) : ""
+                        Text { width: parent.width; textFormat: Text.PlainText; text: pl.p ? ([pl.p.trackTitle, pl.p.trackArtist].filter(function (x) { return !!x; }).join(" — ") || qsTr("No track details")) : ""
                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     Row {
@@ -396,8 +396,8 @@ Item {
                             Column {
                                 x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 2 * Theme.s3
-                                Text { width: parent.width; text: cr.modelData.title + (cr.dup ? "  ×" + cr.modelData.n : ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                                Text { width: parent.width; text: cr.dup ? (cr.modelData.artist || "") : (cr.modelData.path || ""); color: Theme.textDim; font.family: cr.dup ? Theme.fUi : Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
+                                Text { width: parent.width; textFormat: Text.PlainText; text: cr.modelData.title + (cr.dup ? "  ×" + cr.modelData.n : ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                                Text { width: parent.width; textFormat: Text.PlainText; text: cr.dup ? (cr.modelData.artist || "") : (cr.modelData.path || ""); color: Theme.textDim; font.family: cr.dup ? Theme.fUi : Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
                             }
                             HoverHandler { id: crHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler {

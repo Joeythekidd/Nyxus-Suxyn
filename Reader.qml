@@ -1953,6 +1953,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     visible: win.sheet === "note"
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: win.noting ? "“" + String(win.noting.text || "").replace(/\s+/g, " ") + "”" : ""
                     color: Theme.textMuted
                     font.family: Pal.fonts.serif.family
@@ -2070,6 +2071,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: infoSheet.b ? infoSheet.b.title : win.docTitle
                     color: Theme.text
                     font.family: Pal.fonts.serif.family

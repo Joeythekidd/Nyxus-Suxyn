@@ -314,6 +314,7 @@ Item {
                             spacing: 6
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: root.cardName
                                 color: CardsTheme.textPrimary
                                 font.pixelSize: 20
@@ -324,6 +325,7 @@ Item {
                             }
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: root.setName + (root.number ? "  ·  " + root.number : "")
                                 color: CardsTheme.textMuted
                                 font.pixelSize: Theme.typePx(12)
@@ -354,6 +356,7 @@ Item {
                                             renderType: Theme.textCrisp
                                             id: pillTxt
                                             anchors.centerIn: parent
+                                            textFormat: Text.PlainText
                                             text: modelData.text
                                             color: modelData.color
                                             font.pixelSize: Theme.typePx(10)
@@ -367,6 +370,7 @@ Item {
                             Text {
                                 renderType: Theme.textCrisp
                                 visible: root.artist.length > 0
+                                textFormat: Text.PlainText
                                 text: "Artist  " + root.artist
                                 color: CardsTheme.textMuted
                                 font.pixelSize: Theme.typePx(11)
@@ -550,6 +554,7 @@ Item {
                                     spacing: 0
                                     Text {
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: modelData.label
                                         color: CardsTheme.neonMagenta
                                         font.pixelSize: Theme.typePx(10)
@@ -590,6 +595,7 @@ Item {
                             anchors.margins: 10
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: "LOCKED SLAB  " + ((root.slabs.locked && root.slabs.locked.label) || "")
                                 color: CardsTheme.neonAmber
                                 font.pixelSize: Theme.typePx(11)

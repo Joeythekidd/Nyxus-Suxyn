@@ -23,6 +23,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: sc.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -46,6 +47,7 @@ Item {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             visible: sc.sub.length > 0
+            textFormat: Text.PlainText
             text: sc.sub
             color: FaceKit.instMuted
             font.family: Theme.fUi

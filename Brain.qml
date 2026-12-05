@@ -16,6 +16,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "./appkit"
+import "EditorSyntax.js" as Syn
 
 AppWindow {
     id: win
@@ -428,7 +429,7 @@ AppWindow {
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.margins: Theme.s4
-                                    text: bub.modelData.text
+                                    text: bub.mine ? bub.modelData.text : Syn.safeMarkdown(bub.modelData.text)   // the engine may repeat a mail it read: no raw HTML, no pictures (Q-039f D1)
                                     // the engine writes Markdown (bold, lists, code); what the person typed stays as typed
                                     textFormat: bub.mine ? TextEdit.PlainText : TextEdit.MarkdownText
                                     readOnly: true

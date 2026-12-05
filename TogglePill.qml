@@ -334,6 +334,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: pill.label
                     color: pill.active ? Theme.text : Theme.textMuted
                     font.family: Theme.fUi
@@ -345,6 +346,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: pill.sub
                     visible: pill.sub.length > 0
                     color: Theme.textDim

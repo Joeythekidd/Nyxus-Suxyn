@@ -320,7 +320,7 @@ Item {
         property string label: ""
         property string count: ""
         width: body.colW; height: lt.implicitHeight
-        Text { id: lt; text: sl.label.toUpperCase(); color: Theme.textDim
+        Text { id: lt; textFormat: Text.PlainText; text: sl.label.toUpperCase(); color: Theme.textDim
             font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
             font.letterSpacing: Theme.trackLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
         Text { anchors.right: parent.right; text: sl.count; color: Theme.textDim
@@ -421,6 +421,7 @@ Item {
         }
         Text {
             visible: ai.letterPlate; anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: ai.name.charAt(0).toUpperCase()
             color: Qt.color(Theme.lookLayer[5])
             opacity: Theme.aLogo
@@ -472,6 +473,7 @@ Item {
         AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
             x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
         Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
+            textFormat: Text.PlainText
             text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
@@ -550,10 +552,10 @@ Item {
             x: Theme.s4 + ar.iconSize + Theme.s4; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - kindText.width - Theme.s6 - Theme.s4
             Text { textFormat: Text.StyledText; width: parent.width; elide: Text.ElideRight
-                text: ar.app ? start.marked(ar.app.name, ar.hi) : ""
+                text: ar.app ? start.marked(ar.app.name, ar.hi) : ""   // plaintext-ok: marked() escapes every piece (esc)
                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp }
-            Text { visible: ar.hint !== ""; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
+            Text { visible: ar.hint !== ""; textFormat: Text.PlainText; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                 renderType: Theme.textCrisp }
         }
@@ -831,6 +833,7 @@ Item {
                                         // GRAMMAR 9c2: a recent FILE is a system item, so it is a glyph in a row - no tile
                                         FileMark { name: rc.modelData.name; anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4 - Theme.s2; anchors.verticalCenter: parent.verticalCenter
+                                            textFormat: Text.PlainText
                                             text: rc.modelData.name; elide: Text.ElideMiddle; color: Theme.text
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                             renderType: Theme.textCrisp }
@@ -869,6 +872,7 @@ Item {
                                         // GRAMMAR 9c2: tiles/plates are for APPS. A folder is a glyph in a row and follows the look
                                         LookGlyph { name: start.placeGlyph(pl.modelData.name); anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                                            textFormat: Text.PlainText
                                             text: pl.modelData.name; elide: Text.ElideRight; color: Theme.text
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                             renderType: Theme.textCrisp }
@@ -991,10 +995,10 @@ Item {
                                 Column {
                                     x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - x - ansKind.width - Theme.s6 - Theme.s4
-                                    Text { text: launcher.answer ? launcher.answer.text : ""; width: parent.width; elide: Text.ElideRight
+                                    Text { textFormat: Text.PlainText; text: launcher.answer ? launcher.answer.text : ""; width: parent.width; elide: Text.ElideRight
                                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
-                                    Text { text: launcher.answer ? launcher.answer.line : ""; width: parent.width; elide: Text.ElideRight
+                                    Text { textFormat: Text.PlainText; text: launcher.answer ? launcher.answer.line : ""; width: parent.width; elide: Text.ElideRight
                                         color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                         lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
                                 }
@@ -1051,6 +1055,7 @@ Item {
                         Text {
                             visible: launcher.searching && launcher.resultRows.length === 0 && launcher.answer === null
                             width: body.colW; wrapMode: Text.WordWrap
+                            textFormat: Text.PlainText
                             text: StartCalc.isDefineQuery(launcher.query)
                                   ? qsTr("There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.")
                                   : qsTr("Nothing matches “%1”. Press Enter to search everything installed.").arg(String(launcher.query).trim())
@@ -1080,6 +1085,7 @@ Item {
                         gradTop: Theme.violetBody; gradMid: Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder)); gradFoot: Theme.violetDeep
                         borderWidth: 1; borderColor: Theme.soften(Theme.lookSeam, Theme.aStrong)
                         Text { anchors.centerIn: parent; visible: face.status !== Image.Ready
+                            textFormat: Text.PlainText
                             text: String(launcher.userName).charAt(0).toUpperCase(); color: start.ink5
                             font.family: Theme.fUi; font.weight: Font.DemiBold; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
                     }
@@ -1096,9 +1102,9 @@ Item {
                     Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
                         Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
                     Column { x: Theme.s10 + Theme.s4; anchors.verticalCenter: parent.verticalCenter
-                        Text { id: nameText; text: launcher.userName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                        Text { id: nameText; textFormat: Text.PlainText; text: launcher.userName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                        Text { id: hostText; text: launcher.hostName; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        Text { id: hostText; textFormat: Text.PlainText; text: launcher.hostName; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp } }
                     HoverHandler { id: acctHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: acctTap; onTapped: launcher.openQmlSettings("account") }
@@ -1143,7 +1149,7 @@ Item {
                                 radius: Theme.r1; antialiasing: true
                                 color: Theme.elevated
                                 border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
-                                Text { id: tipText; anchors.centerIn: parent; text: fb.modelData.label; color: Theme.text
+                                Text { id: tipText; anchors.centerIn: parent; textFormat: Text.PlainText; text: fb.modelData.label; color: Theme.text
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                             }
                             HoverHandler { id: fbHov; cursorShape: Qt.PointingHandCursor }

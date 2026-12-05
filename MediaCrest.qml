@@ -452,6 +452,7 @@ PanelWindow {
                         renderType: Theme.textCrisp
                         id: srcLabel
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: root.sourceName
                         color: root.icePrimary
                         font.family: Theme.fUi
@@ -632,6 +633,7 @@ PanelWindow {
                 // When the source publishes nothing, this says so in words
                 // rather than falling through to the audio device, which read
                 // as an artist called "Built-in Audio Analogue Stereo".
+                textFormat: Text.PlainText
                 text: MediaSource.displaySubtitle.length
                       ? MediaSource.displaySubtitle : root.deviceName
                 color: Theme.textMuted

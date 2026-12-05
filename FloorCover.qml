@@ -75,6 +75,7 @@ Item {
             visible: img.status !== Image.Ready
             anchors.centerIn: parent
             width: parent.width - Theme.s8
+            textFormat: Text.PlainText
             text: cover.title.length ? cover.title.charAt(0) : ""
             color: Theme.teal
             font.family: Theme.fUiTitle
@@ -116,6 +117,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             width: parent.width
+            textFormat: Text.PlainText
             text: cover.title
             color: cover.hot ? Theme.tealGlow : Theme.textMuted
             font.family: Theme.fUi
@@ -127,6 +129,7 @@ Item {
             renderType: Theme.textCrisp
             visible: cover.subtitle.length > 0
             width: parent.width
+            textFormat: Text.PlainText
             text: cover.subtitle
             color: Theme.textDim
             font.family: Theme.fUi

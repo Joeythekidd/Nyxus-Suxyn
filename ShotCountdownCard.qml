@@ -77,6 +77,7 @@ Item {
         width: parent.width
         y: dial.y + dial.height + Theme.s5
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: cd.label
         color: Theme.text
         font.family: Theme.fUi

@@ -43,6 +43,7 @@ PreviewKit {
             Text { x: 130; y: 6; width: kit.cw - 134; elide: Text.ElideRight
                 text: cell.it.n; color: Theme.textBase; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
             Text { x: 130; y: 22; width: kit.cw - 134; elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: "-> " + (SetIcons.resolve(cell.it.n).drawn || SetIcons.resolve(cell.it.n).glyph) + "  [" + cell.it.g + "]"
                 color: SetIcons.resolve(cell.it.n).known ? Theme.textMuted : Theme.danger
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption }

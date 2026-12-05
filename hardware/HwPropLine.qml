@@ -31,6 +31,7 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 2
         width: Math.min(150, parent.width * 0.36)
+        textFormat: Text.PlainText
         text: pl.label
         color: FaceKit.instDim
         font.family: Theme.fUi

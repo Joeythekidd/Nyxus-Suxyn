@@ -932,7 +932,7 @@ Flickable {
                             height: gd.headH + gd.chartH + (gd.g && gd.g.cores ? 2 + 14 : 0)
                             Row {
                                 x: 0; y: 0; height: gd.headH; spacing: Theme.s4
-                                Label { text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
+                                Label { textFormat: Text.PlainText; text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
                                 T { visible: !!(gd.g && gd.g.note); text: gd.g && gd.g.note ? gd.g.note : ""; color: Theme.textDim
                                     font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel; anchors.verticalCenter: parent.verticalCenter }
                             }
@@ -1566,6 +1566,7 @@ Flickable {
                         visible: nr.head && !nr.editing
                         x: 0; y: Theme.s9 - 4 - height
                         width: nr.width - (nr.hot ? acts.width + Theme.s2 : cntH.width + Theme.s2)
+                        textFormat: Text.PlainText
                         text: nr.armed ? qsTr("Delete this heading? Press x again") : nr.modelData.text
                         color: nr.armed ? Theme.danger : Theme.textMuted
                         font.pixelSize: Theme.tLabel; elide: Text.ElideRight
@@ -2284,7 +2285,7 @@ Flickable {
                     spacing: Theme.s2
                     Item {
                         width: parent.width; height: Theme.lhLabel
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.title : "" }
+                        Label { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: wf.rich ? wf.v.detail.title : "" }
                         Row {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             spacing: Theme.s4
