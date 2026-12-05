@@ -2314,7 +2314,7 @@ AppWindow {
     Process {
         id: udisksWatch
         running: win.visible
-        command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.UDisks2"]
+        command: ["setpriv", "--pdeathsig", "TERM", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.UDisks2"]
         stdout: SplitParser {
             onRead: function (line) {
                 if (/InterfacesAdded|InterfacesRemoved|MountPoints/.test(String(line))) placesSettle.restart();

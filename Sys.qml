@@ -18,6 +18,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
 import "BtModel.js" as BtModel
+import "NotifyRules.js" as NotifyRules
 
 Singleton {
     id: sys
@@ -82,6 +83,8 @@ Singleton {
     // something, so the one thing that still interrupts is the one the sender
     // marked critical.
     signal urgent(string summary, string body, string appName)
+    // A shell-made warning that no longer applies (the charger went in): close its card. The record stays in the flyout.
+    signal retracted(string summary, string appName)
 
     // ── THE BOUND on the tracked list (WIP-661) ──────────────────────────
     // Until this existed, nothing in the whole shell ever expired, aged out
@@ -249,6 +252,20 @@ Singleton {
         SettingsStore.setValue("notify_apps", next);
     }
 
+    // Q-038 / AUD-025: forget one app's rule (back to allowed, with sound), or allow/block every
+    // listed app at once. Same `notify_apps` object, same enforcement path; rules in NotifyRules.js.
+    function clearAppNotifyRule(appName) {
+        SettingsStore.setValue("notify_apps", NotifyRules.withoutRule(SettingsStore.value("notify_apps", null), appName));
+    }
+    function setAllAppNotify(allow) {
+        SettingsStore.setValue("notify_apps",
+            NotifyRules.withAll(SettingsStore.value("notify_apps", null), sys.notifyApps, allow));
+    }
+    function hasAppNotifyRule(appName) {
+        var all = SettingsStore.value("notify_apps", null);
+        return !!(all && typeof all === "object" && all[String(appName || "")] !== undefined);
+    }
+
     // Every app name this session has actually seen a notification from, in
     // first-seen order, plus every app already carrying a rule. Derived, so
     // the flyout can never list an app that has not really spoken here.
@@ -414,12 +431,14 @@ Singleton {
             // TRK-3217 — an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
             // keeps it, the screen does not.
-            if (!sys.appNotifyAllowed(a))
+            // Critical alerts are never silenced by a per-app switch or Block all
+            // (Q-038 D1): they are the system's way of saying something is wrong.
+            if (!crit && !sys.appNotifyAllowed(a))
                 return;
             sys.notified(s, b, a);
             if (crit)
                 sys.urgent(s, b, a);
-            if (sys.appNotifySound(a))
+            if (crit || sys.appNotifySound(a))
                 sys.playSound(crit ? "alert" : "notification");
         }
     }
@@ -655,6 +674,7 @@ Singleton {
     // system happens to have chosen. Streams are excluded — those are
     // applications playing audio, not devices you can send audio to.
     readonly property var audioSinks: {
+        if (sys._audTest) return sys._audTestSinks;
         var out = [];
         var seen = {};
         var all = Pipewire.nodes ? Pipewire.nodes.values : [];
@@ -739,6 +759,7 @@ Singleton {
     // its audio interface is bound, and a row whose slider has nothing behind
     // it is a control that lies.
     readonly property var appStreams: {
+        if (sys._audTest) return sys._audTestStreams;
         var out = [];
         var all = Pipewire.nodes ? Pipewire.nodes.values : [];
         for (var i = 0; i < all.length; i++) {
@@ -760,7 +781,7 @@ Singleton {
     // nowhere. The list is bound, so a stream that goes away is untracked in
     // the same evaluation that drops its row: nothing to leak, nothing to
     // clean up on a timer.
-    PwObjectTracker { objects: sys.appStreams }
+    PwObjectTracker { objects: sys._audTest ? [] : sys.appStreams }
 
     // The name a person reads. `application.name` is what the app declares
     // about ITSELF ("Chromium", "mpv"); `media.name` is what is playing and
@@ -787,6 +808,93 @@ Singleton {
         var p = n.properties || ({});
         return String(p["application.icon-name"] || "");
     }
+    // ── per-app output device (Q-023 · aud-devices) ──────────────────────
+    // Which output each app plays on, remembered by the app's own name in the
+    // additive settings key `audio_app_routes` ({ "<app name>": "<sink node.name>" }).
+    // Routing = PipeWire's own `target.object` metadata on the stream node
+    // (`pw-metadata`, a plain user-session tool, no polkit); WirePlumber follows it.
+    // A saved route is re-applied once for every stream that appears. "" = follow
+    // the system default (the route is forgotten and the metadata cleared).
+    readonly property var appRoutes: {
+        var v = SettingsStore.value("audio_app_routes", null);
+        return (v && typeof v === "object") ? v : ({});
+    }
+    property var _routeApplied: ({})
+    // Harness only: NYXUS_AUDIO_TEST=<file.json> ({ sinks:[{name,description}], streams:[{id,app,media}] })
+    // stands in for PipeWire, which the sealed fence does not have. Never set on a real session.
+    readonly property string _audTestFile: Quickshell.env("NYXUS_AUDIO_TEST") || ""
+    readonly property bool _audTest: sys._audTestFile !== ""
+    property var _audTestSinks: []
+    property var _audTestStreams: []
+    Process {
+        running: sys._audTest
+        command: ["cat", sys._audTestFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var d = JSON.parse(this.text);
+                    sys._audTestSinks = (d.sinks || []).map(function (x) {
+                        return { name: x.name, description: x.description, nickname: "", isSink: true, isStream: false, audio: { volume: 1, muted: false } };
+                    });
+                    sys._audTestStreams = (d.streams || []).map(function (x) {
+                        return { id: x.id, name: x.app, description: x.app, nickname: "", audio: { volume: 0.6, muted: false },
+                                 properties: { "application.name": x.app, "media.name": x.media || "" } };
+                    });
+                } catch (e) { console.warn("NYXUS_AUDIO_TEST unreadable: " + e); }
+            }
+        }
+    }
+    function appRouteFor(n) { return n ? String(sys.appRoutes[sys.streamLabel(n)] || "") : ""; }
+    function sinkByName(name) {
+        if (sys._audTest) {
+            for (var t = 0; t < sys._audTestSinks.length; t++)
+                if (sys._audTestSinks[t].name === name) return sys._audTestSinks[t];
+            return null;
+        }
+        var all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        for (var i = 0; i < all.length; i++) {
+            var n = all[i];
+            if (n && n.isSink && !n.isStream && String(n.name || "") === name) return n;
+        }
+        return null;
+    }
+    function _pwTarget(n, name) {
+        if (!n || n.id === undefined) return;
+        Quickshell.execDetached(name !== ""
+            ? ["pw-metadata", String(n.id), "target.object", name]
+            : ["pw-metadata", "-d", String(n.id), "target.object"]);
+    }
+    // Move one stream now and remember the choice for next time. sinkNode null = system default.
+    function routeStream(n, sinkNode) {
+        if (!n) return;
+        var key = sys.streamLabel(n);
+        var next = {};
+        for (var k in sys.appRoutes) next[k] = sys.appRoutes[k];
+        if (sinkNode && sinkNode.name) next[key] = String(sinkNode.name);
+        else delete next[key];
+        SettingsStore.setValue("audio_app_routes", next);
+        sys._pwTarget(n, sinkNode && sinkNode.name ? String(sinkNode.name) : "");
+        var done = sys._routeApplied; done[n.id] = true; sys._routeApplied = done;
+    }
+    function applyRoutes() {
+        var list = sys.appStreams || [];
+        var done = sys._routeApplied;
+        var live = {};
+        for (var i = 0; i < list.length; i++) {
+            var n = list[i];
+            live[n.id] = true;
+            if (done[n.id]) continue;
+            var want = sys.appRouteFor(n);
+            if (want !== "" && sys.sinkByName(want)) {
+                sys._pwTarget(n, want);
+                done[n.id] = true;
+            }
+        }
+        for (var id in done) if (!live[id]) delete done[id];     // forget streams that ended
+        sys._routeApplied = done;
+    }
+    onAppStreamsChanged: Qt.callLater(sys.applyRoutes)
+
     function setStreamVolume(n, v) {
         if (n && n.audio) n.audio.volume = Math.max(0, Math.min(1, v));
     }

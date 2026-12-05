@@ -155,6 +155,8 @@ def db() -> sqlite3.Connection:
             CREATE TABLE IF NOT EXISTS album_items(album INTEGER, path TEXT, added REAL, PRIMARY KEY(album, path));
             CREATE TABLE IF NOT EXISTS edits(copy TEXT PRIMARY KEY, orig TEXT);
             CREATE TABLE IF NOT EXISTS dirs(path TEXT PRIMARY KEY, mtime REAL, n INTEGER);
+            CREATE TABLE IF NOT EXISTS album_cover(album INTEGER PRIMARY KEY, path TEXT);
+            CREATE TABLE IF NOT EXISTS person_pref(id INTEGER PRIMARY KEY, name TEXT, hidden INTEGER DEFAULT 0, merge_into INTEGER);
             """)
             cols = {r[1] for r in con.execute("PRAGMA table_info(items)")}
             for col, decl in (("place", "TEXT DEFAULT ''"), ("country", "TEXT DEFAULT ''"), ("lens", "TEXT DEFAULT ''"),
@@ -714,29 +716,60 @@ MONTHS = ["january", "february", "march", "april", "may", "june", "july", "augus
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 
+def _person_ids(pcon, name_or_id) -> list[int]:
+    """The phone People ids one person stands for: their own and everyone merged into them (Merge is kept in
+    Photos' own data, the phone's database is read-only). An id opens that person; a name matches the name
+    given with Rename, or the phone's name when they were not renamed. A merged-away person's name leads to
+    the person they joined."""
+    own = db()
+    pref = {r[0]: (r[1], r[2]) for r in own.execute("SELECT id, name, merge_into FROM person_pref")}
+
+    def root(i):
+        seen = set()
+        while i in pref and pref[i][1] is not None and i not in seen:
+            seen.add(i)
+            i = pref[i][1]
+        return i
+    if isinstance(name_or_id, int):
+        roots = [root(name_or_id)]
+    else:
+        q = name_or_id.lower()
+        roots = []
+        for pk, full, disp in pcon.execute("SELECT Z_PK, ZFULLNAME, ZDISPLAYNAME FROM ZPERSON WHERE ZMERGETARGETPERSON IS NULL"):
+            given = pref.get(pk, (None, None))[0]
+            names = [given] if given else [full or "", disp or ""]
+            if any(q in (n or "").lower() for n in names):
+                r = root(pk)
+                if r not in roots:
+                    roots.append(r)
+    ids = []
+    for r in roots:
+        for i in [r] + _merged_from(own, r):
+            if i not in ids:
+                ids.append(i)
+    own.close()
+    return ids
+
+
 def _person_paths(name_or_id) -> list[str] | None:
+    """every picture of a person (by id) or of the people a name matches, merges included"""
     p = _people_db()
     if not p:
         return None
     try:
         con = _pcon(p)
-        if isinstance(name_or_id, int):
-            pids = [name_or_id]
-        else:
-            q = f"%{name_or_id.lower()}%"
-            pids = [r[0] for r in con.execute(
-                "SELECT Z_PK FROM ZPERSON WHERE ZMERGETARGETPERSON IS NULL AND (lower(ZFULLNAME) LIKE ? OR lower(ZDISPLAYNAME) LIKE ?)",
-                (q, q))]
+        pids = _person_ids(con, name_or_id)
         if not pids:
             return None
         roots = cfg()["roots"]
-        res = []
+        res, seen = [], set()
         for pid in pids:
             for d, fn in con.execute("""SELECT DISTINCT a.ZDIRECTORY, a.ZFILENAME FROM ZDETECTEDFACE f
                     JOIN ZASSET a ON a.Z_PK=f.ZASSETFORFACE WHERE f.ZPERSONFORFACE=? AND COALESCE(f.ZHIDDEN,0)=0
                     AND COALESCE(a.ZTRASHEDSTATE,0)=0""", (pid,)):
                 x = _asset_path(roots, d, fn)
-                if x:
+                if x and x not in seen:
+                    seen.add(x)
                     res.append(x)
         return res
     except Exception:
@@ -1039,6 +1072,14 @@ def cmd_albums(args):
         for p in paths:
             t = con.execute("SELECT th FROM items WHERE path=?", (p,)).fetchone()
             ths.append(thumb_file(t[0]) if t and t[0] else "")
+        cv = con.execute("SELECT c.path FROM album_cover c JOIN album_items i ON i.album=c.album AND i.path=c.path WHERE c.album=?", (r[0],)).fetchone()
+        if cv:
+            cp = cv[0]
+            paths = [cp] + [x for x in paths if x != cp][:3]
+            ths = []
+            for q in paths:
+                t = con.execute("SELECT th FROM items WHERE path=?", (q,)).fetchone()
+                ths.append(thumb_file(t[0]) if t and t[0] else "")
         res.append({"id": r[0], "name": r[1], "created": r[2], "n": r[3], "paths": paths, "th": ths,
                     "from": r[5] or 0, "to": r[6] or 0})
     out({"ok": True, "albums": res})
@@ -1072,7 +1113,10 @@ def cmd_album(args):
             con.execute("UPDATE albums SET name=? WHERE id=?", (args[2].strip() or "Untitled album", aid))
         except sqlite3.IntegrityError:
             con.close(); out({"ok": False, "error": "An album with that name already exists."}); return
+    elif act == "cover":
+        con.execute("INSERT OR REPLACE INTO album_cover VALUES(?,?)", (aid, args[2]))
     elif act == "delete":
+        con.execute("DELETE FROM album_cover WHERE album=?", (aid,))
         # the album goes; the pictures in it stay in the library
         con.execute("DELETE FROM album_items WHERE album=?", (aid,))
         con.execute("DELETE FROM albums WHERE id=?", (aid,))
@@ -1200,11 +1244,18 @@ def cmd_trash(args):
         except OSError:
             ok = False
         (moved if ok else failed).append(raw)
+    ids = []
     if moved:
         con = db()
         con.executemany("DELETE FROM items WHERE path=?", [(m,) for m in moved])
         con.commit()
-    out({"ok": bool(moved), "moved": moved, "failed": failed})
+        # the Trash names of what just went, so Undo can put exactly these back (newest entry per path)
+        want = {str(Path(m).absolute()): m for m in moved}
+        for name, orig, _stored, _ts in _trash_rows():
+            if orig in want:
+                ids.append(name)
+                del want[orig]
+    out({"ok": bool(moved), "moved": moved, "failed": failed, "ids": ids})
 
 
 def cmd_restore(args):
@@ -1524,10 +1575,33 @@ def cmd_people(args):
         rows = con.execute("""SELECT p.Z_PK, COALESCE(NULLIF(p.ZFULLNAME,''), NULLIF(p.ZDISPLAYNAME,'')), p.ZFACECOUNT
             FROM ZPERSON p WHERE COALESCE(NULLIF(p.ZFULLNAME,''), NULLIF(p.ZDISPLAYNAME,'')) IS NOT NULL
             AND p.ZMERGETARGETPERSON IS NULL ORDER BY p.ZFACECOUNT DESC LIMIT 200""").fetchall()
-        people = []
+        pc = db()
+        pref = {r[0]: r for r in pc.execute("SELECT id, name, hidden, merge_into FROM person_pref")}
+        want_hidden = "hidden" in args
+        people, byid = [], {}
         for pid, name, n in rows:
+            pr = pref.get(pid)
+            if pr and pr[3] is not None:
+                continue                      # merged into someone else
+            hid = bool(pr and pr[2])
+            if hid != want_hidden:
+                continue
+            nm = (pr[1] if pr and pr[1] else name)
             av = _avatar_file(pid)
-            people.append({"id": pid, "name": name, "faces": n or 0, "avatar": str(av) if av.exists() else ""})
+            e = {"id": pid, "name": nm, "faces": n or 0, "avatar": str(av) if av.exists() else "", "hidden": hid,
+                 "merged": []}
+            byid[pid] = e; people.append(e)
+        for pid, name, n in rows:             # a merged person's faces count toward the person they joined
+            pr = pref.get(pid)
+            if pr and pr[3] is not None:
+                t = pr[3]
+                while t in pref and pref[t][3] is not None:
+                    t = pref[t][3]
+                if t in byid:
+                    byid[t]["faces"] += n or 0
+                    nm = pr[1] if pr[1] else name
+                    byid[t].setdefault("merged", []).append({"id": pid, "name": nm})
+        people.sort(key=lambda e: -e["faces"])
         out({"ok": True, "available": True, "people": people})
     except Exception as e:
         out({"ok": False, "available": False, "error": str(e)[:200], "people": []})
@@ -1554,9 +1628,39 @@ def cmd_avatars(args):
     out({"ok": True})
 
 
+def _merged_from(con, pid):
+    """ids merged into `pid` by the person's own choice (kept in Photos' data; the phone's database is read-only)"""
+    ids, todo = [], [pid]
+    while todo:
+        cur = todo.pop()
+        for (i,) in con.execute("SELECT id FROM person_pref WHERE merge_into=?", (cur,)):
+            if i not in ids and i != pid:
+                ids.append(i); todo.append(i)
+    return ids
+
+
 def cmd_person(args):
-    paths = _person_paths(int(args[0])) or []
-    out({"ok": True, "paths": paths})
+    out({"ok": True, "paths": _person_paths(int(args[0])) or []})
+
+
+def cmd_personpref(args):
+    """personpref <id> rename <name> | hide | unhide | merge <target id> | unmerge  (stored in Photos' own data)"""
+    pid, act = int(args[0]), args[1]
+    con = db()
+    con.execute("INSERT OR IGNORE INTO person_pref(id) VALUES(?)", (pid,))
+    if act == "rename":
+        con.execute("UPDATE person_pref SET name=? WHERE id=?", (args[2].strip() or None, pid))
+    elif act in ("hide", "unhide"):
+        con.execute("UPDATE person_pref SET hidden=? WHERE id=?", (1 if act == "hide" else 0, pid))
+    elif act == "merge":
+        tgt = int(args[2])
+        if tgt == pid or tgt in _merged_from(con, pid):
+            con.close(); out({"ok": False, "error": "Cannot merge a person into themselves."}); return
+        con.execute("UPDATE person_pref SET merge_into=? WHERE id=?", (tgt, pid))
+    elif act == "unmerge":
+        con.execute("UPDATE person_pref SET merge_into=NULL WHERE id=?", (pid,))
+    con.commit()
+    out({"ok": True, "act": act, "id": pid})
 
 
 # ── misc ────────────────────────────────────────────────────────────────────
@@ -1596,8 +1700,20 @@ def _phone_tool():
     return shutil.which("nyxus-phone") or str(HOME / ".local" / "bin" / "nyxus-phone")
 
 
+def _phone_link_on() -> bool:
+    """Q-014: no KDE Connect call of any kind unless Phone link is switched on (settings.json phone_link_enabled);
+    even asking the daemon over D-Bus would start it."""
+    try:
+        v = json.loads((HOME / ".config" / "nyxus" / "settings.json").read_text()).get("phone_link_enabled")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return v is True or v == "true"
+
+
 def cmd_phones(args):
     """paired, reachable phones (KDE Connect through nyxus-phone) that can take a file"""
+    if not _phone_link_on():
+        return out({"ok": False, "phones": [], "pairedOffline": 0, "off": True, "error": "Phone link is off."})
     try:
         r = subprocess.run([_phone_tool(), "status"], capture_output=True, text=True, timeout=15)
         j = json.loads(r.stdout or "{}")
@@ -1613,6 +1729,8 @@ def cmd_phones(args):
 def cmd_sendphone(args):
     """send files to a phone: sendphone <device-id> <path>..."""
     dev, files = args[0], args[1:]
+    if not _phone_link_on():
+        return out({"ok": False, "sent": 0, "of": len(files), "off": True})
     sent = 0
     for f in files:
         try:

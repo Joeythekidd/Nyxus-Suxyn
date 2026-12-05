@@ -129,15 +129,28 @@ Item {
         font.family: Theme.fNum
         font.pixelSize: Theme.tLabel
         horizontalAlignment: Text.AlignRight
-        width: Math.max(34, metrics.width)
+        // Wide enough for the widest label the slider can show: either end AND the default, which
+        // may be a word ("Default", "Par défaut") wider than any number (Q-023: it ran into the track).
+        width: Math.max(34, metrics.width, metricsFrom.width, metricsDef.width)
         TextMetrics {
             id: metrics
             font: readout.font
             text: sld.format(sld.to) + sld.suffix
         }
+        TextMetrics {
+            id: metricsFrom
+            font: readout.font
+            text: sld.format(sld.from) + sld.suffix
+        }
+        TextMetrics {
+            id: metricsDef
+            font: readout.font
+            text: sld.format(sld.defaultValue) + sld.suffix
+        }
     }
 
     Item {
+        Accessible.ignored: true
         id: trackArea
         anchors.left: parent.left
         anchors.right: readout.left
