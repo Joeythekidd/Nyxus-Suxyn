@@ -253,6 +253,7 @@ def elem_stack_walk(qf):
 
 SCALE_KEY_RE = re.compile(r"(?<![\w.])(scale|xScale|yScale)\s*:\s*")
 # a property declaration, anywhere a binding can stand: `property real grown: <expr>` (group 1 = its name)
+SCALE_SET_RE = re.compile(r"(?<![\w$.])((?:[A-Za-z_]\w*\.)*)(scale|xScale|yScale)\s*=(?!=)")
 PROP_DECL_RE = re.compile(r"(?<![\w.])((?:readonly\s+|required\s+|default\s+)*property\s+[\w.<>]+\s+\w+)\s*:\s*")
 
 
@@ -677,6 +678,22 @@ def main():
                 # motion = only while moving; content = content shown at its own zoom or depth (a map, a
                 # cover-flow wheel); locked = a golden line of a look-locked file, listed for the owner
                 for code in ("motion", "content", "locked"):
+                    reason, bad = qf.exemption(i, code)
+                    if reason or bad:
+                        note("GEOM", i, msg, code)
+                        break
+                else:
+                    note("GEOM", i, msg, "motion")
+
+        # A scale SET from JavaScript (`item.scale = …`, `scale = …` in a handler) can come to rest at any
+        # value, and no binding shows which. It always needs a written reason. (`var scale = …` is a
+        # local variable, not an item's scale.)
+        for i, c in enumerate(qf.code):
+            for m in SCALE_SET_RE.finditer(c):
+                if re.search(r"\b(?:var|let|const)\s+$", c[:m.start()]) and not m.group(1):
+                    continue
+                msg = "%s%s = …  [a scale set from JavaScript can rest on any value: grow the real size, Theme.grow]" % (m.group(1), m.group(2))
+                for code in ("motion", "content", "soft", "locked"):
                     reason, bad = qf.exemption(i, code)
                     if reason or bad:
                         note("GEOM", i, msg, code)

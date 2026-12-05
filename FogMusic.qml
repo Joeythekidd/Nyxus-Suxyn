@@ -121,6 +121,7 @@ Item {
         if (slot === 0) stage0 = on ? st.stage : -1; else stage1 = on ? st.stage : -1;
         if (!st || st.a <= 0.002) { it.opacity = 0; return 0; }
         if (it.text !== text) { it.text = text; fm._placeLine(it); }
+        // pixel-lint: soft — this item is never drawn 1:1: it is the mask the fog shader reads (see the head of this file), and st.s is the note's or line's size on its way through the fog
         it.depth = st.stage; it.opacity = st.a; it.scale = st.s;
         it.y = slot * fm.layerH + fm.barTop + fm.barH * 0.46 - it.height / 2;
         return 1;
@@ -222,6 +223,7 @@ Item {
             n.u += dt;                                   // seconds lived
             if (n.u >= n.life) { N[i] = null; it.opacity = 0; continue; }
             const st = FM.note(n.u, n.life, n.seed);
+            // pixel-lint: soft — this item is never drawn 1:1: it is the mask the fog shader reads (see the head of this file), and st.s is the note's or line's size on its way through the fog
             it.depth = st.stage; it.opacity = st.a * n.gain; it.scale = st.s;
             it.x = n.x + st.x - it.width / 2;
             it.y = n.y0 - riseAbove * st.y - it.height / 2;
