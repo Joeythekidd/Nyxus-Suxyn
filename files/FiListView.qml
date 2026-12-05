@@ -102,6 +102,7 @@ ListView {
         readonly property string thumbSrc: win.thumbFor(rowItem.modelData)
         readonly property bool compact: pn.viewMode === "columns"
         opacity: win.isCut(rowItem.modelData.path) ? 0.5 : 1
+        z: pn.editPath === rowItem.modelData.path ? 5 : 0          // the name box and its "why not" line sit above the next rows
         Accessible.role: Accessible.ListItem
         Accessible.name: rowItem.modelData.name + ((rowItem.modelData.dir) ? ", " + qsTr("folder") : "")
         Accessible.selectable: true
