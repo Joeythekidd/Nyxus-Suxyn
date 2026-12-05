@@ -2770,11 +2770,14 @@ AppWindow {
                                                 }
                                                 HoverHandler { id: pillHov; cursorShape: win.canMove(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
                                                 Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; border.width: pillHov.hovered ? Theme.hair : 0; border.color: Theme.soften(pill.c, Theme.aFocus) }
-                                                TapHandler { onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.chooseEvent(pill.ev); }
+                                                // ReleaseWithinBounds = an exclusive grab (as in CalTimeGrid): the day cell's own handlers
+                                                // underneath must not also fire (a right-click showed the DAY menu over the event's)
+                                                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds
+                                                             onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.chooseEvent(pill.ev); }
                                                              onDoubleTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); } }
                                                 Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: win.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
                                                             border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
-                                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.openEventMenu(pill.ev) }
+                                                TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: win.openEventMenu(pill.ev) }
                                                 DragHandler {
                                                     id: pillDrag
                                                     target: null
