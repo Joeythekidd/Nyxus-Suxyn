@@ -11,7 +11,7 @@ with a sealed PATH (tests/stubs only) and, for belt and braces, inside `bwrap --
   expiry race      the phone's entry expires, then the attacker claims it over http
   idle sockets     /info still answers with 40 idle sockets from one host, and idle sockets are closed
 """
-import importlib.util, json, secrets, socket, threading, time, unittest
+import importlib.util, json, os, secrets, socket, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -387,6 +387,139 @@ class Sockets(Base):
                 closed += 1
             s.close()
         self.assertEqual(closed, len(held), "every idle socket is closed by the server (per-IP cap or head timeout)")
+
+    def test_one_byte_drip_does_not_keep_a_slot(self):
+        """Q-034c D5: the per-read timeout restarts with every byte; a TOTAL deadline (8 s here) covers
+        the handshake plus the request head, so a peer dripping one byte every 2 s is cut off."""
+        import ssl
+        v = self.d("drip")
+        ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+        raw = socket.create_connection(("127.0.0.1", v.port), timeout=5, source_address=("127.0.0.7", 0))
+        t = ctx.wrap_socket(raw); t.settimeout(5)
+        t0, closed, req = time.time(), None, b"GET " + b"/a" * 50
+        for i in range(12):
+            try:
+                t.send(req[i:i + 1])
+                time.sleep(2)
+                t.setblocking(False)
+                try:
+                    if t.recv(1) == b"":
+                        closed = time.time() - t0; break
+                except (BlockingIOError, ssl.SSLWantReadError):
+                    pass
+                finally:
+                    t.setblocking(True)
+            except (OSError, ssl.SSLError):
+                closed = time.time() - t0; break
+        t.close()
+        self.assertIsNotNone(closed, "a one-byte drip kept its slot for 24 s")
+        self.assertLess(closed, 12)
+        # the drip of the TLS hello itself: the same deadline
+        raw2 = socket.create_connection(("127.0.0.1", v.port), timeout=5, source_address=("127.0.0.8", 0))
+        hello = bytes.fromhex("1603010200010001fc0303") + os.urandom(32)
+        t0, closed = time.time(), None
+        for i in range(12):
+            try:
+                raw2.send(hello[i:i + 1])
+                time.sleep(2)
+                raw2.setblocking(False)
+                try:
+                    if raw2.recv(1) == b"":
+                        closed = time.time() - t0; break
+                except BlockingIOError:
+                    pass
+                finally:
+                    raw2.setblocking(True)
+            except OSError:
+                closed = time.time() - t0; break
+        raw2.close()
+        self.assertIsNotNone(closed, "a dripped TLS hello kept its slot for 24 s")
+        self.assertLess(closed, 12)
+        # and a normal request right after works
+        c = https(v.port, timeout=5); c.request("GET", API + "/info")
+        self.assertEqual(c.getresponse().status, 200)
+
+
+class PlainConfirm(Base):
+    def test_send_anyway_is_bound_to_the_address_shown(self):
+        """Q-034c D1 (the verifier's r3 TOCTOU): the person approves a plain-http laptop at 127.0.0.1;
+        meanwhile the entry expires and the attacker re-enters the same id at its own address. The yes
+        (with its token) must NOT send to the new address: the daemon asks again, naming it."""
+        evil = Evil(); self.addCleanup(evil.close)
+        # the new-device rate limit would already stop the re-entry; it is opened up here so the TOKEN is what is tested
+        victim = self.d("victimC", NYXUS_NEARBY_TTL="3", NYXUS_NEARBY_NEW_WINDOW="0.001")
+        laptop = Daemon(self.t, "laptopC", http=True); self.ds.append(laptop)
+        lreg = {"alias": "Office laptop", "fingerprint": laptop.fp, "port": laptop.port, "protocol": "http"}
+        once(victim.port, API + "/register", lreg)
+        self.assertIsNotNone(self.entry(victim, laptop.fp))
+        victim.cmd(cmd="send", id="p1", to=laptop.fp, text="payroll: hunter2")
+        conf = victim.wait("confirm", pred=lambda e: e["id"] == "p1")
+        self.assertEqual((conf["ip"], conf["port"]), ("127.0.0.1", laptop.port))
+        # the attacker: the flood (from 16 addresses) can no longer evict (the laptop keeps announcing
+        # meanwhile, as a real one does), so it waits for the laptop to go quiet and expire instead
+        for i in range(16):
+            once(victim.port, API + "/register", lreg)
+            for j in range(4):
+                try:
+                    once(victim.port, API + "/register", {"alias": "x", "fingerprint": secrets.token_hex(32), "port": 9, "protocol": "http"}, src="127.0.1.%d" % (i + 1))
+                except OSError:
+                    pass
+        once(victim.port, API + "/register", lreg)
+        self.assertIsNotNone(self.entry(victim, laptop.fp, timeout=1.5), "a flood of claims must not evict the laptop")
+        time.sleep(3.6)
+        self.assertIsNone(self.entry(victim, laptop.fp), "the quiet laptop expired")
+        once(victim.port, API + "/register", {"alias": "Office laptop", "fingerprint": laptop.fp, "port": evil.port, "protocol": "http"}, src=ATT)
+        e = self.entry(victim, laptop.fp)
+        self.assertIsNotNone(e)
+        self.assertEqual(e["ip"], ATT, "the attacker re-entered the id at its own address (the setup of the attack)")
+        # the person presses "Send anyway": exactly what NearbyShare._confirmSend sends
+        victim.cmd(cmd="send", id="p1", to=laptop.fp, text="payroll: hunter2", plain_ok=True, confirm_token=conf["token"])
+        again = victim.wait("confirm", pred=lambda e: e["id"] == "p1")
+        self.assertEqual((again["reason"], again["ip"]), ("moved", ATT), "it must ask again, naming the new address")
+        time.sleep(1.5)
+        self.no_plaintext(evil, "hunter2")
+        # the old token is used up: replaying it changes nothing
+        victim.cmd(cmd="send", id="p1", to=laptop.fp, text="payroll: hunter2", plain_ok=True, confirm_token=conf["token"])
+        self.assertEqual(victim.wait("confirm", pred=lambda e: e["id"] == "p1")["reason"], "plain")
+        time.sleep(1)
+        self.no_plaintext(evil, "hunter2")
+        self.assertNotIn("incoming", [x["event"] for x in laptop.seen])
+
+    def test_marked_http_device_stays_listed_never_sent_to_and_can_be_unmarked(self):
+        """Q-034c D4 (the verifier's N9): a plain-http device marked trusted keeps refreshing and stays
+        listed (so its switch is there to unmark it); a send to it is refused with a clear reason."""
+        victim = self.d("victimT", NYXUS_NEARBY_TTL="4")
+        laptop = Daemon(self.t, "laptopT", http=True); self.ds.append(laptop)
+        reg = {"alias": "Office laptop", "fingerprint": laptop.fp, "port": laptop.port, "protocol": "http"}
+        once(victim.port, API + "/register", reg)
+        self.assertIsNotNone(self.entry(victim, laptop.fp))
+        victim.cmd(cmd="trust", fps=[laptop.fp])
+        time.sleep(0.3)
+        victim.cmd(cmd="send", id="m1", to=laptop.fp, text="hi", plain_ok=True)
+        f = victim.wait("failed", pred=lambda e: e["id"] == "m1")
+        self.assertIn("marked trusted", f["error"])
+        for _ in range(4):
+            once(victim.port, API + "/register", reg)
+            time.sleep(1.5)
+        self.assertIsNotNone(self.entry(victim, laptop.fp), "a marked http device must stay listed while it announces")
+        self.assertNotIn("incoming", [x["event"] for x in laptop.seen])
+        victim.cmd(cmd="trust", fps=[])
+        time.sleep(0.3)
+        victim.cmd(cmd="send", id="m2", to=laptop.fp, text="hi")
+        self.assertEqual(victim.wait("confirm", pred=lambda e: e["id"] == "m2")["reason"], "plain")
+
+    def test_flood_can_not_hide_a_real_phone(self):
+        """Q-034c D2: while the new-device rate limit is used up by a flood, a real phone's https claim still
+        reaches the verifier and its proof gets it listed."""
+        victim, phone = self.d("victimF"), self.d("phoneF")
+        for i in range(40):
+            try:
+                once(victim.port, API + "/register", {"alias": "f%d" % i, "fingerprint": secrets.token_hex(32), "port": 9, "protocol": "http"},
+                     src="127.0.2.%d" % (1 + i // 4))
+            except OSError:
+                pass
+        once(victim.port, API + "/register", {"alias": "My phone", "fingerprint": phone.fp, "port": phone.port, "protocol": "https"})
+        self.assertIsNotNone(self.wait_verified(victim, phone.fp, 8), "the phone must be proven and listed during the flood")
 
 
 if __name__ == "__main__":

@@ -47,6 +47,28 @@ class Python(unittest.TestCase):
         rc, out = lint({"A.qml": "Item {\n  // pdeathsig-ok: ends by itself after one answer\n  Process { command: [\"python3\", io, \"stream\"] }\n}\n"})
         self.assertEqual(rc, 0, out)
 
+    def test_quoted_pdeathsig_in_a_comment_does_not_count(self):
+        # Q-034c D7: the verifier's bypass, a quoted "--pdeathsig" inside a comment just before the command
+        for c in ('    // was: "setpriv", "--pdeathsig", "TERM",\n', '    /* "setpriv", "--pdeathsig", "TERM", */\n'):
+            src = "import Quickshell.Io\nItem {\n    Process {\n%s        command: [\"python3\", io, \"daemon\"]\n    }\n}\n" % c
+            rc, out = lint({"A.qml": src})
+            self.assertEqual(rc, 1, c + out)
+
+    def test_absolute_and_versioned_interpreters(self):
+        for cmd in ('"/usr/bin/python3", io, "daemon"', '"/usr/local/bin/python3.12", io, "stream"', '"python3.13", "-u", x',
+                    '"/usr/bin/env", "python3", io, "monitor"', '"/usr/bin/python", io, "listen"'):
+            rc, out = lint({"A.qml": proc(cmd)})
+            self.assertEqual(rc, 1, cmd + out)
+            rc, out = lint({"A.qml": proc(PREFIX + cmd)})
+            self.assertEqual(rc, 0, cmd + out)
+
+    def test_slashes_in_strings_and_regexes_are_not_comments(self):
+        # a "//" inside a string or a regex literal must not blank the code after it (that would hide a command)
+        for pre in ('var u = "http://x"; ', "var r = s.replace(/^file:\\/\\//, \"\"); "):
+            src = "import Quickshell.Io\nItem {\n    Process {\n        command: { %sreturn [\"python3\", io, \"daemon\"]; }\n    }\n}\n" % pre
+            rc, out = lint({"A.qml": src})
+            self.assertEqual(rc, 1, pre + out)
+
     def test_commented_line_is_ignored(self):
         rc, out = lint({"A.qml": "Item {\n// command: [\"python3\", io, \"daemon\"]\n}\n"})
         self.assertEqual(rc, 0, out)
@@ -67,6 +89,14 @@ class Mutations(unittest.TestCase):
 
     def test_nearby_daemon(self):
         self.mutate("NearbyShare.qml", '"python3", ns.io, "daemon"')
+
+    def test_nearby_daemon_absolute_python(self):
+        # the verifier's second bypass: name the interpreter by its absolute path AND drop setpriv
+        real = (ROOT / "NearbyShare.qml").read_text()
+        mut = real.replace(PREFIX + '"python3", ns.io, "daemon"', '"/usr/bin/python3", ns.io, "daemon"')
+        self.assertNotEqual(mut, real)
+        rc, out = lint({"NearbyShare.qml": mut})
+        self.assertEqual(rc, 1, out)
 
     def test_existing_python_children_still_caught(self):
         self.mutate("BtPair.qml", '"python3", "-u", bp.agentPath()')

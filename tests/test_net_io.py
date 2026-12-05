@@ -528,6 +528,32 @@ class Vpn(Base):
         self.assertNotIn("/bin/evil", kept)
         self.assertIn("up data", kept)
 
+    def test_openvpn_close_tag_read_like_openvpn(self):
+        # Q-034c D6: OpenVPN ends an inline block at the first line that STARTS WITH </tag> (exact case),
+        # whatever follows. A close tag with text after it, or in another case, reads differently to
+        # OpenVPN and to a line-equality reader: refused, so the lines after it can never slip through
+        CA = "<ca>\n-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+        for tail in ("</ca>#x\nup /tmp/evil.sh\nscript-security 2\n<ca>\nAAAA\n</ca>\n", "</ca> trailing\nup /tmp/evil.sh\n<ca>\n</ca>\n",
+                     "</CA>\nup /tmp/evil.sh\n</ca>\n", "  </ca>;x\nup /tmp/evil.sh\n"):
+            r = self.io("vpn", "import", self.f("t.ovpn", OVPN + CA + tail))
+            self.assertFalse(r["ok"], tail)
+            self.assertIn("unusual way", r["error"])
+        # odd open tags OpenVPN would still read as a block: refused too
+        for odd in ('"<ca>"\nAAAA\n</ca>\n', "<ca> # inline\nAAAA\n</ca>\n", "< ca >\nAAAA\n</ca>\n"):
+            r = self.io("vpn", "import", self.f("o.ovpn", OVPN + odd))
+            self.assertFalse(r["ok"], odd)
+        self.assertEqual([c for c in self.calls() if "import" in c], [])
+        # the plain forms still import: close tag alone on its line (leading blanks allowed)
+        r = self.io("vpn", "import", self.f("ok.ovpn", OVPN + CA + "   </ca>\n"), env={"NMSTUB_KEEP": str(self.t / "kept")})
+        self.assertTrue(r["ok"], r)
+        # the verifier's exact sample, through the function itself
+        spec = importlib.util.spec_from_file_location("nio", IO)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        text, stripped, ref = m.vpn_sanitize("openvpn", CA + "</ca>#x\nup /tmp/evil.sh\nscript-security 2\n<ca>\nAAAA\n</ca>\n", self.t / "x.ovpn")
+        self.assertNotEqual(ref, "")
+        self.assertEqual(text, "")
+
     def test_openvpn_quoted_file_path_stays_one_path(self):
         # Q-034c (r2 LOW): ca "my ca.crt" became …/my ca.crt" (a broken path)
         d = self.t / "bundle two"

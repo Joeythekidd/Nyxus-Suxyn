@@ -24,6 +24,11 @@ Singleton {
     readonly property string folder: String(SettingsStore.value("nearby_dir", "") || "") !== ""
         ? String(SettingsStore.value("nearby_dir", "")) : (Quickshell.env("HOME") + "/Downloads/Nearby")
     readonly property var trusted: SettingsStore.value("nearby_trusted", [])
+    // Q-034c: the name each trusted device had when it was marked (a new key, default {}), so the Share
+    // menu can flag ANOTHER device that uses a trusted device's name, even while the real one is away
+    readonly property var trustedNames: SettingsStore.value("nearby_trusted_names", ({}))
+    readonly property var trustCtx: ({ fps: ns.trusted, names: ns.trustedNames })
+    readonly property int menuMax: 8          // device rows in the Share menu; the rest are in Settings
     property bool started: false
     function start() { ns.started = true; }
 
@@ -31,6 +36,7 @@ Singleton {
     property string myName: ""
     property string error: ""
     property var devices: []
+    property string _devJson: "[]"
     property var pending: null            // the offer waiting for Accept / Decline
     property string pendingTitle: ""      // its toast, withdrawn when the offer is answered or gives up
     function _clearPending() { if (ns.pendingTitle !== "") Bus.toastWithdraw(ns.pendingTitle); ns.pendingTitle = ""; ns.pending = null; }
@@ -53,14 +59,35 @@ Singleton {
     function setName(n) { SettingsStore.setValue("nearby_name", String(n || "").trim()); }
     function setFolder(p) { SettingsStore.setValue("nearby_dir", String(p || "").trim()); }
     function isTrusted(fp) { return ns.trusted.indexOf(fp) >= 0; }
-    function trust(fp, on) {
+    function trust(fp, on, name) {
         var t = ns.trusted.slice(), i = t.indexOf(fp);
+        var d = ns.deviceByFp(fp);
+        // a device that only speaks plain http can not be marked (it could never be sent anything, and
+        // its name proves nothing); unmarking always works, listed or not
+        if (on && (!d || String(d.protocol) === "http")) return false;
         if (on && i < 0) t.push(fp);
         if (!on && i >= 0) t.splice(i, 1);
-        SettingsStore.setValue("nearby_trusted", t);
+        var nm = {}, old = ns.trustedNames || {};
+        for (var k in old) if (t.indexOf(k) >= 0) nm[k] = old[k];
+        if (on) nm[fp] = String(name !== undefined ? name : d.alias).slice(0, 60);
+        SettingsStore.setValues({ "nearby_trusted": t, "nearby_trusted_names": nm });
         ns._sendTrust(t);
+        return true;
     }
     function _sendTrust(t) { ns._cmd({ cmd: "trust", fps: t }); }
+    // a device marked before names were kept: its name is learned the first time it PROVES its certificate
+    // (only the real device can), so look-alikes are flagged from then on
+    function _learnTrustedNames() {
+        var nm = null, old = ns.trustedNames || {};
+        for (var i = 0; i < ns.devices.length; i++) {
+            var d = ns.devices[i];
+            if (d.verified && String(d.protocol) === "https" && ns.isTrusted(d.fingerprint) && !old[d.fingerprint]) {
+                if (!nm) { nm = {}; for (var k in old) nm[k] = old[k]; }
+                nm[d.fingerprint] = String(d.alias).slice(0, 60);
+            }
+        }
+        if (nm) SettingsStore.setValue("nearby_trusted_names", nm);
+    }
 
     // a new name or folder only takes hold in a fresh daemon: stop it, and bring it back a moment later
     property bool paused: false
@@ -89,13 +116,16 @@ Singleton {
     }
     function _confirmSend(id, yes) {
         var ob = ns.outbox, o = ob[id];
-        delete ob[id]; ns.outbox = ob;
         if (ns.confirmTitle !== "") Bus.toastWithdraw(ns.confirmTitle);
         ns.confirmTitle = "";
         if (!o) return;
-        if (!yes) { ns.note = qsTr("Not sent"); return; }
-        var c = {}; for (var k in o) c[k] = o[k];
-        c.plain_ok = true;                     // the person said yes, for THIS send only
+        if (!yes || !o.token) { delete ob[id]; ns.outbox = ob; ns.note = qsTr("Not sent"); return; }
+        // the yes counts for THIS send to the address the person was shown, once: the daemon's token is
+        // bound to (send, device, ip, port); if the device moved meanwhile the daemon asks again
+        var c = {}; for (var k in o) if (k !== "token") c[k] = o[k];
+        c.plain_ok = true;
+        c.confirm_token = o.token;
+        delete o.token; ns.outbox = ob;          // the job stays (a "moved" question can come back for it)
         ns.note = qsTr("Sending…");
         ns._cmd(c);
     }
@@ -124,18 +154,26 @@ Singleton {
             rows.push({ label: qsTr("Nearby Share is starting…"), icon: "share", action: function () { ns.scan(); } });
             return rows;
         }
-        var list = L.sortDevices(ns.devices);
+        var list = L.sortDevices(ns.devices), ctx = ns.trustCtx;
         if (list.length === 0) {
             rows.push({ label: qsTr("No devices found · look again"), icon: "refresh", action: function () { ns.scan(); } });
         }
-        for (var i = 0; i < list.length; i++) {
+        // marked devices first, then the rest; at most menuMax rows (a flood of fake devices can not
+        // make a menu taller than the screen); the full, paged list is in Settings
+        var marked = list.filter(function (d) { return L.trustKind(d, ctx) === "trusted"; });
+        list = marked.concat(list.filter(function (d) { return L.trustKind(d, ctx) !== "trusted"; }));
+        for (var i = 0; i < Math.min(list.length, ns.menuMax); i++) {
             (function (d) {
-                // the warning comes FIRST after the name (a narrow menu elides the end) and the row gets a
-                // warning icon: "not verified" (https, not proven yet) or "unencrypted" (plain http, asks first)
-                rows.push({ label: d.alias + "  ·  " + L.menuWord(d), icon: L.deviceMark(d) !== "" ? "warn" : (d.type === "mobile" ? "phone" : "window"),
+                // the warning comes FIRST after the name (a narrow menu elides the end), with a warning
+                // icon: a copy of a trusted device's name, "unencrypted" (asks first) or "not verified".
+                // A marked device says "trusted" (Q-034c D3)
+                rows.push({ label: d.alias + "  ·  " + L.menuWord(d, ctx), icon: L.menuIcon(d, ctx),
                             action: function () { if (text !== undefined && text !== null) ns.sendText(d.fingerprint, text); else ns.sendFiles(d.fingerprint, paths); } });
             })(list[i]);
         }
+        if (list.length > ns.menuMax)
+            rows.push({ label: qsTr("%1 more devices · all of them in Settings…").arg(list.length - ns.menuMax), icon: "share",
+                        action: function () { Bus.openSettings("sharing"); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("Nearby Share settings…"), icon: "gear", action: function () { Bus.openSettings("sharing"); } });
         return rows;
@@ -154,14 +192,16 @@ Singleton {
             ns._sendTrust(ns.trusted);
             break;
         case "devices":
-            ns.devices = L.sortDevices(e.devices || []);
+            // the same list again (the reaper re-sends it) changes nothing: no new array, no rebinding
+            var dj = JSON.stringify(e.devices || []);
+            if (dj !== ns._devJson) { ns._devJson = dj; ns.devices = L.sortDevices(e.devices || []); ns._learnTrustedNames(); }
             if (ns.note.indexOf("Looking") === 0 || ns.note.indexOf("Asking") === 0) ns.note = "";
             break;
         case "incoming":
             ns._clearPending();
             ns.pending = e;                  // ALWAYS a question: there is no auto-accept (see the top)
             var sum = e.kind === "text" ? qsTr("%1 wants to send you a message").arg(who) : qsTr("%1 wants to send you %2").arg(who).arg(L.filesSummary(e.files));
-            var body = L.offerOrigin(e.from) + " · " + (e.kind === "text" ? String(e.text || "").slice(0, 160) : qsTr("Nearby Share · saved to %1").arg(ns.folder));
+            var body = L.offerOrigin(e.from, ns.trustCtx) + " · " + (e.kind === "text" ? String(e.text || "").slice(0, 160) : qsTr("Nearby Share · saved to %1").arg(ns.folder));
             ns.pendingTitle = sum;
             Bus.announceWith(sum, body, "Nearby Share", "notification",
                              [{ text: qsTr("Accept"), invoke: function () { ns.accept(e.id); } },
@@ -197,12 +237,18 @@ Singleton {
             break;
         case "confirm":
             // a plain-http device: nothing has left yet. Ask, and only a yes sends (with plain_ok)
-            var job = ns.outbox[String(e.id)];
-            if (!job) break;
+            var ob2 = ns.outbox, job = ob2[String(e.id)];
+            if (!job || String(e.token || "") === "") break;
+            job.token = String(e.token);             // the one-time token for exactly this address
+            ns.outbox = ob2;
             ns.note = "";
-            var ct = qsTr("Send to %1 without encryption?").arg(String(e.to || ""));
+            if (ns.confirmTitle !== "") Bus.toastWithdraw(ns.confirmTitle);
+            var where = String(e.ip || "") + (e.reason === "moved" ? ":" + String(e.port || "") : "");
+            var ct = e.reason === "moved" ? qsTr("%1 moved to %2. Send there without encryption?").arg(String(e.to || "")).arg(where)
+                                          : qsTr("Send to %1 without encryption?").arg(String(e.to || ""));
             ns.confirmTitle = ct;
-            Bus.announceWith(ct, qsTr("%1 (%2) only takes unencrypted transfers: anyone on this network could read it, and the device can't be verified.").arg(String(e.to || "")).arg(String(e.ip || "")),
+            Bus.announceWith(ct, (e.reason === "moved" ? qsTr("Nothing was sent: the device now answers at a different address than the one you said yes to. ") : "")
+                             + qsTr("%1 (%2) only takes unencrypted transfers: anyone on this network could read it, and the device can't be verified.").arg(String(e.to || "")).arg(where),
                              "Nearby Share", "notification",
                              [{ text: qsTr("Send anyway"), invoke: function () { ns._confirmSend(String(e.id), true); } },
                               { text: qsTr("Cancel"), invoke: function () { ns._confirmSend(String(e.id), false); } }], true, false);
@@ -250,7 +296,7 @@ Singleton {
             return c;
         }
         stdout: SplitParser { onRead: function (line) { ns._event(line); } }
-        onRunningChanged: if (!running) { ns.ready = false; ns.devices = []; ns._clearPending(); ns._closeCards(); ns.transfers = ({}); }
+        onRunningChanged: if (!running) { ns.ready = false; ns.devices = []; ns._devJson = "[]"; ns._clearPending(); ns._closeCards(); ns.transfers = ({}); }
     }
 
     IpcHandler {
@@ -263,6 +309,7 @@ Singleton {
         function accept(): string { if (!ns.pending) return "none"; ns.accept(ns.pending.id); return "accepted"; }
         function decline(): string { if (!ns.pending) return "none"; ns.decline(ns.pending.id); return "declined"; }
         function menu(): string { ns.openSendMenu([], null); return "menu"; }
-        function confirmSend(yes: string): string { for (var k in ns.outbox) { ns._confirmSend(k, yes === "yes"); return "answered"; } return "none"; }
+        function confirmSend(yes: string): string { for (var k in ns.outbox) if (ns.outbox[k].token) { ns._confirmSend(k, yes === "yes"); return "answered"; } return "none"; }
+        function trust(fp: string, on: string): string { return ns.trust(fp, on === "on") ? "ok" : "refused"; }
     }
 }

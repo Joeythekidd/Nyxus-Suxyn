@@ -56,6 +56,26 @@ eq(ctx.menuWord({ type: "mobile", protocol: "https", verified: true }), "Phone",
 eq(ctx.menuWord({ type: "mobile", protocol: "https", verified: false }), "not verified", "menu: warning first");
 eq(ctx.menuWord({ type: "desktop", protocol: "http" }), "unencrypted", "menu: unencrypted first");
 eq(ctx.offerOrigin({ ip: "10.0.0.9" }), "Unverified sender · from 10.0.0.9", "unknown sender");
+// Q-034c D3: a marked device says "trusted"; ANY other device using a trusted device's name is flagged
+const T = { fps: ["aa11"], names: { aa11: "Robin phone" } };
+const real = { fingerprint: "aa11", alias: "Robin phone", type: "mobile", protocol: "https", verified: true };
+const clone = { fingerprint: "bb22", alias: "Robin phone", type: "mobile", protocol: "https", verified: true };
+eq(ctx.trustKind(real, T), "trusted", "marked fingerprint");
+eq(ctx.trustKind(clone, T), "lookalike", "same name, other fingerprint");
+eq(ctx.menuWord(real, T), "trusted", "menu: trusted word");
+eq(ctx.menuIcon(real, T), "check", "menu: trusted icon");
+eq(ctx.menuWord(clone, T).indexOf("NOT your trusted device"), 0, "menu: clone warning first");
+eq(ctx.menuIcon(clone, T), "warn", "menu: clone icon");
+for (const n of ["robin  PHONE", "Robin\u200bphone", "R\u043ebin ph\u043ene", "Robin phone\u202e", "Ｒｏｂｉｎ ｐｈｏｎｅ", "Robin-phone", "R0bin phone"])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "look-alike name " + JSON.stringify(n));
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, T), "", "a different name is fine");
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, null), "", "no trusted list");
+eq(ctx.menuWord({ fingerprint: "aa11", alias: "Robin phone", protocol: "https", verified: false }, T), "trusted · not verified", "trusted, proof pending");
+eq(ctx.menuWord({ fingerprint: "aa11", alias: "Robin phone", protocol: "http" }, T), "unencrypted · marked trusted, never sent to", "trusted http");
+eq(ctx.menuWord({ fingerprint: "bb22", alias: "Robin phone", protocol: "http" }, T), "NOT your trusted device · same name · unencrypted", "clone over http");
+eq(ctx.offerOrigin({ ip: "10.0.0.3", alias: "Robin phone", fingerprint: "bb22" }, T), "Uses the name of a device you trust, but is NOT that device · from 10.0.0.3", "offer from a clone");
+eq(ctx.offerOrigin({ ip: "10.0.0.3", alias: "Robin phone", fingerprint: "aa11", trusted_label: true }, T), "Says it is a device you trust · can't be verified · from 10.0.0.3", "offer claiming the trusted id");
+eq(ctx.deviceTrustSub(real, T), "Phone · " + "  ·  marked trusted", "settings sub, trusted");
 eq(ctx.sortDevices([{ alias: "zeta", type: "desktop" }, { alias: "Alpha", type: "desktop" }, { alias: "Pixel", type: "mobile" }]).map(d => d.alias), ["Pixel", "Alpha", "zeta"], "phones first");
 eq(ctx.validAddress("192.168.1.20"), { ip: "192.168.1.20", port: 53317 }, "addr");
 eq(ctx.validAddress("10.0.0.2:8080"), { ip: "10.0.0.2", port: 8080 }, "addr port");

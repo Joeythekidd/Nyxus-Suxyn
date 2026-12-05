@@ -130,14 +130,59 @@ function deviceMark(d) {
     if (String(d.protocol || "") === "http") return "  ·  unencrypted";
     return d.verified ? "" : "  ·  not verified";
 }
-// the Share menu's word after a device's name: its warning if it has one, else what kind of device it is
-function menuWord(d) {
-    var m = deviceMark(d);
-    return m !== "" ? m.replace(/^\s*·\s*/, "") : deviceKind(d);
+// Q-034c D3: a name is not an identity. Two names are "the same" when they read the same: case, spaces,
+// invisible and direction marks, compatibility forms and common look-alike letters (Cyrillic/Greek a, e,
+// o, p, c, x, y, i, digits 0/1) are folded before comparing.
+var LOOKALIKE = { "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i", "ј": "j", "ѕ": "s",
+                  "ԁ": "d", "һ": "h", "ӏ": "l", "ο": "o", "α": "a", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "ρ": "p",
+                  "τ": "t", "υ": "u", "χ": "x", "0": "o", "1": "l", "|": "l", "ı": "i", "ɡ": "g" };
+function nameKey(s) {
+    var t = String(s === undefined || s === null ? "" : s);
+    if (typeof t.normalize === "function") t = t.normalize("NFKC");
+    t = t.toLowerCase().replace(/[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁯︀-️﻿]/g, "");
+    var o = "";
+    for (var i = 0; i < t.length; i++) { var c = t.charAt(i); o += LOOKALIKE[c] !== undefined ? LOOKALIKE[c] : c; }
+    return o.replace(/[\s '’`".·_\-]+/g, "");
+}
+// trusted = { fps: [fingerprint...], names: { fingerprint: name it had when it was marked } }
+// "trusted": this fingerprint is marked; "lookalike": another device that uses a trusted device's name
+function trustKind(d, trusted) {
+    var t = trusted || {}, fps = t.fps || [], names = t.names || {}, fp = String((d && (d.fingerprint)) || "");
+    if (fp !== "" && fps.indexOf(fp) >= 0) return "trusted";
+    var k = nameKey(d ? d.alias : "");
+    if (k === "") return "";
+    for (var i = 0; i < fps.length; i++) {
+        if (fps[i] === fp) continue;
+        if (nameKey(names[fps[i]]) === k) return "lookalike";
+    }
+    return "";
+}
+// the Share menu's word after a device's name. Warnings come FIRST (a narrow menu elides the end):
+// a copy of a trusted name, then unencrypted / not verified; a marked device says "trusted"
+function menuWord(d, trusted) {
+    var tk = trustKind(d, trusted), m = deviceMark(d).replace(/^\s*·\s*/, "");
+    if (tk === "lookalike") return "NOT your trusted device · same name" + (m !== "" ? " · " + m : "");
+    if (tk === "trusted") return m === "unencrypted" ? "unencrypted · marked trusted, never sent to" : "trusted" + (m !== "" ? " · " + m : "");
+    return m !== "" ? m : deviceKind(d);
+}
+// its icon: a warning for any warning, a check for a marked (and proven) device, else its kind
+function menuIcon(d, trusted) {
+    var tk = trustKind(d, trusted);
+    if (tk === "lookalike" || deviceMark(d) !== "") return "warn";
+    if (tk === "trusted") return "check";
+    return d && d.type === "mobile" ? "phone" : "window";
+}
+// the Settings row line: kind · ip · mark, then the trust word
+function deviceTrustSub(d, trusted) {
+    var tk = trustKind(d, trusted);
+    return (tk === "lookalike" ? "Not your trusted device: it only uses the same name · " : "") + deviceSub(d)
+        + (tk === "trusted" ? "  ·  marked trusted" : "");
 }
 // the line under an incoming offer: where it came from, and that nobody can prove the sender
-function offerOrigin(from) {
+function offerOrigin(from, trusted) {
     var f = from || {}, ip = String(f.ip || "");
+    if (!f.trusted_label && trustKind({ alias: f.alias, fingerprint: f.fingerprint }, trusted) === "lookalike")
+        return "Uses the name of a device you trust, but is NOT that device · from " + ip;
     return f.trusted_label
         ? "Says it is a device you trust · can't be verified · from " + ip
         : "Unverified sender · from " + ip;

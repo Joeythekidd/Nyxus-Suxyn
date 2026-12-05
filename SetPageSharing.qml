@@ -26,6 +26,51 @@ SetPage {
     property string openDev: ""
     property string addText: ""
     property string pickFor: ""
+
+    // Q-034c D2: the device list is a ListModel kept in step with NearbyShare.devices BY FINGERPRINT, so a
+    // device that stays keeps its row (no rebuild of every row on each update), only one page of rows
+    // exists at a time, the action rows are built only for the device that is open, and the rows go
+    // when the window is hidden (a flood of made-up devices can not grow the shell).
+    readonly property int devPageSize: 8
+    property int devPage: 0
+    readonly property int devCount: NearbyShare.devices.length
+    readonly property int devPages: Math.max(1, Math.ceil(page.devCount / page.devPageSize))
+    readonly property bool devShown: NearbyShare.ready && page.visible && (page.Window.window ? page.Window.window.visible : true)
+    ListModel { id: devModel }
+    function devRole(d) {
+        return { fp: String(d.fingerprint), name: String(d.alias), sub: L.deviceTrustSub(d, NearbyShare.trustCtx),
+                 kind: String(d.type || ""), http: String(d.protocol) === "http", marked: NearbyShare.isTrusted(String(d.fingerprint)) };
+    }
+    function syncDevices() {
+        if (!page.devShown) { if (devModel.count > 0) devModel.clear(); return; }
+        if (page.devPage > page.devPages - 1) { page.devPage = page.devPages - 1; return; }   // re-enters via onDevPageChanged
+        var all = NearbyShare.devices, from = page.devPage * page.devPageSize;
+        var want = all.slice(from, from + page.devPageSize);
+        for (var i = 0; i < want.length; i++) {
+            var r = page.devRole(want[i]), at = -1;
+            for (var j = i; j < devModel.count; j++) if (devModel.get(j).fp === r.fp) { at = j; break; }
+            if (at < 0) { devModel.insert(i, r); continue; }
+            if (at !== i) devModel.move(at, i, 1);
+            var cur = devModel.get(i);
+            for (var k in r) if (cur[k] !== r[k]) devModel.setProperty(i, k, r[k]);
+        }
+        if (devModel.count > want.length) devModel.remove(want.length, devModel.count - want.length);
+    }
+    onDevShownChanged: { if (!page.devShown) page.openDev = ""; page.syncDevices(); }
+    onDevPageChanged: page.syncDevices()
+    Connections {
+        target: NearbyShare
+        function onDevicesChanged() { page.syncDevices(); }
+        function onTrustCtxChanged() { page.syncDevices(); }
+    }
+    Component.onCompleted: page.syncDevices()
+    // devices marked trusted that are not nearby now: listed, so they can always be unmarked (D4)
+    readonly property var awayTrusted: {
+        var out = [], t = NearbyShare.trusted || [], names = NearbyShare.trustedNames || {};
+        for (var i = 0; i < t.length && out.length < 32; i++)
+            if (!NearbyShare.deviceByFp(t[i])) out.push({ fp: String(t[i]), name: String(names[t[i]] || qsTr("A device you marked")) });
+        return out;
+    }
     Process {
         id: nbPicker
         running: false
@@ -197,7 +242,7 @@ SetPage {
             icon: "share"
             title: NearbyShare.pending ? qsTr("%1 wants to send you %2").arg(String(NearbyShare.pending.from.alias)).arg(NearbyShare.pending.kind === "text" ? qsTr("a message") : L.filesSummary(NearbyShare.pending.files)) : ""
             // where it came from, and that LocalSend can not prove the sender (Q-034c): every offer asks
-            sub: !NearbyShare.pending ? "" : L.offerOrigin(NearbyShare.pending.from) + " · "
+            sub: !NearbyShare.pending ? "" : L.offerOrigin(NearbyShare.pending.from, NearbyShare.trustCtx) + " · "
                  + (NearbyShare.pending.kind === "text" ? String(NearbyShare.pending.text || "").slice(0, 120) : qsTr("It is saved to %1 once you accept").arg(NearbyShare.folder))
             Row {
                 spacing: Theme.s3
@@ -254,46 +299,104 @@ SetPage {
         }
 
         Repeater {
-            model: NearbyShare.ready ? NearbyShare.devices : []
+            model: devModel
             delegate: ColumnLayout {
                 id: drow
-                required property var modelData
+                required property string fp
+                required property string name
+                required property string sub
+                required property string kind
+                required property bool http
+                required property bool marked
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 SetRow {
-                    icon: drow.modelData.type === "mobile" ? "phone" : "screen"
-                    title: String(drow.modelData.alias)
-                    sub: L.deviceSub(drow.modelData) + (NearbyShare.isTrusted(drow.modelData.fingerprint) ? " · " + qsTr("marked trusted") : "")
+                    icon: drow.kind === "mobile" ? "phone" : "screen"
+                    title: drow.name
+                    sub: drow.sub
                     navigates: true
                     chevron: false
-                    onActivated: page.openDev = page.openDev === drow.modelData.fingerprint ? "" : drow.modelData.fingerprint
+                    onActivated: page.openDev = page.openDev === drow.fp ? "" : drow.fp
                 }
-                SetRow {
-                    visible: page.openDev === drow.modelData.fingerprint
-                    icon: "dl"
-                    title: qsTr("Send a file…")
-                    sub: qsTr("Choose it in the Files window")
-                    navigates: !nbPicker.running
-                    onActivated: { page.pickFor = drow.modelData.fingerprint; nbPicker.running = true; }
-                }
-                SetRow {
-                    visible: page.openDev === drow.modelData.fingerprint
-                    icon: "copy"
-                    title: qsTr("Send the clipboard")
-                    sub: qsTr("A link or text you copied arrives as a message")
-                    navigates: !clip.running
-                    onActivated: { page.pickFor = drow.modelData.fingerprint; clip.running = true; }
-                }
-                SetRow {
-                    visible: page.openDev === drow.modelData.fingerprint
-                    icon: "check"
-                    title: qsTr("Mark as trusted")
-                    sub: qsTr("A label on its offers, and never sent to unencrypted. Offers still ask: LocalSend can't prove who is sending.")
-                    SetSwitch {
-                        checked: NearbyShare.isTrusted(drow.modelData.fingerprint)
-                        tone: page.tone
-                        onToggled: function (v) { NearbyShare.trust(drow.modelData.fingerprint, v); }
+                // the actions exist only for the open device (they used to be built, hidden, for every row)
+                Loader {
+                    Layout.fillWidth: true
+                    active: page.openDev === drow.fp
+                    visible: active
+                    sourceComponent: Component {
+                        ColumnLayout {
+                            spacing: Theme.s2
+                            SetRow {
+                                icon: "dl"
+                                title: qsTr("Send a file…")
+                                sub: qsTr("Choose it in the Files window")
+                                navigates: !nbPicker.running
+                                onActivated: { page.pickFor = drow.fp; nbPicker.running = true; }
+                            }
+                            SetRow {
+                                icon: "copy"
+                                title: qsTr("Send the clipboard")
+                                sub: qsTr("A link or text you copied arrives as a message")
+                                navigates: !clip.running
+                                onActivated: { page.pickFor = drow.fp; clip.running = true; }
+                            }
+                            SetRow {
+                                icon: "check"
+                                title: qsTr("Mark as trusted")
+                                // a plain-http device can not be marked (D4); one marked earlier can always be unmarked
+                                sub: drow.http && !drow.marked
+                                     ? qsTr("Not for an unencrypted device: it can't prove who it is, and a trusted device is never sent anything unencrypted.")
+                                     : drow.http ? qsTr("Marked earlier, but this device only takes unencrypted transfers, so nothing is sent to it. Switch off to unmark.")
+                                     : qsTr("A label on its offers, and never sent to unencrypted. Offers still ask: LocalSend can't prove who is sending.")
+                                SetSwitch {
+                                    checked: drow.marked
+                                    enabled: drow.marked || !drow.http
+                                    tone: page.tone
+                                    onToggled: function (v) { NearbyShare.trust(drow.fp, v, drow.name); }
+                                }
+                            }
+                        }
                     }
+                }
+            }
+        }
+
+        // a flood of devices is paged, never one endless list
+        SetRow {
+            visible: NearbyShare.ready && page.devCount > page.devPageSize
+            icon: "sitemap"
+            title: qsTr("Devices %1–%2 of %3").arg(page.devPage * page.devPageSize + 1)
+                   .arg(Math.min(page.devCount, (page.devPage + 1) * page.devPageSize)).arg(page.devCount)
+            sub: qsTr("Page %1 of %2").arg(page.devPage + 1).arg(page.devPages)
+            Row {
+                spacing: Theme.s3
+                SetButton {
+                    text: qsTr("Previous")
+                    tone: page.tone
+                    enabled: page.devPage > 0
+                    onClicked: page.devPage = Math.max(0, page.devPage - 1)
+                }
+                SetButton {
+                    text: qsTr("Next")
+                    tone: page.tone
+                    enabled: page.devPage < page.devPages - 1
+                    onClicked: page.devPage = Math.min(page.devPages - 1, page.devPage + 1)
+                }
+            }
+        }
+
+        Repeater {
+            model: NearbyShare.ready ? page.awayTrusted : []
+            delegate: SetRow {
+                id: arow
+                required property var modelData
+                icon: "check"
+                title: String(arow.modelData.name)
+                sub: qsTr("Marked trusted · not nearby now · switch off to unmark")
+                SetSwitch {
+                    checked: true
+                    tone: page.tone
+                    onToggled: function (v) { if (!v) NearbyShare.trust(arow.modelData.fp, false); }
                 }
             }
         }

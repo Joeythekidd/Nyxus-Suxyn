@@ -725,12 +725,30 @@ def vpn_sanitize(kind: str, text: str, origin: Path):
             out.append(line)
             continue
         if inline:
-            out.append(line)
-            if s.lower() == "</%s>" % inline:
+            # OpenVPN (read_inline_file) ends the block at the first line that, after leading blanks,
+            # STARTS WITH "</tag>" (exact case), whatever follows it. Anything that could read as a close
+            # tag one way and as data another (text after it, other case) is refused: the lines after it
+            # would be directives to OpenVPN and data to us, or the other way round.
+            low = line.lstrip().lower()
+            if low.startswith("</%s>" % inline[1]):
+                if line.strip() != "</%s>" % inline[0]:
+                    return "", stripped, ("This OpenVPN file closes its <%s> block in an unusual way (%s), which OpenVPN "
+                                          "and Nyxus could read differently. Ask your VPN provider for a plain profile."
+                                          % (inline[0][:40], line.strip()[:40]))
                 inline = None
+            out.append(line)
             continue
         m = re.match(r"^<\s*(/?)\s*([A-Za-z0-9_-]+)\s*>$", s)
+        if not m and s and s[0] not in "#;":
+            # a block tag OpenVPN would still see once quotes and comments are undone ("<ca>", <ca> # x)
+            t0 = ovpn_tokens(re.split(r"\s[#;]", s, maxsplit=1)[0])
+            if t0 and t0[0].startswith("<") and t0[0].endswith(">"):
+                return "", stripped, ("This OpenVPN file has a block tag written in an unusual way (%s), so Nyxus can not "
+                                      "tell how it would be read. Ask your VPN provider for a plain profile." % s[:40])
         if m:
+            if m.group(1) == "" and (s != "<%s>" % m.group(2)):
+                return "", stripped, ("This OpenVPN file has a block tag written in an unusual way (%s), so Nyxus can not "
+                                      "tell how it would be read. Ask your VPN provider for a plain profile." % s[:40])
             tag = m.group(2).lower()
             if m.group(1):
                 if tag == "connection":
@@ -743,7 +761,7 @@ def vpn_sanitize(kind: str, text: str, origin: Path):
             if tag not in OVPN_INLINE_DATA:
                 return "", stripped, ("This OpenVPN file has an unknown <%s> block, so Nyxus can not tell how the lines "
                                       "after it would be read. Ask your VPN provider for a plain profile." % tag[:40])
-            inline = tag
+            inline = (m.group(2), tag)          # (as written: OpenVPN matches the close tag by exact case, lower)
             out.append(line)
             continue
         if not s or s[0] in "#;":
@@ -767,7 +785,7 @@ def vpn_sanitize(kind: str, text: str, origin: Path):
             line = " ".join([word] + [ovpn_quote(arg)] + [ovpn_quote(t) for t in toks[2:]])
         out.append(line)
     if inline:
-        return "", stripped, "This OpenVPN file opens a <%s> block that never closes." % inline
+        return "", stripped, "This OpenVPN file opens a <%s> block that never closes." % inline[0]
     return "\n".join(out), stripped, ""
 
 

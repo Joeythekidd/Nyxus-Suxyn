@@ -34,6 +34,14 @@ class Daemon:
         self.p.stdin.write(json.dumps(c) + "\n")
         self.p.stdin.flush()
 
+    def send_plain(self, **c):
+        """A send to a plain-http device the way the shell does it (Q-034c D1): ask, get the "confirm"
+        with its one-time token, then send again with plain_ok + that token."""
+        self.cmd(cmd="send", **c)
+        conf = self.wait("confirm", pred=lambda e: e["id"] == c["id"])
+        self.cmd(cmd="send", plain_ok=True, confirm_token=conf["token"], **c)
+        return conf
+
     def wait(self, event, timeout=15, pred=None):
         end = time.time() + timeout
         while time.time() < end:
@@ -99,7 +107,7 @@ class Transfer(Base):
     def test_send_accept_receive_exact_bytes(self):
         a, b = self.pair()
         data = os.urandom(700_000)
-        a.cmd(cmd="send", id="j1", to=b.fp, paths=[self.file("photo.jpg", data)], plain_ok=True)
+        a.send_plain(id="j1", to=b.fp, paths=[self.file("photo.jpg", data)])
         inc = b.wait("incoming")
         self.assertEqual(inc["from"]["alias"], "alpha")
         self.assertEqual(inc["files"][0]["name"], "photo.jpg")
@@ -115,7 +123,7 @@ class Transfer(Base):
 
     def test_progress_events_reach_both_sides(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("big.bin", b"x" * 3_000_000)], plain_ok=True)
+        a.send_plain(id="j", to=b.fp, paths=[self.file("big.bin", b"x" * 3_000_000)])
         b.cmd(cmd="accept", id=b.wait("incoming")["id"])
         last = a.wait("progress", pred=lambda e: e["done"] == e["total"])
         self.assertEqual(last["dir"], "out")
@@ -123,14 +131,14 @@ class Transfer(Base):
 
     def test_decline(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"hi")], plain_ok=True)
+        a.send_plain(id="j", to=b.fp, paths=[self.file("a.txt", b"hi")])
         b.cmd(cmd="decline", id=b.wait("incoming")["id"])
         self.assertEqual(a.wait("declined")["id"], "j")
         self.assertFalse(b.dir.exists() and any(b.dir.iterdir()))
 
     def test_no_answer_is_decline(self):
         a, b = self.pair(ask="1")
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"hi")], plain_ok=True)
+        a.send_plain(id="j", to=b.fp, paths=[self.file("a.txt", b"hi")])
         b.wait("incoming")
         a.wait("declined", timeout=6)
         self.assertFalse(b.dir.exists() and any(b.dir.iterdir()))
@@ -138,7 +146,7 @@ class Transfer(Base):
     def test_never_overwrites(self):
         a, b = self.pair()
         for n in (1, 2):
-            a.cmd(cmd="send", id="j%d" % n, to=b.fp, paths=[self.file("same.txt", b"v%d" % n)], plain_ok=True)
+            a.send_plain(id="j%d" % n, to=b.fp, paths=[self.file("same.txt", b"v%d" % n)])
             b.cmd(cmd="accept", id=b.wait("incoming")["id"])
             b.wait("received")
         self.assertEqual(sorted(p.name for p in b.dir.iterdir()), ["same (2).txt", "same.txt"])
@@ -146,7 +154,7 @@ class Transfer(Base):
 
     def test_text_and_link(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="t", to=b.fp, text="https://example.test/page?x=1", plain_ok=True)
+        a.send_plain(id="t", to=b.fp, text="https://example.test/page?x=1")
         inc = b.wait("incoming")
         self.assertEqual(inc["kind"], "text")
         self.assertEqual(inc["text"], "https://example.test/page?x=1")
@@ -186,7 +194,7 @@ class Transfer(Base):
         a, b = self.pair(http=True)
         b.cmd(cmd="trust", fps=[a.fp])
         time.sleep(0.2)
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")], plain_ok=True)
+        a.send_plain(id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")])
         inc = b.wait("incoming")
         self.assertFalse(inc["trusted"])
         time.sleep(0.5)
@@ -202,8 +210,20 @@ class Transfer(Base):
         self.assertEqual((c["id"], c["reason"], c["fingerprint"]), ("j", "plain", b.fp))
         time.sleep(0.8)
         self.assertNotIn("incoming", [e["event"] for e in b.seen], "not even the offer may leave")
+        # a yes WITHOUT the token (or with a made-up one) is not a yes: it asks again, nothing leaves
         a.cmd(cmd="send", id="j", to=b.fp, text="hello", plain_ok=True)
+        self.assertEqual(a.wait("confirm", pred=lambda e: e["id"] == "j")["reason"], "plain")
+        a.cmd(cmd="send", id="j", to=b.fp, text="hello", plain_ok=True, confirm_token="forged")
+        c2 = a.wait("confirm", pred=lambda e: e["id"] == "j")
+        time.sleep(0.8)
+        self.assertNotIn("incoming", [e["event"] for e in b.seen], "a yes without the right token sends nothing")
+        # the real token, for this send: it goes, once
+        a.cmd(cmd="send", id="j", to=b.fp, text="hello", plain_ok=True, confirm_token=c2["token"])
         self.assertEqual(b.wait("incoming")["text"], "hello")
+        self.assertEqual((c2["ip"], c2["port"]), ("127.0.0.1", b.port))
+        # a token is bound to its send: another job id with the same token asks again
+        a.cmd(cmd="send", id="k", to=b.fp, text="again", plain_ok=True, confirm_token=c2["token"])
+        self.assertEqual(a.wait("confirm", pred=lambda e: e["id"] == "k")["reason"], "plain")
 
     def test_unknown_target(self):
         a, b = self.pair()
@@ -217,7 +237,7 @@ class Transfer(Base):
 
     def test_cancel_from_sender_while_waiting(self):
         a, b = self.pair()
-        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("a.txt", b"x")], plain_ok=True)
+        a.send_plain(id="j", to=b.fp, paths=[self.file("a.txt", b"x")])
         b.wait("incoming")
         b.cmd(cmd="decline", id=b.seen[-1]["id"])
         a.wait("declined")
@@ -407,14 +427,36 @@ class Hostile(Base):
                 c.close()
         time.sleep(2.5)
         b.cmd(cmd="scan")
-        last = b.wait("devices", pred=lambda e: len(e["devices"]) >= 64)
-        self.assertEqual(len(last["devices"]), 64)
+        # Q-034c D2: new unverified devices are let in NEW_UNVERIFIED (12) per window, so the flood of 300
+        # gives at most 4 (the first address) + 12 within this test; the table cap is tested below
+        last = b.wait("devices", pred=lambda e: len(e["devices"]) >= 16)
+        self.assertEqual(len(last["devices"]), 16)
         while True:
             try:
                 b.seen.append(b.q.get_nowait())
             except queue.Empty:
                 break
         self.assertLess(len([e for e in b.seen if e["event"] == "devices"]), 40)
+
+    def test_table_cap_and_a_flood_never_evicts(self):
+        # Q-034c D1/D2: with the rate limit opened up, the table still stops at 64, and a flood of new
+        # claims never pushes out an entry that is there (the eviction primitive behind the D1 attack)
+        b = Daemon(self.t, "beta", NYXUS_NEARBY_NEW_WINDOW="0.001")
+        self.ds.append(b)
+        def reg(src, fp, alias):
+            c = http.client.HTTPConnection("127.0.0.1", b.port, timeout=10, source_address=(src, 0))
+            c.request("POST", API + "/register", json.dumps({"alias": alias, "fingerprint": fp, "port": 1, "protocol": "http"}),
+                      {"Content-Type": "application/json"})
+            c.getresponse().read(); c.close()
+        first = os.urandom(32).hex()
+        reg("127.0.0.8", first, "laptop")
+        for i in range(200):
+            reg("127.0.%d.%d" % (1 + i // 200, 10 + i // 4), os.urandom(32).hex(), "spam%d" % i)
+        time.sleep(1.5)
+        b.cmd(cmd="scan")
+        last = b.wait("devices", pred=lambda e: len(e["devices"]) >= 64)
+        self.assertEqual(len(last["devices"]), 64)
+        self.assertIn(first, [d["fingerprint"] for d in last["devices"]], "the first device was evicted by the flood")
 
     def test_token_works_once_and_idle_session_closes(self):
         # Gate 2 D5
@@ -506,7 +548,15 @@ class Misc(unittest.TestCase):
         m = self.mod()
         for raw, want in (("a.txt", "a.txt"), ("../../x", "x"), ("C:\\dir\\f.doc", "f.doc"), ("..", "file"), ("", "file"), ("a\x00b\n.txt", "ab.txt"), ("/", "file"), ("\u202egnp.exe", "gnp.exe")):
             self.assertEqual(m.safe_name(raw), want, raw)
-        self.assertLessEqual(len(m.safe_name("a" * 500)), 180)
+        self.assertLessEqual(len(m.safe_name("a" * 500).encode()), 200)
+        # Q-034c D9: the cap is in BYTES, cut on a character boundary, extension kept
+        for raw in ("\u6587" * 100 + ".txt", "\U0001f600" * 90, "\u00e9" * 300 + ".jpeg", "x" * 10 + "\u6587" * 120):
+            n = m.safe_name(raw)
+            self.assertLessEqual(len(n.encode("utf-8")), 200, raw[:5])
+            n.encode("utf-8")                      # whole characters only
+            if raw.endswith((".txt", ".jpeg")):
+                self.assertTrue(n.endswith(raw[raw.rindex("."):]), n[-8:])
+        self.assertEqual(m.safe_name("a\ud800b.txt"), "ab.txt")     # a lone surrogate can not be a file name
 
     def test_place_file_and_human(self):
         m = self.mod()

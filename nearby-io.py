@@ -10,7 +10,8 @@ The daemon is driven by the shell over stdio, one JSON document per line.
 Commands in:  {"cmd":"accept","id":S} {"cmd":"decline","id":S} {"cmd":"scan"}
               {"cmd":"add","ip":"x.x.x.x","port":53317}                 (connect by address)
               {"cmd":"send","to":FINGERPRINT,"paths":[...]}  or  {"cmd":"send","to":FP,"text":"..."}
-                  + "plain_ok":true  only after the person said yes to sending WITHOUT encryption
+                  + "plain_ok":true,"confirm_token":T  only after the person said yes to sending WITHOUT
+                  encryption; T comes from the "confirm" event and is bound to (id, device, ip, port)
               {"cmd":"cancel","id":S} {"cmd":"trust","fps":[...]} {"cmd":"quit"}
 Events out:   ready devices incoming progress received text sent declined cancelled failed error
               confirm (a send to a plain-http device waits for the person's yes; nothing has left)
@@ -37,7 +38,9 @@ What it refuses to do (each one tested):
     many addresses can not starve a real device's proof.
   * One idle or slow connection can not stop the listener (TLS handshake in the request thread, with
     timeouts), at most MAX_CONNS connections at a time and PER_IP_CONNS from one address, an idle
-    socket is closed after HEAD_TIMEOUT, bodies are capped, the device table is capped (and at most
+    socket is closed after HEAD_TIMEOUT, handshake + request head must be in within HEAD_DEADLINE in
+    total (a one-byte drip does not keep a slot), new unverified devices are rate-limited and a flood
+    of claims never evicts an entry (only a proven device may), bodies are capped, the device table is capped (and at most
     PER_IP_DEVICES entries per address) and its updates to the shell are coalesced.
   * Received files are written to a fresh private temp file (O_EXCL|O_NOFOLLOW) and linked into place
     without replacing anything, so an existing "<name>.part" or a planted symlink is never touched.
@@ -92,6 +95,11 @@ REGISTER_OUT = 8                 # our own /register calls to announcers, at onc
 BODY_DEADLINE = 15.0             # a JSON body must arrive whole within this
 SESSION_IDLE = float(os.environ.get("NYXUS_NEARBY_IDLE", "60"))           # accepted, but nothing arrives
 REGISTER_LIMIT = 64 * 1024
+NAME_BYTES = 200                 # a received file's name, in UTF-8 bytes (the file system allows 255)
+HEAD_DEADLINE = float(os.environ.get("NYXUS_NEARBY_HEAD_DEADLINE", "8"))  # TOTAL: handshake + request line + headers
+NEW_UNVERIFIED = 12              # new unverified devices let into the table ...
+NEW_WINDOW = float(os.environ.get("NYXUS_NEARBY_NEW_WINDOW", "10"))       # ... per this many seconds (a flood waits)
+CONFIRM_TTL = 300.0              # a plain-http "Send anyway" token is good for this long, once
 OFFER_LIMIT = 4 * 1024 * 1024
 OUT_LOCK = threading.Lock()
 BIDI = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
@@ -110,8 +118,15 @@ def safe_name(name: str) -> str:
     """Only the base name, no control characters, never empty, never a dot-dot."""
     n = str(name or "").replace("\\", "/").split("/")[-1]
     n = BIDI.sub("", n)                          # no right-to-left tricks ("\u202egnp.exe" shows as "exe.png")
-    n = re.sub(r"[\x00-\x1f\x7f]", "", n).strip().strip(".") if n.strip(".") else ""
-    n = n[:180]
+    n = re.sub("[\x00-\x1f\x7f\ud800-\udfff]", "", n).strip().strip(".") if n.strip(".") else ""
+    # the cap is in BYTES (a Linux file name is at most 255 bytes, and one CJK character is 3 of them),
+    # cut on a character boundary, keeping a sane extension, with room left for " (9999)"
+    if len(n.encode("utf-8")) > NAME_BYTES:
+        stem, suf = os.path.splitext(n)
+        sb = suf.encode("utf-8")
+        if not suf or len(sb) > 32:
+            stem, sb = n, b""
+        n = stem.encode("utf-8")[: NAME_BYTES - len(sb)].decode("utf-8", "ignore").rstrip(" .") + sb.decode("utf-8")
     return n or "file"
 
 
@@ -205,6 +220,9 @@ class Node:
         self.reg_slots = threading.BoundedSemaphore(REGISTER_OUT)
         self.dirty = threading.Event()
         self.trusted: set[str] = set()
+        self.new_unv: deque = deque()     # when new unverified devices were let in (rate limit)
+        self.confirms: OrderedDict = OrderedDict()   # one-time "Send anyway" tokens -> ((job, fp, ip, port), until)
+        self.clock = threading.Lock()
         self.session = None          # the one incoming offer
         self.slock = threading.Lock()
         self.cancel_out: set[str] = set()
@@ -221,7 +239,7 @@ class Node:
         claimed over https. Such a device is never sent anything over plain http."""
         with self.dlock:
             cur = self.devices.get(fp)
-            return (fp in self.proven or fp in self.trusted or fp in self.https_seen
+            return (fp in self.proven or fp in self.https_seen
                     or (cur is not None and cur["protocol"] == "https"))
 
     def _seen_https_locked(self, fp: str) -> None:
@@ -257,9 +275,11 @@ class Node:
         probe = False
         with self.dlock:
             old = self.devices.get(fp)
-            if proto == "http" and (fp in self.proven or fp in self.trusted or fp in self.https_seen
+            if proto == "http" and (fp in self.proven or fp in self.https_seen
                                     or (old is not None and old["protocol"] == "https")):
                 return False                     # a device known to speak https is never downgraded
+            # (a device marked trusted that only speaks http stays LISTED, so it can be unmarked; it is
+            # never sent anything: send() refuses plain http to a trusted fingerprint)
             if proto == "https":
                 self._seen_https_locked(fp)
             if old is not None and not proven and (old["ip"], old["port"], old["protocol"]) != (ip, port, proto):
@@ -275,16 +295,27 @@ class Node:
                 if old is None:
                     if sum(1 for v in self.devices.values() if v["ip"] == ip) >= PER_IP_DEVICES and not proven:
                         return False             # one address does not fill the table
-                    if len(self.devices) >= MAX_DEVICES:
-                        self._prune_locked()
-                        if len(self.devices) >= MAX_DEVICES:
-                            return False
-                changed = old is None or any(old.get(k) != rec[k] for k in ("alias", "ip", "port", "protocol", "verified", "type", "model"))
-                self.devices[fp] = rec
-                if proven:
-                    self.proven.add(fp)
-                if not rec["verified"] and proto == "https":
-                    probe = True
+                    room = True
+                    if not proven and not self._new_unverified_ok_locked():
+                        room = False             # a flood of made-up devices is let in a few at a time
+                    elif len(self.devices) >= MAX_DEVICES:
+                        # only a PROVEN device may push an unverified one out: a flood of claims can never
+                        # evict a real entry (that eviction let an attacker re-enter a device at its own address)
+                        self._prune_locked(make_room=proven)
+                        room = len(self.devices) < MAX_DEVICES
+                    if not room:
+                        # not listed for now; an https claim still goes to the (fair) verifier, and a proof
+                        # gets in whatever the flood does, so a flood can not hide a real phone
+                        rec = None
+                        changed = False
+                        probe = proto == "https" and not proven
+                if rec is not None:
+                    changed = old is None or any(old.get(k) != rec[k] for k in ("alias", "ip", "port", "protocol", "verified", "type", "model"))
+                    self.devices[fp] = rec
+                    if proven:
+                        self.proven.add(fp)
+                    if not rec["verified"] and proto == "https":
+                        probe = True
             else:
                 changed = False
         if probe:
@@ -293,13 +324,25 @@ class Node:
             self.mark_devices()
         return changed
 
-    def _prune_locked(self) -> None:
+    def _new_unverified_ok_locked(self) -> bool:
+        """At most NEW_UNVERIFIED new unverified entries per NEW_WINDOW seconds, from everyone together.
+        A real phone or computer comes back with its next announce; a proven one is never held back."""
+        now = time.time()
+        while self.new_unv and now - self.new_unv[0] > NEW_WINDOW:
+            self.new_unv.popleft()
+        if len(self.new_unv) >= NEW_UNVERIFIED:
+            return False
+        self.new_unv.append(now)
+        return True
+
+    def _prune_locked(self, make_room: bool = False) -> None:
         now = time.time()
         for k in [k for k, v in self.devices.items() if now - v["seen"] > DEVICE_TTL]:
             del self.devices[k]
-        if len(self.devices) >= MAX_DEVICES:
-            unv = sorted((v["seen"], k) for k, v in self.devices.items() if not v["verified"])
-            for _seen, k in unv[: len(self.devices) - MAX_DEVICES + 1]:
+        if make_room and len(self.devices) >= MAX_DEVICES:
+            # oldest unverified first, devices marked trusted last
+            unv = sorted((k in self.trusted, v["seen"], k) for k, v in self.devices.items() if not v["verified"])
+            for _t, _seen, k in unv[: len(self.devices) - MAX_DEVICES + 1]:
                 del self.devices[k]
 
     # ---- verification: is the certificate at ip:port the one that hashes to the claimed fingerprint? ----
@@ -526,7 +569,27 @@ class Node:
         emit(event="failed", id="add", error="Nothing answered at %s:%d." % (ip, port))
 
     # ---- sending ----
-    def send(self, to: str, paths: list, text: str | None, job: str, plain_ok: bool = False) -> None:
+    def _new_confirm(self, bind: tuple) -> str:
+        tok = secrets.token_urlsafe(18)
+        with self.clock:
+            now = time.time()
+            for k in [k for k, v in self.confirms.items() if v[1] <= now or v[0][0] == bind[0]]:
+                del self.confirms[k]              # expired, or an older question for this same send
+            self.confirms[tok] = (bind, now + CONFIRM_TTL)
+            while len(self.confirms) > 256:
+                self.confirms.popitem(last=False)
+        return tok
+
+    def _take_confirm(self, tok: str, bind: tuple):
+        """(ok, moved): the token is used up either way. ok = it was given for exactly this send, this
+        device, this address and port; moved = it was given for this send and device, somewhere else."""
+        with self.clock:
+            rec = self.confirms.pop(tok, None) if tok else None
+        if rec is None or rec[1] <= time.time():
+            return False, False
+        return rec[0] == bind, rec[0][:2] == bind[:2] and rec[0] != bind
+
+    def send(self, to: str, paths: list, text: str | None, job: str, plain_ok: bool = False, token: str = "") -> None:
         with self.dlock:
             dev = self.devices.get(to)
             dev = dict(dev) if dev is not None else None
@@ -550,11 +613,20 @@ class Node:
         if dev["protocol"] != "https":
             # plain http: nothing on the wire is encrypted and nothing proves who listens there
             with self.dlock:
-                known_tls = to in self.proven or to in self.trusted or to in self.https_seen
+                known_tls = to in self.proven or to in self.https_seen
+                marked = to in self.trusted
             if known_tls:
                 return emit(event="failed", id=job, error="This device's identity changed since it was found. Nothing was sent.")
-            if not plain_ok:
-                return emit(event="confirm", id=job, to=dev["alias"], fingerprint=to, ip=dev["ip"], reason="plain",
+            if marked:
+                return emit(event="failed", id=job, error="%s is marked trusted, and a trusted device is never sent anything "
+                            "unencrypted. It only takes unencrypted transfers. Nothing was sent." % dev["alias"])
+            # "Send anyway" counts only for the address the person was shown: a one-time token bound to
+            # (this send, this device, its ip, its port). If the entry moved since, ask again.
+            bind = (job, to, dev["ip"], int(dev["port"]))
+            ok, moved = self._take_confirm(token, bind) if plain_ok else (False, False)
+            if not ok:
+                return emit(event="confirm", id=job, to=dev["alias"], fingerprint=to, ip=dev["ip"], port=int(dev["port"]),
+                            token=self._new_confirm(bind), reason="moved" if moved else "plain",
                             count=len(files), text=text is not None)
         total = sum(f["size"] for f in files.values())
         try:
@@ -687,11 +759,34 @@ def make_handler(node: Node):
 
         def setup(self):
             # the TLS handshake happens HERE, in this connection's own thread and under a timeout, never
-            # in accept() on the listener thread (one idle connection used to stop the whole listener)
+            # in accept() on the listener thread (one idle connection used to stop the whole listener).
+            # The per-read timeout restarts with every byte, so a peer dripping one byte at a time would
+            # never hit it: a TOTAL deadline (HEAD_DEADLINE) covers handshake + request line + headers,
+            # enforced by the server's watchdog, and again for every keep-alive request after it.
+            self._first = True
+            self.server.head_start(self, self.request)
             self.request.settimeout(HEAD_TIMEOUT)
             if isinstance(self.request, ssl.SSLSocket):
                 self.request.do_handshake()
             super().setup()
+
+        def handle_one_request(self):
+            if not self._first:
+                self.server.head_start(self, self.connection)   # the next keep-alive request: a fresh deadline
+            self._first = False
+            super().handle_one_request()
+
+        def parse_request(self):
+            ok = super().parse_request()
+            self.server.head_done(self)                         # the head is in; bodies have their own limits
+            return ok
+
+        def finish(self):
+            self.server.head_done(self)
+            try:
+                super().finish()
+            except (OSError, ssl.SSLError):
+                pass
 
         def flowing(self, on: bool) -> None:
             """A body is flowing: a longer per-read timeout (a phone on weak Wi-Fi), back to short after."""
@@ -927,7 +1022,33 @@ class Server(ThreadingHTTPServer):
         self.slots = threading.BoundedSemaphore(MAX_CONNS)
         self.per_ip: dict[str, int] = {}
         self.ip_lock = threading.Lock()
+        self.heads: dict = {}                    # handler -> (deadline, socket) while its head is coming in
+        self.hlock = threading.Lock()
+        self.dog_stop = threading.Event()
         super().__init__(addr, handler)
+        threading.Thread(target=self.watchdog, daemon=True).start()
+
+    def head_start(self, h, sock) -> None:
+        with self.hlock:
+            self.heads[id(h)] = (time.monotonic() + HEAD_DEADLINE, sock)
+
+    def head_done(self, h) -> None:
+        with self.hlock:
+            self.heads.pop(id(h), None)
+
+    def watchdog(self) -> None:
+        """A connection whose handshake + request head is not in by its deadline is shut down (its
+        blocked read returns at once and the slot is freed), however slowly it drips bytes."""
+        while not self.dog_stop.wait(0.25):
+            now = time.monotonic()
+            with self.hlock:
+                late = [k for k, (dl, _s) in self.heads.items() if dl <= now]
+                socks = [self.heads.pop(k)[1] for k in late]
+            for sk in socks:
+                try:
+                    socket.socket.shutdown(sk, socket.SHUT_RDWR)   # the plain socket call, under any TLS layer
+                except OSError:
+                    pass
 
     def _take(self, ip: str) -> bool:
         with self.ip_lock:
@@ -1031,13 +1152,15 @@ def serve(a) -> int:
         elif cmd == "send":
             job = str(c.get("id") or uuid.uuid4().hex[:8])
             threading.Thread(target=node.send, args=(str(c.get("to", "")), list(c.get("paths") or []), c.get("text"), job,
-                                                     c.get("plain_ok") is True), daemon=True).start()
+                                                     c.get("plain_ok") is True, str(c.get("confirm_token") or "")),
+                             daemon=True).start()
         elif cmd == "stats":                     # tests: how much verification work was done
             with node.vlock:
                 emit(event="stats", probes=node.vprobes, pending=sum(len(v) for v in node.vpending.values()),
                      sources=len(node.vpending), conns=node.server.conn_counts())
     # stdin closed (the shell quit or crashed) or "quit": stop listening NOW, whatever the peers do
     node.stop.set()
+    node.server.dog_stop.set()
     node.server.shutdown()
     node.server.server_close()
     return 0
