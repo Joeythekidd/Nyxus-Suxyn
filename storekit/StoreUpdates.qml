@@ -238,7 +238,7 @@ ColumnLayout {
                     delegate: Text {
                         required property var modelData
                         renderType: Theme.textCrisp
-                        width: Math.min(implicitWidth, luCol.width / 2 - Theme.s6)
+                        width: Math.min(implicitWidth, Math.floor(luCol.width / 2) - Theme.s6)
                         text: modelData
                         color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
