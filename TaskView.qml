@@ -607,7 +607,7 @@ PanelWindow {
                                     radius: 18
                                     z: 10
                                     color: Theme.soften(Theme.void_, 0.94)     // solid enough that nothing shows through
-                                    border.width: 1.6
+                                    border.width: Theme.focusW        // the focus ring width (2, 3 in high contrast): it is the focused field
                                     border.color: root.iceFocus
                                     Text {
                                         renderType: Theme.textCrisp
@@ -620,6 +620,7 @@ PanelWindow {
                                     }
                                     TextInput {
                                         id: renameIn
+                                        renderType: Theme.textCrisp
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
                                         verticalAlignment: TextInput.AlignVCenter
