@@ -856,7 +856,8 @@ Item {
                                 font.underline: restoreHov.hovered
                                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
                                 HoverHandler { id: restoreHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: launcher.startPinsReset() }
+                                // a link fires on release however long it was held (no long-press swallow)
+                                TapHandler { longPressThreshold: 0; onTapped: launcher.startPinsReset() }
                             }
                         }
                     }
