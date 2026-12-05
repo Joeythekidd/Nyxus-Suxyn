@@ -213,7 +213,7 @@ Item {
     }
     Timer { id: reArm; interval: 1 }
 
-    // TRK-4210 · `power.lock_secs` had a Prefs property and no consumer once
+    // `power.lock_secs` had a Prefs property and no consumer once
     // the hypridle generator named in older comments vanished. Reuse the same
     // protocol as the saver and only hand off to `nyxus-lock-guard`; the guard
     // stays the sole implementation of locking and its WIP-114 refusal.
@@ -522,7 +522,7 @@ Item {
                 anchors.fill: parent
                 // Q-031: no frames for a panel that is switched off.
                 active: win.visible && !saver.displayOff
-                // TRK-1221: reduced motion holds the sky still — the
+                // reduced motion holds the sky still — the
                 // twinkle Timer stops, uTime freezes, zero scheduled
                 // frames. The hour still shows; the saver still engages.
                 twinkling: !Prefs.reducedMotion

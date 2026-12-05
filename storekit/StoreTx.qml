@@ -18,6 +18,7 @@ Item {
     readonly property bool running: tx.s && tx.s.txCur !== null
     readonly property var job: tx.s ? tx.s.txCur : null
     readonly property var pr: tx.s ? tx.s.txProgress : ({})
+    readonly property bool failed: !!tx.s && tx.s.txState === "failed"
     readonly property real frac: {
         if (!tx.pr) return -1;
         if (tx.pr.m > 0) {
@@ -83,6 +84,9 @@ Item {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         font.weight: Font.DemiBold
+                        // a failure is a sentence that must be read whole (Q-021)
+                        wrapMode: tx.failed ? Text.WordWrap : Text.NoWrap
+                        maximumLineCount: tx.failed ? 3 : 1
                         elide: Text.ElideRight
                     }
                     Text {
@@ -140,8 +144,9 @@ Item {
                     Layout.fillWidth: true
                     visible: text.length > 0
                     text: tx.running ? (tx.pr && tx.pr.label ? tx.pr.label : qsTr("Waiting for the package manager…"))
+                                     : tx.failed && tx.s.txDetail.length ? tx.s.txDetail
                                      : (tx.s && tx.s.txLog.count ? tx.s.txLog.get(tx.s.txLog.count - 1).line : "")
-                    color: Theme.textMuted
+                    color: tx.failed && tx.s.txDetail.length ? Theme.soften(Theme.danger, 0.85) : Theme.textMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -154,6 +159,16 @@ Item {
                 icon: "play"
                 text: tx.s && tx.s.txOpen ? qsTr("Open %1").arg(tx.s.txOpen.name) : ""
                 onClicked: tx.s.launch({ id: tx.s.txOpen.id, name: tx.s.txOpen.name, desktop: tx.s.txOpen.desktop })
+            }
+            SetButton {
+                // the ONE fix a failure offers: update first, try again, clean up
+                visible: !tx.running && tx.failed && tx.s.txFix.length > 0
+                small: true
+                primary: true
+                icon: !tx.s ? "refresh" : tx.s.txFix === "upgrade" ? "dl" : tx.s.txFix === "cache" ? "disk"
+                    : tx.s.txFix === "recovery" ? "history" : tx.s.txFix === "lookagain" ? "search" : "refresh"
+                text: tx.s ? tx.s.fixLabel(tx.s.txFix) : ""
+                onClicked: tx.s.runFix()
             }
             SetButton {
                 small: true

@@ -238,7 +238,7 @@ SetPage {
         SetRow {
             icon: "leaf"
             title: qsTr("Energy preference")
-            // TRK-3745: both halves of this line were reading fields that did
+            // both halves of this line were reading fields that did
             // not exist. `policies` and `driver` are now probed and emitted;
             // each half is still guarded, so an older helper renders a shorter
             // sentence rather than the word `undefined`.
@@ -383,7 +383,7 @@ SetPage {
             }
         }
 
-        // ── TRK-3745 / TRK-3962 · THE DANGEROUS ONE ────────────────────
+        // ── TRK-3745 / THE DANGEROUS ONE ────────────────────
         // This control once offered Automatic / 50% / 75% / 100%. The helper
         // understood exactly two fan values: it wrote pwm*_enable = 2 for
         // "auto" and = 1 (manual) for ANYTHING else, and it wrote an actual
@@ -515,7 +515,7 @@ SetPage {
                     live: false
                     tone: page.tone
                     suffix: "%"
-                    // TRK-3745: `kbdLeds[0].percent` was never emitted either.
+                    // `kbdLeds[0].percent` was never emitted either.
                     // max_brightness on a keyboard LED is typically 2 or 3.
                     value: HardwareCaps.kbdLedPercent
                     onReleased: function (v) { HardwareCaps.apply("kbd-led", Math.round(v)); }
@@ -581,7 +581,7 @@ SetPage {
                 icon: "battery"
                 title: HardwareCaps.batteries.length > 1 ? qsTr("Battery %1").arg(index + 1) : qsTr("Battery")
                 sub: String(modelData.status || qsTr("Status not reported")) + " · " + qsTr("reported as %1").arg(modelData.name)
-                // TRK-3745: the helper's field is `capacity`, not `percent`.
+                // the helper's field is `capacity`, not `percent`.
                 valueText: modelData.capacity !== null
                            && modelData.capacity !== undefined
                            ? (modelData.capacity + "%") : ""
@@ -611,7 +611,7 @@ SetPage {
                     live: false
                     tone: page.tone
                     suffix: "%"
-                    // TRK-3745: was `b.end_threshold.value` — the helper emits
+                    // was `b.end_threshold.value` — the helper emits
                     // `end_threshold` as an integer or null, so `.value` on it was
                     // `undefined` (and on null, a hard TypeError). The 0-means-
                     // no-limit reading moved into HardwareCaps with it.
