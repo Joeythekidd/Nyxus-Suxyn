@@ -3204,6 +3204,13 @@ def _recover() -> None:
             st = "done"                      # done if (and only if) the disk says so, just below
         if st == "done" and not os.path.lexists(s) and os.path.lexists(d):
             kept.append({"src": s, "dst": d, "state": "done"})
+            if os.path.dirname(s) == str(TRASH_FILES):    # put back from the Trash: its .trashinfo now describes nothing
+                info = TRASH_INFO / (os.path.basename(s) + ".trashinfo")
+                try:
+                    if stat.S_ISREG(os.lstat(info).st_mode):
+                        os.unlink(info)
+                except OSError:
+                    pass
     w["items"] = kept
     _STEP["wal"] = w
     try:

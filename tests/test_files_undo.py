@@ -827,6 +827,8 @@ class ManyItemsSurviveAStop(FilesCase):
                     self.seed(self.a)
                     self.assertTrue(self.io("trash", *[self.a / x for x in self.names()])["ok"])
                     self.run_kill("undo", point, n)
+                    self.labels()                                    # opening the window tidies a stray .trashinfo
+                    self.assertEqual([i for i in self.infos() if not (self.trash / i[:-len(".trashinfo")]).exists()], [])
                     self.finish("undo")
                     self.assertEqual(sorted(os.listdir(self.a)), self.names())
                     for x in self.names():
