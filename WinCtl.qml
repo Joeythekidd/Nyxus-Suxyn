@@ -279,6 +279,11 @@ Singleton {
                 ctl.touch();
                 break;
             }
+            case "monitoraddedv2":
+                // a screen was plugged in (ID,NAME,DESCRIPTION): settle its scale once it is up (decision 37)
+                ctl.settleNewScreen(dt);
+                ctl.touch();
+                break;
             case "closewindow":
             case "movewindowv2":
             case "fullscreen":
@@ -287,10 +292,6 @@ Singleton {
             case "windowtitlev2":
             case "workspacev2":
             case "focusedmonv2":
-            case "monitoraddedv2":
-                ctl.settleNewScreen(dt);
-                ctl.touch();
-                break;
             case "monitorremoved":
             case "moveworkspacev2":
                 ctl.touch();
@@ -307,20 +308,47 @@ Singleton {
     // The catch-all monitor rule gives a new screen `auto` scale. A screen that reports no physical
     // size (0 x 0 mm, as some TVs, projectors and AV receivers do) gets 100% instead, the way Windows
     // treats a 1080p TV. The helper leaves a screen with a saved line alone: a Keep always wins.
-    property string _settleName: ""
+    // Names wait in a queue, so a dock that adds two screens within the wait settles both; the planner gets
+    // them in one call. Once at start (_settleAll) it also looks at every screen that is already on, so a TV
+    // that was plugged in before sign-in (or before a shell restart) gets the same rule.
+    property var _settleQueue: []
+    property bool _settleAll: true
+    property bool _settleWarned: false
     function settleNewScreen(data) {
         var p = String(data || "").split(",");
-        if (p.length < 2 || String(p[1]).trim() === "")
+        var name = p.length >= 2 ? String(p[1]).trim() : "";
+        if (name === "")
             return;
-        ctl._settleName = String(p[1]).trim();
+        if (ctl._settleQueue.indexOf(name) < 0)
+            ctl._settleQueue = ctl._settleQueue.concat([name]);
         settleWait.restart();
     }
-    Timer { id: settleWait; interval: 900; onTriggered: { settleProc.running = false; settleProc.running = true; } }
+    function _settleRun() {
+        if (settleProc.running)
+            return;                              // onExited picks up what was queued meanwhile
+        if (!ctl._settleAll && ctl._settleQueue.length === 0)
+            return;
+        var args = ["nyxus-monitor-plan", "--apply"];
+        if (ctl._settleAll)
+            args.push("--settle-all");
+        if (ctl._settleQueue.length > 0)
+            args = args.concat(["--settle-new"], ctl._settleQueue);
+        ctl._settleAll = false;
+        ctl._settleQueue = [];
+        settleProc.command = ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH")]
+                             .concat(args);
+        settleProc.running = true;
+    }
+    Timer { id: settleWait; interval: 900; running: true; onTriggered: ctl._settleRun() }
     Process {
         id: settleProc
-        command: ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH"),
-                  "nyxus-monitor-plan", "--settle-new", ctl._settleName, "--apply"]
-        stderr: StdioCollector { onStreamFinished: { var t = String(this.text).trim(); if (t !== "") console.warn("WinCtl: new-screen scale: " + t); } }
+        onExited: if (ctl._settleQueue.length > 0) settleWait.restart()
+        stderr: StdioCollector { onStreamFinished: {
+            var t = String(this.text).trim();
+            if (t === "" || ctl._settleWarned) return;
+            ctl._settleWarned = true;            // once per session: an old planner must not fill the log
+            console.warn("WinCtl: new-screen scale: " + t);
+        } }
     }
 
     // ── ownership: which address is which AppWindow ──────────────────────

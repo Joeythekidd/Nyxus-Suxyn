@@ -994,13 +994,17 @@ SetPage {
                 id: sc
                 required property var modelData
                 title: qsTr("Scale")
-                // the screen's name first: the six chips leave this caption about thirty characters
-                sub: page.monitors.length > 1 ? qsTr("%1 · text and app size").arg(String(modelData.name))
-                                              : qsTr("Make text and apps larger or smaller")
-                // a screen that reports no physical size (some TVs, projectors, AV receivers) starts at 100%
-                // instead of Hyprland's automatic pick; say why, so a bigger or smaller choice is not a puzzle
-                + (Number(modelData.physicalWidth) === 0 && Number(modelData.physicalHeight) === 0
-                   ? " · " + qsTr("size not reported by the screen") : "")
+                // the screen's name first: the six chips leave this caption about thirty characters.
+                // A screen that reports no physical size (some TVs, projectors, AV receivers) starts at 100%
+                // instead of Hyprland's automatic pick: the row says so in a few words, and the second
+                // sentence (hover text and Copy, SetRow shows the first sentence only) says why.
+                readonly property bool noSize: Number(modelData.physicalWidth) === 0 && Number(modelData.physicalHeight) === 0
+                sub: noSize
+                     ? (page.monitors.length > 1 ? qsTr("%1 · no size reported").arg(String(modelData.name))
+                                                 : qsTr("Screen reports no size"))
+                       + ". " + qsTr("This screen does not report its physical size, so it starts at 100% instead of an automatic size. Pick any size here; Keep makes it stay.")
+                     : (page.monitors.length > 1 ? qsTr("%1 · text and app size").arg(String(modelData.name))
+                                                 : qsTr("Make text and apps larger or smaller"))
 
                 SetChoice {
                     tone: page.tone
