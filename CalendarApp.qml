@@ -3252,7 +3252,9 @@ AppWindow {
         id: subUi
         shown: win.subSheet
         cardW: 520
-        title: win.subEditId.length ? qsTr("Subscription") : qsTr("Subscribe to a calendar")
+        // an account's calendar: its address belongs to the account (Settings > Online accounts), not to this sheet
+        readonly property bool acct: { var c = win.subEditId.length ? win.calOf(win.subEditId) : null; return !!(c && c.sub && c.sub.account); }
+        title: !win.subEditId.length ? qsTr("Subscribe to a calendar") : (acct ? qsTr("Account calendar") : qsTr("Subscription"))
         subtitle: win.subEditId.length ? "" : qsTr("Holidays, a team's fixtures, a shared calendar: paste its web address (webcal:// or https://, ending in .ics). Its events show here, read-only, and stay current.")
         onCancelled: win.subSheet = false
         onClosed: win.restoreKeys()
@@ -3269,6 +3271,7 @@ AppWindow {
             FieldMenu { target: parent.inputItem }
             placeholder: qsTr("webcal://example.com/holidays.ics")
             invalid: win.subErr.length > 0
+            Component.onCompleted: inputItem.readOnly = Qt.binding(function () { return subUi.acct; })
             onEdited: function (t) { win.subUrl = t; win.subErr = ""; }
             onAccepted: win.saveSub()
         }
@@ -3327,7 +3330,7 @@ AppWindow {
             spacing: Theme.s4
             Ghost {
                 visible: win.subEditId.length > 0
-                mark: qsTr("Unsubscribe…"); danger: true
+                mark: subUi.acct ? qsTr("Remove from this computer…") : qsTr("Unsubscribe…"); danger: true
                 onTapped: win.askUnsub(win.subEditId)
             }
             Ghost {
