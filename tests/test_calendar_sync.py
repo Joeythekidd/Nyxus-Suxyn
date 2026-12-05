@@ -156,6 +156,13 @@ io("import-ics", os.path.join(tmp, "outlook.ics"))
 tk = rows(pred=lambda e: e["title"] == "Tokyo call")
 check("a Windows zone name maps to its IANA zone", len(tk) == 1 and tk[0]["tz"] == "Asia/Tokyo", tk)
 
+io("save", json.dumps({"title": "Berlin call", "date": "2026-12-10", "start": "09:00", "end": "10:00", "tz": "Europe/Berlin"}))
+io("export-ics", os.path.join(tmp, "tz.ics"), json.dumps({"all": True}))
+t = open(os.path.join(tmp, "tz.ics"), encoding="utf-8").read().replace("\r\n", "\n")
+check("every TZID used has a VTIMEZONE", "BEGIN:VTIMEZONE\nTZID:Europe/Berlin" in t and "TZID:Asia/Tokyo" in t, t[:600])
+check("VTIMEZONE onsets are in the old offset (spring forward at 02:00 local)",
+      "BEGIN:DAYLIGHT\nDTSTART:20260329T020000\nTZOFFSETFROM:+0100\nTZOFFSETTO:+0200" in t, t[:900])
+
 # ── fixture server ─────────────────────────────────────────────────────────────────────────────────────
 SRV = tempfile.mkdtemp(dir=HOME)
 port, hport = free_port(), free_port()

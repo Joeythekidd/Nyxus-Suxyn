@@ -718,7 +718,7 @@ def _remote_save(cid: str, items: list[dict]) -> str:
         if not a:
             r = acc.delete_resource(aid, href, etag)
         else:
-            body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nyxus//Calendar//EN"]
+            body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nyxus//Calendar//EN"] + cl.vtimezones(a)
             for ev in cl.vevents(a, cals, stamp):
                 body += [ln for ln in ev if not ln.startswith("X-NYXUS-CALENDAR:")]
             body.append("END:VCALENDAR")

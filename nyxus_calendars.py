@@ -502,10 +502,58 @@ def pick_items(opts: dict, extra: list[dict] | None = None) -> tuple[list[dict],
     return items, cals, used, skipped
 
 
+def vtimezones(items: list[dict]) -> list[str]:
+    """RFC 5545 §3.6.5: every TZID used needs a VTIMEZONE (Outlook and some CalDAV servers insist). Built
+    from the zone database: one observance per offset change, from the year before the earliest event to
+    three years after the latest (each STANDARD / DAYLIGHT with its own DTSTART, no rules to get wrong)."""
+    from zoneinfo import ZoneInfo
+    zones, years = set(), []
+    for it in items:
+        tz = str(it.get("tz") or "")
+        b = _parse(it.get("due"))
+        if tz and valid_tz(tz) and not it.get("all_day"):
+            zones.add(tz)
+            if b:
+                years.append(b.year)
+    out = []
+    for tz in sorted(zones):
+        z = ZoneInfo(tz)
+        y0, y1 = min(years) - 1, max(years) + 3
+        off = lambda u: u.astimezone(z).utcoffset()               # noqa: E731  (u: an aware UTC time)
+        fmt = lambda td: ("+" if td.total_seconds() >= 0 else "-") + "%02d%02d" % divmod(abs(int(td.total_seconds())) // 60, 60)  # noqa: E731
+        obs, u = [], datetime(y0, 1, 1, tzinfo=timezone.utc)
+        prev = off(u)
+        first = (prev, u.replace(tzinfo=None) + prev)
+        end = datetime(y1 + 1, 1, 1, tzinfo=timezone.utc)
+        while u < end:
+            nu = u + timedelta(days=1)
+            if off(nu) != prev:
+                h = u
+                while off(h + timedelta(minutes=15)) == prev:     # the exact quarter-hour it changes (UTC)
+                    h += timedelta(minutes=15)
+                h += timedelta(minutes=15)
+                now = off(h)
+                dst = bool(h.astimezone(z).dst())
+                obs.append(("DAYLIGHT" if dst else "STANDARD", h.replace(tzinfo=None) + prev, prev, now))   # onset in the OLD offset
+                prev = now
+            u = nu
+        L = ["BEGIN:VTIMEZONE", "TZID:" + tz]
+        if not obs:
+            L += ["BEGIN:STANDARD", "DTSTART:" + first[1].strftime("%Y%m%dT%H%M%S"),
+                  "TZOFFSETFROM:" + fmt(first[0]), "TZOFFSETTO:" + fmt(first[0]), "END:STANDARD"]
+        for kind, when, a, b in obs:
+            L += ["BEGIN:" + kind, "DTSTART:" + when.strftime("%Y%m%dT%H%M%S"),
+                  "TZOFFSETFROM:" + fmt(a), "TZOFFSETTO:" + fmt(b), "END:" + kind]
+        L.append("END:VTIMEZONE")
+        out += L
+    return out
+
+
 def build_ics(items: list[dict], cals: dict[str, dict], name: str) -> tuple[str, int]:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nyxus//Calendar//EN",
              "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + _esc(name)]
+    lines += vtimezones(items)
     evs = vevents(items, cals, stamp)
     for ev in evs:
         lines += ev
