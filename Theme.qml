@@ -2799,23 +2799,20 @@ Singleton {
     function grow(base, f) { return Math.round(base * f * dpr) / dpr; }
     // Something centred inside a grown box grows by the same rule (Theme.grow of its own size); when the
     // two margins cannot be equal it sits on the whole pixel nearest the centre, never on a half pixel.
-    // GLASS EDGE STRENGTH (owner 12-04: decision 44 chose +2 steps = 1.67; decision 47: that strength, but
-    // in today's ice-blue hue). 1.0 = the edge as it was before. One gain for the edge of every pane of
-    // glass, and for nothing else: not the body, the ramp or the glow, and never a width.
-    //   seamC(alpha)  the 1 px glacier seam that outlines a pane. Above 1.0 its alpha rises with the gain
-    //                 and the seam colour gets LIGHTER IN ITS OWN HUE (same hue, same saturation, higher
-    //                 lightness), so an edge that is already near full alpha still gets brighter. It
-    //                 never moves toward another colour: the first preview mixed toward the ladder's pale
-    //                 rung and turned every edge lavender, which the owner turned down.
-    //                 The lightness step is sized so that 1.67 is as bright as that preview was.
+    // GLASS EDGE STRENGTH (owner 12-04, decision 42: a preview to choose from; 1.0 = the edge as built).
+    // One gain for the edge of every pane of glass, and for nothing else: not the body, the ramp or the
+    // glow, and never a width.
+    //   seamC(alpha)  the 1 px glacier seam that outlines a pane. Above 1.0 its alpha rises with the gain,
+    //                 and its colour moves from the seam rung toward the next brighter rung of the same
+    //                 ladder (lookPale), so an edge that is already near full strength still gets brighter.
     //   edgeG(edging) the edge layer's own strength (GlassEdge `edging`: the lip of light along the top).
-    // At 1.0 both functions return exactly what the callers used to write.
+    // Steps rendered for the owner: 1.0 (today), 1.33, 1.67. It stays 1.0 until the owner picks one;
+    // at 1.0 both functions return exactly what the callers used to write.
     readonly property real glassEdgeGain: 1.67
     function seamC(a) {
         if (glassEdgeGain === 1.0) return soften(lookSeam, a);
-        var l = lookSeam.hslLightness;
-        var up = Math.max(0, Math.min(0.3, (glassEdgeGain - 1) * 0.42));
-        return Qt.hsla(lookSeam.hslHue, lookSeam.hslSaturation, l + (1 - l) * up, Math.min(1, a * glassEdgeGain));
+        var c = mix(lookSeam, lookPale, Math.max(0, Math.min(0.6, (glassEdgeGain - 1) * 0.9)));
+        return Qt.rgba(c.r, c.g, c.b, Math.min(1, a * glassEdgeGain));
     }
     function edgeG(e) { return Math.min(1.5, e * glassEdgeGain); }
     function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
