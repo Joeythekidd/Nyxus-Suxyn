@@ -539,7 +539,7 @@ AppWindow {
     // a sheet that just closed hands the keys back, unless they already went somewhere on purpose while it faded
     // out (Esc then Ctrl+F at once: the search field must keep them, not lose the typing to the day grid)
     function restoreKeys() {
-        if (win.dlg || searchField.activeFocus || draftField.activeFocus) return;
+        if (win.dlg || searchField.inputItem.activeFocus || draftField.inputItem.activeFocus) return;
         keyHost.forceActiveFocus();
     }
     function moveSel(days) {
@@ -745,6 +745,13 @@ AppWindow {
     }
     // One place for the window's keys (not while the dialog is up, and not while a field has the keys).
     function onKey(key, mods) {
+        // the editor's own keys, wherever the focus went inside the window (a click on a calendar chip left it on
+        // the window, and Ctrl+Enter / Esc then did nothing, fence 12-05)
+        if (win.dlg && !ask.shown && !win.sheetOpen) {
+            if ((mods & Qt.ControlModifier) && (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_S)) { win.saveDialog(); return true; }
+            if (key === Qt.Key_Escape) { win.closeDialog(); return true; }
+            return false;
+        }
         if (win.dlg || ask.shown || win.sheetOpen) return false;
         var ctrl = (mods & Qt.ControlModifier) !== 0;
         var shift = (mods & Qt.ShiftModifier) !== 0;
@@ -791,8 +798,10 @@ AppWindow {
         case Qt.Key_A: if (mods === 0) { win.view = "agenda"; return true; } return false;
         case Qt.Key_Y: if (mods === 0) { win.view = "year"; return true; } return false;
         case Qt.Key_Z: if (ctrl && win.undoData) { win.performUndo(); return true; } return false;
-        case Qt.Key_F: if (ctrl) { searchField.forceActiveFocus(); return true; } return false;
-        case Qt.Key_Slash: searchField.forceActiveFocus(); return true;
+        // focusField(): the TEXT input inside the field; focusing the field's frame showed the ring but the typing
+        // fell through to the window's keys ("lunch" switched to Day view and opened a new event, fence 12-05)
+        case Qt.Key_F: if (ctrl) { searchField.focusField(); return true; } return false;
+        case Qt.Key_Slash: searchField.focusField(); return true;
         case Qt.Key_Question: win.keysSheet = true; return true;
         case Qt.Key_P: if (ctrl) { win.printView(); return true; } return false;
         case Qt.Key_E: if (ctrl) { win.openExport("visible", "", ""); return true; } return false;
@@ -1043,6 +1052,7 @@ AppWindow {
     }
     onDlgChanged: {
         if (win.dlg) {
+            win.edSaving = false;
             win.edSnap = win.snapEd();
             win.edRuleSnap = win.ruleSnap();
             editor.forceActiveFocus();
@@ -1362,7 +1372,10 @@ AppWindow {
         if (win.edId.length) p.id = win.edId;
         return p;
     }
+    // one save at a time: Enter in the title AND Ctrl+Enter, or a double-click on Save, made the same event twice
+    property bool edSaving: false
     function saveDialog() {
+        if (win.edSaving) return;
         var t = win.edTitle.trim();
         if (!t.length) { win.edError = qsTr("Give it a title."); return; }
         if (win.edSource === "reminder") {
@@ -1394,7 +1407,9 @@ AppWindow {
     }
     // the one save path: the editor, the drags, the quick add all come here
     function commitSave(p, fromDialog) {
+        if (fromDialog) win.edSaving = true;
         win.job(["save", JSON.stringify(p)], function (j) {
+            if (fromDialog) win.edSaving = false;
             if (j && j.ok) {
                 if (fromDialog) win.dlg = false;
                 win.offerUndo(p.id ? (p.scope === "one" ? qsTr("This day changed") : qsTr("Event saved")) : qsTr("Event added"), { agenda: j.undo });
