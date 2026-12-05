@@ -2616,6 +2616,19 @@ UNDO_MAX = 20
 STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or (HOME / ".local/state"))
 JOURNAL = STATE_HOME / "nyxus/files-undo.json"
 REDO = STATE_HOME / "nyxus/files-redo.json"
+_shared_log_exc = _log_exc
+
+
+def _log_exc(where, exc=None):                   # noqa: F811 — the shared logger, but never through a forged folder
+    """The shared error log lives in the same nyxus state folder: when that folder is a link or not ours,
+    nothing is written (a refused state folder must not become a way to write somewhere else)."""
+    try:
+        st = os.lstat(STATE_HOME / "nyxus")
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid():
+            return f"{type(exc).__name__}: {exc}" if exc is not None else ""
+    except OSError:
+        pass
+    return _shared_log_exc(where, exc)
 
 
 # The state files (journal, step note, locks) are opened so that a planted symlink, a file of
@@ -2635,7 +2648,7 @@ def _state_dir(d: Path) -> None:
     d.mkdir(parents=True, exist_ok=True, mode=0o700)
     st = os.lstat(d)
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid():
-        raise _NotOurs(errno.EPERM, f"{d} is not a plain folder of yours")
+        raise _NotOurs(errno.EPERM, f"the folder {d.name} is not a plain folder of yours")
 
 
 def _read_own(f: Path) -> str:
@@ -2690,11 +2703,13 @@ def _open_lock(f: Path):
         fd = os.open(f, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, 0o600)
     except OSError as e:
         if e.errno == errno.ELOOP:
-            raise _NotOurs(errno.ELOOP, f"{f.name} is a link, so it was not used") from None
+            raise _NotOurs(errno.ELOOP, f"its lock file {f.name} is a link") from None
+        if e.errno in (errno.EISDIR, errno.ENXIO, errno.EACCES, errno.EPERM, errno.ETXTBSY):
+            raise _NotOurs(e.errno, f"its lock file {f.name} is not a plain file of yours") from None
         raise
     if not _ours(os.fstat(fd)):
         os.close(fd)
-        raise _NotOurs(errno.EPERM, f"{f.name} is not a plain file of yours, so it was not used")
+        raise _NotOurs(errno.EPERM, f"its lock file {f.name} is not a plain file of yours")
     return os.fdopen(fd, "r+b")
 
 
@@ -3499,8 +3514,7 @@ def _step(src_list: str) -> None:
         lk = _step_lock()
     except _NotOurs as ex:
         _log_exc("files step lock refused", ex)
-        out(dict(base, ok=False, error=f"{word} was not run: its lock file ({STEP_LOCK.name}) is not a plain file "
-                                       "of yours, so it was left alone. Nothing was changed."))
+        out(dict(base, ok=False, error=f"{word} was not run: {ex.strerror}, so it was left alone. Nothing was changed."))
         return
     except OSError as ex:
         out(dict(base, ok=False, error=plain(ex)))
@@ -3514,7 +3528,7 @@ def _step(src_list: str) -> None:
         lk.close()
         _log_exc("files undo journal lock refused", ex)
         out(dict(base, ok=False, error=f"{word} was not run: the list of steps cannot be saved safely "
-                                       f"({ex.strerror or ex}). Nothing was changed."))
+                                       f"({ex.strerror or ex}), so it was left alone. Nothing was changed."))
         return
     with lk:
         try:
