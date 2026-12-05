@@ -3281,7 +3281,6 @@ def _step(src_list: str) -> None:
             n, total = 1, 0
         prog = _Progress(total, max(1, n))
         _STEP["prog"] = prog
-        prog.name = e.get("label", "") if isinstance(e, dict) and isinstance(e.get("label"), str) else ""
         prog.tick(0, force=True)
         try:
             done, failed, inv, rest = _undo_one(e)

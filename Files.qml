@@ -252,7 +252,7 @@ AppWindow {
     // end ("Files · Copying 3 items · 45 %"), so it is never cut off mid-file; Cancel or the end of the
     // transfer releases it. A click on the row in the session card brings Files forward.
     readonly property string _holdReason: !win.xferActive ? ""
-        : qsTr("%1 %2 · %3 %").arg(win.xferOp === "move" ? qsTr("Moving") : qsTr("Copying"))
+        : qsTr("%1 %2 · %3 %").arg(win.xferVerb())
               .arg(win.xferCount === 1 ? qsTr("1 item") : qsTr("%1 items").arg(win.xferCount))
               .arg(Math.round(win.xferProgress * 100))
     on_HoldReasonChanged: {
@@ -848,23 +848,52 @@ AppWindow {
             win.redoLabel = (r.redo || [])[0] || "";
         });
     }
-    function undo() {
+    // Undo / Redo run on the transfer lane (Q-017c): a big one (a move back from another drive) shows the
+    // same progress card as a move, with Cancel, and holds a log-out like a copy does. A small one is done
+    // before the card's 400 ms delay, so it never flashes. One at a time, queued behind a copy in flight.
+    function undo() { win.step("undo"); }
+    function redo() { win.step("redo"); }
+    function step(kind) {
         if (win.pickMode) return;
-        win.runOp(["undo"], function (r) {
-            win.say(r.ok ? qsTr("Undid: %1").arg(r.label) : (r.error || qsTr("Could not undo")));
-            win.undoLabel = r.nextUndo || "";
-            win.redoLabel = r.nextRedo || "";
-            win.refreshAll();
-        });
+        if (win.xferActive || win.xferPending) {
+            win.xferQueue = win.xferQueue.concat([{ "op": kind, "dest": "", "paths": [] }]);
+            win.say(kind === "undo" ? qsTr("Queued: Undo after the current one") : qsTr("Queued: Redo after the current one"));
+            return;
+        }
+        win.xferOp = kind;
+        win.xferProgress = 0;
+        win.xferBytes = 0;
+        win.xferTotal = 0;
+        win.xferSpeed = 0;
+        win.xferName = "";
+        win.xferPhase = "copy";
+        win.xferIndex = 0;
+        win.xferCount = 1;
+        win.xferActive = true;
+        win.xferCancelling = false;
+        win.xferT0 = Date.now();
+        xferShowTimer.restart();
+        transferProc.command = ["python3", win.io(), kind];
+        transferProc.running = false;
+        transferProc.running = true;
     }
-    function redo() {
-        if (win.pickMode) return;
-        win.runOp(["redo"], function (r) {
-            win.say(r.ok ? qsTr("Redid: %1").arg(r.label) : (r.error || qsTr("Could not redo")));
-            win.undoLabel = r.nextUndo || "";
-            win.redoLabel = r.nextRedo || "";
-            win.refreshAll();
-        });
+    function stepDone(r) {
+        win.xferActive = false;
+        win.xferShow = false;
+        win.xferCancelling = false;
+        if (r.ok) win.say(r.op === "undo" ? qsTr("Undid: %1").arg(r.label) : qsTr("Redid: %1").arg(r.label));
+        else win.say(r.error || (r.op === "undo" ? qsTr("Could not undo") : qsTr("Could not redo")));
+        win.undoLabel = r.nextUndo || "";
+        win.redoLabel = r.nextRedo || "";
+        if (r.ok) Quickshell.execDetached(["python3", Quickshell.shellPath("startfind.py"), "ensure", "60"]);
+        DiskGuardian.checkSoon();
+        win.refreshAll();
+        Qt.callLater(win.nextQueued);
+    }
+    // "Moving" / "Copying" / "Undoing" / "Redoing": the card's verb and the log-out hold's
+    function xferVerb() {
+        return win.xferOp === "move" ? qsTr("Moving") : win.xferOp === "copy" ? qsTr("Copying")
+             : win.xferOp === "undo" ? qsTr("Undoing") : qsTr("Redoing");
     }
 
     // ── trash ────────────────────────────────────────────────────────
@@ -988,7 +1017,8 @@ AppWindow {
         if (!win.xferQueue.length || win.xferActive || win.xferPending) return;
         var j = win.xferQueue[0];
         win.xferQueue = win.xferQueue.slice(1);
-        win.transfer(j.op, j.dest, j.paths);
+        if (j.op === "undo" || j.op === "redo") win.step(j.op);
+        else win.transfer(j.op, j.dest, j.paths);
     }
     function askClash() {
         var pend = win.xferPending;
@@ -1058,6 +1088,7 @@ AppWindow {
     function xferLine(line) {
         var j;
         try { j = JSON.parse(String(line)); } catch (e) { return; }
+        if (j.final) { win.stepDone(j); return; }       // the last line of an Undo / Redo
         if (j.progress !== undefined) {
             var now = Date.now();
             if (j.bytes !== undefined && j.phase === "copy") {
@@ -2330,10 +2361,15 @@ AppWindow {
         stdout: SplitParser { onRead: function (data) { win.xferLine(data); } }
         onExited: function (code) {
             if (win.xferActive) {      // died without a final line
+                var wasStep = win.xferOp === "undo" || win.xferOp === "redo";
                 win.xferActive = false;
                 win.xferShow = false;
                 win.xferCancelling = false;
-                win.say(qsTr("The copy stopped unexpectedly. Check the folder for unfinished files."));
+                if (wasStep) {         // the helper keeps the step until it has finished: nothing is half done
+                    win.say(win.xferOp === "undo" ? qsTr("Undo stopped before it finished. Nothing was lost, and Undo is still there.")
+                                                  : qsTr("Redo stopped before it finished. Nothing was lost, and Redo is still there."));
+                    win.loadUndoLabels();
+                } else win.say(qsTr("The copy stopped unexpectedly. Check the folder for unfinished files."));
                 win.refreshAll();
                 Qt.callLater(win.nextQueued);
             }
