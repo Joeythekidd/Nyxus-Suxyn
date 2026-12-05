@@ -297,7 +297,7 @@ PanelWindow {
     Component { id: fakeIdC; FakeIdentity {} }
 
     function demo(kind) {
-        var me = Quickshell.env("USER") || "gowski";
+        var me = Quickshell.env("USER") || "user";
         var ids = [fakeIdC.createObject(pk, { displayName: me })];
         var o = { identities: ids, selectedIdentity: ids[0] };
         if (kind === "pkexec") {

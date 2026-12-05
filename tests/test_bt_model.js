@@ -13,7 +13,7 @@ eq(ctx.label({ name: "02:00:00:00:00:07" }), "", "colon MAC");
 eq(ctx.label({ name: "5a0c11e9", deviceName: "5a0c11e9" }), "", "hex id");
 eq(ctx.label({ name: "NCNAe85c5fa9253e" }), "NCNAe85c5fa9253e", "not pure hex: kept");
 eq(ctx.label({ name: "SOUNDBAR SB500" }), "SOUNDBAR SB500", "real name");
-eq(ctx.label({ name: "AA-BB-CC-DD-EE-FF", deviceName: "Joey's Pods" }), "Joey's Pods", "Name behind a MAC alias");
+eq(ctx.label({ name: "AA-BB-CC-DD-EE-FF", deviceName: "My Pods" }), "My Pods", "Name behind a MAC alias");
 eq(ctx.label(null), "", "null");
 
 // ── signal words ──

@@ -511,7 +511,7 @@ Singleton {
     // 08-14 (WIP-599) routed every click through `nyxus-settings`. On tty1
     // that name resolves to host `~/.local/bin/nyxus-settings` (NYXUS Panel,
     // class `io.nyxus.settings`) because qs PATH starts with
-    // `/home/cosmic/.local/bin` — not this window. Measured 17:08: the mapped
+    // `~/.local/bin` — not this window. Measured 17:08: the mapped
     // clients after a Settings click were that panel plus fullscreen
     // `app.nyxus.Screensaver` (stars / orbs). Owner 08-19 later: ONE glass
     // Settings. This function never execs python3, never PATH-launches

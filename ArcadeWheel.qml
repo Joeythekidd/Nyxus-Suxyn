@@ -85,7 +85,7 @@ Item {
     }
 
     // Per-system scenery, from the owner's own Blast theme pack. Resolved
-    // through Quickshell.env("HOME") rather than a literal /home/gowski --
+    // through Quickshell.env("HOME") rather than a literal /home/<user> path --
     // TRK-4121 caught exactly that hardcoded path in Floor3D, and a missing
     // Image source is not an error, so the failure would be silent scenery
     // that simply never appears on any other machine.
