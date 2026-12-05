@@ -69,6 +69,7 @@ ColumnLayout {
         if (!sp.fresh) return 0;
         return id === "pacman" ? (sp.r.pacmanTotal || 0) : id === "aur" ? (sp.r.aurTotal || 0) : (sp.r.flatpakTotal || 0);
     }
+    function onRow() { var r = sp.flat[lv.currentIndex]; return !!r && r.kind === "row"; }
     function step(d) {
         var i = lv.currentIndex;
         do { i += d; } while (i >= 0 && i < sp.flat.length && sp.flat[i].kind !== "row");
@@ -149,10 +150,20 @@ ColumnLayout {
         currentIndex: -1
         Keys.onDownPressed: sp.step(1)
         Keys.onUpPressed: sp.step(-1)
-        Keys.onReturnPressed: if (lv.currentIndex >= 0) sp.s.openDetail(sp.flat[lv.currentIndex].app)
-        Keys.onEnterPressed: if (lv.currentIndex >= 0) sp.s.openDetail(sp.flat[lv.currentIndex].app)
-        Keys.onMenuPressed: if (lv.currentIndex >= 0) sp.s.appMenu(sp.flat[lv.currentIndex].app, "search")
-        onActiveFocusChanged: if (activeFocus && currentIndex < 0) sp.step(1)
+        Keys.onReturnPressed: { if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); } if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app); }
+        Keys.onEnterPressed: { if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); } if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app); }
+        Keys.onMenuPressed: if (sp.onRow()) sp.s.appMenu(sp.flat[lv.currentIndex].app, "search")
+        onActiveFocusChanged: if (activeFocus && !sp.onRow()) { lv.currentIndex = -1; sp.step(1); }
+        // results from the slower sources arrive after the first ones and rebuild the list (the view then jumps to
+        // index 0, a heading): keep the app the keyboard was on, or the first app
+        property string keepId: ""
+        onCurrentIndexChanged: if (sp.onRow()) keepId = String(sp.flat[currentIndex].app.id || "")
+        onModelChanged: Qt.callLater(function () {
+            if (!lv.activeFocus) return;
+            for (var i = 0; i < sp.flat.length; i++)
+                if (sp.flat[i].kind === "row" && String(sp.flat[i].app.id || "") === lv.keepId) { lv.currentIndex = i; return; }
+            lv.currentIndex = -1; sp.step(1);
+        })
         Connections { target: sp.s; function onResultsFocusRequested() { lv.forceActiveFocus(); } }
         ScrollRail { flick: lv }
 
