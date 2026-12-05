@@ -1278,8 +1278,8 @@ SetPage {
             title: qsTr("Keep the HDMI port ready")
             sub: HdmiWatch.error !== "" ? HdmiWatch.error
                  : HdmiWatch.ready
-                   ? qsTr("On from your next sign-in · HDMI works at once, but the graphics card stays awake: more battery use and heat")
-                   : qsTr("Off · saves battery and heat, but a screen plugged into HDMI after sign-in stays dark until you sign in again")
+                   ? qsTr("On from next sign-in · HDMI works at once · card stays awake: more battery use, more heat")
+                   : qsTr("Off · saves battery and heat · an HDMI screen plugged in later needs a new sign-in")
             available: HdmiWatch.readyKnown
             unavailableReason: qsTr("Could not read this choice")
             SetSwitch {
