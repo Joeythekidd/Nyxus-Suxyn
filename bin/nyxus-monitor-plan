@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from typing import Any
@@ -140,7 +141,21 @@ def spec_for(m: dict[str, Any]) -> str | None:
     return spec
 
 
+def resolve_mirror_ids(monitors: list[dict[str, Any]]) -> None:
+    """`hyprctl monitors -j` names a mirror's source by its numeric id ("0");
+    the keyword takes a name. A plan built from that JSON carries the id on
+    every output the caller did not touch, so turn ids back into names here."""
+    by_id = {str(m.get("id")): str(m.get("name") or "").strip()
+             for m in monitors if m.get("id") is not None and str(m.get("name") or "").strip()}
+    names = set(by_id.values())
+    for m in monitors:
+        raw = mirror_name(m.get("mirrorOf"))
+        if raw and raw not in names and raw in by_id and by_id[raw] != str(m.get("name") or "").strip():
+            m["mirrorOf"] = by_id[raw]
+
+
 def batch_for(monitors: list[dict[str, Any]]) -> str:
+    resolve_mirror_ids(monitors)
     validate_mirrors(monitors)
     specs = [spec_for(m) for m in monitors]
     specs = [s for s in specs if s]
@@ -149,9 +164,117 @@ def batch_for(monitors: list[dict[str, Any]]) -> str:
     return " ; ".join(f"keyword monitor {s}" for s in specs)
 
 
+def pinned_names(conf_text: str) -> set[str]:
+    """Names that have their own `monitor = NAME, ...` line (the catch-all has an empty name)."""
+    names: set[str] = set()
+    for line in conf_text.splitlines():
+        line = line.strip()
+        if not line.startswith("monitor") or "=" not in line:
+            continue
+        first = line.split("=", 1)[1].split(",", 1)[0].strip()
+        if first:
+            names.add(first)
+    return names
+
+
+def conf_path() -> str:
+    env = os.environ.get("NYXUS_MONITOR_CONF")
+    if env:
+        return env
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "hypr", "nyxus-monitors.conf")
+
+
+def _logical(m: dict[str, Any]) -> tuple[int, int]:
+    """The size a screen takes in the layout (logical px): mode / scale, sides swapped when turned 90/270."""
+    w, h = float(m["width"]), float(m["height"])
+    try:
+        if int(float(m.get("transform", 0))) % 2 == 1:
+            w, h = h, w
+    except (TypeError, ValueError):
+        pass
+    s = float(m["scale"]) or 1.0
+    return int(round(w / s)), int(round(h / s))
+
+
+def _overlaps(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def settle(monitors: list[dict[str, Any]], names: list[str], pinned: set[str]) -> list[dict[str, Any]]:
+    """Head decision 37 (scale of a NEW screen): a screen that has no line of its own in the
+    saved layout gets Hyprland's `auto` scale, EXCEPT one that reports no physical size
+    (0x0 mm: some TVs, projectors, AV receivers), which gets 100%, the way Windows treats a
+    1080p TV. The catch-all rule cannot see millimetres, so this runs after the screen is
+    added (and once when the shell starts, for a screen that was already there). A screen the
+    person has already kept (it has a line) is never touched: the user's Keep choice always wins.
+
+    A screen that gets bigger in the layout (2x -> 1x doubles its width) would overlap the one
+    Hyprland put to its right, and one that got smaller would leave a gap. So the screens that have
+    no line (the ones the catch-all placed) are packed again, left to right, against the screen on
+    their left; kept screens never move. Returns the monitors whose scale or position changes,
+    rightmost first (the layout is never asked to hold two screens in one place)."""
+    live: list[dict[str, Any]] = []
+    for m in monitors:
+        name = str(m.get("name") or "").strip()
+        if not name or m.get("disabled") or mirror_name(m.get("mirrorOf")):
+            continue
+        try:
+            fixed = dict(m)
+            fixed["x"] = int(round(float(m["x"])))
+            fixed["y"] = int(round(float(m["y"])))
+            fixed["scale"] = float(m["scale"])
+            _logical(fixed)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            continue
+        live.append(fixed)
+    want = set(names)
+    for m in live:
+        name = str(m["name"]).strip()
+        if name not in want or name in pinned:
+            continue
+        try:
+            nosize = int(float(m.get("physicalWidth", -1))) == 0 and int(float(m.get("physicalHeight", -1))) == 0
+        except (TypeError, ValueError):
+            continue
+        if nosize and abs(m["scale"] - 1.0) > 1e-6:
+            m["scale"] = 1.0
+            m["_scaled"] = True
+    # pack the catch-all screens: kept ones are fixed, the others go in their old left-to-right order
+    def rect(m: dict[str, Any]) -> tuple[int, int, int, int]:
+        w, h = _logical(m)
+        return (m["x"], m["y"], w, h)
+    fixed_rects = [rect(m) for m in live if str(m["name"]).strip() in pinned]
+    loose = sorted((m for m in live if str(m["name"]).strip() not in pinned), key=lambda m: (m["x"], m["y"]))
+    placed: list[tuple[int, int, int, int]] = []
+    for m in loose:
+        ox = m["x"]
+        w, h = _logical(m)
+        left = [r for r in fixed_rects if r[0] < ox] + placed
+        left = [r for r in left if r[1] < m["y"] + h and m["y"] < r[1] + r[3]]
+        x = max(r[0] + r[2] for r in left) if left else ox
+        others = fixed_rects + placed
+        if any(_overlaps((x, m["y"], w, h), r) for r in others):
+            x = max(r[0] + r[2] for r in others)
+        if x != ox:
+            m["x"] = x
+            m["_moved"] = True
+        placed.append((x, m["y"], w, h))
+    out = [m for m in live if m.get("_scaled") or m.get("_moved")]
+    out.sort(key=lambda m: -m["x"])
+    for m in out:
+        m.pop("_scaled", None)
+        m.pop("_moved", None)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--monitors", required=True, help="monitor list JSON, or '-' for stdin")
+    ap.add_argument("--monitors", help="monitor list JSON, or '-' for stdin (default with --settle-new: hyprctl)")
+    ap.add_argument("--settle-new", metavar="NAME", nargs="+",
+                    help="screens just plugged in: give each 100%% scale if it reports no physical size and has no saved line")
+    ap.add_argument("--settle-all", action="store_true",
+                    help="the same for every screen that is on now (the shell runs this once when it starts)")
     ap.add_argument("--set", action="append", default=[],
                     help="override one output position as NAME=XxY; may repeat")
     ap.add_argument("--mirror", action="append", default=[],
@@ -162,6 +285,38 @@ def main() -> int:
                     help="print the hyprctl command line that --apply would run")
     args = ap.parse_args()
 
+    if args.settle_new or args.settle_all:
+        if args.monitors:
+            monitors = load_monitors(args.monitors)
+        else:
+            raw = subprocess.run(["hyprctl", "-j", "monitors", "all"], capture_output=True, text=True, timeout=10)
+            if raw.returncode != 0:
+                die(f"hyprctl failed: {raw.stderr.strip() or raw.returncode}", 2)
+            monitors = load_monitors(raw.stdout)
+        try:
+            with open(conf_path(), encoding="utf-8") as fh:
+                pinned = pinned_names(fh.read())
+        except FileNotFoundError:
+            pinned = set()
+        names = [n.strip() for n in (args.settle_new or []) if n.strip()]
+        if args.settle_all:
+            names += [str(m.get("name") or "").strip() for m in monitors if str(m.get("name") or "").strip()]
+        names = list(dict.fromkeys(names))
+        resolve_mirror_ids(monitors)
+        todo = settle(monitors, names, pinned)
+        changed = {str(m["name"]).strip() for m in todo}
+        for n in names:
+            if n not in changed:
+                print(f"{n}: scale left as it is")
+        if not todo:
+            return 0
+        batch = " ; ".join(f"keyword monitor {spec_for(m)}" for m in todo)
+        print(batch)
+        if args.dry_run or not args.apply:
+            return 0
+        return subprocess.run(["hyprctl", "--batch", batch], text=True).returncode
+    if not args.monitors:
+        die("--monitors is required", 2)
     monitors = load_monitors(args.monitors)
     apply_overrides(monitors, args.set)
     apply_mirror_overrides(monitors, args.mirror)
