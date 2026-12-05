@@ -34,7 +34,7 @@ Singleton {
           match: ["nautilus", "org.gnome.nautilus", "nemo", "thunar", "nyxus-files"] },
         { key: "terminal", name: qsTr("Terminal"), icon: "nyxus-terminal",          exec: "ghostty",
           match: ["com.mitchellh.ghostty", "ghostty", "kitty", "alacritty", "foot"] },
-        // ONE player: nyxus-media (TRK-931). key is "media" so the
+        // ONE player: nyxus-media. key is "media" so the
         // appId-substring fallback matches io.nyxus.media. Do not pin
         // audacious — Start no longer has a Music→audacious tile, and lean
         // never packaged it.
@@ -518,7 +518,7 @@ Singleton {
     }
 
     // Is this window put away on special:minimized? Live `workspace`
-    // first (lastIpcObject does not stream, WIP-117), IPC snapshot second,
+    // first (lastIpcObject does not stream), IPC snapshot second,
     // the Row's own flag last. Hyprland keeps a silently-moved window as
     // activewindow (probed 08-22), so "focused" does NOT mean "visible".
     function isMinimized(w) {
@@ -565,7 +565,7 @@ Singleton {
     }
 
     // Super+M. Never dispatch without address: — that is a no-op when the
-    // focused client is mapped but visible:0 under layers (TRK-972).
+    // focused client is mapped but visible:0 under layers.
     // hyprctl activewindow is the same source that worked on tty1.
     Process {
         id: minActiveProc

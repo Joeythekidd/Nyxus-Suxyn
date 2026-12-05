@@ -7,34 +7,133 @@ never faked.
 """
 from __future__ import annotations
 
-import hashlib
-import json
+# ── SAFE IMPORTS (Q-021c D12: X1, X1b) ─────────────────────────────────────
+# Nothing below is ever imported from a folder this user can write to.
+#   * `python3 store-io.py` puts this file's own folder first on the import
+#     path, and this file used to insert it itself as well. A file planted
+#     there (pathlib.py, json.py, ...) then ran inside store-io BEFORE any
+#     seal existed (X1). Run as a program, store-io now drops that folder,
+#     the current folder and every other folder this user can write to from
+#     the import path before it imports anything (python3 -I / -P, done here
+#     so it holds however the Store or a test starts this file).
+#   * The helper modules that ship beside this file (nyxus_rootbin,
+#     nyxus_safe) are loaded from exactly those files, by path: each is
+#     opened once without following a link, must be a plain file that nobody
+#     can change who could not change this file too, and the bytes that were
+#     checked are the bytes that run. No import-path search, no cached
+#     byte-code (X1b).
+# `os` and `sys` are part of the interpreter's own start-up (frozen in), so
+# these two lines never search the import path either.
 import os
-import re as _re
-import shutil
-import stat
-import struct
-import subprocess
 import sys
-import time as _time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nyxus_rootbin import ROOT_PATH, RootBinError, rootbin  # noqa: E402
+
+_HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def _user_can_write(path: str) -> bool:
+    """Could this user change what is in the folder `path`? (its owner, or a
+    write bit for anyone, or plain write access). A folder that cannot be
+    looked at counts as writable: it is dropped, never trusted."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return True
+    return st.st_uid == os.geteuid() or bool(st.st_mode & 0o022) or os.access(path, os.W_OK)
+
+
+def _isolated_path(entries: list) -> list:
+    """The import path without this file's folder, the current folder and
+    every folder this user can write to. The interpreter's own library stays
+    whatever its owner (a Python installed in the home folder is trusted as
+    much as the interpreter that is already running it)."""
+    own = {os.path.realpath(p) for p in (sys.base_prefix, sys.base_exec_prefix) if p}
+    keep = []
+    for entry in entries:
+        rp = os.path.realpath(entry) if entry else ""
+        if not rp or rp == _HERE:
+            continue
+        if _user_can_write(rp) and not any(rp == o or rp.startswith(o.rstrip("/") + "/") for o in own if o != "/"):
+            continue
+        keep.append(entry)
+    return keep
+
+
+if __name__ == "__main__":
+    sys.path[:] = _isolated_path(sys.path)
+
+
+def _load_beside(name: str, folder: str = _HERE):
+    """Import the helper module `name` from exactly <folder>/<name>.py (see
+    SAFE IMPORTS above). Raises ImportError in plain words."""
+    path = os.path.join(folder, name + ".py")
+    known = sys.modules.get(name)
+    if known is not None and os.path.realpath(getattr(known, "__file__", None) or "") == path:
+        return known                                # this very file is loaded already
+    try:
+        me = os.stat(os.path.realpath(__file__))
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError as e:
+        raise ImportError(f"{path} cannot be opened ({e.strerror})") from None
+    try:
+        st = os.fstat(fd)
+        if (st.st_mode & 0o170000) != 0o100000:
+            raise ImportError(f"{path} is not a plain file")
+        # trusted exactly as much as this file: the same owner and no write bit this file lacks,
+        # or a file that is not this user's to change at all (root's copy in /opt/nyxus)
+        same = st.st_uid == me.st_uid and not (st.st_mode & 0o022 & ~me.st_mode)
+        fixed = st.st_uid != os.geteuid() and not (st.st_mode & 0o022)
+        if not (same or fixed):
+            raise ImportError(f"{path} can be changed by someone who cannot change store-io.py (owner id {st.st_uid})")
+        chunks = []
+        while True:
+            chunk = os.read(fd, 1 << 16)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    finally:
+        os.close(fd)
+    mod = type(sys)(name)
+    mod.__file__ = path
+    code = compile(b"".join(chunks), path, "exec", dont_inherit=True)
+    shadowed = sys.modules.get(name)                # someone else's module of this name: left alone afterwards
+    sys.modules[name] = mod                         # dataclasses and friends look the module up while it loads
+    try:
+        exec(code, mod.__dict__)
+    except BaseException:
+        sys.modules.pop(name, None)
+        if shadowed is not None:
+            sys.modules[name] = shadowed
+        raise
+    if shadowed is not None:
+        sys.modules[name] = shadowed
+    return mod
+
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import re as _re  # noqa: E402
+import shutil  # noqa: E402
+import stat  # noqa: E402
+import struct  # noqa: E402
+import subprocess  # noqa: E402
+import time as _time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+_rootbin_mod = _load_beside("nyxus_rootbin")
+ROOT_PATH, RootBinError, rootbin = _rootbin_mod.ROOT_PATH, _rootbin_mod.RootBinError, _rootbin_mod.rootbin
 try:
-    from nyxus_safe import log_exc  # noqa: E402
+    log_exc = _load_beside("nyxus_safe").log_exc
 except Exception:                   # a Store without the helper still works, just without the log
     def log_exc(where, exc=None):
         return f"{type(exc).__name__}: {exc}" if exc else "unknown error"
-from pathlib import Path
 
 CATALOG = Path.home() / ".config/nyxus/store-catalog.json"
 RECO = Path("/usr/share/nyxus/store-recommended.json")
-# /opt/nyxus is the developer's own tree and is absent everywhere else.
-# Nothing in this file actually imports from it, but it was being inserted
-# at sys.path[0], which would shadow any module of the same name that ships
-# beside this script. Appended, and only when it exists.
+# /opt/nyxus (the Nyxus library folder; the developer's own tree on a build
+# machine) is never put on the import path: there it is a folder its owner
+# can write to. The one module the Store takes from it, nyxus_appstream, is
+# loaded by its exact path like the helpers beside this file (see _appstream).
 OPT = Path("/opt/nyxus")
-if OPT.is_dir() and str(OPT) not in sys.path:
-    sys.path.append(str(OPT))
 
 # Theme-icon aliases when AppStream is keyed on a different package name.
 THEME_ALIAS = {
@@ -63,7 +162,7 @@ def _aur_helper() -> str:
 AUR_HELPER = _aur_helper()
 HAS_FLATPAK = bool(shutil.which("flatpak"))
 PKG_HELPER = "/usr/local/libexec/nyxus-pkg-helper"
-# The ONE system updater (TRK-1282): snapshot -> pacman -Syu (incl. the signed
+# The ONE system updater: snapshot -> pacman -Syu (incl. the signed
 # [nyxus] channel) -> self-check. Settings > Updates and the daily
 # nyxus-autoupdate.timer both go through it, so the Store does too.
 # S-1: never shutil.which() for something that will run as root; only a root-owned copy counts.
@@ -340,25 +439,90 @@ def _real_root() -> bool:
         return True
 
 
-# ── KERNEL SEAL (stub mode; Q-021c D10b) ───────────────────────────────────
-# THE INVARIANT: in stub mode every program store-io starts, and everything
-# those start in turn, runs with the kernel's no_new_privs flag, a Landlock
-# rule set that lets it execute ONLY the vetted stand-ins and tools (each
-# allowed through the very file that was checked) and a seccomp filter that
-# refuses every socket, so no set-user-id or file-capability tool (sudo,
-# pkexec, su, doas ...) can gain root and nothing can reach polkit, D-Bus or
-# systemd; its PATH is exactly the vetted real folders; and when any of this
-# cannot be set up, nothing runs at all.
+# ── KERNEL SEAL (stub mode; Q-021c D10b + D12) ─────────────────────────────
+# THE INVARIANT. In stub mode every program store-io starts, and everything
+# those programs start in turn, runs under the restrictions below. The kernel
+# puts them on before the program's first instruction, nothing inside can
+# take them off again, and when any one of them cannot be set up, NOTHING
+# runs at all (store-io answers with an ordinary `done` error).
+#
+#   1. no_new_privs. No set-user-id or file-capability program (sudo, pkexec,
+#      su, doas ...) gains anything, however it is started or loaded.
+#   2. Landlock, execve. The kernel executes ONLY the vetted stand-ins and
+#      tools and their interpreters, each allowed through the very file that
+#      was checked (a later swap or link is a different file: refused).
+#   3. Landlock, changing files (D12). Opening a file for writing, creating,
+#      truncating, renaming, linking and removing work ONLY beneath the work
+#      folders named in STORE_STUB_WRITE, each of them vetted (see
+#      _vet_write_folder), plus writing to /dev/null. Everything else is
+#      read-only to it: store-io's own folder, the stand-ins and tools, every
+#      home folder's .config / .local / .cache (Hyprland and shell configs,
+#      autostart entries, systemd user units, ~/.local/bin), /run/user, /tmp.
+#      So nothing it leaves behind is ever run, imported or reloaded by a
+#      program outside the seal.
+#   4. Landlock, devices (D12, X3). No ioctl on any device file it opens, and
+#      no device opened for writing but /dev/null: /dev/uinput cannot make a
+#      keyboard that types into the session.
+#   5. Landlock, signals (X6; needs Landlock version 6, Linux 6.12). It can
+#      signal only programs under its own seal: not store-io, not the shell,
+#      not the compositor. On an older kernel (version 5) the seal is still
+#      put on and this one line does not hold; STUB_SEAL says which.
+#   6. seccomp. No socket at all (polkit, D-Bus, systemd, the network), no
+#      io_uring, no ptrace or reading/writing another process, no typing
+#      into a terminal (TIOCSTI, TIOCLINUX).
+#   7. Its PATH is exactly the vetted real folders.
+#
+# What the seal does NOT promise (said exactly; verifier notes X4, X5):
+#   * "Only vetted CODE runs" is not promised, only "the kernel executes only
+#     vetted FILES". A vetted interpreter runs whatever script it is handed,
+#     the vetted ELF loader can map another program without an execve, and a
+#     program copied into a memfd can be executed from there. All of that
+#     code runs inside the same seal and gains nothing (lines 1 to 7 hold for
+#     it): a set-user-id program started that way is ordinary user code.
+#   * Reading is not restricted: it can read what the user can read.
+#   * The kernel's Landlock does not cover chmod, chown, timestamps or
+#     extended attributes, so it can change those on the user's own files
+#     (never their content, name or place). access(2) is not covered either:
+#     `test -w FILE` still answers "writable" for a file whose every write
+#     the kernel then refuses.
+#   * A work folder is the harness's own promise: what a stand-in leaves
+#     there must only ever be READ by the harness, never run.
+#   * Nothing beyond lines 1 to 7. System V shared memory and semaphores,
+#     file locks and the kernel keyring, for example, are not restricted.
 #
 # Why the kernel and not only path checks: rounds 1 and 2 showed that every
 # check on a path STRING can be outflanked by another spelling of the same
 # place (a ':' in a folder, a link whose real path holds one, a link added
-# after the check, a stand-in that names /usr/bin/sudo itself). The kernel
-# checks every execve and every socket() of the whole process tree, by file
-# and not by name, and the three restrictions can never be undone by a child.
+# after the check, a stand-in that names /usr/bin/sudo itself), and round 3
+# that a seal on execve alone is walked around by WRITING a file some
+# unsealed program runs next. The kernel checks every execve, every write,
+# every socket() of the whole process tree, by file and not by name.
 _PR_SET_NO_NEW_PRIVS, _PR_SET_SECCOMP, _SECCOMP_MODE_FILTER = 38, 22, 2
 _NR_LL_CREATE, _NR_LL_ADD, _NR_LL_RESTRICT = 444, 445, 446      # the same number on every architecture
-_LL_EXECUTE, _LL_RULE_PATH_BENEATH, _LL_VERSION = 1, 1, 1
+_LL_RULE_PATH_BENEATH, _LL_VERSION = 1, 1
+# Landlock file rights (include/uapi/linux/landlock.h)
+_LL_EXECUTE, _LL_WRITE_FILE = 1 << 0, 1 << 1
+_LL_REMOVE_DIR, _LL_REMOVE_FILE = 1 << 4, 1 << 5
+_LL_MAKE_CHAR, _LL_MAKE_DIR, _LL_MAKE_REG, _LL_MAKE_SOCK = 1 << 6, 1 << 7, 1 << 8, 1 << 9
+_LL_MAKE_FIFO, _LL_MAKE_BLOCK, _LL_MAKE_SYM = 1 << 10, 1 << 11, 1 << 12
+_LL_REFER = 1 << 13             # Landlock version 2: rename or link into another folder
+_LL_TRUNCATE = 1 << 14          # version 3
+_LL_IOCTL_DEV = 1 << 15         # version 5
+_LL_SCOPE_ABSTRACT_UNIX, _LL_SCOPE_SIGNAL = 1 << 0, 1 << 1      # version 6
+# The oldest Landlock the seal accepts. Below version 3 a file can still be
+# truncated by name, below 5 a device can still be driven by ioctl: either
+# would leave line 3 or 4 of the invariant open, so nothing runs there.
+_LL_ABI_NEEDED = 5
+_LL_ABI_SIGNALS = 6
+# every right that changes the file tree: all of them are handled (so denied
+# everywhere) and only the harmless ones are given back beneath a work folder
+_LL_CHANGES = (_LL_WRITE_FILE | _LL_REMOVE_DIR | _LL_REMOVE_FILE | _LL_MAKE_CHAR | _LL_MAKE_DIR | _LL_MAKE_REG
+               | _LL_MAKE_SOCK | _LL_MAKE_FIFO | _LL_MAKE_BLOCK | _LL_MAKE_SYM | _LL_REFER | _LL_TRUNCATE)
+_LL_HANDLED = _LL_EXECUTE | _LL_CHANGES | _LL_IOCTL_DEV
+# beneath a work folder: plain files, folders, links and FIFOs; never a device node or a socket
+_LL_WORK = (_LL_WRITE_FILE | _LL_REMOVE_DIR | _LL_REMOVE_FILE | _LL_MAKE_DIR | _LL_MAKE_REG | _LL_MAKE_FIFO
+            | _LL_MAKE_SYM | _LL_REFER | _LL_TRUNCATE)
+_LL_NULL = _LL_WRITE_FILE | _LL_TRUNCATE        # /dev/null: written to, nothing else
 # x86_64 syscalls the seal refuses (EPERM): sockets (D-Bus/polkit/systemd/sudo's
 # own channels), io_uring (it can open and connect sockets itself), tracing or
 # reading other processes, and taking another process's open files.
@@ -475,22 +639,55 @@ def _vet_exec(path: str, stand_in: bool, seen: dict, depth: int = 0) -> str:
     return ""                                       # not executable by the kernel at all: harmless
 
 
-def _landlock(fds) -> int:
-    """A Landlock rule set that handles EXECUTE and allows it for these open
-    files only. Returns the rule-set fd (close-on-exec); raises OSError."""
+def _landlock_abi() -> int:
+    """This kernel's Landlock version; raises OSError when it has none or
+    one too old for the seal (fail closed, in words)."""
     import ctypes
+    import errno
     libc = ctypes.CDLL(None, use_errno=True)
     sc = libc.syscall
     sc.restype = ctypes.c_long
     L = ctypes.c_long
-    if sc(L(_NR_LL_CREATE), L(0), L(0), L(_LL_VERSION)) < 1:
-        raise OSError(ctypes.get_errno(), "Landlock is not available in this kernel")
-    attr = ctypes.create_string_buffer(struct.pack("<Q", _LL_EXECUTE))
-    rs = sc(L(_NR_LL_CREATE), L(ctypes.addressof(attr)), L(8), L(0))
+    abi = sc(L(_NR_LL_CREATE), L(0), L(0), L(_LL_VERSION))
+    if abi < 1:
+        raise OSError(ctypes.get_errno() or errno.ENOSYS, "Landlock is not available in this kernel")
+    if abi < _LL_ABI_NEEDED:
+        raise OSError(errno.ENOSYS, f"this kernel has Landlock version {abi} and the seal needs version "
+                                    f"{_LL_ABI_NEEDED} (Linux 6.10) to refuse writes, truncation and device ioctls")
+    return int(abi)
+
+
+def _landlock(fds, write_fds=(), null_fd: int = -1, abi: int = 0) -> int:
+    """The Landlock rule set of the seal. It handles execve, every right that
+    changes the file tree and device ioctls, so each of them is refused
+    everywhere, and gives back: execve for these open files only (`fds`),
+    changes beneath these open work folders only (`write_fds`), writing to
+    this open /dev/null (`null_fd`). From Landlock version 6 it also keeps
+    signals (and abstract unix sockets) inside the seal. Returns the rule-set
+    fd (close-on-exec); raises OSError."""
+    import ctypes
+    import errno
+    abi = abi or _landlock_abi()
+    if abi < _LL_ABI_NEEDED:
+        raise OSError(errno.ENOSYS, f"Landlock version {abi} is too old for the seal (needs {_LL_ABI_NEEDED})")
+    libc = ctypes.CDLL(None, use_errno=True)
+    sc = libc.syscall
+    sc.restype = ctypes.c_long
+    L = ctypes.c_long
+    if abi >= _LL_ABI_SIGNALS:
+        # struct landlock_ruleset_attr { u64 handled_access_fs, handled_access_net, scoped; }
+        raw = struct.pack("<QQQ", _LL_HANDLED, 0, _LL_SCOPE_SIGNAL | _LL_SCOPE_ABSTRACT_UNIX)
+    else:
+        raw = struct.pack("<QQ", _LL_HANDLED, 0)
+    attr = ctypes.create_string_buffer(raw, len(raw))
+    rs = sc(L(_NR_LL_CREATE), L(ctypes.addressof(attr)), L(len(raw)), L(0))
     if rs < 0:
         raise OSError(ctypes.get_errno(), "landlock_create_ruleset")
-    for fd in fds:
-        pb = ctypes.create_string_buffer(struct.pack("<Qi", _LL_EXECUTE, fd))     # packed: 12 bytes
+    rules = [(fd, _LL_EXECUTE) for fd in fds] + [(fd, _LL_WORK) for fd in write_fds]
+    if null_fd >= 0:
+        rules.append((null_fd, _LL_NULL))
+    for fd, rights in rules:
+        pb = ctypes.create_string_buffer(struct.pack("<Qi", rights, fd))          # packed: 12 bytes
         if sc(L(_NR_LL_ADD), L(rs), L(_LL_RULE_PATH_BENEATH), L(ctypes.addressof(pb)), L(0)) != 0:
             e = ctypes.get_errno()
             os.close(rs)
@@ -501,13 +698,16 @@ def _landlock(fds) -> int:
 class _KernelSeal:
     """What every stub-mode child applies to itself between fork and exec."""
 
-    def __init__(self, ruleset: int):
+    def __init__(self, ruleset: int, abi: int = 0, writes: tuple = ()):
         import ctypes
         self.ct = ctypes
         self.libc = ctypes.CDLL(None, use_errno=True)
         self.libc.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong]
         self.libc.syscall.restype = ctypes.c_long
         self.ruleset = ruleset
+        self.abi = abi                              # the kernel's Landlock version the rule set was built for
+        self.signals = abi >= _LL_ABI_SIGNALS       # line 5 of the invariant holds
+        self.writes = tuple(writes)                 # the vetted work folders (real paths)
         filt = _seccomp_program()
         self.filt = ctypes.create_string_buffer(filt, len(filt))
         # struct sock_fprog { unsigned short len; struct sock_filter *filter; }
@@ -516,11 +716,152 @@ class _KernelSeal:
     def __call__(self) -> None:
         ct, libc = self.ct, self.libc
         if libc.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0:
-            raise OSError(ct.get_errno(), "no_new_privs")
+            raise OSError(ct.get_errno(), "no_new_privs was refused")
         if libc.syscall(ct.c_long(_NR_LL_RESTRICT), ct.c_long(self.ruleset), ct.c_long(0)) != 0:
-            raise OSError(ct.get_errno(), "landlock_restrict_self")
+            raise OSError(ct.get_errno(), "landlock_restrict_self was refused")
         if libc.prctl(_PR_SET_SECCOMP, _SECCOMP_MODE_FILTER, ct.addressof(self.fprog), 0, 0) != 0:
-            raise OSError(ct.get_errno(), "seccomp")
+            raise OSError(ct.get_errno(), "the seccomp filter was refused")
+
+
+# ── WORK FOLDERS (stub mode; Q-021c D12) ────────────────────────────────────
+# STORE_STUB_WRITE names the ONLY folders a sealed program may change files
+# in (':' between several; unset or empty = none at all, only /dev/null can
+# be written). A folder qualifies only when the harness made it for exactly
+# this: it holds the marker file below, it is this user's own, and it keeps
+# clear of everything an unsealed program would run, import or reload.
+STUB_WRITE_MARK = ".nyxus-stub-work"
+_WRITE_MAX = 8
+# never a work folder, nor anything beneath them: the real tools and data, device, kernel and
+# runtime trees (/run/user holds the session's sockets and systemd's transient user units)
+_WRITE_SYSTEM = _SYSTEM_DIRS + ("/dev", "/proc", "/sys", "/run")
+# of EVERY home folder (the one store-io runs with and the account's real one): configs that are
+# reloaded or autostarted, ~/.local/bin and user units, caches that hold compiled code, keys
+_WRITE_HOME_KEEP = (".config", ".local", ".cache", ".ssh", ".gnupg")
+
+
+def _within(path: str, top: str) -> bool:
+    """path is top itself or lies beneath it (both real, absolute paths)."""
+    return path == top or path.startswith(top.rstrip("/") + "/")
+
+
+def _home_folders() -> list:
+    """Every home folder that matters, as real paths: the one this process
+    runs with ($HOME) and the account's own, also when this is a user
+    namespace where the account shows under another id."""
+    import pwd
+    ids = {os.getuid(), os.geteuid()}
+    try:
+        with open("/proc/self/uid_map") as fh:
+            for ln in fh:
+                a = ln.split()
+                if len(a) == 3:
+                    inside, outside, count = int(a[0]), int(a[1]), int(a[2])
+                    ids.update(outside + (u - inside) for u in tuple(ids) if inside <= u < inside + count)
+    except (OSError, ValueError):
+        pass
+    found = [os.environ.get("HOME", ""), os.path.expanduser("~")]
+    for u in sorted(ids):
+        try:
+            found.append(pwd.getpwuid(u).pw_dir)
+        except KeyError:
+            pass
+    out = []
+    for h in found:
+        rp = os.path.realpath(h) if h and os.path.isabs(h) else ""
+        if rp and rp != "/" and rp not in out:
+            out.append(rp)
+    return out
+
+
+def _mounts_beneath(rp: str) -> str:
+    """The first mount point strictly beneath rp ('' = none): what is mounted
+    there is some other folder, which the checks on rp never saw."""
+    try:
+        with open("/proc/self/mountinfo") as fh:
+            for ln in fh:
+                a = ln.split(" ")
+                if len(a) > 4:
+                    mp = _re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), a[4])
+                    if mp != rp and _within(mp, rp):
+                        return mp
+    except OSError as e:
+        return f"(the mount table cannot be read: {e.strerror})"
+    return ""
+
+
+def _vet_write_folder(raw: str, apart: list) -> tuple[str, int, str]:
+    """(problem, open folder, real path) of one STORE_STUB_WRITE entry. The
+    folder is opened ONCE and every check looks at that open folder (its real
+    path is the kernel's own, read back from the open file), and that same
+    open folder becomes the Landlock rule: what was checked is what is
+    writable, whatever a link or a rename does afterwards. `apart` is
+    [(what, real path)]: folders it must not be, hold, or lie in."""
+    name = "STORE_STUB_WRITE"
+    if not raw or any(c in raw for c in "\0\n") or not os.path.isabs(raw):
+        return f"{name} must name absolute folders (':' between them, none empty): {raw!r}", -1, ""
+    try:
+        fd = os.open(raw, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+    except OSError as e:
+        return f"{name}: {raw} is not a folder that can be opened ({e.strerror})", -1, ""
+    why = ""
+    try:
+        st = os.fstat(fd)
+        rp = os.readlink(f"/proc/self/fd/{fd}")
+        if not rp.startswith("/") or rp.endswith(" (deleted)") or os.stat(rp).st_ino != st.st_ino:
+            why = f"{name}: the real path of {raw} cannot be told"
+        elif rp == "/" or any(_within(rp, d) for d in _WRITE_SYSTEM):
+            why = f"{name}: {rp} is a system folder"
+        elif st.st_uid != os.geteuid():
+            why = f"{name}: {rp} is not owned by this user (owner id {st.st_uid})"
+        if not why:
+            try:
+                mk = os.stat(STUB_WRITE_MARK, dir_fd=fd, follow_symlinks=False)
+                if not stat.S_ISREG(mk.st_mode) or mk.st_uid != os.geteuid():
+                    why = f"{name}: the marker {STUB_WRITE_MARK} in {rp} is not a plain file of this user"
+            except OSError:
+                why = (f"{name}: {rp} is not marked as a work folder (the harness creates an empty file "
+                       f"{STUB_WRITE_MARK} in a folder it made for the stand-ins to write in)")
+        for what, other in apart if not why else ():
+            if other and (_within(rp, other) or _within(other, rp)):
+                why = f"{name}: {rp} overlaps {what} ({other})"
+                break
+        for home in _home_folders() if not why else ():
+            if _within(home, rp):
+                why = f"{name}: {rp} holds a home folder ({home})"
+                break
+            for keep in _WRITE_HOME_KEEP:
+                if _within(rp, os.path.join(home, keep)):
+                    why = f"{name}: {rp} lies in {os.path.join(home, keep)}, which programs outside the seal run or reload"
+                    break
+            if why:
+                break
+        for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR") if not why else ():
+            x = os.environ.get(var, "")
+            x = os.path.realpath(x) if x and os.path.isabs(x) else ""
+            if x and x != "/" and (_within(rp, x) or _within(x, rp)):
+                why = f"{name}: {rp} overlaps ${var} ({x})"
+                break
+        if not why:
+            mp = _mounts_beneath(rp)
+            if mp:
+                why = f"{name}: {rp} holds a mount point ({mp})"
+    except OSError as e:
+        why = f"{name}: {raw} cannot be checked ({e.strerror})"
+    if why:
+        os.close(fd)
+        return why, -1, ""
+    return "", fd, rp
+
+
+def _dev_null() -> int:
+    """/dev/null, opened once and checked to be the null device itself."""
+    import errno
+    fd = os.open("/dev/null", os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    st = os.fstat(fd)
+    if not stat.S_ISCHR(st.st_mode) or st.st_rdev != os.makedev(1, 3):
+        os.close(fd)
+        raise OSError(errno.ENODEV, "/dev/null is not the null device")
+    return fd
 
 
 def _stub_folder(name: str, raw: str) -> tuple[str, str]:
@@ -547,7 +888,9 @@ def _stub_seal() -> tuple[str, str, str, object]:
     that folder (a link may only point at another stand-in there), never a
     link out to a real tool (`elevate -> /usr/bin/sudo`), never root's or
     anyone else's, never set-user-id; the folder is ours and not a system
-    folder. Every check reads the REAL folders, and only they go on PATH."""
+    folder. Every check reads the REAL folders, and only they go on PATH.
+    D12: the work folders of STORE_STUB_WRITE are vetted here too and end up
+    in the seal (seal.writes); nothing else is writable under it."""
     if _real_root():
         return "stub mode never runs as the real root", "", "", None
     if os.uname().machine != "x86_64":
@@ -566,7 +909,25 @@ def _stub_seal() -> tuple[str, str, str, object]:
         if td == sd:
             return "STORE_STUB_TOOLS is not a separate folder", "", "", None
     seen: dict = {}
+    wfds: list = []
+    nfd = -1
     try:
+        abi = _landlock_abi()                       # no Landlock, or one too old: nothing runs
+        writes = []
+        raw_w = os.environ.get("STORE_STUB_WRITE", "")
+        pieces = raw_w.split(":") if raw_w else []
+        if len(pieces) > _WRITE_MAX:
+            return f"STORE_STUB_WRITE names more than {_WRITE_MAX} folders", "", "", None
+        apart = [("store-io's own folder", _HERE),
+                 ("the folder store-io is started from", os.path.realpath(os.path.dirname(os.path.abspath(__file__)))),
+                 ("the stand-in folder", sd), ("the tools folder", td)]
+        for piece in pieces:
+            why, wfd, wrp = _vet_write_folder(piece, apart)
+            if why:
+                return why, "", "", None
+            wfds.append(wfd)
+            writes.append(wrp)
+        nfd = _dev_null()
         for n in sorted(os.listdir(sd)):
             rp = os.path.realpath(os.path.join(sd, n))
             if os.path.dirname(rp) != sd:
@@ -596,12 +957,13 @@ def _stub_seal() -> tuple[str, str, str, object]:
             why = _vet_exec(os.path.join(td, n), False, seen)
             if why:
                 return f"STORE_STUB_TOOLS: {why}", "", "", None
-        seal = _KernelSeal(_landlock(seen.values()))
+        seal = _KernelSeal(_landlock(seen.values(), wfds, nfd, abi), abi, writes)
     except OSError as e:
         return f"the kernel seal could not be set up ({e})", "", "", None
     finally:
-        for fd in seen.values():
-            os.close(fd)
+        for fd in (*seen.values(), *wfds, nfd):
+            if fd >= 0:
+                os.close(fd)
     return "", sd, td, seal
 
 
@@ -655,8 +1017,13 @@ if STUB:
     # every subprocess of this process (shutil.which, bare names, the
     # stand-ins' own children) resolves on the sealed PATH only
     os.environ["PATH"] = STUB_PATH or "/nonexistent"
+    # what the seal of this run holds, for `store-io mode` and the tests: the kernel's Landlock
+    # version, whether signals stay inside the seal (version 6+), and the vetted work folders
+    STUB_WRITE = list(_KSEAL.writes) if _KSEAL is not None else []
+    STUB_SEAL = ({"landlock": _KSEAL.abi, "signals": _KSEAL.signals, "write": STUB_WRITE} if _KSEAL is not None
+                 else {"landlock": 0, "signals": False, "write": []})
 else:
-    STUB_PROBLEM, STUB_PATH, _KSEAL = "", "", None
+    STUB_PROBLEM, STUB_PATH, _KSEAL, STUB_WRITE, STUB_SEAL = "", "", None, [], {}
 
 
 def _stub_env() -> dict:
@@ -718,14 +1085,42 @@ if STUB:
             if env is not None and env.get("PATH") != STUB_PATH:
                 kw["env"] = dict(env, PATH=STUB_PATH)
             theirs = kw.get("preexec_fn")
+            # the child tells why its seal failed through this pipe (preexec_fn itself can only
+            # say "an exception occurred"); close_fds shuts it in the child before the program runs
+            rfd, wfd = os.pipe()
 
-            def _sealed_child(seal=_KSEAL, theirs=theirs):
-                seal()                  # no_new_privs + Landlock + seccomp: cannot be undone below
+            def _sealed_child(seal=_KSEAL, theirs=theirs, wfd=wfd):
+                try:
+                    seal()              # no_new_privs + Landlock + seccomp: cannot be undone below
+                except BaseException as e:
+                    try:
+                        os.write(wfd, (getattr(e, "strerror", "") or str(e)).encode("utf-8", "replace")[:300])
+                    except OSError:
+                        pass
+                    raise
                 if theirs is not None:
                     theirs()
             kw["preexec_fn"] = _sealed_child
             kw["close_fds"] = True
-            super().__init__(args, **kw)
+            kw.setdefault("stdin", subprocess.DEVNULL)      # never store-io's own stdin (a terminal, say)
+            try:
+                super().__init__(args, **kw)
+            except subprocess.SubprocessError:
+                # the seal could not be put on AFTER the fork (Q-021c r3 note): the child stopped
+                # before it ran anything. An ordinary refusal (an OSError), so every caller reports
+                # it the way it reports any program that could not be started: a `done` event.
+                os.close(wfd)
+                wfd = -1
+                try:
+                    why = os.read(rfd, 400).decode("utf-8", "replace")
+                except OSError:
+                    why = ""
+                raise PermissionError(1, "stub mode refused to run anything: the kernel seal could not be put on "
+                                         f"{os.path.basename(head)} ({why or 'the program could not be prepared'})") from None
+            finally:
+                for fd in (rfd, wfd):
+                    if fd >= 0:
+                        os.close(fd)
 
     subprocess.Popen = _SealedPopen     # subprocess.run / check_output use it too
 
@@ -822,7 +1217,7 @@ def _appstream():
     if _AS is not None:
         return _AS
     try:
-        import nyxus_appstream as appstream
+        appstream = _load_beside("nyxus_appstream", str(OPT))
         if not appstream.Catalog.available():
             _AS = False
             return None
@@ -3263,7 +3658,8 @@ if __name__ == "__main__":
     elif op == "lastupdate":
         cmd_lastupdate()
     elif op == "mode":
-        json.dump({"mode": MODE, "dry": DRY, "stub": STUB, "nyxusUpdate": _nyxus_update(), "helperVerbs": sorted(_helper_verbs()), "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK}, sys.stdout)
+        json.dump({"mode": MODE, "dry": DRY, "stub": STUB, "nyxusUpdate": _nyxus_update(), "helperVerbs": sorted(_helper_verbs()), "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK,
+                   "seal": STUB_SEAL, "sealProblem": STUB_PROBLEM}, sys.stdout)
     elif op == "pkgbuild":
         cmd_pkgbuild(argv[1] if len(argv) > 1 else "")
     elif op == "upgrade":

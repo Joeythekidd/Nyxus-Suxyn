@@ -5,7 +5,7 @@ pragma ComponentBehavior: Bound
 // who may reach the machine, scan) not by helper filename. HEMERA scan
 // and the four nyxus-secure switches stay the live apply paths. Secure
 // Boot / TPM / LUKS are reports. Fingerprint and Howdy are reports —
-// there is no glass enrol UI (TRK-3129 / TRK-3117). Lock now is
+// there is no glass enrol UI. Lock now is
 // nyxus-lock-guard, the same command the shelf menu uses. Idle lock delay is
 // Settings ▸ Keep awake (`power.lock_secs`); the shell timer calls the same
 // guard, so there is no second lock implementation.
@@ -26,7 +26,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -110,7 +110,7 @@ SetPage {
     function applySecure(spec) {
         page.applySpec = spec;
         page.lastNote = "";
-        // TRK-3435: pkexec resolves the program through the caller's PATH.
+        // pkexec resolves the program through the caller's PATH.
         secureApply.command = ["env", page.rootPath,
                                "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
         secureApply.running = true;

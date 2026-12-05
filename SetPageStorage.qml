@@ -4,7 +4,7 @@ pragma ComponentBehavior: Bound
 // Backend: df + lsblk, streamed INTO this window. No terminal. Mount/eject
 // for removable media is the USB page (udisks), not a second copy here.
 //
-// TRK-4300: "Free up space" (cleanups with sizes shown first) and an
+// "Free up space" (cleanups with sizes shown first) and an
 // on-demand "What is using space" breakdown. See the block above measure.
 //
 // DIRECTION A (Settings batch 1, 2026-11-28). One column, one row pattern:
@@ -29,7 +29,7 @@ import QtQuick
 SetPage {
     id: page
     property var entry: null
-    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -93,7 +93,7 @@ SetPage {
         // the page is already open when the toast is tapped
         function onStorageAutoChanged() { if (Bus.storageAuto) { Bus.storageAuto = false; measure.running = true; page.analyse(); } }
     }
-    // ══ TRK-4300 · FREE UP SPACE + WHAT IS USING SPACE ═══════════════════
+    // ══ FREE UP SPACE + WHAT IS USING SPACE ═══════════════════
     // Every cleanup shows what it would reclaim BEFORE its button, is a
     // magma (danger) button with a confirm, and re-measures afterwards — the
     // number after the click is read from disk again, never subtracted.

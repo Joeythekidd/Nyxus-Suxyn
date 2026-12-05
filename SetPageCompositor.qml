@@ -294,7 +294,7 @@ SetPage {
         }
     }
 
-    // TRK-1261 — the page's Reset button clears exactly the keys it owns, and
+    // the page's Reset button clears exactly the keys it owns, and
     // a key missing from this list is a key Reset silently leaves behind.
     // This page had no reset row until the frost gave it its first two
     // persisted settings.

@@ -38,7 +38,7 @@ Singleton {
     // ── what the surfaces bind to ─────────────────────────────────────────
     //
     // ⚠ `armed` IS THE HEARTBEAT AND THE FLAG, NEVER THE FLAG ALONE.
-    // TRK-3829, and this is the difference between an indicator and a
+    // and this is the difference between an indicator and a
     // decoration. This file is written by the daemon; a daemon that is
     // SIGKILLed (an OOM, a `kill -9`, a session teardown) never gets to
     // write `armed: false`, so the flag alone would leave the bar lit for
