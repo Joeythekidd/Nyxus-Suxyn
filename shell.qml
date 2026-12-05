@@ -752,6 +752,8 @@ ShellRoot {
             UsbWatch.refresh();
             BatteryWatch.start();
             LinkWatch.start();
+            NetWatch.start();
+            NearbyShare.start();
             RecordWatch.start();
             UpdateWatch.start();
             UpdateReport.start();
