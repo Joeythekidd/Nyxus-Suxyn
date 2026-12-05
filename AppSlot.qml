@@ -11,7 +11,8 @@
 //   · after it closes it LINGERS for `lingerMs` (a quick reopen is instant and costs nothing), then it is
 //     destroyed: window, scene graph, textures and all;
 //   · it is NOT destroyed while it still has work in flight: any running Process, or a pending one-shot
-//     Timer (a debounced save), or `busy: true` on the app, re-arms the linger instead;
+//     Timer (a debounced save), or `busy: true` / `unsavedWork: true` on the app, re-arms the linger instead
+//     (an app that holds edits nobody saved yet stays built until they are saved or dropped);
 //   · while it is not built, a stand-in IPC handler answers its target, so scripts and binds keep working:
 //     engage / at / dismiss / ready / state build the app (hidden unless the call opens it) and hand the
 //     call to the app's own handler. Every other function is the app's own and exists once it is built.
@@ -39,11 +40,13 @@ Scope {
         if (ld.active) return;
         slot._stubOn = false;        // the stand-in leaves first ...
         ld.active = true;            // ... then the app (and its own IpcHandler) is built, synchronously
+        console.info("[AppSlot] " + slot.target + " built");
     }
     function drop() {
         if (!ld.active || slot.want) return;
         ld.active = false;           // the app (and its IpcHandler) is destroyed first ...
         slot._stubOn = true;         // ... then the stand-in answers the target again
+        console.info("[AppSlot] " + slot.target + " released");
     }
 
     onWantChanged: {
@@ -70,7 +73,7 @@ Scope {
         onTriggered: {
             if (slot.want || !ld.active) return;
             const it = ld.item;
-            if (it && (it.busy === true || it.open === true || slot._busy(it, 0, { n: 0 }))) { linger.restart(); return; }
+            if (it && (it.busy === true || it.unsavedWork === true || it.open === true || slot._busy(it, 0, { n: 0 }))) { linger.restart(); return; }
             slot.drop();
         }
     }

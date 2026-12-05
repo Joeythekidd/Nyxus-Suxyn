@@ -733,7 +733,8 @@ ShellRoot {
     // shown it keeps its scene graph, GL context and textures (25-80 MB per app, measured in the
     // fence; never given back on close). Apps with no work of their own while closed are built
     // by an AppSlot only while open (+ a short linger) and their IPC target still answers.
-    // Kept always-built, on purpose: Settings (its singletons must live), Notes (autosave and
+    // Kept always-built, on purpose: Settings (its singletons must live), Calculator (the sum being
+    // typed is not in its state file, and closing must never lose it), Notes (autosave and
     // no-lost-keystrokes), Media (playback and the mini player), Files (the file picker every
     // app calls), Calendar (alerts every 15 min), Clock (the focus session feeds the bar),
     // Screenshot (a Scope, no window).
@@ -741,7 +742,7 @@ ShellRoot {
     AppSlot { target: "condition"; want: Bus.conditionOpen; Condition {} }
     Notes {}
     AppSlot { target: "cards"; want: Bus.cardsOpen; Cards {} }
-    AppSlot { target: "calculator"; want: Bus.calculatorOpen; Calculator {} }
+    Calculator {}
     Media {}
     Files {}
     AppSlot { target: "store"; want: Bus.storeOpen; Store {} }
