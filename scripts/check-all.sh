@@ -42,8 +42,14 @@ echo "== 3. linters"
 GATED="check-deps check-display-features check-gtk-css check-live-ssh check-readout-labels check-resolver"
 if [ -d scripts ] && ls scripts/check-*.py >/dev/null 2>&1; then
   for l in scripts/check-*.py; do
+<<<<<<< HEAD
     b=$(basename "$l" .py); [ "$b" = check-pdeathsig ] && continue  # run as step 4b
     if [[ " $GATED " == *" $b "* ]]; then
+=======
+    b=$(basename "$l" .py)
+    if [ "$b" = check-a11y-names ]; then :   # run in step 4b with the qml root
+    elif [[ " $GATED " == *" $b "* ]]; then
+>>>>>>> 788b4ff
       python3 -I -X pycache_prefix="$TMP/pyc" "$l" >"$TMP/out" 2>&1 </dev/null || { fail "$l: $(tail -1 "$TMP/out")"; }
     else echo "   (not gated, fails on baseline) $b"; fi
   done
@@ -52,10 +58,16 @@ else echo "   no scripts/check-*.py in this tree (they live in the build source)
 echo "== 4. qml: qmldir + IPC-hidden functions"
 python3 -I -X pycache_prefix="$TMP/pyc" "$HERE/check_qml.py" "$QROOT" || FAIL=$((FAIL+1))
 
+<<<<<<< HEAD
 echo "== 4b. long-running children die with the shell (Q-043: setpriv --pdeathsig TERM)"
 if [ -f "$HERE/check-pdeathsig.py" ]; then
   python3 -I -X pycache_prefix="$TMP/pyc" "$HERE/check-pdeathsig.py" "$QROOT" || FAIL=$((FAIL+1))
 else echo "   check-pdeathsig.py missing"; FAIL=$((FAIL+1)); fi
+=======
+echo "== 4b. a11y: every interactive kit control has an Accessible.name"
+python3 -I "$HERE/check-a11y-names.py" "$QROOT" || fail "check-a11y-names: interactive kit controls without Accessible.name"
+python3 -I "$HERE/../tests/test_check_a11y_names.py" || fail "check-a11y-names self-test (planted unnamed MouseArea must fail)"
+>>>>>>> 788b4ff
 
 if [ "$FENCE" = 1 ]; then
   echo "== 5. fence cold-load"
