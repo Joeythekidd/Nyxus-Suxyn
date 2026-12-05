@@ -1047,7 +1047,7 @@ Item {
                                 required property var modelData
                                 required property int index
                                 // row 0 is the best match; every later group opens with its own label
-                                readonly property bool labelled: index === 0 || index === 1 || modelData.head === true
+                                readonly property bool labelled: index === 0 || (index === 1 && modelData.group !== "nomatch") || modelData.head === true
                                 width: body.colW; spacing: 0
                                 Item { width: 1; height: rw.index === 0 ? 0 : (rw.labelled ? Theme.s9 : Theme.s2) }
                                 SecLabel {

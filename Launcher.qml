@@ -790,7 +790,7 @@ PanelWindow {
         return /^[A-Za-z0-9_.\/+][A-Za-z0-9_.\/+@-]*$/.test(w) ? w : "";
     }
     property string cmdChecked: ""      // the word `cmdProc` last confirmed as a program
-    onCmdWordChanged: { if (root.cmdWord !== "" && root.searching && !root.runMode) cmdAsk.restart(); else cmdAsk.stop(); }
+    onCmdWordChanged: { if (root.cmdWord !== "") cmdAsk.restart(); else cmdAsk.stop(); }
     Timer { id: cmdAsk; interval: 200; onTriggered: { cmdProc.word = root.cmdWord; cmdProc.running = false; if (cmdProc.word !== "") cmdProc.running = true; } }
     Process {
         id: cmdProc
