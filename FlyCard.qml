@@ -221,7 +221,7 @@ Item {
         T { text: lb.text; color: Theme.textDim
             font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
             font.letterSpacing: 1.4; font.capitalization: Font.AllUppercase; lineHeight: 16 }
-        T { id: act; visible: lb.action !== ""; anchors.right: parent.right
+        T { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: lb.action; Accessible.focusable: true; Accessible.onPressAction: lb.actionTapped(); Keys.onReturnPressed: function (e) { lb.actionTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { lb.actionTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus } id: act; visible: lb.action !== ""; anchors.right: parent.right
             text: lb.action; color: actHov.hovered ? Theme.text : Theme.textMuted
             font.pixelSize: Theme.tCaption; lineHeight: 16
             HoverHandler { id: actHov; cursorShape: Qt.PointingHandCursor }
@@ -301,7 +301,10 @@ Item {
         }
         SmoothRect { width: 16; height: 16; radius: 8; y: 0
             x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.shown - width / 2)))
-            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.copperGlow : Theme.copper }
+            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.copperGlow : Theme.copper
+            // keyboard focus: the shared lit ring, one gap outside the knob (it used to only shift the knob's
+            // edge between two near-identical coppers, which no one can see)
+            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s1; radius: 9; active: b.activeFocus } }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: function (pt) { b.moved(b.fromX(pt.position.x)); } }
         DragHandler { id: bDrag; target: null; yAxis.enabled: false
@@ -346,7 +349,7 @@ Item {
         signal moved(real v)
         signal iconTapped()
         width: col.width; height: 36
-        Glyph { y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
+        Glyph { activeFocusOnTab: sl.iconTaps; Accessible.role: Accessible.Button; Accessible.name: sl.label; Accessible.focusable: true; Accessible.onPressAction: sl.iconTapped(); Keys.onReturnPressed: function (e) { sl.iconTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { sl.iconTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2; active: parent.activeFocus } y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
             HoverHandler { id: slIc; enabled: sl.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: sl.iconTaps; onTapped: sl.iconTapped() } }
         Bar { id: sbar; x: 32; y: 10; width: parent.width - 32 - 48; value: sl.value; onMoved: function (v) { sl.moved(v); } }
@@ -411,6 +414,14 @@ Item {
         Keys.onSpacePressed:  function (e) { r.keyTap(e); }
         Keys.onMenuPressed: { var rows = r.menuRows ? r.menuRows() : []; if (rows && rows.length > 0) Menu.openAtPointer(rows, null, r.title, 0, 0); }
         Glyph {
+            activeFocusOnTab: r.iconTaps
+            Accessible.role: Accessible.Button
+            Accessible.name: r.title
+            Accessible.focusable: true
+            Accessible.onPressAction: r.iconTapped()
+            Keys.onReturnPressed: function (e) { r.iconTapped(); e.accepted = true; }
+            Keys.onSpacePressed: function (e) { r.iconTapped(); e.accepted = true; }
+            FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
             visible: r.icon !== ""
             name: r.icon; x: Theme.s4; y: Math.round((r.height - 28) / 2); size: 28
             HoverHandler { enabled: r.iconTaps; cursorShape: Qt.PointingHandCursor }
@@ -493,8 +504,10 @@ Item {
             border.width: 1; border.color: Theme.soften(c.on ? Theme.lookSeam : Theme.text, c.on ? Theme.aFocus : Theme.aWash)
             T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
                 font.pixelSize: Theme.tCaption; color: c.on ? Theme.text : Theme.textMuted } }
+        // the label's allowance is half of the chip's 8 px padding: measured on the target laptop, "Night Light"
+        // (67 px hinted) stays on one line and "Keep Awake" (72 px) keeps its two lines, both as they are today
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
-            T { width: parent.width; text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            T { width: Theme.textRoom(parent.width, Theme.s2); text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
             T { width: parent.width; text: c.state; elide: Text.ElideRight; color: Theme.textMuted
                 font.pixelSize: Theme.tCaption; lineHeight: 13 } }
@@ -625,9 +638,17 @@ Item {
         id: hdr
         x: 0; y: 0; width: parent.width; height: 72
         Item {
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Open account settings")
+            Accessible.focusable: true
+            Accessible.onPressAction: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account")
+            Keys.onReturnPressed: function (e) { if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account"); e.accepted = true; }
+            Keys.onSpacePressed: function (e) { if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account"); e.accepted = true; }
+            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2; active: parent.activeFocus }
             id: who
             x: Theme.s8; y: 16; height: 40
-            width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth))
+            width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth) + Theme.s4)
             // it opens Account, so it answers the pointer like a row: the house wash + sheen and press dim,
             // s2 around the avatar and the name (it stays s2 clear of the battery chip: `width` keeps s4)
             HoverWash { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
@@ -643,8 +664,9 @@ Item {
                     sourceSize: Qt.size(Math.round(40 * fly.dpr), Math.round(40 * fly.dpr))
                     fillMode: Image.PreserveAspectCrop; cache: false
                     layer.enabled: true
+                    layer.textureSize: Theme.texSize(width, height)
                     layer.effect: MultiEffect { maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 } }
-                Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
+                Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
                     Rectangle { anchors.fill: parent; radius: width / 2 } }
             }
             Column { x: av.width + Theme.s4; y: 0; height: 40; width: parent.width - x
@@ -655,7 +677,7 @@ Item {
             HoverHandler { id: whoHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: whoTap; onTapped: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account") }
         }
-        SmoothRect { id: pw; x: parent.width - Theme.s8 - width; y: 18; width: 36; height: 36; radius: Theme.r2
+        SmoothRect { Accessible.role: Accessible.Button; Accessible.name: qsTr("Power menu"); Accessible.focusable: true; Accessible.onPressAction: { fly.collapse(); Bus.togglePower(); } FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus } id: pw; x: parent.width - Theme.s8 - width; y: 18; width: 36; height: 36; radius: Theme.r2
             color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
             HoverWash { anchors.fill: parent; radius: pw.radius; hovered: pwHov.hovered; pressed: pwTap.pressed }
             // the one accented control of the card (owner's polish: "only power accented"): its glyph in the
@@ -672,7 +694,7 @@ Item {
             x: pw.x - Theme.s4 - width; y: 22; width: 66 + 8; height: 28; radius: 14
             color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
             Glyph { x: Theme.s4 + 2; y: 6; name: "battery"
-                color: (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
+                color: (Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
             T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 } }
         Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.5) }
@@ -807,7 +829,7 @@ Item {
                             Link { id: cancelLk; anchors.right: parent.right; anchors.rightMargin: Theme.s4; y: 4
                                 visible: Sys.wifiBusy && (Sys.wifiBusyKind === "switch" || Sys.wifiBusyKind === "join")
                                 text: qsTr("Cancel"); onTapped: Sys.wifiCancel() } }
-                        Item { visible: Sys.wifiErr.length > 0 && fly.h("wifiJoinSsid", "").length === 0; width: parent.width
+                        Item { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: qsTr("Dismiss network error: %1").arg(Sys.wifiErr); Accessible.focusable: true; Accessible.onPressAction: Sys.wifiClearError(); Keys.onReturnPressed: function (e) { Sys.wifiClearError(); e.accepted = true; }; Keys.onSpacePressed: function (e) { Sys.wifiClearError(); e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus } visible: Sys.wifiErr.length > 0 && fly.h("wifiJoinSsid", "").length === 0; width: parent.width
                             height: errT.implicitHeight + Theme.s2
                             T { id: errT; x: Theme.s4; width: parent.width - 2 * Theme.s4; wrapMode: Text.WordWrap
                                 text: Sys.wifiErr; color: Theme.danger; font.pixelSize: Theme.tCaption; lineHeight: 16 }
@@ -963,7 +985,7 @@ Item {
                                 }
                                 SignalBars { bars: Sys.btSignal(nd.modelData).bars } } }
                         // weaker than -85 dBm = a neighbour's device through the walls: not shown as if it were
-                        // his (Govee_H705D_446B at -94 dBm), one line offers them
+                        // his (Lamp_L705_0006 at -94 dBm), one line offers them
                         Item { visible: Sys.btDistant.length > 0; width: parent.width; height: 28
                             Link { x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
                                 text: fly.btShowDistant ? qsTr("Hide distant devices")
@@ -1062,7 +1084,7 @@ Item {
                                     font.pixelSize: Theme.tCaption
                                     onTapped: { if (fly.confirmStep(ng.gid) && fly.host) fly.host.notifClearGroup(ng.modelData.items); } } }
                             Repeater { model: ng.modelData.items
-                                delegate: Item { id: nc
+                                delegate: Item { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: nc.modelData.summary; Accessible.focusable: true; Accessible.onPressAction: { if (Date.now() - nc.ctlStamp < 400) return; var a = nc.modelData.actions || []; for (var i = 0; i < a.length; i++) if (String(a[i].identifier) === "default") { try { a[i].invoke(); } catch (e) { } break; } } Keys.onReturnPressed: function (e) { { if (Date.now() - nc.ctlStamp < 400) return; var a = nc.modelData.actions || []; for (var i = 0; i < a.length; i++) if (String(a[i].identifier) === "default") { try { a[i].invoke(); } catch (e) { } break; } }; e.accepted = true; }; Keys.onSpacePressed: function (e) { { if (Date.now() - nc.ctlStamp < 400) return; var a = nc.modelData.actions || []; for (var i = 0; i < a.length; i++) if (String(a[i].identifier) === "default") { try { a[i].invoke(); } catch (e) { } break; } }; e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus } id: nc
                                     required property var modelData
                                     property real ctlStamp: 0
                                     readonly property var acts: {
@@ -1090,7 +1112,7 @@ Item {
                                             T { id: whenT; anchors.right: ncX.left; anchors.rightMargin: Theme.s3; lineHeight: 20
                                                 text: fly.host ? fly.host.notifWhen(nc.modelData) : ""
                                                 color: Theme.textDim; mono: true; font.pixelSize: Theme.tCaption }
-                                            Item { id: ncX; anchors.right: parent.right; width: 20; height: 20
+                                            Item { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: qsTr("Dismiss notification"); Accessible.focusable: true; Accessible.onPressAction: { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); } Keys.onReturnPressed: function (e) { { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); }; e.accepted = true; }; Keys.onSpacePressed: function (e) { { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); }; e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus } id: ncX; anchors.right: parent.right; width: 20; height: 20
                                                 Glyph { anchors.centerIn: parent; name: "close"; size: 12
                                                     color: xHov.hovered ? Theme.text : Theme.textDim }
                                                 HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
@@ -1266,8 +1288,8 @@ Item {
         opacity: (fl.moving || scrollAnim.running) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         x: fly.width - Theme.s2 - 1; width: 3; radius: 2
-        y: fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height))
-        height: Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight))
+        y: Theme.px(fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height)))
+        height: Theme.px(Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight)))
         color: Theme.soften(Theme.text, Theme.aHover)
     }
 

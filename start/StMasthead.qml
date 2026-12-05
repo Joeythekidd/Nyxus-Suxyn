@@ -22,6 +22,10 @@ RowLayout {
     // QML Settings ▸ Account (pending page until that subject
     // is ported). Never PATH `nyxus-settings`.
     StGlassChip {
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Account settings")
+        Accessible.focusable: true
+        Accessible.onPressAction: root.openQmlSettings("account")
         id: idTile
         Layout.preferredHeight: 56
         Layout.alignment: Qt.AlignVCenter
@@ -91,6 +95,7 @@ RowLayout {
                     id: faceMask
                     anchors.fill: parent
                     layer.enabled: true
+                    layer.textureSize: Theme.texSize(width, height)
                     visible: false
                     Rectangle {
                         anchors.fill: parent
@@ -162,6 +167,10 @@ RowLayout {
             { glyph: "\uf011", act: "power", label: qsTr("Power") }
         ]
         delegate: StGlassChip {
+            Accessible.role: Accessible.Button
+            Accessible.name: idBtn.modelData.label
+            Accessible.focusable: true
+            Accessible.onPressAction: { if (idBtn.modelData.act === "power") Bus.togglePower(); else { Quickshell.execDetached(["loginctl", "lock-session"]); Bus.launcherOpen = false; } }
             id: idBtn
             required property var modelData
             Layout.preferredWidth: 74; Layout.preferredHeight: 52

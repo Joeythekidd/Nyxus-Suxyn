@@ -114,7 +114,7 @@ Flickable {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: dt.a ? (dt.as_.name || dt.a.name || dt.a.id) : ""
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
+                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
@@ -182,6 +182,10 @@ Flickable {
                 model: dt.s ? dt.s.detailShots : []
                 boundsBehavior: Flickable.StopAtBounds
                 delegate: Item {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Open screenshot")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: dt.s.lightboxAt = sh.index
                     id: sh
                     required property var modelData
                     required property int index
@@ -232,11 +236,15 @@ Flickable {
             Repeater {
                 model: [-1, 1]
                 delegate: Item {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: sa.modelData < 0 ? qsTr("Scroll screenshots left") : qsTr("Scroll screenshots right")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: shots.contentX = Math.max(0, Math.min(shots.contentWidth - shots.width, shots.contentX + sa.modelData * shots.width * 0.8))
                     id: sa
                     required property int modelData
                     visible: shots.contentWidth > shots.width
                     width: 32; height: 32
-                    y: (shots.height - height) / 2
+                    y: Theme.px((shots.height - height) / 2)
                     x: sa.modelData < 0 ? Theme.s3 : shots.width - width - Theme.s3
                     SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
                     SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: sa.modelData < 0 ? 180 : 0 }
@@ -549,6 +557,10 @@ Flickable {
                         Text { renderType: Theme.textCrisp; Layout.preferredWidth: 104; text: modelData.label
                                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                         Text {
+                            Accessible.role: Accessible.Link
+                            Accessible.name: String(modelData.value)
+                            Accessible.focusable: true
+                            Accessible.onPressAction: dt.s.openUrl(modelData.link)
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: modelData.value
                             color: modelData.link ? Theme.accent : Theme.text
@@ -570,6 +582,10 @@ Flickable {
                     Repeater {
                         model: (dt.info.depends || []).slice(0, 24)
                         delegate: Item {
+                            Accessible.role: Accessible.Link
+                            Accessible.name: dep.modelData
+                            Accessible.focusable: true
+                            Accessible.onPressAction: dt.s.openDetail({ id: dep.pkg, name: dep.pkg, pkgs: [dep.pkg], source: "pacman", summary: "" })
                             id: dep
                             required property string modelData
                             readonly property string pkg: dep.modelData.split(/[<>=:]/)[0]

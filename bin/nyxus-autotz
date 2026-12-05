@@ -396,7 +396,7 @@ def _helper():
     """nyxus_location.py: the one shared 'where am I' (GeoClue, then the internet address). Weather uses it too."""
     here = Path(__file__).resolve().parent
     dirs = ["/usr/local/lib/nyxus", str(here.parent / "lib" / "nyxus"), str(here), str(here.parent),
-            str(Path.home() / ".config/quickshell")]
+            str(Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "quickshell")]
     if os.geteuid() == 0:
         # S-1: as root (NetworkManager dispatcher, pkexec) import only a root-owned copy in a
         # root-owned folder; a user-writable module imported here would run as root.

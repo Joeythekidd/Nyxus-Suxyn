@@ -281,7 +281,7 @@ AppWindow {
     readonly property var stepsCell: [104, 128, 160, 200]
     readonly property bool inTrash: !!(win.ap && win.ap.inTrash)
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/files-io.py"; }
+    function io() { return Quickshell.shellPath("files-io.py"); }
     function actCmd(action, arg) { return ["nyxus-context-menu.sh", "act", action, arg]; }
 
     // ── small helpers ────────────────────────────────────────────────
@@ -2225,7 +2225,7 @@ AppWindow {
     Process {
         id: udisksWatch
         running: win.visible
-        command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.UDisks2"]
+        command: ["setpriv", "--pdeathsig", "TERM", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.UDisks2"]
         stdout: SplitParser {
             onRead: function (line) {
                 if (/InterfacesAdded|InterfacesRemoved|MountPoints/.test(String(line))) placesSettle.restart();

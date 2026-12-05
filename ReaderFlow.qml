@@ -484,7 +484,7 @@ Item {
         // the gutter of a two-page spread
         Rectangle {
             visible: fv.layout === "spread"
-            x: leftWin.x + fv.colW + fv.sideM / 2
+            x: Theme.px(leftWin.x + fv.colW + fv.sideM / 2)
             y: fv.topPad - Theme.s4
             width: 1
             height: fv.pageH + Theme.s8
@@ -614,7 +614,7 @@ Item {
                     Rectangle {
                         visible: !!(hlItem.modelData.note && hlItem.modelData.note.length)
                         readonly property var r0: { fv.layoutRev; return te.positionToRectangle(hlItem.modelData.start); }
-                        x: -14; y: r0.y + r0.height / 2 - 4
+                        x: -14; y: Theme.px(r0.y + r0.height / 2 - 4)
                         width: 8; height: 8; radius: 4
                         color: (Pal.marks[hlItem.modelData.color] || Pal.marks.yellow).fill
                     }
@@ -636,7 +636,7 @@ Item {
                             radius: 2
                             color: mItem.now ? Pal.findNow : Pal.findAll
                             opacity: mItem.now ? 0.42 : 0.22
-                            border.width: mItem.now ? 1.5 : 0
+                            border.width: Theme.strokeW(mItem.now ? 1.5 : 0)
                             border.color: Pal.findNow
                         }
                     }
@@ -656,7 +656,7 @@ Item {
                 selectedTextColor: fv.th.selInk
                 font.family: fv.family
                 font.pixelSize: fv.fs
-                renderType: Text.QtRendering
+                renderType: Theme.textCrisp
                 text: fv.shown
                 onSelectedTextChanged: if (te.selectedText.length) {
                     if (fv.selEdit && fv.selEdit !== te) fv.selEdit.deselect();

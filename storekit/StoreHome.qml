@@ -67,6 +67,10 @@ Flickable {
             spacing: Theme.s5
 
             Item {
+                Accessible.role: Accessible.Button
+                Accessible.name: home.hero ? String(home.hero.name) : ""
+                Accessible.focusable: true
+                Accessible.onPressAction: home.s.openDetail(home.hero)
                 id: heroBox
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -88,7 +92,7 @@ Flickable {
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
-                        width: parent.width * 0.64
+                        width: Theme.px(parent.width * 0.64)
                         source: home.heroShot && home.heroShot.path ? "file://" + home.heroShot.path : ""
                         fillMode: Image.PreserveAspectCrop
                         horizontalAlignment: Image.AlignLeft
@@ -125,7 +129,7 @@ Flickable {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     anchors.margins: Theme.s7
-                    width: Math.min(parent.width * 0.48, 340)
+                    width: Theme.px(Math.min(parent.width * 0.48, 340))
                     spacing: Theme.s3
                     AppCap { label: qsTr("Featured") }
                     RowLayout {
@@ -136,7 +140,7 @@ Flickable {
                             Layout.fillWidth: true
                             text: home.hero ? home.hero.name : ""
                             color: Theme.text
-                            font.family: Theme.fUi
+                            font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tDisplay
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -188,6 +192,10 @@ Flickable {
                     Repeater {
                         model: home.s ? home.s.featured.length : 0
                         delegate: Rectangle {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Featured app %1").arg(dot.index + 1)
+                            Accessible.focusable: true
+                            Accessible.onPressAction: home.heroAt = dot.index
                             id: dot
                             required property int index
                             width: dot.index === home.heroAt ? 18 : 6; height: 6; radius: 3
@@ -205,12 +213,16 @@ Flickable {
                 Repeater {
                     model: [-1, 1]
                     delegate: Item {
+                        Accessible.role: Accessible.Button
+                        Accessible.name: ha.modelData < 0 ? qsTr("Previous featured app") : qsTr("Next featured app")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: { var n = home.s.featured.length; home.heroAt = (home.heroAt + ha.modelData + n) % n; }
                         id: ha
                         required property int modelData
                         visible: heroHov.hovered && home.s && home.s.featured.length > 1
                         width: 32; height: 32
-                        y: (heroBox.height - height) / 2
-                        x: ha.modelData < 0 ? heroBox.width * 0.5 - 16 : heroBox.width - width - Theme.s4
+                        y: Theme.px((heroBox.height - height) / 2)
+                        x: Theme.px(ha.modelData < 0 ? heroBox.width * 0.5 - 16 : heroBox.width - width - Theme.s4)
                         SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.85); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
                         SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: ha.modelData < 0 ? 180 : 0 }
                         TapHandler { onTapped: { var n = home.s.featured.length; home.heroAt = (home.heroAt + ha.modelData + n) % n; } }
@@ -311,6 +323,10 @@ Flickable {
                     }
                     Item { Layout.fillHeight: true }
                     Text {
+                        Accessible.role: Accessible.Link
+                        Accessible.name: qsTr("Open installed apps")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: home.s.go("installed")
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: home.s && home.s.instLoaded ? qsTr("%1 apps · %2 packages installed").arg(home.s.installedApps).arg(home.s.installed.length) : ""
@@ -332,6 +348,10 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.collections : []
                 delegate: Item {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: String(cc.modelData.name)
+                    Accessible.focusable: true
+                    Accessible.onPressAction: home.s.browse("collection", cc.modelData.id, cc.modelData.name)
                     id: cc
                     required property var modelData
                     Layout.fillWidth: true
@@ -404,6 +424,10 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.recommended : []
                 delegate: Item {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: String(rc.modelData.name)
+                    Accessible.focusable: true
+                    Accessible.onPressAction: home.s.openDetail(rc.modelData)
                     id: rc
                     required property var modelData
                     Layout.fillWidth: true
@@ -435,11 +459,14 @@ Flickable {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                id: rcWhy
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: rc.modelData.why || rc.modelData.summary || ""
                                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
+                                // cut with an ellipsis: the whole line shows when the pointer rests on the row
+                                KitTip { hovered: rcHov.hovered && rcWhy.truncated; text: rcWhy.text; side: "above" }
                             }
                         }
                         StoreAction { store: home.s; app: rc.modelData }
@@ -461,6 +488,10 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.categories : []
                 delegate: Item {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: String(ct.modelData.name)
+                    Accessible.focusable: true
+                    Accessible.onPressAction: home.s.browse("category", ct.modelData.id, ct.modelData.name)
                     id: ct
                     required property var modelData
                     Layout.fillWidth: true
@@ -517,6 +548,10 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.news.slice(0, 3) : []
                 delegate: Item {
+                    Accessible.role: Accessible.Link
+                    Accessible.name: String(nw.modelData.title)
+                    Accessible.focusable: true
+                    Accessible.onPressAction: home.s.openUrl(nw.modelData.link)
                     id: nw
                     required property var modelData
                     readonly property bool manual: /manual intervention|action required/i.test(nw.modelData.title + " " + nw.modelData.text)

@@ -62,7 +62,7 @@ Item {
                 readonly property bool lit: index === 0 ? face.playing : !face.playing
                 x: 74 + index * 29; y: 80
                 Rectangle {
-                    x: 0.5; y: 0.5; width: 26; height: 12
+                    x: Theme.px(0.5); y: Theme.px(0.5); width: 26; height: 12
                     color: "transparent"; border.width: 1
                     border.color: lamp.lit ? FaceKit.l5 : FaceKit.a(FaceKit.l4, 0.3)
                 }
@@ -77,7 +77,7 @@ Item {
 
         // the LCD title strip
         Chamfer {
-            x: 136.5; y: 40.5; width: 189; height: 52; c1: 6; c2: 0
+            x: Theme.px(136.5); y: Theme.px(40.5); width: 189; height: 52; c1: 6; c2: 0
             fill: FaceKit.a(FaceKit.void_, 0.5)
             stroke: FaceKit.a(FaceKit.l4, 0.45)
         }
@@ -101,7 +101,7 @@ Item {
                 Rectangle {
                     required property int index
                     readonly property int cur: Math.min(31, Math.floor(face.frac * 32))
-                    x: index * 9.5; width: 7.5; height: 9
+                    x: Theme.px(index * 9.5); width: Theme.px(7.5); height: 9
                     color: index === cur ? FaceKit.l6 : (index + 0.5) / 32 <= face.frac ? FaceKit.l5 : FaceKit.a(FaceKit.l4, 0.16)
                 }
             }

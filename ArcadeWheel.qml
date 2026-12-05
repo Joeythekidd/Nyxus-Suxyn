@@ -54,27 +54,27 @@ Item {
     // Both are lightened along the same hue until they carry. Every other
     // value is the brief's.
     readonly property var neon: ({
-        "nes":          "#e60012",
-        "snes":         "#7b68ee",
-        "genesis":      "#2b8cff",
-        "n64":          "#00c46f",
-        "gb":           "#a7b46d",
-        "gbc":          "#b06cff",
-        "gba":          "#7d8cf0",
-        "mastersystem": "#ff5a4a",
-        "gamegear":     "#00c8d7",
-        "ps1":          "#3d7fd6",
-        "ps2":          "#4a86e8",
-        "arcade":       "#ffd700",
-        "atari2600":    "#ff6b35",
-        "tg16":         "#ff8a00",
-        "32x":          "#ff3b3b"
+        "nes":          ContentPalette.redNeon4,
+        "snes":         ContentPalette.indigo,
+        "genesis":      ContentPalette.blueNeon1,
+        "n64":          ContentPalette.tealDeep,
+        "gb":           ContentPalette.limeDusty,
+        "gbc":          ContentPalette.violetLight2,
+        "gba":          ContentPalette.blueLight,
+        "mastersystem": ContentPalette.redNeon1,
+        "gamegear":     ContentPalette.cyanNeon2,
+        "ps1":          ContentPalette.blue2,
+        "ps2":          ContentPalette.blue1,
+        "arcade":       ContentPalette.yellowNeon2,
+        "atari2600":    ContentPalette.orangeNeon2,
+        "tg16":         ContentPalette.amberNeon2,
+        "32x":          ContentPalette.redNeon3
     })
 
     // Deep space, from the brief's palette table.
-    readonly property color bgBase: "#0a0018"
+    readonly property color bgBase: ContentPalette.violetNight16
     readonly property var titleSweep: [
-        "#ff1493", "#9d00ff", "#0066ff", "#39ff14", "#ffea00", "#e52521"
+        ContentPalette.pinkNeon, ContentPalette.violetNeon4, ContentPalette.blueNeon2, ContentPalette.greenNeon, ContentPalette.yellowNeon1, ContentPalette.red
     ]
 
     readonly property int totalGames: {
@@ -85,7 +85,7 @@ Item {
     }
 
     // Per-system scenery, from the owner's own Blast theme pack. Resolved
-    // through Quickshell.env("HOME") rather than a literal /home/gowski --
+    // through Quickshell.env("HOME") rather than a literal /home/<user> path --
     // TRK-4121 caught exactly that hardcoded path in Floor3D, and a missing
     // Image source is not an error, so the failure would be silent scenery
     // that simply never appears on any other machine.
@@ -103,7 +103,7 @@ Item {
     }
 
     function inkFor(id) {
-        return wheel.neon[id] || "#ff2bd6"
+        return wheel.neon[id] || ContentPalette.magentaNeon2
     }
 
     // Original controller silhouettes, tools/gen-controller-art.py. These are
@@ -262,9 +262,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#12002a" }
+            GradientStop { position: 0.0; color: ContentPalette.violetNight15 }
             GradientStop { position: 0.55; color: wheel.bgBase }
-            GradientStop { position: 1.0; color: "#05000e" }
+            GradientStop { position: 1.0; color: ContentPalette.black12 }
         }
     }
 
@@ -321,9 +321,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#cc0a0018" }
-            GradientStop { position: 0.45; color: "#880a0018" }
-            GradientStop { position: 1.0; color: "#e60a0018" }
+            GradientStop { position: 0.0; color: ContentPalette.violetNightACC }
+            GradientStop { position: 0.45; color: ContentPalette.violetNightA882 }
+            GradientStop { position: 1.0; color: ContentPalette.violetNightAE6 }
         }
     }
 
@@ -343,7 +343,7 @@ Item {
         QtObject {
             id: wash
             readonly property color c: wheel.current
-                ? wheel.inkFor(String(wheel.current.id)) : "#ff2bd6"
+                ? wheel.inkFor(String(wheel.current.id)) : ContentPalette.magentaNeon2
         }
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
     }
@@ -430,7 +430,7 @@ Item {
             anchors.centerIn: parent
             text: wheel.current ? String(wheel.current.name).toUpperCase()
                                 : qsTr("LOADING")
-            color: "#fff6ff"
+            color: ContentPalette.magentaPale1
             font.family: "Press Start 2P"
             font.pixelSize: Math.round(wheel.height * 0.030)
             font.letterSpacing: 6
@@ -505,6 +505,7 @@ Item {
             width: Math.round(view.height * 0.62)
             height: Math.round(view.height * 0.86)
 
+            // pixel-lint: content — wheel depth: the centre cabinet rests at exactly 1, the side cabinets are the same art shown smaller (0.66, 0.48) along the path. Listed for the owner (PIXEL-PERFECT-LOG, section 22): arcade mode cannot be captured in the fence, so it is not rebuilt unseen
             scale: PathView.iScale === undefined ? 1 : PathView.iScale
             opacity: PathView.iOpacity === undefined ? 1 : PathView.iOpacity
             z: PathView.iZ === undefined ? 0 : PathView.iZ
@@ -543,9 +544,9 @@ Item {
                         // A panel, with a top-lit face. Flat fill is the
                         // other half of the plastic look.
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#1a1326" }
-                            GradientStop { position: 0.55; color: "#0d0916" }
-                            GradientStop { position: 1.0; color: "#08050f" }
+                            GradientStop { position: 0.0; color: ContentPalette.violetDustyDark9 }
+                            GradientStop { position: 0.55; color: ContentPalette.violetNight8 }
+                            GradientStop { position: 1.0; color: ContentPalette.black4 }
                         }
                         border.width: cab.sel ? 2 : 1
                         border.color: cab.sel
@@ -566,9 +567,9 @@ Item {
                             id: pad
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
-                            anchors.bottomMargin: -parent.height * 0.06
-                            width: parent.width * 0.86
-                            height: parent.height * 0.52
+                            anchors.bottomMargin: Theme.px(-parent.height * 0.06)
+                            width: Theme.px(parent.width * 0.86)
+                            height: Theme.px(parent.height * 0.52)
                             source: wheel.padFor(String(cab.modelData.id))
                             fillMode: Image.PreserveAspectFit
                             // SVG rasterises at its declared size, so it has
@@ -591,7 +592,7 @@ Item {
                             anchors.fill: pad
                             source: pad
                             colorization: 1.0
-                            colorizationColor: cab.sel ? cab.ink : "#a294b4"
+                            colorizationColor: cab.sel ? cab.ink : ContentPalette.violetDusty1
                             opacity: cab.sel ? 0.42 : 0.13
                             Behavior on opacity {
                                 NumberAnimation { duration: Theme.durBase }
@@ -601,8 +602,8 @@ Item {
                         Image {
                             id: logo
                             anchors.centerIn: parent
-                            width: parent.width * 0.70
-                            height: parent.height * 0.58
+                            width: Theme.px(parent.width * 0.70)
+                            height: Theme.px(parent.height * 0.58)
                             source: wheel.artFor(String(cab.modelData.id))
                             fillMode: Image.PreserveAspectFit
                             smooth: true
@@ -617,12 +618,12 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            height: parent.height * 0.42
+                            height: Theme.px(parent.height * 0.42)
                             rotation: -6
                             opacity: 0.30
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: "#22ffffff" }
-                                GradientStop { position: 1.0; color: "#00ffffff" }
+                                GradientStop { position: 0.0; color: ContentPalette.whiteA22 }
+                                GradientStop { position: 1.0; color: ContentPalette.whiteA00 }
                             }
                         }
                     }
@@ -655,8 +656,8 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#8814081c" }
-                            GradientStop { position: 1.0; color: "#ff0a0410" }
+                            GradientStop { position: 0.0; color: ContentPalette.violetNightA881 }
+                            GradientStop { position: 1.0; color: ContentPalette.blackAFF }
                         }
                     }
                 }
@@ -667,8 +668,8 @@ Item {
                     renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: String(cab.modelData.name).toUpperCase()
-                    color: cab.sel ? "#ffffff" : "#7a6e8c"
-                    font.family: Theme.fUiTitle
+                    color: cab.sel ? ContentPalette.white2 : ContentPalette.violetDusty3
+                    font.family: Theme.uiFont(Math.round(cab.height * 0.072))
                     font.pixelSize: Math.round(cab.height * 0.072)
                     font.weight: Theme.wTitle
                     font.letterSpacing: 5
@@ -696,8 +697,8 @@ Item {
                             return qsTr("STILL COUNTING…")
                         return qsTr("EMPTY")
                     }
-                    color: cab.sel ? cab.ink : "#5d5470"
-                    font.family: Theme.fUi
+                    color: cab.sel ? cab.ink : ContentPalette.violetDustyDeep1
+                    font.family: Theme.uiFont(Math.round(cab.height * 0.040))
                     font.pixelSize: Math.round(cab.height * 0.040)
                     font.letterSpacing: 3
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
@@ -708,8 +709,8 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: cab.coreMissing
                     text: qsTr("CORE MISSING")
-                    color: "#ff6b6b"
-                    font.family: Theme.fUi
+                    color: ContentPalette.redLight
+                    font.family: Theme.uiFont(Math.round(cab.height * 0.034))
                     font.pixelSize: Math.round(cab.height * 0.034)
                     font.letterSpacing: 2
                 }
@@ -743,10 +744,10 @@ Item {
         anchors.fill: parent
         z: 51
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#66000000" }
+            GradientStop { position: 0.0; color: ContentPalette.blackA66 }
             GradientStop { position: 0.35; color: "transparent" }
             GradientStop { position: 0.65; color: "transparent" }
-            GradientStop { position: 1.0; color: "#88000000" }
+            GradientStop { position: 1.0; color: ContentPalette.blackA88 }
         }
     }
 
@@ -771,8 +772,8 @@ Item {
                 var gs = String(g).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
                 return gs + qsTr(" GAMES") + "  \u00b7  " + s + qsTr(" SYSTEMS")
             }
-            color: "#ffea00"
-            font.family: Theme.fUi
+            color: ContentPalette.yellowNeon1
+            font.family: Theme.uiFont(Math.round(wheel.height * 0.026))
             font.pixelSize: Math.round(wheel.height * 0.026)
             font.letterSpacing: 6
         }
@@ -783,17 +784,17 @@ Item {
             width: hint.width + Math.round(wheel.height * 0.06)
             height: hint.height + Math.round(wheel.height * 0.026)
             radius: height / 2
-            color: "#66120026"
+            color: ContentPalette.violetNightA66
             border.width: 2
-            border.color: "#449d00ff"
+            border.color: ContentPalette.violetNeonA44
 
             Text {
                 renderType: Theme.textCrisp
                 id: hint
                 anchors.centerIn: parent
                 text: qsTr("←  →   MACHINE          ENTER   OPEN          ESC   BACK")
-                color: "#b6a8c6"
-                font.family: Theme.fUi
+                color: ContentPalette.violetDustyLight2
+                font.family: Theme.uiFont(Math.round(wheel.height * 0.020))
                 font.pixelSize: Math.round(wheel.height * 0.020)
                 font.letterSpacing: 5
             }

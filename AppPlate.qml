@@ -84,7 +84,7 @@ Item {
     // glow wash falling from the top edge (inset by the radius: stays inside the curve)
     Rectangle {
         visible: pl.iconMode
-        x: pl.rad * 1.3; y: 1; width: pl.size - 2.6 * pl.rad; height: pl.size * 0.36
+        x: Theme.px(pl.rad * 1.3); y: 1; width: Theme.px(pl.size - 2.6 * pl.rad); height: Theme.px(pl.size * 0.36)
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.soften(pl.lit, Theme.aWash) }
             GradientStop { position: 1.0; color: Theme.soften(pl.lit, 0) }
@@ -93,7 +93,7 @@ Item {
     // the coloured top rule, fading at both ends
     Rectangle {
         visible: pl.iconMode
-        x: pl.rad * 0.6; y: 0; width: pl.size - pl.rad * 1.2; height: 1
+        x: Theme.px(pl.rad * 0.6); y: 0; width: Theme.px(pl.size - pl.rad * 1.2); height: 1
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: Theme.soften(pl.lit, 0) }

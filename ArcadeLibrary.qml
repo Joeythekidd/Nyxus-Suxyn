@@ -35,21 +35,21 @@ QtObject {
     // Both are lightened along the same hue until they carry. Every other
     // value is the brief's.
     readonly property var neon: ({
-        "nes":          "#e60012",
-        "snes":         "#7b68ee",
-        "genesis":      "#2b8cff",
-        "n64":          "#00c46f",
-        "gb":           "#a7b46d",
-        "gbc":          "#b06cff",
-        "gba":          "#7d8cf0",
-        "mastersystem": "#ff5a4a",
-        "gamegear":     "#00c8d7",
-        "ps1":          "#3d7fd6",
-        "ps2":          "#4a86e8",
-        "arcade":       "#ffd700",
-        "atari2600":    "#ff6b35",
-        "tg16":         "#ff8a00",
-        "32x":          "#ff3b3b"
+        "nes":          ContentPalette.redNeon4,
+        "snes":         ContentPalette.indigo,
+        "genesis":      ContentPalette.blueNeon1,
+        "n64":          ContentPalette.tealDeep,
+        "gb":           ContentPalette.limeDusty,
+        "gbc":          ContentPalette.violetLight2,
+        "gba":          ContentPalette.blueLight,
+        "mastersystem": ContentPalette.redNeon1,
+        "gamegear":     ContentPalette.cyanNeon2,
+        "ps1":          ContentPalette.blue2,
+        "ps2":          ContentPalette.blue1,
+        "arcade":       ContentPalette.yellowNeon2,
+        "atari2600":    ContentPalette.orangeNeon2,
+        "tg16":         ContentPalette.amberNeon2,
+        "32x":          ContentPalette.redNeon3
     })
 
     // A second, darker tone per machine so a sign can be a lit panel with a
@@ -65,14 +65,14 @@ QtObject {
     // exact shipped sweep; MAGMA borrows only ruled Theme stops, including
     // magmaEmber unchanged, so the arcade becomes ember without inventing a
     // third palette.
-    readonly property color bgBase: Theme.lookMagma ? Theme.void_ : "#0a0018"
-    readonly property color fallbackInk: Theme.lookMagma ? Theme.magmaEmber : "#ff2bd6"
+    readonly property color bgBase: Theme.lookMagma ? Theme.void_ : ContentPalette.violetNight16
+    readonly property color fallbackInk: Theme.lookMagma ? Theme.magmaEmber : ContentPalette.magentaNeon2
     readonly property var titleSweep: Theme.lookMagma ? [
         Theme.magmaEmber, Theme.magmaGold, Theme.goldGlow,
         Theme.paintLayers.magma[0], Theme.paintLayers.magma[5],
         Theme.skyFilament
     ] : [
-        "#ff1493", "#9d00ff", "#0066ff", "#39ff14", "#ffea00", "#e52521"
+        ContentPalette.pinkNeon, ContentPalette.violetNeon4, ContentPalette.blueNeon2, ContentPalette.greenNeon, ContentPalette.yellowNeon1, ContentPalette.red
     ]
 
     readonly property int totalGames: {
@@ -83,7 +83,7 @@ QtObject {
     }
 
     // Per-system scenery, from the owner's own Blast theme pack. Resolved
-    // through Quickshell.env("HOME") rather than a literal /home/gowski --
+    // through Quickshell.env("HOME") rather than a literal /home/<user> path --
     // TRK-4121 caught exactly that hardcoded path in Floor3D, and a missing
     // Image source is not an error, so the failure would be silent scenery
     // that simply never appears on any other machine.

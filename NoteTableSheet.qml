@@ -85,8 +85,8 @@ FocusScope {
                         delegate: Rectangle {
                             required property int index
                             readonly property bool head: index < sh.cols
-                            width: (parent.width - (sh.cols - 1) * 2) / sh.cols
-                            height: (parent.height - (Math.min(sh.rows, 6) - 1) * 2) / Math.min(sh.rows, 6)
+                            width: Theme.pxCell(index % sh.cols, sh.cols, parent.width, 2)
+                            height: Theme.pxCell(Math.floor(index / sh.cols), Math.min(sh.rows, 6), parent.height, 2)
                             radius: 2
                             color: head ? Theme.soften(Theme.accent, 0.30) : Theme.soften(Theme.text, 0.07)
                         }

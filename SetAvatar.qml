@@ -26,7 +26,7 @@ Item {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
             text: av.initials
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Math.round(av.size * 0.42))
             font.pixelSize: Math.round(av.size * 0.42)
             font.weight: Font.Bold
             // the approved account row draws the initial in the text ink on the look's disc (it was

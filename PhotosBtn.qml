@@ -3,6 +3,14 @@ import QtQuick
 // A round glass button for Photos' floating capsules: a glyph (or a short mark), lit when `on`, the shared
 // hover wash, and a tooltip that names it after a short hover.
 Item {
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: b.tip.length > 0 ? b.tip : b.icon
+    Accessible.focusable: true
+    Accessible.onPressAction: b.tapped()
+    Keys.onReturnPressed: function (e) { b.tapped(); e.accepted = true; }
+    Keys.onSpacePressed: function (e) { b.tapped(); e.accepted = true; }
+    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
     id: b
     property string icon: ""
     property string mark: ""
@@ -13,6 +21,7 @@ Item {
     signal tapped()
     signal pressedChanged2(bool down)
 
+    opacity: b.enabled ? 1 : 0.35
     property bool primary: false          // the one verb of a bar (Save a copy): filled
     implicitWidth: b.mark.length ? Math.max(b.size, face.implicitWidth + 2 * Theme.s4) : b.size
     implicitHeight: b.size

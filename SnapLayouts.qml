@@ -98,7 +98,7 @@ PanelWindow {
     function _hint(li, ci) {
         var m = root.mon, w = WinCtl.byAddr[root.address];
         if (!m || !w) return;
-        var r = WinCtl.zoneRect(root.zoneName(root.layouts[li][ci]), m);
+        var r = WinCtl.zoneRect(root.zoneName(root.layouts[li][ci]), m, root.address);
         if (r) WinCtl.preview = { x: r.x, y: r.y, w: r.w, h: r.h, mon: m.name, zone: "layout", from: null };
     }
     function pick(li, ci) {
@@ -251,12 +251,12 @@ PanelWindow {
                                 || (root.keyMode && root.kLay === tile.index && root.kCell === cell.index)
                             readonly property int pad: 4
                             readonly property int g: 3
-                            x: cell.pad + Math.round((tile.width - 2 * cell.pad) * cell.modelData[0]) + (cell.modelData[0] > 0 ? cell.g / 2 : 0)
-                            y: cell.pad + Math.round((tile.height - 2 * cell.pad) * cell.modelData[1]) + (cell.modelData[1] > 0 ? cell.g / 2 : 0)
-                            width: Math.round((tile.width - 2 * cell.pad) * cell.modelData[2])
-                                   - (cell.modelData[0] > 0 ? cell.g / 2 : 0) - (cell.modelData[0] + cell.modelData[2] < 0.99 ? cell.g / 2 : 0)
-                            height: Math.round((tile.height - 2 * cell.pad) * cell.modelData[3])
-                                    - (cell.modelData[1] > 0 ? cell.g / 2 : 0) - (cell.modelData[1] + cell.modelData[3] < 0.99 ? cell.g / 2 : 0)
+                            x: Theme.px(cell.pad + Math.round((tile.width - 2 * cell.pad) * cell.modelData[0]) + (cell.modelData[0] > 0 ? cell.g / 2 : 0))
+                            y: Theme.px(cell.pad + Math.round((tile.height - 2 * cell.pad) * cell.modelData[1]) + (cell.modelData[1] > 0 ? cell.g / 2 : 0))
+                            width: Theme.px(Math.round((tile.width - 2 * cell.pad) * cell.modelData[2])
+                                   - (cell.modelData[0] > 0 ? cell.g / 2 : 0) - (cell.modelData[0] + cell.modelData[2] < 0.99 ? cell.g / 2 : 0))
+                            height: Theme.px(Math.round((tile.height - 2 * cell.pad) * cell.modelData[3])
+                                    - (cell.modelData[1] > 0 ? cell.g / 2 : 0) - (cell.modelData[1] + cell.modelData[3] < 0.99 ? cell.g / 2 : 0))
                             radius: 5
                             antialiasing: true
                             color: cell.hot ? Theme.soften(Theme.copper, 0.30) : Theme.soften(Theme.lookPale, 0.16)     // copper weave: the cell you are on

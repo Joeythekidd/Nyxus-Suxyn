@@ -889,7 +889,7 @@ Flickable {
                                 p: rgw.modelData.p
                                 T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
                                     text: Math.round(rgw.modelData.p * 100) + "%"; font.pixelSize: Theme.tHead
-                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 22 }
+                                    font.family: Theme.fUi; font.weight: Font.Medium; lineHeight: 22 }
                             }
                             Column {
                                 id: rgTxt
@@ -1549,6 +1549,7 @@ Flickable {
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: col.call("noteToggle", nr.modelData.idx) }
+                        KitTip { hovered: boxArea.containsMouse; text: nr.modelData.done ? qsTr("Mark not done") : qsTr("Mark done") }
                     }
                     Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Theme.s9 - 4 - 10; width: 4; height: 4; radius: 2; color: Theme.textDim }
                     T {
@@ -1986,7 +1987,7 @@ Flickable {
             Glyph {
                 visible: col.h("wxHas", false)
                 x: col.padCard + wf.headX + wxTempT.width + Theme.s4
-                y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
+                y: Theme.px(col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2))
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
             }
             Label { visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }

@@ -219,6 +219,16 @@ Singleton {
     property var sessionEndReq: null          // { id, at } or null
     property bool sessionEndAlive: false      // set by SessionEnd.qml once it is loaded
     signal sessionEnding()
+    signal sessionEndSkipped(string id, var names, string why)   // a planned (unattended) end that did not go ahead
+    // A PLANNED end (Settings "Restart tonight"): the person chose the time in advance, so no confirm card and
+    // no countdown. Apps are still asked to close and nothing is force-killed; if an app holds back, or
+    // SessionEnd is not there, it is SKIPPED (sessionEndSkipped) instead of running the direct action.
+    function requestSessionEndPlanned(id) {
+        id = String(id);
+        if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return;
+        if (!sessionEndAlive) { sessionEndSkipped(id, [], "notloaded"); return; }
+        sessionEndReq = { id: id, at: Date.now(), planned: true };
+    }
     function requestSessionEnd(id) {
         id = String(id);
         if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return;
@@ -501,7 +511,7 @@ Singleton {
     // 08-14 (WIP-599) routed every click through `nyxus-settings`. On tty1
     // that name resolves to host `~/.local/bin/nyxus-settings` (NYXUS Panel,
     // class `io.nyxus.settings`) because qs PATH starts with
-    // `/home/cosmic/.local/bin` — not this window. Measured 17:08: the mapped
+    // `~/.local/bin` — not this window. Measured 17:08: the mapped
     // clients after a Settings click were that panel plus fullscreen
     // `app.nyxus.Screensaver` (stars / orbs). Owner 08-19 later: ONE glass
     // Settings. This function never execs python3, never PATH-launches

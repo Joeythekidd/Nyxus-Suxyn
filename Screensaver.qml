@@ -62,6 +62,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import "PowerRule.js" as PowerRule
 
 Item {
     id: saver
@@ -97,6 +98,8 @@ Item {
             'command -v nyxus-sound >/dev/null 2>&1 && nyxus-sound lock; '
           + 'command -v nyxus-lock-weather >/dev/null 2>&1 && (nyxus-lock-weather update &); '
           + 'exec nyxus-lock-guard']
+        // Q-031 r1 (D5): the guard has finished (locked, or refused): a screen waiting for the lock asks again now.
+        onRunningChanged: if (!idleLock.running) saver._lockEvent()
         stderr: StdioCollector {
             onStreamFinished: {
                 var m = String(this.text).trim();
@@ -119,7 +122,11 @@ Item {
     // it is handled where it can be seen rather than left to a `pkill` in a
     // config file.
     property bool blocked: false
-    onBlockedChanged: if (saver.blocked) saver.hide()
+    onBlockedChanged: {
+        if (saver.blocked)
+            saver.hide();
+        saver._lockEvent();            // Q-031 r1 (D5)
+    }
 
     function show(): void { saver.shown = true; }
 
@@ -225,6 +232,7 @@ Item {
                 saver.lockFired = true;
                 idleLock.running = true;
             }
+            saver._lockEvent();        // Q-031 r1 (D5)
         }
     }
     Timer { id: lockReArm; interval: 1 }
@@ -237,6 +245,228 @@ Item {
         if (!saver.lockWanted)
             saver.lockFired = false;
         lockReArm.restart();
+    }
+
+    // ── STAGE 3: THE SCREEN GOES DARK (Q-031, decision #4) ───────────────────
+    // "Display off after 10 min idle (no sleep)". The panel is switched off with
+    // DPMS; nothing suspends, nothing locks, and the lock chain above is
+    // untouched (nyxus-lock-guard stays the only lock route). It runs whatever
+    // the screensaver switch says (his saver_on is 0) and also while locked:
+    // `blocked` is NOT read here, a locked machine is exactly the one whose
+    // panel should go dark.
+    //
+    // What keeps it on:
+    //   · a Wayland idle inhibitor (a playing video, a call, a fullscreen window
+    //     through the `idle_inhibit fullscreen` rule): `respectInhibitors` keeps
+    //     `isIdle` false, the same courtesy the saver extends;
+    //   · a logind `idle` block (the flyout's Keep awake, or any app that asks
+    //     logind): checked with `systemd-inhibit --list` at the moment the
+    //     timer fires, and again every minute while still idle;
+    //   · Never (0) on Settings ▸ Keep awake.
+    // Any key or pointer motion ends `isIdle` and the panel is switched back
+    // on here (Hyprland's key_press/mouse_move_enables_dpms do the same on
+    // their own; both are fine). If the shell starts and finds a panel left off
+    // (a crash while dark), it switches it on rather than leave a black screen.
+    //
+    // ORDER (Q-031 r1, D5): screensaver → lock → screen off, never the other
+    // way round. Whenever the idle lock is on (lock_secs > 0) the panel goes
+    // dark ONLY once Hyprland itself answers `hyprctl locked` = true. When the
+    // display time comes first (Settings offers 2 min against a 10 min lock),
+    // or both come in the same turn (the defaults, 600/600), the stage waits:
+    // it asks again when the lock fires, when nyxus-lock-guard finishes, when
+    // Lock.locked turns true (1 s apart, 15 times) and then once a minute while
+    // the lock is overdue. A lock that never comes (the guard refused) keeps the
+    // screen ON: an unlocked machine never goes dark behind the owner's back,
+    // and the lock guard never has to verify a lock on a dark panel.
+    //
+    // fence: NYXUS_DISPLAY_TEST=1 lets `qs ipc call display testSecs N` set a
+    // seconds timeout; without it the hook refuses.
+    readonly property bool onBattery: Sys.hasBattery && !Sys.batteryCharging
+    property int _testSecs: 0
+    readonly property int displayTimeout: saver._testSecs > 0 ? saver._testSecs
+        : PowerRule.displaySecs(saver.onBattery, Prefs.displaySecs, Prefs.displaySecsBattery)
+    readonly property bool displayWanted: saver.displayTimeout > 0
+    property bool displayOff: false
+    property string displayHeldBy: ""      // who kept it on, for `display state` and Settings
+    property string displayNote: ""        // last failure, said plainly
+    readonly property bool displayNeedsLock: Prefs.lockSecs > 0
+    property bool displayWaitingLock: false
+    property bool _lockConfirmed: false    // compositor said locked; inhibitors re-checked before going dark
+    property int _lockTries: 0             // fast (1 s) confirmations left after a lock event
+
+    // The panel is due to go dark and nothing holds it: dark now, or once the lock is confirmed.
+    function _blankWhenSafe() {
+        if (!displayIdle.isIdle || !saver.displayWanted || saver.displayOff)
+            return;
+        if (!saver.displayNeedsLock || saver._lockConfirmed) {
+            saver._blank();
+            return;
+        }
+        saver.displayWaitingLock = true;
+        saver.displayHeldBy = "waiting for the lock";
+        // ask fast only when the lock is due or under way; before that, the lock firing is what asks again
+        saver._lockTries = (lockIdle.isIdle || idleLock.running || saver.blocked) ? 15 : 0;
+        lockedProc.running = true;
+    }
+    function _lockEvent() {
+        if (!saver.displayWaitingLock)
+            return;
+        saver._lockTries = 15;
+        if (!lockedProc.running)
+            lockedProc.running = true;
+    }
+
+    function _dpms(on) {
+        var legacy = on ? "dpms on" : "dpms off";
+        // Until HyprCompat has heard `hyprctl version` (the first second after a shell start, which is exactly
+        // when a crash-recovery wake runs) both spellings go out, as hypridle.conf's after_sleep_cmd does: each
+        // Hyprland rejects the other one harmlessly.
+        dpmsProc.command = HyprCompat.confirmed ? HyprCompat.dispatchArgv(legacy)
+            : ["sh", "-c", 'hyprctl dispatch "$1" >/dev/null; hyprctl dispatch "$2" >/dev/null', "dpms",
+               legacy, HyprCompat.toLua(legacy)];
+        dpmsProc.running = true;
+    }
+    function _blank() {
+        if (!displayIdle.isIdle || !saver.displayWanted || saver.displayOff)
+            return;
+        saver.displayWaitingLock = false;
+        saver._lockConfirmed = false;
+        lockPoll.stop();
+        saver.displayOff = true;
+        saver.displayHeldBy = "";
+        saver._dpms(false);
+    }
+    function _wake() {
+        heldRetry.stop();
+        lockPoll.stop();
+        saver.displayWaitingLock = false;
+        saver._lockConfirmed = false;
+        saver._lockTries = 0;
+        saver.displayHeldBy = "";
+        if (!saver.displayOff)
+            return;
+        saver.displayOff = false;
+        saver._dpms(true);
+    }
+
+    IdleMonitor {
+        id: displayIdle
+        enabled: saver.displayWanted && !displayReArm.running
+        respectInhibitors: true
+        timeout: Math.max(1, saver.displayTimeout)
+        onTimeoutChanged: displayReArm.restart()
+        onIsIdleChanged: {
+            if (displayIdle.isIdle)
+                inhibCheck.running = true;
+            else
+                saver._wake();
+        }
+    }
+    Timer { id: displayReArm; interval: 1 }
+    onDisplayWantedChanged: if (!saver.displayWanted) saver._wake()
+
+    Process {
+        id: inhibCheck
+        running: false
+        command: ["systemd-inhibit", "--list", "--no-pager", "--json=short"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var held = PowerRule.parseInhibitors(this.text);
+                if (held === null) {
+                    // logind did not answer: say so and go dark anyway — an unreadable
+                    // list is not a reason to burn the panel all night.
+                    saver.displayNote = "could not read logind inhibitors";
+                    saver._blankWhenSafe();
+                } else if (held.length > 0) {
+                    saver._lockConfirmed = false;
+                    saver.displayHeldBy = held[0].who + (held[0].why !== "" ? " (" + held[0].why + ")" : "");
+                    heldRetry.restart();
+                } else {
+                    saver.displayNote = "";
+                    saver._blankWhenSafe();
+                }
+            }
+        }
+    }
+    Timer {
+        id: heldRetry
+        interval: 60000
+        onTriggered: if (displayIdle.isIdle && !saver.displayOff) inhibCheck.running = true
+    }
+
+    // Q-031 r1 (D5): is the session locked, by the compositor's own word? `hyprctl locked` is a request, not a
+    // dispatcher, so it is the same on 0.56 and 0.57. Only "true" (or {"locked": true}) counts; an error, an
+    // empty answer or "false" keeps the screen on and waits.
+    Process {
+        id: lockedProc
+        running: false
+        command: ["hyprctl", "locked"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text).trim();
+                var yes = t === "true";
+                if (!yes) {
+                    try { yes = JSON.parse(t).locked === true; } catch (e) { yes = false; }
+                }
+                if (!saver.displayWaitingLock)
+                    return;
+                if (yes && displayIdle.isIdle) {
+                    // Q-031b: a hold taken while the screen waited for the lock still counts: re-run the
+                    // inhibitor check; it blanks (via _blankWhenSafe, lock already confirmed) only if clear.
+                    saver._lockConfirmed = true;
+                    inhibCheck.running = true;
+                    return;
+                }
+                if (saver._lockTries > 0)
+                    saver._lockTries -= 1;
+                lockPoll.restart();
+            }
+        }
+    }
+    Timer {
+        id: lockPoll
+        // fast right after a lock event (the guard waits up to 2 s for Hyprland), then once a minute, and only
+        // while the lock is due (its idle time has passed) or Lock.locked says so; before that the lock firing
+        // is the event that asks again.
+        interval: saver._lockTries > 0 ? 1000 : 60000
+        onTriggered: {
+            if (saver.displayWaitingLock && (saver._lockTries > 0 || lockIdle.isIdle || saver.blocked))
+                lockedProc.running = true;
+        }
+    }
+
+    Process {
+        id: dpmsProc
+        running: false
+        stderr: StdioCollector {
+            onStreamFinished: {
+                var m = String(this.text).trim();
+                if (m !== "") {
+                    saver.displayNote = m.split("\n")[0];
+                    console.warn("Screensaver display: " + saver.displayNote);
+                }
+            }
+        }
+    }
+
+    // A panel left dark by a crash comes back on when the shell starts.
+    Process {
+        id: dpmsProbe
+        running: true
+        command: ["hyprctl", "monitors", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var mons = JSON.parse(String(this.text));
+                    for (var i = 0; i < mons.length; ++i)
+                        if (mons[i].dpmsStatus === false) {
+                            saver.displayOff = true;
+                            saver._wake();
+                            return;
+                        }
+                } catch (e) { /* not Hyprland, or no answer: nothing to recover */ }
+            }
+        }
     }
 
     Variants {
@@ -290,7 +520,8 @@ Item {
             HeadlinerSky {
                 id: sky
                 anchors.fill: parent
-                active: win.visible
+                // Q-031: no frames for a panel that is switched off.
+                active: win.visible && !saver.displayOff
                 // TRK-1221: reduced motion holds the sky still — the
                 // twinkle Timer stops, uTime freezes, zero scheduled
                 // frames. The hour still shows; the saver still engages.
@@ -420,5 +651,26 @@ Item {
         function hide(): string   { saver.hide(); return "hidden"; }
         function state(): string  { return saver.shown ? "shown" : "idle"; }
         function ready(): string  { return "ready"; }
+    }
+
+    // `qs ipc call display state|wake|testSecs N`. `wake` is the way back from a
+    // terminal if a panel ever stays dark; testSecs is the fence hook (refused
+    // unless NYXUS_DISPLAY_TEST=1).
+    IpcHandler {
+        target: "display"
+        function state(): string {
+            return JSON.stringify({ wanted: saver.displayWanted, timeout: saver.displayTimeout,
+                                    onBattery: saver.onBattery, idle: displayIdle.isIdle,
+                                    off: saver.displayOff, heldBy: saver.displayHeldBy,
+                                    needsLock: saver.displayNeedsLock, waitingLock: saver.displayWaitingLock,
+                                    note: saver.displayNote, lua: HyprCompat.lua });
+        }
+        function wake(): string { saver.displayOff = true; saver._wake(); return "on"; }
+        function testSecs(secs: int): string {
+            if (Quickshell.env("NYXUS_DISPLAY_TEST") !== "1")
+                return "refused: test hook off";
+            saver._testSecs = Math.max(0, secs);
+            return "testSecs=" + saver._testSecs;
+        }
     }
 }

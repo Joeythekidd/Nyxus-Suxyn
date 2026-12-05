@@ -267,7 +267,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("All clear")
                     color: Theme.text
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
                     renderType: Theme.textCrisp

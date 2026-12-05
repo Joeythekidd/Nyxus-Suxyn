@@ -544,7 +544,7 @@ Item {
     property real fogEnds: 0
     // The bed's colour. Dark, where the bar is all fog: swirls only show as
     // one thing folding through another (swirl_splat.frag).
-    property color fogBedColor: "#d8c4d2"
+    property color fogBedColor: ContentPalette.pinkDustyLight
     // ── MAKING THE SWIRLS SHOW IN SOLID FOG · owner 2026-11-28 ───────────
     // "the swirls look too tiny or flat almost like there isn't any i want
     // them to look like they did when i moved my mouse over them … real
@@ -636,8 +636,8 @@ Item {
     property real ribbonY: 0.5              // the line's centre, 0…1 of this item's height
     property real ribbonGain: 0
     property real ribbonHalf: 15            // px the strands wander either side of the centre
-    property color ribbonFrom: "#5fe0d2"
-    property color ribbonTo: "#ff4638"
+    property color ribbonFrom: ContentPalette.cyan
+    property color ribbonTo: ContentPalette.redNeon2
     // px the host has raised this item above its usual seat (BarSeam.barLift):
     // the screen's bottom edge is that much lower in the tank
     property real footLift: 0
@@ -658,12 +658,12 @@ Item {
     property real fogCloudPx: 380           // the near layer's puff tile, px
     property real fogCloudBulge: 1.5        // how far the heaps raise and lower a layer's top
     property real fogCloudMist: 0.85        // the mist of `fogGlow` along the foot
-    property color fogCloudBody: "#35143e"  // the cloud's own colour, in shade
+    property color fogCloudBody: ContentPalette.purpleDark1  // the cloud's own colour, in shade
     property real fogCloudHaze: 0.6         // how far the back layers sink into `fogAmb`
-    property color fogCloudCool: "#123f48"  // a second, cool cloud that mixes with the first …
+    property color fogCloudCool: ContentPalette.cyanDark1  // a second, cool cloud that mixes with the first …
     property real fogCloudCoolMix: 0        // … this much (0 = none; the music palette raises it)
     Image { id: puffImg; source: Qt.resolvedUrl("textures/cloud-puff.png"); visible: false; smooth: true; mipmap: true }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: puffBuf
         sourceItem: puffImg
         hideSource: true; live: false; smooth: true; mipmap: true
@@ -683,7 +683,7 @@ Item {
     // manners behind them.
     property Item calmSource: null
     property real calmGain: 1.0
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: calmBuf
         sourceItem: root.calmSource
         // mip-mapped: the fog reads it a few levels down, which is what gives
@@ -693,10 +693,10 @@ Item {
         visible: false; width: 1; height: 1
     }
     property real inlayClear: 0         // how much the fog DARKENS round a thing. 0: "never darker" (owner)
-    property color inlayColor: "#eef6ff"
-    property color inlayWarm: "#ff9a4d"
-    property color inlayCool: "#bfe6ff"
-    ShaderEffectSource {
+    property color inlayColor: ContentPalette.skyPale1
+    property color inlayWarm: ContentPalette.orangeNeon1
+    property color inlayCool: ContentPalette.skyPale6
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: inlayBuf
         sourceItem: root.inlaySource
         hideSource: true; live: true; mipmap: true; smooth: true
@@ -813,7 +813,7 @@ Item {
     // the chrome's own shade (violet on ICE, the deep ember on MAGMA), and
     // the seam's glow is the layer's pale.
     property color fogKey: Theme.lookPeak
-    property color fogAmb: Theme.lookMagma ? Theme.plumDeep : "#521e72"
+    property color fogAmb: Theme.lookMagma ? Theme.plumDeep : ContentPalette.violetDeep2
     property color fogGlow: Theme.lookPale
     property real fogGlowGain: 0.5
     // ── GLOW SHAPE (owner 2026-11-28: "flat, and like something semi-
@@ -1744,7 +1744,7 @@ Item {
     property int _primeSteps: 0
     readonly property bool _primed: _primeSteps >= 2
     Item { id: zeroSrc; width: 4; height: 4 }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: zeroBuf
         sourceItem: zeroSrc; hideSource: true; live: !root._primed
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1797,7 +1797,7 @@ Item {
         property vector4d dolB: Qt.vector4d(0, 0, 0, 0)
         property vector4d pls: Qt.vector4d(0, 0, 0, 0)
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: velSplatBuf
         sourceItem: velSplat; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1814,7 +1814,7 @@ Item {
         property variant uVelocity: velSplatBuf
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: curlBuf
         sourceItem: curlFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1844,7 +1844,7 @@ Item {
         property real time: 0                 // written by _pushClock (0 on the plain build)
         property variant uDye: (root._open && root._primed) ? dyeBuf : zeroBuf
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: vortBuf
         sourceItem: vortFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1861,7 +1861,7 @@ Item {
         property variant uVelocity: vortBuf
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: divBuf
         sourceItem: divFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1881,7 +1881,7 @@ Item {
         // .open build: carries the step counter (_kickChain); the plain build has no such uniform
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: pClearBuf
         sourceItem: pClearFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1916,7 +1916,7 @@ Item {
                 property variant uDivergence: divBuf
                 property vector4d texel: root._texel
             }
-            ShaderEffectSource {
+            ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
                 id: pBuf
                 sourceItem: pFx; hideSource: true; live: frames.running && root._stepNow
                 smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1937,7 +1937,7 @@ Item {
         property variant uVelocity: vortBuf
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: gradBuf
         sourceItem: gradFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1962,7 +1962,7 @@ Item {
         property vector4d flow: Qt.vector4d(root.airDragShape, 0, 0, 0)
         property vector4d src: Qt.vector4d(1 / root._simW, 1 / root._simH, root._simW, root._simH)
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: velBuf
         sourceItem: velAdvFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -2015,7 +2015,7 @@ Item {
         property vector4d dolB: Qt.vector4d(0, 0, 0, 0)
         property vector4d pls: Qt.vector4d(0, 0, 0, 0)
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: dyeSplatBuf
         sourceItem: dyeSplat; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -2042,7 +2042,7 @@ Item {
         property vector4d flow: Qt.vector4d(root.airThinShape, root.heatLoss, root.advectSharp, 0)
         property vector4d src: Qt.vector4d(1 / root._dyeW, 1 / root._dyeH, root._dyeW, root._dyeH)
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: dyeBuf
         sourceItem: dyeAdvFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; mipmap: true; wrapMode: ShaderEffectSource.ClampToEdge
