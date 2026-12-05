@@ -381,6 +381,11 @@ Scope {
             if (root.on("nowplaying") && MediaSource.hasPlayer && !mpStat.running) mpStat.running = true;
             if (root.on("weather") && !root.wxHas) wxFile.reload();
             // calendar, zone and weather timers above restart on resume (triggeredOnStart)
+            // one line per return, so a log shows what came back (no line while away, none per tick)
+            console.log("[Widgets] away ended: refresh vitals=" + (root.on("vitals") ? 1 : 0)
+                         + " nowplaying=" + (root.on("nowplaying") && MediaSource.hasPlayer ? 1 : 0)
+                         + " weather=" + ((root.on("weather") || root.on("clock")) ? 1 : 0)
+                         + " calendar=" + (root.on("calendar") ? 1 : 0) + " zones=" + (root.on("clock") ? 1 : 0));
         }
     }
     readonly property string vsBatText: {
