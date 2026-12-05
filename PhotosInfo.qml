@@ -99,6 +99,7 @@ Item {
                 y: Theme.px(parent.height / 2 - mini.py * mini.zm)
                 width: World.W; height: World.H
                 transformOrigin: Item.TopLeft
+                // pixel-lint: content — the small locator map is the world drawing shown at a fixed zoom (1.6); a drawing's zoom, not the state of an interface element
                 scale: mini.zm
                 Shape {
                     anchors.fill: parent

@@ -1616,7 +1616,9 @@ PanelWindow {
                             Scale {
                                 origin.x: icon.width / 2
                                 origin.y: icon.height
+                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 xScale: slot.mag
+                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 yScale: slot.mag
                             },
                             // The rise: 8 px, in whole pixels, so the last
@@ -1679,7 +1681,9 @@ PanelWindow {
                         transform: Scale {
                             origin.x: icon.width / 2
                             origin.y: 0
+                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             xScale: slot.mag
+                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             yScale: slot.mag
                         }
                         // ── TRK-4124 · the fall is the STONE, not the file ──

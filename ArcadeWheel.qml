@@ -505,6 +505,7 @@ Item {
             width: Math.round(view.height * 0.62)
             height: Math.round(view.height * 0.86)
 
+            // pixel-lint: content — wheel depth: the centre cabinet rests at exactly 1, the side cabinets are the same art shown smaller (0.66, 0.48) along the path. Listed for the owner (PIXEL-PERFECT-LOG, section 22): arcade mode cannot be captured in the fence, so it is not rebuilt unseen
             scale: PathView.iScale === undefined ? 1 : PathView.iScale
             opacity: PathView.iOpacity === undefined ? 1 : PathView.iOpacity
             z: PathView.iZ === undefined ? 0 : PathView.iZ

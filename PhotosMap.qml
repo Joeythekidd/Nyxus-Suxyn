@@ -107,6 +107,7 @@ Item {
             x: map.ox; y: map.oy
             width: World.W; height: World.H
             transformOrigin: Item.TopLeft
+            // pixel-lint: content — the map's own zoom level (pinch and wheel), like a picture viewer's zoom; not the state of an interface element
             scale: map.zoom
             // the graticule: every 30 degrees
             Repeater {

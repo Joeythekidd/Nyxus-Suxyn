@@ -329,6 +329,7 @@ Item {
                             readonly property var modelData: (page.albums && page.albums[index]) ? page.albums[index] : ({})
                             width: page.coverPx
                             height: page.coverPx + 72
+                            // pixel-lint: content — cover-flow depth: the centre cover rests at exactly 1, the side covers are the same cover shown smaller (0.58) along the path. Listed for the owner (PIXEL-PERFECT-LOG, section 22): the Floor cannot be captured in the fence, so it is not rebuilt unseen
                             scale: PathView.itemScale
                             z: PathView.itemZ
                             readonly property string cover: page.artUrl(modelData.art || "")

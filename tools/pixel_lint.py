@@ -18,13 +18,15 @@ Exemptions are written IN the source, on the line or the line above, as
       // pixel-lint: <code> — <reason>
 with <code> one of: soft (intentionally soft effect: glow, blur, smoke, fog), motion (value is animated and
 rests on a snapped value), vector (coordinates of a path/canvas drawing that carries its own snap), content
-(content colour kept as is), type (type exception). An exemption without a reason is itself a hit. Every
+(content colour kept as is, or content shown at its own zoom or depth), type (type exception), locked (a
+resting scale on a golden line of a file under the owner's look lock: the line may not be changed, so the
+comment stands on its own line above it and the site is listed for the owner). An exemption without a reason is itself a hit. Every
 exemption is printed in the log, so nothing is hidden.
 
 Owner-locked look files (LOOK_LOCKED below) are the one case with no in-source comment: they are the
 signature files the owner's look lock keeps byte for byte, so this guard may not add a comment to them.
 A hit in one is printed under LOCKED with its reason and does not fail, but only while the file's hash is
-exactly the locked one. The moment such a file is edited the lock lapses and its hits fail like any other.
+exactly the pinned one. The moment such a file is edited the lock lapses and its hits fail like any other.
 
 Modes:  (default) lint · --list KIND  raw listing for the Phase 1 diagnosis (effects | geom | type | hex | layers)
 """
@@ -34,12 +36,18 @@ import re
 import subprocess
 import sys
 
-# file -> (sha256 of the owner's locked copy, why it is not edited). See the module text above.
+# file -> (sha256 this guard pins, why the file is not edited). See the module text above.
+# The pin is the owner's locked copy (his look-lock manifest) for CrystalGem, GlowingCard and FaceSlab.
+# FrostedGlassCard is the ONE exception, and its reason says so: the copy on redesign/rollout already differs
+# from the owner's locked copy (manifest c2d1b22a6b1b…) by one line, `border.width: 1.5` -> `2`, changed on the
+# rollout before this pass. This pass did not edit it and was not allowed to (owner decision 47 opened only
+# BarSeam, BarSpectrum and four Bar.qml lines), so the pin is the rollout's copy, 573c8d3a…; the head re-locks
+# at landing. Nothing creates this card today (it is reached only through two modals that nothing opens).
 LOOK_LOCKED = {
     "CrystalGem.qml": ("5f9e732cf58a87a054b9966adccf8d9e7a0e814dd27fa573095cb3c021987b74",
                        "etched-crystal tile, owner-locked byte for byte; the image is a hidden texture read by the crystal shader, never drawn 1:1"),
-    "GlowingCard.qml": ("8a7327333f2b6305c080071f59648556b2b801621d1d33ade9c52f055ae6062f", "card look file, owner-locked byte for byte; its pressed scale is listed for the owner (docs/PIXEL-PERFECT-LOG.md, section 12)"),
-    "FrostedGlassCard.qml": ("573c8d3a7697c05f7fec8a60d24963d35b0862eec577ae498c17ec3198cb1a98", "card look file under the owner's look lock; its hover scale is listed for the owner (docs/PIXEL-PERFECT-LOG.md, section 12)"),
+    "GlowingCard.qml": ("8a7327333f2b6305c080071f59648556b2b801621d1d33ade9c52f055ae6062f", "card look file, owner-locked byte for byte; its pressed scale is listed for the owner (docs/PIXEL-PERFECT-LOG.md, sections 14 and 22)"),
+    "FrostedGlassCard.qml": ("573c8d3a7697c05f7fec8a60d24963d35b0862eec577ae498c17ec3198cb1a98", "card look file under the owner's look lock, pinned to the rollout's copy (one line off the owner's locked copy since before this pass, see LOOK_LOCKED); not edited; its hover scale is listed for the owner (docs/PIXEL-PERFECT-LOG.md, sections 14 and 22)"),
     "FaceSlab.qml": ("34c48f3e08c8cfd88ff54eea72a554b90cc63d19c5770b7cd68f79e18a59bfe3",
                      "themed widget-face ground, owner-locked byte for byte; the half-pixel rim fix is written up for the owner (docs/PIXEL-PERFECT-LOG.md, section 7)"),
 }
@@ -243,14 +251,22 @@ def elem_stack_walk(qf):
             pos = ob + 1
 
 
-def property_exprs(qf):
-    """Yield (line_index, key, expr, stack) for every geometry binding (multi-line expressions joined)."""
+SCALE_KEY_RE = re.compile(r"(?<![\w.])(scale|xScale|yScale)\s*:\s*")
+# a property declaration, anywhere a binding can stand: `property real grown: <expr>` (group 1 = its name)
+PROP_DECL_RE = re.compile(r"(?<![\w.])((?:readonly\s+|required\s+|default\s+)*property\s+[\w.<>]+\s+\w+)\s*:\s*")
+
+
+def property_exprs(qf, key_re=None):
+    """Yield (line_index, key, expr, stack) for every binding whose key matches key_re (default: the geometry
+    keys), wherever a binding can stand: at the start of a line, or after `{` or `;` on a line that carries
+    several (multi-line expressions joined)."""
+    key_re = key_re or KEY_RE
     walker = dict(elem_stack_walk(qf))
     n = len(qf.code)
     for i in range(n):
         code = qf.code[i]
         stack = walker.get(i, [])
-        for m in KEY_RE.finditer(code):
+        for m in key_re.finditer(code):
             pre = code[:m.start()]
             # only a binding position: start of line, or after ; or { (not inside a JS expression / ternary)
             if pre.strip() and not re.search(r"[;{]\s*$", pre):
@@ -293,7 +309,8 @@ def property_exprs(qf):
                     break
                 tail = expr.rstrip()
                 nxt = qf.code[j + 1].strip() if j + 1 < n else ""
-                if depth > 0 or tail.endswith(("+", "-", "*", "/", "?", ":", "&&", "||", ",", "(", "<", ">", "=")) \
+                # (an empty tail = the expression starts on the next line: `property real mag:` / newline / value)
+                if depth > 0 or not tail or tail.endswith(("+", "-", "*", "/", "?", ":", "&&", "||", ",", "(", "<", ">", "=")) \
                         or nxt.startswith(("?", ":", "+", "-", "*", "/", "&&", "||", ".")):
                     j += 1
                     if j >= n:
@@ -493,6 +510,9 @@ def main():
                         tainted.add(nm)
 
         # ---- GEOM ---------------------------------------------------------------------------------
+        gdecls = {}
+        for i, key, expr, stack in property_exprs(qf, PROP_DECL_RE):
+            gdecls.setdefault(key.split()[-1], []).append(expr)
         if not is_token:
             for i, key, expr, stack in property_exprs(qf):
                 top = stack[-1]
@@ -507,6 +527,13 @@ def main():
                     key = "border.width"
                 counts["geom_bindings"] += 1
                 why = frac_reason(expr, tainted)
+                if not why:
+                    # one step of indirection, whatever the property is called: `property real w: 10.5` … `width: w`
+                    for nm in set(re.findall(r"(?<![\w.(])([A-Za-z_]\w*)(?![\w(.])", strip_snapped(expr))):
+                        bad_decl = next((d for d in gdecls.get(nm, ()) if frac_reason(d, ()) and not re.search(r"[{\[?]", d)), None)
+                        if bad_decl is not None and re.fullmatch(r"\s*%s\s*" % re.escape(nm), strip_snapped(expr)):
+                            why = "is `%s: %s`" % (nm, " ".join(bad_decl.split())[:40])
+                            break
                 if mode == "list" and kind == "geom" and why:
                     listing.append("%s:%d: %s: %s    [%s]" % (rel, i + 1, key, expr[:110], why))
                 if why:
@@ -601,26 +628,61 @@ def main():
                 note("LAYER", i, "%s without textureSize: Theme.texSize(...)" % what, "soft")
 
         # ---- SCALE: nothing rests under a scale transform (owner 12-04: hover grows sharp) -----------
-        # A `scale:` that can settle on a value other than 1 leaves a stretched picture on screen for as
-        # long as the state lasts. Grow the real size instead (Theme.grow). 3D scales (vector3d) and
-        # `transform: Scale` mirrors (-1) are not this. A scale that only differs from 1 while the item
-        # is fading in or out, or that is the motion itself, carries a written `motion` exemption.
-        for i, c in enumerate(qf.code):
-            m = re.match(r"\s*(?:scale|xScale|yScale)\s*:\s*(.+)$", c)
-            if not m:
-                continue
-            expr = m.group(1)
-            j = i
-            while j + 1 < len(qf.code) and re.match(r"\s*[:?(]", qf.code[j + 1]):
-                j += 1
-                expr += " " + qf.code[j].strip()
-            if "vector3d" in expr:
-                continue
+        # A `scale:` / `xScale:` / `yScale:` that can settle on a value other than 1 leaves a stretched
+        # picture on screen for as long as the state lasts. Grow the real size instead (Theme.grow).
+        # Read wherever a binding can stand (start of a line, or after `{` or `;`: a one-line
+        # `transform: Scale { xScale: … }`, a `Scale { id: s; xScale: … }` in a transform list), and
+        # followed ONE step through a property of the same file (`property real grown: hot ? 1.05 : 1`
+        # … `scale: grown`) and through a PathView attached value (`scale: PathView.itemScale` with its
+        # `PathAttribute { name: "itemScale"; value: 0.58 }`).
+        # Not this rule: 3D scales (vector3d); a fixed `Scale` transform with no condition (a drawing's
+        # shape: a mirror, an ellipse). A scale that differs from 1 only while the item is fading in or
+        # out, or that is the motion itself, carries a written `motion` exemption.
+        decls = {}
+        for i, key, expr, stack in property_exprs(qf, PROP_DECL_RE):
+            decls.setdefault(key.split()[-1], []).append(expr)
+        path_attrs = {}
+        for i, raw in enumerate(qf.raw):
+            for pm in re.finditer(r"""PathAttribute\s*\{[^}]*?name\s*:\s*["'](\w+)["'][^}]*?value\s*:\s*([^;}]+)""", raw):
+                path_attrs.setdefault(pm.group(1), []).append(pm.group(2).strip())
+
+        def scale_rests(expr, conditional_only):
+            """True when this expression can settle on a number other than 1 (or 0). Theme's numeric tokens
+            count as their numbers (`hot ? Theme.magHover : 1`)."""
+            expr = re.sub(r"\bTheme\.(\w+)", lambda mm: repr(tvals[mm.group(1)]) if mm.group(1) in tvals else mm.group(0), expr)
             nums = [float(x) for x in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", expr)]
-            if re.match(r"\s*[xy]Scale", c) and "?" not in expr:
-                continue      # a fixed Scale transform is a drawing's shape (a mirror, an ellipse), not a state
-            if any(abs(n - 1.0) > 1e-9 and n != 0 for n in nums) and ("?" in expr or len(nums) == 1):
-                note("GEOM", i, "scale: %s  [can rest on a value other than 1: grow the real size, Theme.grow]" % expr[:80], "motion")
+            if conditional_only and "?" not in expr:
+                return False
+            return any(abs(n - 1.0) > 1e-9 and n != 0 for n in nums) and ("?" in expr or len(nums) == 1)
+
+        for i, key, expr, stack in property_exprs(qf, SCALE_KEY_RE):
+            elem = next((st for st in reversed(stack) if not st.startswith("grp:")), "")
+            if "vector3d" in expr or elem.endswith("Geometry"):
+                continue      # a 3D node's scale, or a 3D geometry's own size parameter
+            is_axis = key != "scale"      # xScale / yScale of a Scale transform
+            why = ""
+            if scale_rests(expr, is_axis):
+                why = "can rest on a value other than 1"
+            else:
+                # one step of indirection: names this expression reads that are properties of this file
+                for nm in re.findall(r"(?<![\w(])(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)(?![\w(])", expr):
+                    if any(scale_rests(d, is_axis) for d in decls.get(nm, ())):
+                        why = "reads `%s: %s`, which can rest on a value other than 1" % (nm, " ".join(next(d for d in decls[nm] if scale_rests(d, is_axis)).split())[:50])
+                        break
+                am = re.search(r"\bPathView\.(\w+)", expr)
+                if not why and am and any(scale_rests(v, False) for v in path_attrs.get(am.group(1), ())):
+                    why = "PathView.%s rests on %s along the path" % (am.group(1), " / ".join(sorted(set(path_attrs[am.group(1)]))))
+            if why:
+                msg = "%s: %s  [%s: grow the real size, Theme.grow]" % (key, expr[:80], why)
+                # motion = only while moving; content = content shown at its own zoom or depth (a map, a
+                # cover-flow wheel); locked = a golden line of a look-locked file, listed for the owner
+                for code in ("motion", "content", "locked"):
+                    reason, bad = qf.exemption(i, code)
+                    if reason or bad:
+                        note("GEOM", i, msg, code)
+                        break
+                else:
+                    note("GEOM", i, msg, "motion")
 
         # ---- TYPE ---------------------------------------------------------------------------------
         if not is_token:
