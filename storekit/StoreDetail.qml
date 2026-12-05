@@ -249,6 +249,7 @@ Flickable {
                     id: sh
                     required property var modelData
                     required property int index
+                    objectName: "sf-shot-" + index
                     height: shots.height
                     width: Math.round(height * 16 / 10)
                     SmoothRect {

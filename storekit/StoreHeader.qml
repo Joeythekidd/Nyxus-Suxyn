@@ -29,6 +29,7 @@ AppBar {
     AppGhost {
         icon: "chev"
         rotation: 180
+        objectName: "sf-back"
         visible: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0 || hd.s.fwdStack.length > 0)
         enabled: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0)
         opacity: enabled ? 1 : 0.35
@@ -36,6 +37,7 @@ AppBar {
     }
     AppGhost {
         icon: "chev"
+        objectName: "sf-fwd"
         visible: hd.s && hd.s.fwdStack.length > 0
         onTapped: hd.s.forward()
     }

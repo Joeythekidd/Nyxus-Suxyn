@@ -1281,6 +1281,26 @@ AppWindow {
     }
 
     // ══ keyboard ══════════════════════════════════════════════════════════
+    // ── harness only: find a shown control so the fence can click it with its virtual pointer ──
+    function _findShown(it, name, out) {
+        if (!it || !it.visible || it.opacity === 0) return;
+        if (it.objectName === name || (it.text !== undefined && String(it.text) === name)) out.push(it);
+        var ch = it.children || [];
+        for (var i = 0; i < ch.length; i++) win._findShown(ch[i], name, out);
+    }
+    function whereIs(spec) {
+        var k = -1, name = String(spec), h = name.lastIndexOf("#");
+        if (h > 0) { k = parseInt(name.slice(h + 1)); name = name.slice(0, h); }
+        var root = keyRoot.parent, out = [], hits = [];
+        win._findShown(root, name, out);
+        for (var i = 0; i < out.length; i++) {
+            var p = out[i].mapToItem(root, out[i].width / 2, out[i].height / 2);
+            if (p.x >= 0 && p.y >= 0 && p.x < root.width && p.y < root.height) hits.push(p);
+        }
+        if (!hits.length) return "none";
+        var q = k >= 0 ? hits[Math.min(k, hits.length - 1)] : hits[hits.length - 1];
+        return Math.round(q.x) + " " + Math.round(q.y);
+    }
     function refreshKey() {
         if (win.page === "updates" && !win.detailApp) win.loadUpdates(true); else win.refresh();
         return true;
@@ -1436,6 +1456,8 @@ AppWindow {
         function cancel(): string { win.cancelTx(); return win.txCur ? (win.txCantStop ? "cannot-stop" : "stopping") : "idle"; }
         function retry(): string { return win.retryTx() ? "queued" : "nothing"; }
         function net(): string { win.loadNet(); return win.online ? "online" : "offline"; }
+        // harness: the centre (window pixels) of a shown control, by its text or objectName ("name#k" = k-th match)
+        function where(name: string): string { return win.whereIs(name); }
         // harness: where the keyboard is
         function focus(): string {
             var w = keyRoot.Window;
@@ -1446,6 +1468,7 @@ AppWindow {
         function key(name: string): string { return win.pressKey(name); }
         function state(): string {
             return JSON.stringify({ page: win.page, detail: win.detailApp ? win.detailApp.id : "", query: win.query, mode: win.mode,
+                                    back: win.navStack.length, fwd: win.fwdStack.length, lightbox: win.lightboxAt,
                                     updates: win.shownUpdates.length, queue: win.txQueue.length, tx: win.txCur ? win.txCur.id : "", txState: win.txState });
         }
     }
@@ -1561,6 +1584,7 @@ AppWindow {
                             small: true
                             ghost: true
                             icon: "refresh"
+                            objectName: "sf-offline-retry"
                             text: qsTr("Try again")
                             onClicked: win.refresh()
                         }
