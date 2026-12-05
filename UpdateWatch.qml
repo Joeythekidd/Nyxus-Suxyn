@@ -284,7 +284,7 @@ Singleton {
             var id = watch.updateThen;
             watch.updateBusy = false;
             watch.updateThen = "";
-            Bus.toastProgress("update-first", "", "", -2, null);
+            Bus.toastProgress("update-first", "", "", -3, null);
             if (code === 0) {
                 watch.updateNote = "";
                 watch.count = 0;
