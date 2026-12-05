@@ -5,8 +5,12 @@
 // not-responding case it asks THIS surface to show the question and hands the answer back to Hyprland
 // (it prints "Wait" or "Terminate", which is the whole contract); every other dialog goes to the real one.
 //
-//   the frozen window   dimmed in place (a veil the size of the window, with a small "Not responding" tag)
-//   the question        a card over it: Wait (the safe default: Enter, Esc) / Close the app (asks twice)
+//   the frozen window   dimmed in place (a veil the size of the window, with a small "Not responding" tag), but
+//                       only while that rectangle shows it: when another window sits on top of it, or its desktop
+//                       is not on screen, there is no veil and the card offers "Show it" (WinLogic.veilFits)
+//   the question        a card over it: Wait (the safe default: Enter, Esc) / Close the app (asks twice). A new card
+//                       ignores every press and key for its first READY_MS: a click aimed at the card before it
+//                       (whose app woke up, or was answered) never arms or confirms anything on the next one
 //   it clears itself    when the program answers again Hyprland SIGKILLs the wrapper (no signal handler runs), so
 //                       the shell watches the wrapper's pid itself (pidfd, no polling) and drops that card when it goes
 //   one card per app    Hyprland asks once per frozen program; each question carries its own token and answer file
@@ -22,6 +26,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
+import "WinLogic.js" as WL
 
 Scope {
     id: anr
@@ -38,6 +43,7 @@ Scope {
     property int woke: 0                 // how many cleared themselves because the program answered again
     property var demoRect: null          // { x, y, w, h } when there is no compositor to ask (the fence)
     property int _seq: 0
+    readonly property int readyMs: 600   // READY_MS: a new card takes no press or key before this (R2-1)
 
     readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/anr"
     readonly property var win: anr.addr !== "" ? WinCtl.byAddr[WinCtl.addr(anr.addr)] : null
@@ -46,6 +52,8 @@ Scope {
         if (anr.win) return { x: anr.win.x, y: anr.win.y, w: anr.win.w, h: anr.win.h };
         return null;
     }
+    // the veil only where the frozen window really shows (a demo has its own rectangle and nothing over it)
+    readonly property bool veilOk: anr.addr === "" ? anr.demoRect !== null : WL.veilFits(anr.win, WinCtl.wins, anr.mon)
     readonly property var mon: anr.win ? WinCtl.monOfWin(anr.win) : (anr.demoRect ? { x: 0, y: 0, name: "" } : WinCtl.focusedMon())
     readonly property var scr: {
         var all = Quickshell.screens;
@@ -153,7 +161,7 @@ Scope {
 
     // ── the veil on the frozen window ────────────────────────────────────
     LazyLoader {
-        active: anr.open && anr.rect !== null && anr.scr !== null
+        active: anr.open && anr.rect !== null && anr.scr !== null && anr.veilOk
         PanelWindow {
             id: veil
             // the rectangle can go null for a moment while the card moves to the next question (the loader is then
@@ -231,9 +239,23 @@ Scope {
               FocusScope {
                 id: card
                 required property string modelData
-                // a click that lands in the first moments after a card appears was aimed at the one before it
+                // a press or key that lands in the first moments after a card appears was aimed at the one before it
+                // (its app woke up, or it was answered): for readyMs the card takes nothing, not even the first
+                // click of "Close the app" that only arms it (R2-1). The catcher below swallows the presses.
+                property bool ready: false
                 readonly property double bornAt: Date.now()
-                function pick(kind) { if (Date.now() - card.bornAt >= 350) anr.answer(kind); }
+                function pick(kind) { if (card.ready && Date.now() - card.bornAt >= anr.readyMs) anr.answer(kind); }
+                Timer {
+                    interval: anr.readyMs
+                    running: true
+                    onTriggered: { card.ready = true; card.forceActiveFocus(); }
+                }
+                // nothing armed survives a change of card (the Repeater builds a fresh card per token; this holds even
+                // if the same card were ever reused)
+                Connections {
+                    target: anr
+                    function onTokenChanged() { closeBtn._armed = false; card.ready = false; }
+                }
                 focus: true
                 width: dlg.width
                 height: dlg.height
@@ -241,11 +263,14 @@ Scope {
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: qsTr("%1 is not responding").arg(anr.app)
                 Accessible.description: qsTr("Wait for it, or close the app.")
-                Keys.onEscapePressed: function (ev) { anr.answer("wait"); ev.accepted = true; }
-                Keys.onReturnPressed: function (ev) { anr.answer("wait"); ev.accepted = true; }
-                Keys.onEnterPressed: function (ev) { anr.answer("wait"); ev.accepted = true; }
+                Keys.onEscapePressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
+                Keys.onReturnPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
+                Keys.onEnterPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
+                Keys.onPressed: function (ev) { if (!card.ready) ev.accepted = true; }   // Tab, Space: nothing yet
                 Binding { target: dlg; property: "colH"; value: col.implicitHeight }
-                Component.onCompleted: card.forceActiveFocus()
+                // the card before this one may still hold the focus at this moment (it goes a moment later), so the
+                // focus is taken again on the next turn and once more when the card is ready: Esc/Enter reach it
+                Component.onCompleted: { card.forceActiveFocus(); Qt.callLater(function () { card.forceActiveFocus(); }); }
 
                 StartSlab {
                     anchors.fill: parent
@@ -309,7 +334,15 @@ Scope {
                             color: Theme.copper
                             elide: Text.ElideRight
                         }
+                        // the frozen window is out of sight (another window on top of it, or another desktop): bring
+                        // it forward so the user sees which app this is before choosing
                         SetButton {
+                            visible: !anr.veilOk && anr.win !== null
+                            text: qsTr("Show it")
+                            onClicked: if (card.ready) WinCtl.focus(anr.addr)
+                        }
+                        SetButton {
+                            id: closeBtn
                             text: qsTr("Close the app")
                             danger: true
                             confirmText: qsTr("Click again to close it")
@@ -321,6 +354,14 @@ Scope {
                             onClicked: card.pick("wait")
                         }
                     }
+                }
+                // swallows every press while the card is new (above the buttons; hover still reaches them)
+                MouseArea {
+                    anchors.fill: parent
+                    z: 10
+                    enabled: !card.ready
+                    acceptedButtons: Qt.AllButtons
+                    onWheel: function (w) { w.accepted = true; }
                 }
             }
             }

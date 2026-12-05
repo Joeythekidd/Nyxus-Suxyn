@@ -1541,7 +1541,10 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
-        WinCtl.spawn(["sh", "-c", root.doorCmd(cmd)], cmd);   // Q-033: noted, so the new window keeps focus
+        // Q-033: noted, so the new window keeps focus. A door is noted with the app it resolves to now as well, so the
+        // chosen app, when it is already running and only asks to come forward, is known by name (R2-2)
+        var door = cmd === "ghostty" ? root.doors.terminal : cmd === "chromium" ? root.doors.browser : null;
+        WinCtl.spawn(["sh", "-c", root.doorCmd(cmd)], door ? cmd + " " + String(door.bin || "") + " " + String(door.id || "") : cmd);
         Bus.launcherOpen = false;
         Bus.appLaunched();
     }

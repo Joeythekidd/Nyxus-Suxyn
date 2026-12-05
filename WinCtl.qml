@@ -276,6 +276,9 @@ Singleton {
             stdout: StdioCollector {
                 onStreamFinished: {
                     var origin = String(this.text).trim();
+                    // started by the shell's launch stub (its pid chain is in the launch dir): it takes the launch it
+                    // came from, so that launch is used up and the program's next window is known by its pid
+                    if (origin === "launched") { var lw = ctl.byAddr[op.addr]; if (lw) ctl._claim(lw, "launched"); }
                     var r = WL.openFocus({ enabled: true, typing: true, prev: op.prev, fresh: op.prev !== op.addr, origin: origin });
                     ctl.guardLast = origin + (r.keep ? " keep" : " return");
                     if (!r.keep) { ctl.stealsBlocked++; ctl.d("focuswindow address:" + r.returnTo); ctl.touch(); }
@@ -292,8 +295,10 @@ Singleton {
         ctl.sync(function () {
             var w = ctl.byAddr[addr], pw = prev ? ctl.byAddr[prev] : null;
             if (!w) return;
-            // a window the shell itself started (Start, a pin, Run, an "open" action) is the user's: it keeps focus,
-            // whatever the parent chain says (execDetached double-forks, so the chain ends at PID 1)
+            // a window from a launch the user just made is theirs and keeps focus: by the launch's name (the hint fits
+            // its class) or by the program that already took that launch. Anything else, while the user types, is
+            // asked about: nyxus-win-origin says "launched" when its pid chain is in the shell's launch dir (a door
+            // such as "terminal", a slow app), "focused-app"/"shell" for the user's own, "other" for a stranger
             if (ctl._claim(w, "open")) { if (typing && prev && prev !== addr) { ctl.guardChecks++; ctl.guardLast = "launch keep"; } return; }
             if (!typing || !prev || prev === addr || !pw || w.pid < 2) return;     // nobody typing: the new window takes focus
             ctl.guardChecks++;
@@ -304,8 +309,9 @@ Singleton {
 
     // ── the shell's own launches (Q-033 D3/D10) ────────────────────────────
     // Every app the shell starts for the user (Start, taskbar pins, Run, Store "Open", notification actions) is
-    // written down here: { t, hint, pid }. A window that opens from it keeps focus even while the user types, and an
-    // already-running app that asks to be brought forward right after (focus_on_activate is off) is brought forward.
+    // written down here: { t, hint, pid }. A window that opens from it keeps focus even while the user types, and the
+    // app the user just started BY NAME, when it is already running and asks to be brought forward (focus_on_activate
+    // is off), is brought forward. Any other app asking then is only marked (WinLogic.claimLaunch).
     // spawn() also leaves the started program's pid in $XDG_RUNTIME_DIR/nyxus/launch/<pid> (an empty file; its time
     // is the launch time) so nyxus-win-origin can tell a slow app's window is the shell's long after the time window.
     readonly property string launchDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/launch"
@@ -368,8 +374,9 @@ Singleton {
                 var ua = ctl.addr(dt.trim());
                 if (ua.length > 2 && ua !== ctl.activeAddr) {
                     ctl.attn[ua] = Date.now(); ctl.attnRev++;
-                    // the user just asked for this app (Start, a pin, an "open" action) and it is already running:
-                    // it asked to come forward and Hyprland only marked it. The shell brings it forward (Q-033 D10).
+                    // the user just asked for THIS app by name (Start, a pin, an "open" action: the launch's hint fits
+                    // it) and it is already running: it asked to come forward and Hyprland only marked it. The shell
+                    // brings it forward (Q-033 D10). Any other app asking during that start stays marked only (R2-2).
                     if (ctl.launches.length)
                         ctl.sync(function () {
                             var uw = ctl.byAddr[ua];

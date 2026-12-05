@@ -72,8 +72,9 @@ eq(W.anrWindow("nothing here", cs), null, "no match");
 // the shell's own launches (D3, D10)
 const T0 = 100000;
 const term = { cls: "com.mitchellh.ghostty", initCls: "com.mitchellh.ghostty", pid: 500 };
-eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], term, T0 + 900, "open"), 0, "door launch: the next new window is the shell's");
-eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], term, T0 + 11000, "open"), -1, "too late: not the shell's");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], term, T0 + 900, "launched"), 0, "door launch: a window from the launch dir takes it");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], term, T0 + 900, "open"), -1, "door launch: a plain new window does not (R2-2)");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], term, T0 + 11000, "launched"), -1, "too late: not the shell's");
 eq(W.claimLaunch([], term, T0, "open"), -1, "no launch: a stranger");
 eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 500 }], { cls: "x", pid: 500 }, T0 + 2000, "open"), 0, "second window of the claimed program");
 eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 500 }], { cls: "x", pid: 501 }, T0 + 2000, "open"), -1, "a claimed launch is not given twice");
@@ -81,9 +82,37 @@ eq(W.claimLaunch([{ t: T0, hint: "firefox.desktop", pid: 0 }, { t: T0 + 10, hint
                  { cls: "firefox", pid: 9 }, T0 + 500, "open"), 0, "the hint that fits wins over the newer one");
 eq(W.claimLaunch([{ t: T0, hint: "org.gnome.Nautilus", pid: 0 }], { cls: "org.gnome.Nautilus", pid: 9 }, T0 + 8000, "urgent"), 0, "already running app asked forward: hint fits");
 eq(W.claimLaunch([{ t: T0, hint: "chromium", pid: 0 }], { cls: "discord", pid: 9 }, T0 + 5000, "urgent"), -1, "a chat app pinging during another start is not it");
-eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], { cls: "ghostty", pid: 9 }, T0 + 1500, "urgent"), 0, "door + single instance: asked forward right after the click");
+eq(W.claimLaunch([{ t: T0, hint: "terminal", pid: 0 }], { cls: "ghostty", pid: 9 }, T0 + 1500, "urgent"), -1, "urgent never takes a launch by recency alone (R2-2)");
+eq(W.claimLaunch([{ t: T0, hint: "ghostty nyxus-terminal.desktop", pid: 0 }], { cls: "com.mitchellh.ghostty", pid: 9 }, T0 + 1500, "urgent"), 0, "door noted with what it resolves to: the running app asked forward by name");
+// R2-2: the verifier's claim-probe, every case must say -1
+const slowL = [{ t: T0, hint: "slowapp q.slow 6", pid: 0 }];
+const stranger = { cls: "q.stranger", initCls: "q.stranger", pid: 4242 }, chat = { cls: "discord", initCls: "discord", pid: 777 };
+eq(W.claimLaunch(slowL, stranger, T0 + 1500, "open"), -1, "stranger opening 1.5 s into a slow launch: not the user's");
+eq(W.claimLaunch(slowL, stranger, T0 + 9000, "open"), -1, "stranger opening 9 s into a slow launch: not the user's");
+eq(W.claimLaunch(slowL, chat, T0 + 1000, "urgent"), -1, "running chat app urgent 1 s into a slow launch: not raised");
+eq(W.claimLaunch([{ t: T0, hint: "", pid: 0 }], stranger, T0 + 5000, "open"), -1, "empty launch: a stranger cannot take it");
+eq(W.claimLaunch([{ t: T0, hint: "", pid: 0 }], chat, T0 + 2000, "urgent"), -1, "empty launch: an urgent app cannot take it");
+eq(W.claimLaunch(slowL, { cls: "q.slow", pid: 5151 }, T0 + 6500, "open"), 0, "the slow app itself: its name fits");
+eq(W.claimLaunch(slowL, { cls: "qslowx", pid: 5151 }, T0 + 6500, "launched"), 0, "the slow app with another class: from the launch dir");
+eq(W.claimLaunch([{ t: T0, hint: "Discord", pid: 0 }], chat, T0 + 1200, "urgent"), 0, "a notification action of the sender: the sender comes forward");
+eq(W.openFocus({ enabled: true, typing: true, prev: "0x1", fresh: true, origin: "launched" }).keep, true, "launched keeps focus");
+eq(W.openFocus({ enabled: true, typing: true, prev: "0x1", fresh: true, origin: "other" }).keep, false, "other gives focus back");
 ok(W.hintFits("sh -c exec /usr/bin/gimp-2.10 %U", { cls: "gimp-2.10" }), "exec line hint");
 ok(!W.hintFits("", { cls: "x" }), "empty hint fits nothing");
 eq(W.pruneLaunches([{ t: 0 }, { t: T0 }], T0 + 1000).length, 1, "old launches forgotten");
+
+// the not-responding veil only where the frozen window shows (minor: veil over an unrelated window)
+const fz = { address: "0xf", wsId: 1, mon: 0, x: 100, y: 100, w: 800, h: 600, floating: false, fs: 0, focusId: 1 };
+const m1 = { wsId: 1 };
+ok(W.veilFits(fz, [fz], m1), "alone on its desktop: veil");
+ok(!W.veilFits(fz, [fz, { address: "0xs", wsId: 1, mon: 0, x: 300, y: 300, w: 600, h: 400, floating: true, fs: 0, focusId: 0 }], m1), "a floating window (Settings) over it: no veil");
+ok(W.veilFits(fz, [fz, { address: "0xs", wsId: 1, mon: 0, x: 1000, y: 100, w: 300, h: 300, floating: true, fs: 0, focusId: 0 }], m1), "a floating window beside it: veil");
+ok(W.veilFits(fz, [fz, { address: "0xt", wsId: 1, mon: 0, x: 900, y: 100, w: 800, h: 600, floating: false, fs: 0, focusId: 0 }], m1), "a tiled neighbour: veil");
+ok(!W.veilFits(fz, [fz, { address: "0xg", wsId: 1, mon: 0, x: 100, y: 100, w: 800, h: 600, floating: false, fs: 0, focusId: 0 }], m1), "a tab in front of it (same spot, newer): no veil");
+ok(!W.veilFits(fz, [fz, { address: "0xu", wsId: 1, mon: 0, x: 0, y: 0, w: 1920, h: 1200, floating: false, fs: 2, focusId: 3 }], m1), "a fullscreen window on that desktop: no veil");
+ok(!W.veilFits(fz, [fz], { wsId: 2 }), "its desktop is not on screen: no veil");
+ok(!W.veilFits(Object.assign({}, fz, { mini: true }), [fz], m1), "minimised: no veil");
+ok(W.veilFits(Object.assign({}, fz, { floating: true, focusId: 0 }), [fz, { address: "0xo", wsId: 1, mon: 0, x: 100, y: 100, w: 800, h: 600, floating: true, fs: 0, focusId: 2 }], m1), "it is the top floating window: veil");
+ok(!W.veilFits(fz, [fz, { address: "0xp", wsId: 7, mon: 0, pinned: true, x: 200, y: 200, w: 200, h: 200, floating: true, fs: 0, focusId: 4 }], m1), "a pinned window on its screen over it: no veil");
 
 console.log(n + " checks, " + bad + " failed"); process.exit(bad ? 1 : 0);

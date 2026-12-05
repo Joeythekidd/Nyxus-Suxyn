@@ -64,12 +64,12 @@ function rowAction(w) {
 // A new window takes focus (that is what every desktop does). The one exception is focus STEALING: you are
 // typing in a window, and something you did not start opens another. "Yours" = started from the shell
 // (Start, the bar, a shortcut the shell handles), or by the window you are typing in (a terminal command).
-// in.typing   input in the last moment      in.origin   "shell" | "focused-app" | "other" | "unknown"
+// in.typing   input in the last moment      in.origin   "shell" | "launched" | "focused-app" | "other" | "unknown"
 // in.prev     the window that had focus     in.fresh    true when `prev` is a different window than the new one
 function openFocus(inp) {
     if (!inp || inp.enabled === false) return { keep: true };
     if (!inp.typing || !inp.prev || !inp.fresh) return { keep: true };
-    if (inp.origin === "shell" || inp.origin === "focused-app") return { keep: true };
+    if (inp.origin === "shell" || inp.origin === "launched" || inp.origin === "focused-app") return { keep: true };
     if (inp.origin === "other") return { keep: false, returnTo: inp.prev };
     return { keep: true };      // unknown: when in doubt the window you asked for is not taken away
 }
@@ -90,11 +90,15 @@ function originOf(chain, shellPid, focusedPid) {
 // window that claims it. A window claims a launch when
 //   1. the launch was already claimed by this window's program (its second window, a splash then the main one)
 //   2. the launch's hint fits the window (class or initial class), within LAUNCH_MS
-//   3. (a new window only) it is the newest unclaimed launch within LAUNCH_MS: a door such as "terminal" opens
-//      whatever app the user chose, whose class the shell cannot know beforehand
-// An app that is already running and asks to be brought forward (urgent: focus_on_activate is off) claims a launch
-// by 1 or 2, or by 3 within the shorter LAUNCH_ANY_MS, so a chat app pinging during someone else's start is not it.
-var LAUNCH_MS = 10000, LAUNCH_ANY_MS = 3000;
+//   3. kind "launched" only: the newest unclaimed launch within LAUNCH_MS. "launched" means nyxus-win-origin has
+//      already found the window's program (or a process up its chain) in the shell's launch dir, so the window
+//      really comes from a shell launch; a door such as "terminal" opens whatever app the user chose, whose class
+//      the shell cannot know beforehand. A plain new window ("open") never gets this rule: a stranger that opens
+//      while a slow app is still starting is not the user's.
+// An app that is already running and asks to be brought forward ("urgent": focus_on_activate is off) claims a launch
+// ONLY by 1 or 2: the app the user just started, by name. Any other app that pings during someone else's start
+// (a chat app, a mail client) only gets its taskbar button lit; it is never raised and gets no keys.
+var LAUNCH_MS = 10000;
 
 function hintTokens(h) {
     h = String(h || "").toLowerCase().replace(/\.desktop\b/g, "").trim();
@@ -121,7 +125,8 @@ function hintFits(hint, win) {
         }
     return false;
 }
-// launches: the list (newest last). kind: "open" | "urgent". Returns the index of the launch the window claims, or -1.
+// launches: the list (newest last). kind: "open" | "launched" | "urgent". Returns the index of the launch the window
+// claims, or -1.
 function claimLaunch(launches, win, now, kind) {
     if (!launches || !win) return -1;
     var i, L, age, pid = win.pid | 0;
@@ -135,10 +140,10 @@ function claimLaunch(launches, win, now, kind) {
         if (age < 0 || age > LAUNCH_MS || L.pid) continue;
         if (hintFits(L.hint, win)) return i;
     }
-    var limit = kind === "urgent" ? LAUNCH_ANY_MS : LAUNCH_MS;
+    if (kind !== "launched") return -1;
     for (i = launches.length - 1; i >= 0; i--) {
         L = launches[i]; age = now - L.t;
-        if (age < 0 || age > limit || L.pid) continue;
+        if (age < 0 || age > LAUNCH_MS || L.pid) continue;
         return i;
     }
     return -1;
@@ -245,4 +250,31 @@ function anrWindow(text, clients) {
         }
     }
     return best;
+}
+// The not-responding veil dims the frozen window in place. It is a layer drawn over the window's rectangle, so it
+// is only right when that rectangle shows the frozen window: the window is on the desktop its screen shows, not
+// parked, and no other window sits on top of any part of it. Otherwise the veil would dim (and swallow clicks on)
+// a window that has nothing to do with it, so it is left out and the card says where the app is instead.
+// Stacking as Hyprland draws it: fullscreen over everything, floating over tiled, the more recently focused
+// floating window over the other (focusId: 0 = focused now). w/wins as WinCtl.wins, mon as WinCtl.mons[i].
+function _over(o, w) {
+    if (w.fs) return false;
+    if (o.fs) return true;
+    if (o.floating !== w.floating) return o.floating === true;
+    return o.focusId >= 0 && o.focusId < w.focusId;
+}
+function _overlaps(a, b) {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+function veilFits(w, wins, mon) {
+    if (!w || w.mini || w.special || w.w <= 0 || w.h <= 0) return false;
+    if (mon && mon.wsId && w.wsId !== mon.wsId && !w.pinned) return false;
+    for (var i = 0; i < (wins || []).length; i++) {
+        var o = wins[i];
+        if (!o || o.address === w.address || o.mini || o.special) continue;
+        var sameDesk = o.wsId === w.wsId || (o.pinned && o.mon === w.mon);
+        if (!sameDesk) continue;
+        if (_over(o, w) && _overlaps(o, w)) return false;
+    }
+    return true;
 }
