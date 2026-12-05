@@ -440,6 +440,10 @@ Singleton {
             case "focusedmonv2":
             case "monitorremoved":
             case "moveworkspacev2":
+            // a scratchpad shown or hidden on a screen (Super+S): the monitors' `special` goes stale without a sync,
+            // and the not-responding veil (WinLogic.veilFits) would keep dimming a scratchpad over it (Q-033d)
+            case "activespecial":
+            case "activespecialv2":
                 ctl.touch();
                 break;
             case "monitoraddedv2":

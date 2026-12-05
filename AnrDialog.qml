@@ -12,9 +12,14 @@
 //                       ignores every press and key for its first READY_MS: a click aimed at the card before it
 //                       (whose app woke up, or was answered) never arms or confirms anything on the next one. The
 //                       second ask of "Close the app" counts only CONFIRM_GAP after the press before it, so a stray
-//                       double-click can at most arm it; a key that is not Tab/Return/Space in between disarms it.
-//                       The card holds the keyboard while it is up (an exclusive layer, so Esc/Enter answer it without
-//                       a click first, on Hyprland and sway alike); Esc (Wait, the safe answer) gives it back
+//                       double-click can at most arm it. The card asks for the keyboard ON DEMAND (Q-033d): it has
+//                       the keys when the compositor gives them to it (Hyprland on map, or a click on it) and never
+//                       holds them, so a click on any window, or "Show it", takes them away (an exclusive layer made
+//                       Hyprland refuse every window focus while the card was up). Keys that land on the card by
+//                       accident can never close the app: "Close the app" is not in the Tab path until the pointer has
+//                       moved on the card, or a Tab comes before any typing; typing takes it out of the path again;
+//                       and while it is focused or armed, any key but Return/Enter/Space disarms it and moves the
+//                       focus back to the card, where Esc and Enter mean Wait
 //   it clears itself    when the program answers again Hyprland SIGKILLs the wrapper (no signal handler runs), so
 //                       the shell watches the wrapper's pid itself (pidfd, no polling) and drops that card when it goes
 //   one card per app    Hyprland asks once per frozen program; each question carries its own token and answer file
@@ -49,6 +54,7 @@ Scope {
     property int _seq: 0
     property bool keys: false            // the card on screen has the keyboard (Esc/Enter reach it); for state()
     property bool armed: false           // "Close the app" is armed (waiting for its second ask); for state()
+    property bool reach: false           // "Close the app" is in the Tab path (pointer on the card / a clean Tab); for state()
     readonly property int readyMs: 1000  // READY_MS: a new card takes no press or key before this (R2-1)
     // "Close the app" confirms only on a press this long after the one before: longer than the system's double-click
     // time (Qt default 400 ms, some set 500), so no double-click ever arms AND confirms (Q-033c-fix defect 1)
@@ -144,7 +150,7 @@ Scope {
     function has(token: string): string { return anr._find(anr._cleanTok(token)) >= 0 && anr._cleanTok(token) !== "" ? "yes" : "no"; }
     function stateLine(): string {
         return (anr.open ? "open " + anr.app : "closed") + " queued=" + Math.max(0, anr.asks.length - 1) + " shown=" + anr.shown
-               + " woke=" + anr.woke + (anr.outcome !== "" ? " last=" + anr.outcome : "") + (anr.open ? " keys=" + (anr.keys ? "yes" : "no") + " armed=" + (anr.armed ? "yes" : "no") : "");
+               + " woke=" + anr.woke + (anr.outcome !== "" ? " last=" + anr.outcome : "") + (anr.open ? " keys=" + (anr.keys ? "yes" : "no") + " armed=" + (anr.armed ? "yes" : "no") + " reach=" + (anr.reach ? "yes" : "no") : "");
     }
 
     // Waits on the wrapper's pid with a pidfd (no polling) and ends when it does: Hyprland SIGKILLs the wrapper the
@@ -245,10 +251,12 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            // the compositor gives the card the keyboard while it is up, clicked or not (Q-033c-fix defect 2: with
-            // OnDemand a card that was never clicked got no keys at all, they went to the focused window). Only
-            // Wait answers by keyboard alone; Esc is one key and safe. The window goes when the last question does.
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            // ON DEMAND, never exclusive (Q-033d): an exclusive layer makes Hyprland refuse focus to every window
+            // while it is up ("Refusing a keyboard focus to a window because of an exclusive ls"), so "Show it" could
+            // not activate the frozen window, no click gave any window the keyboard, and typing meant for another
+            // window landed on the card. On demand, the compositor gives the card the keys when it maps (Hyprland)
+            // or is clicked, and takes them back on a click anywhere else. Esc/Enter = Wait whenever it has them.
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             WlrLayershell.namespace: "nyxus-anr"
 
             // ONE card that moves on from question to question. Every change of question starts it afresh: "Close the
@@ -262,10 +270,17 @@ Scope {
               visible: anr.token !== ""
               property bool ready: false
               property double bornAt: Date.now()
+              // "Close the app" is in the Tab path only once the user is plainly choosing on THIS card: the pointer
+              // moved on it, or a Tab came before any typing. A typed key (letters, digits, arrows...) takes it out
+              // again, so keys meant for another window never walk onto it (Q-033d, r2 defect 1).
+              property bool reach: false
+              property bool typed: false
               function pick(kind) { if (card.ready && Date.now() - card.bornAt >= anr.readyMs) anr.answer(kind); }
               function fresh() {
                   closeBtn._armed = false;
                   closeBtn._lastPress = 0;
+                  card.reach = false;
+                  card.typed = false;
                   card.ready = false;
                   card.bornAt = Date.now();
                   readyT.restart();
@@ -287,6 +302,7 @@ Scope {
               onHasKeysChanged: anr.keys = card.hasKeys
               readonly property bool closeArmed: closeBtn._armed
               onCloseArmedChanged: anr.armed = card.closeArmed
+              onReachChanged: anr.reach = card.reach
               width: dlg.width
               height: dlg.height
               opacity: anr._p
@@ -298,13 +314,36 @@ Scope {
               Keys.onEnterPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
               Keys.onPressed: function (ev) {
                   if (!card.ready) { ev.accepted = true; return; }   // Tab, Space: nothing yet
-                  // typing that lands here (letters, digits...) is not an answer: an armed Close goes back to safe
-                  if (closeBtn._armed && ev.key !== Qt.Key_Tab && ev.key !== Qt.Key_Backtab && ev.key !== Qt.Key_Shift)
+                  var k = ev.key;
+                  var confirmKey = k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space;
+                  var nav = k === Qt.Key_Tab || k === Qt.Key_Backtab;
+                  var mod = k === Qt.Key_Shift || k === Qt.Key_Control || k === Qt.Key_Alt || k === Qt.Key_Meta
+                            || k === Qt.Key_AltGr || k === Qt.Key_Super_L || k === Qt.Key_Super_R;
+                  // "Close the app" armed: only its own confirming key (Return/Enter/Space on it) may follow. Any
+                  // other key, Tab and Shift included, is not an answer: it disarms and the focus leaves Close for the
+                  // card itself (where Return/Enter = Wait), so no key typed in between can walk on to a close.
+                  if (closeBtn._armed && !confirmKey) {
                       closeBtn._armed = false;
+                      if (!nav && !mod) { card.typed = true; card.reach = false; }
+                      card.forceActiveFocus();
+                      ev.accepted = true;
+                      return;
+                  }
+                  if (nav) { if (!card.typed) card.reach = true; return; }   // a Tab before any typing: deliberate
+                  if (mod || confirmKey) return;
+                  // typing (letters, digits, arrows...) is not choosing: Close leaves the Tab path, and the focus too
+                  card.typed = true;
+                  card.reach = false;
+                  if (closeBtn.activeFocus) card.forceActiveFocus();
+              }
+              // the pointer moving on the card is the user looking at it: "Close the app" joins the Tab path
+              HoverHandler {
+                  id: cardHover
+                  onPointChanged: if (cardHover.hovered && card.ready) { card.reach = true; card.typed = false; }
               }
               Binding { target: dlg; property: "colH"; value: col.implicitHeight }
               Component.onCompleted: { card.forceActiveFocus(); anr.keys = card.hasKeys; }
-              Component.onDestruction: { anr.keys = false; anr.armed = false; }
+              Component.onDestruction: { anr.keys = false; anr.armed = false; anr.reach = false; }
 
               StartSlab {
                   anchors.fill: parent
@@ -388,6 +427,7 @@ Scope {
                           danger: true
                           confirmText: qsTr("Click again to close it")
                           confirmGapMs: anr.confirmGapMs
+                          activeFocusOnTab: closeBtn.enabled && card.reach
                           onClicked: card.pick("close")
                       }
                       SetButton {

@@ -127,4 +127,36 @@ ok(!W.veilFits(fz, [fz, scw], { wsId: 1 }), "screen record without the special f
 ok(W.veilFits(fz, [fz, Object.assign({}, scw, { mon: 1 })], { wsId: 1 }), "unknown field, special window on another screen: veil");
 ok(W.veilFits(fz, [fz, Object.assign({}, scw, { mini: true, wsName: "special:minimized" })], { wsId: 1, special: "special:magic" }), "parked (minimised) windows never count");
 
+// Q-033d (r2 defect 3): a scratchpad toggled while a card is up. Hyprland sends activespecial(v2) and, with the
+// focus change refused or not following, no activewindowv2: WinCtl.onRawEvent itself must refresh the monitors.
+// The event switch is lifted out of WinCtl.qml and run against a stand-in WinCtl whose sync() reads a stand-in compositor.
+{
+    const qml = fs.readFileSync(path.join(__dirname, "..", "WinCtl.qml"), "utf8");
+    const at = qml.indexOf("function onRawEvent(ev) {");
+    ok(at > 0, "WinCtl.onRawEvent found");
+    let i = qml.indexOf("{", at), depth = 0, end = -1;
+    for (; i < qml.length; i++) { if (qml[i] === "{") depth++; else if (qml[i] === "}") { depth--; if (depth === 0) { end = i; break; } } }
+    const onRawEvent = new Function("ctl", "ev", qml.slice(qml.indexOf("{", at) + 1, end));
+    const comp = { special: "" };                       // what the compositor shows on that screen right now
+    const sc = { address: "0xk", wsId: -98, wsName: "special:magic", special: true, mon: 0, x: 200, y: 150, w: 900, h: 600, floating: true, fs: 0, focusId: 0 };
+    const ctl = { events: 0, touches: 0, mons: [], attn: {}, attnRev: 0, mru: [], launches: [], _opened: {},
+                  addr: function (a) { return String(a || "").trim(); },
+                  sync: function () { ctl.mons = [{ id: 0, wsId: 1, special: comp.special }]; },
+                  touch: function () { ctl.touches++; ctl.sync(); } };
+    ctl.sync();
+    const veil = function () { return W.veilFits(fz, [fz, sc], ctl.mons[0]); };
+    ok(veil(), "scratchpad hidden: veil");
+    comp.special = "special:magic";                     // Super+S while the card is up
+    ok(veil(), "before the event the monitors are stale (the r2 defect: veil over the scratchpad)");
+    onRawEvent(ctl, { name: "activespecial", data: "special:magic,eDP-1" });
+    ok(ctl.touches === 1 && ctl.events === 1, "activespecial refreshes the monitors");
+    ok(!veil(), "after activespecial: no veil over the shown scratchpad");
+    comp.special = "";
+    onRawEvent(ctl, { name: "activespecialv2", data: "-98,special:magic,eDP-1" });
+    ok(ctl.touches === 2, "activespecialv2 refreshes the monitors");
+    ok(veil(), "scratchpad hidden again (activespecialv2 alone): veil back");
+    onRawEvent(ctl, { name: "somethingelse", data: "" });
+    ok(ctl.touches === 2 && ctl.events === 2, "unrelated events still ignored");
+}
+
 console.log(n + " checks, " + bad + " failed"); process.exit(bad ? 1 : 0);
