@@ -55,7 +55,9 @@ Item {
         for (var i = 0; i < ph.length; i++)
             rows.push({ label: qsTr("Send to %1").arg(ph[i].name), icon: "phone",
                         action: (function (d) { return function () { lv.lib.sendToPhone(d.id, d.name, paths); }; })(ph[i]) });
-        if (!ph.length)
+        if (!ph.length && !SettingsStore.boolValue("phone_link_enabled", false))
+            rows.push({ label: qsTr("Turn on Phone link"), icon: "phone", action: function () { Bus.openSettings("phone"); } });
+        else if (!ph.length)
             rows.push({ label: lv.lib.phonesOffline ? qsTr("Phone out of reach: try again") : qsTr("Pair a phone in Settings"),
                         icon: "phone", action: function () { lv.lib.loadPhones(); lv.lib.notice(qsTr("Looking for your phone…")); } });
         return rows;

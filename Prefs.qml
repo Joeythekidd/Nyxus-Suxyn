@@ -438,6 +438,10 @@ Singleton {
     readonly property real barVizStrength: Math.max(0.5, Math.min(2.0, adapter.bar_viz_strength > 0 ? Number(adapter.bar_viz_strength) : 1.35))
     readonly property real barVizSize: Math.max(0.8, Math.min(3.0, adapter.bar_viz_size > 0 ? Number(adapter.bar_viz_size) : 1.8))
     readonly property real barFogSpeed: Math.max(0.25, Math.min(1.5, Number(adapter.bar_fog_speed) || 1.0))
+    // Q-002b (owner, decision #28): the bar fog holds still on its current frame after 5 min with no input
+    // and no audible music (AwayWatch.away), and carries on from that frame the moment you are back. On by
+    // default; Settings ▸ Appearance ▸ Living paint turns it off.
+    readonly property bool barFogAwayPause: adapter.bar_fog_away_pause
 
     // ── starlight (Starlight.qml; the RR headliner — WIP-204) ──────────
     readonly property bool starlightEnabled: adapter.starlight_enabled
@@ -1089,6 +1093,7 @@ Singleton {
             property string bar_fog_bolt_colors: "moon"
             property bool bar_fog_inlay: true
             property real bar_fog_speed: 1.0
+            property bool bar_fog_away_pause: true
             property real bar_viz_strength: 1.35
             property real bar_viz_size: 1.8   // 'Visualizer size': 1 = hairline field as before; >1 = wider strokes + taller reach (Joseph 12-02: 'far away, bring it in close')
             // The RR Starlight headliner over the wallpaper — ON by default:
