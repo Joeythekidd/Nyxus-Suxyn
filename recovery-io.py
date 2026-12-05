@@ -32,6 +32,7 @@ NYXUS_HYPR_CONF_DIR, NYXUS_COREDUMPCTL, NYXUS_JOURNALCTL.
 from __future__ import annotations
 
 import errno
+import html
 import json
 import os
 import re
@@ -367,6 +368,9 @@ def _enc(tok: str) -> str:
             alts.add("".join("%%%02X" % x for x in b))
             alts.add("".join("%%25%02X" % x for x in b))
             alts.add("".join(r"\\{1,4}x%02x" % x for x in b))     # \x2d, also JSON-escaped again (up to 3 times)
+            alts.add("".join(r"\\{1,4}%03o" % x for x in b))      # \303\253: git quotePath, g_strescape, C escapes
+            alts.add("&#0*%d;" % ord(c))                          # HTML numeric references
+            alts.add("&#x0*%x;" % ord(c))
             if ord(c) < 0x10000:
                 alts.add(r"\\{1,4}u%04x" % ord(c))
             try:
@@ -454,6 +458,13 @@ def _has_tok(s: str, toks) -> bool:
     return False
 
 
+def _nlook(n: str) -> str:
+    try:
+        return unicodedata.lookup(n)
+    except KeyError:
+        return ""
+
+
 def _decoded_views(s: str) -> list:
     """What a reader (or a tool) could turn S into: %-decoded once and twice and with '+' as a space,
     JSON escapes resolved, base64 (standard and URL-safe, at every alignment) and hex runs decoded
@@ -468,6 +479,14 @@ def _decoded_views(s: str) -> list:
     except ValueError:
         pass
     v.append(re.sub(r"\\x([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), s))
+    o = re.sub(r"\\{1,4}([0-3][0-7]{2})", lambda m: chr(int(m.group(1), 8)), s)       # octal bytes (git, GLib)
+    v.append(o)
+    try:
+        v.append(o.encode("latin-1").decode("utf-8"))                                     # ... read as UTF-8
+    except (UnicodeError, ValueError):
+        pass
+    v.append(html.unescape(s))                                                            # &#235; &#xEB; &eacute;
+    v.append(re.sub(r"\\N\{([^}]{1,80})\}", lambda m: _nlook(m.group(1)), s))           # Python \N{...}
     for blob in _b64_decodes(s):
         v.append(blob)
     for m in re.finditer(r"(?:\\x[0-9A-Fa-f]{2})+|(?:[0-9A-Fa-f]{2}[ :]){3,}[0-9A-Fa-f]{2}|(?:[0-9A-Fa-f]{2}){4,}", s):
@@ -508,7 +527,8 @@ def _hide_encoded_runs(t: str, toks) -> str:
     whole: decoding them back into readable text would only make the report longer, never more useful."""
     def run_hides(m):
         return _HIDDEN if any(_has_tok(x, toks) for x in _decoded_views(m.group(0))[1:]) else m.group(0)
-    for rx in (r"(?:\\u[0-9A-Fa-f]{4})+", r"(?:\\x[0-9A-Fa-f]{2})+",
+    for rx in (r"(?:\\u[0-9A-Fa-f]{4})+", r"(?:\\x[0-9A-Fa-f]{2})+", r"(?:\\{1,4}[0-3][0-7]{2})+",
+               r"(?:&#[xX]?[0-9A-Fa-f]{1,7};)+", r"(?:\\N\{[^}]{1,80}\})+",
                r"(?:[0-9A-Fa-f]{2}[ :]){3,}[0-9A-Fa-f]{2}", r"(?:[0-9A-Fa-f]{2}){4,}",
                r"[A-Za-z0-9+/_-]{8,}={0,2}"):
         t = re.sub(rx, run_hides, t)

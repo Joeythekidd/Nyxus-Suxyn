@@ -405,6 +405,21 @@ class MaskRound3(unittest.TestCase):
         t = self.m._mask("\n".join(corpus))
         self.assertEqual(self.leaks(t), [], t)
 
+    def test_escaped_utf8_names_are_masked(self):
+        """Q-035c round 4 (D1): a name a tool prints escaped: git quotePath / GLib octal, HTML references,
+        Python \\N{...}, repr of bytes."""
+        import html as _h
+        def octal(w): return "".join("\\%03o" % b for b in w.encode())
+        corpus = ['?? "' + octal("Zoë") + '-notes.txt"', 'M  "' + octal("Ångström-Lee") + '/a.c"',
+                  "name=Zo" + octal("ë") + "&-x", "g_strescape: " + octal("Zoë"), "v=" + "Zo&#235;", "v=&#x5A;&#111;&#xEB;",
+                  "v=Zo&euml; and Zo&#0235;", "v=\\N{LATIN CAPITAL LETTER Z}oe", "v=Zo\\N{LATIN SMALL LETTER E WITH DIAERESIS}",
+                  "b=" + repr("Zoë".encode()), "p=\\\\" + octal("alice")[1:] + "x", "a=" + "".join("&#%d;" % ord(c) for c in "alice")]
+        t = self.m._mask("\n".join(corpus))
+        bad = [l for l in t.splitlines() if re.search(r"zo|ang|alice|303|&#|&e|\\N\{", self.fold(l), re.I) and "<" not in l]
+        self.assertEqual(bad, [], t)
+        for l in t.splitlines():
+            self.assertNotIn("303", l, t)
+
     def test_other_personal_shapes(self):
         t = self.m._mask("aa:bb:cc:11:22:33 AA-BB-CC-11-22-33 /org/bluez/hci0/dev_AA_BB_CC_11_22_33 "
                          "contact bob.smith+x@mail.example.co.uk peer x.tail1234.ts.net fd7a:115c:a1e0::1")
