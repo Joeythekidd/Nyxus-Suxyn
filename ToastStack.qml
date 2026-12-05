@@ -96,9 +96,9 @@ Item {
     function progress(id, summary, body, value, cancel) {
         id = String(id);
         if (value === -3) {       // the task ended and has nothing to say of its own: the card just leaves
-            delete stack.progMuted[id];
             var r = stack.rowForProg(id);
             if (r >= 0) stack.closeKey(toastModel.get(r).key);
+            delete stack.progMuted[id];        // after closeKey, which mutes a busy card
             return;
         }
         // closed by hand while it ran: stay quiet until the result, which always shows
