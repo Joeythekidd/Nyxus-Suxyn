@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 // Label · bar · value. The bar track is the accent at low alpha so an
 // empty run reads as the channel the fill runs in, not a scuff — the same
-// reasoning AppCard's meter carries (TRK-4149).
+// reasoning AppCard's meter carries.
 RowLayout {
     required property var win
     id: meterRow

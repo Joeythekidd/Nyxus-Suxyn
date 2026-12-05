@@ -8,11 +8,11 @@ THEME="${HOME}/.config/rofi/launcher.rasi"
 # it — in a file that runs on a user's machine — is how that rule gets broken
 # by accident. Removed 2026-08-05.
 
-# 2026-08-10: brought onto the owner's confirmed 18-app roster (WIP-188), so
+# 2026-08-10: brought onto the owner's confirmed 18-app roster, so
 # this fallback names the same apps the Start Menu and the app grid do.
 #   "Home App"    — removed. It had no `case` branch at all, so picking it did
 #                   nothing; it was the other build's app and nothing replaced it.
-#   "Doctor"      — removed. Folded into Settings (WIP-189), and
+#   "Doctor"      — removed. Folded into Settings, and
 #                   nyxus-doctor.desktop is NoDisplay as of today.
 #   "File Manager"— renamed "Files", the roster's name for it.
 menu() {

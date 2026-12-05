@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 
-# TRK-4143 — the engine is not part of Nyxus. build-iso.sh installs all of
+# the engine is not part of Nyxus. build-iso.sh installs all of
 # repo bin/ into /usr/local/bin, so this script ships even though
 # /opt/nyxus/nyxus_brain.py does not. Without this guard `nyxus-brain --ask`
 # printed a raw interpreter error and bare `nyxus-brain` was a silent no-op,

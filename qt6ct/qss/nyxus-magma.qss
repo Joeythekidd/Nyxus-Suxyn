@@ -5,7 +5,7 @@
  *  Loaded by qt5ct/qt6ct via their `stylesheets=` key.
  *
  *  WHY THIS FILE EXISTS. The colour half of the toolkit problem was solved by
- *  the qt5ct/qt6ct colour scheme (WIP-350) — Qt and GTK now agree on the
+ *  the qt5ct/qt6ct colour scheme — Qt and GTK now agree on the
  *  window ground, window text, the selection fill and the ink on it. But a
  *  palette carries no SHAPE. Qt took its geometry from Fusion, so a Qt
  *  scrollbar was the right colour in the wrong form: square, 16px wide, with
@@ -22,7 +22,7 @@
  *  look at one. Writing it blind risks shipping something worse than Fusion,
  *  which is the failure this whole session has been unpicking. A stylesheet
  *  reaches the same widgets, applies to Qt5 and Qt6 alike, and is text a gate
- *  can read. Kvantum stays owed and is honest about being owed (WIP-343).
+ *  can read. Kvantum stays owed and is honest about being owed.
  *
  *  ⛔ EVERY NUMBER HERE IS shell/ScrollRail.qml's, AND ITS OWN COMMENT SAYS SO:
  *     "These are the numbers gtk.css and qt5ct mirror — change them here and
@@ -95,7 +95,7 @@ QScrollBar::groove:horizontal {
 
 QScrollBar::handle:vertical {
     min-height: 32px;                    /* thumbMin — never a dot */
-    /* TRK-3685: r4 was "half of 8, fully rounded" — a capsule. The grip is a
+    /* r4 was "half of 8, fully rounded" — a capsule. The grip is a
      * SLAB now (ScrollRail `slotRadius - thumbInset`), and the 3px margin is
      * `thumbInset` scaled to the 12px box, leaving the 6px grip. */
     border-radius: 2px;

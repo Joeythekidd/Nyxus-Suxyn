@@ -44,7 +44,7 @@ try:
         RAMP_TEAL, RAMP_PURPLE, RAMP_GOLD, SWEEP, PLUM, INDIGO,
         TEAL_GLOW, GOLD_GLOW, SURFACE, ELEVATED, ORCHID, VIOLET,
         MAGMA_BASE, MAGMA_GLOW,
-        # ── THE WIDGET MATERIAL (TRK-3270) ────────────────────────────────
+        # ── THE WIDGET MATERIAL ────────────────────────────────
         # One declaration, in nyxus_palette, lifted from shell/Theme.qml.
         # Gate 13ul resolves every one of these against that module, so a
         # rung cannot be renamed here and left dangling there.
@@ -65,7 +65,7 @@ try:
         # back, which is the same reason `13q11` prefers derivation to a
         # membership check: a name in scope is a use waiting to happen.
         CARD_SEAM, CARD_RULE, CARD_GLOW,
-        # ── THE GLASS EDGE, layer 3 of the canonical five (TRK-3372) ──────
+        # ── THE GLASS EDGE, layer 3 of the canonical five ──────
         # `shell/GlassEdge.qml` with `body: 0`, transcribed. Same rule as
         # the block above: declared once in nyxus_palette, derived there
         # from shell/Theme.qml, never retyped at a call site.
@@ -237,7 +237,7 @@ INDIGO_GLOW = "#7a63f0"          # ladders.indigo.glow
 RAMP_VIOLET_UI = (ORCHID, VIOLET_BODY, VIOLET)      # glow -> body -> accent
 RAMP_INDIGO_UI = (INDIGO_GLOW, INDIGO_BODY, INDIGO)
 # glacier[6] peak / glacier[5] primary / glacier[0] interactive — legal fills.
-# By NAME since TRK-3270: these three were typed as literals here and in five
+# By NAME since these three were typed as literals here and in five
 # other app-layer files, so a rung could move in one and not the others.
 RAMP_GLACIER_UI = (GLACIER_PEAK, GLACIER_PRIMARY, GLACIER_INTERACTIVE)
 
@@ -583,7 +583,7 @@ window, .background {{
 /* The signature rule every window wears at the top, so the whole system
  * reads as one product.
  *
- * ⚠ 2026-08-28 (TRK-3271): this was the five-stop `SWEEP_UI` -- azure,
+ * ⚠ 2026-08-28: this was the five-stop `SWEEP_UI` -- azure,
  * indigo, violet, violet, plum. It is the loudest thing in an app window
  * and the widgets have no equivalent of it, so it was also the single
  * biggest reason an app did not read as one of them. The ELEMENT is kept
@@ -629,7 +629,7 @@ frame, .boxed-list, .toolbar-card {{{widget_face()}
  * stack -- so a selected card is the same material lit from inside, and the
  * seam takes the peak rung.
  *
- * ⚠ TRK-3372: this used to restate the layer list by hand -- wash, ramp,
+ * ⚠ this used to restate the layer list by hand -- wash, ramp,
  * paint -- which meant selecting a card DELETED its crown, lip, sheen, glaze
  * and bleed, because a second `background-image` replaces the first list
  * entirely rather than adding to it. That is the whole stack collapsing on a

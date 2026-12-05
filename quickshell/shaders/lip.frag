@@ -19,7 +19,7 @@
 // That mismatch is what the eye catches. Not the absence of a highlight in the
 // corner — the fact that ONE of the two highlights is missing there.
 //
-// This was not carelessness. TRK-932: a 3 px Lip cannot carry a 22 px radius
+// This was not carelessness. a 3 px Lip cannot carry a 22 px radius
 // (Qt clamps corner radius to half the height), and the 30 px Sheen at r22
 // filled each top corner with a solid ice quarter-disk. Replacing the pies with
 // straights killed the ice blob, correctly. It just left the edge disconnected

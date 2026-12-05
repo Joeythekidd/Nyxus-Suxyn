@@ -23,7 +23,7 @@ singleton Bus   1.0 Bus.qml
 singleton Sys   1.0 Sys.qml
 singleton Beat  1.0 Beat.qml
 singleton Prefs 1.0 Prefs.qml
-# TRK-3818 — the tape's armed-ness. Its own file, not a Prefs key, so the
+# the tape's armed-ness. Its own file, not a Prefs key, so the
 # bar's toggle never makes the shell a second writer of settings.json.
 singleton TapeState 1.0 TapeState.qml
 singleton Tasks 1.0 Tasks.qml
@@ -44,10 +44,10 @@ singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton HyprApply       1.0 HyprApply.qml
 # to-do S2 — re-applies the user's own Hyprland binds at start and after a reload.
 singleton UserBinds       1.0 UserBinds.qml
-# WIP-700 — what the living paint knows about the machine (load → warmth, a
+# what the living paint knows about the machine (load → warmth, a
 # finished Hemera scan → one swell). Swirl.qml defaults its ramp through it.
 singleton PaintMood       1.0 PaintMood.qml
-# WIP-704 — the emoji table. Data only; EmojiPicker.qml is the surface.
+# the emoji table. Data only; EmojiPicker.qml is the surface.
 singleton EmojiData       1.0 EmojiData.qml
 # 2026-08-20 — optional pointer trail. Singleton samples hyprctl once;
 # PointerTrail is the Overlay. Off means the Variants model is empty.
@@ -85,11 +85,11 @@ RoomGrid      1.0 RoomGrid.qml
 Station       1.0 Station.qml
 PointerTrail  1.0 PointerTrail.qml
 MediaCrest    1.0 MediaCrest.qml
-# TRK-2605 — the media icon family. 16-grid geometry, 1.4 stroke, `color`
+# the media icon family. 16-grid geometry, 1.4 stroke, `color`
 # inherited from the call site. Replaces four emoji codepoints on the lock
 # strip and the Nerd Font private-use glyphs on the Crest.
 MediaGlyph    1.0 MediaGlyph.qml
-# TRK-4221 · the media app's art surface and its visualiser. MediaArt draws
+# the media app's art surface and its visualiser. MediaArt draws
 # the generated sleeve for the 14 tracks that genuinely carry no picture
 # block; MediaViz reads Beat.spectrum and goes STILL on silence.
 MediaArt      1.0 MediaArt.qml
@@ -129,7 +129,7 @@ FloorDoor       1.0 FloorDoor.qml
 FloorPageGames  1.0 FloorPageGames.qml
 FloorPageMovies 1.0 FloorPageMovies.qml
 FloorPageMusic  1.0 FloorPageMusic.qml
-# TRK-3082 — overlay popups crop this under the glass so they mix like
+# overlay popups crop this under the glass so they mix like
 # WidgetChip (Bottom layer over the sky), not like a hole over windows.
 SkyBehind     1.0 SkyBehind.qml
 # 2026-08-17 — the idle screensaver (owner commission). Not a program: the old
@@ -179,7 +179,7 @@ Pool          1.0 Pool.qml
 Rail          1.0 Rail.qml
 ReactiveEdge  1.0 ReactiveEdge.qml
 Reflection    1.0 Reflection.qml
-# audit-0914 · TRK-4122 — `TapeLamp 1.0 TapeLamp.qml` stood here with no
+# audit-0914 · `TapeLamp 1.0 TapeLamp.qml` stood here with no
 # TapeLamp.qml beside it in the repository, so a clean clone loaded a qmldir
 # naming a type it did not have and Quickshell warned on every start. The
 # file existed only in the owner's live ~/.config/quickshell, which is why it
@@ -192,7 +192,7 @@ Reflection    1.0 Reflection.qml
 # `TapeState.phase` → hot/warm), and the bar's right-click menu carries the
 # control. Nothing has written `TapeLamp {` since. An orphan type declared
 # in qmldir is a promise the build cannot keep, so the promise goes.
-# audit-0914 · TRK-4123 — MagmaSlab.qml shipped in the tree, compiled
+# audit-0914 · MagmaSlab.qml shipped in the tree, compiled
 # against a shader that is built and present (shaders/magma.frag.qsb), and
 # docs/FLOOR-BUILD.md names it as half of what a kiosk or a marquee is made
 # of — but it was never listed here, so `MagmaSlab { }` was "not a type" and
@@ -202,7 +202,7 @@ MagmaSlab     1.0 MagmaSlab.qml
 Sigil         1.0 Sigil.qml
 GlassEdge     1.0 GlassEdge.qml
 MirrorEdge    1.0 MirrorEdge.qml
-# WIP-787 — the glass material as a SURFACE (filament + focus sweep + decouple),
+# the glass material as a SURFACE (filament + focus sweep + decouple),
 # and the five-state edge that carries both edge ladders. `_glass_material` in
 # accent.json is the definition and draws nothing; these two are the consumers.
 GlassMaterial 1.0 GlassMaterial.qml
@@ -223,7 +223,7 @@ Settings        1.0 Settings.qml
 SetPage         1.0 SetPage.qml
 SetCard         1.0 SetCard.qml
 SetRow          1.0 SetRow.qml
-# TRK-1261 — the Reset row every writing page ends with.
+# the Reset row every writing page ends with.
 SetResetRow     1.0 SetResetRow.qml
 SetSwitch       1.0 SetSwitch.qml
 SetSlider       1.0 SetSlider.qml
@@ -270,19 +270,19 @@ SetPagePrivacy       1.0 SetPagePrivacy.qml
 SetPageSecurity      1.0 SetPageSecurity.qml
 SetPageSecboot       1.0 SetPageSecboot.qml
 SetPageCompositor    1.0 SetPageCompositor.qml
-# TRK-1261 — Settings ▸ System ▸ Reset (schema state, dry run, reset all).
+# Settings ▸ System ▸ Reset (schema state, dry run, reset all).
 SetPageReset         1.0 SetPageReset.qml
-# TRK-1273 — timing-budget watchdog (stall / sampled frame / timed ipc → perf.log).
+# timing-budget watchdog (stall / sampled frame / timed ipc → perf.log).
 Perf          1.0 Perf.qml
 SetPageStation       1.0 SetPageStation.qml
-# TRK-3310 — the one Settings material: an OPAQUE Theme.elevated floor under
+# the one Settings material: an OPAQUE Theme.elevated floor under
 # Start's panelMid paint + swellGround ramp. Not a window; a plain Item.
 SetSlab              1.0 SetSlab.qml
-# TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window
+# the Settings utility hub: a DRAWER inside the Settings window
 # (profile, look stones, pinned/active apps, security posture, drives).
 # NOT a layer surface — see TRK-3260.
 SetHubDock           1.0 SetHubDock.qml
-# TRK-3314 — the Settings notifications drawer, inside the same window
+# the Settings notifications drawer, inside the same window
 # (global switches, the live tracked entries, per-app allow/sound rules).
 SetNotifyFlyout      1.0 SetNotifyFlyout.qml
 

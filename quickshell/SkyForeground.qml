@@ -88,7 +88,7 @@ PanelWindow {
     // a black screen. Coercion to a url happens for free at `Image.source`.
     property string artwork: ""
 
-    // TRK-4172 — THE KEEP-OUT IS GONE, AND WHY ────────────────────────────
+    // THE KEEP-OUT IS GONE, AND WHY ────────────────────────────
     // This carried `keepOutLeft/Top/Bottom` and drew itself as three clipped
     // viewports with the widget board's rectangle punched out. The owner saw
     // the result before he saw the code: "it dosent truly sit behind the

@@ -28,7 +28,7 @@ Singleton {
     readonly property bool arcadeMode: Quickshell.env("NYXUS_ARCADE") === "1"
     readonly property real swirlIntensity: adapter.swirl_intensity
     readonly property bool swirlMusic: adapter.swirl_music
-    // TRK-3711 · the bar's music visualiser. Its OWN key, on the owner's
+    // the bar's music visualiser. Its OWN key, on the owner's
     // ruling of 2026-09-01 ("yes it will need its own setting") after he saw
     // it riding `swirl_music`.
     //
@@ -42,7 +42,7 @@ Singleton {
     // reads as unavailable when it is off, rather than lying about what it
     // controls.
     readonly property bool barSpectrum: adapter.bar_spectrum
-    // TRK-3812 · SYNCED LYRICS, and the ONLY thing in this shell that can put
+    // SYNCED LYRICS, and the ONLY thing in this shell that can put
     // a request on the wire on its own. The name says NETWORK on purpose:
     // what the owner consents to when he flips it is that the artist, the
     // title and the length of whatever is playing are sent to lrclib.net.
@@ -53,7 +53,7 @@ Singleton {
     // cannot make a request the owner did not ask for.
     readonly property bool lyricsOnline: adapter.lyrics_online === true
 
-    // TRK-3817 · the tape. See the adapter block below for why armed-ness is
+    // the tape. See the adapter block below for why armed-ness is
     // deliberately NOT one of these.
     readonly property string tapeFormat:
         adapter.tape_format === "mp3" ? "mp3" : "flac"
@@ -80,7 +80,7 @@ Singleton {
     // plum widget rims). magma = ember paint and ember widget rims.
     // NYXUS/ALIEN still owns mark, lock, sounds.
     //
-    // TRK-4231 · NYXUS_LOOK is the GREETER lane and nothing else sets it.
+    // NYXUS_LOOK is the GREETER lane and nothing else sets it.
     // The greeter is the same shell as the desktop (install-greeter.sh stages
     // quickshell/ + quickshell/greeter/), so it resolves the look through this
     // property -- but it runs as the `greeter` user, whose HOME is
@@ -124,7 +124,7 @@ Singleton {
     // variables, so its payload is the same @define-color set without that
     // GTK4-only prelude.
     //
-    // TRK-4212 · a second full 197-SVG icon set would be guesswork and churn.
+    // a second full 197-SVG icon set would be guesswork and churn.
     // MAGMA instead gets a look-named overlay theme that inherits NYXUS-Dark
     // and overrides the first-party Nyxus app icons with existing ember/crust
     // tokens. Setting `gtk-icon-theme-name` to NYXUS-Magma is therefore a real
@@ -206,7 +206,7 @@ Singleton {
         Schema.coerce("swirl_control_speed", adapter.swirl_control_speed)
 
     // Pointer trail (Overlay dots, not a veil). Retired for users
-    // (TRK-3070): Settings and the wizard no longer offer it; default
+    // Settings and the wizard no longer offer it; default
     // stays false so shell.qml's Variants model stays empty. Do not
     // rename this key — PointerTrail.qml still reads it.
     // "match" follows the one dye. Retired layer names coerce to match.
@@ -216,7 +216,7 @@ Singleton {
     // Now-playing card that sits on the bar (MediaCrest.qml). Not Bar.qml.
     readonly property bool mediaBarPop: adapter.media_bar_pop
 
-    // ── interface sounds (TRK-3005 / TRK-1087) ──────────────────────────
+    // ── interface sounds ──────────────────────────
     // Sys.playSound only. Hyprland `nyxus-sound login` does not read these.
     // UI fader is a second multiplier on the helper (--ui-gain), never the
     // PipeWire sink, so a YouTube tab stays loud when clicks sit at 40%.
@@ -227,7 +227,7 @@ Singleton {
             return 0.40;
         return Math.max(0, Math.min(1, v));
     }
-    // TRK-1087 — per-event mute. Off means Sys.playSound returns.
+    // per-event mute. Off means Sys.playSound returns.
     // Unlock shares lock. Hyprland `nyxus-sound lock|unlock` is unchanged.
     readonly property bool uiSoundPress: adapter.ui_sound_press !== false
     readonly property bool uiSoundNotify: adapter.ui_sound_notify !== false
@@ -318,7 +318,7 @@ Singleton {
     // does not draw it, and "earthrise" is still one tap away in Settings.
     // ⚠ Anything added here must also be added to SetPageScreenlock's options,
     // or the setting can hold a value the UI cannot show or undo.
-    // ⚠ TRK-3744 — THE UNSET SCENE IS THEME-DEPENDENT, AND IT HAS TO BE
+    // ⚠ THE UNSET SCENE IS THEME-DEPENDENT, AND IT HAS TO BE
     // COMPUTED HERE, NOT DECLARED ON THE ADAPTER.
     //
     // `lock_scene` is the one key whose "unset" answer is not a constant: on
@@ -363,13 +363,13 @@ Singleton {
     readonly property bool lockMoonOn: adapter.lock_moon_on
     readonly property real lockMoonScale: Math.max(0.5, Math.min(2.0, adapter.lock_moon_scale))
 
-    // WIP-700 — does the paint say anything about the MACHINE? Warmer as the
+    // does the paint say anything about the MACHINE? Warmer as the
     // load average climbs, back to the layer's own colour at rest, and one
     // slow swell when a Hemera scan finishes. `PaintMood.qml` owns the
     // behaviour and its header owns the reasoning.
     //
     // Default TRUE, against this repo's usual "a feature that costs cycles
-    // forever ships switched off" instinct (WIP-132), and the exception is
+    // forever ships switched off" instinct, and the exception is
     // argued rather than assumed: WIP-132's rule is about COST, and the cost
     // here is one 30-second read of `/proc/loadavg` — no subprocess, no
     // wake-up of its own, and only while a paint surface is already mapped
@@ -382,7 +382,7 @@ Singleton {
     // that by running the real singleton with the key false.
     readonly property bool swirlReactive: adapter.swirl_reactive
 
-    // ── WIP-880 · which MATERIAL the paint is made of ────────────────────
+    // ── which MATERIAL the paint is made of ────────────────────
     // Owner pick, 2026-08-18, off the thirteen-treatment variety pass
     // (docs/BRIEF_AGENT_PB_2026-08-17.md): *"black shadow to me is the
     // closest to what i already have in the look but with it being black …
@@ -411,7 +411,7 @@ Singleton {
     // to the shipped paint on anything it does not recognise — a typo dims
     // nothing and breaks nothing, it just leaves the bar as it was.
     //
-    // Settings ▸ Appearance ▸ Living paint writes this (WIP-881).
+    // Settings ▸ Appearance ▸ Living paint writes this.
     // paint | shadow | shadow-dim | shadow-darkest. Default paint.
     readonly property string swirlMode: adapter.swirl_mode
     // The bottom bar's swirls and the air above them (BarSeam.qml § THE
@@ -443,7 +443,7 @@ Singleton {
     // default; Settings ▸ Appearance ▸ Living paint turns it off.
     readonly property bool barFogAwayPause: adapter.bar_fog_away_pause
 
-    // ── starlight (Starlight.qml; the RR headliner — WIP-204) ──────────
+    // ── starlight (Starlight.qml; the RR headliner) ──────────
     readonly property bool starlightEnabled: adapter.starlight_enabled
     readonly property real starlightDensity: adapter.starlight_density
     readonly property bool starlightShooting: adapter.starlight_shooting
@@ -465,7 +465,7 @@ Singleton {
     readonly property bool clockShowSeconds: adapter.clock_seconds
     readonly property string clockTimeZone: adapter.clock_timezone
 
-    // ── TRK-3728 · THE ONE TIME FORMAT, BECAUSE "h:mm" IS NOT 12-HOUR ──────
+    // ── THE ONE TIME FORMAT, BECAUSE "h:mm" IS NOT 12-HOUR ──────
     //
     // Owner, after toggling it and watching nothing happen: "i cant even chage
     // the 24hr to 12hr format ... i dont see the time change to 12hr format or
@@ -538,7 +538,7 @@ Singleton {
     // → Desktop widgets) ────────────────────────────────────────────────
     // Ease of Access (TRK-1220/1221; Settings > Ease of Access > Accessibility).
     // reduced_motion is the shell's motion gate. font_scale is the GTK Settings
-    // > Accessibility key (0.85-1.40, one fact one spelling, WIP-108), held to
+    // > Accessibility key (0.85-1.40, one fact one spelling), held to
     // that range by the schema table, and Theme.qml now spends it on the shell's
     // own type ladder as well. high_contrast is both a libadwaita fact
     // (SetPageAccess writes gsettings) and a Theme override layer.
@@ -546,7 +546,7 @@ Singleton {
     readonly property real textScale: Schema.coerce("font_scale", adapter.font_scale)
     readonly property bool highContrast: adapter.high_contrast
 
-    // TRK-4210 · Settings ▸ Fonts had been telling GTK/Qt/fontconfig only.
+    // Settings ▸ Fonts had been telling GTK/Qt/fontconfig only.
     // Theme.qml still hardcoded Inter / JetBrains / 13 px, so the shell was the
     // most visible app that ignored the user's type choice. These are read-only
     // here for the same reason every other preference is: SettingsStore owns the
@@ -566,7 +566,7 @@ Singleton {
         return Math.max(8, Math.min(20, Math.round(v)));
     }
 
-    // Master on. TRK-2994: Clock / Vitals / Sticky / Calendar / Weather
+    // Master on. Clock / Vitals / Sticky / Calendar / Weather
     // ship ON so a fresh boot shows the WIP-140 five. Now Playing is the
     // optional sixth and ships OFF — Widgets.qml also hides it with no
     // MPRIS, but an OFF default keeps the count at five, not six empty.
@@ -759,13 +759,13 @@ Singleton {
     }
 
     // ── Start Menu style (WIP-187/WIP-199; Settings → Appearance) ───────
-    // LIVE since WIP-199: Launcher.qml branches on this. "daily" is the
+    // LIVE since Launcher.qml branches on this. "daily" is the
     // shipped default (the command deck), "classic" is the Atrium fallback.
     // "orbit" still has no QML port and renders as Daily — the nearest
     // implemented style; Launcher.qml states this where it decides it.
     readonly property string launcherStyle: adapter.launcher_style
 
-    // TRK-4150 — gate for THE FLOOR, the ten-foot browser that claims an
+    // gate for THE FLOOR, the ten-foot browser that claims an
     // HDMI screen whole. Ships false; see the adapter property for why.
     readonly property bool floorEnabled: adapter.floor_enabled
 
@@ -804,7 +804,7 @@ Singleton {
     }
     readonly property string primaryName: prefs.primaryScreen ? String(prefs.primaryScreen.name || "") : ""
 
-    // ── desktop ground source (WIP-555) ─────────────────────────────────
+    // ── desktop ground source ─────────────────────────────────
     // shell.qml's `voyageSky` picks Starlight vs Starlight Voyage and stays
     // the owner's call, default unchanged by this. This is the escape
     // hatch on TOP of that: 19 wallpapers ship and Wallpaper Studio exists
@@ -870,7 +870,7 @@ Singleton {
     // Default "" — configured-by-nobody paints nothing, so turning the mode on
     // with no art selected is an empty ground and never a black screen with a
     // mystery in it. Plain `string` throughout: see SkyForeground.qml's note on
-    // why a `url` here would make the empty branch unreachable (TRK-3607).
+    // why a `url` here would make the empty branch unreachable.
     // A relative or non-file base returns "" rather than a half-resolved URL —
     // an unresolvable path must read as "nothing configured", not as an Image
     // error the user has to interpret.
@@ -955,10 +955,10 @@ Singleton {
             property real swirl_intensity: 1.0
             property bool swirl_music: true
             property bool bar_spectrum: true
-            // TRK-3812 — synced lyrics. FALSE is the shipped consent; see
+            // synced lyrics. FALSE is the shipped consent; see
             // `lyricsOnline` above and Settings ▸ Appearance ▸ SYNCED LYRICS.
             property bool lyrics_online: false
-            // TRK-4217 · `swirl_layer` is NOT declared here any more, and that
+            // `swirl_layer` is NOT declared here any more, and that
             // absence is the point. The schema's 4→5 step drops the stored key,
             // but `writeAdapter()` serialises the declared properties, so
             // leaving the declaration would have written the dead key straight
@@ -989,12 +989,12 @@ Singleton {
             // than the bar's — see SwirlChip.qml for why those differ.
             property bool swirl_controls: false
             property real swirl_control_speed: 0.55
-            // Retired (TRK-3070): always off for users. Key kept so
+            // Retired: always off for users. Key kept so
             // PointerTrail.qml still compiles; shell.qml skips the overlay.
             property bool pointer_trail_enabled: false
             property string pointer_trail_layer: "match"
             property bool media_bar_pop: true
-            // ── TRK-3817 · THE TAPE's OPTIONS ────────────────────────────
+            // ── THE TAPE's OPTIONS ────────────────────────────
             // ⚠ ARMED-NESS IS NOT HERE, ON PURPOSE. It lives in
             // ~/.config/nyxus/tape.json (TapeState.qml) whose single writer
             // is `nyxus-tape`, because the arm control is on the BAR and a
@@ -1020,16 +1020,16 @@ Singleton {
             // Chromium publishes separates a LONG advert from a short song,
             // so this is the honest bound rather than a promise.
             property int tape_min_seconds: 60
-            // TRK-3005 — shell UI sounds, not media sink volume.
+            // shell UI sounds, not media sink volume.
             property bool ui_sounds: true
             property real ui_sound_volume: 0.40
             property bool ui_sound_press: true
             property bool ui_sound_notify: true
             property bool ui_sound_knock: true
             property bool ui_sound_lock: true
-            // TRK-4133 — left | center | right. See Prefs.osdPosition.
+            // left | center | right. See Prefs.osdPosition.
             property string osd_position: "left"
-            // TRK-1700 — THE ROOMS ship ON: this is the owner's headline ask
+            // THE ROOMS ship ON: this is the owner's headline ask
             // and a navigation feature nobody switches on is a navigation
             // feature nobody has. The toggle stays, and OFF still costs
             // nothing: shell.qml's LazyLoader never builds the HUD, the
@@ -1074,7 +1074,7 @@ Singleton {
             // screen's short edge. He kept all three of the sizes he was shown
             // and picked the middle one.
             // Owner 08-27: Earth is the lock. 08-24 shipped false after an
-            // unexplained lock crash (TRK-2948). Samplers are now always
+            // unexplained lock crash. Samplers are now always
             // backed by shipped textures. Default ON; lock-guard still
             // falls back to hyprlock if this surface fails to answer.
             property bool   lock_earth_on: true
@@ -1114,7 +1114,7 @@ Singleton {
             // the mark theme, so "unset" has to reach the computation there
             // rather than being answered here. An accepted value in this slot
             // makes that computation unreachable and puts the page and the
-            // shell in different states (TRK-3744).
+            // shell in different states.
             property string lock_scene: ""
             property string mark_theme: "nyxus"
             property int panel_chamfer: 0
@@ -1123,7 +1123,7 @@ Singleton {
             property bool   lock_earth_bolts: true
             property int station_map_fade: 2200
             property bool swirl_reactive: true
-            // WIP-880 — "paint" is the shipped material and the default does
+            // "paint" is the shipped material and the default does
             // not move. See the long note above for the other four values.
             property string swirl_mode: "paint"
             // "off" is the shipped bar and the default does not move.
@@ -1179,7 +1179,7 @@ Singleton {
             property int  widget_vitals_x: 1232
             property int  widget_vitals_y: 312
             property bool widget_vitals_placed: false
-            // TRK-3231: the note is the third card of the RIGHT column now
+            // the note is the third card of the RIGHT column now
             // (Calendar → Weather → NOTE), not the third of the left one.
             // Under Clock + SYSTEM it was the card that ran into the bar,
             // and the space it moved into was empty. These are floors, not
@@ -1218,7 +1218,7 @@ Singleton {
             // the Atrium for anyone who prefers it
             property string launcher_style: "daily"
 
-            // TRK-4150 — THE FLOOR is opt-in and ships OFF.
+            // THE FLOOR is opt-in and ships OFF.
             //
             // `Floor.qml` used to decide for itself with
             // `visible: onTv || arcadeMode`, where `onTv` is simply "this
@@ -1244,17 +1244,17 @@ Singleton {
             property string display_primary: ""
 
             // Owner 08-20: keep Starlight. "headliner" is the shipped
-            // ground (WIP-874). "voyage" is the 3D sky pick. "wallpaper"
+            // ground. "voyage" is the 3D sky pick. "wallpaper"
             // hands the Bottom layer back to wallpaper.conf.
             property string sky_mode: "headliner"
 
-            // TRK-3646 — the layered wall's PAIR, named by its shared prefix:
+            // the layered wall's PAIR, named by its shared prefix:
             // `<base>-bg.png` on Background, `<base>-fg.png` on Bottom. Empty
             // is what a fresh install has, and `sky_mode: "layered"` with this
             // empty paints nothing rather than guessing at somebody's art.
             property string layered_wall_base: ""
 
-            // TRK-4165 — THE NEAR PLATE, AS ITS OWN WORD.
+            // THE NEAR PLATE, AS ITS OWN WORD.
             // Owner, this seat: "i tried toggling starlight ususaly when i did
             // that it set those ones as my background but it didnt this time
             // either so i dont jkow whats up with that."

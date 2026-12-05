@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ System ▸ Session Layouts (TRK-4242).
+// Nyxus Suxyn — Settings ▸ System ▸ Session Layouts.
 //
 // This is the honest half of "save my session". Hyprland IPC gives us
 // clients, workspaces, classes and geometry, so the helper can reopen apps and
@@ -35,9 +35,9 @@ SetPage {
 
     Component.onCompleted: page.refresh()
 
-    // TRK-4300: the absolute /usr/local/bin path failed outright on a machine
+    // the absolute /usr/local/bin path failed outright on a machine
     // whose nyxus tools live in ~/.local/bin ("Process failed to start").
-    // Same PATH-with-preference idiom as SetPageDisplay (TRK-3435): the
+    // Same PATH-with-preference idiom as SetPageDisplay: the
     // shipped dir wins, the session PATH is the fallback.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")

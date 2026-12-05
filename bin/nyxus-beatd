@@ -118,7 +118,7 @@ cava -p "${CAVA_CONF}" 2>/dev/null | {
     ema=$(( (ema * 85 + bass * 15) / 100 ))
     now=$(( $(date +%s%3N) ))
     if (( bass > 25 && bass * 100 > ema * 135 && now - last_beat > 180 )); then
-      # TRK-4134 · pick up a theme flip.
+      # pick up a theme flip.
       #
       # ⚠ The first cut gated this on "first beat after two seconds of
       # quiet", copying nyxus-pulse.sh's burst-from-silence trick. Tested

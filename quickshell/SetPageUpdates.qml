@@ -57,7 +57,7 @@ SetPage {
     property int logCap: 400
 
     readonly property bool autoCheck: SettingsStore.boolValue("updates_autocheck", true)
-    // TRK-3419: `updates_interval` deleted — nothing ever wrote it, nothing
+    // `updates_interval` deleted — nothing ever wrote it, nothing
     // in this file used it, and the "How often" row is deliberately the
     // honest hard-coded "6 hours" the timer actually runs at.
     // Q-036: it is read from the timers now (updates-io.py cadence), so the caption can never disagree with them.
@@ -182,7 +182,7 @@ SetPage {
     Process {
         id: checker
         running: false
-        // ONE updater (TRK-1282): `nyxus-update --check` prints checkupdates
+        // ONE updater: `nyxus-update --check` prints checkupdates
         // lines ("name old -> new") and exits 10 when something is waiting, 2
         // when checkupdates is missing. The in-line fallback survives for a
         // checkout where the CLI is not on PATH.
@@ -267,7 +267,7 @@ SetPage {
         page.say(page.snapBefore
                  ? qsTr("Taking a snapshot first, then updating.")
                  : qsTr("Updating without a snapshot."));
-        // ONE updater (TRK-1282): snapshot → pkexec pacman -Syu → self-check
+        // ONE updater: snapshot → pkexec pacman -Syu → self-check
         // all live in nyxus-update; this page streams its output. The inline
         // sequence below is the fallback for a checkout without the CLI.
         updater.command = ["sh", "-c", `
@@ -655,7 +655,7 @@ SetPage {
         }
     }
 
-    // ══ TRK-4300 · UPDATE HISTORY + UNDO THE LAST CHANGE ══════════════════
+    // ══ UPDATE HISTORY + UNDO THE LAST CHANGE ══════════════════
     //
     // History is /var/log/pacman.log (world-readable), grouped by pacman's
     // own "transaction started … completed" markers, newest first. It is a
@@ -1078,7 +1078,7 @@ SetPage {
     }
 
     // (The "After an update · Self-check result" row was removed in batch 4: it showed no result and
-    //  had no control. The owner ruling it carried (TRK-1602 → TRK-1608: the self-check verdict is a
+    //  had no control. The owner ruling it carried (TRK-1602 → the self-check verdict is a
     //  report for the Condition surface, not a setting) is why nothing replaces it here.)
 
     SetCard {
@@ -1092,7 +1092,7 @@ SetPage {
             Layout.preferredHeight: 180
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            // TRK-3430: 16 was off the r-ladder. The flat `elevated` ground
+            // 16 was off the r-ladder. The flat `elevated` ground
             // stays — a live pacman console is an instrument body (the
             // Hardware page's own vocabulary), not chrome that must blend.
             radius: Theme.r2

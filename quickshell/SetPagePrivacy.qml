@@ -609,7 +609,7 @@ SetPage {
         tone: page.tone
         note: qsTr("Other things this desktop keeps. Each one is set on its own page.")
 
-        // TRK-3812 · a POINTER, never a second writer. One key, one control,
+        // a POINTER, never a second writer. One key, one control,
         // and that control lives with the rest of the bar's media settings —
         // two stones writing `lyrics_online` is how a page and a shell end up
         // disagreeing about what somebody consented to.

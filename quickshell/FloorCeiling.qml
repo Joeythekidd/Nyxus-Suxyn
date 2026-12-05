@@ -14,7 +14,7 @@ Node {
     property Item shootTex
     property Item rocketTex
 
-    // ── TRK-4217 · the ceiling the owner actually asked for ─────────────
+    // ── the ceiling the owner actually asked for ─────────────
     // Owner, 2026-09-16: *"i want to use those small glow and the dark stars
     // and planets ... scattered though our ceiling"* — the glow-in-the-dark
     // vinyl stickers off a bedroom ceiling, which is exactly what this wing

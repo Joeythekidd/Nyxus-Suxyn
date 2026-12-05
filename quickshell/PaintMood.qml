@@ -19,7 +19,7 @@ pragma Singleton
 // Every one of these has been violated in this repo before and every one of
 // them is checked by gate `13q37`.
 //
-//  1. WIP-648 — DYE IS INJECTED PER UNIT TIME, NEVER PER FRAME OR PER EVENT.
+//  1. DYE IS INJECTED PER UNIT TIME, NEVER PER FRAME OR PER EVENT.
 //     Nothing here injects dye at all. `warmth` re-colours the ramp the
 //     splat pass already samples, and `pulse` lifts the DISPLAY pass's bloom.
 //     Neither adds a deposit, so a machine under sustained load cannot become
@@ -151,7 +151,7 @@ pragma Singleton
 // The brief allowed "other honest states … only if the signal already
 // exists". Two were considered and refused:
 //   · battery — `Sys.hasBattery`/`batteryCharging` already govern the paint,
-//     but they STOP it (`Swirl._saving`, WIP-339). A colour that also said
+//     but they STOP it (`Swirl._saving`). A colour that also said
 //     "on battery" would be a second, quieter statement of the same fact,
 //     and the loud one is that the paint has come to rest.
 //   · network throughput — `Sys.netPercent` exists but is a ratio against a

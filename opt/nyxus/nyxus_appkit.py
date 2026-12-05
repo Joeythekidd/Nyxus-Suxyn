@@ -1269,7 +1269,7 @@ def install_depth(widget) -> bool:
 #     calculator 25.54%   notes 21.29%   stickies 13.12%
 #
 # ⚠ AND THE ANSWER WAS ALREADY IN THIS BUILD, WHICH IS WHY THIS IS NOT A
-# NEW INVENTION. `nyxus_media.py`'s `WallBackdrop` (TRK-3823) draws a
+# NEW INVENTION. `nyxus_media.py`'s `WallBackdrop` draws a
 # weathered wall in Cairo in the app's own render pass, cached on an
 # ImageSurface keyed to widget size, and Media scores 0.0% near-void as a
 # result. This is that technique, generalised: the same value-noise

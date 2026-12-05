@@ -17,7 +17,7 @@ pragma ComponentBehavior: Bound
 // the next time they start, which is a Qt fact rather than a bug here, and the
 // page says so rather than pretending otherwise.
 //
-// TRK-4210: until 2026-09-16 this page had to admit that "the shell's own type
+// until 2026-09-16 this page had to admit that "the shell's own type
 // is still Theme.qml". That was the bug: Theme hardcoded the same families and
 // pixel ladder no matter what this page saved. Theme now resolves
 // ui_font_family/ui_font_mono and scales its ladder from ui_font_size ×
@@ -101,7 +101,7 @@ SetPage {
     readonly property string family: SettingsStore.stringValue("ui_font_family", "Inter")
     readonly property int    size:   SettingsStore.numberValue("ui_font_size", 11)
     readonly property string mono:   SettingsStore.stringValue("ui_font_mono", "JetBrainsMono Nerd Font")
-    // TRK-3463: this was `ui_font_scale` — a SECOND spelling of `font_scale`,
+    // this was `ui_font_scale` — a SECOND spelling of `font_scale`,
     // the exact WIP-108 defect the Accessibility header documents. Both pages
     // wrote gsettings text-scaling-factor from their own key, so the last
     // page visited silently overwrote the other's scale and each then
@@ -344,7 +344,7 @@ SetPage {
             sub: qsTr("Enlarges text and the space around it")
 
             SetSlider {
-                // TRK-3463: `font_scale`, at the schema's own legal range —
+                // `font_scale`, at the schema's own legal range —
                 // 0.8–2.0 here used to save values the migration then clamped.
                 key: "font_scale"
                 tone: page.tone
@@ -426,7 +426,7 @@ SetPage {
         }
     }
 
-    // ══ TRK-4300 · INSTALL AND REMOVE FONTS ══════════════════════════════
+    // ══ INSTALL AND REMOVE FONTS ══════════════════════════════
     // "Install fonts" opens the shell's own file chooser (Files in pick mode,
     // the same `qs ipc call files pick` route nyxus-portal-filechooser uses),
     // copies the chosen .ttf/.otf/.ttc/.otc into ~/.local/share/fonts, runs

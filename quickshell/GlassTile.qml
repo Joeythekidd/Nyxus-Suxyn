@@ -103,7 +103,7 @@ Item {
         StatusPip {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            // TRK-4144 — the pip was floating in space beside the icon.
+            // the pip was floating in space beside the icon.
             //
             // `cab` is a gemPx square, but CrystalGem does not fill it: the
             // silhouette comes from textures/ocular-tile-sdf.png, whose

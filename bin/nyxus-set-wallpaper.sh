@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ════════════════════════════════════════════════════════════════════
-# nyxus-set-wallpaper.sh <name-or-path>   ·   rev 2026-08-19 (WIP-839)
+# nyxus-set-wallpaper.sh <name-or-path>   ·   rev 2026-08-19
 #
 # Short-name resolver for nyxus-dynamic-wallpaper.sh and
 # nyxus-workspace-wallpaperd. Hands a REAL FILE to nyxus-set-wallpaper.

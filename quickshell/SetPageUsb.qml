@@ -166,7 +166,7 @@ SetPage {
 
     }
 
-    // TRK-3423 — this page owns the three usb_* keys (the Notifications copy
+    // this page owns the three usb_* keys (the Notifications copy
     // of `usb_notify` became a link), and it was the one settings page with
     // writable keys and NO way to reset them.
     SetResetRow {

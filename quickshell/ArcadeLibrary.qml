@@ -1,7 +1,7 @@
 pragma Singleton
 // Nyxus Suxyn — the arcade library, read once and shared.
 //
-// Pulled out of ArcadeWheel.qml when the rack layout arrived (TRK-4219). Two
+// Pulled out of ArcadeWheel.qml when the rack layout arrived. Two
 // surfaces now draw the same machines -- the wheel and ArcadeRack -- and a
 // scan is not cheap: it walks an sshfs mount and MAME alone is ~7,000
 // directory entries. Two copies of this would mean two scans, two answers,
@@ -60,7 +60,7 @@ QtObject {
         return Qt.darker(c, 2.4)
     }
 
-    // TRK-4218: the per-machine neon above stays the owner's Blast brief, but
+    // the per-machine neon above stays the owner's Blast brief, but
     // the room chrome was a fixed ICE/violet shell around it. ICE keeps the
     // exact shipped sweep; MAGMA borrows only ruled Theme stops, including
     // magmaEmber unchanged, so the arcade becomes ember without inventing a

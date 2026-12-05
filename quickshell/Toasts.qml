@@ -1,6 +1,6 @@
 // Nyxus Suxyn — the interrupt. Ephemeral toast; the flyout is the inbox.
 //
-// ══ TRK-3664 · the redesign the owner asked for, 2026-09-01 ════════════════
+// ══ the redesign the owner asked for, 2026-09-01 ════════════════
 // *"the notifications were supposed to be like a Hyprland's but better —
 // smoother, cleaner, better eye candy — but matching our system."*
 //
@@ -58,12 +58,12 @@
 //
 // ══ THE MATERIAL, and the rim that was being drawn twice ═══════════════════
 // Owner 2026-08-20: the card is an ICE OBJECT, not a glass Pane — an opaque
-// elevated body, a glacier seam, no translucent veil (WIP-783). That still
-// holds and `SetSlab` (TRK-3370) is what supplies it: opaque `Theme.elevated`
+// elevated body, a glacier seam, no translucent veil. That still
+// holds and `SetSlab` is what supplies it: opaque `Theme.elevated`
 // floor, Start's paint, the widgets' swell, its own GlassEdge and MirrorEdge,
 // and a `glacier[4]` seam.
 //
-// MEASURED DEFECT, fixed here (TRK-3665). The card was carrying FOUR rims:
+// MEASURED DEFECT, fixed here. The card was carrying FOUR rims:
 // SetSlab's GlassEdge (`edging` 0.46) and MirrorEdge (depth 12), then a
 // Canvas stroking a 1.2 px `glacier[4]` outline, then a SECOND GlassEdge
 // (0.35) and a SECOND MirrorEdge (depth 14, strength 1.0) declared in this

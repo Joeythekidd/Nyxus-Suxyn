@@ -102,7 +102,7 @@ def hypr_get_border():
 
 
 def eww_push(flag):
-    # TRK-2993: eww is retired. Do not spawn `eww update` zombies.
+    # eww is retired. Do not spawn `eww update` zombies.
     return
 
 

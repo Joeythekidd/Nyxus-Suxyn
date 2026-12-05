@@ -16,7 +16,7 @@ Pane {
     required property var clock
     required property var gemCap
     property alias search: stSearch.search
-    // WIP-252: the window stays mapped forever; the CARD is what goes
+    // the window stays mapped forever; the CARD is what goes
     // away. Item-level visibility inside a live window is ordinary QML —
     // no scene-graph teardown, no posted-event race. The linger keeps it
     // visible through the sink animation so the fade completes on screen.
@@ -28,7 +28,7 @@ Pane {
     height: root.swellHeight
     clip: true
     elevation: 2
-    // TRK-3651 — widgets have no outer bloom; a 20 px ramp here was the
+    // widgets have no outer bloom; a 20 px ramp here was the
     // extra "layer" on Start that the chips never drew.
     bloomAtRest: false
     // The start menu is glass, at the bar's density. It was
@@ -37,7 +37,7 @@ Pane {
     // own body; the GlassEdge's Glaze below supplies the depth the bar
     // gets from its gradient. Theme.qml § THE MATERIAL FORMULA.
     fill: Theme.panelMid   // TRK-1812
-    // ── ALL FOUR CORNERS, ONE RADIUS (WIP-335) ──────────────────────────
+    // ── ALL FOUR CORNERS, ONE RADIUS ──────────────────────────
     // Owner, 2026-08-11, looking at the live menu: "the corners around the
     // edges of the start menu, they look like there sharp and then round
     // both — we need to fix that."
@@ -61,7 +61,7 @@ Pane {
     radiusBR: Theme.r3
     radiusBL: Theme.r3
 
-    // TRK-3082: Start is Overlay over windows. Same sky crop as the
+    // Start is Overlay over windows. Same sky crop as the
     // chips so the glass mixes plum the way they do. z -1 is behind
     // Pane's fill shader. Owner 20:18 left this file alone because the
     // stack already matched; the mix still needs the sky underneath.
@@ -108,7 +108,7 @@ Pane {
 
     // GlassEdge / MirrorEdge / the glacier[4] seam sit AFTER the living
     // paint, same as SidePanel: the paint is the body, the edge is the
-    // pane. Swell ground is the next child — under the paint (WIP-265).
+    // pane. Swell ground is the next child — under the paint.
 
     // ── the living paint (see Bar.qml for the contract) ──────────────
     // THE WHOLE CARD, and it answers your hand anywhere on it.
@@ -134,7 +134,7 @@ Pane {
     // introStrength 0.55. See Bar.qml § brightness for why these three
     // move together — dye saturation, not gain, is what kills filaments.
     //
-    // ── the Swell body, MOVED UNDER THE PAINT (WIP-265) ──────────
+    // ── the Swell body, MOVED UNDER THE PAINT ──────────
     // Identical change and identical reasoning to SidePanel.qml — see
     // the block above its swirl Loader. `GlassEdge` draws ABOVE this
     // Loader, so WIP-259's `body: 1` was darkening the living paint
@@ -160,7 +160,7 @@ Pane {
         // widget chips. The 08-20 ISO lock (`active: false`) is lifted.
         // Gate on the pref AND on contentShown so the 30-layer
         // ShaderEffectSource chain tears down on close — a live solver
-        // in a never-unmapped window (WIP-252) is the segfault this
+        // in a never-unmapped window is the segfault this
         // Loader exists to prevent. contentShown holds through the
         // sink linger, then drops; the window itself stays mapped.
         active: Prefs.swirlEnabled && root.contentShown && !root.daily
@@ -208,7 +208,7 @@ Pane {
                 : Prefs.swirlMode
             ramp: PaintMood.ramp
             introStrength: 0.55
-            // TRK-4146 — this was a flat `0.85`, inherited from BarSeam
+            // this was a flat `0.85`, inherited from BarSeam
             // where the swirl IS the subject: a 168 px strip with nothing
             // on top of it. Start is not that. Here it is a backdrop with
             // twenty tiles and twenty labels over it, and at 0.85 the dye
@@ -241,7 +241,7 @@ Pane {
             ambientCurrentX: 0.042
             ambientCurrentY: 0.032
             ambientEvenSweep: true
-            // TRK-4146 — ambient dye is what builds the standing plume
+            // ambient dye is what builds the standing plume
             // between pointer strokes; trimmed under MAGMA so the cloud
             // thins instead of pooling over the grid.
             ambientDye: Theme.lookMagma ? 0.30 : 0.48
@@ -278,7 +278,7 @@ Pane {
     // trips the linter's missing-property check — the same warning class
     // as the undefined binding that shipped the unusable 2026.08.07 ISO.
     // The obvious silencer, a cast to Swirl, resolved to NULL at runtime
-    // and killed the Wake outright (WIP-216). A var is untyped, so member
+    // and killed the Wake outright. A var is untyped, so member
     // lookup is dynamic: nothing to warn about, and nothing to null.
     // A `var`, deliberately, and NOT `cardSwirl.item as Swirl`.
     // The cast was the previous attempt at silencing qmllint and it
@@ -316,7 +316,7 @@ Pane {
     // The glass sits ON the paint: Lip / Sheen / Glaze from the one
     // component the bar and the widget chips use. body 0 — density is
     // the swellGround under the swirl, not a second darkener over it
-    // (WIP-259 / WIP-265). wash 0 — TRK-3056, no extra crown strip.
+    // wash 0 — TRK-3056, no extra crown strip.
     GlassEdge {
         anchors.fill: parent
         radiusTL: Theme.r3
@@ -378,14 +378,14 @@ Pane {
         }
     }
 
-    // ══ THE GLASS MATERIAL (WIP-787) ═════════════════════════════════
+    // ══ THE GLASS MATERIAL ═════════════════════════════════
     // Owner 2026-08-19: the thing that MOVES around the EDGES when Start
     // opens. Component `GlassMaterial`; on-switch `focused`. Already here
     // — keep. Not GlassEdge (static lip), not MirrorEdge (static fall),
     // not ReactiveEdge (music/CPU colour, still at rest), not the card
     // Swirl (fills the face). Reuse recipe: GlassMaterial.qml § USE.
     // Position is the wiring: after those four, so the rim sits ON the
-    // paint and UNDER the content (WIP-265).
+    // paint and UNDER the content.
     GlassMaterial {
         anchors.fill: parent
         // The Start Menu holds the Hyprland focus grab whenever it is open,
@@ -421,7 +421,7 @@ Pane {
     ColumnLayout {
         visible: !root.daily
         anchors.fill: parent
-        // TRK-2910: the ONE frame — s6 vertical, s7 horizontal — the same
+        // the ONE frame — s6 vertical, s7 horizontal — the same
         // one Daily, the settings hub and every SetPage heading use. This
         // was s9 (32) at the sides against Daily's s6 in the same card and
         // s7 top and bottom: **1040 − 64 = 976 of content, now 1040 − 40 =

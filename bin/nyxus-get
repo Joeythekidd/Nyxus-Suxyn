@@ -4,7 +4,7 @@
 # ISO is how this product ships. This script is the documented terminal
 # path: clone the real GitHub remote (the only remote this repo has) and
 # print the next honest step. It does not bake. It does not invent a CDN.
-# It does not curl a payload into bash (WIP-769).
+# It does not curl a payload into bash.
 #
 # Documented command:
 #

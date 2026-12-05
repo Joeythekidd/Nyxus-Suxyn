@@ -379,7 +379,7 @@ SetPage {
                             pulse: page.actDev === pd.modelData && (btActMark.pending || btActMark.failed)
                         }
 
-                        // ── TRK-2935 · DISCONNECT IS A DANGER CASE ──────────
+                        // ── DISCONNECT IS A DANGER CASE ──────────
                         // `SetButton.qml`'s own header defines `danger` as "the
                         // action destroys something OR INTERRUPTS THE SESSION",
                         // and cutting a live Bluetooth link is the second one

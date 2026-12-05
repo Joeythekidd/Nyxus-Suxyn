@@ -1,7 +1,7 @@
 [Unit]
 Description=NYXUS Hemera — ask once whether to download virus definitions
 Documentation=man:freshclam(1)
-# The owner ruled on 2026-08-15 (WIP-665): the definition download is
+# The owner ruled on 2026-08-15: the definition download is
 # PROMPTED. Not bundled into the ISO, not fetched silently in the background.
 # This unit is the ASK, and nothing else — `defs prompt` downloads only if
 # the person clicks "Download now", and writes its answer down so that no

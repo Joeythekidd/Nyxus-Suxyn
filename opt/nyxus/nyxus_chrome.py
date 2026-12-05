@@ -425,7 +425,7 @@ CHROME_CSS = """
  *  section and that is also where the galaxy sweep starts. Every ground     *
  *  below moved off the inherited violet-black on 2026-08-05 (WIP-56/57);    *
  *  the LUMA of each was preserved exactly, so only the hue changed.         *
- *  THE BODY OF EVERY SURFACE IS TWO RAMPS, NOT A NUMBER (WIP-470):         *
+ *  THE BODY OF EVERY SURFACE IS TWO RAMPS, NOT A NUMBER:         *
  *      ground   rgba(2,4,5,.84) -> rgba(1,3,4,.89) -> rgba(1,2,4,.93)      *
  *               shell/Theme.qml swellGroundTop/Mid/Foot — what the Start   *
  *               menu and the desktop widgets actually draw                 *
@@ -469,7 +469,7 @@ CHROME_CSS = """
 @define-color view_bg_color                rgba(3, 8, 10, 0.16);
 @define-color view_fg_color                #edf1ff;
 
-/* ── CHROME IS SOLID AND IT IS ROSE (unified 2026-08-12, WIP-420) ────────── *
+/* ── CHROME IS SOLID AND IT IS ROSE (unified 2026-08-12) ────────── *
  * Every name in this block used to be WHITE AT 1.2-10% ALPHA. White at low
  * alpha over a dark ground is a GREY, which §4.5 bans outright, and gtk-3.0/
  * gtk-4.0 moved off it on 2026-08-08 under this same heading.
@@ -504,9 +504,9 @@ CHROME_CSS = """
  * Keep byte-identical with gtk-4.0/gtk.css; gates 13us and 13vd both check. */
 @define-color headerbar_bg_color           transparent;
 @define-color headerbar_fg_color           #edf1ff;
-/* WIP-520: damped to the widgets' weight, and kept in step with the
+/* damped to the widgets' weight, and kept in step with the
  * --headerbar-border-color twin in the :root block below. Two spellings of one
- * name must never disagree (gate 13us, WIP-420). */
+ * name must never disagree (gate 13us). */
 @define-color headerbar_border_color       rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
 @define-color headerbar_backdrop_color     transparent;
 @define-color headerbar_shade_color        rgba(0, 0, 0, 0.42);
@@ -515,13 +515,13 @@ CHROME_CSS = """
 @define-color sidebar_bg_color             transparent;
 @define-color sidebar_fg_color             #edf1ff;
 @define-color sidebar_backdrop_color       transparent;
-/* WIP-520: damped, in step with --sidebar-border-color below (gate 13us). */
+/* damped, in step with --sidebar-border-color below (gate 13us). */
 @define-color sidebar_border_color         rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
 @define-color sidebar_shade_color          rgba(0, 0, 0, 0.38);
 @define-color secondary_sidebar_bg_color   transparent;
 @define-color secondary_sidebar_fg_color   #edf1ff;
 @define-color secondary_sidebar_backdrop_color transparent;
-/* WIP-520: same long vertical line, same damped weight. */
+/* same long vertical line, same damped weight. */
 @define-color secondary_sidebar_border_color   rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
 @define-color secondary_sidebar_shade_color    rgba(0, 0, 0, 0.34);
 
@@ -537,7 +537,7 @@ CHROME_CSS = """
  * surface with no root beneath it. That argument is answered by the
  * compositor, not by opacity — decoration:blur:popups frosts them, and gate
  * 13pu check 12 holds the glass and the blur together as one decision. */
-/* WIP-470: was a flat rgba(3, 7, 10, 0.66). A named colour cannot hold a
+/* was a flat rgba(3, 7, 10, 0.66). A named colour cannot hold a
  * gradient, so this is the Start menu's material sampled at its mid stop —
  * ground rgba(1,3,4,0.89) over surface rgba(3,7,9,0.20) = rgba(1,3,4,0.91).
  * The real three-stop ramp is painted by the popover/menu/tooltip rules. */
@@ -616,7 +616,7 @@ CHROME_CSS = """
   --card-bg-color:          rgba(3, 7, 9, 0.34); /* finish 2026-09-08 */
 }
 
-/* TRK-3000 — libadwaita accent trio is glacier ice, never rose/plum as a
+/* libadwaita accent trio is glacier ice, never rose/plum as a
  * fill. Stops are `_paint_layers.glacier` + `_palette_fixed.void`.
  *
  *   accent_bg_color  FILL behind a switch / .primary / suggested-action
@@ -720,7 +720,7 @@ window > .background, window > .solid-csd {
      * neither a hole nor a wall of the wrong colour.
      *
      * It is also the layer this sheet never had. `shell/SetSlab.qml`
-     * (TRK-3310) measured what its absence costs: 10.6% of whatever is
+     * measured what its absence costs: 10.6% of whatever is
      * BEHIND the window reaches the eye through the stack, which is why
      * the owner's terminal read straight through a Settings window. With
      * the floor it is 0.0%, and the composited colour does not move —
@@ -770,7 +770,7 @@ window > .background, window > .solid-csd {
          * GlassEdge's own 55% belongs to its `body: 1` gradient, and there
          * is no body in this stack.
          *
-         * NOT swellTop/Mid/Foot (0.68/0.76/0.82, WIP-259): superseded, read
+         * NOT swellTop/Mid/Foot (0.68/0.76/0.82): superseded, read
          * by nothing in shell/, and Theme.qml records that at those values
          * "a browser's text still read straight through". */
         linear-gradient(to bottom,
@@ -932,7 +932,7 @@ headerbar, .titlebar {
     box-shadow: inset 0  1px 0 rgba(209, 224, 255, 0.20); /* finish 2026-09-08 */
     padding: 6px 14px;
 }
-/* TRK-3145 — first-party only. install_chrome adds .nyxus-app.
+/* first-party only. install_chrome adds .nyxus-app.
  * Chromium / Ghostty never load this class. Glacier Crown + Lip
  * (glacier[6] sheen, glacier[0] lip, hairline seam) — same tokens
  * as Start GlassEdge, not a second hue. */
@@ -961,7 +961,7 @@ headerbar button:hover, .titlebar button:hover {
     border-color: #7fe8ff; /* finish 2026-09-08 */
     color: #edf1ff; /* finish 2026-09-08 */
 }
-/* TRK-3000 — `headerbar button` is more specific than `button.primary`.
+/* `headerbar button` is more specific than `button.primary`.
  * Without this, a dialog OK stays a glass hole. Same ice as the body rule. */
 headerbar button.primary,
 headerbar button.suggested-action,
@@ -1033,7 +1033,7 @@ windowcontrols button.close:hover {
  * One treatment for ALL containers. Eliminates per-app neon card classes —
  * they all collapse here. Everything is the same.
  *
- * ⚠ 2026-08-28, TRK-3270 — THIS IS THE WIDGET'S FACE NOW, AND IT IS TWO
+ * ⚠ 2026-08-28, THIS IS THE WIDGET'S FACE NOW, AND IT IS TWO
  * LAYERS RATHER THAN ONE FILL.
  *
  * Owner, 2026-08-27: "I need all the Nyxus apps to carry the same look as
@@ -1075,10 +1075,10 @@ windowcontrols button.close:hover {
 .card-orange, .card-red, .card-yellow, .card-mono, .card-white,
 /* phantom theme.css consumers */
 frame, .card, .boxed-list {
-    /* ── 0 · THE OPAQUE FLOOR · Theme.elevated (TRK-3372) ──────────────── *
+    /* ── 0 · THE OPAQUE FLOOR · Theme.elevated ──────────────── *
      * `transparent` was layer 0 missing. The block above describes the
      * recipe as a two-layer stack, and that description predates
-     * `SetSlab.qml` (TRK-3310), which added the floor and made it five. */
+     * `SetSlab.qml`, which added the floor and made it five. */
     background-color: #071318;
     background-image:
         /* ── 3 · THE GLASS EDGE · GlassEdge.qml at `body: 0` ───────────── *
@@ -1298,7 +1298,7 @@ gridview > child:hover, flowboxchild:hover { background-color: rgba(237, 241, 25
  * why Settings' sidebar divider still measured rgb(125,23,78), red over green
  * +102 down 762 px, after the headerbar rule beside it had already come down
  * to +5. Found by measuring the pixels after the edit rather than trusting
- * that the edit had landed (WIP-520). Keep BOTH spellings: the un-hyphenated
+ * that the edit had landed. Keep BOTH spellings: the un-hyphenated
  * ones are harmless and some GTK builds have used them. */
 .sidebar, .navigation-sidebar,
 splitview > .sidebar-pane, splitview > .content-pane,
@@ -1323,7 +1323,7 @@ overlay-split-view > .sidebar-pane {
      * file. It is `glassBorder` / plumBody now, the same rung every other rim
      * in the build takes.
      *
-     * ⚠ WIP-520 — at the WIDGETS' weight, for the reason spelled out on the
+     * ⚠ at the WIDGETS' weight, for the reason spelled out on the
      * headerbar rule above. This divider measured rgb(124, 23, 78) running
      * 762 px down the window (red leading green by +101) against a widget rim
      * at +1..+5; it is the "magenta edge glow down the window" in the owner's
@@ -1379,7 +1379,7 @@ scrollbar slider:disabled     { background-color: rgba(183, 230, 242, 0.22); } /
 entry, spinbutton,
 .input-mono, .input-mono, .input-mono, .input-mono,
 .input-mono, .input-mono, .input-mono, .input-mono, .input-mono {
-    /* TRK-3003 — ice well: crown glacier[6], lip glacier[0], seam glacier[4]. */
+    /* ice well: crown glacier[6], lip glacier[0], seam glacier[4]. */
     background-color: rgba(4, 11, 14, 0.86); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
     color: #edf1ff;
@@ -1464,7 +1464,7 @@ button:hover,
  * 5ce13177 is QML SoftPress.frag. GTK has no shader. Analog: inset AO well
  * + glacier[6] meniscus + glacier[0] inner rim on :active. The press is an
  * ICE DENT and carries no hue of its own, which is why it survived the
- * 2026-08-22 revert to the 87da09fe bake palette untouched (TRK-1460).
+ * 2026-08-22 revert to the 87da09fe bake palette untouched.
  * Keep lockstep with gtk-3.0/gtk-4.0 gtk.css (13us). */
 button:active {
     background-color: rgba(2, 5, 6, 0.34); /* finish 2026-09-08 */
@@ -1587,7 +1587,7 @@ dropdown, dropdown > button {
 dropdown > button:hover { border-color: #7fe8ff; } /* finish 2026-09-08 */
 dropdown arrow, dropdown > button arrow { color: #c9d0e8; } /* finish 2026-09-08 */
 dropdown > popover listview > row:selected { background-color: rgba(183, 230, 242, 0.13); box-shadow: none; } /* finish 2026-09-08 */
-/* WIP-470: these were hand-tuned flats at 0.92 / 0.96 with a white-at-18%
+/* these were hand-tuned flats at 0.92 / 0.96 with a white-at-18%
  * rim — near-walls with a grey hairline, two more surfaces "painting their own
  * body" instead of reading the tokens. They are the DEEP end of the one
  * material now: the ground+surface pair, and the plum rim every other edge in
@@ -1811,7 +1811,7 @@ window.dialog, window.messagedialog, window.alert,
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
- *  GALAXY GLASS CONTROLS (2026-08-08, WIP-139) — the owner's "frosted +
+ *  GALAXY GLASS CONTROLS (2026-08-08) — the owner's "frosted +
  *  blurred + neon mixed in everywhere": toggles, scrollbars, sliders,
  *  checks, focus rings and selection all wear the galaxy accent instead
  *  of flat white. Appended last so it wins at PRIORITY_USER across every
@@ -1920,7 +1920,7 @@ check:checked, radio:checked, check:indeterminate {
     background-color: rgba(3, 7, 9, 0.50); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
     border-color: #b7e6f2; /* finish 2026-09-08 */
-    /* The 6px halo is gone (WIP-629): the skel sheets carry no checked
+    /* The 6px halo is gone: the skel sheets carry no checked
      * glow — the solid ice fill and the lit border are the state. */
     color: #b7e6f2; /* finish 2026-09-08 */
 }
@@ -1977,8 +1977,8 @@ label selection, *:selected {
 /* The selected row is defined ONCE, above, and it is solid. The 0.20-alpha
  * block that stood here was the second of two definitions in this file. Do not
  * re-add one; change the rule above and gtk-3.0/gtk-4.0 gtk.css together. */
-/* TRK-3000 — Adwaita / first-party primary is glacier ice, never rose.
- * TRK-3366 — and it is the STONE, not a plate: dark derived ground
+/* Adwaita / first-party primary is glacier ice, never rose.
+ * and it is the STONE, not a plate: dark derived ground
  * (elevated + glacier[0] 0.16 = #1a353d), glacier[0] ring, peak-ice text —
  * the shell's own SetIceFace lens language, owner 2026-08-28 "all nyxus
  * apps follow that same look". Checked = the ruled selected ground #0e1f2e.
@@ -2097,7 +2097,7 @@ calendar > grid > label.today {
     background-color: transparent; /* finish 2026-09-08 */
     color: #edf1ff;
     border-radius: 8px;
-    /* gold_glow #d8a464 — a point of light, never a gold fill (TRK-3000). */
+    /* gold_glow #d8a464 — a point of light, never a gold fill. */
     box-shadow: inset 0 0 0 1px #d8a464;
 }
 calendar > grid > label:selected {
@@ -2123,7 +2123,7 @@ columnview > header > button {
 }
 columnview > header > button:hover { color: #edf1ff; }
 
-/* ── THE CARD SECTION HEADER (TRK-3272) ─────────────────────────────────── *
+/* ── THE CARD SECTION HEADER ─────────────────────────────────── *
  * The reference capture of the owner's own desktop shows the same header on
  * every widget: a small uppercase letterspaced title with a coloured pip at
  * the leading edge, and a dimmed readout trailing right. `Widgets.qml`
@@ -2286,7 +2286,7 @@ _CHROME_PROVIDER_INSTALLED = False
 
 
 # ── Hover scramble effect ────────────────────────────────────────────────────
-# Owner 2026-08-25 / TRK-3069: prior-build leftover. Off means off.
+# Owner 2026-08-25 / prior-build leftover. Off means off.
 # The letter-shuffle was inherited from the prior NYXUS build. Do not
 # re-arm it. The class and helpers stay so leftover callers cannot
 # resurrect the walk; attach_scramble / _walk_attach_scramble / trigger
@@ -2317,7 +2317,7 @@ class _Scrambler:
         self.step     = 0
 
     def trigger(self):
-        # Owner 2026-08-25 / TRK-3069: prior-build leftover. Off means off.
+        # Owner 2026-08-25 / prior-build leftover. Off means off.
         return
         # Don't re-trigger mid-animation
         if self.tick_id:
@@ -2801,7 +2801,7 @@ def install_chrome(window: Gtk.Window, *, page_key: str = "_home",
         except Exception as e:
             log.warning("install_chrome title: %s", e)
 
-    # Owner 2026-08-25 / TRK-3069: prior-build leftover. Off means off.
+    # Owner 2026-08-25 / prior-build leftover. Off means off.
     # Do not call _walk_attach_scramble or schedule +600/+2000 re-walks.
     return None
 

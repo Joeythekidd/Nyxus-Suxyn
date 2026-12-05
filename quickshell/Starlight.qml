@@ -22,7 +22,7 @@ PanelWindow {
 
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
-    // TRK-3605 · THE SKY LIVES ON `Background`, NOT `Bottom`.
+    // THE SKY LIVES ON `Background`, NOT `Bottom`.
     //
     // The owner, 2026-09-01: "my background image goes over the widgets some
     // how". It does, and it is a stacking order rather than anything about the
@@ -110,7 +110,7 @@ PanelWindow {
         property real uTime: 0
         property real uDensity: Prefs.starlightDensity
         // uRes.z = shooting-star gate · uRes.w = celestial-artwork gate (the
-        // RR Bespoke painted galaxy, in the theme's measured stops — WIP-206)
+        // RR Bespoke painted galaxy, in the theme's measured stops)
         property vector4d uRes: Qt.vector4d(width, height, Prefs.starlightShooting ? 1 : 0,
                                             Prefs.starlightNebula ? 1 : 0)
         // The sky breathes with the music (owner 2026-08-09: "my whole
@@ -133,7 +133,7 @@ PanelWindow {
         // x twinkleSpeed · y sparkle(spikes) · z warmth · w master intensity.
         // THE REFERENCE DEMO'S OWN DEFAULTS — v1 shipped warmth 0.55 against
         // the demo's 0.22 and the whole field read amber; a real headliner
-        // is icy white with warm points as the exception (WIP-205).
+        // is icy white with warm points as the exception.
         property vector4d uLook: Qt.vector4d(0.55, 0.90, 0.22, 1.0 + beatLift)
 
         // The nebula follows the look (Settings ▸ Appearance ▸ Theme): ICE

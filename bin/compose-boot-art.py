@@ -182,7 +182,7 @@ def build_grub(repo_root: Path, out_dir: Path, inter_ttc: Path,
 #  still. Fonts: Inter Bold 16 (bold16.pf2) / Inter Regular 12
 #  (regular12.pf2), both next to this file — package `inter-font`.
 #
-#  THE LEADING '+' ON EVERY COMPONENT BLOCK IS LOAD-BEARING (WIP-85).
+#  THE LEADING '+' ON EVERY COMPONENT BLOCK IS LOAD-BEARING.
 #  Without it GRUB's theme parser aborts on the first block and the
 #  menu silently drops to plain text:
 #    error: gfxmenu/theme_loader.c:read_property: expected separator

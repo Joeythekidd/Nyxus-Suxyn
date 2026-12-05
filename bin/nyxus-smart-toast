@@ -8,7 +8,7 @@
 # no MTA and nobody has ever opened a local mailbox on it, so the default
 # route is a warning that is technically emitted and functionally silent —
 # the same defect class as the user units that shipped WantedBy a target
-# nothing pushes (WIP-529).
+# nothing pushes.
 #
 # /etc/smartd.conf therefore ships `-m <nothing> -M exec <this script>`:
 # no mail, this instead.

@@ -139,7 +139,7 @@ void main(){
     // value here sits on the red-orange rung of the ladder instead.
     vec3 ember = (length(uEyeCol) > 0.05) ? uEyeCol : vec3(1.00, 0.32, 0.05);
 
-    // ══ TRK-4215 · THE CRUST CARRIES THE TINT NOW ════════════════════════
+    // ══ THE CRUST CARRIES THE TINT NOW ════════════════════════
     // TRK-4148 took the etch's ladder top from `uEyeCol`, measured the gain
     // honestly as "a real gain and a modest one, NOT the whole repair", and
     // said plainly where the rest of it lives: "the rest of the sameness is
@@ -212,7 +212,7 @@ void main(){
     col += lava * crack * 2.1 * rock;
     // Hot cracks: a hard boost through this tonemap saturates G up to R
     // and reads YELLOW. Lower ratio, lower gain — stays orange.
-    // TRK-4215 — same ratio, same gain, the tile's own hue.
+    // same ratio, same gain, the tile's own hue.
     col += mix(vec3(1.0, 0.34, 0.06), laneN, 0.70)
            * pow(crack, 2.4) * 2.2 * rock;
     col += env(reflect(rd, N)) * (0.02 + 0.10 * fres) * vec3(1.0, 0.38, 0.10);
@@ -223,7 +223,7 @@ void main(){
     // the tile and it is multiplied by 1.35 before a tonemap that pushes
     // saturated channels together, so it was the single largest source of
     // the "more yellow-ish" the owner read at bar size.
-    // TRK-4215 — the brightest warm value on the tile, so it is also the
+    // the brightest warm value on the tile, so it is also the
     // one that decides which colour the tile reads as from across the room.
     // Held at 0.60 rather than the cracks' 0.70: this term is multiplied by
     // 1.35 into the tonemap, and its own note above is why that is careful.
@@ -281,7 +281,7 @@ void main(){
     // Ladder top pulled 0.70 -> 0.56 green: the top rung is where a lit
     // glyph spends most of its pixels, and gold there was the etch reading
     // yellow independently of the rim.
-    // TRK-4148 — the top rung was the literal vec3(1.00, 0.56, 0.28), and
+    // the top rung was the literal vec3(1.00, 0.56, 0.28), and
     // that one constant is a large part of why every MAGMA app icon looked
     // like every other MAGMA app icon. Nearly the whole NYXUS-Dark set is
     // drawn in ice, plum and violet, so nearly every glyph is "cold" by the

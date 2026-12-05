@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 // Nyxus Suxyn — Settings ▸ Ease of Access ▸ Keep awake.
 // Nested `power` object in settings.json. Prefs / Screensaver read
-// saver_on, saver_secs, lock_secs and (Q-031) display_secs / display_secs_battery. TRK-4210: the old comment named a
+// saver_on, saver_secs, lock_secs and (Q-031) display_secs / display_secs_battery. the old comment named a
 // hypridle generator that is not in this repo or on the owner's machine, so
 // lock_secs was a stored number with no actor. The shell now owns the idle
 // timers and still hands locking to nyxus-lock-guard.
@@ -45,7 +45,7 @@ SetPage {
 
     readonly property bool saverOn: Number(page.power.saver_on) !== 0
     readonly property int saverSecs: Number(page.power.saver_secs)
-    // TRK-4210 · 0 IS A REAL ANSWER, NOT AN OUT-OF-RANGE ONE.
+    // 0 IS A REAL ANSWER, NOT AN OUT-OF-RANGE ONE.
     // Giving lock_secs an actor (Screensaver.qml) turned a stored number into
     // a machine that locks itself. Clamping the slider to 60..3600 would have
     // meant no way to say "never" — a setting the owner cannot switch off is
@@ -276,7 +276,7 @@ SetPage {
         }
     }
 
-    // TRK-1261 — this page writes the nested `power` object; the object is the setting.
+    // this page writes the nested `power` object; the object is the setting.
     SetResetRow {
         what: qsTr("Keep awake")
         keys: ["power"]

@@ -29,7 +29,7 @@ apply_on() {
       keyword decoration:dim_strength 0.35" 2>&1 | sed 's/^/  hypr: /' || true
   } >> "${LOG}" 2>&1
   echo "on" > "${STATE}"
-  # TRK-2993: no `eww update` — Quickshell reads the state file if it cares.
+  # no `eww update` — Quickshell reads the state file if it cares.
 }
 
 apply_off() {
@@ -41,7 +41,7 @@ apply_off() {
       keyword decoration:dim_inactive false" 2>&1 | sed 's/^/  hypr: /' || true
   } >> "${LOG}" 2>&1
   echo "off" > "${STATE}"
-  # TRK-2993: no `eww update`.
+  # no `eww update`.
 }
 
 case "${ACTION}" in

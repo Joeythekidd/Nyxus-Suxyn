@@ -24,7 +24,7 @@
 # deleted — `--motd` still prints it, which is where the bootstrap, the
 # updater and the TUI use it. It is only off the header.
 #
-# ── STICKY MECHANISM (TRK-2998 / TRK-3065 / TRK-3548) ────────────────────
+# ── STICKY MECHANISM ────────────────────
 # DECSTBM reserved margin + redraw. Ghostty is the Terminal (kitty is not
 # packaged; tmux is not packaged), so a status-bar host does not exist here
 # and the scroll region is the reserved-margin path that actually ships.
@@ -308,7 +308,7 @@ _sticky_redraw() {
   printf '\0338'
 }
 
-# TRK-3727 · WHAT A RESIZE NEEDS, WHICH IS NEITHER OF THE OTHER TWO.
+# WHAT A RESIZE NEEDS, WHICH IS NEITHER OF THE OTHER TWO.
 #
 # Owner, after saying it four times: "my terminal is still messed up". The
 # repro, finally caught on his machine rather than reasoned about: scroll some

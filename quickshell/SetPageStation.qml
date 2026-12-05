@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ System ▸ Rooms (TRK-1703).
+// Nyxus Suxyn — Settings ▸ System ▸ Rooms.
 //
 // EVERY CONTROL ON THIS PAGE IS WIRED END TO END. This repo has twice shipped
 // a setting that recorded a preference nothing read, and that is exactly why
@@ -402,7 +402,7 @@ SetPage {
             }
         }
 
-        // ── TRK-2935 · "BACK TO MAIN" DISCARDS A CHOICE ─────────────
+        // ── "BACK TO MAIN" DISCARDS A CHOICE ─────────────
         // `house wallpaper <room> --clear` throws away the wallpaper the
         // user picked for this room and cannot put it back, so the button is
         // `danger`: it asks a second time, in place. Shown only while the room
@@ -480,7 +480,7 @@ SetPage {
         }
     }
 
-    // ── audit-0908 · TRK-3970 ───────────────────────────────────────────
+    // ── audit-0908 ───────────────────────────────────────────
     // The five keys this page writes. The ROOMS are not among them and must
     // not be: the shelf lives in nyxus-house's own JSON and is edited through
     // `page.house(...)`, so a settings reset that took them would silently

@@ -4,7 +4,7 @@
  * and rewrites this file every time the look changes, and on every shell start.
  * Editing it by hand is pointless; edit the two arms of applyHyprLook instead.
  *
- * TRK-4211: GTK4 had this generated file and GTK3 did not, so gtk-3.0/gtk.css
+ * GTK4 had this generated file and GTK3 did not, so gtk-3.0/gtk.css
  * kept the ICE accent even when the shell switched to MAGMA. This placeholder
  * mirrors GTK4's ICE @define-color values so the import never dangles on a
  * fresh install. Do not add the GTK4 `:root` prelude here; GTK3's parser treats

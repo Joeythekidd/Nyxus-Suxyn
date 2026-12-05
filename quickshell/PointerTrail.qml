@@ -9,7 +9,7 @@ import Quickshell.Wayland
 import QtQuick
 
 PanelWindow {
-    // TRK-1221: reduced motion = no trail. The Overlay stays mapped but paints
+    // reduced motion = no trail. The Overlay stays mapped but paints
     // nothing and its repaint Timer is stopped.
     visible: !Prefs.reducedMotion
     id: root

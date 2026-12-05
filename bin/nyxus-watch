@@ -3,7 +3,7 @@
 #
 # Chromium is the default browser (HANDOFF) and ships with no Widevine CDM.
 # Baking the CDM onto the ISO is redistribution, which Google's licence
-# forbids (WIP-500). Owner 2026-08-20: Chromium only; do not launch Firefox.
+# forbids. Owner 2026-08-20: Chromium only; do not launch Firefox.
 # Users fetch Widevine on this machine themselves (AUR chromium-widevine
 # pattern: Chrome's .deb, extract the CDM). This helper opens Help.
 #

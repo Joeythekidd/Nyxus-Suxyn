@@ -45,7 +45,7 @@ Item {
     // files changes nothing you can see while the shell is running — that trap
     // is exactly how the defect below survived.
     //
-    // ── WIP-777 · 2026-08-17 — THE FLOOR, AND A DRIFT THIS EXPOSED ─────────
+    // ── 2026-08-17 — THE FLOOR, AND A DRIFT THIS EXPOSED ─────────
     // The byte-identity rule above was BROKEN and had been since WIP-531
     // (2026-08-12). That task took the three near-whites out of the window rim
     // on the owner's own complaint ("that pink i dont want") — it changed the
@@ -100,7 +100,7 @@ Item {
     //   d8a464 = _ramps.gold[2] (_palette_fixed.gold_glow/rich_gold)   9.167:1
     readonly property var heavyStops: ["9b621b", "d8a464", "9b621b", "d8a464", "9b621b", "d8a464"]
 
-    // ══ TRK-4173 · the look-aware rim · 2026-09-15 ════════════════════════
+    // ══ the look-aware rim · 2026-09-15 ════════════════════════
     // Owner, on a MAGMA desktop: "i dont see the borders glowing and
     // pulsating to the music".
     //
@@ -152,7 +152,7 @@ Item {
     readonly property string cLightB:   root._magma ? "ffd27a" : "b7e6f2"
     readonly property string cDarkEnd:  root._magma ? "b0653a" : "4f7fa6"
     readonly property string cHaloDeep: root._magma ? "6b2a15" : "274b7a"
-    // ── STRIKE COLOUR · why magma goes WHITE-HOT · TRK-4176 ──────────────
+    // ── STRIKE COLOUR · why magma goes WHITE-HOT ──────────────
     // First pass used ff7847 / ff9a3c -- the look's own ember and gold.
     // Correct by the contrast table, and nearly invisible in motion, for a
     // reason the ice column hides: on ICE the strike jumps FAMILY, glacier
@@ -209,7 +209,7 @@ Item {
     // carry a 16 s fade and the explicit goal was to not be "the old 50 ms
     // beat writer".
     //
-    // TRK-4176: 120 ms cannot render a beat. After the decay fix a strike
+    // 120 ms cannot render a beat. After the decay fix a strike
     // rises and falls in ~114 ms, which is SHORTER than the write interval —
     // so the writer samples the strike envelope at a slower rate than the
     // envelope itself and lands on a random phase of it, missing most peaks
@@ -507,7 +507,7 @@ Item {
         // owns, so pushing its range and alpha on the beat is what makes the
         // edge look like it is breathing rather than just changing colour.
         // This is the term you see from across the room.
-        // TRK-4176: the beat terms were k*0.55 on range and k*1.30 on alpha.
+        // the beat terms were k*0.55 on range and k*1.30 on alpha.
         // With `kick` pinned at a mean of 0.816 and never falling below
         // 0.668, those terms were effectively a constant offset rather than
         // a modulation -- the halo sat permanently near its bloom and had
@@ -529,7 +529,7 @@ Item {
             ["general:col.active_border", parts.join(" ") + " 45deg"],
             ["general:col.inactive_border", inParts + " 135deg"],
           // ── border_size: 1, which is what the profile actually declares ──
-          // WIP-779: this line forced 3 while `nyxus-hyprland-general.conf`
+          // this line forced 3 while `nyxus-hyprland-general.conf`
           // and `hyprland.conf` BOTH declare 1, under a comment in this file
           // claiming "both say 3". They do not. Because a `hyprctl keyword`
           // beats a config and this writer runs every `updateMs` (120 ms),
@@ -550,7 +550,7 @@ Item {
           // real finding, and the note above about the rotating sweep no
           // longer needing 3 px still stands.
           //
-          // TRK-4175, 2026-09-15: 1 px went too far the other way. The
+          // 2026-09-15: 1 px went too far the other way. The
           // owner asked to see the pulse working and could not, and a 1 px
           // line is not visible as a pulse from a seating distance no
           // matter how correct its contrast is. 2 px is the compromise:

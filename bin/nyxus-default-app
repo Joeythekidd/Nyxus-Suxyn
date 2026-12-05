@@ -24,7 +24,7 @@ import os, re, shlex, shutil, subprocess, sys
 ROLE_MIME = {"browser": "x-scheme-handler/https", "terminal": "x-scheme-handler/terminal"}
 FALLBACK = {
     "browser": [["chromium"], ["firefox"]],
-    "terminal": [["ghostty"]],          # Ghostty is THE terminal (TRK-953 / TRK-3001): never kitty/foot
+    "terminal": [["ghostty"]],          # Ghostty is THE terminal: never kitty/foot
 }
 CWD_FLAG = {"ghostty": "--working-directory=%s", "foot": "--working-directory=%s",
             "kitty": "--directory=%s", "alacritty": "--working-directory=%s",

@@ -28,7 +28,7 @@
 // process per line), the file rotates to perf.log.1 at 256 KiB, and the
 // batch is capped at 200 lines between flushes — a storm drops lines and
 // says how many, it does not grow without bound. Nothing here reads the log;
-// nyxus-smoke-probe (TRK-1270) and the Health page (TRK-1233, CR) do.
+// nyxus-smoke-probe and the Health page (TRK-1233, CR) do.
 //
 // NOT a profiler and not a claim: a budget miss logged here is a symptom with
 // a timestamp, to be put beside the shell.log and the journal. The numbers

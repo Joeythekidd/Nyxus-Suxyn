@@ -95,7 +95,7 @@ DEFAULT_BG = "transparent"
 CONTEXT_MENU = "nyxus-context-menu.sh"
 CONTEXT_MENU_FALLBACK = Path("/usr/local/bin") / CONTEXT_MENU
 
-# ── WIP-557 · ASK THE SHELL FIRST ─────────────────────────────────────────
+# ── ASK THE SHELL FIRST ─────────────────────────────────────────
 # The script above draws rofi. rofi is a different toolkit, so the desktop's
 # right-click menu never matched anything else on the screen, and the owner
 # reported it as "the odd one that didnt belong and wasnt themed" more than
@@ -244,7 +244,7 @@ def paints_background(cfg: dict) -> bool:
     )
 
 
-# ── WIP-783 · WHY `bg_color = "transparent"` NEVER ONCE TOOK EFFECT ───────
+# ── WHY `bg_color = "transparent"` NEVER ONCE TOOK EFFECT ───────
 # The class `window.nyx-transparent` is the opt-out that `etc/skel/.config/
 # gtk-4.0/gtk.css` already ships, in its own words, "for the surfaces that
 # genuinely want the wallpaper straight through". This surface is the largest
@@ -430,7 +430,7 @@ def eject_device(path: str) -> None:
 
 
 # Ice chrome for Recents / USB — same glacier CTAs as Notes. Never a
-# Gtk.MessageDialog as the only UI (TRK-3188).
+# Gtk.MessageDialog as the only UI.
 ICE_PANE_CSS = f"""
 .desk-ice {{ background-color: {VOID}; color: {ICE_PEAK}; }}
 .desk-ice-kicker {{
@@ -1191,7 +1191,7 @@ class DesktopEntry:
     def _trust(self) -> None:
         # GLib refuses Gio.DesktopAppInfo.launch() for ~/Desktop/*.desktop
         # that are not marked trusted (no dialog on a layer-shell surface,
-        # so the click is a silent no-op — WIP-660). chmod +x is necessary
+        # so the click is a silent no-op). chmod +x is necessary
         # and not sufficient; gio metadata is the other half.
         try:
             mode = self.path.stat().st_mode
@@ -1233,7 +1233,7 @@ class DesktopEntry:
             return None
         # pygobject returns (ok, argv) — a 2-tuple. list() of that tuple is
         # [True, ['pkexec', ...]] and Popen TypeErrors, which is a silent
-        # no-op for Install Nyxus Suxyn (WIP-660). Unpack, then shlex.
+        # no-op for Install Nyxus Suxyn. Unpack, then shlex.
         argv = None
         try:
             parsed = GLib.shell_parse_argv(cmdline)
@@ -1524,7 +1524,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
         super().__init__(application=app)
         self.monitor = monitor
         self.cfg = cfg
-        # WIP-783 — before any content exists, so there is never a frame of
+        # before any content exists, so there is never a frame of
         # the app-window glass on the desktop. See transparent_css_class().
         _tcls = transparent_css_class(cfg)
         if _tcls:
@@ -1755,7 +1755,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
                   x: float, y: float) -> None:
         hit = self._hit_is_icon(x, y)
         button = gesture.get_current_button()
-        # WIP-39: right-click produced nothing on a booted image and there was
+        # right-click produced nothing on a booted image and there was
         # no way to tell whether the press ever reached this handler. Log every
         # press, so an empty desktop.log means the click never arrived (another
         # surface above BOTTOM, or the layer not focusable) while a logged
@@ -2328,9 +2328,9 @@ class DesktopSurface(Gtk.ApplicationWindow):
         return 0, 0
 
     def _on_icon_context(self, entry: DesktopEntry) -> None:
-        # TRK-1510: same pre-flight as bare-desktop right-click. The shell
+        # same pre-flight as bare-desktop right-click. The shell
         # draws the themed icon menu; `_spawn_menu("icon", …)` is the
-        # fallback when it does not answer (WIP-126). Pickers for Open with /
+        # fallback when it does not answer. Pickers for Open with /
         # Rename / Delete stay in `nyxus-context-menu.sh act`, which both
         # front ends call — they are not a reason to keep the whole menu on
         # rofi.

@@ -17,7 +17,7 @@
 # (faulthandler, see nyxus_desktop.py).
 #
 # The libgtk4-layer-shell preload contract is unchanged: the library must be in
-# the process BEFORE GTK opens its Wayland connection (WIP-174). Without it the
+# the process BEFORE GTK opens its Wayland connection. Without it the
 # desktop degrades to a plain window; a real layer surface shows in
 # `hyprctl layers` as namespace nyxus-desktop and never in `hyprctl clients`.
 

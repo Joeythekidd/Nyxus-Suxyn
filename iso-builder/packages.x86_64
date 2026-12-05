@@ -1,7 +1,7 @@
 # ============================================
 # NYXUS
 # Copyright © 2026 Joseph A. Sierengowski
-# Released under the MIT licence (see LICENSE)
+# All Rights Reserved
 # NYX-J5W-2026-SIERENGOWSKI-LOCKED
 # ============================================
 #
@@ -128,7 +128,7 @@ wlogout
 dunst
 xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
-# Settings portal colour-scheme (CS-1057 / TRK-1211, 2026-08-22). The gtk
+# Settings portal colour-scheme (CS-1057 / 2026-08-22). The gtk
 # portal serves org.freedesktop.impl.portal.Settings — the only way a Flatpak
 # or Electron app learns the OS is dark — by READING GSettings
 # org.gnome.desktop.interface color-scheme. Both were only transitive here
@@ -274,7 +274,7 @@ python-cairo
 python-psutil
 python-cryptography
 
-# ── NYXUS Studio's deps, packaged so first login does NOT pip (WIP-322) ──
+# ── NYXUS Studio's deps, packaged so first login does NOT pip ──
 # nyxus-studio.tgz's install.sh runs, at FIRST LOGIN:
 #     pip install --user sounddevice soundfile scipy trimesh
 # for any of the four it cannot already import. On a live stick that is a
@@ -311,7 +311,7 @@ python-reportlab
 # fallback at first run. The `whois` C binary below covers the CLI need.
 whois
 
-# ── input methods (WIP-118) ───────────────────────────────────────
+# ── input methods ───────────────────────────────────────
 # The build shipped noto-fonts-cjk, so Chinese, Japanese and Korean RENDERED
 # perfectly — and there was no way to TYPE a single character of any of them.
 # That asymmetry is worse than shipping neither: the system looks like it
@@ -332,7 +332,7 @@ fcitx5-hangul
 fcitx5-anthy
 fcitx5-table-extra
 
-# ── WIP-124 · the long tail ───────────────────────────────────────
+# ── the long tail ───────────────────────────────────────
 # The owner asked for these in as many words: "all the features small or big
 # ones that even people won't even use". Each is one line and none is urgent;
 # collected here so the reasoning is in one place.
@@ -413,7 +413,7 @@ libva-utils
 # it. `mesa-vdpau` is gone the same way. Caught by querying the Arch package
 # database before trusting the audit's own finding.
 #
-# The lesson, which is the same one as WIP-117: "is the name present?" is not
+# The lesson, which is the same one as "is the name present?" is not
 # the same question as "does the capability exist?"
 vulkan-intel
 lib32-vulkan-intel
@@ -525,7 +525,7 @@ pam-u2f
 libfido2
 yubikey-manager
 # pamtester is not packaged and is not built at bake time. It existed
-# only for nyxus-bd-router (NYXUS backdoor, WIP-324). USB 08-26 SYS
+# only for nyxus-bd-router (NYXUS backdoor). USB 08-26 SYS
 # dropped the customize curl.
 python-opencv
 # python-dlib removed 2026-05-11 — AUR-only, pulled in transitively by
@@ -547,7 +547,7 @@ mangohud
 lib32-mangohud
 gamescope
 giflib
-# lib32-giflib — REMOVED 2026-08-17 (WIP-768). Arch DROPPED it from multilib.
+# lib32-giflib — REMOVED 2026-08-17. Arch DROPPED it from multilib.
 # It is not renamed and nothing provides it: resolving every entry in this file
 # against the bake's own freshly-synced databases (20,454 packages, 7,601
 # provides) found this as the ONE dead reference in the whole list.
@@ -627,7 +627,7 @@ poppler
 # because the config it needs is already in skel and already on palette.
 qt5ct
 qt6ct
-# ── Kvantum (WIP-343) ──────────────────────────────────────────────
+# ── Kvantum ──────────────────────────────────────────────
 # A Qt STYLE, not a platform theme, so one config applies across Qt5
 # AND Qt6 — which is why the owner's theme brief names it. It is the
 # only way to give both toolkit generations identical button shapes
@@ -766,7 +766,7 @@ xf86-input-libinput
 udisks2
 # gnome-disk-utility: the udisks2 GUI front-end — format a USB stick, resize
 # a partition, check SMART data. Approved 2026-08-12 as the disk management
-# surface (WIP-463). Uses the udisks2 daemon already running, no extra
+# surface. Uses the udisks2 daemon already running, no extra
 # daemon added.
 gnome-disk-utility
 udiskie
@@ -776,7 +776,7 @@ gvfs-smb
 gvfs-afc
 gvfs-gphoto2
 gvfs-nfs
-# WIP-505: network discovery backends — gvfs-wsdd for WS-Discovery (Windows
+# network discovery backends — gvfs-wsdd for WS-Discovery (Windows
 # shares without NetBIOS), gvfs-dnssd for mDNS/DNS-SD (Macs and NASes).
 # Both are gvfs backends, D-Bus-activated, no new daemons; they populate
 # the existing "Other Locations → Networks" view. Extra: 180 KB combined.
@@ -828,7 +828,7 @@ libsecret
 openssl
 # Stateful firewall + zone-based config.
 firewalld
-# On-demand virus scanning — the engine behind Hemera Scan (WIP-654).
+# On-demand virus scanning — the engine behind Hemera Scan.
 # `clamscan` and `freshclam` ONLY. clamd/clamonacc (the on-access daemon)
 # ship in this package and are deliberately never enabled, never started and
 # never referenced: no real-time scanner sits between this build and every
@@ -847,7 +847,7 @@ at-spi2-core
 # distrobox are AUR — handled by customize_airootfs.sh build step.
 snapper
 restic
-# TRK-3658 · timeshift comes from [extra], NOT from the AUR.
+# timeshift comes from [extra], NOT from the AUR.
 # It was an `_aur_build timeshift` and it FAILED on the 2026-09-01 bake:
 #     error: target not found: libsoup
 # The AUR recipe still names libsoup, which Arch replaced with libsoup3, so
@@ -858,7 +858,7 @@ restic
 # is exactly what the app is written to do.
 # `extra/timeshift` is current (25.12.4-1) and needs no build at all.
 timeshift
-# TRK-3658 · ananicy-cpp comes from [extra] too, for the same reason.
+# ananicy-cpp comes from [extra] too, for the same reason.
 # `_aur_build ananicy-cpp` FAILED on the 2026-09-01 bake and it was not a
 # dependency problem - the AUR source does not COMPILE against current GCC:
 #     error: 'memset' is not a member of 'std'
@@ -926,7 +926,7 @@ rnnoise
 # REMOVED (TRK-1252 / CS-1153): a VM stack is not a daily-driver baseline
 # and nothing else on the image needs it (checked: no unit, no skel file, no
 # Settings QML page names libvirt/qemu; nyxus-virt-setup is the only caller
-# and it is the helper FOR this stack — retired 2026-08-22 with it, TRK-1257). Store shelf: Recommended lists Steam; virt-manager is a
+# and it is the helper FOR this stack — retired 2026-08-22 with it). Store shelf: Recommended lists Steam; virt-manager is a
 # Search away (`virt-manager`, pulls the stack as dependencies).
 # dnsmasq + iptables STAY: NetworkManager's hotspot / shared-connection mode
 # needs dnsmasq, and iptables(-nft) backs NM connection sharing + firewalld.
@@ -949,7 +949,7 @@ distrobox
 # not everyone wants on a daily driver; it is the first game tile on the
 # Store's Recommended shelf (com.valvesoftware.Steam on Flathub, pacman
 # `steam` from multilib). gamemode / mangohud / gamescope (above) stay — they
-# serve any game the Store installs. nyxus-protonup retired 2026-08-22 (TRK-1257).
+# serve any game the Store installs. nyxus-protonup retired 2026-08-22.
 
 # ── NYXUS Editors bundle (Tier B) ──────────────────────────────────
 # code (open-source VS Code build) REMOVED 2026-08-22 (TRK-1252 / CS-1153):

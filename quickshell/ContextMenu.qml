@@ -37,7 +37,7 @@
 // menu's top-left at the pointer and then shove it up, which slides it out
 // from under the cursor.
 //
-// ── WIP-557 · AND WHY THE DESKTOP'S RIGHT-CLICK NOW COMES IN HERE ──────
+// ── AND WHY THE DESKTOP'S RIGHT-CLICK NOW COMES IN HERE ──────
 //
 // The note above says the script "stays" and "remains the fallback for when
 // the shell is not running". That was the intent. It is not what shipped.
@@ -340,7 +340,7 @@ PanelWindow {
         }
     }
 
-    // ══ WIP-557 · THE DESKTOP'S RIGHT-CLICK ═════════════════════
+    // ══ THE DESKTOP'S RIGHT-CLICK ═════════════════════
     //
     // The actions are NOT reimplemented here. Every one of them that is more
     // than "launch this program" is dispatched to `nyxus-context-menu.sh act
@@ -493,7 +493,7 @@ PanelWindow {
             { label: qsTr("Change wallpaper…"), icon: "img",   action: function () { Bus.openSettings("wallpaper"); } },
             // QML Settings — do not exec `nyxus-settings`. On this host PATH
             // finds ~/.local/bin/nyxus-settings (NYXUS Panel, stars + orbs).
-            // Bus.openSettings is the one choke point (WIP-599 / TRK-923).
+            // Bus.openSettings is the one choke point.
             { label: qsTr("Personalize…"), icon: "brush", action: function () {
                 Bus.openSettings("appearance");
             } },
@@ -511,7 +511,7 @@ PanelWindow {
             { label: qsTr("System info"), icon: "computer-laptop", action: function () {
                 Bus.openSettings("about");
             } },
-            // WIP-114: never lock an account with no password. The guard is
+            // never lock an account with no password. The guard is
             // the single choke point for every lock route in this build.
             { label: qsTr("Lock screen"),       icon: "system-lock-screen", cmd: ["nyxus-lock-guard"] },
             { label: qsTr("Power…"), icon: "power", action: function () { Bus.togglePower(); } }
@@ -551,7 +551,7 @@ PanelWindow {
         return false;
     }
 
-    // TRK-1510 · per-icon right-click. Rows match nyxus-context-menu.sh
+    // per-icon right-click. Rows match nyxus-context-menu.sh
     // `_icon_menu` and dispatch through `act`, so Open with / Rename / Delete
     // keep the script's pickers instead of a second implementation. "Set as
     // wallpaper" lives HERE, not in desktopEntries — that split is what
@@ -641,13 +641,13 @@ PanelWindow {
         // x/y are SCREEN coordinates. The desktop layer spans the whole
         // output at the BOTTOM layer with no margins, so its surface-local
         // click coordinates are already screen coordinates — the mapToGlobal
-        // trap Bar.qml documents (WIP-135) does not apply here.
+        // trap Bar.qml documents does not apply here.
         function desktop(x: int, y: int): string {
             Menu.openAt(x, y, root.desktopEntries(), null, "Desktop");
             return "opened";
         }
 
-        // TRK-1510 · icon(x, y, path, kind). kind is "image" or anything
+        // icon(x, y, path, kind). kind is "image" or anything
         // else; "image" is the only value that shows Set as wallpaper
         // (GAP-937: a row that always appears and works on one file in ten
         // teaches people it is broken).

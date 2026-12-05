@@ -3,7 +3,7 @@
 # box (CS-1053 / dispatch TRK-1081; ledger rows TRK-1310..TRK-1316; folds the
 # runtime half of GAP-1's "recovery when an update breaks").
 #
-# WHAT THIS IS. nyxus-verify-installed (TRK-1282) answers "are the pieces
+# WHAT THIS IS. nyxus-verify-installed answers "are the pieces
 # there"; THIS answers "will the machine come back up" — and it RECORDS the
 # verdict so the next session start can surface it with the rollback offer.
 # It runs after every pacman transaction (etc/pacman.d/hooks/
@@ -137,7 +137,7 @@ PY
   exit $?
 fi
 
-# ── --notify: the next-session surfacing (TRK-1315) ───────────────────────
+# ── --notify: the next-session surfacing ───────────────────────
 if [[ "${MODE}" == "notify" ]]; then
   NS_BIN="${NYXUS_SELFCHECK_NOTIFY_SEND:-notify-send}"
   BUS_WAIT="${NYXUS_SELFCHECK_BUS_WAIT:-60}"
@@ -336,7 +336,7 @@ else
   add greetd-config fail 1 "greetd config.toml missing or has no command line — no greeter would start"
 fi
 
-# 5 · the shell supervisor is shipped AND wired (WIP-632)
+# 5 · the shell supervisor is shipped AND wired
 _sup="${R}/usr/local/bin/nyxus-shell-supervisor"
 if [[ -x "${_sup}" ]]; then
   add shell-supervisor ok 0 "nyxus-shell-supervisor ships executable"

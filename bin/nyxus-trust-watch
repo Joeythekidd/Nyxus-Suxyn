@@ -70,7 +70,7 @@ case "$fw_state" in
     ;;
 esac
 
-# ⚠ THE DOCTOR CLAUSE IS GONE, AND IT WAS BROKEN THE WHOLE TIME (TRK-3804).
+# ⚠ THE DOCTOR CLAUSE IS GONE, AND IT WAS BROKEN THE WHOLE TIME.
 #
 # What stood here grepped the doctor's JSON for
 #     '"status"[[:space:]]*:[[:space:]]*"(fail|failed|error)"'
@@ -83,7 +83,7 @@ esac
 # It is not repaired here, because a correct version would be the WRONG
 # feature: once a week, with no confirmation, no cooldown, no hysteresis and
 # no memory of a dismissal, is not how you tell someone their disk is
-# filling. `nyxus-sentry` (TRK-3802) now owns doctor-derived alerting — it
+# filling. `nyxus-sentry` now owns doctor-derived alerting — it
 # reads the same `nyxus-doctor --json --fast`, every ten minutes, and speaks
 # under the restraint rules documented in nyxus_sentry.py. Two programs
 # notifying from one source is the TRK-3275/TRK-3371 shape, so there is one.

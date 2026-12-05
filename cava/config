@@ -242,7 +242,7 @@
 [color]
 
 # ── NYXUS ROSE sweep (teal → azure → indigo → violet → plum) ──
-# rev 2026-08-17 (WIP-757) · theme/accent.json _gradient.sweep, bottom-up,
+# rev 2026-08-17 · theme/accent.json _gradient.sweep, bottom-up,
 # with the gold spark only at the very top of the bar where a peak reads as
 # a point of light rather than a field. Keep in lockstep with the accent set.
 #
@@ -252,7 +252,7 @@
 # THIS BLOCK WAS A GENERATION STALE until 2026-08-17. The comment above has
 # claimed "_gradient.sweep" since 2026-08-04, but all six stops were still
 # the pre-rose galaxy ramp — the sweep was repinned to the rose on 2026-08-09
-# (WIP-240) and this file was not moved with it. It survived every bake
+# and this file was not moved with it. It survived every bake
 # because gate 13q4 filters by file EXTENSION and this file has none.
 gradient = 1
 gradient_count = 6

@@ -138,7 +138,7 @@ if command -v dbus-update-activation-environment >/dev/null 2>&1; then
     >/dev/null 2>&1 || true
 fi
 
-# ── Settings portal colour-scheme (CS-1057 / TRK-1211, 2026-08-22) ──────────
+# ── Settings portal colour-scheme (CS-1057 / 2026-08-22) ──────────
 # The skel settings.ini files tell GTK3/GTK4 apps the theme, and
 # /etc/environment.d tells Qt — but a Flatpak, an Electron app or any
 # libadwaita client that asks the portal (org.freedesktop.impl.portal.Settings,
@@ -157,7 +157,7 @@ fi
 # ("yes no purple"), and this line is a LIVE one -- it repaints every GTK4 and
 # libadwaita app's accent at every login, so leaving it would have put the
 # rejected colour back on the screen from a file that spells no hex at all
-# (TRK-1460). A schema too old to have the key just refuses the set.
+# A schema too old to have the key just refuses the set.
 #
 # Everything here is best-effort by construction: guarded on `gsettings`
 # existing, every call under `timeout` and `|| true`, the block in its own
@@ -201,7 +201,7 @@ if [[ -t 1 ]]; then
   printf '\033[H\033[2J\033[3J' >/dev/tty 2>/dev/null || clear 2>/dev/null || true
 fi
 
-# ── TRK-4231 · publish the look so the NEXT login screen matches the desktop ─
+# ── publish the look so the NEXT login screen matches the desktop ─
 # The greeter runs as `greeter` and cannot read ~/.config/nyxus/settings.json
 # (0600 inside a 0700 home). Without a published value it always painted ICE,
 # so a MAGMA desktop was preceded by an ICE login screen on every single boot.
@@ -222,7 +222,7 @@ if command -v nyxus-publish-look >/dev/null 2>&1; then
   unset _look _look_json
 fi
 
-# ── GPU env, derived from nyxus-gpu-probe (WIP-149, TRK-1348) ───────────────
+# ── GPU env, derived from nyxus-gpu-probe ───────────────
 # hyprland.conf used to hardcode LIBVA_DRIVER_NAME=nvidia + the NVIDIA GLX
 # vendor for every machine. On an AMD or Intel-only box those point video
 # acceleration and GLX at a driver that is not installed. WIP-149 moved the
@@ -241,7 +241,7 @@ fi
 #     __GLX_VENDOR_LIBRARY_NAME=nvidia. VA-API stays mesa on the APU.
 #     __NV_PRIME_RENDER_OFFLOAD=1 is still exported: that flag advertises
 #     the dGPU for PRIME / switcheroo per-process offload and does not weld
-#     LIBVA (TRK-1348).
+#     LIBVA.
 # Missing or failing probe: classify from lspci VGA|3D|Display lines only
 # (still distinguishes AMD+NVIDIA from NVIDIA-only). Must never abort login
 # (`set -e` above; every command here is guarded).
@@ -297,7 +297,7 @@ if ((_nyx_gpu_nv)); then
   # audit 2026-09-08: do not offload every client to NVIDIA; use prime-run per app
   # export __NV_PRIME_RENDER_OFFLOAD=1
   if ((_nyx_gpu_amd)); then
-    : # AMD+NVIDIA: mesa VA-API; PRIME offload already exported (TRK-1348).
+    : # AMD+NVIDIA: mesa VA-API; PRIME offload already exported.
   elif ((_nyx_gpu_nv_display)); then
     export LIBVA_DRIVER_NAME=nvidia
     export __GLX_VENDOR_LIBRARY_NAME=nvidia
@@ -310,7 +310,7 @@ unset -v _nyx_gpu_nv _nyx_gpu_amd _nyx_gpu_json _nyx_gpu_disp _nyx_gpu_bootvga _
 # ELECTRON hint is safe on every GPU (it only nudges Electron toward Wayland).
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 
-# ── OOM RANKING: raise the session, so the shell can sit below it (WIP-632) ──
+# ── OOM RANKING: raise the session, so the shell can sit below it ──
 # On the 2026-08-13 image earlyoom SIGKILLed `qs` at 1.71 GB and the desktop
 # lost its bar, launcher and flyout for the rest of the session. Half of the
 # fix is nyxus-shell-supervisor (it restarts the shell); this is the other

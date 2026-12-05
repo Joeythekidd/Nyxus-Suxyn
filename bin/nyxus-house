@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# nyxus-house — THE ROOMS: walk your workspaces as a 2-D GRID (TRK-1700).
+# nyxus-house — THE ROOMS: walk your workspaces as a 2-D GRID.
 #
 #   nyxus-house up|down|left|right       walk one room in that direction
 #   nyxus-house carry                    grab / drop the focused window (it travels with you)

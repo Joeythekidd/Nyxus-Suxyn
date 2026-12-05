@@ -803,7 +803,7 @@ def main() -> int:
     ap.add_argument("--report", action="store_true", help="write ~/Downloads/nyxus-report-<date>.tar.gz")
     ap.add_argument("--fast", action="store_true", help="skip the slow checks (pacman -Qu)")
     ap.add_argument("--no-color", action="store_true")
-    # ── the drift half (TRK-3569) ──────────────────────────────────────
+    # ── the drift half ──────────────────────────────────────
     # The checks above answer "is the desktop working NOW". They cannot answer
     # "is this machine the machine we ship", which is a different question with
     # a different (and much slower) evidence base: the package manifest, the
@@ -813,7 +813,7 @@ def main() -> int:
     ap.add_argument("--drift", action="store_true",
                     help="instead of the health checks, report where this machine "
                          "differs from what the build ships")
-    # ── the settings half (TRK-3596) ────────────────────────────────────
+    # ── the settings half ────────────────────────────────────
     # Neither the checks above nor --drift ever open settings.json. TRK-3596:
     # a whole seat-night spent on vanished bar swirls, and the cause was one
     # key in the store (swirl_enabled: false) that nothing in this build could

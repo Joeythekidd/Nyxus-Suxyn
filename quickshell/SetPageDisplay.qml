@@ -6,7 +6,7 @@ pragma ComponentBehavior: Bound
 //                             the panel reports it can do
 //   `hyprctl keyword monitor` set resolution, refresh, position, scale
 //   `nyxus-brightness`        backlight, on machines that have one. The
-//                             helper is the ONE writer (TRK-980): it picks
+//                             helper is the ONE writer: it picks
 //                             the backlight-class device with the largest
 //                             max_brightness, clamps to a floor, logs the
 //                             device to stderr and exits non-zero with a
@@ -37,7 +37,7 @@ pragma ComponentBehavior: Bound
 // it is the difference between a resolution picker and a trap.
 //
 // ── the shader dials ────────────────────────────────────────────────────
-// TRK-3121 — living wallpaper and Voyage are OUR settings, not Hyprland's.
+// living wallpaper and Voyage are OUR settings, not Hyprland's.
 // `shell.qml` reads `livewall_*` / `voyage_*` from the store. They used to
 // write JSON only; the comment here claiming Prefs/Starlight3D already
 // read them was false. They live on this page because they look like
@@ -50,7 +50,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -96,7 +96,7 @@ SetPage {
     property var previousSpecs: []
     property int countdown: 0
 
-    // TRK-3426: skyMode/voyageOn/voyageLive/starlightOverlayLive moved to
+    // skyMode/voyageOn/voyageLive/starlightOverlayLive moved to
     // SetPageBackground with the cards that read them — nothing left on
     // this page gates on the sky.
 
@@ -1040,7 +1040,7 @@ SetPage {
             sub: page.backlightDevice !== ""
                  ? qsTr("How bright the built-in screen is")
                  : qsTr("This machine reports no backlight")
-            // TRK-980: the row says so when there is no backlight, instead
+            // the row says so when there is no backlight, instead
             // of a slider that writes to nothing. The reason is the helper's
             // own stderr line (e.g. "no backlight on this machine (class
             // backlight lists: nothing)"), not a string typed here.
@@ -1231,7 +1231,7 @@ SetPage {
             }
         }
 
-        // ── the ten-foot screen (TRK-4151) ──────────────────────────────
+        // ── the ten-foot screen ──────────────────────────────
         // THE FLOOR used to decide this for itself. Its rule was `onTv`,
         // which is nothing more than "this screen's name begins with HDMI",
         // and on the owner's desk that screen is the television, so the
@@ -1264,6 +1264,33 @@ SetPage {
         }
     }
 
+    // ══ HDMI PORT (Q-031d) ═════════════════════════════════════════════
+    // The HDMI port of this laptop is wired to the NVIDIA card. Since Q-031c the desktop starts on the integrated
+    // GPU only, so that card can sleep; a screen plugged into HDMI after sign-in then needs one fresh sign-in.
+    // This switch is the Q-031c user switch (HdmiWatch / scripts/nyxus-hdmi-ready): no password, next sign-in.
+    SetCard {
+        visible: HdmiWatch.hasHdmi || HdmiWatch.ready
+        heading: qsTr("HDMI port")
+        tone: page.tone
+        note: qsTr("Off (the default) saves battery and keeps the laptop cooler, but a screen plugged into the HDMI port after you sign in stays dark until you sign in again. On keeps the graphics card awake all session, so the HDMI screen works the moment you plug it in, at the cost of battery life and some heat. A change applies from your next sign-in.")
+
+        SetRow {
+            title: qsTr("Keep the HDMI port ready")
+            sub: HdmiWatch.error !== "" ? HdmiWatch.error
+                 : HdmiWatch.ready
+                   ? qsTr("On from next sign-in · HDMI works at once · card stays awake: more battery use, more heat")
+                   : qsTr("Off · saves battery and heat · an HDMI screen plugged in later needs a new sign-in")
+            available: HdmiWatch.readyKnown
+            unavailableReason: qsTr("Could not read this choice")
+            SetSwitch {
+                tone: page.tone
+                checked: HdmiWatch.ready
+                pending: HdmiWatch.busy
+                onToggled: function (v) { HdmiWatch.setReady(v); }
+            }
+        }
+    }
+
     // ══ ORIENTATION & ADAPTIVE SYNC ════════════════════════════════════
     // Both taken from the parallel implementation on
     // `worktree-master-settings`, which carried them where this page did not.
@@ -1285,7 +1312,7 @@ SetPage {
 
                 SetChoice {
                     tone: page.tone
-                    // TRK-3511 · a MENU, not four segments. SetChoice renders
+                    // a MENU, not four segments. SetChoice renders
                     // segmented while the option count is within
                     // `segmentLimit` (default 4) — and this has exactly four,
                     // so it qualified on COUNT while being far too wide on
@@ -1335,7 +1362,7 @@ SetPage {
                     { value: "1", label: qsTr("On") },
                     { value: "2", label: qsTr("Fullscreen only") }
                 ]
-                // TRK-3455: no onChosen and no local Process any more. The
+                // no onChosen and no local Process any more. The
                 // one-shot hyprctl here made this a write-only key — nothing
                 // re-applied it at login, so the page showed the stored
                 // choice over a compositor sitting on its default. The store
@@ -1675,7 +1702,7 @@ SetPage {
         onExited: function (code) { page.problem(code, qsTr("Could not list colour profiles.")); }
     }
 
-    // ── backlight (TRK-980) ─────────────────────────────────────────────
+    // ── backlight ─────────────────────────────────────────────
     // `nyxus-brightness probe` answers once, when the page opens: stdout is
     // "<device> <max> <current%>" when a usable backlight exists, exit 2 and
     // a stderr sentence when it does not. The sentence becomes the row's
@@ -1695,7 +1722,7 @@ SetPage {
                 if (parts.length >= 2 && parts[0] !== "") {
                     page.backlightDevice = parts[0];
                     page.hasBacklight = true;
-                    // TRK-3460: the probe's third field is the CURRENT
+                    // the probe's third field is the CURRENT
                     // percent, and this page used to throw it away — the
                     // slider showed the stored key over whatever the
                     // hardware (or the flyout) had actually set, every time
@@ -1745,7 +1772,7 @@ SetPage {
     }
 
     // The night-light Process that stood here moved to HyprApply with the
-    // command it ran (TRK-3966). Leaving an unused Process behind would be a
+    // command it ran. Leaving an unused Process behind would be a
     // second, silent way to start a wlsunset.
 
     // ── Night Light, on the one backend that ships ──────────────────────
@@ -1755,7 +1782,7 @@ SetPage {
     //
     // Always-on used to be expressed as sunrise 00:00 / sunset 23:59 with
     // equal high and low kelvin. That is a 23-hour DAY, and wlsunset may
-    // reject high==low — either way the screen stays cold (WIP-685).
+    // reject high==low — either way the screen stays cold.
     // Until-sign-out is a one-minute DAY at 00:00 and NIGHT for the rest,
     // so the low temperature is what you see. High is low+100 so the pair
     // cannot be rejected. Evenings are sunrise 06:00 / sunset 20:00 with
@@ -1764,7 +1791,7 @@ SetPage {
     // `exec wlsunset … &` so the Process can exit without killing gamma
     // when you leave this page. pkill first so the flyout pill and this
     // switch cannot stack two wlsunsets.
-    // ── audit-0908 · TRK-3966 · this used to BE the backend ─────────────
+    // ── audit-0908 · this used to BE the backend ─────────────
     // The wlsunset command that was written out here (and again, verbatim, in
     // SidePanel.qml) now lives in `HyprApply`, beside `display_vrr`, for the
     // reason TRK-3455 moved that one: a setting applied only by the handler
@@ -1781,7 +1808,7 @@ SetPage {
         HyprApply.applyNight();
     }
 
-    // TRK-3426: the "Living desktop" and "deep-space view" cards moved to
+    // the "Living desktop" and "deep-space view" cards moved to
     // Background (SetPageBackground.qml). They are wallpaper-engine
     // settings — this page's own blurb disclaimed them ("Living wallpaper
     // ships off") and every one of their controls gates on the sky picked
@@ -1831,7 +1858,7 @@ SetPage {
         }
     }
 
-    // ── audit-0908 · TRK-3967 ───────────────────────────────────────────
+    // ── audit-0908 ───────────────────────────────────────────
     // This page wrote five keys and had no Reset row, so the only way back
     // from a bad brightness or a wrong warmth was the whole-file reset on
     // Settings ▸ Reset — which also takes the GTK control center's settings
@@ -1843,7 +1870,7 @@ SetPage {
     // in opposite ways, which is the point of the `cleared` hook:
     //   · display_vrr and the three Night Light keys are re-applied on their
     //     own, because HyprApply runs on every store commit and a clear IS a
-    //     commit (TRK-3455 / TRK-3966). Nothing needed here.
+    //     commit. Nothing needed here.
     //   · display_brightness has no such applier — the page pushes it to
     //     `nyxus-brightness` on slider release and nowhere else — so without
     //     this handler the row would clear the key and leave the panel at the

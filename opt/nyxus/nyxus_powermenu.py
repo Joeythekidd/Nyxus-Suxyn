@@ -146,7 +146,7 @@ def _ice_roundrect(cr, x: float, y: float, w: float, h: float, r: float) -> None
 
 # Class-only selectors (and descendant selectors with a space) on purpose.
 # Item 22 ratchets NEW type+class APPLICATION rules against gtk.css —
-# Media learned this on TRK-937. Do not paint the window widget (WIP-470):
+# Media learned this on TRK-937. Do not paint the window widget:
 # chrome's ramp is the fallback; the glacier wall rides a Gtk.Picture overlay.
 # `.pm-tile` is layout only — Cairo paints the plate; a CSS fill here would
 # be a second rectangle under the object.

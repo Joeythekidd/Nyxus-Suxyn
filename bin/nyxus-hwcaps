@@ -597,7 +597,7 @@ def _target_path(target):
 def _apply_write(target, value):
     """Perform the actual /sys write(s). Runs as whatever uid we are now."""
     if target == "fan":
-        # ── TRK-3745 · the thermal one ───────────────────────────────────
+        # ── the thermal one ───────────────────────────────────
         # This block used to read `mode = "2" if value == "auto" else "1"` and
         # write a duty cycle only `if value == "full"`. Two things follow from
         # that, and the second is dangerous:
@@ -816,7 +816,7 @@ def do_set(target, value):
         sys.stderr.write("nyxus-hwcaps: fn-lock takes 1 (on) or 0 (off)\n")
         return 2
 
-    # TRK-3745 — refuse a bad fan value HERE, before the pkexec re-exec below.
+    # refuse a bad fan value HERE, before the pkexec re-exec below.
     # The check exists twice on purpose: this copy stops a doomed write from
     # raising a polkit prompt for something that can never be applied, and the
     # copy in _apply_write is the one that holds when this script is invoked

@@ -56,7 +56,7 @@ SetPage {
         return null;
     }
 
-    // ── audit-0908 · TRK-3975 · read the printer, not the store ─────────
+    // ── audit-0908 · read the printer, not the store ─────────
     //
     // These three were `SettingsStore.stringValue("print_paper", …)` and so
     // on: ONE global value each, for a control whose write is per-printer
@@ -305,7 +305,7 @@ SetPage {
                 return;
             page.busyTag = "";
             page.gather();
-            // TRK-3975: read the queue back after every action. `lpoptions`
+            // read the queue back after every action. `lpoptions`
             // is what these controls write to, so it is what says whether the
             // write landed — the card must never show a value only because
             // this page believes it wrote it.
@@ -622,7 +622,7 @@ SetPage {
         visible: page.subject !== ""
         // The note names the printer these apply to AND says the values were
         // read off it, because the previous version of this card could show
-        // one printer's settings over another printer's name (TRK-3975).
+        // one printer's settings over another printer's name.
         note: page.subject === ""
               ? ""
               : (page.optionsRead
@@ -632,7 +632,7 @@ SetPage {
 
         // one row per setting, with the shared choice and switch (the three sizes and the three
         // qualities were faces side by side). Nothing is chosen until the read-back lands
-        // (TRK-3975), and the row says so.
+        // and the row says so.
         SetRow {
             icon: "doc"
             title: qsTr("Paper size")

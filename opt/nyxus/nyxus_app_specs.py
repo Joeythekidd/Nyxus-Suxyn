@@ -216,7 +216,7 @@ APPS: Tuple[AppSpec, ...] = (
         # which is the order this file's docstring makes a rule; gate 13uq
         # was what noticed it was still owed.
         #
-        # trash_retention wired 2026-08-16 (CG, WIP-712). Read in TWO
+        # trash_retention wired 2026-08-16 (CG). Read in TWO
         # places, and that is deliberate rather than a second copy: the app
         # reads it to SAY what the rule is on the Trash view
         # (`_trash_retention`), and `/usr/local/bin/nyxus-trash-tidy` reads
@@ -279,7 +279,7 @@ APPS: Tuple[AppSpec, ...] = (
     ),
 
     AppSpec(
-        # WIP-494: title must equal the .desktop Name= or gate 13uq fails.
+        # title must equal the .desktop Name= or gate 13uq fails.
         "control", "Hardware", "",
         "Polling rate, landing tab, temperature unit and warning point",
         "control,hardware,fan,thermal,rgb,profile,processes,temperature,"
@@ -436,7 +436,7 @@ APPS: Tuple[AppSpec, ...] = (
         # stores, which is the exact fault this module exists to prevent.
         # It stays declared and non-live until whoever owns nyxus_weather.py
         # migrates that read. Do NOT mark it live to "make it appear".
-        # TRK-3765 — `live_sky` IS live, and it is this app's first. The
+        # `live_sky` IS live, and it is this app's first. The
         # note above is about `units` and still stands; it is not a
         # blanket ban on this app ever having a preference. Weather now
         # draws the real conditions inside the window (rain when it is
@@ -526,7 +526,7 @@ APPS: Tuple[AppSpec, ...] = (
              ("follow_symlinks", "Follow symlinks when adding", "bool",
               False, None),
          ])],
-        # WIP-501: default_format wired 2026-08-14 (AY)
+        # default_format wired 2026-08-14 (AY)
         live=("default_format",),
     ),
 

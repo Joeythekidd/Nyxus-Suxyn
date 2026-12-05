@@ -85,7 +85,7 @@ Item {
         ctx.closePath();
     }
 
-    // TRK-3370 — the ground is the widgets' own stack (SetSlab: floor +
+    // the ground is the widgets' own stack (SetSlab: floor +
     // panelMid paint + swellGround ramp), not a flat iceElevated fill. The
     // Canvas keeps only STATE. seam false: the Canvas draws its own ladder.
     SetSlab {

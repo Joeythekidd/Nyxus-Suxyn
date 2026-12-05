@@ -3,7 +3,7 @@
 //
 // ⚠ ONE DEFINITION. Same rule as CellMeter and `nyxus_cells.py`: the cell is
 // a material, and `nyxus_media.py`'s hand-rolled second glass recipe
-// (TRK-3275/TRK-3371) is the recorded cost of letting a material exist in two
+// is the recorded cost of letting a material exist in two
 // places. Instantiate this; do not re-cut the geometry into a Canvas.
 //
 // ── WHAT THIS REPLACED, AND WHY IT WAS THE FLATTEST THING ON THE SCREEN ─

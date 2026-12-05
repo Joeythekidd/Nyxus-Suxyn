@@ -399,7 +399,7 @@ class Message(Gtk.Box):
 
         line = Gtk.Label(xalign=0.0, wrap=True)
         line.add_css_class("meta")
-        # ⚠ THE THREAD IS SHOWN, NOT ASSUMED (TRK-3801). The resolver is
+        # ⚠ THE THREAD IS SHOWN, NOT ASSUMED. The resolver is
         # deliberately generous — it would rather read a short new question
         # as a follow-up than lose a real one — and a person who cannot see
         # which way it went has no way to tell a good answer from one that
@@ -485,7 +485,7 @@ class BrainWindow(Adw.ApplicationWindow):
         names.set_hexpand(True)
         head.append(names)
 
-        # ⚠ THE WAY OUT OF A THREAD (TRK-3801). The follow-up resolver errs
+        # ⚠ THE WAY OUT OF A THREAD. The follow-up resolver errs
         # towards continuity, which is only safe if changing the subject is
         # one click. Without this the only way to stop a stale thread
         # colouring a new question is to close the app.
@@ -835,7 +835,7 @@ class BrainApp(Adw.Application):
     def __init__(self, opening_question: str = "") -> None:
         super().__init__(application_id="io.nyxus.Brain")
         self._win = None
-        # ⚠ THE SEAM BETWEEN THE TWO HALVES (TRK-3802). A Sentry alert's
+        # ⚠ THE SEAM BETWEEN THE TWO HALVES. A Sentry alert's
         # button lands here: the notification says WHAT happened, and this
         # opens the chat box with the question already asked so the person
         # never has to retype what the machine just told them. It is the
@@ -860,7 +860,7 @@ class BrainApp(Adw.Application):
             log.warning("install_chrome: %s", e)    # chrome is polish
         # apply_glass is USER+1; install_chrome is USER and would flatten
         # this sheet, so install_hud_css re-lays it one rung above chrome.
-        # Same order Media (TRK-937), Files (TRK-939) and Help settled on.
+        # Same order Media, Files and Help settled on.
         install_hud_css(EXTRA_CSS)
         self._win = win
         win.present()

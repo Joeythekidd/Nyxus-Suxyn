@@ -7,7 +7,7 @@
 #  Invoked via pkexec from `nyxus-update --rollback` / `nyxus update rollback`
 #  (polkit action com.nyxus.update-helper, auth_admin_keep, allow_gui).
 #
-#  CS-1053 / TRK-1081, rows TRK-1312/TRK-1313. THE DESIGN RULING HONOURED
+#  CS-1053 / rows TRK-1312/TRK-1313. THE DESIGN RULING HONOURED
 #  HERE: nyxus-undo's `_run_undochange` is THE ONLY code in this build that
 #  reverts anything (WIP-730, gate 13q40). This helper therefore never
 #  spells the revert itself — it FINDS the updater's snapshot pair and

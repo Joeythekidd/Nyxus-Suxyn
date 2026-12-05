@@ -12,7 +12,7 @@ pragma ComponentBehavior: Bound
 //   Security Quick-Dashboard           the real posture, computed on open
 //   Storage Hub (3 stacked drives)     the real block devices
 //
-// ══ IT IS A DRAWER, NOT A LAYER SURFACE (TRK-3224) ═════════════════════════
+// ══ IT IS A DRAWER, NOT A LAYER SURFACE ═════════════════════════
 // It shipped once as a `PanelWindow` on `WlrLayer.Overlay`, always mapped
 // whenever Settings was open. The owner, 2026-08-28, on TTY1: it sat on top
 // of every window he put near Settings, and he had no way to put it away.
@@ -37,7 +37,7 @@ pragma ComponentBehavior: Bound
 // every number on this dock is read from the machine when the dock opens, and
 // every cell that can be clicked does the thing it names. Where a field could
 // not be sourced for real it is ABSENT, not invented — the two places that
-// happened are recorded in `CHECKLIST.md` (TRK-3219, TRK-3220) rather than
+// happened are recorded in `CHECKLIST.md` rather than
 // filled with a plausible-looking value.
 //
 // ══ THE PALETTE SLOT ═══════════════════════════════════════════════════════
@@ -311,7 +311,7 @@ Item {
     }
 
     // ══ the pane ═══════════════════════════════════════════════════════
-    // TRK-3223 — the one opaque Settings material. A drawer that slides over
+    // the one opaque Settings material. A drawer that slides over
     // the page has to hide it completely; the old `panelMid` + swell stack
     // showed 10.6% of whatever was beneath.
     SetSlab {
@@ -392,7 +392,7 @@ Item {
                                 visible: !face.visible
                                 text: dock.initialsOf(dock.userName)
                                 color: Theme.text
-                                // TRK-3431: fUi — Inter Display is
+                                // fUi — Inter Display is
                                 // rationalised for 20px+, this is 10px.
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
@@ -455,7 +455,7 @@ Item {
             Slab {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 116
-                // TRK-3461: navigateOnTap stays off (a slab TapHandler fires
+                // navigateOnTap stays off (a slab TapHandler fires
                 // in parallel with the stones' own taps — picking a swatch
                 // must not also navigate), but the old
                 // `onActivated: dock.goto("appearance")` beside it could
@@ -617,7 +617,7 @@ Item {
             Slab {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 96
-                // TRK-3461: the dead `onActivated: dock.goto("apps")` is
+                // the dead `onActivated: dock.goto("apps")` is
                 // deleted rather than "fixed" — with navigateOnTap off the
                 // signal could never fire, and this slab is ALL interactive
                 // cells: there is no safe tap zone that would not collide
@@ -962,7 +962,7 @@ Item {
         signal activated()
         default property alias content: inner.data
 
-        // TRK-3223 — the same opaque material every other Settings surface
+        // the same opaque material every other Settings surface
         // wears, so a dock card and a page card and one of his desktop
         // widgets are one object at three sizes.
         SetSlab {

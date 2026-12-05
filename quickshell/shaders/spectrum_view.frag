@@ -69,7 +69,7 @@
 // collapses into the spine, never a stub. This file never names a colour.
 //
 // ── THE RIBBONS · BUILT, SHIPPED, AND REJECTED ─ REJECTION 4 ────────
-//                                              TRK-3741, removed TRK-3809
+//                                              removed TRK-3809
 // A stack of five flowing neon curves used to be composited UNDER the field
 // here, off references 8 and 9. The argument was good and it is kept because
 // the argument is still true: a field of vertical columns cannot answer
@@ -214,7 +214,7 @@ void main() {
     // them peaking out … match my theme black") moved it to 1.85: the
     // mids sit low in the black and only the real hits stand up, which is
     // what makes a peak a PEAK instead of a taller neighbour.
-    // A floor comes off FIRST (TRK-3722): the bottom 0.14 of the range is
+    // A floor comes off FIRST: the bottom 0.14 of the range is
     // texture, not music, and drawing it is what filled the bar wall to
     // wall. Below the floor a column is simply black bar — the peaks then
     // stand in whatever area of the spectrum the track is actually
@@ -236,7 +236,7 @@ void main() {
           * sin(t * (2.6 + 4.4 * h) + h * 39.0);
 
     // The downbeat ripple, outward from centre, dead in ~a bar. Halved
-    // with the rest of the chaos terms (TRK-3722) — an accent, not a wave
+    // with the rest of the chaos terms — an accent, not a wave
     // machine.
     float d = abs(uv.x - 0.5);
     lv += 0.06 * exp(-music.z * 4.0) * cos(d * 30.0 - music.z * 22.0)
@@ -287,7 +287,7 @@ void main() {
     float bhPx   = bh * denom;
     float bpPx   = bp * denom;
     float pitch  = max(segCfg.x, 2.0);
-    // ── TRK-4212 · CONTINUOUS MODE ─────────────────────────────────────
+    // ── CONTINUOUS MODE ─────────────────────────────────────
     // A pitch of 0 means "do not segment" — draw each column as one solid
     // stroke instead of a stack of LED cells. Owner, 2026-09-16, sent a
     // soundwave reference (dense mirrored hairlines, no blocks): "like this
@@ -346,8 +346,8 @@ void main() {
     // hash as before, so no two neighbours cap identically.
     float capCell = floor(max(bhPx, 0.0) / pitch);
     float isCap   = step(abs(cellI - capCell), 0.5) * step(0.004, bh)
-                  * (1.0 - solid);   // TRK-4212: a waveform has no cap cell
-    // ── TRK-4209c · THE CAP STOPPED BLEACHING THE FIELD ─────────────────
+                  * (1.0 - solid);   // a waveform has no cap cell
+    // ── THE CAP STOPPED BLEACHING THE FIELD ─────────────────
     // Magnified a live capture rather than trusting the earlier guess: the
     // white dashes tracing the envelope are THIS, the hot cap, not the peak
     // markers. cBodyB is a near-white cream, and at 0.42 + up to 0.35 more
@@ -371,8 +371,8 @@ void main() {
     float isPk   = step(abs(cellI - pkCell), 0.5)
                  * step(capCell + 0.5, pkCell)
                  * step(0.004, bp)
-                 * (1.0 - solid);   // TRK-4212: no floating marker on a wave
-    // ── TRK-4207 · THE PEAK MARKER CARRIES ITS OWN FREQUENCY'S HUE ──────
+                 * (1.0 - solid);   // no floating marker on a wave
+    // ── THE PEAK MARKER CARRIES ITS OWN FREQUENCY'S HUE ──────
     // Owner sent five neon-visualiser references and asked for "distinct
     // visual zones" rather than "a uniform reddish-orange".
     //
@@ -391,13 +391,13 @@ void main() {
     // across. cTip is retained as a warm bias so the marker stays a
     // distinct object against the body rather than merely a brighter
     // version of it.
-    // TRK-4209b: 0.42 -> 0.12. Measured on a live capture at the owner's own
+    // 0.42 -> 0.12. Measured on a live capture at the owner's own
     // 10% sink: at 0.42 the marker row was the brightest thing on the bar and
     // read GREY-WHITE, so the hue arc TRK-4205 installed was being painted
     // over by its own peaks and the field looked washed out rather than neon.
     // At 0.12 the marker is still the brightest cell in its column - it keeps
     // the job TRK-3778 gave it - but it now carries that band's own colour.
-    // TRK-4209d: no white in the marker AT ALL. Measured after 4209b/c the
+    // no white in the marker AT ALL. Measured after 4209b/c the
     // field was still only 43% saturated pixels, and the remaining desaturated
     // run was this row. The marker is now the band's own colour pushed toward
     // cTip (magma[5]) and lifted in value - brighter than its column, and
@@ -411,7 +411,7 @@ void main() {
     // OPAQUE ground under it (BarSpectrum § THE GROUND) instead of the
     // wallpaper — there is nothing left to lose a dim column into.
     //
-    // ── TRK-4202 · 0.30 → 0.46, THE THIRD AND LAST LEGIBILITY TERM ──────
+    // ── 0.30 → 0.46, THE THIRD AND LAST LEGIBILITY TERM ──────
     // Owner: "the music visulizer needs to be updated its hard to see we
     // need to be able to see it perfect and clearly as well".
     //
@@ -443,7 +443,7 @@ void main() {
     // ember columns. At -9 it filled the gaps and read as an orange wash,
     // the exact defect TRK-3478 spent a night removing from this bar.
     float over = max(0.0, dy - bh);
-    // ── TRK-4211 · THE BEAT MOVES THE WAVE, IT DOES NOT FLASH THE LAMP ──
+    // ── THE BEAT MOVES THE WAVE, IT DOES NOT FLASH THE LAMP ──
     // Was `1.0 + 2.2 * kick` — the halo TRIPLED in brightness on every kick.
     // Measured on the live bar, that is where "on off ... really quick" was
     // actually coming from: sampling the meter's own band 14 times showed it
@@ -474,7 +474,7 @@ void main() {
     // a wide soft glow that carries the loud end of the field.
     float spinePx = abs(uv.y - cy) * size.y;
 
-    // ══ THE AXIS GATE · TRK-3816 ═══════════════════════════════════════
+    // ══ THE AXIS GATE ═══════════════════════════════════════
     // Owner, 2026-09-07, unprompted: "there like a line that goes from one
     // side all the way to the other side directly in the middle of it what
     // is that". ⚠ HE ASKED WHAT IT WAS, WHICH IS THE TELL — a structural
@@ -553,13 +553,13 @@ void main() {
     float floorGlow = exp(-spinePx / 4.5)
                     * (1.0 - smoothstep(9.0, 14.0, spinePx))
                     * (0.10 + 0.26 * music.w)
-                    // TRK-4211: was `0.5 + 0.5 * kick` — the spine halved and
+                    // was `0.5 + 0.5 * kick` — the spine halved and
                     // doubled on every beat, the same strobe as the halo.
                     * (0.82 + 0.18 * kick) * live * axis;   // TRK-3816
     colr += cSpine.rgb * spine + mix(bodyCol, cBodyB.rgb, 0.3) * floorGlow;
     a += spine + floorGlow;
 
-    // ── TRK-4209 · THE NEON WAVEFORM IS RETIRED. THE METER COMES BACK ───
+    // ── THE NEON WAVEFORM IS RETIRED. THE METER COMES BACK ───
     // TRK-4208 built a single glowing curve here on the owner's reference
     // and his brief ("make it clean and sharp like that"). It was built to
     // the ask. On 2026-09-16 he superseded it, looking at his own bar:
@@ -587,7 +587,7 @@ void main() {
     // Beat's PLL. Only the final composite moved.
     //
     // ⚠ `colr` and `a` now stand at full strength, which is what they were
-    // built and measured for at TRK-4202/TRK-3778 — the gap and ink ratios
+    // built and measured for at TRK-4202/the gap and ink ratios
     // that put a column at 64% ink were solved against an UNDAMPED field.
     // Those measurements only describe the surface again now.
 

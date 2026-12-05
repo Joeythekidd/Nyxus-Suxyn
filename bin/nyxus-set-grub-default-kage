@@ -12,7 +12,7 @@
 #  (dontChroot: false), after `grubcfg` + `bootloader`. Safe no-op if there
 #  is no Kage-Ryu entry (e.g. a stock-only ISO built with NYX_WITH_KAGE_RYU=0).
 #
-#  ── REWRITTEN 2026-08-14 (WIP-618): NO grubenv, EVER. ──────────────────────
+#  ── REWRITTEN 2026-08-14: NO grubenv, EVER. ──────────────────────
 #  The previous version flipped GRUB_DEFAULT=saved + GRUB_SAVEDEFAULT=true and
 #  ran `grub-set-default`, which writes /boot/grub/grubenv — and /boot/grub
 #  lives on btrfs here, where GRUB's environment block cannot be written

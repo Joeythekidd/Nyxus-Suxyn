@@ -48,7 +48,7 @@ CacheDirectory=nyxus
 # xdg-open on the SESSION bus, both of which the user manager already has.
 # WAYLAND_DISPLAY only arrives later, from hyprland.conf's
 # dbus-update-activation-environment line — which is why hot corners and
-# night light (WIP-681) need more than a target swap and this does not.
+# night light need more than a target swap and this does not.
 #
 # Enabled by a committed wants-symlink in the skel
 # (.config/systemd/user/default.target.wants/), because the bake cannot

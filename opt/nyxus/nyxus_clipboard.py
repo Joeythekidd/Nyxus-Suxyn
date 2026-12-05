@@ -481,7 +481,7 @@ EXTRA_CSS = f"""
     border-radius: 12px 12px 0 0;
     padding: 8px 12px 10px 12px;
 }}
-/* THE KIND FILTER (TRK-3852). A segmented control is a STANDING CHOICE --
+/* THE KIND FILTER. A segmented control is a STANDING CHOICE --
    "which slice of the history am I looking at" -- which is exactly the
    question an app accent is allowed to answer, and the same reason
    Monitor's sort column and Calendar's view segment wear theirs. Resting
@@ -777,7 +777,7 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         head.append(wipe)
         outer.append(head)
 
-        # ── THE KIND FILTER (TRK-3852) ───────────────────────────────
+        # ── THE KIND FILTER ───────────────────────────────
         # What this app was missing. Search, pinning, thumbnails and
         # delete-one already existed -- I checked before building, because
         # the coordinator's list of "obvious" clipboard features was four

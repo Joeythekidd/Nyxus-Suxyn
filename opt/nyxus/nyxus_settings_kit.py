@@ -117,7 +117,7 @@ from nyxus_palette import (  # type: ignore  # noqa: E402
     load_band,
 )
 
-# ── the widget face (TRK-3371) ──────────────────────────────────────────
+# ── the widget face ──────────────────────────────────────────
 # The two-layer stack every desktop widget wears: swellGround ramp OVER the
 # panelMid paint, glacier[4] seam. Imported so the kit card cannot drift
 # from the canonical recipe; the fallback is a transcription of
@@ -380,7 +380,7 @@ button.nyx-kit-card.selected {{
     padding: 0px 7px;
 }}
 
-/* ══ THE SETTINGS DETAIL PASS (TRK-3927) ════════════════════════════
+/* ══ THE SETTINGS DETAIL PASS ════════════════════════════
    Everything below is a SMALL ELEMENT on the widgets' own flat dark
    ground. No rule here paints a rail, a pane, a page body or a window:
    that material is the theme and it is not this pass's to touch.
@@ -783,7 +783,7 @@ class NamedCard(Gtk.Button):
     def set_selected(self, on: bool) -> None:
         # The card's own ring IS the selection language. A preview that
         # can draw its own ring (SwirlChip) is deliberately NOT told to —
-        # two rings on one card is the double-divider defect (WIP-520)
+        # two rings on one card is the double-divider defect
         # in miniature.
         if on:
             self.add_css_class("selected")

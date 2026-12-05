@@ -33,7 +33,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -406,7 +406,7 @@ SetPage {
         tone: page.tone
         note: qsTr("The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.")
 
-        // TRK-3427: turning the firewall OFF carries the two-tap danger ladder; turning it on is one
+        // turning the firewall OFF carries the two-tap danger ladder; turning it on is one
         // tap. ONE row: the state, and the one action it allows (the same row Security shows).
         SetRow {
             disc: page.fwState === "on" ? "security-high" : (page.fwState === "off" ? "security-low" : "security-medium")

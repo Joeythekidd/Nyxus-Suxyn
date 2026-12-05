@@ -23,7 +23,7 @@
 // drawn across. That is the owner's ask read literally: the same field, the
 // same solver, the same dye, the same colours, displayed a lot smaller.
 //
-// TRK-2999: that "cheap because square" paragraph was the lag. `_fit`
+// that "cheap because square" paragraph was the lag. `_fit`
 // sizes from ASPECT and a FIXED short side (96 / 224), so a 44×19 switch
 // is ~184×96 sim and ~430×224 dye — bar-class texels. A Settings page
 // of those, `alwaysAlive`, is N bars. Grids now follow the chip's pixels.
@@ -67,11 +67,11 @@ Item {
     // touching it. See the 2026-08-24 narrowing on the paint's `alwaysAlive`
     // note below for why a resting latched chip shows anything at all.
     //
-    // Owner 2026-08-25 10:18 (TRK-3061): latch at 1.0 so ON does not read
+    // Owner 2026-08-25 10:18: latch at 1.0 so ON does not read
     // as a dimmer cousin of the bar. 15:46: 1.0 was the wash. 15:53: 0.78
     // with hover still at 1.0 was STILL too bright — buttons only paint
     // on hover, so `_want` 1.0 was the whole complaint. Latch 0.52; hover
-    // is 0.62 in `_want`, not 1.0. Dark between folds (WIP-218).
+    // is 0.62 in `_want`, not 1.0. Dark between folds.
     property real latchedRestOpacity: 0.52
     property bool interactive: true
     signal toggled
@@ -115,7 +115,7 @@ Item {
     readonly property bool _hot: (tap.pressed || chip.hostPressed)
     readonly property bool _warm: (hov.hovered || chip.hostHovered)
 
-    // ── TRK-3362 · ONE GATE, and it is two switches ─────────────────────
+    // ── ONE GATE, and it is two switches ─────────────────────
     // `swirl_enabled` is the master and keeps its meaning: off means no
     // living paint anywhere. `swirl_controls` is new and scopes ONLY this
     // component — the Line, the seam and the power menu are untouched by it.
@@ -135,7 +135,7 @@ Item {
     implicitHeight: 44
     opacity: chip.enabled ? 1.0 : 0.4
 
-    // ── TRK-3361 · CONTROL PAINT MOVES SLOWER, and the reason is geometry ──
+    // ── CONTROL PAINT MOVES SLOWER, and the reason is geometry ──
     // Owner, 2026-08-28: "do you think the one in the toggle and buttons
     // should be slower moving?" Yes, and it is not a taste call — the same
     // velocity is a different SPEED on a different surface.
@@ -150,7 +150,7 @@ Item {
     // it, and fast motion under a label is where "distracting" comes from.
     //
     // The knob is `force` and `ambientAmp`, NOT `maxStepHz`. Dropping the
-    // step rate makes the same motion CHOPPY rather than slower — TRK-3074
+    // step rate makes the same motion CHOPPY rather than slower
     // is the owner reporting exactly that about the 30 Hz chips. Fewer
     // steps per second is not slower paint, it is worse paint.
     property real speed: Prefs.swirlControlSpeed
@@ -208,7 +208,7 @@ Item {
         // exactly the split `Bar.qml` uses for its Wake.
         interactive: chip.interactive && chip.enabled && !chip.bare
 
-        // TRK-2999 · LAG. `alwaysAlive` on every chip × N hosts is N full
+        // LAG. `alwaysAlive` on every chip × N hosts is N full
         // Navier–Stokes chains on the global FrameAnimation. The Line is
         // the one surface allowed to do that. A chip steps while the hand
         // is on it, plus linger after seed/press; then freeze a FULL field
@@ -218,9 +218,9 @@ Item {
         alwaysAlive: ((chip.liveWhileLatched && chip.active)
                       || chip._hot || chip._warm) && chip.enabled && chip._paintOn
         batterySaver: true
-        // Dye size stays medium (160/1536) — TRK-3002: pixel-fit dye was
+        // Dye size stays medium (160/1536) — pixel-fit dye was
         // 88×38 on a 44×19 track and read grey. 30 Hz is why the owner
-        // said they do not run smooth (TRK-3074). The SOLVER cost is sim
+        // said they do not run smooth. The SOLVER cost is sim
         // size (16–40 here), not step rate; the bar's 30 Hz was for a
         // 2304-wide field. Pin 60 Hz on this small sim. Do not switch
         // qualityTier to "full" — that also raises dye to 224 and is the
@@ -228,14 +228,14 @@ Item {
         qualityTier: "medium"
         maxStepHz: 60
         playIntroOnLoad: false
-        // TRK-3077 — do not wait 400 ms with t<0 (blank slots). The bar
+        // do not wait 400 ms with t<0 (blank slots). The bar
         // keeps Swirl's 0.4 default; chips ignite the frame they can paint.
         introDelay: 0
         // `bar` intro is crossing ribbons written for a ~14:1 horizon.
         // Running it in a 2:1 pill is the postage-stamp smear. `loop` is
         // Swirl's own small-shape fill of the SAME dye and solver.
         introMode: "loop"
-        // TRK-2989 · THE 2-SECOND DEATH WAS LINGER, NOT A MISSING RULING.
+        // THE 2-SECOND DEATH WAS LINGER, NOT A MISSING RULING.
         // `latch()` ignites, the loop intro fills the field (~1.7 s with
         // the 0.4 s delay), stimulus falls, linger runs. At 2600 ms the
         // solver kept dissipating (`decayRate` 0.44, `ambientDye` 0.09)
@@ -269,10 +269,10 @@ Item {
         // pow(x, gamma), so 1.35 pulls dye toward sweepLo (darker orchid)
         // and starves the ice peak the owner named on the bar.
         sweepGamma: 1.0
-        // Sim stays chip-sized (lag, TRK-2999). Dye does NOT: pixel dyeCap
+        // Sim stays chip-sized (lag). Dye does NOT: pixel dyeCap
         // crushed medium's 160 short to 88×38. Unset dyeShort/dyeCap so
         // qualityTier medium wins (160 / 1536). Floor after max(side,1)
-        // so a 0-wide first frame cannot hand _fit a 0 short-side (TRK-2937).
+        // so a 0-wide first frame cannot hand _fit a 0 short-side.
         simShort: Math.max(16, Math.min(40, Math.round(Math.min(Math.max(width, 1), Math.max(height, 1)))))
         simCap: Math.max(32, Math.round(Math.max(width, height, 1) * 2))
         // Bar.qml impulseRadius 0.12 on Theme.paintH (168). Same σ in px
@@ -283,7 +283,7 @@ Item {
             const cap = 0.35 * h;
             return Math.min(barSigma, cap) * Math.sqrt(2) / h;
         }
-        // TRK-3074 · THE BAR'S DENSITY PASS, AT CHIP SCALE.
+        // THE BAR'S DENSITY PASS, AT CHIP SCALE.
         // 2.20/0.50/0.10 + latch 0.78 still washed on F1 (owner 15:53).
         // Buttons hover at `_want`; that was 1.0, so display 2.20 was a
         // white plate. 1.70 / 0.28 / 0.06 with inject 0.72 and dye 0.10
@@ -294,7 +294,7 @@ Item {
         sheen: 0.06
         injectGain: 0.72
         ambientDye: 0.10
-        // TRK-3361 · both motion terms scale together, so `speed` changes how
+        // both motion terms scale together, so `speed` changes how
         // FAST the field moves and not how much paint is in it. `force` is the
         // pointer/press impulse and `ambientAmp` is the idle stirrers' — leave
         // either one unscaled and a slowed chip still snaps when touched.
@@ -433,7 +433,7 @@ Item {
     }
 
     // A press is a drop (`ignite`), a hover is a stir (`wake`), and a latch
-    // used to be intro-only. TRK-3077: latch also drops once so ON chips
+    // used to be intro-only. latch also drops once so ON chips
     // that you watch ignite are not a 400 ms blank then a blur.
     function latch(): void {
         if (!chip._paintOn)

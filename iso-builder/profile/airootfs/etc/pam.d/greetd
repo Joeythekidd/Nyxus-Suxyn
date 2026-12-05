@@ -13,7 +13,7 @@
 #  Fingerprint auth is untouched everywhere else — sudo and TTY `login` keep
 #  their own pam_fprintd entries (see /etc/pam.d/sudo, system-local-login).
 #
-#  KEYRING AT LOGIN (CS-1056 / TRK-1210, 2026-08-22). The two pam_gnome_keyring
+#  KEYRING AT LOGIN (CS-1056 / 2026-08-22). The two pam_gnome_keyring
 #  lines are what make the login password unlock the user's secret store:
 #    auth    — pam_gnome_keyring captures the password the user just typed
 #              (it must sit AFTER the auth module that checked it);

@@ -14,7 +14,7 @@ flock -n 9 || exit 0
 # sweep because no gate scanned this path until 13ue put it on one.
 # Ordered dark->bright so the spin reads as motion rather than a smear --
 # the alternating-lightness rule the border and the bar swirl both follow.
-# WIP-327: the first stop was #891654, the border hex the 08-09 unification
+# the first stop was #891654, the border hex the 08-09 unification
 # retired. The other three had already moved to the rose family; this one had
 # not, and it is the only place left in the build still using the old value as
 # a LIVE colour rather than in a stale comment (Theme.qml, BorderPulse.qml and

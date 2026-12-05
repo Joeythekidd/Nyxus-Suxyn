@@ -46,7 +46,7 @@ say() { printf '[firstboot/hardware] %s\n' "$*"; }
 #     that is thrown away at shutdown — on a low-memory machine that is a
 #     real cost during the exact session someone is evaluating the distro in.
 #   · It would build the WRONG image anyway. /etc/mkinitcpio.conf.d/archiso.conf
-#     is still present on live (Calamares removes it on the target, WIP-253),
+#     is still present on live (Calamares removes it on the target),
 #     so a -P here regenerates a live/archiso initramfs, not a target one.
 #
 # /run/archiso is archiso's own marker for "this is the live environment" and

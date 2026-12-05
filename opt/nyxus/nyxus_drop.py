@@ -550,7 +550,7 @@ except ImportError:                                   # pragma: no cover
     pass
 
 CSS = f"""
-/* ── A DISABLED CONTROL LOOKED EXACTLY LIKE A LIVE ONE · TRK-3936 ──────
+/* ── A DISABLED CONTROL LOOKED EXACTLY LIKE A LIVE ONE ──────
  * Measured on the owner's machine, this app open with an empty queue: `Clear` and `Send`
  * are both insensitive and render with the same frame and seam as
  * `Add files…` and `Send text…`, which are live. Four buttons, one
@@ -560,7 +560,7 @@ CSS = f"""
  * ⚠ AND IT IS NOT THIS APP'S BUG. `nyxus_glass.py` carries no `:disabled`
  * declaration at all, so EVERY button in the build has this defect; a rule
  * belongs in that sheet and this one is scoped to this app's own root
- * pending it (reported to the material lane, TRK-3936).
+ * pending it (reported to the material lane).
  *
  * Built the widgets' way: disabled is the SAME control at a LOWER ALPHA of
  * the SAME rungs — the seam and the type both step down, the fill and the

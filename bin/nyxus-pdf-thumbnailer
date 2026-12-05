@@ -4,7 +4,7 @@
 #
 #   nyxus-pdf-thumbnailer <size> <input.pdf> <output.png>
 #
-# ── WHY THIS EXISTS AT ALL (WIP-710) ────────────────────────────────────────
+# ── WHY THIS EXISTS AT ALL ────────────────────────────────────────
 #
 # `WIP-502` ruled that `tumbler` is the wrong fix for this build's missing
 # thumbnails, and it is right: nothing here speaks tumbler's D-Bus interface.

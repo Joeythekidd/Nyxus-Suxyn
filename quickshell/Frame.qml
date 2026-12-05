@@ -206,7 +206,7 @@ PanelWindow {
         function onActiveToplevelChanged() { win.stir(); }
     }
 
-    // ── keeping the geometry true (WIP-117) ──────────────────────────
+    // ── keeping the geometry true ──────────────────────────
     //
     // Refresh on EVERY socket2 event rather than on a list of the ones that
     // look geometric. Deliberate, and the asymmetry is the argument: a missed

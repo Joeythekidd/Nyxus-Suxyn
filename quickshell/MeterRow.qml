@@ -6,7 +6,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// TRK-1808: this was a ROW -- label | track | readout -- so two fixed text
+// this was a ROW -- label | track | readout -- so two fixed text
 // columns ate 140 px of a 284 px pane and the meter itself was a ~140 px stub
 // between them. It is now a COLUMN: the label and the readout share one line,
 // and the track gets the whole width underneath. Every caller already places

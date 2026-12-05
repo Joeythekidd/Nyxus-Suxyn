@@ -526,7 +526,7 @@ def human_age(seconds: float) -> str:
 # The rows become the objects (see `.nyx-rowlist` below), so each row wears
 # the material — and the material on its own is the void sheet the note at the
 # top of this file measures. `glass_stack(over=...)` is the sanctioned way to
-# put something ON the stack without deleting a layer of it (TRK-3372), so the
+# put something ON the stack without deleting a layer of it, so the
 # lift is passed IN rather than hand-rolled as a second background.
 #
 # ⚠ WHICH colour is a rule-4 question, not a taste one. The accent is teal and

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-# nyxus-install-live — the live ISO's one-click route into Calamares (WIP-631)
+# nyxus-install-live — the live ISO's one-click route into Calamares
 #
 # WHY THIS FILE EXISTS
 #
@@ -11,7 +11,7 @@
 # platform plugin and SIGABRTed *before polkit was ever consulted* — no window,
 # no prompt, no journal line. Every session since 2026-08-08 read that silent
 # no-op as a harness fault. Two calamares coredumps from the 08-13 bake's VM
-# are the receipt (docs/proof/vm-audit-2026-08-13-rel3/, WIP-631).
+# are the receipt (docs/proof/vm-audit-2026-08-13-rel3/).
 #
 # The fix proven live in that session was
 #     pkexec env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… QT_QPA_PLATFORM=wayland calamares
@@ -105,7 +105,7 @@ fi
 # (enableLuksAutomatedPartitioning: false in partition.conf — WIP-585, owner
 # ruling: never re-offer an unwired checkbox). The wiring behind it now
 # exists, but the checkbox stays hidden until the whole path is proven
-# install→boot→unlock in a VM on BOTH firmware paths ON THIS SHA (TRK-1375).
+# install→boot→unlock in a VM on BOTH firmware paths ON THIS SHA.
 # This block is the arm switch for that proof and for the day the owner
 # flips it: `touch /etc/nyxus/fde-enabled` in the live session (its /etc is
 # a cow overlay; nothing persists to the medium), relaunch the installer,
@@ -143,7 +143,7 @@ if [[ ! -x "${_cala}" ]]; then
   exit 127
 fi
 
-# WIP-588: a cancelled or failed install leaves /tmp/calamares-root-* mounted.
+# a cancelled or failed install leaves /tmp/calamares-root-* mounted.
 # The next run then hides Erase disk ("No partitions ( any-mounted? true )").
 # Unmount those trees before Calamares starts. Non-fatal: a busy mount is a
 # warn in the journal, not a reason to skip the installer.

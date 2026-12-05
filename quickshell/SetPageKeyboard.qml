@@ -135,7 +135,7 @@ SetPage {
             icon: "kb"
             title: qsTr("Layout")
             sub: qsTr("The layout every app uses")
-            // TRK-4300: Language & region can hold several layouts in this
+            // Language & region can hold several layouts in this
             // same key ("us,de"). A single-layout menu here would silently
             // replace that list with one entry, so it steps aside instead.
             available: SettingsStore.stringValue("kb_layout", "us").indexOf(",") === -1

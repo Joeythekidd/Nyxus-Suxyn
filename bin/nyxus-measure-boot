@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  measure-boot.sh / nyxus-measure-boot — boot-time collector  (TRK-1271)
+#  measure-boot.sh / nyxus-measure-boot — boot-time collector
 #  © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
 #
 #  TWO COPIES, BYTE-IDENTICAL (audit item 28 holds them together):

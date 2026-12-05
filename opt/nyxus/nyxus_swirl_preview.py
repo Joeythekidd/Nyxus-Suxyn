@@ -58,7 +58,7 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
-# ── the four ruled layers (WIP-619) ──────────────────────────────────────
+# ── the four ruled layers ──────────────────────────────────────
 # Ramps mirrored VERBATIM from shell/Theme.qml paintLayers (the source of
 # truth) — used only for the no-assets fallback swatch. If Theme.qml's
 # ramps change, re-run design/render-swirl-chips.sh and refresh this dict.

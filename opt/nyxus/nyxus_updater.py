@@ -56,7 +56,7 @@ CACHE = HOME / ".cache" / "nyxus"
 CACHE.mkdir(parents=True, exist_ok=True)
 LOG_FILE = CACHE / "updater.log"
 TRANSCRIPT = CACHE / "updater-last.txt"
-# TRK-3872 — the "last checked" record. Cache, not config: it is derived
+# the "last checked" record. Cache, not config: it is derived
 # state, and losing it costs one re-check rather than a setting.
 STATE_FILE = CACHE / "updater-state.json"
 
@@ -250,7 +250,7 @@ def fetch_all() -> list[Update]:
     return out
 
 
-# ── TRK-3873 · WHAT AM I ABOUT TO DOWNLOAD? ─────────────────────────────────
+# ── WHAT AM I ABOUT TO DOWNLOAD? ─────────────────────────────────
 # `pacman -Si` reads the LOCAL sync database. It is read-only, it touches no
 # network and it needs no privilege, which is why it is safe to call from a
 # GUI that must never run a transaction by accident. One invocation takes
@@ -463,7 +463,7 @@ def _run_in_app(parent: Optional[Gtk.Window], title: str, sh_cmd: str,
 
 # ---------- GUI ----------
 #
-# ⚠ 2026-09-07, TRK-3871 — THIS APP WORE THE WRONG FAMILY'S COLOUR.
+# ⚠ 2026-09-07, THIS APP WORE THE WRONG FAMILY'S COLOUR.
 # The import here read `ACCENT_PRIMARY`, which resolves to `#ae206c` — PLUM,
 # the global mark and MEDIA's family. It painted `.updater-header` (the
 # "System Updates" masthead) and `.updater-ver` (the version delta on EVERY
@@ -710,7 +710,7 @@ CSS = f"""
     padding: 0;
 }}
 .updater-action {{
-    /* THE STONE (accent.json _stone_2026_08_28, TRK-3366): dark derived
+    /* THE STONE (accent.json _stone_2026_08_28): dark derived
      * ground, glacier[0] ring, peak-ice text — the same primary-button
      * language nyxus_chrome's suggested-action rule carries. Was a flat
      * ACCENT violet fill. TRK-3371. */
@@ -867,7 +867,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
         self.list_box.add_css_class("updater-list")
         scroll.set_child(self.list_box)
 
-        # ⚠ THE BLANK-WINDOW BUG, fixed here. TRK-3870: this used to call
+        # ⚠ THE BLANK-WINDOW BUG, fixed here. this used to call
         # `self.set_content(toolbar)` and THEN `self.toast.set_child(toolbar)`.
         # The second call fails — libadwaita asserts
         # `gtk_widget_get_parent (child) == NULL` and refuses — so the overlay

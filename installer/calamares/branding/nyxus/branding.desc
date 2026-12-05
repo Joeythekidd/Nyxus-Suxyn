@@ -33,7 +33,7 @@ windowPlacement:       center
 # user reads, so the version line stays edition-only. If the kernel default ever
 # flips, this is the line that follows it.
 #
-# ⚠ THE VERSION IS NOT WRITTEN HERE. IT IS STAMPED AT BAKE. (TRK-3687)
+# ⚠ THE VERSION IS NOT WRITTEN HERE. IT IS STAMPED AT BAKE.
 # Observed on real hardware 2026-09-01: the welcome page read "Welcome to the
 # Calamares installer for Nyxus Suxyn · 2026.08" while the stick it was running
 # from was `nyxus-suxyn-2026.09.01`. The string had been correct when it was
@@ -113,7 +113,7 @@ slideshowAPI:        2
 # The 08-13 evidence is of the near-white chip.
 #
 # 2026-08-21 (PF) took SidebarBackgroundCurrent to the periwinkle mix of
-# that morning's PERIWINKLE + GLACIER ruling. WITHDRAWN 2026-08-22 (TRK-1460):
+# that morning's PERIWINKLE + GLACIER ruling. WITHDRAWN 2026-08-22:
 # the owner rejected that colour on tty1 and ordered the build to ship the
 # palette of the last baked ISO, 87da09fe, and nothing else. The current step
 # is back to teal `_palette_fixed.teal` = accent-interactive, the value the

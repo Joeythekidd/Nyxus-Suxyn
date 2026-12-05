@@ -53,14 +53,14 @@ ShellRoot {
     // turns STARLIGHT off (the two Variants below take opposite models), so
     // there is exactly one sky on screen and never two composited.
     //
-    // TRK-3121 — Display ▸ Voyage writes `voyage_enabled`. Hardcoding true
+    // Display ▸ Voyage writes `voyage_enabled`. Hardcoding true
     // made that switch a JSON-only placebo. Default stays true so a Voyage
     // background still instantiates this Variant; `Starlight3D.skyEnabled`
     // is what actually maps the window. Headliner (the shipped sky_mode)
     // never reaches this Variant.
     readonly property bool voyageSky: SettingsStore.boolValue("voyage_enabled", true)
 
-    // ── WIP-555: REACH — a way OFF whichever sky, back to the wallpaper ──
+    // ── REACH — a way OFF whichever sky, back to the wallpaper ──
     // 19 wallpapers ship and Wallpaper Studio exists to browse them, but
     // with a sky on, applying one wrote wallpaper.conf and nothing visible
     // happened: a sky sits on the Bottom layer, the wallpaper is one layer
@@ -83,7 +83,7 @@ ShellRoot {
     // rather than a fourth boolean.
     readonly property bool skyWantsHeadliner: Prefs.skyWantsHeadliner
 
-    // ── THE LAYERED WALL (owner commission, 2026-09-01 · TRK-3646) ───────
+    // ── THE LAYERED WALL (owner commission, 2026-09-01) ───────
     // `sky_mode: "layered"` — ONE picture cut in two across the compositor's
     // real layers, so his widget chips sit INSIDE the scene:
     //
@@ -108,7 +108,7 @@ ShellRoot {
     // only the near plate. Never a photo of stars, never a flattened
     // composite of the two.
     //
-    // TRK-4165: `&& Prefs.nearPlate` is new. Without it this expression never
+    // `&& Prefs.nearPlate` is new. Without it this expression never
     // consulted anything the user could reach, so under MAGMA the planet was
     // pinned on and Settings ▸ Background ▸ Sky ▸ Starlight was a dead
     // control — it wrote `sky_mode: "headliner"` (which was ALREADY the value
@@ -118,7 +118,7 @@ ShellRoot {
                                         && Prefs.layeredWallFg !== ""
                                         && Prefs.nearPlate
 
-    // TRK-4214: BarSeam's HDMI/arcade/swirl gate used to live inside
+    // BarSeam's HDMI/arcade/swirl gate used to live inside
     // BarSeam.visible, after the PanelWindow had been created. The log proved
     // that loop at the delegate site (`shell.qml[244]/[246]`) because the
     // component also wrote its own HDMI snapshot from `seam.screen`. Filter the
@@ -147,7 +147,7 @@ ShellRoot {
     // deliberate — it was written in the same breath as the owner saying the
     // 3D sky cost him too much, so it starts costing nothing.
     //
-    // TRK-3121 — Display ▸ Living wallpaper. Ships OFF (same as this
+    // Display ▸ Living wallpaper. Ships OFF (same as this
     // hardcoded false was). The switch default on that page was true, which
     // lied. Default here is false so a fresh settings.json does not turn a
     // full-screen shader on.
@@ -235,7 +235,7 @@ ShellRoot {
     //     }
     // }
 
-    // STARLIGHT (WIP-204) — the RR headliner, per screen: a bottom-layer
+    // STARLIGHT — the RR headliner, per screen: a bottom-layer
     // field of fibre-optic stars lighting the wallpaper, ported from
     // design/starlight-live.html. Owner: "as real as looking at the one."
     // An empty model instantiates nothing, so exactly one of these two is ever
@@ -269,7 +269,7 @@ ShellRoot {
         }
     }
 
-    // THE LAYERED WALL · the NEAR half, per screen (TRK-3646).
+    // THE LAYERED WALL · the NEAR half, per screen.
     //
     // ⚠ DECLARED HERE, FIRST AMONG THE `Bottom` SURFACES, and that is the
     // third of this feature's three guarantees rather than a matter of taste.
@@ -314,7 +314,7 @@ ShellRoot {
         }
     }
 
-    // TRK-3085 · Owner 00:44: swirls under the glass, not in the same
+    // Owner 00:44: swirls under the glass, not in the same
     // surface. Empty mask, no zone. The Top bar stays the glass + icons.
     //
     // This used to read "AFTER Headliner (same Bottom stack — later is
@@ -389,7 +389,7 @@ ShellRoot {
 
     // The living wallpaper, per screen. Empty model = nothing exists.
     //
-    // ── AND THE LAYERED WALL'S FAR HALF RIDES THE SAME SURFACE (TRK-3646) ─
+    // ── AND THE LAYERED WALL'S FAR HALF RIDES THE SAME SURFACE ─
     // `sky_mode: "layered"` needs an opaque `-bg` plate on `WlrLayer.Background`.
     // This IS the shell's Background wallpaper surface — it already anchors
     // full-screen on that layer, already binds a path, already handles a
@@ -460,7 +460,7 @@ ShellRoot {
             // the fallback default. String comparison first, url coercion
             // happens for free where `wallpaper: ...` assigns into the
             // url-typed property below.
-            // TRK-3646: in layered mode the far half is the `-bg` plate and
+            // in layered mode the far half is the `-bg` plate and
             // NOT wallpaper.conf — the two halves have to come from one pair
             // or they will not register. `shellRoot.layeredSky` already
             // requires a non-empty base, so this branch never resolves empty.
@@ -543,7 +543,7 @@ ShellRoot {
     // It never read that way on a screen. The owner asked "what is the point
     // of the thing above the task bar" twice, unprompted, months apart; agent
     // B measured it painting a flat milky slab over the bottom 130 px of the
-    // wallpaper and corrected two real bugs in it (WIP-13); agent G masked its
+    // wallpaper and corrected two real bugs in it; agent G masked its
     // hard cut-off edge and was told "the spill goes for now" mid-task. The
     // instruction this time was explicit: get rid of the swirls above the bar.
     //
@@ -658,7 +658,7 @@ ShellRoot {
         Station {}
     }
     // Pointer trail (2026-08-20). Empty model = no Overlay and the
-    // hyprctl loop in PointerCursor stays stopped. Not a veil (WIP-783).
+    // hyprctl loop in PointerCursor stays stopped. Not a veil.
     Variants {
         model: Prefs.pointerTrailEnabled && !SafeMode.on ? Quickshell.screens : []   // Q-035: not in safe mode
         PointerTrail {
@@ -702,11 +702,11 @@ ShellRoot {
         SafeModeBanner {}
     }
 
-    // The Rail (WIP-127). One instance: a single edge-docked surface like the
+    // The Rail. One instance: a single edge-docked surface like the
     // Launcher and the Flyout, shown on the focused output.
     SidePanel { id: sideRail }
 
-    // The context menu (WIP-126). One instance, not per-screen: only one menu
+    // The context menu. One instance, not per-screen: only one menu
     // can be open at a time by definition, and `Menu` carries which screen the
     // click came from.
     //
@@ -785,6 +785,7 @@ ShellRoot {
             UpdateWatch.start();
             UpdateReport.start();
             DiskGuardian.start();
+            HdmiWatch.start();        // Q-031d: HDMI screen on a pinned session -> "sign out" toast; Display switch state
             // Q-035: the safe session reopens nothing and leaves the user's own binds out; it also
             // leaves session.json alone, so the next normal sign-in still knows what was open.
             if (!SafeMode.on) {
@@ -796,14 +797,14 @@ ShellRoot {
         }
     }
 
-    // TRK-1273 — the timing-budget watchdog (`shell/Perf.qml`): stalls,
+    // the timing-budget watchdog (`shell/Perf.qml`): stalls,
     // sampled frames and timed IPC to ~/.local/state/nyxus/perf.log. One
     // line, outside every window (the WIP-245 crash rule).
     Perf { id: perfWatch }
 
     IpcHandler {
         target: "nyxus"
-        // TRK-1270 — `qs ipc call nyxus ping` → `pong`. The smoke probe's
+        // `qs ipc call nyxus ping` → `pong`. The smoke probe's
         // readiness door. A STRING, not void, because `qs ipc call` exits 0
         // even when the target does not exist (see the `lock` handler).
         function ping(): string { return perfWatch.time("ping", function () { return "pong"; }); }
@@ -818,7 +819,7 @@ ShellRoot {
         function release(): string { Bus.releaseOverlays(); return "released"; }
         function condition(): void { Bus.toggleCondition(); }
         function flyout(): void { Bus.toggleFlyout(); }
-        // TRK-2400 — `qs ipc call nyxus flyoutAt sound`. The flyout shows ONE
+        // `qs ipc call nyxus flyoutAt sound`. The flyout shows ONE
         // section at a time and the rail is the switcher, so `flyout` alone
         // could only ever open Quick: nine of the ten sections were
         // unreachable from a script and therefore unphotographable in a
@@ -826,7 +827,7 @@ ShellRoot {
         // anyone having looked at it. `Bus.openFlyoutAt` already exists and
         // already carries the alias map; this is the door to it.
         function flyoutAt(section: string): void { Bus.openFlyoutAt(section); }
-        // TRK-2987 — `qs ipc call nyxus flyoutGeom`. `win` is the mapped
+        // `qs ipc call nyxus flyoutGeom`. `win` is the mapped
         // PanelWindow (`winH`), not the 996 exclusive-zone leftover. The
         // CARD is `panelH`. `body=MAX` means the Flickable cast missed and
         // the card clamped to `panelCap` (failure direction is the ceiling,
@@ -863,7 +864,7 @@ ShellRoot {
         // wrong corner and had no month grid) survived two live walks. One
         // line, the same `Bus.toggle*` shape as its four neighbours.
         function clock(): void { Bus.toggleClock(); }
-        // WIP-704 — Super+. `qs ipc call nyxus emoji`. Same `Bus.toggle*`
+        // Super+. `qs ipc call nyxus emoji`. Same `Bus.toggle*`
         // shape as its five neighbours, so the picker is reachable from a
         // keybind, from a nested-preview run and from a script without any
         // one of those being a special case.

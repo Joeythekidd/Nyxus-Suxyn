@@ -91,7 +91,7 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gtk, Gdk, GLib, Gio, Adw  # noqa: E402
 
 
-# ── WIP-122 · this build's material, not the forked build's brand ─────────
+# ── this build's material, not the forked build's brand ─────────
 #
 # What was here rendered, fullscreen, every time the machine idled for five
 # minutes: a `◤ X ◥` glyph, the wordmark `N Y X U S`, and the tagline
@@ -358,7 +358,7 @@ class ScreensaverWindow(Gtk.ApplicationWindow):
 # The saver ignores input for this long after it maps.
 #
 # Without it, "any input dismisses" is one stray event away from being the
-# 'screensaver pops and vanishes' fault the owner already reported (WIP-157):
+# 'screensaver pops and vanishes' fault the owner already reported:
 # a synthetic key, a queued pointer motion, or the click that was still in
 # flight when the idle timer fired would close the saver on the frame it
 # appeared, and it would look like the saver had crashed rather than like it

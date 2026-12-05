@@ -17,7 +17,7 @@ from drive import press
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # The material presses. `uFlags[0] = 1` is magma.frag's NO-GRAVITY switch
-# (TRK-4163): drips fall along +y in screen space, and wrapped onto a
+# drips fall along +y in screen space, and wrapped onto a
 # sphere they became streaks glued across the curve pointing at a floor
 # that is not there. Every live caller passes zero, so this only affects
 # what is rendered here.

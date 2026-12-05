@@ -13,7 +13,7 @@ Item {
     focus: true
 
     readonly property bool atHome: hub.page === "home"
-    // TRK-4216 — the doors carry a second line now. `ink` is unchanged and
+    // the doors carry a second line now. `ink` is unchanged and
     // deliberate: Theme.qml:135 rules that the Floor hub "wears BOTH layers
     // at once (ice/plum + magma). Never remapped." That ruling holds here.
     property bool cabinetOk: false
@@ -150,7 +150,7 @@ Item {
         z: 0
         anchors.fill: parent
 
-        // ══ TRK-4216 · the hub was three words in a row ════════════════
+        // ══ the hub was three words in a row ════════════════
         // Owner, 2026-09-16: *"i want the hub to look amaing ... i want that
         // layout and eeverything flawless and cool as hell"*.
         //

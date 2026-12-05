@@ -22,7 +22,7 @@
 //  hover or while scrolling the seam lifts to the ice rung, the grip steps up
 //  the ladder and a halo ring lights.
 //
-//  ── TRK-3685 · 2026-09-01 · THE RAIL DID NOT EXIST UNTIL YOU TOUCHED IT ────
+//  ── 2026-09-01 · THE RAIL DID NOT EXIST UNTIL YOU TOUCHED IT ────
 //
 //  Before this the track was `color: "transparent"`, `border.width: 0` at rest
 //  and 3 px wide; only the thumb was drawn. So the resting rail was a bare
@@ -182,7 +182,7 @@ Item {
     readonly property int thumbMin: Theme.s9          // 32 — never a dot
     readonly property int inset:    Theme.s1          // 2  — off the edge
 
-    // TRK-3685 · the grip sits INSIDE the slot, the way SetSwitch's knob sits
+    // the grip sits INSIDE the slot, the way SetSwitch's knob sits
     // inside its track. One inset, so the clearance is equal on both sides by
     // construction and cannot drift apart in a later edit — that is the lesson
     // TRK-3645 wrote into SetSwitch after finding a knob with 3 px above it and
@@ -259,7 +259,7 @@ Item {
     }
 
     // ── track · THE SLOT ────────────────────────────────────────────────────
-    // TRK-3685 — present at rest, which is the whole change. A dark well plus a
+    // present at rest, which is the whole change. A dark well plus a
     // 1 px seam, exactly the two-part construction SetSwitch's track uses and
     // exactly what the icon tiles are made of: a ground, an edge, a mark.
     //

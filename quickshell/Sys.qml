@@ -86,7 +86,7 @@ Singleton {
     // A shell-made warning that no longer applies (the charger went in): close its card. The record stays in the flyout.
     signal retracted(string summary, string appName)
 
-    // ── THE BOUND on the tracked list (WIP-661) ──────────────────────────
+    // ── THE BOUND on the tracked list ──────────────────────────
     // Until this existed, nothing in the whole shell ever expired, aged out
     // or capped `trackedNotifications`. Every notification was marked
     // `tracked = true` below and the ONLY removal in the build was the user
@@ -190,7 +190,7 @@ Singleton {
             doomed[i].expire();
     }
 
-    // ══ PER-APP NOTIFICATION RULES (TRK-3217) ══════════════════════════
+    // ══ PER-APP NOTIFICATION RULES ══════════════════════════
     // The Settings notifications flyout offers a per-app Allow and a per-app
     // Sound. They are settings, so they live in `settings.json` like every
     // other one, under a single `notify_apps` object keyed by the app name
@@ -422,13 +422,13 @@ Singleton {
             var b = n.body || "";
             var a = n.appName || "";
             // Tracked above regardless, so DND / Quiet Hours hide the toast,
-            // not the record. Same rule as Sys.announce (TRK-3193).
+            // not the record. Same rule as Sys.announce.
             var block = SettingsStore.value("notifications", null);
             var always = block && typeof block === "object" && block.alarms_always;
             var crit = n.urgency === NotificationUrgency.Critical;
             if (sys.holdToasts && !(always && crit))
                 return;
-            // TRK-3217 — an app the user has switched off does not interrupt.
+            // an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
             // keeps it, the screen does not.
             // Critical alerts are never silenced by a per-app switch or Block all
@@ -531,7 +531,7 @@ Singleton {
         Quickshell.execDetached(["nyxus-sound", "--ui-gain", String(pct), String(ev)]);
     }
 
-    // TRK-1087 — Prefs mute only. Does not write .disabled files.
+    // Prefs mute only. Does not write .disabled files.
     // Unlock shares lock. Unmapped events stay on while the master is on.
     function _uiEventOn(name) {
         switch (name) {
@@ -951,7 +951,7 @@ Singleton {
     property real _prevBusy: -1
     property real _prevTotal: -1
 
-    // ── disk + network, for the vitals rail (WIP-334) ────────────────────
+    // ── disk + network, for the vitals rail ────────────────────
     // Owner asked for the three rings to become five or six, with network
     // among them. A ring is a RATIO, so each of these has to resolve to
     // 0..1 honestly rather than being drawn from a number that has no
@@ -1290,7 +1290,7 @@ Singleton {
                 var d = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), mi = Math.floor((up % 3600) / 60);
                 sys.uptimeText = d > 0 ? (d + "d " + h + "h") : (h > 0 ? (h + "h " + mi + "m") : (mi + "m"));
 
-                // ── disk (WIP-334) ──────────────────────────────────────
+                // ── disk ──────────────────────────────────────
                 if (L.length > 3) {
                     var dk = L[3].split(" ");
                     var used = parseFloat(dk[0]), cap = parseFloat(dk[1]);
@@ -1314,7 +1314,7 @@ Singleton {
                     }
                 }
 
-                // ── network (WIP-334) ───────────────────────────────────
+                // ── network ───────────────────────────────────
                 // Rate from the byte delta over real elapsed time — NOT the
                 // timer interval, which is 2 s or 5 s depending on whether a
                 // vitals surface is open, and drifts under load either way.

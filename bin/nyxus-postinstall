@@ -37,7 +37,7 @@ fi
 # on the MSI GS77 target.
 step "installing NYXUS hardware-enablement package set"
 HW_PKGS=(
-  # NVIDIA hybrid stack (TRK-1347 / TRK-1450 — same dkms flavour as
+  # NVIDIA hybrid stack (TRK-1347 / same dkms flavour as
   # packages.x86_64; was nvidia-dkms/proprietary, now nvidia-open-dkms)
   linux-headers nvidia-open-dkms nvidia-utils nvidia-settings
   lib32-nvidia-utils opencl-nvidia egl-wayland libva-nvidia-driver
@@ -215,7 +215,7 @@ else
   fi
 fi
 
-# ── 4c. THE HEMERA BASELINE — install-time default-on (WIP-653) ─────────
+# ── 4c. THE HEMERA BASELINE — install-time default-on ─────────
 # The owner's ruling, verbatim: "flip it". Firewall + AppArmor enable
 # here on the TUI/archinstall path exactly as Calamares's
 # shellprocess.conf enables them on the desktop path — the GAP-1

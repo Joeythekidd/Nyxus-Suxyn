@@ -176,7 +176,7 @@ if [[ $# -eq 2 ]]; then
         skip { next }
         { print }
     ' "$template" > "$tmp"
-    # ── TRK-4206 · THIS LINE WAS TAPPING THE MICROPHONE ────────────────────
+    # ── THIS LINE WAS TAPPING THE MICROPHONE ────────────────────
     # It printed `$sink` straight into cava's `[input] source`. But cava's
     # pulse input takes a SOURCE name, and a sink is not a source — desktop
     # audio is captured from that sink's MONITOR. Handed a bare sink name

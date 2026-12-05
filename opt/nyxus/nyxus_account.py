@@ -209,12 +209,12 @@ def _curl_get(url: str, token: str) -> tuple[int, bytes, str]:
 
 
 # ---------- GUI ----------
-# ⚠ 2026-08-28, TRK-3273 — like nyxus_backup.py, this app wore nothing
+# ⚠ 2026-08-28, like nyxus_backup.py, this app wore nothing
 # shared: its own sheet at PRIORITY_APPLICATION, a flat opaque `#040b0e`
 # body, a plum heading and an off-palette grey. It takes the widget face
 # from `nyxus_glass` now and keeps only what is genuinely its own.
 #
-# ⚠ 2026-09-07, TRK-3874 — AND IT WORE NO IDENTITY AT ALL. TRK-3273 put the
+# ⚠ 2026-09-07, AND IT WORE NO IDENTITY AT ALL. TRK-3273 put the
 # window on the shared material and the 09-06 depth pass gave it three
 # grounds, but nothing on the page said WHICH app it was: the head, the pip
 # and every one of the four buttons rendered in the same shared ice as every
@@ -553,7 +553,7 @@ class AccountWindow(Adw.ApplicationWindow):
         intro.add_css_class("acct-status"); intro.set_wrap(True)
         mast.append(intro)
 
-        # ⚠ TRK-3875 — WHEN DID THIS LAST WORK? The app kept no record at
+        # ⚠ WHEN DID THIS LAST WORK? The app kept no record at
         # all, so the only answer to "is my machine synced" was to push again
         # and watch a toast. Both timestamps are written into account.json
         # (the file that already exists and is already 0600) by the push and
@@ -813,7 +813,7 @@ class AccountWindow(Adw.ApplicationWindow):
             log.warning("status preflight: %s", e)
             return False
 
-    # ── TRK-3876 · the connection test ─────────────────────────────────
+    # ── the connection test ─────────────────────────────────
     #
     # ⚠ TWO QUESTIONS, ANSWERED SEPARATELY, because "it doesn't work" was
     # previously indistinguishable from "the URL is wrong". The probe reports

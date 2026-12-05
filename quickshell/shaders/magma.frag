@@ -277,7 +277,7 @@ void main() {
             // 0.86 ceiling keeps the longest run (~0.25) on screen.
             float srcY = 0.06 + hD.y * 0.80;
             vec2  srcP = (vec2((xc + 0.5) / xf2, srcY) + shim) * scale;
-            // TRK-4163 · the probe used to read `ridge(srcP * 1.15 + drift
+            // the probe used to read `ridge(srcP * 1.15 + drift
             // * 0.4, 3)` — the crack field WITHOUT the domain warp, and
             // against a hardcoded 0.50. But section 2 draws the fissures
             // from `p * 1.15 + 2.2 * r2 + drift * 0.4`, warped, through a

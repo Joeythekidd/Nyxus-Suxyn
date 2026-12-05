@@ -61,7 +61,7 @@ def _aur_helper() -> str:
 AUR_HELPER = _aur_helper()
 HAS_FLATPAK = bool(shutil.which("flatpak"))
 PKG_HELPER = "/usr/local/libexec/nyxus-pkg-helper"
-# The ONE system updater (TRK-1282): snapshot -> pacman -Syu (incl. the signed
+# The ONE system updater: snapshot -> pacman -Syu (incl. the signed
 # [nyxus] channel) -> self-check. Settings > Updates and the daily
 # nyxus-autoupdate.timer both go through it, so the Store does too.
 # S-1: never shutil.which() for something that will run as root; only a root-owned copy counts.

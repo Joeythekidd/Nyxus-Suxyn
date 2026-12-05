@@ -11,7 +11,7 @@ SetPage {
     title: qsTr("Layer lab")
     blurb: qsTr("The same seven shades in different colours. Watch the bar and a widget together. Wear one to try it; Glacier puts the standard colours back.")
 
-    // ── TRK-4161 · which card reads as WORN ─────────────────────────────
+    // ── which card reads as WORN ─────────────────────────────
     // This was `Prefs.swirlPreview` alone, and on this machine that key sat
     // at "glacier" while look_set sat at "magma" — so the page insisted the
     // house ice dye was being worn while the entire desktop behind it was
@@ -29,7 +29,7 @@ SetPage {
         return u.indexOf("file://") === 0 ? u.slice(7) : u;
     }
 
-    // TRK-4219: Layer Lab is the other look_set writer. Keep Ghostty's
+    // Layer Lab is the other look_set writer. Keep Ghostty's
     // generated override in step with the same ICE/MAGMA choice this page
     // writes for the shell.
     function writeGhosttyLook(look) {
@@ -43,7 +43,7 @@ SetPage {
     // claims to show. So glacier resolves to paintPaleIce, which is built
     // from iceLayer and never remapped, rather than paintPaleGlacier, which
     // is magma when MAGMA is on. The live-paint strip above deliberately
-    // does the opposite and reads Theme.paintRamp (TRK-4161).
+    // does the opposite and reads Theme.paintRamp.
     function rampOf(id) {
         if (id === "wine")
             return Theme.paintPaleWine;
@@ -52,7 +52,7 @@ SetPage {
         return Theme.paintPaleIce;
     }
 
-    // ── TRK-4161 · wearing a dye has to actually put it on ──────────────
+    // ── wearing a dye has to actually put it on ──────────────
     // Owner: "anything clicked on actually works and goes to what it should
     // go to." Two of the three ways to leave this function were broken.
     //

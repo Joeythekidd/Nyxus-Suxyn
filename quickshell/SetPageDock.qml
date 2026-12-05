@@ -94,7 +94,7 @@ SetPage {
         }
     }
 
-    // TRK-3424 — this page OWNS `launcher_style` now (the Appearance copy
+    // this page OWNS `launcher_style` now (the Appearance copy
     // became a link), so it carries the reset for it, per TRK-1261's rule
     // that a page's reset row lists exactly the keys the page writes.
     SetResetRow {

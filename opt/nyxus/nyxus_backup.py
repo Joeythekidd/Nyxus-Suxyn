@@ -404,7 +404,7 @@ def fmt_age(when: datetime | None) -> str:
 
 
 # ---------- GUI ----------
-# ⚠ 2026-08-28, TRK-3273 — THIS APP WORE NOTHING SHARED.
+# ⚠ 2026-08-28, THIS APP WORE NOTHING SHARED.
 #
 # It imported neither nyxus_glass nor nyxus_chrome and installed its own
 # sheet at PRIORITY_APPLICATION, so it was the one window in the build that
@@ -554,7 +554,7 @@ CSS = f"""
  * level down, and the wash is what fixes it.
  *
  * Specificity 0,2,0 beats `.nyx-card` at 0,1,0, and `glass_stack` restates
- * the complete layer list, so nothing is dropped by varying it (TRK-3372).
+ * the complete layer list, so nothing is dropped by varying it.
  *
  * ⚠ THE WASH IS THE FAMILY'S `chosen` RUNG, NOT ITS `card` RUNG, AND THAT IS
  * ARITHMETIC RATHER THAN TASTE. The first cut washed with `card` (#01203e),

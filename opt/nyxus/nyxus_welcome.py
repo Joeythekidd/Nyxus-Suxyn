@@ -28,9 +28,9 @@
 #            login stays nyx/nyx — this names the machine, not the account.
 #
 #  Design contract:  opaque dark glass like Start / the locked plates
-#  (TRK-3067 / TRK-3048 / TRK-3056). VOID undercoat so wallpaper cannot
-#  read through (WIP-581). No 6+3 ice-white Crown/Lip/Sheen. Everyday
-#  ON/focus/selected is still glacier[5] / glacier[3] (TRK-1460). Small
+#  VOID undercoat so wallpaper cannot
+#  read through. No 6+3 ice-white Crown/Lip/Sheen. Everyday
+#  ON/focus/selected is still glacier[5] / glacier[3]. Small
 #  identity marks are _palette_fixed.teal, never a fill, never wallpaper
 #  purple, never magma. Settings links open the glass QML hub
 #  (qs ipc qmlsettings), never PATH nyxus-settings.
@@ -246,7 +246,7 @@ ICE_HOVER = _layer_stop(_ACCENT_DOC, "glacier", 5) or _P_HOVER
 ICE_PEAK  = _layer_stop(_ACCENT_DOC, "glacier", 6) or TEXT_TONE
 ICE_ELEVATED = ELEVATED_TONE
 
-# THE THREE ON-STATE ROLES, on the bake's ladder (2026-08-22, TRK-1460).
+# THE THREE ON-STATE ROLES, on the bake's ladder (2026-08-22).
 # ON_FILL   glacier[5] accent-primary  - the ON / checked / primary-action fill
 # ON_BED    glacier[3] accent-deep     - the pane / inactive-selection ground
 # ON_PLATE  glacier[3] accent-deep     - the selected-row ground on that bed
@@ -258,7 +258,7 @@ ON_BED   = (ICE_DEEP or SURFACE_TONE).lower()
 ON_PLATE = ON_BED
 
 # Small identity marks (current-step bar, eyebrow). Derived from
-# accent.json — never a handwritten teal, never a fill (TRK-3067).
+# accent.json — never a handwritten teal, never a fill.
 # Unreadable theme degrades to glacier[0], the ice marker, not a new hex.
 def _optional_fixed(doc: dict | None, key: str) -> str | None:
     if not doc:
@@ -284,7 +284,7 @@ DEFAULT_ACCENT = ICE_HOVER
 ROOM_DEFAULTS = ("Desk", "Work", "Play")
 GLASS_CHOICES = (("glass", "Clear ice"), ("smoke", "Deep glass"))
 
-# Featured stills the wizard offers as a first-run preview (TRK-2984).
+# Featured stills the wizard offers as a first-run preview.
 # Magma/rose/ember were keep-12 until WALLPURGE retired them from
 # wall-rotation.list; the picker still ranked them first, so the default
 # tile became twin-moons (or whatever survived the rotation filter) instead
@@ -469,15 +469,15 @@ LOCALES = [
 # ── CSS ───────────────────────────────────────────────────────────────
 # Dark glass, glacier ON-state, teal marks. Everyday chrome is glacier
 # and so is the ON/focus/selected state: the bake's ladder has one light,
-# so ON and hover are the same rung here (TRK-1460). Do not mix magma or
+# so ON and hover are the same rung here. Do not mix magma or
 # wallpaper purple onto these controls, and do not reintroduce a paint-time
 # mix -- a derived colour is still a colour and 13t80 cannot see one.
 CSS = r"""
 /* Opaque VOID undercoat so wallpaper cannot read through this window
- * (WIP-581). TRK-3067: this is Start's dark glass, not the TRK-2982 ice
+ * this is Start's dark glass, not the TRK-2982 ice
  * Crown/Lip/Sheen/Glaze stack the owner took off the plates at 10:03.
  * Do not use the `background:` shorthand: it wipes the stack and leaves
- * a flat void slab (TRK-2982). One 2px glacier[4] hairline is GlassEdge
+ * a flat void slab. One 2px glacier[4] hairline is GlassEdge
  * language, not a 6+3 ice-white strip. */
 window.welcome {
   opacity: 1;
@@ -802,7 +802,7 @@ switch { background: alpha(@MUTE@, 0.45); }
 }
 .sec-card .sec-note { color: @MUTE@; font-size: 12px; margin-top: 4px; }
 
-/* ── translation table (WIP-677) ───────────────────────────────────
+/* ── translation table ───────────────────────────────────
  * A LOOKUP, not prose: four fixed columns, hairline rules, small type.
  * Every value below is already in this sheet — no new colour enters the
  * wizard for this step. The keycap column takes the teal mark because
@@ -1103,7 +1103,7 @@ def apply_hostname(name: str) -> tuple[int, str]:
     # anyway sent a fresh install's first login into a polkit "Authentication
     # is required to set the local hostname" dialog, run on the GTK main
     # thread, so the wizard went "Not Responding" behind it (VM test,
-    # 2026-11-20). Same rule as helper_call (TRK-3068): never raise a prompt
+    # 2026-11-20). Same rule as helper_call: never raise a prompt
     # from this window. --no-ask-password fails instead of asking; the name
     # is still saved to settings.json for Settings to apply.
     current = ""
@@ -1223,7 +1223,7 @@ class FooterNav(Gtk.Box):
         self.next.connect("clicked", lambda *_: on_next())
         # GTK4 on this host exposes these as GObject properties, not
         # set_can_default() — that AttributeError killed construction in
-        # the nested harness (TRK-2983 / TRK-2985).
+        # the nested harness.
         try:
             self.next.set_property("can-default", True)
             self.next.set_property("receives-default", True)
@@ -1352,7 +1352,7 @@ class StepErrorCard(Step):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# Hello face — Welcome's one signature object (TRK-929 / TRK-958 / TRK-3067)
+# Hello face — Welcome's one signature object
 # Dark-glass plate (void/surface), glacier[4] seam, teal marks. No peak
 # crown, no glacier[0] ice lens. Opaque, not a veil. Magma does not live
 # here.
@@ -1581,7 +1581,7 @@ class RegionStep(Step):
         clk = "24" if self.fmt_24.get_active() else "12"
         self.wizard.cfg.update({"locale": loc, "timezone": tz, "clock": clk})
         # User-level first so Continue always has somewhere to land even
-        # when the helper cannot run (TRK-3068). clock_24h is what the
+        # when the helper cannot run. clock_24h is what the
         # bar / Clock widget / screensaver actually read.
         prefs_patch({"clock_24h": clk == "24", "clock_timezone": tz})
         helper_call("set-locale", loc)
@@ -1645,7 +1645,7 @@ class NetworkStep(Step):
                           "device", "wifi", "list"])
         seen = set()
         for line in out.splitlines():
-            # WIP-649: escape-aware split — a colon INSIDE an SSID is
+            # escape-aware split — a colon INSIDE an SSID is
             # '\:' in terse output and must not shift the columns.
             p = nmcli_terse_fields(line)
             if len(p) < 4 or not p[1] or p[1] in seen: continue
@@ -1701,7 +1701,7 @@ class NetworkStep(Step):
         # 3) Password prompt — in-window overlay (Adw.AlertDialog), not a
         # second toplevel. A MessageDialog under a Hyprland-fullscreen
         # wizard is what warped the pointer off the field on every click
-        # (TRK-2985): is-active dropped, _reclaim_focus present()/fullscreen()
+        # is-active dropped, _reclaim_focus present()/fullscreen()
         # the parent, cursor jumped. Lock Continue while it is open so the
         # user sees the outcome before advancing (_busy is also why _next
         # must re-check can_advance AFTER commit).
@@ -1903,7 +1903,7 @@ class AppearanceStep(Step):
         wpr.set_column_spacing(10)
         wpr.set_row_spacing(10)
         self._wp_buttons: list[tuple[str, Gtk.Button]] = []
-        # Hero is wallpaper.conf (TRK-1751 / TRK-2984), not retired magma-dusk.
+        # Hero is wallpaper.conf, not retired magma-dusk.
         # Gallery order is FEATURED_WALLS (hero + glacier stills) then the
         # rest of the rotation. Magma-dusk is no longer in rotation, so the
         # old next() fell through to twin-moons — the wrong still.
@@ -2117,11 +2117,11 @@ class AppearanceStep(Step):
 
     def commit(self):
         self.wizard.cfg["text_scale"] = round(self.scale.get_value(), 2)
-        # 1) Wallpaper — same setter Settings uses (full path, WIP-839).
+        # 1) Wallpaper — same setter Settings uses (full path).
         wp = self.wizard.cfg.get("wallpaper")
         if wp and Path(wp).is_file():
             apply_wallpaper(wp)
-            # Same as Settings ▸ Background apply (WIP-555): a sky sits
+            # Same as Settings ▸ Background apply: a sky sits
             # on Bottom over the PNG. Without this flip the wizard pick
             # writes wallpaper.conf and the screen stays headliner.
             prefs_patch({"sky_mode": "wallpaper"})
@@ -2249,7 +2249,7 @@ class PaintStep(Step):
             "The liquid filaments in the taskbar. Off is still glass.",
             self._paint_on)
 
-        # TRK-3564 — the third swirl setting. It already shipped (Settings ▸
+        # the third swirl setting. It already shipped (Settings ▸
         # Personalization ▸ Appearance writes the same `swirl_music` key,
         # SetPageAppearance.qml's FOLLOW MUSIC row), but a new user met only
         # two of the three here and never learned this one existed. Nothing
@@ -2288,7 +2288,7 @@ class PaintStep(Step):
 
         self._layer_chips = []
 
-        # ── NO BAR IS DRAWN HERE (TRK-3563) ────────────────────────────
+        # ── NO BAR IS DRAWN HERE ────────────────────────────
         # `SwirlStrip` used to sit at this exact spot. It is retired from
         # the wizard: see the class docstring for the owner's ruling and
         # for why a GTK sprite sheet cannot be the bar. `self._strip`
@@ -2383,7 +2383,7 @@ class PaintStep(Step):
         if not self._dirty:
             return
         self._paint_on = self._sw_paint.get_active()
-        # TRK-3564: the same read-back-from-the-widget shape as the paint
+        # the same read-back-from-the-widget shape as the paint
         # switch, so follow-music cannot persist by a second mechanism.
         # The `is not None` guard is for the no-assets fallback path,
         # where the switches are built but a later failure could leave
@@ -2833,7 +2833,7 @@ class SecurityStep(Step):
                                               "security"))
 
     def commit(self):
-        # WIP-653: write only DEVIATIONS from the installed baseline.
+        # write only DEVIATIONS from the installed baseline.
         # Confirming the defaults is silent — no privileged call, no
         # prompt, because the installer already did the work. Turning
         # the baseline off, or opting into dns/macrandom, is the one
@@ -3400,7 +3400,7 @@ class WelcomeWizard(Adw.ApplicationWindow):
         except Exception:
             pass
 
-        # Return / KP_Enter advances when the page is ready (TRK-2983).
+        # Return / KP_Enter advances when the page is ready.
         # Always on — the old handler was NYXUS_WELCOME_DEV and only Esc.
         # CAPTURE so a ListBox row cannot eat Return; skip while a modal
         # or a DropDown popover is open so those keep their own Enter.
@@ -3428,7 +3428,7 @@ class WelcomeWizard(Adw.ApplicationWindow):
             try: nyxus_chrome.install_chrome(self, page_key="_welcome")
             except Exception: pass
 
-        # ── WIP-327 — focus-reclaim watchdog ────────────────────────────
+        # ── focus-reclaim watchdog ────────────────────────────
         # Re-derived cause, 2026-08-12, by booting tonight's actual ISO in
         # QEMU (not by reasoning about the code): the wizard's OWN render
         # path is correct — standalone, launched exactly the way
@@ -3595,7 +3595,7 @@ class WelcomeWizard(Adw.ApplicationWindow):
 
     # CSS — PRIORITY_USER + 1 so THIS window's opaque glass stack outranks
     # nyxus_chrome's generic window fill. The stack is Crown/Lip/Sheen/Glaze
-    # over VOID, not a HUD override (TRK-2982).
+    # over VOID, not a HUD override.
     def _inject_css(self):
         prov = Gtk.CssProvider(); prov.load_from_data(CSS.encode())
         Gtk.StyleContext.add_provider_for_display(
@@ -3661,7 +3661,7 @@ class WelcomeWizard(Adw.ApplicationWindow):
         try: s.commit()
         except Exception as e: print(f"[welcome] commit error: {e}", file=sys.stderr)
         # Re-check AFTER commit: NetworkStep opens a modal and sets _busy
-        # inside commit, so the pre-check would still advance (TRK-2985).
+        # inside commit, so the pre-check would still advance.
         if not s.can_advance():
             save_cfg(self.cfg)
             self.refresh_nav()
@@ -3706,7 +3706,7 @@ class WelcomeApp(Adw.Application):
     def do_activate(self):
         win = WelcomeWizard(self)
         win.present()
-        # TRK-3251: ask for real fullscreen ONCE, after the toplevel is
+        # ask for real fullscreen ONCE, after the toplevel is
         # mapped. Measured, headless nested compositor, this exact
         # application_id (docs/proof/wizard-fullscreen-0828/):
         #

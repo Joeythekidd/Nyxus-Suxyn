@@ -13,7 +13,7 @@ pragma ComponentBehavior: Bound
 //                   this (0.85–1.40) and applied gsettings
 //                   text-scaling-factor since before the glass existed. A
 //                   `text_scale` twin would be a second spelling of one
-//                   fact (WIP-108). Three stops here: 1.0 / 1.15 / 1.3.
+//                   fact. Three stops here: 1.0 / 1.15 / 1.3.
 //   high_contrast   reaches libadwaita apps through
 //                   org.gnome.desktop.a11y.interface high-contrast (via the
 //                   gtk settings portal) and the shell through Theme.qml's
@@ -232,7 +232,7 @@ SetPage {
     // ── apps follow the shell keys ───────────────────────────────────────
     // gsettings is the path GTK / libadwaita apps read (directly, or via
     // the gtk settings portal). Missing gsettings is a clean no-op, not an
-    // error — a fresh ISO without gsettings-desktop-schemas (TRK-1204)
+    // error — a fresh ISO without gsettings-desktop-schemas
     // still gets the shell half of every switch.
     Process {
         id: gsApply

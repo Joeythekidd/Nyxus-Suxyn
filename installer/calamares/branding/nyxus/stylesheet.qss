@@ -38,7 +38,7 @@
  *         — so §2's tracked-uppercase label style and `tnum` cannot be set
  *         here; JetBrains Mono is monospaced, so figures are tabular by
  *         construction rather than by feature flag.
- *         No blur. WIP-61: a Qt window has no compositor behind it, so this
+ *         No blur. a Qt window has no compositor behind it, so this
  *         surface carries the PALETTE, not the glass.
  *   NO GRADIENT IS USED IN THIS FILE, DELIBERATELY. The ADDENDUM §A4 gradient
  *         rule is "exactly one per window"; its one home in this installer is
@@ -61,7 +61,7 @@
  *     `_palette_fixed`. Replaced by void/surface so that every contrast figure
  *     accent.json publishes is true of this surface verbatim.
  *   #ffffff ×2 as a text colour — `_terminal.bright.white`, a terminal role.
- * ONE NOTE FOR WHOEVER WIDENS 13q11 TO `.qss`, WHICH IS OWED (WIP-745): the
+ * ONE NOTE FOR WHOEVER WIDENS 13q11 TO `.qss`, WHICH IS OWED: the
  * removed values above are named IN THIS COMMENT on purpose — it is the only
  * place a future reader can learn what was wrong here. 13q11's comment stripper
  * understands the hash form for conf-family files and the double-slash form for
@@ -331,7 +331,7 @@ QComboBox QAbstractItemView {
  * file declared. Moving the base-class rule above the derived-class rules is
  * what makes both land.
  *
- * WIP-586, AND THE PREVIOUS REVISION'S COMMENT HERE WAS WRONG. It claimed this
+ * AND THE PREVIOUS REVISION'S COMMENT HERE WAS WRONG. It claimed this
  * rule fixed the legend text; it does not. PartitionLabelsView paints its
  * legend with a pen pinned to #222222 IN C++, not from the palette, so QSS
  * CANNOT REACH IT — verified live: QWidget, QAbstractItemView and type-selector

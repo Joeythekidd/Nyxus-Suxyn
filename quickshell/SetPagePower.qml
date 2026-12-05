@@ -7,7 +7,7 @@ pragma ComponentBehavior: Bound
 // The page is three ice stones + a battery instrument, not a Current/Charge
 // spreadsheet. Magma stays off this page (nothing here destroys).
 //
-// TRK-4300 · no-terminal pass. Three things that used to need a shell:
+// no-terminal pass. Three things that used to need a shell:
 //
 //   · LID AND POWER BUTTON. /etc/systemd/logind.conf.d/10-nyxus-lid.conf has
 //     promised "Settings → Power → Lid close action" since it was written, and
@@ -46,7 +46,7 @@ SetPage {
     title: qsTr("Power")
     blurb: qsTr("Power profile, battery and what uses it, heat, lid and power button, sleep, screen off.")
 
-    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")

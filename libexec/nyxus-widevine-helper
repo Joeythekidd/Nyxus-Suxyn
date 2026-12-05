@@ -8,7 +8,7 @@
 # Chrome's .deb into /run/user/$UID/nyxus-widevine-stage; this copies that
 # tree (after an O_NOFOLLOW read and a pinned sha256 check, S-12b) to
 # /usr/lib/chromium/WidevineCdm (the path extra/chromium actually
-# loads). Baking the CDM onto the ISO is redistribution (WIP-500). This is
+# loads). Baking the CDM onto the ISO is redistribution. This is
 # a use of the component on this machine.
 set -euo pipefail
 

@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — THE ROOMS: the grid, drawn once (TRK-1701).
+// Nyxus Suxyn — THE ROOMS: the grid, drawn once.
 //
 // ONE drawing of the grid, used by the HUD map (Station.qml) and by the
 // Settings page (SetPageStation.qml). A second drawing is how the map and the

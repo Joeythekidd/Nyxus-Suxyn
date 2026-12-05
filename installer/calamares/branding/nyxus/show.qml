@@ -117,7 +117,7 @@ Item {
             // The hardware-support line (TRK-1205 / CS-1058): Intel, AMD and
             // NVIDIA graphics are all v1 targets — owner ruling 2026-08-20,
             // "any typical PC ~2012-now". Uppercase label form per VOICE_AND_COPY.
-            // TRK-3687: the date is NOT typed here. `@ISO_DATE@` is
+            // the date is NOT typed here. `@ISO_DATE@` is
             // substituted with build-iso.sh's ${ISO_DATE} at bake, the same
             // one that names the ISO and stamps branding.desc, profiledef.sh
             // and os-release. A hand-pinned date on slide 1 is the same lie

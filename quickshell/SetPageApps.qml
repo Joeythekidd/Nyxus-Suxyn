@@ -39,7 +39,7 @@ SetPage {
 
     Component.onCompleted: probe.running = true
 
-    // ── TRK-4300 · a role is a FAMILY of types, not one ─────────────────
+    // ── a role is a FAMILY of types, not one ─────────────────
     // Until 2026-11-20 each role set exactly one MIME type (Photos =
     // image/jpeg), so a PNG still opened in whatever had it before. The
     // probe and the write now live in settings-io.py next to this file:

@@ -9,7 +9,7 @@ import sys
 
 ENGINE = "/opt/nyxus/nyxus_brain.py"
 
-# TRK-4143 — the engine is not part of Nyxus. It is installed separately and
+# the engine is not part of Nyxus. It is installed separately and
 # is absent on a stock system, so `subprocess.run` was handing the interpreter
 # error straight to the chat window:
 #

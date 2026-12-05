@@ -135,7 +135,7 @@ HOT_DB     = -62.0        # broadband RMS above this = something is playing
 HOT_HOLD   = 2.0          # seconds of quiet before we call it silent
 RMS_SMOOTH = 0.85         # gate on a smoothed level, not a single frame
 
-# TRK-3661: a PipeWire sink input stays OPEN while a player is merely
+# a PipeWire sink input stays OPEN while a player is merely
 # PAUSED, so "a stream exists" is not "music is playing" -- the engine sat
 # at digital zero emitting 93.75 frames a second of
 # `"hot":false,"rms":-240.0,"sp":[]`, roughly 20 KB/s of JSON, and the shell
@@ -203,7 +203,7 @@ VIS_BANDS = (
     ("air", 8000.0, 16000.0),
 )
 
-# ── THE FULL-WIDTH SPECTRUM (TRK-3697) ───────────────────────────────
+# ── THE FULL-WIDTH SPECTRUM ───────────────────────────────
 # The five VIS_BANDS above are a caricature: they answer "how much bass"
 # and cannot draw a graph. The bottom bar's analyser wants a SHAPE, so
 # this emits one value per display bar, out of the SAME `spec` the onset
@@ -547,7 +547,7 @@ class Analyzer:
             self.sp = np.where(v > self.sp, v, self.sp * SP_RELEASE
                                + v * (1.0 - SP_RELEASE))
 
-            # ── THE FLOW · TRK-3715 ──────────────────────────────────
+            # ── THE FLOW ──────────────────────────────────
             # "flow waves ups and downs". His references read as WATER:
             # neighbouring columns are related and movement travels
             # across the field. A bank of independent meters cannot do

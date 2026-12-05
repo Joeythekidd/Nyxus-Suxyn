@@ -13,7 +13,7 @@ import QtQuick
 Singleton {
     id: catalog
 
-    // ══ TRK-4300 · THE OS-STYLE MAP (owner 2026-11-20, mockup approved) ══
+    // ══ THE OS-STYLE MAP (owner 2026-11-20, mockup approved) ══
     // the owner: "look more normal of a setup, like normal as in Windows or
     // Mac, but keep my design and look". The six hub tiles become the
     // left-sidebar categories of Windows 11 Settings / macOS System
@@ -97,7 +97,7 @@ Singleton {
               { title: qsTr("Test benches"), keys: ["layerlab", "pending"] } ] }
     ]
 
-    // TRK-2300 -- THE CONSOLE, split out of the hub. Owner ruling 2026-08-22,
+    // THE CONSOLE, split out of the hub. Owner ruling 2026-08-22,
     // recorded in `design/mockups-0822/README.md`: split the *console*, keep
     // the *config*. The test is not "is it about security" but "does it change
     // WITHOUT me". Updates, Health and Backup change without you, so they are
@@ -107,7 +107,7 @@ Singleton {
     // (`shell/Condition.qml` carries the keys `updates`, `backup`, `health`),
     // so `find()` must keep resolving them and `search()` must keep finding
     // them -- a search word that lands on a page which does not contain the
-    // thing is the launcher-honesty defect (TRK-1608), and so is one that
+    // thing is the launcher-honesty defect, and so is one that
     // lands on nothing at all. This category is therefore REACHABLE but not
     // BROWSABLE: `category()` resolves it so the breadcrumb has a title, and
     // `categories` omits it so the hub stays at six tiles.
@@ -118,7 +118,7 @@ Singleton {
     ]
 
     readonly property var pages: [
-        // TRK-3426: the living-desktop words moved to `wallpaper` with the
+        // the living-desktop words moved to `wallpaper` with the
         // cards (TRK-1608 — a search word lands on the page that CONTAINS
         // the thing).
         { key: "display", title: qsTr("Display"),
@@ -219,7 +219,7 @@ Singleton {
           blurb: qsTr("Install updates, see history, undo the last update"),
           glyph: "", cat: "updates", module: 6, page: "SetPageUpdates.qml",
           keywords: "updates,check for updates,software update,system update,install updates,upgrade,update history,update,updates,upgrade,pacman,packages,firmware,fwupd,"
-                  // TRK-1608: `self check`, `verdict`, `roll back this update`
+                  // `self check`, `verdict`, `roll back this update`
                   // and `boot critical` are deliberately NOT here. They are
                   // Condition's words now (the owner's split-the-console
                   // ruling), and a search word that lands on a page which
@@ -260,7 +260,7 @@ Singleton {
                   + "system restore,previous version,yesterday,safe mode,recovery mode,recovery boot,boot menu,grub,"
                   + "reset nyxus settings,reset settings,crash,crash report,crash reports,crashed,bug report,problem report,"
                   + "reopen windows,restart after problem" },
-        // TRK-1261 — resets settings.json only (one page's keys, or all of
+        // resets settings.json only (one page's keys, or all of
         // it after a backup). Not a  not snapper, not packages;
         // the keywords do not say otherwise.
         { key: "reset", title: qsTr("Reset"),
@@ -270,7 +270,7 @@ Singleton {
                   + "start over,settings file,settings.json,schema,schema version,"
                   + "migration,backup,dry run" },
 
-        // TRK-1703 — THE ROOMS. Keys are read from the Hyprland shard and
+        // THE ROOMS. Keys are read from the Hyprland shard and
         // shown, never rebound here (gate 16dup); the keywords say so.
         { key: "station", title: qsTr("Rooms"),
           blurb: qsTr("Workspaces as a grid of rooms, and what each room holds"),
@@ -353,7 +353,7 @@ Singleton {
                   + "add shortcut,new shortcut,custom shortcut,edit shortcut,bind,binds,"
                   + "hyprctl,conflict,disable shortcut,run command,launch app" },
 
-        // TRK-3693 — THE HARDWARE PAGE. Owner's question, 2026-09-01:
+        // THE HARDWARE PAGE. Owner's question, 2026-09-01:
         // "how would we know what a machine will have to whoever downloads
         // it theres alot of machines out there". The page answers it by
         // reading /sys at runtime rather than by shipping a model table,
@@ -361,7 +361,7 @@ Singleton {
         // that MIGHT NOT BE THERE — somebody searching "fan control" on a
         // machine with no writable pwm must still land on the page that
         // tells them so. A search word that lands on nothing is the
-        // launcher-honesty defect (TRK-1608) in its worst form here,
+        // launcher-honesty defect in its worst form here,
         // because "no result" reads as "this desktop cannot do it".
         { key: "hardware", title: qsTr("This machine's hardware"),
           blurb: qsTr("Fans, temperatures, performance mode and battery charge limit"),
@@ -397,7 +397,7 @@ Singleton {
         // TRK-3424/3425: blurb and keywords trimmed with the pickers — the
         // sky is picked on Background and the Start style on Taskbar now
         // (this page links to both), and a search word must land on the page
-        // that CONTAINS the thing (TRK-1608).
+        // that CONTAINS the thing.
         { key: "appearance", title: qsTr("Appearance"),
           blurb: qsTr("Look, panel corners, living paint, music visualiser and lyrics"),
           glyph: "", cat: "personal", module: 2, page: "SetPageAppearance.qml",
@@ -416,7 +416,7 @@ Singleton {
           blurb: qsTr("Start button style and pinned apps"),
           glyph: "", cat: "personal", module: 2, page: "SetPageDock.qml",
           keywords: "taskbar,dock,shelf,bar,pinned,pin,icon size,tray,"
-                  // TRK-3424: this page owns `launcher_style` now, so the
+                  // this page owns `launcher_style` now, so the
                   // Start-menu words land here.
                   + "system tray,clock,autohide,position,line,start,"
                   + "start menu,launcher style,daily,classic,atrium" },
@@ -445,7 +445,7 @@ Singleton {
           glyph: "", cat: "updates", module: 6, page: "SetPageBackup.qml",
           keywords: "backup,back up,restore,restore point,snapshot,undo changes,system restore,recovery,roll back,backup,snapshot,snapper,btrfs,restore,rollback,"
                   + "recover,timeshift,history,undo update,"
-                  // TRK-1601: the off-disk half. These are the words a person
+                  // the off-disk half. These are the words a person
                   // uses for it, and none of them found this page before.
                   + "usb,usb stick,external drive,off disk,destination,"
                   + "target,copy my files,daily backup,schedule,rsync,"
@@ -518,7 +518,7 @@ Singleton {
           keywords: "secure boot,secureboot,uefi,firmware,keys,mok,"
                   + "shim,tpm,measured boot,bios,report" },
 
-        // TRK-4300 — "no terminal ever" (owner 2026-11-20): language, formats
+        // "no terminal ever" (owner 2026-11-20): language, formats
         // and keyboard layouts had no page; `localectl` was the only way.
         { key: "language", title: qsTr("Language & region"),
           blurb: qsTr("The language and formats the system uses, and your keyboard layouts."),
@@ -526,14 +526,14 @@ Singleton {
           keywords: "language,region,regional formats,regional settings,date format,number format,currency,measurement units,metric,keyboard language,display language,change language,language,locale,region,formats,date format,number format,currency,units,"
                   + "metric,keyboard layout,layouts,switch layout,input method,fcitx,locale-gen" },
 
-        // TRK-4300 — startup apps had no page; ~/.config/autostart by hand
+        // startup apps had no page; ~/.config/autostart by hand
         // was the only way.
         { key: "startup", title: qsTr("Startup apps"),
           blurb: qsTr("What opens by itself when you sign in."),
           glyph: "\uf135", cat: "apps", module: 6, page: "SetPageStartup.qml",
           keywords: "startup apps,startup programs,run at login,run at startup,apps that start,autostart,login items,start with computer,autostart,login items,startup,start at login,exec-once,sign in,launch at startup" },
 
-        // TRK-4300 — services and logs, so `systemctl` and `journalctl` are
+        // services and logs, so `systemctl` and `journalctl` are
         // never the only way to see why something stopped.
         { key: "services", title: qsTr("Services"),
           blurb: qsTr("Background services — what is running, what failed, and what starts with the computer."),
@@ -544,7 +544,7 @@ Singleton {
           glyph: "\uf15c", cat: "developer", module: 6, page: "SetPageLogs.qml",
           keywords: "logs,journal,journalctl,errors,warnings,boot,crash,syslog" },
 
-        // TRK-4300 — the catalogue-gap fallback, given a seat under
+        // the catalogue-gap fallback, given a seat under
         // Developer so it can be inspected instead of only ever appearing by
         // accident. It still is what `Settings.qml` loads for a row whose
         // `page` is empty.
@@ -587,7 +587,7 @@ Singleton {
         return false;
     }
 
-    // TRK-4300: in the category's `sections` order, then any page the
+    // in the category's `sections` order, then any page the
     // sections forgot, in catalogue order. Never drops a row.
     function inCategory(id) {
         var out = [];
@@ -650,7 +650,7 @@ Singleton {
 
     function countIn(id) { return catalog.inCategory(id).length; }
 
-    // TRK-3567 -- the best CONTROL on one page for one term, or null.
+    // the best CONTROL on one page for one term, or null.
     // `SettingsIndex` is generated from the pages themselves
     // (scripts/gen-settings-index.py), so this reaches the real rows and
     // never a hand-typed copy of them.
@@ -671,7 +671,7 @@ Singleton {
             var label = String(c.label).toLowerCase();
             var sub = String(c.sub || "").toLowerCase();
             var v = 0;
-            // TRK-4300: a term must start a WORD to score as a real hit —
+            // a term must start a WORD to score as a real hit —
             // "lid" is the lid row, not the middle of "slider".
             if (label.indexOf(term) === 0)              v = 55;
             else if (catalog._wordStart(label, term))   v = 45;
@@ -727,14 +727,14 @@ Singleton {
                 var term = terms[t];
                 if (title.indexOf(term) === 0 || titleN.indexOf(term) === 0) score += 100;
                 else if (catalog._wordStart(title, term))  score += 60;
-                // TRK-4300: a whole keyword ("volume", "snapshot") is the
+                // a whole keyword ("volume", "snapshot") is the
                 // page's own word for the thing and outranks a control
                 // label elsewhere that merely starts the same way.
                 else if (tokens.indexOf(term) >= 0)        score += 70;
                 else if (catalog._wordStart(words, term))  score += 25;
                 else {
                     // The page said nothing. Ask the rows ON the page --
-                    // this is the whole of TRK-3567: "music" and "beat"
+                    // this is the whole of "music" and "beat"
                     // are not in any keyword string and never will be,
                     // but FOLLOW MUSIC is a stone on Appearance.
                     var ch = catalog._controlHit(p.key, term);
@@ -778,7 +778,7 @@ Singleton {
     }
     readonly property int totalCount: catalog.pages.length
 
-    // TRK-2300 -- what the hub actually holds, as against every page that
+    // what the hub actually holds, as against every page that
     // exists. `totalCount` still counts the console pages because search
     // still reaches them and the "searched N pages" line must not lie.
     readonly property int hubPageCount: {

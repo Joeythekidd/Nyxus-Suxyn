@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 // Nyxus Suxyn — Settings ▸ Accounts ▸ Your account.
 // Identity from the session, plus the account chores a person should never
-// need a terminal for (TRK-4300): change password, account picture, other
+// need a terminal for: change password, account picture, other
 // users (add / remove / administrator). Every root write goes through
 // `timeout -k 5 60 pkexec …` (HardwareCaps.qml pattern) so a dismissed
 // prompt cannot hang the page; passwords only ever travel on chpasswd's
@@ -17,7 +17,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // TRK-3435: shipped-first PATH, composed in QML and applied via `env`
+    // shipped-first PATH, composed in QML and applied via `env`
     // so argv never crosses a shell. Ruling: SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -59,7 +59,7 @@ SetPage {
     property bool usersOk: true
     function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
-    // ── TRK-4300 · password, picture, other users ───────────────────────
+    // ── password, picture, other users ───────────────────────
     // Exit codes, said honestly. 124/137 = `timeout` fired (prompt never
     // answered); 126 = pkexec dismissed / not authorised; 127 = auth failed
     // or the program is missing. Anything else: the tool's own stderr.
@@ -225,7 +225,7 @@ SetPage {
         }
     }
 
-    // ── TRK-4300 · chpasswd ─────────────────────────────────────────────
+    // ── chpasswd ─────────────────────────────────────────────
     // One process for every password write (yours, a new account's, a reset).
     // The secret is held in a plain JS property only until it has been
     // written to stdin, then dropped. argv carries the program name only.
@@ -273,7 +273,7 @@ SetPage {
         }
     }
 
-    // ── TRK-4300 · other users ──────────────────────────────────────────
+    // ── other users ──────────────────────────────────────────
     // Real people only: uid 1000–59999 with a login shell. The script is a
     // fixed string; no user data crosses a shell.
     Process {
@@ -450,7 +450,7 @@ SetPage {
         }
     }
 
-    // ── TRK-4300 · account picture → ~/.face ────────────────────────────
+    // ── account picture → ~/.face ────────────────────────────
     // Start, the flyout and this page all read ~/.face (Sys.facePath).
     // Copied to a temp name, then `mv -T` over ~/.face, so a ~/.face that
     // is a symlink is replaced as a link and the picture it pointed at is
@@ -634,7 +634,7 @@ SetPage {
     Process {
         id: guestCreate
         running: false
-        // TRK-3435: pkexec resolves the program through the CALLER's PATH,
+        // pkexec resolves the program through the CALLER's PATH,
         // so the shipped-first prefix governs which copy gets elevated.
         command: ["env", page.rootPath, "/usr/bin/pkexec", "nyxus-guest-create"]
         stdout: StdioCollector {

@@ -118,7 +118,7 @@ Item {
     readonly property bool fogOwnsLyrics: Prefs.barSwirlAir === "bar" && Prefs.barFogInlay && Prefs.swirlEnabled
                                           && BarGeo.fogShown
 
-    // ── TRK-4206 · THE JITTER, FOUND AND HELD ──────────────────────────────
+    // ── THE JITTER, FOUND AND HELD ──────────────────────────────
     // Owner, standing complaint: the bar visualiser "flashes on and off really
     // quick, like a jitter" the whole time music plays.
     //
@@ -154,7 +154,7 @@ Item {
     property var _held: []
     property real _agc: 0.0
     property var levels: root._held
-    // ── TRK-4209 · IT MUST WORK AT HIS LISTENING VOLUME ────────────────────
+    // ── IT MUST WORK AT HIS LISTENING VOLUME ────────────────────
     // Owner: "stop pushing my music that high like that ... you will blow my
     // speakers doing it like that". Taken literally and permanently: the
     // sink is never touched again, and the analyser is made to work at the
@@ -194,7 +194,7 @@ Item {
             const s = Beat.spectrum;
             if (s && s.length > 0) {
                 root._lastSpectrumMs = Date.now();
-                // ── TRK-4209 · AUTO-GAIN ────────────────────────────────
+                // ── AUTO-GAIN ────────────────────────────────
                 // The same -60 dB problem one layer up: even once the field
                 // is allowed to draw, a quiet stream's bands are numerically
                 // tiny, so the envelope hugs the spine and the curve has no
@@ -223,7 +223,7 @@ Item {
             const h = root._held;
             if (!h || h.length === 0)
                 return;
-            // TRK-4210: this is the jitter. the owner described it as the meter
+            // this is the jitter. The owner described it as the meter
             // flashing "on and off really quick, like a jitter" the whole time
             // music plays, and it survived every earlier theory - Beat.hot and
             // the old route gate were both measured stable, and the sp-absent /
@@ -271,7 +271,7 @@ Item {
     readonly property int _wordGap: Math.max(8, Math.round(10 * root._screenScale))
     readonly property real centreFrac: Math.max(0.63, Math.min(0.68,
         0.655 + (1.0 - root._screenScaleY) * 0.025))
-    // ── TRK-4209 · COLUMN PITCH, SOLVED OFF THE OWNER'S REFERENCE ──────
+    // ── COLUMN PITCH, SOLVED OFF THE OWNER'S REFERENCE ──────
     // Was `max(4, 5 * scale)` — ~384 columns across 1920, which is a HAIRLINE
     // field. That was the right density for TRK-4208's neon curve, where the
     // meter was damped to 0.18 and only had to read as fine texture inside a
@@ -291,7 +291,7 @@ Item {
     // geometrically impossible on a strip nine times wider. The BLOCK is
     // what carries the look he pointed at, so the block aspect is what is
     // preserved and the count (~120 at 1920) follows from our own width.
-    // ── TRK-4212 · BACK TO HAIRLINES, FOR THE SOUNDWAVE ────────────────
+    // ── BACK TO HAIRLINES, FOR THE SOUNDWAVE ────────────────
     // TRK-4209 took this to 16 px to build chunky LED blocks off the
     // 2026-09-16 LED reference. Later the same night the owner sent a
     // SOUNDWAVE instead — dense thin mirrored strokes, the shape a waveform
@@ -470,7 +470,7 @@ Item {
     // the transient it is choosing a glyph from.
     readonly property real _spAttack: 0.55
 
-    // ── TRK-4209 · THE RELEASE. "it flash to quick when its going to the
+    // ── THE RELEASE. "it flash to quick when its going to the
     //    beat" ────────────────────────────────────────────────────────────
     // The line below used to read `: v` — a FALL was passed straight
     // through, unsmoothed, on the reasoning that "the engine's release is
@@ -491,7 +491,7 @@ Item {
     // down to a tenth in ~330 ms — slow enough to SEE the blocks descend,
     // fast enough that the field still tracks the song rather than smearing.
     //
-    // TRK-4211: 0.14 -> 0.075. Measured on the live bar after 4209 shipped:
+    // 0.14 -> 0.075. Measured on the live bar after 4209 shipped:
     // the meter's own reflection band spiked to 54% lit and was back to 3.6%
     // - the static baseline - within one 150 ms sample, then sat dead for
     // EIGHT consecutive samples (~1.2 s) before the next hit. That is the
@@ -502,7 +502,7 @@ Item {
     // vanishing between two frames.
     readonly property real _spRelease: 0.075
 
-    // ── TRK-4211 · THE METER IS LOGARITHMIC NOW ────────────────────────
+    // ── THE METER IS LOGARITHMIC NOW ────────────────────────
     // The release above shapes the FALL, but it cannot fix a column that
     // had no height to begin with, and measurement said that was the other
     // half of "on off really quick": between beats the field sat at 3.6%
@@ -711,7 +711,7 @@ Item {
     //
     // `lift` is the one number between the Shelf as-is and the bar's own
     // brightness. It lifts toward `glacier[1]`, a palette rung, so nothing
-    // off the ramp is invented (rule 8; periwinkle stays out, TRK-1750).
+    // off the ramp is invented (rule 8; periwinkle stays out).
     property real lift: 1.0
     Rectangle {
         id: ground
@@ -805,7 +805,7 @@ Item {
     }
 
     // ══ THE RECORD · BUILT, APPROVED, REJECTED, DELETED ═ REJECTION 4 ═══
-    //                                      TRK-3741, deleted TRK-3810
+    //                                      deleted TRK-3810
     // There is no record here any more, and there is not going to be one.
     // What stood here was a vinyl disc at the LEFT of the face, drawn behind
     // the field, turning one revolution per bar off the tracked tempo. The
@@ -860,7 +860,7 @@ Item {
         // 2–3 px of ink with a ~2 px gap — the references' density. The
         // ratio is the constant, so the look survives any screen width.
         //
-        // ── TRK-4202 · THE GAP NARROWED, 0.26 → 0.18 ────────────────────
+        // ── THE GAP NARROWED, 0.26 → 0.18 ────────────────────
         // Owner: "the music visulizer needs to be updated its hard to see we
         // need to be able to see it perfect and clearly as well".
         //
@@ -890,7 +890,7 @@ Item {
             Math.max(64, Math.round(fx.width / root._columnPitch)),
             root.centreFrac,
             0.34,     // gap half-width, as a fraction of one column pitch
-                      // TRK-4212: 0.08 -> 0.34. The block look wanted columns
+                      // 0.08 -> 0.34. The block look wanted columns
                       // almost touching; the soundwave reference is ~half ink
                       // and half gap, so each stroke reads as its own line.
             0.10)     // halo drive — how far light continues past a tip
@@ -909,7 +909,7 @@ Item {
         property vector4d cTip: root._v4(Theme.spectrumTip)
         property vector4d cSpine: root._v4(Theme.lookSeam)
 
-        // ── the LED cell and the reflection · TRK-3778 ──────────────────
+        // ── the LED cell and the reflection ──────────────────
         //   x  PITCH    px between cell centres — 6 gives 7 cells above the
         //               spine and 6 below at chromeH 84
         //   y  INK      lit fraction of the pitch; 1 - ink is the dark seam
@@ -918,7 +918,7 @@ Item {
         //               reference's reflection is materially dimmer than
         //               what casts it
         //   w  spare
-        // TRK-4212: x is 0, not Theme.spectrumCellPx. Zero is the sentinel
+        // x is 0, not Theme.spectrumCellPx. Zero is the sentinel
         // the shader reads as CONTINUOUS — no LED cells, each column drawn as
         // one solid stroke. The theme token is deliberately left at its own
         // value so the segmented meter can be restored by putting it back.
@@ -959,7 +959,7 @@ Item {
     }
 
     // ── the notes · "the ones with the music notes inside of them" ──────
-    //                                      TRK-3741, made denser TRK-3811
+    //                                      made denser TRK-3811
     // A note launches off the PLL's struck kick, rises through the field and
     // dies inside the zone. Glacier for the beats, magma for the downbeats —
     // the same two families as the field, in the same roles.
@@ -973,7 +973,7 @@ Item {
     // reference image does show exactly that, but the code never did: every
     // note has always been launched from THE LOUDEST BAND'S OWN x, anywhere
     // in the field. So moving the record to the right corner and turning it
-    // into a scratcher (TRK-3810) costs the notes nothing and they needed no
+    // into a scratcher costs the notes nothing and they needed no
     // new emitter. The prose was describing the reference, not the build —
     // which is the ordinary way a comment becomes false.
     //
@@ -1456,7 +1456,7 @@ Item {
             // would apply that fade a second time and leave the mirror
             // invisible for most of a phrase's life.
             //
-            // Words keep a copy under the phrase (TRK-3828). Notes only
+            // Words keep a copy under the phrase. Notes only
             // bounce off the SPECTRUM FLOOR — the lower half below the
             // centre spine, the same mirrored band the dock stands on.
             // Child y is `spine - note.y` so the fall stays ON the spine

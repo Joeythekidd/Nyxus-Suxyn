@@ -54,7 +54,7 @@ cur_mode() {
 }
 
 # ── one answer in one place, because the old inline form was wrong twice ────
-# TRK-3684 · `systemctl is-active` on an inactive unit PRINTS "inactive" and
+# `systemctl is-active` on an inactive unit PRINTS "inactive" and
 # EXITS 3; `is-enabled` prints "disabled" and exits 1; `grep -c '^'` on empty
 # input prints "0" and exits 1. Every one of these was written as
 # `"$(cmd || echo <the same word>)"`, so on the ordinary path the fallback

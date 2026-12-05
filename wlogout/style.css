@@ -27,7 +27,7 @@ window {
 }
 
 /* ── BUTTON BASE · galaxy glass tile ──────────────────────────────── */
-/* Each tile is a small pane of NYXUS GLASS (2026-08-05, WIP-57). It was a
+/* Each tile is a small pane of NYXUS GLASS (2026-08-05). It was a
  * flat fill with a 1 px rim and an inset white hairline standing in for a
  * highlight; the hairline is a decoration, the Crown and the Lip are the pane
  * seen edge-on, and only the second one gives a tile thickness. Same four
@@ -38,7 +38,7 @@ window {
  * icon, so nothing is being displaced here. If icons are ever added they must
  * be APPENDED to these lists rather than replacing the property. */
 button {
-    /* ── 0 · THE OPAQUE FLOOR · Theme.elevated (TRK-3372) ──────────────── *
+    /* ── 0 · THE OPAQUE FLOOR · Theme.elevated ──────────────── *
      * Was rgba(4, 11, 14, 0.88): a flat near-opaque fill, which is neither
      * a token nor a floor. */
     background-color: #071318;
@@ -134,7 +134,7 @@ button:hover {
 /* ── DESTRUCTIVE · reboot / shutdown read as danger ──────────────── */
 /* Danger is the EDGE and the LABEL, never a field — the same ruling the
  * Quickshell power menu carries ("Danger is gold on the label, never a
- * field"). TRK-3372: this tinted the BODY, rgba(24, 9, 16, 0.88), which is
+ * field"). this tinted the BODY, rgba(24, 9, 16, 0.88), which is
  * both a second material and a translucent replacement for layer 0. */
 #reboot, button#reboot, .reboot, button.reboot,
 #shutdown, button#shutdown, .shutdown, button.shutdown {

@@ -116,7 +116,7 @@ mkdir -p "${HOME}/.config/gtk-3.0" \
          "${HOME}/.config/gtk-4.0" "${HOME}/.config/nyxus" \
          "${HOME}/.config/hypr"
 
-# TRK-2993: do not mkdir ~/.config/eww or write _nyxus_accent.scss.
+# do not mkdir ~/.config/eww or write _nyxus_accent.scss.
 # Quickshell is the shell; writing those files only revives a daemon
 # that is not packaged.
 
@@ -340,7 +340,7 @@ print(f"accent: re-skinned {changed} consumer file(s) from canonical baseline")
 
 PYEOF
 
-# TRK-2993: skip compile-eww-css.sh — eww is not the shell.
+# skip compile-eww-css.sh — eww is not the shell.
 
 # ── 5. persist + live reload ─────────────────────────────────────────
 TMP="$(mktemp)"

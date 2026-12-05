@@ -30,7 +30,7 @@ Singleton {
     readonly property bool debugLog: Quickshell.env("NYXUS_BEAT_DEBUG") === "1"
 
     // ── what consumers read ──────────────────────────────────────────
-    // ── TRK-3495 · the FULL visual spectrum ─────────────────────────────
+    // ── the FULL visual spectrum ─────────────────────────────
     // `nyxus-beat-engine` has always emitted FIVE visual bands — its own
     // VIS_BANDS: bass 30-160, low 160-500, mid 500-2k, high 2k-8k, air 8-16k,
     // marked in that file as "for the LOOK; the detector does not use them".
@@ -46,7 +46,7 @@ Singleton {
     property real pulse: 0            // 1 on a detected beat, decays fast
     readonly property real energy: bass * 0.6 + mid * 0.3 + high * 0.1
 
-    // ── TRK-3697 · THE SPECTRUM, for a graph rather than a caricature ──
+    // ── THE SPECTRUM, for a graph rather than a caricature ──
     // Five named bands can say "how much bass"; they cannot draw a shape.
     // `nyxus-beat-engine` now folds the SAME `spec` its onset detector
     // already computed into 64 log-spaced display bars and sends them on
@@ -129,7 +129,7 @@ Singleton {
     // eye reads as rhythm — a level that never falls has no beat in it
     // however bright it gets. Everything that wants to dance binds to this.
     property real kick: 0
-    // TRK-4176, 2026-09-15. Was 0.038 (~420 ms to zero) and the rim did not
+    // 2026-09-15. Was 0.038 (~420 ms to zero) and the rim did not
     // read as a pulse at all. Owner: "it doesnt really move at all to be
     // honest a very little but thats it".
     //
@@ -584,7 +584,7 @@ Singleton {
     property int _engineBackoffMs: 2000
     readonly property int engineBackoffMaxMs: 60000
 
-    // TRK-3661: measured, with the room silent and the player paused, the
+    // measured, with the room silent and the player paused, the
     // engine was emitting 88 FRAMES A SECOND -- every one of them
     // `"hot":false,"rms":-240.0,"sp":[]`, about 20 KB/s of JSON handed to
     // JSON.parse on the QML thread to learn that silence was still silence.

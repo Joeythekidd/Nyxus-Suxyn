@@ -154,7 +154,7 @@ PARENTAL_CSS = """
  * something else there is how it stops.
  *
  * `background: none` is deliberately NOT used: the shorthand wipes the
- * layer stack and leaves a flat slab (TRK-2982). */
+ * layer stack and leaves a flat slab. */
 /* ⚠ `.parental-body` IS ON THE WINDOW ITSELF AND IS DELIBERATELY NOT IN
  * THIS LIST. The first cut included it, and measured, the window's ground
  * went to rgb(0, 0, 0) -- pure black, not the widget material -- because

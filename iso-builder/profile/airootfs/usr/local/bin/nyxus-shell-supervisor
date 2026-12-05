@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NYXUS — the desktop shell supervisor (WIP-632)
+# NYXUS — the desktop shell supervisor
 # © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
 #
 # ── WHY THIS EXISTS ──────────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ log() { printf '[nyxus-shell-supervisor %s] %s\n' "$(date '+%F %T')" "$*" >>"${L
 OOM_PREFERRED=-500
 OOM_FLOOR=0
 
-# ── the session guard (WIP-642) ──────────────────────────────────────────────
+# ── the session guard ──────────────────────────────────────────────
 # The guard is SESSION-scoped, not machine-scoped. It was `pgrep -x qs`, which
 # sees a `qs` owned by ANY session on the machine, so a nested preview beside a
 # live desktop came up shell-less every time. quickshell's own registry says

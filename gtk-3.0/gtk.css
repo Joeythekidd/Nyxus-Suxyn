@@ -52,17 +52,17 @@
 window,
 window.background,
 .background {
-  /* WIP-470: was a flat rgba(3, 7, 10, 0.66). The Start menu's two ramps are
+  /* was a flat rgba(3, 7, 10, 0.66). The Start menu's two ramps are
    * appended as the last two layers below — GTK3 windows sit beside GTK4
    * windows and Quickshell panels on the same desktop, so all three carry the
    * identical pair or they stop being one material.
    *
-   * ── 0 · THE OPAQUE FLOOR · Theme.elevated #071318 (TRK-3372) ──────────
+   * ── 0 · THE OPAQUE FLOOR · Theme.elevated #071318 ──────────
    * This was `surfaceTop` rgba(3, 8, 10, 0.15) as a FALLBACK body, so that a
    * GTK build mishandling the layer list degraded to glass rather than to
    * WIP-19's hole. That reasoning stands and an opaque floor answers it
    * better: it degrades to a floor. It is also the layer this sheet never
-   * had — `shell/SetSlab.qml` (TRK-3310) measures 10.6% backdrop
+   * had — `shell/SetSlab.qml` measures 10.6% backdrop
    * transmittance through this stack without it, 0.0% with it, and the
    * composited colour does not move. */
   background-color: #071318;
@@ -118,7 +118,7 @@ window.background,
           rgba(  2,   4,   5, 0.84)   0%,
           rgba(  1,   3,   4, 0.89)  50%,
           rgba(  1,   2,   4, 0.93) 100%),
-      /* ── 1 · THE PAINT · Theme.panelMid, alpha 0.34 (TRK-3372) ────────── *
+      /* ── 1 · THE PAINT · Theme.panelMid, alpha 0.34 ────────── *
        * This was the bar's shelf ladder, 0.15 -> 0.20 -> 0.34 — a DIFFERENT
        * paint from the one the widgets carry. `Launcher.qml`'s `id: card`
        * and `Widgets.qml`'s WidgetChip are both a flat `panelMid`, and
@@ -252,7 +252,7 @@ popover.background {
 .csd .popup,
 popover,
 popover.background {
-  /* ── 0 · THE OPAQUE FLOOR and 4 · THE SEAM (TRK-3372) ─────────────────── *
+  /* ── 0 · THE OPAQUE FLOOR and 4 · THE SEAM ─────────────────── *
    * `transparent` was layer 0 missing outright: every layer above is alpha,
    * so a popup passed 10.6% of whatever was behind it. The frame moves onto
    * glacier[4] with it — the §1.4 derivation above is about not taking the
@@ -379,7 +379,7 @@ headerbar,
   background-color: transparent;
   background-image: none;
   color: #edf1ff;
-  /* WIP-520, 2026-08-12: the widgets' weight. Same token (#891955 =
+  /* 2026-08-12: the widgets' weight. Same token (#891955 =
    * Theme.glassBorder = plumBody), damped to what GlassEdge's ground ramp
    * does to it in QML. Measured single-pixel: widget rim +1..+5 red over
    * green, this line at full strength +101. Derivation in nyxus_chrome.py. */
@@ -480,7 +480,7 @@ scrollbar {
   background-color: transparent;
   border: none;
 }
-/* TRK-3685 -- THE TROUGH IS A CUT SLOT, NOT A COLOURED STRIPE.
+/* THE TROUGH IS A CUT SLOT, NOT A COLOURED STRIPE.
  * It was `background-color: rgba(79,127,166,0.35)` -- glacier[4] used as an
  * 8 px FILL, and glacier[4]'s own token in theme/accent.json says "DEMOTED:
  * 1 px dividers only, never a fill". Same shape as the #891955 story: a
@@ -516,7 +516,7 @@ scrollbar slider:active   {
 }
 scrollbar slider:disabled { background-color: rgba(183, 230, 242, 0.22); } /* finish 2026-09-08 */
 
-/* ══ CONTROLS — toggles, checks, radios, tabs (WIP-341) ══════════════════════
+/* ══ CONTROLS — toggles, checks, radios, tabs ══════════════════════
  * The owner's theme brief: "every native app toggle, checkbox, tab and
  * especially scrollbars must perfectly replicate the sizes and behaviors of
  * the Quickshell equivalents."
@@ -719,7 +719,7 @@ scale slider:hover  { background-color: #7fe8ff; } /* finish 2026-09-08 */
  * "Trigger an unexpected modal, right-click context menu, or tool-tip. Is it
  * inheriting the theme, or does it drop back to an un-styled system default?"
  * These are the surfaces that most often do. */
-/* ⚠ TRK-3372 — THESE TWO `background-color` LINES WERE THE LIVE FLOOR, and
+/* ⚠ THESE TWO `background-color` LINES WERE THE LIVE FLOOR, and
  * they were failure mode 1: `rgba(7, 19, 24, 0.96)` is ONE FLAT FILL of
  * roughly the composited result. It cannot blend, it is not opaque, and it is
  * not a token — the exact defect `nyxus_glass.widget_face` documents, sitting
@@ -765,7 +765,7 @@ menu separator, popover separator { background-color: rgba(79, 127, 166, 0.25); 
  * `dropdown` node (combobox is GTK3's spelling and has its own block), and
  * no `:focus-within` (GTK4-only pseudo-class; GTK3 logs a parse warning and
  * drops the whole rule, so it must not appear here). */
-/* TRK-3003 — ice well, not a flat hole. Crown glacier[6], lip glacier[0],
+/* ice well, not a flat hole. Crown glacier[6], lip glacier[0],
  * seam glacier[4] hairline. Same family as Start / GlassEdge. */
 entry, spinbutton, textview, textview text {
   /* Settings.qml search: 30 px, r8, Theme.surface pane, rim text 0.14,
@@ -830,7 +830,7 @@ button:hover {
  * reads as liquid glass pushed in. Recovery is the 140ms transition already
  * on `button` (syrup, not a snap). The press is an ICE DENT — it carries no
  * hue of its own, which is why it survived the 2026-08-22 revert to the
- * 87da09fe bake palette untouched (TRK-1460). ON (`:checked`) is the bake's
+ * 87da09fe bake palette untouched. ON (`:checked`) is the bake's
  * own ice wash. */
 button:active {
   background-color: rgba(2, 5, 6, 0.34); /* finish 2026-09-08 */
@@ -855,8 +855,8 @@ button:disabled {
   border-color: rgba(79, 127, 166, 0.20); /* finish 2026-09-08 */
   background-image: none; /* finish 2026-09-08 */
 }
-/* TRK-3000 — Adwaita / first-party primary is glacier ice, never rose.
- * TRK-3366 — and it is the STONE, not a plate: dark derived ground
+/* Adwaita / first-party primary is glacier ice, never rose.
+ * and it is the STONE, not a plate: dark derived ground
  * (elevated + glacier[0] 0.16 = #1a353d), glacier[0] ring, peak-ice text —
  * the shell's own SetIceFace lens language, owner 2026-08-28 "all nyxus
  * apps follow that same look". Checked = the ruled selected ground #0e1f2e.
@@ -940,7 +940,7 @@ headerbar button:hover, .titlebar button:hover {
   border-color: #b7e6f2; /* finish 2026-09-08 */
   color: #edf1ff; /* finish 2026-09-08 */
 }
-/* TRK-3000 — `headerbar button` is more specific than `button.primary`.
+/* `headerbar button` is more specific than `button.primary`.
  * Without this, a dialog OK stays a glass hole. Same ice as the body rule. */
 headerbar button.primary,
 headerbar button.suggested-action,
@@ -990,7 +990,7 @@ combobox button {
 combobox button:hover { border-color: #7fe8ff; } /* finish 2026-09-08 */
 combobox arrow { color: #a8aecc; }
 /* The dropdown is a menu, so it is the same floor and the same seam as one
- * (TRK-3372) — it was the flat rgba(7, 19, 24, 0.96) too. Its layers 1-3 come
+ * — it was the flat rgba(7, 19, 24, 0.96) too. Its layers 1-3 come
  * from the `menu, .menu, .context-menu, .csd .popup, popover` rule above,
  * which `combobox menu` also matches. */
 combobox menu,
@@ -1027,7 +1027,7 @@ levelbar block.full   { background-color: #2cf597; }
  * structural SEAM rung (accent.json _tokens.edges.seams.structural), 1.0704:1
  * on this sheet's bed and 1.4.11-exempt.
  *
- * ⚠ WAS rgba(255,255,255,0.07) UNTIL 2026-08-17 (WIP-845) -- a banned white
+ * ⚠ WAS rgba(255,255,255,0.07) UNTIL 2026-08-17 -- a banned white
  * that survived the sweep which reported "Count after: 0", because that count
  * covered border/border-color/outline and A SEPARATOR IS PAINTED AS A
  * background-color. The gtk-4.0 twin carries the full note. Published
@@ -1079,7 +1079,7 @@ treeview header button {
 }
 treeview header button:hover { color: #edf1ff; }
 
-/* ══ FOCUS — THE FIFTH STATE (2026-08-17, WIP-845) ═════════════════════════
+/* ══ FOCUS — THE FIFTH STATE (2026-08-17) ═════════════════════════
  * The gtk-4.0 twin of this block carries the full reasoning; it is not
  * repeated here, because a second copy of a rule is how the rules drift.
  * Summary: before this, `entry`/`spinbutton` was the only control in the sheet
@@ -1174,13 +1174,13 @@ frame,
 .boxed-list,
 .nyx-card,
 .nyx-panel {
-  /* ── 0 · THE OPAQUE FLOOR · Theme.elevated (TRK-3372) ─────────────────── *
+  /* ── 0 · THE OPAQUE FLOOR · Theme.elevated ─────────────────── *
    * `transparent` was layer 0 missing. The block above describes the recipe
-   * as TWO layers, and that description predates `SetSlab.qml` (TRK-3310),
+   * as TWO layers, and that description predates `SetSlab.qml`,
    * which added the floor and made it five. */
   background-color: #071318;
   background-image:
-      /* ── 3 · THE GLASS EDGE · GlassEdge.qml at `body: 0` (TRK-3372) ───── *
+      /* ── 3 · THE GLASS EDGE · GlassEdge.qml at `body: 0` ───── *
        * Crown, Lip, Sheen, Glaze, Bleed — this rule had none of them. */
       linear-gradient(to bottom,
           rgba(209, 224, 255, 0.38),
@@ -1279,7 +1279,7 @@ frame:hover,
  * is right that a second declaration of the same selector is a value that is
  * written and cannot reach the screen. They were retuned IN PLACE to
  * `shell/MeterRow.qml`'s groove and fill -- search for `Theme.shelfDeep`. */
-/* ══ END THE WIDGET MATERIAL · TRK-3270 ══════════════════════════════════ */
+/* ══ END THE WIDGET MATERIAL ══════════════════════════════════ */
 
 
 /* ══ FINISH PASS 2026-09-08 · the little stuff (GTK3 mirror) ════════════ *
@@ -1397,7 +1397,7 @@ placessidebar row.sidebar-row:selected image { color: #b7e6f2; }
 @define-color theme_selected_bg_color rgba(183, 230, 242, 0.13);
 /* nyxus-accent-end */
 
-/* TRK-4211 — Prefs.applyHyprLook used to generate this for GTK4 only, so GTK3
+/* Prefs.applyHyprLook used to generate this for GTK4 only, so GTK3
  * apps kept ICE accents under MAGMA. The placeholder is ICE because look_set
  * defaults to ICE; the running shell overwrites both gtk-3.0 and gtk-4.0 with
  * the same look payload on start and on every look change. */

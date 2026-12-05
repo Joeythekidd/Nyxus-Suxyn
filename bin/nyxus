@@ -124,7 +124,7 @@ fi
 if [ "${MOD}" = "sysmon" ]; then
   exec nyxus-sysmon "$@"
 fi
-# TRK-1230: `nyxus status` is a script, not a module. Resolved through PATH
+# `nyxus status` is a script, not a module. Resolved through PATH
 # first so a preview HOME's ~/.local/bin copy wins over the host's, then the
 # shipped /usr/local/bin path.
 if [ "${MOD}" = "status" ]; then
@@ -133,7 +133,7 @@ if [ "${MOD}" = "status" ]; then
   fi
   exec /usr/local/bin/nyxus-status "$@"
 fi
-# TRK-1282: `nyxus update` is THE updater (checkupdates → snapshot → pacman
+# `nyxus update` is THE updater (checkupdates → snapshot → pacman
 # -Syu → self-check; --check/--json/--from <dir>). PATH first so a preview's
 # ~/.local/bin copy wins, then the shipped one. Never the GTK nyxus_updater.py
 # (that window now calls this same CLI).
@@ -143,7 +143,7 @@ if [ "${MOD}" = "update" ]; then
   fi
   exec /usr/local/bin/nyxus-update "$@"
 fi
-# CS-1053 / TRK-1312: `nyxus rollback` = the updater's way back (undo the
+# CS-1053 / `nyxus rollback` = the updater's way back (undo the
 # last update's snapshot pair through nyxus-undo; --dry-run / --full pass
 # through). Same PATH-first resolution as `update`.
 if [ "${MOD}" = "rollback" ]; then
@@ -152,7 +152,7 @@ if [ "${MOD}" = "rollback" ]; then
   fi
   exec /usr/local/bin/nyxus-update --rollback "$@"
 fi
-# CS-1053 / TRK-1310: `nyxus selfcheck` runs the post-update self-check
+# CS-1053 / `nyxus selfcheck` runs the post-update self-check
 # (or --status for the recorded verdict). Unprivileged run prints; the
 # recorded verdict comes from the pacman hook or `nyxus update --selfcheck`.
 if [ "${MOD}" = "selfcheck" ]; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NYXUS crash-report launcher (TRK-1232). build-iso.sh installs the payload at
+# NYXUS crash-report launcher. build-iso.sh installs the payload at
 # /opt/nyxus/nyxus-crash-report.py (it is the one non-`nyxus_*.py` file the
 # "GTK apps → /opt/nyxus" stage copies by name) and writes a heredoc stub that
 # execs exactly that — but the committed-launcher restore loop re-installs THIS

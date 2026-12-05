@@ -1316,7 +1316,7 @@ class StickiesWindow(Gtk.ApplicationWindow):
         gold = a_chosen
         css = f"""
 * {{ font-family: 'Inter Display', 'Inter Display', cursive; }}
-/* ⚠ 2026-08-28, TRK-3275 — THE BODY IS TWO LAYERS, NOT ONE FILL.
+/* ⚠ 2026-08-28, THE BODY IS TWO LAYERS, NOT ONE FILL.
  * Owner, 2026-08-27: the apps must carry the widgets' look, "those colours,
  * how they blend ... I think it's from the different layers or something."
  * A widget is a translucent `Theme.panelMid` paint with the swellGround ramp

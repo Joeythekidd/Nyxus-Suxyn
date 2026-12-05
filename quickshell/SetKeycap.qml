@@ -1,4 +1,4 @@
-// Nyxus Suxyn — a keycap / tag pill (TRK-4300): "Ctrl F" in the Settings
+// Nyxus Suxyn — a keycap / tag pill: "Ctrl F" in the Settings
 // search field, "Setting" / "Page" on a search result.
 import QtQuick
 

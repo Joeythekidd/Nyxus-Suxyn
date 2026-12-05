@@ -41,7 +41,7 @@
 #
 # MENU_BOX in theme.txt is 15/25/70/62 — the still is uniformly dark so
 # the menu stays readable. Leading `+` on every component block is
-# load-bearing (WIP-85). Missing `+` drops GRUB to the text menu.
+# load-bearing. Missing `+` drops GRUB to the text menu.
 #
 # Revert: the pre-refresh copies are snapshotted at
 #   ~/.local/share/nyxus/boot-art/src/{grub,plymouth}

@@ -1343,7 +1343,7 @@ GATHERERS: Dict[str, Tuple[str, Callable[[], str]]] = {
     "shell_log": ("the desktop shell's recent log", g_shell_log),
     "services":  ("user services that have failed", g_services),
     "theme":     ("the active accent and palette", g_theme),
-    # ── round 2 (TRK-3805) ──────────────────────────────────────────────
+    # ── round 2 ──────────────────────────────────────────────
     "alerts":    ("what Sentry has noticed and what it has been told to "
                   "stay quiet about", g_alerts),
     "processes": ("what is using the CPU and the RAM right now", g_processes),
@@ -1386,7 +1386,7 @@ ROUTES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
                    "broke", "broken", "why did", "wont start", "won't start")),
     ("services",  ("service", "daemon", "systemd", "unit", "autostart")),
     ("theme",     ("accent", "colour", "color", "palette", "theme", "swirl")),
-    # ── round 2 (TRK-3805) ──────────────────────────────────────────────
+    # ── round 2 ──────────────────────────────────────────────
     # ⚠ THESE ARE SUBSTRING TESTS. `any(w in q for w in words)` is what the
     # router does, so a short word is a trap: "ok" matches "look", "broke"
     # and "token"; "top" matches "laptop" and "stopped"; "patch" matches
@@ -2129,7 +2129,7 @@ class Brain:
                    Callable[[List[Dict], List[str], str, str, int],
                             None]] = None,
                should_stop: Optional[Callable[[], bool]] = None) -> Optional[str]:
-        # ── TRK-3801: resolve the turn against the thread FIRST ─────────
+        # ── resolve the turn against the thread FIRST ─────────
         # Both retrieval and fact routing run on the resolved query; only
         # the model is shown the question as it was actually typed.
         rquery, kind = self.convo.resolve(question)

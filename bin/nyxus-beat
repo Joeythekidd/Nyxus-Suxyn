@@ -9,7 +9,7 @@ set -u
 export PATH="${HOME}/.local/bin:${PATH}"
 PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/nyxus-beatd.pid"
 
-# ── REMEMBERING (TRK-4134) ──────────────────────────────────────────
+# ── REMEMBERING ──────────────────────────────────────────
 # Owner, 2026-09-14: "i havent seen the borders or edges pulsating to the
 # real beat of the music ... i havent seen that happen in quit some time".
 #
@@ -31,7 +31,7 @@ STATE="${STATE_DIR}/beat-border"
 
 remember() { mkdir -p "${STATE_DIR}" 2>/dev/null; printf '%s\n' "$1" >"${STATE}"; }
 
-# TRK-4174, 2026-09-15 — the pidfile is not the whole truth.
+# 2026-09-15 — the pidfile is not the whole truth.
 #
 # `running()` used to test the pidfile and nothing else, and `start()` never
 # wrote one; nyxus-beatd is expected to write it itself. When that write did

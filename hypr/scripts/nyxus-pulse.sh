@@ -19,7 +19,7 @@ set -uo pipefail
 #
 # ============================================================
 
-# Runtime state policy (WIP-544): short-lived daemon state belongs under
+# Runtime state policy: short-lived daemon state belongs under
 # XDG_RUNTIME_DIR when present, with TMPDIR and /tmp as safe fallbacks.
 RUNTIME_ROOT="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
 PIDFILE="${RUNTIME_ROOT%/}/.nyxus-pulse.pid"

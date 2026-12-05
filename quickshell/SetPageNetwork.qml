@@ -4,8 +4,8 @@ pragma ComponentBehavior: Bound
 // Quickshell.Networking for the radio and the scan list (same graph as the
 // flyout). nmcli only for a NEW network's password, rescan, forget, and
 // the IPv4 line. GUI fields, not a terminal. No NetworkManager secret
-// agent (TRK-3114) — unknown SSIDs join from this page.
-// TRK-4300: airplane mode, VPN import/remove, connection details, IP/DNS/
+// agent — unknown SSIDs join from this page.
+// airplane mode, VPN import/remove, connection details, IP/DNS/
 // metered editing, Wi-Fi password, hotspot and Ethernet status — see the
 // block comment above `hotspotName`.
 import Quickshell
@@ -18,7 +18,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")

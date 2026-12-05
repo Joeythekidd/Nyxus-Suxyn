@@ -183,7 +183,7 @@ def parse_desktop(p: Path) -> dict | None:
         # parsed .desktop files itself and checked only NoDisplay and Hidden,
         # so it was the ONE surface in the build that ignored the guard.
         #
-        # That is not hypothetical (WIP-451). install-nyxus.desktop carries
+        # That is not hypothetical. install-nyxus.desktop carries
         # TryExec=calamares, and calamares is removed from the installed system
         # by calamares' own packages.conf. Every GLib launcher therefore hid
         # "Install NYXUS · Suxyn" after an install; this one kept offering it
@@ -803,7 +803,7 @@ window.nyxus-launcher {{
     padding: 10px 14px;
 }}
 .nyxus-list {{
-    /* TRK-3409 — this well predated the material and broke three rules at
+    /* this well predated the material and broke three rules at
        once: a flat `rgba(0, 0, 0, 0.35)` ground that is no token, a
        `1px dashed alpha(WHITE_OFF, 0.13)` edge — white at 13% over a dark
        ground, the grey HORIZON sec.3.5 bans, and DASHED, which appears

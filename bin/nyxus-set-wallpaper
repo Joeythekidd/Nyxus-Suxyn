@@ -26,7 +26,7 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export PATH="${HOME}/.local/bin:${PATH}"
 
 PATH_ARG="${1:-}"
-# TRK-3621 · flags are SCANNED, not positional. `--no-accent` used to be read
+# flags are SCANNED, not positional. `--no-accent` used to be read
 # out of $2 alone, so a second flag could not be added without silently
 # disabling it. Both are now recognised anywhere after the path.
 #
@@ -114,7 +114,7 @@ if [[ -n "${SWWW}" ]]; then
   # Bare `pgrep -x awww-daemon` is not liveness on this seat. A daemon
   # on another WAYLAND_DISPLAY (dual-seat look vs editor, or a leftover
   # greeter compositor) is alive and is not ours — `awww img` would
-  # paint the wrong output, or skip start and then fail query (TRK-2986).
+  # paint the wrong output, or skip start and then fail query.
   _daemon_on_this_display() {
     local pid
     [[ -n "${WAYLAND_DISPLAY:-}" ]] || return 1
@@ -128,7 +128,7 @@ if [[ -n "${SWWW}" ]]; then
   fi
   # Always wait for query. A daemon started by hyprland exec-once can
   # be alive (pgrep hits) before it answers, and `set -e` then aborts
-  # `awww img` — first session frame stays the greeter still (TRK-2986).
+  # `awww img` — first session frame stays the greeter still.
   for _ in $(seq 1 40); do
     "${SWWW}" query >/dev/null 2>&1 && break
     sleep 0.1

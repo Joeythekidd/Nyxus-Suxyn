@@ -11,7 +11,7 @@
 //         SetCard { ... }
 //     }
 //
-// ══ TRK-4300 · ONE READABLE COLUMN (owner 2026-11-20, mockup approved) ══
+// ══ ONE READABLE COLUMN (owner 2026-11-20, mockup approved) ══
 // the owner: "look more normal of a setup, like normal as in Windows or Mac".
 // Windows 11 Settings and macOS System Settings both stack a page's groups in
 // ONE column of fixed reading width. The TRK-3215 masonry deal (two or three

@@ -23,7 +23,7 @@ Singleton {
 
     readonly property bool notifyWifi: SettingsStore.boolValue("notify_wifi", true)
     readonly property bool notifyBt: SettingsStore.boolValue("notify_bluetooth", true)
-    // ── TRK-4135 · the wire ──────────────────────────────────────────
+    // ── the wire ──────────────────────────────────────────
     // Owner, 2026-09-14: "do i have notifcations for like when wifi
     // bluetooth connect or disconnect or when i plug my phone in or lose
     // network or it comes back".
@@ -75,7 +75,7 @@ Singleton {
     property bool lastBtOn: false
     property var lastBtConnected: ({})
 
-    // TRK-4135 — the wire. Same three-part shape as Bluetooth above: a
+    // the wire. Same three-part shape as Bluetooth above: a
     // fingerprint to change off, a primed flag so login is silent, and a
     // map of what was connected last time so a swap is two cards and not
     // a count that happens to match.
@@ -343,7 +343,7 @@ Singleton {
         repeat: false
         onTriggered: watch._evaluateBt()
     }
-    // TRK-4135 — a cable bounces: NetworkManager takes a device down,
+    // a cable bounces: NetworkManager takes a device down,
     // brings it back up and re-IPs it, and each of those moves the
     // fingerprint. 600 ms folds that into one card, same as the other two.
     Timer {

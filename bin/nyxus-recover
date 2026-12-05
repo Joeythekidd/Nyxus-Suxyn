@@ -194,7 +194,7 @@ do_doctor() {
   # walk, which is the one check that can hang on a box whose network or
   # sync db is part of what is broken. No root and no privileged helper is
   # involved — the doctor root helper and its policy were retired
-  # 2026-08-22 (TRK-1361), and nothing here reaches for them.
+  # 2026-08-22, and nothing here reaches for them.
   if command -v less >/dev/null 2>&1 && [[ -t 1 ]]; then
     nyxus-doctor --no-color --fast 2>&1 | less
   else

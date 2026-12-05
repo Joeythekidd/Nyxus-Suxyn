@@ -104,7 +104,7 @@ PanelWindow {
 
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
-    // TRK-3605 · THE SKY LIVES ON `Background`, NOT `Bottom`.
+    // THE SKY LIVES ON `Background`, NOT `Bottom`.
     //
     // The owner, 2026-09-01: "my background image goes over the widgets some
     // how". It does, and it is a stacking order rather than anything about the
@@ -146,7 +146,7 @@ PanelWindow {
     mask: root.parallax ? null : root.noInput
 
     // ── is this screen covered? ──────────────────────────────────────────
-    // `lastIpcObject` does not stream (WIP-117), so it is refreshed off
+    // `lastIpcObject` does not stream, so it is refreshed off
     // Hyprland's own socket rather than polled — same approach Frame.qml
     // settled on, and the reason there is no Timer in this section.
     readonly property var hlMonitor: Hyprland.monitorFor(root.screen)
@@ -248,7 +248,7 @@ PanelWindow {
                                                root.sceneMode === "stars" ? 0 : 1,
                                                0, 0)
 
-        // WIP-553 — the owner's approved dark-glass ground, read live off
+        // the owner's approved dark-glass ground, read live off
         // Theme.qml (never a hex literal here or in the shader). These are
         // the exact tokens the desktop widgets and the shelf right-click
         // menu wear, the two surfaces he approved in writing. `.w` is

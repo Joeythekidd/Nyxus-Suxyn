@@ -6,7 +6,7 @@
 # `pkill -f nyxus_screensaver`. Any activity resumes the session (hypridle
 # kills the saver), so the user can never get trapped behind it.
 #
-# WIP-122: this header used to describe "the urban-alien wallpaper hero (clock
+# this header used to describe "the urban-alien wallpaper hero (clock
 # + NYXUS mark over a dimmed alien skyline)", and the payload really did render
 # the forked build's wordmark and tagline. Both are gone. The matrix-rain saver
 # it also mentioned has been deleted outright rather than merely un-pointed-at.

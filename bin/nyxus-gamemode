@@ -38,7 +38,7 @@ apply_on() {
     command -v makoctl   >/dev/null 2>&1 && makoctl set-mode do-not-disturb 2>&1 | sed 's/^/  mako: /' || true
   } >> "${LOG}" 2>&1
   echo "on" > "${STATE}"
-  # TRK-2993: no `eww update`.
+  # no `eww update`.
 }
 
 apply_off() {
@@ -59,7 +59,7 @@ apply_off() {
     command -v makoctl   >/dev/null 2>&1 && makoctl set-mode default 2>&1 | sed 's/^/  mako: /' || true
   } >> "${LOG}" 2>&1
   echo "off" > "${STATE}"
-  # TRK-2993: no `eww update`.
+  # no `eww update`.
 }
 
 case "${ACTION}" in

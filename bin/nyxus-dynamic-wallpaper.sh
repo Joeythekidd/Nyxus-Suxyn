@@ -78,7 +78,7 @@ case "$set_name" in
     #
     # Now the Suxyn set, chosen so the arc reads as a day: the horizon at
     # dawn, the galaxy sky through the day (the owner's 08-09 "one galaxy sky"
-    # ruling, WIP-208 — the rose hero is retired from the default arc), the
+    # ruling, the rose hero is retired from the default arc), the
     # liquid horizon at dusk, the
     # twin moons at night. Every name is in theme/wall-rotation.list, which
     # gate 13c checks against.

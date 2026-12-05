@@ -34,7 +34,7 @@
 # slightly above 1. `--ui-gain` is an integer percent (0–100, default 100)
 # multiplied onto family_volume so Settings ▸ Sound can sit under media
 # without touching the PipeWire sink. Hyprland `nyxus-sound login` omits it.
-# The glass family is nine events (TRK-1050 / TRK-1064): press/release/knock
+# The glass family is nine events: press/release/knock
 # share one sample; arrive/notify/lock/unlock/battery/error are the same
 # instrument at other notes.
 #
@@ -420,7 +420,7 @@ PY
     ;;
   *)
     # Bare event: `nyxus-sound login` / `nyxus-sound ui-press`.
-    # Missing WAVs fail silent — do not print "unknown command" (TRK-986).
+    # Missing WAVs fail silent — do not print "unknown command".
     play_event "${cmd}"
     exit 0
     ;;

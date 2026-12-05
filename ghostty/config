@@ -4,7 +4,7 @@
 # Keep any packaged aliases byte-identical to this fallback. The live look is
 # deliberately not baked here; it is the generated include below.
 # Every value below is a theme/accent.json stop, named on the line above it.
-# TRK-4219: this file remains the ICE fallback so a first boot has a working
+# this file remains the ICE fallback so a first boot has a working
 # terminal before Settings has written anything. Settings writes
 # nyxus-look.conf through ghostty/nyxus-ghostty-theme, and the optional include
 # at the end overrides these colours with the active ICE/MAGMA look.
@@ -12,7 +12,7 @@
 # Ratios are measured on the ground #020506 (void), the ruler of
 # scripts/theme-contrast.py: text floor 4.5:1, dim/comment tier 3.0:1.
 # The 2026-08-21 pass put the periwinkle mix on bright blue and the periwinkle
-# plate on the selection. WITHDRAWN 2026-08-22 (TRK-1460): the owner rejected
+# plate on the selection. WITHDRAWN 2026-08-22: the owner rejected
 # that colour and ordered the palette of the last baked ISO, 87da09fe. The
 # `_terminal` DERIVATION and its measurements are kept -- they are the wiring,
 # not the colour -- and the blue pair and the selection are the bake's own
@@ -72,7 +72,7 @@ palette = 10=#77f9bc
 palette = 3=#e6923f
 palette = 11=#d8a464
 # 4/12 blue · _terminal.normal.blue 4.74:1 / _terminal.bright.blue 5.75:1 —
-# the bake's own pair, restored 2026-08-22 (TRK-1460). `ls` paints directories
+# the bake's own pair, restored 2026-08-22. `ls` paints directories
 # with slot 4, so normal blue has to clear the 4.5:1 text floor on its own; it
 # does, by 0.24, and bright sits above it (4.74 < 5.75).
 palette = 4=#7a63f0

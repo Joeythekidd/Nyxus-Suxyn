@@ -23,7 +23,7 @@ done
 L="$T/root/usr/local/bin/nyxus-session-start"
 BEFORE="$T/before"                  # the launcher as on nyxus/main-1204 = the tree's file without the block
 patch -R -s -f -o - "$SRC/bin/nyxus-session-start" < "$PKG/files/nyxus-session-start-q031c.patch" > "$BEFORE"
-[ "$(sha256sum "$BEFORE" | cut -d' ' -f1)" = 16441abfa49cefc5dc3f06251dec657181a782e945fcb6eaebf404a36115f862 ] \
+[ "$(sha256sum "$BEFORE" | cut -d' ' -f1)" = d699eed0732d5fc98409f8ea3e3a34bfa46aa6a36f4f09dc741e3f2498880484 ] \
     && ok "the package patch is exactly the tree's launcher change on top of nyxus/main-1204" || bad "patch vs tree"
 run() { env -i PATH="$T/stub" HOME="$T/home" TMPDIR="$T/tmp" NYXUS_ROOT="$T/root" NYXUS_Q031C_EXTRA_SHAS="${EXTRA:-}" sh "$@"; }
 snap() { (cd "$T/root" && find . -type f -exec sha256sum {} + | sort); }

@@ -31,7 +31,7 @@ pragma ComponentBehavior: Bound
 //   2 · `swellGround`     0.84 / 0.89 / 0.93   the ramp, unchanged.
 //   3 · `GlassEdge`       body: 0   turning `body` on is the documented
 //                                   "dark box on the wallpaper" failure
-//                                   (WIP-259) and it stays off.
+//                                   and it stays off.
 //   4 · `glacier[4]`      #4f7fa6   a 1 px seam, the rung's allowed role.
 //
 // ══ THE ARITHMETIC, so the claim is not a hope ═════════════════════════════
@@ -61,7 +61,7 @@ pragma ComponentBehavior: Bound
 // `swellGround` stops are exactly the values already in `Theme.qml`; nothing
 // here invents a colour, lightens `elevated`, or introduces a second hue.
 //
-// ══ ONE WINDOW (TRK-3260) ══════════════════════════════════════════════════
+// ══ ONE WINDOW ══════════════════════════════════════════════════
 // This is a plain `Item`. It declares no `Window`, no `PanelWindow` and no
 // `FloatingWindow`, and every use of it is a child of the Settings window's
 // own surface. The v1 redesign crashed the owner's shell five times with
@@ -85,7 +85,7 @@ Item {
     // sitting on that body does.
     property bool seam: true
 
-    // ── THE FLOOR'S RUNG · TRK-3745 ──────────────────────────────────────
+    // ── THE FLOOR'S RUNG ──────────────────────────────────────
     // Owner, 2026-09-06, on his own screenshots: *"i dont want it looking like
     // one solid colors it needs deffition"*, and *"create the look in those
     // places with different layers and shaders to get different looks like how
@@ -170,7 +170,7 @@ Item {
         // ── 3 · the edge ────────────────────────────────────────────────
         // `body: 0`. A GlassEdge body stacked on a surface that already has
         // one reads as a dark card on a dark card, and that failure is in
-        // this build's history once already (WIP-259).
+        // this build's history once already.
         GlassEdge {
             anchors.fill: parent
             radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius

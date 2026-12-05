@@ -18,7 +18,7 @@
 #                              BOUNDED: pre-update-<stamp>..post-update-<stamp>
 #                              is the exact pair a rollback reverts. Taken
 #                              even when pacman fails, so an aborted
-#                              transaction is bounded too (CS-1053, TRK-1312)
+#                              transaction is bounded too (CS-1053)
 #   4. nyxus-selfcheck         post-update self-check (CS-1053 / TRK-1310):
 #                              nyxus-verify-installed folded in, plus kernel
 #                              image + initramfs + bootloader entry + greetd
@@ -32,7 +32,7 @@
 # THE WAY BACK (CS-1053 / TRK-1312)
 #   --rollback     undo the last nyxus-update transaction: the pre/post pair
 #                  above, reverted through `nyxus-undo apply --pair` — the
-#                  build's ONE undochange engine (WIP-730) — via
+#                  build's ONE undochange engine — via
 #                  /usr/local/libexec/nyxus-update-helper under polkit.
 #                  Undoes ONE transaction; work done since survives.
 #   --rollback --dry-run   show the plan, change nothing
@@ -68,7 +68,7 @@
 # download anything except the signed changelog from the configured [nyxus]
 # server, or write a config under the user's home. Chrome, shell and
 # /opt/nyxus arrive as nyxus-* packages from the [nyxus] channel when it is
-# configured in /etc/pacman.conf (TRK-1281); until the owner hosts it, this
+# configured in /etc/pacman.conf; until the owner hosts it, this
 # lists Arch packages only and says so.
 set -uo pipefail
 
@@ -380,7 +380,7 @@ fi
 # All logic lives in /usr/local/libexec/nyxus-update-helper (polkit action
 # com.nyxus.update-helper): it finds the updater's own pre-update/post-update
 # snapshot pair and reverts between them through nyxus-undo's engine — the
-# one undochange path this build has (WIP-730). Refusals come back with
+# one undochange path this build has. Refusals come back with
 # their own sentences and exit codes (13 no pre snapshot, 14 no post half,
 # 22 --full without a boot-critical verdict; nyxus-undo's 10..21 unchanged).
 if [[ "${MODE}" == "rollback" ]]; then

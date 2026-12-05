@@ -60,7 +60,7 @@ Singleton {
     // 7-stop, the plum/sweep widgets wear). Outlines stay pale glacier so
     // the look is ember + ice, not one colour.
     readonly property bool lookMagma: Prefs.lookSet === "magma"
-    // TRK-4210 · an override layer, not a palette rewrite. The ruled look
+    // an override layer, not a palette rewrite. The ruled look
     // tokens below (including magmaEmber, explicitly never remapped) keep their
     // bytes when this is false. When true, only contrast-bearing surface/text
     // tokens are derived darker/brighter so Settings ▸ Accessibility stops
@@ -84,7 +84,7 @@ Singleton {
     // MAGMA is on; hairlines still read this.
     readonly property var iceLayer: ["#33EEFF", "#123C80", "#2B0C80", "#6A2EC8", "#2E92E8", "#F7A2FF", "#FAF6FF"]
 
-    // TRK-4193 · THE EMBER STATE LAYER, and why it had to exist.
+    // THE EMBER STATE LAYER, and why it had to exist.
     //
     // Owner, handing me a written spec: "break up the current 'single-color
     // blend' look by enforcing high contrast, distinct visual zones, and a
@@ -172,7 +172,7 @@ Singleton {
     // Hue is ours; the ladder shape is measured. `teal` and `gold` keep their
     // exact shipped hexes so nothing in Agent A's half of the build desyncs
     // over a change too small to see.
-    // TRK-4147 — the MAGMA column of this table used to hand back #ff7847 for
+    // the MAGMA column of this table used to hand back #ff7847 for
     // `teal`, for `azure`'s glow and for `plum`, and #f7a83b for `tealGlow`,
     // `plumGlow`, `goldGlow` and `gold`. Seven named accents, two actual
     // colours. ICE spends cyan, ice-blue, deep blue, blue, magenta, pink and
@@ -193,7 +193,7 @@ Singleton {
     // is not repaired here. What is repaired is the collapse itself, which is
     // true whichever screen you find it on: seven names must not answer with
     // two colours.
-    // ── TRK-4190 · the eight slots that were on the wrong side of red ────
+    // ── the eight slots that were on the wrong side of red ────
     // Measured against the planet's line (see the swirl ladder below): these
     // eight -- three distinct hexes -- sat at hue -16° to -29°, i.e. the
     // PURPLE side of red, in the look whose standing rule is "yes no purple".
@@ -209,7 +209,7 @@ Singleton {
     readonly property color tealHaze:   lookMagma ? "#2a0a07" : "#012c3b"
     readonly property color tealDeep:   lookMagma ? "#7a1e0c" : "#026f97"
     readonly property color tealBody:   lookMagma ? "#a33214" : "#048fc5"
-    // TRK-4191 · the primary accent was still wearing the OLD ladder.
+    // the primary accent was still wearing the OLD ladder.
     // Owner, after the planet ramp went in: "we need to add it to where you
     // see it a lot i think thats whats missing and why im not see a change
     // relly". He was right, and it measures. `teal` and `tealGlow` are the
@@ -240,7 +240,7 @@ Singleton {
     //   Kept rather than deleted because the +24.5 ceiling it establishes is
     //   the reason the note below exists.
     //
-    // ── TRK-4205 · why MAGMA keeps drifting gold, and why it must ───────
+    // ── why MAGMA keeps drifting gold, and why it must ───────
     // Owner, 2026-09-16, with three reference stills of lava worlds: "i
     // wanted my magma theme to be like thod". Sampled all three with the
     // filter used at :531 (v>0.45 s>0.55, red sector):
@@ -326,7 +326,7 @@ Singleton {
     // it by eye, which is exactly why it needed to be caught by a value.
     readonly property color plumBody:   lookMagma ? "#050203" : "#9A28E4"
     readonly property color plum:       lookMagma ? "#ff7847" : "#B935EE"
-    // TRK-4147 — was #f7a83b, the same value `tealGlow` and `goldGlow` both
+    // was #f7a83b, the same value `tealGlow` and `goldGlow` both
     // returned. Peach keeps it in the signature lane while separating it.
     readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F7A2FF"
     // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as the owner approved
@@ -334,7 +334,7 @@ Singleton {
     readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#B7E6F2"
     readonly property color windowGlowWarm: lookMagma ? "#F2955F" : "#D765A2"
 
-    // ── TRK-4213 · THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
+    // ── THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
     // 428b23d added a 7-uniform nebula palette to starlight.frag and bound
     // all seven in Starlight.qml and LockOcular.qml — `_pal(Theme.skyCloudLow)`
     // and its six siblings. It never added the tokens. `git log -S` over this
@@ -384,7 +384,7 @@ Singleton {
     readonly property color goldHaze:   lookMagma ? "#2a0a07" : "#2a1508"
     readonly property color goldDeep:   lookMagma ? "#7a1e0c" : "#5e3414"
     readonly property color goldBody:   lookMagma ? "#a33214" : "#8a4a24"
-    // TRK-4147 — gold answering #ff7847 meant the gold family was not gold at
+    // gold answering #ff7847 meant the gold family was not gold at
     // all, it was the signature orange wearing gold's name. The gold lane is
     // the top of the ember range, so it gets to actually be yellow.
     readonly property color gold:       lookMagma ? "#e8a021" : "#c0632f"
@@ -447,7 +447,7 @@ Singleton {
     // Rec.709 luma of paintGlacierHorizon, stop for stop, sRGB-linearised
     // (the same ruler as the 08-20 10:03 table). Ice bright/peak stay
     // 0.694 / 0.950 so drift cannot park a 0.30 window in the dusk trough
-    // (TRK-914). Purple stops are one hue (H≈261) at rising Y.
+    // Purple stops are one hue (H≈261) at rising Y.
     readonly property var _rampLight: [0.694, 0.017, 0.006, 0.022, 0.092, 0.119, 0.950]
     // Admits ice peak / ice bright. Refuses a window that only covers the
     // sampled dusk trough (lin Y 0.009–0.062).
@@ -567,7 +567,7 @@ Singleton {
                 break;
             }
             // Hand the hop to the stepper rather than assigning through a
-            // Behavior (TRK-2501). Endpoints and duration are unchanged; only
+            // Behavior. Endpoints and duration are unchanged; only
             // the sampling rate is.
             theme._driftFrom  = theme.paintCenter;
             theme._driftTo    = next;
@@ -592,7 +592,7 @@ Singleton {
     function driftLo(off) { return driftCenter(off) - paintSpan / 2; }
     function driftHi(off) { return driftCenter(off) + paintSpan / 2; }
 
-    // ══ THE COLOR LAYERS (WIP-619) · one identity, many colours ═════════
+    // ══ THE COLOR LAYERS · one identity, many colours ═════════
     // The owner ruled 2026-08-14: the bar keeps ONE identity — the liquid
     // swirls — and the variety ships as selectable LAYERS of the seven-stop
     // ramp. Every layer keeps the ramp's proven LIGHTNESS LADDER
@@ -609,7 +609,7 @@ Singleton {
     // Selection is a Settings key (Prefs.swirlLayer); unknown values fall
     // back to glacier so a hand-edited settings.json cannot blank the paint.
     //
-    // ⚠ SOURCE OF TRUTH MOVED, 2026-08-17 (WIP-744).
+    // ⚠ SOURCE OF TRUTH MOVED, 2026-08-17.
     //   `theme/accent.json` → `_paint_layers` now OWNS these stops. This block
     //   is a MIRROR of it, not the definition, and gate `13q42` fails the bake
     //   if the two disagree.
@@ -633,7 +633,7 @@ Singleton {
         // MAGMA house: magma in one corner, black in the other, they bleed.
         // Same BRIGHT/dark/dark/dark/mid/bright/BRIGHT ladder as glacier.
         //
-        // ── TRK-4138 · why stop 6 is not #ffb080 any more ────────────────
+        // ── why stop 6 is not #ffb080 any more ────────────────
         // Owner, 2026-09-14: "The swirls do you think thats the correcte
         // pallete for the swirls on this theme".
         //
@@ -656,7 +656,7 @@ Singleton {
         // 0.66. It cannot be made more orange AND stay as bright — red is
         // already at 255 — so the ~9 points of luminance are the price,
         // and the ladder is what says how much of that is affordable.
-        // ── TRK-4190 · the planet's own ladder, by owner override ────────
+        // ── the planet's own ladder, by owner override ────────
         // Owner, 2026-09-15: "try to get those exact colors from the lava
         // planet those colors wouldnt look to bad as the theme they link
         // togther better then the ones we have right now", and, when the
@@ -742,7 +742,7 @@ Singleton {
         };
     }
 
-    // ── THE ANALYSER'S COLOUR — TRK-3717 ────────────────────────────────
+    // ── THE ANALYSER'S COLOUR ────────────────────────────────
     // ⚠ THIS BLOCK HELD A FULL 13-STOP RAINBOW AND THE OWNER WITHDREW IT.
     // He asked for it, saw it built at 384 columns, and moved off it
     // (2026-09-02):
@@ -798,10 +798,10 @@ Singleton {
     // is 2 px of a column whose mean drawn height is ~44 px: measured share
     // of lit area is in measure-spectrum-colour.py and reported in the
     // ledger. If that number ever climbs, the tip height is the lever.
-    // TRK-4194: the air was "#FAF6FF", a near-white ICE. Under the owner's
+    // the air was "#FAF6FF", a near-white ICE. Under the owner's
     // spec the top of the analyser is Core Text cream, not glacier.
     readonly property var spectrumBody: lookMagma ? [
-        // TRK-4202: was #58100f, contrast 1.36 against the bar's deepest
+        // was #58100f, contrast 1.36 against the bar's deepest
         // ground -- the same defect as the ramp floor below, on the token
         // that colours the KICK. The loudest moment in the field was its
         // least visible one. Lifted to the ramp's new floor family so the
@@ -817,7 +817,7 @@ Singleton {
     // analyser does not melt into the ember bar.
     readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#ff7847"
 
-    // ── THE FREQUENCY RAMP — TRK-3778 ───────────────────────────────────
+    // ── THE FREQUENCY RAMP ───────────────────────────────────
     // ⚠ THIS SUPERSEDES THE BODY GRADIENT ABOVE FOR THE FIELD'S HUE, and it
     // is the SECOND time the rainbow has come and gone, so the reasoning is
     // written out rather than assumed.
@@ -851,7 +851,7 @@ Singleton {
     // The only colours this build owns inside that hole are H 226 text_muted,
     // 227 rim_light, 233 bright.blue and 250 indigo_glow — and that interval
     // IS PERIWINKLE, which carries the owner's standing rejection ("yes no
-    // purple", TRK-1750). So a full 200° sweep cannot be built from his
+    // purple"). So a full 200° sweep cannot be built from his
     // palette without shipping periwinkle. The sweep is therefore TWO ARCS
     // — 33°→268° warm-to-violet and 209°→191° azure-to-ice, 143° of hue in
     // total — joined by a HARD STEP with no blended stop between them.
@@ -883,7 +883,7 @@ Singleton {
     // that sits directly under a column of near-black glacier widgets.
     //
     // It also carried #B07DE6 and #b06cff, the VIOLET family, which is a
-    // rejected colour everywhere else in this build (TRK-1750). The analyser
+    // rejected colour everywhere else in this build. The analyser
     // was the last place it survived.
     //
     // One family now, dark at the sub-bass and bright at the air, so the
@@ -906,7 +906,7 @@ Singleton {
     // floor of the ramp is lifted off the ground: the quietest column is now
     // a visible seam colour rather than near-void.
     readonly property var spectrumRamp: lookMagma ? [
-        // ⚠ THE LOW FOUR ARE LIFTED CLEAR OF THE GROUND ─── owner, TRK-4202 ──
+        // ⚠ THE LOW FOUR ARE LIFTED CLEAR OF THE GROUND ─── owner ──
         // "the music visulizer needs to be updated its hard to see we need to
         //  be able to see it perfect and clearly as well"
         //
@@ -947,7 +947,7 @@ Singleton {
         // ⚠ #ff4500, #ffa500 and #fff8f5 ARE NOT TOUCHED. They are the
         // owner's named Active Flow and Core Text; the floor was the defect,
         // not the ceiling.
-        // ── TRK-4205 · THE HUE ARC WIDENED — "bad ass to the core" ──────────
+        // ── THE HUE ARC WIDENED — "bad ass to the core" ──────────
         // Owner sent five reference images of neon visualisers and asked,
         // plainly: "id love this instead of what we got now ... i only wanna
         // do any of these if we can achivive one of these looks because
@@ -976,7 +976,7 @@ Singleton {
         // luminance still MONOTONIC so the field continues to read as a
         // meter rather than as noise.
         //
-        // ── TRK-4206 · THE BASS VIOLET IS OUT. IT WAS NEVER OURS TO ADD ────
+        // ── THE BASS VIOLET IS OUT. IT WAS NEVER OURS TO ADD ────
         // TRK-4205 (above) widened the arc by running the bass end through
         // plum #8d286e (hue 318 degrees) and #9c2352 (337 degrees). The owner
         // looked at the result on his own bar and said the visualiser "dosent
@@ -1034,7 +1034,7 @@ Singleton {
         "#ffd8a8",  // hot cream
         "#fff8f5"   // Core Text cream — catch-light
     ] : [
-        // TRK-4205 — the same widening, in ICE's own vocabulary. ICE is
+        // the same widening, in ICE's own vocabulary. ICE is
         // "glacier cyan + plum", and the plum half has never appeared on
         // this surface: the old arm ran #3a6b95 → #FAF6FF, ten stops of one
         // blue getting paler. The bass end now carries the theme's OWN plum
@@ -1043,7 +1043,7 @@ Singleton {
         // against #140f0d, luminance monotonic. glacier[0] #4DE8FF keeps its
         // seat at stop 6.
         //
-        // ── TRK-4206 · IT SAID PLUM AND IT SHIPPED INDIGO ───────────────────
+        // ── IT SAID PLUM AND IT SHIPPED INDIGO ───────────────────
         // The paragraph above is right about the INTENT and wrong about the
         // COLOUR, and the gap went unread for a whole release. "The bass end
         // now carries the theme's OWN plum" — but what it shipped was
@@ -1096,7 +1096,7 @@ Singleton {
     // dark seam, which is the reference's own ~2:1 ink:gap at this scale,
     // and gives 7 cells above the spine and 6 below at chromeH 84.
     readonly property real spectrumCellPx: 6.0
-    // TRK-4202: 0.70 → 0.80. The vertical half of the legibility fix; see
+    // 0.70 → 0.80. The vertical half of the legibility fix; see
     // the long note on `cfg.z` in BarSpectrum.qml for the arithmetic. At 6 px
     // pitch this moves the lit cell from 4.2 px to 4.8 px and leaves a 1.2 px
     // dark seam, which is still a visible seam at this scale — the segmented
@@ -1157,16 +1157,16 @@ Singleton {
     // while the galaxy-tp ruling is fresh: the swirl MECHANICS and the swirl
     // COLOUR are separate commits precisely so the colour can be backed out
     // without taking the paint out of the controls with it.
-    // TRK-3380: repointed at `paintRamp`. It used to name `paintLayers.glacier`
+    // repointed at `paintRamp`. It used to name `paintLayers.glacier`
     // directly, which was the exact drift this token was created to prevent —
     // a control binding it would have worn ice while the Line wore plum. No
-    // host binds it today (SwirlChip defaults to PaintMood.ramp, TRK-2999), so
+    // host binds it today (SwirlChip defaults to PaintMood.ramp), so
     // this is a live token with no live reader; it is kept, and made correct,
     // rather than deleted, because deleting it invites the next control author
     // to name a layer directly and reintroduce "the bar is rose and the flyout
     // is glacier" for the third time.
     readonly property var controlSwirlRamp: theme.paintRamp
-    // ── TRK-960 · one ice hue + one purple hue (owner 11:24) ────────────
+    // ── one ice hue + one purple hue (owner 11:24) ────────────
     // Chrome stays paintLayers.glacier [0]/[5] (`#4DE8FF` / `#F2B5FF`).
     // paintLayers itself is unmoved (13q42 / unread-DND / destroy).
     //
@@ -1236,7 +1236,7 @@ Singleton {
         emberLayer[6]   // #ffd8a8 hot cream peak
     ]
 
-    // ── TRK-4161 · the same ladder, for things that must not follow ─────
+    // ── the same ladder, for things that must not follow ─────
     // Identical to paintPaleGlacier under ICE and deliberately UNCHANGED
     // under MAGMA, because it is built from iceLayer, which is never
     // remapped (paintLayers.glacier is — Theme.qml:450).
@@ -1272,7 +1272,7 @@ Singleton {
         "#6f50a8",               // purple HI+,  H 261, lin 0.119 (same hue, brighter filament)
         paintLayers.glacier[6]   // #FAF6FF ice peak, H 191
     ]
-    // ── TRK-3380 · GLACIER + PLUM, the owner's ruling 2026-08-28 ────────
+    // ── GLACIER + PLUM, the owner's ruling 2026-08-28 ────────
     // He pointed at the colour on his widget corners and asked for the bar to
     // wear it. It was already in this file: `plumBody` #8A3AC8 IS
     // `glassBorder`, the token that draws that corner. Nothing was invented —
@@ -1318,7 +1318,7 @@ Singleton {
     //
     // `paintGlacierHorizon` is left defined directly above, untouched, so
     // this is one line to revert.
-    // ── TRK-3397 · THE PURPLE JOINS THE PLUM · owner 2026-08-28 ─────────
+    // ── THE PURPLE JOINS THE PLUM · owner 2026-08-28 ─────────
     // He sent a purple-hair reference with "need to be what we got but with
     // this colour as well", plus a plum satin dress. Measured:
     //     satin dress   H 325  S 57%  L 14%   → already the plum family
@@ -1464,7 +1464,7 @@ Singleton {
         return theme.paintPaleGlacier;
     }
 
-    // ══ THE EMBER ANCHOR (WIP-700) · what "warmer" means, once ══════════
+    // ══ THE EMBER ANCHOR · what "warmer" means, once ══════════
     // The owner asked for a paint that runs "warmer under cpu load cooler
     // when idle". `PaintMood.qml` leans the selected layer toward THIS ramp
     // by up to 30% as the machine's load average climbs; at rest the layer
@@ -1499,7 +1499,7 @@ Singleton {
         "#ffcf9e"    // BRIGHT — heavy's cream highlight
     ]
 
-    // ══ THE SWIRL QUALITY LADDER (WIP-768) ══════════════════════════════
+    // ══ THE SWIRL QUALITY LADDER ══════════════════════════════
     // Degrade the material, never disable it: every rung still runs the
     // ported solver, the seven-stop ramp and the display pass, so every
     // rung reads as the SAME material.
@@ -1798,7 +1798,7 @@ Singleton {
     // Kept so nothing breaks mid-refactor. Retire as files are converted.
     readonly property color purple:     violet
     readonly property color purpleGlow: violetGlow
-    // ── KEY ACCENT · WITHDRAWN 2026-08-22 (TRK-1463) ────────────────────
+    // ── KEY ACCENT · WITHDRAWN 2026-08-22 ────────────────────
     // THE HISTORY, KEPT BECAUSE AN UNEXPLAINED ABSENCE IS WORSE THAN A
     // SUPERSEDED RULE. On 2026-08-22 at 01:30 the owner ruled: "Add some of
     // that purple on key items throughout the build — not heavy, just enough
@@ -1823,7 +1823,7 @@ Singleton {
     // the desktop is not a dead void, and no darker than it has to be —
     // every bit of black under an accent is what makes the accent read as
     // emitted rather than painted.
-    // ONE GROUND STACK, 2026-08-09 (WIP-239). These three were the pre-rose
+    // ONE GROUND STACK, 2026-08-09. These three were the pre-rose
     // galaxy grounds (#03040c / #07091a / #0b102a, hue ~233) while every app
     // window sat on _palette_fixed's rose-pinned stack (hue ~197) — so the
     // Start menu and the window under it were two different near-blacks,
@@ -1876,7 +1876,7 @@ Singleton {
     // opt-in skin only tightens the foreground/background separation.
     readonly property color voidBase:  lookMagma ? "#0d0b0a" : "#020506"
     readonly property color void_:     highContrast ? "#000000" : voidBase
-    // ── TRK-4206 · THE CRUST SITS ON THE PLANET'S HUE ──────────────────
+    // ── THE CRUST SITS ON THE PLANET'S HUE ──────────────────
     // Owner, pointing at the restored `suxyn-magma-world.png` wallpaper:
     // "those are the colors i wanted through this theme". Sampled with this
     // file's own documented filter, the planet's crust band P1 is 5.3 deg.
@@ -1899,7 +1899,7 @@ Singleton {
 
     // ── text ─────────────────────────────────────────────────────────
     //
-    // ══ THE TYPE CARRIED ICE INTO MAGMA ══════════════════ TRK-4154 · 09-15 ══
+    // ══ THE TYPE CARRIED ICE INTO MAGMA ══════════════════ 09-15 ══
     // Owner, across most of a session: "the layers didnt change everything
     // like it should have ... this still has the plum in widegets flyoputs
     // apps", and later, of the whole build, "its missing something i feel
@@ -1975,7 +1975,7 @@ Singleton {
     // build banned it as an off-brand red. Suxyn will want its own palette
     // contract eventually; until then the sanctioned constant is the right
     // answer, and fighting a working drift-guard is not worth the churn.
-    // ══ THE SUCCESS FAMILY (TRK-2930) · the build's fourth colour ═══════
+    // ══ THE SUCCESS FAMILY · the build's fourth colour ═══════
     // Owner ruling 2026-08-24: he asked for "one other color as well to mix
     // up with the build" and chose a SUCCESS role — "connected, secure,
     // backed up, done" — FUNCTIONALLY SCOPED LIKE `danger`, not decorative.
@@ -2055,7 +2055,7 @@ Singleton {
     // of the editor behind it through the app grid — WIP-19's exact defect,
     // reached from the other direction. These sit as light as they can go
     // while a Swell still covers what is under it.
-    // ── TRK-4192 · the brown was the WALLPAPER, not the paint ──────────
+    // ── the brown was the WALLPAPER, not the paint ──────────
     // Owner: "those colors in layers and sections so it evens out the theme
     // not like how it is now all brown do like that black and brown then
     // that red ish orange ect", and before that "or its the brown look".
@@ -2115,7 +2115,7 @@ Singleton {
     readonly property color glassFillStrong: highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.99)
         : glassFillStrongBase
-    // TRK-4196 · THE PANE WASH, and why both of his screenshots were right.
+    // THE PANE WASH, and why both of his screenshots were right.
     //
     // Owner, with two shots side by side: "try to use both these looks
     // togrther". The first was the widget column -- warm, a soft amber
@@ -2238,7 +2238,7 @@ Singleton {
     // `shelfMid`, so the body is close to uniform and the gradient only leans
     // very slightly heavier where it meets the floor.
     // ── THE PAINT GROUND ─────────────────────────────────────────────
-    // Added 2026-08-10 (WIP-265), and it exists because of a backdrop, not
+    // Added 2026-08-10, and it exists because of a backdrop, not
     // because of the paint.
     //
     // The bar's Swirl is tuned on the stated principle in Bar.qml's own
@@ -2265,7 +2265,7 @@ Singleton {
     // ── THE SWELL GROUND ─────────────────────────────────────────────
     // The panel-sized twin of the paint ground below, and the reason it has
     // its own numbers rather than reusing § THE SWELL BODY: once the
-    // darkening moved UNDER the living paint (WIP-265), it stopped sharing
+    // darkening moved UNDER the living paint, it stopped sharing
     // the job with anything. WIP-259's 0.68/0.76/0.82 were measured as a
     // veil lying OVER the paint, where the paint's own dye added to the
     // cover; underneath, it is the only thing between you and the window,
@@ -2276,7 +2276,7 @@ Singleton {
     // that alpha 1 is a wall and a glass value at either end is a bug on
     // sight. These sit where the window is gone but the surface is still
     // something light passes into.
-    // ══ THE GROUND WAS THE LEVER, NOT THE LADDER ═════════ TRK-4177 · 09-15 ══
+    // ══ THE GROUND WAS THE LEVER, NOT THE LADDER ═════════ 09-15 ══
     // Owner, pointing at hypr/walls/suxyn-magma-world.png: "you know the lava
     // planet cant we use like those colors there like a red or darker ornag
     // it all looked good togther".
@@ -2336,7 +2336,7 @@ Singleton {
     // No stop in the paint ladder was edited, so the swirls are untouched and
     // the standing rule at § the ladder still holds. Same hue family, one
     // ladder, no new accent, no purple.
-    // ── TRK-4198 · THE SECOND VOICE: cooled basalt ──────────────────────
+    // ── THE SECOND VOICE: cooled basalt ──────────────────────
     // Owner, sending the widget column back one more time: "i like this
     // color or whatever but i just cant have it all that thats the issue
     // were having we also need more of another color to break it up from
@@ -2420,7 +2420,7 @@ Singleton {
     readonly property color surfaceMid:  shelfMid    // 0.20 — through the body
     readonly property color surfaceDeep: shelfDeep   // 0.34 — where it meets its floor
 
-    // ── TRK-1812 · the PANEL glass, darker than the shelf ────────────────
+    // ── the PANEL glass, darker than the shelf ────────────────
     // Owner 2026-08-22: "we need to darken the see through glass a little".
     //
     // He means the panels — Start menu, side panel, Lintel. It could NOT be
@@ -2432,7 +2432,7 @@ Singleton {
     // These are therefore NEW stops rather than edits: identical hue, higher
     // alpha. 0.15 → 0.27, 0.20 → 0.34, 0.34 → 0.48. Used by the three panels
     // and by nothing else, so the bar cannot move when these do.
-    // ── TRK-4197 · the widget chips join the same object ────────────────
+    // ── the widget chips join the same object ────────────────
     // Owner sent the widget column and the media card together: "try to use
     // both these looks togrther". TRK-4196 fixed the media card's hardcoded
     // cold ground, and afterwards I measured the two surfaces against each
@@ -2482,7 +2482,7 @@ Singleton {
         ? Qt.rgba(0.0, 0.0, 0.0, 0.98)
         : panelDeepBase
 
-    // ── TRK-1784 · tokenAccentGround — the SELECTED ground ───────────────
+    // ── tokenAccentGround — the SELECTED ground ───────────────
     // ICEPLATE measured the selected fill at 2.10:1 against the ice plate,
     // under the 3:1 floor that COMPLETION_SPEC sets for UI components, and the
     // next stop up (glacier[4]) is reserved by Theme's own rule for 1 px
@@ -2545,7 +2545,7 @@ Singleton {
     // one of these, you want a glass surface instead — that is the whole tell.
     readonly property color accentInk:       "#ffffff"   // type ON a solid accent
 
-    // ── TRK-4213 · `accent`, the name three call sites already use ──────
+    // ── `accent`, the name three call sites already use ──────
     // SetCard.qml:136/137/141 reads `Theme.soften(Theme.accent, …)` for the
     // note-expander pip — its fill, its hover fill and its border. `accent`
     // was never defined, so all three fed `undefined` into soften() and the
@@ -3124,7 +3124,7 @@ Singleton {
         return out;
     }
 
-    // TRK-4210 · Fonts used to stop at GTK/Qt/fontconfig. The shell now
+    // Fonts used to stop at GTK/Qt/fontconfig. The shell now
     // resolves the same settings, defensively: the default Inter path remains
     // byte-for-byte the old title/body split, but a non-default family or mono
     // face is tried first. Type size is the app point size normalised to the
@@ -3425,7 +3425,7 @@ Singleton {
     readonly property real e2Rim: 1.05;  readonly property real e2Bloom: 30
     readonly property real e3Rim: 1.35;  readonly property real e3Bloom: 48
 
-    // ── the rim as a STATE CUE · dispersion gain (TRK-3546) ──────────
+    // ── the rim as a STATE CUE · dispersion gain ──────────
     // The elevation ladder above says how BRIGHT a surface's rim is. This
     // says how WIDELY that surface splits the one sweep — its refractive
     // index, not its colour. See shaders/pane.frag's header for why the
@@ -3536,7 +3536,7 @@ Singleton {
     // meant. A dock icon is the thing you aim at; it is allowed to be the
     // biggest thing in the chrome after the clock.
     readonly property int  dockIcon:      30
-    // TRK-3557 — 54 -> 48. The SLOT tightens; `dockIcon` stays 30 on purpose.
+    // 54 -> 48. The SLOT tightens; `dockIcon` stays 30 on purpose.
     // Theme.qml § THE DECK records 24 px icons being called "dots" and "too
     // plain, too bla" (owner, 08-05), so shrinking the icon is a road already
     // walked and rejected. Closing the gap around it groups the dock without
@@ -3661,7 +3661,7 @@ Singleton {
                        a.b + (b.b - a.b) * t, 1.0);
     }
 
-    // ══ TRK-4215 · THE EMBER LANE WALK, for runs that are too short ══════
+    // ══ THE EMBER LANE WALK, for runs that are too short ══════
     // Owner, 2026-09-16, looking at his dock: *"do you think the icons need
     // something i feel like there to much of the same colros ands i feel like
     // we should add that redish orange in the theme as well"*.

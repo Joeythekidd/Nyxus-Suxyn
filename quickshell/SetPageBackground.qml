@@ -7,7 +7,7 @@ pragma ComponentBehavior: Bound
 //                 path). Fallback `awww img` / `swww img`.
 //   reach         `sky_mode=wallpaper` in settings.json — a sky is a
 //                 Bottom-layer surface and wins the pixel over any still
-//                 (WIP-555). Picking a picture is asking to SEE it.
+//                 Picking a picture is asking to SEE it.
 //   listing       /usr/share/backgrounds/nyxus then ~/.config/hypr/walls,
 //                 suxyn-*.png, dupes skipped, sorted by slug. The grid
 //                 then keeps only keepSlugs. Pair probe:
@@ -90,7 +90,7 @@ SetPage {
         "suxyn-plum-cryo",
         "suxyn-plum-halo"
     ]
-    // TRK-3502 · the same records as `moreWalls`, keyed by slug for the
+    // the same records as `moreWalls`, keyed by slug for the
     // "Also shipped" picker. Kept as its own binding rather than mapped inline
     // so the grid above and the list below cannot drift apart.
     readonly property var moreChoices: page.moreWalls.map(function (r) {
@@ -372,7 +372,7 @@ SetPage {
             }
         }
 
-        // TRK-4165 — THE NEAR PLATE SWITCH.
+        // THE NEAR PLATE SWITCH.
         // Owner, this seat: "i tried toggling starlight ususaly when i did
         // that it set those ones as my background but it didnt this time."
         //
@@ -479,7 +479,7 @@ SetPage {
                     readonly property bool waiting: (applyMark.pending || applyMark.failed)
                                                     && applyMark.want === card.modelData.slug
 
-                    // ══ TRK-4214 · the tile is a WELL, not a 66th card face ══
+                    // ══ the tile is a WELL, not a 66th card face ══
                     // Owner, 2026-09-16, on his own capture of this page: *"this
                     // part of setting please change make it look like it goes
                     // with setting more the way it is now looks like it dosent
@@ -498,7 +498,7 @@ SetPage {
                     // It cannot BECOME a `SetSlab`: the grid is a Repeater over
                     // 65 wallpapers and the slab is a four-layer stack, so 65 of
                     // them is a frame budget, not a card. So the tile takes the
-                    // material's RULE instead of its layers — opaque (TRK-3310),
+                    // material's RULE instead of its layers — opaque,
                     // on a rung of its own (TRK-3745, a surface must be visibly
                     // raised; here, visibly sunk). `void_` beneath the card's
                     // `elevated` is a well the picture sits down inside.
@@ -547,7 +547,7 @@ SetPage {
                     Image {
                         id: thumb
                         anchors.fill: parent
-                        // TRK-2913: two off-scale literals for what is a
+                        // two off-scale literals for what is a
                         // hairline inset and a label band — s1 (2) and s8
                         // (24), rungs the rest of this page already uses. The
                         // band gains 2 px, which is the label's own descender
@@ -570,7 +570,7 @@ SetPage {
                         width: Math.max(22, numLab.implicitWidth + 10)
                         height: 18
                         radius: 4
-                        // TRK-4214 — the index chip follows the face: opaque,
+                        // the index chip follows the face: opaque,
                         // and no line. It was `soften(void_, 0.72)` over a
                         // `lookSeam` border, so its legibility depended on
                         // whichever photo happened to sit behind it, and it
@@ -640,10 +640,10 @@ SetPage {
     }
 
 
-    // TRK-1261 — the one settings.json key this page writes (the wallpaper itself is wallpaper.conf, not this file).
+    // the one settings.json key this page writes (the wallpaper itself is wallpaper.conf, not this file).
     SetResetRow {
         what: qsTr("Background")
-        // TRK-3426: the moved cards' keys, with sky_mode. 13r81 holds this
+        // the moved cards' keys, with sky_mode. 13r81 holds this
         // list equal to what the page writes.
         // TRK-4165 adds `magma_planet`: it is written from this card, so Reset
         // must be able to take it back or the page would offer a control it

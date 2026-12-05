@@ -1744,7 +1744,7 @@ class Deck:
         if t is not None:
             if now.same_track(t.ident, t.now.length) and now.playing:
                 t.gate(True)
-                t.settle_art(now)            # TRK-3859 — a later, better look
+                t.settle_art(now)            # a later, better look
                 t.settle_album(now)          # 12-03 — the album arrives after the title
                 return
             # ⚠ deviation: an advert, a boundary, a blank, or a skip.

@@ -459,7 +459,7 @@ reason() { [[ -z "$CHECK_REASON" ]] && CHECK_REASON="$*"; }
 do_check() {
   local mode="${1:-}" ram_kb swap_kb=0 fn ty sz used pri cmd res off rdev sdev sfile="" spart="" ftype
   local live=0
-  # 0 · live USB / archiso (TRK-2995). First so reason() wins with the
+  # 0 · live USB / archiso. First so reason() wins with the
   #     sentence a person can act on. Later rungs still run — they are the
   #     measurements. Never force-enable hibernate on a stick.
   if is_live_iso; then
@@ -542,7 +542,7 @@ do_check() {
     c_nb "logind: no system bus here (chroot?) — not asked"
   fi
   # 5 · the installer's own verdict, so an unavailable hibernate can SAY why
-  #     (SUP ruling on TRK-1305: no silent impossibility). The live rungs above
+  #     (SUP ruling on no silent impossibility). The live rungs above
   #     stay authoritative — this adds the sentence a person can act on, and it
   #     is quoted verbatim into --json for Settings and the PowerMenu.
   local st_avail st_reason
@@ -681,7 +681,7 @@ do_selftest() {
     && st_ok "sizing: an already-large swapfile is left alone (no pointless rewrite)" \
     || st_bad "sizing: expected keep, got ${_got_act}"
 
-  # ── live ISO detector (TRK-2995) — words, not a hidden tile ─────────────
+  # ── live ISO detector — words, not a hidden tile ─────────────
   if cmdline_is_live "quiet splash archisobasedir=arch"; then
     st_ok "live: archisobasedir= on the command line is a live ISO"
   else

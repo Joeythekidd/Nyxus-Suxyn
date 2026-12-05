@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# NYXUS Sentry launcher (TRK-3802).
+# NYXUS Sentry launcher.
 #
 # NO nyxus-scripts TWIN, on purpose. `airootfs/usr/local/bin/` is the one
 # inversion in THE TWO-COPY RULE: the restore loop near the end of
 # build-iso.sh re-installs every committed launcher here LAST at 0755, so
 # the committed copy wins and a second copy could only ever drift silently.
-# Same choice as nyxus-brain (TRK-3752) and nyxus-help (WIP-461).
+# Same choice as nyxus-brain and nyxus-help.
 #
 #   nyxus-sentry             one cycle — what nyxus-sentry.timer runs
 #   nyxus-sentry --dry-run   the decisions, printed; nothing sent, nothing saved

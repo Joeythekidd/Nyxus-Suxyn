@@ -336,7 +336,7 @@ def check_runtime_flip(report: Report, prefs: str) -> None:
 
 
 def check_terminal(report: Report) -> None:
-    # TRK-4219, reconciled by the supervisor. This check originally grepped
+    # reconciled by the supervisor. This check originally grepped
     # ghostty/config for MAGMA hexes and failed, because the terminal work took
     # a better shape than the check assumed: config stays a static ICE fallback
     # so a first boot has a working terminal before Settings has ever run, and

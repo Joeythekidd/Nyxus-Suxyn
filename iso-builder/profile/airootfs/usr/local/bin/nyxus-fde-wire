@@ -8,7 +8,7 @@
 #
 #   · root NOT on a LUKS mapper  → says so, exits 0, touches nothing.
 #     This is the normal, unencrypted install — the common path stays
-#     byte-identical to what it was before FDE existed (TRK-1370).
+#     byte-identical to what it was before FDE existed.
 #   · root IS a LUKS mapper      → inserts the unlock hook into every HOOKS
 #     line, registers the Calamares keyfile in FILES, and verifies the
 #     EFFECTIVE result, failing the install loudly rather than producing a

@@ -33,7 +33,7 @@
 #
 # Default (no `-d`) is the largest-max pick. A named pin that is missing
 # or max<=1 fails the same way "no backlight" does (stderr + exit 2) and
-# NEVER silently retargets a different node (TRK-980 / TRK-1530).
+# NEVER silently retargets a different node.
 # `probe` does not take `-d`.
 #
 # Test seams (gate 13q51 drives them; unset on a real machine):

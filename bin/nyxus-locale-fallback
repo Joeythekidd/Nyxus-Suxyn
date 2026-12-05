@@ -22,7 +22,7 @@
 # NOT generated on the target. That matters here more than on a stock Arch
 # install because NYXUS components assume a working en_US.UTF-8 exists:
 # nyxus_welcome.py and nyxus_settings_pages_personal.py both name it, and
-# audit.sh forces UTF-8 for the same reason (WIP-65). A missing locale does
+# audit.sh forces UTF-8 for the same reason. A missing locale does
 # not error loudly — it degrades into mojibake and C-collation sorting,
 # which is the quiet class of defect this repo keeps ruling against.
 #

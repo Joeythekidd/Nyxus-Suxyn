@@ -18,7 +18,7 @@ Type=oneshot
 # set in Settings ▸ Files ▸ Safety, inside the program. Passing --days here
 # would put a second copy of the policy in a file nobody reads when they
 # wonder why their Trash emptied, and the setting in the UI would silently
-# stop meaning anything — this build's signature defect (WIP-501).
+# stop meaning anything — this build's signature defect.
 ExecStart=/usr/local/bin/nyxus-trash-tidy
 # Deleting files is I/O, and it is never urgent. Out of the way of whatever
 # the person is actually doing.

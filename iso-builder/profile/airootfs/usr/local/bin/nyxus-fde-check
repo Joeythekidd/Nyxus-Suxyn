@@ -15,7 +15,7 @@
 # actually is, cryptsetup for what the mapper actually holds, the mkinitcpio
 # files for the effective HOOKS line (last writer wins, same merge rule
 # mkinitcpio applies), /etc/default/grub + grub.cfg for how the bootloader
-# gets in. Nothing is inferred from what the installer intended (TRK-1373).
+# gets in. Nothing is inferred from what the installer intended.
 #
 # Exit codes (report modes): 0 — report produced (encrypted or not; this is
 # a status tool, not a policy gate). 2 — bad usage.

@@ -41,7 +41,7 @@ except Exception as _nyx_chrome_err:  # pragma: no cover - cosmetic only
 # ─────────────────────────────────────────────────────────────────────────
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-# ── WIP-650 — the named-card gallery, from the ONE Settings kit ──────────
+# ── the named-card gallery, from the ONE Settings kit ──────────
 # The owner, verbatim, after reviewing the picker pages: "i like how its
 # set up and it has a name for each one and how it shows you ... i want
 # both done how i viewed them". Settings ▸ Wallpaper already wears it
@@ -67,12 +67,12 @@ CATS_PATH = CFG_DIR / "wallpaper-categories.json"
 SYS_DIR = Path("/usr/share/backgrounds/nyxus")
 USR_DIR = HOME / ".local" / "share" / "backgrounds" / "nyxus"
 HYPR_DIR = HOME / ".config" / "hypr" / "walls"
-# Host /usr/share/backgrounds/nyxus is often the leftover NYXUS set (TRK-915).
+# Host /usr/share/backgrounds/nyxus is often the leftover NYXUS set.
 # Preview HOME writes WALLPAPER_PATH at the repo airootfs copy; NYXUS_WALLS
 # is set by suxyn-session. Prefer those so Studio lists the TRK-915 stills
 # without writing /usr.
 WALLS_ROOT = SYS_DIR
-# WIP-566 — WALLS_ROOT ships system art that is NOT a user-selectable
+# WALLS_ROOT ships system art that is NOT a user-selectable
 # wallpaper alongside the real ones: nyxus-login-wall.png is the greeter's
 # own background (3 refs elsewhere on the image), nyxus-frost-tile-grid.png
 # / nyxus-frost-tile-glyphs.png / nyxus-rose-tile.png / nyxus-rose-tile-deep
@@ -120,7 +120,7 @@ def _sys_walls() -> Path:
     if conf_d is not None:
         return conf_d
     return SYS_DIR
-# WIP-555 — the shell's settings.json, NOT this app's own wallpaper.json.
+# the shell's settings.json, NOT this app's own wallpaper.json.
 # shell/Prefs.qml watches settings.json for "sky_mode" (top-level key, flat,
 # same as every other shell-reactive pref) — this is the single file both
 # Wallpaper Studio and Settings > Wallpaper Studio must write to for a
@@ -511,7 +511,7 @@ class WallpaperStudio(Adw.Application):
                 Gdk.Display.get_default(), css,
                 Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
             )
-        # WIP-650: the kit's own sheet (PRIORITY_USER + 3, every selector
+        # the kit's own sheet (PRIORITY_USER + 3, every selector
         # .nyx-kit-*-scoped). Idempotent, and it is what makes the cards
         # here identical to the ones in Settings.
         if _KIT is not None:
@@ -603,7 +603,7 @@ class WallpaperStudio(Adw.Application):
 
         scroll = Gtk.ScrolledWindow()
         scroll.set_vexpand(True)
-        # WIP-650: the kit's ONE grid (homogeneous, GRID_GAP, no FlowBox
+        # the kit's ONE grid (homogeneous, GRID_GAP, no FlowBox
         # selection — the card ring is the selection language). CardGrid
         # IS a Gtk.FlowBox, so everything downstream is unchanged.
         if _KIT is not None:
@@ -668,7 +668,7 @@ class WallpaperStudio(Adw.Application):
     def _build_adjustments_page(self) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
 
-        # WIP-555 — REACH. A shader sky (shell.qml's `voyageSky`) sits on
+        # REACH. A shader sky (shell.qml's `voyageSky`) sits on
         # the Bottom layer, above the wallpaper's Background layer, so
         # every image below was unreachable while a sky was selected:
         # Apply wrote wallpaper.conf and nothing on screen moved. This is
@@ -830,7 +830,7 @@ class WallpaperStudio(Adw.Application):
             self.grid_flow.cards.clear()
         self.tile_btns.clear()
         current = str(self.cfg.get("wallpaper", ""))
-        # WIP-650: numbered named cards — bold display name from
+        # numbered named cards — bold display name from
         # manifest.tsv, a one-line note, the slug in small mono over the
         # plum-rim footer, the kit ring on the wallpaper actually applied.
         # The listing is the WIP-566 rotation-filtered scan verbatim and
@@ -1020,7 +1020,7 @@ class WallpaperStudio(Adw.Application):
             return
         src = self.selected_wallpaper
         apply_img = self._apply_adjustments(src)
-        # WIP-555 — Apply is the whole point of this window; make sure it
+        # Apply is the whole point of this window; make sure it
         # actually reaches the screen even if a shader sky is currently
         # selected. See the toggle at the top of the Adjustments page for
         # the way back.

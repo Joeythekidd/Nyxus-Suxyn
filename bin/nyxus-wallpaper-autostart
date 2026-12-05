@@ -19,7 +19,7 @@ CONF="${CONFIG_HOME}/nyxus/wallpaper.conf"
 DEFAULT="/usr/share/backgrounds/nyxus/suxyn-starlight-galaxy.png"
 # The LEGACY_PNG branch that stood here repainted the parent build's alien
 # wall from ~/.config/hypr/walls if DEFAULT was unreadable — the fallback IS
-# identity (WIP-198, WIP-132), so a foreign last resort re-acquires the
+# identity, so a foreign last resort re-acquires the
 # foreign look at the exact moment the theme is most broken. Removed under
 # WIP-425 with the wall itself.
 
@@ -49,7 +49,7 @@ if [[ -z "${WALLPAPER_PATH:-}" || ! -r "${WALLPAPER_PATH}" ]]; then
   fi
 fi
 
-# ── TRK-3253 · THE FIRST-LOGIN BACKGROUND SWITCH ────────────────────────────
+# ── THE FIRST-LOGIN BACKGROUND SWITCH ────────────────────────────
 # Owner, 2026-08-27: "at first login a different background image shows, then
 # it changes to the one set as default."
 #
@@ -126,7 +126,7 @@ if [[ "${_sky_mode}" != "wallpaper" ]] && [[ -r "${SKY_STILL}" ]]; then
 fi
 
 if command -v nyxus-set-wallpaper >/dev/null 2>&1; then
-  # TRK-3621: only the user's OWN wallpaper is allowed to be remembered here.
+  # only the user's OWN wallpaper is allowed to be remembered here.
   # When the sky-still branch above swapped the path, this is a transient
   # first-frame paint and must not be written back as a choice — nor should it
   # re-derive the accent from a near-black GRUB still.

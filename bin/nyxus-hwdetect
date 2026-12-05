@@ -39,7 +39,7 @@
 # *.conf in LEXICAL order, and each assignment REPLACES the previous one for
 # that variable only. So 20-nyxus-hardware.conf declaring MODULES= wins over
 # the base file's MODULES= while leaving HOOKS= entirely alone — it never
-# touches the line 10-nyxus-plymouth.conf owns (plymouth after kms, WIP-618)
+# touches the line 10-nyxus-plymouth.conf owns (plymouth after kms)
 # and never collides with nyxus-fde-wire, which splices `encrypt` into HOOKS
 # lines and ignores files that declare no HOOKS. Editing mkinitcpio.conf in
 # place would fight both of them. This is the same reasoning nyxus-fde-wire
