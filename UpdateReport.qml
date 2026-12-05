@@ -92,7 +92,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 var m = String(this.text).trim();
-                if (m !== "" && m !== ur._mtime) { ur._mtime = m; ur.check(); }
+                if (m !== "" && m !== ur._mtime) { ur._mtime = m; ur.check(); UpdateWatch.checkRestart(); }
             }
         }
     }

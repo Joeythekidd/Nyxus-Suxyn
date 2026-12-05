@@ -6,7 +6,9 @@ pragma ComponentBehavior: Bound
 // `timeout -k 5 60 pkexec …` (HardwareCaps.qml pattern) so a dismissed
 // prompt cannot hang the page; passwords only ever travel on chpasswd's
 // stdin, never argv. Auto-login is banned by the build (greetd config,
-// gate 13q14) — this page shows nothing for it on purpose.
+// gate 13q14). Q-023: the page now SAYS so, read-only (no switch), and a
+// display-name row renames the account through the fixed-verb root helper
+// `nyxus-account-helper set-name` (polkit action com.nyxus.account.helper).
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -72,6 +74,13 @@ SetPage {
 
     // Password: two fields, a match check, and chpasswd on stdin.
     property string pwNew: ""
+    // Q-023 acc-users: display name + automatic-login read-out
+    property string nameDraft: ""
+    property bool nameDirty: false
+    property string nameNote: ""
+    property bool nameOk: true
+    property string autoLoginUser: ""        // "" = off (no initial_session in the greetd config)
+    property bool autoLoginProbed: false
     property string pwAgain: ""
     property string pwNote: ""
     readonly property string pwProblem: page.passwordProblem(page.pwNew, page.pwAgain)
@@ -138,15 +147,82 @@ SetPage {
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
+        autoProbe.running = true;
         idProc.running = true;
         usersProbe.running = true;
         pictureProbe.running = true;
     }
 
     Component.onCompleted: {
+        autoProbe.running = true;
         idProc.running = true;
         usersProbe.running = true;
         pictureProbe.running = true;
+    }
+
+
+    // ── Q-023 · display name (nyxus-account-helper set-name) ────────────
+    // The write goes ONLY through the root-owned fixed-verb helper
+    // /usr/local/libexec/nyxus-account-helper (exact-path polkit action
+    // com.nyxus.account.helper: refuses root, checks the user name, runs
+    // `chfn -f`, logs) — never a generic `pkexec usermod`, which would
+    // authorise usermod with ANY arguments. The name travels as one argv
+    // element. Checked here first so a bad name never raises a prompt:
+    // control characters (tab, ESC, newline… which could put terminal escape
+    // codes into GECOS) and the GECOS separators : , = and backslash.
+    readonly property string accountHelper: "/usr/local/libexec/nyxus-account-helper"
+    function nameProblem(n) {
+        var t = String(n).trim();
+        if (t === "") return qsTr("A name cannot be empty");
+        if (t.length > 60) return qsTr("Keep it under 60 characters");
+        if (/[\x00-\x1f\x7f]/.test(t)) return qsTr("Leave out tabs and other control characters");
+        if (/[:,\\=]/.test(t)) return qsTr("Leave out : , = and backslash");
+        return "";
+    }
+    function saveName() {
+        var t = String(page.nameDraft).trim();
+        var pr = page.nameProblem(t);
+        if (pr !== "" || page.usersBusy || page.userName === "") {
+            page.nameOk = false; page.nameNote = pr;
+            return;
+        }
+        page.nameNote = "";
+        nameProc.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
+                            "/usr/bin/pkexec", page.accountHelper, "set-name", page.userName, t];
+        nameProc.running = true;
+    }
+    Process {
+        id: nameProc
+        running: false
+        property string err: ""
+        stderr: StdioCollector { onStreamFinished: nameProc.err = String(this.text) }
+        onExited: function (code) {
+            page.nameOk = code === 0;
+            page.nameNote = code === 0 ? qsTr("Name saved. The sign-in screen shows it from the next sign-in.")
+                                       : page.privNote(code, nameProc.err);
+            if (code === 0) page.nameDirty = false;
+            idProc.running = true;
+            usersProbe.running = true;
+        }
+    }
+
+    // ── Q-023 · automatic sign-in, read-only ────────────────────────────
+    // The build refuses auto-login; this only READS the greetd config so the
+    // page tells the truth if somebody added one by hand. No switch on purpose.
+    Process {
+        id: autoProbe
+        running: false
+        command: ["sh", "-c",
+            'f="${NYXUS_GREETD_CONF:-/etc/greetd/config.toml}"; '
+          + '[ -r "$f" ] || { echo "?"; exit 0; }; '
+          + 'awk \'/^\\[initial_session\\]/{s=1;next} /^\\[/{s=0} s && /^user[ \\t]*=/{gsub(/.*=[ \\t]*"|".*/,"");print;f=1} END{if(!f)print "-"}\' "$f"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text).trim();
+                page.autoLoginProbed = t !== "?";
+                page.autoLoginUser = (t === "-" || t === "?") ? "" : t;
+            }
+        }
     }
 
     // ── TRK-4300 · chpasswd ─────────────────────────────────────────────
@@ -659,6 +735,49 @@ SetPage {
                     TapHandler { onTapped: page.setFace(thumb.modelData) }
                 }
             }
+        }
+
+        // Q-023: rename the account (the full name the sign-in screen shows)
+        SetRow {
+            icon: "user"
+            title: qsTr("Display name")
+            sub: page.nameNote !== "" ? page.nameNote
+                 : (page.nameDirty && page.nameProblem(page.nameDraft) !== "" ? page.nameProblem(page.nameDraft)
+                    : qsTr("Shown on the sign-in screen · needs an administrator password"))
+            // ONE item in the row's control slot (a plain Item: two children would sit on top of
+            // each other), so the field and its Save button are laid out side by side.
+            Row {
+                spacing: Theme.s2
+                Field {
+                    anchors.verticalCenter: parent.verticalCenter
+                    hint: qsTr("Your name")
+                    text: page.nameDirty ? page.nameDraft : page.realName
+                    // `edited` is SetField's signal for a USER edit (TextInput.textEdited);
+                    // the wrapper's own activeFocus is false while its inner input has focus.
+                    onEdited: function (t) { page.nameDraft = t; page.nameDirty = true; page.nameNote = ""; }
+                    onAccepted: if (page.nameDirty && page.nameProblem(page.nameDraft) === "" && !nameProc.running) page.saveName()
+                }
+                SetButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: page.nameDirty && page.nameProblem(page.nameDraft) === "" && !page.usersBusy
+                             || nameProc.running
+                    text: qsTr("Save")
+                    tone: page.tone
+                    busy: nameProc.running
+                    onClicked: page.saveName()
+                }
+            }
+        }
+
+        // Q-023: automatic sign-in, said plainly, never a switch (the build bans it)
+        SetRow {
+            icon: "lock"
+            title: qsTr("Automatic sign-in")
+            sub: !page.autoLoginProbed ? qsTr("The sign-in settings are not readable from here")
+                 : (page.autoLoginUser === ""
+                    ? qsTr("Off · every sign-in asks for a password. This is set by the system and is not a switch here.")
+                    : qsTr("On for %1 · set in the system sign-in configuration, not here").arg(page.autoLoginUser))
+            valueText: !page.autoLoginProbed ? qsTr("Unknown") : (page.autoLoginUser === "" ? qsTr("Off") : qsTr("On"))
         }
 
         // the computer's name is renamed in About (one place for it, as Home's row does)

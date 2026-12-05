@@ -70,7 +70,9 @@ Singleton {
         }
         return luaStr(s);
     }
-    readonly property var _renames: ({ "input.touchpad.tap-to-click": "input.touchpad.tap_to_click" })
+    // Q-023: tap-and-drag is `input.touchpad.tap_and_drag` in 0.57 (/usr/share/hypr/stubs/hl.meta.lua).
+    readonly property var _renames: ({ "input.touchpad.tap-to-click": "input.touchpad.tap_to_click",
+                                       "input.touchpad.tap-and-drag": "input.touchpad.tap_and_drag" })
     function _key(k) {
         const d = String(k).replace(/:/g, ".");
         return compat._renames[d] || d;

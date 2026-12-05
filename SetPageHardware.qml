@@ -524,6 +524,40 @@ SetPage {
         }
     }
 
+    // ══ FUNCTION KEYS (Q-023 hw-laptop) ════════════════════════════════
+    // Shown only where the kernel exposes a documented Fn-lock switch (ideapad_acpi, hid_apple);
+    // hidden everywhere else, never a dead toggle.
+    SetCard {
+        heading: qsTr("Function keys")
+        tone: page.tone
+        visible: HardwareCaps.hasFnLock
+        note: qsTr("Fn lock decides what the top row of keys does on its own. On: F1 to F12 are plain function keys, and brightness, volume and media need Fn held. Off: brightness, volume and media first.")
+              + (HardwareCaps.canSetFnLock && !(HardwareCaps.fnLock && HardwareCaps.fnLock.writable === true)
+                 ? qsTr(" Changing it asks for an administrator password.") : "")
+
+        SetRow {
+            icon: "kb"
+            title: qsTr("Fn lock")
+            sub: HardwareCaps.lastError !== "" && HardwareCaps.busy === false && fnSwitch.asked
+                 ? HardwareCaps.lastError
+                 : (HardwareCaps.fnLock && HardwareCaps.fnLock.on ? qsTr("On · F1 to F12 are function keys")
+                                                                  : qsTr("Off · the top row does brightness, volume and media"))
+            available: HardwareCaps.hasFnLock
+            unavailableReason: qsTr("This computer has no Fn lock switch")
+            Row {
+                SetSwitch {
+                    id: fnSwitch
+                    property bool asked: false
+                    // read back from the machine, never from what was asked for
+                    checked: !!(HardwareCaps.fnLock && HardwareCaps.fnLock.on)
+                    enabled: HardwareCaps.canSetFnLock && !HardwareCaps.busy
+                    tone: page.tone
+                    onToggled: function (on) { fnSwitch.asked = true; HardwareCaps.apply("fn-lock", on ? 1 : 0); }
+                }
+            }
+        }
+    }
+
     // ══ BATTERY ════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Battery charge limit")
