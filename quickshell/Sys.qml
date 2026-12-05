@@ -1169,8 +1169,12 @@ Singleton {
     readonly property string _vitalsGpuFans:
         "; "
         + "if [ -d /proc/driver/nvidia ] && command -v nvidia-smi >/dev/null 2>&1; then "
-        + "nvst=; for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; "
-        + "if [ \"$nvst\" = suspended ]; then echo nv 0 0; else "
+        + "nvst=; if [ -n \"$NYXUS_NV_STATUS_FILE\" ]; then rd \"$NYXUS_NV_STATUS_FILE\"; nvst=$r; else "
+        + "for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; fi; "
+        // Q-002c: only a card that is already `active` is asked. Anything else (suspended, suspending,
+        // resuming, unknown) is "Sleeping" without touching it; while away ($aw=1) it is never asked, and
+        // the parser keeps the last reading on screen.
+        + "if [ \"$aw\" = 1 ]; then echo nvaway; elif [ \"$nvst\" != active ]; then echo nvsleep; else "
         + "line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); "
         + "u=; gt=; case \"$line\" in *,*) u=${line%%,*}; gt=${line#*,}; gt=${gt%%,*};; *) u=$line;; esac; "
         + "u=${u%%.*}; gt=${gt%%.*}; u=${u#\"${u%%[! ]*}\"}; gt=${gt#\"${gt%%[! ]*}\"}; "
@@ -1248,24 +1252,31 @@ Singleton {
         }
     }
 
+    // Q-002c (S04-05, decision #34): while AwayWatch.away (5 min with no input and nothing audible) the
+    // numbers have no reader, so the sample RESTS (round 2: it was once a minute; nothing alerts from these
+    // numbers, the bar and the cards only draw them) and never asks the NVIDIA card (`aw=1` below, for a
+    // sample already on its way when `away` begins). The moment input ends `away`, one sample runs at once
+    // and the full rate returns.
+    readonly property bool away: AwayWatch.away
     Timer {
         interval: 2000
         repeat: true
-        running: sys.vitalsActive
+        running: sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
     Timer {
         interval: 5000
         repeat: true
-        running: sys.ambientVitals && !sys.vitalsActive
+        running: sys.ambientVitals && !sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
+    // (the return sample: both timers above have triggeredOnStart, so the first input samples at once)
     Process {
         id: vitalsProc
-        command: ["sh", "-c",
-            sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore]
+        command: ["sh", "-c", "aw=" + (AwayWatch.away ? "1" : "0") + "; " +
+            (sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore)]
         stdout: StdioCollector {
             onStreamFinished: {
                 var L = this.text.trim().split("\n");
@@ -1409,7 +1420,12 @@ Singleton {
                 // row and not a fake 0%.
                 if (L.length > 7) {
                     var g = L[7].trim().split(" ");
-                    if (g[0] === "none" || g.length < 2) {
+                    if (g[0] === "nvaway") {
+                        // away: nobody is looking and the card was not asked; the last reading stays
+                    } else if (g[0] === "nvsleep") {
+                        sys.gpuPercent = 0;
+                        sys.gpuText = qsTr("Sleeping");
+                    } else if (g[0] === "none" || g.length < 2) {
                         sys.gpuPercent = 0;
                         sys.gpuText = "—";
                     } else {

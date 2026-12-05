@@ -22,6 +22,7 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import QtQuick
+import "AwayRule.js" as AwayRule
 
 Singleton {
     id: beat
@@ -407,10 +408,13 @@ Singleton {
         // without an event. Now the events below ask for it the moment one happens, and this only re-checks
         // every 15 s, for the one case no event announces (a long-lived stream with no MPRIS player that
         // un-corks; games and old browser tabs).
-        interval: (beat.haveAudioCandidate || !beat._tapAnswered) ? 2000 : 15000
+        // Q-002c round 2: while away with nothing playing, the 15 s re-check RESTS when `pactl subscribe` (below)
+        // is alive, because that stream announces the un-cork this timer was there to catch. Without the
+        // stream (no pulse server answering) it re-checks once a minute while away.
+        interval: (beat.haveAudioCandidate || !beat._tapAnswered) ? 2000 : (AwayWatch.away ? 60000 : 15000)
         repeat: true
         triggeredOnStart: true
-        running: beat.enabled
+        running: beat.enabled && !(AwayWatch.away && beat._tapEventsLive && !beat.haveAudioCandidate && beat._tapAnswered)
         onTriggered: {
             if (!tap.running)
                 tap.running = true;
@@ -442,6 +446,36 @@ Singleton {
     }
     on_MprisPlayingChanged: tapSoon.restart()
     on_StreamKeyChanged: tapSoon.restart()
+    //   · (Q-002c round 2) a playback stream corks/uncorks, comes or goes, or the server changes: `pactl
+    //     subscribe`, one quiet long-lived child (pdeathsig: it dies with the shell). Only asked while nothing
+    //     is a route candidate; with one, the 2 s poll above already looks. AwayRule.tapEvent is the filter.
+    property bool _tapEventsLive: false
+    // Separate want-flag so `running` stays ONE binding (assigning running imperatively would break it:
+    // Follow music off then could not stop pactl, nor on restart it). The retry only flips the flag.
+    property bool _tapEventsWant: true
+    Process {
+        id: tapEvents
+        running: beat.enabled && beat._tapEventsWant
+        command: ["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"]
+        onStarted: beat._tapEventsLive = true
+        onExited: {
+            beat._tapEventsLive = false;
+            if (beat.enabled) { beat._tapEventsWant = false; tapEventsRetry.restart(); }
+        }
+        stdout: SplitParser {
+            onRead: data => {
+                if (!beat.haveAudioCandidate && AwayRule.tapEvent(data))
+                    tapSoon.restart();
+            }
+        }
+    }
+    // pactl gone (pipewire-pulse restarted, or no pulse server at all): try again in a minute; meanwhile the
+    // timer above keeps its once-a-minute look.
+    Timer {
+        id: tapEventsRetry
+        interval: 60000
+        onTriggered: if (beat.enabled) beat._tapEventsWant = true
+    }
     Timer {
         id: tapSoon
         interval: 250
@@ -616,9 +650,21 @@ Singleton {
     // (udp/46781 had no listener on the Alienware). It now runs only while something listens;
     // a TV visualizer that starts later is picked up within 10 s.
     property bool _tvListening: false
+    // Q-002c: while AwayWatch.away the tap re-check rests (or runs once a minute without `pactl subscribe`, see
+    // above) and the TV probe RESTS (round 2; nothing is sent to a TV while nothing plays, and anything
+    // that starts playing ends `away` at once). The first input, or sound ending `away`, asks for one run of
+    // each straight away.
+    Connections {
+        target: AwayWatch
+        function onAwayChanged() {
+            if (AwayWatch.away || !beat.enabled) return;
+            if (!tap.running) tap.running = true;
+            if (!tvProbe.running) tvProbe.running = true;
+        }
+    }
     Timer {
         interval: 10000; repeat: true; triggeredOnStart: true
-        running: beat.enabled
+        running: beat.enabled && !AwayWatch.away
         onTriggered: if (!tvProbe.running) tvProbe.running = true
     }
     Process {
@@ -733,6 +779,8 @@ Singleton {
     // again must start the engine, and `running` is no longer a binding that
     // would do it for us.
     onEnabledChanged: {
+        beat._tapEventsWant = true;                  // pactl subscribe: fresh start on every on/off flip
+        if (!beat.enabled) tapEventsRetry.stop();
         if (beat.enabled) {
             beat._engineBackoffMs = 2000;
             if (!engineProc.running && beat.haveAudioCandidate)   // only run while something plays

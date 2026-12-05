@@ -504,6 +504,10 @@ def _pci_runtime(vendor: str):
     """runtime_status of the first display-class PCI device from `vendor`
     ("0x10de" NVIDIA). "suspended" means the card is powered down by runtime
     PM; anything that queries it (nvidia-smi included) wakes it up."""
+    # NYXUS_NV_STATUS_FILE: test hook (fence only), stands in for the card's runtime_status file.
+    fake = os.environ.get("NYXUS_NV_STATUS_FILE")
+    if fake and vendor == "0x10de":
+        return "0000:00:00.0", _rd_text(fake)
     for d in sorted(Path("/sys/bus/pci/devices").glob("*")):
         try:
             if (d / "vendor").read_text().strip() != vendor:
@@ -579,8 +583,10 @@ def _gpu() -> dict:
         import shutil
         import subprocess
         slot, rt = _pci_runtime("0x10de")
-        if rt == "suspended":
-            # Powered down by runtime PM. Asking nvidia-smi would wake it (and
+        # Q-002c: only a card whose runtime_status is `active` is asked (nvidia-smi opens /dev/nvidiactl
+        # and wakes anything else), and never while the shell says nobody is at the machine.
+        if rt != "active" or os.environ.get("NYXUS_AWAY") == "1":
+            # Powered down by runtime PM (or not known to be awake). Asking nvidia-smi would wake it (and
             # keep it awake while the window is open) just to report idle, so
             # report the true state instead: asleep, doing no work.
             return {
@@ -1731,7 +1737,7 @@ def _gpuprocs() -> dict:
         return {"ok": True, "available": False, "reason": "no NVIDIA driver / nvidia-smi on this machine",
                 "procs": [], "drm": drm}
     _slot, rt = _pci_runtime("0x10de")
-    if rt == "suspended":
+    if rt != "active" or os.environ.get("NYXUS_AWAY") == "1":
         return {"ok": True, "available": True, "asleep": True, "procs": [], "drm": drm,
                 "reason": "the NVIDIA GPU is asleep: nothing is running on it"}
     procs = {}
