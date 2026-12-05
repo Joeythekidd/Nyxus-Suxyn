@@ -1549,6 +1549,7 @@ Flickable {
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: col.call("noteToggle", nr.modelData.idx) }
+                        KitTip { hovered: boxArea.containsMouse; text: nr.modelData.done ? qsTr("Mark not done") : qsTr("Mark done") }
                     }
                     Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Theme.s9 - 4 - 10; width: 4; height: 4; radius: 2; color: Theme.textDim }
                     T {
