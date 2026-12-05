@@ -9,9 +9,9 @@
 #           re-armed (`nyxus-compositor-gpu --reset`) if that helper is installed. Effect at the NEXT login.
 #   ports   one line per screen plugged into a port of the NVIDIA card (e.g. HDMI-A-1), read from the cached
 #           sysfs connector status (reading it never wakes a sleeping card). Nothing printed = none.
-# Test hooks: NYXUS_DRM_SYSFS (default /sys/class/drm), XDG_CONFIG_HOME.
+# Test hooks: NYXUS_DRM_SYSFS (default /sys/class/drm), XDG_CONFIG_HOME, NYXUS_HDMI_POLICY (the switch file itself).
 set -eu
-POL="${XDG_CONFIG_HOME:-$HOME/.config}/nyxus/compositor-gpu"
+POL="${NYXUS_HDMI_POLICY:-${XDG_CONFIG_HOME:-$HOME/.config}/nyxus/compositor-gpu}"
 SYS="${NYXUS_DRM_SYSFS:-/sys/class/drm}"
 word() { [ -r "$POL" ] || return 0; read -r w _ <"$POL" || true; printf '%s' "${w:-}" | tr 'A-Z' 'a-z'; }
 case "${1:-status}" in
