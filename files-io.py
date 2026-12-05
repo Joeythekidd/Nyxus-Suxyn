@@ -2922,8 +2922,11 @@ def _finish_placed(src: Path, dst: Path) -> None:
     man = []
     try:
         st = src.lstat()
+        a, b = os.path.realpath(src), os.path.realpath(dst)
     except OSError:
         return
+    if a == b or a.startswith(b + "/") or b.startswith(a + "/"):
+        return                               # one inside the other (a forged note): never compare a file with itself
     if stat.S_ISDIR(st.st_mode):
         man.append(("", "d", 0))
         for root, dirs, files in os.walk(src):
@@ -2943,7 +2946,9 @@ def _finish_placed(src: Path, dst: Path) -> None:
         s, d = (src / rel, dst / rel) if rel else (src, dst)
         try:
             ss, ds = s.lstat(), d.lstat()
-            if kind == "d":
+            if (ss.st_dev, ss.st_ino) == (ds.st_dev, ds.st_ino):
+                ok = False                   # the same file reached two ways: removing it would lose it
+            elif kind == "d":
                 ok = stat.S_ISDIR(ds.st_mode)
             elif kind == "l":
                 ok = stat.S_ISLNK(ds.st_mode) and os.readlink(s) == os.readlink(d)

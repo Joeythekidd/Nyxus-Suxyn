@@ -727,6 +727,19 @@ class UndoSurvivesAStop(FilesCase):
         self.assertEqual(self.state(), ("whole", None))
         self.assertEqual(self.labels(), ([], ["Moved “big.bin”"]))
 
+    def test_a_forged_step_note_never_removes_his_only_copy(self):
+        """files-step.json is untrusted like the journal: a note that names the same file (or a folder
+        inside itself, or a link back to it) as both sides of a placed move never removes anything."""
+        docs = self.put(self.a / "docs" / "only.txt", "his only copy").parent
+        (self.a / "link").symlink_to(docs)
+        note = self.home / ".local/state/nyxus/files-step.json"
+        for src, dst in ((docs, docs), (docs, docs / "only.txt"), (self.a, docs), (docs, self.a / "link")):
+            note.write_text(json.dumps({"pid": 1, "list": "undo", "entry": {}, "items": [
+                {"src": str(src), "dst": str(dst), "tmp": str(Path(dst).parent / ".nyxus-undo-1-0badc0de.part"),
+                 "state": "placed"}]}))
+            self.labels()
+            self.assertEqual((docs / "only.txt").read_text(), "his only copy", (src, dst))
+
     def test_only_its_own_recorded_temps_are_tidied(self):
         foreign = self.other / ".nyxus-undo-1-0badc0de.part"     # the right shape, but no step recorded it
         foreign.write_bytes(b"his")
