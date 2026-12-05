@@ -57,7 +57,7 @@ Item {
             Rectangle {
                 required property int index
                 readonly property bool major: index % 5 === 0
-                x: 22 + index * 5.07
+                x: Theme.px(22 + index * 5.07)
                 y: 134 + (major ? 0 : 3)
                 width: index === face.sec ? 2 : 1
                 height: major ? 9 : 6

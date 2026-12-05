@@ -16,7 +16,7 @@ Text {
     property int w: 400
     property real track: 0
     property real maxW: 0              // > 0 elides past this width
-    x: align === "right" ? bx - width : align === "center" ? bx - width / 2 : bx
+    x: Theme.px(align === "right" ? bx - width : align === "center" ? bx - width / 2 : bx)
     y: by - baselineOffset
     width: maxW > 0 ? Math.min(implicitWidth, maxW) : implicitWidth
     elide: maxW > 0 ? Text.ElideRight : Text.ElideNone

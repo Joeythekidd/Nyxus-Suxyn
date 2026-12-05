@@ -7,7 +7,7 @@ module only for the one-time migrations; the running shell remains the
 normal writer.
 
 Everything resolves $HOME / $XDG_STATE_HOME at CALL time, never at import,
-so the helpers work unchanged whether HOME is /home/cosmic or /home/gowski
+so the helpers work unchanged whether HOME is /home/<one user> or /home/<another>
 (and under a scratch HOME in tests).
 """
 from __future__ import annotations

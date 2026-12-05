@@ -129,7 +129,9 @@ ShellRoot {
         const ss = Quickshell.screens;
         for (let i = 0; i < ss.length; i++) {
             const s = ss[i];
-            if (String(s.name || "").indexOf("HDMI") !== 0)
+            // Q-010: only the ten-foot screen goes without (Prefs.tvScreen). This window IS the
+            // bar's glass body and icon tiles, so an HDMI monitor that has a bar needs it too.
+            if (!Prefs.tvScreen(s))
                 out.push(s);
         }
         return out;
@@ -428,6 +430,7 @@ ShellRoot {
                 twinkling: !Prefs.reducedMotion
                 twinkleDepth: 0.45
                 layer.enabled: visible
+                layer.textureSize: Theme.texSize(width, height)
                 layer.effect: ShaderEffect {
                     fragmentShader: Qt.resolvedUrl("shaders/starlight-add.frag.qsb")
                 }

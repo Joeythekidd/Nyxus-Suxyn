@@ -52,7 +52,7 @@ import QtQuick.Layouts
 Scope {
     id: pd
 
-    readonly property var screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    readonly property var screen: Prefs.primaryScreen   // Q-010: the main screen (was screens[0])
     readonly property bool open: Bus.pullDownOpen
 
     // The same question Widgets.qml asks before it animates a chip.
@@ -67,7 +67,7 @@ Scope {
     // `pulldown_edge` (Settings > Taskbar): the top-edge touch can be switched
     // off and the sheet kept on its key alone.
     readonly property bool edgeWanted: SettingsStore.boolValue("pulldown_edge", true)
-    readonly property bool onTv: pd.screen && String(pd.screen.name || "").indexOf("HDMI") === 0
+    readonly property bool onTv: Prefs.tvScreen(pd.screen)
     readonly property bool armed: pd.edgeWanted && !pd.fullscreen && !pd.onTv && !Prefs.arcadeMode
 
     readonly property int holdMs: 200       // how long the pointer rests on the edge
@@ -142,7 +142,7 @@ Scope {
             height: 2
             radius: 1
             // rest / under the pointer / pressed
-            color: edgeTap.pressed ? Theme.text : Theme.soften(Theme.lookSeam, edgeHover.hovered ? 1.0 : 0.72)
+            color: edgeTap.pressed ? Theme.copperGlow : (edgeHover.hovered ? Theme.copper : Theme.soften(Theme.lookSeam, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
     }
@@ -381,7 +381,7 @@ Scope {
                     radiusBR: Theme.r3; radiusBL: Theme.r3
                     body: 0
                     wash: 0
-                    edging: 0.85
+                    edging: Theme.edgeG(0.85)
                 }
                 MirrorEdge {
                     radiusTL: 0; radiusTR: 0
@@ -394,7 +394,7 @@ Scope {
                     radius: Theme.r3
                     color: "transparent"
                     borderWidth: Theme.lookOutlineW
-                    borderColor: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.62 : 0.45)
+                    borderColor: Theme.seamC(Theme.lookMagma ? 0.62 : 0.45)
                 }
             }
 
@@ -515,7 +515,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 renderType: Theme.textCrisp
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: ""
-                                color: moreHov.hovered ? Theme.text : Theme.textMuted
+                                color: moreHov.hovered ? Theme.copperGlow : Theme.textMuted     // copper accent (aud-J1): the arrow lights
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tMicro
                             }
@@ -719,7 +719,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                 radius: Theme.r1 + 3
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.tokenAccentPrimary
+                border.color: Theme.soften(Theme.copper, 0.9)     // copper accent (aud-J1): the keyboard ring, as SetButton's
             }
 
             // the grip the sheet hangs by

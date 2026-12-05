@@ -102,11 +102,11 @@ Item {
         Rectangle {
             required property int index
             readonly property real o: ((gl.t * 1.4 + index * 0.33) % 1) * gl.s * 0.18
-            width: gl.lw; height: gl.s * 0.11; radius: width / 2
+            width: gl.lw; height: Theme.px(gl.s * 0.11); radius: width / 2
             color: gl.color
             rotation: 26
-            x: gl.cx - gl.s * 0.2 + index * gl.s * 0.2 - o * 0.3 - gl.s * 0.025 - width / 2
-            y: gl.cy + gl.s * 0.28 + o
+            x: Theme.px(gl.cx - gl.s * 0.2 + index * gl.s * 0.2 - o * 0.3 - gl.s * 0.025 - width / 2)
+            y: Theme.px(gl.cy + gl.s * 0.28 + o)
         }
     }
     // snow: three flakes drifting down
@@ -115,10 +115,10 @@ Item {
         Rectangle {
             required property int index
             readonly property real o: ((gl.t * 0.6 + index * 0.33) % 1) * gl.s * 0.16
-            width: Math.max(2, gl.s * 0.07); height: width; radius: width / 2
+            width: Theme.px(Math.max(2, gl.s * 0.07)); height: width; radius: width / 2
             color: gl.color
-            x: gl.cx - gl.s * 0.2 + index * gl.s * 0.2 - width / 2
-            y: gl.cy + gl.s * 0.32 + o - height / 2
+            x: Theme.px(gl.cx - gl.s * 0.2 + index * gl.s * 0.2 - width / 2)
+            y: Theme.px(gl.cy + gl.s * 0.32 + o - height / 2)
         }
     }
 }

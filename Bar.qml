@@ -84,8 +84,9 @@ PanelWindow {
         return usable ? raw : "image://icon/application-x-executable";
     }
 
-    // HDMI TV is the arcade glass. Nyxus chrome stays on the laptop.
-    readonly property bool onTv: bar.screen && String(bar.screen.name || "").indexOf("HDMI") === 0
+    // The ten-foot screen is the arcade glass: no taskbar there. Every other screen has one
+    // (Q-010: an HDMI monitor is an ordinary desktop unless Ten-Foot Mode is on; Prefs.tvScreen).
+    readonly property bool onTv: Prefs.tvScreen(bar.screen)
     visible: !bar.onTv && !Prefs.arcadeMode
 
     // ── icon size, bar-local ────────────────────────────────────────────────
@@ -398,7 +399,7 @@ PanelWindow {
         height: 6
         z: 999
         visible: !bar.seamOwnsBody
-        color: Theme.lookMagma ? "#0a0404" : "#0d060d"
+        color: Theme.lookMagma ? Theme.barFloorMagma : Theme.barFloorIce
     }
 
     // ── THE TOP DISSOLVES ───────────────────────────────────────────────
@@ -469,7 +470,7 @@ PanelWindow {
     Rectangle {
         visible: false
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.paintH / 2
+        height: Theme.px(Theme.paintH / 2)
         gradient: Gradient {
             GradientStop { position: 0.00; color: Theme.paintGroundTop }
             GradientStop { position: 0.55; color: Theme.paintGroundMid }
@@ -534,7 +535,7 @@ PanelWindow {
         // both grids, the splat scale and the corner-bleed band are
         // bit-identical to what shipped. A filament crossing the old edge
         // is one filament because it is one texture read from one solver.
-        anchors.bottomMargin: -(Theme.paintH / 2 - bar.dissolveH)
+        anchors.bottomMargin: Theme.px(-(Theme.paintH / 2 - bar.dissolveH))
         height: Theme.paintH
         // The display pass ramps the top `dissolveH` px of THIS ITEM out to
         // nothing. Its top now sits exactly at the window's top, so the
@@ -1616,7 +1617,9 @@ PanelWindow {
                             Scale {
                                 origin.x: icon.width / 2
                                 origin.y: icon.height
+                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 xScale: slot.mag
+                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 yScale: slot.mag
                             },
                             // The rise: 8 px, in whole pixels, so the last
@@ -1679,7 +1682,9 @@ PanelWindow {
                         transform: Scale {
                             origin.x: icon.width / 2
                             origin.y: 0
+                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             xScale: slot.mag
+                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             yScale: slot.mag
                         }
                         // ── TRK-4124 · the fall is the STONE, not the file ──
@@ -1835,7 +1840,7 @@ PanelWindow {
                 owner = "";
             }
 
-            x: Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2))
+            x: Theme.px(Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2)))
             y: caption.baseY - caption.lift - height
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
@@ -2146,6 +2151,15 @@ PanelWindow {
             height: 26
             spacing: Theme.s4
             visible: width > 0
+
+            // Q-023 inp-layouts: the layout being typed with, shown only while 2+ layouts are set
+            BarKbLayout {
+                id: kbChip
+                onHoverChanged: function (on) {
+                    if (on) caption.hold(kbChip.caption, tray.x + kbChip.x + kbChip.width / 2, "kbchip");
+                    else if (caption.owner === "kbchip") caption.release();
+                }
+            }
 
             Item {
                 id: usbChip

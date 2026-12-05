@@ -44,47 +44,53 @@ ColumnLayout {
                 required property var modelData
                 width: 72
                 height: 96
-                scale: swTap.pressed ? 0.985 : (swHov.hovered ? 1.012 : 1.0)
-                Behavior on scale {
+                // hover grows sharp (owner 12-04): this item keeps its layout size; `rgbSwatchFace` below is its real, whole-pixel size
+                property real hv: swTap.pressed ? 0.985 : (swHov.hovered ? 1.012 : 1.0)
+                Behavior on hv {
                     NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
                 }
-                Rectangle {
-                    id: well
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 8
-                    width: 44
-                    height: 44
-                    radius: 22
-                    color: Theme.soften(Theme.void_, 0.85)
+                Item {
+                    id: rgbSwatchFace
+                    anchors.centerIn: parent
+                    width: Theme.grow(parent.width, rgbSwatch.hv); height: Theme.grow(parent.height, rgbSwatch.hv)
                     Rectangle {
-                        anchors.centerIn: parent
-                        width: 36
-                        height: 36
-                        radius: 18
-                        color: win.swatchColor(String(rgbSwatch.modelData))
+                        id: well
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 8
+                        width: Theme.grow(44, rgbSwatch.hv)
+                        height: width
+                        radius: width / 2
+                        color: Theme.soften(Theme.void_, 0.85)
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 36
+                            height: 36
+                            radius: 18
+                            color: win.swatchColor(String(rgbSwatch.modelData))
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: Theme.shelfNone
+                            border.width: (win.rgbName === rgbSwatch.modelData || swHov.hovered) ? 1 : 0
+                            border.color: win.iceFocus
+                        }
                     }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 22
-                        color: Theme.shelfNone
-                        border.width: (win.rgbName === rgbSwatch.modelData || swHov.hovered) ? 1 : 0
-                        border.color: win.iceFocus
+                    Text {
+                        renderType: Theme.textCrisp
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: well.bottom
+                        anchors.topMargin: 6
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: String(rgbSwatch.modelData)
+                        color: win.rgbName === rgbSwatch.modelData ? Theme.text : FaceKit.instDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tMicro
+                        font.weight: win.rgbName === rgbSwatch.modelData ? Theme.wStrong : Font.Normal
+                        elide: Text.ElideRight
+                        clip: true
                     }
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: well.bottom
-                    anchors.topMargin: 6
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    text: String(rgbSwatch.modelData)
-                    color: win.rgbName === rgbSwatch.modelData ? Theme.text : FaceKit.instDim
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    font.weight: win.rgbName === rgbSwatch.modelData ? Theme.wStrong : Font.Normal
-                    elide: Text.ElideRight
-                    clip: true
                 }
                 HoverHandler { id: swHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler {

@@ -141,7 +141,10 @@ Item {
         id: face
         visible: !Theme.lookMagma
         z: 1
-        anchors.fill: parent
+        // engaged grows sharp: the mark's real size in whole pixels, about its centre
+        property real hv: sigil.engaged ? 1.06 : 1.0
+        anchors.centerIn: parent
+        width: Theme.grow(parent.width, hv); height: Theme.grow(parent.height, hv)
         source: Qt.resolvedUrl("sigil-mark.png")
         sourceSize.width: 112
         sourceSize.height: 112
@@ -149,8 +152,7 @@ Item {
         smooth: true
         mipmap: true
         asynchronous: false
-        scale: sigil.engaged ? 1.06 : 1.0
-        Behavior on scale {
+        Behavior on hv {
             NumberAnimation {
                 // 640 ms (durSettle) on a 6% confirmation scale read as
                 // lag, not ceremony. durBase is the rest of the chrome.

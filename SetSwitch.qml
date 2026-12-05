@@ -50,13 +50,15 @@ Item {
         border.color: sw.checked ? Theme.soften(Theme.copper, hov.hovered ? 0.95 : 0.75)     // copper weave: the rim of what is on
                                  : Theme.soften(Theme.lookSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
         Rectangle {
-            width: 16; height: 16; radius: 8; y: 4
-            x: sw.checked ? track.width - 16 - 4 : 4
+            // pressed sinks sharp: the knob's real size in whole pixels, about its centre
+            property real hv: tap.pressed ? 0.9 : 1.0
+            readonly property int inset: (16 - width) / 2
+            width: 2 * Math.round(Theme.grow(16, hv) / 2); height: width; radius: width / 2; y: 4 + inset
+            x: (sw.checked ? track.width - 16 - 4 : 4) + inset
             color: sw.checked ? Theme.text : Theme.textMuted
-            scale: tap.pressed ? 0.9 : 1.0
             antialiasing: true
             Behavior on x { NumberAnimation { duration: Theme.durQuick } }
-            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
+            Behavior on hv { NumberAnimation { duration: Theme.durInstant } }
         }
     }
 

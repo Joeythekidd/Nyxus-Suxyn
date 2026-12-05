@@ -77,16 +77,16 @@ Item {
         }
     }
     // edge bars, centred on each side
-    Rectangle { x: crop.snap((crop.cl + crop.cr) / 2 - 10); y: crop.ct - crop.bw; width: 20; height: crop.bw; color: Theme.text }
-    Rectangle { x: crop.snap((crop.cl + crop.cr) / 2 - 10); y: crop.cb; width: 20; height: crop.bw; color: Theme.text }
-    Rectangle { x: crop.cl - crop.bw; y: crop.snap((crop.ct + crop.cb) / 2 - 10); width: crop.bw; height: 20; color: Theme.text }
-    Rectangle { x: crop.cr; y: crop.snap((crop.ct + crop.cb) / 2 - 10); width: crop.bw; height: 20; color: Theme.text }
+    Rectangle { x: Theme.px(crop.snap((crop.cl + crop.cr) / 2 - 10)); y: crop.ct - crop.bw; width: 20; height: crop.bw; color: Theme.text }
+    Rectangle { x: Theme.px(crop.snap((crop.cl + crop.cr) / 2 - 10)); y: crop.cb; width: 20; height: crop.bw; color: Theme.text }
+    Rectangle { x: crop.cl - crop.bw; y: Theme.px(crop.snap((crop.ct + crop.cb) / 2 - 10)); width: crop.bw; height: 20; color: Theme.text }
+    Rectangle { x: crop.cr; y: Theme.px(crop.snap((crop.ct + crop.cb) / 2 - 10)); width: crop.bw; height: 20; color: Theme.text }
 
     // size read-out
     Rectangle {
         readonly property string txt: Math.round(crop.ed.cropW * crop.pxW) + " × " + Math.round(crop.ed.cropH * crop.pxH)
         visible: crop.ed.cropped && (crop.cr - crop.cl) > 96 && (crop.cb - crop.ct) > 56
-        x: crop.snap((crop.cl + crop.cr) / 2 - width / 2)
+        x: Theme.px(crop.snap((crop.cl + crop.cr) / 2 - width / 2))
         y: crop.cb - height - Theme.s4
         width: readout.implicitWidth + 2 * Theme.s4
         height: readout.implicitHeight + Theme.s2 * 2

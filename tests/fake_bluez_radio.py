@@ -9,15 +9,15 @@ sessions, RSSI while discovering, temporary devices that expire, and BlueZ's rea
 It refuses to run on anything but a PRIVATE bus (argv[1]); it never touches a real adapter.
 
 THE DEFAULT SCENARIO ("away", 2026-12-04 — Joseph away from home):
-  * JBL CINEMA SB580   paired + trusted, NOT in range: Connected=false, never heard, Connect() times out
+  * SOUNDBAR SB500   paired + trusted, NOT in range: Connected=false, never heard, Connect() times out
                        with br-connection-page-timeout (exactly what the real radio said at 22:21).
-  * Govee_H6008_7C1E   a STALE temporary object left over from someone else's earlier scan (has an old
+  * Lamp_L600_000D   a STALE temporary object left over from someone else's earlier scan (has an old
                        RSSI, never advertises again) — must never be listed as nearby; BlueZ drops it.
   * while anyone is discovering, the radio hears (delay s, RSSI dBm):
-      Galaxy Buds2 Pro 1.0 -52 | [TV] 50" Crystal UHD 1.5 -71 | 65" Crystal UHD 2.0 -79 |
-      Vertuo_DV6_24DC 2.5 -88 | Govee_H705D_446B 3.0 -94 (real, weak: someone else's lamp) |
-      Pixel 8 1.2 -80 -> -48 at 5 s -> stops advertising at 10 s (BlueZ removes it TEMP s later) |
-      two unnamed random-address beacons -35/-41 (Alias = MAC with dashes) | "730445c3" (hex-id noise)
+      Earbuds Pro 1.0 -52 | [TV] 50" Living Room TV 1.5 -71 | 65" Big TV 2.0 -79 |
+      Coffee_CM6_0005 2.5 -88 | Lamp_L705_0006 3.0 -94 (real, weak: someone else's lamp) |
+      Phone 8 1.2 -80 -> -48 at 5 s -> stops advertising at 10 s (BlueZ removes it TEMP s later) |
+      two unnamed random-address beacons -35/-41 (Alias = MAC with dashes) | "5a0c11e9" (hex-id noise)
   * Powered=true -> a 1.5 s "off-enabling" window in which StartDiscovery fails NotReady (the real
     22:21:04 failure).
 stdin (JSON lines): {"cmd":"connect","addr":A} {"cmd":"disconnect","addr":A} {"cmd":"leave","addr":A}
@@ -326,7 +326,7 @@ class Adapter(PropObj):
 
     def __init__(self, radio):
         super().__init__(radio.bus, HCI, {
-            "Address": dbus.String("F4:26:79:00:12:34"), "AddressType": dbus.String("public"),
+            "Address": dbus.String("02:00:00:00:00:A0"), "AddressType": dbus.String("public"),
             "Name": dbus.String("fence-alienware"), "Alias": dbus.String("fence-alienware"),
             "Class": dbus.UInt32(0x6c010c), "Powered": dbus.Boolean(True), "PowerState": dbus.String("on"),
             "Discoverable": dbus.Boolean(False), "DiscoverableTimeout": dbus.UInt32(180),
@@ -424,27 +424,27 @@ class Root(dbus.service.Object):
 
 # (delay s, address, name, icon, rssi, random) — heard while discovering
 AWAY_NEARBY = [
-    (1.0, "A0:B1:C2:D3:E4:01", "Galaxy Buds2 Pro", "audio-headphones", -52, False),
-    (1.2, "5C:11:22:33:44:88", "Pixel 8", "phone", -80, False),
-    (1.5, "04:CB:01:8B:08:38", "[TV] 50\" Crystal UHD", "audio-card", -71, False),
-    (2.0, "00:7D:3B:14:EC:F7", "65\" Crystal UHD", "audio-card", -79, False),
-    (2.5, "24:DC:C3:84:FE:12", "Vertuo_DV6_24DC", "", -88, False),
-    (3.0, "C7:01:AE:1B:44:6B", "Govee_H705D_446B", "", -94, True),
-    (0.4, "61:15:2A:11:5D:CE", "", "", -35, True),
-    (0.6, "56:81:BF:0C:7A:BB", "", "", -41, True),
-    (2.2, "78:15:58:34:C1:33", "730445c3", "", -89, True),
-    (1.8, "DC:2C:26:00:0B:03", "Keychron K3", "input-keyboard", -58, False),
-    (2.4, "E4:5F:01:AA:20:07", "Yale Assure Lock", "", -66, False),
+    (1.0, "02:00:00:00:00:01", "Earbuds Pro", "audio-headphones", -52, False),
+    (1.2, "02:00:00:00:00:02", "Phone 8", "phone", -80, False),
+    (1.5, "02:00:00:00:00:03", "[TV] 50\" Living Room TV", "audio-card", -71, False),
+    (2.0, "02:00:00:00:00:04", "65\" Big TV", "audio-card", -79, False),
+    (2.5, "02:00:00:00:00:05", "Coffee_CM6_0005", "", -88, False),
+    (3.0, "02:00:00:00:00:06", "Lamp_L705_0006", "", -94, True),
+    (0.4, "02:00:00:00:00:07", "", "", -35, True),
+    (0.6, "02:00:00:00:00:08", "", "", -41, True),
+    (2.2, "02:00:00:00:00:09", "5a0c11e9", "", -89, True),
+    (1.8, "02:00:00:00:00:0A", "Keyboard K3", "input-keyboard", -58, False),
+    (2.4, "02:00:00:00:00:0B", "Door Lock", "", -66, False),
 ]
 
 
 PAIR_MODE = {
-    "A0:B1:C2:D3:E4:01": "justworks",       # Galaxy Buds2 Pro
-    "5C:11:22:33:44:88": "confirm",         # Pixel 8 (numeric comparison)
-    "DC:2C:26:00:0B:03": "display",         # Keychron K3 (type the code on the keyboard)
-    "E4:5F:01:AA:20:07": "entry",           # Yale lock (enter the code the device shows)
-    "04:CB:01:8B:08:38": "confirm-never",   # a stranger's TV: it never confirms
-    "00:7D:3B:14:EC:F7": "confirm-never",
+    "02:00:00:00:00:01": "justworks",       # Earbuds Pro
+    "02:00:00:00:00:02": "confirm",         # Phone 8 (numeric comparison)
+    "02:00:00:00:00:0A": "display",         # Keyboard K3 (type the code on the keyboard)
+    "02:00:00:00:00:0B": "entry",           # door lock (enter the code the device shows)
+    "02:00:00:00:00:03": "confirm-never",   # a stranger's TV: it never confirms
+    "02:00:00:00:00:04": "confirm-never",
 }
 
 
@@ -467,10 +467,10 @@ class Radio:
         self.n = 0
         self.fail_next = 0            # {"cmd":"notready","n":k}: the next k StartDiscovery calls fail NotReady
         if scenario in ("away", "alone"):
-            jbl = Device(self, "34:D0:B8:82:52:76", "JBL CINEMA SB580", "audio-card", paired=True)
+            jbl = Device(self, "02:00:00:00:00:0C", "SOUNDBAR SB500", "audio-card", paired=True)
             self.devs[jbl.addr] = jbl
         if scenario == "away":
-            stale = Device(self, "D4:AD:FC:7C:1E:00", "Govee_H6008_7C1E", "", rssi=-67, random_addr=True)
+            stale = Device(self, "02:00:00:00:00:0D", "Lamp_L600_000D", "", rssi=-67, random_addr=True)
             stale.heard_at = time.monotonic()
             self.devs[stale.addr] = stale
         bus.add_signal_receiver(self.owner_changed, "NameOwnerChanged", "org.freedesktop.DBus",
@@ -511,8 +511,8 @@ class Radio:
             if self.scenario == "away":
                 for (delay, addr, name, icon, rssi, rnd) in AWAY_NEARBY:
                     self.script.append((now + delay, ("hear", addr, name, icon, rssi, rnd)))
-                self.script.append((now + 5.0, ("rssi", "5C:11:22:33:44:88", -48)))
-                self.script.append((now + 10.0, ("leave", "5C:11:22:33:44:88")))
+                self.script.append((now + 5.0, ("rssi", "02:00:00:00:00:02", -48)))
+                self.script.append((now + 10.0, ("leave", "02:00:00:00:00:02")))
         else:
             self.scan_started = None
             self.script = [s for s in self.script if s[1][0] not in ("hear", "rssi", "leave")]
@@ -559,7 +559,7 @@ class Radio:
                     d.change(RSSI=dbus.Int16(r))
         # BlueZ's temporary timeout: an unpaired, unconnected object not heard for TEMP seconds goes
         for a, d in list(self.devs.items()):
-            if a == "D4:AD:FC:7C:1E:00" and now < self.keep_stale_until:
+            if a == "02:00:00:00:00:0D" and now < self.keep_stale_until:
                 continue                  # the stale leftover stays long enough to be looked at
             if d.temporary and now - d.heard_at > TEMP:
                 self.remove(a, "temporary-timeout")

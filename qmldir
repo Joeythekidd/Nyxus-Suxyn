@@ -18,6 +18,7 @@
 module nyxus
 
 singleton Theme 1.0 Theme.qml
+singleton ContentPalette 1.0 ContentPalette.qml
 singleton ArcadeLibrary 1.0 ArcadeLibrary.qml
 singleton Bus   1.0 Bus.qml
 singleton Run   1.0 Run.qml
@@ -391,6 +392,7 @@ PhotosInfo      1.0 PhotosInfo.qml
 PhotosNav       1.0 PhotosNav.qml
 PhotosGlass     1.0 PhotosGlass.qml
 PhotosBtn       1.0 PhotosBtn.qml
+PhotosNotice    1.0 PhotosNotice.qml
 PhotosSliderRow 1.0 PhotosSliderRow.qml
 AppSheet       1.0 AppSheet.qml
 OcrSheet       1.0 OcrSheet.qml
@@ -545,6 +547,7 @@ singleton BarGeo 1.0 BarGeo.qml
 # Q-002b — is anybody there (idle + audible music): ONE source for BorderPulse and the bar fog's away pause.
 singleton AwayWatch 1.0 AwayWatch.qml
 BarInlay 1.0 BarInlay.qml
+BarKbLayout 1.0 BarKbLayout.qml
 InlayTile 1.0 InlayTile.qml
 SigilMark 1.0 SigilMark.qml
 EdgeDissolve 1.0 EdgeDissolve.qml

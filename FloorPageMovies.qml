@@ -228,7 +228,7 @@ Item {
                 width: parent.width
                 text: String(card.show.title || "")
                 color: card.hot ? Theme.icePlumGlow : Theme.textMuted
-                font.family: Theme.fUi
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tTitle
                 font.weight: card.hot ? Theme.wStrong : Theme.wBody
                 wrapMode: Text.WordWrap
@@ -274,7 +274,7 @@ Item {
                           ? (page.featured.title + "  ·  " + page.featured.sub)
                           : qsTr("Midnight Society  ·  official playlists")
                     color: Theme.textMuted
-                    font.family: Theme.fUi
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tTitle
                     elide: Text.ElideRight
                 }
@@ -296,7 +296,7 @@ Item {
                     anchors.centerIn: parent
                     text: qsTr("Esc  ·  home")
                     color: Theme.icePlumGlow
-                    font.family: Theme.fUi
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tTitle
                     font.weight: Theme.wStrong
                 }

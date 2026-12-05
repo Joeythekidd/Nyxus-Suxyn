@@ -107,15 +107,16 @@ Item {
             x: map.ox; y: map.oy
             width: World.W; height: World.H
             transformOrigin: Item.TopLeft
+            // pixel-lint: content — the map's own zoom level (pinch and wheel), like a picture viewer's zoom; not the state of an interface element
             scale: map.zoom
             // the graticule: every 30 degrees
             Repeater {
                 model: 11
-                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.soften(Theme.lookSeam, 0.10) }
+                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.soften(Theme.lookSeam, 0.10) }   // pixel-lint: vector — graticule inside the zoomed map: world units under the map's own scale
             }
             Repeater {
                 model: 5
-                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.soften(Theme.lookSeam, 0.10) }
+                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.soften(Theme.lookSeam, 0.10) }   // pixel-lint: vector — graticule inside the zoomed map: world units under the map's own scale
             }
             Shape {
                 anchors.fill: parent
@@ -144,12 +145,13 @@ Item {
                 readonly property bool focused: pin.modelData.places.some(function (p) { return p.place + "|" + p.country === map.focusPlace; })
                 readonly property string th: (pin.lead.cover && map.lib.thumbs[pin.lead.cover]) || pin.lead.th || ""
                 Component.onCompleted: if (!pin.th.length && pin.lead.cover) map.lib.need(pin.lead.cover)
-                x: pin.modelData.sx - width / 2
-                y: pin.modelData.sy - height - 6
-                width: 56; height: 56
+                // hover grows sharp: the pin's real size in whole pixels, about its centre
+                property real hv: pin.hot ? 1.12 : 1
+                Behavior on hv { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+                x: Theme.px(pin.modelData.sx - width / 2)
+                y: pin.modelData.sy - 56 - 6 - Math.floor((height - 56) / 2)
+                width: Theme.grow(56, hv); height: Theme.grow(56, hv)
                 z: pin.hot || pin.focused ? 10 : 1
-                scale: pin.hot ? 1.12 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 // the pointer under the pin
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -171,10 +173,10 @@ Item {
                 }
                 // how many
                 Rectangle {
-                    x: parent.width - width / 2 - 4; y: -height / 2 + 4
+                    x: Theme.px(parent.width - width / 2 - 4); y: Theme.px(-height / 2 + 4)
                     width: Math.max(22, cnt.implicitWidth + 10); height: 22; radius: 11
                     color: Theme.accent
-                    border.width: 1.5
+                    border.width: Theme.strokeW(1.5)
                     border.color: Theme.void_
                     Text {
                         id: cnt

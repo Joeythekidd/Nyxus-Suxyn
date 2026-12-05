@@ -46,7 +46,7 @@ Item {
         id: left
         anchors.left: parent.left; anchors.leftMargin: Theme.s4
         anchors.verticalCenter: parent.verticalCenter
-        width: deck.compact ? parent.width * 0.5 : Math.min(parent.width * 0.29, 330)
+        width: Theme.px(deck.compact ? parent.width * 0.5 : Math.min(parent.width * 0.29, 330))
         spacing: Theme.s4
         MediaArt {
             id: art
@@ -114,7 +114,7 @@ Item {
         anchors.right: deck.compact ? parent.right : undefined
         anchors.rightMargin: deck.compact ? Theme.s4 : 0
         anchors.verticalCenter: parent.verticalCenter
-        width: deck.compact ? parent.width * 0.46 : Math.min(parent.width * 0.40, 520)
+        width: Theme.px(deck.compact ? parent.width * 0.46 : Math.min(parent.width * 0.40, 520))
         spacing: deck.compact ? 0 : 2
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -185,7 +185,7 @@ Item {
                 Rectangle {
                     visible: seek.live && (seekHov.hovered || seek.dragging)
                     anchors.verticalCenter: parent.verticalCenter
-                    x: Math.max(0, Math.min(parent.width - width, parent.width * seek.frac - width / 2))
+                    x: Theme.px(Math.max(0, Math.min(parent.width - width, parent.width * seek.frac - width / 2)))
                     width: 14; height: 14; radius: 7
                     color: Theme.text
                     border.width: 2; border.color: Theme.copperGlow
@@ -194,7 +194,7 @@ Item {
                 Rectangle {
                     visible: seek.live && (seekHov.hovered || seek.dragging)
                     readonly property real f: seek.dragging ? seek.dragFrac : seekHov.hx
-                    x: Math.max(-20, Math.min(parent.width - width + 20, parent.width * f - width / 2))
+                    x: Theme.px(Math.max(-20, Math.min(parent.width - width + 20, parent.width * f - width / 2)))
                     y: -height - 6
                     width: bubT.implicitWidth + 2 * Theme.s3; height: 22; radius: 6
                     color: Theme.soften(Theme.elevated, 0.97)
@@ -267,12 +267,12 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width; height: 4; radius: 2
                 color: Theme.shelfDeep
-                Rectangle { width: parent.width * Math.max(0, Math.min(1, deck.a.volume / 100)); height: parent.height; radius: 2; color: deck.a.muted ? Theme.textDim : Theme.tokenAccentPrimary }
+                Rectangle { width: Theme.px(parent.width * Math.max(0, Math.min(1, deck.a.volume / 100))); height: parent.height; radius: 2; color: deck.a.muted ? Theme.textDim : Theme.tokenAccentPrimary }
             }
             Rectangle {
                 visible: vHov.hovered || vol.dragging
                 anchors.verticalCenter: parent.verticalCenter
-                x: Math.max(0, Math.min(parent.width - width, parent.width * deck.a.volume / 100 - width / 2))
+                x: Theme.px(Math.max(0, Math.min(parent.width - width, parent.width * deck.a.volume / 100 - width / 2)))
                 width: 12; height: 12; radius: 6
                 color: Theme.text; border.width: 2; border.color: Theme.copperGlow
             }
