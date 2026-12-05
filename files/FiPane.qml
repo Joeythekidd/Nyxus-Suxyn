@@ -219,7 +219,7 @@ Item {
             pn.sel = ({});
             pn.anchorIdx = -1;
             pn.cursorIdx = -1;
-            pn.filter = "";
+            pn.filter = ""; filterSettle.stop();
             if (locRow.filterField.text.length) locRow.filterField.text = "";
             listView.contentY = 0;
             gridView.contentY = 0;
@@ -300,7 +300,9 @@ Item {
     function moveCursor(delta, extend) {
         var n = pn.shown.length;
         if (!n) return;
-        var i = pn.cursorIdx < 0 ? (delta > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, pn.cursorIdx + delta));
+        // no cursor yet: Down / PgDn / End count from just above the first row, Up / PgUp / Home from just below the last
+        var from = pn.cursorIdx < 0 ? (delta > 0 ? -1 : n) : pn.cursorIdx;
+        var i = Math.max(0, Math.min(n - 1, from + delta));
         if (extend && pn.anchorIdx >= 0) {
             var r = {};
             var a = Math.min(pn.anchorIdx, i), b = Math.max(pn.anchorIdx, i);
@@ -367,7 +369,7 @@ Item {
         }
         win.notice = qsTr("Nothing starts with “%1”").arg(pn.typeBuf);
     }
-    function clearFilter() { locRow.filterField.text = ""; pn.filter = ""; body.forceActiveFocus(); }
+    function clearFilter() { filterSettle.stop(); locRow.filterField.text = ""; pn.filter = ""; body.forceActiveFocus(); }
 
     // ── columns view (Miller) ────────────────────────────────────
     function loadCols() {
@@ -617,6 +619,13 @@ Item {
         onTriggered: if (pn.visible && (pn.listing || pn.editPath.length)) dirSettle.restart(); else if (pn.visible && !pn.searchMode) pn.refresh()
     }
     Timer { id: searchDebounce; interval: 450; onTriggered: pn.runSearch() }
+    // a very big folder filters once typing pauses (each pass re-sorts and re-lists thousands of rows)
+    property string filterWant: ""
+    function setFilter(t) {
+        if (pn.entries.length > 2000 && !pn.searchMode) { pn.filterWant = t; filterSettle.restart(); }
+        else { filterSettle.stop(); pn.filter = t; }
+    }
+    Timer { id: filterSettle; interval: 160; onTriggered: pn.filter = pn.filterWant }
     Timer { id: typeTimer; interval: 900; onTriggered: pn.typeBuf = "" }
 
     // ════════ the pane's face ════════════════════════════════════

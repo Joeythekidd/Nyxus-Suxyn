@@ -172,7 +172,7 @@ Item {
         placeholder: pn.searchMode ? qsTr("Search %1…").arg(pn.sScope === "home" ? qsTr("Home") : win.baseName(pn.searchRoot) || "/")
                                    : qsTr("Filter")
         onEdited: function (t) {
-            pn.filter = t;
+            pn.setFilter(t);
             if (pn.searchMode) searchDebounce.restart();
         }
         inputItem.Keys.onEscapePressed: {
