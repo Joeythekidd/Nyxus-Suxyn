@@ -257,6 +257,7 @@ Item {
     }
     function activate(e) {
         if (!e) return;
+        if (br.markedNames.length > 0 && br.marked[e.name] === true) { br.askRestore(br.markedNames); return; }
         if (e.kind === "dir" && e.readable) br.go(br.relOf(e.name));
         else if (e.kind === "dir") { br.resultOk = false; br.resultText = qsTr("Only an administrator can open this folder."); }
         else br.askRestore([e.name]);
