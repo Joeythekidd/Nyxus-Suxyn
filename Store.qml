@@ -1428,6 +1428,11 @@ AppWindow {
         function cancel(): string { win.cancelTx(); return win.txCur ? (win.txCantStop ? "cannot-stop" : "stopping") : "idle"; }
         function retry(): string { return win.retryTx() ? "queued" : "nothing"; }
         function net(): string { win.loadNet(); return win.online ? "online" : "offline"; }
+        // harness: where the keyboard is
+        function focus(): string {
+            var w = keyRoot.Window;
+            return JSON.stringify({ keyRoot: keyRoot.activeFocus, active: w.active, item: String(w.activeFocusItem) });
+        }
         function showMore(): string { win.showMoreResults(); return String(win.searchLimit); }
         function lastUpdate(): string { win.loadLastUpdate(); return JSON.stringify({ undo: win.lastUpdate.undo || "", pair: win.lastUpdate.pair || "", status: win.lastUpdate.status || "" }); }
         function key(name: string): string { return win.pressKey(name); }
