@@ -135,6 +135,9 @@ AppWindow {
         default:       return Theme.calGeneral;
         }
     }
+    // A calendar events can be put on: a local one, or a CalDAV account's calendar the server lets us write
+    // (two-way). A plain subscribed feed (.ics address) is read-only.
+    function calWritable(c) { return !!c && (!c.sub || (!!c.sub.account && !!c.sub.writable)); }
     function calOf(id) {
         for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].id === id) return win.calendars[i];
         return win.calendars.length ? win.calendars[0] : null;
@@ -616,7 +619,7 @@ AppWindow {
             var moves = [];
             for (var i = 0; i < win.calendars.length && moves.length < 6 && !ev.readOnly; i++) {
                 var c = win.calendars[i];
-                if (c.id === cur || c.sub) continue;
+                if (c.id === cur || !win.calWritable(c)) continue;
                 moves.push({ label: qsTr("Move to %1").arg(c.name), icon: "layers", action: (function (cid) {
                     return function () { win.moveToCalendar(ev, cid); }; })(c.id) });
             }
@@ -698,6 +701,7 @@ AppWindow {
                 { separator: true },
                 { label: qsTr("Import .ics…"), icon: "dl", hint: "Ctrl+I", action: function () { win.openImport(""); } },
                 { label: qsTr("Subscribe to a calendar…"), icon: "globe", action: function () { win.openSub(""); } },
+                { label: qsTr("Add a calendar account (CalDAV)…"), icon: "user", action: function () { Bus.openSettings("online"); } },
                 { label: qsTr("Export .ics…"), icon: "share", hint: "Ctrl+E", action: function () { win.openExport("visible", "", ""); } },
                 { label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printView(); } },
                 { separator: true },
@@ -712,7 +716,7 @@ AppWindow {
         for (var i = 0; i < win.calendars.length; i++)
             if (win.calendars[i].visible) { n++; only = win.calendars[i].id; }
         var oc = n === 1 ? win.calOf(only) : null;
-        return (n === 1 && !(oc && oc.sub)) ? only : "my";
+        return (n === 1 && win.calWritable(oc)) ? only : "my";
     }
     function findEvent(id, isoDay) {
         for (var i = 0; i < win.events.length; i++)
@@ -752,6 +756,13 @@ AppWindow {
             if (ctrl || mods === 0) { win.openNew(); return true; }
             return false;
         case Qt.Key_Q: if (mods === 0) { win.openQuick(); return true; } return false;
+        // 1-4 switch views like Calendar on macOS / Windows (Day, Week, Month, Year there; here Month, Week, Day,
+        // Agenda in the order of the view switch), 5 = Year
+        case Qt.Key_1: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "month"; return true; } return false;
+        case Qt.Key_2: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "week"; return true; } return false;
+        case Qt.Key_3: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "day"; return true; } return false;
+        case Qt.Key_4: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "agenda"; return true; } return false;
+        case Qt.Key_5: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "year"; return true; } return false;
         case Qt.Key_M: if (mods === 0) { win.view = "month"; return true; } return false;
         case Qt.Key_W: if (mods === 0) { win.view = "week"; return true; } return false;
         case Qt.Key_D:
@@ -908,7 +919,9 @@ AppWindow {
     // the event they belong to (`ref`), so an alert that is already right is never rewritten.
     property bool alertBusy: false
     Timer { id: alertLater; interval: 2500; onTriggered: win.syncAlerts() }
-    Timer { interval: 900000; repeat: true; running: true; onTriggered: win.syncAlerts() }
+    // While the window is open the plan is re-checked every 15 min; closed, nothing runs on a clock here: an alert
+    // that fires re-arms the next one (Reminders.fired below), and the plan is re-checked on every open and close.
+    Timer { interval: 900000; repeat: true; running: win.visible; onTriggered: win.syncAlerts() }
     Connections {
         target: Reminders
         function onFired(item) { if (item && item.ref) alertLater.restart(); }
@@ -1592,13 +1605,37 @@ AppWindow {
                      });
                  });
     }
-    Timer {                                   // subscriptions older than their interval, checked while the shell runs
-        interval: 20 * 60 * 1000; running: true; repeat: true
-        onTriggered: win.job(["sub-refresh", "due"], function (j) { if (j && j.changed) win.refresh(); })
+    // Subscribed and account calendars: refreshed when they are due (their own interval) while the window is
+    // open, and ONCE shortly after the shell starts (the desktop widget shows them too). With the window closed
+    // no clock runs here: a single one-shot is armed for the next due refresh, never a repeating poll.
+    Timer {
+        interval: 20 * 60 * 1000; running: win.visible; repeat: true
+        onTriggered: win.refreshDue()
     }
     Timer {
+        id: subStart
         interval: 9000; running: true; repeat: false
-        onTriggered: win.job(["sub-refresh", "due"], function (j) { if (j && j.changed) win.refresh(); })
+        onTriggered: win.refreshDue()
+    }
+    Timer { id: subNext; repeat: false; onTriggered: win.refreshDue() }
+    function refreshDue() {
+        win.job(["sub-refresh", "due"], function (j) {
+            if (j && j.changed) win.refresh();
+            win.armNextSub();
+        });
+    }
+    // the soonest a subscription is due again (minutes left of its interval), as ONE one-shot timer
+    function armNextSub() {
+        var now = Date.now(), best = -1;
+        for (var i = 0; i < win.calendars.length; i++) {
+            var sb = win.calendars[i].sub;
+            if (!sb) continue;
+            var t = Date.parse(sb.tried || "") || 0, due = t + Math.max(15, sb.interval || 1440) * 60000;
+            if (best < 0 || due < best) best = due;
+        }
+        if (best < 0) { subNext.stop(); return; }
+        subNext.interval = Math.max(60000, Math.min(best - now + 5000, 24 * 3600000));
+        subNext.restart();
     }
 
     function calendarMenu(id) {
@@ -1833,7 +1870,10 @@ AppWindow {
     // The window object lives for the whole session (shell.qml), so the alerts are put right at start-up too,
     // a little after the reminder store has read its file.
     Component.onCompleted: alertLater.restart()
-    onVisibleChanged: if (visible) { win.refresh(); Qt.callLater(win.takeKeys); }
+    onVisibleChanged: {
+        if (visible) { win.refresh(); Qt.callLater(win.takeKeys); win.refreshDue(); }
+        win.syncAlerts();                    // on open and on close: the alert plan is current without a clock
+    }
     onSelDayChanged: win.evCur = -1
 
     IpcHandler {
@@ -3677,13 +3717,14 @@ AppWindow {
             rowSpacing: Theme.s3
             Repeater {
                 model: [["← → ↑ ↓", qsTr("Previous / next day, week")], ["PgUp PgDn", qsTr("Month back / on (Shift: year)")],
-                        ["T  Home", qsTr("Today")], ["D W M Y A", qsTr("Day, Week, Month, Year, Agenda")],
+                        ["T  Home", qsTr("Today")], ["1 2 3 4 5", qsTr("Month, Week, Day, Agenda, Year")],
+                        ["D W M Y A", qsTr("Day, Week, Month, Year, Agenda")],
                         ["N  Enter", qsTr("New event / open chosen")], ["Q", qsTr("Quick add in plain words")],
                         ["Tab", qsTr("Walk the day's events")], ["Del", qsTr("Delete the chosen event")],
                         ["Ctrl+D", qsTr("Duplicate the chosen event")], ["Ctrl+Z", qsTr("Undo the last change")],
                         ["/  Ctrl+F", qsTr("Search all events")], ["Ctrl+I / E", qsTr("Import / export .ics")],
                         ["Menu", qsTr("Menu for the day or event")], ["Ctrl+Enter", qsTr("Save in the editor")],
-                        ["Esc", qsTr("Close the editor or a sheet")], ["?", qsTr("This list")]]
+                        ["Esc", qsTr("Close the editor or a sheet")], ["Ctrl+P", qsTr("Print the view")], ["?", qsTr("This list")]]
                 delegate: RowLayout {
                     required property var modelData
                     Layout.columnSpan: 2

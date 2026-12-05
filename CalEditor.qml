@@ -451,7 +451,7 @@ FocusScope {
                                 model: ed.app.calendars
                                 DotChip {
                                     required property var modelData
-                                    visible: !modelData.sub          // a subscribed calendar is read-only: nothing can be put on it
+                                    visible: ed.app.calWritable(modelData)   // a subscribed feed is read-only: nothing can be put on it
                                     text: modelData.name
                                     dot: ed.app.slotColour(modelData.colour)
                                     on: ed.app.edCal === modelData.id
