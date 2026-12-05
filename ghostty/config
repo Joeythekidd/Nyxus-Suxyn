@@ -92,3 +92,11 @@ palette = 15=#ffffff
 # Loaded after this file; absent on first boot, present after the look picker
 # runs. The generator writes only existing Theme.qml tokens.
 config-file = ?nyxus-look.conf
+
+# The tab bar in the Nyxus look (burnt-copper underline on the active tab).
+gtk-custom-css = ?nyxus-terminal.css
+
+# Settings > Apps > Terminal writes this (font, size, opacity, cursor, tabs, scrollback, the default
+# profile). It is the LAST include, so what you set there wins over everything above, look included.
+# Absent until Settings has been used. Named profiles are loaded per launch by `nyxus-terminal`.
+config-file = ?~/.config/nyxus/terminal/user.conf

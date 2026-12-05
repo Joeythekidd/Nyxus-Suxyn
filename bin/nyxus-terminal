@@ -1,4 +1,24 @@
 #!/usr/bin/env bash
-# NYXUS Terminal launcher — Copyright © 2026 Joseph A. Sierengowski
-# Owner 2026-08-20: Ghostty is the Terminal. Do not exec nyxus_terminal.py.
-exec ghostty "$@"
+# NYXUS Terminal launcher. Ghostty is the Terminal (owner 2026-08-20).
+#   nyxus-terminal [--profile ID] [ghostty arguments...]
+# A profile is a named set of overrides (font, size, opacity, cursor, command, directory) made in
+# Settings > Apps > Terminal. Without --profile this is exactly `ghostty "$@"`; the default
+# profile and the Settings values already ride on ghostty's own config (user.conf).
+profile=""; rest=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --profile)   profile="${2:-}"; shift; [ $# -gt 0 ] && shift ;;
+    --profile=*) profile="${1#*=}"; shift ;;
+    *)           rest+=("$1"); shift ;;
+  esac
+done
+pa=()
+engine="${NYXUS_QS_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell}/terminal-io.py"
+if [ -n "$profile" ]; then
+  if [ -r "$engine" ] && out=$(python3 -I "$engine" launch-args "$profile"); then
+    [ -n "$out" ] && mapfile -t pa <<<"$out"
+  else
+    echo "nyxus-terminal: profile '$profile' is not available; starting the default terminal" >&2
+  fi
+fi
+exec ghostty "${pa[@]}" "${rest[@]}"

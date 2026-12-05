@@ -1,5 +1,177 @@
 #!/bin/bash
-# Isolate GTK accent so Chromium's omnibox/CSD does not pick glacier ice.
+# NYXUS Chromium launcher.
+#  * keeps Chromium's GTK accent isolated (its omnibox/CSD must not pick glacier ice);
+#  * adds the Nyxus look: dark UI (the Nyxus theme itself is registered by browser-io.py, because
+#    Chromium cannot load a theme from the command line);
+#  * decides the password store HERE, at every launch (see below). Nothing decided by "Automatic"
+#    is ever written to a file, so a keyring that was down once never sticks.
+# Settings > Apps > Browser writes ~/.config/nyxus/browser/flags (one flag per line, browser-io.py).
+# Without that file the defaults below apply, so a fresh install already looks right.
+# NYXUS_CHROMIUM_EXTRA_FLAGS adds flags for one run (a test harness uses it for --no-sandbox).
+# NYXUS_CHROMIUM_BIN is a test hook: the program to start instead of /usr/bin/chromium.
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+FLAGS="$CONFIG_HOME/nyxus/browser/flags"
+UDD="$CONFIG_HOME/chromium"
+LOG="$STATE_HOME/nyxus/nyxus-chromium.log"
+BIN="${NYXUS_CHROMIUM_BIN:-/usr/bin/chromium}"
+
+log() { { mkdir -p "${LOG%/*}" && printf '%s %s\n' "$(date +%FT%T)" "$*" >>"$LOG"; } || true; }
+
+flags=()
+if [ -r "$FLAGS" ]; then
+  while IFS= read -r l; do [ -n "$l" ] && [ "${l:0:1}" != "#" ] && flags+=("$l"); done < "$FLAGS"
+else
+  flags+=(--force-dark-mode --enable-features=WebUIDarkMode --ozone-platform-hint=auto)
+fi
+extra=()
+[ -n "$NYXUS_CHROMIUM_EXTRA_FLAGS" ] && read -r -a extra <<<"$NYXUS_CHROMIUM_EXTRA_FLAGS"
+
+# ── password store ─────────────────────────────────────────────────────────────────────────────
+# The LAST password-store switch given (flags file, extra flags, then the caller's own arguments) is
+# what was asked for; none at all means Automatic. Every one is taken out and exactly one decided
+# value is added back. Chromium accepts -switch=value as well as --switch=value (last wins) and
+# reads CHROME_EXTRA_FLAGS itself AFTER argv, so all of those spellings are handled here.
+want=""
+ps_match() {  # ps_match WORD: is WORD a password-store switch? sets ps_val (the value, "" if none)
+  local w="${1#"${1%%[![:space:]]*}"}"       # leading blanks
+  w="${w%"${w##*[![:space:]]}"}"             # trailing blanks
+  local lw="${w,,}"
+  case "$lw" in
+    --password-store=*|-password-store=*) ps_val="${w#*=}"; return 0 ;;
+    --password-store|-password-store) ps_val=""; return 0 ;;
+  esac
+  return 1
+}
+strip() {  # strip NAME : drop every password-store switch from the array NAME, remembering the last value
+  local -n a="$1"; local out=() x ps_val
+  for x in "${a[@]}"; do
+    if ps_match "$x"; then want="$ps_val"; else out+=("$x"); fi
+  done
+  a=("${out[@]}")
+}
+args=("$@")
+strip flags; strip extra; strip args
+
+# ── user-data dir ──────────────────────────────────────────────────────────────────────────────
+# Chromium uses the LAST --user-data-dir / -user-data-dir it is given, wherever it came from. Every
+# one is taken out here (=value and separate-argument forms, flags file, extra flags, arguments,
+# CHROME_EXTRA_FLAGS), UDD becomes the last value (so the scan below looks at the directory Chromium
+# will really open), and exactly one --user-data-dir is passed. An empty value is refused.
+udd_bad=""
+udd_norm() {  # udd_norm VALUE: ~ and ~/x expand, a relative path becomes absolute, "" is refused
+  local v="$1"
+  [ -n "$v" ] || { udd_bad=1; return; }
+  case "$v" in "~") v="$HOME" ;; "~/"*) v="$HOME/${v#\~/}" ;; esac
+  case "$v" in /*) ;; *) v="$PWD/$v" ;; esac
+  UDD="$v"
+}
+udd_strip() {  # udd_strip NAME : drop every user-data-dir switch from the array NAME
+  local -n a="$1"; local out=() i=0 n="${#a[@]}" x lx
+  while [ "$i" -lt "$n" ]; do
+    x="${a[$i]}"; lx="${x,,}"; lx="${lx#"${lx%%[![:space:]]*}"}"; lx="${lx%"${lx##*[![:space:]]}"}"
+    case "$lx" in
+      --user-data-dir=*|-user-data-dir=*) x="${x#"${x%%[![:space:]]*}"}"; udd_norm "${x#*=}" ;;
+      --user-data-dir|-user-data-dir)
+        i=$((i+1))
+        if [ "$i" -lt "$n" ]; then udd_norm "${a[$i]}"; else udd_bad=1; fi ;;
+      *) out+=("${a[$i]}") ;;
+    esac
+    i=$((i+1))
+  done
+  a=("${out[@]}")
+}
+udd_strip flags; udd_strip extra; udd_strip args
+if [ -n "${CHROME_EXTRA_FLAGS+x}" ]; then
+  cef_u=(); read -r -a cef_u <<<"$CHROME_EXTRA_FLAGS"
+  cef_n="${#cef_u[@]}"; udd_strip cef_u
+  if [ "${#cef_u[@]}" -ne "$cef_n" ]; then
+    log "removed user-data-dir from CHROME_EXTRA_FLAGS"
+    if [ "${#cef_u[@]}" -gt 0 ]; then export CHROME_EXTRA_FLAGS="${cef_u[*]}"; else unset CHROME_EXTRA_FLAGS; fi
+  fi
+fi
+if [ -n "$udd_bad" ]; then
+  log "REFUSED: empty --user-data-dir"
+  echo "nyxus-chromium: refusing an empty --user-data-dir" >&2
+  exit 2
+fi
+
+# CHROME_EXTRA_FLAGS: take password-store out, leave every other flag alone.
+if [ -n "${CHROME_EXTRA_FLAGS+x}" ]; then
+  cef=(); read -r -a cef <<<"$CHROME_EXTRA_FLAGS"
+  cef_out=(); cef_hit=""
+  for x in "${cef[@]}"; do
+    if ps_match "$x"; then cef_hit="$cef_hit ${x}"; else cef_out+=("$x"); fi
+  done
+  if [ -n "$cef_hit" ]; then
+    log "removed password-store from CHROME_EXTRA_FLAGS:$cef_hit"
+    if [ "${#cef_out[@]}" -gt 0 ]; then export CHROME_EXTRA_FLAGS="${cef_out[*]}"; else unset CHROME_EXTRA_FLAGS; fi
+  fi
+fi
+
+# What the saved passwords need. keyring = at least one is encrypted by the system keyring
+# ("v11"); unknown = a password file or profile folder could not be read (or changed while it was
+# read, or is a dangling/looping link), which counts as keyring; clear = readable, stable and no
+# keyring-encrypted entry. Only the bytes "v11" are looked for: nothing is decrypted, printed or copied.
+# Every folder inside the user-data dir is scanned (so custom --profile-directory names are covered).
+sig() { stat -L -c '%d:%i:%s:%Y.%y' -- "$1" 2>/dev/null; }
+login_state() {
+  local d f rc s1 s2 base custom
+  shopt -s nullglob
+  if { [ -e "$UDD" ] || [ -L "$UDD" ]; } && { [ ! -r "$UDD" ] || [ ! -x "$UDD" ]; }; then echo unknown; return; fi
+  # profile folders the caller named: an unreadable one counts as unknown
+  custom=()
+  for f in "${flags[@]}" "${extra[@]}" "${args[@]}"; do
+    case "${f,,}" in --profile-directory=*|-profile-directory=*) custom+=("${f#*=}") ;; esac
+  done
+  for d in "$UDD/Default" "$UDD"/*/; do
+    d="${d%/}"
+    { [ -e "$d" ] || [ -L "$d" ]; } || continue
+    base="${d##*/}"
+    if [ ! -r "$d" ] || [ ! -x "$d" ]; then
+      case "$base" in Default|Profile\ *) echo unknown; return ;; esac
+      for f in "${custom[@]}"; do [ "$f" = "$base" ] && { echo unknown; return; }; done
+      continue
+    fi
+    for f in "$d/Login Data" "$d/Login Data-wal" "$d/Login Data-journal" \
+             "$d/Login Data For Account" "$d/Login Data For Account-wal" "$d/Login Data For Account-journal"; do
+      { [ -e "$f" ] || [ -L "$f" ]; } || continue
+      [ -r "$f" ] || { echo unknown; return; }
+      s1=$(sig "$f"); [ -n "$s1" ] || { echo unknown; return; }
+      grep -qaF v11 -- "$f"; rc=$?
+      s2=$(sig "$f")
+      [ "$s1" = "$s2" ] || { echo unknown; return; }       # changed while scanned: protected
+      case "$rc" in 0) echo keyring; return ;; 1) ;; *) echo unknown; return ;; esac
+    done
+  done
+  echo clear
+}
+keyring_answers() {  # asks for an item that cannot exist: "not found" (rc 1, no message) = a keyring is there
+  local err rc
+  err=$(timeout 4 secret-tool lookup nyxus-probe none 2>&1 >/dev/null); rc=$?
+  [ "$rc" -eq 1 ] && [ -z "$err" ]
+}
+
+ls_=$(login_state)
+# Allow-list: whenever the saved passwords need the keyring, the ONLY store that may start is
+# gnome-libsecret, whatever was asked for (basic, kwallet, kwallet5, any case or spacing).
+w="${want#"${want%%[![:space:]]*}"}"; w="${w%"${w##*[![:space:]]}"}"; lw="${w,,}"
+if [ "$ls_" != clear ]; then
+  store=gnome-libsecret
+  case "$lw" in ""|auto|gnome-libsecret) ;; *)
+    log "REFUSED --password-store=$want: saved passwords need the system keyring (login data: $ls_); kept gnome-libsecret" ;;
+  esac
+else
+  case "$lw" in
+    ""|auto)
+      if keyring_answers; then store=gnome-libsecret
+      else store=basic; log "automatic: no system keyring answering and no keyring-encrypted passwords; the browser's own file for this run only"
+      fi ;;
+    basic) store=basic ;;
+    *) store="$w" ;;
+  esac
+fi
+flags+=("--password-store=$store")
+
 export XDG_CONFIG_HOME="${CONFIG_HOME}/nyxus/chromium-xdg"
-exec /usr/bin/chromium --user-data-dir="${CONFIG_HOME}/chromium" "$@"
+exec "$BIN" --user-data-dir="$UDD" "${flags[@]}" "${extra[@]}" "${args[@]}"
