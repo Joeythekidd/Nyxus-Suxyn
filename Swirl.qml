@@ -1349,11 +1349,8 @@ Item {
     property var _chainFx: []
     property var _chainBufs: []
     function _buildChain() {
-        // the fused build (Q-002d, `fusePasses`) leaves the curl and the clear layers out: nothing reads them
-        const fx = [], bufs = [velSplatBuf];
-        if (!_fuseCurl) { fx.push(curlFx); bufs.push(curlBuf); }
-        fx.push(vortFx, divFx); bufs.push(vortBuf, divBuf);
-        if (!_fuseClear) { fx.push(pClearFx); bufs.push(pClearBuf); }
+        const fx = [curlFx, vortFx, divFx, pClearFx];
+        const bufs = [velSplatBuf, curlBuf, vortBuf, divBuf, pClearBuf];
         for (let i = 0; i < pChain.count; i++) {
             const l = pChain.itemAt(i);
             if (!l) return false;
@@ -1365,7 +1362,7 @@ Item {
         return true;
     }
     function _kickChain() {
-        if (_chainBufs.length !== pChain.count + 9 - (_fuseCurl ? 1 : 0) - (_fuseClear ? 1 : 0) && !_buildChain()) return;
+        if (_chainBufs.length !== pChain.count + 9 && !_buildChain()) return;
         const tx = Qt.vector4d(1 / _simW, 1 / _simH, _stepCount & 1023, 0);
         const fx = _chainFx, bufs = _chainBufs;
         for (let i = 0; i < fx.length; i++) fx[i].texel = tx;
@@ -1875,8 +1872,7 @@ Item {
         format: ShaderEffectSource.RGBA16F
     }
 
-    // 2 ── curl. With `fusePasses` (the default) this layer is never rendered: the vorticity pass below works the
-    // curl out itself. It stays as the reference build (`fusePasses: false`) the fused one is proved against.
+    // 2 ── curl
     ShaderEffect {
         id: curlFx
         width: root._simW; height: root._simH
@@ -1887,28 +1883,20 @@ Item {
     }
     ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: curlBuf
-        sourceItem: curlFx; hideSource: true; live: frames.running && root._stepNow && !root._fuseCurl
+        sourceItem: curlFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
         textureSize: Qt.size(root._simW, root._simH)
         format: ShaderEffectSource.RGBA16F
     }
 
-    // 2+3 ── curl and vorticity confinement, ONE layer (Q-002d, 2026-12-04)
-    // IDLE COST: the curl used to be its own layer (swirl_curl.frag -> an RGBA16F buffer) read by this pass at five
-    // texels. shaders/swirl_vortcurl.frag recomputes those five curl values from the velocity and rounds each the
-    // way the RGBA16F store did, so the force gets the same bits (proved texel for texel on this machine, see the
-    // shader's header) for one fewer layer pass per step. `fusePasses: false` is the old two-layer build, kept as
-    // the reference (swirl_curl.frag + swirl_vorticity.frag) and as the switch back.
-    property bool fusePasses: true
-    readonly property bool _fuseCurl: fusePasses
-    onFusePassesChanged: { _chainFx = []; _chainBufs = []; }      // the open-top chain is rebuilt on the next step
+    // 3 ── vorticity confinement
     ShaderEffect {
         id: vortFx
         width: root._simW; height: root._simH
         blending: false
-        fragmentShader: Qt.resolvedUrl("shaders/" + (root._fuseCurl ? "swirl_vortcurl" : "swirl_vorticity") + root._sfx + ".frag.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/swirl_vorticity" + root._sfx + ".frag.qsb")
         property variant uVelocity: velSplatBuf
-        property variant uCurl: curlBuf       // swirl_vorticity only (the fused shader has no such sampler)
+        property variant uCurl: curlBuf
         property real curl: root._curl
         property real dt: 1 / 60              // written by _pushClock
         property vector4d texel: root._texel
@@ -1950,10 +1938,6 @@ Item {
 
     // 5 ── warm-start the pressure solve from 0.8 × last frame's answer.
     //      pTail is written at step 6 below, i.e. AFTER this reads it.
-    // IDLE COST (Q-002d): with four or more iterations the first Jacobi link does this clear itself
-    // (shaders/swirl_pressure2c.frag: the same guard, product and RGBA16F rounding at each texel it reads, same
-    // bits), so this layer is only built into the chain for a one-iteration solve, and never renders otherwise.
-    readonly property bool _fuseClear: fusePasses && pressureIterations >= 4   // >= 2 links: the first link never reads its own output
     ShaderEffect {
         id: pClearFx
         width: root._simW; height: root._simH
@@ -1966,7 +1950,7 @@ Item {
     }
     ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: pClearBuf
-        sourceItem: pClearFx; hideSource: true; live: frames.running && root._stepNow && !root._fuseClear
+        sourceItem: pClearFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
         textureSize: Qt.size(root._simW, root._simH)
         format: ShaderEffectSource.RGBA16F
@@ -2002,20 +1986,15 @@ Item {
             readonly property ShaderEffectSource out: pBuf
             readonly property ShaderEffect fx: pFx
             readonly property bool single: root.pressureIterations % 2 === 1 && link.index === root._pLinks - 1
-            // the first link also does the warm start (Q-002d, swirl_pressure2c: reads LAST step's tail, as pClearFx did)
-            readonly property bool warm: link.index === 0 && root._fuseClear
             ShaderEffect {
                 id: pFx
                 width: root._simW; height: root._simH
                 blending: false
-                fragmentShader: link.warm ? Qt.resolvedUrl("shaders/swirl_pressure2c" + root._sfx + ".frag.qsb")
-                              : link.single ? Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
+                fragmentShader: link.single ? Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
                                             : Qt.resolvedUrl("shaders/swirl_pressure2.frag.qsb")
-                property variant uPressure: link.warm ? ((root._primed && root._pTail) ? root._pTail.out : divBuf)
-                                          : (link.index === 0 || !link.prev) ? pClearBuf : link.prev.out
+                property variant uPressure: (link.index === 0 || !link.prev) ? pClearBuf : link.prev.out
                 property variant uDivergence: divBuf
                 property vector4d texel: root._texel
-                property real value: root.pressureScale   // swirl_pressure2c only (the other two have no such uniform)
             }
             ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
                 id: pBuf

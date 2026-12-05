@@ -337,8 +337,6 @@ ShellRoot {
             required property var modelData
             screen: modelData
             locked: nyxLock.locked      // bar-fog-perf: the fog stops while the session is locked
-            // Q-002d: a presented frame with no new fog step draws one quad (SeamFrameCache.qml)
-            SeamFrameCache { }
         }
     }
 
