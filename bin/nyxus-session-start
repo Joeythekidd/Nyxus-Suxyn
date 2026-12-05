@@ -57,6 +57,50 @@ if [[ -x /usr/local/bin/start-hyprland || -x /usr/local/bin/Hyprland ]]; then
   unset -v _nyx_path _nyx_parts _nyx_p
 fi
 
+# ── SAFE SESSION (Q-035 rec-safe-mode) ──────────────────────────────────────
+# The SAFE session is the normal desktop without the startup apps, the desktop
+# widgets, Station, the pointer trail and the user's own binds/rules. It is
+# decided HERE, before Hyprland starts, because hyprland.conf reads it through
+# hyprlang `# hyprlang if !NYXUS_SAFE_MODE` blocks (scripts/hypr-safe-gate.py)
+# and the shell through Quickshell.env (SafeMode.qml). Three ways in, none of
+# them needs the boot menu or the greeter's code:
+#   · --safe     the "Nyxus Suxyn (safe mode)" entry in the session list
+#                (wayland-sessions/nyxus-safe.desktop, Exec=nyxus-session-start --safe)
+#   · a flag     Settings ▸ Recovery ▸ "Start in safe mode at the next sign-in"
+#                writes $XDG_STATE_HOME/nyxus/safe-next-login; it is USED UP
+#                here (renamed .used) before anything else can fail, so a safe
+#                sign-in can never repeat by itself
+#   · Shift      held as the desktop starts (nyxus-safe-keycheck, read-only,
+#                fails closed: no console / no answer = normal session)
+# Nothing is written to settings, nothing is pushed into the systemd user
+# environment (a later normal sign-in must not inherit it), and the normal
+# path below is unchanged when none of the three is there.
+# NYXUS_SAFE_KEYCHECK=0 turns the Shift check off.
+_nyx_safe=""
+for _nyx_a in "$@"; do
+  if [[ "${_nyx_a}" == "--safe" ]]; then _nyx_safe="menu"; fi
+done
+_nyx_state="${XDG_STATE_HOME:-${HOME}/.local/state}/nyxus"
+if [[ -z "${_nyx_safe}" && -f "${_nyx_state}/safe-next-login" ]]; then
+  if mv -f "${_nyx_state}/safe-next-login" "${_nyx_state}/safe-next-login.used" 2>/dev/null; then
+    _nyx_safe="settings"
+  fi
+fi
+if [[ -z "${_nyx_safe}" && "${NYXUS_SAFE_KEYCHECK:-1}" != "0" ]] \
+   && command -v nyxus-safe-keycheck >/dev/null 2>&1; then
+  # -k 0.5: a keycheck that ignores SIGTERM is SIGKILLed 0.5 s later, so sign-in never waits > 4 s.
+  if timeout -k 0.5 3 nyxus-safe-keycheck --wait 0.3 2>/dev/null; then _nyx_safe="key"; fi
+fi
+if [[ -n "${_nyx_safe}" ]]; then
+  export NYXUS_SAFE_MODE=1 NYXUS_SAFE_REASON="${_nyx_safe}"
+  mkdir -p "${_nyx_state}" "${XDG_CACHE_HOME:-${HOME}/.cache}/nyxus" 2>/dev/null || true
+  printf 'at=%s\nreason=%s\n' "$(date +%s)" "${_nyx_safe}" >"${_nyx_state}/safe-last-login" 2>/dev/null || true
+  echo "$(date -Is) SAFE session (${_nyx_safe})" >>"${XDG_CACHE_HOME:-${HOME}/.cache}/nyxus/session.log" 2>/dev/null || true
+else
+  unset NYXUS_SAFE_MODE NYXUS_SAFE_REASON
+fi
+unset -v _nyx_safe _nyx_a _nyx_state
+
 export XDG_CURRENT_DESKTOP=Hyprland
 export XDG_SESSION_TYPE=wayland
 export XDG_SESSION_DESKTOP=Hyprland
@@ -339,6 +383,33 @@ fi
 if grep -qE '(^| )nyxus\.safemode=1( |$)' /proc/cmdline 2>/dev/null \
    && command -v nyxus-hypr-launch >/dev/null 2>&1; then
   exec nyxus-hypr-launch >>"${SESSION_LOG}" 2>&1
+fi
+
+# ── COMPOSITOR GPU (Q-031c, S04-06): keep Hyprland off the NVIDIA card ──────
+# On a hybrid laptop (built-in panel on the integrated GPU + an NVIDIA card) Hyprland held the NVIDIA card awake
+# all session: aquamarine opened it as a second GPU, and the renderer's EGL device scan loaded NVIDIA's EGL driver,
+# which keeps /dev/nvidia* open. nyxus-compositor-gpu decides (read-only sysfs) and prints "<card> <egl-file>" or
+# nothing. Only a line that passes every check below is used: then Hyprland gets AQ_DRM_DEVICES=<card> (resolved
+# from the stable by-path name this login) and Mesa's EGL vendor file, plus the Q-031 markers so the desktop layer
+# and the Nyxus prime-run give apps their original values back. ANYTHING else (helper missing, slow, wrong, a
+# screen on the NVIDIA card's port, the owner's `off`, a pinned login that never came up) = nothing exported and
+# the exec below runs exactly as before. Placed after the safe-mode branch: safe mode is never pinned.
+if command -v nyxus-compositor-gpu >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 \
+   && [[ -z "${AQ_DRM_DEVICES+x}" && -z "${__EGL_VENDOR_LIBRARY_FILENAMES+x}" && -z "${NYXUS_IGPU_ENV+x}" ]]; then
+  _nyx_cg="$(timeout 3 nyxus-compositor-gpu --session 2>>"${SESSION_LOG}")" || _nyx_cg=""
+  _nyx_aq=""; _nyx_egl=""; _nyx_more=""
+  read -r _nyx_aq _nyx_egl _nyx_more <<<"${_nyx_cg}" || true
+  if [[ "${_nyx_aq}" =~ ^/dev/dri/card[0-9]+$ && -c "${_nyx_aq}" \
+        && "${_nyx_egl}" =~ ^/[A-Za-z0-9/._-]+\.json$ && -r "${_nyx_egl}" && -z "${_nyx_more}" ]]; then
+    _nyx_saved=""
+    if [[ -n "${VK_LOADER_DRIVERS_DISABLE+x}" ]]; then
+      export NYXUS_IGPU_ORIG_VK="${VK_LOADER_DRIVERS_DISABLE}"; _nyx_saved="VK_LOADER_DRIVERS_DISABLE"
+    fi
+    export NYXUS_IGPU_ENV=1 NYXUS_IGPU_SAVED="${_nyx_saved}"
+    export AQ_DRM_DEVICES="${_nyx_aq}" __EGL_VENDOR_LIBRARY_FILENAMES="${_nyx_egl}"
+    printf 'nyxus-session-start: compositor GPU pinned: AQ_DRM_DEVICES=%s\n' "${_nyx_aq}" >>"${SESSION_LOG}" 2>/dev/null || true
+  fi
+  unset -v _nyx_cg _nyx_aq _nyx_egl _nyx_more _nyx_saved
 fi
 
 # Prefer the distro wrapper if present (Hyprland 0.55+), else bare binary.

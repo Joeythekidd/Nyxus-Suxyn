@@ -1,0 +1,22 @@
+#!/bin/sh
+# prime-run CMD [ARGS…] — run CMD on the NVIDIA card (PRIME render offload). Nyxus version (Q-031c, S04-06).
+#
+# Same three variables as the stock nvidia-prime script. One addition: on a hybrid laptop the Nyxus session keeps
+# the compositor (and the desktop helpers) off the NVIDIA card by giving them Mesa's EGL vendor file only, and marks
+# that with NYXUS_IGPU_ENV=1 + the original values (see nyxus-igpu-env / nyxus-compositor-gpu). Apps inherit it from
+# the compositor. An app that is explicitly sent to the NVIDIA card must see NVIDIA's EGL driver again, so the
+# original values come back first; without the marker nothing is touched.
+if [ "${NYXUS_IGPU_ENV:-}" = 1 ]; then
+    case " ${NYXUS_IGPU_SAVED:-} " in
+        *" __EGL_VENDOR_LIBRARY_FILENAMES "*) export __EGL_VENDOR_LIBRARY_FILENAMES="${NYXUS_IGPU_ORIG_EGL-}" ;;
+        *) unset __EGL_VENDOR_LIBRARY_FILENAMES ;;
+    esac
+    case " ${NYXUS_IGPU_SAVED:-} " in
+        *" VK_LOADER_DRIVERS_DISABLE "*) export VK_LOADER_DRIVERS_DISABLE="${NYXUS_IGPU_ORIG_VK-}" ;;
+        *) [ "${VK_LOADER_DRIVERS_DISABLE-}" = '*nvidia*' ] && unset VK_LOADER_DRIVERS_DISABLE ;;   # only the wrapper's value
+    esac
+    unset NYXUS_IGPU_ENV NYXUS_IGPU_SAVED NYXUS_IGPU_ORIG_EGL NYXUS_IGPU_ORIG_VK
+fi
+[ $# -gt 0 ] || { echo "usage: prime-run CMD [ARGS...]" >&2; exit 2; }
+export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia
+exec "$@"

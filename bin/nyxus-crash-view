@@ -1,64 +1,54 @@
 #!/usr/bin/env bash
-# nyxus-crash-view — open a readable crash report in a terminal window.
-# Called by nyxus_crashd.py when a crash notification (or its "View report"
-# button) is clicked. Argument: the digest .json crashd wrote, or a PID.
-# With no argument it shows the most recent crash.
+# nyxus-crash-view — open a readable crash report.                         (Q-035 rec-crash-report)
+#   nyxus-crash-view [DIGEST.json | PID]      no argument = the most recent crash
+# Called by nyxus_crashd.py when a crash notification (or its "View report" button) is clicked.
+# 1. The desktop is up: Settings ▸ Recovery opens on the report (`qs ipc call recovery crash FILE`), which
+#    shows what crashed, where (the coredump's stack), the logs just before it and this system, and saves
+#    it as report-*.txt next to the digests. Nothing is sent anywhere.
+# 2. No shell answering: the same report (recovery-io.py crash-report) in a terminal window.
+# 3. No terminal either: the report on stdout.
+# Supersedes the 2026-11-13 live-only version (terminal + coredumpctl only); its report is kept as the
+# last fallback when recovery-io.py cannot be found.
 set -u
-DIR="${XDG_CACHE_HOME:-$HOME/.cache}/nyxus/crashes"
+DIR="${NYXUS_CRASH_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nyxus/crashes}"
 arg="${1:-}"
-if [ -z "$arg" ]; then arg="$(ls -t "$DIR"/*.json 2>/dev/null | head -1)"; fi
-[ -n "$arg" ] || { echo "nyxus-crash-view: no crash reports found in $DIR" >&2; exit 1; }
-out="$DIR/report-$(date +%Y%m%d-%H%M%S)-$$.txt"
-python3 - "$arg" > "$out" <<'PY'
-import json, subprocess, sys, time, os
-arg = sys.argv[1]
-d = {}
-if os.path.isfile(arg):
-    try: d = json.load(open(arg))
-    except Exception: d = {}
-    pid = str(d.get("pid") or "")
-else:
-    pid = arg
-ts = d.get("timestamp")
-when = time.strftime("%A %B %-d, %Y at %-I:%M:%S %p", time.localtime(int(ts) / 1e6)) if ts else "unknown"
-info = ""
-if pid:
-    try: info = subprocess.run(["coredumpctl", "info", pid, "--no-pager"], capture_output=True, text=True, timeout=25).stdout
-    except Exception: info = ""
-def field(name):
-    for line in info.splitlines():
-        s = line.strip()
-        if s.startswith(name + ":"): return s.split(":", 1)[1].strip()
-    return ""
-frames = [l.strip() for l in info.splitlines() if l.strip().startswith("#")][:10]
-prog = d.get("comm") or field("Executable") or "unknown"
-print("NYXUS CRASH REPORT")
-print("=" * 64)
-print(f"Program    : {prog}")
-print(f"When       : {when}")
-print(f"What ran   : {d.get('cmdline') or field('Command Line') or d.get('exe') or 'unknown'}")
-print(f"Signal     : {d.get('signal') or field('Signal') or 'unknown'}")
-print(f"Process ID : {pid or 'unknown'}")
-print(f"Core file  : {field('Storage') or 'not kept'}")
-print()
-print("WHERE IT CRASHED (innermost first)")
-print("-" * 64)
-print("\n".join(frames) if frames else "(no stack recorded — the core file may have been rotated away)")
-print()
-print("MORE")
-print("-" * 64)
-print(f"Full detail : coredumpctl info {pid}" if pid else "Full detail : coredumpctl list")
-print(f"Debugger    : coredumpctl debug {pid}" if pid else "")
-print(f"All crashes : coredumpctl list --since today")
-if os.path.isfile(arg): print(f"Digest file : {arg}")
-print()
-print("Press q to close.")
-PY
-term="$(command -v ghostty || command -v kitty || command -v foot || command -v alacritty || true)"
-if [ -n "$term" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
-  case "$term" in
-    */ghostty) exec "$term" --title="Crash report" -e less -R "$out" ;;
-    *)         exec "$term" -e less -R "$out" ;;
-  esac
+if [ -z "$arg" ]; then
+  arg="$(ls -t "$DIR"/*.json 2>/dev/null | head -1)"
+  [ -n "$arg" ] || { echo "nyxus-crash-view: no crash reports in $DIR" >&2; exit 1; }
+elif [[ "$arg" =~ ^[0-9]+$ ]]; then          # a PID: the digest crashd wrote for it
+  f="$(grep -lE "\"pid\": *\"$arg\"" "$DIR"/*.json 2>/dev/null | tail -1)"
+  [ -n "$f" ] && arg="$f"
 fi
-exec less -R "$out"
+[ -f "$arg" ] && arg="$(readlink -f "$arg")"
+
+# 1. the desktop's own Recovery page
+if [ -f "$arg" ] && command -v qs >/dev/null 2>&1; then
+  r="$(timeout 5 qs ipc call recovery crash "$arg" 2>/dev/null)"
+  [ "$r" = "showing" ] && exit 0
+fi
+
+# 2./3. the same report as text
+IO=""
+for c in "${NYXUS_RECOVERY_IO:-}" "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/recovery-io.py" /etc/xdg/quickshell/recovery-io.py; do
+  [ -n "$c" ] && [ -f "$c" ] && { IO="$c"; break; }
+done
+text=""
+if [ -n "$IO" ] && [ -f "$arg" ]; then
+  text="$(python3 "$IO" crash-report "$arg" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("text") or d.get("error",""))')"
+fi
+if [ -z "$text" ]; then
+  pid=""; [ -f "$arg" ] && pid="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("pid") or "")' "$arg" 2>/dev/null)"
+  [[ "$arg" =~ ^[0-9]+$ ]] && pid="$arg"
+  text="NYXUS CRASH REPORT
+$( [ -n "$pid" ] && coredumpctl info "$pid" --no-pager 2>&1 | head -60 || echo "(no process id: see coredumpctl list)")"
+fi
+out="$DIR/report-$(date +%Y%m%d-%H%M%S)-view.txt"
+[ -f "$out" ] || { umask 077; printf '%s\n' "$text" > "$out"; }
+for t in "${TERMINAL:-}" xdg-terminal-exec ghostty kitty alacritty foot; do
+  [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 || continue
+  case "$t" in
+    xdg-terminal-exec) exec "$t" less -R "$out" ;;
+    *) exec "$t" -e less -R "$out" ;;
+  esac
+done
+printf '%s\n' "$text"

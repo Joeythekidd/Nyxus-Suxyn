@@ -134,6 +134,13 @@ def report() -> dict:
         why = "renders on it or drives its outputs" if h["renders"] else ("CUDA/compute" if any("uvm" in d for d in h["devices"])
                                                     else "opened it (driver probe)")
         f.append(f"Held by {h['comm']} (pid {h['pid']}): {why}.")
+        if h["comm"] == "Hyprland":           # Q-031c: the compositor's second-GPU open + EGL device scan
+            env = (rd(f"/proc/{h['pid']}/environ") or "").split("\0")
+            pinned = next((e.split("=", 1)[1] for e in env if e.startswith("AQ_DRM_DEVICES=")), None)
+            f.append(f"  The compositor was started pinned to {pinned} but still holds it: check "
+                     "__EGL_VENDOR_LIBRARY_FILENAMES in its environment." if pinned else
+                     "  The compositor was started unpinned (it opens the card as a second GPU and loads NVIDIA's "
+                     "EGL driver). `nyxus-compositor-gpu --explain` says what the next login will do.")
     if r["hidden_system_processes"]:
         f.append(f"{r['hidden_system_processes']} processes of other users (system services) could not be "
                  "checked without root.")
