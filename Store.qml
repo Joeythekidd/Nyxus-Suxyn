@@ -1470,7 +1470,7 @@ AppWindow {
         function key(name: string): string { return win.pressKey(name); }
         function state(): string {
             return JSON.stringify({ page: win.page, detail: win.detailApp ? win.detailApp.id : "", query: win.query, mode: win.mode,
-                                    back: win.navStack.length, fwd: win.fwdStack.length, lightbox: win.lightboxAt,
+                                    back: win.navStack.length, fwd: win.fwdStack.length, lightbox: win.lightboxAt, limit: win.searchLimit,
                                     updates: win.shownUpdates.length, queue: win.txQueue.length, tx: win.txCur ? win.txCur.id : "", txState: win.txState });
         }
     }

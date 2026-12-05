@@ -70,9 +70,12 @@ ColumnLayout {
         return id === "pacman" ? (sp.r.pacmanTotal || 0) : id === "aur" ? (sp.r.aurTotal || 0) : (sp.r.flatpakTotal || 0);
     }
     function onRow() { var r = sp.flat[lv.currentIndex]; return !!r && r.kind === "row"; }
+    // a group heading with more results behind it: the keyboard stops there too (Enter = Show more)
+    function hasMore(r) { return !!r && r.kind === "cap" && r.total > r.n && r.gid !== "catalog" && !!sp.s && sp.s.searchLimit < 5000; }
+    function stop(i) { var r = sp.flat[i]; return !!r && (r.kind === "row" || sp.hasMore(r)); }
     function step(d) {
         var i = lv.currentIndex;
-        do { i += d; } while (i >= 0 && i < sp.flat.length && sp.flat[i].kind !== "row");
+        do { i += d; } while (i >= 0 && i < sp.flat.length && !sp.stop(i));
         if (i >= 0 && i < sp.flat.length) { lv.currentIndex = i; lv.positionViewAtIndex(i, ListView.Contain); }
     }
 
@@ -150,8 +153,16 @@ ColumnLayout {
         currentIndex: -1
         Keys.onDownPressed: sp.step(1)
         Keys.onUpPressed: sp.step(-1)
-        Keys.onReturnPressed: { if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); } if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app); }
-        Keys.onEnterPressed: { if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); } if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app); }
+        Keys.onReturnPressed: {
+            if (sp.hasMore(sp.flat[lv.currentIndex])) { sp.s.showMoreResults(); return; }
+            if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); }
+            if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app);
+        }
+        Keys.onEnterPressed: {
+            if (sp.hasMore(sp.flat[lv.currentIndex])) { sp.s.showMoreResults(); return; }
+            if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); }
+            if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app);
+        }
         Keys.onMenuPressed: if (sp.onRow()) sp.s.appMenu(sp.flat[lv.currentIndex].app, "search")
         onActiveFocusChanged: if (activeFocus && !sp.onRow()) { lv.currentIndex = -1; sp.step(1); }
         // results from the slower sources arrive after the first ones and rebuild the list (the view then jumps to
@@ -190,10 +201,17 @@ ColumnLayout {
                 }
                 // more than one page of results: bring the next ones in (or type more to narrow it)
                 SetButton {
+                    id: moreBtn
                     visible: row.isCap && !!row.st && row.modelData.total > row.modelData.n && row.modelData.gid !== "catalog" && row.st.searchLimit < 5000
                     small: true; ghost: true; icon: "down"
                     text: qsTr("Show %1 more").arg(Math.min(240, row.modelData.total - row.modelData.n))
                     onClicked: row.st.showMoreResults()
+                    // the keyboard is on this heading: Enter shows more
+                    Rectangle {
+                        visible: row.cur && row.isCap
+                        anchors.fill: parent; anchors.margins: -3; radius: Theme.r2
+                        color: "transparent"; border.width: 2; border.color: Theme.accent
+                    }
                 }
             }
 

@@ -134,7 +134,7 @@ Item {
                         width: Theme.px(parent.width * 0.28)
                         color: Theme.soften(Theme.copper, 0.85)
                         NumberAnimation on x {
-                            running: sheen.visible && tx.visible
+                            running: sheen.visible && tx.visible && !!tx.s && tx.s.open      // never animates in a closed Store
                             from: -sheen.width; to: sheen.parent.width
                             duration: 1400; loops: Animation.Infinite
                         }

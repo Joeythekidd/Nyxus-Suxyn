@@ -49,7 +49,7 @@ Flickable {
     }
     Component.onCompleted: { home.loadShots(); if (home.s && !home.s.instLoaded && !home.s.instLoading) home.s.loadInstalled(); }
     Connections { target: home.s; function onFeaturedChanged() { home.loadShots(); } }
-    Timer { interval: 8000; repeat: true; running: home.visible && !heroHov.hovered && !heroBox.activeFocus && home.s && home.s.featured.length > 1
+    Timer { interval: 8000; repeat: true; running: home.visible && !!home.s && home.s.open && !heroHov.hovered && !heroBox.activeFocus && home.s && home.s.featured.length > 1
             onTriggered: home.heroAt = (home.heroAt + 1) % home.s.featured.length }
 
     ScrollRail { flick: home }
