@@ -216,6 +216,15 @@ FloatingWindow {
             }
         } catch (e) { }
         if (win.visible) WinCtl.claim(win);
+        // Built already open (an AppSlot builds an app only when it is wanted): the app's own
+        // onOpenChanged / onVisibleChanged never saw the change, so replay them once everything is
+        // complete. That is where apps load their data, take keys and arm the size memory.
+        if (win.open) Qt.callLater(win.replayOpen);
+    }
+    function replayOpen() {
+        if (!win.open) return;
+        win.openChanged();
+        if (win.visible) win.visibleChanged();
     }
     Component.onDestruction: WinCtl.release(win)
 
