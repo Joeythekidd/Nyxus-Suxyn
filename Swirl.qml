@@ -1499,46 +1499,28 @@ Item {
     property real detDt: 0.012
     readonly property var detAt: detSeed === 0 ? []
         : String(Quickshell.env("NYXUS_SWIRL_DET_AT") || "").split(",").filter(x => x.length > 0).map(x => parseInt(x))
-    // The first step waits NYXUS_SWIRL_DET_START ms (default 9000) so that nothing that settles on the wall clock
-    // while the shell starts (window size, fades) can land on a different step. After the last DET_AT step the
-    // field starts again from nothing with the same seed, NYXUS_SWIRL_DET_PASSES times in all (default 1): the
-    // order in which Qt updates the solver's layers differs from one process to the next (and the field with it),
-    // so two settings can only be compared step for step as two passes of ONE process.
+    // The first step waits NYXUS_SWIRL_DET_START ms (default 15000) so that nothing that settles on the wall clock
+    // while the shell starts (window size, fades, the wallpaper's entrance) lands on a different step.
+    // Two more inputs follow the wall clock and are NOT pinned here (they live in Theme.qml and PaintMood.qml):
+    // the paint colour drift and the load-driven lean of the paint ramp. The ramp is the dye colour and the dye's
+    // weight feeds the flow, so a comparison must hold both still on both sides (the fence harness does, in its
+    // own copy of the tree). With that, two processes give the same picture pixel for pixel.
     property bool _detHold: detSeed !== 0
     property int _detS: 0
     property int _detStep: 0
-    property int _detPass: 0
-    readonly property int _detPasses: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_PASSES") || "1") || 1)
-    function _detRestart() {
-        _primeSteps = 0; time = 0; _stepCount = 0; _detS = 0; _detPass++;
-        _roam = null; _bolts = [null, null]; _boltLive = false;
-        _lastPoke = -1e9; _lastPaint = -1e9; _idleRateNow = false;
-        _dolPending = null; _plsPending = null; _dolLive = false; _plsLive = false;
-        velSplat.dolA = _zero; dyeSplat.dolA = _zero; velSplat.pls = _zero; dyeSplat.pls = _zero;
-        for (let i = 0; i < 6; i++) _clearSlot(i);
-        _pHave = false; _pLast = false; _emitters = []; _dollops = []; _introAt = -1;
-        _sw = ({ n: 0, seen: 0, at: 0 });
-        _buildStirrers();
-        console.warn("SWIRLDET pass", _detPass, "starts, size", width, height, _simW, _simH);
-        _detHold = false;
-    }
     Timer {
-        interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_START") || "9000") || 9000)
+        interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_START") || "15000") || 15000)
         running: root.detSeed !== 0
-        onTriggered: root._detRestart()
+        onTriggered: { console.warn("SWIRLDET start, size", root.width, root.height, root._simW, root._simH); root._detHold = false; }
     }
     function _detPause(k) {
         _detHold = true; _detStep = k; detHold.restart();
-        console.warn("SWIRLDET pause at", k, "pass", _detPass, "time", time.toFixed(4), "rng", _detS);
+        console.warn("SWIRLDET pause at", k, "time", time.toFixed(4), "rng", _detS);
     }
     Timer {
         id: detHold
         interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_HOLD") || "0") || 0)
-        onTriggered: {
-            console.warn("SWIRLDET resume after", root._detStep, "pass", root._detPass);
-            if (root._detStep === root.detAt[root.detAt.length - 1] && root._detPass < root._detPasses) root._detRestart();
-            else root._detHold = false;
-        }
+        onTriggered: { console.warn("SWIRLDET resume after", root._detStep); root._detHold = false; }
     }
     function _rand() {
         if (detSeed === 0) return Math.random();
