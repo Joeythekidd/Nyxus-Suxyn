@@ -2409,7 +2409,7 @@ AppWindow {
                                     "xfer": win.xferActive, "xferShown": win.xferShow, "xferOp": win.xferOp, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
                                     "cursor": (pn && pn.cursorIdx >= 0 && pn.cursorIdx < pn.shown.length) ? pn.shown[pn.cursorIdx].name : "",
                                     "preview": win.previewPath, "network": win.network.length,
-                                    "sel": pn ? pn.selPaths.map(function (x) { return win.baseName(x); }) : [],
+                                    "sel": pn ? pn.selPaths.slice(0, 40).map(function (x) { return win.baseName(x); }) : [],
                                     "clipHas": win.clipHas, "inTrash": win.inTrash,
                                     "undo": win.undoLabel, "redo": win.redoLabel,
                                     "order": win.tabs.map(function (t) { return win.baseName(t.left.currentPath); }),
