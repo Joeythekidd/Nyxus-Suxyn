@@ -599,6 +599,14 @@ FloatingWindow {
             function walk(it, depth) {
                 if (!it || depth > 60 || !it.visible) return;
                 var k = kindOf(it);
+                // a row that goes somewhere (a link): its centre, so a test can follow it by pointer
+                if (k === "" && it.isSetRow === true && it.navigates === true && it.available !== false
+                        && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
+                    seen.push(it);
+                    var rc = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
+                    out.push({ t: "SetNavRow", row: String(it.title || ""), key: "", en: it.enabled === true,
+                               x: Math.round(rc.x), y: Math.round(rc.y), w: Math.round(it.width), h: Math.round(it.height) });
+                }
                 if (k !== "" && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
                     seen.push(it);
                     var c = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
