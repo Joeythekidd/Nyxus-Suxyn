@@ -150,23 +150,65 @@ def _aur_flags() -> list[str]:
     return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", pk]
 
 
-def _pkgbuild(pkg: str) -> tuple[str, str]:
-    """(PKGBUILD text, error) for an AUR package, fetched without building anything."""
+# Q-032c (N1 + N2): the review fingerprint. The Store, bin/nyxus-pkgsign-makepkg and
+# `nyxus-pkgsign sign` compute it the SAME way, over the SAME raw PKGBUILD bytes (no text
+# decoding, so a CRLF file hashes alike everywhere; scripts/test-nyxus-pkgsign checks the three
+# copies agree):
+#   * no pkgver() function: plain sha256 of the file's bytes, exactly as AUR serves it;
+#   * a pkgver() function (VCS / -git packages): makepkg itself rewrites the column-0
+#     `pkgver=` and `pkgrel=` lines (pacman's update_pkgver: `pkgver=*([^ ])` -> the new
+#     version, `pkgrel=*([^ ])` -> 1, and a missing last newline added). ONLY the value on such
+#     a line is left out, and only when it is a plain version word (letters, digits . _ +,
+#     optionally in matching quotes) followed by the end of the line or a space; the rest of
+#     that line and every other line stay covered. `pkgver=2;curl ...` or anything else added
+#     on the line is hashed as written, so it still fails.
+_PKGVER_FN = _re.compile(rb"^[ \t]*(?:function[ \t]+)?pkgver[ \t]*\([ \t]*\)", _re.M)
+_MAKEPKG_LINE = _re.compile(rb"^(pkgver=(?:'[A-Za-z0-9._+]+'|\"[A-Za-z0-9._+]+\"|[A-Za-z0-9._+]+)"
+                            rb"|pkgrel=(?:'[0-9]+(?:\.[0-9]+)?'|\"[0-9]+(?:\.[0-9]+)?\"|[0-9]+(?:\.[0-9]+)?))"
+                            rb"(\r?$| .*)", _re.S)
+
+
+def review_sha(raw: bytes) -> str:
+    """The review fingerprint of a PKGBUILD's raw bytes (see the comment above)."""
+    if not _PKGVER_FN.search(raw):
+        return hashlib.sha256(raw).hexdigest()
+    lines = raw.split(b"\n")
+    if lines and lines[-1] == b"":
+        lines.pop()
+    out = []
+    for ln in lines:
+        m = _MAKEPKG_LINE.match(ln)
+        if m:
+            rest = m.group(2)
+            ln = m.group(1)[:7] + b"\0" + (b"" if rest in (b"", b"\r") else rest)
+        out.append(ln)
+    return hashlib.sha256(b"nyxus-review-vcs-1\n" + b"\n".join(out) + b"\n").hexdigest()
+
+
+def _strip_gp_header(out: bytes, pkg: str) -> bytes:
+    """yay -Gp prints "\\n\\n# <pkg>\\n\\n" before the PKGBUILD; the build clone has the file
+    without it. Drop exactly that header so the Store hashes the same bytes the build uses."""
+    head = b"\n\n# " + pkg.encode() + b"\n\n"
+    return out[len(head):] if out.startswith(head) else out
+
+
+def _pkgbuild(pkg: str) -> tuple[bytes, str]:
+    """(raw PKGBUILD bytes, error) for an AUR package, fetched without building anything."""
     if MOCK:   # test mode: the build script comes from the fixture ("pkgbuild": {pkg: text}); nothing is fetched
         text = (_fix().get("pkgbuild") or {}).get(pkg, "")
-        return (text, "") if text else ("", "no build script for %s in the fixture" % pkg)
+        return (text.encode(), "") if text else (b"", "no build script for %s in the fixture" % pkg)
     if not AUR_HELPER:
-        return "", "No AUR helper (yay or paru)."
+        return b"", "No AUR helper (yay or paru)."
     if _bad_pkg(pkg):
-        return "", "bad package name"
+        return b"", "bad package name"
     try:
-        r = subprocess.run([AUR_HELPER, "-Gp", pkg], capture_output=True, text=True, timeout=40,
-                           stdin=subprocess.DEVNULL, env=dict(os.environ, PATH=ROOT_PATH, LC_ALL="C"), errors="replace")
+        r = subprocess.run([AUR_HELPER, "-Gp", pkg], capture_output=True, timeout=40,
+                           stdin=subprocess.DEVNULL, env=dict(os.environ, PATH=ROOT_PATH, LC_ALL="C"))
     except Exception as exc:
-        return "", str(exc)
+        return b"", str(exc)
     if r.returncode != 0 or not r.stdout.strip():
-        return "", (r.stderr or "could not fetch the build script").strip()[-300:]
-    return r.stdout, ""
+        return b"", (r.stderr.decode("utf-8", "replace") or "could not fetch the build script").strip()[-300:]
+    return _strip_gp_header(r.stdout, pkg), ""
 
 
 def _aur_gate(pkgs: list[str]) -> None:
@@ -177,10 +219,10 @@ def _aur_gate(pkgs: list[str]) -> None:
         raise RuntimeError("AUR packages are installed one at a time, so each build script can be reviewed.")
     if not AUR_REVIEWED:
         raise RuntimeError("Review the build script first (it has not been shown yet).")
-    text, err = _pkgbuild(pkgs[0])
+    raw, err = _pkgbuild(pkgs[0])
     if err:
         raise RuntimeError("Could not re-check the build script: " + err)
-    if hashlib.sha256(text.encode()).hexdigest() != AUR_REVIEWED:
+    if review_sha(raw) != AUR_REVIEWED:
         raise RuntimeError("The build script changed after you reviewed it. Nothing was built; review it again.")
 
 # ── TEST MODES ───────────────────────────────────────────────────────────
@@ -2275,10 +2317,11 @@ def cmd_shot(url: str) -> None:
 
 def cmd_pkgbuild(pkg: str) -> None:
     """The AUR build script, for the review step. Nothing is built."""
-    text, err = _pkgbuild(pkg)
+    raw, err = _pkgbuild(pkg)
     if err:
         json.dump({"ok": False, "error": err}, sys.stdout)
         return
+    text = raw.decode("utf-8", "replace")
     deps = []
     out = _run([AUR_HELPER, "-Si", pkg], 25)
     for b in _parse_blocks(out):
@@ -2289,8 +2332,10 @@ def cmd_pkgbuild(pkg: str) -> None:
                     deps.append(n)
     aur_deps = [d for d in deps if not _bad_pkg(d) and subprocess.run(["pacman", "-Si", d], capture_output=True).returncode != 0
                 and subprocess.run(["pacman", "-Qi", d], capture_output=True).returncode != 0]
-    json.dump({"ok": True, "pkg": pkg, "sha256": hashlib.sha256(text.encode()).hexdigest(),
-               "lines": text.count("\n") + 1, "text": text[:60000], "truncated": len(text) > 60000,
+    # N4: a last line that ends in a newline is not one more line
+    lines = text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+    json.dump({"ok": True, "pkg": pkg, "sha256": review_sha(raw),
+               "lines": lines, "text": text[:60000], "truncated": len(text) > 60000,
                "aurDeps": aur_deps}, sys.stdout)
 
 
