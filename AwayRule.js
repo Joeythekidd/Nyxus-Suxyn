@@ -40,6 +40,6 @@ function heldWhy(locked, fullscreenOver, musicFaded, awayPause, isAway) {
 // mute (nyxus-beat-tap.sh), so sink events count. Source, card and client chatter does not. While this stream is alive the tap needs no
 // timer to catch the one case no Quickshell event announces (a long-lived stream that un-corks).
 function tapEvent(line) {
-    var m = /^Event '(new|change|remove)' on (sink-input|sink|server)\b/.exec(String(line || "").trim());
+    var m = /^Event '(new|change|remove)' on (sink-input|sink|server) #/.exec(String(line || "").trim());
     return !!m;
 }
