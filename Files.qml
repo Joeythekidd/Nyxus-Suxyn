@@ -246,6 +246,10 @@ AppWindow {
     property real xferT0: 0
     property real xferSpeed: 0                  // bytes / s, smoothed
     property var xferQueue: []                  // [{op, dest, paths}]
+    // The helper printed its last line (the step or transfer is over) but may still be exiting. The next
+    // queued job starts only from transferProc's onExited, so the old helper's exit is never mistaken for
+    // the new one dying, and a new helper never replaces one that is still running (Q-017c round 2, D2).
+    property bool xferFinalSeen: false
     property var xferPolicy: ({})
     property var xferPending: null              // { op, dest, paths, clashes, i }
     // Log out / restart / shut down (SessionEnd.qml, 2026-12-04): a copy or move in flight HOLDS the session
@@ -860,6 +864,10 @@ AppWindow {
             win.say(kind === "undo" ? qsTr("Queued: Undo after the current one") : qsTr("Queued: Redo after the current one"));
             return;
         }
+        if (transferProc.running) {             // the last helper has finished but not exited yet: start on its exit
+            win.xferQueue = [{ "op": kind, "dest": "", "paths": [] }].concat(win.xferQueue);
+            return;
+        }
         win.xferOp = kind;
         win.xferProgress = 0;
         win.xferBytes = 0;
@@ -874,10 +882,11 @@ AppWindow {
         win.xferT0 = Date.now();
         xferShowTimer.restart();
         transferProc.command = ["python3", win.io(), kind];
-        transferProc.running = false;
+        win.xferFinalSeen = false;
         transferProc.running = true;
     }
     function stepDone(r) {
+        win.xferFinalSeen = true;
         win.xferActive = false;
         win.xferShow = false;
         win.xferCancelling = false;
@@ -888,7 +897,7 @@ AppWindow {
         if (r.ok) Quickshell.execDetached(["python3", Quickshell.shellPath("startfind.py"), "ensure", "60"]);
         DiskGuardian.checkSoon();
         win.refreshAll();
-        Qt.callLater(win.nextQueued);
+        if (!transferProc.running) Qt.callLater(win.nextQueued);   // else onExited starts it
     }
     // "Moving" / "Copying" / "Undoing" / "Redoing": the card's verb and the log-out hold's
     function xferVerb() {
@@ -1003,6 +1012,10 @@ AppWindow {
                     .arg(clean.length === 1 ? win.baseName(clean[0]) : qsTr("%1 items").arg(clean.length)));
             return;
         }
+        if (transferProc.running) {             // the last helper has finished but not exited yet: start on its exit
+            win.xferQueue = [{ "op": op, "dest": dest, "paths": clean }].concat(win.xferQueue);
+            return;
+        }
         win.xferPolicy = ({});
         win.xferPending = { "op": op, "dest": dest, "paths": clean, "clashes": [], "i": 0 };
         win.runOp(["conflicts", dest].concat(clean), function (r) {
@@ -1014,7 +1027,7 @@ AppWindow {
         });
     }
     function nextQueued() {
-        if (!win.xferQueue.length || win.xferActive || win.xferPending) return;
+        if (!win.xferQueue.length || win.xferActive || win.xferPending || transferProc.running) return;
         var j = win.xferQueue[0];
         win.xferQueue = win.xferQueue.slice(1);
         if (j.op === "undo" || j.op === "redo") win.step(j.op);
@@ -1077,7 +1090,7 @@ AppWindow {
         xferShowTimer.restart();
         transferProc.command = ["python3", win.io(), "xfer", pend.op, pend.dest,
                                 JSON.stringify(win.xferPolicy)].concat(pend.paths);
-        transferProc.running = false;
+        win.xferFinalSeen = false;
         transferProc.running = true;
     }
     function cancelTransfer() {
@@ -1108,6 +1121,7 @@ AppWindow {
         }
         if (j.done) {
             DiskGuardian.checkSoon();          // a big copy is the usual way a disk fills: look again shortly
+            win.xferFinalSeen = true;
             win.xferActive = false;
             win.xferShow = false;
             win.xferCancelling = false;
@@ -1118,7 +1132,7 @@ AppWindow {
             else win.say(j.error || qsTr("Something could not be copied"));
             if (j.ok && j.undoNote) win.say((win.notice ? win.notice + " — " : "") + j.undoNote);
             win.refreshAll();
-            Qt.callLater(win.nextQueued);
+            if (!transferProc.running) Qt.callLater(win.nextQueued);   // else onExited starts it
         }
     }
     function dropUrls(drop, dest) {
@@ -2360,7 +2374,9 @@ AppWindow {
         command: ["true"]
         stdout: SplitParser { onRead: function (data) { win.xferLine(data); } }
         onExited: function (code) {
-            if (win.xferActive) {      // died without a final line
+            var finished = win.xferFinalSeen;
+            win.xferFinalSeen = false;
+            if (!finished && win.xferActive) {      // died without a final line
                 var wasStep = win.xferOp === "undo" || win.xferOp === "redo";
                 win.xferActive = false;
                 win.xferShow = false;
@@ -2371,8 +2387,8 @@ AppWindow {
                     win.loadUndoLabels();
                 } else win.say(qsTr("The copy stopped unexpectedly. Check the folder for unfinished files."));
                 win.refreshAll();
-                Qt.callLater(win.nextQueued);
             }
+            Qt.callLater(win.nextQueued);      // the ONLY place a queued job starts after a helper ran
         }
     }
     Process {

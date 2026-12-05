@@ -33,7 +33,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: (win.xferPhase === "verify" ? qsTr("Checking the copy of") : win.xferVerb())
-                          + " " + (win.xferName || "…") + (win.xferCount > 1 ? "  ·  " + qsTr("%1 of %2").arg(win.xferIndex).arg(win.xferCount) : "")
+                          + " " + (win.xferName || "…") + (win.xferCount > 1 ? "  ·  " + qsTr("%1 of %2").arg(Math.max(1, win.xferIndex)).arg(win.xferCount) : "")
                     color: Theme.text
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody

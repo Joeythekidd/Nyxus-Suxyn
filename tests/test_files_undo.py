@@ -469,8 +469,9 @@ class JournalIsUntrusted(FilesCase):
 
 
 def _other_drive():
-    """A folder on a different filesystem than the throwaway HOME (tmpfs /dev/shm), or None."""
-    shm = Path("/dev/shm")
+    """A folder on a different filesystem than the throwaway HOME (NYXUS_TEST_OTHER_DRIVE, e.g. a private
+    tmpfs; else /dev/shm), or None."""
+    shm = Path(os.environ.get("NYXUS_TEST_OTHER_DRIVE") or "/dev/shm")
     if not shm.is_dir() or not os.access(shm, os.W_OK):
         return None
     return Path(tempfile.mkdtemp(prefix="files-undo-drive-", dir=shm))
