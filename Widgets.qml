@@ -256,8 +256,9 @@ Scope {
     }
     // once when the card appears, then every 10 minutes (a DST change), and when the Clock window closes
     // (its zone list may have changed)
+    // Q-002c: not while away (each run is a python start); triggeredOnStart refreshes it when input ends it
     Timer {
-        running: root.on("clock")
+        running: root.on("clock") && !AwayWatch.away
         interval: 600000; repeat: true; triggeredOnStart: true
         onTriggered: { zoneProc.running = false; zoneProc.running = true; }
     }
@@ -359,7 +360,7 @@ Scope {
             if (AwayWatch.away) return;
             if (root.on("vitals") && !vsProc.running) vsProc.running = true;
             if (root.on("nowplaying") && MediaSource.hasPlayer && !mpStat.running) mpStat.running = true;
-            if (root.on("weather") || root.on("clock")) wxFile.reload();
+            // calendar, zone and weather timers above restart on resume (triggeredOnStart)
         }
     }
     readonly property string vsBatText: {
@@ -1035,7 +1036,7 @@ Scope {
     }
     // when the card appears, every 5 minutes, when the Calendar window closes, and when agenda.json changes
     Timer {
-        running: root.on("calendar")
+        running: root.on("calendar") && !AwayWatch.away
         interval: 300000; repeat: true; triggeredOnStart: true
         onTriggered: root.calRefresh()
     }
@@ -1191,13 +1192,13 @@ Scope {
     }
     Timer {
         id: wxLocateTimer
-        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
         interval: 30 * 60 * 1000; repeat: true
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
     Timer {
         id: wxLocateFirst
-        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
         interval: 40000; repeat: false
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
@@ -1215,7 +1216,7 @@ Scope {
     }
     // Once a minute while shown: is the cache stale enough to ask its owner for a new copy?
     Timer {
-        running: root.on("weather") || root.on("clock")
+        running: (root.on("weather") || root.on("clock")) && !AwayWatch.away
         interval: 60000; repeat: true
         triggeredOnStart: true
         onTriggered: {
