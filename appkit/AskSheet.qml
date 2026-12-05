@@ -13,6 +13,14 @@ import QtQuick.Layouts
 //              choices: [{ id: "term", label: "End task" }, { id: "kill", label: "Force quit" }],
 //              defaultId: "term" }, function (id) { ... })   // id is "" on cancel
 //
+// A LONG TEXT TO READ (Q-032 fix round 1, D5: the AUR review sheet cut a PKGBUILD at 14 lines, so
+// build() and package() were never on screen): pass `code` (shown WHOLE in a scrolling well, nothing
+// elided), `codeNote` (one line pinned under the well: line count, fingerprint; never scrolls away),
+// `codeMarks` ([{ label, line }]: buttons that jump to a line, e.g. build() / package()). A choice
+// with `needsRead: true` stays disabled until EVERY line of the well has been on screen (or it fits whole):
+// a jump button or End that skips the middle does not count, the skipped part still has to be scrolled through.
+// PageUp / PageDown / Home / End scroll the well; the wheel and the rail work as everywhere.
+//
 // REDESIGN BUILD PHASE 2026-11-28 — the card's material, shape and type only
 // (no approved render of a dialog exists): the canonical floating glass
 // (StartSlab, floorOn, the one 0.90 floor) at r3 instead of the etched,
@@ -30,6 +38,12 @@ Item {
     property var _cb: null
     property var _back: null
     property string cancelLabel: qsTr("Cancel")
+    property string code: ""
+    property string codeNote: ""
+    property var codeMarks: []
+    property bool codeRead: false
+    property var _seen: []              // the parts of the well (content pixels, [top, bottom]) that have been on screen
+    property int codeLine: -1           // the line the last jump went to (lit in the well)
     signal chosen(string id)
 
     property real _p: shown ? 1 : 0
@@ -45,6 +59,14 @@ Item {
         sh.choices = spec.choices || [];
         sh.defaultId = spec.defaultId || "";
         sh.cancelLabel = spec.cancelLabel || qsTr("Cancel");
+        sh.code = spec.code || "";
+        sh.codeNote = spec.codeNote || "";
+        sh.codeMarks = spec.codeMarks || [];
+        sh.codeRead = false;
+        sh._seen = [];
+        sh.codeLine = -1;
+        codeFlick.contentY = 0;
+        Qt.callLater(sh.checkRead);
         sh._cb = cb || null;
         // what had the keyboard when the question came up (2026-12-01): it gets it back with the answer.
         // Before, the keyboard stayed with the hidden sheet: after "Keep running" in Monitor the list no longer
@@ -73,11 +95,50 @@ Item {
         for (var i = 0; i < b.length; i++) if (b[i].activeFocus) at = i;
         b[at < 0 ? (d > 0 ? 0 : b.length - 1) : (at + d + b.length) % b.length].forceActiveFocus();
     }
+    function needsRead(c) { return !!c && c.needsRead === true && sh.code.length > 0 && !sh.codeRead; }
+    function checkRead() {
+        if (sh.codeRead) return;
+        if (!sh.code.length) { sh.codeRead = true; return; }
+        if (codeFlick.height <= 0 || codeFlick.contentHeight <= 0) return;
+        // add what is on screen now, merge, and see whether the whole script has been covered
+        var s = sh._seen.concat([[codeFlick.contentY, codeFlick.contentY + codeFlick.height]]);
+        s.sort(function (a, b) { return a[0] - b[0]; });
+        var m = [];
+        for (var i = 0; i < s.length; i++) {
+            if (m.length && s[i][0] <= m[m.length - 1][1] + 1) m[m.length - 1][1] = Math.max(m[m.length - 1][1], s[i][1]);
+            else m.push([s[i][0], s[i][1]]);
+        }
+        sh._seen = m;
+        if (m[0][0] <= 1 && m[0][1] >= codeFlick.contentHeight - 2) sh.codeRead = true;
+    }
+    // the character offset where line `n` (1-based) starts
+    function lineStart(n) {
+        var at = 0;
+        for (var i = 1; i < n; i++) {
+            var nl = sh.code.indexOf("\n", at);
+            if (nl < 0) break;
+            at = nl + 1;
+        }
+        return at;
+    }
+    function codeJump(n) {
+        var r = codeEdit.positionToRectangle(sh.lineStart(n));
+        sh.codeLine = n;
+        codeLit.y = r.y;
+        codeLit.height = Math.max(r.height, 1);
+        codeFlick.contentY = Math.max(0, Math.min(r.y - Theme.s4, codeFlick.contentHeight - codeFlick.height));
+    }
+    function codeScroll(dy) {
+        codeFlick.contentY = Math.max(0, Math.min(codeFlick.contentY + dy, codeFlick.contentHeight - codeFlick.height));
+    }
     function pick(id) {
         // only one of the offered choices' exact ids confirms; anything else ("none", "cancel", null, a typo) cancels
         var ok = false;
         if (typeof id === "string" && id.length)
-            for (var ci = 0; ci < sh.choices.length; ci++) if (sh.choices[ci] && sh.choices[ci].id === id) { ok = true; break; }
+            for (var ci = 0; ci < sh.choices.length; ci++) if (sh.choices[ci] && sh.choices[ci].id === id) {
+                if (sh.needsRead(sh.choices[ci])) return;   // not read to the end yet: the sheet stays
+                ok = true; break;
+            }
         if (!ok) id = "";
         var cb = sh._cb, back = sh._back;
         sh._cb = null;
@@ -106,6 +167,15 @@ Item {
         // only way forward is a red choice (Delete, Force quit — no default on purpose) could not be answered from
         // the keyboard at all. A focused button takes Enter / Space itself; a red one still asks for the second press.
         Keys.onPressed: function (ev) {
+            if (sh.code.length && (ev.key === Qt.Key_PageDown || ev.key === Qt.Key_PageUp || ev.key === Qt.Key_Home || ev.key === Qt.Key_End)) {
+                var page = codeFlick.height - Theme.s8;
+                if (ev.key === Qt.Key_PageDown) sh.codeScroll(page);
+                else if (ev.key === Qt.Key_PageUp) sh.codeScroll(-page);
+                else if (ev.key === Qt.Key_Home) sh.codeScroll(-codeFlick.contentHeight);
+                else sh.codeScroll(codeFlick.contentHeight);
+                ev.accepted = true;
+                return;
+            }
             if (ev.key === Qt.Key_Tab || ev.key === Qt.Key_Right || ev.key === Qt.Key_Down) sh.focusStep(1);
             else if (ev.key === Qt.Key_Backtab || ev.key === Qt.Key_Left || ev.key === Qt.Key_Up) sh.focusStep(-1);
             ev.accepted = true;                                 // a modal swallows every other key
@@ -115,7 +185,8 @@ Item {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: (1 - sh._p) * Theme.openRisePx
         opacity: sh._p
-        width: Math.min(parent.width - 2 * Theme.s5, Theme.wDialog)
+        // a sheet with a script to read is wider: a PKGBUILD line is often a long URL or checksum
+        width: Math.min(parent.width - 2 * Theme.s5, sh.code.length ? Math.round(Theme.wDialog * 1.6) : Theme.wDialog)
         height: col.implicitHeight + 2 * Theme.s6
         StartSlab {
             anchors.fill: parent
@@ -165,6 +236,97 @@ Item {
                 maximumLineCount: 14
                 elide: Text.ElideRight
             }
+            // the whole text, scrolling inside a well; nothing is elided
+            Flow {
+                Layout.fillWidth: true
+                visible: sh.code.length > 0 && sh.codeMarks.length > 0
+                spacing: Theme.s3
+                Text {
+                    renderType: Theme.textCrisp
+                    text: qsTr("Jump to")
+                    color: Theme.textMuted
+                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                    height: Theme.s8
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Repeater {
+                    model: sh.codeMarks
+                    SetButton {
+                        required property var modelData
+                        text: modelData.label
+                        small: true; ghost: true
+                        activeFocusOnTab: false
+                        onClicked: { sh.codeJump(modelData.line); keyCatch.forceActiveFocus(); }
+
+                    }
+                }
+            }
+            Rectangle {
+                id: codeWell
+                Layout.fillWidth: true
+                visible: sh.code.length > 0
+                Layout.preferredHeight: visible ? Math.min(codeEdit.implicitHeight + 2 * Theme.s3, Math.max(Theme.s9 * 4, Math.round(sh.height * 0.5))) : 0
+                radius: Theme.r1
+                color: Theme.soften(Theme.void_, 0.34)
+                border.width: 1
+                border.color: Theme.soften(Theme.text, Theme.aWash)
+                clip: true
+                Flickable {
+                    id: codeFlick
+                    anchors.fill: parent
+                    anchors.margins: Theme.s3
+                    anchors.rightMargin: Theme.s5
+                    contentWidth: width
+                    contentHeight: codeEdit.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    onContentYChanged: sh.checkRead()
+                    onHeightChanged: sh.checkRead()
+                    onContentHeightChanged: { if (!sh.codeRead) sh._seen = []; sh.checkRead(); }   // re-wrapped: count again
+                    Rectangle {
+                        id: codeLit
+                        width: codeFlick.width
+                        visible: sh.codeLine > 0
+                        color: Theme.soften(Theme.accent, 0.18)
+                    }
+                    TextEdit {
+                        id: codeEdit
+                        renderType: Theme.textCrisp
+                        width: codeFlick.width
+                        readOnly: true
+                        selectByMouse: true
+                        activeFocusOnPress: false
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
+                        text: sh.code
+                        color: Theme.text
+                        selectionColor: Theme.soften(Theme.accent, 0.45)
+                        selectedTextColor: Theme.text
+                        font.family: Theme.fNum
+                        font.pixelSize: Theme.tCaption
+                    }
+                }
+                ScrollRail { flick: codeFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                visible: sh.code.length > 0 && sh.codeNote.length > 0
+                text: sh.codeNote
+                color: Theme.text
+                font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                wrapMode: Text.Wrap
+            }
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                visible: sh.code.length > 0 && !sh.codeRead
+                text: qsTr("Scroll through the whole script to continue (PageDown, the wheel or the rail): every line has to have been on screen.")
+
+                color: Theme.textMuted
+                font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                wrapMode: Text.Wrap
+            }
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
@@ -187,7 +349,10 @@ Item {
                         required property var modelData
                         text: modelData.label
                         small: true
+                        enabled: !sh.needsRead(modelData)  // a script to read: only once every line was on screen
+
                         danger: modelData.danger === true   // only the dangerous choice is accented
+
                         // a safe choice is the plain button; the default (Enter) is still `defaultId`
                         onClicked: sh.pick(modelData.id)
                         // Tab stays INSIDE the question: a focused button would otherwise hand Tab to the window's

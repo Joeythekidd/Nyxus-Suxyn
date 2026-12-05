@@ -45,6 +45,7 @@ singleton PowerUsage      1.0 PowerUsage.qml
 singleton LinkWatch       1.0 LinkWatch.qml
 singleton BtScan          1.0 BtScan.qml
 singleton RecordWatch     1.0 RecordWatch.qml
+singleton PrivacyWatch    1.0 PrivacyWatch.qml
 singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton UpdateReport    1.0 UpdateReport.qml
 singleton DiskGuardian    1.0 DiskGuardian.qml
@@ -113,6 +114,7 @@ ChipScroll    1.0 ChipScroll.qml
 MediaArt      1.0 MediaArt.qml
 MediaViz      1.0 MediaViz.qml
 RecordHud     1.0 RecordHud.qml
+PrivacyPill   1.0 PrivacyPill.qml
 Spill         1.0 Spill.qml
 Starlight     1.0 Starlight.qml
 Starlight3D   1.0 Starlight3D.qml
@@ -287,6 +289,7 @@ SetPageAccount       1.0 SetPageAccount.qml
 SetPageAccess        1.0 SetPageAccess.qml
 SetPageBackup        1.0 SetPageBackup.qml
 SetPagePrivacy       1.0 SetPagePrivacy.qml
+SetPagePermissions   1.0 SetPagePermissions.qml
 SetPageSecurity      1.0 SetPageSecurity.qml
 SetPageSecboot       1.0 SetPageSecboot.qml
 SetPageCompositor    1.0 SetPageCompositor.qml

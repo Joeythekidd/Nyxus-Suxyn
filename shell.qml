@@ -671,6 +671,7 @@ ShellRoot {
     // holds the compact line (same slot as a notice). Off in Appearance.
     MediaCrest {}
     RecordHud {}
+    PrivacyPill {}   // sec-indicators (Q-032): mic / camera / screen in use, top-right
 
     // The emoji & symbol picker (WIP-704 · GAP-B7 · GAP-923). One instance,
     // like the Launcher: a single edge-less overlay the compositor centres,
