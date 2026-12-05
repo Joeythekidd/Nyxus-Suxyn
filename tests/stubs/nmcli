@@ -47,6 +47,9 @@ if a[:2] == ["connection", "modify"]:
     c.setdefault("props", {})[a[4]] = a[5]; save(); sys.exit(0)
 if a[:2] == ["connection", "import"]:
     path = a[-1]; base = os.path.splitext(os.path.basename(path))[0]; typ = a[3]
+    if os.environ.get("NMSTUB_KEEP"):                                   # what NM was given, and its mode
+        with open(os.environ["NMSTUB_KEEP"], "w") as k, open(path) as src: k.write(src.read())
+        with open(os.environ["NMSTUB_KEEP"] + ".mode", "w") as k: k.write(oct(os.stat(path).st_mode & 0o777))
     if st.get("refuse_import"): sys.stderr.write("Error: failed to import '%s': bad config\n" % path); sys.exit(1)
     conns.append({"name": base, "uuid": "u-" + base, "type": typ, "props": {}}); save(); sys.exit(0)
 sys.stderr.write("nmcli stub: unhandled %r\n" % a); sys.exit(2)

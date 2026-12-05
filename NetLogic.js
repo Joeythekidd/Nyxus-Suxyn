@@ -72,6 +72,7 @@ function radioWord(k) { return k === "wifi" ? "Wi-Fi" : k === "bt" ? "Bluetooth"
 function airplaneSub(view, busy) {
     if (busy) return "Working…";
     if (!view || view.mode === "none") return "No radios";
+    if (view.mode === "unknown") return "Unknown · NetworkManager is not answering";
     if (view.mode === "on") return view.hard_blocked && view.hard_blocked.length ? "On · a hardware switch holds " + view.hard_blocked.map(radioWord).join(", ") : "On";
     if (view.mode === "partial") {
         var on = [];

@@ -133,7 +133,11 @@ def read_radios(bt: str | None = None) -> dict:
 
 
 def airplane_view(r: dict, saved: dict) -> dict:
-    """What the UI shows. Radios that do not exist (None) never count either way."""
+    """What the UI shows. Radios that do not exist (None) never count either way. When NetworkManager
+    does not answer, Wi-Fi and mobile data are UNKNOWN, not off: the state is "unknown", never "On"."""
+    if not r.get("nm", True):
+        return {"mode": "unknown", "radios": {}, "on": False, "hard_blocked": [], "will_restore": [],
+                "error": "NetworkManager is not answering, so the radios can not be read."}
     present = {}
     if r["wifi"] is not None:
         present["wifi"] = r["wifi"]
@@ -166,6 +170,8 @@ def airplane_set(want_on: bool, bt: str | None = None) -> dict:
     r = read_radios(bt)
     view = airplane_view(r, load_json(sp, {}))
     errors = []
+    if view["mode"] == "unknown":
+        return {"ok": False, **view}
     if view["mode"] == "none":
         return {"ok": False, "error": "This computer has no radio to switch.", **view}
     if want_on:
@@ -455,7 +461,8 @@ def wifi_qr_payload(ssid: str, psk: str) -> str:
 
 def qr_matrix(payload: str):
     """Rows of 0/1 from qrencode (-t ASCII is two characters per module)."""
-    rc, so, err = run(["qrencode", "-t", "ASCII", "-m", "0", "-l", "M", "-o", "-", payload])
+    # the payload holds the Wi-Fi password: it goes in on stdin, never in argv (/proc/*/cmdline)
+    rc, so, err = run(["qrencode", "-t", "ASCII", "-m", "0", "-l", "M", "-o", "-"], stdin=payload)
     if rc != 0:
         return None, (err.strip() or "qrencode failed") if rc != 127 else "qrencode is not installed"
     rows = []
@@ -565,6 +572,62 @@ def vpn_validate(text: str):
     return "", "This does not look like a WireGuard (.conf) or OpenVPN (.ovpn) file."
 
 
+# Lines that make a VPN file RUN something. NetworkManager's importers ignore most of them today, but
+# Nyxus never passes them on: script hooks are stripped (and the person is told), and a file that
+# loads a plugin or pulls in another config is refused.
+WG_HOOKS = ("preup", "postup", "predown", "postdown")
+OVPN_STRIP = ("up", "down", "route-up", "route-pre-down", "ipchange", "client-connect", "client-disconnect",
+              "learn-address", "auth-user-pass-verify", "tls-verify", "script-security", "iproute", "up-restart")
+OVPN_REFUSE = ("plugin", "config")
+# OpenVPN directives that name a file: a relative path is made absolute against the original file's
+# folder, so the private copy we import still finds the ca/cert/key next to the original.
+OVPN_FILES = ("ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2", "pkcs12", "dh", "crl-verify",
+              "extra-certs", "secret", "auth-user-pass", "http-proxy-user-pass")
+
+
+def vpn_sanitize(kind: str, text: str, origin: Path):
+    """(text, stripped directive names, refusal or ""). Inline <ca>...</ca> blocks are left as they are."""
+    out, stripped = [], []
+    inline = None
+    for line in text.replace("\r\n", "\n").split("\n"):
+        s = line.strip()
+        if kind == "wireguard":
+            m = re.match(r"^([A-Za-z]+)\s*=", s)
+            if m and m.group(1).lower() in WG_HOOKS:
+                stripped.append(m.group(1))
+                continue
+            out.append(line)
+            continue
+        if inline:
+            out.append(line)
+            if s.lower() == "</%s>" % inline:
+                inline = None
+            continue
+        m = re.match(r"^<([a-z0-9-]+)>$", s.lower())
+        if m:
+            inline = m.group(1)
+            out.append(line)
+            continue
+        if not s or s[0] in "#;":
+            out.append(line)
+            continue
+        word = s.split()[0].lower().lstrip("-")
+        if word in OVPN_REFUSE:
+            return "", stripped, ("This OpenVPN file loads a plugin or another file (%s), which Nyxus does not import. "
+                                  "Ask your VPN provider for a plain profile." % word)
+        if word in OVPN_STRIP:
+            stripped.append(word)
+            continue
+        if word in OVPN_FILES:
+            parts = s.split(None, 2)
+            if len(parts) >= 2 and parts[1] != "[inline]" and not parts[1].startswith("/"):
+                arg = parts[1].strip('"')
+                parts[1] = str((origin.parent / arg).resolve())
+                line = " ".join(parts)
+        out.append(line)
+    return "\n".join(out), stripped, ""
+
+
 def vpn_import(path: str) -> dict:
     p = Path(path)
     if not p.is_file():
@@ -589,18 +652,34 @@ def vpn_import(path: str) -> dict:
     while name in existing:
         n += 1
         name = (base[:12] + "-%d" % n) if kind == "wireguard" else "%s-%d" % (base, n)
+    text, stripped, refusal = vpn_sanitize(kind, text, p.resolve())
+    if refusal:
+        return {"ok": False, "error": refusal, "kind": kind}
     stage = state_dir() / "vpn-import"
     stage.mkdir(parents=True, exist_ok=True)
     os.chmod(stage, 0o700)
     ext = ".conf" if kind == "wireguard" else ".ovpn"
     copy = stage / (name + ext)
-    copy.write_text(text, encoding="utf-8")
+    # the copy can hold a private key: created 0600 from the start, and gone again right after the import
+    fd = os.open(copy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(text)
     os.chmod(copy, 0o600)
-    rc, so, err = run(["nmcli", "connection", "import", "type", "wireguard" if kind == "wireguard" else "openvpn", "file", str(copy)], timeout=40)
+    try:
+        rc, so, err = run(["nmcli", "connection", "import", "type", "wireguard" if kind == "wireguard" else "openvpn", "file", str(copy)], timeout=40)
+    finally:
+        try:
+            copy.unlink()
+        except OSError:
+            pass
     if rc != 0:
         msg = (err or so).strip().splitlines()
         return {"ok": False, "error": msg[-1] if msg else "NetworkManager refused the file", "kind": kind}
-    return {"ok": True, "name": name, "kind": kind, "note": "Imported as %s. Your original file is untouched." % name}
+    note = "Imported as %s. Your original file is untouched." % name
+    if stripped:
+        note += " Left out %d line%s that would run a program (%s): Nyxus never runs scripts from a VPN file." % (
+            len(stripped), "" if len(stripped) == 1 else "s", ", ".join(sorted(set(stripped))))
+    return {"ok": True, "name": name, "kind": kind, "note": note, "stripped": sorted(set(stripped))}
 
 
 def tailscale(action: str | None) -> dict:
