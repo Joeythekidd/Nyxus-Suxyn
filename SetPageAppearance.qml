@@ -186,71 +186,45 @@ SetPage {
     SetCard {
         heading: qsTr("Look")
         tone: page.tone
-        brief: qsTr("Two complete themes, the mark, and the corners of the shell's panels.")
-        note: qsTr("Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.")
-              + " " + qsTr("NYXUS is the default. This switch moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.")
+        brief: qsTr("The look, the mark, and the corners of the shell's panels.")
+        note: qsTr("One look for the whole system: glacier living paint, plum, and Starlight, with copper for what is active or selected.")
+              + " " + qsTr("NYXUS is the default. The mark moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.")
               + " " + qsTr("Cut corners instead of round ones, the way the login card is. It applies to the desktop\u2019s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.")
 
+        // ONE LOOK (decision #19, AUD-028). Glacier + copper is the only look offered. The magma
+        // look stays in the code, parked: nothing here lets you pick it. The row is a plain readout
+        // (no choice, nothing to write). Only a machine that is ALREADY wearing magma (an old
+        // settings file) gets one button, to come home; it is the same write the ICE stone made.
         SetRow {
-            // each look its own glyph: molten (fire) for MAGMA, a snowflake for ICE
-            icon: page.lookSet === "magma" ? "fire" : "flake"
+            icon: "flake"
             title: qsTr("Theme")
-            sub: page.lookSet === "magma" ? qsTr("Hot magma colours and the Starlight sky") : qsTr("Cool glacier and plum")
-
-            // Writes key: "look_set" (plus the four keys each look carries)
-            // and refreshes Ghostty — exactly what the two stones did.
-            SetChoice {
-                id: lookChoice
+            sub: page.lookSet === "magma" ? qsTr("An older look is on · one tap returns to Glacier")
+                                           : qsTr("Glacier and copper · the one look")
+            SetButton {
+                visible: page.lookSet === "magma"
+                text: qsTr("Return to Glacier")
                 tone: page.tone
-                value: page.lookSet === "magma" ? "look-magma" : "look-ice"
-                options: [
-                    { value: "look-ice",   label: qsTr("ICE") },
-                    { value: "look-magma", label: qsTr("MAGMA") }
-                ]
-                onChosen: function (v) {
-                    lookChoice.value = Qt.binding(function () {
-                        return page.lookSet === "magma" ? "look-magma" : "look-ice";
+                primary: true
+                onClicked: {
+                    SettingsStore.setValues({
+                        look_set: "ice",
+                        swirl_preview: "glacier",
+                        swirl_mode: "paint",
+                        sky_mode: "headliner",
+                        layered_wall_base: ""
                     });
-                    if (v === "look-ice") {
-                        SettingsStore.setValues({
-                            look_set: "ice",
-                            swirl_preview: "glacier",
-                            swirl_mode: "paint",
-                            sky_mode: "headliner",
-                            layered_wall_base: ""
-                        });
-                        page.writeGhosttyLook("ice");
-                    } else if (v === "look-magma") {
-                        const home = Quickshell.env("HOME") || "";
-                        // TRK-4164 — this named `suxyn-magma-open`, and the repo
-                        // carries only `suxyn-magma-open-fg.png`: the `-bg` half
-                        // was never committed. It worked here because THIS machine
-                        // had both halves staged from before, so the miss could
-                        // only ever have shown up on somebody else's first boot,
-                        // as a layered wall with no ground. The two stems are
-                        // byte-identical anyway (md5 matched on both halves), so
-                        // `-open` was a second name for `-world` and not a second
-                        // picture. Naming the complete, committed, picker-listed
-                        // stem fixes the missing half, drops a 1.1 MB duplicate,
-                        // and makes the wall this button applies one the Background
-                        // page can actually show as selected — `-open` was in no
-                        // keepSlugs list, so wearing it left the grid with nothing
-                        // marked.
-                        SettingsStore.setValues({
-                            look_set: "magma",
-                            swirl_preview: "glacier",
-                            swirl_mode: "paint",
-                            sky_mode: "headliner",
-                            layered_wall_base: home + "/.local/share/nyxus/walls/suxyn-magma-world"
-                        });
-                        page.writeGhosttyLook("magma");
-                        // 2026-11-20: the pair is not always under
-                        // ~/.local/share (MSI keeps it in ~/.config/hypr/walls,
-                        // the image ships /usr/share/backgrounds/nyxus). Point
-                        // the base at whichever directory really has both halves.
-                        page.resolveMagmaWall();
-                    }
+                    page.writeGhosttyLook("ice");
                 }
+            }
+            Text {
+                visible: page.lookSet !== "magma"
+                renderType: Theme.textCrisp
+                text: qsTr("GLACIER")
+                color: Theme.accent
+                font.family: Theme.fUi
+                font.pixelSize: Theme.instTCap
+                font.weight: Font.DemiBold
+                font.letterSpacing: 1.4
             }
         }
 

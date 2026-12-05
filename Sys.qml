@@ -18,6 +18,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
 import "BtModel.js" as BtModel
+import "NotifyRules.js" as NotifyRules
 
 Singleton {
     id: sys
@@ -249,6 +250,20 @@ Singleton {
         SettingsStore.setValue("notify_apps", next);
     }
 
+    // Q-038 / AUD-025: forget one app's rule (back to allowed, with sound), or allow/block every
+    // listed app at once. Same `notify_apps` object, same enforcement path; rules in NotifyRules.js.
+    function clearAppNotifyRule(appName) {
+        SettingsStore.setValue("notify_apps", NotifyRules.withoutRule(SettingsStore.value("notify_apps", null), appName));
+    }
+    function setAllAppNotify(allow) {
+        SettingsStore.setValue("notify_apps",
+            NotifyRules.withAll(SettingsStore.value("notify_apps", null), sys.notifyApps, allow));
+    }
+    function hasAppNotifyRule(appName) {
+        var all = SettingsStore.value("notify_apps", null);
+        return !!(all && typeof all === "object" && all[String(appName || "")] !== undefined);
+    }
+
     // Every app name this session has actually seen a notification from, in
     // first-seen order, plus every app already carrying a rule. Derived, so
     // the flyout can never list an app that has not really spoken here.
@@ -414,12 +429,14 @@ Singleton {
             // TRK-3217 — an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
             // keeps it, the screen does not.
-            if (!sys.appNotifyAllowed(a))
+            // Critical alerts are never silenced by a per-app switch or Block all
+            // (Q-038 D1): they are the system's way of saying something is wrong.
+            if (!crit && !sys.appNotifyAllowed(a))
                 return;
             sys.notified(s, b, a);
             if (crit)
                 sys.urgent(s, b, a);
-            if (sys.appNotifySound(a))
+            if (crit || sys.appNotifySound(a))
                 sys.playSound(crit ? "alert" : "notification");
         }
     }
