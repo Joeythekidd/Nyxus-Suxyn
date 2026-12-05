@@ -323,18 +323,33 @@ Singleton {
             ctl._settleQueue = ctl._settleQueue.concat([name]);
         settleWait.restart();
     }
+    // emitted when a settle pass has finished (it may have changed a scale or a place): an open
+    // Settings > Display page reads the screens again, or it would still show the 2x it saw at the plug
+    signal screensSettled()
+    property double _settleStarted: 0
     function _settleRun() {
-        if (settleProc.running)
-            return;                              // onExited picks up what was queued meanwhile
         if (!ctl._settleAll && ctl._settleQueue.length === 0)
             return;
+        if (settleProc.running) {
+            // the last pass is still going: look again after the wait (onExited also does). A pass takes
+            // well under a second; one that hangs for 15 s is stopped so new screens are never stuck behind it.
+            if (Date.now() - ctl._settleStarted < 15000) {
+                settleWait.restart();
+                return;
+            }
+            console.warn("WinCtl: new-screen scale: the last pass took over 15 s; stopping it");
+            settleProc.running = false;
+        }
         var args = ["nyxus-monitor-plan", "--apply"];
         if (ctl._settleAll)
             args.push("--settle-all");
         if (ctl._settleQueue.length > 0)
             args = args.concat(["--settle-new"], ctl._settleQueue);
+        console.info("WinCtl: new-screen scale: " + (ctl._settleAll ? "every screen" : "") + (ctl._settleAll && ctl._settleQueue.length ? " + " : "")
+                     + ctl._settleQueue.join(" "));
         ctl._settleAll = false;
         ctl._settleQueue = [];
+        ctl._settleStarted = Date.now();
         settleProc.command = ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH")]
                              .concat(args);
         settleProc.running = true;
@@ -342,7 +357,11 @@ Singleton {
     Timer { id: settleWait; interval: 900; running: true; onTriggered: ctl._settleRun() }
     Process {
         id: settleProc
-        onExited: if (ctl._settleQueue.length > 0) settleWait.restart()
+        onExited: function (code) {
+            console.info("WinCtl: new-screen scale: pass done (" + code + ")");
+            ctl.screensSettled();
+            if (ctl._settleQueue.length > 0) settleWait.restart();
+        }
         stderr: StdioCollector { onStreamFinished: {
             var t = String(this.text).trim();
             if (t === "" || ctl._settleWarned) return;

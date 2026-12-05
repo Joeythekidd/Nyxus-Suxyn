@@ -130,6 +130,12 @@ SetPage {
         target: Quickshell
         function onScreensChanged() { page.probe(); }
     }
+    // ... and again once the new-screen scale rule has run (decision 37), which changes a screen's
+    // scale without adding or removing one
+    Connections {
+        target: WinCtl
+        function onScreensSettled() { page.probe(); }
+    }
 
     Process {
         id: mon
