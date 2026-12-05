@@ -965,7 +965,7 @@ SetPage {
             icon: "folder"
             title: page.plural(page.crashes.length, qsTr("1 crash report"), qsTr("%1 crash reports"))
             sub: page.crashNote !== "" ? page.crashNote
-                 : (pcCrashR.known && !pcCrashR.state) ? qsTr("Crash reports are switched off · new crashes are not saved, so this list does not grow")
+                 : (pcCrashR.known && !pcCrashR.state) ? qsTr("Crash reports are off · new crashes are not saved")
                  : qsTr("Kept on this computer only · nothing is sent")
             Row {
                 spacing: 8
