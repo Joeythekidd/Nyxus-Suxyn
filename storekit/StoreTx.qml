@@ -223,6 +223,10 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         SetGlyph {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Remove from queue")
+                            Accessible.focusable: true
+                            Accessible.onPressAction: tx.s.unqueue(qi.modelData.id)
                             name: "x"; size: 12; color: xh.hovered ? Theme.text : Theme.textDim
                             anchors.verticalCenter: parent.verticalCenter
                             HoverHandler { id: xh; cursorShape: Qt.PointingHandCursor }

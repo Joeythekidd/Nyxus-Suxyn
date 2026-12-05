@@ -138,6 +138,10 @@ ColumnLayout {
                 label: row.modelData.cap ? row.modelData.label : ""
             }
             Item {
+                Accessible.role: Accessible.ListItem
+                Accessible.name: qsTr("History entry")
+                Accessible.focusable: true
+                Accessible.onPressAction: { lv.forceActiveFocus(); lv.currentIndex = row.index; }
                 visible: !row.modelData.cap
                 anchors.fill: parent
                 SmoothRect {
