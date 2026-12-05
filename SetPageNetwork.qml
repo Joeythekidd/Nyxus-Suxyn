@@ -1278,6 +1278,31 @@ SetPage {
                               : String(erow.modelData.state))))
                 chip: erow.modelData.state === "connected" ? qsTr("Connected") : qsTr("Not connected")
                 chipTone: erow.modelData.state === "connected" ? "ok" : "dim"
+
+                // Q-023 net-eth: this port's saved profile (the one on it now, else the first wired one), and
+                // a way into its IP settings (automatic / static address, gateway, DNS) under Connection settings.
+                readonly property var prof: {
+                    var first = null;
+                    for (var i = 0; i < page.conns.length; ++i) {
+                        var c = page.conns[i];
+                        if (c.type !== "802-3-ethernet") continue;
+                        if (c.device === erow.modelData.dev) return c;
+                        if (first === null && c.device === "") first = c;
+                    }
+                    return first;
+                }
+                SetButton {
+                    visible: erow.prof !== null
+                    text: qsTr("IP settings")
+                    icon: "gear"
+                    tone: page.tone
+                    onClicked: {
+                        page.editUuid = String(erow.prof.uuid);
+                        page.editNote = qsTr("Editing %1 · change automatic or manual IP and DNS in Connection settings below.").arg(String(erow.prof.name));
+                        page.readEdit();
+                        drvEditUuid.value = Qt.binding(function () { return page.editUuid; });
+                    }
+                }
             }
         }
     }

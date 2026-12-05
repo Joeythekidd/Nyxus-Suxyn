@@ -2147,6 +2147,15 @@ PanelWindow {
             spacing: Theme.s4
             visible: width > 0
 
+            // Q-023 inp-layouts: the layout being typed with, shown only while 2+ layouts are set
+            BarKbLayout {
+                id: kbChip
+                onHoverChanged: function (on) {
+                    if (on) caption.hold(kbChip.caption, tray.x + kbChip.x + kbChip.width / 2, "kbchip");
+                    else if (caption.owner === "kbchip") caption.release();
+                }
+            }
+
             Item {
                 id: usbChip
                 visible: UsbWatch.devices.length > 0

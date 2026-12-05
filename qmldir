@@ -545,6 +545,7 @@ singleton BarGeo 1.0 BarGeo.qml
 # Q-002b — is anybody there (idle + audible music): ONE source for BorderPulse and the bar fog's away pause.
 singleton AwayWatch 1.0 AwayWatch.qml
 BarInlay 1.0 BarInlay.qml
+BarKbLayout 1.0 BarKbLayout.qml
 InlayTile 1.0 InlayTile.qml
 SigilMark 1.0 SigilMark.qml
 EdgeDissolve 1.0 EdgeDissolve.qml
