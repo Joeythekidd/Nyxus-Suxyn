@@ -90,6 +90,18 @@ if [[ -d "$ROOT/bin" ]]; then
   esac
 fi
 
+# ── PHONE LINK IS A CHOICE ─────────────────────────────────── Q-014 ──
+# kdeconnectd ships an /etc/xdg/autostart entry that `dex --autostart` (hyprland.conf) would run on every login,
+# whatever the Phone link switch says. A user-level entry with Hidden=true overrides it; the shell starts the daemon
+# itself (`nyxus-phone-link start`, hyprland.conf) only when settings.json phone_link_enabled is true.
+# Written only if absent: a file the user already has there is never overwritten.
+_au="$HOME/.config/autostart/org.kde.kdeconnect.daemon.desktop"
+if [[ ! -e "$_au" ]]; then
+  mkdir -p "$HOME/.config/autostart"
+  printf '[Desktop Entry]\nType=Application\nName=KDE Connect\nHidden=true\n' > "$_au"
+  printf '  phone KDE Connect autostart hidden (starts only when Phone link is on)\n'
+fi
+
 # ── THE PRIVILEGED HELPERS ───────────────────────────────────────────────
 # Eleven helpers belong at /usr/local/libexec: greeter authentication, the
 # Store's package installs, updates, the pre-update snapshot, the system

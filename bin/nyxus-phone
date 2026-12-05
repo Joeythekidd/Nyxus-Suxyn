@@ -29,6 +29,17 @@ PLUGINS = {
 }
 
 
+def phone_link_on() -> bool:
+    """Q-014: Phone link is a choice (Welcome / Settings > Privacy / Settings > Phone), settings.json
+    `phone_link_enabled`. While it is not true NOTHING here may touch D-Bus: a gdbus call to
+    org.kde.kdeconnect auto-starts kdeconnectd and opens its network port."""
+    try:
+        v = json.loads((Path(os.environ.get("HOME") or str(Path.home())) / ".config/nyxus/settings.json").read_text()).get("phone_link_enabled")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return v is True or v == "true"
+
+
 def run(argv: list[str], *, timeout: int = 12) -> subprocess.CompletedProcess[str]:
     return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
 
@@ -213,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file_url")
     p.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    if (os.environ.get("NYXUS_PHONE_FAKE") != "1" and not getattr(args, "dry_run", False)
+            and not phone_link_on()):
+        return result(False, "Phone link is off", daemon=False, devices=[], tools={})
     if not hasattr(args, "func"):
         args.func = cmd_action
     return args.func(args)
