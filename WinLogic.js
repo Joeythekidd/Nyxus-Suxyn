@@ -266,12 +266,30 @@ function _over(o, w) {
 function _overlaps(a, b) {
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
+// A special workspace (the scratchpad, Super+S) shown on that screen is drawn over every window on it, full screen
+// included: a window of it on top of any part of the frozen one means no veil (Q-033c-fix defect 3). mon.special is
+// the name of the special workspace the screen shows ("" = none); a monitor record without it (not known) counts any
+// special window on that screen as shown, so the veil errs towards leaving well alone.
+function _specialShown(o, w, mon) {
+    if (!o.special || o.mini || o.address === w.address) return false;
+    if (mon && typeof mon.special === "string") {
+        var n = mon.special;
+        if (n === "") return false;
+        var on = String(o.wsName || "");
+        if (on !== "" && on !== n && on !== "special:" + n && "special:" + on !== n) return false;
+    } else if (o.mon !== w.mon) return false;
+    return true;
+}
 function veilFits(w, wins, mon) {
     if (!w || w.mini || w.special || w.w <= 0 || w.h <= 0) return false;
     if (mon && mon.wsId && w.wsId !== mon.wsId && !w.pinned) return false;
     for (var i = 0; i < (wins || []).length; i++) {
         var o = wins[i];
-        if (!o || o.address === w.address || o.mini || o.special) continue;
+        if (!o || o.address === w.address || o.mini) continue;
+        if (o.special) {
+            if (_specialShown(o, w, mon) && _overlaps(o, w)) return false;
+            continue;
+        }
         var sameDesk = o.wsId === w.wsId || (o.pinned && o.mon === w.mon);
         if (!sameDesk) continue;
         if (_over(o, w) && _overlaps(o, w)) return false;

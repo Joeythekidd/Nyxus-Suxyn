@@ -115,4 +115,16 @@ ok(!W.veilFits(Object.assign({}, fz, { mini: true }), [fz], m1), "minimised: no 
 ok(W.veilFits(Object.assign({}, fz, { floating: true, focusId: 0 }), [fz, { address: "0xo", wsId: 1, mon: 0, x: 100, y: 100, w: 800, h: 600, floating: true, fs: 0, focusId: 2 }], m1), "it is the top floating window: veil");
 ok(!W.veilFits(fz, [fz, { address: "0xp", wsId: 7, mon: 0, pinned: true, x: 200, y: 200, w: 200, h: 200, floating: true, fs: 0, focusId: 4 }], m1), "a pinned window on its screen over it: no veil");
 
+// Q-033c-fix defect 3: the scratchpad (a special workspace shown on that screen) is drawn over every window there
+const scw = { address: "0xk", wsId: -98, wsName: "special:magic", special: true, mon: 0, x: 200, y: 150, w: 900, h: 600, floating: true, fs: 0, focusId: 0 };
+ok(!W.veilFits(fz, [fz, scw], { wsId: 1, special: "special:magic" }), "scratchpad shown over it: no veil");
+ok(W.veilFits(fz, [fz, scw], { wsId: 1, special: "" }), "scratchpad hidden (window parked on it): veil");
+ok(W.veilFits(fz, [fz, scw], { wsId: 1, special: "special:other" }), "another special workspace shown: its windows only count");
+ok(W.veilFits(fz, [fz, Object.assign({}, scw, { x: 1000, y: 100, w: 300, h: 300 })], { wsId: 1, special: "special:magic" }), "scratchpad shown beside it: veil");
+ok(!W.veilFits(Object.assign({}, fz, { fs: 1 }), [fz, scw], { wsId: 1, special: "special:magic" }), "scratchpad over a maximised/full-screen frozen window: no veil");
+ok(!W.veilFits(fz, [fz, scw], { wsId: 1, special: "magic" }), "special name without its prefix still matches");
+ok(!W.veilFits(fz, [fz, scw], { wsId: 1 }), "screen record without the special field: a special window over it counts (errs safe)");
+ok(W.veilFits(fz, [fz, Object.assign({}, scw, { mon: 1 })], { wsId: 1 }), "unknown field, special window on another screen: veil");
+ok(W.veilFits(fz, [fz, Object.assign({}, scw, { mini: true, wsName: "special:minimized" })], { wsId: 1, special: "special:magic" }), "parked (minimised) windows never count");
+
 console.log(n + " checks, " + bad + " failed"); process.exit(bad ? 1 : 0);
