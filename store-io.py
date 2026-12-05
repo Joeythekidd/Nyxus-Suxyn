@@ -233,17 +233,30 @@ def _is_system_dir(rp: str) -> bool:
 
 
 def _privileged_file(rp: str) -> str:
-    """Why the file at real path rp could run with more rights than ours
-    ('' when it cannot): set-user/group-id, or owned by root."""
+    """Why the file at real path rp is not a plain file of our own ('' when
+    it is): set-user/group-id, or owned by anyone else (root included; in a
+    user namespace an unmapped real root file shows as the overflow id)."""
     try:
         st = os.stat(rp)
     except OSError as e:
         return f"cannot be checked ({e.strerror})"
     if st.st_mode & 0o6000:
         return "is set-user-id or set-group-id"
-    if st.st_uid == 0:
-        return "is owned by root"
+    if st.st_uid != os.geteuid():
+        return f"is not owned by this user (owner id {st.st_uid})"
     return ""
+
+
+def _real_root() -> bool:
+    """True when this process is root of the INITIAL user namespace (the real
+    root, not a mapped one): stub mode never runs there."""
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as fh:
+            return any(l.split()[:3] == ["0", "0", "4294967295"] for l in fh)
+    except OSError:
+        return True
 
 
 def _stub_seal_problem() -> str:
@@ -251,7 +264,10 @@ def _stub_seal_problem() -> str:
     Q-021c N1: EVERY entry of the stand-in folder is checked, whatever its
     name: it must be a file of our own that lives in that folder (a link may
     only point at another stand-in there), never a link out to a real tool
-    (`elevate -> /usr/bin/sudo`), never root's, never set-user-id."""
+    (`elevate -> /usr/bin/sudo`), never root's or anyone else's, never
+    set-user-id; the folder is ours and not a system folder."""
+    if _real_root():
+        return "stub mode never runs as the real root"
     if not STUB_DIR or not os.path.isabs(STUB_DIR) or not os.path.isdir(STUB_DIR):
         return "STORE_STUB_DIR is not an existing absolute folder"
     sd = os.path.realpath(STUB_DIR)
