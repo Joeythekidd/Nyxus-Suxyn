@@ -17,7 +17,8 @@ import QtQuick.Layouts
 // build() and package() were never on screen): pass `code` (shown WHOLE in a scrolling well, nothing
 // elided), `codeNote` (one line pinned under the well: line count, fingerprint; never scrolls away),
 // `codeMarks` ([{ label, line }]: buttons that jump to a line, e.g. build() / package()). A choice
-// with `needsRead: true` stays disabled until the well has been scrolled to its end (or fits whole).
+// with `needsRead: true` stays disabled until EVERY line of the well has been on screen (or it fits whole):
+// a jump button or End that skips the middle does not count, the skipped part still has to be scrolled through.
 // PageUp / PageDown / Home / End scroll the well; the wheel and the rail work as everywhere.
 //
 // REDESIGN BUILD PHASE 2026-11-28 — the card's material, shape and type only
@@ -41,6 +42,7 @@ Item {
     property string codeNote: ""
     property var codeMarks: []
     property bool codeRead: false
+    property var _seen: []              // the parts of the well (content pixels, [top, bottom]) that have been on screen
     property int codeLine: -1           // the line the last jump went to (lit in the well)
     signal chosen(string id)
 
@@ -61,6 +63,7 @@ Item {
         sh.codeNote = spec.codeNote || "";
         sh.codeMarks = spec.codeMarks || [];
         sh.codeRead = false;
+        sh._seen = [];
         sh.codeLine = -1;
         codeFlick.contentY = 0;
         Qt.callLater(sh.checkRead);
@@ -94,8 +97,19 @@ Item {
     }
     function needsRead(c) { return !!c && c.needsRead === true && sh.code.length > 0 && !sh.codeRead; }
     function checkRead() {
-        if (!sh.code.length || codeFlick.contentY + codeFlick.height >= codeFlick.contentHeight - 2)
-            sh.codeRead = true;
+        if (sh.codeRead) return;
+        if (!sh.code.length) { sh.codeRead = true; return; }
+        if (codeFlick.height <= 0 || codeFlick.contentHeight <= 0) return;
+        // add what is on screen now, merge, and see whether the whole script has been covered
+        var s = sh._seen.concat([[codeFlick.contentY, codeFlick.contentY + codeFlick.height]]);
+        s.sort(function (a, b) { return a[0] - b[0]; });
+        var m = [];
+        for (var i = 0; i < s.length; i++) {
+            if (m.length && s[i][0] <= m[m.length - 1][1] + 1) m[m.length - 1][1] = Math.max(m[m.length - 1][1], s[i][1]);
+            else m.push([s[i][0], s[i][1]]);
+        }
+        sh._seen = m;
+        if (m[0][0] <= 1 && m[0][1] >= codeFlick.contentHeight - 2) sh.codeRead = true;
     }
     // the character offset where line `n` (1-based) starts
     function lineStart(n) {
@@ -260,7 +274,7 @@ Item {
                     clip: true
                     onContentYChanged: sh.checkRead()
                     onHeightChanged: sh.checkRead()
-                    onContentHeightChanged: sh.checkRead()
+                    onContentHeightChanged: { if (!sh.codeRead) sh._seen = []; sh.checkRead(); }   // re-wrapped: count again
                     Rectangle {
                         id: codeLit
                         width: codeFlick.width
@@ -299,7 +313,8 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.code.length > 0 && !sh.codeRead
-                text: qsTr("Scroll to the end of the script to continue (PageDown, the wheel or the rail).")
+                text: qsTr("Scroll through the whole script to continue (PageDown, the wheel or the rail): every line has to have been on screen.")
+
                 color: Theme.textMuted
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                 wrapMode: Text.Wrap
@@ -326,7 +341,8 @@ Item {
                         required property var modelData
                         text: modelData.label
                         small: true
-                        enabled: !sh.needsRead(modelData)  // a script to read: only once it was scrolled to its end
+                        enabled: !sh.needsRead(modelData)  // a script to read: only once every line was on screen
+
                         danger: modelData.danger === true   // only the dangerous choice is accented
 
                         // a safe choice is the plain button; the default (Enter) is still `defaultId`
