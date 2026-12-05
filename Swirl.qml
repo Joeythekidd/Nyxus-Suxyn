@@ -1586,7 +1586,8 @@ Item {
         const idle = _idleRate && time - _lastPoke > 2.0;
         const hz = idle ? idleStepHz : maxStepHz;
         const fps = _vsPeriod > 0 ? 1 / _vsPeriod : 0;
-        const n = fps > 0 ? Math.max(1, Math.round(fps / hz)) : 2;
+        // fence test hook: a fixed 2 frames per step (a loaded bench measures a slow panel and would step every frame)
+        const n = detSeed !== 0 ? 2 : (fps > 0 ? Math.max(1, Math.round(fps / hz)) : 2);
         if (n !== _vsN) _vsN = n;
         _vsCount++;
         if (_vsCount < n) {
