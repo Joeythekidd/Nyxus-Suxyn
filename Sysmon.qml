@@ -235,7 +235,7 @@ AppWindow {
 
     // ── helpers ───────────────────────────────────────────────────────
     function io() {
-        return win.homeDir + "/.config/quickshell/sysmon-io.py";
+        return Quickshell.shellPath("sysmon-io.py");
     }
     function kick(proc) {
         proc.running = false;

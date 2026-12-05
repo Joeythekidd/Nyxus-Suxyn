@@ -46,7 +46,7 @@ AppWindow {
     signal viewerRequested(string path)
     signal revealRequested(string path)
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/screenshot-io.py"; }
+    function io() { return Quickshell.shellPath("screenshot-io.py"); }
     function tmpPath(tag) { return (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus-shot-" + tag + ".png"; }
 
     function load(p) {
