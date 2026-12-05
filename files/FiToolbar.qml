@@ -32,7 +32,7 @@ AppBar {
         id: newBtn
         icon: "plus"
         mark: tb.narrow ? "" : qsTr("New")
-        enabled: !!win.ap && !win.ap.virtualView
+        enabled: !!win.ap && !win.ap.virtualView && !win.roPane(win.ap)
         onTapped: win.openMenuAt(newBtn, Qt.point(0, newBtn.height + 4), win.newEntries(), qsTr("New"))
     }
     trailing: [

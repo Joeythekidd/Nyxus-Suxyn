@@ -917,9 +917,25 @@ AppWindow {
             win.refreshAll();
         });
     }
+    // ── read-only folders (a read-only mount, a folder he may not write to) ──
+    // The listing says `writable`; a read-only pane offers no write actions (GRAMMAR 9c: not shown), and the
+    // keys / drops that would write there say why instead of failing half-way in the helper.
+    function roPane(pn) { return !!pn && !pn.virtualView && pn.currentPath.length > 0 && !pn.loadError.length && pn.writable === false; }
+    function roDir(path) {
+        for (var i = 0; i < win.tabs.length; i++) {
+            var t = win.tabs[i];
+            if (t.left && t.left.currentPath === path && win.roPane(t.left)) return true;
+            if (t.right && t.right.currentPath === path && win.roPane(t.right)) return true;
+        }
+        return false;
+    }
+    function roSay(path) {
+        win.say(qsTr("“%1” is read-only: you can open and copy from it, but not change it.").arg(win.baseName(path) || path));
+    }
     function trashSelected(pn) {
         pn = pn || win.ap;
         if (!pn || pn.inTrash || pn.virtualView && !pn.searchMode && !pn.inRecent && !pn.inStarred) return;
+        if (win.roPane(pn)) { if (pn.selPaths.length) win.roSay(pn.currentPath); return; }
         win.trashPaths(pn.selPaths);
     }
     function restorePaths(paths) {
@@ -961,6 +977,7 @@ AppWindow {
         var pn = win.ap;
         var p = paths || (pn ? pn.selPaths : []);
         if (!p.length || (pn && pn.inTrash)) return;
+        if (op === "cut" && !paths && win.roPane(pn)) { win.roSay(pn.currentPath); return; }
         win.clipPaths = p;
         win.clipOp = op;
         win.runOp(["clipset", op].concat(p), function (r) {
@@ -990,6 +1007,7 @@ AppWindow {
     }
     function paste(dest) {
         if (!dest || dest.indexOf(":///") > 0) { win.say(qsTr("Open a folder to paste into")); return; }
+        if (win.roDir(dest)) { win.roSay(dest); return; }
         win.runOp(["clipget"], function (r) {
             var paths = r.paths || [];
             var op = r.op === "move" ? "move" : "copy";
@@ -1005,6 +1023,8 @@ AppWindow {
     // ── copy / move: a queue, Replace / Skip / Keep both, progress, Cancel ──
     function transfer(op, dest, paths) {
         if (!paths || !paths.length || !dest || dest.indexOf(":///") > 0) return;
+        if (win.roDir(dest)) { win.roSay(dest); return; }
+        if (op === "move" && paths.length && win.roDir(win.parentOf(paths[0]))) { win.roSay(win.parentOf(paths[0])); return; }
         var clean = [];
         for (var i = 0; i < paths.length; i++)
             if (paths[i] && paths[i] !== dest) clean.push(paths[i]);
@@ -1146,11 +1166,16 @@ AppWindow {
             if (p.length && p !== dest) paths.push(p);
         }
         if (!paths.length) return;
-        var copy;
-        if (win.ownDrag) copy = drop.proposedAction === Qt.CopyAction;      // Ctrl held
-        else copy = !(drop.supportedActions & Qt.MoveAction);
+        if (win.roDir(dest)) { drop.accepted = false; win.roSay(dest); return; }
+        // Ctrl held = copy. Otherwise a drag MOVES on the same drive and COPIES to another drive (a USB stick,
+        // a network folder), as Explorer / Finder / Nautilus do: the helper compares the drives first.
+        // A source that cannot be moved (a read-only app's drag) is always copied.
+        var copy = win.ownDrag ? drop.proposedAction === Qt.CopyAction : !(drop.supportedActions & Qt.MoveAction);
         drop.accept(copy ? Qt.CopyAction : Qt.MoveAction);
-        win.transfer(copy ? "copy" : "move", dest, paths);
+        if (copy) { win.transfer("copy", dest, paths); return; }
+        win.runOp(["samedev", dest].concat(paths), function (r) {
+            win.transfer(r.ok && r.same ? "move" : "copy", dest, paths);
+        });
     }
     function dropToTrash(drop) {
         var ps = [];
@@ -1212,6 +1237,7 @@ AppWindow {
     function askNew(kind) {
         var pn = win.ap;
         if (!pn || pn.virtualView || !pn.currentPath.length) { win.say(qsTr("Open a folder first")); return; }
+        if (win.roPane(pn)) { win.roSay(pn.currentPath); return; }
         win.sheetAction = kind;
         win.sheetTitle = kind === "mkdir" ? qsTr("New folder") : qsTr("New empty file");
         win.sheetTarget = pn.currentPath;
@@ -1229,6 +1255,7 @@ AppWindow {
     function askRenameSel() {
         var pn = win.ap;
         if (!pn || pn.inTrash || !pn.selPaths.length) return;
+        if (win.roPane(pn)) { win.roSay(pn.currentPath); return; }
         if (pn.selPaths.length === 1) win.askRename(pn.selPaths[0]);
         else win.askBatch(pn.selPaths);
     }
@@ -1565,6 +1592,22 @@ AppWindow {
             win.loadPlaces();
         });
     }
+    // Bookmarks keep his order: Move up / down (menu) re-orders them in the GTK bookmarks files.
+    function moveBookmark(path, dir) {
+        win.runOp(["bookmark", dir < 0 ? "up" : "down", path], function (r) {
+            if (!r.ok) win.say(r.error || qsTr("That bookmark cannot move further."));
+            win.loadPlaces();
+        });
+    }
+    // Folders dropped on the rail's "Add bookmark" row each become a bookmark (files are refused by the helper).
+    function dropBookmarks(drop) {
+        var n = 0;
+        for (var i = 0; i < drop.urls.length; i++) {
+            var p = win.uriPath(drop.urls[i]);
+            if (p.length) { win.addBookmark(p); n++; }
+        }
+        if (n) drop.accept(Qt.LinkAction);
+    }
     function removeBookmark(path) {
         win.runOp(["bookmark", "remove", path], function (r) {
             win.say(r.ok ? r.message : (r.error || qsTr("Could not remove it")));
@@ -1646,6 +1689,7 @@ AppWindow {
             ];
         }
         var ent = pn.entryOf(path) || win.entOf(path);
+        var rw = !win.roPane(pn);                 // a read-only folder: open / copy / properties only
         var rows = [];
         rows.push({ label: many ? qsTr("Open %1 items").arg(n) : qsTr("Open"), icon: "folder", hint: "Enter",
                     action: function () { many ? win.openSelected(pn) : win.openEntry(pn, { "path": path, "dir": isDir }); } });
@@ -1665,34 +1709,34 @@ AppWindow {
             rows.push({ label: qsTr("Open terminal here"), icon: "term",
                         action: function () { Quickshell.execDetached(win.actCmd("open-terminal", path)); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Cut"), icon: "x", hint: "Ctrl+X", action: function () { win.clipSet("cut", sel); } });
+        rows.push({ label: qsTr("Cut"), icon: "x", hint: "Ctrl+X", enabled: rw, action: function () { win.clipSet("cut", sel); } });
         rows.push({ label: qsTr("Copy"), icon: "copy", hint: "Ctrl+C", action: function () { win.clipSet("copy", sel); } });
         if (isDir && !many)
-            rows.push({ label: qsTr("Paste into folder"), icon: "clip", enabled: win.clipHas, action: function () { win.paste(path); } });
-        rows.push({ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicate(sel); } });
+            rows.push({ label: qsTr("Paste into folder"), icon: "clip", enabled: win.clipHas && rw, action: function () { win.paste(path); } });
+        rows.push({ label: qsTr("Duplicate"), icon: "copy", enabled: rw, action: function () { win.duplicate(sel); } });
         if (win.split && win.otherPane && !win.otherPane.virtualView) {
-            rows.push({ label: qsTr("Copy to other pane"), icon: "swap",
+            rows.push({ label: qsTr("Copy to other pane"), icon: "swap", enabled: !win.roPane(win.otherPane),
                         action: function () { win.transfer("copy", win.otherPane.currentPath, sel); } });
-            rows.push({ label: qsTr("Move to other pane"), icon: "swap",
+            rows.push({ label: qsTr("Move to other pane"), icon: "swap", enabled: rw && !win.roPane(win.otherPane),
                         action: function () { win.transfer("move", win.otherPane.currentPath, sel); } });
         }
         rows.push({ separator: true });
-        rows.push({ label: many ? qsTr("Rename %1 items…").arg(n) : qsTr("Rename…"), icon: "pen", hint: "F2",
+        rows.push({ label: many ? qsTr("Rename %1 items…").arg(n) : qsTr("Rename…"), icon: "pen", hint: "F2", enabled: rw,
                     action: function () { many ? win.askBatch(sel) : win.askRename(path); } });
         rows.push({ label: win.allStarred(sel) ? qsTr("Remove from Starred") : qsTr("Add to Starred"), icon: "star",
                     action: function () { win.star(sel, !win.allStarred(sel)); } });
         if (isDir && !many)
             rows.push({ label: qsTr("Add to sidebar"), icon: "bookmark", action: function () { win.addBookmark(path); } });
-        rows.push({ label: many ? qsTr("Make links") : qsTr("Make link"), icon: "share", hint: "Ctrl+M",
+        rows.push({ label: many ? qsTr("Make links") : qsTr("Make link"), icon: "share", hint: "Ctrl+M", enabled: rw,
                     action: function () { win.makeLink(sel); } });
         if (!(isDir && !many))
             rows.push({ label: qsTr("Send to a nearby device…"), icon: "phone",
                         action: function () { NearbyShare.openSendMenu(sel, null); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Compress…"), icon: "box", action: function () { win.askCompress(sel); } });
+        rows.push({ label: qsTr("Compress…"), icon: "box", enabled: rw, action: function () { win.askCompress(sel); } });
         if (win.allArchives(sel)) {
-            rows.push({ label: qsTr("Extract here"), icon: "box", action: function () { win.extract("here", sel); } });
-            rows.push({ label: qsTr("Extract to folder"), icon: "folder", action: function () { win.extract("folder", sel); } });
+            rows.push({ label: qsTr("Extract here"), icon: "box", enabled: rw, action: function () { win.extract("here", sel); } });
+            rows.push({ label: qsTr("Extract to folder"), icon: "folder", enabled: rw, action: function () { win.extract("folder", sel); } });
             if (!many)
                 rows.push({ label: qsTr("Open in Archive"), icon: "box", action: function () { win.openInArchive(path); } });
         }
@@ -1702,9 +1746,9 @@ AppWindow {
         if (pn.virtualView)
             rows.push({ label: qsTr("Show in folder"), icon: "folder", enabled: !many, action: function () { pn.showInFolder(path); } });
         rows.push({ separator: true });
-        rows.push({ label: many ? qsTr("Move %1 items to Trash").arg(n) : qsTr("Move to Trash"), icon: "trash", hint: "Del",
+        rows.push({ label: many ? qsTr("Move %1 items to Trash").arg(n) : qsTr("Move to Trash"), icon: "trash", hint: "Del", enabled: rw,
                     danger: true, confirm: false, why: "recoverable", action: function () { win.trashPaths(sel); } });
-        rows.push({ label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"), icon: "x",
+        rows.push({ label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"), icon: "x", enabled: rw,
                     danger: true, confirm: false, why: "asks-itself", action: function () { win.askDelPerm(sel); } });
         rows.push({ separator: true });
         rows.push({ label: many ? qsTr("Properties of %1 items").arg(n) : qsTr("Properties"), icon: "info", hint: "Alt+Enter",
@@ -1759,8 +1803,8 @@ AppWindow {
                         enabled: pn.entries.length > 0, action: function () { win.askEmptyTrash(); } });
             rows.push({ separator: true });
         } else if (!pn.virtualView) {
-            rows.push({ label: qsTr("New"), icon: "plus", items: win.newEntries() });
-            rows.push({ label: qsTr("Paste"), icon: "clip", hint: "Ctrl+V", enabled: win.clipHas, action: function () { win.paste(pn.currentPath); } });
+            rows.push({ label: qsTr("New"), icon: "plus", enabled: !win.roPane(pn), items: win.newEntries() });
+            rows.push({ label: qsTr("Paste"), icon: "clip", hint: "Ctrl+V", enabled: win.clipHas && !win.roPane(pn), action: function () { win.paste(pn.currentPath); } });
             rows.push({ separator: true });
         }
         rows.push({ label: qsTr("Select all"), hint: "Ctrl+A", enabled: pn.shown.length > 0, action: function () { pn.selectAll(); } });
@@ -1822,7 +1866,12 @@ AppWindow {
                         action: function () { win.openInOtherPane(info.path); } });
         }
         if (section === "bookmark") {
+            var bi = -1;
+            for (var b = 0; b < win.bookmarks.length; b++) if (win.bookmarks[b].path === info.path) { bi = b; break; }
             rows.push({ separator: true });
+            rows.push({ label: qsTr("Move up"), icon: "chevl", enabled: bi > 0, action: function () { win.moveBookmark(info.path, -1); } });
+            rows.push({ label: qsTr("Move down"), icon: "chev", enabled: bi >= 0 && bi < win.bookmarks.length - 1,
+                        action: function () { win.moveBookmark(info.path, 1); } });
             rows.push({ label: qsTr("Rename bookmark…"), icon: "pen", action: function () { win.askRelabel(info); } });
             rows.push({ label: qsTr("Remove from sidebar"), icon: "x", danger: true, confirm: false, why: "reference",
                         action: function () { win.removeBookmark(info.path); } });
@@ -1875,7 +1924,7 @@ AppWindow {
             { label: qsTr("Reopen closed tab"), icon: "undo", hint: "Ctrl+Shift+T", enabled: win.closedTabs.length > 0, action: function () { win.reopenTab(); } },
             { separator: true }
         ];
-        if (!pn.virtualView) rows.push({ label: qsTr("New"), icon: "plus", items: win.newEntries() });
+        if (!pn.virtualView && !win.roPane(pn)) rows.push({ label: qsTr("New"), icon: "plus", items: win.newEntries() });
         rows = rows.concat(win.viewEntries(pn).filter(function (r) { return r.label !== qsTr("New"); }));
         rows.push({ separator: true });
         rows.push({ label: qsTr("Connect to server…"), icon: "globe", action: function () { win.askConnect(); } });
@@ -2033,7 +2082,7 @@ AppWindow {
         case Qt.Key_V: if (ctrl) { win.paste(pn.currentPath); return true; } break;
         case Qt.Key_H: if (ctrl) { win.toggleHidden(); return true; } break;
         case Qt.Key_D: if (ctrl && !pn.virtualView) { win.addBookmark(pn.currentPath); return true; } break;
-        case Qt.Key_M: if (ctrl && pn.selPaths.length && !pn.inTrash) { win.makeLink(pn.selPaths); return true; } break;
+        case Qt.Key_M: if (ctrl && pn.selPaths.length && !pn.inTrash) { if (win.roPane(pn)) win.roSay(pn.currentPath); else win.makeLink(pn.selPaths); return true; } break;
         case Qt.Key_P:
             if (alt) { win.togglePreviewPane(); return true; }
             if (ctrl && !win.pickMode) {
@@ -2055,6 +2104,7 @@ AppWindow {
         case Qt.Key_F5: pn.refresh(); win.loadPlaces(); return true;
         case Qt.Key_F2: win.askRenameSel(); return true;
         case Qt.Key_Delete:
+            if (win.roPane(pn)) { if (pn.selPaths.length) win.roSay(pn.currentPath); return true; }
             if (shift || pn.inTrash) { win.askDelPerm(pn.selPaths); return true; }
             win.trashSelected(pn);
             return true;
@@ -2063,7 +2113,12 @@ AppWindow {
             if (alt && pn.selPaths.length) { win.showProps(pn.selPaths); return true; }
             win.openSelected(pn, ctrl);
             return true;
-        case Qt.Key_Backspace: if (pn.typeBuf.length) { pn.typeBuf = pn.typeBuf.slice(0, -1); return true; } pn.back(); return true;
+        // Backspace goes UP one folder (the parent), like Alt+Up; Alt+Left is Back. In a search or a virtual view
+        // (Trash / Recent / Starred) there is no parent, so it goes Back instead.
+        case Qt.Key_Backspace:
+            if (pn.typeBuf.length) { pn.typeBuf = pn.typeBuf.slice(0, -1); return true; }
+            if (pn.virtualView) pn.back(); else pn.up();
+            return true;
         case Qt.Key_Left:
             if (alt) { pn.back(); return true; }
             if (g) { pn.moveCursor(-1, shift); return true; }
