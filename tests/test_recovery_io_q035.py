@@ -7,8 +7,10 @@ from __future__ import annotations
 import hashlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
+import re
 import signal
 import stat
 import subprocess
@@ -331,6 +333,186 @@ class CrashReport(Base):
         other = self.tmp / "x.json"
         other.write_text("{}")
         self.assertFalse(self.io("crash-report", str(other))["ok"])
+
+
+class MaskRound3(unittest.TestCase):
+    """Q-035c: every leak form the round-2 verifier listed, plus the builder's own. The identity is made up
+    (an accented, hyphenated full name on purpose); the checker below decodes on its own, it does not reuse
+    the module's helpers."""
+    HOME_, HOST, USER, NAMES = "/srv/u/alice", "alice-box", "alice", ["Zoë", "Ångström-Lee", "Ångström", "Lee"]
+
+    def setUp(self):
+        self.m = load_io("rio_m3")
+        self.m._identity = lambda: ([self.HOME_], [self.HOST], [self.USER], list(self.NAMES))
+
+    @staticmethod
+    def fold(s):
+        import unicodedata
+        return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).lower()
+
+    def leaks(self, text):
+        import base64
+        import binascii
+        from urllib.parse import unquote, unquote_plus
+        toks = [self.fold(t) for t in (self.USER, self.HOST, "zoe", "angstrom-lee", "angstrom")]
+        bad = []
+        joined = self.fold(re.sub(r"\s*\n\s*", "", text))
+        for line in text.splitlines() + [joined]:
+            views = [line, unquote(line), unquote(unquote(line)), unquote_plus(line), line.replace("\\/", "/"),
+                     re.sub(r"\\+u([0-9a-fA-F]{4})", lambda x: chr(int(x.group(1), 16)), line),
+                     re.sub(r"\\+x([0-9a-fA-F]{2})", lambda x: chr(int(x.group(1), 16)), line)]
+            for r in re.findall(r"[A-Za-z0-9+/_-]{8,}={0,2}", line):
+                for off in range(4):
+                    seg = r[off:][: (len(r) - off) // 4 * 4]
+                    for dec in (base64.b64decode, base64.urlsafe_b64decode):
+                        try:
+                            views.append(dec(seg + "==").decode("utf-8", "replace"))
+                        except ValueError:
+                            pass
+            for h in re.findall(r"(?:[0-9A-Fa-f]{2}[ :]?){4,}", line):
+                h = re.sub(r"[ :]", "", h)
+                for off in (0, 1):
+                    try:
+                        views.append(binascii.unhexlify(h[off: off + (len(h) - off) // 2 * 2]).decode("utf-8", "replace"))
+                    except (binascii.Error, ValueError):
+                        pass
+            for v in views:
+                if any(t in self.fold(v) for t in toks):
+                    bad.append(line)
+                    break
+        return bad
+
+    def test_every_round2_leak_form_is_masked(self):
+        import base64
+        import unicodedata
+        u, host, home, first = self.USER, self.HOST, self.HOME_, "Zoë"
+        corpus = [
+            "fe80::abcd%" + u + "-eth0", "printf %" + u, "http://[fe80::1%25" + host + "]:8080/",
+            "run-" + u + "\\x2d" + host.replace("-", "\\x2d") + ".scope", "hostname=" + host.replace("-", "\\\\x2d"),
+            json.dumps({"n": first}), json.dumps({"n": first}, ensure_ascii=False),
+            "q=" + "".join("%%%02X" % b for b in first.encode()), "q=" + "".join("%%%02X" % b for b in first.encode("latin-1")),
+            "q=" + "".join("%%%02X" % b for b in unicodedata.normalize("NFD", first).encode()),
+            "N=" + unicodedata.normalize("NFD", first + " Ångström-Lee"), "N=ZOE ANGSTROM-LEE", "N=Zoe",
+            "blob=" + base64.b64encode((home + "/.cache").encode()).decode(),
+            "tok=" + base64.urlsafe_b64encode(("a" + home).encode()).decode(),
+            "auth=" + base64.b64encode((u + ":pw").encode()).decode(), "n=" + base64.b64encode("Ångström".encode()).decode(),
+            "path=" + (home + "/x").encode().hex(), "path=" + (home + "/x").encode().hex().upper(),
+            "s=" + "".join("\\x%02x" % b for b in home.encode()), "0000: " + " ".join("%02x" % b for b in home.encode()),
+            '{"who":"' + "".join("\\u%04x" % ord(c) for c in u) + '"}', "user is ali\nce at end",
+            json.dumps("split ali\nce in json"), "s=" + " ".join(u), "s=" + ".".join(u), "rev=" + u[::-1] + "x",
+            "mail zoe." + u + "@example.com and " + u + "%40example.org", "open " + home + "…",
+        ]
+        t = self.m._mask("\n".join(corpus))
+        self.assertEqual(self.leaks(t), [], t)
+
+    def test_other_personal_shapes(self):
+        t = self.m._mask("aa:bb:cc:11:22:33 AA-BB-CC-11-22-33 /org/bluez/hci0/dev_AA_BB_CC_11_22_33 "
+                         "contact bob.smith+x@mail.example.co.uk peer x.tail1234.ts.net fd7a:115c:a1e0::1")
+        for bad in ("aa:bb", "AA-BB", "AA_BB", "bob.smith", "ts.net", "fd7a"):
+            self.assertNotIn(bad, t, t)
+        self.assertEqual(t.count("<mac>"), 3)
+
+    def test_ordinary_report_lines_are_left_alone(self):
+        ok = ["#0  0x00007f3a2b1c4d5e in QQmlEngine::evaluate (this=0x55d1c0a3e2f0) at qqmlengine.cpp:1234",
+              "2026-12-04T12:00:00+0100 h systemd[1]: Started user@1000.service - User Manager for UID 1000.",
+              "getty@tty1.service: Deactivated successfully.", "Storage: /var/lib/systemd/coredump/core.qs.1000.zst",
+              "Module libQt6Core.so.6 with build-id 4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39",
+              "uuid 550e8400-e29b-41d4-a716-446655440000 crc deadbeefcafebabe", "qml: Loaded SetPageRecovery.qml in 12 ms",
+              "file:///usr/share/quickshell/shell.qml:42:5: QML Item: Binding loop detected"]
+        t = self.m._mask("\n".join(ok))
+        self.assertEqual(t, "\n".join(ok))
+
+    def test_crash_text_keeps_an_accented_name_maskable(self):
+        tmp = Path(tempfile.mkdtemp(prefix="q035c-ct-"))
+        self.m.CRASH = tmp
+        f = tmp / "20261204-090000-demo.json"
+        f.write_text(json.dumps({"comm": "demo", "env": {"NAME": "Zoë Ångström-Lee", "HOME": self.HOME_}}))
+        buf = io.StringIO()
+        old, sys.stdout = sys.stdout, buf
+        try:
+            self.m.cmd_crash_text([str(f)])
+        finally:
+            sys.stdout = old
+        text = json.loads(buf.getvalue())["text"]
+        self.assertEqual(self.leaks(text), [], text)
+        self.assertNotIn("\\u00", text)
+
+
+class ResetCopyAtomic(Base):
+    """Q-035c R2-3: a reset killed DURING the settings copy, and Undo afterwards."""
+    seed = ResetThisPC.seed
+    snapshot = ResetThisPC.snapshot
+
+    def kill_apply(self, killat, half=True):
+        kill = self.tmp / "kill-copy.py"
+        kill.write_text("import importlib.machinery, importlib.util, os, signal, sys, shutil\n"
+                        "ld = importlib.machinery.SourceFileLoader('rio', sys.argv[1])\n"
+                        "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('rio', ld))\n"
+                        "ld.exec_module(m)\n"
+                        "real = shutil.copy2; rrep = os.replace; n = {'c': 0}\n"
+                        "def cp(s, d, *a, **k):\n"
+                        "    if str(s).endswith('settings.json') and sys.argv[2] == 'half':\n"
+                        "        data = open(s, 'rb').read(); open(d, 'wb').write(data[:len(data)//2])\n"
+                        "        os.kill(os.getpid(), signal.SIGKILL)\n"
+                        "    return real(s, d, *a, **k)\n"
+                        "def rep(s, d):\n"
+                        "    rrep(s, d)\n"
+                        "    if str(d).endswith('settings.json') and sys.argv[2] == 'after-rename': os.kill(os.getpid(), signal.SIGKILL)\n"
+                        "m.shutil.copy2 = cp; m.os.replace = rep\nsys.exit(m.cmd_reset_apply(['settings,look']))\n")
+        e = {"HOME": str(self.home), "PATH": os.environ.get("PATH", "/usr/bin"), "USER": "tester",
+             "NYXUS_HYPR_CONF_DIR": str(self.hypr), "NYXUS_CRASH_DIR": str(self.crash), "NYXUS_SKEL_DIR": str(self.skel)}
+        p = subprocess.run([sys.executable, "-I", str(kill), str(IO), killat], env=e, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, -signal.SIGKILL, p.stderr)
+
+    def test_kill_half_way_through_the_settings_copy_never_breaks_settings(self):
+        for mode in ("half", "after-rename"):
+            with self.subTest(mode=mode):
+                self.setUp()
+                self.seed()
+                before = self.snapshot()
+                self.kill_apply(mode)
+                sj = self.home / ".config" / "nyxus" / "settings.json"
+                json.loads(sj.read_text())
+                lst = self.io("reset-list")["bundles"]
+                self.assertTrue(lst and lst[0]["interrupted"], lst)
+                u = self.io("reset-undo", lst[0]["path"])
+                self.assertTrue(u["ok"], u)
+                self.assertEqual(json.loads(sj.read_text())["lock_scene"], "sky")
+                self.assertEqual(self.snapshot(), before, "nothing changed after the undo")
+
+    def test_undo_refuses_a_damaged_kept_copy_and_keeps_the_live_file(self):
+        self.seed()
+        r = self.io("reset-apply", "settings")
+        sj = self.home / ".config" / "nyxus" / "settings.json"
+        sj.write_text('{"schema_version": 5}')                      # the shell's reset
+        kept = Path(r["bundle"]) / "files" / "settings" / "settings.json"
+        kept.write_text(kept.read_text()[:10])                       # the kept copy got damaged
+        u = self.io("reset-undo", r["bundle"])
+        self.assertTrue(u["ok"], u)
+        self.assertEqual(u["files"], 0)
+        self.assertFalse(u["settings"])
+        self.assertIn("damaged", u["skipped"][0]["why"])
+        self.assertEqual(sj.read_text(), '{"schema_version": 5}', "the live file is left as it was")
+
+    def test_undo_keeps_the_last_good_copy_and_is_safe_to_repeat(self):
+        self.seed()
+        r = self.io("reset-apply", "settings")
+        sj = self.home / ".config" / "nyxus" / "settings.json"
+        sj.write_text('{"schema_version": 5, "after": 1}')
+        man = json.loads((Path(r["bundle"]) / "manifest.json").read_text())
+        e = man["entries"][0]
+        self.assertTrue(e["done"] and len(e["sha256"]) == 64 and e["size"] > 0, e)
+        u = self.io("reset-undo", r["bundle"])
+        self.assertTrue(u["ok"] and u["settings"], u)
+        last = list(Path(r["bundle"]).glob("after-reset-*/settings/settings.json"))
+        self.assertEqual(len(last), 1)
+        self.assertEqual(json.loads(last[0].read_text())["after"], 1)
+        self.assertEqual(json.loads(sj.read_text())["lock_scene"], "sky")
+        self.assertFalse(list(sj.parent.glob("*.part")) + list(sj.parent.glob("*.undo-part")))
+
+    def test_a_reused_pid_is_not_a_running_reset(self):
+        m = load_io("rio_pid")
+        self.assertFalse(m._alive(os.getpid()))
 
 
 if __name__ == "__main__":

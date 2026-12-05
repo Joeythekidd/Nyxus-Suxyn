@@ -120,6 +120,7 @@ SetPage {
         safeProc.command = ["python3", page.io, "safe-next", "state"];
         safeProc.running = true;
         bundlesProc.running = true;
+        pcCrashR.reread();
         page.takePendingCrash();
     }
     onReshown: page.reload()
@@ -963,7 +964,9 @@ SetPage {
         SetRow {
             icon: "folder"
             title: page.plural(page.crashes.length, qsTr("1 crash report"), qsTr("%1 crash reports"))
-            sub: page.crashNote !== "" ? page.crashNote : qsTr("Kept on this computer only · nothing is sent")
+            sub: page.crashNote !== "" ? page.crashNote
+                 : (pcCrashR.known && !pcCrashR.state) ? qsTr("Crash reports are switched off · new crashes are not saved, so this list does not grow")
+                 : qsTr("Kept on this computer only · nothing is sent")
             Row {
                 spacing: 8
                 SetButton {
@@ -979,6 +982,14 @@ SetPage {
                     onClicked: page.openFolder()
                 }
             }
+        }
+
+        // Q-035c: the same switch as Settings > Privacy (Q-014c), so a quiet list is never a mystery
+        SetRow {
+            icon: "log"
+            title: qsTr("Keep crash reports")
+            sub: pcCrashR.sub
+            PrivacyChoice { id: pcCrashR; kind: "crash"; tone: page.tone }
         }
 
         // Q-035: the readable report, right here (what crashed, where, the logs before it, this system)
