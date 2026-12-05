@@ -279,11 +279,6 @@ Singleton {
                 ctl.touch();
                 break;
             }
-            case "monitoraddedv2":
-                // a screen was plugged in (ID,NAME,DESCRIPTION): settle its scale once it is up (decision 37)
-                ctl.settleNewScreen(dt);
-                ctl.touch();
-                break;
             case "closewindow":
             case "movewindowv2":
             case "fullscreen":
@@ -294,6 +289,11 @@ Singleton {
             case "focusedmonv2":
             case "monitorremoved":
             case "moveworkspacev2":
+                ctl.touch();
+                break;
+            case "monitoraddedv2":
+                // a screen was plugged in (ID,NAME,DESCRIPTION): settle its scale once it is up (decision 37)
+                ctl.settleNewScreen(dt);
                 ctl.touch();
                 break;
             default:
