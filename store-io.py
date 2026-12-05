@@ -105,7 +105,8 @@ def _aur_sign() -> tuple[list[str], list[str]]:
 
     Only a build the person reviewed on the Store's sheet (AUR_REVIEWED = the PKGBUILD's sha256)
     is signed. The helper runs nyxus-pkgsign-makepkg in place of makepkg: it refuses any PKGBUILD
-    but the reviewed one, builds with the person's own environment (GNUPGHOME untouched, so the
+    but the reviewed one (exact bytes on the first makepkg call; later only makepkg's own pkgver()
+    update of that pristine copy), builds with the person's own environment (GNUPGHOME untouched, so the
     developers' source signatures - validpgpkeys - are checked against the person's own keyring)
     and signs the package files afterwards with the key's own keyring. --rebuild: a package file
     left over from an earlier, unreviewed build is never what gets installed.
@@ -126,7 +127,10 @@ def _aur_sign() -> tuple[list[str], list[str]]:
         except Exception:
             ok = False
     if ok:
-        return ([rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED], ["--makepkg", wrap, "--rebuild"])
+        # NYXUS_PKGSIGN_RUN: a fresh id for this one transaction, so the wrapper's pristine copy of the
+        # reviewed PKGBUILD (pinned on the helper's first makepkg call) can never come from an older run
+        return ([rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED, "NYXUS_PKGSIGN_RUN=" + os.urandom(16).hex()],
+                ["--makepkg", wrap, "--rebuild"])
     raise RuntimeError("This computer only installs signed package files, and the key that signs "
                        "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
                        "then ask an administrator to trust it (Settings > Store shows how).")
@@ -150,39 +154,14 @@ def _aur_flags() -> list[str]:
     return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", pk]
 
 
-# Q-032c (N1 + N2): the review fingerprint. The Store, bin/nyxus-pkgsign-makepkg and
-# `nyxus-pkgsign sign` compute it the SAME way, over the SAME raw PKGBUILD bytes (no text
-# decoding, so a CRLF file hashes alike everywhere; scripts/test-nyxus-pkgsign checks the three
-# copies agree):
-#   * no pkgver() function: plain sha256 of the file's bytes, exactly as AUR serves it;
-#   * a pkgver() function (VCS / -git packages): makepkg itself rewrites the column-0
-#     `pkgver=` and `pkgrel=` lines (pacman's update_pkgver: `pkgver=*([^ ])` -> the new
-#     version, `pkgrel=*([^ ])` -> 1, and a missing last newline added). ONLY the value on such
-#     a line is left out, and only when it is a plain version word (letters, digits . _ +,
-#     optionally in matching quotes) followed by the end of the line or a space; the rest of
-#     that line and every other line stay covered. `pkgver=2;curl ...` or anything else added
-#     on the line is hashed as written, so it still fails.
-_PKGVER_FN = _re.compile(rb"^[ \t]*(?:function[ \t]+)?pkgver[ \t]*\([ \t]*\)", _re.M)
-_MAKEPKG_LINE = _re.compile(rb"^(pkgver=(?:'[A-Za-z0-9._+]+'|\"[A-Za-z0-9._+]+\"|[A-Za-z0-9._+]+)"
-                            rb"|pkgrel=(?:'[0-9]+(?:\.[0-9]+)?'|\"[0-9]+(?:\.[0-9]+)?\"|[0-9]+(?:\.[0-9]+)?))"
-                            rb"(\r?$| .*)", _re.S)
-
-
+# Q-032c (N1; fix round D1): the review fingerprint is the PLAIN sha256 of the PKGBUILD's raw bytes,
+# exactly as AUR serves them (no text decoding, so a CRLF file hashes alike everywhere). The sheet
+# shows it as "SHA-256", and that is what it is. Nothing is left out of it any more: a VCS package's
+# own pkgver()/pkgver= update during the build is checked by nyxus-pkgsign-makepkg against the
+# pristine reviewed copy it pins on the helper's first makepkg call (see `nyxus-pkgsign check`).
 def review_sha(raw: bytes) -> str:
-    """The review fingerprint of a PKGBUILD's raw bytes (see the comment above)."""
-    if not _PKGVER_FN.search(raw):
-        return hashlib.sha256(raw).hexdigest()
-    lines = raw.split(b"\n")
-    if lines and lines[-1] == b"":
-        lines.pop()
-    out = []
-    for ln in lines:
-        m = _MAKEPKG_LINE.match(ln)
-        if m:
-            rest = m.group(2)
-            ln = m.group(1)[:7] + b"\0" + (b"" if rest in (b"", b"\r") else rest)
-        out.append(ln)
-    return hashlib.sha256(b"nyxus-review-vcs-1\n" + b"\n".join(out) + b"\n").hexdigest()
+    """The review fingerprint of a PKGBUILD's raw bytes: their plain sha256."""
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _strip_gp_header(out: bytes, pkg: str) -> bytes:
