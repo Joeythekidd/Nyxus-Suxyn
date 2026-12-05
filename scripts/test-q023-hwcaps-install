@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Q-023: fake-root proof for scripts/install-q023-hwcaps-fn-lock.sh. Runs as an ordinary user,
+# with a SEALED PATH (only the plain file tools the installer uses, plus logging stand-ins for
+# sudo/pkexec/run0/doas/systemctl that fail), on a fake / under $TMPDIR. Nothing real is read
+# for writing or written. Proves: the hardened helper is kept (ADMIN_HELPER, no self-pkexec),
+# a stale/hand-edited/linked live file is refused with nothing changed, the backups are the
+# hardened 12-04 files, and one --undo (no environment needed) restores both exactly.
+set -euo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+INST="$REPO/scripts/install-q023-hwcaps-fn-lock.sh"
+git -C "$REPO" cat-file -e b0c008f 2>&1 || { echo "SKIP: needs the git history (b0c008f)"; exit 0; }
+T="$(mktemp -d "${TMPDIR:-/tmp}/q023-inst.XXXXXX")"
+trap 'chmod -R u+w "$T"; rm -rf -- "$T"' EXIT
+
+# sealed PATH
+SB="$T/sealed-bin"; mkdir -p "$SB"
+for t in bash sh env sha256sum cut install mv cp grep python3 sed id dirname pwd cat chmod mkdir ls; do
+  p="$(command -v "$t")"; ln -s "$p" "$SB/$t"
+done
+for t in sudo pkexec run0 doas systemctl busctl; do
+  printf '#!/bin/sh\necho "SEALED $0 $*" >> "%s/sealed.log"\nexit 99\n' "$T" > "$SB/$t"; chmod 755 "$SB/$t"
+done
+: > "$T/sealed.log"
+run() { env -i PATH="$SB" HOME="$T" LANG=C.UTF-8 bash "$INST" "$@"; }
+
+OLD_U="$T/old-user"; OLD_R="$T/old-root"; STALE="$T/stale-copy"
+git -C "$REPO" show b0c008f:bin/nyxus-hwcaps > "$OLD_U"
+git -C "$REPO" show b0c008f:libexec/nyxus-hwcaps-root > "$OLD_R"
+# the stale pre-11-27 copy (redesign/phase0, sha 4e67c706: pkexec on itself, no ADMIN_HELPER) when the
+# branch is here; otherwise the hardened file with its root route cut out stands in for it
+if git -C "$REPO" show redesign/phase0:bin/nyxus-hwcaps > "$STALE"; then :; else
+  sed 's/ADMIN_HELPER/SELF/g' "$OLD_U" > "$STALE"; fi
+
+pass=0; fail=0
+ok()  { echo "PASS $*"; pass=$((pass + 1)); }
+bad() { echo "FAIL $*"; fail=$((fail + 1)); }
+sha() { sha256sum -- "$1" | cut -d' ' -f1; }
+fresh() {   # $1 name -> a fake root with the live 12-04 files
+  local r="$T/$1"; mkdir -p "$r/usr/local/bin" "$r/usr/local/libexec" "$r/usr/share/polkit-1/actions"
+  install -m 0755 "$OLD_U" "$r/usr/local/bin/nyxus-hwcaps"
+  install -m 0755 "$OLD_R" "$r/usr/local/libexec/nyxus-hwcaps-root"
+  cp "$REPO/polkit/actions/com.nyxus.hwcaps.policy" "$r/usr/share/polkit-1/actions/"
+  echo "$r"
+}
+tree() { (cd "$1" && find . -print0 | sort -z | xargs -0 ls -ld --time-style=+%s 2>&1; find . -type f -print0 | sort -z | xargs -0 sha256sum); }
+U_OLD=ec1ab558f5d9cde0b96ca532789db1dcb8681bb2b10b237cc2bd26219b3e1a8e
+R_OLD=779fc4ae372354f1eca62a14ee7744e5296d25a2f287926942b68b6e68326a22
+[[ "$(sha "$OLD_U")" == "$U_OLD" && "$(sha "$OLD_R")" == "$R_OLD" ]] && ok "base files are the hardened 12-04 shas" || bad "base shas"
+
+# 1. dry run changes nothing
+r="$(fresh dry)"; before="$(tree "$r")"
+run --dry-run --root "$r" > "$T/dry.out" 2>&1 && grep -q "dry run: nothing changed" "$T/dry.out" && [[ "$(tree "$r")" == "$before" ]] \
+  && ok "dry-run: plan printed, fake root byte-identical" || { bad "dry-run"; cat "$T/dry.out"; }
+
+# 2. refusals leave everything as it was
+for case in stale-user edited-root link-user stale-backup; do
+  r="$(fresh "$case")"
+  case "$case" in
+    stale-user)   install -m 0755 "$STALE" "$r/usr/local/bin/nyxus-hwcaps" ;;
+    edited-root)  printf '\n# edited\n' >> "$r/usr/local/libexec/nyxus-hwcaps-root" ;;
+    link-user)    mv "$r/usr/local/bin/nyxus-hwcaps" "$r/usr/local/bin/real"; ln -s real "$r/usr/local/bin/nyxus-hwcaps" ;;
+    stale-backup) install -m 0755 "$STALE" "$r/usr/local/bin/nyxus-hwcaps.pre-q023" ;;
+  esac
+  before="$(tree "$r")"
+  if run --root "$r" > "$T/$case.out" 2>&1; then rc=0; else rc=$?; fi
+  [[ $rc -eq 4 && "$(tree "$r")" == "$before" ]] && grep -q REFUSE "$T/$case.out" \
+    && ok "refuse $case (rc 4, nothing changed)" || { bad "refuse $case rc=$rc"; cat "$T/$case.out"; }
+done
+
+# 3. not root, no --root: refuses before touching anything
+if env -i PATH="$SB" HOME="$T" bash "$INST" > "$T/nonroot.out" 2>&1; then bad "non-root real install ran"; else
+  grep -q "run as root" "$T/nonroot.out" && ok "real install as a user refused" || bad "non-root message"; fi
+
+# 4. install
+r="$(fresh real)"; U="$r/usr/local/bin/nyxus-hwcaps"; R="$r/usr/local/libexec/nyxus-hwcaps-root"
+run --root "$r" > "$T/install.out" 2>&1 && ok "install rc 0" || { bad "install"; cat "$T/install.out"; }
+[[ "$(sha "$U")" == "$(sha "$REPO/bin/nyxus-hwcaps")" && "$(sha "$R")" == "$(sha "$REPO/libexec/nyxus-hwcaps-root")" ]] \
+  && ok "both halves installed (user $(sha "$U" | cut -c1-8), root $(sha "$R" | cut -c1-8))" || bad "installed shas"
+n="$(grep -c ADMIN_HELPER "$U")"; [[ "$n" -ge 5 ]] && ok "installed user side keeps ADMIN_HELPER ($n refs)" || bad "ADMIN_HELPER count $n"
+grep -qxF 'ADMIN_HELPER = "/usr/local/libexec/nyxus-hwcaps-root"' "$U" && ok "ADMIN_HELPER path unchanged" || bad "ADMIN_HELPER path"
+if grep -nE 'sys\.argv\[0\]|__file__|os\.execv|\[PKEXEC, *sys' "$U"; then bad "self-pkexec pattern present"; else ok "no self-pkexec (no argv[0]/__file__/execv/[PKEXEC, sys...])"; fi
+grep -q '"fn-lock"' "$U" && grep -q 'target == "fn-lock"' "$R" && ok "fn-lock target in both halves" || bad "fn-lock missing"
+[[ "$(sha "$U.pre-q023")" == "$U_OLD" && "$(sha "$R.pre-q023")" == "$R_OLD" ]] && ok "backups are ec1ab558 / 779fc4ae" || bad "backup shas"
+[[ "$(stat -c %a "$U")" == 755 && "$(stat -c %a "$R")" == 755 ]] && ok "mode 0755" || bad "modes"
+
+# 5. second install keeps the original backups
+run --root "$r" > "$T/install2.out" 2>&1 && grep -q "already installed" "$T/install2.out" \
+  && [[ "$(sha "$U.pre-q023")" == "$U_OLD" ]] && ok "second install: no-op, backups kept" || { bad "second install"; cat "$T/install2.out"; }
+
+# 6. undo with NO environment beyond PATH
+run --undo --root "$r" > "$T/undo.out" 2>&1 && ok "undo rc 0" || { bad "undo"; cat "$T/undo.out"; }
+[[ "$(sha "$U")" == "$U_OLD" && "$(sha "$R")" == "$R_OLD" ]] && ok "undo restored ec1ab558 + 779fc4ae" || bad "undo shas"
+[[ -f "$U.pre-q023" && -f "$R.pre-q023" ]] && ok "backups kept after undo (nothing deleted)" || bad "backups gone"
+run --undo --root "$r" > "$T/undo2.out" 2>&1 && ok "undo again: no-op" || bad "undo2"
+
+# 7. a tampered source is refused
+S="$T/src"; mkdir -p "$S/scripts" "$S/bin" "$S/libexec"
+cp "$INST" "$S/scripts/"; cp "$REPO/bin/nyxus-hwcaps" "$S/bin/"; cp "$REPO/libexec/nyxus-hwcaps-root" "$S/libexec/"
+printf '\n# tampered\n' >> "$S/libexec/nyxus-hwcaps-root"
+r="$(fresh tampered)"; before="$(tree "$r")"
+if env -i PATH="$SB" HOME="$T" bash "$S/scripts/install-q023-hwcaps-fn-lock.sh" --root "$r" > "$T/tampered.out" 2>&1; then rc=0; else rc=$?; fi
+[[ $rc -eq 3 && "$(tree "$r")" == "$before" ]] && ok "tampered source refused (rc 3)" || { bad "tampered rc=$rc"; cat "$T/tampered.out"; }
+
+# 8. nothing privileged was reached, no bytecode written
+[[ ! -s "$T/sealed.log" ]] && ok "sealed.log empty (no sudo/pkexec/systemctl reached)" || { bad "sealed"; cat "$T/sealed.log"; }
+if find "$T" "$REPO/bin" "$REPO/libexec" -name __pycache__ | grep -q .; then bad "__pycache__ written"; else ok "no __pycache__ anywhere"; fi
+
+echo "test-q023-hwcaps-install: $pass passed, $fail failed"
+[[ $fail -eq 0 ]]

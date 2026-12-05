@@ -10,7 +10,7 @@ Why it exists (fix-apps 2026-11-27): the old route made pkexec re-run the whole
 772-line, user-owned ~/.local/bin/nyxus-hwcaps as root. Anything of the user's that
 can write that folder could swap the script and wait for the next password. This
 file is root-owned in a root-owned folder, takes no environment, no config, no
-plug-ins, imports only the standard library, and does exactly seven things:
+plug-ins, imports only the standard library, and does exactly eight things:
 
     set backlight         <0-100>               panel brightness, percent
     set kbd-led           <0-100>               keyboard backlight, percent
@@ -19,6 +19,8 @@ plug-ins, imports only the standard library, and does exactly seven things:
     set epp               <one of energy_performance_available_preferences>
     set battery-end       <20-100>              charge limit, percent
     set fan               auto | low | max      (never below the 128 duty floor)
+    set fn-lock           0 | 1                 Fn lock (Q-023): ideapad_acpi fn_lock, or
+                                                hid_apple fnmode (1 -> 2, 0 -> 1)
 
 Every value is checked against a fixed rule BEFORE any file is opened; every file
 it may open is chosen by this script from a fixed list of /sys globs, never from
@@ -29,6 +31,7 @@ import glob
 import json
 import os
 import re
+import stat
 import sys
 import time
 
@@ -36,6 +39,13 @@ FAN_FLOOR = 128
 FAN_MODES = {"low": 128, "max": 255}
 FAN_ALIASES = {"full": "max", "maximum": "max", "high": "max", "automatic": "auto"}
 FAN_STEPS_PATH = "/run/nyxus/fan-steps.json"
+
+# Fn lock (Q-023). The ONLY two nodes this target can ever write, both documented kernel
+# interfaces. ROOT is "" on every machine: it is a plain constant (never read from the
+# environment, an argument or a file) that the unit test overrides after importing this file.
+ROOT = ""
+FN_IDEAPAD_GLOB = "/sys/bus/platform/drivers/ideapad_acpi/VPC*/fn_lock"
+FN_APPLE_NODE = "/sys/module/hid_apple/parameters/fnmode"
 
 
 def die(msg, code=2):
@@ -152,6 +162,49 @@ def set_fan(value):
         die("one or more fans would not take a duty and were handed back to the firmware", 1)
 
 
+def fn_lock_node():
+    """(kind, path) of the Fn-lock node, chosen exactly as the user-side probe chooses it:
+    the first ideapad_acpi VPC* fn_lock, else hid_apple's fnmode, else (None, None)."""
+    g = sorted(glob.glob(ROOT + FN_IDEAPAD_GLOB))
+    if g:
+        return "ideapad", g[0]
+    if os.path.lexists(ROOT + FN_APPLE_NODE):
+        return "hid_apple", ROOT + FN_APPLE_NODE
+    return None, None
+
+
+def set_fn_lock(value):
+    # Strictly one character, 0 or 1: no whitespace, sign, leading zero or newline.
+    if value not in ("0", "1"):
+        die("fn-lock takes 1 (on) or 0 (off)")
+    kind, node = fn_lock_node()
+    if not node:
+        die("this keyboard has no Fn lock control", 1)
+    # The node itself must be a real file, never a link (sysfs attributes are regular files;
+    # the VPC* directory above it is a kernel symlink into /sys/devices, which is allowed).
+    try:
+        st = os.lstat(node)
+    except OSError:
+        die("this keyboard has no Fn lock control", 1)
+    if not stat.S_ISREG(st.st_mode):
+        die("refusing: the Fn lock node is not a regular file")
+    real = os.path.realpath(node)
+    sysdir = ROOT + "/sys/"
+    if kind == "ideapad":
+        ok = (real.startswith(sysdir + "devices/") and os.path.basename(real) == "fn_lock"
+              and os.path.basename(os.path.dirname(real)).startswith("VPC"))
+    else:
+        ok = real == ROOT + FN_APPLE_NODE
+    if not ok:
+        die("refusing: the Fn lock node resolves outside its kernel interface: " + real)
+    raw = ("2" if value == "1" else "1") if kind == "hid_apple" else value
+    fd = os.open(real, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)   # never O_CREAT
+    try:
+        os.write(fd, raw.encode())
+    finally:
+        os.close(fd)
+
+
 def main():
     if len(sys.argv) != 4 or sys.argv[1] != "set":
         die("usage: nyxus-hwcaps-root set <target> <value>")
@@ -206,6 +259,8 @@ def main():
             write(node, value)
         elif target == "fan":
             set_fan(value)
+        elif target == "fn-lock":
+            set_fn_lock(value)
         else:
             die("unknown target")
     except OSError as e:

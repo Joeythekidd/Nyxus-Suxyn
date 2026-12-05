@@ -68,6 +68,7 @@
 #include <QLatin1String>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTranslator>
 
 // $NYXUS_LANG → ~/.config/nyxus/locale.conf → $LANGUAGE → $LANG, reduced to a
@@ -81,12 +82,40 @@ static QString nyxusResolveLang()
         return QString::fromLocal8Bit(env).section(QLatin1Char(':'), 0, 0)
                    .section(QLatin1Char('.'), 0, 0).section(QLatin1Char('_'), 0, 0);
 
+    // Q-023: the file Settings ▸ Language writes (and nyxus_i18n.write_user_locale writes) is
+    //     # NYXUS language override — applied at next sign-in
+    //     LANGUAGE=es
+    // Python's reader (nyxus_i18n._read_user_conf) takes the LANGUAGE= line; this reader used to
+    // take the WHOLE body as the tag, so that file read as garbage and the shell stayed English.
+    // Now it reads the file exactly as _read_user_conf does: skip blanks and "#" comments and any
+    // line without "=" (a bare tag is ignored there, so it is ignored here); the FIRST line whose
+    // key is LANGUAGE (any case) decides; its value is trimmed, then every leading/trailing `"`,
+    // then every leading/trailing `'` is removed (str.strip().strip('"').strip("'")). An empty
+    // value falls through to $LANGUAGE / $LANG, as Python's `if not src: continue` does.
     QFile conf(QDir::homePath() + QLatin1String("/.config/nyxus/locale.conf"));
     if (conf.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        const QString body = QString::fromUtf8(conf.readAll()).trimmed();
-        if (!body.isEmpty())
-            return body.section(QLatin1Char(':'), 0, 0).section(QLatin1Char('.'), 0, 0)
-                       .section(QLatin1Char('_'), 0, 0);
+        const QStringList lines = QString::fromUtf8(conf.readAll()).split(QLatin1Char('\n'));
+        for (const QString &raw : lines) {
+            const QString line = raw.trimmed();
+            if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+                continue;
+            const int eq = line.indexOf(QLatin1Char('='));
+            if (eq < 0)
+                continue;
+            if (line.left(eq).trimmed().compare(QLatin1String("LANGUAGE"), Qt::CaseInsensitive) != 0)
+                continue;
+            QString v = line.mid(eq + 1).trimmed();
+            for (const QChar q : { QLatin1Char('"'), QLatin1Char('\'') }) {
+                while (v.startsWith(q))
+                    v.remove(0, 1);
+                while (v.endsWith(q))
+                    v.chop(1);
+            }
+            if (!v.isEmpty())
+                return v.section(QLatin1Char(':'), 0, 0).section(QLatin1Char('.'), 0, 0)
+                           .section(QLatin1Char('_'), 0, 0);
+            break;
+        }
     }
 
     env = qgetenv("LANGUAGE");

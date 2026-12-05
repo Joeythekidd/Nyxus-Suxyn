@@ -16,8 +16,8 @@ TWO MODES, exactly the contract HardwareCaps.qml expects:
 
   nyxus-hwcaps set <target> <value>
       Apply one change. Targets (from SetPageHardware.qml): backlight,
-      platform-profile, epp, governor, fan, kbd-led, battery-end. If the write
-      needs root, the change is handed to the root-owned
+      platform-profile, epp, governor, fan, kbd-led, battery-end, fn-lock. If the
+      write needs root, the change is handed to the root-owned
       /usr/local/libexec/nyxus-hwcaps-root through pkexec (never this script). After a
       write the page always re-probes and reads back, so we only need to write.
 
@@ -389,6 +389,47 @@ def probe_leds():
     return {"keyboard": kbd}
 
 
+# ── Fn lock (Q-023 hw-laptop) ───────────────────────────────────────────────
+# "Fn lock ON" = the F1-F12 keys act as plain function keys and the media/brightness/volume
+# actions need Fn held; OFF = the reverse. Only the two kernel interfaces that DOCUMENT it are
+# used, nothing is guessed from a model name (the root helper picks the node the same way):
+#   ideapad_acpi   /sys/bus/platform/drivers/ideapad_acpi/VPC*/fn_lock   1 = on, 0 = off
+#   hid_apple      /sys/module/hid_apple/parameters/fnmode               2 = on (F-keys first),
+#                                                                         1 = off (media keys first), 0 = Fn does nothing
+# NYXUS_HWCAPS_SYSROOT is a TEST SEAM: a directory standing in for / so the unit test can run on
+# temp files. While it is set the root route is SEALED (see _root_route): the real pkexec and the
+# real root helper can never be reached. Unset (the only way it is ever run on a machine) it is "".
+def _sysroot():
+    return os.environ.get("NYXUS_HWCAPS_SYSROOT", "")
+
+
+def _fn_lock_node():
+    """(kind, path) of the first supported Fn-lock interface, or (None, None)."""
+    root = _sysroot()
+    g = _first_glob(root + "/sys/bus/platform/drivers/ideapad_acpi/VPC*/fn_lock")
+    if g:
+        return "ideapad", g
+    p = root + "/sys/module/hid_apple/parameters/fnmode"
+    if os.path.lexists(p):
+        return "hid_apple", p
+    return None, None
+
+
+def _fn_lock_on(kind, raw):
+    if raw is None:
+        return None
+    return raw == 2 if kind == "hid_apple" else raw == 1
+
+
+def probe_fn_lock():
+    kind, path = _fn_lock_node()
+    if not path:
+        return {"present": False}
+    raw = _read_int(path)
+    return {"present": True, "kind": kind, "on": _fn_lock_on(kind, raw),
+            "writable": _writable(path), "root_writable": os.path.exists(path)}
+
+
 def probe_battery():
     out = []
     for bat in sorted(glob.glob("/sys/class/power_supply/BAT*")):
@@ -488,6 +529,7 @@ def do_json():
         "backlight": probe_backlight(),
         "thermal": probe_thermal(),
         "leds": probe_leds(),
+        "fn_lock": probe_fn_lock(),
         "battery": probe_battery(),
         "cpufreq": probe_cpufreq(),
         "platform_profile": probe_platform_profile(),
@@ -547,6 +589,8 @@ def _target_path(target):
         return None
     if target == "battery-end":
         return _first_glob("/sys/class/power_supply/BAT*/charge_control_end_threshold")
+    if target == "fn-lock":
+        return _fn_lock_node()[1]
     return None  # "fan" handled specially
 
 
@@ -699,6 +743,17 @@ def _apply_write(target, value):
         sys.stderr.write(f"nyxus-hwcaps: {target} is not available on this machine\n")
         return 1
 
+    if target == "fn-lock":
+        # the page sends on/off as 1/0; each driver has its own numbers (see the table above).
+        # Never write through a link (the root helper refuses the same thing).
+        if value not in ("0", "1"):
+            sys.stderr.write("nyxus-hwcaps: fn-lock takes 1 (on) or 0 (off)\n")
+            return 2
+        if os.path.islink(path):
+            sys.stderr.write("nyxus-hwcaps: refusing: the Fn lock node is a link\n")
+            return 2
+        value = ("2" if value == "1" else "1") if _fn_lock_node()[0] == "hid_apple" else value
+
     # TRK-3745. Brightness and the keyboard LED are the two targets where the
     # page's number and the kernel's number are in DIFFERENT UNITS. The page
     # has always sent a percentage (its sliders are 5-100 and 0-100); the
@@ -751,9 +806,14 @@ def _write_needs_root(target):
 
 def do_set(target, value):
     valid = ("backlight", "platform-profile", "epp", "governor", "fan",
-             "kbd-led", "battery-end")
+             "kbd-led", "battery-end", "fn-lock")
     if target not in valid:
         sys.stderr.write(f"nyxus-hwcaps: unknown target '{target}'\n")
+        return 2
+
+    # Q-023: refuse a bad Fn-lock value before any prompt, like the fan check below.
+    if target == "fn-lock" and value not in ("0", "1"):
+        sys.stderr.write("nyxus-hwcaps: fn-lock takes 1 (on) or 0 (off)\n")
         return 2
 
     # TRK-3745 — refuse a bad fan value HERE, before the pkexec re-exec below.
@@ -774,6 +834,15 @@ def do_set(target, value):
 
     # Needs root and we are not. Hand ONLY this one validated change to the
     # root-owned helper; never pkexec this (user-writable) script.
+    if _sysroot():
+        # Test mode (Q-023): the root route is sealed. Only a stand-in named by
+        # NYXUS_HWCAPS_TEST_ROOTCMD may be run (it gets the exact argv the real helper
+        # would); with none, nothing is run at all. The real pkexec is never reached.
+        stand_in = os.environ.get("NYXUS_HWCAPS_TEST_ROOTCMD", "")
+        if not stand_in:
+            sys.stderr.write("nyxus-hwcaps: test mode: root route sealed, change NOT made\n")
+            return 3
+        return subprocess.call([stand_in, ADMIN_HELPER, "set", target, str(value)])
     if not _admin_helper_ok():
         sys.stderr.write(
             "nyxus-hwcaps: the administrator helper for hardware settings is not "
