@@ -156,6 +156,14 @@ Item {
         for (var k = 0; k < keys.length; k++)
             stack.closeKey(keys[k]);
     }
+    // Close every live card with this summary + app (a warning that stopped being true).
+    function closeMatching(summary, appName) {
+        for (var i = 0; i < toastModel.count; i++) {
+            var r = toastModel.get(i);
+            if (!r.gone && r.summary === summary && r.appName === appName)
+                stack.closeKey(r.key);
+        }
+    }
     // Esc: the newest live card (the last row; for a bottom corner it is the one nearest the corner).
     function dismissNewest() {
         var keys = stack.liveKeys();

@@ -672,7 +672,7 @@ Item {
             x: pw.x - Theme.s4 - width; y: 22; width: 66 + 8; height: 28; radius: 14
             color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
             Glyph { x: Theme.s4 + 2; y: 6; name: "battery"
-                color: (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
+                color: (Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
             T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 } }
         Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.5) }
