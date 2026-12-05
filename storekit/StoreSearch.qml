@@ -165,8 +165,15 @@ ColumnLayout {
                 AppCap { label: row.isCap ? row.modelData.label : "" }
                 Text {
                     renderType: Theme.textCrisp
-                    text: row.isCap ? (row.modelData.total > row.modelData.n ? qsTr("showing %1 of %2 — type more to narrow it").arg(row.modelData.n).arg(row.modelData.total) : String(row.modelData.n)) : ""
+                    text: row.isCap ? (row.modelData.total > row.modelData.n ? qsTr("showing %1 of %2").arg(row.modelData.n).arg(row.modelData.total) : String(row.modelData.n)) : ""
                     color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                }
+                // more than one page of results: bring the next ones in (or type more to narrow it)
+                SetButton {
+                    visible: row.isCap && row.modelData.total > row.modelData.n && row.modelData.gid !== "catalog" && row.st.searchLimit < 5000
+                    small: true; ghost: true; icon: "down"
+                    text: qsTr("Show %1 more").arg(Math.min(240, row.modelData.total - row.modelData.n))
+                    onClicked: row.st.showMoreResults()
                 }
             }
 

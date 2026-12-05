@@ -623,12 +623,16 @@ AppWindow {
             win.newsStale = j.stale === true;
         });
     }
-    function runSearch() {
+    // how many rows per source a search brings back: 60, and "Show more" adds 240 at a time (5 000 at most)
+    property int searchLimit: 60
+    function showMoreResults() { win.searchLimit = Math.min(5000, win.searchLimit + 240); win.runSearch(true); }
+    function runSearch(keepLimit) {
         var q = win.query.trim();
         if (!q.length) return;
+        if (keepLimit !== true && q !== win.srchFor) win.searchLimit = 60;
         win.searching = true;
         win.srchFor = q;
-        win.runJson(["search", q], function (j) {
+        win.runJson(["search", q, "--limit=" + win.searchLimit], function (j) {
             if (q !== win.query.trim()) return;      // a newer query owns the page
             win.searching = false;
             win.srch = j || { ok: false, notes: [qsTr("The search could not run.")] };

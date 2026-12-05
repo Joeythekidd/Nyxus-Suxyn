@@ -3336,7 +3336,7 @@ def cmd_pkgbuild(pkg: str) -> None:
 
 
 def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
-    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT
+    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT, SEARCH_LIMIT
     include_aur = False
     include_flatpak = True
     rest: list[str] = []
@@ -3349,6 +3349,9 @@ def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
             AUR_UNATTENDED = True
         elif a.startswith("--expect="):
             ROLLBACK_EXPECT = a.split("=", 1)[1].strip()
+        elif a.startswith("--limit="):
+            v = a.split("=", 1)[1]
+            SEARCH_LIMIT = max(1, min(5000, int(v))) if v.isdigit() else SEARCH_LIMIT
         elif a.startswith("--reviewed="):
             AUR_REVIEWED = a.split("=", 1)[1].strip().lower()
         elif a in ("--flatpak", "--include-flatpak"):
