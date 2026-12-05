@@ -1,19 +1,52 @@
 #!/usr/bin/env bash
-# NYXUS · package privileged helper · rev 2026-12-04 r1 (Q-006)
+# NYXUS · package privileged helper · rev 2026-12-05 r5 (Q-006 + Q-021 r1 + Q-021c .sig + one open per file)
 # Installed at /usr/local/libexec/nyxus-pkg-helper.
-# Invoked via pkexec from Settings so the user can install/update packages
-# WITHOUT ever opening a terminal (the no-terminal mandate).
+# Invoked via pkexec (polkit action com.nyxus.pkg.manage, auth_admin_keep)
+# from Settings and the Store so the user can install, update and remove
+# packages WITHOUT ever opening a terminal (the no-terminal mandate).
 #
 # ★ SECURITY. This runs pacman as root. Two guards, both required:
-#   1. Only three verbs exist — `install`, `remove` and `update`. Nothing else runs.
+#   1. Only the verbs below exist. Nothing else runs.
 #   2. Every package name is validated against the Arch package-name
 #      grammar before it reaches pacman, so no shell metacharacter,
-#      option (`-`), or path can be smuggled in. --noconfirm is safe here
-#      because the caller already authenticated through polkit for this
-#      specific action; -Sy/-Syu never partial-upgrades (always full).
+#      option (`-`), or path can be smuggled in; a package FILE must be an
+#      absolute path to a plain file named *.pkg.tar[.zst|.xz|.gz|.bz2]
+#      with NO link anywhere in the path (realpath == path), and pacman only
+#      ever opens a root-owned COPY of it, so it cannot be swapped after
+#      the check (Q-021 r1 D3).
+#      --noconfirm is safe here because the caller already authenticated
+#      through polkit for this specific action; -Syu never partial-upgrades.
+#   Programs are named by absolute root-owned path (S-1), never looked up
+#   on the caller's PATH.
+#
+# The Store reads the next line to learn which verbs this copy knows (an
+# older installed copy without it is used for install/remove/update only):
+# verbs: install remove remove-deps clean-cache install-file update
+#
+#   install PKG...      see the two cases below (Q-006)
+#   remove PKG...       pacman -R         (Settings: just the package)
+#   remove-deps PKG...  pacman -Rs        (Store, Q-021: and the dependencies
+#                       nothing else needs; changed configs are kept as
+#                       .pacsave, never -n)
+#   clean-cache         paccache -rk2 (keep two versions), else pacman -Sc
+#   install-file FILE   pacman -U --needed on ONE local package file (its
+#                       FILE.sig beside it goes into the private copy too, so
+#                       LocalFileSigLevel = Required still finds it; Q-021c)
+#   update              pacman -Syu (full upgrade, never a partial)
+#
+# TEST HOOKS (tests/test_q021_helpers.py runs the real logic against
+# stand-ins; pkexec replaces the environment with a minimal safe one, so
+# none of these survives into the privileged path):
+#   NYXUS_PKG_PACMAN · NYXUS_PKG_PACCACHE · NYXUS_PKG_LOG · NYXUS_PKG_SYNC_DIR · NYXUS_PKG_TMPDIR
+#   NYXUS_PKG_PYTHON
 set -u
 
-LOG=/var/log/nyxus/pkg.log
+PACMAN="${NYXUS_PKG_PACMAN:-/usr/bin/pacman}"
+PACCACHE="${NYXUS_PKG_PACCACHE:-/usr/bin/paccache}"
+LOG="${NYXUS_PKG_LOG:-/var/log/nyxus/pkg.log}"
+SYNC_DIR="${NYXUS_PKG_SYNC_DIR:-/var/lib/pacman/sync}"
+TMPBASE="${NYXUS_PKG_TMPDIR:-/var/tmp}"
+PYTHON="${NYXUS_PKG_PYTHON:-/usr/bin/python3}"
 mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
 # Brace group so a failed log-open cannot become the helper's last stderr
 # line (Settings shows that to the user). Same trap as nyxus-account-helper.
@@ -23,16 +56,81 @@ fail() { echo "nyxus-pkg-helper: $*" >&2; log "FAIL: $*"; exit 2; }
 # Arch package names: start alnum, then alnum @ . _ + - . No leading dash
 # (would be read as an option), no slash, no whitespace, no shell chars.
 valid_pkg() { [[ "$1" =~ ^[a-z0-9][a-z0-9@._+-]*$ ]]; }
+# A local package file: absolute, no "." or ".." component, a plain file,
+# the package suffix, only ordinary filename characters, and NO symlink in
+# any part of the path: its canonical path must be exactly the path given.
+valid_file() {
+  [[ "$1" =~ ^/[A-Za-z0-9._@+/\ -]+\.pkg\.tar(\.(zst|xz|gz|bz2))?$ ]] || return 1
+  [[ "$1" != *"/../"* && "$1" != *"/./"* && "$1" != *"//"* ]] || return 1
+  [[ -f "$1" && ! -L "$1" ]] || return 1
+  [[ "$(realpath -e -- "$1" 2>/dev/null)" == "$1" ]]
+}
+# The first bytes really are a package archive (zstd, xz, gzip, bzip2 or a
+# plain tar), not a renamed text file.
+is_pkg_archive() {
+  local m
+  m="$(od -An -tx1 -N6 -- "$1" 2>/dev/null | tr -d ' \n')"
+  case "$m" in
+    28b52ffd*|fd377a585a00|1f8b*|425a68*) return 0 ;;
+  esac
+  [[ "$(od -An -c -j257 -N5 -- "$1" 2>/dev/null | tr -d ' \n')" == ustar ]]
+}
+# ONE open per file (Q-021c fix 3). copy_checked SRC DST MAXBYTES (0 = no limit):
+# SRC is opened ONCE (no link followed, never waiting on a FIFO); THAT open file
+# is checked (a plain file, at most MAXBYTES, and its real path is still exactly
+# SRC, so no folder of the path is a link either); DST is then written from the
+# same open file, exactly the number of bytes that was checked. The name is never
+# looked up a second time, so swapping SRC after the check (for a link, a FIFO or
+# a bigger file) changes nothing that is copied and cannot make the helper wait.
+# DST is new (never an existing file or link), private to root.
+copy_checked() {
+  [[ -x "$PYTHON" ]] || { echo "python3 is missing, so it cannot be copied safely"; return 3; }
+  "$PYTHON" -I -S -c '
+import errno, os, stat, sys
+src, dst, limit = sys.argv[1], sys.argv[2], int(sys.argv[3])
+def refuse(why):
+    sys.stdout.write(why + "\n")
+    sys.exit(3)
+try:
+    try:
+        fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except OSError as e:
+        refuse("it is a link" if e.errno == errno.ELOOP else "it cannot be opened (%s)" % e.strerror)
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        refuse("it is not a plain file")
+    if limit and st.st_size > limit:
+        refuse("it is too big")
+    if os.readlink("/proc/self/fd/%d" % fd) != src:
+        refuse("its path holds a link")
+    out = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    left = st.st_size
+    while left > 0:
+        buf = os.read(fd, min(left, 1 << 20))
+        if not buf:
+            refuse("it changed while it was being copied")
+        view = memoryview(buf)
+        while view:
+            view = view[os.write(out, view):]
+        left -= len(buf)
+    os.utime(out, ns=(st.st_atime_ns, st.st_mtime_ns))
+except Exception as e:
+    refuse("it could not be copied (%s)" % (getattr(e, "strerror", None) or e))
+' "$1" "$2" "$3"
+}
+check_pkgs() {
+  [[ $# -ge 1 ]] || fail "$ACTION needs at least one package"
+  for p in "$@"; do
+    valid_pkg "$p" || fail "invalid package name: $p"
+  done
+}
 
-[[ $# -ge 1 ]] || { echo "usage: $0 <install PKG... | remove PKG... | update>" >&2; exit 2; }
+[[ $# -ge 1 ]] || { echo "usage: $0 <install PKG... | remove PKG... | remove-deps PKG... | clean-cache | install-file FILE | update>" >&2; exit 2; }
 ACTION="$1"; shift
 
 case "$ACTION" in
   install)
-    [[ $# -ge 1 ]] || fail "install needs at least one package"
-    for p in "$@"; do
-      valid_pkg "$p" || fail "invalid package name: $p"
-    done
+    check_pkgs "$@"
     log "install $*"
     # Two cases, decided by whether pacman has sync databases at all
     # (Q-006 2026-12-04: this is where the build copy (-Syu) and the copy
@@ -47,34 +145,81 @@ case "$ACTION" in
     #    become a whole-system upgrade: that would bypass the update path's
     #    Qt/Quickshell guard (nyxus-qt-guard holds a Qt set the shell, lock and
     #    greeter are not rebuilt for) and its held packages, which only the
-    #    one system updater knows about.
-    if compgen -G '/var/lib/pacman/sync/*.db' >/dev/null; then
+    #    one system updater knows about. Stale lists make pacman fail in plain
+    #    words ("target not found", a 404); the Store (Q-021) turns that into
+    #    "update the system first" with the button for it.
+    if compgen -G "${SYNC_DIR}/*.db" >/dev/null; then
       echo "▌ Installing: $*"
       echo
-      exec /usr/bin/pacman -S --needed --noconfirm --noprogressbar "$@"
+      exec "$PACMAN" -S --needed --noconfirm --noprogressbar "$@"
     fi
     echo "▌ Installing: $* (first install: bringing the system up to date first)"
     echo
-    exec /usr/bin/pacman -Syu --needed --noconfirm --noprogressbar "$@"
+    exec "$PACMAN" -Syu --needed --noconfirm --noprogressbar "$@"
     ;;
   remove)
-    [[ $# -ge 1 ]] || fail "remove needs at least one package"
-    for p in "$@"; do
-      valid_pkg "$p" || fail "invalid package name: $p"
-    done
+    check_pkgs "$@"
     log "remove $*"
     echo "▌ Removing: $*"
     echo
-    exec /usr/bin/pacman -R --noconfirm --noprogressbar "$@"
+    exec "$PACMAN" -R --noconfirm --noprogressbar "$@"
+    ;;
+  remove-deps)
+    check_pkgs "$@"
+    log "remove-deps $*"
+    echo "▌ Removing: $* (and what only it needed)"
+    echo
+    exec "$PACMAN" -Rs --noconfirm --noprogressbar "$@"
+    ;;
+  clean-cache)
+    [[ $# -eq 0 ]] || fail "clean-cache takes no arguments"
+    log "clean-cache"
+    echo "▌ Cleaning the package cache"
+    echo
+    if [[ -x "$PACCACHE" ]]; then
+      exec "$PACCACHE" -rk2
+    fi
+    exec "$PACMAN" -Sc --noconfirm --noprogressbar
+    ;;
+  install-file)
+    [[ $# -eq 1 ]] || fail "install-file takes exactly one package file"
+    valid_file "$1" || fail "not a package file: $1"
+    # pacman reads a root-owned COPY (a 0700 folder only root can write), so
+    # the file the person picked cannot be swapped for another between this
+    # check and pacman opening it; the copy itself is checked again. The copy
+    # is made from ONE open of the file (copy_checked): what was checked is
+    # what is copied, whatever happens to the name meanwhile.
+    WORK="$(mktemp -d -- "${TMPBASE}/nyxus-pkg-file.XXXXXX")" || fail "could not make a private folder for the package file"
+    trap 'rm -rf -- "$WORK"' EXIT
+    COPY="$WORK/${1##*/}"
+    WHY="$(copy_checked "$1" "$COPY" 0 2>/dev/null)" || fail "not a package file: $1 (${WHY:-it could not be copied})"
+    [[ -f "$COPY" && ! -L "$COPY" ]] || fail "not a package file: $1"
+    is_pkg_archive "$COPY" || fail "not a package file: $1 (it is not a package archive)"
+    # Q-021c (with Q-032 sec-sigs): pacman looks for the detached signature
+    # beside the file it opens, which is the COPY. A signature beside the
+    # person's file is checked like the file itself and copied in with it:
+    # one open, a plain file of at most 64 KiB with no link in its path, and
+    # the copy is read from that same open file (the size check and the copy
+    # used to look the name up twice: a FIFO or a bigger file swapped in
+    # between could hang the copy or copy more than was checked).
+    if [[ -e "$1.sig" || -L "$1.sig" ]]; then
+      WHY="$(copy_checked "$1.sig" "$COPY.sig" 65536 2>/dev/null)" || fail "not a signature file: $1.sig (${WHY:-it could not be copied})"
+      [[ -f "$COPY.sig" && ! -L "$COPY.sig" ]] || fail "not a signature file: $1.sig"
+    fi
+    log "install-file $1"
+    echo "▌ Installing the package file: ${1##*/}"
+    echo
+    "$PACMAN" -U --needed --noconfirm --noprogressbar "$COPY"
+    exit $?
     ;;
   update)
     [[ $# -eq 0 ]] || fail "update takes no arguments"
     log "full system upgrade"
     echo "▌ Full system upgrade (pacman -Syu)"
     echo
-    exec /usr/bin/pacman -Syu --noconfirm --noprogressbar
+    exec "$PACMAN" -Syu --noconfirm --noprogressbar
     ;;
   *)
-    fail "unknown action: $ACTION (only install/remove/update)"
+    fail "unknown action: $ACTION (only install/remove/remove-deps/clean-cache/install-file/update)"
     ;;
 esac

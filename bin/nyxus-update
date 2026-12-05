@@ -84,6 +84,7 @@ FROM_DIR=""
 ROLLBACK_DRY=0
 ROLLBACK_FULL=0
 ROLLBACK_FORCE=0
+ROLLBACK_EXPECT=""
 while (( $# )); do
   case "$1" in
     --check)        MODE="check" ;;
@@ -95,6 +96,7 @@ while (( $# )); do
     --dry-run)      ROLLBACK_DRY=1 ;;
     --full)         ROLLBACK_FULL=1 ;;
     --force)        ROLLBACK_FORCE=1 ;;
+    --expect)       shift; ROLLBACK_EXPECT="${1:-}"; [[ "${ROLLBACK_EXPECT}" =~ ^[0-9]+\.\.[0-9]+$ ]] || { printf -- '--expect needs PRE..POST\n' >&2; exit 2; } ;;
     --yes|-y)       ASSUME_YES=1 ;;
     --no-snapshot)  SNAPSHOT=0 ;;
     --no-verify)    VERIFY=0 ;;
@@ -106,7 +108,7 @@ while (( $# )); do
       cat <<'EOF'
 Usage: nyxus-update [--check | --json | --changelog [--json]] [--yes] [--no-snapshot] [--no-verify] [--from <dir>]
        nyxus-update --adopt [--yes]
-       nyxus-update --rollback [--dry-run] [--full [--force]] [--yes]
+       nyxus-update --rollback [--dry-run] [--full [--force]] [--expect PRE..POST] [--yes]
        nyxus-update --selfcheck
 
   (no args)      list pending packages, snapshot, pacman -Syu, snapshot,
@@ -122,11 +124,14 @@ Usage: nyxus-update [--check | --json | --changelog [--json]] [--yes] [--no-snap
   --ignore-pin   update even if nyxus-pin-check says the Hyprland pin would break
   --ignore <pkg,...>  hold these packages back this run (pacman --ignore); the
                  timer uses it to hold Qt + quickshell together (nyxus-qt-guard)
-  --rollback     undo the LAST nyxus-update transaction: revert between the
-                 pre-update/post-update snapshots through nyxus-undo (one
-                 transaction, work since survives). --dry-run shows the
-                 plan; --full is the boot-critical-only snapper rollback;
-                 refuses plainly when no pre-update snapshot exists
+  --rollback     undo the LAST update: revert between its snapshot pair
+                 (nyxus-update's pre-update/post-update pair, or snap-pac's
+                 pair around a pacman system upgrade such as the daily
+                 automatic update) through nyxus-undo (one transaction, work
+                 since survives). --dry-run shows the plan; --full is the
+                 boot-critical-only snapper rollback; --expect PRE..POST
+                 refuses (23) unless that is still the last update; refuses
+                 plainly when no update has a snapshot pair
   --selfcheck    run nyxus-selfcheck elevated and RECORD the verdict
 
 Arch packages come from the mirrors. NYXUS packages (nyxus-shell, nyxus-apps,
@@ -140,6 +145,15 @@ EOF
   esac
   shift
 done
+
+# ── parse-only (tests; Q-021 r1 D2) ──────────────────────────────────────
+# NYXUS_UPDATE_PARSE_ONLY=1 stops right here: the arguments are checked and
+# echoed, and nothing is elevated, snapshotted or run. It can only ever make
+# this script do LESS, so it is safe to honour in any environment.
+if [[ "${NYXUS_UPDATE_PARSE_ONLY:-}" == 1 ]]; then
+  printf 'parsed: mode=%s expect=%s dry=%s full=%s yes=%s\n' "${MODE}" "${ROLLBACK_EXPECT}" "${ROLLBACK_DRY}" "${ROLLBACK_FULL}" "${ASSUME_YES}"
+  exit 0
+fi
 
 # Everything named nyxus-* is a NYXUS package (the [nyxus] channel builds
 # exactly these; Arch ships none). The core set an install should own:
@@ -388,6 +402,7 @@ if [[ "${MODE}" == "rollback" ]]; then
   (( ROLLBACK_DRY ))   && _ra+=(--dry-run)
   (( ROLLBACK_FULL ))  && _ra+=(--full)
   (( ROLLBACK_FORCE )) && _ra+=(--force)
+  [[ -n "${ROLLBACK_EXPECT}" ]] && _ra+=(--expect "${ROLLBACK_EXPECT}")
   if (( ! ROLLBACK_DRY )) && (( ! ASSUME_YES )) && [[ -t 0 ]]; then
     if (( ROLLBACK_FULL )); then
       printf 'FULL rollback: the pre-update snapshot becomes the next boot and everything after it on the system volume is DISCARDED.\n'
@@ -544,7 +559,10 @@ if (( SNAPSHOT && PRE_TAKEN )); then
   take_snapshot post || true
 fi
 if (( _prc != 0 )); then
-  printf 'pacman exited %s — nothing verified. The way back: nyxus-update --rollback (pair pre/post-update-%s).\n' "${_prc}" "${_stamp}" >&2
+  # A failed run may have changed nothing; the helper then skips its empty
+  # pair (Q-021c D8), so --rollback would undo the update BEFORE this one.
+  # Point at the dry run, which names the update it would undo.
+  printf 'pacman exited %s — nothing verified. If it changed packages, nyxus-update --rollback --dry-run shows the last update that changed something (a run that changed nothing is skipped) before anything is undone.\n' "${_prc}" >&2
   exit "${_prc}"
 fi
 
@@ -568,6 +586,6 @@ if (( VERIFY )); then
   fi
 fi
 if (( PRE_TAKEN )); then
-  printf '\nUndo this update if it misbehaves: nyxus-update --rollback   (snapshot pair pre/post-update-%s)\n' "${_stamp}"
+  printf '\nUndo the last update that changed packages if it misbehaves: nyxus-update --rollback   (--dry-run first names it; this run is pair pre/post-update-%s, skipped if pacman changed nothing)\n' "${_stamp}"
 fi
 exit 0

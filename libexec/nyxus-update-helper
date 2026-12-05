@@ -27,13 +27,17 @@
 #                   boot_critical (or --force says the person insisted).
 #
 #  Verbs
-#    rollback [--dry-run] [--full] [--force] [--json]
+#    rollback [--dry-run] [--full] [--force] [--json] [--expect PRE..POST]
+#                              the LAST UPDATE: nyxus-update's own pair, or
+#                              (Q-021) snap-pac's pair around a pacman system
+#                              upgrade, the daily nyxus-autoupdate's included
 #    selfcheck [--json]        run nyxus-selfcheck as root and RECORD it
 #
 #  Exit codes (rollback): 0 done · 2 usage · 13 no pre-update snapshot
 #  exists · 14 pre exists but the matching post does not (updater did not
 #  finish; --full may still restore the pre snapshot whole) · 22 --full refused
-#  (verdict not boot-critical and no --force) · anything else is nyxus-undo's
+#  (verdict not boot-critical and no --force) · 23 --expect named a pair
+#  that is no longer the last update · anything else is nyxus-undo's
 #  own exit, passed through unchanged (its refusals keep their sentences).
 #
 #  TEST HOOKS (gate 13s32 runs the real logic against the WIP-730 stub
@@ -51,15 +55,18 @@ BACKUP_HELPER="${NYXUS_UPDATE_BACKUP_HELPER:-/usr/local/libexec/nyxus-backup-hel
 STATE_FILE="${STATE_DIR}/last.json"
 
 usage() {
-  sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 [[ $# -ge 1 ]] || { usage; exit 2; }
 VERB="$1"; shift
 
-DRY=0; FULL=0; FORCE=0; AS_JSON=0
+DRY=0; FULL=0; FORCE=0; AS_JSON=0; EXPECT=""
 while (( $# )); do
   case "$1" in
+    --expect)  shift
+               [[ "${1:-}" =~ ^[0-9]+\.\.[0-9]+$ ]] || { printf 'nyxus-update-helper: --expect needs PRE..POST\n' >&2; exit 2; }
+               EXPECT="$1" ;;
     --dry-run) DRY=1 ;;
     --full)    FULL=1 ;;
     --force)   FORCE=1 ;;
@@ -81,41 +88,126 @@ PY
   fi
 }
 
-# ── find the updater's own pair, by the descriptions nyxus-update writes ──
-# Newest pre-update-<stamp>; its post is post-update-<stamp> with a HIGHER
-# number. Matching by description stamp, never by adjacency — another
-# snapshot (snap-pac's, a timeline one) can land between the two.
-find_pair() { # sets PRE / POST / STAMP; returns 13 or 14 on refusal
-  PRE=""; POST=""; STAMP=""
+# ── find the LAST UPDATE's pair ──────────────────────────────────────────
+# Two kinds of update leave a bounded snapshot pair, and the newest one wins
+# (the highest post number):
+#   1. nyxus-update's own pair, by the descriptions it writes:
+#      pre-update-<stamp> .. post-update-<stamp> (a HIGHER number). Matched
+#      by description stamp, never by adjacency — another snapshot (snap-pac's,
+#      a timeline one) can land between the two.
+#   2. snap-pac's pre/post pair around a pacman SYSTEM UPGRADE (Q-021): the
+#      daily nyxus-autoupdate runs `pacman -Su` (and a --no-snapshot
+#      nyxus-update runs `pacman -Syu`); snap-pac snapshots every transaction,
+#      typed pre/post and linked by pre-number, with the pacman command line
+#      as the pre's description. An upgrade is a command with -S...u or
+#      --sysupgrade. Its pair nested inside a nyxus-update pair loses to the
+#      outer pair (that post is higher).
+# An upgrade whose pre has NO post (pacman died) and is newer than every
+# complete pair is refused with 14: the precise undo has no bound then.
+# A nyxus-update pair that changed NOTHING is not an update (Q-021c D8):
+# nyxus-update snapshots before and after `pacman -Syu` whether or not pacman
+# committed anything (a failed run, a 404, a full disk, "there is nothing to
+# do"). snap-pac snapshots every transaction pacman really runs, so on a
+# system that has snap-pac pairs a nyxus-update pair (or an unfinished
+# nyxus-update pre) with no snap-pac snapshot inside it is skipped, and the
+# last REAL update stays the one to undo. Without snap-pac nothing can tell
+# an empty pair from a real one, and the old rule (newest pair) stands.
+# Prints "PRE POST KIND LABEL..." (POST "-" when missing). KIND is "nyxus"
+# or "upgrade"; LABEL is the stamp or the snapshot date.
+find_pair() { # sets PRE / POST / STAMP / KIND; returns 13 or 14 on refusal
+  PRE=""; POST=""; STAMP=""; KIND=""
   local csv
-  csv="$("${SNAPPER}" --csvout -c root list --columns number,description 2>/dev/null)" || csv=""
+  csv="$("${SNAPPER}" --csvout -c root list --columns number,type,pre-number,date,description 2>/dev/null)" || csv=""
   [[ -n "${csv}" ]] || return 13
   local out
-  out="$(NYXUS_UPDATE_CSV="${csv}" python3 - <<'PY'
-import csv, io, os
+  out="$(NYXUS_UPDATE_CSV="${csv}" python3 - <<'PYF'
+import csv, io, os, re
 rows = list(csv.DictReader(io.StringIO(os.environ.get("NYXUS_UPDATE_CSV", ""))))
-best = None
+def num(r, k="number"):
+    n = (r.get(k) or "").strip()
+    return int(n) if n.isdigit() else None
+def is_upgrade(desc):
+    t = desc.split()
+    if not t or os.path.basename(t[0]) != "pacman":
+        return False
+    for a in t[1:]:
+        if a == "--sysupgrade":
+            return True
+        if re.fullmatch(r"-[A-Za-z]+", a) and "S" in a and "u" in a:
+            return True
+    return False
+cands = []      # (post, pre, kind, label)
+open_pre = []   # upgrades with no post half: (pre, kind, label)
+def is_pacman(desc):
+    t = desc.split()
+    return bool(t) and os.path.basename(t[0]) == "pacman"
+# snap-pac's pre snapshots: typed pre, the pacman command line as description
+sp_pres = sorted(num(r) for r in rows if (r.get("type") or "").strip() == "pre" and num(r) is not None
+                 and is_pacman((r.get("description") or "").strip()))
+sp_desc = {num(r): (r.get("description") or "").strip() for r in rows
+           if (r.get("type") or "").strip() == "pre" and num(r) is not None}
+def is_upgrade_or_U(desc):
+    if is_upgrade(desc):
+        return True
+    t = desc.split()
+    return any(re.fullmatch(r"-[A-Za-z]+", a) and "U" in a for a in t[1:]) or "--upgrade" in t[1:]
+def changed(lo, hi=None):
+    # did pacman run a transaction between snapshot lo and hi (exclusive)?
+    if not sp_pres:
+        return True     # no snap-pac on this system: cannot tell, keep the pair
+    if hi is None:
+        # Open pre (nyxus-update died before its post): pacman's lock means
+        # nyxus-update's own transaction is the FIRST snap-pac pre after it, and
+        # only an upgrade / -U counts. A later `pacman -S krita` must not (D9).
+        nxt = [p for p in sp_pres if p > lo]
+        return bool(nxt) and is_upgrade_or_U(sp_desc.get(min(nxt), ""))
+    return any(p > lo and p < hi for p in sp_pres)
+# 1. nyxus-update pairs
 for r in rows:
-    d = (r.get("description") or "").strip()
-    n = (r.get("number") or "").strip()
-    if d.startswith("pre-update-") and n.isdigit():
-        if best is None or int(n) > int(best[0]):
-            best = (n, d[len("pre-update-"):])
-if best is None:
+    d = (r.get("description") or "").strip(); n = num(r)
+    if n is None or not d.startswith("pre-update-"):
+        continue
+    stamp = d[len("pre-update-"):]
+    post = None
+    for q in rows:
+        m = num(q)
+        if m is not None and m > n and (q.get("description") or "").strip() == "post-update-" + stamp:
+            post = m if post is None else min(post, m)
+    if not changed(n, post):
+        continue        # pacman committed nothing inside it: not an update (D8)
+    if post is None:
+        open_pre.append((n, "nyxus", stamp))
+    else:
+        cands.append((post, n, "nyxus", stamp))
+# 2. snap-pac pairs around a system upgrade
+pres = {num(r): r for r in rows if (r.get("type") or "").strip() == "pre" and num(r) is not None}
+closed = set()
+for r in rows:
+    if (r.get("type") or "").strip() != "post":
+        continue
+    m = num(r); pn = num(r, "pre-number")
+    if m is None or pn is None or pn not in pres:
+        continue
+    closed.add(pn)
+    pre = pres[pn]
+    if is_upgrade((pre.get("description") or "").strip()):
+        cands.append((m, pn, "upgrade", (pre.get("date") or "").strip() or str(pn)))
+for pn, pre in pres.items():
+    if pn not in closed and is_upgrade((pre.get("description") or "").strip()):
+        open_pre.append((pn, "upgrade", (pre.get("date") or "").strip() or str(pn)))
+best = max(cands) if cands else None
+newest_open = max(open_pre) if open_pre else None
+if newest_open and (best is None or newest_open[0] > best[0]):
+    print("%s - %s %s" % (newest_open[0], newest_open[1], newest_open[2]))
+elif best is None:
     print("none")
 else:
-    pre, stamp = best
-    post = ""
-    for r in rows:
-        if (r.get("description") or "").strip() == "post-update-" + stamp:
-            n = (r.get("number") or "").strip()
-            if n.isdigit() and int(n) > int(pre):
-                post = n
-    print("%s %s %s" % (pre, post or "-", stamp))
-PY
+    post, pre, kind, label = best
+    print("%s %s %s %s" % (pre, post, kind, label))
+PYF
 )" || return 13
   [[ "${out}" == "none" || -z "${out}" ]] && return 13
-  read -r PRE POST STAMP <<< "${out}"
+  read -r PRE POST KIND STAMP <<< "${out}"
   [[ "${POST}" == "-" ]] && { POST=""; return 14; }
   return 0
 }
@@ -150,9 +242,26 @@ case "${VERB}" in
 
   rollback)
     find_pair; _prc=$?
+    # --expect PRE..POST (Q-021): the pair the person was SHOWN. If the last
+    # update is a different one now (another update landed in between), say
+    # so and change nothing: a person is never shown one update and given
+    # another.
+    # The Store reads snap-pac's pair out of pacman.log; when nyxus-update
+    # wrapped that transaction in its own pre/post-update pair, the outer
+    # pair is chosen and the one shown sits INSIDE it: the same update.
+    _exp_ok=1
+    if (( _prc == 0 )) && [[ -n "${EXPECT}" ]]; then
+      _ep="${EXPECT%%..*}"; _eq="${EXPECT##*..}"
+      (( PRE <= _ep && _ep < _eq && _eq <= POST )) || _exp_ok=0
+    fi
+    if (( ! _exp_ok )); then
+      jmsg 23 "The last update is not the one you were shown." \
+        "You were shown snapshots ${EXPECT}, but the newest update with a snapshot pair is now ${PRE:-none}..${POST:-unfinished}. Nothing was changed. Look again to see that update before undoing anything; if it is not shown, the restore points in Settings > System > Recovery are the way back."
+      exit 23
+    fi
     if (( _prc == 13 )); then
-      jmsg 13 "No pre-update snapshot exists — there is nothing here to roll back." \
-        "nyxus-update takes a snapshot pair around every update it runs; none is on this system. A plain pacman run is covered by nyxus-undo (snap-pac pair) or Settings > System > Backup."
+      jmsg 13 "No update with a snapshot pair exists — there is nothing here to roll back." \
+        "nyxus-update takes a snapshot pair around every update it runs, and snap-pac takes one around every pacman system upgrade (the daily automatic update included); none is on this system. Settings > System > Backup lists the restore points."
       exit 13
     fi
     # A pre with no post half means the updater DIED mid-transaction. The

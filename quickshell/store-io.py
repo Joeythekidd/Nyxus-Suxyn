@@ -7,32 +7,133 @@ never faked.
 """
 from __future__ import annotations
 
-import hashlib
-import json
+# ── SAFE IMPORTS (Q-021c D12: X1, X1b) ─────────────────────────────────────
+# Nothing below is ever imported from a folder this user can write to.
+#   * `python3 store-io.py` puts this file's own folder first on the import
+#     path, and this file used to insert it itself as well. A file planted
+#     there (pathlib.py, json.py, ...) then ran inside store-io BEFORE any
+#     seal existed (X1). Run as a program, store-io now drops that folder,
+#     the current folder and every other folder this user can write to from
+#     the import path before it imports anything (python3 -I / -P, done here
+#     so it holds however the Store or a test starts this file).
+#   * The helper modules that ship beside this file (nyxus_rootbin,
+#     nyxus_safe) are loaded from exactly those files, by path: each is
+#     opened once without following a link, must be a plain file that nobody
+#     can change who could not change this file too, and the bytes that were
+#     checked are the bytes that run. No import-path search, no cached
+#     byte-code (X1b).
+# `os` and `sys` are part of the interpreter's own start-up (frozen in), so
+# these two lines never search the import path either.
 import os
-import re as _re
-import shutil
-import subprocess
 import sys
-import time as _time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nyxus_rootbin import ROOT_PATH, RootBinError, rootbin  # noqa: E402
+
+_HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def _user_can_write(path: str) -> bool:
+    """Could this user change what is in the folder `path`? (its owner, or a
+    write bit for anyone, or plain write access). A folder that cannot be
+    looked at counts as writable: it is dropped, never trusted."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return True
+    return st.st_uid == os.geteuid() or bool(st.st_mode & 0o022) or os.access(path, os.W_OK)
+
+
+def _isolated_path(entries: list) -> list:
+    """The import path without this file's folder, the current folder and
+    every folder this user can write to. The interpreter's own library stays
+    whatever its owner (a Python installed in the home folder is trusted as
+    much as the interpreter that is already running it)."""
+    own = {os.path.realpath(p) for p in (sys.base_prefix, sys.base_exec_prefix) if p}
+    keep = []
+    for entry in entries:
+        rp = os.path.realpath(entry) if entry else ""
+        if not rp or rp == _HERE:
+            continue
+        if _user_can_write(rp) and not any(rp == o or rp.startswith(o.rstrip("/") + "/") for o in own if o != "/"):
+            continue
+        keep.append(entry)
+    return keep
+
+
+if __name__ == "__main__":
+    sys.path[:] = _isolated_path(sys.path)
+
+
+def _load_beside(name: str, folder: str = _HERE):
+    """Import the helper module `name` from exactly <folder>/<name>.py (see
+    SAFE IMPORTS above). Raises ImportError in plain words."""
+    path = os.path.join(folder, name + ".py")
+    known = sys.modules.get(name)
+    if known is not None and os.path.realpath(getattr(known, "__file__", None) or "") == path:
+        return known                                # this very file is loaded already
+    try:
+        me = os.stat(os.path.realpath(__file__))
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError as e:
+        raise ImportError(f"{path} cannot be opened ({e.strerror})") from None
+    try:
+        st = os.fstat(fd)
+        if (st.st_mode & 0o170000) != 0o100000:
+            raise ImportError(f"{path} is not a plain file")
+        # trusted exactly as much as this file: the same owner and no write bit this file lacks,
+        # or a file that is not this user's to change at all (root's copy in /opt/nyxus)
+        same = st.st_uid == me.st_uid and not (st.st_mode & 0o022 & ~me.st_mode)
+        fixed = st.st_uid != os.geteuid() and not (st.st_mode & 0o022)
+        if not (same or fixed):
+            raise ImportError(f"{path} can be changed by someone who cannot change store-io.py (owner id {st.st_uid})")
+        chunks = []
+        while True:
+            chunk = os.read(fd, 1 << 16)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    finally:
+        os.close(fd)
+    mod = type(sys)(name)
+    mod.__file__ = path
+    code = compile(b"".join(chunks), path, "exec", dont_inherit=True)
+    shadowed = sys.modules.get(name)                # someone else's module of this name: left alone afterwards
+    sys.modules[name] = mod                         # dataclasses and friends look the module up while it loads
+    try:
+        exec(code, mod.__dict__)
+    except BaseException:
+        sys.modules.pop(name, None)
+        if shadowed is not None:
+            sys.modules[name] = shadowed
+        raise
+    if shadowed is not None:
+        sys.modules[name] = shadowed
+    return mod
+
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import re as _re  # noqa: E402
+import shutil  # noqa: E402
+import stat  # noqa: E402
+import struct  # noqa: E402
+import subprocess  # noqa: E402
+import time as _time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+_rootbin_mod = _load_beside("nyxus_rootbin")
+ROOT_PATH, RootBinError, rootbin = _rootbin_mod.ROOT_PATH, _rootbin_mod.RootBinError, _rootbin_mod.rootbin
 try:
-    from nyxus_safe import log_exc  # noqa: E402
+    log_exc = _load_beside("nyxus_safe").log_exc
 except Exception:                   # a Store without the helper still works, just without the log
     def log_exc(where, exc=None):
         return f"{type(exc).__name__}: {exc}" if exc else "unknown error"
-from pathlib import Path
 
 CATALOG = Path.home() / ".config/nyxus/store-catalog.json"
 RECO = Path("/usr/share/nyxus/store-recommended.json")
-# /opt/nyxus is the developer's own tree and is absent everywhere else.
-# Nothing in this file actually imports from it, but it was being inserted
-# at sys.path[0], which would shadow any module of the same name that ships
-# beside this script. Appended, and only when it exists.
+# /opt/nyxus (the Nyxus library folder; the developer's own tree on a build
+# machine) is never put on the import path: there it is a folder its owner
+# can write to. The one module the Store takes from it, nyxus_appstream, is
+# loaded by its exact path like the helpers beside this file (see _appstream).
 OPT = Path("/opt/nyxus")
-if OPT.is_dir() and str(OPT) not in sys.path:
-    sys.path.append(str(OPT))
 
 # Theme-icon aliases when AppStream is keyed on a different package name.
 THEME_ALIAS = {
@@ -66,7 +167,7 @@ PKG_HELPER = "/usr/local/libexec/nyxus-pkg-helper"
 # nyxus-autoupdate.timer both go through it, so the Store does too.
 # S-1: never shutil.which() for something that will run as root; only a root-owned copy counts.
 NYXUS_UPDATE = _root_or_empty("nyxus-update")
-AUTOUPDATE_LOG = Path("/var/log/nyxus-autoupdate.log")
+AUTOUPDATE_LOG = Path(os.environ.get("STORE_AUTOUPDATE_LOG") or "/var/log/nyxus-autoupdate.log")
 LOCAL_PKG = _re.compile(r"^/[^\0\n]+\.pkg\.tar(\.(zst|xz|gz|bz2))?$")
 
 
@@ -148,7 +249,7 @@ def _aur_flags() -> list[str]:
     """Flags for the AUR helper on a closed stdin; polkit (pkexec) instead of a terminal sudo."""
     if not AUR_HELPER:
         return []
-    pk = rootbin("pkexec")
+    pk = _rb("pkexec")
     if os.path.basename(AUR_HELPER) == "paru":
         return ["--noconfirm", "--skipreview", "--sudo", pk]
     return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", pk]
@@ -211,8 +312,14 @@ def _aur_gate(pkgs: list[str]) -> None:
 #   "mock" : everything comes from store-mock.json beside this script, and
 #            simulated transactions are remembered in a small overlay so the
 #            Store can be driven through install -> installed -> remove offline.
-# Nothing in either mode ever runs pkexec / pacman / flatpak / the AUR helper
-# to change the system. The Store shows a banner while either is on.
+#   "stub" : (Q-021, fence proofs) the mock data for browsing, but every
+#            transaction runs the REAL code path — the same command list,
+#            output streaming, error explanation and after-check — against
+#            stand-ins in $STORE_STUB_DIR (pkexec, pacman, nyxus-pkg-helper,
+#            nyxus-update, ...). A stand-in runs as the user, so this mode
+#            can only ever run LESS as root than the real one, never more.
+# Nothing in any mode ever runs pkexec / pacman / flatpak / the AUR helper
+# to change the system. The Store shows a banner while one is on.
 MARK = Path.home() / ".config/nyxus/store-mock"
 STATE_DIR = Path.home() / ".cache/nyxus"
 STATE = STATE_DIR / "store-state.json"
@@ -229,12 +336,16 @@ def _mode() -> str:
             t = MARK.read_text().strip().lower()
         except OSError:
             return ""
-    return "mock" if t.startswith("mock") else ("dry" if t.startswith("dry") else "")
+    return "mock" if t.startswith("mock") else ("dry" if t.startswith("dry") else ("stub" if t.startswith("stub") else ""))
 
 
 MODE = _mode()
-MOCK = MODE == "mock"
+STUB = MODE == "stub"
+MOCK = MODE in ("mock", "stub")
 DRY = MODE in ("mock", "dry")
+STUB_DIR = os.environ.get("STORE_STUB_DIR", "") if STUB else ""
+# the logs the Store reads (read-only); a test points them at sample files
+PACMAN_LOG = Path(os.environ.get("STORE_PACMAN_LOG") or "/var/log/pacman.log")
 _FIX = None
 
 
@@ -263,6 +374,811 @@ def _save_overlay(o: dict) -> None:
 if MOCK:
     AUR_HELPER = "/usr/bin/paru"
     HAS_FLATPAK = True
+
+
+# ── SEALED PATH (stub mode; incident 12-04 07:46) ─────────────────────────
+# A unit test once left /usr/bin on the stand-ins' PATH, found the REAL
+# paccache and trimmed a real package cache (paccache calls sudo by name, and
+# sudo was passwordless). So in stub mode this whole process, and everything
+# it starts, sees ONLY:
+#   $STORE_STUB_DIR    the stand-ins (pkexec, pacman, nyxus-pkg-helper, ...)
+#   $STORE_STUB_TOOLS  optional: a folder of plain harmless tools (sh, python3,
+#                      cat, date, ...) the stand-ins need, usually symlinks
+# The ambient PATH is thrown away. A tools folder that holds (or links to) any
+# privileged / package / system tool below is refused, and then NOTHING runs.
+DANGEROUS = frozenset((
+    "sudo", "sudoedit", "sudo-rs", "pkexec", "run0", "doas", "su", "runuser", "setpriv", "capsh", "machinectl", "systemd-run",
+    "pacman", "pacman-key", "paccache", "makepkg", "paru", "yay", "pikaur", "trizen", "flatpak", "snap",
+    "systemctl", "snapper", "btrfs", "mkinitcpio", "dracut", "bootctl", "efibootmgr", "reboot", "shutdown", "poweroff",
+    "halt", "firewall-cmd", "nft", "iptables", "rfkill", "nmcli", "bluetoothctl", "busctl", "gdbus", "dbus-send",
+    "timedatectl", "hostnamectl", "localectl", "loginctl", "mount", "umount", "dd", "wipefs", "fdisk", "parted",
+    "nyxus-update", "nyxus-pkg-helper", "nyxus-update-helper", "nyxus-undo", "nyxus-backup-helper",
+))
+
+
+def _dangerous(name: str) -> bool:
+    n = os.path.basename(name)
+    return n in DANGEROUS or n.startswith(("grub-", "mkfs", "nyxus-")) or n.endswith("-helper")
+
+
+STUB_TOOLS = os.environ.get("STORE_STUB_TOOLS", "") if STUB else ""
+
+
+# system folders: never a stand-in folder (they hold the real tools)
+_SYSTEM_DIRS = ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/opt", "/boot", "/var", "/root", "/srv", "/snap")
+
+
+def _is_system_dir(rp: str) -> bool:
+    return rp == "/" or any(rp == d or rp.startswith(d + "/") for d in _SYSTEM_DIRS)
+
+
+def _privileged_file(rp: str) -> str:
+    """Why the file at real path rp is not a plain file of our own ('' when
+    it is): set-user/group-id, or owned by anyone else (root included; in a
+    user namespace an unmapped real root file shows as the overflow id)."""
+    try:
+        st = os.stat(rp)
+    except OSError as e:
+        return f"cannot be checked ({e.strerror})"
+    if st.st_mode & 0o6000:
+        return "is set-user-id or set-group-id"
+    if st.st_uid != os.geteuid():
+        return f"is not owned by this user (owner id {st.st_uid})"
+    return ""
+
+
+def _real_root() -> bool:
+    """True when this process is root of the INITIAL user namespace (the real
+    root, not a mapped one): stub mode never runs there."""
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as fh:
+            return any(l.split()[:3] == ["0", "0", "4294967295"] for l in fh)
+    except OSError:
+        return True
+
+
+# ── KERNEL SEAL (stub mode; Q-021c D10b + D12) ─────────────────────────────
+# THE INVARIANT. In stub mode every program store-io starts, and everything
+# those programs start in turn, runs under the restrictions below. The kernel
+# puts them on before the program's first instruction, nothing inside can
+# take them off again, and when any one of them cannot be set up, NOTHING
+# runs at all (store-io answers with an ordinary `done` error).
+#
+#   1. no_new_privs. No set-user-id or file-capability program (sudo, pkexec,
+#      su, doas ...) gains anything, however it is started or loaded.
+#   2. Landlock, execve. The kernel executes ONLY the vetted stand-ins and
+#      tools and their interpreters, each allowed through the very file that
+#      was checked (a later swap or link is a different file: refused).
+#   3. Landlock, changing files (D12). Opening a file for writing, creating,
+#      truncating, renaming, linking and removing work ONLY beneath the work
+#      folders named in STORE_STUB_WRITE, each of them vetted (see
+#      _vet_write_folder), plus writing to /dev/null. Everything else is
+#      read-only to it: store-io's own folder, the stand-ins and tools, every
+#      home folder's .config / .local / .cache (Hyprland and shell configs,
+#      autostart entries, systemd user units, ~/.local/bin), /run/user, /tmp.
+#      So nothing it leaves behind is ever run, imported or reloaded by a
+#      program outside the seal.
+#   4. Landlock, devices (D12, X3). No ioctl on any device file it opens, and
+#      no device opened for writing but /dev/null: /dev/uinput cannot make a
+#      keyboard that types into the session.
+#   5. Landlock, signals (X6; needs Landlock version 6, Linux 6.12). It can
+#      signal only programs under its own seal: not store-io, not the shell,
+#      not the compositor. On an older kernel (version 5) the seal is still
+#      put on and this one line does not hold; STUB_SEAL says which.
+#   6. seccomp. No socket at all (polkit, D-Bus, systemd, the network), no
+#      io_uring, no ptrace or reading/writing another process, no typing
+#      into a terminal (TIOCSTI, TIOCLINUX).
+#   7. Its PATH is exactly the vetted real folders.
+#
+# What the seal does NOT promise (said exactly; verifier notes X4, X5):
+#   * "Only vetted CODE runs" is not promised, only "the kernel executes only
+#     vetted FILES". A vetted interpreter runs whatever script it is handed,
+#     the vetted ELF loader can map another program without an execve, and a
+#     program copied into a memfd can be executed from there. All of that
+#     code runs inside the same seal and gains nothing (lines 1 to 7 hold for
+#     it): a set-user-id program started that way is ordinary user code.
+#   * Reading is not restricted: it can read what the user can read.
+#   * The kernel's Landlock does not cover chmod, chown, timestamps or
+#     extended attributes, so it can change those on the user's own files
+#     (never their content, name or place). access(2) is not covered either:
+#     `test -w FILE` still answers "writable" for a file whose every write
+#     the kernel then refuses.
+#   * A work folder is the harness's own promise: what a stand-in leaves
+#     there must only ever be READ by the harness, never run.
+#   * Nothing beyond lines 1 to 7. System V shared memory and semaphores,
+#     file locks and the kernel keyring, for example, are not restricted.
+#
+# Why the kernel and not only path checks: rounds 1 and 2 showed that every
+# check on a path STRING can be outflanked by another spelling of the same
+# place (a ':' in a folder, a link whose real path holds one, a link added
+# after the check, a stand-in that names /usr/bin/sudo itself), and round 3
+# that a seal on execve alone is walked around by WRITING a file some
+# unsealed program runs next. The kernel checks every execve, every write,
+# every socket() of the whole process tree, by file and not by name.
+_PR_SET_NO_NEW_PRIVS, _PR_SET_SECCOMP, _SECCOMP_MODE_FILTER = 38, 22, 2
+_NR_LL_CREATE, _NR_LL_ADD, _NR_LL_RESTRICT = 444, 445, 446      # the same number on every architecture
+_LL_RULE_PATH_BENEATH, _LL_VERSION = 1, 1
+# Landlock file rights (include/uapi/linux/landlock.h)
+_LL_EXECUTE, _LL_WRITE_FILE = 1 << 0, 1 << 1
+_LL_REMOVE_DIR, _LL_REMOVE_FILE = 1 << 4, 1 << 5
+_LL_MAKE_CHAR, _LL_MAKE_DIR, _LL_MAKE_REG, _LL_MAKE_SOCK = 1 << 6, 1 << 7, 1 << 8, 1 << 9
+_LL_MAKE_FIFO, _LL_MAKE_BLOCK, _LL_MAKE_SYM = 1 << 10, 1 << 11, 1 << 12
+_LL_REFER = 1 << 13             # Landlock version 2: rename or link into another folder
+_LL_TRUNCATE = 1 << 14          # version 3
+_LL_IOCTL_DEV = 1 << 15         # version 5
+_LL_SCOPE_ABSTRACT_UNIX, _LL_SCOPE_SIGNAL = 1 << 0, 1 << 1      # version 6
+# The oldest Landlock the seal accepts. Below version 3 a file can still be
+# truncated by name, below 5 a device can still be driven by ioctl: either
+# would leave line 3 or 4 of the invariant open, so nothing runs there.
+_LL_ABI_NEEDED = 5
+_LL_ABI_SIGNALS = 6
+# every right that changes the file tree: all of them are handled (so denied
+# everywhere) and only the harmless ones are given back beneath a work folder
+_LL_CHANGES = (_LL_WRITE_FILE | _LL_REMOVE_DIR | _LL_REMOVE_FILE | _LL_MAKE_CHAR | _LL_MAKE_DIR | _LL_MAKE_REG
+               | _LL_MAKE_SOCK | _LL_MAKE_FIFO | _LL_MAKE_BLOCK | _LL_MAKE_SYM | _LL_REFER | _LL_TRUNCATE)
+_LL_HANDLED = _LL_EXECUTE | _LL_CHANGES | _LL_IOCTL_DEV
+# beneath a work folder: plain files, folders, links and FIFOs; never a device node or a socket
+_LL_WORK = (_LL_WRITE_FILE | _LL_REMOVE_DIR | _LL_REMOVE_FILE | _LL_MAKE_DIR | _LL_MAKE_REG | _LL_MAKE_FIFO
+            | _LL_MAKE_SYM | _LL_REFER | _LL_TRUNCATE)
+_LL_NULL = _LL_WRITE_FILE | _LL_TRUNCATE        # /dev/null: written to, nothing else
+# x86_64 syscalls the seal refuses (EPERM): sockets (D-Bus/polkit/systemd/sudo's
+# own channels), io_uring (it can open and connect sockets itself), tracing or
+# reading other processes, and taking another process's open files.
+_SECCOMP_DENY = (41,    # socket
+                 42,    # connect (a socket handed down from outside)
+                 101,   # ptrace
+                 310,   # process_vm_readv
+                 311,   # process_vm_writev
+                 425,   # io_uring_setup
+                 438)   # pidfd_getfd
+_SECCOMP_DENY_IOCTL = (0x5412, 0x541C)      # TIOCSTI (type into a terminal), TIOCLINUX
+_AUDIT_ARCH_X86_64 = 0xC000003E
+
+
+def _seccomp_program() -> bytes:
+    """The classic-BPF filter (struct sock_filter[]): any other architecture
+    or the x32 ABI is refused outright; the calls above get EPERM."""
+    LD, JEQ, JGE, RET = 0x20, 0x15, 0x35, 0x06
+    ALLOW, DENY, KILL = 0x7FFF0000, 0x00050000 | 1, 0x80000000
+    prog: list[tuple[int, int, int, int]] = []
+    jumps: list[tuple[int, str, str]] = []         # (index, jt label, jf label)
+
+    def op(code, k, jt="", jf=""):
+        if jt or jf:
+            jumps.append((len(prog), jt, jf))
+        prog.append((code, 0, 0, k))
+
+    op(LD, 4)                                       # seccomp_data.arch
+    op(JEQ, _AUDIT_ARCH_X86_64, "", "kill")
+    op(LD, 0)                                       # seccomp_data.nr
+    op(JGE, 0x40000000, "deny", "")                 # x32 ABI: never
+    for nr in _SECCOMP_DENY:
+        op(JEQ, nr, "deny", "")
+    op(JEQ, 16, "", "allow")                        # ioctl: look at the request
+    op(LD, 24)                                      # seccomp_data.args[1] (low half)
+    for req in _SECCOMP_DENY_IOCTL:
+        op(JEQ, req, "deny", "")
+    labels = {"allow": len(prog)}
+    prog.append((RET, 0, 0, ALLOW))
+    labels["deny"] = len(prog)
+    prog.append((RET, 0, 0, DENY))
+    labels["kill"] = len(prog)
+    prog.append((RET, 0, 0, KILL))
+    for i, jt, jf in jumps:
+        code, _, _, k = prog[i]
+        prog[i] = (code, labels[jt] - i - 1 if jt else 0, labels[jf] - i - 1 if jf else 0, k)
+    return b"".join(struct.pack("<HBBI", *ins) for ins in prog)
+
+
+def _elf_interp(head: bytes, fd: int) -> str:
+    """PT_INTERP of a 64-bit little-endian ELF (the dynamic loader the kernel
+    also opens for execution), '' for a static one. Anything else: ValueError."""
+    if head[4:6] != b"\x02\x01":
+        raise ValueError("not a 64-bit little-endian program")
+    phoff, = struct.unpack_from("<Q", head, 32)
+    phentsize, phnum = struct.unpack_from("<HH", head, 54)
+    for i in range(min(phnum, 64)):
+        ph = os.pread(fd, 56, phoff + i * phentsize)
+        if len(ph) == 56 and struct.unpack_from("<I", ph, 0)[0] == 3:
+            off, = struct.unpack_from("<Q", ph, 8)
+            size, = struct.unpack_from("<Q", ph, 32)
+            return os.pread(fd, min(size, 4096), off).split(b"\0", 1)[0].decode("utf-8", "strict")
+    return ""
+
+
+def _vet_exec(path: str, stand_in: bool, seen: dict, depth: int = 0) -> str:
+    """Open ONE file a stub-mode child may execute and check that very open
+    file ('' = fine; the fd then goes into seen and becomes a Landlock rule,
+    so what was checked is exactly what may run: a later swap or link is a
+    different file and is refused by the kernel). Its interpreter (#! line,
+    or the ELF loader) is vetted the same way, since the kernel executes it too."""
+    if depth > 4:
+        return f"{path}: too many interpreters in a row"
+    rp = os.path.realpath(path)
+    if _dangerous(path) or _dangerous(rp):
+        return f"{path} is a privileged or package tool ({rp})"
+    try:
+        fd = os.open(rp, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as e:
+        return f"{path} cannot be opened ({e.strerror})"
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return f"{path} is not a plain file"
+        if st.st_mode & 0o6000:
+            return f"{path} is set-user-id or set-group-id"
+        if stand_in and st.st_uid != os.geteuid():
+            return f"the stand-in {path} is not owned by this user (owner id {st.st_uid})"
+        try:
+            os.getxattr(fd, "security.capability")
+            return f"{path} carries file capabilities"
+        except OSError:
+            pass                                    # none (ENODATA) or not supported: fine
+        key = (st.st_dev, st.st_ino)
+        if key in seen:
+            return ""
+        head = os.pread(fd, 4096, 0)
+        seen[key] = fd
+        fd = -1
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if head.startswith(b"#!"):
+        words = head[2:].split(b"\n", 1)[0].split()
+        if not words or not words[0].startswith(b"/"):
+            return f"{path}: its #! line names no absolute interpreter"
+        return _vet_exec(os.fsdecode(words[0]), False, seen, depth + 1)
+    if head.startswith(b"\x7fELF"):
+        try:
+            interp = _elf_interp(head, seen[key])
+        except (ValueError, UnicodeDecodeError, struct.error, OSError) as e:
+            return f"{path}: its program header cannot be read ({e})"
+        return _vet_exec(interp, False, seen, depth + 1) if interp else ""
+    return ""                                       # not executable by the kernel at all: harmless
+
+
+def _landlock_abi() -> int:
+    """This kernel's Landlock version; raises OSError when it has none or
+    one too old for the seal (fail closed, in words)."""
+    import ctypes
+    import errno
+    libc = ctypes.CDLL(None, use_errno=True)
+    sc = libc.syscall
+    sc.restype = ctypes.c_long
+    L = ctypes.c_long
+    abi = sc(L(_NR_LL_CREATE), L(0), L(0), L(_LL_VERSION))
+    if abi < 1:
+        raise OSError(ctypes.get_errno() or errno.ENOSYS, "Landlock is not available in this kernel")
+    if abi < _LL_ABI_NEEDED:
+        raise OSError(errno.ENOSYS, f"this kernel has Landlock version {abi} and the seal needs version "
+                                    f"{_LL_ABI_NEEDED} (Linux 6.10) to refuse writes, truncation and device ioctls")
+    return int(abi)
+
+
+def _landlock(fds, write_fds=(), null_fd: int = -1, abi: int = 0) -> int:
+    """The Landlock rule set of the seal. It handles execve, every right that
+    changes the file tree and device ioctls, so each of them is refused
+    everywhere, and gives back: execve for these open files only (`fds`),
+    changes beneath these open work folders only (`write_fds`), writing to
+    this open /dev/null (`null_fd`). From Landlock version 6 it also keeps
+    signals (and abstract unix sockets) inside the seal. Returns the rule-set
+    fd (close-on-exec); raises OSError."""
+    import ctypes
+    import errno
+    abi = abi or _landlock_abi()
+    if abi < _LL_ABI_NEEDED:
+        raise OSError(errno.ENOSYS, f"Landlock version {abi} is too old for the seal (needs {_LL_ABI_NEEDED})")
+    libc = ctypes.CDLL(None, use_errno=True)
+    sc = libc.syscall
+    sc.restype = ctypes.c_long
+    L = ctypes.c_long
+    if abi >= _LL_ABI_SIGNALS:
+        # struct landlock_ruleset_attr { u64 handled_access_fs, handled_access_net, scoped; }
+        raw = struct.pack("<QQQ", _LL_HANDLED, 0, _LL_SCOPE_SIGNAL | _LL_SCOPE_ABSTRACT_UNIX)
+    else:
+        raw = struct.pack("<QQ", _LL_HANDLED, 0)
+    attr = ctypes.create_string_buffer(raw, len(raw))
+    rs = sc(L(_NR_LL_CREATE), L(ctypes.addressof(attr)), L(len(raw)), L(0))
+    if rs < 0:
+        raise OSError(ctypes.get_errno(), "landlock_create_ruleset")
+    rules = [(fd, _LL_EXECUTE) for fd in fds] + [(fd, _LL_WORK) for fd in write_fds]
+    if null_fd >= 0:
+        rules.append((null_fd, _LL_NULL))
+    for fd, rights in rules:
+        pb = ctypes.create_string_buffer(struct.pack("<Qi", rights, fd))          # packed: 12 bytes
+        if sc(L(_NR_LL_ADD), L(rs), L(_LL_RULE_PATH_BENEATH), L(ctypes.addressof(pb)), L(0)) != 0:
+            e = ctypes.get_errno()
+            os.close(rs)
+            raise OSError(e, "landlock_add_rule")
+    return rs
+
+
+class _KernelSeal:
+    """What every stub-mode child applies to itself between fork and exec."""
+
+    def __init__(self, ruleset: int, abi: int = 0, writes: tuple = ()):
+        import ctypes
+        self.ct = ctypes
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.libc.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong]
+        self.libc.syscall.restype = ctypes.c_long
+        self.ruleset = ruleset
+        self.abi = abi                              # the kernel's Landlock version the rule set was built for
+        self.signals = abi >= _LL_ABI_SIGNALS       # line 5 of the invariant holds
+        self.writes = tuple(writes)                 # the vetted work folders (real paths)
+        filt = _seccomp_program()
+        self.filt = ctypes.create_string_buffer(filt, len(filt))
+        # struct sock_fprog { unsigned short len; struct sock_filter *filter; }
+        self.fprog = ctypes.create_string_buffer(struct.pack("<HxxxxxxQ", len(filt) // 8, ctypes.addressof(self.filt)))
+
+    def __call__(self) -> None:
+        ct, libc = self.ct, self.libc
+        if libc.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0:
+            raise OSError(ct.get_errno(), "no_new_privs was refused")
+        if libc.syscall(ct.c_long(_NR_LL_RESTRICT), ct.c_long(self.ruleset), ct.c_long(0)) != 0:
+            raise OSError(ct.get_errno(), "landlock_restrict_self was refused")
+        if libc.prctl(_PR_SET_SECCOMP, _SECCOMP_MODE_FILTER, ct.addressof(self.fprog), 0, 0) != 0:
+            raise OSError(ct.get_errno(), "the seccomp filter was refused")
+
+
+# ── WORK FOLDERS (stub mode; Q-021c D12) ────────────────────────────────────
+# STORE_STUB_WRITE names the ONLY folders a sealed program may change files
+# in (':' between several; unset or empty = none at all, only /dev/null can
+# be written). A folder qualifies only when the harness made it for exactly
+# this: it holds the marker file below, it is this user's own, and it keeps
+# clear of everything an unsealed program would run, import or reload.
+STUB_WRITE_MARK = ".nyxus-stub-work"
+_WRITE_MAX = 8
+# never a work folder, nor anything beneath them: the real tools and data, device, kernel and
+# runtime trees (/run/user holds the session's sockets and systemd's transient user units)
+_WRITE_SYSTEM = _SYSTEM_DIRS + ("/dev", "/proc", "/sys", "/run")
+# of EVERY home folder (the one store-io runs with and the account's real one): configs that are
+# reloaded or autostarted, ~/.local/bin and user units, caches that hold compiled code, keys
+_WRITE_HOME_KEEP = (".config", ".local", ".cache", ".ssh", ".gnupg")
+
+
+def _within(path: str, top: str) -> bool:
+    """path is top itself or lies beneath it (both real, absolute paths)."""
+    return path == top or path.startswith(top.rstrip("/") + "/")
+
+
+def _home_folders() -> list:
+    """Every home folder that matters, as real paths: the one this process
+    runs with ($HOME) and the account's own, also when this is a user
+    namespace where the account shows under another id."""
+    import pwd
+    ids = {os.getuid(), os.geteuid()}
+    try:
+        with open("/proc/self/uid_map") as fh:
+            for ln in fh:
+                a = ln.split()
+                if len(a) == 3:
+                    inside, outside, count = int(a[0]), int(a[1]), int(a[2])
+                    ids.update(outside + (u - inside) for u in tuple(ids) if inside <= u < inside + count)
+    except (OSError, ValueError):
+        pass
+    found = [os.environ.get("HOME", ""), os.path.expanduser("~")]
+    for u in sorted(ids):
+        try:
+            found.append(pwd.getpwuid(u).pw_dir)
+        except KeyError:
+            pass
+    out = []
+    for h in found:
+        rp = os.path.realpath(h) if h and os.path.isabs(h) else ""
+        if rp and rp != "/" and rp not in out:
+            out.append(rp)
+    return out
+
+
+def _mounts_beneath(rp: str) -> str:
+    """The first mount point strictly beneath rp ('' = none): what is mounted
+    there is some other folder, which the checks on rp never saw."""
+    try:
+        with open("/proc/self/mountinfo") as fh:
+            for ln in fh:
+                a = ln.split(" ")
+                if len(a) > 4:
+                    mp = _re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), a[4])
+                    if mp != rp and _within(mp, rp):
+                        return mp
+    except OSError as e:
+        return f"(the mount table cannot be read: {e.strerror})"
+    return ""
+
+
+def _vet_write_folder(raw: str, apart: list) -> tuple[str, int, str]:
+    """(problem, open folder, real path) of one STORE_STUB_WRITE entry. The
+    folder is opened ONCE and every check looks at that open folder (its real
+    path is the kernel's own, read back from the open file), and that same
+    open folder becomes the Landlock rule: what was checked is what is
+    writable, whatever a link or a rename does afterwards. `apart` is
+    [(what, real path)]: folders it must not be, hold, or lie in."""
+    name = "STORE_STUB_WRITE"
+    if not raw or any(c in raw for c in "\0\n") or not os.path.isabs(raw):
+        return f"{name} must name absolute folders (':' between them, none empty): {raw!r}", -1, ""
+    try:
+        fd = os.open(raw, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+    except OSError as e:
+        return f"{name}: {raw} is not a folder that can be opened ({e.strerror})", -1, ""
+    why = ""
+    try:
+        st = os.fstat(fd)
+        rp = os.readlink(f"/proc/self/fd/{fd}")
+        if not rp.startswith("/") or rp.endswith(" (deleted)") or os.stat(rp).st_ino != st.st_ino:
+            why = f"{name}: the real path of {raw} cannot be told"
+        elif rp == "/" or any(_within(rp, d) for d in _WRITE_SYSTEM):
+            why = f"{name}: {rp} is a system folder"
+        elif st.st_uid != os.geteuid():
+            why = f"{name}: {rp} is not owned by this user (owner id {st.st_uid})"
+        if not why:
+            try:
+                mk = os.stat(STUB_WRITE_MARK, dir_fd=fd, follow_symlinks=False)
+                if not stat.S_ISREG(mk.st_mode) or mk.st_uid != os.geteuid():
+                    why = f"{name}: the marker {STUB_WRITE_MARK} in {rp} is not a plain file of this user"
+            except OSError:
+                why = (f"{name}: {rp} is not marked as a work folder (the harness creates an empty file "
+                       f"{STUB_WRITE_MARK} in a folder it made for the stand-ins to write in)")
+        for what, other in apart if not why else ():
+            if other and (_within(rp, other) or _within(other, rp)):
+                why = f"{name}: {rp} overlaps {what} ({other})"
+                break
+        for home in _home_folders() if not why else ():
+            if _within(home, rp):
+                why = f"{name}: {rp} holds a home folder ({home})"
+                break
+            for keep in _WRITE_HOME_KEEP:
+                if _within(rp, os.path.join(home, keep)):
+                    why = f"{name}: {rp} lies in {os.path.join(home, keep)}, which programs outside the seal run or reload"
+                    break
+            if why:
+                break
+        for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR") if not why else ():
+            x = os.environ.get(var, "")
+            x = os.path.realpath(x) if x and os.path.isabs(x) else ""
+            if x and x != "/" and (_within(rp, x) or _within(x, rp)):
+                why = f"{name}: {rp} overlaps ${var} ({x})"
+                break
+        if not why:
+            mp = _mounts_beneath(rp)
+            if mp:
+                why = f"{name}: {rp} holds a mount point ({mp})"
+    except OSError as e:
+        why = f"{name}: {raw} cannot be checked ({e.strerror})"
+    if why:
+        os.close(fd)
+        return why, -1, ""
+    return "", fd, rp
+
+
+def _dev_null() -> int:
+    """/dev/null, opened once and checked to be the null device itself."""
+    import errno
+    fd = os.open("/dev/null", os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    st = os.fstat(fd)
+    if not stat.S_ISCHR(st.st_mode) or st.st_rdev != os.makedev(1, 3):
+        os.close(fd)
+        raise OSError(errno.ENODEV, "/dev/null is not the null device")
+    return fd
+
+
+def _stub_folder(name: str, raw: str) -> tuple[str, str]:
+    """(problem, real path) of one stub folder. Q-021c D10 + D10b: the value
+    AND its real path (a link may lead to a folder whose name, or whose
+    parent's name, holds a ':') must each be ONE plain absolute folder: no
+    ':' (the PATH separator), no NUL or newline, not empty."""
+    if not raw or any(c in raw for c in ":\0\n"):
+        return f"{name} must be one plain folder (no ':' and not empty)", ""
+    if not os.path.isabs(raw) or not os.path.isdir(raw):
+        return f"{name} is not an existing absolute folder", ""
+    rp = os.path.realpath(raw)
+    if not rp or any(c in rp for c in ":\0\n"):
+        return f"{name} must be one plain folder: its real path {rp!r} holds a ':'", ""
+    if _is_system_dir(rp):
+        return f"{name} is a system folder ({rp})", ""
+    return "", rp
+
+
+def _stub_seal() -> tuple[str, str, str, object]:
+    """(problem, stand-in folder, tools folder, kernel seal), each a REAL path.
+    problem '' = sealed. Q-021c N1: EVERY entry of the stand-in folder is
+    checked, whatever its name: it must be a file of our own that lives in
+    that folder (a link may only point at another stand-in there), never a
+    link out to a real tool (`elevate -> /usr/bin/sudo`), never root's or
+    anyone else's, never set-user-id; the folder is ours and not a system
+    folder. Every check reads the REAL folders, and only they go on PATH.
+    D12: the work folders of STORE_STUB_WRITE are vetted here too and end up
+    in the seal (seal.writes); nothing else is writable under it."""
+    if _real_root():
+        return "stub mode never runs as the real root", "", "", None
+    if os.uname().machine != "x86_64":
+        return "stub mode is sealed by the kernel on x86_64 only", "", "", None
+    why, sd = _stub_folder("STORE_STUB_DIR", STUB_DIR)
+    if why:
+        return why, "", "", None
+    why = _privileged_file(sd)
+    if why:
+        return f"STORE_STUB_DIR {why} ({sd})", "", "", None
+    td = ""
+    if "STORE_STUB_TOOLS" in os.environ:
+        why, td = _stub_folder("STORE_STUB_TOOLS", STUB_TOOLS)
+        if why:
+            return why, "", "", None
+        if td == sd:
+            return "STORE_STUB_TOOLS is not a separate folder", "", "", None
+    seen: dict = {}
+    wfds: list = []
+    nfd = -1
+    try:
+        abi = _landlock_abi()                       # no Landlock, or one too old: nothing runs
+        writes = []
+        raw_w = os.environ.get("STORE_STUB_WRITE", "")
+        pieces = raw_w.split(":") if raw_w else []
+        if len(pieces) > _WRITE_MAX:
+            return f"STORE_STUB_WRITE names more than {_WRITE_MAX} folders", "", "", None
+        apart = [("store-io's own folder", _HERE),
+                 ("the folder store-io is started from", os.path.realpath(os.path.dirname(os.path.abspath(__file__)))),
+                 ("the stand-in folder", sd), ("the tools folder", td)]
+        for piece in pieces:
+            why, wfd, wrp = _vet_write_folder(piece, apart)
+            if why:
+                return why, "", "", None
+            wfds.append(wfd)
+            writes.append(wrp)
+        nfd = _dev_null()
+        for n in sorted(os.listdir(sd)):
+            rp = os.path.realpath(os.path.join(sd, n))
+            if os.path.dirname(rp) != sd:
+                kind = "a privileged or package tool" if _dangerous(rp) else "another file"
+                return f"the stand-in {n} in STORE_STUB_DIR points outside it, at {kind} ({rp})", "", "", None
+            if os.path.isdir(rp):
+                return f"STORE_STUB_DIR holds a folder: {n}", "", "", None
+            why = _privileged_file(rp)
+            if why:
+                return f"the stand-in {n} in STORE_STUB_DIR {why}", "", "", None
+            if os.access(rp, os.X_OK):
+                # a stand-in may be NAMED like a real tool (that is its job): the name check is for tools only
+                why = _vet_stand_in(rp, seen)
+                if why:
+                    return f"STORE_STUB_DIR: {why}", "", "", None
+        for n in sorted(os.listdir(td)) if td else ():
+            rp = os.path.realpath(os.path.join(td, n))
+            if _dangerous(n) or _dangerous(rp):
+                return f"STORE_STUB_TOOLS holds a privileged or package tool: {n} -> {rp}", "", "", None
+            if os.path.isdir(rp):
+                return f"STORE_STUB_TOOLS holds a folder: {n}", "", "", None
+            try:
+                if os.stat(rp).st_mode & 0o6000:
+                    return f"STORE_STUB_TOOLS holds a set-user-id tool: {n} -> {rp}", "", "", None
+            except OSError as e:
+                return f"STORE_STUB_TOOLS entry {n} cannot be checked ({e.strerror})", "", "", None
+            why = _vet_exec(os.path.join(td, n), False, seen)
+            if why:
+                return f"STORE_STUB_TOOLS: {why}", "", "", None
+        seal = _KernelSeal(_landlock(seen.values(), wfds, nfd, abi), abi, writes)
+    except OSError as e:
+        return f"the kernel seal could not be set up ({e})", "", "", None
+    finally:
+        for fd in (*seen.values(), *wfds, nfd):
+            if fd >= 0:
+                os.close(fd)
+    return "", sd, td, seal
+
+
+def _vet_stand_in(rp: str, seen: dict) -> str:
+    """A stand-in: our own plain file in the stand-in folder (any name), and
+    its interpreter chain vetted like a tool."""
+    try:
+        fd = os.open(rp, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as e:
+        return f"the stand-in {os.path.basename(rp)} cannot be opened ({e.strerror})"
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o6000 or st.st_uid != os.geteuid():
+            return f"the stand-in {os.path.basename(rp)} is not a plain file of this user"
+        key = (st.st_dev, st.st_ino)
+        if key in seen:
+            return ""
+        head = os.pread(fd, 4096, 0)
+        seen[key] = fd
+        fd = -1
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if head.startswith(b"#!"):
+        words = head[2:].split(b"\n", 1)[0].split()
+        if not words or not words[0].startswith(b"/"):
+            return f"the stand-in {os.path.basename(rp)}: its #! line names no absolute interpreter"
+        return _vet_exec(os.fsdecode(words[0]), False, seen, 1)
+    if head.startswith(b"\x7fELF"):
+        try:
+            interp = _elf_interp(head, seen[key])
+        except (ValueError, UnicodeDecodeError, struct.error, OSError) as e:
+            return f"the stand-in {os.path.basename(rp)}: its program header cannot be read ({e})"
+        return _vet_exec(interp, False, seen, 1) if interp else ""
+    return ""
+
+
+if STUB:
+    STUB_PROBLEM, _SD, _TD, _KSEAL = _stub_seal()
+    # from here on the stub folders ARE their vetted real paths (never the raw strings)
+    STUB_DIR, STUB_TOOLS = (_SD, _TD) if not STUB_PROBLEM else ("", "")
+    _entries = [d for d in (STUB_DIR, STUB_TOOLS) if d]
+    STUB_PATH = ":".join(_entries)
+    # the structural half of the invariant, asserted rather than assumed: PATH splits into
+    # exactly the vetted folders, each absolute, none empty, none a system folder
+    if STUB_PATH and (STUB_PATH.split(":") != _entries
+                      or not all(os.path.isabs(e) and not _is_system_dir(e) for e in _entries)):
+        STUB_PROBLEM, STUB_DIR, STUB_TOOLS, STUB_PATH, _KSEAL = "the sealed PATH did not split into its folders", "", "", "", None
+    # the AUR helper is a stand-in too (it would otherwise be a real binary)
+    AUR_HELPER = os.path.join(STUB_DIR, "paru") if STUB_DIR and os.access(os.path.join(STUB_DIR, "paru"), os.X_OK) else ""
+    # every subprocess of this process (shutil.which, bare names, the
+    # stand-ins' own children) resolves on the sealed PATH only
+    os.environ["PATH"] = STUB_PATH or "/nonexistent"
+    # what the seal of this run holds, for `store-io mode` and the tests: the kernel's Landlock
+    # version, whether signals stay inside the seal (version 6+), and the vetted work folders
+    STUB_WRITE = list(_KSEAL.writes) if _KSEAL is not None else []
+    STUB_SEAL = ({"landlock": _KSEAL.abi, "signals": _KSEAL.signals, "write": STUB_WRITE} if _KSEAL is not None
+                 else {"landlock": 0, "signals": False, "write": []})
+else:
+    STUB_PROBLEM, STUB_PATH, _KSEAL, STUB_WRITE, STUB_SEAL = "", "", None, [], {}
+
+
+def _stub_env() -> dict:
+    """The environment a stub-mode command runs in: the sealed PATH, nothing
+    else on it, and the helpers' program hooks pointed at the stand-ins."""
+    if STUB_PROBLEM:
+        raise RuntimeError("stub mode refused to run anything: " + STUB_PROBLEM)
+    return dict(os.environ, PATH=STUB_PATH, LC_ALL="C", LANG="C",
+                NYXUS_PKG_PACMAN=os.path.join(STUB_DIR, "pacman"), NYXUS_PKG_PACCACHE=os.path.join(STUB_DIR, "paccache"))
+
+
+def _stub_allowed(head: str) -> bool:
+    """Stub mode: may this program run? A stand-in in STORE_STUB_DIR, or a
+    plain tool in STORE_STUB_TOOLS that is not (and does not link to) a
+    privileged / package tool. Anything else, absolute real paths included,
+    is refused. (A first, friendly check: the kernel seal is what holds.)"""
+    if STUB_PROBLEM or not STUB_DIR or _KSEAL is None:
+        return False
+    if "/" not in head:
+        head = shutil.which(head, path=STUB_PATH) or ""
+        if not head:
+            return False
+    head = os.path.abspath(head)
+    rp = os.path.realpath(head)
+    if os.path.dirname(rp) == STUB_DIR:
+        return os.access(rp, os.X_OK)
+    if STUB_TOOLS and os.path.dirname(head) == STUB_TOOLS:
+        return not _dangerous(head) and not _dangerous(rp) and os.access(head, os.X_OK)
+    return False
+
+
+def _stub_guard(cmd: list[str]) -> list[str]:
+    """Stub mode: the command of a transaction must BE a stand-in. A bare
+    name is resolved in STORE_STUB_DIR; anything else is refused."""
+    if not STUB:
+        return cmd
+    if STUB_PROBLEM:
+        raise RuntimeError("stub mode refused to run anything: " + STUB_PROBLEM)
+    head = cmd[0]
+    if "/" not in head:
+        head = os.path.join(STUB_DIR, head)
+    if not STUB_DIR or os.path.dirname(os.path.realpath(head)) != STUB_DIR or not os.access(head, os.X_OK):
+        raise RuntimeError(f"stub mode refused a real program: {cmd[0]}")
+    return [head, *cmd[1:]]
+
+
+if STUB:
+    # Belt and braces: in stub mode EVERY program this process starts (the
+    # read-only queries included) goes through _stub_allowed AND puts the
+    # kernel seal on itself before it executes anything, so no code path can
+    # reach a real tool by an absolute path either.
+    class _SealedPopen(subprocess.Popen):
+        def __init__(self, args, *a, **kw):
+            argv = [args] if isinstance(args, (str, bytes)) else list(args)
+            head = str(kw.get("executable") or (argv[0] if argv else ""))
+            if kw.get("shell") or not _stub_allowed(head) or a:
+                raise PermissionError(1, f"stub mode refused a real program: {head}")
+            env = kw.get("env")
+            if env is not None and env.get("PATH") != STUB_PATH:
+                kw["env"] = dict(env, PATH=STUB_PATH)
+            theirs = kw.get("preexec_fn")
+            # the child tells why its seal failed through this pipe (preexec_fn itself can only
+            # say "an exception occurred"); close_fds shuts it in the child before the program runs
+            rfd, wfd = os.pipe()
+
+            def _sealed_child(seal=_KSEAL, theirs=theirs, wfd=wfd):
+                try:
+                    seal()              # no_new_privs + Landlock + seccomp: cannot be undone below
+                except BaseException as e:
+                    try:
+                        os.write(wfd, (getattr(e, "strerror", "") or str(e)).encode("utf-8", "replace")[:300])
+                    except OSError:
+                        pass
+                    raise
+                if theirs is not None:
+                    theirs()
+            kw["preexec_fn"] = _sealed_child
+            kw["close_fds"] = True
+            kw.setdefault("stdin", subprocess.DEVNULL)      # never store-io's own stdin (a terminal, say)
+            try:
+                super().__init__(args, **kw)
+            except subprocess.SubprocessError:
+                # the seal could not be put on AFTER the fork (Q-021c r3 note): the child stopped
+                # before it ran anything. An ordinary refusal (an OSError), so every caller reports
+                # it the way it reports any program that could not be started: a `done` event.
+                os.close(wfd)
+                wfd = -1
+                try:
+                    why = os.read(rfd, 400).decode("utf-8", "replace")
+                except OSError:
+                    why = ""
+                raise PermissionError(1, "stub mode refused to run anything: the kernel seal could not be put on "
+                                         f"{os.path.basename(head)} ({why or 'the program could not be prepared'})") from None
+            finally:
+                for fd in (rfd, wfd):
+                    if fd >= 0:
+                        os.close(fd)
+
+    subprocess.Popen = _SealedPopen     # subprocess.run / check_output use it too
+
+
+def _rb(name: str) -> str:
+    """The program a transaction runs: rootbin() (absolute, root-owned), or
+    in stub mode the stand-in of the same name in $STORE_STUB_DIR."""
+    if STUB:
+        if STUB_PROBLEM:
+            raise RuntimeError("stub mode refused to run anything: " + STUB_PROBLEM)
+        p = os.path.join(STUB_DIR, os.path.basename(name))
+        if not STUB_DIR or not os.access(p, os.X_OK):
+            raise RuntimeError(f"stub mode: no stand-in for {os.path.basename(name)} in STORE_STUB_DIR")
+        return p
+    return rootbin(name)
+
+
+def _rb_or_empty(name: str) -> str:
+    try:
+        return _rb(name)
+    except (RuntimeError, RootBinError):
+        return ""
+
+
+def _nyxus_update() -> str:
+    return _rb_or_empty("nyxus-update") if STUB else NYXUS_UPDATE
+
+
+def _helper_verbs() -> set[str]:
+    """What the installed nyxus-pkg-helper can do. Its `# verbs:` line says
+    so; an older copy without that line knows install/remove/update only.
+    Missing (or not root-owned) = nothing: the Store then falls back to
+    pkexec pacman (polkit action com.nyxus.updater.helper)."""
+    path = _rb_or_empty(PKG_HELPER)
+    if not path:
+        return set()
+    try:
+        with open(path, errors="replace") as fh:
+            head = fh.read(8192)
+    except OSError:
+        return set()
+    for line in head.splitlines():
+        if line.startswith("# verbs:"):
+            return set(line.split(":", 1)[1].split())
+    return {"install", "remove", "update"}
+
+
+def _update_knows(flag: str) -> bool:
+    """Does the installed nyxus-update accept `flag`? (read, never run)"""
+    nu = _nyxus_update()
+    try:
+        with open(nu, errors="replace") as fh:
+            return f"{flag})" in fh.read()
+    except (OSError, TypeError):
+        return False
+
+
+ROLLBACK_EXPECT = ""
 
 
 def _run(cmd: list[str], timeout: int = 20) -> str:
@@ -301,7 +1217,7 @@ def _appstream():
     if _AS is not None:
         return _AS
     try:
-        import nyxus_appstream as appstream
+        appstream = _load_beside("nyxus_appstream", str(OPT))
         if not appstream.Catalog.available():
             _AS = False
             return None
@@ -848,7 +1764,10 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
                                "the file together with its .sig from where it came from, or install the "
                                "app from the Store." % (os.path.basename(unsigned[0]),
                                                         os.path.basename(unsigned[0]) + ".sig"))
-        return [rootbin("pkexec"), rootbin("pacman"), "-U", "--needed", "--noconfirm", *files]
+        # Q-021 D3: the helper checks the file and hands pacman a root-owned copy (with its .sig)
+        if "install-file" in _helper_verbs():
+            return [_rb("pkexec"), _rb(PKG_HELPER), "install-file", files[0]]
+        return [_rb("pkexec"), _rb("pacman"), "-U", "--needed", "--noconfirm", *files]
 
     if act == "appstream":
         # Flathub's app catalog (names, descriptions, screenshots): metadata
@@ -860,20 +1779,38 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         # Undo the last system update: nyxus-update finds its own pre/post
         # snapshot pair and reverts between them (polkit, one prompt); it
         # refuses in plain words when there is no pair to revert.
-        if not NYXUS_UPDATE:
+        nu = _nyxus_update()
+        if not nu:
             raise RuntimeError("Undo needs nyxus-update, which is not on this computer.")
-        return [NYXUS_UPDATE, "--rollback", "--yes"]
+        # --expect pins the update the person was shown (Q-021): if another
+        # update landed since, the helper refuses (23) instead of undoing it
+        # and WITHOUT that pin nothing runs (Q-021 D5): the helper would pick
+        # the newest pair it finds, which may be a different update
+        if not _re.fullmatch(r"\d+\.\.\d+", ROLLBACK_EXPECT or ""):
+            raise RuntimeError("Undo was refused: it needs the snapshot pair of the update you were shown, and none was given. Nothing was changed.")
+        if not _update_knows("--expect"):
+            raise RuntimeError("Undo was refused: the installed nyxus-update cannot be told which update to undo, so it could undo a different one. Nothing was changed.")
+        return [nu, "--rollback", "--expect", ROLLBACK_EXPECT, "--yes"]
     if act not in ("upgrade", "cache", "appstream"):
         pkgs = [p for p in pkgs if not _bad_pkg(p)]
         if not pkgs:
             raise ValueError("bad package")
+    # Root goes through ONE fixed, validating binary: nyxus-pkg-helper
+    # (polkit com.nyxus.pkg.manage, auth_admin_keep). Only when the installed
+    # copy predates a verb does the Store fall back to pkexec pacman, which
+    # is polkit com.nyxus.updater.helper (exec.path /usr/bin/pacman).
+    verbs = _helper_verbs()
     if act == "cache":
-        if _root_or_empty("paccache"):
-            return [rootbin("pkexec"), rootbin("paccache"), "-rk2"]
-        return [rootbin("pkexec"), rootbin("pacman"), "-Sc", "--noconfirm"]
+        if "clean-cache" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "clean-cache"]
+        if _rb_or_empty("paccache"):
+            return [_rb("pkexec"), _rb("paccache"), "-rk2"]
+        return [_rb("pkexec"), _rb("pacman"), "-Sc", "--noconfirm"]
     if act == "orphans":
         # -Rs, not -Rns: changed config files are kept as .pacsave
-        return [rootbin("pkexec"), rootbin("pacman"), "-Rs", "--noconfirm", *pkgs]
+        if "remove-deps" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "remove-deps", *pkgs]
+        return [_rb("pkexec"), _rb("pacman"), "-Rs", "--noconfirm", *pkgs]
     if act == "update":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -898,10 +1835,13 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             if not AUR_UNATTENDED:
                 raise RuntimeError("AUR packages are updated one at a time so each build script can be reviewed.")
             return _aur_cmd("-Sua")
-        if NYXUS_UPDATE:
+        nu = _nyxus_update()
+        if nu:
             # one polkit prompt; snapshots + the [nyxus] channel + self-check
-            return [rootbin("pkexec"), NYXUS_UPDATE, "--yes"]
-        return [rootbin("pkexec"), rootbin("pacman"), "-Syu", "--noconfirm"]
+            return [_rb("pkexec"), nu, "--yes"]
+        if "update" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "update"]
+        return [_rb("pkexec"), _rb("pacman"), "-Syu", "--noconfirm"]
     if act == "remove":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -909,7 +1849,9 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             return ["flatpak", "uninstall", "-y", "--noninteractive", *pkgs]
         # -Rs: remove it and the dependencies nothing else needs; changed
         # config files are kept as .pacsave (never -n, which deletes them)
-        return [rootbin("pkexec"), rootbin("pacman"), "-Rs", "--noconfirm", *pkgs]
+        if "remove-deps" in verbs:
+            return [_rb("pkexec"), _rb(PKG_HELPER), "remove-deps", *pkgs]
+        return [_rb("pkexec"), _rb("pacman"), "-Rs", "--noconfirm", *pkgs]
     if src == "aur":
         helper = AUR_HELPER
         if not helper:
@@ -920,9 +1862,9 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
         return ["flatpak", "install", "-y", "--noninteractive", "flathub", *pkgs]
-    if _root_or_empty(PKG_HELPER):
-        return [rootbin("pkexec"), rootbin(PKG_HELPER), "install", *pkgs]
-    return [rootbin("pkexec"), rootbin("pacman"), "-S", "--needed", "--noconfirm", *pkgs]
+    if "install" in verbs:
+        return [_rb("pkexec"), _rb(PKG_HELPER), "install", *pkgs]
+    return [_rb("pkexec"), _rb("pacman"), "-S", "--needed", "--noconfirm", *pkgs]
 
 
 def _emit(event: dict) -> None:
@@ -1031,6 +1973,125 @@ def _simulate(action: str, source: str, cmd: list[str], pkgs: list[str]) -> int:
     return 0
 
 
+# ── honest results (Q-021) ────────────────────────────────────────────────
+# A failure is said in plain words, with the backend's own line under it and,
+# when there is one, the ONE thing that fixes it ("fix" = a Store action the
+# window offers as a button). Matched on the output pacman / flatpak / the
+# helpers really print, in English (LC_ALL=C), newest line first.
+_EXPLAIN = (
+    (r"target not found: (\S+)", "{0} is not in this computer's package lists. They may be out of date: update the system first, then try again.", "upgrade"),
+    # offline FIRST: real pacman puts both on one line ("failed retrieving
+    # file 'core.db' from m : Could not resolve host: m"), and offline is the
+    # cause; "update the system first" would fail the same way (Q-021 D6)
+    (r"[Cc]ould not resolve host|Couldn't resolve host|Temporary failure in name resolution|Network is unreachable|Connection timed out|Failed to connect|Could not connect|No address associated|Resolving timed out", "This computer is offline, so nothing could be downloaded. Nothing was changed. Connect to the internet, then try again.", "retry"),
+    (r"failed retrieving file|error 404|The requested URL returned error", "A package could not be downloaded. The package lists are probably out of date (or the mirror is down): update the system first, then try again.", "upgrade"),
+    (r"unable to lock database|database is locked|db\.lck", "Another install or update is running right now (the package manager is busy). Wait for it to finish, then try again.", "retry"),
+    (r"exists in filesystem", "A file this package brings is already on the computer and belongs to something else. Nothing was installed.", ""),
+    (r"are in conflict|conflicting dependencies", "It conflicts with a program that is already installed. Nothing was changed.", ""),
+    (r"removing (\S+) breaks dependency .*required by (\S+)", "{1} needs {0}, so it cannot be uninstalled on its own. Nothing was removed.", ""),
+    (r"could not satisfy dependencies|unable to satisfy dependency", "Something it needs (or something that needs it) cannot be satisfied. Nothing was changed.", "upgrade"),
+    # disk full (Q-021 D4): pacman's own pre-check stops before anything is
+    # touched; "No space left on device" can come partway through unpacking,
+    # after the transaction started, so it must not claim nothing changed
+    (r"not enough free disk space", "There is not enough free disk space. pacman checked before starting, so nothing was changed. Free some space (cleaning up the package cache helps), then try again.", "cache"),
+    (r"No space left on device", "The disk filled up while it was working, so it stopped partway: some packages may already be changed and others not. Free some space (cleaning up the package cache helps), then run the system update so everything matches again.", "cache"),
+    (r"invalid or corrupted package|signature from .* is (invalid|unknown trust)|key .* could not be looked up", "A package failed its signature check, so it was not installed. Updating the system usually refreshes the keys.", "upgrade"),
+    (r"target not found|was not found|No remote refs found|Nothing matches", "That package was not found in its source. Nothing was changed.", ""),
+    (r"nyxus-pkg-helper: invalid package name: (\S+)", "{0} is not a valid package name, so it was refused before anything ran.", ""),
+    (r"nyxus-pkg-helper: not a package file", "That file is not a package file the Store can install.", ""),
+    (r"you cannot perform this operation unless you are root", "The package manager was started without administrator rights. Nothing was changed.", ""),
+)
+# nyxus-update --rollback: the helper's and nyxus-undo's own exit codes
+_ROLLBACK_RC = {
+    13: "There is no update with a snapshot pair to undo. Nothing was changed. Settings > System > Recovery lists the restore points.",
+    14: "The last update did not finish, so it cannot be undone as one change. Nothing was changed. A full restore of the snapshot before it is in Settings > System > Recovery.",
+    10: "Undo needs the btrfs install, and this system does not have it. Nothing was changed.",
+    11: "snapper is not installed, so there is no snapshot to undo with. Nothing was changed.",
+    12: "snapper has no configuration for the system volume. Nothing was changed.",
+    15: "The last update changed the kernel and /boot is outside the system snapshot, so undoing it could leave the computer unbootable. It was refused; nothing was changed.",
+    16: "The last update changed the kernel and mkinitcpio is missing, so the boot image could not be rebuilt. It was refused; nothing was changed.",
+    18: "The safety snapshot before the undo could not be taken, so NOTHING was reverted.",
+    19: "snapper could not revert the update. The safety snapshot taken just before is the way back; see the log below.",
+    20: "The update was reverted, but the boot image could not be rebuilt. Do not restart until it is fixed; the log below says why.",
+    21: "The snapshot pair of that update no longer exists (it was cleaned up). Nothing was changed.",
+    22: "A full rollback was refused: the last self-check did not fail boot-critically. Nothing was changed.",
+    23: "The last update is not the one you were shown: the undo tool found a different one. Nothing was changed. Look again to see the update that is last now.",
+}
+
+
+# the one button each rollback refusal offers (Q-021 D7): "lookagain" re-reads
+# the history and shows the update that is really the last one now;
+# "recovery" opens Settings > System > Recovery (full restore, restore points)
+_ROLLBACK_FIX = {13: "recovery", 14: "recovery", 15: "recovery", 16: "recovery", 18: "retry", 19: "recovery",
+                 20: "recovery", 21: "recovery", 22: "recovery", 23: "lookagain"}
+
+
+def _explain(action: str, lines: list[str], rc: int) -> dict:
+    """The plain-words reason a transaction failed, the backend's own line,
+    and the one fix the window can offer. Never invents success."""
+    if rc in (126, 127):
+        return {"error": "The password was cancelled or not accepted. Nothing was changed.", "fix": "retry", "detail": ""}
+    if action == "rollback" and rc in _ROLLBACK_RC:
+        last = next((l for l in reversed(lines) if l.strip()), "")
+        return {"error": _ROLLBACK_RC[rc], "fix": _ROLLBACK_FIX.get(rc, ""), "detail": last}
+    for line in reversed(lines[-200:]):
+        for pat, text, fix in _EXPLAIN:
+            m = _re.search(pat, line)
+            if m:
+                return {"error": text.format(*m.groups()) if m.groups() else text, "fix": fix, "detail": line.strip()[:300]}
+    last = next((l for l in reversed(lines) if l.strip() and not l.startswith("::")), "")
+    return {"error": f"It did not finish (error {rc}). Nothing is claimed; the last thing it said is below.", "fix": "retry",
+            "detail": last.strip()[:300]}
+
+
+def _local_name(path: str) -> str:
+    m = _re.match(r"^(.+)-[^-]+-[^-]+-[^-]+\.pkg\.tar", os.path.basename(path))
+    return m.group(1) if m else ""
+
+
+def _verify(action: str, source: str, pkgs: list[str]) -> str:
+    """After a backend says 0: is the system really in the promised state?
+    Returns "" when it is, else the sentence to show. Never a fake success."""
+    src = (source or "pacman").lower()
+    if action not in ("install", "remove", "local", "orphans"):
+        return ""
+    names = [_local_name(p) for p in pkgs] if action == "local" else list(pkgs)
+    names = [n for n in names if n and not n.endswith(".flatpakref")]
+    if not names:
+        return ""
+    want = action != "remove" and action != "orphans"
+    if src in ("flatpak", "flathub"):
+        if not HAS_FLATPAK:
+            return ""
+        miss = []
+        for n in names:
+            try:
+                r = subprocess.run(_stub_guard(["flatpak", "info", n]), capture_output=True, text=True, timeout=20,
+                                   env=_stub_env() if STUB else dict(os.environ, LC_ALL="C"))
+                there = r.returncode == 0
+            except Exception:
+                return ""
+            if there != want:
+                miss.append(n)
+    else:
+        pac = _rb_or_empty("pacman") if STUB else (shutil.which("pacman") or "")
+        if not pac:
+            return ""
+        try:
+            r = subprocess.run([pac, "-Q", *names], capture_output=True, text=True, timeout=20,
+                               env=_stub_env() if STUB else dict(os.environ, LC_ALL="C"))
+        except Exception:
+            return ""
+        present = {ln.split()[0] for ln in (r.stdout or "").splitlines() if ln.strip()}
+        miss = [n for n in names if (n in present) != want]
+    if not miss:
+        return ""
+    who = ", ".join(miss[:4]) + ("…" if len(miss) > 4 else "")
+    if want:
+        return f"The package manager said it finished, but {who} is not installed. It is not reported as done; the log below shows what happened."
+    return f"The package manager said it finished, but {who} is still installed. It is not reported as done; the log below shows what happened."
+
+
 def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool = True, include_flatpak: bool = True) -> None:
     import signal
     try:
@@ -1056,6 +2117,11 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
 
     signal.signal(signal.SIGTERM, _on_term)
     signal.signal(signal.SIGINT, _on_term)
+    try:
+        commands = [_stub_guard(c) for c in commands]
+    except RuntimeError as exc:
+        _emit({"event": "done", "ok": False, "error": str(exc)})
+        return
     for idx, cmd in enumerate(commands):
         _emit({
             "event": "start", "action": action, "source": source, "command": cmd[0], "step": idx + 1, "steps": len(commands),
@@ -1067,17 +2133,22 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
                 _emit({"event": "done", "ok": False, "cancelled": True, "error": "Cancelled."})
                 return
             continue
+        env = _stub_env() if STUB else dict(os.environ, PATH=ROOT_PATH, LC_ALL="C", LANG="C")
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
-                                    errors="replace", bufsize=1, env=dict(os.environ, PATH=ROOT_PATH))
-        except FileNotFoundError as exc:
-            _emit({"event": "done", "ok": False, "error": str(exc)})
+                                    errors="replace", bufsize=1, env=env)
+        except OSError as exc:
+            _emit({"event": "done", "ok": False, "error": f"It could not be started: {exc.strerror or exc}. Nothing was changed.", "fix": ""})
             return
         state["proc"] = proc
         assert proc.stdout is not None
+        seen: list[str] = []
         for line in proc.stdout:
             text = line.rstrip("\r\n")
             if text:
+                seen.append(text)
+                if len(seen) > 400:
+                    del seen[:100]
                 _emit({"event": "line", "text": text})
                 pr = _progress_of(text)
                 if pr:
@@ -1087,12 +2158,23 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
             _emit({"event": "done", "ok": False, "cancelled": True, "returncode": rc, "error": "Cancelled."})
             return
         if rc != 0:
-            _emit({"event": "done", "ok": False, "returncode": rc})
+            _emit(dict({"event": "done", "ok": False, "returncode": rc}, **_explain(action, seen, rc)))
             return
-    _emit({"event": "done", "ok": True, "returncode": 0, "dry": DRY})
+    # the backend said 0: check the promise before saying so
+    bad = "" if DRY else _verify(action, source, pkgs)
+    if bad:
+        _emit({"event": "done", "ok": False, "returncode": 0, "verified": False, "error": bad, "fix": "retry", "detail": ""})
+        return
+    if STUB:
+        _apply_overlay(action, source, pkgs)     # the mock catalogue follows what the stand-in did
+    _emit({"event": "done", "ok": True, "returncode": 0, "dry": DRY,
+           "verified": not DRY and action in ("install", "remove", "local", "orphans")})
 
 
 def cmd_install(source: str, pkgs: list[str]) -> None:
+    if STUB:                    # the old one-shot ops have no stand-in path: transaction is the tested one
+        json.dump({"ok": False, "error": "stub mode: use `transaction`"}, sys.stdout)
+        return
     if DRY:
         json.dump({"ok": True, "pkg": " ".join(pkgs), "error": "", "dry": True}, sys.stdout)
         return
@@ -1112,6 +2194,9 @@ def cmd_install(source: str, pkgs: list[str]) -> None:
 
 
 def cmd_upgrade(include_aur: bool, include_flatpak: bool) -> None:
+    if STUB:                    # the old one-shot ops have no stand-in path: transaction is the tested one
+        json.dump({"ok": False, "error": "stub mode: use `transaction`"}, sys.stdout)
+        return
     if DRY:
         json.dump({"ok": True, "error": "", "dry": True}, sys.stdout)
         return
@@ -1907,22 +2992,91 @@ def _changelog_links(src: str, pkg: str) -> list[dict]:
             {"label": "Packaging history", "url": f"https://gitlab.archlinux.org/archlinux/packaging/packages/{pkg}/-/commits/main"}]
 
 
+_AU_START = _re.compile(r"^===== (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) nyxus-autoupdate start =====")
+_AU_SENT = _re.compile(r"^sent: \[auto-update [^\]]*\] (.*)$")
+
+
+def _blocks_of(lines: list[str]) -> list[dict]:
+    """Runs of the machine-local nyxus-autoupdate (the Alienware's): one block
+    per "===== <time> nyxus-autoupdate start =====". The result is the phone
+    message it sent (or its plain status line); the snapshots are snap-pac's
+    "==> root: N" pair around the pacman run. (The ISO's script writes one
+    RESULT line per run instead; the loop after this reads those.)"""
+    out = []
+    cur = None
+
+    def close():
+        if cur and (cur["text"] or cur["kind"]):
+            if len(cur["snaps"]) >= 2:
+                cur["snapshots"] = [cur["snaps"][0], cur["snaps"][-1]]
+            cur.pop("snaps", None)
+            out.append(cur)
+    for raw in lines:
+        line = raw.strip()
+        m = _AU_START.match(line)
+        if m:
+            close()
+            try:
+                ts = int(_time.mktime(_time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")))
+            except ValueError:
+                ts = 0
+            cur = {"ts": ts, "kind": "", "text": "", "selfcheck": "", "snapshots": [], "snaps": []}
+            continue
+        if cur is None:
+            continue
+        sm = _re.match(r"^==> root: (\d+)$", line)
+        if sm:
+            cur["snaps"].append(int(sm.group(1)))
+            continue
+        msg = ""
+        sm = _AU_SENT.match(line)
+        if sm:
+            msg = sm.group(1)
+        elif line in ("nothing to update", "only the held Qt set is pending — nothing to update"):
+            cur["kind"], cur["text"] = cur["kind"] or "NONE", cur["text"] or "nothing to update"
+            continue
+        elif line.startswith("on battery") or line.startswith("pacman busy"):
+            cur["kind"], cur["text"] = "SKIP", line
+            continue
+        if not msg:
+            continue
+        up = msg.upper()
+        if msg.startswith("updated "):
+            cur["kind"], cur["text"] = "OK", msg
+        elif up.startswith("UPDATE FAILED") or up.startswith("FAILED"):
+            cur["kind"], cur["text"] = "FAIL", msg
+        elif up.startswith("SKIPPED"):
+            cur["kind"], cur["text"] = "SKIP", msg
+        elif up.startswith("WARNING"):
+            cur["kind"], cur["text"] = "WARN", msg
+        elif not cur["text"]:
+            cur["kind"], cur["text"] = "NOTE", msg      # a held-back notice, when nothing else is said
+    close()
+    return out
+
+
 def _autoupdate() -> dict:
     """The daily nyxus-autoupdate.timer: schedule, next/last run and the last
     RESULT lines of its log (one per run). The Store works WITH it: it shows
     it and links to Settings > Updates; it never edits the schedule."""
-    if MOCK:
+    if MOCK and not STUB:
         return dict(_fix().get("autoupdate") or {"present": False}, ok=True)
-    out = _timer_info()
+    if STUB:                    # the timer from the sample data, the runs from the real-format log
+        out = dict(_fix().get("autoupdate") or {"present": True, "enabled": "enabled"})
+        out.pop("runs", None)
+    else:
+        out = _timer_info()
     if not out.get("present"):
         return out
-    cal = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "TimersCalendar"], 6)
-    m = _re.search(r"OnCalendar=([^;]+?)\s*;", cal)
-    out["calendar"] = m.group(1).strip() if m else ""
+    if not STUB:
+        cal = _run(["systemctl", "show", "nyxus-autoupdate.timer", "-p", "TimersCalendar"], 6)
+        m = _re.search(r"OnCalendar=([^;]+?)\s*;", cal)
+        out["calendar"] = m.group(1).strip() if m else ""
     runs = []
     try:
         with open(AUTOUPDATE_LOG, errors="replace") as fh:
             tail = fh.readlines()[-4000:]
+        runs.extend(_blocks_of(tail))
         for line in tail:
             m = _re.match(r"^RESULT (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (\S+?):?\s+(.*)$", line.strip())
             if not m:
@@ -1941,9 +3095,105 @@ def _autoupdate() -> dict:
                          "snapshots": [int(snaps.group(1)), int(snaps.group(2))] if snaps else []})
     except OSError:
         out["logUnreadable"] = True
+    runs.sort(key=lambda r: r["ts"])
     out["runs"] = runs[-10:][::-1]
     out["log"] = str(AUTOUPDATE_LOG)
     return out
+
+
+# ── the LAST UPDATE, read from pacman.log (Q-021) ──────────────────────────
+# What "Undo last update" would revert, shown BEFORE anyone is asked for a
+# password: the newest pacman SYSTEM UPGRADE (a command with -S...u or
+# --sysupgrade — the daily automatic update runs `pacman -Su`, nyxus-update
+# runs `pacman -Syu`), every package it changed, and the snapshot pair
+# snap-pac took around it (its "==> root: N" lines before the transaction
+# and after it). The root helper finds the same pair from snapper itself and
+# is handed it with --expect, so what is shown is what is undone.
+_RUN_RE = _re.compile(r"^\[(\S+)\] \[PACMAN\] Running '(.*)'\s*$")
+_SNAP_RE = _re.compile(r"^\[(\S+)\] \[ALPM-SCRIPTLET\] ==> root: (\d+)\s*$")
+_TX_RE = _re.compile(r"^\[(\S+)\] \[ALPM\] transaction (started|completed|interrupted|failed)")
+
+
+def _is_upgrade_cmd(cmd: str) -> bool:
+    t = cmd.split()
+    if not t or os.path.basename(t[0]) != "pacman":
+        return False
+    return any(a == "--sysupgrade" or (_re.fullmatch(r"-[A-Za-z]+", a) and "S" in a and "u" in a) for a in t[1:])
+
+
+def _log_ts(raw: str) -> int:
+    from datetime import datetime
+    try:
+        return int(datetime.strptime(raw, "%Y-%m-%dT%H:%M:%S%z").timestamp())
+    except ValueError:
+        return 0
+
+
+def _last_update(lines: list[str]) -> dict:
+    """The newest system upgrade in pacman.log lines -> a dict (see above)."""
+    runs = [i for i, l in enumerate(lines) if _RUN_RE.match(l)]
+    for k in range(len(runs) - 1, -1, -1):
+        i = runs[k]
+        m = _RUN_RE.match(lines[i])
+        if not _is_upgrade_cmd(m.group(2)):
+            continue
+        end = runs[k + 1] if k + 1 < len(runs) else len(lines)
+        out = {"found": True, "ts": _log_ts(m.group(1)), "command": m.group(2), "pre": 0, "post": 0,
+               "status": "", "upgraded": [], "installed": [], "removed": [], "downgraded": [], "reinstalled": []}
+        started = False
+        for l in lines[i + 1:end]:
+            t = _TX_RE.match(l)
+            if t:
+                if t.group(2) == "started":
+                    started = True
+                else:
+                    out["status"] = t.group(2)
+                continue
+            sm = _SNAP_RE.match(l)
+            if sm:
+                if not started and not out["pre"]:
+                    out["pre"] = int(sm.group(2))
+                elif out["status"] and not out["post"]:
+                    out["post"] = int(sm.group(2))
+                continue
+            lm = _LOG_RE.match(l)
+            if lm:
+                ver = lm.group(4)
+                frm, to = ("", ver)
+                if "->" in ver:
+                    frm, _, to = [x.strip() for x in ver.partition("->")]
+                out[lm.group(2)].append({"name": lm.group(3), "from": frm, "to": to})
+        if not started:
+            continue        # a sync that changed nothing ("there is nothing to do") is not an update
+        out["count"] = sum(len(out[k2]) for k2 in ("upgraded", "installed", "removed", "downgraded", "reinstalled"))
+        out["pair"] = f"{out['pre']}..{out['post']}" if out["pre"] and out["post"] else ""
+        out["kernel"] = any(p["name"] in ("linux", "linux-lts", "linux-zen", "linux-hardened") or p["name"].startswith("nvidia")
+                            for p in out["upgraded"] + out["downgraded"])
+        return out
+    return {"found": False}
+
+
+def cmd_lastupdate() -> None:
+    if MOCK and not STUB:
+        json.dump(dict(_fix().get("lastUpdate") or {"found": False}, ok=True), sys.stdout)
+        return
+    try:
+        with open(PACMAN_LOG, errors="replace") as fh:
+            lines = fh.readlines()[-60000:]
+    except OSError as e:
+        json.dump({"ok": False, "found": False, "error": f"Could not read {PACMAN_LOG}: {e.strerror}"}, sys.stdout)
+        return
+    out = _last_update([l.rstrip("\n") for l in lines])
+    out["ok"] = True
+    out["canExpect"] = _update_knows("--expect")
+    out["undoTool"] = bool(_nyxus_update())
+    # may the Store offer "Undo this update"? Only when what is shown is
+    # exactly what would be undone (Q-021 D5): a finished update, its own
+    # snapper pair, and an undo tool that can be pinned to that pair.
+    if out.get("found"):
+        out["undo"] = ("unfinished" if out["status"] != "completed" else "nopair" if not out["pair"]
+                       else "notool" if not out["undoTool"] else "oldtool" if not out["canExpect"] else "ok")
+    json.dump(out, sys.stdout)
 
 
 def cmd_autoupdate() -> None:
@@ -2319,7 +3569,7 @@ def cmd_pkgbuild(pkg: str) -> None:
 
 
 def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
-    global AUR_UNATTENDED, AUR_REVIEWED
+    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT
     include_aur = False
     include_flatpak = True
     rest: list[str] = []
@@ -2330,6 +3580,8 @@ def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
             include_aur = False
         elif a == "--aur-unattended":
             AUR_UNATTENDED = True
+        elif a.startswith("--expect="):
+            ROLLBACK_EXPECT = a.split("=", 1)[1].strip()
         elif a.startswith("--reviewed="):
             AUR_REVIEWED = a.split("=", 1)[1].strip().lower()
         elif a in ("--flatpak", "--include-flatpak"):
@@ -2389,8 +3641,11 @@ if __name__ == "__main__":
         cmd_changelog(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
     elif op == "autoupdate":
         cmd_autoupdate()
+    elif op == "lastupdate":
+        cmd_lastupdate()
     elif op == "mode":
-        json.dump({"mode": MODE, "dry": DRY, "nyxusUpdate": NYXUS_UPDATE, "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK}, sys.stdout)
+        json.dump({"mode": MODE, "dry": DRY, "stub": STUB, "nyxusUpdate": _nyxus_update(), "helperVerbs": sorted(_helper_verbs()), "aurHelper": AUR_HELPER or "", "flatpak": HAS_FLATPAK,
+                   "seal": STUB_SEAL, "sealProblem": STUB_PROBLEM}, sys.stdout)
     elif op == "pkgbuild":
         cmd_pkgbuild(argv[1] if len(argv) > 1 else "")
     elif op == "upgrade":
