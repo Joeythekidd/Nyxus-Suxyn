@@ -131,7 +131,7 @@ Item {
     FloorPosterArt { id: post4; title: "CONTINUE"; neon: "#9b5cff"; x: -6800; visible: true }
     FloorPosterArt { id: post5; title: "FEATURE"; neon: "#ff2bd6"; x: -7200; visible: true }
     // ── audit-0914 · TRK-4121 · the cabinet is not on one machine ────────
-    // These three were `file:///home/gowski/ToonCabinet/posters/...`, a path
+    // These three were `file:///home/<user>/.../posters/...`, a path
     // that exists on exactly one account. `FloorPageMovies.qml` already
     // resolves the same cabinet through `Quickshell.env("HOME")`; a second
     // surface reading the same art must resolve it the same way or the
