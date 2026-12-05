@@ -435,6 +435,9 @@ singleton WinCtl 1.0 WinCtl.qml
 AltTab        1.0 AltTab.qml
 SnapPreview   1.0 SnapPreview.qml
 SnapLayouts   1.0 SnapLayouts.qml
+# 2026-12-04 (win-titlebar): Nyxus title bars for windows that have none
+singleton WinDeco 1.0 WinDeco.qml
+WinBars       1.0 WinBars.qml
 # to-do S2 — Settings extras
 SetPageDrives  1.0 SetPageDrives.qml
 SetPageStoreSearch 1.0 SetPageStoreSearch.qml
