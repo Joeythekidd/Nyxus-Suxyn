@@ -90,6 +90,7 @@ GridView {
         readonly property string thumbSrc: win.thumbFor(cell.modelData)
         readonly property int tile: pn.cellBase - 28
         opacity: win.isCut(cell.modelData.path) ? 0.5 : 1
+        z: pn.editPath === cell.modelData.path ? 5 : 0          // the name box and its "why not" line sit above the next rows
         Accessible.role: Accessible.ListItem
         Accessible.name: cell.modelData.name + ((cell.modelData.dir) ? ", " + qsTr("folder") : "")
         Accessible.selectable: true
