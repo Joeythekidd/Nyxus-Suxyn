@@ -1743,6 +1743,24 @@ Item {
     // feedback buffer, those reads come from a cleared texture instead.
     property int _primeSteps: 0
     readonly property bool _primed: _primeSteps >= 2
+
+    // 0b ── UNPRIME WHEN THE WINDOW GOES (Q-010d: the unplug crash).
+    // The four feedback reads above are reference CYCLES as far as Qt is
+    // concerned: a ShaderEffect pins the window of every texture it reads
+    // (refWindow), and a ShaderEffectSource pins its sourceItem's — so
+    // velSplat → velBuf → velAdvFx → … → velSplatBuf → velSplat holds itself.
+    // When the window is torn down (a screen unplugged, a delete-on-hide
+    // popup closed) Qt's derefWindow walk can't drop a cycle to zero: every
+    // item in it keeps a raw pointer to the QQuickWindow after that window
+    // is freed. Quickshell deletes the window before the items, and the late
+    // derefWindow then writes into freed memory — heap corruption that crashed
+    // qs on unplug with a different stack every time.
+    // `_win` changes to null while the window is still alive (it is part of
+    // that very walk), so dropping the prime here re-points all four reads at
+    // zeroBuf and the cycles unwind cleanly, inside the window's lifetime.
+    // It is also correct on its own terms: a new window means new, unwritten
+    // layer textures, which is exactly what priming is for.
+    on_WinChanged: if (_win === null) _primeSteps = 0
     Item { id: zeroSrc; width: 4; height: 4 }
     ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
         id: zeroBuf
