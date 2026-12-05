@@ -62,14 +62,20 @@ AppRail {
         model: win.devices
         delegate: FiSideEntry { win: body.win;
             required property var modelData
-            icon: modelData.kind === "phone" ? "phone" : (modelData.removable ? "usb" : "disk")
+            // locked = udisks said an administrator must open it (Files never raises that password box);
+            // read-only = mounted, but nothing can be written to it. Both stay listed and say what they are.
+            readonly property bool locked: modelData.state === "unmounted" && !!modelData.dev && !!win.lockedDevs[modelData.dev]
+            icon: locked ? "lock" : (modelData.kind === "phone" ? "phone" : (modelData.removable ? "usb" : "disk"))
             label: modelData.label
             path: modelData.path || ""
             info: modelData
             section: "device"
             dimmed: modelData.state === "unmounted"
             ejectable: modelData.state !== "unmounted"
-            count: modelData.state === "unmounted" ? qsTr("mount") : (modelData.freeText ? String(modelData.freeText).replace(" free", "") : "")
+            // a mounted drive's free space is the meter under its name (and the footer once it is open): with the
+            // eject button there is no room for the number too without cutting the drive's name ("KINGS…")
+            count: locked ? qsTr("locked")
+                 : (modelData.state === "unmounted" ? qsTr("mount") : (modelData.readOnly ? qsTr("read-only") : ""))
             meter: modelData.usedFrac !== undefined ? modelData.usedFrac : -1
         }
     }

@@ -5,7 +5,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 
-// copy / move progress
+// copy / move / undo / redo progress (one card: an Undo that copies back from another drive shows here too)
 Item {
     id: fiRoot
     required property var win
@@ -24,7 +24,7 @@ Item {
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: Theme.s4
         spacing: Theme.s5
-        SetGlyph { name: win.xferOp === "move" ? "swap" : "copy"; size: 20; color: Theme.accent }
+        SetGlyph { name: win.xferOp === "move" ? "swap" : win.xferOp === "undo" ? "undo" : win.xferOp === "redo" ? "redo" : "copy"; size: 20; color: Theme.accent }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.s2
@@ -32,8 +32,8 @@ Item {
                 Layout.fillWidth: true
                 Text {
                     Layout.fillWidth: true
-                    text: (win.xferPhase === "verify" ? qsTr("Checking the copy of") : (win.xferOp === "move" ? qsTr("Moving") : qsTr("Copying")))
-                          + " " + (win.xferName || "…") + (win.xferCount > 1 ? "  ·  " + qsTr("%1 of %2").arg(win.xferIndex).arg(win.xferCount) : "")
+                    text: (win.xferPhase === "verify" ? qsTr("Checking the copy of") : win.xferVerb())
+                          + " " + (win.xferName || "…") + (win.xferCount > 1 ? "  ·  " + qsTr("%1 of %2").arg(Math.max(1, win.xferIndex)).arg(win.xferCount) : "")
                     color: Theme.text
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
