@@ -2231,7 +2231,23 @@ PanelWindow {
                             + (Date.now() - root.probeT0) + " ms (open #" + root.probeN + ")");
                 root.probeT0 = 0;
             }
+            if (root.probeRowsT > 0) {
+                console.log("[START-PROBE] open->results-on-screen " + (Date.now() - root.probeOpenT) + " ms ("
+                            + root.resultRows.length + " rows)");
+                root.probeRowsT = 0;
+            }
         }
+    }
+    // D10: when the rows of an open-with-a-query were built, and (next frame above) when they reached the screen
+    property double probeOpenT: 0
+    property double probeRowsT: 0
+    onPaintedChanged: {
+        if (!root.startProbe || !root.painted || root.probeOpenT <= 0 || !root.searching) return;
+        Qt.callLater(function () {          // after the list has made its rows
+            var t = Date.now();
+            console.log("[START-PROBE] open->rows-built " + (t - root.probeOpenT) + " ms (" + root.rosterApps.length + " rows)");
+            root.probeRowsT = t;
+        });
     }
     Connections {
         target: Bus
@@ -2239,7 +2255,7 @@ PanelWindow {
             root.painted = false;           // D10: rows after this open's first frame
             if (Bus.launcherOpen) {
                 paintFallback.restart();
-                if (root.startProbe) root.probeT0 = Date.now();
+                if (root.startProbe) { root.probeT0 = Date.now(); root.probeOpenT = root.probeT0; }
                 root.probeStale();          // start-allapps: cached; only an old answer is asked again
                 root.probeDoors();
                 // `card.search.text` as well as `root.query`. Clearing only the
