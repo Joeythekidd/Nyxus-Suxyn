@@ -453,7 +453,6 @@ Singleton {
     // Separate want-flag so `running` stays ONE binding (assigning running imperatively would break it:
     // Follow music off then could not stop pactl, nor on restart it). The retry only flips the flag.
     property bool _tapEventsWant: true
-    onEnabledChanged: { _tapEventsWant = true; if (!enabled) tapEventsRetry.stop(); }
     Process {
         id: tapEvents
         running: beat.enabled && beat._tapEventsWant
@@ -780,6 +779,8 @@ Singleton {
     // again must start the engine, and `running` is no longer a binding that
     // would do it for us.
     onEnabledChanged: {
+        beat._tapEventsWant = true;                  // pactl subscribe: fresh start on every on/off flip
+        if (!beat.enabled) tapEventsRetry.stop();
         if (beat.enabled) {
             beat._engineBackoffMs = 2000;
             if (!engineProc.running && beat.haveAudioCandidate)   // only run while something plays
