@@ -1113,21 +1113,53 @@ def _recover_fd(fd: int, book: str, suffix: str) -> dict:
         except OSError:
             pass
     if out is None:
-        out = d / f"{stem} (recovered){ext}"
-        n = 1
-        while out.exists():
-            n += 1
-            out = d / f"{stem} (recovered {n}){ext}"
-        err = _safe.write_text(out, text, keep_bak=False)
-        try:
-            back = out.read_text(encoding="utf-8")
-        except OSError as e:
-            back, err = None, err or str(e)
+        out, err = _create_exclusive(d, stem, ext, text)
+        back = None
+        if out is not None:
+            try:
+                back = out.read_text(encoding="utf-8")
+            except OSError as e:
+                err = err or str(e)
         if err or back != text:
             return {"ok": False, "error": err or "the recovered note did not read back"}
     os.ftruncate(fd, 0)                                   # empty in place: the 0600 file and its mode stay
     return {"ok": True, "path": out.as_posix(), "title": (first.lstrip("#").strip() or out.stem) + suffix,
             "note": note}
+
+
+def _create_exclusive(d: Path, stem: str, ext: str, text: str) -> tuple:
+    """Write TEXT to a NEW "(recovered...)" file in D, never onto a name that exists or appears meanwhile (D8):
+    the text goes to a fsynced tmp file, then os.link() publishes it under the first free name. link() fails with
+    EEXIST if the name is taken, so a concurrent recovery's file is never overwritten; we move on to the next n.
+    If the taken file already holds exactly this text (a racing run kept the same draft), reuse it.
+    Returns (path | None, error)."""
+    tmp = d / f".{stem} (recovered){ext}.tmp{os.getpid()}-{time.monotonic_ns()}"
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(text.encode("utf-8"))
+            fh.flush()
+            os.fsync(fh.fileno())
+        n = 1
+        while True:
+            out = d / (f"{stem} (recovered){ext}" if n == 1 else f"{stem} (recovered {n}){ext}")
+            try:
+                os.link(tmp, out)
+                return out, ""
+            except FileExistsError:
+                try:
+                    if out.is_file() and out.read_text(encoding="utf-8") == text:
+                        return out, ""
+                except OSError:
+                    pass
+                n += 1
+    except OSError as e:
+        return None, f"could not save {stem}: {e.strerror or e}"
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
 
 
 def glob_escape(s: str) -> str:
