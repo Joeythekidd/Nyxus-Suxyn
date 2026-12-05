@@ -146,7 +146,7 @@ Singleton {
         { key: "apps", title: qsTr("Apps & defaults"),
           blurb: qsTr("Browser, photos, mail, files — which app opens what"),
           glyph: "", cat: "apps", module: 6, page: "SetPageApps.qml",
-          keywords: "default browser,default apps,default email,default music player,default video player,file associations,open with,web browser,change default,default program,apps,applications,programs,default,handler,mime,"
+          keywords: "installed apps,uninstall,remove app,app list,programs,app updates,default browser,default apps,default email,default music player,default video player,file associations,open with,web browser,change default,default program,apps,applications,programs,default,handler,mime,"
                   + "browser,mail,photos,pictures,startup,autostart" },
         { key: "app-notes", title: qsTr("Notes"),
           blurb: qsTr("Notebook type size, sidebar, autosave"),
