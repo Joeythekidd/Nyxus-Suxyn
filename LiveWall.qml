@@ -54,7 +54,7 @@ PanelWindow {
     // surface keeps the empty input region and the galaxy simply sits still.
     property bool interactive: true
 
-    // His picture, at the path an INSTALLED system has it. TRK-3493: this
+    // His picture, at the path an INSTALLED system has it. this
     // used to be the absolute repo path under the old home folder, which is a
     // developer machine's layout — on any installed system that file does not
     // exist and the surface would come up empty the moment `wallEnabled` was

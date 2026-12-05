@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ System ▸ Health (TRK-1233).
+// Nyxus Suxyn — Settings ▸ System ▸ Health.
 //
 // `nyxus doctor` and `nyxus status` as a page. Two processes, each run ONCE
 // when the page opens and again only when asked (About's rule: no timer, a
@@ -215,7 +215,7 @@ SetPage {
         id: doctorProc
         running: false
         command: ["sh", "-c",
-                  // TRK-3435: shipped-first (ruling: SetPageBackup.qml).
+                  // shipped-first (ruling: SetPageBackup.qml).
                   'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
                   + "if command -v nyxus-doctor >/dev/null 2>&1; then exec nyxus-doctor --json --fast; fi; "
                   + "exec nyxus doctor --json --fast"]

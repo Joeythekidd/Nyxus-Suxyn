@@ -193,6 +193,18 @@ AppWindow {
     property var txCur: null             // { id, name, action, source, pkgs, icon, verb }
     property string txState: ""          // "", running, done, failed, cancelled
     property string txMsg: ""
+    // Q-021: a failure in plain words — the backend's own line under it, and
+    // the ONE fix the window can offer ("upgrade", "retry", "cache" or "")
+    property string txDetail: ""
+    property string txFix: ""
+    property var txFailedJob: null
+    // the last system update (pacman.log): what "Undo last update" reverts
+    property var lastUpdate: ({})
+    // Q-021c D8: the snapshot pair the undo tool just refused (exit 23 "not
+    // the last update"). When the history shows that same pair again, Undo is
+    // not offered again (that would loop): it says plainly why, with Recovery.
+    property string rollbackRefused: ""
+    property int rollbackRefusedRc: 0       // 23 (a different update is last) or 14 (an unfinished update is in the way), D9
     property var txProgress: ({})
     property var txOpen: null            // { desktop, source, id, name } after a successful install
     property bool txCancelAsked: false
@@ -205,7 +217,7 @@ AppWindow {
     property string previewFor: ""
     property string status: ""
 
-    readonly property bool testMode: win.mode === "dry" || win.mode === "mock"
+    readonly property bool testMode: win.mode === "dry" || win.mode === "mock" || win.mode === "stub"
     readonly property bool busy: win.txCur !== null
 
     // ══ helpers ═══════════════════════════════════════════════════════════
@@ -506,6 +518,16 @@ AppWindow {
     }
     function loadAutoupdate() {
         win.runJson(["autoupdate"], function (j) { if (j) win.autoupdate = j; });
+        win.loadLastUpdate();
+    }
+    function loadLastUpdate() {
+        win.runJson(["lastupdate"], function (j) { if (j) win.lastUpdate = win.pinLastUpdate(j); });
+    }
+    // the history still shows the pair the undo tool refused: no Undo for it
+    function pinLastUpdate(lu) {
+        if (lu && lu.undo === "ok" && lu.pair && lu.pair === win.rollbackRefused)
+            return Object.assign({}, lu, { undo: win.rollbackRefusedRc === 14 ? "stalled" : "refused" });
+        return lu;
     }
     function loadNews() {
         win.runJson(["news"], function (j) {
@@ -824,16 +846,69 @@ AppWindow {
             choices: [{ id: "go", label: qsTr("Uninstall"), danger: true }], defaultId: "go", cancelLabel: qsTr("Keep them")
         }, function (id) { if (id === "go") win.enqueue({ id: "__orphans", name: qsTr("Unneeded packages"), action: "orphans", source: "pacman", pkgs: o.slice(), glyph: "trash" }); });
     }
+    // Undo the last update (Q-021). Shown first, from pacman.log: when, which
+    // packages (from → to), the snapshot pair snap-pac took around it. The
+    // root helper finds the same pair from snapper and is handed it with
+    // --expect, so what the person is shown is exactly what is undone (if a
+    // newer update landed in between it refuses and changes nothing).
+    function updateLines(lu, max) {
+        var out = [], groups = [["upgraded", "→"], ["downgraded", "→"], ["installed", "+"], ["removed", "−"], ["reinstalled", "↻"]];
+        for (var g = 0; g < groups.length; g++) {
+            var l = lu[groups[g][0]] || [];
+            for (var i = 0; i < l.length; i++)
+                out.push(groups[g][1] === "→" ? l[i].name + "  " + l[i].from + " → " + l[i].to : groups[g][1] + " " + l[i].name + "  " + (l[i].to || l[i].from));
+        }
+        if (max && out.length > max) { var n = out.length - max; out = out.slice(0, max); out.push(qsTr("…and %1 more").arg(n)); }
+        return out;
+    }
+    // Why an update cannot be undone from here (Q-021 D5): the Store only ever
+    // offers Undo when what it shows is exactly what would be undone.
+    function noUndoReason(lu) {
+        var u = lu && lu.undo;
+        return u === "unfinished" ? qsTr("That update did not finish (%1), so it cannot be undone as one change. The restore points in Settings ▸ System ▸ Recovery include the one taken just before it.").arg(lu.status ? lu.status : qsTr("it stopped partway"))
+             : u === "nopair" ? qsTr("No snapshot pair was recorded around that update, so the Store cannot undo exactly that one, and it will not undo a different one instead. The restore points in Settings ▸ System ▸ Recovery are the way back.")
+             : u === "notool" ? qsTr("The undo tool (nyxus-update) is not on this computer. The restore points in Settings ▸ System ▸ Recovery are the way back.")
+             : u === "oldtool" ? qsTr("The installed undo tool is too old to be told which update to undo, so it could undo a different one. Update the system to get the newer tool, or use the restore points in Settings ▸ System ▸ Recovery.")
+             : u === "refused" ? qsTr("The undo tool says a different update is the last one, but the update history still shows this one, so the Store cannot show you what would be undone. It will not undo an update it cannot show. The restore points in Settings ▸ System ▸ Recovery are the way back.")
+             : u === "stalled" ? qsTr("The undo tool could not tell which update to undo, because an earlier update run stopped partway and left an unfinished snapshot. Nothing was changed. The Store will not offer Undo for this update again. The restore points in Settings ▸ System ▸ Recovery are the way back.")
+             : "";
+    }
+    function openRecovery() { Bus.openSettings("recovery"); }
     function askRollback() {
-        var runs = (win.autoupdate && win.autoupdate.runs) || [], last = null;
-        for (var i = 0; i < runs.length; i++) if (runs[i].snapshots && runs[i].snapshots.length) { last = runs[i]; break; }
-        ask.show({
-            title: qsTr("Undo the last system update?"),
-            body: qsTr("nyxus-update reverts exactly what its last update changed, between the snapshots it took before and after. Work you did since is kept. If that update has no snapshot pair, it says so and changes nothing. You will be asked for the administrator password."),
-            detail: last ? qsTr("Last automatic update: %1 (it left snapshots %2 and %3; sudo snapper -c root undochange %2..%3 also reverts it).").arg(win.fmtWhen(last.ts)).arg(last.snapshots[0]).arg(last.snapshots[1]) : "",
-            warn: qsTr("Restart afterwards so the older versions are the ones running."),
-            choices: [{ id: "go", label: qsTr("Undo update"), danger: true }], defaultId: "", cancelLabel: qsTr("Cancel")
-        }, function (id) { if (id === "go") win.enqueue({ id: "__rollback", name: qsTr("Undo last update"), action: "rollback", source: "pacman", pkgs: [], glyph: "refresh" }); });
+        win.runJson(["lastupdate"], function (lu) {
+            if (lu) lu = win.pinLastUpdate(lu);
+            if (lu) win.lastUpdate = lu;
+            lu = lu || {};
+            if (lu.ok === false) { win.status = String(lu.error || qsTr("Could not read the update history.")); return; }
+            if (!lu.found) {
+                ask.show({ title: qsTr("No update to undo"),
+                           body: qsTr("The update history (pacman.log) has no system update in it, so there is nothing to undo here. Settings ▸ System ▸ Recovery lists the restore points."),
+                           choices: [{ id: "recovery", label: qsTr("Open Recovery") }], defaultId: "", cancelLabel: qsTr("Close") },
+                         function (id) { if (id === "recovery") win.openRecovery(); });
+                return;
+            }
+            // no exact pin = no Undo: never undo a different update than the one shown
+            if (lu.undo !== "ok" || !lu.pair) {
+                ask.show({ title: qsTr("The update of %1 cannot be undone here").arg(win.fmtWhen(lu.ts)),
+                           body: win.noUndoReason(lu) || qsTr("The Store cannot pin the undo to that update, so it does not offer one. Settings ▸ System ▸ Recovery lists the restore points."),
+                           detail: win.updateLines(lu, 12).join("\n"),
+                           choices: [{ id: "recovery", label: qsTr("Open Recovery") }], defaultId: "", cancelLabel: qsTr("Close") },
+                         function (id) { if (id === "recovery") win.openRecovery(); });
+                return;
+            }
+            var pair = lu.pair;
+            ask.show({
+                title: qsTr("Undo the update of %1?").arg(win.fmtWhen(lu.ts)),
+                body: qsTr("This puts back exactly what that update changed (%1 packages), using the snapshots taken just before and after it. Everything you did since is kept, and a safety snapshot is taken first so the undo itself can be undone. If another update landed in the meantime, nothing is changed and you are told. You will be asked for the administrator password.").arg(lu.count),
+                detail: qsTr("Snapshots %1 → %2").arg(lu.pre).arg(lu.post) + "\n" + win.updateLines(lu, 12).join("\n"),
+                warn: lu.kernel ? qsTr("It changed the kernel or the graphics driver: restart as soon as the undo is done, and do not switch off while it runs.")
+                                : qsTr("Restart afterwards so the older versions are the ones running."),
+                choices: [{ id: "go", label: qsTr("Undo update"), danger: true }], defaultId: "", cancelLabel: qsTr("Cancel")
+            }, function (id) {
+                if (id === "go") win.enqueue({ id: "__rollback", name: qsTr("Undo last update"), action: "rollback", source: "pacman", pkgs: [],
+                                               glyph: "refresh", expect: pair });
+            });
+        });
     }
     function requestLocal(path) {
         path = String(path || "");
@@ -882,11 +957,14 @@ AppWindow {
         win.txState = "running";
         win.txProgress = {};
         win.txOpen = null;
+        win.txDetail = "";
+        win.txFix = "";
         win.txCancelAsked = false;
         win.txMsg = win.verbing(job);
         txLines.clear();
         var cmd = ["python3", win.io(), "transaction", job.action, job.source].concat(job.pkgs || []).concat(win.flags())
-                      .concat(job.reviewed ? ["--reviewed=" + job.reviewed] : []);
+                      .concat(job.reviewed ? ["--reviewed=" + job.reviewed] : [])
+                      .concat(job.expect ? ["--expect=" + job.expect] : []);
         txProc.command = cmd;
         txProc.running = true;
         win.txToast();
@@ -951,12 +1029,34 @@ AppWindow {
                 : (rc === 126 || rc === 127) ? qsTr("The password was cancelled or not accepted. Nothing was changed.")
                 : j.error ? String(j.error)
                 : qsTr("It did not finish (error %1). The log below says why.").arg(rc === undefined ? "?" : rc);
+            win.txDetail = j.ok || j.cancelled ? "" : String(j.detail || "");
+            win.txFix = j.ok || j.cancelled ? "" : String(j.fix || "");
+            win.txFailedJob = j.ok || j.cancelled ? null : job;
+            if (!j.ok && !j.cancelled) win.txExpanded = true;     // a failure opens its own log
+            // D8: remember the pair the undo tool refused; any finished update or undo forgets it
+            if (job.action === "rollback" && !j.ok && (rc === 23 || rc === 14)) { win.rollbackRefused = String(job.expect || ""); win.rollbackRefusedRc = rc; }
+            else if (j.ok && (job.action === "rollback" || job.action === "upgrade")) { win.rollbackRefused = ""; win.rollbackRefusedRc = 0; }
             if (j.ok) win.txDone++;
             if (j.ok && (job.action === "install" || job.action === "local") && job.source !== "aur-x")
                 win.runJson(["desktop", job.source].concat(job.action === "local" ? [job.id] : job.pkgs), function (d) {
                     if (d && d.desktop) win.txOpen = { desktop: d.desktop, source: job.source, id: job.id, name: job.name, pkg: (job.pkgs || [""])[0] };
                 });
         }
+    }
+    // the one fix a failure offers (Q-021)
+    function fixLabel(f) {
+        return f === "upgrade" ? qsTr("Update the system first") : f === "retry" ? qsTr("Try again")
+             : f === "cache" ? qsTr("Clean up the cache") : f === "lookagain" ? qsTr("Look again")
+             : f === "recovery" ? qsTr("Open Recovery") : "";
+    }
+    function runFix() {
+        var f = win.txFix, job = win.txFailedJob;
+        win.txFix = "";
+        if (f === "upgrade") { win.go("updates"); win.askUpdateGroup("pacman"); }
+        else if (f === "cache") win.askCleanCache();
+        else if (f === "lookagain") win.askRollback();          // re-reads the history: the update that is last NOW
+        else if (f === "recovery") win.openRecovery();
+        else if (f === "retry" && job) win.enqueue(Object.assign({}, job, { id: job.id + "_again" + Date.now() }));
     }
     function doneText(job) {
         var a = job.action, t = win.testMode ? " " + qsTr("(test mode: nothing was really changed)") : "";
@@ -987,6 +1087,7 @@ AppWindow {
         win.loadUpdates(false);
         if (win.instLoaded || (job && job.action !== "install")) win.loadInstalled();
         if (win.histLoaded) win.loadHistory();
+        if (job && (job.action === "upgrade" || job.action === "rollback")) win.loadAutoupdate();
         if (win.srcLoaded && job && (job.action === "cache" || job.action === "orphans")) win.loadSources();
         if (win.detailApp) win.loadDetail();
         if (job && job.action === "appstream" && win.query.trim().length) win.runSearch();
@@ -1187,6 +1288,12 @@ AppWindow {
         function askUninstall(id: string): string { return win.askInstall_(id, "remove"); }
         function askUpdate(id: string): string { return win.askInstall_(id, "update"); }
         function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+        // Q-021 harness: undo the last update, the transaction result, the offered fix
+        function askUndo(): string { win.askRollback(); return "asking"; }
+        function sheet(): string { return ask.shown ? JSON.stringify({ title: ask.title, body: ask.body, detail: ask.detail, warn: ask.warn }) : "closed"; }
+        function tx(): string { return JSON.stringify({ state: win.txState, msg: win.txMsg, detail: win.txDetail, fix: win.txFix, running: win.txCur ? win.txCur.id : "", queue: win.txQueue.length, done: win.txDone }); }
+        function fix(): string { var f = win.txFix; win.runFix(); return f || "none"; }
+        function lastUpdate(): string { win.loadLastUpdate(); return JSON.stringify({ undo: win.lastUpdate.undo || "", pair: win.lastUpdate.pair || "", status: win.lastUpdate.status || "" }); }
         function key(name: string): string { return win.pressKey(name); }
         function state(): string {
             return JSON.stringify({ page: win.page, detail: win.detailApp ? win.detailApp.id : "", query: win.query, mode: win.mode,
@@ -1248,7 +1355,9 @@ AppWindow {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
-                            text: win.mode === "mock"
+                            text: win.mode === "stub"
+                                  ? qsTr("Test mode: sample data, and every install, update and uninstall runs against a stand-in package manager. Nothing on this computer changes.")
+                                  : win.mode === "mock"
                                   ? qsTr("Test mode: sample data, and every install, update and uninstall is only simulated. Nothing on this computer changes.")
                                   : qsTr("Dry run: real package lists, but every install, update and uninstall is only simulated. Nothing on this computer changes.")
                             color: Theme.text

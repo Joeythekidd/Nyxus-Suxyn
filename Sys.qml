@@ -86,7 +86,7 @@ Singleton {
     // A shell-made warning that no longer applies (the charger went in): close its card. The record stays in the flyout.
     signal retracted(string summary, string appName)
 
-    // ── THE BOUND on the tracked list (WIP-661) ──────────────────────────
+    // ── THE BOUND on the tracked list ──────────────────────────
     // Until this existed, nothing in the whole shell ever expired, aged out
     // or capped `trackedNotifications`. Every notification was marked
     // `tracked = true` below and the ONLY removal in the build was the user
@@ -190,7 +190,7 @@ Singleton {
             doomed[i].expire();
     }
 
-    // ══ PER-APP NOTIFICATION RULES (TRK-3217) ══════════════════════════
+    // ══ PER-APP NOTIFICATION RULES ══════════════════════════
     // The Settings notifications flyout offers a per-app Allow and a per-app
     // Sound. They are settings, so they live in `settings.json` like every
     // other one, under a single `notify_apps` object keyed by the app name
@@ -422,13 +422,13 @@ Singleton {
             var b = n.body || "";
             var a = n.appName || "";
             // Tracked above regardless, so DND / Quiet Hours hide the toast,
-            // not the record. Same rule as Sys.announce (TRK-3193).
+            // not the record. Same rule as Sys.announce.
             var block = SettingsStore.value("notifications", null);
             var always = block && typeof block === "object" && block.alarms_always;
             var crit = n.urgency === NotificationUrgency.Critical;
             if (sys.holdToasts && !(always && crit))
                 return;
-            // TRK-3217 — an app the user has switched off does not interrupt.
+            // an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
             // keeps it, the screen does not.
             // Critical alerts are never silenced by a per-app switch or Block all
@@ -531,7 +531,7 @@ Singleton {
         Quickshell.execDetached(["nyxus-sound", "--ui-gain", String(pct), String(ev)]);
     }
 
-    // TRK-1087 — Prefs mute only. Does not write .disabled files.
+    // Prefs mute only. Does not write .disabled files.
     // Unlock shares lock. Unmapped events stay on while the master is on.
     function _uiEventOn(name) {
         switch (name) {
@@ -951,7 +951,7 @@ Singleton {
     property real _prevBusy: -1
     property real _prevTotal: -1
 
-    // ── disk + network, for the vitals rail (WIP-334) ────────────────────
+    // ── disk + network, for the vitals rail ────────────────────
     // Owner asked for the three rings to become five or six, with network
     // among them. A ring is a RATIO, so each of these has to resolve to
     // 0..1 honestly rather than being drawn from a number that has no
@@ -1169,8 +1169,12 @@ Singleton {
     readonly property string _vitalsGpuFans:
         "; "
         + "if [ -d /proc/driver/nvidia ] && command -v nvidia-smi >/dev/null 2>&1; then "
-        + "nvst=; for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; "
-        + "if [ \"$nvst\" = suspended ]; then echo nv 0 0; else "
+        + "nvst=; if [ -n \"$NYXUS_NV_STATUS_FILE\" ]; then rd \"$NYXUS_NV_STATUS_FILE\"; nvst=$r; else "
+        + "for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; fi; "
+        // Q-002c: only a card that is already `active` is asked. Anything else (suspended, suspending,
+        // resuming, unknown) is "Sleeping" without touching it; while away ($aw=1) it is never asked, and
+        // the parser keeps the last reading on screen.
+        + "if [ \"$aw\" = 1 ]; then echo nvaway; elif [ \"$nvst\" != active ]; then echo nvsleep; else "
         + "line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); "
         + "u=; gt=; case \"$line\" in *,*) u=${line%%,*}; gt=${line#*,}; gt=${gt%%,*};; *) u=$line;; esac; "
         + "u=${u%%.*}; gt=${gt%%.*}; u=${u#\"${u%%[! ]*}\"}; gt=${gt#\"${gt%%[! ]*}\"}; "
@@ -1248,24 +1252,31 @@ Singleton {
         }
     }
 
+    // Q-002c (S04-05, decision #34): while AwayWatch.away (5 min with no input and nothing audible) the
+    // numbers have no reader, so the sample RESTS (round 2: it was once a minute; nothing alerts from these
+    // numbers, the bar and the cards only draw them) and never asks the NVIDIA card (`aw=1` below, for a
+    // sample already on its way when `away` begins). The moment input ends `away`, one sample runs at once
+    // and the full rate returns.
+    readonly property bool away: AwayWatch.away
     Timer {
         interval: 2000
         repeat: true
-        running: sys.vitalsActive
+        running: sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
     Timer {
         interval: 5000
         repeat: true
-        running: sys.ambientVitals && !sys.vitalsActive
+        running: sys.ambientVitals && !sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
+    // (the return sample: both timers above have triggeredOnStart, so the first input samples at once)
     Process {
         id: vitalsProc
-        command: ["sh", "-c",
-            sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore]
+        command: ["sh", "-c", "aw=" + (AwayWatch.away ? "1" : "0") + "; " +
+            (sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore)]
         stdout: StdioCollector {
             onStreamFinished: {
                 var L = this.text.trim().split("\n");
@@ -1290,7 +1301,7 @@ Singleton {
                 var d = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), mi = Math.floor((up % 3600) / 60);
                 sys.uptimeText = d > 0 ? (d + "d " + h + "h") : (h > 0 ? (h + "h " + mi + "m") : (mi + "m"));
 
-                // ── disk (WIP-334) ──────────────────────────────────────
+                // ── disk ──────────────────────────────────────
                 if (L.length > 3) {
                     var dk = L[3].split(" ");
                     var used = parseFloat(dk[0]), cap = parseFloat(dk[1]);
@@ -1314,7 +1325,7 @@ Singleton {
                     }
                 }
 
-                // ── network (WIP-334) ───────────────────────────────────
+                // ── network ───────────────────────────────────
                 // Rate from the byte delta over real elapsed time — NOT the
                 // timer interval, which is 2 s or 5 s depending on whether a
                 // vitals surface is open, and drifts under load either way.
@@ -1409,7 +1420,12 @@ Singleton {
                 // row and not a fake 0%.
                 if (L.length > 7) {
                     var g = L[7].trim().split(" ");
-                    if (g[0] === "none" || g.length < 2) {
+                    if (g[0] === "nvaway") {
+                        // away: nobody is looking and the card was not asked; the last reading stays
+                    } else if (g[0] === "nvsleep") {
+                        sys.gpuPercent = 0;
+                        sys.gpuText = qsTr("Sleeping");
+                    } else if (g[0] === "none" || g.length < 2) {
                         sys.gpuPercent = 0;
                         sys.gpuText = "—";
                     } else {

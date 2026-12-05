@@ -40,7 +40,7 @@ uniform vec4  u_look;
 uniform vec4  u_scene;
 uniform vec4  u_flags;
 
-// WIP-553 — Theme.surfaceTop/Mid/Deep and Theme.glassBorder, snapshotted as
+// Theme.surfaceTop/Mid/Deep and Theme.glassBorder, snapshotted as
 // consts (this harness has no QML/Theme.qml to read live). Starlight3D.qml
 // is the source of truth; re-run this script by hand if those tokens move.
 const vec4 u_groundTop  = vec4(0.012, 0.032, 0.040, 1.0);
