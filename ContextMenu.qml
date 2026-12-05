@@ -210,6 +210,7 @@ PanelWindow {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        Accessible.ignored: true      // the click-away scrim, not a control (Esc closes the menu)
         onPressed: Menu.close()
     }
 

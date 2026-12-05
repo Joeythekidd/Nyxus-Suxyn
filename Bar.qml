@@ -2395,7 +2395,7 @@ PanelWindow {
 
                     // Priority, highest first. Exactly one of these is on screen.
                     readonly property int mode:
-                          (Sys.hasBattery && Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? 1
+                          (Sys.hasBattery && Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging) ? 1
                         : bar.netLost ? 4      // § THE QUIET BAR: Wi-Fi was up and is not now
                         : (noticeSummary.length > 0) ? 2
                         : 0
@@ -2952,7 +2952,7 @@ PanelWindow {
                 // Only while the opt-in clock dial is showing. Beat.qml's
                 // cava is a different process (living paint).
                 running: Sys.playerHasTrack && midClock.showDial
-                command: ["cava", "-p", midClock.cavaConfPath]
+                command: ["setpriv", "--pdeathsig", "TERM", "cava", "-p", midClock.cavaConfPath]
                 stdout: SplitParser {
                     onRead: data => midClock._onCavaFrame(data)
                 }

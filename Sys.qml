@@ -82,6 +82,8 @@ Singleton {
     // something, so the one thing that still interrupts is the one the sender
     // marked critical.
     signal urgent(string summary, string body, string appName)
+    // A shell-made warning that no longer applies (the charger went in): close its card. The record stays in the flyout.
+    signal retracted(string summary, string appName)
 
     // ── THE BOUND on the tracked list (WIP-661) ──────────────────────────
     // Until this existed, nothing in the whole shell ever expired, aged out

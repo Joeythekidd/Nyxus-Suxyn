@@ -150,7 +150,7 @@ Singleton {
         return Math.min(1, rpm / mx);
     }
     function fanScale(S) { return S && S.fanMax > 0 ? S.fanMax : 7000; }
-    function lvBat(p, charging) { return charging ? 0 : p <= 10 ? 2 : p <= 20 ? 1 : 0; }
+    function lvBat(p, charging) { return charging ? 0 : p <= BatteryWatch.criticalPercent ? 2 : p <= BatteryWatch.lowPercent ? 1 : 0; }
     function tone(l) { return l === 2 ? kit.hot : l === 1 ? kit.warn : kit.l5; }
     function peak(l) { return l === 0 ? kit.l6 : kit.tone(l); }
     // Fill for an "off" segment in a warn / hot zone vs a calm one.
@@ -180,7 +180,7 @@ Singleton {
         return S.cpuPercent < 90 && S.memPercent < 90 && S.diskPercent < 90
             && !(S.hasGpu && S.gpuPercent >= 90)
             && !(S.hasTemp && S.tempC >= 85)
-            && !(S.hasBattery && !S.batteryCharging && S.batteryPercent <= 15);
+            && !(S.hasBattery && !S.batteryCharging && S.batteryPercent <= BatteryWatch.lowPercent);
     }
     // The out-of-band list, worst first: [label, readout, level].
     function issues(S) {

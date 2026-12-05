@@ -6,6 +6,10 @@ import QtQuick
 import QtQuick.Layouts
 
 Item {
+    Accessible.role: Accessible.Dialog
+    Accessible.name: qsTr("Screenshot viewer")
+    Accessible.focusable: true
+    Accessible.onPressAction: lb.s.lightboxAt = -1
     id: lb
     property var store: null
     readonly property var s: lb.store
@@ -19,6 +23,10 @@ Item {
     WheelHandler { onWheel: function (ev) { lb.step(ev.angleDelta.y < 0 ? 1 : -1); } }
 
     Image {
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Next screenshot")
+        Accessible.focusable: true
+        Accessible.onPressAction: lb.step(1)
         id: big
         anchors.fill: parent
         anchors.margins: Theme.s10
@@ -43,6 +51,10 @@ Item {
     Repeater {
         model: [{ d: -1, x: 0 }, { d: 1, x: 1 }]
         delegate: Item {
+            Accessible.role: Accessible.Button
+            Accessible.name: arrow.modelData.d < 0 ? qsTr("Previous screenshot") : qsTr("Next screenshot")
+            Accessible.focusable: true
+            Accessible.onPressAction: lb.step(arrow.modelData.d)
             id: arrow
             required property var modelData
             visible: lb.n > 1
