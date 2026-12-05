@@ -1492,9 +1492,9 @@ Item {
     // real session sets: `detSeed` != 0 makes this field a pure function of its step count. Every random draw
     // comes from a seeded generator, every step advances exactly `detDt` (the 165 Hz cadence's own 2 x 6 ms) and
     // the mood pulse (a load reading) is held at 0. Two builds can then be compared frame for frame:
-    // NYXUS_SWIRL_DET_AT=<step,step,...> pauses the field at those steps, NYXUS_SWIRL_DET_DIR gets win-<step>.png
-    // (this window's own picture) and the field stays paused NYXUS_SWIRL_DET_HOLD ms more (time for a screen
-    // capture) before it carries on. Unset: detSeed 0, every draw is Math.random() and nothing here runs.
+    // NYXUS_SWIRL_DET_AT=<step,step,...> pauses the field at those steps for NYXUS_SWIRL_DET_HOLD ms and says so in
+    // the log ("SWIRLDET pause at <step>"), so the fence can take a screen capture of exactly that step. Unset:
+    // detSeed 0, every draw is Math.random() and nothing here runs.
     readonly property int detSeed: vsyncCadence ? (parseInt(Quickshell.env("NYXUS_SWIRL_DET") || "0") || 0) : 0
     property real detDt: 0.012
     readonly property var detAt: detSeed === 0 ? []
@@ -1502,20 +1502,9 @@ Item {
     property bool _detHold: false
     property int _detS: 0
     property int _detStep: 0
-    function _detPause(k) { _detHold = true; _detStep = k; detShot.restart(); }
-    Timer {
-        id: detShot
-        interval: 600
-        onTriggered: {
-            const w = root._win, dir = Quickshell.env("NYXUS_SWIRL_DET_DIR") || Quickshell.env("XDG_RUNTIME_DIR");
-            const ok = w && w.contentItem.grabToImage(function (r) {
-                const path = dir + "/win-" + root._detStep + ".png";
-                console.warn("SWIRLDET step", root._detStep, "saved", path, r.saveToFile(path), "time", root.time.toFixed(4));
-                detHold.restart();
-            });
-            console.warn("SWIRLDET pause at", root._detStep, "grab requested", !!ok);
-            if (w) w.update();              // the paused field asks for no frames; the grab needs one
-        }
+    function _detPause(k) {
+        _detHold = true; _detStep = k; detHold.restart();
+        console.warn("SWIRLDET pause at", k, "time", time.toFixed(4));
     }
     Timer {
         id: detHold
