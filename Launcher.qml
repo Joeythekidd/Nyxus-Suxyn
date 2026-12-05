@@ -810,37 +810,24 @@ PanelWindow {
                  function (why) { root.answerCopied = false; console.warn("[Launcher] copy failed: " + why); });
     }
     // ══ aud-C2 / start-web · Enter on a query with no match is never a dead end ═════════════
-    // When nothing matched (apps, settings, files, no sum), Start offers what can still be done with the
-    // words, best first: run them as a command (only when the first word IS a program on PATH, asked
-    // 200 ms after the typing stops), search all of Files for them, search the web for them (through the
-    // same default-browser hand-off the Web tile uses: nothing leaves the machine until Enter / a click).
-    // Settings is already part of every search, so a no-match means it had nothing either.
-    readonly property string cmdWord: {
-        var w = root.query.trim().split(/\s+/)[0] || "";
-        return /^[A-Za-z0-9_.\/+][A-Za-z0-9_.\/+@-]*$/.test(w) ? w : "";
-    }
-    property string cmdChecked: ""      // the word `cmdProc` last confirmed as a program
-    onCmdWordChanged: { if (root.cmdWord !== "") cmdAsk.restart(); else cmdAsk.stop(); }
-    Timer { id: cmdAsk; interval: 200; onTriggered: { cmdProc.word = root.cmdWord; cmdProc.running = false; if (cmdProc.word !== "") cmdProc.running = true; } }
-    Process {
-        id: cmdProc
-        property string word: ""
-        command: ["sh", "-c", "command -v -- \"$1\" >/dev/null 2>&1 && printf %s \"$1\"", "w", cmdProc.word]
-        stdout: StdioCollector { onStreamFinished: root.cmdChecked = String(this.text).trim() }
-    }
+    // When nothing matched (apps, settings, files, no sum), Start offers what can still be done with the words
+    // (noMatchRows, below: web search · Run · Search in Files). Settings is already part of every search, so a
+    // no-match means it had nothing either. Nothing leaves the machine until a row is chosen.
     function webUrl(q) { return LauncherActions.webUrl(q); }
     // one web row for every search (LauncherActions.webRow): the words ride in "@web:", launch() encodes them
     function webRow(q, minLen) { return LauncherActions.webRow(q, qsTr("Search the web for \u201c%1\u201d"), minLen); }
+    // Head #77 (Windows-style): Enter that finds nothing offers, in this order, the web search (when Settings >
+    // Taskbar > "Show web results" is on), Run (the Run dialog's checked path: it says so when the program is not
+    // there) and Search in Files.
+    readonly property bool webResults: SettingsStore.value("start_web_results", true) !== false
     function noMatchRows() {
         var q = root.query.trim();
-        var run = { name: qsTr("Run \u201c%1\u201d as a command").arg(q), icon: "utilities-terminal", exec: "@run:" + q,
+        var run = { name: qsTr("Run \u201c%1\u201d").arg(q), icon: "utilities-terminal", exec: "@run:" + q,
                     kind: "run", group: "nomatch", head: false, keys: "" };
-        var fil = { name: qsTr("Search all of Files for \u201c%1\u201d").arg(q), icon: "nyxus-files", exec: "@filesearch:" + q,
+        var fil = { name: qsTr("Search in Files for \u201c%1\u201d").arg(q), icon: "nyxus-files", exec: "@filesearch:" + q,
                     kind: "morefiles", group: "nomatch", head: false, keys: "" };
-        var web = Object.assign(root.webRow(q, 1) || { name: q, icon: "web-browser", exec: "@web:" + q, kind: "web", sub: "", keys: "" },
-                                { group: "nomatch", head: false });
-        var isCmd = root.cmdWord !== "" && root.cmdChecked === root.cmdWord;
-        var rows = isCmd ? [run, fil, web] : [fil, web];
+        var w = root.webResults ? root.webRow(q, 1) : null;
+        var rows = w ? [Object.assign(w, { group: "nomatch", head: false }), run, fil] : [run, fil];
         rows[0] = Object.assign({}, rows[0], { head: true });
         return rows;
     }
@@ -910,7 +897,7 @@ PanelWindow {
         var res = root.withHomeHits(out);
         if (res.length === 0 && !root.answer) return root.noMatchRows();     // aud-C2: never a dead end
         // Q-037: the last row of any other search is the same web row (one row, one handler: launch "@web:")
-        var wr = root.daily && !root.answer ? root.webRow(root.query) : null;
+        var wr = root.daily && root.webResults && !root.answer ? root.webRow(root.query) : null;
         if (wr) res.push(Object.assign(wr, { group: "web", head: true }));
         return res;
     }
@@ -1560,11 +1547,11 @@ PanelWindow {
             return;
         }
         if (cmd && cmd.indexOf("@web:") === 0) {
-            // aud-C2 / Q-037: the ONE web handler. The same default-browser hand-off as the Web tile (doorCmd), with
-            // a search URL; the typed words only ever travel percent-encoded inside it (LauncherActions.webUrl)
+            // aud-C2 / Q-037 / head #77: the ONE web handler. An https search address with the words percent-encoded
+            // (LauncherActions.webArgv), opened by the default browser through xdg-open as an argv list: no shell.
             Bus.launcherOpen = false;
-            Quickshell.execDetached(["sh", "-c", "command -v nyxus-default-app >/dev/null && exec nyxus-default-app browser \"$1\"; exec chromium \"$1\"",
-                                     "w", root.webUrl(cmd.substring(5))]);
+            var wa = LauncherActions.webArgv(cmd.substring(5));
+            if (wa.length) Quickshell.execDetached(wa);
             Bus.appLaunched();
             return;
         }

@@ -50,15 +50,26 @@ eq(ctx.webRow("> ls"), null, "run mode has no web row");
 eq(ctx.webRow("tea & cake").exec, "@web:tea & cake", "the row carries the words; the handler encodes them");
 eq(ctx.webRow("x y", "Look up %1").name, "Look up x y", "label");
 eq(ctx.webRow("x y").icon, "web-browser", "one look: the no-match row's icon");
-// D2: whatever is typed, the ONE handler only ever opens the fixed search address with the words percent-encoded
+// D2 / head #77: whatever is typed, the ONE handler opens ONLY the fixed https search address with every character
+// but A-Z a-z 0-9 _ . - ~ percent-encoded (Python quote(safe='')), as an argv list ["xdg-open", url]: no shell.
 const BASE = "https://duckduckgo.com/?q=";
-const hostile = ["file:///etc/passwd", "javascript:alert(1)", "zz $(touch /tmp/pwn-s1) \"; rm -rf ~ #",
-                 "https://evil.example/x", "-–help", "--new-window file:///", "mailto:a@b.c", "\u0000x", "a\nb"];
+const hostile = ["\"; rm -rf ~ #", "$(id)", "`id`", "a\nb", "line1\r\nline2", "file:///etc/passwd", "javascript:alert(1)",
+                 "zz $(touch /tmp/pwn-s1) \"; rm -rf ~ #", "https://evil.example/x", "--new-window file:///", "mailto:a@b.c",
+                 "\u0000x", "it's (quoted)!*", "<b>x</b><img src=x>", "%2F..%2F", "日本語 ü"];
 for (const h of hostile) {
-    const u = ctx.webUrl(ctx.webRow(h, "", 1) ? ctx.webRow(h, "", 1).exec.substring(5) : h);
-    eq(u.indexOf(BASE) === 0 && !/[\s:\/$;"'`<>]/.test(u.substring(BASE.length)), true, "hostile web text stays inside the query: " + JSON.stringify(h));
-    eq(decodeURIComponent(u.substring(BASE.length)), h.trim(), "round trip: " + JSON.stringify(h));
+    const row = ctx.webRow(h, "", 1);
+    const words = row ? row.exec.substring(5) : h;
+    const a = ctx.webArgv(words);
+    eq(a.length, 2, "argv of two: " + JSON.stringify(h));
+    eq(a[0], "xdg-open", "opener is xdg-open (argv, no shell): " + JSON.stringify(h));
+    eq(a[1].indexOf(BASE) === 0 && /^[A-Za-z0-9_.~%-]*$/.test(a[1].substring(BASE.length)), true, "only unreserved chars + %XX after the base: " + JSON.stringify(h));
+    eq(decodeURIComponent(a[1].substring(BASE.length)), words, "round trip: " + JSON.stringify(h));
 }
+// the same rule as Python's urllib.parse.quote(s, safe='')
+const py = require("child_process").execFileSync("python3", ["-I", "-c",
+    "import sys,json,urllib.parse;print(json.dumps([urllib.parse.quote(x, safe='') for x in json.load(sys.stdin)]))"],
+    { input: JSON.stringify(hostile.map(h => h.trim())), env: { PATH: "/usr/bin" } }).toString();
+eq(hostile.map(h => ctx.quoteAll(h.trim())), JSON.parse(py), "quoteAll == quote(safe='') for every hostile input");
 eq(ctx.webUrl(undefined), BASE, "nothing -> empty query");
 // D9: a partial word never suspends at once
 const sl = (q) => ctx.matchActions(q).filter(a => a.id === "sleep").map(a => a.exec)[0];

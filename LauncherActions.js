@@ -79,8 +79,8 @@ function matchWindows(q, windows, cap) {
 
 // The web row: ONE for every search (aud-C2's no-match row and Q-037's last row are this same row). Its exec is
 // "@web:" + the words as typed; Launcher.launch("@web:...") is the ONE handler and it never opens the words
-// themselves: it hands webUrl(words) (a fixed https search address, the words percent-encoded) to the default
-// browser. So "file:///etc/passwd" or "javascript:..." typed into Start is a search for that text, nothing else.
+// themselves: it hands webArgv(words) = ["xdg-open", webUrl(words)] (a fixed https search address, the words
+// percent-encoded) to the default browser, argv only. So "file:///etc/passwd" or "javascript:..." typed into Start is a search for that text, nothing else.
 // minLen: the shortest query that gets the row (2 for the last row of a search, 1 when nothing else matched).
 function webRow(q, label, minLen) {
     var t = String(q || "").trim();
@@ -88,8 +88,20 @@ function webRow(q, label, minLen) {
     return { kind: "web", name: label ? String(label).replace("%1", t) : t, icon: "web-browser", sub: "", keys: "",
              exec: "@web:" + t };
 }
+// Head #77: https only, EVERY character but A-Z a-z 0-9 _ . - ~ percent-encoded (Python's quote(safe='')), handed
+// to the default browser as an argv list (xdg-open URL): no shell anywhere on the way.
 var SEARCH_URL = "https://duckduckgo.com/?q=";
-function webUrl(words) { return SEARCH_URL + encodeURIComponent(String(words === undefined || words === null ? "" : words)); }
+function quoteAll(s) {
+    return encodeURIComponent(String(s)).replace(/[!'()*]/g, function (c) {
+        return "%" + c.charCodeAt(0).toString(16).toUpperCase();
+    });
+}
+function webUrl(words) { return SEARCH_URL + quoteAll(words === undefined || words === null ? "" : words); }
+// The argv that opens the search; [] when the address would not be a plain https search address.
+function webArgv(words) {
+    var u = webUrl(words);
+    return (u.indexOf("https://") === 0 && /^[A-Za-z0-9_.~%-]*$/.test(u.substring(SEARCH_URL.length))) ? ["xdg-open", u] : [];
+}
 
 // Start's pins (settings key start_pins: the command of each pin, in order). The file is hand-editable, so the
 // value is checked before it is used (Q-037 D7): only a real array counts, only its string entries are kept
