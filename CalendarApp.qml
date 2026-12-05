@@ -1537,6 +1537,8 @@ AppWindow {
         var sb = c && c.sub ? c.sub : null;
         if (!sb) return "";
         var last = win.subWhen(sb.last);
+        if (sb.account && !sb.error)
+            return (last ? qsTr("Synced %1").arg(last) : qsTr("Not synced yet")) + "  ·  " + (sb.writable ? qsTr("changes here go to the server") : qsTr("read-only on the server"));
         if (sb.error)
             return qsTr("Could not update: %1").arg(sb.error) + (last ? "  " + qsTr("Showing the copy from %1.").arg(last) : "");
         return last ? qsTr("Updated %1  ·  %2").arg(last).arg(sb.count === 1 ? qsTr("1 event") : qsTr("%1 events").arg(sb.count)) : qsTr("Not updated yet");
@@ -1594,9 +1596,11 @@ AppWindow {
     function askUnsub(id) {
         var c = win.calOf(id);
         if (!c || !c.sub) return;
-        ask.show({ title: qsTr("Unsubscribe from “%1”?").arg(c.name),
-                   body: qsTr("Its events leave this calendar. Your own events are not touched, and you can subscribe again with the same address."),
-                   choices: [{ id: "go", label: qsTr("Unsubscribe"), danger: true }], cancelLabel: qsTr("Keep it") },
+        var acct = !!c.sub.account;
+        ask.show({ title: acct ? qsTr("Remove “%1” from this computer?").arg(c.name) : qsTr("Unsubscribe from “%1”?").arg(c.name),
+                   body: acct ? qsTr("Its events stop showing here. Nothing is deleted on the server, and you can add it again from Settings › Online accounts.")
+                              : qsTr("Its events leave this calendar. Your own events are not touched, and you can subscribe again with the same address."),
+                   choices: [{ id: "go", label: acct ? qsTr("Remove") : qsTr("Unsubscribe"), danger: true }], cancelLabel: qsTr("Keep it") },
                  function (choice) {
                      if (choice !== "go") return;
                      win.job(["sub-remove", id], function (j) {
@@ -1646,7 +1650,19 @@ AppWindow {
         rows.push({ separator: true });
         if (c.sub) {
             rows.push({ label: qsTr("Refresh now"), icon: "refresh", action: function () { win.refreshSub(id); } });
+            if (c.sub.account) {                      // a CalDAV account's calendar: synced both ways when the server allows
+                rows.push({ label: c.muted ? qsTr("Turn alerts on") : qsTr("Mute alerts"), icon: "bell",
+                            action: function () { win.job(["cal-save", JSON.stringify({ id: id, muted: !c.muted })], function () { win.refresh(); win.syncAlerts(); }); } });
+                rows.push({ label: qsTr("Rename or recolour…"), icon: "pen", action: function () { win.openSub(id); } });
+                rows.push({ label: qsTr("Export as .ics…"), icon: "share", action: function () { win.openExport("calendar", id, c.name); } });
+                rows.push({ label: qsTr("Account settings…"), icon: "user", action: function () { Bus.openSettings("online"); } });
+                rows.push({ separator: true });
+                rows.push({ label: qsTr("Remove from this computer…"), icon: "trash", danger: true, confirm: false, why: "asks-itself",
+                            action: function () { win.askUnsub(id); } });
+                return rows;
+            }
             rows.push({ label: qsTr("Subscription settings…"), icon: "pen", action: function () { win.openSub(id); } });
+            rows.push({ label: qsTr("Export as .ics…"), icon: "share", action: function () { win.openExport("calendar", id, c.name); } });
             rows.push({ separator: true });
             rows.push({ label: qsTr("Unsubscribe…"), icon: "trash", danger: true, confirm: false, why: "asks-itself",
                         action: function () { win.askUnsub(id); } });
