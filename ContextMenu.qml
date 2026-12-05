@@ -276,8 +276,10 @@ PanelWindow {
         else if (entry.cmd) {
             if (root.isNyxusSettingsCmd(entry.cmd))
                 Bus.openSettings(root.settingsKeyFromCmd(entry.cmd));
-            else
+            else {
+                WinCtl.noteLaunch(String(entry.cmd));       // Q-033: what it opens is the user's
                 Quickshell.execDetached(entry.cmd);
+            }
         }
     }
     // A per-row second action (the x that closes one window in the bar's

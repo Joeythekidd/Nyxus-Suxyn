@@ -737,7 +737,7 @@ PanelWindow {
         Quickshell.execDetached(["sh", "-c",
             "f=\"$2\"; mkdir -p \"$(dirname \"$f\")\"; { printf '%s\\n' \"$1\"; grep -vxF -- \"$1\" \"$f\" 2>/dev/null; } | head -30 > \"$f.new\" && mv \"$f.new\" \"$f\"",
             "h", cmd, root.runHistFile]);
-        Quickshell.execDetached(["sh", "-c", cmd]);
+        WinCtl.spawn(["sh", "-c", cmd], cmd);           // Q-033: the window it opens is the user's (focus guard)
         Bus.appLaunched();
     }
 
@@ -1423,6 +1423,7 @@ PanelWindow {
             var id = cmd.substring(6);
             var de = DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id);
             Bus.launcherOpen = false;
+            WinCtl.noteLaunch(id);                          // Q-033: the window it opens is the user's (focus guard)
             if (de)
                 de.execute();
             Bus.appLaunched();
@@ -1588,7 +1589,10 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
-        Quickshell.execDetached(["sh", "-c", root.doorCmd(cmd)]);
+        // Q-033: noted, so the new window keeps focus. A door is noted with the app it resolves to now as well, so the
+        // chosen app, when it is already running and only asks to come forward, is known by name (R2-2)
+        var door = cmd === "ghostty" ? root.doors.terminal : cmd === "chromium" ? root.doors.browser : null;
+        WinCtl.spawn(["sh", "-c", root.doorCmd(cmd)], door ? cmd + " " + String(door.bin || "") + " " + String(door.id || "") : cmd);
         Bus.launcherOpen = false;
         Bus.appLaunched();
     }
@@ -1761,7 +1765,7 @@ PanelWindow {
         if (plain)
             rows.push({ label: qsTr("Open new window"), action: function () {
                 Bus.launcherOpen = false;
-                Quickshell.execDetached(["sh", "-c", app.exec]);
+                WinCtl.spawn(["sh", "-c", app.exec], app.exec);
                 Bus.appLaunched();
             } });
         rows.push({ separator: true });

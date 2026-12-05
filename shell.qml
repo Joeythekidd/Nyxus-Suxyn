@@ -577,6 +577,8 @@ ShellRoot {
     SecurityScreen {}
     // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
     PolkitSheet {}
+    // Q-033: "<App> is not responding" (the stand-in for Hyprland's stock dialog; nyxus-hyprland-dialog asks it)
+    AnrDialog { id: anrDialog }
     // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
     BtPair {}
     Welcome {}
@@ -942,6 +944,31 @@ ShellRoot {
     // `nyxus-alttab` (the Alt+Tab binds) and `nyxus-snap-window` (Super+arrows) call these; every function
     // returns a string so the caller can tell "done" from "the shell is not answering" and fall back.
     // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
+    // Q-033: not-responding dialog. `qs ipc call anr ask <address> <name> <token> <wrapper-pid>` (what
+    // nyxus-hyprland-dialog sends: one token per question, the cards queue), `hide <token|address>`,
+    // `answer keep|close` (the card on screen), `has <token>` (the wrapper's "is my question still up?"),
+    // `demo <name>` (no compositor needed), `state`.
+    IpcHandler {
+        target: "anr"
+        function ask(address: string, name: string, token: string, pid: int): string { return anrDialog.show(address, name, token, pid); }
+        function hide(key: string): string { return anrDialog.hide(key); }
+        function answer(kind: string): string { return anrDialog.answer(kind); }
+        function has(token: string): string { return anrDialog.has(token); }
+        function demo(name: string): string { return anrDialog.demo(name); }
+        function state(): string { return anrDialog.stateLine(); }
+    }
+    // Q-033: the virtual desktops. `state` = what is shown; add / remove / rename / move are what Task View does.
+    IpcHandler {
+        target: "desktops"
+        function state(): string {
+            return JSON.stringify({ shown: Desktops.shown, active: Desktops.active, names: Desktops.names,
+                                    counts: Desktops.counts, autoclean: Desktops.autoclean, canAdd: Desktops.canAdd });
+        }
+        function add(): string { return "added " + Desktops.add(); }
+        function remove(id: string): string { return Desktops.remove(parseInt(id)) ? "removed" : "refused"; }
+        function rename(id: string, name: string): string { Desktops.rename(parseInt(id), name); return "renamed"; }
+        function move(id: string, dir: string): string { return Desktops.move(parseInt(id), parseInt(dir)) ? "moved" : "refused"; }
+    }
     IpcHandler {
         target: "recovery"
         function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(",")
