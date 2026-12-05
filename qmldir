@@ -562,3 +562,4 @@ GlassBody 1.0 GlassBody.qml
 BarFiveLayer 1.0 BarFiveLayer.qml
 FogMusic 1.0 FogMusic.qml
 FogIsland 1.0 FogIsland.qml
+RecoveryBrowser 1.0 RecoveryBrowser.qml
