@@ -587,4 +587,7 @@ Singleton {
     signal progressToast(string id, string summary, string body, real value, var cancel)
     function toastProgress(id, summary, body, value, cancel) { bus.progressToast(String(id), String(summary), String(body || ""), value, cancel || null); }
     function toastActsFor(id) { return bus._toastActs[id] || []; }
+    // take a card back by its title (its question was answered somewhere else)
+    signal withdrawToast(string summary)
+    function toastWithdraw(summary) { bus.withdrawToast(String(summary)); }
 }
