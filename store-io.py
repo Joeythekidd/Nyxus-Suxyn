@@ -487,6 +487,8 @@ def _real_root() -> bool:
 #     the kernel then refuses.
 #   * A work folder is the harness's own promise: what a stand-in leaves
 #     there must only ever be READ by the harness, never run.
+#   * Nothing beyond lines 1 to 7. System V shared memory and semaphores,
+#     file locks and the kernel keyring, for example, are not restricted.
 #
 # Why the kernel and not only path checks: rounds 1 and 2 showed that every
 # check on a path STRING can be outflanked by another spelling of the same
@@ -916,7 +918,9 @@ def _stub_seal() -> tuple[str, str, str, object]:
         pieces = raw_w.split(":") if raw_w else []
         if len(pieces) > _WRITE_MAX:
             return f"STORE_STUB_WRITE names more than {_WRITE_MAX} folders", "", "", None
-        apart = [("store-io's own folder", _HERE), ("the stand-in folder", sd), ("the tools folder", td)]
+        apart = [("store-io's own folder", _HERE),
+                 ("the folder store-io is started from", os.path.realpath(os.path.dirname(os.path.abspath(__file__)))),
+                 ("the stand-in folder", sd), ("the tools folder", td)]
         for piece in pieces:
             why, wfd, wrp = _vet_write_folder(piece, apart)
             if why:
@@ -1098,6 +1102,7 @@ if STUB:
                     theirs()
             kw["preexec_fn"] = _sealed_child
             kw["close_fds"] = True
+            kw.setdefault("stdin", subprocess.DEVNULL)      # never store-io's own stdin (a terminal, say)
             try:
                 super().__init__(args, **kw)
             except subprocess.SubprocessError:

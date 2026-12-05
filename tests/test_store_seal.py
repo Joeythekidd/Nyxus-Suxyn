@@ -383,6 +383,15 @@ attempt("the memory of store-io", lambda: os.close(os.open("/proc/%%d/mem" %% st
         xdg = self.marked(self.t / "xdg" / "run")
         self.refused(xdg, "overlaps $XDG_RUNTIME_DIR", XDG_RUNTIME_DIR=str(self.t / "xdg"))
         self.refused(self.marked(self.t / "xdgc" / "deep"), "overlaps $XDG_CONFIG_HOME", XDG_CONFIG_HOME=str(self.t / "xdgc" / "deep" / "er"))
+        # store-io started through a link to its file: the folder holding that link counts as its own too
+        launch = self.t / "launch"
+        self.marked(launch)
+        os.symlink(self.sio / "store-io.py", launch / "store-io.py")
+        real_io, self.IO_PATH = self.IO_PATH, launch / "store-io.py"
+        try:
+            self.refused(str(launch), "overlaps the folder store-io is started from")
+        finally:
+            self.IO_PATH = real_io
         # and the plain case still works, through a link too
         os.symlink(self.state, self.t / "state-link")
         m = self.module(STORE_STUB_WRITE=str(self.t / "state-link"))
