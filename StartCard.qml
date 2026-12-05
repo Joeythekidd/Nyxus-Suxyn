@@ -180,15 +180,20 @@ Item {
     function kindWord(r) {
         if (!r) return "";
         if (r.kind === "run") return qsTr("Command");
+        if (r.kind === "action") return qsTr("Action");
+        if (r.kind === "window") return qsTr("Window");
+        if (r.kind === "web") return qsTr("Web");
         if (r.kind === "settings") return qsTr("Setting");
         if (r.kind === "morefiles") return qsTr("Files");
-        if (r.kind === "web") return qsTr("Web");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("File") : qsTr("Folder");
         return qsTr("Application");
     }
     function groupWord(g) {
         if (g === "run") return qsTr("Run");
         if (g === "nomatch") return qsTr("No match");
+        if (g === "actions") return qsTr("Actions");
+        if (g === "windows") return qsTr("Open windows");
+        if (g === "web") return qsTr("Web");
         return g === "settings" ? qsTr("Settings") : (g === "files" ? qsTr("Files") : (g === "folders" ? qsTr("Folders") : (g === "more" ? qsTr("Search") : qsTr("Applications"))));
     }
     // Every result in a group, the best match included: the approved frame reads "5 results"
@@ -532,6 +537,7 @@ Item {
         // GRAMMAR 9c2: a settings page and a folder are SYSTEM items - a ring-less glyph in the
         // row, following the look - never an app plate.
         readonly property string sysGlyph: ar.app === null ? ""
+            : (ar.app.kind === "action" || ar.app.kind === "window" || ar.app.kind === "web") ? String(ar.app.glyph || "gear")
             : ar.app.kind === "settings" ? "gear"
             : (ar.app.kind === "file" && !ar.isFile) ? "folder" : ""
         readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
@@ -1063,7 +1069,10 @@ Item {
                                     app: rw.modelData; hi: launcher.query
                                     kind: start.kindWord(rw.modelData)
                                     hint: rw.modelData.sub ? (rw.index === 0 ? qsTr("Open  ·  Enter") + "  ·  " + rw.modelData.sub : rw.modelData.sub)
-                                          : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter") : ((rw.modelData.kind === "morefiles" || rw.modelData.kind === "web") ? qsTr("Search  ·  Enter") : (rw.modelData.kind === "file" || rw.modelData.kind === "settings")
+                                          : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter")
+                                                            : rw.modelData.kind === "action" ? qsTr("Do it  ·  Enter")
+                                                            : rw.modelData.kind === "window" ? qsTr("Switch to it  ·  Enter")
+                                                            : (rw.modelData.kind === "morefiles" || rw.modelData.kind === "web") ? qsTr("Search  ·  Enter") : ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
                                                             ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter"))) : "")
                                     rh: rw.index === 0 ? start.gramRowHero : (rw.modelData.sub ? start.gramRowRoomy : start.gramRowCompact)
                                     // Direction A's search frame: the Best match is NOT lit by default; it

@@ -19,6 +19,21 @@ Singleton {
     property bool flyoutOpen: false
     property bool powerOpen: false
     property bool taskViewOpen: false
+    // The Run dialog (Super+R; RunDialog.qml). `runPrefill` is what the box starts with; `runGo` runs it at
+    // once (Start's "> command" line and `qs ipc call nyxus run <command>`), so the one engine that checks a
+    // command exists, remembers it and explains a failure serves every way of running a line.
+    property bool runOpen: false
+    property string runPrefill: ""
+    property bool runGo: false
+    property int runSeq: 0
+    function openRun(text, go) {
+        clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false
+        powerOpen = false; taskViewOpen = false; emojiOpen = false
+        runPrefill = String(text || ""); runGo = !!go
+        runOpen = true
+        runSeq = runSeq + 1          // after runOpen: RunDialog starts a fresh line when it sees the new number
+    }
+    function toggleRun() { if (runOpen) runOpen = false; else openRun("", false) }
 
     // HORIZON: the Line is one light source, but it is drawn in two windows —
     // the chrome (top layer) and the Spill that casts it up onto the wallpaper
@@ -553,6 +568,7 @@ Singleton {
         emojiOpen = false;
         conditionOpen = false;
         securityOpen = false;
+        runOpen = false;
         // a region selector (slurp) is a full-screen, near-invisible input grab
         Quickshell.execDetached(["pkill", "-x", "slurp"]);
     }

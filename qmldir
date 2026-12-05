@@ -90,6 +90,7 @@ PullDown      1.0 PullDown.qml
 PullGlance    1.0 PullGlance.qml
 DropGlance    1.0 DropGlance.qml
 PowerMenu     1.0 PowerMenu.qml
+RunDialog     1.0 RunDialog.qml
 SessionEnd    1.0 SessionEnd.qml
 SecurityScreen 1.0 SecurityScreen.qml
 PolkitSheet   1.0 PolkitSheet.qml
