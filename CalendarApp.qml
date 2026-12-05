@@ -1540,7 +1540,7 @@ AppWindow {
     property bool subBusy: false
     property string subStatus: ""            // the last-update line of the subscription being edited
     property bool subStatusBad: false
-    readonly property var subIntervals: [{ value: 60, label: qsTr("Hourly") }, { value: 360, label: qsTr("6 hours") },
+    readonly property var subIntervals: [{ value: 15, label: qsTr("15 min") }, { value: 60, label: qsTr("Hourly") }, { value: 360, label: qsTr("6 hours") },
                                          { value: 720, label: qsTr("12 hours") }, { value: 1440, label: qsTr("Daily") },
                                          { value: 10080, label: qsTr("Weekly") }]
     function subWhen(iso) {
