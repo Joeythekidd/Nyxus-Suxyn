@@ -336,11 +336,21 @@ Scope {
                   card.reach = false;
                   if (closeBtn.activeFocus) card.forceActiveFocus();
               }
-              // the pointer moving on the card is the user looking at it: "Close the app" joins the Tab path
+              // the pointer MOVING on the card (or a click on its body) is the user looking at it: "Close the app"
+              // joins the Tab path. Only real movement counts: Qt re-sends a hover at the same spot whenever the
+              // card repaints (a focus ring, the next question), and a pointer that just rests where the card came
+              // up must not undo "typing took Close out of the path".
               HoverHandler {
                   id: cardHover
-                  onPointChanged: if (cardHover.hovered && card.ready) { card.reach = true; card.typed = false; }
+                  property point last: Qt.point(-1e6, -1e6)
+                  onPointChanged: {
+                      var p = cardHover.point.scenePosition;
+                      var moved = Math.abs(p.x - cardHover.last.x) > 2 || Math.abs(p.y - cardHover.last.y) > 2;
+                      cardHover.last = p;
+                      if (moved && cardHover.hovered && card.ready) { card.reach = true; card.typed = false; }
+                  }
               }
+              TapHandler { onTapped: if (card.ready) { card.reach = true; card.typed = false; } }
               Binding { target: dlg; property: "colH"; value: col.implicitHeight }
               Component.onCompleted: { card.forceActiveFocus(); anr.keys = card.hasKeys; }
               Component.onDestruction: { anr.keys = false; anr.armed = false; anr.reach = false; }
