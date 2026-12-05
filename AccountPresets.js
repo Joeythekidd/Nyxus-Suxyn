@@ -17,9 +17,9 @@ function find(id) {
 // Services that cannot be offered, with the plain reason.
 function unavailable(server) {
     var s = String(server || "").toLowerCase();
-    if (/(^|\.)(google|googleapis|googleusercontent|gmail)\.com/.test(s))
-        return "Google calendars need a Google sign-in, which this system does not offer. Use Google's sharing address from its settings if you only need to read one.";
-    if (/(^|\.)(outlook|office365|live|microsoft|hotmail)\.com/.test(s))
-        return "Microsoft calendars need a Microsoft sign-in, which this system does not offer.";
+    if (/(^|\.|\/\/)(google|googleapis|googleusercontent|gmail)\.com/.test(s))
+        return "Google calendars need a Google sign-in, which this system does not offer here. To read your Google mail, use the Mail app's own Google sign-in. For a calendar you only need to read, use Google's private sharing address from its settings.";
+    if (/(^|\.|\/\/)(outlook|office365|live|microsoft|hotmail)\.com/.test(s))
+        return "Microsoft calendars need a Microsoft sign-in, which this system does not offer here. To read your Microsoft mail, use the Mail app's own Microsoft sign-in.";
     return "";
 }

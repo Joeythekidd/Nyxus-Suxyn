@@ -366,7 +366,7 @@ SetPage {
             visible: page.appSummary.total > 0
             icon: "bell-off"
             title: qsTr("All apps")
-            sub: qsTr("Allow or block every app in the list at once")
+            sub: qsTr("Allow or block every app at once. Critical alerts always get through.")
             Row {
                 spacing: Theme.s3
                 SetButton { text: qsTr("Allow all"); small: true; onClicked: { Sys.setAllAppNotify(true); page._rulesTick++; } }

@@ -51,6 +51,7 @@ SetPage {
     function say(t, bad) { page.note = t; page.noteBad = !!bad; }
     function creds() { return { server: page.server.trim(), user: page.user.trim(), password: page.password, name: page.label.trim() }; }
     function findCalendars() {
+        if (page.serverWarn !== "") { page.say(page.serverWarn, true); return; }
         var c = page.creds();
         if (!c.server || !c.user || !c.password) { page.say(qsTr("Fill in the server, user name and password."), true); return; }
         page.say(qsTr("Signing in…"), false);
@@ -65,6 +66,7 @@ SetPage {
         var f = page.found.slice(); f[i] = Object.assign({}, f[i], { on: !f[i].on }); page.found = f;
     }
     function addAccount() {
+        if (page.serverWarn !== "") { page.say(page.serverWarn, true); return; }
         var c = page.creds();
         c.calendars = page.found.filter(function (x) { return x.on; }).map(function (x) { return { url: x.url, name: x.name, colour: x.colour }; });
         if (!c.calendars.length) { page.say(qsTr("Tick at least one calendar."), true); return; }

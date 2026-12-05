@@ -429,12 +429,14 @@ Singleton {
             // TRK-3217 — an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
             // keeps it, the screen does not.
-            if (!sys.appNotifyAllowed(a))
+            // Critical alerts are never silenced by a per-app switch or Block all
+            // (Q-038 D1): they are the system's way of saying something is wrong.
+            if (!crit && !sys.appNotifyAllowed(a))
                 return;
             sys.notified(s, b, a);
             if (crit)
                 sys.urgent(s, b, a);
-            if (sys.appNotifySound(a))
+            if (crit || sys.appNotifySound(a))
                 sys.playSound(crit ? "alert" : "notification");
         }
     }
