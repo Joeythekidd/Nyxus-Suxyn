@@ -52,7 +52,7 @@ Singleton {
     //   a clamp in February does not drag March along with it.
     // `ts` is absolute epoch milliseconds, never a Y-M-D string. A string
     // would have to carry a timezone to be unambiguous, and the owner also
-    // wants the time zone to be changeable (WIP-103), which would then
+    // wants the time zone to be changeable, which would then
     // silently re-interpret every reminder already stored.
     // kind "timer" is a countdown: ts is its end. It is stored (so a timer
     // survives a shell restart) but never shown as a reminder or on the

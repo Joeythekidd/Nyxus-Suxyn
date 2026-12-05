@@ -250,9 +250,27 @@ Scope {
     // beyond them and rides on the "Next" header as "+N more in Clock". The timers and alarms themselves
     // are untouched — this is only how many the card draws before it points at the app.
     readonly property int clockAgendaCap: root.szClock === 2 ? 5 : 2
-    readonly property var clockAgendaAll: {
-        Reminders.items;
-        return ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(4), root.clockTickMs, Prefs.timeFmt, root.clockWords, 6);
+    // Q-002c round 2: the agenda list used to be rebuilt from the 1 s tick as a NEW array every second, so the
+    // card's Repeater threw away and re-made every row each second even when nothing in it had changed (no
+    // timer running: "in 2 h" only moves once a minute). It is still worked out on every tick, but handed to
+    // the card only when its text differs, so the rows stay put and only a running timer's countdown redraws.
+    property var clockAgendaAll: []
+    property string _agendaKey: ""
+    function _agendaRefresh() {
+        var a = ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(4), root.clockTickMs, Prefs.timeFmt, root.clockWords, 6);
+        var k = JSON.stringify(a);
+        if (k === root._agendaKey) return;
+        root._agendaKey = k;
+        root.clockAgendaAll = a;
+    }
+    onClockTickMsChanged: root._agendaRefresh()
+    Connections {
+        target: Reminders
+        function onItemsChanged() { root._agendaRefresh(); }
+    }
+    Connections {
+        target: Prefs
+        function onTimeFmtChanged() { root._agendaRefresh(); }
     }
     readonly property var clockAgenda: root.clockAgendaAll.slice(0, root.clockAgendaCap)
     readonly property int clockAgendaMore: Math.max(0, root.clockAgendaAll.length - root.clockAgendaCap)
@@ -275,8 +293,9 @@ Scope {
     }
     // once when the card appears, then every 10 minutes (a DST change), and when the Clock window closes
     // (its zone list may have changed)
+    // Q-002c: not while away (each run is a python start); triggeredOnStart refreshes it when input ends it
     Timer {
-        running: root.on("clock")
+        running: root.on("clock") && !AwayWatch.away
         interval: 600000; repeat: true; triggeredOnStart: true
         onTriggered: { zoneProc.running = false; zoneProc.running = true; }
     }
@@ -349,24 +368,44 @@ Scope {
     Process {
         id: vsProc
         command: ["python3", Quickshell.shellPath("sysmon-io.py"), "snapshot", "12"]
-        environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card" })
+        environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card",
+                        "NYXUS_AWAY": AwayWatch.away ? "1" : "0" })
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (!j || j.ok === false) return;
+                    // Q-002c: away, the card was not asked; keep the last GPU reading on screen
+                    if (AwayWatch.away && root.vsSnap && root.vsSnap.gpus) { j.gpu = root.vsSnap.gpu; j.gpus = root.vsSnap.gpus; }
                     root.vsHist = VitalsModel.ingest(root.vsHist, j);
                     root.vsSnap = j;
                 } catch (e) { console.warn("[Widgets] vitals snapshot parse failed: " + e); }
             }
         }
     }
+    // Q-002c: while away (AwayWatch) this rests (round 2: it was once a minute); the first input runs one
+    // sample at once (the Connections below).
     Timer {
         interval: 8000
         repeat: true
-        running: root.on("vitals")
+        running: root.on("vitals") && !AwayWatch.away
         triggeredOnStart: true
         onTriggered: if (!vsProc.running) vsProc.running = true
+    }
+    Connections {
+        target: AwayWatch
+        function onAwayChanged() {
+            if (AwayWatch.away) return;
+            if (root.on("vitals") && !vsProc.running) vsProc.running = true;
+            if (root.on("nowplaying") && MediaSource.hasPlayer && !mpStat.running) mpStat.running = true;
+            if (root.on("weather") && !root.wxHas) wxFile.reload();
+            // calendar, zone and weather timers above restart on resume (triggeredOnStart)
+            // one line per return, so a log shows what came back (no line while away, none per tick)
+            console.log("[Widgets] away ended: refresh vitals=" + (root.on("vitals") ? 1 : 0)
+                         + " nowplaying=" + (root.on("nowplaying") && MediaSource.hasPlayer ? 1 : 0)
+                         + " weather=" + ((root.on("weather") || root.on("clock")) ? 1 : 0)
+                         + " calendar=" + (root.on("calendar") ? 1 : 0) + " zones=" + (root.on("clock") ? 1 : 0));
+        }
     }
     readonly property string vsBatText: {
         if (!Sys.hasBattery) return "";
@@ -1045,7 +1084,7 @@ Scope {
     }
     // when the card appears, every 5 minutes, when the Calendar window closes, and when agenda.json changes
     Timer {
-        running: root.on("calendar")
+        running: root.on("calendar") && !AwayWatch.away
         interval: 300000; repeat: true; triggeredOnStart: true
         onTriggered: root.calRefresh()
     }
@@ -1201,13 +1240,13 @@ Scope {
     }
     Timer {
         id: wxLocateTimer
-        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
         interval: 30 * 60 * 1000; repeat: true
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
     Timer {
         id: wxLocateFirst
-        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
         interval: 40000; repeat: false
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
@@ -1219,13 +1258,13 @@ Scope {
 
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {
-        running: root.on("weather") && !root.wxHas
+        running: root.on("weather") && !root.wxHas && !AwayWatch.away
         interval: 5000; repeat: true
         onTriggered: wxFile.reload()
     }
     // Once a minute while shown: is the cache stale enough to ask its owner for a new copy?
     Timer {
-        running: root.on("weather") || root.on("clock")
+        running: (root.on("weather") || root.on("clock")) && !AwayWatch.away
         interval: 60000; repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -1341,7 +1380,7 @@ Scope {
         }
     }
     Timer {
-        running: root.on("nowplaying") && MediaSource.hasPlayer
+        running: root.on("nowplaying") && MediaSource.hasPlayer && !AwayWatch.away
         interval: root.mpIpc.alive === true ? 2500 : 8000
         repeat: true; triggeredOnStart: true
         onTriggered: if (!mpStat.running) mpStat.running = true

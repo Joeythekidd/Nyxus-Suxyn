@@ -34,7 +34,7 @@ PanelWindow {
         anchors.fill: parent
         elevation: 2
         radius: Theme.r2
-        // TRK-3370 — the widgets' stack: opaque elevated floor as the Pane
+        // the widgets' stack: opaque elevated floor as the Pane
         // fill, panelMid + swellGround below. Arithmetic in SetSlab.qml.
         fill: Theme.elevated
         focusLevel: stopHov.hovered ? 0.55 : 0.35
@@ -55,7 +55,7 @@ PanelWindow {
         }
 
         GlassEdge {
-            // TRK-3653 - small transient HUD - the chip rung, not the pane rung.
+            // small transient HUD - the chip rung, not the pane rung.
             // It had no `edging`, so it took the component default while
             // the rest of the build had moved off it. Found by
             // docs/proof/audit-0901/glass-consistency.py, not by eye.
@@ -65,7 +65,7 @@ PanelWindow {
             radiusTR: Theme.r2
             radiusBR: Theme.r2
             radiusBL: Theme.r2
-            // TRK-3370: body 0 — the slab stack above already carries the
+            // body 0 — the slab stack above already carries the
             // ground (a body over it is the WIP-259 failure). Still matches
             // Toasts.qml, which now stands on the same slab.
             body: 0
@@ -81,7 +81,7 @@ PanelWindow {
             strength: 0.62
         }
 
-        // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────
+        // ── 4 · THE SEAM ─────────────────────────────────
         // 1 px glacier[4]. `SetSlab.qml` — which this HUD's stack is a
         // hand-carried copy of — draws it on every surface it dresses;
         // the copy stopped after the edge. Same rung, same resting alpha.
