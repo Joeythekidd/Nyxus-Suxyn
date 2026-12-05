@@ -1132,22 +1132,30 @@ AppWindow {
     // Trash while unsaved: the typed text is written to the note FIRST (so the Trash copy is the latest text), and the
     // move waits for that write to land. notes-io then empties this note's draft, so it never comes back "(recovered)".
     property string trashAfterSave: ""
+    // Q-020d D1: from the confirming Trash click until the move answers the editor is read-only, so no keystroke can
+    // land in a note that is on its way to the Trash (it would be lost with nothing to save it to).
+    property bool trashing: false
     function trashCurrent() {
         if (win.selectedPath.length === 0)
             return;
+        win.trashing = true;
         if (win.dirty && !win.noteLocked) {
             win.trashAfterSave = win.selectedPath;
             win.flush(true);
             if (!win.dirty) return;            // the write is on its way: onSaved starts the move
             win.trashAfterSave = "";
+            win.trashing = false;
             return;
         }
         win.startTrash();
     }
     function startTrash() {
         win.trashAfterSave = "";
-        if (win.selectedPath.length === 0)
+        if (win.selectedPath.length === 0) {
+            win.trashing = false;
             return;
+        }
+        win.trashing = true;
         trashProc.command = ["python3", win.io(), "trash", win.selectedPath];
         trashProc.running = false;
         trashProc.running = true;
@@ -1519,7 +1527,7 @@ AppWindow {
         id: trashProc
         running: false
         command: ["python3", win.io(), "list"]
-        onExited: function (code) { if (code !== 0) console.warn("[Notes] note trash exited code " + code); }
+        onExited: function (code) { win.trashing = false; if (code !== 0) console.warn("[Notes] note trash exited code " + code); }
         stdout: StdioCollector {
             onStreamFinished: {
                 var j = null;
@@ -1593,6 +1601,7 @@ AppWindow {
         }
         onSaveFailed: function (error) {
             win.trashAfterSave = "";
+            win.trashing = false;
             // The note is NOT on disk: keep it marked unsaved, keep retrying on the
             // autosave timer, and say so in plain words.
             win.dirty = true;
@@ -2480,6 +2489,7 @@ AppWindow {
                                 persistentSelection: true
                                 activeFocusOnPress: true
                                 enabled: win.selectedPath.length > 0 && !win.noteLocked
+                                readOnly: win.trashing
                                 selectionColor: Theme.soften(win.iceFocus, 0.28)
                                 onSelectedTextChanged: win.selText = editor.selectedText.length > 0
                                     ? qsTr("%1 words").arg(editor.selectedText.trim().split(/\s+/).length) : ""
