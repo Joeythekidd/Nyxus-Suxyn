@@ -74,6 +74,34 @@ AppWindow {
     property int prefZoom: 1                    // 0..3
     property bool previewPane: false
     property bool foldersFirst: true
+    // list-view columns (Explorer / Finder): widths dragged on the header, columns hidden from its right-click menu
+    readonly property var colDefault: ({ "size": 84, "kind": 112, "date": 128 })
+    property var colW: ({ "size": 84, "kind": 112, "date": 128 })
+    property var colHide: ({})
+    function setColW(key, w) {
+        var c = Object.assign({}, win.colW);
+        c[key] = Math.max(56, Math.min(360, Math.round(w)));
+        win.colW = c;
+        win.savePrefs();
+    }
+    function toggleCol(key) {
+        var h = Object.assign({}, win.colHide);
+        if (h[key]) delete h[key]; else h[key] = true;
+        win.colHide = h;
+        win.savePrefs();
+    }
+    function headerEntries(pn) {
+        var rows = [], names = [["size", qsTr("Size")], ["kind", qsTr("Kind")], ["date", pn.inTrash ? qsTr("Deleted") : qsTr("Modified")]];
+        for (var i = 0; i < names.length; i++)
+            (function (k, lbl) { rows.push({ label: lbl, check: !win.colHide[k], action: function () { win.toggleCol(k); } }); })(names[i][0], names[i][1]);
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Reset column widths"), icon: "refresh",
+                    enabled: win.colW.size !== win.colDefault.size || win.colW.kind !== win.colDefault.kind || win.colW.date !== win.colDefault.date,
+                    action: function () { win.colW = Object.assign({}, win.colDefault); win.savePrefs(); } });
+        rows.push({ separator: true });
+        rows = rows.concat(win.sortSubEntries(pn));
+        return rows;
+    }
 
     // ── tabs and panes ───────────────────────────────────────────────
     // tabs: [{ left: Pane, right: Pane | null, focus: 0 | 1 }]. P = the pane keys and the toolbar act on.
@@ -436,6 +464,13 @@ AppWindow {
             if (p.zoom !== undefined) win.prefZoom = p.zoom;
             if (p.previewPane !== undefined) win.previewPane = p.previewPane;
             if (p.foldersFirst !== undefined) win.foldersFirst = p.foldersFirst;
+            if (p.cols) {
+                win.colW = ({ "size": p.cols.size || win.colDefault.size, "kind": p.cols.kind || win.colDefault.kind,
+                              "date": p.cols.date || win.colDefault.date });
+                var h = {};
+                (p.cols.hide || []).forEach(function (k) { h[k] = true; });
+                win.colHide = h;
+            }
             win.prefsLoaded = true;
             for (var i = 0; i < win.tabs.length; i++) {
                 var t = win.tabs[i];
@@ -453,7 +488,9 @@ AppWindow {
         if (pn) { win.prefView = pn.viewMode; win.prefSort = pn.sortKey; win.prefDesc = pn.sortDesc; win.prefZoom = pn.zoom; }
         win.runOp(["prefs", "set", JSON.stringify({ "viewMode": win.prefView, "sortKey": win.prefSort,
                    "sortDesc": win.prefDesc, "showHidden": win.showHidden, "zoom": win.prefZoom,
-                   "previewPane": win.previewPane, "foldersFirst": win.foldersFirst })], function () { });
+                   "previewPane": win.previewPane, "foldersFirst": win.foldersFirst,
+                   "cols": { "size": win.colW.size, "kind": win.colW.kind, "date": win.colW.date, "hide": Object.keys(win.colHide) } })],
+                   function () { });
     }
 
     // ── tabs and panes ───────────────────────────────────────────────

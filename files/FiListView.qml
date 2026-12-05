@@ -196,7 +196,7 @@ ListView {
             }
             Text {
                 visible: !rowItem.compact && pn.showSize
-                Layout.preferredWidth: 84
+                Layout.preferredWidth: win.colW.size
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.sizeText || ""
                 color: Theme.textDim
@@ -206,8 +206,8 @@ ListView {
                 renderType: Theme.textCrisp
             }
             Text {
-                visible: pn.wide && !rowItem.compact
-                Layout.preferredWidth: 112
+                visible: pn.showKind && !rowItem.compact
+                Layout.preferredWidth: win.colW.kind
                 Layout.leftMargin: Theme.s5
                 text: win.kindText(rowItem.modelData)
                 color: Theme.textDim
@@ -218,7 +218,7 @@ ListView {
             }
             Text {
                 visible: !rowItem.compact && pn.showDate
-                Layout.preferredWidth: 128
+                Layout.preferredWidth: win.colW.date
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.mtimeText || ""
                 color: Theme.textDim

@@ -4316,10 +4316,34 @@ _PREF_KEYS = {"viewMode": ("list", "grid", "columns"), "sortKey": ("name", "date
               "previewPane": (True, False), "foldersFirst": (True, False)}
 
 
+_COL_KEYS = ("size", "kind", "date")
+
+
+def _cols_ok(v) -> dict | None:
+    """The list view's column layout: {size|kind|date: width 56..360, hide: [size|kind|date…]}. Anything
+    else is dropped (a hand-edited prefs file can never give a column a silly width)."""
+    if not isinstance(v, dict):
+        return None
+    c = {}
+    for k in _COL_KEYS:
+        x = v.get(k)
+        if isinstance(x, int) and not isinstance(x, bool) and 56 <= x <= 360:
+            c[k] = x
+    h = v.get("hide")
+    c["hide"] = sorted({k for k in h if k in _COL_KEYS}) if isinstance(h, list) else []
+    return c
+
+
 def _prefs_load() -> dict:
     try:
         j = json.loads(PREFS.read_text(encoding="utf-8"))
-        return {k: v for k, v in j.items() if k in _PREF_KEYS and v in _PREF_KEYS[k]} if isinstance(j, dict) else {}
+        if not isinstance(j, dict):
+            return {}
+        cur = {k: v for k, v in j.items() if k in _PREF_KEYS and v in _PREF_KEYS[k]}
+        c = _cols_ok(j.get("cols"))
+        if c is not None:
+            cur["cols"] = c
+        return cur
     except (OSError, ValueError):
         return {}
 
@@ -4334,6 +4358,8 @@ def cmd_prefs(action: str, raw: str) -> None:
         for k, v in (j.items() if isinstance(j, dict) else []):
             if k in _PREF_KEYS and v in _PREF_KEYS[k]:
                 cur[k] = v
+            elif k == "cols" and _cols_ok(v) is not None:
+                cur[k] = _cols_ok(v)
         try:
             PREFS.parent.mkdir(parents=True, exist_ok=True)
             tmp = PREFS.with_name(PREFS.name + f".{os.getpid()}.tmp")
