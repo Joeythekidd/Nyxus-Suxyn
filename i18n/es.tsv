@@ -3570,3 +3570,6 @@ The password helper gave no answer. Nothing was changed.	El asistente de contras
 The password you sign in and unlock with.	La contraseña con la que inicias sesión y desbloqueas.
 The two new passwords do not match.	Las dos contraseñas nuevas no coinciden.
 Type your current password.	Escribe tu contraseña actual.
+Pause the bar animation when you're away	Pausar la animación de la barra cuando no estás
+Holds still after 5 minutes with no input or music, and carries on when you're back	Se detiene tras 5 minutos sin actividad ni música y continúa cuando vuelves
+Off · the swirls keep moving while you're away	Desactivado · los remolinos siguen moviéndose mientras no estás

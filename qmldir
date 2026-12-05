@@ -241,6 +241,7 @@ SetRow          1.0 SetRow.qml
 # TRK-1261 — the Reset row every writing page ends with.
 SetResetRow     1.0 SetResetRow.qml
 SetSwitch       1.0 SetSwitch.qml
+PrivacyChoice   1.0 PrivacyChoice.qml
 SetSlider       1.0 SetSlider.qml
 SetChoice       1.0 SetChoice.qml
 SetButton       1.0 SetButton.qml
@@ -536,6 +537,8 @@ ShotCountdownCard 1.0 ShotCountdownCard.qml
 NoteRender      1.0 NoteRender.qml
 NotesTasks      1.0 NotesTasks.qml
 singleton BarGeo 1.0 BarGeo.qml
+# Q-002b — is anybody there (idle + audible music): ONE source for BorderPulse and the bar fog's away pause.
+singleton AwayWatch 1.0 AwayWatch.qml
 BarInlay 1.0 BarInlay.qml
 InlayTile 1.0 InlayTile.qml
 SigilMark 1.0 SigilMark.qml
