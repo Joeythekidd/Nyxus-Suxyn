@@ -104,6 +104,7 @@ SetPage {
     property string ipDns: ""
     property string metered: "unknown"
     property string editNote: ""
+    property bool editFailed: false   // the last Apply was refused: say so on the Apply row itself, where the eye already is
     property string pskUuid: ""
     property string pskText: ""
     property string pskNote: ""
@@ -204,6 +205,7 @@ SetPage {
         page.ipDns = page.dnsList(c.dns || "").join(", ");
         page.metered = c.metered === "yes" || c.metered === "no" ? c.metered : "unknown";
         page.editSnap = page.editNow;
+        page.editFailed = false;
     }
 
     function readEdit() {
@@ -234,6 +236,7 @@ SetPage {
                               "ipv4.ignore-auto-dns", dns !== "" ? "yes" : "no"]);
         cmd = cmd.concat(["connection.metered", page.metered]);
         page.editNote = "";
+        page.editFailed = false;
         editWrite.command = cmd;
         editWrite.running = true;
     }
@@ -918,6 +921,7 @@ SetPage {
                 page.editNote = qsTr("NetworkManager refused the change: %1").arg(
                     String(editWriteErr.text || "").trim() || ("exit " + code));
                 // keep what was typed so it can be fixed and applied again; Undo still puts back the stored values
+                page.editFailed = true;
                 return;
             }
             if (page.editActive) {
@@ -1803,6 +1807,7 @@ SetPage {
             icon: "check"
             title: qsTr("Apply connection settings")
             sub: page.editProblem !== "" ? page.editProblem
+                 : page.editFailed ? page.editNote
                  : (page.editActive ? qsTr("This network is in use · it drops for a few seconds, then reconnects")
                                     : qsTr("Saved now, used the next time this network connects"))
             available: page.editConn !== null && (page.editDirty || editWrite.running || editUp.running)
