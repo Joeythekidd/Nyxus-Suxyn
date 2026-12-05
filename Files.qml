@@ -2193,7 +2193,7 @@ AppWindow {
                                     "previewPane": win.previewPane, "sheet": win.sheet,
                                     "devices": win.devices.length, "bookmarks": win.bookmarks.length,
                                     "thumbs": Object.keys(win.thumbs).length, "notice": win.notice,
-                                    "xfer": win.xferActive, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
+                                    "xfer": win.xferActive, "xferShown": win.xferShow, "xferOp": win.xferOp, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
                                     "cursor": (pn && pn.cursorIdx >= 0 && pn.cursorIdx < pn.shown.length) ? pn.shown[pn.cursorIdx].name : "",
                                     "preview": win.previewPath, "network": win.network.length,
                                     "sel": pn ? pn.selPaths.map(function (x) { return win.baseName(x); }) : [],
