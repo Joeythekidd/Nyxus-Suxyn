@@ -1819,21 +1819,86 @@ def _copyuid(m: imaplib.IMAP4) -> dict:
     return got
 
 
-def _mids(m: imaplib.IMAP4, us: str) -> dict:
-    """UID -> Message-ID for the selected folder (how a moved message is found again for Undo)"""
+def _fps(m: imaplib.IMAP4, us: str) -> dict:
+    """UID -> fingerprint {mid, size, idate} for the selected folder. A moved message keeps all three (RFC 3501:
+    COPY/MOVE preserve the internal date), so Undo can tell the exact message it moved from another copy that
+    happens to carry the same Message-ID (a message sent to yourself, a list cross-post)."""
     out = {}
     try:
-        typ, data = m.uid("FETCH", us, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+        typ, data = m.uid("FETCH", us, "(UID RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
     except imaplib.IMAP4.error:
         return out
-    for item in data or []:
+    if typ != "OK":
+        return out
+    data = list(data or [])
+    for i, item in enumerate(data):
         if not isinstance(item, tuple):
             continue
-        um = re.search(rb"UID (\d+)", item[0] or b"")
+        meta = item[0] or b""
+        if i + 1 < len(data) and isinstance(data[i + 1], bytes):
+            meta += b" " + data[i + 1]          # some servers send UID / SIZE after the literal
+        um = re.search(rb"UID (\d+)", meta)
+        if not um:
+            continue
+        sm = re.search(rb"RFC822\.SIZE (\d+)", meta)
+        dm = re.search(rb'INTERNALDATE "([^"]+)"', meta)
         mm = re.search(rb"Message-ID:\s*(<[^>\r\n]+>)", item[1] or b"", re.I)
-        if um and mm:
-            out[int(um.group(1))] = mm.group(1).decode(errors="replace")
+        out[int(um.group(1))] = {"mid": mm.group(1).decode(errors="replace") if mm else "",
+                                 "size": int(sm.group(1)) if sm else -1,
+                                 "idate": dm.group(1).decode(errors="replace") if dm else ""}
     return out
+
+
+def _mids(m: imaplib.IMAP4, us: str) -> dict:
+    """UID -> Message-ID for the selected folder"""
+    return {u: f["mid"] for u, f in _fps(m, us).items() if f["mid"]}
+
+
+def _dest_marks(m: imaplib.IMAP4, dest: str) -> tuple:
+    """(UIDNEXT, UIDVALIDITY) of a folder that is not selected, before something is moved into it: every message
+    the move adds gets a UID >= that UIDNEXT, so Undo never looks at what was already there. (0, 0) = unknown."""
+    try:
+        typ, data = m.status(_q(dest), "(UIDNEXT UIDVALIDITY)")
+        s = (data[0] or b"").decode(errors="replace") if typ == "OK" else ""
+    except imaplib.IMAP4.error:
+        return 0, 0
+    g = lambda k: int(re.search(k + r" (\d+)", s).group(1)) if re.search(k + r" (\d+)", s) else 0  # noqa: E731
+    return g("UIDNEXT"), g("UIDVALIDITY")
+
+
+def _uidvalidity(m: imaplib.IMAP4) -> int:
+    """UIDVALIDITY of the folder just selected (0 = the server didn't say)"""
+    for v in reversed(m.untagged_responses.get("UIDVALIDITY") or []):
+        t = (v.decode(errors="replace") if isinstance(v, bytes) else str(v)).strip()
+        if t.isdigit():
+            return int(t)
+    return 0
+
+
+def _same(fp: dict, got: dict, strict: bool) -> bool:
+    if strict:
+        return fp.get("mid", "") == got.get("mid", "") and fp.get("size", -1) == got.get("size", -2) \
+            and fp.get("idate", "") == got.get("idate", "") and bool(fp.get("mid") or fp.get("idate"))
+    if fp.get("mid"):
+        return fp["mid"] == got.get("mid", "")
+    return bool(fp.get("idate")) and fp.get("size", -1) == got.get("size", -2) and fp.get("idate") == got.get("idate")
+
+
+def _pick(fps: list, cands: dict) -> list:
+    """match each moved message's fingerprint to exactly one candidate UID; a strict match (Message-ID + size +
+    internal date) first, then Message-ID alone, but only where that leaves no doubt. Never two for one."""
+    free = dict(cands)
+    taken, left = [], []
+    for fp in fps:
+        hit = [u for u, g in sorted(free.items()) if _same(fp, g, True)]
+        if hit:
+            taken.append(hit[0]); free.pop(hit[0]); continue
+        left.append(fp)
+    for fp in left:
+        hit = [u for u, g in sorted(free.items()) if _same(fp, g, False)]
+        if len(hit) == 1:
+            taken.append(hit[0]); free.pop(hit[0])
+    return taken
 
 
 def _move(m: imaplib.IMAP4, us: str, dest: str):
@@ -1862,51 +1927,111 @@ def cmd_move(aid: str, folder: str, uids: str, dest: str) -> dict:
     m = _imap(a)
     try:
         typ, _ = m.select(_q(folder))
-        mids = _mids(m, us)
+        fps = _fps(m, us)
+        nxt, val = _dest_marks(m, dest)
         typ, nu = _move(m, us, dest)
     finally:
         _bye(m)
     if typ != "OK":
         return {"ok": False, "error": "The server couldn't move that message."}
     _update_cache(aid, folder, [int(u) for u in us.split(",")], lambda r: None)
-    # what Undo needs to bring them back: where they went, their new UIDs there (when the server says) and their Message-IDs
+    # what Undo needs to bring back exactly these messages (Q-039f D4): where they went, the new UIDs there when the
+    # server says (COPYUID), the destination's UIDNEXT/UIDVALIDITY before the move, and each message's fingerprint
     old = [int(u) for u in us.split(",")]
     return {"ok": True, "moved": len(old), "from": folder, "to": dest,
-            "back": [nu[u] for u in old if u in nu], "mids": [mids[u] for u in old if u in mids]}
+            "back": [nu[u] for u in old if u in nu], "mids": [fps[u]["mid"] for u in old if u in fps and fps[u]["mid"]],
+            "fp": [fps[u] for u in old if u in fps], "uidnext": nxt, "uidvalidity": val}
 
 
-def cmd_unmove(aid: str, folder: str, orig: str, blob: str) -> dict:
-    """Undo a move: the messages now in `folder` go back to `orig`. They are found by the new UIDs the server
-    gave when it moved them, else by Message-ID; nothing else in the folder is touched."""
-    a = _account(aid)
+def _undo_args(blob: str):
     try:
         q = json.loads(blob or "{}")
     except ValueError:
-        return {"ok": False, "error": "That can't be undone."}
-    want = [int(u) for u in q.get("back") or [] if str(u).isdigit()]
-    mids = [str(x) for x in q.get("mids") or [] if re.fullmatch(r"<[^<>\s\"]{1,400}>", str(x))]
-    if folder == orig or not (want or mids):
-        return {"ok": False, "error": "That can't be undone."}
+        return None
+    if not isinstance(q, dict):
+        return None
+    num = lambda v: int(v) if isinstance(v, int) or (isinstance(v, str) and v.isdigit()) else 0  # noqa: E731
+    want = [num(u) for u in q.get("back") or [] if num(u) > 0]
+    fps = []
+    for f in q.get("fp") or []:
+        if not isinstance(f, dict):
+            continue
+        mid = str(f.get("mid") or "")
+        if mid and not re.fullmatch(r"<[^<>\s\"]{1,400}>", mid):
+            continue
+        idate = str(f.get("idate") or "")
+        if not re.fullmatch(r"[0-9A-Za-z :+-]{0,40}", idate):
+            continue
+        fps.append({"mid": mid, "size": num(f.get("size")) if f.get("size") not in (None, -1) else -1, "idate": idate})
+    if not fps:     # an Undo record from before Q-039f: Message-IDs only
+        fps = [{"mid": str(x), "size": -1, "idate": ""} for x in q.get("mids") or []
+               if re.fullmatch(r"<[^<>\s\"]{1,400}>", str(x))]
+    return want, fps, num(q.get("uidnext")), num(q.get("uidvalidity"))
+
+
+def cmd_unmove(aid: str, folder: str, orig: str, blob: str) -> dict:
+    """Undo a move: the messages that move put in `folder` go back to `orig`, and nothing else (Q-039f D4).
+    They are found by the UIDs the server gave them (COPYUID), checked to still be there and still be the same
+    message; without COPYUID only messages that arrived after the move (UID >= the UIDNEXT taken before it) are
+    looked at, and each must match the moved message's fingerprint. A message that is not there any more is
+    reported as missing, never pretended back (D4b)."""
+    a = _account(aid)
+    args = _undo_args(blob)
+    if args is None:
+        return {"ok": False, "moved": 0, "error": "That can't be undone."}
+    back, fps, nxt, val = args
+    total = len(back) or len(fps)
+    if folder == orig or not (back or fps):
+        return {"ok": False, "moved": 0, "error": "That can't be undone."}
+    gone = {"ok": False, "moved": 0, "missing": total,
+            "error": "Nothing came back: that message isn't in %s any more (it was moved or deleted there)." % folder}
     m = _imap(a)
     try:
         typ, _ = m.select(_q(folder))
         if typ != "OK":
-            return {"ok": False, "error": "The server couldn't find those messages any more."}
-        if not want:
-            for mid in mids:
+            return gone
+        now_val = _uidvalidity(m)
+        if val and now_val and val != now_val:
+            return {"ok": False, "moved": 0, "missing": total,
+                    "error": "Undo can't be sure which message is yours: the server renumbered %s. Nothing was moved." % folder}
+        want = []
+        if back:
+            have = _fps(m, ",".join(str(u) for u in sorted(set(back))))
+            by_fp = fps if len(fps) == len(back) else []
+            for i, u in enumerate(back):
+                g = have.get(u)
+                if g is None:
+                    continue           # D4b: not there any more
+                if by_fp and by_fp[i].get("mid") and g.get("mid") and by_fp[i]["mid"] != g["mid"]:
+                    continue           # the UID now names another message
+                want.append(u)
+        elif nxt:
+            cands = {u: g for u, g in _fps(m, "%d:*" % nxt).items() if u >= nxt}   # "N:*" also names the top message when N is past it
+            want = _pick(fps, cands)
+        else:
+            # the server told neither COPYUID nor UIDNEXT: only an exact fingerprint match counts, and only one
+            cands = {}
+            for mid in sorted({f["mid"] for f in fps if f["mid"]}):
                 typ, data = m.uid("SEARCH", None, "HEADER", "Message-ID", '"%s"' % mid)
                 if typ == "OK":
-                    want.extend(int(x) for x in (data[0] or b"").split() if x.isdigit())
+                    us0 = ",".join(x.decode() for x in (data[0] or b"").split() if x.isdigit())
+                    if us0:
+                        cands.update(_fps(m, us0))
+            for fp in fps:
+                hit = [u for u, g in sorted(cands.items()) if _same(fp, g, True) and fp.get("size", -1) >= 0]
+                if len(hit) == 1:
+                    want.append(hit[0]); cands.pop(hit[0])
         if not want:
-            return {"ok": False, "error": "The server couldn't find those messages any more."}
+            return gone
         us = ",".join(str(u) for u in sorted(set(want)))
         typ, nu = _move(m, us, orig)
     finally:
         _bye(m)
     if typ != "OK":
-        return {"ok": False, "error": "The server couldn't move them back."}
+        return {"ok": False, "moved": 0, "error": "The server couldn't move them back."}
     _update_cache(aid, folder, [int(u) for u in us.split(",")], lambda r: None)
-    return {"ok": True, "moved": len(us.split(",")), "to": orig}
+    n = len(us.split(","))
+    return {"ok": True, "moved": n, "missing": max(0, total - n), "to": orig}
 
 
 def _use_folder(aid: str, use: str) -> str:

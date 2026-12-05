@@ -647,7 +647,7 @@ AppWindow {
     // ── Undo for Delete / Archive / Junk / Move (Q-039a D4) ──
     // The last one can be taken back for 10 s: the Undo button on the bar, or Ctrl+Z. The server tells each move's new
     // UIDs (COPYUID) and the Message-IDs, so exactly those messages go back to where they were, and nothing else moves.
-    property var moveUndo: null              // { label, icon, ops: [{acct, from, to, back, mids}], waiting, want }
+    property var moveUndo: null              // { label, icon, ops: [{acct, from, to, rec: the move record}], waiting, want }
     property int moveUndoLeft: 0
     function offerUndo(label, groups, icon) {
         var u = { label: String(label || ""), icon: icon || "box", ops: [], waiting: groups, want: false };
@@ -659,8 +659,10 @@ AppWindow {
     function undoAdd(u, aid, r) {
         if (!u) return;
         u.waiting--;
-        if (r && r.ok && r.to && r.from && ((r.back && r.back.length) || (r.mids && r.mids.length)))
-            u.ops.push({ acct: aid, from: r.from, to: r.to, back: r.back || [], mids: r.mids || [] });
+        // Q-039f D4: the whole record goes to unmove (COPYUID UIDs, the destination's UIDNEXT/UIDVALIDITY before the
+        // move, each message's fingerprint), so only the exact messages this move made come back, never a look-alike
+        if (r && r.ok && r.to && r.from && ((r.back && r.back.length) || (r.fp && r.fp.length && r.uidnext > 0)))
+            u.ops.push({ acct: aid, from: r.from, to: r.to, rec: { back: r.back || [], mids: r.mids || [], fp: r.fp || [], uidnext: r.uidnext || 0, uidvalidity: r.uidvalidity || 0 } });
         if (u.waiting <= 0 && u.want) win.runMoveUndo(u);
     }
     function undoMove() {
@@ -673,15 +675,22 @@ AppWindow {
         win.runMoveUndo(u);
         return true;
     }
+    // D4b: "Undone" only when every message really came back; a partial or empty result says so in plain words.
+    function undoWords(moved, missing, bad, where) {
+        if (moved > 0 && missing === 0 && !bad.length) return qsTr("Undone: back in %1").arg(where);
+        if (moved > 0) return qsTr("Only %1 of %2 came back to %3: the rest was moved or deleted after you moved it.").arg(moved).arg(moved + missing).arg(where);
+        return bad.length ? bad : qsTr("Nothing came back: those messages were moved or deleted after you moved them.");
+    }
     function runMoveUndo(u) {
         if (!u.ops.length) { win.say(qsTr("That can't be undone any more.")); win.sync(); return; }
-        var left = u.ops.length, bad = "";
+        var left = u.ops.length, bad = "", moved = 0, missing = 0, where = win.folderNameLabel(u.ops[0].acct, u.ops[0].from);
         win.say(qsTr("Undoing…"));
         u.ops.forEach(function (op) {
-            net.run(["unmove", op.acct, op.to, op.from, JSON.stringify({ back: op.back, mids: op.mids })], function (r) {
-                if (!r.ok) bad = r.error || qsTr("That can't be undone any more.");
+            net.run(["unmove", op.acct, op.to, op.from, JSON.stringify(op.rec)], function (r) {
+                if (r && r.ok) { moved += r.moved || 0; missing += r.missing || 0; }
+                else { bad = (r && r.error) || qsTr("That can't be undone any more."); missing += (r && r.missing) || 0; }
                 win.loadFolders(op.acct);
-                if (--left === 0) { win.say(bad.length ? bad : qsTr("Undone: back in %1").arg(win.folderNameLabel(op.acct, op.from))); win.sync(); }
+                if (--left === 0) { win.say(win.undoWords(moved, missing, bad, where)); win.sync(); }
             });
         });
     }

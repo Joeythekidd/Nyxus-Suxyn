@@ -343,7 +343,8 @@ class IMAPHandler(socketserver.StreamRequestHandler):
             if not f:
                 self.send("%s NO no such folder\r\n" % tag); return
             un = sum(1 for x in f["msgs"] if "\\Seen" not in x["flags"])
-            self.send('* STATUS "%s" (MESSAGES %d UNSEEN %d UIDNEXT %d)\r\n%s OK status\r\n' % (_unq(t[0]), len(f["msgs"]), un, f["uidnext"], tag)); return
+            uv = (" UIDVALIDITY %d" % self.uidv(st)) if "UIDVALIDITY" in arg.upper() else ""
+            self.send('* STATUS "%s" (MESSAGES %d UNSEEN %d UIDNEXT %d%s)\r\n%s OK status\r\n' % (_unq(t[0]), len(f["msgs"]), un, f["uidnext"], uv, tag)); return
         if cmd in ("SELECT", "EXAMINE"):
             name = _unq(_tokens(arg)[0])
             f = st.d["folders"].get(name) or (st.d["folders"].get("INBOX") if name.upper() == "INBOX" else None)
@@ -351,8 +352,8 @@ class IMAPHandler(socketserver.StreamRequestHandler):
                 self.send("%s NO no such folder\r\n" % tag); return
             self.sel = "INBOX" if name.upper() == "INBOX" else name
             self.ro = cmd == "EXAMINE"
-            self.send("* %d EXISTS\r\n* 0 RECENT\r\n* FLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft)\r\n* OK [PERMANENTFLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft \\*)] ok\r\n* OK [UIDVALIDITY 7] ok\r\n* OK [UIDNEXT %d] ok\r\n%s OK [%s] selected\r\n"
-                      % (len(f["msgs"]), f["uidnext"], tag, "READ-ONLY" if self.ro else "READ-WRITE")); return
+            self.send("* %d EXISTS\r\n* 0 RECENT\r\n* FLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft)\r\n* OK [PERMANENTFLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft \\*)] ok\r\n* OK [UIDVALIDITY %d] ok\r\n* OK [UIDNEXT %d] ok\r\n%s OK [%s] selected\r\n"
+                      % (len(f["msgs"]), self.uidv(st), f["uidnext"], tag, "READ-ONLY" if self.ro else "READ-WRITE")); return
         if cmd in ("CREATE", "DELETE", "RENAME"):
             t = [_unq(x) for x in _tokens(arg)]
             fs = st.d["folders"]
@@ -389,6 +390,11 @@ class IMAPHandler(socketserver.StreamRequestHandler):
             sub, _, rest = arg.partition(" ")
             return self.uid(st, tag, sub.upper(), rest)
         self.send("%s BAD unknown %s\r\n" % (tag, cmd))
+
+    def uidv(self, st):
+        """UIDVALIDITY (7; test switch file `uidvalidity` holds another number = the server renumbered its folders)"""
+        p = st.path.parent / "uidvalidity"
+        return int(p.read_text().strip()) if p.exists() and p.read_text().strip().isdigit() else 7
 
     def folder(self, st):
         return st.d["folders"][self.sel]

@@ -273,13 +273,102 @@ try:
         mv = run("move", sa, "INBOX", ",".join(str(m["uid"]) for m in two), "Archive")
         ok(mv["ok"] and mv["back"] == [] and len(mv["mids"]) == 2, "move without COPYUID: Message-IDs kept for Undo", mv)
         arch_before = len(run("sync", sa, "Archive")["messages"])
-        un2 = run("unmove", sa, "Archive", "INBOX", json.dumps({"back": [], "mids": mv["mids"]}))
-        ok(un2["ok"] and un2["moved"] == 2, "undo move by Message-ID: both back", un2)
+        ok(mv["uidnext"] > 0 and len(mv["fp"]) == 2 and all(f["size"] > 0 and f["idate"] for f in mv["fp"]), "move without COPYUID: the destination's UIDNEXT + each message's fingerprint kept for Undo", mv)
+        un2 = run("unmove", sa, "Archive", "INBOX", json.dumps(mv))
+        ok(un2["ok"] and un2.get("moved") == 2 and un2.get("missing") == 0, "undo move by fingerprint after UIDNEXT: both back", un2)
         ok(inbox_subjects() == base_subj and len(run("sync", sa, "Archive")["messages"]) == arch_before - 2, "undo move by Message-ID: Inbox as before, Archive lost only those two")
     finally:
         (base / "std" / "no-copyuid").unlink()
     ok(not run("unmove", sa, "Archive", "INBOX", json.dumps({"back": [], "mids": ['<x" OR ALL>']}))["ok"], "undo refuses a malformed Message-ID (no search injection)")
     ok(not run("unmove", sa, "Archive", "INBOX", json.dumps({"back": [], "mids": ["<nobody@nowhere.example>"]}))["ok"], "undo of a message that is gone: plain refusal")
+    # Q-039f D4: Undo brings back ONLY the exact message that was moved — never an older copy with the same Message-ID
+    # (a message sent to yourself, a list cross-post), with or without COPYUID; D4b: never "undone" when nothing came back
+    sdir = base / "std"
+
+    def raw_dup(subj, mid, extra=""):
+        return ("From: Pat Example <pat@example.net>\r\nTo: sam@example.org\r\nSubject: %s\r\nMessage-ID: %s\r\n"
+                "Date: Fri, 04 Dec 2026 10:00:00 +0000\r\n\r\nbody%s\r\n" % (subj, mid, extra)).encode()
+
+    def subj_in(folder):
+        return sorted(m["subject"] for m in run("sync", sa, folder)["messages"])
+
+    def uid_in(folder, subj):
+        return next(m["uid"] for m in run("sync", sa, folder)["messages"] if m["subject"] == subj)
+
+    def imap_move(src, subj, dest):     # "another client" moves a message on
+        mc = imaplib.IMAP4("127.0.0.1", 21143, timeout=10); mc.login("sam@example.org", "app-pass-1234"); mc.select('"%s"' % src)
+        typ, d = mc.uid("SEARCH", None, "SUBJECT", '"%s"' % subj); us0 = (d[0] or b"").decode().split()
+        if dest:
+            mc.uid("MOVE", ",".join(us0), '"%s"' % dest)
+        else:
+            mc.uid("STORE", ",".join(us0), "+FLAGS.SILENT", "(\\Deleted)"); mc.expunge()
+        mc.logout()
+
+    for label, nocu in (("without COPYUID", True), ("with COPYUID", False)):
+        if nocu:
+            (sdir / "no-copyuid").write_text("1")
+        try:
+            k = "u1" + ("n" if nocu else "c")
+            append(21143, "sam@example.org", "Trash", raw_dup("OLD self copy " + k, "<%s@example.net>" % k))
+            append(21143, "sam@example.org", "INBOX", raw_dup("NEW self copy " + k, "<%s@example.net>" % k, " (the newer one)"))
+            trash0, inbox0 = subj_in("Trash"), subj_in("INBOX")
+            t = run("trash", sa, "INBOX", str(uid_in("INBOX", "NEW self copy " + k)))
+            ok(t["ok"] and (t["back"] == []) == nocu, "D4 %s: trashed the new copy" % label, t)
+            u = run("unmove", sa, t["to"], t["from"], json.dumps(t))
+            ok(u["ok"] and u.get("moved") == 1 and u.get("missing") == 0, "D4 %s: undo moved exactly one" % label, u)
+            ok(subj_in("INBOX") == inbox0, "D4 %s: the Inbox is exactly as before (the new copy is back, nothing else)" % label, subj_in("INBOX"))
+            ok(subj_in("Trash") == trash0 and ("OLD self copy " + k) in trash0, "D4 %s: the OLD copy with the same Message-ID stayed in Trash" % label, subj_in("Trash"))
+            # D4b: someone else moved it out of Trash (or emptied Trash) before Undo: refuse in plain words, move nothing
+            for how, dest in (("moved on to Archive", "Archive"), ("deleted from Trash", "")):
+                k2 = k + ("a" if dest else "e")
+                append(21143, "sam@example.org", "INBOX", raw_dup("Gone later " + k2, "<%s@example.net>" % k2))
+                t2 = run("trash", sa, "INBOX", str(uid_in("INBOX", "Gone later " + k2)))
+                imap_move("Trash", "Gone later " + k2, dest)
+                inbox1, arch1 = subj_in("INBOX"), subj_in("Archive")
+                u2 = run("unmove", sa, t2["to"], t2["from"], json.dumps(t2))
+                ok(not u2["ok"] and u2.get("moved") == 0 and u2.get("missing") == 1 and "isn't in Trash any more" in u2.get("error", ""),
+                   "D4b %s, %s: no false 'undone', plain words" % (label, how), u2)
+                ok(subj_in("INBOX") == inbox1 and subj_in("Archive") == arch1, "D4b %s, %s: nothing moved anywhere" % (label, how))
+            # partial: two trashed together, one of them moved on: one comes back, the other is reported missing
+            k3 = k + "p"
+            append(21143, "sam@example.org", "INBOX", raw_dup("Pair one " + k3, "<%s-1@example.net>" % k3))
+            append(21143, "sam@example.org", "INBOX", raw_dup("Pair two " + k3, "<%s-2@example.net>" % k3))
+            t3 = run("trash", sa, "INBOX", "%d,%d" % (uid_in("INBOX", "Pair one " + k3), uid_in("INBOX", "Pair two " + k3)))
+            imap_move("Trash", "Pair two " + k3, "Archive")
+            u3 = run("unmove", sa, t3["to"], t3["from"], json.dumps(t3))
+            ok(u3["ok"] and u3.get("moved") == 1 and u3.get("missing") == 1, "D4b %s: partial undo says 1 back, 1 missing" % label, u3)
+            ok(("Pair one " + k3) in subj_in("INBOX") and ("Pair two " + k3) in subj_in("Archive"), "D4b %s: the one that was there came back, the other stayed where it went" % label)
+        finally:
+            if nocu:
+                (sdir / "no-copyuid").unlink()
+    # a message with no Message-ID, no COPYUID: found by size + internal date among what arrived after the move
+    (sdir / "no-copyuid").write_text("1")
+    try:
+        append(21143, "sam@example.org", "INBOX", b"From: Pat <pat@example.net>\r\nTo: sam@example.org\r\nSubject: No id at all\r\n\r\nno message-id here\r\n")
+        t4 = run("trash", sa, "INBOX", str(uid_in("INBOX", "No id at all")))
+        ok(t4["ok"] and t4["mids"] == [] and len(t4["fp"]) == 1, "no Message-ID: the fingerprint is still kept", t4)
+        u4 = run("unmove", sa, t4["to"], t4["from"], json.dumps(t4))
+        ok(u4["ok"] and u4.get("moved") == 1 and "No id at all" in subj_in("INBOX"), "no Message-ID, no COPYUID: Undo still finds exactly it", u4)
+        # an Undo record without UIDNEXT or fingerprints (the pre-Q-039f shape) never guesses by Message-ID alone
+        append(21143, "sam@example.org", "Trash", raw_dup("Old shape twin", "<shape@example.net>"))
+        append(21143, "sam@example.org", "INBOX", raw_dup("Old shape twin new", "<shape@example.net>", "!"))
+        t5 = run("trash", sa, "INBOX", str(uid_in("INBOX", "Old shape twin new")))
+        trash5 = subj_in("Trash")
+        u5 = run("unmove", sa, t5["to"], t5["from"], json.dumps({"back": [], "mids": t5["mids"]}))
+        ok(not u5["ok"] and u5.get("moved") == 0 and subj_in("Trash") == trash5, "a Message-ID-only Undo record is refused, nothing moved", u5)
+        run("unmove", sa, t5["to"], t5["from"], json.dumps(t5))
+    finally:
+        (sdir / "no-copyuid").unlink()
+    # the server renumbered the folder (UIDVALIDITY changed) between move and Undo: refuse, move nothing
+    append(21143, "sam@example.org", "INBOX", raw_dup("Renumbered", "<renum@example.net>"))
+    t6 = run("trash", sa, "INBOX", str(uid_in("INBOX", "Renumbered")))
+    (sdir / "uidvalidity").write_text("8")
+    try:
+        trash6 = subj_in("Trash")
+        u6 = run("unmove", sa, t6["to"], t6["from"], json.dumps(t6))
+        ok(not u6["ok"] and u6.get("moved") == 0 and "renumbered" in u6.get("error", "") and subj_in("Trash") == trash6, "UIDVALIDITY changed: Undo refuses, nothing moved", u6)
+    finally:
+        (sdir / "uidvalidity").unlink()
     # D7: no Date header -> the reading pane uses the server's receive date (as the list does), never 1970
     append(21143, "sam@example.org", "INBOX", b"From: Undated <u@example.org>\r\nTo: sam@example.org\r\nSubject: No date header\r\nMessage-ID: <undated-1@example.org>\r\n\r\nno date here\r\n")
     nd = next(m for m in run("sync", sa, "INBOX")["messages"] if m["subject"] == "No date header")
