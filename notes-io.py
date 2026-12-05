@@ -1296,6 +1296,53 @@ def cmd_draft_read_for(note: str) -> None:
     json.dump({"ok": True, "path": "", "note": "", "base": None, "body": ""}, sys.stdout)
 
 
+_TMP_RE = re.compile(r"^\..+\.tmp(\d+)(?:-\d+)?$")
+
+
+def _sweep_tmp(top: Path, recurse: bool, quarantine: Path) -> list:
+    """A write killed mid-way leaves a hidden ".NAME.tmpPID" file. When its PID is gone and it is over a minute old,
+    MOVE it into QUARANTINE (a hidden folder next to the notes; never deleted, so no text can be lost). Returns the
+    list of moved file names."""
+    moved = []
+    if not top.is_dir():
+        return moved
+    it = []
+    if recurse:
+        for r, ds, fs in os.walk(top):
+            ds[:] = [d for d in ds if not d.startswith(".")]
+            it += [Path(r) / f for f in fs]
+    else:
+        it = [f for f in top.iterdir() if f.is_file()]
+    for f in it:
+        m = _TMP_RE.match(f.name)
+        if not m or f.is_symlink():
+            continue
+        try:
+            os.kill(int(m.group(1)), 0)
+            continue                                      # that process is still running: it may be mid-write
+        except ProcessLookupError:
+            pass
+        except OSError:
+            continue                                      # permission: it exists
+        try:
+            if time.time() - f.stat().st_mtime < 60:
+                continue
+            quarantine.mkdir(parents=True, exist_ok=True)
+            k = 0
+            while True:
+                dest = quarantine / (f.name if k == 0 else f"{f.name}.{k}")
+                try:
+                    os.link(f, dest)                      # exclusive: never onto an existing quarantined file
+                    break
+                except FileExistsError:
+                    k += 1
+            os.unlink(f)
+            moved.append(f.name)
+        except OSError:
+            continue
+    return moved
+
+
 def cmd_draft_scan(book: str, suffix: str) -> None:
     """When the Notes window starts: every draft with text that no note will ever open again becomes a
     "(recovered)" note: its note is gone (deleted or renamed outside Notes after a crash), its first line is
@@ -1303,8 +1350,9 @@ def cmd_draft_scan(book: str, suffix: str) -> None:
     left for the normal restore when the note is opened. Running it twice makes nothing twice (a kept draft is
     emptied, and an identical "(recovered)" note is reused)."""
     recovered, failed = [], []
+    swept = _sweep_tmp(ROOT, True, ROOT / ".quarantine") + _sweep_tmp(DRAFTS, False, DRAFTS / ".quarantine")
     if not DRAFTS.is_dir():
-        json.dump({"ok": True, "recovered": [], "failed": []}, sys.stdout)
+        json.dump({"ok": True, "recovered": [], "failed": [], "swept": swept}, sys.stdout)
         return
     for f in sorted(DRAFTS.iterdir()):
         if not _SLOT_RE.match(f.name) or f.is_symlink() or not f.is_file():
@@ -1329,7 +1377,7 @@ def cmd_draft_scan(book: str, suffix: str) -> None:
             recovered.append(r)
         else:
             failed.append({"draft": f.as_posix(), "error": r.get("error", "")})
-    json.dump({"ok": True, "recovered": recovered, "failed": failed}, sys.stdout)
+    json.dump({"ok": True, "recovered": recovered, "failed": failed, "swept": swept}, sys.stdout)
 
 
 def main() -> int:

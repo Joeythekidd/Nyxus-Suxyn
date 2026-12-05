@@ -307,5 +307,30 @@ open(outside, "w").write(os.path.join(ROOT, "Nope.md") + "\nnyxus-draft-base 1:0
 os.symlink(outside, os.path.join(DR, "notes-draft-feed.txt"))
 rl = io("draft-scan", "Notes", SUF)
 check("draft-scan never follows a link out of the folder", rl["recovered"] == [] and "OUTSIDE-TEXT" in open(outside).read(), rl)
+# D8-notes: a killed write's leftover hidden tmp file is MOVED (never deleted) once its PID is gone and it is over a minute old
+import time
+os.makedirs(os.path.join(ROOT, "Ideas"), exist_ok=True)
+dead = subprocess.Popen([sys.executable, "-c", "pass"]); dead.wait()
+stale = os.path.join(ROOT, "Ideas", ".Kites (recovered).md.tmp%d" % dead.pid)
+fresh = os.path.join(ROOT, "Ideas", ".Fresh.md.tmp%d" % dead.pid)
+alive = os.path.join(ROOT, "Ideas", ".Alive.md.tmp%d" % os.getpid())
+dstale = os.path.join(DR, ".notes-draft-9.txt.tmp%d" % dead.pid)
+for f, t in ((stale, "STALE-TMP-TEXT"), (fresh, "FRESH"), (alive, "ALIVE"), (dstale, "DRAFT-TMP-TEXT")):
+    open(f, "w").write(t)
+old = time.time() - 600
+for f in (stale, alive, dstale):
+    os.utime(f, (old, old))
+rs = io("draft-scan", "Notes", SUF)
+q = os.path.join(ROOT, ".quarantine", os.path.basename(stale))
+check("stale tmp (dead PID, >1 min) is moved to .quarantine with its text, not deleted",
+      not os.path.exists(stale) and os.path.isfile(q) and open(q).read() == "STALE-TMP-TEXT" and os.path.basename(stale) in rs["swept"], rs)
+check("a draft-folder tmp is quarantined too", not os.path.exists(dstale) and
+      open(os.path.join(DR, ".quarantine", os.path.basename(dstale))).read() == "DRAFT-TMP-TEXT")
+check("a fresh tmp and a tmp of a live PID are left alone", os.path.exists(fresh) and os.path.exists(alive))
+open(stale, "w").write("SECOND"); os.utime(stale, (old, old))
+io("draft-scan", "Notes", SUF)
+check("a second tmp with the same name never overwrites the quarantined one", open(q).read() == "STALE-TMP-TEXT"
+      and open(q + ".1").read() == "SECOND")
+check("quarantine folder is hidden from the note list", all(".quarantine" not in json.dumps(x) for x in [io("list", "Notes")]))
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

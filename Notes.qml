@@ -48,7 +48,7 @@ AppWindow {
 
     property var notes: []
     property string selectedPath: ""
-    onSelectedPathChanged: { win.recovered = null; win.recoverFail = ""; win.slotNote = ""; if (win.selectedPath.length) win.prepDraft(win.selectedPath); }
+    onSelectedPathChanged: { win.recovered = null; win.recoverFail = ""; win.slotNote = ""; win.settleRescued(); if (win.selectedPath.length) win.prepDraft(win.selectedPath); }
     Component.onCompleted: {
         win.runOp(["python3", win.io(), "draft-prep", win.spellPath()], function (j) { win.spellReady = !!(j && j.ok); });
         win.scanDrafts();
@@ -753,13 +753,17 @@ AppWindow {
     property string recovering: ""       // the NOTE whose crash draft is being read / turned into a "(recovered)" note: no draft write meanwhile
     property var recovered: null         // { path, title } of the note made from a draft, for the banner
     property string recoverFail: ""
+    property bool keepFail: false        // a draft could not be kept as a note (folder not writable): say so, the text is safe in the draft
+    property int rescuedOpened: 0        // recovered notes already open (or opened from the banner), so the banner never offers them again
     property string savedDraft: ""       // the draft of the note the last flush wrote (cleared when that write lands)
     function prepDraft(p) {
         // asked every time a note is opened (a slot chosen earlier may since have been taken by a colliding note)
         win.runOp(["python3", win.io(), "draft-slot", p, "Notes", win.enc(qsTr(" (recovered)"))], function (j) {
             if (j && j.recovered && j.recovered.length) win.addRescued(j.recovered);
-            if (j && j.failed && j.failed.length)
+            if (j && j.failed && j.failed.length) {
+                win.keepFail = true;
                 console.warn("[Notes] a draft could not be kept as a note, so it was left untouched: " + JSON.stringify(j.failed));
+            }
             if (j && j.ok) { if (win.selectedPath === p) { win.draftReady = String(j.path); win.slotNote = p; } }
             else console.warn("[Notes] draft folder not ready: " + (j && j.error ? j.error : "no answer"));
         });
@@ -770,9 +774,20 @@ AppWindow {
     function scanDrafts() {
         win.runOp(["python3", win.io(), "draft-scan", "Notes", win.enc(qsTr(" (recovered)"))], function (j) {
             if (j && j.recovered && j.recovered.length) win.addRescued(j.recovered);
-            if (j && j.failed && j.failed.length)
+            if (j && j.failed && j.failed.length) {
+                win.keepFail = true;
                 console.warn("[Notes] a draft could not be kept as a note, so it was left untouched: " + JSON.stringify(j.failed));
+            } else if (j && j.ok) win.keepFail = false;   // a full scan with nothing failing: the folder is writable again
         });
+    }
+    // A recovered note that is the open one (Notes reopens the newest note after a restart, often the recovered one)
+    // is counted as opened and never offered again.
+    function settleRescued() {
+        var keep = [], n = win.rescuedOpened;
+        for (var i = 0; i < win.rescued.length; i++) {
+            if (win.rescued[i].path === win.selectedPath) n++; else keep.push(win.rescued[i]);
+        }
+        if (keep.length !== win.rescued.length) { win.rescued = keep; win.rescuedOpened = n; }
     }
     function addRescued(list) {
         var out = win.rescued.slice();
@@ -782,7 +797,8 @@ AppWindow {
             if (!seen) out.push({ path: String(r.path), title: String(r.title || "") });
         }
         win.rescued = out;
-        win.say(qsTr("Recovered %n unsaved note(s)", "", out.length));
+        win.settleRescued();
+        win.say(qsTr("Recovered %n unsaved note(s)", "", out.length + win.rescuedOpened));
         win.refreshSoon();
     }
     function writeDraft() {
@@ -2174,8 +2190,8 @@ AppWindow {
                         Layout.rightMargin: Theme.s3
                         Layout.topMargin: Theme.s3
                         Layout.preferredHeight: recCol.implicitHeight + 2 * Theme.s4
-                        visible: win.recovered !== null || win.recoverFail.length > 0 || win.rescued.length > 0
-                        readonly property color tone: win.recoverFail.length ? Theme.danger : Theme.warn
+                        visible: win.recovered !== null || win.recoverFail.length > 0 || win.rescued.length > 0 || win.rescuedOpened > 0 || win.keepFail
+                        readonly property color tone: (win.recoverFail.length || (win.keepFail && win.recovered === null && win.rescued.length === 0 && win.rescuedOpened === 0)) ? Theme.danger : Theme.warn
                         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; floorOn: true; ground: Theme.elevated }
                         SmoothRect {
                             anchors.fill: parent; radius: Theme.r2
@@ -2197,27 +2213,46 @@ AppWindow {
                                           ? qsTr("This note changed outside Notes after the shell closed, and your unsaved edit could not be saved as a note. Nothing was overwritten: the edit is still in %1.").arg(win.recoverFail)
                                           : win.recovered !== null
                                           ? qsTr("This note changed outside Notes after the shell closed. Nothing was overwritten: the note is shown as it is on disk now, and your unsaved edit was kept as a separate note, “%1”.").arg(win.recovered.title)
+                                          : win.rescuedOpened > 0 && win.rescued.length === 0
+                                          ? (win.rescuedOpened === 1
+                                             ? qsTr("Recovered 1 unsaved note from before the shell closed. It is open now.")
+                                             : qsTr("Recovered %n unsaved notes from before the shell closed. All of them have been opened.", "", win.rescuedOpened))
+                                          : win.rescuedOpened > 0
+                                          ? (win.rescued.length === 1 ? qsTr("1 more recovered note from before the shell closed.")
+                                                                       : qsTr("%1 more recovered notes from before the shell closed.").arg(win.rescued.length))
                                           : win.rescued.length === 1
                                           ? qsTr("Recovered 1 unsaved note from before the shell closed. Its note had been renamed, deleted or damaged, so the text was kept as a separate note, “%1”.").arg(win.rescued[0].title)
-                                          : qsTr("Recovered %n unsaved notes from before the shell closed. Their notes had been renamed, deleted or damaged, so each text was kept as a separate note marked “(recovered)”.", "", win.rescued.length)
+                                          : win.rescued.length > 1
+                                          ? qsTr("Recovered %n unsaved notes from before the shell closed. Their notes had been renamed, deleted or damaged, so each text was kept as a separate note marked “(recovered)”.", "", win.rescued.length)
+                                          : qsTr("Couldn't keep a backup copy: the notes folder can't be written. Your text is still here.")
                                     color: Theme.text
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     renderType: Theme.textCrisp
                                 }
                             }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: win.keepFail && (win.recovered !== null || win.rescued.length > 0 || win.rescuedOpened > 0 || win.recoverFail.length > 0)
+                                wrapMode: Text.WordWrap
+                                text: qsTr("Couldn't keep a backup copy: the notes folder can't be written. Your text is still here.")
+                                color: Theme.text
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tBody
+                                renderType: Theme.textCrisp
+                            }
                             RowLayout {
                                 Layout.alignment: Qt.AlignRight
                                 spacing: Theme.s3
-                                Ghost { mark: win.recovered === null && win.rescued.length > 1 ? qsTr("Open the first one") : qsTr("Open the recovered note")
+                                Ghost { mark: win.recovered === null && win.rescued.length > 1 ? (win.rescuedOpened > 0 ? qsTr("Open the next one") : qsTr("Open the first one")) : qsTr("Open the recovered note")
                                         visible: win.recoverFail.length === 0 && (win.recovered !== null || win.rescued.length > 0)
                                         onTapped: {
                                             var p = "";
                                             if (win.recovered !== null) { p = win.recovered.path; win.recovered = null; }
-                                            else { p = win.rescued[0].path; win.rescued = win.rescued.slice(1); }
+                                            else { p = win.rescued[0].path; win.rescued = win.rescued.slice(1); win.rescuedOpened++; }
                                             win.select(p);
                                         } }
-                                Ghost { mark: qsTr("Dismiss"); onTapped: { win.recovered = null; win.recoverFail = ""; win.rescued = []; } }
+                                Ghost { mark: qsTr("Dismiss"); onTapped: { win.recovered = null; win.recoverFail = ""; win.rescued = []; win.rescuedOpened = 0; win.keepFail = false; } }
                             }
                         }
                     }
