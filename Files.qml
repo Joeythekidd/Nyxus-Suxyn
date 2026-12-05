@@ -255,10 +255,13 @@ AppWindow {
     // Log out / restart / shut down (SessionEnd.qml, 2026-12-04): a copy or move in flight HOLDS the session
     // end ("Files · Copying 3 items · 45 %"), so it is never cut off mid-file; Cancel or the end of the
     // transfer releases it. A click on the row in the session card brings Files forward.
-    readonly property string _holdReason: !win.xferActive ? ""
-        : qsTr("%1 %2 · %3 %").arg(win.xferVerb())
+    // A queued job keeps the hold too, so the instant between one job's end and the next one's start never lets a
+    // log-out through (Q-017c round 2, D2).
+    readonly property string _holdReason: win.xferActive
+        ? qsTr("%1 %2 · %3 %").arg(win.xferVerb())
               .arg(win.xferCount === 1 ? qsTr("1 item") : qsTr("%1 items").arg(win.xferCount))
               .arg(Math.round(win.xferProgress * 100))
+        : win.xferQueue.length ? qsTr("%1 more waiting").arg(win.xferQueue.length) : ""
     on_HoldReasonChanged: {
         if (win._holdReason !== "") Bus.holdSession("files-xfer", qsTr("Files"), win._holdReason, "nyxus-files");
         else Bus.releaseSession("files-xfer");
