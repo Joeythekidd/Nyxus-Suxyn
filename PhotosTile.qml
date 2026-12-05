@@ -54,7 +54,8 @@ Item {
     Image {
         id: img
         visible: false
-        source: t.src.length && t.src !== "!" ? "file://" + t.src : ""
+        // S04-25: only an absolute path is a file; a bare name used to log "Cannot open: file://<name>.jpg"
+        source: (t.src.length && t.src.charAt(0) === "/") ? "file://" + t.src : ""
         asynchronous: true
         cache: true
         smooth: true
