@@ -19,7 +19,20 @@ Item {
     transform: Translate {
         x: ly.transition === "slide" ? (1 - ly.opacity) * (ly.onTop ? ly.width * 0.06 : -ly.width * 0.06) : 0
     }
+    // Hand this layer its next picture. When it already holds that very picture (stepping back one, or the
+    // second picture of a two-picture album) the source does not change, so no status change would ever say
+    // `ready`: say it here, or the show would freeze.
+    function put(p, s) {
+        ly.path = p;
+        if (ly.src === s) {
+            if (img.status === Image.Ready) ly.ready();
+            else if (img.status === Image.Error) ly.failed();
+            return;                            // still decoding: its own status change will say ready
+        }
+        ly.src = s;
+    }
     Image {
+        id: img
         anchors.fill: parent
         source: ly.src
         fillMode: Image.PreserveAspectFit

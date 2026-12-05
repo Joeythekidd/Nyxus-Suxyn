@@ -25,6 +25,7 @@ Item {
     property int at: 0
     property bool front: true                 // which of the two layers is on top
     property bool idle: false
+    readonly property string shownPath: a.onTop ? a.path : (b.onTop ? b.path : "")     // the picture actually on screen
 
     function start(paths, from) {
         show.paths = paths || [];
@@ -38,6 +39,7 @@ Item {
         show.at = show.shuffle ? 0 : first;
         show.paused = false;
         show.running = true;
+        a.onTop = false; b.onTop = false; show.front = false;     // the first picture goes into `a`, which must be hidden
         show.dir = 1;
         show.idle = false;
         show.load(true);
@@ -71,8 +73,7 @@ Item {
         show.lib.call(["prep", p], function (j) {
             if (!show.running) return;
             if (!(j && j.ok && j.src)) { show.drop(p, first); return; }
-            layer.path = p;
-            layer.src = "file://" + encodeURI(j.src).replace(/#/g, "%23").replace(/\?/g, "%3F");
+            layer.put(p, "file://" + encodeURI(j.src).replace(/#/g, "%23").replace(/\?/g, "%3F"));
         });
         if (show.order.length > 1) {
             var nn = show.stills[show.order[(show.at + 1) % show.order.length]];

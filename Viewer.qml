@@ -1087,7 +1087,8 @@ AppWindow {
                                     fit: Math.round(win.fitScale * 1000) / 1000, fullscreen: win.fullscreen,
                                     askTrash: win.askTrash, notice: win.notice,
                                     mode: win.mode, rot: win.rot, flip: win.flip, compare: win.cmpPath, cmpMode: win.cmpMode,
-                                    editChanged: win.ed.changed });
+                                    editChanged: win.ed.changed,
+                                    show: { running: show.running, paused: show.paused, at: show.at, count: show.order.length, shown: show.shownPath, every: show.every } });
         }
         function key(name: string): string {
             var map = { "Enter": Qt.Key_Return, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Escape": Qt.Key_Escape,
