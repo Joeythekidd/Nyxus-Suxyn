@@ -102,6 +102,10 @@ function topLists(snap, memTotalKb) {
     };
 }
 
+// The chart's axis note. It is a RANGE ("scale 0-100%"), never a bare "100%" / "100 C": a bare top-of-axis
+// number sat in the corner of the chart and read as a measurement (S04-26: "THERMALS 100C / MEMORY 100%").
+function scaleOf(range) { return "scale " + range; }
+
 // s = { snap, hist, sys }  (see the header). Returns the view the face draws.
 function build(s) {
     var snap = s.snap || null, h = s.hist || {}, sys = s.sys || {};
@@ -112,7 +116,7 @@ function build(s) {
 
     // ── processor: CPU (Sys) and GPU (snapshot) on one 0..100 axis, with the cores under it ──
     var cpuH = sys.cpuHist || [], cpuNow = sys.cpuPercent !== undefined ? sys.cpuPercent : last(cpuH);
-    var comp = { id: "compute", title: "Processor", top: "100%", series: [], legend: [] };
+    var comp = { id: "compute", title: "Processor", top: scaleOf("0\u2013100%"), series: [], legend: [] };
     comp.series.push({ tone: 0, area: true, cap: CAP_SYS, pts: scaled(cpuH, 100) });
     comp.legend.push({ tone: 0, text: "CPU " + Math.round(cpuNow) + "%", band: band(cpuNow, 75, 90) });
     if (gpu && h.gpu && h.gpu.length > 1) {
@@ -128,7 +132,7 @@ function build(s) {
     graphs.push(comp);
 
     // ── memory: RAM (Sys) and swap (snapshot) ──
-    var ram = { id: "memory", title: "Memory", top: "100%", series: [], legend: [] };
+    var ram = { id: "memory", title: "Memory", top: scaleOf("0\u2013100%"), series: [], legend: [] };
     ram.series.push({ tone: 0, area: true, cap: CAP_SYS, pts: scaled(sys.memHist || [], 100) });
     ram.legend.push({ tone: 0, text: sys.memText ? sys.memText : "RAM " + Math.round(sys.memPercent || 0) + "%", band: band(sys.memPercent || 0, 75, 90) });
     if (h.swap && h.swap.length > 1 && maxOf(h.swap) > 0) {
@@ -140,7 +144,7 @@ function build(s) {
     // ── network: true down / up when the snapshot has them, else Sys's relative history ──
     if (h.rx && h.rx.length > 1) {
         var nTop = rateTop(Math.max(maxOf(h.rx), maxOf(h.tx || [])), 65536);
-        graphs.push({ id: "net", title: "Network", note: sys.linkDetail || "", top: fmtRate(nTop), legend: [
+        graphs.push({ id: "net", title: "Network", note: sys.linkDetail || "", top: scaleOf("0\u2013" + fmtRate(nTop)), legend: [
             { tone: 0, text: "\u2193 " + fmtRate(last(h.rx)) }, { tone: 1, text: "\u2191 " + fmtRate(last(h.tx || [])) } ],
             series: [ { tone: 0, area: true, cap: CAP_SNAP, pts: scaled(h.rx, nTop) },
                       { tone: 1, area: false, cap: CAP_SNAP, pts: scaled(h.tx || [], nTop) } ] });
@@ -152,7 +156,7 @@ function build(s) {
     // ── disk: read / write throughput ──
     if (h.dr && h.dr.length > 1) {
         var dTop = rateTop(Math.max(maxOf(h.dr), maxOf(h.dw || [])), 1048576);
-        graphs.push({ id: "disk", title: "Disk", top: fmtRate(dTop), legend: [
+        graphs.push({ id: "disk", title: "Disk", top: scaleOf("0\u2013" + fmtRate(dTop)), legend: [
             { tone: 0, text: "read " + fmtRate(last(h.dr)) }, { tone: 1, text: "write " + fmtRate(last(h.dw || [])) } ],
             series: [ { tone: 0, area: true, cap: CAP_SNAP, pts: scaled(h.dr, dTop) },
                       { tone: 1, area: false, cap: CAP_SNAP, pts: scaled(h.dw || [], dTop) } ] });
@@ -162,7 +166,7 @@ function build(s) {
     var tH = sys.tempHist || [];
     if (tH.length > 1 || (h.cpuT && h.cpuT.length > 1)) {
         var ax = function (a) { var o = []; for (var i = 0; i < a.length; i++) o.push(clamp01((a[i] - 30) / 70)); return o; };
-        var tg = { id: "temp", title: "Thermals", top: "100\u00b0C", series: [], legend: [] };
+        var tg = { id: "temp", title: "Thermals", top: scaleOf("30\u2013100\u00b0C"), series: [], legend: [] };
         if (tH.length > 1) tg.series.push({ tone: 2, area: false, cap: CAP_SYS, pts: ax(tH) });
         if (h.cpuT && h.cpuT.length > 1) {
             tg.series.push({ tone: 0, area: true, cap: CAP_SNAP, pts: ax(h.cpuT) });
@@ -178,7 +182,7 @@ function build(s) {
 
     // ── battery: the history the Alienware card keeps (one sample per percent change, up to 36) ──
     if (sys.hasBattery && (sys.histBat || []).length > 1 && maxOf(sys.histBat) - Math.min.apply(null, sys.histBat) >= 2)
-        graphs.push({ id: "battery", title: "Battery", top: "100%", note: "per change", legend: [ { tone: 0, text: sys.batteryText || (Math.round(last(sys.histBat)) + "%") } ],
+        graphs.push({ id: "battery", title: "Battery", top: scaleOf("0\u2013100%"), note: "per change", legend: [ { tone: 0, text: sys.batteryText || (Math.round(last(sys.histBat)) + "%") } ],
             series: [ { tone: 0, area: true, cap: CAP_SYS, pts: scaled(sys.histBat, 100) } ] });
 
     // ── the machine rows (a meter each; the band picks the colour) ──
