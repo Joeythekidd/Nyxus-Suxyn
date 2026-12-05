@@ -55,6 +55,7 @@ ListView {
         property bool banding: false
         property var base: ({})
         onPressed: function (mouse) {
+            pn.endEdit();
             win.focusPane(pn);
             body.forceActiveFocus();
             if (mouse.button === Qt.BackButton) { pn.back(); return; }
@@ -163,6 +164,14 @@ ListView {
                 font.weight: rowItem.chosen ? Font.Medium : Font.Normal
                 elide: Text.ElideMiddle
                 renderType: Theme.textCrisp
+                FiNameEdit {
+                    win: listView.win
+                    pn: listView.pn
+                    path: rowItem.modelData.path
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: -Theme.s2
+                    width: parent.width + Theme.s2
+                }
             }
             SetGlyph {
                 visible: !!rowItem.modelData.starred
@@ -239,6 +248,7 @@ ListView {
         MouseArea {
             id: rowMouse
             anchors.fill: parent
+            enabled: pn.editPath !== rowItem.modelData.path
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             drag.target: pn.inTrash ? null : paneDrag
             drag.threshold: 10
@@ -247,6 +257,7 @@ ListView {
                 rowItem.thumbSrc.length ? "file://" + rowItem.thumbSrc
                     : Quickshell.iconPath(rowItem.modelData.dir ? "folder" : "text-x-generic", true))
             onPressed: function (mouse) {
+                pn.endEdit();
                 win.focusPane(pn);
                 body.forceActiveFocus();
                 if (mouse.button === Qt.BackButton) { pn.back(); return; }

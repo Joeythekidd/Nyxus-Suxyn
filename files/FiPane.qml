@@ -56,6 +56,14 @@ Item {
     property real usedFrac: -1
     property bool listing: false
     property bool writable: true
+    // inline name editing (F2 / Rename… / New folder): the row whose name is being typed, what is typed, why refused
+    property string editPath: ""
+    property string editText: ""
+    property string editErr: ""
+    property bool editBusy: false
+    property bool editFresh: false          // select the name (without its extension) once, when the box opens
+    property string editAfter: ""           // a New folder / file just made: open its name box once it is listed
+    function endEdit() { if (pn.editPath.length) win.commitInline(pn); }
     property string loadError: ""           // the folder could not be read (gone, no permission): the well says so
     property var history: []
     property int histIndex: -1
@@ -522,6 +530,12 @@ Item {
                         pn.selAfterMany = null;
                     }
                     if (pn.selectAfter.length && live[pn.selectAfter]) { keep = {}; keep[pn.selectAfter] = true; }
+                    if (pn.editPath.length && !live[pn.editPath]) { pn.editPath = ""; pn.editErr = ""; pn.editText = ""; }
+                    if (pn.editAfter.length && live[pn.editAfter]) {
+                        var ea = pn.editAfter;
+                        Qt.callLater(function () { win.startInline(pn, ea); });
+                    }
+                    pn.editAfter = "";
                     var revealPath = pn.selectAfter;
                     pn.selectAfter = "";
                     pn.sel = keep;
@@ -583,7 +597,8 @@ Item {
     Timer {
         id: dirSettle
         interval: 450
-        onTriggered: if (pn.visible && !pn.listing && !pn.searchMode) pn.refresh(); else if (pn.visible && pn.listing) dirSettle.restart()
+        // (not while a name is being typed in a row: the refresh waits until the box closes)
+        onTriggered: if (pn.visible && (pn.listing || pn.editPath.length)) dirSettle.restart(); else if (pn.visible && !pn.searchMode) pn.refresh()
     }
     Timer { id: searchDebounce; interval: 450; onTriggered: pn.runSearch() }
     Timer { id: typeTimer; interval: 900; onTriggered: pn.typeBuf = "" }
@@ -600,7 +615,7 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         gesturePolicy: TapHandler.DragThreshold
         grabPermissions: PointerHandler.TakeOverForbidden
-        onPressedChanged: if (pressed) win.focusPane(pn)
+        onPressedChanged: if (pressed) { win.focusPane(pn); pn.endEdit(); }
     }
     ColumnLayout {
         anchors.fill: parent
