@@ -166,15 +166,87 @@ SetPage {
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
+        shellLangProbe.running = true;
         localeProbe.running = true;
         activeProbe.running = true;
     }
 
     Component.onCompleted: {
+        shellLangProbe.running = true;
         localeProbe.running = true;
         layoutProbe.running = true;
         activeProbe.running = true;
         fcitxProbe.running = true;
+    }
+
+    // ── Q-023 loc-language · the shell's own language (per person, no admin) ────
+    // The shell's translation loader reads ~/.config/nyxus/locale.conf at start, so a pick here
+    // moves the menus and labels at the NEXT SIGN-IN, not live. English / Spanish / French are
+    // the catalogues shipped as i18n/<code>.qm; a language only appears if its catalogue exists.
+    property string shellLang: ""          // what the file holds now ("" = not set -> system language)
+    property string shellLangPick: ""      // chosen, not yet written
+    property bool shellLangProbed: false
+    property string shellLangNote: ""
+    property var shellCatalogues: ["en"]
+    readonly property var shellLangNames: ({ en: "English", es: "Español", fr: "Français" })
+    readonly property var shellLangOptions: page.shellCatalogues.map(function (c) {
+        return { value: c, label: page.shellLangNames[c] || c };
+    })
+    // what is in effect for the next sign-in: the file, else the system language's first two letters
+    readonly property string shellLangEffective: page.shellLang !== "" ? page.shellLang
+        : (String(page.curLang).split("_")[0].toLowerCase() || "en")
+    Process {
+        id: shellLangProbe
+        running: false
+        command: ["sh", "-c",
+            'f="$HOME/.config/nyxus/locale.conf"; '
+          + 'if [ -r "$f" ]; then v=$(grep -iE "^[[:space:]]*LANGUAGE[[:space:]]*=" "$f" | head -n1 | cut -d= -f2- | tr -d "\\"\'[:space:]" | cut -d: -f1 | cut -d. -f1 | sed "s/[^A-Za-z_]//g"); echo "c\t$v"; else echo "c\t"; fi; '
+          + 'for q in "' + String(Qt.resolvedUrl("i18n")).replace(/^file:\/\//, "") + '"/*.qm; do '
+          + '[ -e "$q" ] && { b=${q##*/}; echo "q\t${b%.qm}"; }; done; true']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var cats = ["en"], cur = "", ls = String(this.text).split("\n");
+                for (var i = 0; i < ls.length; ++i) {
+                    var t = ls[i].indexOf("\t");
+                    if (t < 0) continue;
+                    var k = ls[i].slice(0, t), v = ls[i].slice(t + 1).trim();
+                    if (k === "c") cur = v.split(/[_.:]/)[0].toLowerCase();
+                    else if (k === "q" && /^[a-z]{2,3}$/.test(v) && v !== "en" && cats.indexOf(v) === -1) cats.push(v);
+                }
+                page.shellCatalogues = cats;
+                page.shellLang = cur;
+                page.shellLangProbed = true;
+            }
+        }
+    }
+    Process {
+        id: shellLangWrite
+        running: false
+        property string code: ""
+        property string err: ""
+        // fixed script; the code is validated against the catalogue list before this runs and
+        // travels as $1, never inside the script text.
+        command: ["sh", "-c",
+            'set -e; d="$HOME/.config/nyxus"; mkdir -p "$d"; '
+          + 'printf "# NYXUS language override - applied at next sign-in\nLANGUAGE=%s\n" "$1" > "$d/locale.conf.new"; '
+          + 'mv -f "$d/locale.conf.new" "$d/locale.conf"', "sh", shellLangWrite.code]
+        stderr: StdioCollector { onStreamFinished: shellLangWrite.err = String(this.text) }
+        onExited: function (code) {
+            if (code === 0) {
+                page.shellLangNote = qsTr("Saved. Menus and labels switch to %1 the next time you sign in.")
+                                     .arg(page.shellLangNames[shellLangWrite.code] || shellLangWrite.code);
+                shellLangProbe.running = true;
+            } else {
+                page.shellLangNote = qsTr("It could not be saved: %1")
+                                     .arg(String(shellLangWrite.err).trim().split("\n")[0] || qsTr("exit %1").arg(code));
+            }
+        }
+    }
+    function saveShellLang(c) {
+        if (page.shellCatalogues.indexOf(c) === -1 || shellLangWrite.running) return;
+        page.shellLangNote = "";
+        shellLangWrite.code = c;
+        shellLangWrite.running = true;
     }
 
     // ── probes ──────────────────────────────────────────────────────────
@@ -423,6 +495,37 @@ SetPage {
                                              : qsTr("%1 keyboard layouts").arg(page.kbList.length))
             chip: page.localeDirty ? qsTr("Unsaved") : ""
             chipTone: "warn"
+        }
+    }
+
+    // ══ DISPLAY LANGUAGE (this person, no administrator needed) ═════════
+    SetCard {
+        heading: qsTr("Display language")
+        tone: page.tone
+        note: qsTr("The language of the desktop's own menus, settings and labels. It changes the next time you sign in, not straight away.")
+
+        SetRow {
+            icon: "globe"
+            title: qsTr("Menus and labels")
+            sub: page.shellLangNote !== "" ? page.shellLangNote
+                 : (page.shellLang === "" ? qsTr("Not chosen · follows the system language, or English")
+                    : qsTr("Next sign-in: %1").arg(page.shellLangNames[page.shellLang] || page.shellLang))
+            available: page.shellLangProbed && page.shellCatalogues.length > 1
+            unavailableReason: !page.shellLangProbed ? qsTr("Reading the installed languages")
+                               : qsTr("Only English is installed")
+            SetChoice {
+                tone: page.tone
+                segmentLimit: 0
+                options: page.shellLangOptions
+                value: page.shellLangEffective
+                onChosen: function (v) { page.saveShellLang(String(v)); }
+            }
+        }
+
+        SetRow {
+            icon: "info"
+            title: qsTr("Applies at your next sign-in")
+            sub: qsTr("Sign out and back in to see the new language. Windows that are open keep the old one until then.")
         }
     }
 
@@ -694,12 +797,28 @@ SetPage {
             }
         }
 
-        // No settings.json key for this yet: HyprApply.qml does not apply
-        // `input:kb_options`, and a key with no reader is a control that lies.
+        // Q-023 inp-layouts: the key combination that cycles layouts (`kb_switch`, applied by
+        // HyprApply as the XKB `grp:` option). Needs two or more layouts to mean anything.
         SetRow {
+            icon: "kb"
             title: qsTr("Switch shortcut")
-            available: false
-            unavailableReason: qsTr("Not available yet · use Next layout above")
+            sub: qsTr("Press this to move to the next layout · the bar shows which one is active")
+            available: page.kbList.length > 1
+            unavailableReason: qsTr("Add a second layout first")
+            SetChoice {
+                key: "kb_switch"
+                defaultValue: ""
+                tone: page.tone
+                segmentLimit: 0
+                options: [
+                    { value: "",                 label: qsTr("None") },
+                    { value: "alt_shift_toggle", label: qsTr("Alt + Shift") },
+                    { value: "ctrl_shift_toggle", label: qsTr("Ctrl + Shift") },
+                    { value: "alt_space_toggle", label: qsTr("Alt + Space") },
+                    { value: "caps_toggle",      label: qsTr("Caps Lock") },
+                    { value: "ralt_toggle",      label: qsTr("Right Alt") }
+                ]
+            }
         }
     }
 

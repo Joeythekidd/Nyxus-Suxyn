@@ -114,7 +114,7 @@ Flickable {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: dt.a ? (dt.as_.name || dt.a.name || dt.a.id) : ""
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
+                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
@@ -244,7 +244,7 @@ Flickable {
                     required property int modelData
                     visible: shots.contentWidth > shots.width
                     width: 32; height: 32
-                    y: (shots.height - height) / 2
+                    y: Theme.px((shots.height - height) / 2)
                     x: sa.modelData < 0 ? Theme.s3 : shots.width - width - Theme.s3
                     SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
                     SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: sa.modelData < 0 ? 180 : 0 }

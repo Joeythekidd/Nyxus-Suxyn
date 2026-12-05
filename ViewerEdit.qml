@@ -164,7 +164,7 @@ Item {
                             property real sh: 0
                             fragmentShader: Qt.resolvedUrl("shaders/viewer_adjust.frag.qsb")
                         }
-                        ShaderEffectSource {
+                        ShaderEffectSource {   // pixel-lint: soft — filter swatch preview of a photo: content, drawn by the adjust shader
                             id: swSrc
                             visible: false
                             sourceItem: swFilt

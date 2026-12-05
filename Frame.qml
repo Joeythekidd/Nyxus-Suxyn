@@ -424,6 +424,7 @@ PanelWindow {
                 anchors.fill: parent
                 visible: false
                 layer.enabled: true
+                layer.textureSize: Theme.texSize(width, height)
                 Rectangle {
                     anchors.fill: parent
                     color: "transparent"
@@ -456,6 +457,7 @@ PanelWindow {
                 id: paintHost
                 anchors.fill: parent
                 layer.enabled: true
+                layer.textureSize: Theme.texSize(width, height)
                 layer.effect: MultiEffect {
                     maskEnabled: true
                     maskSource: bandMask

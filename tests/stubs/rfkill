@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+import json, os, sys
+SP = os.environ["NMSTUB_STATE"]; st = json.load(open(SP)); a = sys.argv[1:]
+if os.environ.get("NMSTUB_LOG"): open(os.environ["NMSTUB_LOG"], "a").write("rfkill " + " ".join(a) + "\n")
+if a[:2] == ["list", "bluetooth"]:
+    if st.get("bt") is None: sys.exit(0)
+    print("0: hci0: Bluetooth\n\tSoft blocked: %s\n\tHard blocked: %s" % ("no" if st["bt"] else "yes", "no" if st.get("bt_hw", True) else "yes")); sys.exit(0)
+if a[:2] in (["block", "bluetooth"], ["unblock", "bluetooth"]):
+    st["bt"] = a[0] == "unblock"; json.dump(st, open(SP, "w")); sys.exit(0)
+sys.exit(2)

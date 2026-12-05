@@ -438,9 +438,13 @@ Singleton {
             case "windowtitlev2":
             case "workspacev2":
             case "focusedmonv2":
-            case "monitoraddedv2":
             case "monitorremoved":
             case "moveworkspacev2":
+                ctl.touch();
+                break;
+            case "monitoraddedv2":
+                // a screen was plugged in (ID,NAME,DESCRIPTION): settle its scale once it is up (decision 37)
+                ctl.settleNewScreen(dt);
                 ctl.touch();
                 break;
             default:
@@ -450,6 +454,72 @@ Singleton {
         }
     }
     Component.onCompleted: { ctl._loadStore(); ctl.sync(); }
+
+    // ── a screen just plugged in: scale (head decision 37) ───────────────
+    // The catch-all monitor rule gives a new screen `auto` scale. A screen that reports no physical
+    // size (0 x 0 mm, as some TVs, projectors and AV receivers do) gets 100% instead, the way Windows
+    // treats a 1080p TV. The helper leaves a screen with a saved line alone: a Keep always wins.
+    // Names wait in a queue, so a dock that adds two screens within the wait settles both; the planner gets
+    // them in one call. Once at start (_settleAll) it also looks at every screen that is already on, so a TV
+    // that was plugged in before sign-in (or before a shell restart) gets the same rule.
+    property var _settleQueue: []
+    property bool _settleAll: true
+    property bool _settleWarned: false
+    function settleNewScreen(data) {
+        var p = String(data || "").split(",");
+        var name = p.length >= 2 ? String(p[1]).trim() : "";
+        if (name === "")
+            return;
+        if (ctl._settleQueue.indexOf(name) < 0)
+            ctl._settleQueue = ctl._settleQueue.concat([name]);
+        settleWait.restart();
+    }
+    // emitted when a settle pass has finished (it may have changed a scale or a place): an open
+    // Settings > Display page reads the screens again, or it would still show the 2x it saw at the plug
+    signal screensSettled()
+    property double _settleStarted: 0
+    function _settleRun() {
+        if (!ctl._settleAll && ctl._settleQueue.length === 0)
+            return;
+        if (settleProc.running) {
+            // the last pass is still going: look again after the wait (onExited also does). A pass takes
+            // well under a second; one that hangs for 15 s is stopped so new screens are never stuck behind it.
+            if (Date.now() - ctl._settleStarted < 15000) {
+                settleWait.restart();
+                return;
+            }
+            console.warn("WinCtl: new-screen scale: the last pass took over 15 s; stopping it");
+            settleProc.running = false;
+        }
+        var args = ["nyxus-monitor-plan", "--apply"];
+        if (ctl._settleAll)
+            args.push("--settle-all");
+        if (ctl._settleQueue.length > 0)
+            args = args.concat(["--settle-new"], ctl._settleQueue);
+        console.info("WinCtl: new-screen scale: " + (ctl._settleAll ? "every screen" : "") + (ctl._settleAll && ctl._settleQueue.length ? " + " : "")
+                     + ctl._settleQueue.join(" "));
+        ctl._settleAll = false;
+        ctl._settleQueue = [];
+        ctl._settleStarted = Date.now();
+        settleProc.command = ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH")]
+                             .concat(args);
+        settleProc.running = true;
+    }
+    Timer { id: settleWait; interval: 900; running: true; onTriggered: ctl._settleRun() }
+    Process {
+        id: settleProc
+        onExited: function (code) {
+            console.info("WinCtl: new-screen scale: pass done (" + code + ")");
+            ctl.screensSettled();
+            if (ctl._settleQueue.length > 0) settleWait.restart();
+        }
+        stderr: StdioCollector { onStreamFinished: {
+            var t = String(this.text).trim();
+            if (t === "" || ctl._settleWarned) return;
+            ctl._settleWarned = true;            // once per session: an old planner must not fill the log
+            console.warn("WinCtl: new-screen scale: " + t);
+        } }
+    }
 
     // ── ownership: which address is which AppWindow ──────────────────────
     property var owners: ({})       // addr -> AppWindow
@@ -995,7 +1065,14 @@ Singleton {
             } else {
                 g = { x: w.x, y: w.y, w: w.w, h: w.h, max: false };
             }
-            if (!old || old.x !== g.x || old.y !== g.y || old.w !== g.w || old.h !== g.h || (old.max === true) !== g.max) {
+            // the spot is kept together with where its screen sat in the layout, so that it still
+            // means the same place on that screen after the screens are arranged differently
+            g.mx = m.x; g.my = m.y;
+            if (w.fs === 1 && !ctl.snapRec[w.address] && !ctl._normal[w.address] && old && typeof old.mx === "number") {
+                g.mx = old.mx; g.my = old.my;      // an old spot carried over keeps the layout it was taken in
+            }
+            if (!old || old.x !== g.x || old.y !== g.y || old.w !== g.w || old.h !== g.h || (old.max === true) !== g.max
+                    || old.mx !== g.mx || old.my !== g.my) {
                 app[m.name] = g;
                 changed = true;
             }
@@ -1030,7 +1107,9 @@ Singleton {
                         && (area < was * 0.8)) continue;
             }
             // other windows of the same app already there: cascade, the way a second window opens on Windows
-            var x = g.x, y = g.y, step = 0;
+            // remembered against the screen's old place in the layout: follow the screen to where it is now
+            var x = g.x + (typeof g.mx === "number" ? m.x - g.mx : 0);
+            var y = g.y + (typeof g.my === "number" ? m.y - g.my : 0), step = 0;
             for (var guard = 0; guard < 8; guard++) {
                 var hit = false;
                 for (var i = 0; i < ctl.wins.length; i++) {

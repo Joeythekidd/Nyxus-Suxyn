@@ -92,7 +92,7 @@ Flickable {
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
-                        width: parent.width * 0.64
+                        width: Theme.px(parent.width * 0.64)
                         source: home.heroShot && home.heroShot.path ? "file://" + home.heroShot.path : ""
                         fillMode: Image.PreserveAspectCrop
                         horizontalAlignment: Image.AlignLeft
@@ -129,7 +129,7 @@ Flickable {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     anchors.margins: Theme.s7
-                    width: Math.min(parent.width * 0.48, 340)
+                    width: Theme.px(Math.min(parent.width * 0.48, 340))
                     spacing: Theme.s3
                     AppCap { label: qsTr("Featured") }
                     RowLayout {
@@ -140,7 +140,7 @@ Flickable {
                             Layout.fillWidth: true
                             text: home.hero ? home.hero.name : ""
                             color: Theme.text
-                            font.family: Theme.fUi
+                            font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tDisplay
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -221,8 +221,8 @@ Flickable {
                         required property int modelData
                         visible: heroHov.hovered && home.s && home.s.featured.length > 1
                         width: 32; height: 32
-                        y: (heroBox.height - height) / 2
-                        x: ha.modelData < 0 ? heroBox.width * 0.5 - 16 : heroBox.width - width - Theme.s4
+                        y: Theme.px((heroBox.height - height) / 2)
+                        x: Theme.px(ha.modelData < 0 ? heroBox.width * 0.5 - 16 : heroBox.width - width - Theme.s4)
                         SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.85); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
                         SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: ha.modelData < 0 ? 180 : 0 }
                         TapHandler { onTapped: { var n = home.s.featured.length; home.heroAt = (home.heroAt + ha.modelData + n) % n; } }
@@ -459,11 +459,14 @@ Flickable {
                                 elide: Text.ElideRight
                             }
                             Text {
+                                id: rcWhy
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: rc.modelData.why || rc.modelData.summary || ""
                                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
+                                // cut with an ellipsis: the whole line shows when the pointer rests on the row
+                                KitTip { hovered: rcHov.hovered && rcWhy.truncated; text: rcWhy.text; side: "above" }
                             }
                         }
                         StoreAction { store: home.s; app: rc.modelData }

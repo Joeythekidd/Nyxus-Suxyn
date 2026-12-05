@@ -12,8 +12,8 @@ Node {
     property real pulseB: 1
     eulerRotation: Qt.vector3d(0, 0, 0)
 
-    readonly property color hueA: "#ff2bd6"
-    readonly property color hueB: "#ffea00"
+    readonly property color hueA: ContentPalette.magentaNeon2
+    readonly property color hueB: ContentPalette.yellowNeon1
 
     component NeonWord: Model {
         property string word: "BLAST"

@@ -726,7 +726,7 @@ PanelWindow {
                                                         anchors.centerIn: parent
                                                         visible: !thumb.has
                                                         width: 40; height: 40
-                                                        sourceSize.width: 80; sourceSize.height: 80
+                                                        sourceSize: Theme.iconTex(40)
                                                         source: Quickshell.iconPath(slot.modelData.icon, "application-x-executable")
                                                         fillMode: Image.PreserveAspectFit
                                                     }
@@ -751,7 +751,7 @@ PanelWindow {
                                                     Image {
                                                         width: 20; height: 20
                                                         anchors.verticalCenter: parent.verticalCenter
-                                                        sourceSize.width: 40; sourceSize.height: 40
+                                                        sourceSize: Theme.iconTex(20)
                                                         source: Quickshell.iconPath(slot.modelData.icon, "application-x-executable")
                                                         fillMode: Image.PreserveAspectFit
                                                     }
@@ -800,6 +800,7 @@ PanelWindow {
                                                         font.pixelSize: Theme.tCaption
                                                     }
                                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                                                    KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                                     TapHandler {
                                                         onTapped: root.closeClient(slot.modelData)
                                                     }

@@ -12,14 +12,14 @@ Node {
 
     component Panel: Node {
         property string tag: "NOW"
-        property color rim: "#00e5ff"
+        property color rim: ContentPalette.cyanNeon1
         property real ox: 0
         Model {
             source: "#Cube"
             position: Qt.vector3d(ox, 0, 0)
             scale: Qt.vector3d(1.55, 0.92, 0.08)
             materials: PrincipledMaterial {
-                baseColor: "#0a0a0e"
+                baseColor: ContentPalette.indigoDustyNight5
                 roughness: 0.08
                 metalness: 0.4
             }
@@ -50,7 +50,7 @@ Node {
         }
     }
 
-    Panel { tag: "NOW PLAYING"; rim: "#ff2bd6"; ox: -240 }
+    Panel { tag: "NOW PLAYING"; rim: ContentPalette.magentaNeon2; ox: -240 }
     Model {
         source: "#Rectangle"
         position: Qt.vector3d(-240, 0, 8)
@@ -61,7 +61,7 @@ Node {
             baseColorMap: Texture { sourceItem: screens.nowTex }
         }
     }
-    Panel { tag: "CONTINUE"; rim: "#00e5ff"; ox: -80 }
-    Panel { tag: "SCORES"; rim: "#ffea00"; ox: 80 }
-    Panel { tag: "ATTRACT"; rim: "#ff6b2b"; ox: 240 }
+    Panel { tag: "CONTINUE"; rim: ContentPalette.cyanNeon1; ox: -80 }
+    Panel { tag: "SCORES"; rim: ContentPalette.yellowNeon1; ox: 80 }
+    Panel { tag: "ATTRACT"; rim: ContentPalette.orangeNeon3; ox: 240 }
 }

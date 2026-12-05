@@ -172,7 +172,7 @@ Item {
                          ? (page.featured.title + "  ·  " + page.featured.sub)
                          : qsTr("Mounted library  ·  Return opens the cabinet")
                     color: Theme.textMuted
-                    font.family: Theme.fUi
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tTitle
                 }
             }
@@ -193,7 +193,7 @@ Item {
                     anchors.centerIn: parent
                     text: qsTr("Esc  ·  home")
                     color: Theme.iceCyan
-                    font.family: Theme.fUi
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tTitle
                     font.weight: Theme.wStrong
                 }

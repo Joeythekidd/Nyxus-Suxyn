@@ -224,7 +224,7 @@ PanelWindow {
             border.width: 1
             border.color: Theme.soften(Theme.lookSeam, 0.55)
             opacity: root.shown ? 1 : 0
-            scale: root.shown ? 1 : 0.97
+            scale: root.shown ? 1 : 0.97   // pixel-lint: motion — the open/close move only: it is 0.97 while the card is fully transparent and settles on exactly 1 when shown
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
             Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
@@ -502,6 +502,7 @@ PanelWindow {
                                     source: "file://" + pt.modelData; sourceSize.width: 128; sourceSize.height: 128
                                     fillMode: Image.PreserveAspectCrop; asynchronous: true
                                     layer.enabled: true
+                                    layer.textureSize: Theme.texSize(width, height)
                                 }
                                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.setFace(pt.modelData) }
                             }
