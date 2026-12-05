@@ -1,7 +1,11 @@
 // node tests/test_vitals_model.js - VitalsModel.js is a QML `.pragma library`; load it in a vm context.
 const fs = require("fs"), vm = require("vm"), path = require("path"), assert = require("assert");
 const ctx = {}; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "VitalsModel.js"), "utf8").replace(/^\.pragma.*$/m, ""), ctx);
+// VitalsModel.js does `.import "BatteryLogic.js" as BL` (QML only): load BatteryLogic into its own context and hand it in as BL.
+const blCtx = {}; vm.createContext(blCtx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "BatteryLogic.js"), "utf8").replace(/^\.pragma.*$/m, ""), blCtx);
+ctx.BL = blCtx;
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "VitalsModel.js"), "utf8").replace(/^\.(pragma|import).*$/mg, ""), ctx);
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const snap = { cpu: { cores: [10, 50, 90, 5], load: [1.2, 1.0, 0.8], threads: 400 }, mem: { totalKb: 16e6, swapTotalKb: 8e6, swapUsedKb: 1e6, swapPct: 12 },
   gpu: { present: true, utilPct: 40, tempC: 60, memTotalMb: 8192, memUsedMb: 1000, powerW: 22 }, disk: { rBps: 2e6, wBps: 1e5 }, net: { rxBps: 3e5, txBps: 4e4 },
