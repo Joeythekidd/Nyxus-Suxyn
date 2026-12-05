@@ -297,6 +297,30 @@ SetPage {
             }
         }
 
+        // a flood of devices is paged, never one endless list (the pager sits above the rows, always in view)
+        SetRow {
+            visible: NearbyShare.ready && page.devCount > page.devPageSize
+            icon: "sitemap"
+            title: qsTr("Devices %1–%2 of %3").arg(page.devPage * page.devPageSize + 1)
+                   .arg(Math.min(page.devCount, (page.devPage + 1) * page.devPageSize)).arg(page.devCount)
+            sub: qsTr("Page %1 of %2").arg(page.devPage + 1).arg(page.devPages)
+            Row {
+                spacing: Theme.s3
+                SetButton {
+                    text: qsTr("Previous")
+                    tone: page.tone
+                    enabled: page.devPage > 0
+                    onClicked: page.devPage = Math.max(0, page.devPage - 1)
+                }
+                SetButton {
+                    text: qsTr("Next")
+                    tone: page.tone
+                    enabled: page.devPage < page.devPages - 1
+                    onClicked: page.devPage = Math.min(page.devPages - 1, page.devPage + 1)
+                }
+            }
+        }
+
         Repeater {
             model: devModel
             delegate: ColumnLayout {
@@ -356,30 +380,6 @@ SetPage {
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // a flood of devices is paged, never one endless list
-        SetRow {
-            visible: NearbyShare.ready && page.devCount > page.devPageSize
-            icon: "sitemap"
-            title: qsTr("Devices %1–%2 of %3").arg(page.devPage * page.devPageSize + 1)
-                   .arg(Math.min(page.devCount, (page.devPage + 1) * page.devPageSize)).arg(page.devCount)
-            sub: qsTr("Page %1 of %2").arg(page.devPage + 1).arg(page.devPages)
-            Row {
-                spacing: Theme.s3
-                SetButton {
-                    text: qsTr("Previous")
-                    tone: page.tone
-                    enabled: page.devPage > 0
-                    onClicked: page.devPage = Math.max(0, page.devPage - 1)
-                }
-                SetButton {
-                    text: qsTr("Next")
-                    tone: page.tone
-                    enabled: page.devPage < page.devPages - 1
-                    onClicked: page.devPage = Math.min(page.devPages - 1, page.devPage + 1)
                 }
             }
         }
