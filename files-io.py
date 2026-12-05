@@ -2879,7 +2879,9 @@ def _hook(point: str) -> None:
     if int(f[2] or 0) not in (0, _HOOK_N[point]):
         return
     out({"hook": point, "n": _HOOK_N[point]})
-    time.sleep(float(f[1] or 5))
+    end = time.monotonic() + float(f[1] or 5)
+    while time.monotonic() < end and not _CANCEL["flag"]:    # a Cancel (SIGTERM / SIGINT) ends the pause
+        time.sleep(0.02)
 
 
 def _wal_save() -> None:
