@@ -580,6 +580,76 @@ FloatingWindow {
                 }
             return JSON.stringify({ rows: rows.length, width: Math.round(win.width), height: Math.round(win.height), faults: faults });
         }
+        // set-coverage-1205: EVERY CONTROL of the open page, read-only — its kind, the row it sits in,
+        // its store key, what it holds now, whether it can be used, and where its centre is in window
+        // coordinates (a segmented choice lists each segment). A test drives these with the real
+        // pointer and keyboard and reads the result back; nothing here changes anything.
+        function controls(): string {
+            var out = [], seen = [];
+            var kinds = ["SetSwitch", "SetSlider", "SetChoice", "SetField", "SetButton"];
+            function kindOf(it) {
+                var m = /^([A-Za-z]+?)(?:_QMLTYPE_\d+|_QML_\d+)?\(/.exec(String(it));
+                return m && kinds.indexOf(m[1]) >= 0 ? m[1] : "";
+            }
+            function rowOf(it) {
+                for (var p = it.parent; p; p = p.parent)
+                    if (p.isSetRow === true) return String(p.title || "");
+                return "";
+            }
+            function walk(it, depth) {
+                if (!it || depth > 60 || !it.visible) return;
+                var k = kindOf(it);
+                // a row that goes somewhere (a link): its centre, so a test can follow it by pointer
+                if (k === "" && it.isSetRow === true && it.navigates === true && it.available !== false
+                        && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
+                    seen.push(it);
+                    var rc = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
+                    out.push({ t: "SetNavRow", row: String(it.title || ""), key: "", en: it.enabled === true,
+                               x: Math.round(rc.x), y: Math.round(rc.y), w: Math.round(it.width), h: Math.round(it.height) });
+                }
+                if (k !== "" && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
+                    seen.push(it);
+                    var c = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
+                    var o = { t: k, row: rowOf(it), key: String(it.key || ""), en: it.enabled === true,
+                              x: Math.round(c.x), y: Math.round(c.y), w: Math.round(it.width), h: Math.round(it.height) };
+                    if (it.activeFocus === true) o.f = true;      // keyboard focus is on (or inside) it
+                    if (k === "SetSwitch") o.v = it.checked === true;
+                    else if (k === "SetSlider") { o.v = Number(it.value); o.from = Number(it.from); o.to = Number(it.to); }
+                    else if (k === "SetChoice") {
+                        o.v = it.value === undefined ? "" : String(it.value);
+                        o.seg = it.segmented === true;
+                        o.n = it._opts ? it._opts.length : 0;
+                        o.open = !!(it.menuOpen);
+                        if (o.seg) {
+                            o.segs = [];
+                            (function segs(s, d) {
+                                if (!s || d > 6) return;
+                                if (s.modelData !== undefined && s.on !== undefined && s.visible) {
+                                    var q = s.mapToItem(win.contentItem, s.width / 2, s.height / 2);
+                                    o.segs.push({ l: String(s.modelData.label), v: String(s.modelData.value), on: s.on === true,
+                                                  x: Math.round(q.x), y: Math.round(q.y) });
+                                    return;
+                                }
+                                var ks = s.children || [];
+                                for (var j = 0; j < ks.length; j++) segs(ks[j], d + 1);
+                            })(it, 0);
+                        }
+                    }
+                    else if (k === "SetField") o.v = String(it.text || "");
+                    else if (k === "SetButton") { o.v = String(it.text || ""); o.danger = it.danger === true; }
+                    out.push(o);
+                }
+                var kids = it.children;
+                if (kids) for (var i = 0; i < kids.length; i++) walk(kids[i], depth + 1);
+                if (it.contentItem && it.contentItem !== it) walk(it.contentItem, depth + 1);
+            }
+            walk(win.contentItem, 0);
+            var f = win.pageFlick(), top = 0, bottom = win.height;
+            if (f) { var fp = f.mapToItem(win.contentItem, 0, 0); top = Math.round(fp.y); bottom = Math.round(fp.y + f.height); }
+            return JSON.stringify({ key: win.currentKey, view: [top, bottom], w: Math.round(win.width), h: Math.round(win.height),
+                                    scroll: f ? Math.round(f.contentY) : -1, extent: f ? Math.round(f.contentHeight) : -1,
+                                    controls: out });
+        }
         function engage(): string {
             win.goHome();
             win.raiseWindow();

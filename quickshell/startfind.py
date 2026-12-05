@@ -4,6 +4,13 @@
   startfind.py q <query>      JSON: {"files":[...],"dirs":[...],"total":N,"state":"ok|building|none"}
   startfind.py ensure [SEC]   rebuild in the background when the index is older than SEC (default 300)
   startfind.py build          rebuild now (nice 19, idle IO) - used by the timer and by `ensure`
+  startfind.py stat           JSON: {"count":N,"age":SEC|null,"building":bool,"files":bool,"hidden":bool,"exclude":[...]}
+
+Settings > Privacy & security > Search (set-coverage-1205) owns three keys in ~/.config/nyxus/settings.json,
+read here on every call (a missing key is the shipped default):
+  search_files   (bool, true)  Start looks in your files at all; false answers every query with state "off"
+  search_hidden  (bool, true)  a query that starts with "." also searches hidden entries
+  search_exclude (list, [])    folders left out: never written to the index, and dropped from every answer
 
 The index is one text file of absolute paths under $HOME (folders end in "/"), written atomically
 to ~/.cache/nyxus/startfind/index.txt. It skips every dot-entry (so .cache, .local/share/Trash,
@@ -18,13 +25,47 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".ca
 IDX = os.path.join(CACHE, "index.txt")
 LOCK = os.path.join(CACHE, "build.lock")
 SKIP = {"node_modules", "__pycache__", ".git", ".cache"}
+SETTINGS = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "nyxus", "settings.json")
 MAX_FILES = 60      # candidates examined per query after ranking
 OUT_FILES = 12
 OUT_DIRS = 8
 
 
+def prefs():
+    """the three Search keys, defaults filled in; an unreadable file is the defaults (never an error)."""
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    ex = d.get("search_exclude", [])
+    out = []
+    for p in ex if isinstance(ex, list) else []:
+        p = os.path.expanduser(str(p)).rstrip("/")
+        if p.startswith("/") and p not in out:
+            out.append(p)
+    return {"files": d.get("search_files", True) is not False,
+            "hidden": d.get("search_hidden", True) is not False,
+            "exclude": out}
+
+
+def excluded(path, ex):
+    """True when path (a line of the index: folders end in "/") is one of the left-out folders or inside one."""
+    p = path.rstrip("\n")
+    for e in ex:
+        if p == e or p == e + "/" or p.startswith(e + "/"):
+            return True
+    return False
+
+
 def build():
+    pr = prefs()
+    if not pr["files"]:
+        return                                 # file search is off: nothing is indexed
     os.makedirs(CACHE, exist_ok=True)
+    ex = pr["exclude"]
     # one build at a time
     try:
         if time.time() - os.path.getmtime(LOCK) < 600:
@@ -44,12 +85,15 @@ def build():
                 p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 for raw in p.stdout:
                     line = raw.decode("utf-8", "surrogateescape")
+                    if ex and excluded(line, ex):
+                        continue
                     out.write(line)
                     n += 1
                 p.wait()
             else:
                 for dp, dns, fns in os.walk(HOME, followlinks=False):
-                    dns[:] = [d for d in dns if not d.startswith(".") and d not in SKIP]
+                    dns[:] = [d for d in dns if not d.startswith(".") and d not in SKIP
+                              and not (ex and excluded(os.path.join(dp, d), ex))]
                     for d in dns:
                         out.write(os.path.join(dp, d) + "/\n"); n += 1
                     for f in fns:
@@ -68,6 +112,8 @@ def age():
 
 
 def ensure(maxage):
+    if not prefs()["files"]:
+        return False
     a = age()
     if a is not None and a < maxage:
         return False
@@ -122,13 +168,37 @@ def hidden_hits(query):
     return r.stdout.decode("utf-8", "surrogateescape").splitlines()
 
 
+def stat():
+    pr = prefs()
+    count = 0
+    try:
+        with open(IDX, "rb") as f:
+            for _ in f:
+                count += 1
+    except OSError:
+        count = 0
+    a = age()
+    try:
+        building = time.time() - os.path.getmtime(LOCK) < 600
+    except OSError:
+        building = False
+    return {"count": count, "age": None if a is None else int(a), "building": building,
+            "files": pr["files"], "hidden": pr["hidden"], "exclude": pr["exclude"]}
+
+
 def query(q):
     q = q.strip()
     words = [w for w in q.lower().split() if w]
     if not words:
         return {"files": [], "dirs": [], "total": 0, "state": "ok"}
+    pr = prefs()
+    if not pr["files"]:
+        return {"files": [], "dirs": [], "total": 0, "state": "off"}
+    ex = pr["exclude"]
     lines = None
     state = "ok"
+    if q.startswith(".") and not pr["hidden"]:
+        return {"files": [], "dirs": [], "total": 0, "state": "ok"}
     if q.startswith("."):
         lines = hidden_hits(q)
         words = [q.lower()]
@@ -157,6 +227,8 @@ def query(q):
         if not ln:
             continue
         if key not in ln.lower():
+            continue
+        if ex and excluded(ln, ex):
             continue
         isdir = ln.endswith("/")
         sc = score(ln, words, isdir)
@@ -190,6 +262,8 @@ def main(a):
         ensure(float(a[1]) if len(a) > 1 else 300)
     elif cmd == "q":
         print(json.dumps(query(" ".join(a[1:])), ensure_ascii=True))
+    elif cmd == "stat":
+        print(json.dumps(stat(), ensure_ascii=True))
     else:
         print(__doc__)
         return 2

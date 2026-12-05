@@ -601,6 +601,30 @@ SetPage {
         }
     }
 
+    // ── HEARING (set-coverage-1205) ──────────────────────────────────────
+    // A visual alert for the chime: ScreenFlash.qml pulses every screen when a notification or alert would sound.
+    SetCard {
+        heading: qsTr("Hearing")
+        tone: page.tone
+        SetRow {
+            icon: "bell"
+            title: qsTr("Flash the screen for alerts")
+            sub: qsTr("A soft light pulse on every screen when a notification or alert arrives · works with the sound on or off")
+            SetSwitch { key: "a11y_flash_alerts"; defaultValue: false; tone: page.tone }
+        }
+        SetRow {
+            visible: SettingsStore.boolValue("a11y_flash_alerts", false)
+            icon: "eye"
+            title: qsTr("Try it")
+            sub: qsTr("Shows the flash once")
+            SetButton {
+                text: qsTr("Flash now")
+                tone: page.tone
+                onClicked: Sys.visualAlert()
+            }
+        }
+    }
+
     // ── ALSO ON THIS MACHINE ─────────────────────────────────────────────
     // Pointer size lives on the Mouse pointer page (one key, cursor_size);
     // this row is the door to it so nobody has to know that. The other two
@@ -649,6 +673,6 @@ SetPage {
     SetResetRow {
         what: qsTr("Accessibility")
         keys: ["reduced_motion", "font_scale", "high_contrast",
-               "colour_vision_filter", "colour_vision_severity"]
+               "colour_vision_filter", "colour_vision_severity", "a11y_flash_alerts"]
     }
 }

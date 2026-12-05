@@ -32,3 +32,35 @@ function merge(current, toggle) {
     if (TOGGLES.indexOf(toggle) !== -1) parts.push("grp:" + toggle);
     return parts.join(",");
 }
+
+// set-coverage-1205: the Caps Lock key and the Compose key (Settings ▸ Keyboard), merged the same way as the
+// grp: toggle: every option of ANOTHER family stays exactly as it is; only this family's option is added,
+// replaced or (value "") removed. Only the values the page offers are ever sent.
+var FAMILIES = {
+    caps:    ["escape", "ctrl_modifier", "backspace", "none", "swapescape"],
+    compose: ["ralt", "rwin", "menu", "caps", "sclk", "prsc"]
+};
+function isFamilyValue(fam, val) {
+    return Object.prototype.hasOwnProperty.call(FAMILIES, fam) && FAMILIES[fam].indexOf(val) !== -1;
+}
+// the live value of a family ("" = none), e.g. familyValue("caps:escape,compose:ralt", "compose") = "ralt"
+function familyValue(current, fam) {
+    var p = _parts(current);
+    if (p === null) return "";
+    for (var i = 0; i < p.length; ++i)
+        if (p[i].indexOf(fam + ":") === 0) return p[i].substring(fam.length + 1);
+    return "";
+}
+function mergeFamily(current, fam, val) {
+    var p = _parts(current);
+    if (p === null) return null;
+    p = p.filter(function (x) { return x.indexOf(fam + ":") !== 0; });
+    if (isFamilyValue(fam, val)) p.push(fam + ":" + val);
+    return p.join(",");
+}
+// Reset: take out exactly the option this shell added (fam:val); anything else stays.
+function withoutFamily(current, fam, val) {
+    var p = _parts(current);
+    if (p === null) return null;
+    return p.filter(function (x) { return x !== fam + ":" + val; }).join(",");
+}

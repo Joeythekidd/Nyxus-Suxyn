@@ -72,6 +72,7 @@ Singleton {
           glyph: "\uf132",
           sections: [
               { title: "", keys: ["security", "privacy", "permissions", "firewall"] },
+              { title: qsTr("Search"), keys: ["search"] },
               { title: qsTr("Sharing"), keys: ["screen_share"] },
               { title: qsTr("Firmware"), keys: ["secboot"] } ] },
         { id: "updates",  title: qsTr("Updates & backup"),
@@ -145,7 +146,7 @@ Singleton {
         { key: "apps", title: qsTr("Apps & defaults"),
           blurb: qsTr("Browser, photos, mail, files — which app opens what"),
           glyph: "", cat: "apps", module: 6, page: "SetPageApps.qml",
-          keywords: "default browser,default apps,default email,default music player,default video player,file associations,open with,web browser,change default,default program,apps,applications,programs,default,handler,mime,"
+          keywords: "installed apps,uninstall,remove app,app list,programs,app updates,default browser,default apps,default email,default music player,default video player,file associations,open with,web browser,change default,default program,apps,applications,programs,default,handler,mime,"
                   + "browser,mail,photos,pictures,startup,autostart" },
         { key: "app-notes", title: qsTr("Notes"),
           blurb: qsTr("Notebook type size, sidebar, autosave"),
@@ -341,7 +342,7 @@ Singleton {
           blurb: qsTr("Layout, repeat rate and delay, num lock at sign-in"),
           glyph: "", cat: "devices", module: 3, page: "SetPageKeyboard.qml",
           group: "Input",
-          keywords: "keyboard,keyboard layout,key repeat,repeat rate,caps lock,num lock,typing speed,input language,keyboard settings,keyboard,layout,repeat,delay,rate,shortcut,keybind,"
+          keywords: "keyboard,keyboard layout,key repeat,repeat rate,caps lock,caps lock key,modifier keys,compose key,compose,special characters,accents,num lock,typing speed,input language,keyboard settings,keyboard,layout,repeat,delay,rate,shortcut,keybind,"
                   + "numlock,capslock,compose,polling,xkb,variant" },
 
         { key: "shortcuts", title: qsTr("Keyboard shortcuts"),
@@ -461,7 +462,7 @@ Singleton {
         { key: "access", title: qsTr("Accessibility"),
           blurb: qsTr("Reduce motion, text size, contrast, screen reader, on-screen keyboard, magnifier"),
           glyph: "", cat: "access", module: 6, page: "SetPageAccess.qml",
-          keywords: "sticky keys,slow keys,bounce keys,filter keys,mono audio,mono sound,color filter,colour filter,color blind,colorblind,grayscale,bigger cursor,larger pointer,screen magnifier,narrator,text to speech,easy access,accessibility,ease of access,a11y,reduce motion,reduced motion,"
+          keywords: "flash the screen,flash screen,visual alerts,flash alerts,hearing,deaf,sticky keys,slow keys,bounce keys,filter keys,mono audio,mono sound,color filter,colour filter,color blind,colorblind,grayscale,bigger cursor,larger pointer,screen magnifier,narrator,text to speech,easy access,accessibility,ease of access,a11y,reduce motion,reduced motion,"
                   + "animations,still,large text,text size,font scale,bigger text,"
                   + "contrast,screen reader,orca,speech,read aloud,on-screen keyboard,"
                   + "squeekboard,touch keyboard,magnifier,zoom,lens,keyboard only,"
@@ -480,6 +481,14 @@ Singleton {
           keywords: "security,fingerprint,sign in options,secure,disk encryption,virus,antivirus,scan for viruses,security,hemera,firewall,apparmor,scan,clamav,quarantine,"
                   + "lock,lock now,sudo,polkit,encryption,luks,hardening,virus,"
                   + "fingerprint,face,howdy,sign in,password,tpm,secure boot" },
+        // set-coverage-1205: what Start search looks through (Windows: Privacy & security > Searching;
+        // macOS: Spotlight). startfind.py reads its three keys.
+        { key: "search", title: qsTr("Search"),
+          blurb: qsTr("What Start search looks through, folders it leaves out, and its history"),
+          glyph: "", cat: "privacy", module: 6, page: "SetPageSearch.qml",
+          keywords: "search,start search,file search,find files,searching,spotlight,indexing,index,rebuild index,"
+                  + "search index,exclude folder,excluded folders,leave out,hidden files,search history,"
+                  + "command history,run history,clear history,search permissions,find my files" },
         { key: "screen_share", title: qsTr("Screen sharing"),
           blurb: qsTr("What happens when an app asks to share your screen"),
           glyph: "", cat: "privacy", module: 4, page: "SetPageScreenshare.qml",
@@ -496,7 +505,7 @@ Singleton {
           glyph: "", cat: "privacy", module: 6, page: "SetPagePrivacy.qml",
           group: "What leaves",
           keywords: "privacy,camera,microphone access,app permissions,clipboard,clipboard history,recent files,location access,clear history,tracking,privacy,history,recent files,telemetry,tracking,"
-                  + "clear,clipboard history,search history,location,cliphist,"
+                  + "clear,clipboard history,location,cliphist,"
                   + "automatic time zone,weather location,weather finds my place,use my location,geolocation,gps,"
                   + "crash reports,crash report,kde connect,phone link,kdeconnect" },
         { key: "permissions", title: qsTr("App permissions"),

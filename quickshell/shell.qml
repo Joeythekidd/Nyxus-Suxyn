@@ -637,6 +637,8 @@ ShellRoot {
         }
     }
     Toasts {}
+    // set-coverage-1205: Accessibility ▸ Flash the screen for alerts (nothing mapped while idle)
+    ScreenFlash {}
     // Volume / mic / brightness OSD. Self-driving: Pipewire for volume+mic,
     // udev+brightnessctl for the backlight. No hyprland.conf edit — the keys
     // already change the values; this surface reads them. See Osd.qml.
