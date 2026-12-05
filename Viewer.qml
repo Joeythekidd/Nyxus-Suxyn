@@ -220,7 +220,7 @@ AppWindow {
         return i >= 0 ? p.substring(i + 1) : p;
     }
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/viewer-io.py"; }
+    function io() { return Quickshell.shellPath("viewer-io.py"); }
     function fileUrl(p) {
         var s = String(p || "");
         if (!s.length) return "";
