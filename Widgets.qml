@@ -330,24 +330,37 @@ Scope {
     Process {
         id: vsProc
         command: ["python3", (Quickshell.env("HOME") || "") + "/.config/quickshell/sysmon-io.py", "snapshot", "12"]
-        environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card" })
+        environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card",
+                        "NYXUS_AWAY": AwayWatch.away ? "1" : "0" })
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (!j || j.ok === false) return;
+                    // Q-002c: away, the card was not asked; keep the last GPU reading on screen
+                    if (AwayWatch.away && root.vsSnap && root.vsSnap.gpus) { j.gpu = root.vsSnap.gpu; j.gpus = root.vsSnap.gpus; }
                     root.vsHist = VitalsModel.ingest(root.vsHist, j);
                     root.vsSnap = j;
                 } catch (e) { console.warn("[Widgets] vitals snapshot parse failed: " + e); }
             }
         }
     }
+    // Q-002c: while away (AwayWatch) this is once a minute; the first input runs one sample at once.
     Timer {
-        interval: 8000
+        interval: AwayWatch.away ? 60000 : 8000
         repeat: true
         running: root.on("vitals")
         triggeredOnStart: true
         onTriggered: if (!vsProc.running) vsProc.running = true
+    }
+    Connections {
+        target: AwayWatch
+        function onAwayChanged() {
+            if (AwayWatch.away) return;
+            if (root.on("vitals") && !vsProc.running) vsProc.running = true;
+            if (root.on("nowplaying") && MediaSource.hasPlayer && !mpStat.running) mpStat.running = true;
+            if (root.on("weather") || root.on("clock")) wxFile.reload();
+        }
     }
     readonly property string vsBatText: {
         if (!Sys.hasBattery) return "";
@@ -1197,7 +1210,7 @@ Scope {
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {
         running: root.on("weather") && !root.wxHas
-        interval: 5000; repeat: true
+        interval: AwayWatch.away ? 60000 : 5000; repeat: true
         onTriggered: wxFile.reload()
     }
     // Once a minute while shown: is the cache stale enough to ask its owner for a new copy?
@@ -1319,7 +1332,7 @@ Scope {
     }
     Timer {
         running: root.on("nowplaying") && MediaSource.hasPlayer
-        interval: root.mpIpc.alive === true ? 2500 : 8000
+        interval: AwayWatch.away ? 60000 : (root.mpIpc.alive === true ? 2500 : 8000)
         repeat: true; triggeredOnStart: true
         onTriggered: if (!mpStat.running) mpStat.running = true
     }
