@@ -1499,24 +1499,46 @@ Item {
     property real detDt: 0.012
     readonly property var detAt: detSeed === 0 ? []
         : String(Quickshell.env("NYXUS_SWIRL_DET_AT") || "").split(",").filter(x => x.length > 0).map(x => parseInt(x))
-    // the first step waits NYXUS_SWIRL_DET_START ms (default 9000) so that nothing that settles on the wall clock
-    // while the shell starts (window size, perf tier, fades) can land on a different step from run to run
+    // The first step waits NYXUS_SWIRL_DET_START ms (default 9000) so that nothing that settles on the wall clock
+    // while the shell starts (window size, fades) can land on a different step. After the last DET_AT step the
+    // field starts again from nothing with the same seed, NYXUS_SWIRL_DET_PASSES times in all (default 1): the
+    // order in which Qt updates the solver's layers differs from one process to the next (and the field with it),
+    // so two settings can only be compared step for step as two passes of ONE process.
     property bool _detHold: detSeed !== 0
+    property int _detS: 0
+    property int _detStep: 0
+    property int _detPass: 0
+    readonly property int _detPasses: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_PASSES") || "1") || 1)
+    function _detRestart() {
+        _primeSteps = 0; time = 0; _stepCount = 0; _detS = 0; _detPass++;
+        _roam = null; _bolts = [null, null]; _boltLive = false;
+        _lastPoke = -1e9; _lastPaint = -1e9; _idleRateNow = false;
+        _dolPending = null; _plsPending = null; _dolLive = false; _plsLive = false;
+        velSplat.dolA = _zero; dyeSplat.dolA = _zero; velSplat.pls = _zero; dyeSplat.pls = _zero;
+        for (let i = 0; i < 6; i++) _clearSlot(i);
+        _pHave = false; _pLast = false; _emitters = []; _dollops = []; _introAt = -1;
+        _sw = ({ n: 0, seen: 0, at: 0 });
+        _buildStirrers();
+        console.warn("SWIRLDET pass", _detPass, "starts, size", width, height, _simW, _simH);
+        _detHold = false;
+    }
     Timer {
         interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_START") || "9000") || 9000)
         running: root.detSeed !== 0
-        onTriggered: { console.warn("SWIRLDET start", root.width, root.height, root._simW, root._simH, root._detS); root._detHold = false; }
+        onTriggered: root._detRestart()
     }
-    property int _detS: 0
-    property int _detStep: 0
     function _detPause(k) {
         _detHold = true; _detStep = k; detHold.restart();
-        console.warn("SWIRLDET pause at", k, "time", time.toFixed(4), "rng", _detS, "size", width, height, _simW, _simH);
+        console.warn("SWIRLDET pause at", k, "pass", _detPass, "time", time.toFixed(4), "rng", _detS);
     }
     Timer {
         id: detHold
         interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_HOLD") || "0") || 0)
-        onTriggered: { console.warn("SWIRLDET resume after", root._detStep); root._detHold = false; }
+        onTriggered: {
+            console.warn("SWIRLDET resume after", root._detStep, "pass", root._detPass);
+            if (root._detStep === root.detAt[root.detAt.length - 1] && root._detPass < root._detPasses) root._detRestart();
+            else root._detHold = false;
+        }
     }
     function _rand() {
         if (detSeed === 0) return Math.random();
