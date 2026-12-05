@@ -2751,39 +2751,296 @@ def _stamped(e):
 
 
 class _Quiet(_Progress):
-    """Progress for Undo / Redo: they answer with one line, never progress lines."""
+    """Progress that prints nothing (the recovery of a step a kill interrupted)."""
     def tick(self, cur: int, force: bool = False):
         pass
 
 
+# ── a step that survives being killed (Q-017c) ──────────────────────────
+# Undo / Redo of a move from another drive copies into a HIDDEN temp name in the target folder,
+# checks every byte, and only then renames it into place (never over anything). A small
+# write-ahead note (files-step.json) says what the running step has done so far, and the
+# journal entry is removed only when the step has finished. A kill at ANY moment therefore
+# leaves: the good copy where it was, the real name either absent or the whole file, and Undo
+# still offered. The next run (with no step running: the step lock) removes only its OWN temp
+# names and finishes a move whose verified copy was already in place.
+STEP_WAL = STATE_HOME / "nyxus/files-step.json"
+STEP_LOCK = STATE_HOME / "nyxus/files-undo.json.step"
+_TMP_RE = re.compile(r"^\.nyxus-undo-[0-9]+-[0-9a-f]{8}\.part$")
+# Test hook: "point:seconds" pauses there (before-rename | after-rename) so a test can kill it.
+STEP_HOOK = os.environ.get("NYXUS_FILES_STEP_HOOK") or ""
+_STEP = {"prog": None, "wal": None, "moved": {}, "trashed": {}}
+
+
+def _hook(point: str) -> None:
+    if STEP_HOOK and STEP_HOOK.split(":")[0] == point:
+        out({"hook": point})
+        time.sleep(float((STEP_HOOK.split(":") + ["5"])[1] or 5))
+
+
+def _wal_save() -> None:
+    w = _STEP["wal"]
+    if w is None:
+        return
+    STEP_WAL.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STEP_WAL.with_name(STEP_WAL.name + f".{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(w))
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, STEP_WAL)
+
+
+def _wal_note(item: dict):
+    """Record one thing the running step did (or is about to do); returns the record to update."""
+    w = _STEP["wal"]
+    if w is None:
+        return None
+    w["items"].append(item)
+    try:
+        _wal_save()
+    except OSError as e:
+        _log_exc("files step note", e)
+    return item
+
+
+def _wal_set(rec, state: str) -> None:
+    if rec is None:
+        return
+    if state == "":
+        try:
+            _STEP["wal"]["items"].remove(rec)
+        except (ValueError, TypeError, KeyError):
+            pass
+    else:
+        rec["state"] = state
+    try:
+        _wal_save()
+    except OSError as e:
+        _log_exc("files step note", e)
+
+
+def _rename_noreplace(a: Path, b: Path) -> None:
+    """rename(a, b) that never replaces anything at b (renameat2 RENAME_NOREPLACE; on a
+    filesystem without it: refuse if b exists, then rename)."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        fn = libc.renameat2
+        fn.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+        fn.restype = ctypes.c_int
+    except (OSError, AttributeError, ImportError):
+        fn = None
+    if fn is not None:
+        if fn(-100, os.fsencode(str(a)), -100, os.fsencode(str(b)), 1) == 0:   # AT_FDCWD, RENAME_NOREPLACE
+            return
+        en = ctypes.get_errno()
+        if en not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP):
+            raise OSError(en, os.strerror(en))
+    if os.path.lexists(b):
+        raise FileExistsError(errno.EEXIST, "already exists")
+    os.rename(a, b)
+
+
+def _fsync_dir(p: Path) -> None:
+    try:
+        fd = os.open(p, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError as e:
+        _log_exc("files fsync folder", e)
+
+
 def _move_safe(src: Path, dst: Path) -> None:
     """Move src to dst (which must not exist). On one drive: a rename. To another drive:
-    copy -> fsync -> verify every byte -> remove ONLY the verified source entries, exactly as
-    a move in the window does. On any failure the half-made copy is removed again, the source
-    is left as it was, and OSError says why in words plain() understands."""
+    copy into a hidden temp name next to dst -> fsync -> verify every byte -> rename it into
+    place (never over anything) -> remove ONLY the verified source entries. A failure, Cancel
+    (SIGTERM) or a kill never leaves a truncated file under the real name; on a failure the
+    temp copy is removed again, the source is left as it was, and OSError says why in words
+    plain() understands."""
     if os.path.lexists(dst):
         raise FileExistsError(errno.EEXIST, "already exists")
+    if _CANCEL["flag"]:
+        raise OSError(errno.ECANCELED, "cancelled")
+    prog = _STEP["prog"] or _Quiet(0, 1)
+    prog.index += 1
+    prog.name = dst.name
+    prog.phase = "copy"
     try:
         os.rename(src, dst)
+        _wal_note({"src": str(src), "dst": str(dst), "state": "done"})
         return
     except OSError as e:
         if e.errno != errno.EXDEV:
             raise
+    prog.tick(0, force=True)
+    tmp = dst.parent / f".nyxus-undo-{os.getpid()}-{os.urandom(4).hex()}.part"
+    rec = _wal_note({"src": str(src), "dst": str(dst), "tmp": str(tmp), "state": "copy"})
     man = []
-    prog = _Quiet(0, 1)
+    why = ""
     try:
-        _copy_tree(src, dst, prog, man)
-        _fsync_tree(dst)
-        why = _verify_copy(src, dst, man, prog)
-    except BaseException as e:  # noqa: BLE001 — a GLib error from the copy, a full disk, Ctrl+C
-        _rm_made(dst)                        # never leave a half copy behind
+        _copy_tree(src, tmp, prog, man)
+        _fsync_tree(tmp)
+        t0, b0 = prog.total, prog.base
+        why = _verify_copy(src, tmp, man, prog)
+        prog.phase, prog.total, prog.base = "copy", t0, b0
+        if not why:
+            _wal_set(rec, "placing")
+            _hook("before-rename")
+            _rename_noreplace(tmp, dst)
+            _hook("after-rename")
+    except BaseException as e:  # noqa: BLE001 — a GLib error from the copy, a full disk, Cancel
+        _rm_made(tmp)                        # never leave a half copy behind (gone already if it was placed)
+        _wal_set(rec, "")
+        if isinstance(e, _Cancelled):
+            raise OSError(errno.ECANCELED, "cancelled") from None
         if isinstance(e, OSError) or not isinstance(e, Exception):
             raise
         raise OSError(errno.EIO, str(getattr(e, "message", None) or e)) from None
     if why:
-        _rm_made(dst)
+        _rm_made(tmp)
+        _wal_set(rec, "")
         raise OSError(errno.EIO, f"Could not put it back: {why}")
+    _fsync_dir(dst.parent)
+    _wal_set(rec, "placed")
     _remove_verified(src, man)
+    _wal_set(rec, "done")
+
+
+def _finish_placed(src: Path, dst: Path) -> None:
+    """A kill came after the verified copy was renamed into place at dst but before the source
+    was removed: remove from src ONLY what dst holds byte for byte (anything else stays)."""
+    q = _Quiet(0, 1)
+    man = []
+    try:
+        st = src.lstat()
+    except OSError:
+        return
+    if stat.S_ISDIR(st.st_mode):
+        man.append(("", "d", 0))
+        for root, dirs, files in os.walk(src):
+            for n in dirs + files:
+                p = os.path.join(root, n)
+                rel = os.path.relpath(p, src)
+                try:
+                    s = os.lstat(p)
+                except OSError:
+                    continue
+                man.append((rel, "l" if stat.S_ISLNK(s.st_mode) else ("d" if stat.S_ISDIR(s.st_mode) else "f"),
+                            s.st_size))
+    else:
+        man.append(("", "l" if stat.S_ISLNK(st.st_mode) else "f", st.st_size))
+    keep = []
+    for rel, kind, size in man:
+        s, d = (src / rel, dst / rel) if rel else (src, dst)
+        try:
+            ss, ds = s.lstat(), d.lstat()
+            if kind == "d":
+                ok = stat.S_ISDIR(ds.st_mode)
+            elif kind == "l":
+                ok = stat.S_ISLNK(ds.st_mode) and os.readlink(s) == os.readlink(d)
+            else:
+                ok = (stat.S_ISREG(ss.st_mode) and stat.S_ISREG(ds.st_mode) and ss.st_size == ds.st_size
+                      and _same_bytes(str(s), str(d), q))
+        except OSError:
+            ok = False
+        if ok:
+            keep.append((rel, kind, size))
+    _remove_verified(src, keep)
+
+
+def _recover() -> None:
+    """With the step lock held (no Undo / Redo running): tidy up after a step that was killed.
+    Removes only this helper's own temp names, finishes a verified move that was already in
+    place, and keeps a note of what that step had finished so a retry counts it as done."""
+    try:
+        w = json.loads(STEP_WAL.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError):
+        w = None
+    if not isinstance(w, dict) or not isinstance(w.get("items"), list):
+        try:
+            STEP_WAL.unlink()
+        except OSError:
+            pass
+        return
+    kept = []
+    for it in w["items"]:
+        if not isinstance(it, dict):
+            continue
+        s, d, t, st = it.get("src"), it.get("dst"), it.get("tmp"), it.get("state")
+        if not (_abs_ok(s) and _abs_ok(d)):
+            continue
+        if t is not None:
+            if not (_abs_ok(t) and _TMP_RE.match(os.path.basename(t)) and os.path.dirname(t) == os.path.dirname(d)):
+                continue
+            if os.path.lexists(t) and not os.path.islink(t):
+                if st in ("copy", "placing"):
+                    _rm_made(Path(t))        # a half copy, or a checked one never put in place: the source is whole
+                continue
+            if st == "copy":
+                continue                     # nothing was made
+        if st in ("placing", "placed"):
+            if os.path.lexists(s) and os.path.lexists(d):
+                _finish_placed(Path(s), Path(d))
+            st = "done"
+        if st == "done" and not os.path.lexists(s) and os.path.lexists(d):
+            kept.append({"src": s, "dst": d, "state": "done", **({"titem": it["titem"]} if "titem" in it else {})})
+        elif st == "trashed" and isinstance(it.get("titem"), dict) and not os.path.lexists(s):
+            kept.append({"src": s, "dst": d, "state": "trashed", "titem": it["titem"]})
+    w["items"] = kept
+    _STEP["wal"] = w
+    try:
+        _wal_save()
+    finally:
+        _STEP["wal"] = None
+
+
+def _xdev(src: Path, target_dir: Path) -> bool:
+    try:
+        dev = os.lstat(src).st_dev
+    except OSError:
+        return False
+    p = target_dir
+    while True:
+        try:
+            return os.stat(p).st_dev != dev
+        except OSError:
+            if p.parent == p:
+                return False
+            p = p.parent
+
+
+def _plan(e, depth: int = 0) -> tuple:
+    """(items, bytes that must be copied) of one journal entry, for the progress card."""
+    if not isinstance(e, dict) or depth > 40:
+        return 0, 0
+    t, pairs, n = e.get("t"), [], 0
+    if t == "trash":
+        for it in e.get("items") or []:
+            if isinstance(it, dict) and _abs_ok(it.get("orig")) and it.get("name") and _trash_name_ok(it.get("name")):
+                pairs.append((TRASH_FILES / it["name"], Path(it["orig"]).parent))
+            else:
+                n += 1
+    elif t in ("move", "renames"):
+        for pr in e.get("pairs") or []:
+            if isinstance(pr, list) and len(pr) == 2 and _abs_ok(pr[0]) and _abs_ok(pr[1]):
+                pairs.append((Path(pr[1]), Path(pr[0]).parent))
+    elif t in ("restored", "copy", "create"):
+        n += len(_made_list(e))
+    elif t == "multi":
+        total = 0
+        for s in e.get("steps") or []:
+            a, b = _plan(s, depth + 1)
+            n, total = n + a, total + b
+        return n, total
+    else:
+        n = 1
+    total = sum(_tree_size(s) for s, tp in pairs if _xdev(s, tp))
+    return n + len(pairs), total
 
 
 def _undo_one(e: dict) -> tuple:
@@ -2808,6 +3065,15 @@ def _undo_one(e: dict) -> tuple:
                 continue
             name = nm or _trash_lookup(orig)
             src = TRASH_FILES / name if name else None
+            fin = _STEP["moved"].get(str(src)) if src is not None else None
+            if fin and not os.path.lexists(src) and os.path.lexists(fin):
+                try:                         # a killed run had already put it back: finish its tidy-up
+                    (TRASH_INFO / (name + ".trashinfo")).unlink()
+                except OSError:
+                    pass
+                done += 1
+                back.append(fin)
+                continue
             if not name or not _trash_name_ok(name) or not os.path.lexists(src):
                 failed.append(f"{os.path.basename(orig)} is no longer in the Trash")
                 continue
@@ -2832,10 +3098,12 @@ def _undo_one(e: dict) -> tuple:
         paths, ids = _made_list(e), e.get("ids")
         if not isinstance(ids, list) or len(ids) != len(paths):
             return 0, [unsafe], None, None
-        ok_p, ok_i = [], []
+        ok_p, ok_i, prior = [], [], []
         for q, rec in zip(paths, ids):
             if not _abs_ok(q):
                 failed.append(unsafe)
+            elif not os.path.lexists(q) and isinstance(_STEP["trashed"].get(q), dict):
+                prior.append(_STEP["trashed"][q])   # a killed run had already sent it to the Trash
             elif not os.path.lexists(q):
                 failed.append(f"{os.path.basename(q)} is gone")
             elif not _still_same(q, rec, True):
@@ -2843,7 +3111,17 @@ def _undo_one(e: dict) -> tuple:
             else:
                 ok_p.append(q)
                 ok_i.append(rec)
-        d, f, items = _trash_core(ok_p)
+        d, f, items = len(prior), [], list(prior)
+        prog = _STEP["prog"]
+        for q in ok_p:
+            if prog is not None:
+                prog.index += 1
+                prog.name = os.path.basename(q)
+                prog.tick(0)
+            d1, f1, it1 = _trash_core([q])
+            d, f, items = d + d1, f + f1, items + it1
+            for ti in it1:
+                _wal_note({"src": q, "dst": q, "state": "trashed", "titem": ti})
         rest = [(q, rec) for q, rec in zip(ok_p, ok_i) if os.path.lexists(q)]
         return (d, failed + f, ({"t": "trash", "items": items, "label": lab} if items else None),
                 ({"t": t, "paths": [q for q, _r in rest], "ids": [r for _q, r in rest], "label": lab} if rest else None))
@@ -2874,6 +3152,11 @@ def _undo_one(e: dict) -> tuple:
                 failed.append(unsafe)
                 continue
             s, d = Path(pr[0]), Path(pr[1])
+            fin = _STEP["moved"].get(str(d))
+            if fin and not os.path.lexists(d) and os.path.lexists(fin):
+                done += 1                    # a killed run had already moved it back
+                pairs_back.append([str(d), fin])
+                continue
             if not os.path.lexists(d):
                 failed.append(f"{d.name} is gone")
                 continue
@@ -2885,6 +3168,7 @@ def _undo_one(e: dict) -> tuple:
                 target = _unique(s.parent, s.name) if os.path.lexists(s) else s
                 if t == "renames" and target.parent == d.parent:
                     os.rename(d, target)
+                    _wal_note({"src": str(d), "dst": str(target), "state": "done"})
                 else:
                     _move_safe(d, target)
                 done += 1
@@ -2929,49 +3213,119 @@ def _undo_one(e: dict) -> tuple:
     return 0, ["That step cannot be undone"], None, None
 
 
-def _step(src_list: str) -> None:
-    """Undo (src_list 'undo') or redo ('redo') the newest entry of that list."""
-    def pop(undo, redo):
-        lst = undo if src_list == "undo" else redo
-        return lst.pop() if lst else None
+def _step_lock():
+    """The step lock, held for a whole Undo / Redo (the kernel drops it if the helper is killed).
+    -> the open file, or None when another Undo / Redo is running right now."""
+    import fcntl
+    STEP_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    lk = open(STEP_LOCK, "w")
     try:
-        e = _journal_edit(pop)
-    except OSError as ex:
-        out({"ok": False, "error": plain(ex)})
-        return
-    if e is None:
-        out({"ok": False, "empty": True,
-             "error": "Nothing to undo" if src_list == "undo" else "Nothing to redo"})
-        return
-    try:
-        done, failed, inv, rest = _undo_one(e)
-    except RecursionError:
-        done, failed, inv, rest = 0, ["That step cannot be undone"], None, None
-    if inv:
-        inv = _stamped(inv)
-        inv["ts"] = int(time.time())
-    if rest:
-        rest["ts"] = e.get("ts", int(time.time())) if isinstance(e, dict) else int(time.time())
+        fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lk.close()
+        return None
+    return lk
 
-    def push(undo, redo):
-        if inv:
-            (redo if src_list == "undo" else undo).append(inv)
-        if rest:              # what failed for a reason that may pass stays on top: he can try again
-            (undo if src_list == "undo" else redo).append(rest)
-    if inv or rest:
+
+def _step(src_list: str) -> None:
+    """Undo (src_list 'undo') or redo ('redo') the newest entry of that list.
+
+    Prints progress lines while it copies (the window shows the same card as a move), then one
+    final line with done=true. SIGTERM / SIGINT (the card's Cancel, a log-out) stop it at the next
+    safe point: what is not finished stays on the list. The entry is removed from the list only
+    when the step has finished, so even a SIGKILL leaves Undo offered (see _recover)."""
+    signal.signal(signal.SIGTERM, _on_stop)
+    signal.signal(signal.SIGINT, _on_stop)
+    _CANCEL["flag"] = False
+    try:
+        _CANCEL["c"] = gio().Cancellable()
+    except Exception:  # noqa: BLE001 — no Gio: a step that only renames still works
+        _CANCEL["c"] = None
+    word = "Undo" if src_list == "undo" else "Redo"
+    base = {"final": True, "op": src_list}
+    try:
+        lk = _step_lock()
+    except OSError as ex:
+        out(dict(base, ok=False, error=plain(ex)))
+        return
+    if lk is None:
+        out(dict(base, ok=False, busy=True, error=f"{word} is still busy with the last step. Try again when it has finished."))
+        return
+    with lk:
         try:
-            _journal_edit(push)
-        except OSError:
-            pass
-    u, r = _jload(JOURNAL), _jload(REDO)
-    err = failed[0] if failed else ""
-    if rest and err:
-        err += (" Nothing was lost. " + ("Undo" if src_list == "undo" else "Redo") + " is still there, so you can try again.")
-    lab = e.get("label", "") if isinstance(e, dict) else ""
-    out({"ok": not failed and done > 0, "done": done, "label": lab, "retry": bool(rest),
-         "error": err, "left": len(u),
-         "nextUndo": u[-1].get("label", "") if u and isinstance(u[-1], dict) else "",
-         "nextRedo": r[-1].get("label", "") if r and isinstance(r[-1], dict) else ""})
+            _recover()
+        except (OSError, ValueError, _Cancelled) as ex:
+            _log_exc("files step recover", ex)
+        try:
+            w = json.loads(STEP_WAL.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            w = {}
+        lst = _jload(JOURNAL if src_list == "undo" else REDO)
+        e = lst[-1] if lst else None
+        if e is None:
+            out(dict(base, ok=False, empty=True, error="Nothing to undo" if src_list == "undo" else "Nothing to redo"))
+            return
+        prior = w.get("items") if isinstance(w, dict) and w.get("list") == src_list and w.get("entry") == e else []
+        prior = prior if isinstance(prior, list) else []
+        _STEP["moved"] = {i["src"]: i["dst"] for i in prior if isinstance(i, dict) and i.get("state") == "done"}
+        _STEP["trashed"] = {i["src"]: i["titem"] for i in prior
+                            if isinstance(i, dict) and i.get("state") == "trashed" and isinstance(i.get("titem"), dict)}
+        _STEP["wal"] = {"pid": os.getpid(), "list": src_list, "entry": e, "items": list(prior)}
+        try:
+            _wal_save()
+        except OSError as ex:
+            _log_exc("files step note", ex)
+        try:
+            n, total = _plan(e)
+        except (OSError, RecursionError):
+            n, total = 1, 0
+        prog = _Progress(total, max(1, n))
+        _STEP["prog"] = prog
+        prog.name = e.get("label", "") if isinstance(e, dict) and isinstance(e.get("label"), str) else ""
+        prog.tick(0, force=True)
+        try:
+            done, failed, inv, rest = _undo_one(e)
+        except RecursionError:
+            done, failed, inv, rest = 0, ["That step cannot be undone"], None, None
+        if inv:
+            inv = _stamped(inv)
+            inv["ts"] = int(time.time())
+        if rest:
+            rest["ts"] = e.get("ts", int(time.time())) if isinstance(e, dict) else int(time.time())
+
+        def commit(undo, redo):
+            here = undo if src_list == "undo" else redo
+            for i in range(len(here) - 1, -1, -1):     # this entry only (others may have been added meanwhile)
+                if here[i] == e:
+                    del here[i]
+                    break
+            if inv:
+                (redo if src_list == "undo" else undo).append(inv)
+            if rest:          # what failed for a reason that may pass stays on top: he can try again
+                here.append(rest)
+        committed = False
+        try:
+            _journal_edit(commit)
+            committed = True
+        except OSError as ex:
+            _log_exc("files undo journal", ex)
+        _STEP["wal"] = None
+        if committed:
+            try:
+                STEP_WAL.unlink()
+            except OSError:
+                pass
+        u, r = _jload(JOURNAL), _jload(REDO)
+        err = failed[0] if failed else ""
+        if rest and err:
+            err += (" Nothing was lost. " + word + " is still there, so you can try again.")
+        if not committed and not err:
+            err = "The step was done, but the list of steps could not be saved."
+        lab = e.get("label", "") if isinstance(e, dict) else ""
+        out(dict(base, ok=not failed and done > 0 and committed, done=done, label=lab, retry=bool(rest),
+                 cancelled=_CANCEL["flag"], error=err, left=len(u),
+                 nextUndo=u[-1].get("label", "") if u and isinstance(u[-1], dict) else "",
+                 nextRedo=r[-1].get("label", "") if r and isinstance(r[-1], dict) else ""))
 
 
 def cmd_undo() -> None:
@@ -2983,6 +3337,16 @@ def cmd_redo() -> None:
 
 
 def cmd_undolist() -> None:
+    lk = None
+    try:
+        lk = _step_lock()                    # no step running: tidy up after one that was killed
+        if lk is not None:
+            _recover()
+    except (OSError, ValueError, _Cancelled) as ex:
+        _log_exc("files step recover", ex)
+    finally:
+        if lk is not None:
+            lk.close()
     u, r = _jload(JOURNAL), _jload(REDO)
     out({"ok": True, "items": [i.get("label", "") for i in reversed(u)],
          "redo": [i.get("label", "") for i in reversed(r)]})

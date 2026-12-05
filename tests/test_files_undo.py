@@ -507,12 +507,12 @@ class UndoAcrossDrives(FilesCase):
 /usr/bin/sha256sum "{small}/orig.bin" | /usr/bin/cut -c1-64
 "{sys.executable}" "{IO}" xfer move "{self.b}" "{{}}" "{small}/orig.bin" | /usr/bin/tail -1
 /usr/bin/head -c 2000000 /dev/urandom > "{small}/filler.bin" 2>/dev/null
-"{sys.executable}" "{IO}" undo
+"{sys.executable}" "{IO}" undo | /usr/bin/tail -1
 /usr/bin/ls -A "{small}"
 /usr/bin/sha256sum "{self.b}/orig.bin" | /usr/bin/cut -c1-64
 echo ---
 /usr/bin/rm -f "{small}/filler.bin"
-"{sys.executable}" "{IO}" undo
+"{sys.executable}" "{IO}" undo | /usr/bin/tail -1
 /usr/bin/sha256sum "{small}/orig.bin" | /usr/bin/cut -c1-64
 """
         r = subprocess.run([unshare, "-Urm", "/bin/sh", "-c", sh], capture_output=True, text=True,
