@@ -53,7 +53,7 @@ SetPage {
         text: page.problems.join(" · ")
     }
 
-    // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
+    // shipped-first PATH through `env`, so argv never crosses a
     // shell. Same form as Bar.qml's zone menu; HardwareCaps.qml carries the
     // ruling.
     readonly property string execPath: "PATH="
@@ -684,7 +684,7 @@ SetPage {
         }
     }
 
-    // ══ TRK-3821 · THE TAPE ═══════════════════════════════════════════════
+    // ══ THE TAPE ═══════════════════════════════════════════════
     // The bar's now-playing zone menu arms it too; this is the SAME state and
     // the SAME command, not a second copy of it. Both surfaces READ
     // ~/.config/nyxus/tape.json (TapeState.qml) and both surfaces WRITE by
@@ -850,7 +850,7 @@ SetPage {
         }
     }
 
-    // ══ TRK-3821 · the tape's plumbing ════════════════════════════════════
+    // ══ the tape's plumbing ════════════════════════════════════
     // ⚠ NOT A DEAD ROW. `tapeOk` is probed from the tool itself rather than
     // assumed, so if an image ever ships without parec/playerctl/ffmpeg the
     // switch's row is hidden instead of silently doing nothing.
@@ -949,7 +949,7 @@ SetPage {
           + 'done']
     }
 
-    // ── audit-0908 · TRK-3968 ───────────────────────────────────────────
+    // ── audit-0908 ───────────────────────────────────────────
     // Nine keys written here and no way back short of the whole-file reset,
     // which also takes the GTK control center's settings with it. `keys` is
     // exactly what this page writes; gate 13r81 checks both directions.

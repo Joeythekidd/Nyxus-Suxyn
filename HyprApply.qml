@@ -95,7 +95,7 @@ Singleton {
     readonly property bool   kbNumlock: SettingsStore.boolValue("kb_numlock", false)
 
     // ── display ─────────────────────────────────────────────────────────
-    // TRK-3455: `display_vrr` was a write-only key — SetPageDisplay applied
+    // `display_vrr` was a write-only key — SetPageDisplay applied
     // it with a one-shot hyprctl and NOTHING re-applied it at login, so after
     // a reboot the page showed the stored choice while the compositor sat on
     // its config default. It lives here now, like every other session-only

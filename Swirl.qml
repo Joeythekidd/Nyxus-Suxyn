@@ -159,7 +159,7 @@ Item {
     // 08-18 as "black shadow ... but with it being black". Unknown strings
     // still resolve to 0 = the shipped paint, so a typo cannot break a bar.
     property string paintMode: Prefs.swirlMode
-    // ── TRK-3478 · the glow, as a DIAL rather than a rung ────────────────
+    // ── the glow, as a DIAL rather than a rung ────────────────
     // -1 (the default) means "use the ladder below", so every surface that
     // does not set this is byte-identical. The bar sets it, because the glow
     // is the one term that lifts the bar's RESTING GROUND above the widgets'
@@ -188,10 +188,10 @@ Item {
     // median a shader cannot compute. `swirl_view.frag`'s header argues that
     // substitution and states which way it errs.
     property real shadowNorm: 2.2
-    // TRK-3466 — the flowing glow-line inside shadow paint, 8-bit levels.
+    // the flowing glow-line inside shadow paint, 8-bit levels.
     // 0 = off (shipped); only BarSeam sets it.
     property real shadowFlowLine: 0
-    // ── TRK-3476 · the SECOND contour · owner 2026-08-30 ─────────────────
+    // ── the SECOND contour · owner 2026-08-30 ─────────────────
     // A second isoline of the same advected thickness field `shadowFlowLine`
     // rides, so a stroke shows two nested edges across its fold instead of
     // one outline. `swirl_view.frag`'s own note argues why a contour — and
@@ -211,7 +211,7 @@ Item {
     // Its half-width in T. Narrower than the primary's 0.22 on purpose —
     // this is the line, that is the band.
     property real shadowFilamentW: 0.12
-    // ── TRK-3478 · the halo floor ────────────────────────────────────────
+    // ── the halo floor ────────────────────────────────────────
     // How much of the glow sits on ground with NO paint on it. TRK-3475
     // pinned this at 0.88 to stop the ground flipping with the music; the
     // cost is an even wash the widgets do not carry, which is the owner's
@@ -220,7 +220,7 @@ Item {
     // down without the strokes going with it. 0 = keep 0.88, so every
     // surface that does not set it is unchanged.
     property real shadowHaloFloor: 0
-    // ── TRK-3481 · LIQUID GLASS · owner 2026-08-30 ───────────────────────
+    // ── LIQUID GLASS · owner 2026-08-30 ───────────────────────
     // "what if we made like a liquid glass as the swirls instead ... using
     // the glass materials instead?"
     //
@@ -249,7 +249,7 @@ Item {
     // GlassEdge sheen already uses. So this is glacier, and it is spent
     // almost entirely on the caustic.
     property color liquidPoolColor: Theme.lookHot
-    // ── TRK-3488 · refraction ────────────────────────────────────────────
+    // ── refraction ────────────────────────────────────────────
     // The item the sheet bends — for the bar, `SkyBehind`: the real
     // HeadlinerSky rendered screen-aligned INSIDE this window so it can be
     // sampled. null = off; `bg` then falls back to the dye buffer so the
@@ -259,13 +259,13 @@ Item {
     property real refractDispersion: 0.45
     property real refractVScale: 1.0
 
-    // WIP-338 — how much DYE the ambient stirrers lay down as they move. This
+    // how much DYE the ambient stirrers lay down as they move. This
     // was effectively 0 (see _ambientStep), which is why the paint went
     // invisible at rest: the field was being stirred and never fed. Deliberately
     // an order below an interaction splat — this is the resting glow the card
     // keeps, not a stroke. Turn it to 0 to get the old behaviour back.
     property real ambientDye: 0.14
-    // ── TRK-3484 · EVEN SWEEP · owner 2026-08-30 ─────────────────────────
+    // ── EVEN SWEEP · owner 2026-08-30 ─────────────────────────
     // The stirrers ride `Math.sin`, whose SPEED goes to zero at its turning
     // points. They therefore linger at the two ends of their travel and race
     // through the middle — and since dye is laid per unit TIME (WIP-648's
@@ -278,7 +278,7 @@ Item {
     // other surface is unchanged — and on a squarer host the dwell is far
     // less visible, which is why this was never noticed anywhere else.
     property bool ambientEvenSweep: false
-    // ── TRK-3493 · VORTEX INJECTION · owner 2026-08-31 ───────────────────
+    // ── VORTEX INJECTION · owner 2026-08-31 ───────────────────
     // "is there a different motion it can do by itself?"
     //
     // The stirrers push dye ALONG their own travel, which makes ribbons that
@@ -300,7 +300,7 @@ Item {
     // x,y in UV per unit of the stirrer's own strength; 0,0 = off.
     property real ambientCurrentX: 0
     property real ambientCurrentY: 0
-    // ── TRK-3494 · DRIVE IT TO THE MUSIC · owner 2026-08-31 ──────────────
+    // ── DRIVE IT TO THE MUSIC · owner 2026-08-31 ──────────────
     // "i wanna drive it a lot harder so you can actually see it to the music."
     //
     // The shipped boost is `1 + 0.7*bass + 0.5*pulse` — a nudge, which is why
@@ -318,7 +318,7 @@ Item {
     // field rather than merely pushing what is already there faster.
     property real audioDyeKick: 0
     property real audioKick: 0
-    // ── TRK-3495 · A SPECTRUM MADE OF LIQUID · owner 2026-08-31 ──────────
+    // ── A SPECTRUM MADE OF LIQUID · owner 2026-08-31 ──────────
     // "do per band spectrum ... i don't want lines, i want it to look like
     // waves or whatever ... something bad ass, not plain and basic."
     //
@@ -336,7 +336,7 @@ Item {
     // is untouched.
     property var audioSpectrum: []
     property real spectrumDrive: 0
-    // ── TRK-3497 · colour on the contours, only while music plays ────────
+    // ── colour on the contours, only while music plays ────────
     // The swirl is a black occluder with near-white filigree, so a beat can
     // only ever make it BRIGHTER — never different. Hue is the strongest
     // signal of the three, and it is the one this treatment has never used.
@@ -364,7 +364,7 @@ Item {
     property real decayRate: 0.34       // reference: densityDissipation 0.34
     property real velocityDecay: 0.16   // reference: velocityDissipation 0.16
     property real force: 5200           // reference: force 5200
-    // TRK-3474 — the pointer's own strength dial. `force` is shared by the
+    // the pointer's own strength dial. `force` is shared by the
     // hand and the ambient stirrers, so a tenant tuning its drift slower
     // (the bar's 4300) also weakened the owner's strokes — his hand "feels
     // laggy". 1.0 is byte-neutral for every existing surface; a tenant sets
@@ -863,7 +863,7 @@ Item {
     property real dt: 1 / 60
 
     // ── derived ──────────────────────────────────────────────────────
-    // TRK-2937: never 0, never negative, never non-finite. `_fit` turns this
+    // never 0, never negative, never non-finite. `_fit` turns this
     // into the width and height of eleven ShaderEffect items. Qt drops a
     // ShaderEffect's scene-graph node when either side is <= 0; when the node
     // comes back it is a NEW node and only uniforms that have CHANGED are
@@ -930,7 +930,7 @@ Item {
     // static per host is still an ordinary binding below.
 
     // ── wake policy ──────────────────────────────────────────────────
-    // THE WINDOW GATE (WIP-245). `visible` on an ITEM does not follow the
+    // THE WINDOW GATE. `visible` on an ITEM does not follow the
     // WINDOW: when the Launcher sinks, its PanelWindow unmaps while every
     // item inside it stays `visible: true`. The FrameAnimation below is
     // driven by the global animation timer, not the window's render loop —
@@ -964,7 +964,7 @@ Item {
         interval: 250
         onTriggered: root.windowExposed = true
     }
-    // ── never sleeps (WIP-265) ───────────────────────────────────────
+    // ── never sleeps ───────────────────────────────────────
     // Opt-in, default OFF, so every panel keeps the sleep behaviour that
     // WIP-14 measured at 0.1–0.2 % idle. Exactly one surface sets it.
     //
@@ -992,7 +992,7 @@ Item {
                                       || _introAt >= 0
                                       || musicActive
     on_StimulusChanged: _stimulus ? linger.stop() : linger.restart()
-    // ── ON BATTERY, THE PAINT STOPS DRIFTING (WIP-339) ──────────────────────
+    // ── ON BATTERY, THE PAINT STOPS DRIFTING ──────────────────────
     // Measured on the owner's machine, 2026-08-11 — the first real numbers this
     // project has had for the living paint, and PLAN-5 has been asking for them
     // since August:
@@ -1019,7 +1019,7 @@ Item {
     readonly property bool _saving: batterySaver
                                     && Sys.hasBattery && !Sys.batteryCharging
 
-    // ── THE QUALITY LADDER (WIP-768) ────────────────────────────────────────
+    // ── THE QUALITY LADDER ────────────────────────────────────────
     // Measured on the owner's 3060 before any boundary was drawn, because a
     // boundary from a structural estimate is wrong in the way nobody notices
     // until weak hardware hits it. What the measurements changed:
@@ -1146,7 +1146,7 @@ Item {
 
     Timer { id: linger; interval: root.lingerMs; repeat: false }
 
-    // ── WIP-700 · the mapped-surface census PaintMood's timer hangs off ──
+    // ── the mapped-surface census PaintMood's timer hangs off ──
     // `running` is already this shell's honest "the solver is stepping in a
     // mapped, exposed window" predicate — it is what the WIP-245 segfault
     // taught this file to compute, and it is also false on battery
@@ -1239,8 +1239,8 @@ Item {
     Component.onCompleted: {
         _buildStirrers();
         if (playIntroOnLoad) ignite();
-        if (_winVisible) settle.restart();   // WIP-249: arm the expose gate
-        _moodSync();                         // WIP-700: claim only if running
+        if (_winVisible) settle.restart();   // arm the expose gate
+        _moodSync();                         // claim only if running
     }
 
     // Re-enabling from Settings (or any hide→show) replays the intro, so
@@ -1408,7 +1408,7 @@ Item {
     // ── the clock. One FrameAnimation, not a Timer: it hands us the real
     // frame delta. It does NOT stop with the window on its own — it runs
     // off the global animation timer, which is why `running` carries the
-    // window gate above (WIP-245). Everything a frame splats is decided
+    // window gate above. Everything a frame splats is decided
     // here, so the uniforms the render then reads are exactly one frame's
     // worth of stimulus. ─────────────────────────────────────────────
     FrameAnimation {
@@ -1601,7 +1601,7 @@ Item {
     // paths, pure velocity so the paint keeps folding, plus a rare faint dye
     // pulse so it never fully dies. Music rides on top of the same stirrers.
     function _ambientStep() {
-        // Motion mode gate (WIP-621): in interactive mode the field has no
+        // Motion mode gate: in interactive mode the field has no
         // life of its own — no stirrers, no replenishment pulse. The slots
         // are cleared so a mode flip mid-session cannot leave a stroke live.
         if (!_motionAmbient) {
@@ -1610,7 +1610,7 @@ Item {
         }
         const ts = time;
         const damp = (ts - _lastPaint < 0.6) ? 0.35 : 1.0;   // pointer is the hero
-        // TRK-3494 — the AC term is what the music moves; `audioDrive` scales
+        // the AC term is what the music moves; `audioDrive` scales
         // it and nothing else, so silence returns the field to its resting
         // behaviour exactly.
         const ac = 0.7 * audioBass + 0.5 * audioPulse + 0.9 * audioKick;
@@ -1618,7 +1618,7 @@ Item {
         for (let i = 0; i < _stir.length; i++) {
             const s = _stir[i];
             const env = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(0.09 * ts + s.env));
-            // TRK-3484 — (2/pi)*asin(sin(t)) is the triangle wave: same
+            // (2/pi)*asin(sin(t)) is the triangle wave: same
             // period and range as the sine, constant speed instead of
             // dwelling at the turnarounds.
             const thx = s.wx * ts * 6.28 + s.phi;
@@ -1628,7 +1628,7 @@ Item {
             const x = 0.5 + 0.46 * sweepX;
             const y = 0.5 + 0.32 * Math.sin(s.wy * ts * 6.28 + s.psi);
             if (s.has) {
-                // ── AMBIENT MUST CARRY DYE (WIP-338) ────────────────────────
+                // ── AMBIENT MUST CARRY DYE ────────────────────────
                 // Owner, 2026-08-11: "the swirls aren't present either."
                 //
                 // This called _strokeSlot with `strength: 0, dyeMul: 0`, and
@@ -1651,7 +1651,7 @@ Item {
                 // is already there rather than adding a second rhythm, and it
                 // scales with `intensity` through _dyeMul like every other
                 // injector — turning the paint down still turns this down.
-                // TRK-3493 — the injected velocity. `vx,vy` is the stroke's
+                // the injected velocity. `vx,vy` is the stroke's
                 // own travel; rotating it 90 degrees (-dy, dx) shears instead
                 // of drags, and the mix between them is a spiral. The current
                 // is added afterwards so it biases every push the same way
@@ -1671,7 +1671,7 @@ Item {
                             { strength: ambientDye * env * _rateMul,
                               dyeMul: _dyeMul,
                               radiusMul: 1.15,
-                              // TRK-3495 — the spectrum term. Sampled at the
+                              // the spectrum term. Sampled at the
                               // stirrer's CURRENT x, so a stirrer crossing the
                               // bar is driven by each band in turn as it
                               // passes through that band's slice.
@@ -2092,7 +2092,7 @@ Item {
         opacity: (root.running || linger.running) ? 1 : root.restOpacity
         visible: opacity > 0.004
         Behavior on opacity {
-            // Disabled while the window is unmapped (WIP-245): a 1.5 s
+            // Disabled while the window is unmapped: a 1.5 s
             // NumberAnimation ticking opacity on an item in an unexposed
             // window is the same dirty-list walk the window gate exists
             // to stop — the fade is for eyes, and there are none.
@@ -2153,7 +2153,7 @@ Item {
         property real cornerRadius: root.cornerRadius
         property vector4d size: Qt.vector4d(root.width, root.height,
                                             1 / root._dyeW, 1 / root._dyeH)
-        // ── WIP-700 · the scan swell ────────────────────────────────────
+        // ── the scan swell ────────────────────────────────────
         // `look.y` is bloom. A finished Hemera scan lifts it by up to 40%
         // over ~2.2 s and lets it back down over ~4.8 s, once, and then the
         // animation is over — `PaintMood.pulse` returns to a hard 0 and this
@@ -2207,7 +2207,7 @@ Item {
             : Qt.vector4d(0, 0, 0, 0)
         // reference: BASE = [0.014, 0.018, 0.048]
         property vector4d base: Qt.vector4d(0.014, 0.018, 0.048, root.opaque ? 1 : 0)
-        // WIP-880 — x = 0 is the shipped paint and the shader's own default;
+        // x = 0 is the shipped paint and the shader's own default;
         // the compiled GLSL for that path is line-for-line what it was before
         // this uniform existed (`qsb --dump` diff, both 330 and 300 es).
         // Live with no restart: Prefs watches settings.json, this binding
@@ -2221,7 +2221,7 @@ Item {
         // never animates and so never marks `view` dirty (contrast `audio`
         // above, which does).
         property vector4d dissolve: Qt.vector4d(root._dissolveFrac, root.fogEnds, 0, 0)
-        // TRK-3476 — x = 0 is OFF and is the default on every surface, so
+        // x = 0 is OFF and is the default on every surface, so
         // the compiled path for everybody who does not ask is what it was.
         // Static per host like `dissolve`, so it never marks `view` dirty.
         property vector4d liquid: Qt.vector4d(root.liquidStrength,

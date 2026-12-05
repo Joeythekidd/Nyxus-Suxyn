@@ -14,7 +14,7 @@
 // `base.w` = 1 switches both off and outputs `uBase + c` exactly as the
 // reference does — that is the mode the side-by-side comparison is judged in.
 //
-// ── WIP-880 · the BLACK SHADOW treatment (owner pick, 2026-08-18) ────────
+// ── the BLACK SHADOW treatment (owner pick, 2026-08-18) ────────
 // `shadow.x` = 0 is the shipped paint above, byte for byte: every line below
 // runs exactly as it did, and the branch that reads `shadow` is dead code the
 // compiler removes. THAT IS THE DEFAULT AND IT DOES NOT MOVE. Nothing here
@@ -79,14 +79,14 @@ layout(std140, binding = 0) uniform buf {
                          // z normaliser (study's 2.2) · w reserved, 0
     vec4 dissolve;       // x reach as a FRACTION of item height (0 = OFF,
                          // the shipped hard edge) · y,z,w reserved, 0
-    // ── TRK-3476 · THE SECOND CONTOUR ────────────────────────────────────
+    // ── THE SECOND CONTOUR ────────────────────────────────────
     // x strength in 8-bit levels (0 = OFF, and every surface that does not
     // ask for it compiles and renders exactly as before) · y the thickness
     // T this contour rides · z its half-width in T · w THE HALO FLOOR
     // (TRK-3478; 0 = keep TRK-3475's 0.88, so every existing surface is
     // unchanged). See the halo line at the end of the shadow branch.
     vec4 filament;
-    // ── TRK-3481 · LIQUID GLASS ──────────────────────────────────────────
+    // ── LIQUID GLASS ──────────────────────────────────────────
     // x strength — thickness to absorption (0 = OFF, and every surface that
     // does not ask for it takes the branches below exactly as before)
     // y pooling — how much of the material's own colour thick glass carries
@@ -96,11 +96,11 @@ layout(std140, binding = 0) uniform buf {
     // The glass's own pool colour, handed in from Theme so this shader
     // invents no hue. rgb used, w spare.
     vec4 liquidPool;
-    // ── TRK-3497 · COLOUR, BUT ONLY THE CONTOURS, AND ONLY ON MUSIC ──────
+    // ── COLOUR, BUT ONLY THE CONTOURS, AND ONLY ON MUSIC ──────
     // rgb = the tint · w = how much of it to apply (0 = the shipped
     // monochrome swirl, so silence and every other surface are unchanged).
     vec4 contourTint;
-    // ── TRK-3488 · REFRACTION THROUGH THE STARFIELD ──────────────────────
+    // ── REFRACTION THROUGH THE STARFIELD ──────────────────────
     // x amount — displacement in UV along the sheet's surface slope (0 = OFF)
     // y dispersion — how far R and B are pulled apart. Real glass separates
     //   wavelengths; this is that, not a colour effect.
@@ -373,7 +373,7 @@ float shadeTap(vec2 uv, vec2 dirUv, float s, float lod, float seg) {
 //
 // Returns premultiplied colour with rgb never above alpha: over the
 // wallpaper this is fog, not added light, so it survives a compositor that
-// drops additive pixels on a transparent surface (TRK-3085).
+// drops additive pixels on a transparent surface.
 // What colour this fog is. Two separate questions, deliberately:
 //   its HUE   — `fogAmb.w`: how much of the dye's chroma survives
 //   its SHADE — `fogKey.w`: how much of the dye's own lightness survives
@@ -826,7 +826,7 @@ vec4 fogColor(vec2 uv, vec2 tuv, vec3 raw, float rise, float thin, float bias) {
     // is how a real bank shows its folds. Relative, so it survives any
     // amount of fog; bounded, so a fresh stroke cannot blow out.
     float body = 1.0 + boltCol.w * 0.55 * clamp((r0 - m5) / (m5 + 0.12), -0.9, 1.4);
-    // FOLDS. swirl_view's own lesson (TRK-3476), learned on the black
+    // FOLDS. swirl_view's own lesson, learned on the black
     // swirl and true again here: a map from thickness to brightness cannot
     // tell a vortex from a blob, and "what shows structure in a scalar
     // field is a CONTOUR". The solver IS winding spirals into this fog; a
@@ -1239,8 +1239,8 @@ void main() {
     // drawn from `fogColor()` at the top of main(), before the paint chain.)
 #endif
 
-    // ── WIP-880 · black shadow. Everything above ran; none of it is shown.
-    // ── TRK-3481 · LIQUID GLASS · owner 2026-08-30 ───────────────────────
+    // ── black shadow. Everything above ran; none of it is shown.
+    // ── LIQUID GLASS · owner 2026-08-30 ───────────────────────
     // "what if we made like a liquid glass as the swirls instead — would that
     // then use the same materials as what it's made of, and turn that into
     // the swirls but using the glass materials instead?"
@@ -1325,7 +1325,7 @@ void main() {
         // same way the paint always has.
         float m2 = mask * (0.18 + 0.82 * edge);
 
-        // ── TRK-3488 · THE SHEET BENDS THE STARS ─────────────────────────
+        // ── THE SHEET BENDS THE STARS ─────────────────────────
         // Glass bends what is behind it by its SURFACE SLOPE. Stars are POINT
         // sources, which is the whole reason this can work where TRK-3482
         // could not: displacing a point is instantly legible — it smears, it
@@ -1389,7 +1389,7 @@ void main() {
         // strength in 8-bit levels; 0 (every non-bar surface) leaves this
         // branch byte-identical to the shipped treatment. core^2 thins the
         // band to a line.
-        // TRK-3497 — the contour light is accumulated SEPARATELY from the
+        // the contour light is accumulated SEPARATELY from the
         // base glow, because only the contours get colour. Tinting the whole
         // output would wash the bar; tinting the filigree makes the lines
         // themselves glow while the ground stays the material's own dark.
@@ -1398,7 +1398,7 @@ void main() {
             float core = 1.0 - smoothstep(0.0, 0.22, abs(T - 0.6));
             contour += (shadow.w / 255.0) * core * core;
         }
-        // ── TRK-3476 · THE SECOND CONTOUR · owner 2026-08-30 ─────────────
+        // ── THE SECOND CONTOUR · owner 2026-08-30 ─────────────
         // "the swirl doesn't read as swirling enough — more visible motion
         // and turbulence, not a static tint or wash."
         //
@@ -1449,14 +1449,14 @@ void main() {
         // halo of light for the black to cut through.
         float localD = lum(textureLod(dye, uv, 5.0).rgb);
         float halo = clamp(localD / max(shadow.z * hBar * 0.30, 1e-6), 0.0, 1.0);
-        // TRK-3475: floor 0.10 -> 0.88. At 0.10 the ground collapsed to a
+        // floor 0.10 -> 0.88. At 0.10 the ground collapsed to a
         // tenth of the wash whenever the music paused and the dye field
         // decayed — the dull<->correct flip the owner watched for a night.
         // At 0.88 the ground holds still and the halo breathes its 12%
         // with the strokes. Everything else in this branch is his tuned
         // 4cfda079. ⚠ shader edits render only after a shell RESTART —
         // reloads never flush compiled pipelines (the 08-29 lesson).
-        // ── TRK-3478 · THE FLOOR IS THE BACKGROUND · owner 2026-08-30 ──
+        // ── THE FLOOR IS THE BACKGROUND · owner 2026-08-30 ──
         // "the bottom bar, the background or the layers don't look like that
         // of the widgets."
         //

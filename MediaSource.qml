@@ -434,7 +434,7 @@ QtObject {
     //     MediaSource.lyricExact       bool    — every word of it was A2
     //     MediaSource.lyricAnchored    bool    — its START is a real stamp
     //
-    // A PANEL needs three more, and only a panel uses them (TRK-3980):
+    // A PANEL needs three more, and only a panel uses them:
     //
     //     MediaSource.lyricLines       array   — [[start, end, text], …]
     //     MediaSource.lyricLineIdx     int     — the line being sung, or -1
@@ -674,7 +674,7 @@ QtObject {
         src._lyricClear();
         lyricDoc.path = "";
         if (src.lyricSig.length > 0) {
-            src.lyricWhy = "looking";            // TRK-3980, a string only
+            src.lyricWhy = "looking";            // a string only
             lyricFetch.running = true;
         } else {
             // An empty signature has exactly two causes and they are
@@ -693,7 +693,7 @@ QtObject {
     property Process _lyricFetch: Process {
         id: lyricFetch
         running: false
-        // TRK-3435 — shipped-first PATH through `env`, so argv never
+        // shipped-first PATH through `env`, so argv never
         // crosses a shell. HardwareCaps.qml carries the ruling.
         command: ["env",
                   "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -712,7 +712,7 @@ QtObject {
                 // …except that "nothing is said" is what cost the owner a
                 // night. A helper that printed no path answered the
                 // question; it just answered it with nothing, and a panel
-                // that draws an empty box for that is the bug (TRK-3980).
+                // that draws an empty box for that is the bug.
                 if (lyricDoc.path === "")
                     src.lyricWhy = "helper";
             }
@@ -744,7 +744,7 @@ QtObject {
             // requires, and a document without it cannot be grouped.
             if (!doc || doc.v !== 2) {
                 src._lyricClear();
-                src.lyricWhy = "unreadable";     // TRK-3980, a string only
+                src.lyricWhy = "unreadable";     // a string only
                 return;
             }
             if (doc.miss === true || !doc.words || doc.words.length === 0) {

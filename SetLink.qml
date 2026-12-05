@@ -1,4 +1,4 @@
-// Nyxus Suxyn — an inline text link (TRK-4300): "Manage your account ›",
+// Nyxus Suxyn — an inline text link: "Manage your account ›",
 // "Rename". Accent-coloured, underlined on hover, keyboard reachable.
 import QtQuick
 

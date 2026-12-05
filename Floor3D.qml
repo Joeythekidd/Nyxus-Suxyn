@@ -130,7 +130,7 @@ Item {
     FloorPosterArt { id: post3; title: "SHOWS"; neon: ContentPalette.yellowNeon1; x: -6400; visible: true }
     FloorPosterArt { id: post4; title: "CONTINUE"; neon: ContentPalette.violetNeon1; x: -6800; visible: true }
     FloorPosterArt { id: post5; title: "FEATURE"; neon: ContentPalette.magentaNeon2; x: -7200; visible: true }
-    // ── audit-0914 · TRK-4121 · the cabinet is not on one machine ────────
+    // ── audit-0914 · the cabinet is not on one machine ────────
     // These three were `file:///home/<user>/.../posters/...`, a path
     // that exists on exactly one account. `FloorPageMovies.qml` already
     // resolves the same cabinet through `Quickshell.env("HOME")`; a second
@@ -161,7 +161,7 @@ Item {
         anchors.fill: parent
         camera: cam
 
-        // ── TRK-4218 · why this looked like a cartoon ───────────────────
+        // ── why this looked like a cartoon ───────────────────
         // Owner, 2026-09-16: *"i dont want this build to look ... cartoonish
         // ... id rather it look better than that, more real in a sense"*.
         //
@@ -244,7 +244,7 @@ Item {
             fieldOfView: 70
         }
 
-        // TRK-4218: the key light now casts. Contact shadow under the island
+        // the key light now casts. Contact shadow under the island
         // and the cabinets is what stops them looking pasted onto the floor.
         DirectionalLight {
             eulerRotation.x: -55
@@ -261,7 +261,7 @@ Item {
         PointLight { position: Qt.vector3d(-260, 220, -40); color: ContentPalette.yellowNeon1; brightness: 12; quadraticFade: 0.0003 }
 
         // Carpet — locked diamond checker.
-        // TRK-4218: this was NoLighting, so the three point lights above it
+        // this was NoLighting, so the three point lights above it
         // did nothing and the floor was a flat sticker. As a real material it
         // takes the tube light, and a low roughness gives the wet-looking
         // sheen a sealed arcade floor actually has. The pattern still reads

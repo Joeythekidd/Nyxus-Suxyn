@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — removable drives from the bar (TRK-3192).
+// Nyxus Suxyn — removable drives from the bar.
 //
 // Same job as the Windows/macOS tray eject: name what you just plugged in,
 // Open it, Eject it. The list is UsbWatch.devices (lsblk + udev) — USB

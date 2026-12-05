@@ -5,7 +5,7 @@ pragma ComponentBehavior: Bound
 // The six chips live in Widgets.qml. Turning one off does NOT touch the bar
 // clock, the calendar inside the clock popup, the Calendar app, or lock
 // weather — those are separate. Owner 08-16 kept all six in the build
-// (WIP-699); this page is how you hide the ones you do not use.
+// this page is how you hide the ones you do not use.
 import Quickshell
 import Quickshell.Io
 import QtQuick
