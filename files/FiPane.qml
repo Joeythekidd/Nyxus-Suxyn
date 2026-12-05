@@ -95,8 +95,9 @@ Item {
     readonly property int cellBase: win.stepsCell[Math.max(0, Math.min(3, pn.zoom))]
     readonly property bool wide: well.width > 640
     readonly property bool showWhere: pn.virtualView && well.width > 700
-    readonly property bool showDate: well.width > 470
-    readonly property bool showSize: well.width > 360
+    readonly property bool showDate: well.width > 470 && !win.colHide.date
+    readonly property bool showSize: well.width > 360 && !win.colHide.size
+    readonly property bool showKind: pn.wide && !win.colHide.kind
     readonly property var crumbs: {
         var p = pn.searchMode ? pn.searchRoot : pn.currentPath;
         if (!p.length) return [];
@@ -650,7 +651,7 @@ Item {
                     Layout.minimumWidth: 200
 
                     // >> ListHeader: files/FiListHeader.qml
-                    FiListHeader { id: header; pn: pn }
+                    FiListHeader { id: header; pn: pn; win: pn.win }
 
                     // >> ListView: files/FiListView.qml
                     FiListView { id: listView; win: pn.win; headerItem: header; paneDrag: paneDrag; pn: pn }
