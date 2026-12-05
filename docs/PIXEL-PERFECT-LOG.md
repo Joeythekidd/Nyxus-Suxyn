@@ -338,8 +338,10 @@ square-bloom removal and the type-rule cut changes of round 1 stay.
   scratch home only (`EV/install/proof-preview-home-r2.txt`): install, install again (no change),
   valid XML, undo restores the original byte for byte, the live file's hash is the same before and
   after. What each program then gets (`EV/install/proof-fc-match-r2.txt`): the shell hintstyle 3,
-  autohint on, no sub-pixel; every other program exactly what it has today. Settings > Fonts rewrites
-  the block when the font settings are saved there.
+  autohint on, no sub-pixel; every other program exactly what it has today. Settings > Fonts keeps the
+  block when it is there, holds it back while Hinting is off, and never adds it by itself; the undo now
+  takes the block out in place (round 3, section 22; the first version of this bullet said the page
+  rewrites the block on every save, and that was the defect).
 - **Hinted text is wider.** Measured on the target laptop over 2,300 Inter labels drawn by both
   renderers (same build, same screens):
 
@@ -420,22 +422,39 @@ image of a hovered tile is drawn under a 1.08 scale (68.04 px). Those are golden
 look-locked file, so they are listed for the owner and not changed. It is a soft mirror, not an edge.
 
 The lint's resting-scale rule now reads `scale:`, `xScale:` and `yScale:`; a scale that can rest on a
-value other than 1 fails the build unless it carries a written motion reason
-(`EV/gate1/lint-mutation-test.txt`).
+value other than 1 fails the build unless it carries a written reason
+(`EV/gate1/lint-mutation-test.txt`). Round 3 found that this rule only read a scale at the start of a
+line, and that four more places rest under a scale; both are in section 22.
 
-## 15. Glass edge: a preview, not switched on
+Corrections (round 3). `Bar.qml` has four `slot.mag` lines in two blocks, not two. One block is the
+mirror image described above. The other scales the dock stone itself, which is only drawn when the
+bar inlay is switched off (the inlay is on by default, and then that block scales nothing visible).
+And the factor is not 1.08: `slot.mag` is `Theme.magHover`, 1.26, on a 54 px item, which is the
+68.04 px the probe measured (1.08 is the old factor of the inlay tile, which now grows by real size).
 
-`Theme.glassEdgeGain` (1.0 = today, and the branch ships 1.0). `Theme.seamC(alpha)` multiplies the
-seam's alpha by the gain and, above 1.0, moves its colour along the look's own ladder from the seam
-blue toward the pale tone (at most 60 %); `Theme.edgeG(edging)` raises the glass edge layer's lip and
-sheen (capped at 1.5). Used at the nine seam sites and on the bar tiles. Body, ramp and glow are not
-touched. A first version raised alpha only and was barely visible, because the lifted panes' seam is
-already at 0.85 alpha; the colour step is what makes the edge read.
+## 15. Glass edge: +2 strength, in today's ice-blue hue
 
-Previews are stage copies with the token set to 1.33 and 1.67; nothing in the branch changes.
-Real-size side by sides and 400 % crops of the widgets, Start, a notification, Settings, the fly-out
-and the bar: `EV/gate2/r2-edge/`. To know before choosing: at +1 the seam is the same blue, brighter;
-at +2 it has visibly moved toward the pale violet end of the ladder.
+Owner decisions 44 and 47: the edge is two steps stronger (`Theme.glassEdgeGain` 1.67; 1.0 is the edge
+as it was), and it keeps today's ice-blue hue.
+
+`Theme.seamC(alpha)` multiplies the seam's alpha by the gain and makes the seam lighter in its own hue:
+same hue, same saturation, higher lightness. It never mixes toward another colour.
+`Theme.edgeG(edging)` raises the glass edge layer's lip and sheen (capped at 1.5). Used at the nine
+seam sites and on the bar tiles. Body, ramp and glow are not touched. At 1.0 both functions return
+exactly what the callers used to write.
+
+History, so it is not repeated. Round 2 built the gain as a preview at 1.0. Its first version raised
+alpha only and was barely visible, because the lifted panes' seam is already at 0.85 alpha. Its second
+version also moved the seam's colour along the look's ladder toward the pale tone (up to 60 %), which
+is what made +2 read, and also what turned it lavender: the edge's hue moved by 37 degrees. The owner
+chose +2 from those previews and then asked for the same strength in today's hue. The lightness step
+is sized so that 1.67 is as bright as the lavender preview was.
+
+Measured on 28 seam points of the widgets, Start, a notification, Settings and the fly-out, against
+today's pixel at the same place (`EV/gate2/r3-edge/COLOUR.txt`, section 24 for the final numbers):
+the hue moves by 0.2 degrees at the median and by under 2 at the most, the brightness rises by about
+57 of 255 (the lavender version: about 56). Real-size side by sides and 400 % crops, today | the lavender +2 | final:
+`EV/gate2/r3-edge/`. The round-2 preview sheets (today, +1, +2 lavender) stay in `EV/gate2/r2-edge/`.
 
 ## 16. Icons fitted to the pixel grid per size
 
@@ -489,7 +508,9 @@ grid.
 - The calendar's mini month title never had room for "September  2026" in the 154 px side column
   (it ran over the arrows). Fixed here because hinted text made December do the same (section 19).
 
-## 19. Results on the final tip
+## 19. Results on the round-2 tip (7a3ac1c)
+
+Kept as the record of round 2. The results on the final tip are in section 24.
 
 All from runs of the exact final code tip (7a3ac1c; later commits are documents only), in the
 Alienware sealed fence, 1920x1200. Raw list of runs with shot and error counts:
@@ -549,7 +570,8 @@ animation ends.
 the 95 body, ramp and glow points: the branch as built reads at most dE00 0.815; the +1 edge step
 0.815; the +2 edge step 1.846 (the glow just under a Settings row; the limit is 2). The 32 edge
 points, which are reported and not gated, move by a median of 0.00, 9.18 and 23.36. So only the edge
-moves in the previews, and nothing moves in the branch.
+moves in the previews. (These are the round-2 numbers, when the branch shipped the edge at 1.0. The
+branch now ships +2 in the ice-blue hue; the numbers for that are in section 24.)
 
 **Errors:** 0 QML error lines (case-insensitive) in every final run except the 10 Layer Lab lines of
 section 18 in the Settings chunk that opens that page, the same 10 under both renderers and on the
@@ -594,16 +616,233 @@ RGB swatch (no such hardware).
 - I edited my own run helper while four runs were using it; their summary lines broke (the runs
   themselves finished and were read from their logs). Helpers are now only changed between runs.
 
-## 21. For the owner (round 2)
+## 21. For the owner (round 2), and what he decided
 
-Written up with pictures in `EV/proposals/OWNER-DECISIONS-R2.md`:
+Written up with pictures in `EV/proposals/OWNER-DECISIONS-R2.md`. Status after decisions 44 and 47:
 
-1. Glass edge strength: today, +1 step or +2 steps.
+1. Glass edge strength: **decided.** +2 steps (decision 44), in today's ice-blue hue (decision 47).
+   Built: section 15.
 2. The six captions that are now cut (tooltip) and the Help line that wraps: keep, or shorten the
-   wording, or let captions use two lines.
-3. Three look-locked scale sites: GlowingCard pressed, FrostedGlassCard hover, the bar's mirror of a
-   hovered tile.
-4. 20 px icons read slightly bolder (a clean 2 px line in place of a soft 1.75).
-5. The dock row sits 1 px left with hinted text.
-6. The power tiles' square corner tint (existing).
-7. The mini month's short month name when the full one does not fit.
+   wording, or let captions use two lines. Still open.
+3. Look-locked scale sites: GlowingCard pressed, FrostedGlassCard hover, the bar's mirror of a
+   hovered tile. Still open; the full list is now in section 22.
+4. 20 px icons read slightly bolder (a clean 2 px line in place of a soft 1.75). Still open.
+5. The dock row sits 1 px left with hinted text. Still open.
+6. The power tiles' square corner tint (existing). Still open.
+7. The mini month's short month name: **decided** (decision 47): a short month name only when the
+   full one does not fit, with or without hinted text. That is what the branch does: section 23.
+
+---
+
+# Round 3 (Gate 2 findings and owner decision 47, 2026-12-04)
+
+Gate 2 failed round 2 on two blocking defects and listed six smaller ones (D1 to D8). The owner
+answered the open questions in decision 47. This part is what changed because of both.
+
+## 22. What Gate 2 found, and the fix for each
+
+**D1. Settings > Fonts wrote the shell's font block on every save.** So the undo did not stick, a
+first save switched hinted text on without the installer, and switching Hinting off left the shell
+hinted. That was my own change in round 2.
+
+- The rule now: **the block's presence in `fonts.conf` is the choice.** The installer is the only
+  thing that puts it there. The Fonts page keeps it when it finds it, writes one comment line in its
+  place while Hinting is off (so the choice is remembered and comes back with Hinting on), and never
+  adds it by itself. The undo takes the block and that comment line out in place and keeps a dated
+  copy of the file; it no longer depends on the install's backup.
+- No new setting and no new row: a row would change the Fonts page's layout, and the question
+  "hinted shell text or not" is answered by running the installer or the undo.
+- With no block, the page writes byte for byte what today's page writes.
+- Proof, in a scratch home with the page's exact save script and a stand-in for the desktop settings
+  tool (`EV/install/proof-d1-fonts-save-r3.txt`): install, save (stays), Hinting off (held back),
+  Hinting on (returns), **undo, three saves, the block stays gone** and the file is identical to the
+  file straight after the undo. Install then undo returns the file byte for byte, from a file the page
+  wrote and from a copy of this laptop's own file. The live file was only read; its hash is the same
+  before and after.
+- Not shown in the fence: a save from the real page. The fence gives the shell its font folder
+  read-only, so a save there cannot write. The proof runs the page's script as text taken from
+  `SetPageFonts.qml`, with the same arguments the page passes.
+
+**D2. The lint's resting-scale rule had a hole.** It read `scale:`, `xScale:` and `yScale:` only at
+the start of a line with the value on it. Three forms passed that should fail: a one-line
+`transform: Scale { xScale: … }`, a `Scale { id: s; xScale: …; }` inside a transform list, and a scale
+read through a property (`property real grown: hot ? 1.05 : 1` and later `scale: grown`).
+
+- The rule now reads the three keys wherever a binding can stand (line start, after `{` or `;`),
+  follows one step through a property of the same file, also when that property's value starts on the
+  next line, counts Theme's numbers (`Theme.magHover`), and reads a PathView attached value against
+  its PathAttribute values.
+- The geometry rule takes the same one step (`property real w: 10.5` and later `width: w`). The
+  verifier noted that form as passing too.
+- A scale **set from JavaScript** (`item.scale = 1.05` in a handler) is a separate check: no binding
+  shows where it can rest, so it always needs a written reason. One place in the tree does it:
+  `FogMusic.qml` (2 lines) sizes the in-fog lyric line and notes. That item is never drawn directly;
+  it is the mask the fog shader reads, and it says so now.
+- An **animation that ends a scale step on a number other than 1** (`NumberAnimation on scale
+  { to: 1.05 }`, `property: "scale"; to: 1.1`, a ScaleAnimator) is the third check. One place has such
+  a step: `GlyphTrack.qml`'s arrival overshoots to 1.14 and the next step of the same sequence ends at
+  exactly 1.0; it says so now.
+- Mutation test, 37 cases, 0 wrong (`EV/gate1/lint-mutation-test-R3.txt`): the verifier's three exact
+  forms and eighteen more fail; a mirror, `scale: 1`, the real-size way, a JS object key, a 3D scale,
+  a local variable called scale, a comparison, a string, an arrival that ends at 1, a Behavior, a
+  written reason and a property that only sounds like a scale pass.
+- What it still cannot see: a scale that comes through a property of another file, or through more
+  than one step of properties. A static check of one file at a time cannot follow those.
+
+**D3. Sites the round-2 list missed.** The wider rule found them; each now carries a written
+exemption that the lint prints, and `EV/gate1/resting-scale-sites.txt` lists them.
+
+| Site | What it is | Done |
+|---|---|---|
+| `FloorPageMusic.qml` cover flow | the side covers rest at 0.58 of the centre cover, with their border and initial | exempted with the reason, listed for the owner |
+| `ArcadeWheel.qml` wheel | the side cabinets rest at 0.66 and 0.48 | the same |
+| `PhotosMap.qml`, `PhotosInfo.qml` | the map's own zoom | exempted as content, like a picture viewer's zoom |
+| `Bar.qml` dock stone and its mirror (4 lines) | `Theme.magHover` 1.26 on hover, 1.10 on the neighbours | golden lines of a look-locked file: a `locked` exemption on a new comment line above each, no golden line changed; listed for the owner |
+| `MediaViz.qml` bars | not a scale: each bar's slot was width / count, used as x and width | fixed: slots start and end on whole pixels |
+| `FogMusic.qml` (2 lines) | the in-fog lyric line and notes, sized from JavaScript; a mask the fog shader reads, never drawn directly | exempted with the reason |
+| `GlyphTrack.qml` arrival | overshoots to 1.14 inside one sequence that ends at exactly 1.0 | motion, says so |
+
+The two wheels were exempted, not rebuilt, and that is a choice to say plainly: the Floor and arcade
+mode cannot be captured in the fence (they need an external display or arcade mode), the side
+covers are by design the same picture shown smaller, and a rebuild to real sizes would change how
+the wheel moves without anyone being able to look at it. It is on the owner list (section 26).
+
+**D4. The lint's look-lock pin for FrostedGlassCard.** The lint called its pins "the owner's locked
+copy", but FrostedGlassCard's pin was the rollout's copy, which is one line off the owner's locked
+copy (`border.width` 1.5 to 2, changed on the rollout before this pass). Chosen: **re-pin with a
+note**, not an edit. The file is under the look lock and decision 47 opened only BarSeam, BarSpectrum
+and four Bar.qml lines, so its 1.022 hover is not rebuilt here. The lint now says which copy each pin
+is and why, and the section references are right. Nothing creates this card today.
+
+**D5. Look-locked files this branch edits.** Listed line by line in `EV/gate1/look-lock-R3.txt`,
+against the current rollout and the owner's locked copy:
+
+- `BarSeam.qml` (strict): 13 lines altered, 3 added. 10 are colour literals moved to named constants
+  with the same value, 1 is a lint comment on an existing line, 1 is a whole-pixel snap of a margin,
+  1 is the bar floor colour moved to a token, 3 are new `layer.textureSize` lines.
+- `BarSpectrum.qml` (strict): 3 lines altered. 2 lint comments on existing lines, and the fog note's
+  font family written through the type rule (same face at that size).
+- `Bar.qml` (append): 4 golden lines altered (the bar floor colour moved to tokens; three whole-pixel
+  snaps), and 4 comment lines added in round 3.
+- `Theme.qml` (append): lines added, and one line of the rollout altered that is not a golden line
+  (`textCrisp`, which now follows the font block).
+- `Prefs.qml`, `shell.qml` (append): lines added only.
+
+All from round 1 except the four comment lines. Decision 47 allows them and the head re-locks at
+landing. The owner's guard already reports the same files as drifted on today's rollout.
+
+**D6.** The mini month: section 23. **D7.** Stale text: the Theme comment and sections 12, 14, 15, 19
+and 21 of this log are corrected in place, each saying what it said before. **D8.** Crops for the
+round-2 commits: `docs/PIXEL-PERFECT-CROPS.md` maps every round-2 and round-3 commit to its crops.
+
+## 23. Owner decisions logged in round 3
+
+- **Decision 44: glass edge +2 steps.** Set by the head (`glassEdgeGain` 1.67).
+- **Decision 47, 1: the edge keeps today's ice-blue hue.** Only brightness rises. Section 15.
+- **Decision 47, 2: the look lock.** The value-neutral snap edits in `BarSeam.qml`, `BarSpectrum.qml`
+  and the four golden lines of `Bar.qml` are allowed; the head re-locks at landing. Section 22, D5.
+- **Decision 47, 3: the mini month's title.** A short month name only when the full one does not
+  fit, with or without hinted text. That is what `CalMiniMonth.qml` does since round 2: the title
+  shows the full name with the usual spacing if it fits beside the arrows, the full name with one
+  space if that fits, and the first three letters of the month otherwise. It was applied in round 2
+  before the owner was asked, which Gate 2 rightly flagged (D6); it stands because he has now said
+  yes. Crops: `EV/gate2/r3-labels/calendar-mini-month-title-500.png` (December, the final tip) and
+  `EV/gate2/r2-labels/calendar-mini-month-long-name-test-500.png` (the three-letter fallback, tested in
+  round 2 on a stage copy with a long month name; the file is unchanged since).
+
+## 24. Results on the final tip
+
+Every run below is on the code as merged with the current rollout (`0cd0baa`; the rollout had moved
+17 commits, section 25). "Today" is the current rollout, staged from git. The commits after `0cd0baa`
+change the lint, these documents and three comment lines in two QML files; a run of a git archive of
+the final tip is compared with the staged tip in `EV/gate1/tip-check-R3.txt` (0 pixels differ on the
+still surfaces; the live ones differ as two runs of the same tree do).
+
+**Runs (`EV/gate1/final-runs-R3.txt`):** 18 overflow runs (9 chunks, hinted text and curve text),
+12 state, wallpaper and colour runs, the bench machine's cold load (11 captures, 0 errors). Every
+capture asked for was taken, every probe dump completed, no run was ended by the memory cap.
+
+**Overflow, truncation, collision (`EV/overflow-final-r3/`):** the same result as round 2, line for
+line: 6 labels cut with an ellipsis and a tooltip, 1 Help line that wraps, 0 labels starting on a half
+pixel, 0 overlaps that grew, and the one box overlap of section 19 (the mini month's title lies 3 px
+inside the arrow button's box, clear of the arrow). Settings' own audit: 56 pages asked, 56 replies,
+56 with no fault (`EV/gate1/settings-audit-R3.txt`).
+
+**Hover (`EV/gate2/r3-hover/whole-pixel-table.txt`):** 0 painting items under a scale other than 1
+in all 15 states. The fractional sizes that remain are the ones named before: the blurred light
+pools under a hovered bar tile and the sigil, and the bar's mirror image of the hovered tile.
+
+**Colour (`EV/gate2/r3-edge/COLOUR.txt`):** PASS on all three: the final tip with hinted text, the
+final tip without the font block, and today's rollout (which reads at most dE00 0.315 against the
+baseline, so the baseline still stands for today). On the 95 body, ramp and glow points the final
+tip reads at most 1.846 (the glow just under a Settings row; limit 2), then 0.815.
+
+**The edge (same file).** On 28 seam points, against today's pixel at the same place:
+
+| | Hue shift, median (range) | Brightness rise, median, of 255 |
+|---|---|---|
+| Today's rollout | 0.0 deg (0.0 to +0.3) | 0.0 |
+| The first +2 design (lavender, not built) | +36.9 deg (+19.1 to +38.4) | +55.9 |
+| Final: +2 in the ice-blue hue | -0.2 deg (-1.9 to +0.6) | +56.7 |
+
+A widget's top edge: today (38, 89, 135), lavender (133, 128, 198), final (86, 143, 193).
+
+**Errors:** 0 QML error lines (case-insensitive) in every final run except the 10 Layer Lab lines of
+section 18 in the Settings chunk that opens that page, the same 10 under both renderers. The same
+10 on today's rollout (`FX/q042-m-chk-sec-today`).
+
+**Lint and checks:** check-all PASS, PIXEL-LINT PASS, 0 exemptions without a reason; mutation test
+37 cases, 0 wrong.
+
+**Real size, today beside final, one sheet per surface:** `EV/gate2/r3-final/real-size/`. Full
+screens: `EV/gate2/r3-final/sbs/`. States: `EV/gate2/r3-final/states/`. With the real settings
+(swirls on): `EV/gate2/r3-final/swirls/`.
+
+**Could not be shown in the fence,** as in round 2 (section 19): music mode, the Security page, the
+hover sites that need a player, pictures, lighting hardware or an external display. New in round 3:
+a save from the real Fonts page (the fence's font folder is read-only; section 22, D1), the
+visualiser's bars (no audio), the Floor's cover flow and the arcade wheel.
+
+## 25. Mistakes made in round 3 (so they are not repeated)
+
+- **The round-2 Fonts change was tested for "the block is written", not for "the block is not written
+  when it should not be".** An install proof that never runs the undo and then the next ordinary action
+  proves half. The proof now ends with: undo, then the user's next three saves.
+- **The first resting-scale list came from one grep** (`scale:` at the start of a line with a literal
+  on it), and the lint rule was written from the same pattern, so the list and its guard had the same
+  blind spot. A guard is tested with forms the list did not use: other positions on the line, a
+  property in between, an attached value, JavaScript, an animation.
+- **I wrote the mirror's factor as 1.08** from the tile beside it. It is 1.26 (section 14). A number in
+  the log is read from the code or the probe, not carried over from the neighbouring site.
+- **The lint's comment said "the owner's locked copy"** for a pin that was the rollout's copy. A hash
+  is compared with the thing it is said to be before the sentence is written.
+- **A staging slip** put the edge-hue lines into the Fonts commit. It was taken back out in a
+  follow-up commit (`ce3b1cb`) and committed on its own, with no history rewritten. Stage by file or by
+  patch, then read `git diff --cached --stat` before the commit.
+- **The rollout moved 17 commits** while round 3 was being built, and the first queue of final runs
+  was started before checking. The branch was merged with the rollout and the runs were started
+  again. The check for "is the rollout still an ancestor" comes before staging the final runs, not at
+  Gate 1.
+- **Two queued runs could not be withdrawn** by ending their waiting process; both went on to take a
+  lane and ran on a tip that was no longer final (they are not evidence: `q042-k-*`). A queued run is
+  withdrawn through the wrapper's own skip list, before the wrapper starts.
+- **I first wrote that no scale is set from JavaScript** and then searched: one place does
+  (`FogMusic.qml`). The sentence was corrected before it was committed, and the lint got the check.
+
+## 26. For the owner (after round 3)
+
+With pictures in `EV/proposals/OWNER-DECISIONS-R3.md`. Nothing was changed for any of these.
+
+1. Six captions are cut with an ellipsis and show in full on hover, and one Help line wraps: keep,
+   shorten the wording, or let captions use two lines.
+2. Things that still rest under a stretch, and why they were left:
+   GlowingCard pressed and FrostedGlassCard hover (look-locked; nothing creates these cards today);
+   the bar's dock stone and its mirror image on hover (golden lines of the look-locked bar; with the
+   inlay on, only the soft mirror image); the Floor's album cover flow and the arcade wheel (the side
+   items are the same picture shown smaller by design, and neither scene can be captured in the
+   fence, so they were not rebuilt unseen).
+3. 20 px icons read slightly bolder (a clean 2 px line in place of a soft 1.75).
+4. The dock row sits 1 px left with hinted text.
+5. The power tiles' square corner tint (there today as well).
+6. For information: with the +2 edge, the colour gate's closest point is the glow just under a
+   Settings row, 1.846 against a limit of 2.
