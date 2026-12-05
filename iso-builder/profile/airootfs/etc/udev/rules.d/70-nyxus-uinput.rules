@@ -15,7 +15,16 @@
 # from linger (before anyone signs in, or while the seat is someone else's) has no
 # seat ACL. Members of this group keep /dev/uinput there too. It opens NOTHING else:
 # not /dev/input/event*, so no keystroke can be read through it. Nobody is in it by
-# default; the Q-032 installer adds the owner of an existing remote (Helm).
-# `:=` makes the group and mode final: package rules that sort later (80-uinput.rules,
-# GROUP="input") cannot hand the node back to `input`.
+# default; the Q-032r owner step adds the owner of an existing remote (Helm).
+#
+# TWO PATHS SET THE NODE'S GROUP (Q-032r fix round 1):
+#  * the real device event (uinput loaded): rules run in file order and `:=` makes
+#    the group and mode final, so package rules that sort later (80-uinput.rules,
+#    GROUP="input") cannot hand the node back to `input`;
+#  * the static node udev prepares at start-up, before the module is loaded: that
+#    path applies EVERY `static_node=` line in file order and ignores `:=`, so a
+#    later 80-uinput.rules would win there. Two things close it:
+#    /etc/modules-load.d/nyxus-uinput.conf loads uinput at boot (a real add event,
+#    so the `:=` line below decides), and 99-nyxus-uinput-static.rules sorts after
+#    every package rule and sets the static node's group last.
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", GROUP:="nyxus-uinput", MODE:="0660", OPTIONS+="static_node=uinput"

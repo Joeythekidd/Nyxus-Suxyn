@@ -24,10 +24,15 @@ bin nyxus-record           install   # S-17: pid file out of shared /tmp
 bin nyxus-trust-watch      install   # build now carries the installed copy's no-polkit firewall check
 bin nyxus-update-check     install   # unreadable state file kept as .corrupt, not forgotten
 bin nyxus-welcome          install   # /opt/nyxus fallback + never on the live stick
+# Q-032r (2026-12-05): four more, each diff read
+bin nyxus-desktop          install   # build = the copy the session already runs from ~/.local/bin
+bin nyxus-shell-supervisor install   # build = the copy the session already runs (restart backoff + log rules)
+bin nyxus-terminal         install   # build = Ghostty (owner 08-20) + Settings > Terminal profiles; same default
 
 # never by this installer (nyxus-loginscreen is a `check` row in root-scripts.list: Q-006b)
 bin nyxus-greeter          leave  login screen (lockout-class): by hand, with the owner present
 bin nyxus-greeter-safety   leave  login screen (lockout-class): by hand, with the owner present
 bin nyxus-session-start    leave  the session the login screen starts (lockout-class): by hand
 bin nyxus-media            leave  Media lane (Q-018) owns it: the installed copy has newer engine paths
+bin nyxus-chromium         leave  Q-022 owner step (scripts/install-q022.sh) installs it together with its theme / policy files
 bin nyxus-helm             leave  the owner's own app: the installed copy is his live launcher, the build has the public shim
