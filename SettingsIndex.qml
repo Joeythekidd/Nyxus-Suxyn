@@ -2260,6 +2260,8 @@ Singleton {
           label: qsTranslate("SetPageDatetime", "Current zone"), sub: "" },
         { key: "datetime", kind: "control",
           label: qsTranslate("SetPageDatetime", "Set time automatically"), sub: "" },
+        { key: "access", kind: "control",
+          label: qsTranslate("SetPageAccess", "Flash the screen for alerts"), sub: qsTranslate("SetPageAccess", "A soft light pulse on every screen when a notification or alert arrives · works with the sound on or off") },
         { key: "access", kind: "section",
           label: qsTranslate("SetPageAccess", "Motion"),
           sub: qsTranslate("SetPageAccess", "Reduce motion stills ambient shell motion: Start and the") },

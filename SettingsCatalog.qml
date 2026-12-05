@@ -462,7 +462,7 @@ Singleton {
         { key: "access", title: qsTr("Accessibility"),
           blurb: qsTr("Reduce motion, text size, contrast, screen reader, on-screen keyboard, magnifier"),
           glyph: "", cat: "access", module: 6, page: "SetPageAccess.qml",
-          keywords: "sticky keys,slow keys,bounce keys,filter keys,mono audio,mono sound,color filter,colour filter,color blind,colorblind,grayscale,bigger cursor,larger pointer,screen magnifier,narrator,text to speech,easy access,accessibility,ease of access,a11y,reduce motion,reduced motion,"
+          keywords: "flash the screen,flash screen,visual alerts,flash alerts,hearing,deaf,sticky keys,slow keys,bounce keys,filter keys,mono audio,mono sound,color filter,colour filter,color blind,colorblind,grayscale,bigger cursor,larger pointer,screen magnifier,narrator,text to speech,easy access,accessibility,ease of access,a11y,reduce motion,reduced motion,"
                   + "animations,still,large text,text size,font scale,bigger text,"
                   + "contrast,screen reader,orca,speech,read aloud,on-screen keyboard,"
                   + "squeekboard,touch keyboard,magnifier,zoom,lens,keyboard only,"
