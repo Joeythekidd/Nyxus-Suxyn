@@ -1331,6 +1331,18 @@ AppWindow {
         }
     }
 
+
+    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
+    // shell crash it reopens HERE and not on its first page.
+    readonly property string restoreWhere: String(win.selectedPath || "")
+    onRestoreWhereChanged: SessionRestore.note("notes", win.restoreWhere)
+    Connections {
+        target: SessionRestore
+        function onReopenAt(app: string, where: string) {
+            if (app !== "notes" || where === "") return;
+            Bus.notesOpen = true; win.pendingOpen = where; win.refresh();
+        }
+    }
     IpcHandler {
         target: "notes"
         function ready(): string { return "ready"; }

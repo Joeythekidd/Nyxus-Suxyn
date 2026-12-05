@@ -53,6 +53,8 @@ singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton UpdateReport    1.0 UpdateReport.qml
 singleton DiskGuardian    1.0 DiskGuardian.qml
 singleton SessionRestore  1.0 SessionRestore.qml
+# Q-035 — is this the safe session (NYXUS_SAFE_MODE from nyxus-session-start)?
+singleton SafeMode        1.0 SafeMode.qml
 singleton HyprApply       1.0 HyprApply.qml
 # to-do S2 — re-applies the user's own Hyprland binds at start and after a reload.
 singleton UserBinds       1.0 UserBinds.qml
@@ -96,6 +98,7 @@ Toasts        1.0 Toasts.qml
 # B2-c 2026-08-17 — the volume OSD. §4.12 named it, §6 listed it, and it had
 # not existed since the eww excision took it out on 2026-08-03.
 Osd           1.0 Osd.qml
+SafeModeBanner 1.0 SafeModeBanner.qml
 # TRK-1700..1702 — THE ROOMS. `Rooms` is the singleton that owns the one
 # cell->workspace formula and every piece of state; `RoomGrid` is the one
 # drawing of the grid (the HUD map and the Settings page both use it);

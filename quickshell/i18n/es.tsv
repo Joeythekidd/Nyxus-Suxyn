@@ -3573,6 +3573,8 @@ Type your current password.	Escribe tu contraseña actual.
 Pause the bar animation when you're away	Pausar la animación de la barra cuando no estás
 Holds still after 5 minutes with no input or music, and carries on when you're back	Se detiene tras 5 minutos sin actividad ni música y continúa cuando vuelves
 Off · the swirls keep moving while you're away	Desactivado · los remolinos siguen moviéndose mientras no estás
+Keep crash reports	Guardar informes de errores
+Crash reports are off · new crashes are not saved	Los informes de errores están desactivados · no se guardan los nuevos fallos
 %1 measured	%1 medidos
 %1% of activity · active %2	%1% de la actividad · activa %2
 %1 on battery used %2 Wh (about %3 W)	%1 con batería usaron %2 Wh (unos %3 W)
