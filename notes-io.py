@@ -6,6 +6,7 @@ glass window refuses the body until unlock strips it.
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
@@ -992,17 +993,7 @@ def cmd_draft_clear(path: str) -> None:
 
 def _read_draft(p: Path) -> tuple[str, str | None, str]:
     """(note path, base signature or None, body). The base is the on-disk text the draft was typed on top of."""
-    d = p.read_text(encoding="utf-8", errors="replace")
-    nl = d.find("\n")
-    if nl < 0:
-        return d, None, ""
-    note, rest = d[:nl], d[nl + 1:]
-    if rest.startswith(DRAFT_BASE):
-        nl2 = rest.find("\n")
-        if nl2 < 0:
-            return note, rest[len(DRAFT_BASE):], ""
-        return note, rest[len(DRAFT_BASE):nl2], rest[nl2 + 1:]
-    return note, None, rest
+    return _split_draft(p.read_text(encoding="utf-8", errors="replace"))
 
 
 def cmd_draft_read(path: str) -> None:
@@ -1017,19 +1008,79 @@ def cmd_draft_read(path: str) -> None:
     json.dump({"ok": True, "note": note, "base": base, "body": body}, sys.stdout)
 
 
-def cmd_recover_draft(draft: str, book: str, suffix: str) -> None:
-    """The note changed on disk after the shell died with unsaved text in its draft: keep BOTH. The draft's text
-    becomes a NEW note next to the original (its first line gets SUFFIX); the original is not touched. The draft
-    is emptied only once the new note is safely on disk, so a failure here loses nothing."""
-    p = _in_drafts(draft)
+def draft_name(note: str) -> str:
+    """The draft file name Notes.qml's draftPathFor() gives NOTE: djb2-xor over the UTF-16 code units (as JS
+    charCodeAt sees them), so both sides always agree."""
+    h = 5381
+    units = note.encode("utf-16-le", "surrogatepass")
+    for i in range(0, len(units), 2):
+        h = ((h * 33) & 0xFFFFFFFF) ^ (units[i] | (units[i + 1] << 8))
+    return "notes-draft-%x.txt" % h
+
+
+_SLOT_RE = re.compile(r"^notes-draft-([0-9a-f]+)(?:-([0-9]+))?\.txt$")
+
+
+def _slots_of(note: str) -> list[Path]:
+    """Every draft file that may hold NOTE's text: its own name first, then the -2, -3 ... names a note gets when
+    its own name is held by another note's text (a 32-bit name collision, or a damaged first line)."""
+    prim = draft_name(note)
+    stem = prim[:-4]
+    alts = []
+    if DRAFTS.is_dir():
+        for f in DRAFTS.iterdir():
+            m = _SLOT_RE.match(f.name)
+            if m and m.group(2) and f.name.startswith(stem + "-"):
+                alts.append((int(m.group(2)), f))
+    return [DRAFTS / prim] + [f for _n, f in sorted(alts)]
+
+
+def _is_own_slot(f: Path, note: str) -> bool:
+    m = _SLOT_RE.match(f.name)
+    return bool(m) and "notes-draft-%s.txt" % m.group(1) == draft_name(note)
+
+
+def _note_in_store(note: str) -> bool:
+    """The header names a real note file inside the notes store (not a damaged line, not a file elsewhere)."""
     try:
-        note, _base, body = _read_draft(p)
-    except OSError as e:
-        json.dump({"ok": False, "error": str(e)}, sys.stdout)
-        return
+        p = Path(note)
+        if not p.is_absolute():
+            return False
+        p.resolve().relative_to(ROOT.resolve())
+        return p.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _split_draft(d: str) -> tuple[str, str | None, str]:
+    nl = d.find("\n")
+    if nl < 0:
+        return d, None, ""
+    note, rest = d[:nl], d[nl + 1:]
+    if rest.startswith(DRAFT_BASE):
+        nl2 = rest.find("\n")
+        if nl2 < 0:
+            return note, rest[len(DRAFT_BASE):], ""
+        return note, rest[len(DRAFT_BASE):nl2], rest[nl2 + 1:]
+    return note, None, rest
+
+
+def _recover_fd(fd: int, book: str, suffix: str) -> dict:
+    """Turn the draft open on FD (locked by the caller) into a "(recovered)" note. The text is read through FD and
+    the draft is emptied through FD, so if the window replaces the draft file meanwhile (an atomic rename) the new
+    text is never touched. The draft is emptied ONLY after the new note is written and reads back exactly.
+    Idempotent: if a "(recovered...)" note with exactly this text already exists (a crash between the write and the
+    emptying), that one is reused and no second copy is made."""
+    os.lseek(fd, 0, os.SEEK_SET)
+    raw = b""
+    while True:
+        chunk = os.read(fd, 1 << 20)
+        if not chunk:
+            break
+        raw += chunk
+    note, _base, body = _split_draft(raw.decode("utf-8", errors="replace"))
     if not body.strip():
-        json.dump({"ok": False, "error": "the draft is empty"}, sys.stdout)
-        return
+        return {"ok": False, "empty": True, "error": "the draft is empty"}
     nl = body.find("\n")
     first, rest = (body, "\n") if nl < 0 else (body[:nl], body[nl:])
     if not first.strip():
@@ -1037,30 +1088,216 @@ def cmd_recover_draft(draft: str, book: str, suffix: str) -> None:
     text = first + suffix + rest
     ROOT.mkdir(parents=True, exist_ok=True)
     d = _book_dir(book)
-    try:                                                  # next to the original note when it is in the store
-        d = Path(note).resolve().parent
-        d.relative_to(ROOT.resolve())
+    try:                                                  # next to the original note when its folder is in the store
+        if Path(note).is_absolute():
+            cand = Path(note).resolve().parent
+            cand.relative_to(ROOT.resolve())
+            if cand.is_dir() and not cand.name.startswith(".") and cand.name != MEDIA:
+                d = cand
     except (OSError, ValueError):
-        d = _book_dir(book)
-    d.mkdir(parents=True, exist_ok=True)
-    stem = re.sub(r"[^A-Za-z0-9._ -]", "-", Path(note).stem).strip(". ") or "note"
-    ext = Path(note).suffix if Path(note).suffix in (".md", ".txt") else ".txt"
-    out = d / f"{stem} (recovered){ext}"
-    n = 1
-    while out.exists():
-        n += 1
-        out = d / f"{stem} (recovered {n}){ext}"
-    err = _safe.write_text(out, text, keep_bak=False)
-    if err or out.read_text(encoding="utf-8") != text:
-        json.dump({"ok": False, "error": err or "the recovered note did not read back"}, sys.stdout)
-        return
-    try:
-        with open(p, "r+", encoding="utf-8") as f:          # empty in place: the 0600 file and its mode stay
-            f.truncate(0)
-    except OSError:
         pass
-    json.dump({"ok": True, "path": out.as_posix(), "title": (first.lstrip("#").strip() or out.stem) + suffix, "note": note},
-              sys.stdout)
+    d.mkdir(parents=True, exist_ok=True)
+    name = Path(note).name
+    for e in (".md", ".txt"):
+        if e in name:
+            name = name[:name.rindex(e)] + e                # "Kites.md.corrupt" -> "Kites.md"
+            break
+    stem = re.sub(r"[^\w.() -]", "-", Path(name).stem).strip(". ")[:80] or "note"
+    ext = Path(name).suffix if Path(name).suffix in (".md", ".txt") else ".txt"
+    out = None
+    for f in sorted(d.glob(f"{glob_escape(stem)} (recovered*){ext}")):
+        try:
+            if f.is_file() and f.read_text(encoding="utf-8") == text:
+                out = f                                   # already kept by an earlier run: never a duplicate
+                break
+        except OSError:
+            pass
+    if out is None:
+        out = d / f"{stem} (recovered){ext}"
+        n = 1
+        while out.exists():
+            n += 1
+            out = d / f"{stem} (recovered {n}){ext}"
+        err = _safe.write_text(out, text, keep_bak=False)
+        try:
+            back = out.read_text(encoding="utf-8")
+        except OSError as e:
+            back, err = None, err or str(e)
+        if err or back != text:
+            return {"ok": False, "error": err or "the recovered note did not read back"}
+    os.ftruncate(fd, 0)                                   # empty in place: the 0600 file and its mode stay
+    return {"ok": True, "path": out.as_posix(), "title": (first.lstrip("#").strip() or out.stem) + suffix,
+            "note": note}
+
+
+def glob_escape(s: str) -> str:
+    return re.sub(r"([*?\[])", r"[\1]", s)
+
+
+def _with_draft(p: Path, fn):
+    """Open draft P (never following a link out of the folder), take its lock, run fn(fd)."""
+    fd = os.open(p, os.O_RDWR | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return fn(fd)
+    finally:
+        os.close(fd)
+
+
+def _peek(fd: int) -> tuple[str, str | None, str]:
+    os.lseek(fd, 0, os.SEEK_SET)
+    raw = b""
+    while True:
+        chunk = os.read(fd, 1 << 20)
+        if not chunk:
+            break
+        raw += chunk
+    return _split_draft(raw.decode("utf-8", errors="replace"))
+
+
+def _already_saved(note: str, body: str) -> bool:
+    """The draft's text is exactly what its note holds on disk now: there is nothing left to keep."""
+    try:
+        return _note_in_store(note) and Path(note).read_text(encoding="utf-8") == body
+    except OSError:
+        return False
+
+
+def cmd_recover_draft(draft: str, book: str, suffix: str) -> None:
+    """The note changed on disk after the shell died with unsaved text in its draft: keep BOTH. The draft's text
+    becomes a NEW note next to the original (its first line gets SUFFIX); the original is not touched. The draft
+    is emptied only once the new note is safely on disk, so a failure here loses nothing."""
+    p = _in_drafts(draft)
+    try:
+        r = _with_draft(p, lambda fd: _recover_fd(fd, book, suffix))
+    except OSError as e:
+        r = {"ok": False, "error": str(e)}
+    r.pop("empty", None)
+    json.dump(r, sys.stdout)
+
+
+def cmd_draft_slot(note: str, book: str, suffix: str) -> None:
+    """Choose the draft file NOTE's unsaved text goes to, and make it 0600 before anything is written.
+    A draft file that holds text this note does not own is never written over:
+      - another EXISTING note's own draft (two note paths whose names hash to the same 32-bit draft name) is left
+        exactly as it is for that note's normal restore, and this note takes the next free -2, -3 ... name;
+      - a draft whose first line is damaged or names a note that is gone becomes a "(recovered)" note first
+        (recovered[] tells the window, which tells the person); only then is the file reused. If keeping it fails,
+        it stays exactly as it is and this note takes another name."""
+    try:
+        DRAFTS.mkdir(parents=True, exist_ok=True)
+        os.chmod(DRAFTS, 0o700)
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+        return
+    cands = _slots_of(note)
+    mine = mine_empty = None
+    free, held, recovered, failed = [], set(), [], []
+    for c in cands:
+        if not c.exists():
+            continue
+        try:
+            def judge(fd, c=c):
+                nonlocal mine, mine_empty
+                n, _b, body = _peek(fd)
+                if not body.strip():                      # nothing typed in it: free to use
+                    if n == note and mine_empty is None:
+                        mine_empty = c
+                    else:
+                        free.append(c)
+                    return
+                if n == note:
+                    if mine is None:
+                        mine = c                          # this note's own crash draft: the normal restore reads it
+                        return
+                    # a second draft of this same note: kept as its own note below, never dropped
+                elif _already_saved(n, body):
+                    os.ftruncate(fd, 0)
+                    free.append(c)
+                    return
+                elif _note_in_store(n) and _is_own_slot(c, n):
+                    held.add(c)                           # another note's own unsaved text (a 32-bit name collision):
+                    return                                # left for that note's normal restore; this note moves on
+                r = _recover_fd(fd, book, suffix)         # a damaged first line, or its note is gone: keep it as a note
+                if r.get("ok"):
+                    recovered.append(r)
+                    free.append(c)
+                else:
+                    held.add(c)
+                    failed.append({"draft": c.as_posix(), "error": r.get("error", "")})
+            _with_draft(c, judge)
+        except OSError as e:
+            held.add(c)
+            failed.append({"draft": c.as_posix(), "error": str(e)})
+    slot = mine or mine_empty
+    if slot is None:
+        for c in cands:
+            if c not in held and (not c.exists() or c in free):
+                slot = c
+                break
+    if slot is None:
+        stem = draft_name(note)[:-4]
+        k = 2
+        while (DRAFTS / f"{stem}-{k}.txt") in held or (DRAFTS / f"{stem}-{k}.txt").exists():
+            k += 1
+        slot = DRAFTS / f"{stem}-{k}.txt"
+    try:
+        os.close(os.open(slot, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600))
+        os.chmod(slot, 0o600)
+    except OSError as e:
+        json.dump({"ok": False, "error": str(e), "recovered": recovered, "failed": failed}, sys.stdout)
+        return
+    json.dump({"ok": True, "path": slot.as_posix(), "recovered": recovered, "failed": failed}, sys.stdout)
+
+
+def cmd_draft_read_for(note: str) -> None:
+    """NOTE's own crash draft (the slot whose first line names it and holds text), read fresh from disk."""
+    for c in _slots_of(note):
+        try:
+            n, base, body = _with_draft(c, _peek) if c.exists() else ("", None, "")
+        except OSError as e:
+            json.dump({"ok": False, "error": str(e)}, sys.stdout)
+            return
+        if n == note and body:
+            json.dump({"ok": True, "path": c.as_posix(), "note": n, "base": base, "body": body}, sys.stdout)
+            return
+    json.dump({"ok": True, "path": "", "note": "", "base": None, "body": ""}, sys.stdout)
+
+
+def cmd_draft_scan(book: str, suffix: str) -> None:
+    """When the Notes window starts: every draft with text that no note will ever open again becomes a
+    "(recovered)" note: its note is gone (deleted or renamed outside Notes after a crash), its first line is
+    damaged, or the file is not one of its note's own draft names. A draft whose note exists and owns that name is
+    left for the normal restore when the note is opened. Running it twice makes nothing twice (a kept draft is
+    emptied, and an identical "(recovered)" note is reused)."""
+    recovered, failed = [], []
+    if not DRAFTS.is_dir():
+        json.dump({"ok": True, "recovered": [], "failed": []}, sys.stdout)
+        return
+    for f in sorted(DRAFTS.iterdir()):
+        if not _SLOT_RE.match(f.name) or f.is_symlink() or not f.is_file():
+            continue
+        try:
+            def judge(fd):
+                n, _b, body = _peek(fd)
+                if not body.strip():
+                    return None                           # nothing typed: no junk note
+                if _note_in_store(n) and _is_own_slot(f, n):
+                    return None                           # its note will restore it when opened
+                if _already_saved(n, body):
+                    os.ftruncate(fd, 0)
+                    return None
+                return _recover_fd(fd, book, suffix)
+            r = _with_draft(f, judge)
+        except OSError as e:
+            r = {"ok": False, "error": str(e)}
+        if r is None or r.get("empty"):
+            continue
+        if r.get("ok"):
+            recovered.append(r)
+        else:
+            failed.append({"draft": f.as_posix(), "error": r.get("error", "")})
+    json.dump({"ok": True, "recovered": recovered, "failed": failed}, sys.stdout)
 
 
 def main() -> int:
@@ -1135,10 +1372,19 @@ def main() -> int:
     if op == "recover-draft" and len(sys.argv) > 3:
         cmd_recover_draft(sys.argv[2], sys.argv[3], _arg(sys.argv[4]) if len(sys.argv) > 4 else " (recovered)")
         return 0
+    if op == "draft-slot" and len(sys.argv) > 3:
+        cmd_draft_slot(sys.argv[2], sys.argv[3], _arg(sys.argv[4]) if len(sys.argv) > 4 else " (recovered)")
+        return 0
+    if op == "draft-read-for" and len(sys.argv) > 2:
+        cmd_draft_read_for(sys.argv[2])
+        return 0
+    if op == "draft-scan" and len(sys.argv) > 2:
+        cmd_draft_scan(sys.argv[2], _arg(sys.argv[3]) if len(sys.argv) > 3 else " (recovered)")
+        return 0
     if op == "find" and len(sys.argv) > 2:
         cmd_find(sys.argv[2], " ".join(sys.argv[3:]))
         return 0
-    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find|draft-prep|draft-read|draft-clear|recover-draft ...",
+    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find|draft-prep|draft-read|draft-read-for|draft-slot|draft-scan|draft-clear|recover-draft ...",
           file=sys.stderr)
     return 2
 
