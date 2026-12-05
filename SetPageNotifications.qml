@@ -660,6 +660,18 @@ SetPage {
 
         SetRow {
             icon: "refresh"
+            title: qsTr("Restart to finish updating")
+            sub: qsTr("One reminder when an update needs a restart · the card in Updates always shows it")
+
+            SetSwitch {
+                key: "notify_restart_prompt"
+                defaultValue: true
+                tone: page.tone
+            }
+        }
+
+        SetRow {
+            icon: "refresh"
             title: qsTr("Updates")
             sub: qsTr("New updates are announced here · install them in Updates")
             navigates: true
@@ -679,7 +691,7 @@ SetPage {
         // TRK-3664 adds the three the redesigned card brought with it.
         keys: ["notify_auto_dnd", "toast_seconds", "toast_stack", "toast_corner", "toast_actions",
                "toast_dwell", "ui_sound_notify", "notify_battery",
-               "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report",
+               "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report", "notify_restart_prompt",
                "osd_position", "notifications"]   // TRK-4300: quiet-hours block
     }
 }
