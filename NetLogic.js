@@ -161,7 +161,7 @@ function trustKind(d, trusted) {
 // a copy of a trusted name, then unencrypted / not verified; a marked device says "trusted"
 function menuWord(d, trusted) {
     var tk = trustKind(d, trusted), m = deviceMark(d).replace(/^\s*·\s*/, "");
-    if (tk === "lookalike") return "NOT your trusted device · same name" + (m !== "" ? " · " + m : "");
+    if (tk === "lookalike") return "NOT trusted · copies a trusted name" + (m !== "" ? " · " + m : "");
     if (tk === "trusted") return m === "unencrypted" ? "unencrypted · marked trusted, never sent to" : "trusted" + (m !== "" ? " · " + m : "");
     return m !== "" ? m : deviceKind(d);
 }

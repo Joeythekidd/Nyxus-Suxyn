@@ -244,11 +244,12 @@ Singleton {
             ns.note = "";
             if (ns.confirmTitle !== "") Bus.toastWithdraw(ns.confirmTitle);
             var where = String(e.ip || "") + (e.reason === "moved" ? ":" + String(e.port || "") : "");
-            var ct = e.reason === "moved" ? qsTr("%1 moved to %2. Send there without encryption?").arg(String(e.to || "")).arg(where)
+            var ct = e.reason === "moved" ? qsTr("%1 moved: nothing was sent").arg(String(e.to || ""))
                                           : qsTr("Send to %1 without encryption?").arg(String(e.to || ""));
             ns.confirmTitle = ct;
-            Bus.announceWith(ct, (e.reason === "moved" ? qsTr("Nothing was sent: the device now answers at a different address than the one you said yes to. ") : "")
-                             + qsTr("%1 (%2) only takes unencrypted transfers: anyone on this network could read it, and the device can't be verified.").arg(String(e.to || "")).arg(where),
+            Bus.announceWith(ct, e.reason === "moved"
+                             ? qsTr("It now answers at %1, not where you said yes. Send there unencrypted? Anyone on this network could read it.").arg(where)
+                             : qsTr("%1 (%2) only takes unencrypted transfers: anyone on this network could read it, and the device can't be verified.").arg(String(e.to || "")).arg(where),
                              "Nearby Share", "notification",
                              [{ text: qsTr("Send anyway"), invoke: function () { ns._confirmSend(String(e.id), true); } },
                               { text: qsTr("Cancel"), invoke: function () { ns._confirmSend(String(e.id), false); } }], true, false);

@@ -63,7 +63,6 @@ SetPage {
         function onDevicesChanged() { page.syncDevices(); }
         function onTrustCtxChanged() { page.syncDevices(); }
     }
-    Component.onCompleted: page.syncDevices()
     // devices marked trusted that are not nearby now: listed, so they can always be unmarked (D4)
     readonly property var awayTrusted: {
         var out = [], t = NearbyShare.trusted || [], names = NearbyShare.trustedNames || {};
@@ -128,7 +127,7 @@ SetPage {
         shareStatus.running = true;
     }
 
-    Component.onCompleted: shareStatus.running = true
+    Component.onCompleted: { shareStatus.running = true; page.syncDevices(); }
 
     function refresh() {
         if (!shareStatus.running)
