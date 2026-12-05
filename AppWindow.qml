@@ -263,15 +263,33 @@ FloatingWindow {
     // goes invisible without anyone clearing its Bus.*Open flag, so `open`
     // stayed true and its pollers (Hardware/Sysmon/HardwareCaps) kept
     // spawning helpers behind a window nobody could see. Treat that like the
-    // close button. If the consumer cleared `open`, put the visibility
-    // binding back so the next open shows the window again.
+    // close button.
+    // Q-001f (2026-12-05): the visibility binding is ALWAYS put back afterwards, whatever the consumer did.
+    // The compositor's close assigned `visible` and so broke `visible: win.open`; it used to be restored only
+    // when the consumer cleared `open`, so a consumer that left `open` true (Files during a Save dialog put
+    // Bus.filesOpen back to "was open") left a window that could never show again — and the browser that
+    // asked for the dialog waited for ever. Now:
+    //   · the consumer cleared `open` (every app's close)  -> the window stays closed and opens again normally;
+    //   · the consumer kept `open` on purpose (an unsaved-changes question, Viewer / ShotEditor) -> the window
+    //     comes straight back with its question, as a close with unsaved work does on Windows and macOS.
+    // `open` itself is never assigned here: that would cut the consumer's binding to its Bus flag.
+    property bool _rebinding: false
+    function _rebindVisible() {
+        win._rebinding = false;
+        win.visible = Qt.binding(function () { return win.open; });
+    }
     onVisibleChanged: {
         if (win.visible) { win.sizeReady = false; sizeArm.restart(); WinCtl.claim(win); }
         else { sizeSettle.stop(); layoutsHover.stop(); WinCtl.release(win); win.maxFlag = false; }
-        if (!win.visible && win.open) {
+        if (!win.visible && win.open && !win._rebinding) {
             win.dismissed();
-            if (!win.open)
-                win.visible = Qt.binding(function () { return win.open; });
+            if (!win.open) win._rebindVisible();
+            else {
+                // kept open: show it again once this close has finished (not from inside the change handler)
+                console.info("AppWindow: '" + win.titleText + "' kept open after a compositor close; showing it again");
+                win._rebinding = true;
+                Qt.callLater(win._rebindVisible);
+            }
         }
     }
 
