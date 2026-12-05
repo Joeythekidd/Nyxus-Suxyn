@@ -65,7 +65,7 @@ Item {
     signal changed()                      // something on disk / in the index changed (the viewer re-reads)
 
     readonly property string home: Quickshell.env("HOME") || ""
-    function io() { return lib.home + "/.config/quickshell/photos-io.py"; }
+    function io() { return Quickshell.shellPath("photos-io.py"); }
 
     // ── titles ──
     readonly property var sectionNames: ({

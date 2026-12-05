@@ -180,7 +180,7 @@ PanelWindow {
     // the horizon seam, low and faint: the same line as the taskbar, so the screen reads as Nyxus
     Rectangle {
         anchors { left: parent.left; right: parent.right }
-        y: parent.height * 0.82
+        y: Theme.px(parent.height * 0.82)
         height: 1
         opacity: sec._p * 0.8
         gradient: Gradient {
@@ -248,7 +248,7 @@ PanelWindow {
                     visible: face.status !== Image.Ready
                     text: String(sec.fullName || sec.login).charAt(0).toUpperCase()
                     color: Theme.text
-                    font.family: Theme.fUi; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
+                    font.family: Theme.fUiTitle; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
                     renderType: Theme.textCrisp
                 }
             }
@@ -264,7 +264,7 @@ PanelWindow {
             }
             MultiEffect { anchors.fill: face; source: face; visible: face.status === Image.Ready
                 maskEnabled: true; maskSource: faceMask }
-            Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
+            Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
                 Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
         }
         Text {
@@ -378,7 +378,7 @@ PanelWindow {
                         onHoveredChanged: if (hovered) { sec.kbId = row.modelData.id; sec.powerOpen = false; } }
                     TapHandler { enabled: !row.off; onTapped: sec.act(row.modelData.id) }
                     HoverHandler { id: offHov; enabled: row.off }
-                    SetTooltip { visible: row.off && offHov.hovered; side: "right"; x: row.width + 10; y: (row.height - height) / 2; z: 100
+                    SetTooltip { visible: row.off && offHov.hovered; side: "right"; x: row.width + 10; y: Theme.px((row.height - height) / 2); z: 100
                         text: qsTr("The login screen holds one session at a time") }
                 }
             }

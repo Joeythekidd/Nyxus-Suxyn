@@ -929,7 +929,7 @@ SetPage {
         SetRow {
             icon: "clock"
             title: qsTr("Empty every week")
-            sub: page.trashWeekly ? qsTr("On · the Trash empties itself once a week")
+            sub: page.trashWeekly ? qsTr("On · once a week, anything that has been in the Trash for more than 7 days is removed")
                                   : qsTr("Off · the Trash keeps everything until you empty it")
 
             SetSwitch {

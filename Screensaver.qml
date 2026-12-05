@@ -291,13 +291,14 @@ Item {
     property string displayNote: ""        // last failure, said plainly
     readonly property bool displayNeedsLock: Prefs.lockSecs > 0
     property bool displayWaitingLock: false
+    property bool _lockConfirmed: false    // compositor said locked; inhibitors re-checked before going dark
     property int _lockTries: 0             // fast (1 s) confirmations left after a lock event
 
     // The panel is due to go dark and nothing holds it: dark now, or once the lock is confirmed.
     function _blankWhenSafe() {
         if (!displayIdle.isIdle || !saver.displayWanted || saver.displayOff)
             return;
-        if (!saver.displayNeedsLock) {
+        if (!saver.displayNeedsLock || saver._lockConfirmed) {
             saver._blank();
             return;
         }
@@ -329,6 +330,7 @@ Item {
         if (!displayIdle.isIdle || !saver.displayWanted || saver.displayOff)
             return;
         saver.displayWaitingLock = false;
+        saver._lockConfirmed = false;
         lockPoll.stop();
         saver.displayOff = true;
         saver.displayHeldBy = "";
@@ -338,6 +340,7 @@ Item {
         heldRetry.stop();
         lockPoll.stop();
         saver.displayWaitingLock = false;
+        saver._lockConfirmed = false;
         saver._lockTries = 0;
         saver.displayHeldBy = "";
         if (!saver.displayOff)
@@ -375,6 +378,7 @@ Item {
                     saver.displayNote = "could not read logind inhibitors";
                     saver._blankWhenSafe();
                 } else if (held.length > 0) {
+                    saver._lockConfirmed = false;
                     saver.displayHeldBy = held[0].who + (held[0].why !== "" ? " (" + held[0].why + ")" : "");
                     heldRetry.restart();
                 } else {
@@ -407,8 +411,10 @@ Item {
                 if (!saver.displayWaitingLock)
                     return;
                 if (yes && displayIdle.isIdle) {
-                    saver.displayHeldBy = "";
-                    saver._blank();
+                    // Q-031b: a hold taken while the screen waited for the lock still counts: re-run the
+                    // inhibitor check; it blanks (via _blankWhenSafe, lock already confirmed) only if clear.
+                    saver._lockConfirmed = true;
+                    inhibCheck.running = true;
                     return;
                 }
                 if (saver._lockTries > 0)

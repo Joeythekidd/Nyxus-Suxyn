@@ -511,7 +511,7 @@ Singleton {
     // 08-14 (WIP-599) routed every click through `nyxus-settings`. On tty1
     // that name resolves to host `~/.local/bin/nyxus-settings` (NYXUS Panel,
     // class `io.nyxus.settings`) because qs PATH starts with
-    // `/home/cosmic/.local/bin` — not this window. Measured 17:08: the mapped
+    // `~/.local/bin` — not this window. Measured 17:08: the mapped
     // clients after a Settings click were that panel plus fullscreen
     // `app.nyxus.Screensaver` (stars / orbs). Owner 08-19 later: ONE glass
     // Settings. This function never execs python3, never PATH-launches
@@ -587,4 +587,7 @@ Singleton {
     signal progressToast(string id, string summary, string body, real value, var cancel)
     function toastProgress(id, summary, body, value, cancel) { bus.progressToast(String(id), String(summary), String(body || ""), value, cancel || null); }
     function toastActsFor(id) { return bus._toastActs[id] || []; }
+    // take a card back by its title (its question was answered somewhere else)
+    signal withdrawToast(string summary)
+    function toastWithdraw(summary) { bus.withdrawToast(String(summary)); }
 }

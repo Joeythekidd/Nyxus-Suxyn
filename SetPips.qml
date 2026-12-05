@@ -38,7 +38,7 @@ Item {
         property int n: pb.count > 0 ? pb.count : Math.max(1, Math.floor((wdev + g) / (pw0 + g)))
         property int pw: pb.count > 0 ? Math.max(1, Math.max(2, Math.floor((wdev + g) / n)) - g) : pw0
         property int span: n * (pw + g) - g
-        width: span / d
+        width: Theme.px(span / d)
         height: pb.height
         canvasSize: Qt.size(Math.max(1, width), Math.max(1, pb.height))
         renderTarget: Canvas.Image

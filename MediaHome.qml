@@ -112,7 +112,7 @@ Item {
                 Layout.fillWidth: true
                 ColumnLayout {
                     spacing: 2
-                    Text { text: home.greeting; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * home.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: home.greeting; color: Theme.text; font.family: Theme.uiFont(Math.round(Theme.tDisplay * home.a.ui)); font.pixelSize: Math.round(Theme.tDisplay * home.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     Text {
                         text: home.a.loaded ? qsTr("%1 songs · %2 albums · %3 artists · %4 of music").arg(home.a.lib.trackCount || 0).arg(home.a.lib.albumCount || 0)
                                               .arg(home.a.lib.artistCount || 0).arg(ML.fmtLong(home.a.lib.totalSec || 0)) : ""
@@ -172,12 +172,12 @@ Item {
                                 Text {
                                     width: parent.width
                                     text: home.a.shownTitle.length ? home.a.shownTitle : qsTr("Nothing playing")
-                                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Font.DemiBold
+                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead + 2; font.weight: Font.DemiBold
                                     elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.WordWrap
                                     renderType: Theme.textCrisp
                                 }
                                 Text {
-                                    width: parent.width
+                                    width: Theme.textRoom(parent.width, Theme.s2)
                                     text: home.a.shownSub.length ? home.a.shownSub : (home.a.tracks.length ? qsTr("Shuffle the library or pick an album") : qsTr("Add a music folder to begin"))
                                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                     elide: Text.ElideRight; renderType: Theme.textCrisp

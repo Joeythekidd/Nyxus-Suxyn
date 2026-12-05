@@ -1838,7 +1838,7 @@ Singleton {
         // second property being present.
         //
         // bt-flyout-1204: the rule now lives in BtModel.label (tests/test_bt_model.js), which also drops
-        // bare hex ids ("730445c3") — beacons that put an id where a name goes are noise too.
+        // bare hex ids ("5a0c11e9") — beacons that put an id where a name goes are noise too.
         return BtModel.label(d);
     }
 
@@ -1943,7 +1943,7 @@ Singleton {
     // gives up at 25 s: "Did not receive a reply"), then Trusted + Connect. Elsewhere (the Sound
     // flyout's headphones) Quickshell's own call, behind the same busy guard.
     // linked = really connected for the person: BlueZ brings the link up to PAIR (Connected=true while the
-    // code is on screen), and that must not read / toast as "Connected" (it toasted "Yale Assure Lock ·
+    // code is on screen), and that must not read / toast as "Connected" (it toasted "Door Lock ·
     // Connected" under the passkey sheet in the fence)
     function btLinked(d) {
         return !!d && !!d.connected && !d.pairing && BtScan.opOf(d.address) !== "pair";

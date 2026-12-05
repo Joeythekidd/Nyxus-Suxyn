@@ -450,14 +450,18 @@ Singleton {
     //     subscribe`, one quiet long-lived child (pdeathsig: it dies with the shell). Only asked while nothing
     //     is a route candidate; with one, the 2 s poll above already looks. AwayRule.tapEvent is the filter.
     property bool _tapEventsLive: false
+    // Separate want-flag so `running` stays ONE binding (assigning running imperatively would break it:
+    // Follow music off then could not stop pactl, nor on restart it). The retry only flips the flag.
+    property bool _tapEventsWant: true
+    onEnabledChanged: { _tapEventsWant = true; if (!enabled) tapEventsRetry.stop(); }
     Process {
         id: tapEvents
-        running: beat.enabled
+        running: beat.enabled && beat._tapEventsWant
         command: ["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"]
         onStarted: beat._tapEventsLive = true
         onExited: {
             beat._tapEventsLive = false;
-            if (beat.enabled) tapEventsRetry.restart();
+            if (beat.enabled) { beat._tapEventsWant = false; tapEventsRetry.restart(); }
         }
         stdout: SplitParser {
             onRead: data => {
@@ -471,7 +475,7 @@ Singleton {
     Timer {
         id: tapEventsRetry
         interval: 60000
-        onTriggered: if (beat.enabled && !tapEvents.running) tapEvents.running = true
+        onTriggered: if (beat.enabled) beat._tapEventsWant = true
     }
     Timer {
         id: tapSoon

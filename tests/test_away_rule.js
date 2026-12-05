@@ -84,7 +84,10 @@ eq(ctx.tapEvent("Event 'change' on sink-input #57"), true, "uncork/cork of a pla
 eq(ctx.tapEvent("Event 'new' on sink-input #58"), true, "a playback stream appears");
 eq(ctx.tapEvent("Event 'remove' on sink-input #58"), true, "a playback stream goes");
 eq(ctx.tapEvent("Event 'change' on server #-1"), true, "default sink changed");
-eq(ctx.tapEvent("Event 'change' on sink #49"), false, "sink volume/peak chatter");
+eq(ctx.tapEvent("Event 'change' on sink #49"), true, "sink change = mute/unmute (the tap's answer depends on sink mute)");
+eq(ctx.tapEvent("Event 'new' on sink #49"), true, "a sink appears");
+eq(ctx.tapEvent("Event 'remove' on sink #49"), true, "a sink goes");
+eq(ctx.tapEvent("Event 'change' on source #50"), false, "source chatter");
 eq(ctx.tapEvent("Event 'new' on source-output #60"), false, "a capture stream (cava, the engine) is not playback");
 eq(ctx.tapEvent("Event 'change' on client #12"), false, "client chatter");
 eq(ctx.tapEvent("Event 'change' on card #45"), false, "card chatter");

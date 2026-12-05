@@ -24,10 +24,10 @@ SetCard {
     heading: card.layerLabel
     note: card.layerNote + (card.wearing ? qsTr("  ·  on the bar") : "")
 
-    readonly property color pale: card.ramp.length > 5 ? card.ramp[5] : "#b7e6f2"
-    readonly property color mid: card.ramp.length > 4 ? card.ramp[4] : "#4f7fa6"
-    readonly property color dark: card.ramp.length > 1 ? card.ramp[1] : "#123a5e"
-    readonly property color peak: card.ramp.length > 6 ? card.ramp[6] : "#eefcff"
+    readonly property color pale: card.ramp.length > 5 ? card.ramp[5] : Theme.labRampPale
+    readonly property color mid: card.ramp.length > 4 ? card.ramp[4] : Theme.labRampMid
+    readonly property color dark: card.ramp.length > 1 ? card.ramp[1] : Theme.labRampDark
+    readonly property color peak: card.ramp.length > 6 ? card.ramp[6] : Theme.labRampPeak
 
     SetRow {
         icon: "drop"
@@ -70,7 +70,7 @@ SetCard {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 28
                         radius: 6
-                        color: card.ramp.length > index ? card.ramp[index] : "#123a5e"
+                        color: card.ramp.length > index ? card.ramp[index] : Theme.labRampDark
                     }
                 }
             }

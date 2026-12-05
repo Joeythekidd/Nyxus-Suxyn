@@ -64,7 +64,7 @@ Item {
     // for the proof in the test fence: the last command line the sheet ran, and a way to drive it from IPC
     property string lastCmd: ""
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/print-io.py"; }
+    function io() { return Quickshell.shellPath("print-io.py"); }
 
     visible: _p > 0.001
     enabled: sh.shown
@@ -349,9 +349,9 @@ Item {
                                 readonly property real maxW: pvArea.width - 2 * Theme.s5
                                 readonly property real maxH: pvArea.height - 2 * Theme.s5
                                 width: Math.min(maxW, maxH * ar)
-                                height: width / ar
+                                height: Theme.px(width / ar)
                                 anchors.centerIn: parent
-                                Rectangle { anchors.fill: parent; color: "#ffffff" }
+                                Rectangle { anchors.fill: parent; color: ContentPalette.white2 }
                                 Image {
                                     anchors.fill: parent
                                     source: sh.previewPath !== "" ? "file://" + sh.previewPath : ""

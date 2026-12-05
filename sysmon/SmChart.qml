@@ -127,10 +127,10 @@ Item {
             ShapePath { strokeColor: "transparent"; fillColor: Theme.soften(ch.col(1), 0.12); PathMultiline { paths: ch.g ? ch.g.fills[1] : [] } }
             ShapePath { strokeColor: "transparent"; fillColor: Theme.soften(ch.col(2), 0.10); PathMultiline { paths: ch.g ? ch.g.fills[2] : [] } }
             ShapePath { strokeColor: "transparent"; fillColor: Theme.soften(ch.col(3), 0.10); PathMultiline { paths: ch.g ? ch.g.fills[3] : [] } }
-            ShapePath { strokeColor: ch.col(3); strokeWidth: 1.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[3] : [] } }
-            ShapePath { strokeColor: ch.col(2); strokeWidth: 1.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[2] : [] } }
-            ShapePath { strokeColor: ch.col(1); strokeWidth: 1.6; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[1] : [] } }
-            ShapePath { strokeColor: ch.col(0); strokeWidth: 1.8; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[0] : [] } }
+            ShapePath { strokeColor: ch.col(3); strokeWidth: 1.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[3] : [] } }   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+            ShapePath { strokeColor: ch.col(2); strokeWidth: 1.4; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[2] : [] } }   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+            ShapePath { strokeColor: ch.col(1); strokeWidth: 1.6; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[1] : [] } }   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+            ShapePath { strokeColor: ch.col(0); strokeWidth: 1.8; fillColor: "transparent"; capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin; PathMultiline { paths: ch.g ? ch.g.lines[0] : [] } }   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
         }
         Text {
             anchors.centerIn: parent
@@ -162,10 +162,10 @@ Item {
                 visible: ch.hoverIdx >= 0 && win.hasNum(dot.v) && !!ch.g
                 width: 7; height: 7; radius: 3.5
                 color: dot.modelData.color
-                border.width: 1.5
+                border.width: Theme.strokeW(1.5)
                 border.color: Theme.void_
-                x: ch.g && ch.hoverIdx >= 0 ? (win.hist.t[ch.hoverIdx] - ch.g.t0) / ch.spanMs * plot.width - 3.5 : 0
-                y: ch.g && win.hasNum(dot.v) ? plot.height - Math.max(0, Math.min(1, dot.v / ch.g.max)) * (plot.height - 1) - 4 : 0
+                x: Theme.px(ch.g && ch.hoverIdx >= 0 ? (win.hist.t[ch.hoverIdx] - ch.g.t0) / ch.spanMs * plot.width - 3.5 : 0)
+                y: Theme.px(ch.g && win.hasNum(dot.v) ? plot.height - Math.max(0, Math.min(1, dot.v / ch.g.max)) * (plot.height - 1) - 4 : 0)
             }
         }
         HoverHandler { id: hov }
@@ -176,7 +176,7 @@ Item {
         Text {
             required property int index
             x: plot.width + 6
-            y: Math.round(plot.height * index / 2) - (index === 0 ? 0 : (index === 2 ? height : height / 2))
+            y: Theme.px(Math.round(plot.height * index / 2) - (index === 0 ? 0 : (index === 2 ? height : height / 2)))
             text: ch.g ? ch.f(ch.g.max * (1 - index / 2)) : ""
             color: FaceKit.instDim
             font.family: Theme.fNum
@@ -198,7 +198,7 @@ Item {
     }
     Text {
         visible: ch.axis
-        x: plot.width / 2 - width / 2; y: plot.height + 2
+        x: Theme.px(plot.width / 2 - width / 2); y: plot.height + 2
         text: "−" + win.agoText(win.rangeSecs / 2)
         color: FaceKit.instDim
         font.family: Theme.fNum; font.pixelSize: Theme.tMicro
@@ -218,7 +218,7 @@ Item {
         visible: ch.hoverIdx >= 0
         z: 5
         readonly property real px: ch.g && ch.hoverIdx >= 0 ? (win.hist.t[ch.hoverIdx] - ch.g.t0) / ch.spanMs * plot.width : 0
-        x: Math.max(0, Math.min(plot.width - width, px + (px > plot.width / 2 ? -width - 10 : 10)))
+        x: Theme.px(Math.max(0, Math.min(plot.width - width, px + (px > plot.width / 2 ? -width - 10 : 10))))
         y: 4
         width: tipCol.implicitWidth + 16
         height: tipCol.implicitHeight + 10
