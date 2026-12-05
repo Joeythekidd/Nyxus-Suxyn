@@ -102,12 +102,9 @@ Scope {
         // mapWin.screen from this window's own `visible` binding and looped.
         // An HDMI-only machine falls back to its first screen rather than
         // losing the map.
-        screen: {
-            const ss = Quickshell.screens;
-            for (let i = 0; i < ss.length; i++)
-                if (String(ss[i].name || "").indexOf("HDMI") !== 0) return ss[i];
-            return ss.length > 0 ? ss[0] : null;
-        }
+        // Q-010: the main screen (Prefs.primaryScreen: the chosen one, else the built-in
+        // panel, else the first that is not the ten-foot screen). Still explicit, still one writer.
+        screen: Prefs.primaryScreen
         visible: hud.enabled && (hud.mapV > 0.001)
                  && !Prefs.arcadeMode
         anchors {
