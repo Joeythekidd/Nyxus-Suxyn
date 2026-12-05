@@ -54,7 +54,8 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         color: Theme.soften(Theme.void_, 0.72)
-        MouseArea { anchors.fill: parent; onClicked: ed.app.closeDialog() }
+        MouseArea { anchors.fill: parent; onClicked: ed.app.closeDialog()
+                    onWheel: function (w) { w.accepted = true; } }   // the month behind must not scroll while the editor is up
     }
 
     // ── small parts ──
