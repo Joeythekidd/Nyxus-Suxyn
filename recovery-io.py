@@ -991,7 +991,7 @@ def cmd_reset_apply(a) -> int:
                 _move(src, dst)
                 done.append(entry)
                 if std is not None:                            # back to exactly what a fresh install has
-                    shutil.copy2(std, src)
+                    _atomic_copy(std, src)                     # (whole or not there, never half a file)
                     entry["standard"] = True
                 elif cat["how"] == "blank":
                     src.write_text("# Reset by Nyxus Recovery on %s. Your earlier file is kept in\n# %s\n"
@@ -1128,7 +1128,12 @@ def cmd_reset_undo(a) -> int:
             roots = (HOME.resolve(), HYPR_CONF.resolve())        # only where a reset ever takes files from
             # a journal entry is put back whenever its file is in the bundle, done or not: a reset cut off
             # between the move and the journal update still has the file here
-            if not any(r in dest.resolve().parents for r in roots) or not kept.is_file():
+            if not any(r in dest.resolve().parents for r in roots):
+                continue
+            for left in (dest.with_name(dest.name + ".part"), dest.with_name(dest.name + ".undo-part")):
+                if left.is_file() and not left.is_symlink():   # half a copy from a cut-off reset or undo:
+                    _move(left, after / "unfinished" / (entry["kept"] + left.suffix))   # kept aside, never deleted
+            if not kept.is_file():
                 continue
             if entry.get("how") == "copy":
                 # a "copy" entry never touched the live file, so an unfinished one has nothing to put back;
