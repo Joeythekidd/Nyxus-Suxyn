@@ -458,7 +458,7 @@ Scope {
             x: Math.round((parent.width - pd.gripW) / 2)
             y: 3
             width: pd.gripW; height: 2; radius: 1
-            color: edgeTap.pressed ? Theme.text : Theme.soften(Theme.lookSeam, edgeHover.hovered ? 1.0 : 0.72)
+            color: edgeTap.pressed ? Theme.copperGlow : (edgeHover.hovered ? Theme.copper : Theme.soften(Theme.lookSeam, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
     }
