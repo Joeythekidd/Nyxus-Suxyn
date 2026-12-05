@@ -1322,10 +1322,69 @@ AppWindow {
     }
 
     // ── sheets: new / rename / batch rename / connect / relabel ──────
+    // ── inline names (Explorer / Finder): the name is typed in the row itself ──
+    // List and grid views edit in place; the columns view (its rows are not the pane's own list) keeps the sheet.
+    function inlineOk(pn) { return !!pn && !pn.virtualView && (pn.viewMode === "list" || pn.viewMode === "grid") && !win.pickMode; }
+    function startInline(pn, path) {
+        if (!pn || !pn.entryOf(path)) return false;
+        for (var i = 0; i < pn.shown.length; i++)
+            if (pn.shown[i].path === path) { pn.selectOnly(path, i); pn.reveal(i); break; }
+        pn.editErr = "";
+        pn.editText = win.baseName(path);
+        pn.editFresh = true;
+        pn.editPath = path;
+        return true;
+    }
+    function cancelInline(pn) {
+        if (!pn) return;
+        pn.editPath = ""; pn.editErr = ""; pn.editText = ""; pn.editBusy = false;
+        body.forceActiveFocus();
+    }
+    function commitInline(pn) {
+        if (!pn || !pn.editPath.length || pn.editBusy) return;
+        var path = pn.editPath, name = String(pn.editText || "").trim();
+        if (!name.length || name === win.baseName(path)) { win.cancelInline(pn); return; }
+        if (name.indexOf("/") >= 0 || name === "." || name === "..") {
+            pn.editErr = name.indexOf("/") >= 0 ? qsTr("A name cannot contain “/”.") : qsTr("That name cannot be used.");
+            return;
+        }
+        pn.editBusy = true;
+        win.runOp(["rename", path, name], function (r) {
+            pn.editBusy = false;
+            if (!r.ok) { pn.editErr = r.error || qsTr("That did not work."); return; }   // stays open: fix it in place
+            pn.editPath = ""; pn.editErr = ""; pn.editText = "";
+            win.say(qsTr("Renamed to “%1”").arg(name), true);
+            pn.selectAfter = r.path;
+            win.refreshAll();
+            body.forceActiveFocus();
+        });
+    }
+    // New folder / New file: made at once with a free name ("New folder", "New folder (2)" …), then its name box opens.
+    function freeName(pn, kind) {
+        var base = kind === "mkdir" ? qsTr("New folder") : qsTr("New file"), ext = kind === "mkdir" ? "" : ".txt";
+        var taken = {};
+        for (var i = 0; i < pn.entries.length; i++) taken[String(pn.entries[i].name).toLowerCase()] = true;
+        var n = base + ext;
+        for (var k = 2; taken[n.toLowerCase()] && k < 1000; k++) n = base + " (" + k + ")" + ext;
+        return n;
+    }
     function askNew(kind) {
         var pn = win.ap;
         if (!pn || pn.virtualView || !pn.currentPath.length) { win.say(qsTr("Open a folder first")); return; }
         if (win.roPane(pn)) { win.roSay(pn.currentPath); return; }
+        if (win.inlineOk(pn)) {
+            pn.endEdit();
+            var name = win.freeName(pn, kind);
+            var dest = (pn.currentPath === "/" ? "" : pn.currentPath) + "/" + name;
+            win.runOp([kind, dest], function (r) {
+                if (!r.ok) { win.say(r.error || qsTr("That did not work.")); return; }
+                win.say(kind === "mkdir" ? qsTr("Folder “%1” made").arg(name) : qsTr("File “%1” made").arg(name), true);
+                pn.selectAfter = r.path;
+                pn.editAfter = r.path;
+                win.refreshAll();
+            });
+            return;
+        }
         win.sheetAction = kind;
         win.sheetTitle = kind === "mkdir" ? qsTr("New folder") : qsTr("New empty file");
         win.sheetTarget = pn.currentPath;
@@ -1334,6 +1393,7 @@ AppWindow {
     }
     function askRename(path) {
         if (!path || (win.ap && win.ap.inTrash)) return;
+        if (win.inlineOk(win.ap) && win.startInline(win.ap, path)) return;
         win.sheetAction = "rename";
         win.sheetTitle = qsTr("Rename");
         win.sheetTarget = path;
@@ -2074,6 +2134,7 @@ AppWindow {
             if (ev.key === Qt.Key_Escape) { win.closeSheet(); return true; }
             return false;
         }
+        if (pn && pn.editPath.length) return true;          // a name is being typed in a row: its box owns the keys
         if (win.previewPath.length) {                       // quick look owns the keys
             switch (ev.key) {
             case Qt.Key_Space: case Qt.Key_Escape: win.closePreview(); return true;
