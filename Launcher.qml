@@ -361,9 +361,9 @@ PanelWindow {
             var e = vals[k];
             if (!e || e.noDisplay || !e.name)
                 continue;
-            // an entry whose program is not installed (Exec=steam ... with no steam) is a dead tile
-            var c0 = e.command && e.command.length ? String(e.command[0]) : "";
-            if (c0.length && root.missingExecs[c0] === true)
+            // an entry whose program is not installed (Exec=steam ... with no steam, Exec=env X=1 prog with no
+            // prog, TryExec=gnome-disks with no gnome-disks) is a dead tile: start-allapps
+            if (root.deskDead(e))
                 continue;
             var nm = String(e.name);
             var id = String(e.id || "");
@@ -411,16 +411,24 @@ PanelWindow {
         var e = String(exec || "").trim();
         if (!e.length || e.charAt(0) === "@")
             return "";
-        return e.split(/\s+/)[0];
+        return LauncherActions.realProgram(e.split(/\s+/));
     }
-    // the first word of every installed entry's Exec (checked by the same probe as the roster)
+    // start-allapps: desktop ids whose TryExec= program is missing (startapps.py), and the verdict for one entry
+    property var deadIds: ({})
+    function deskDead(e) {
+        if (!e) return false;
+        if (root.deadIds[String(e.id || "")] === true) return true;
+        var c0 = e.command && e.command.length ? LauncherActions.realProgram(e.command) : "";
+        return c0.length > 0 && root.missingExecs[c0] === true;
+    }
+    // the program of every installed entry's Exec (checked by the same probe as the roster)
     readonly property var deskBins: {
         var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [];
         var m = {}, out = [];
         for (var i = 0; i < vals.length; i++) {
             var e = vals[i];
             if (!e || e.noDisplay || !e.command || !e.command.length) continue;
-            var c = String(e.command[0]);
+            var c = LauncherActions.realProgram(e.command);
             if (c.length && !m[c]) { m[c] = true; out.push(c); }
         }
         return out;
@@ -437,34 +445,46 @@ PanelWindow {
             if (rq.length && bins.indexOf(rq) < 0)
                 bins.push(rq);
         }
-        if (!bins.length)
-            return;
-        execProbe.command = ["sh", "-c",
-            "for e in \"$@\"; do case \"$e\" in "
-            + "/*) [ -x \"$e\" ] || echo \"$e\";; "
-            + "*) command -v \"$e\" >/dev/null 2>&1 || echo \"$e\";; "
-            + "esac; done", "probe"].concat(bins);
+        // start-allapps: one helper run answers both questions (which programs are missing, which entries'
+        // TryExec is missing). It is cached: run at load, when the installed-app list changes, and at most
+        // every ten minutes on open (probeStale), never per keystroke.
+        root.probedAt = Date.now();
+        execProbe.command = ["python3", root.appsPy, "dead"].concat(bins);
         execProbe.running = false;
         execProbe.running = true;
     }
+    readonly property string appsPy: Quickshell.shellPath("startapps.py")
+    property double probedAt: 0
+    readonly property int probeMaxAgeMs: 600000
+    function probeStale() { if (Date.now() - root.probedAt > root.probeMaxAgeMs) root.probeExecs(); }
     Process {
         id: execProbe
         stdout: StdioCollector {
             onStreamFinished: {
-                var m = {};
-                var lines = String(this.text).split("\n");
-                for (var i = 0; i < lines.length; i++)
-                    if (lines[i].length)
-                        m[lines[i]] = true;
+                var r = null;
+                try { r = JSON.parse(String(this.text)); } catch (e) { r = null; }
+                if (!r || !r.missing) { console.warn("[Launcher] startapps.py gave no answer; the app list is left as it was"); return; }
+                var m = {}, d = {}, i;
+                for (i = 0; i < r.missing.length; i++) m[String(r.missing[i])] = true;
+                for (i = 0; i < (r.deadIds || []).length; i++) d[String(r.deadIds[i])] = true;
                 if (JSON.stringify(m) !== JSON.stringify(root.missingExecs))
                     root.missingExecs = m;
+                if (JSON.stringify(d) !== JSON.stringify(root.deadIds))
+                    root.deadIds = d;
             }
         }
     }
     Component.onCompleted: { root.probeExecs(); root.probeDoors(); }
-    // 2026-11-27: and again whenever the installed-app list changes (install / remove)
-    onDeskBinsChanged: root.probeExecs()
-    onExtraRosterChanged: root.probeExecs()
+    // 2026-11-27: and again whenever the installed-app list changes (install / remove); start-allapps: a change
+    // that keeps the same programs (a package swapping its .desktop) counts too, debounced so an install that
+    // writes many files probes once
+    onDeskBinsChanged: probeSoon.restart()
+    onExtraRosterChanged: probeSoon.restart()
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() { probeSoon.restart(); }
+    }
+    Timer { id: probeSoon; interval: 1500; onTriggered: root.probeExecs() }
 
     // The six that get the big tiles. A curated constant, not a ranking:
     // see the header — there is no usage data in this build and inventing an
@@ -524,10 +544,11 @@ PanelWindow {
         "@files", "chromium", "thunderbird", "@settings", "ghostty", "@store",
         "@notes", "@calendar", "@weather", "nyxus-media", "@calculator", "@clockapp"
     ]
-    readonly property var pinnedExecs: {
-        var v = SettingsStore.doc ? SettingsStore.doc.start_pins : undefined;
-        return (v && v.length !== undefined) ? v : root.pinDefault;
-    }
+    // Q-037 D7: a hand-edited or damaged start_pins (an object, a string, non-string entries, repeats) never
+    // turns into phantom or doubled pins: LauncherActions.sanitizePins keeps a real array's string entries once,
+    // and a bad value means the default pins. Reset Start pins is always reachable (right-click the Pinned
+    // heading or the empty pin area, any app's menu, or `qs ipc call start resetPins`).
+    readonly property var pinnedExecs: LauncherActions.sanitizePins(SettingsStore.doc ? SettingsStore.doc.start_pins : undefined, root.pinDefault)
     function isStartPinned(app) {
         if (!app) return false;
         var p = root.pinnedExecs;
@@ -828,6 +849,7 @@ PanelWindow {
     // keyword. `head` marks the first row of a group so the list can label it.
     readonly property var resultRows: {
         if (!root.searching) return [];
+        if (!root.painted) return [];       // D10: the frame first (see `painted`)
         // Run mode (type ">"; the Run dialog itself is Super+Shift+D): a query that starts with ">" is a command line. Row 0 runs
         // what was typed; below it the history that starts with it.
         if (root.runMode) {
@@ -882,7 +904,7 @@ PanelWindow {
             for (var k = 0; k < arr.length; k++) {
                 var r = arr[k].a;
                 out.push({ name: r.name, icon: r.icon, exec: r.exec, pinExec: r.pinExec, cat: r.cat, sub: r.sub,
-                           kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0 });
+                           kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0, confirm: r.confirm === true });
             }
         }
         var res = root.withHomeHits(out);
@@ -1480,7 +1502,18 @@ PanelWindow {
     // kept too dull to be an injection point.
     // Q-037: the system actions of LauncherActions.js. Lock and Sleep act at once, as they do in the power menu;
     // Sign out / Restart / Shut down only REQUEST the session end, which asks (and lists open apps) first.
+    // D9: "@act:sleep?" (Sleep reached by part of a word) arms first; the row then says "Press Enter again to
+    // sleep" and only a second Enter / click within 6 s suspends. Typing anything else disarms it.
+    property string armedAct: ""
+    onQueryChanged: root.armedAct = ""
+    Timer { id: disarmT; interval: 6000; onTriggered: root.armedAct = "" }
     function doAction(id) {
+        if (id === "sleep?") {
+            if (root.armedAct !== "sleep") { root.armedAct = "sleep"; disarmT.restart(); return; }
+            id = "sleep";
+        }
+        root.armedAct = "";
+        disarmT.stop();
         Bus.launcherOpen = false;
         if (id === "lock") Quickshell.execDetached(["loginctl", "lock-session"]);
         else if (id === "sleep") Quickshell.execDetached(["systemctl", "suspend"]);
@@ -1869,7 +1902,7 @@ PanelWindow {
             rows.push({ label: qsTr("Move left"), action: function () { root.startPinMove(app, -1); } });
         if (pk >= 0 && pk < root.pinnedApps.length - 1)
             rows.push({ label: qsTr("Move right"), action: function () { root.startPinMove(app, 1); } });
-        if (sp && !root.pinsAreDefault)
+        if (!root.pinsAreDefault)
             rows.push({ label: qsTr("Reset Start pins"), action: function () { root.startPinsReset(); } });
         rows.push({ label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
               action: function () {
@@ -1915,6 +1948,19 @@ PanelWindow {
         if (mp) Menu.openAtPointer(rows, root.screen, title, Math.round(mp.x), Math.round(mp.y), "", true);
         else Menu.openAtPointer(rows, root.screen, title, gp.x, gp.y);
     }
+    // Right-click on the Pinned heading or the pin area (with or without pins): Start's own menu, so the pins can
+    // always be put back, even when none are left to right-click (Q-037 D7).
+    function openPinsContext(item, pos) {
+        if (!item) return;
+        var gp = item.mapToItem(null, pos.x, pos.y);
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));
+        root.openMenuAt([
+            { label: qsTr("All apps"), action: function () { root.activeCat = "allapps"; root.kbReset(); } },
+            { separator: true },
+            { label: qsTr("Reset Start pins"), enabled: !root.pinsAreDefault,     // hidden when there is nothing to reset
+              action: function () { root.startPinsReset(); } }
+        ], gp, qsTr("Pinned"));
+    }
     function openContextFor(item, app, pos) {
         // r2: a Settings page is not an app. It used to get Pin to bar / Uninstall.
         if (app && app.kind === "settings") {
@@ -1957,6 +2003,7 @@ PanelWindow {
         return "'" + String(s).split("'").join("'\\''") + "'";
     }
     function acceptSearch() {
+        if (!root.painted) root.painted = true;     // D10: Enter before the first frame still gets the rows
         // r2: a sum is answered by copying its result; otherwise the best match opens
         if (root.answer) {
             root.copyAnswer();
@@ -2157,6 +2204,19 @@ PanelWindow {
         when: Bus.launcherOpen
     }
 
+    // Q-037 D10: Start opened WITH a query (`qs ipc call start search …`, or typing that was already queued) used to
+    // build every result row, icons and all, before its first frame (300-3500 ms of nothing on screen). Now the
+    // rows wait until the first frame of this open has been presented (frameSwapped; a 200 ms fallback for a
+    // window that does not report it), and the row icons load off the GUI thread (StartCard AppRow: asynchronous).
+    // Enter before that frame builds them at once (acceptSearch), so a fast Enter still opens the best match.
+    property bool painted: false
+    Connections {
+        target: (!root.painted && Bus.launcherOpen) ? card.Window.window : null
+        function onFrameSwapped() { paintedT.restart(); }
+    }
+    Timer { id: paintedT; interval: 0; onTriggered: root.painted = Bus.launcherOpen }
+    Timer { id: paintFallback; interval: 200; onTriggered: root.painted = Bus.launcherOpen }
+
     // Q-037 (startup-perf): `NYXUS_START_PROBE=1` logs how long Start takes from "open" to the first frame
     // that carries it ("[START-PROBE] open->first-frame N ms"), cold (the first open) and warm. Off by default.
     readonly property bool startProbe: Quickshell.env("NYXUS_START_PROBE") === "1"
@@ -2176,9 +2236,11 @@ PanelWindow {
     Connections {
         target: Bus
         function onLauncherOpenChanged() {
+            root.painted = false;           // D10: rows after this open's first frame
             if (Bus.launcherOpen) {
+                paintFallback.restart();
                 if (root.startProbe) root.probeT0 = Date.now();
-                root.probeExecs();
+                root.probeStale();          // start-allapps: cached; only an old answer is asked again
                 root.probeDoors();
                 // `card.search.text` as well as `root.query`. Clearing only the
                 // query left the previous search STILL IN THE FIELD while the
@@ -2300,6 +2362,18 @@ PanelWindow {
                 if (String(root.pinnedApps[i].name).toLowerCase() === w) { root.startUnpin(root.pinnedApps[i]); break; }
             return root.startState();
         }
+        // start-allapps: ask again now (`appsRefresh`), and what is hidden because its program is missing
+        function appsRefresh(): string { root.probeExecs(); return "probing"; }
+        function appsHidden(): string {
+            var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [], hid = [];
+            for (var i = 0; i < vals.length; i++)
+                if (vals[i] && !vals[i].noDisplay && root.deskDead(vals[i])) hid.push(String(vals[i].id));
+            return JSON.stringify({ probedAgoS: Math.round((Date.now() - root.probedAt) / 1000), hidden: hid.sort(),
+                                    missing: Object.keys(root.missingExecs).sort(), tryExecDead: Object.keys(root.deadIds).sort(),
+                                    allApps: root.everyApp.length });
+        }
+        // D7: put the default pins back (what "Reset Start pins" does)
+        function resetPins(): string { root.startPinsReset(); return root.startState(); }
         function movePin(from: int, to: int): string {
             if (from >= 0 && from < root.pinnedApps.length) root.startPinMoveTo(root.pinnedApps[from], to);
             var names = [];

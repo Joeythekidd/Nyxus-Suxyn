@@ -357,6 +357,9 @@ Item {
         property string icon: ""
         property string name: ""
         property int size: Theme.s10
+        // D10: list rows load their icon off the GUI thread (a long result list no longer blocks a frame);
+        // the pinned tiles keep loading in place, so the deck never opens with holes
+        property bool loadAsync: false
         readonly property string found: start.iconSrc(ai.icon)
         // An icon theme can name a file that is not there (a dead link, e.g. Humanity's
         // devices/48/printer.svg). That is "no icon", not an empty plate: fall through to
@@ -421,6 +424,7 @@ Item {
             id: appImg
             anchors.centerIn: parent; width: ai.logo; height: ai.logo
             visible: ai.src !== ""; source: ai.found
+            asynchronous: ai.loadAsync
             opacity: ai.plated ? Theme.aLogo : 1
             sourceSize: Qt.size(Math.round(ai.logo * start.dpr), Math.round(ai.logo * start.dpr))
             fillMode: Image.PreserveAspectFit; smooth: true
@@ -548,6 +552,7 @@ Item {
         AppIcon {
             visible: ar.sysGlyph === "" && !ar.isFile
             icon: ar.app ? String(ar.app.icon || "") : ""; name: ar.app ? String(ar.app.name || "") : ""
+            loadAsync: true
             size: ar.iconSize; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
         }
         // GRAMMAR 9c2 (lead ruling S9): a FILE result is a system item - the bare mark Recent
@@ -776,7 +781,10 @@ Item {
                     Column {
                         spacing: Theme.s4
                         Item {
+                            id: pinHead
                             width: body.colW; height: pinLabel.height
+                            // right-click: Start's own pin menu (All apps, Reset Start pins), reachable with no pins left
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { launcher.openPinsContext(pinHead, ep.position); } }
                             SecLabel { id: pinLabel; label: qsTr("Pinned") }
                             // The way into All apps. At rest the header is exactly the approved one: the
                             // label, and the quiet count on the right. Point at the header (anywhere along
@@ -825,12 +833,31 @@ Item {
                                 }
                             }
                         }
-                        Text {
+                        Column {
+                            id: pinEmpty
                             visible: start.pinned.length === 0
-                            width: body.colW; wrapMode: Text.WordWrap
-                            text: qsTr("Nothing pinned yet. Right-click any app and choose Pin to Start.")
-                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
-                            lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
+                            width: body.colW; spacing: Theme.s3
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { launcher.openPinsContext(pinEmpty, ep.position); } }
+                            Text {
+                                width: body.colW; wrapMode: Text.WordWrap
+                                text: qsTr("Nothing pinned yet. Right-click any app and choose Pin to Start.")
+                                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
+                            }
+                            // D7: the way back with nothing left to right-click
+                            Text {
+                                id: pinRestore
+                                Accessible.role: Accessible.Link
+                                Accessible.name: text
+                                Accessible.onPressAction: launcher.startPinsReset()
+                                text: qsTr("Restore the default pins") + "  \u203a"
+                                color: restoreHov.hovered ? Theme.text : Theme.copper
+                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
+                                font.underline: restoreHov.hovered
+                                lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
+                                HoverHandler { id: restoreHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: launcher.startPinsReset() }
+                            }
                         }
                     }
 
@@ -1068,7 +1095,9 @@ Item {
                                     id: rwRow
                                     app: rw.modelData; hi: launcher.query
                                     kind: start.kindWord(rw.modelData)
-                                    hint: rw.modelData.sub ? (rw.index === 0 ? qsTr("Open  ·  Enter") + "  ·  " + rw.modelData.sub : rw.modelData.sub)
+                                    hint: rw.modelData.confirm === true ? (launcher.armedAct === "sleep" ? qsTr("Press Enter again to sleep")
+                                                                                                         : (rw.index === 0 ? qsTr("Enter twice to sleep") : ""))
+                                          : rw.modelData.sub ? (rw.index === 0 ? qsTr("Open  ·  Enter") + "  ·  " + rw.modelData.sub : rw.modelData.sub)
                                           : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter")
                                                             : rw.modelData.kind === "action" ? qsTr("Do it  ·  Enter")
                                                             : rw.modelData.kind === "window" ? qsTr("Switch to it  ·  Enter")
@@ -1088,7 +1117,7 @@ Item {
 
                         // empty state
                         Text {
-                            visible: launcher.searching && launcher.resultRows.length === 0 && launcher.answer === null
+                            visible: launcher.searching && launcher.painted && launcher.resultRows.length === 0 && launcher.answer === null
                             width: body.colW; wrapMode: Text.WordWrap
                             text: StartCalc.isDefineQuery(launcher.query)
                                   ? qsTr("There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.")

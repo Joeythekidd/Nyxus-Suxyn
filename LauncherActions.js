@@ -49,7 +49,12 @@ function matchActions(q, state) {
     var out = [], all = actions(state);
     for (var i = 0; i < all.length; i++) {
         var sc = score(all[i].name, all[i].keys, q);
-        if (sc >= 0) { all[i].sc = sc; out.push({ sc: sc, i: i, a: all[i] }); }
+        if (sc < 0) continue;
+        all[i].sc = sc;
+        // D9: Sleep fires on Enter only when the WHOLE word was typed ("sleep" / "suspend"). A part of it ("sl",
+        // "standby", "sus") arms it instead and a second Enter (or click) puts the machine to sleep.
+        if (all[i].id === "sleep" && q !== "sleep" && q !== "suspend") { all[i].exec = "@act:sleep?"; all[i].confirm = true; }
+        out.push({ sc: sc, i: i, a: all[i] });
     }
     out.sort(function (x, y) { return (x.sc - y.sc) || (x.i - y.i); });
     return out.map(function (r) { return r.a; });
@@ -85,3 +90,42 @@ function webRow(q, label, minLen) {
 }
 var SEARCH_URL = "https://duckduckgo.com/?q=";
 function webUrl(words) { return SEARCH_URL + encodeURIComponent(String(words === undefined || words === null ? "" : words)); }
+
+// Start's pins (settings key start_pins: the command of each pin, in order). The file is hand-editable, so the
+// value is checked before it is used (Q-037 D7): only a real array counts, only its string entries are kept
+// (blank ones dropped), and a command listed twice is kept once. Anything else (an object, a string, a number,
+// or an array with no usable entry) is a bad value and Start shows the default pins. An EMPTY array is a real
+// choice (everything unpinned) and stays empty.
+function sanitizePins(v, defaults) {
+    var def = Array.prototype.slice.call(defaults || [], 0);
+    if (!Array.isArray(v)) return def;
+    var out = [], seen = {};
+    for (var i = 0; i < v.length; i++) {
+        var x = v[i];
+        if (typeof x !== "string" || !x.trim().length || seen["k" + x]) continue;
+        seen["k" + x] = true;
+        out.push(x);
+    }
+    return (v.length > 0 && out.length === 0) ? def : out;
+}
+
+// start-allapps: the program a launcher really starts, from its argv (a desktop entry's Exec, split). `env` and
+// its options / NAME=value settings, and leading NAME=value settings, are skipped: "env GDK_BACKEND=x11 steam %U"
+// starts steam, so it is steam that must be installed. Anything else is the first word itself.
+function realProgram(argv) {
+    var a = [];
+    for (var k = 0; argv && k < argv.length; k++) a.push(String(argv[k]));
+    var i = 0, ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
+    var base = function (w) { var j = w.lastIndexOf("/"); return j >= 0 ? w.substring(j + 1) : w; };
+    if (a.length && base(a[0]) === "env") {
+        i = 1;
+        while (i < a.length) {
+            if (a[i] === "-u" || a[i] === "--unset" || a[i] === "-C" || a[i] === "--chdir") i += 2;
+            else if (a[i] === "--") { i++; break; }
+            else if (a[i].charAt(0) === "-" || ASSIGN.test(a[i])) i++;
+            else break;
+        }
+    }
+    while (i < a.length && ASSIGN.test(a[i])) i++;
+    return i < a.length ? a[i] : (a.length ? a[0] : "");
+}

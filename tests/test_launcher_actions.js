@@ -60,6 +60,42 @@ for (const h of hostile) {
     eq(decodeURIComponent(u.substring(BASE.length)), h.trim(), "round trip: " + JSON.stringify(h));
 }
 eq(ctx.webUrl(undefined), BASE, "nothing -> empty query");
+// D9: a partial word never suspends at once
+const sl = (q) => ctx.matchActions(q).filter(a => a.id === "sleep").map(a => a.exec)[0];
+eq(sl("sleep"), "@act:sleep", "exact 'sleep' -> instant");
+eq(sl("Sleep "), "@act:sleep", "case / spaces do not matter");
+eq(sl("suspend"), "@act:sleep", "exact 'suspend' -> instant");
+eq(sl("sl"), "@act:sleep?", "'sl' -> needs a second Enter");
+eq(sl("slee"), "@act:sleep?", "'slee' -> second Enter");
+eq(sl("standby"), "@act:sleep?", "keyword 'standby' -> second Enter");
+eq(sl("sus"), "@act:sleep?", "'sus' -> second Enter");
+eq(ctx.matchActions("lo")[0].exec, "@act:lock", "Lock stays instant on a partial word");
+eq(ctx.matchActions("shut")[0].exec, "@act:shutdown", "Shut down still asks in the session-end card");
+
+// start-allapps: the program that must be installed
+eq(ctx.realProgram(["steam", "steam://rungameid/1"]), "steam", "plain");
+eq(ctx.realProgram(["env", "GDK_BACKEND=x11", "steam", "%U"]), "steam", "env NAME=value prog");
+eq(ctx.realProgram(["/usr/bin/env", "-u", "QT_QPA_PLATFORM", "A=1", "gnome-disks"]), "gnome-disks", "env -u NAME");
+eq(ctx.realProgram(["env", "-i", "--", "foo"]), "foo", "env options and --");
+eq(ctx.realProgram(["LANG=C", "B=2", "/opt/x/bin/app"]), "/opt/x/bin/app", "leading settings");
+eq(ctx.realProgram(["env"]), "env", "env alone is env");
+eq(ctx.realProgram([]), "", "nothing");
+eq(ctx.realProgram(["flatpak", "run", "org.x.Y"]), "flatpak", "flatpak run is flatpak");
+
+// D7: start_pins as found in settings.json
+const D = ["@files", "chromium", "ghostty"];
+eq(ctx.sanitizePins(undefined, D), D, "missing -> defaults");
+eq(ctx.sanitizePins(null, D), D, "null -> defaults");
+eq(ctx.sanitizePins({ a: 1, length: 3 }, D), D, "array-like object -> defaults (no phantom pins)");
+eq(ctx.sanitizePins("chromium", D), D, "a string -> defaults");
+eq(ctx.sanitizePins(7, D), D, "a number -> defaults");
+eq(ctx.sanitizePins([], D), [], "empty array = everything unpinned, kept");
+eq(ctx.sanitizePins([1, {}, null, "", "  "], D), D, "nothing usable -> defaults");
+eq(ctx.sanitizePins(["chromium", 3, "chromium", "@files", { x: 1 }, "@files", "ghostty"], D), ["chromium", "@files", "ghostty"], "strings only, de-duplicated, order kept");
+eq(ctx.sanitizePins(["__proto__", "constructor", "toString"], D), ["__proto__", "constructor", "toString"], "odd names are just names");
+const big = []; for (let i = 0; i < 40; i++) big.push("app" + (i % 20));
+eq(ctx.sanitizePins(big, D).length, 20, "40 entries with repeats -> 20");
+eq(ctx.sanitizePins(D, D) !== D, true, "a copy, never the defaults array itself");
 
 console.log(fails ? fails + " FAILED of " + n : "OK " + n + " checks");
 process.exit(fails ? 1 : 0);
