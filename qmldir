@@ -52,6 +52,7 @@ singleton PrivacyWatch    1.0 PrivacyWatch.qml
 singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton UpdateReport    1.0 UpdateReport.qml
 singleton DiskGuardian    1.0 DiskGuardian.qml
+singleton HdmiWatch        1.0 HdmiWatch.qml
 singleton SessionRestore  1.0 SessionRestore.qml
 # Q-035 — is this the safe session (NYXUS_SAFE_MODE from nyxus-session-start)?
 singleton SafeMode        1.0 SafeMode.qml

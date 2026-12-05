@@ -1264,6 +1264,33 @@ SetPage {
         }
     }
 
+    // ══ HDMI PORT (Q-031d) ═════════════════════════════════════════════
+    // The HDMI port of this laptop is wired to the NVIDIA card. Since Q-031c the desktop starts on the integrated
+    // GPU only, so that card can sleep; a screen plugged into HDMI after sign-in then needs one fresh sign-in.
+    // This switch is the Q-031c user switch (HdmiWatch / scripts/nyxus-hdmi-ready): no password, next sign-in.
+    SetCard {
+        visible: HdmiWatch.hasHdmi || HdmiWatch.ready
+        heading: qsTr("HDMI port")
+        tone: page.tone
+        note: qsTr("Off (the default) saves battery and keeps the laptop cooler, but a screen plugged into the HDMI port after you sign in stays dark until you sign in again. On keeps the graphics card awake all session, so the HDMI screen works the moment you plug it in, at the cost of battery life and some heat. A change applies from your next sign-in.")
+
+        SetRow {
+            title: qsTr("Keep the HDMI port ready")
+            sub: HdmiWatch.error !== "" ? HdmiWatch.error
+                 : HdmiWatch.ready
+                   ? qsTr("On from next sign-in · HDMI works at once · card stays awake: more battery use, more heat")
+                   : qsTr("Off · saves battery and heat · an HDMI screen plugged in later needs a new sign-in")
+            available: HdmiWatch.readyKnown
+            unavailableReason: qsTr("Could not read this choice")
+            SetSwitch {
+                tone: page.tone
+                checked: HdmiWatch.ready
+                pending: HdmiWatch.busy
+                onToggled: function (v) { HdmiWatch.setReady(v); }
+            }
+        }
+    }
+
     // ══ ORIENTATION & ADAPTIVE SYNC ════════════════════════════════════
     // Both taken from the parallel implementation on
     // `worktree-master-settings`, which carried them where this page did not.

@@ -785,6 +785,7 @@ ShellRoot {
             UpdateWatch.start();
             UpdateReport.start();
             DiskGuardian.start();
+            HdmiWatch.start();        // Q-031d: HDMI screen on a pinned session -> "sign out" toast; Display switch state
             // Q-035: the safe session reopens nothing and leaves the user's own binds out; it also
             // leaves session.json alone, so the next normal sign-in still knows what was open.
             if (!SafeMode.on) {
