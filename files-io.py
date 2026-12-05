@@ -97,6 +97,8 @@ THUMB_MAX_BYTES = 80 * 1024 * 1024
 DISCOVERED_CAP = 6
 # Test hook: a file in /proc/mounts format (a stand-in mount table). Unset = the real one.
 SLOW_TEST = float(os.environ.get("NYXUS_FILES_SLOW") or 0)
+# Test hook: seconds to wait at every copy / verify progress step (a big copy you can watch and Cancel).
+THROTTLE_TEST = float(os.environ.get("NYXUS_FILES_THROTTLE") or 0)
 # How long Eject waits for udisks / gio before answering "did not answer in time" (test hook: short).
 UNMOUNT_TIMEOUT = float(os.environ.get("NYXUS_FILES_UNMOUNT_TIMEOUT") or 60)
 MOUNTS_FILE = os.environ.get("NYXUS_FILES_MOUNTS") or "/proc/self/mounts"
@@ -1161,6 +1163,8 @@ def _copy_tree(src: Path, dst: Path, prog: _Progress, man: list = None, rel: str
 
     def tick(cur, tot, *_):
         prog.tick(cur)
+        if THROTTLE_TEST:
+            time.sleep(THROTTLE_TEST)
         if _CANCEL["flag"] and _CANCEL["c"] is not None:
             _CANCEL["c"].cancel()
 
@@ -1222,6 +1226,8 @@ def _same_bytes(a: str, b: str, prog: _Progress) -> bool:
                 return True
             prog.base += len(x)
             prog.tick(0)
+            if THROTTLE_TEST:
+                time.sleep(THROTTLE_TEST)
 
 
 def _verify_copy(src: Path, dst: Path, man: list, prog: _Progress) -> str:

@@ -16,11 +16,14 @@ PATH is SEALED: one stub dir of refusing stand-ins (never /usr/bin)."""
 import hashlib
 import json
 import os
+import re
+import signal
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -609,6 +612,126 @@ class Wording(FilesCase):
         self.assertFalse(r["ok"])
         self.assertIn("No permission to change", r["error"])
 
+
+
+class UndoSurvivesAStop(FilesCase):
+    """Q-017c: an Undo copying back from another drive is stopped (SIGTERM = Cancel / log-out, SIGKILL = a
+    crash) at chosen points. The real name is never a truncated file, the good copy stays, Undo stays
+    offered, the next run tidies only its own temp names, and a retry ends byte-exact with no duplicate."""
+    TMP = re.compile(r"^\.nyxus-undo-[0-9]+-[0-9a-f]{8}\.part$")
+
+    def setUp(self):
+        super().setUp()
+        self.other = _other_drive()
+        if self.other is None or os.stat(self.other).st_dev == os.stat(self.home).st_dev:
+            self.skipTest("no second filesystem to move from")
+        self.addCleanup(shutil.rmtree, self.other, True)
+        self.f = self.other / "big.bin"
+        self.f.write_bytes(os.urandom(6 << 20))
+        self.h0 = hashlib.sha256(self.f.read_bytes()).hexdigest()
+        self.assertTrue(self.io("xfer", "move", self.b, "{}", self.f)["ok"])
+
+    def start_undo(self, **env):
+        e = dict(self.env, **env)
+        p = subprocess.Popen([sys.executable, str(IO), "undo"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, env=e, cwd=str(self.home))
+        def stop():
+            if p.poll() is None:
+                p.kill()
+            p.communicate()
+        self.addCleanup(stop)
+        return p
+
+    def wait_line(self, p, key, value):
+        for line in p.stdout:
+            try:
+                j = json.loads(line)
+            except ValueError:
+                continue
+            if j.get(key) == value:
+                return j
+        self.fail(f"the helper ended before {key}={value}")
+
+    def temps(self):
+        return [n for n in os.listdir(self.other) if self.TMP.match(n)]
+
+    def state(self):
+        orig = None
+        if self.f.exists():
+            orig = "whole" if hashlib.sha256(self.f.read_bytes()).hexdigest() == self.h0 else "TRUNCATED"
+        good = self.b / "big.bin"
+        return orig, (hashlib.sha256(good.read_bytes()).hexdigest() == self.h0) if good.exists() else None
+
+    def assert_retry_finishes(self):
+        r = self.io("undo")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(sorted(os.listdir(self.other)), ["big.bin"])          # no "big (2).bin", no temp
+        self.assertEqual(self.state(), ("whole", None))
+        self.assertEqual(self.labels(), ([], ["Moved “big.bin”"]))
+
+    def test_sigkill_mid_copy(self):
+        p = self.start_undo(NYXUS_FILES_THROTTLE="0.02")
+        self.wait_line(p, "phase", "copy")
+        for _ in range(500):
+            if self.temps():
+                break
+            time.sleep(0.01)
+        p.kill()
+        p.wait()
+        orig, good = self.state()
+        self.assertIsNone(orig)                                 # never a truncated file under the real name
+        self.assertTrue(good)
+        self.assertEqual(len(self.temps()), 1)                  # its hidden temp copy, until the next run
+        self.assertEqual(self.labels()[0], ["Moved “big.bin”"])  # undolist: still offered, and tidies up
+        self.assertEqual(self.temps(), [])
+        self.assert_retry_finishes()
+
+    def test_sigterm_mid_copy_stops_cleanly(self):
+        p = self.start_undo(NYXUS_FILES_THROTTLE="0.02")
+        self.wait_line(p, "phase", "copy")
+        p.send_signal(signal.SIGTERM)
+        out = p.communicate(timeout=60)[0].strip().splitlines()
+        r = json.loads(out[-1])
+        self.assertTrue(r["final"] and not r["ok"] and r["cancelled"] and r["retry"], r)
+        self.assertIn("Nothing was lost", r["error"])
+        self.assertEqual(self.temps(), [])
+        self.assertEqual(self.state(), (None, True))
+        self.assertEqual(r["nextUndo"], "Moved “big.bin”")
+        self.assert_retry_finishes()
+
+    def kill_at(self, point):
+        p = self.start_undo(NYXUS_FILES_STEP_HOOK=point + ":30")
+        self.wait_line(p, "hook", point)
+        p.kill()
+        p.wait()
+        orig, good = self.state()
+        self.assertIn(orig, (None, "whole"))
+        self.assertTrue(good)                   # the source is only removed after the rename, verified
+        self.assertEqual(self.labels()[0], ["Moved “big.bin”"])
+        self.assertEqual(self.temps(), [])
+        self.assert_retry_finishes()
+
+    def test_sigkill_just_before_the_rename(self):
+        self.kill_at("before-rename")
+
+    def test_sigkill_just_after_the_rename(self):
+        self.kill_at("after-rename")
+
+    def test_a_second_undo_while_one_runs_is_refused_not_doubled(self):
+        p = self.start_undo(NYXUS_FILES_STEP_HOOK="before-rename:30")
+        self.wait_line(p, "hook", "before-rename")
+        r = self.io("undo")
+        self.assertTrue(r.get("busy"), r)
+        p.send_signal(signal.SIGTERM)                   # verified already: it finishes the step
+        p.communicate(timeout=60)
+        self.assertEqual(self.state(), ("whole", None))
+        self.assertEqual(self.labels(), ([], ["Moved “big.bin”"]))
+
+    def test_only_its_own_recorded_temps_are_tidied(self):
+        foreign = self.other / ".nyxus-undo-1-0badc0de.part"     # the right shape, but no step recorded it
+        foreign.write_bytes(b"his")
+        self.labels()
+        self.assertEqual(foreign.read_bytes(), b"his")
 
 
 if __name__ == "__main__":
