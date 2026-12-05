@@ -846,3 +846,5 @@ With pictures in `EV/proposals/OWNER-DECISIONS-R3.md`. Nothing was changed for a
 5. The power tiles' square corner tint (there today as well).
 6. For information: with the +2 edge, the colour gate's closest point is the glow just under a
    Settings row, 1.846 against a limit of 2.
+
+**Refresh (Q-042r, 2026-12-05).** `docs/color-baseline.json` was re-sampled on the rollout after the pixel pass landed (4b33c44): two identical frozen runs, worst run-to-run noise 2.35 (a live-data point; gated only where the two runs agree), gate PASS on a third run. Edge points moved about +50 per channel (the approved +2 edge strength) with the hue unchanged (207-211 degrees before and after).
