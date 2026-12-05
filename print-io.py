@@ -10,9 +10,14 @@ Every command prints ONE JSON object on stdout. Nothing here waits on a keyboard
   print <spec-json>   run `lp` with the options the sheet chose ("dry": true only reports the command)
 
 The spec is the same for render and print:
-  { "src": {kind: file|text|note|calendar, path|text|blocks|...}, "printer", "copies", "range",
+  { "src": {kind: file|text|note|calendar|photos, path|text|blocks|paths|...}, "printer", "copies", "range",
     "orient": auto|portrait|landscape, "paper": "<PPD/IPP size name>", "colour": colour|grey,
-    "sides": one|long|short, "fit": true, "page": N, "dry": false }
+    "sides": one|long|short, "fit": true, "page": N, "dry": false, "layout": full|8x10|5x7|4x6|3.5x5|wallet|contact }
+
+Photos (kind "photos", one picture or many): "layout" is the photo size. A size puts as many prints of that size
+on each sheet as fit (turned to fill the sheet best), with faint cut lines; "full" is one picture a page; "contact"
+is a contact sheet (small pictures with their names). "fit" true shows the whole picture in its frame, false
+fills the frame (the edges are trimmed). Pictures are turned upright from their EXIF first.
 """
 from __future__ import annotations
 
@@ -563,6 +568,166 @@ def _calendar_flow(src, flow, f, aw, ah, colors, ParagraphStyle, Paragraph, Tabl
             flow.append(Paragraph("<font color='#777777'>Nothing planned in this period.</font>", base))
 
 
+# ── Photos: print sizes, several to a sheet, contact sheets ──────────────────────────────────────
+
+PHOTO_SIZES = {"8x10": (8, 10), "5x7": (5, 7), "4x6": (4, 6), "3.5x5": (3.5, 5), "wallet": (2.5, 3.5)}
+PHOTO_LAYOUTS = ("full",) + tuple(PHOTO_SIZES) + ("contact",)
+
+
+def _photo_image(path: str, max_px: int):
+    """the picture upright (EXIF), RGB, no bigger than max_px on its long edge; None when it cannot be read"""
+    from PIL import Image, ImageOps
+    im = None
+    try:
+        im = Image.open(path)
+        im = ImageOps.exif_transpose(im)
+        im.load()
+    except Exception:  # noqa: BLE001
+        im = None
+    if im is None:
+        # HEIC / AVIF / camera files: ImageMagick turns them into a JPEG in the spool first
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        tmp = SPOOL / ("ph-%s.jpg" % hashlib.sha1(("%s|%s|%s" % (path, st.st_mtime, st.st_size)).encode()).hexdigest()[:16])
+        if not tmp.exists():
+            rc, _o, _e = run(["convert", path + "[0]", "-auto-orient", "-resize", "%dx%d>" % (max_px, max_px), str(tmp)], 60)
+            if rc != 0 or not tmp.exists():
+                return None
+        try:
+            im = Image.open(tmp)
+            im.load()
+        except Exception:  # noqa: BLE001
+            return None
+    if im.mode not in ("RGB", "L"):
+        im = im.convert("RGB")
+    if max(im.size) > max_px:
+        im.thumbnail((max_px, max_px))
+    return im
+
+
+def _photo_cells(pw: float, ph: float, layout: str, margin: float = 18.0) -> list:
+    """frames (x, y, w, h) in points, y from the bottom, for one sheet of pw × ph"""
+    aw, ah = pw - 2 * margin, ph - 2 * margin
+    if layout not in PHOTO_SIZES:
+        return [(margin, margin, aw, ah)]
+    a, b = PHOTO_SIZES[layout]
+    best: list = []
+    for w, h in ((a * 72, b * 72), (b * 72, a * 72)):
+        cols, rows = int((aw + 0.5) // w), int((ah + 0.5) // h)
+        if cols * rows > len(best):
+            gx = max(0.0, (aw - cols * w) / (cols + 1))
+            gy = max(0.0, (ah - rows * h) / (rows + 1))
+            best = [(margin + gx + c * (w + gx), ph - margin - (r + 1) * (h + gy), w, h)
+                    for r in range(rows) for c in range(cols)]
+    if not best:
+        # the size is bigger than the sheet: as big as the sheet allows
+        best = [(margin, margin, aw, ah)]
+    return best
+
+
+def _build_photos_pdf(src: dict, paper: str, orient: str, layout: str, fit: bool, dest: Path) -> int:
+    from reportlab.lib import colors
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
+    paths = [p for p in (src.get("paths") or ([src["path"]] if src.get("path") else [])) if p]
+    if not paths:
+        raise ValueError("There is no picture to print.")
+    f = _fonts()
+    layout = layout if layout in PHOTO_LAYOUTS else "full"
+    c = canvas.Canvas(str(dest), pagesize=_page_geom(paper, orient), pageCompression=1)
+    c.setTitle(src.get("title") or "Photos")
+    pages = 0
+
+    def missing(x, y, w, h, path):
+        c.setStrokeColor(colors.lightgrey)
+        c.setLineWidth(0.6)
+        c.rect(x, y, w, h)
+        c.setFillColor(colors.grey)
+        c.setFont(f["sans"], 8)
+        c.drawCentredString(x + w / 2, y + h / 2, "Cannot be read: %s" % os.path.basename(path)[:40])
+
+    def place(im, x, y, w, h, path, turn: bool, cover: bool):
+        if im is None:
+            return missing(x, y, w, h, path)
+        iw, ih = im.size
+        if turn and (iw > ih) != (w > h) and iw != ih:
+            im = im.rotate(90, expand=True)
+            iw, ih = im.size
+        s = max(w / iw, h / ih) if cover else min(w / iw, h / ih)
+        dw, dh = iw * s, ih * s
+        c.saveState()
+        if cover:
+            p = c.beginPath()
+            p.rect(x, y, w, h)
+            c.clipPath(p, stroke=0, fill=0)
+        c.drawImage(ImageReader(im), x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+        c.restoreState()
+
+    if layout == "contact":
+        pw, ph = _page_geom(paper, orient)
+        c.setPageSize((pw, ph))
+        m, head, cap = 36.0, 30.0, 14.0
+        cols = 6 if pw > ph else 4
+        cw = (pw - 2 * m) / cols
+        tw, th = cw - 10, (cw - 10) * 0.75
+        rows = max(1, int((ph - 2 * m - head) // (th + cap + 8)))
+        per = cols * rows
+        total = (len(paths) + per - 1) // per
+        for start in range(0, len(paths), per):
+            pages += 1
+            c.setFillColor(colors.black)
+            c.setFont(f["bold"], 12)
+            c.drawString(m, ph - m - 12, (src.get("title") or "Contact sheet")[:80])
+            c.setFont(f["sans"], 8)
+            c.drawRightString(pw - m, ph - m - 12, "%d pictures · page %d of %d" % (len(paths), pages, total))
+            for k, path in enumerate(paths[start:start + per]):
+                r, col = divmod(k, cols)
+                x = m + col * cw + 5
+                y = ph - m - head - (r + 1) * (th + cap + 8) + cap
+                place(_photo_image(path, 600), x, y, tw, th, path, False, False)
+                c.setFillColor(colors.black)
+                c.setFont(f["sans"], 6.5)
+                nm = os.path.basename(path)
+                c.drawCentredString(x + tw / 2, y - 9, nm if len(nm) <= 34 else nm[:16] + "…" + nm[-16:])
+            c.showPage()
+        c.save()
+        return pages
+
+    if layout == "full":
+        for path in paths:
+            im = _photo_image(path, 3600)
+            o = orient
+            if orient in ("", "auto"):
+                o = "landscape" if im is not None and im.size[0] > im.size[1] else "portrait"
+            pw, ph = _page_geom(paper, o)
+            c.setPageSize((pw, ph))
+            (x, y, w, h), = _photo_cells(pw, ph, "full")
+            place(im, x, y, w, h, path, False, not fit)
+            pages += 1
+            c.showPage()
+        c.save()
+        return pages
+
+    pw, ph = _page_geom(paper, orient)
+    cells = _photo_cells(pw, ph, layout)
+    many = len(cells) > 1
+    px = int(max(cells[0][2], cells[0][3]) / 72 * 300) + 1          # 300 dpi at the print size
+    for start in range(0, len(paths), len(cells)):
+        c.setPageSize((pw, ph))
+        for (x, y, w, h), path in zip(cells, paths[start:start + len(cells)]):
+            place(_photo_image(path, px), x, y, w, h, path, True, not fit)
+            if many:          # faint cut lines round each print
+                c.setStrokeColor(colors.lightgrey)
+                c.setLineWidth(0.3)
+                c.rect(x, y, w, h)
+        pages += 1
+        c.showPage()
+    c.save()
+    return pages
+
+
 # ── render (printable file + preview) and print ─────────────────────────────────────────────────
 
 def _prepare(spec: dict) -> dict:
@@ -572,6 +737,19 @@ def _prepare(spec: dict) -> dict:
     orient = spec.get("orient") or "auto"
     SPOOL.mkdir(parents=True, exist_ok=True)
     kind = src.get("kind")
+    if kind == "photos":
+        layout = spec.get("layout") or "full"
+        fit = bool(spec.get("fit", True))
+        key = hashlib.sha1(json.dumps(["photos", src.get("paths") or [], paper, orient, layout, fit, _mtime(src)],
+                                      sort_keys=True).encode()).hexdigest()[:16]
+        dest = SPOOL / ("photos-%s.pdf" % key)
+        if dest.exists():
+            rc, o, _e = run(["pdfinfo", str(dest)], 10)
+            m = re.search(r"Pages:\s+(\d+)", o)
+            if m:
+                return {"file": str(dest), "kind": "pdf", "pages": int(m.group(1)), "photos": True}
+        pages = _build_photos_pdf(src, paper, orient, layout, fit, dest)
+        return {"file": str(dest), "kind": "pdf", "pages": pages, "photos": True}
     if kind == "file":
         p = Path(src.get("path", ""))
         if not p.is_file():
@@ -603,7 +781,8 @@ def _prepare(spec: dict) -> dict:
 
 def _mtime(src: dict) -> float:
     try:
-        ps = [src.get("path", "")] + [b.get("path", "") for b in (src.get("blocks") or []) if b.get("t") == "image"]
+        ps = ([src.get("path", "")] + list(src.get("paths") or [])
+              + [b.get("path", "") for b in (src.get("blocks") or []) if b.get("t") == "image"])
         return sum(os.stat(p).st_mtime for p in ps if p)
     except Exception:  # noqa: BLE001
         return 0.0
@@ -692,12 +871,16 @@ def build_lp(spec: dict, prep: dict, caps: dict) -> list[str]:
     if spec.get("paper"):
         cmd += ["-o", "media=%s" % spec["paper"]]
     o = spec.get("orient") or "auto"
+    if prep.get("photos"):
+        o = "auto"          # the sheets are already laid out the right way up, at their true print size
     if o == "portrait":
         cmd += ["-o", "orientation-requested=3"]
     elif o == "landscape":
         cmd += ["-o", "orientation-requested=4"]
     if prep["kind"] == "image":
         cmd += ["-o", "fit-to-page" if spec.get("fit", True) else "scaling=100"]
+    elif prep["kind"] == "pdf" and prep.get("photos"):
+        pass                # true size: a 4 × 6 print comes out 4 × 6 inches
     elif prep["kind"] == "pdf" and spec.get("fit", True):
         cmd += ["-o", "fit-to-page"]
     ck = caps.get("colourKey")

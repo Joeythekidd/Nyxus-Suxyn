@@ -66,7 +66,7 @@ PanelWindow {
 
     Process {
         id: proc
-        command: ["python3", "-u", bp.agentPath()]
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-u", bp.agentPath()]
         running: bp.agentUp
         stdinEnabled: true
         stdout: SplitParser { onRead: function (line) { bp.onLine(String(line)); } }

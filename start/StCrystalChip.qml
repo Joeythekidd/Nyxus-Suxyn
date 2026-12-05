@@ -11,6 +11,10 @@ import Quickshell.Hyprland
 
 
 Item {
+    Accessible.role: Accessible.Button
+    Accessible.name: chip.label
+    Accessible.focusable: true
+    Accessible.onPressAction: chip.tapped()
     id: chip
     required property var root
     property string glyph: ""

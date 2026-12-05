@@ -156,6 +156,12 @@ PanelWindow {
           cmd: ["systemctl", "reboot"] },
         { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true, confirm: false, why: "asks-itself",
           cmd: ["systemctl", "poweroff"] },
+        // Q-036: only on screen while updates are waiting or a restart is owed (UpdateWatch.pendingAny).
+        // They install first (nyxus-update --yes) and only then take the normal Restart / Shut down flow.
+        { id: "updrestart",  label: qsTr("Update and restart"),   icon: "refresh", danger: true, confirm: false, why: "asks-itself",
+          cmd: [] },
+        { id: "updshutdown", label: qsTr("Update and shut down"), icon: "power",   danger: true, confirm: false, why: "asks-itself",
+          cmd: [] },
         // Phase 10: Windows' Shift+Restart. Shift+click Restart (or Shift+R) restarts straight into the
         // computer's UEFI firmware settings. No tile of its own: it rides the Restart tile, and it is only
         // offered on an EFI machine (fwOk). Asks twice like Restart.
@@ -165,7 +171,7 @@ PanelWindow {
     ]
     // The keyboard letters of every OS shutdown dialog (Phase 10). Same press as a click: a danger
     // action arms on the first press and runs on a second one.
-    readonly property var accel: ({ "L": "lock", "S": "sleep", "H": "hibernate", "O": "logout", "R": "restart", "U": "shutdown" })
+    readonly property var accel: ({ "L": "lock", "S": "sleep", "H": "hibernate", "O": "logout", "R": "restart", "U": "shutdown", "A": "updrestart", "W": "updshutdown" })
     // "L LOCK · S SLEEP · …" for the tiles on screen, in their order
     readonly property string accelLine: {
         var out = [];
@@ -184,7 +190,8 @@ PanelWindow {
 
     // What is on screen: every action but an unavailable Hibernate (hidden, not grey).
     readonly property var shown: root.actions.filter(function (a) {
-        return !a.hidden && (a.id !== "hibernate" || root.hibAvailable);
+        return !a.hidden && (a.id !== "hibernate" || root.hibAvailable)
+            && ((a.id !== "updrestart" && a.id !== "updshutdown") || UpdateWatch.pendingAny);
     })
     function actionById(id) {
         for (var i = 0; i < root.actions.length; i++)
@@ -292,6 +299,10 @@ PanelWindow {
         // through the one flow (SessionEnd.qml): confirm card with a countdown, inhibitors, then every open
         // app is asked to close and waited for, like Windows' "these apps are preventing shutdown". Lock,
         // Sleep and Hibernate keep the session and its apps, so they still run at once.
+        if (a.id === "updrestart" || a.id === "updshutdown") {
+            UpdateWatch.updateThenEnd(a.id === "updrestart" ? "restart" : "shutdown");
+            return;
+        }
         if (a.id === "logout" || a.id === "restart" || a.id === "shutdown" || a.id === "firmware") {
             Bus.requestSessionEnd(a.id);
             return;
@@ -752,6 +763,8 @@ PanelWindow {
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap      // Q-036: "Update and shut down" is two lines, not "Update and s..."
+                            maximumLineCount: 2
                             elide: Text.ElideRight
                             clip: true
                             color: hov.hovered || tap.pressed || act.armed ? Theme.text : Theme.textMuted

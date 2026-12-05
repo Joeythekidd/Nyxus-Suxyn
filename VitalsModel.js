@@ -11,6 +11,7 @@
 //
 // Every number that is absent stays absent (a missing row is left out, never drawn as a 0).
 .pragma library
+.import "BatteryLogic.js" as BL
 
 var CAP_SYS = 36;    // Sys.histCap
 var CAP_SNAP = 24;   // 24 x 3 s = 72 s, the span of Sys.histCap x 2 s
@@ -191,12 +192,12 @@ function build(s) {
     if (sys.cpuFanRpm > 0) rows.push({ label: "CPU fan", val: sys.cpuFanRpm + " rpm", v: sys.cpuFanBar, band: sys.cpuFanBand || 0, warm: true });
     if (sys.gpuFanRpm > 0) rows.push({ label: "GPU fan", val: sys.gpuFanRpm + " rpm", v: sys.gpuFanBar, band: sys.gpuFanBand || 0, warm: true });
     if (sys.hasBattery) rows.push({ label: sys.batteryCharging ? "Charging" : "Battery", val: (sys.batteryText || (sys.batteryPercent + "%")).replace(" remaining", ""), v: clamp01(sys.batteryPercent / 100),
-        band: sys.batteryCharging ? 0 : band(-sys.batteryPercent, -20, -10) });
+        band: sys.batteryCharging ? 0 : band(-sys.batteryPercent, -BL.LOW, -BL.CRITICAL) });
 
     // ── the state light: green while nothing measured is hot (the Alienware card's rule, to the number) ──
     var inBand = (sys.cpuPercent || 0) < 90 && (sys.memPercent || 0) < 90 && (sys.diskPercent || 0) < 90
         && !(sys.hasGpu && sys.gpuPercent >= 90) && !(sys.hasTemp && sys.tempC >= 85)
-        && !(sys.hasBattery && !sys.batteryCharging && sys.batteryPercent <= 15);
+        && !(sys.hasBattery && !sys.batteryCharging && sys.batteryPercent <= BL.LOW);
 
     // ── the small facts ──
     var stats = [];
