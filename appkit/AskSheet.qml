@@ -153,7 +153,8 @@ Item {
         anchors.fill: parent
         opacity: sh._p
         color: Theme.soften(Theme.void_, 0.72)
-        MouseArea { anchors.fill: parent; onClicked: sh.pick("") }
+        MouseArea { anchors.fill: parent; onClicked: sh.pick("")
+                    onWheel: function (w) { w.accepted = true; } }   // a modal question: the wheel must not scroll the app behind it
     }
     FocusScope {
         id: keyCatch
