@@ -922,7 +922,7 @@ Item {
             var i = opts.indexOf(br.sheetMode);
             if (ev.key === Qt.Key_Down) { br.sheetMode = opts[Math.min(opts.length - 1, i + 1)]; ev.accepted = true; }
             else if (ev.key === Qt.Key_Up) { br.sheetMode = opts[Math.max(0, i - 1)]; ev.accepted = true; }
-            else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && !destField.editing) { br.startRestore(); ev.accepted = true; }
+            else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && !destField.inputItem.activeFocus) { br.startRestore(); ev.accepted = true; }
         }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
         Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.copperGlow, 0.35) }
