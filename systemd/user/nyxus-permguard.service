@@ -1,0 +1,30 @@
+[Unit]
+Description=NYXUS app permissions guard (denied apps: microphone muted, camera/screen links cut)
+Documentation=man:nyxus-permguard
+# Needs only the PipeWire socket (in the runtime dir the user manager already has);
+# no Wayland handle, so default.target is right (see nyxus-crashd.service).
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+ConditionPathExists=!%h/.config/nyxus/permguard.disabled
+# people only: not the greeter's own session (uid 955) or other system accounts (D10)
+ConditionUser=!@system
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nyxus-permguard run
+# Switching the guard off for good (uninstall, undo-q032) runs `nyxus-permguard release` after
+# stopping it, which gives every app it muted its sound back (WirePlumber remembers mutes per app).
+
+# PipeWire restarting (an update, nyxus-sound-refresh) ends pw-dump: come back with it
+Restart=always
+RestartSec=3
+# pw-dump, pw-cli and stand-in streams also die with the guard by PR_SET_PDEATHSIG (D2); the
+# whole cgroup is stopped with it as well
+KillMode=control-group
+Nice=5
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=default.target
+

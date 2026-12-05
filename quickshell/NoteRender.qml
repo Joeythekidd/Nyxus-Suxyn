@@ -216,7 +216,8 @@ Item {
                             x: tk.pad + 16 + Theme.s4
                             width: Math.max(40, tail.x - x - Theme.s4)
                             y: 0
-                            height: Theme.s8
+                            // a task that wraps grows its row (a fixed 32 px box centred the extra lines onto the row above)
+                            height: Math.max(Theme.s8, implicitHeight)
                             verticalAlignment: Text.AlignVCenter
                             text: NM.inlineHtml(blk.b.text, r.pal)
                             textFormat: Text.RichText

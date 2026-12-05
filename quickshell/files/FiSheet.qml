@@ -75,9 +75,11 @@ Item {
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.6)
                 border.width: Theme.hair
-                border.color: Theme.soften(promptInput.activeFocus ? Theme.accent : Theme.lookSeam, promptInput.activeFocus ? 0.85 : 0.5)
+                border.color: win.sheetErr.length ? Theme.soften(Theme.danger, 0.9)
+                              : Theme.soften(promptInput.activeFocus ? Theme.accent : Theme.lookSeam, promptInput.activeFocus ? 0.85 : 0.5)
                 TextInput {
                     id: promptInput
+                    onTextEdited: win.sheetErr = ""
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s5
                     anchors.rightMargin: Theme.s5
@@ -94,6 +96,22 @@ Item {
                     Keys.onEnterPressed: win.sheet === "compress" ? win.submitCompress(promptInput.text) : win.submitPrompt(promptInput.text)
                     Keys.onEscapePressed: win.closeSheet()
                     KeyNavigation.tab: win.sheetAction === "connect" ? stConnect.cnUserField.inputItem : null
+                }
+            }
+            // why this name was refused (taken, not allowed, no permission): the sheet stays open to fix it
+            RowLayout {
+                visible: win.sheet === "prompt" && win.sheetErr.length > 0
+                Layout.fillWidth: true
+                spacing: Theme.s3
+                SetGlyph { name: "info"; size: 14; color: Theme.danger }
+                Text {
+                    Layout.fillWidth: true
+                    text: win.sheetErr
+                    color: Theme.danger
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tCaption
+                    wrapMode: Text.WordWrap
+                    renderType: Theme.textCrisp
                 }
             }
             Text {

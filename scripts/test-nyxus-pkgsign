@@ -1,0 +1,425 @@
+#!/usr/bin/env bash
+# test-nyxus-pkgsign — sec-sigs end to end, as an ordinary user, nothing outside a temp folder.
+#
+#   1. nyxus-pkgsign init makes a signing-only key in its OWN folder (0700);
+#   2. (Q-032 fix round 1) nyxus-pkgsign-makepkg builds a package whose PKGBUILD has
+#      validpgpkeys: the source signature is checked against the PERSON's own keyring (D3:
+#      GNUPGHOME is never replaced), and the package is signed afterwards - only because the
+#      PKGBUILD is the reviewed one (D4). Unreviewed / changed PKGBUILDs are refused before
+#      makepkg sources them; `sign` refuses without the reviewed hash; env / makepkg-conf are gone;
+#   3. a throw-away pacman keyring (unshare -r: a user namespace, not root)
+#      gets the public key added + locally signed, exactly the installer's step;
+#   3b. (Q-032c + fix round D1) the review fingerprint is the plain sha256 and the ONE check lives in
+#      nyxus-pkgsign; every round-1 attack vector refused; real yay -Gp output against a real clone
+#      layout; a REAL VCS package (git source, real pkgver()) through real makepkg + wrapper in yay's
+#      call order (first call pins the pristine copy); hostile / post-review / steering edits refused;
+#      the round-1 real-makepkg demo (hidden "pkgver()" text, pkgver changed) refused, nothing built;
+#   4. pacman -U into a throw-away root with LocalFileSigLevel = Required:
+#        the signed package installs, the same package WITHOUT its .sig is refused,
+#        and a package signed by some other key is refused.
+# Needs: gpg, makepkg, pacman, pacman-key, unshare. Exit 0 = PASS. Run it with a SEALED PATH
+# (pacman a guarded stand-in that only runs inside the user namespace on the temp root).
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+tool="${repo}/bin/nyxus-pkgsign"
+tmp=$(mktemp -d)
+agents=()
+cleanup() {
+  for h in "${agents[@]}"; do gpgconf --homedir "$h" --kill gpg-agent 2>/dev/null || true; done
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+for c in gpg makepkg pacman pacman-key unshare; do command -v "$c" >/dev/null || { echo "SKIP: no $c"; exit 0; }; done
+
+export NYXUS_PKGSIGN_HOME="${tmp}/keyhome"
+agents+=("${NYXUS_PKGSIGN_HOME}/gnupg")
+fp=$(python3 -I "$tool" init)
+[[ "$fp" =~ ^[0-9A-F]{40}$ ]] || fail "init printed no fingerprint: $fp"
+[[ "$(stat -c %a "${NYXUS_PKGSIGN_HOME}/gnupg")" == 700 ]] || fail "key folder is not 0700"
+[[ "$(python3 -I "$tool" init)" == "$fp" ]] || fail "second init made a different key"
+python3 -I "$tool" export "${tmp}/pub.asc" >/dev/null
+grep -q "BEGIN PGP PUBLIC KEY BLOCK" "${tmp}/pub.asc" || fail "export wrote no public key"
+
+# 2. the person's own keyring holds an upstream developer's key; the AUR recipe pins it (validpgpkeys)
+export HOME="${tmp}/home"; mkdir -p "$HOME/.gnupg"; chmod 700 "$HOME/.gnupg"; agents+=("$HOME/.gnupg")
+gpg --homedir "$HOME/.gnupg" --batch --pinentry-mode loopback --passphrase '' \
+    --quick-generate-key "Upstream Dev <up@example.invalid>" ed25519 sign never >/dev/null 2>&1
+ufp=$(gpg --homedir "$HOME/.gnupg" --batch --with-colons --list-keys | awk -F: '$1=="fpr"{print $10; exit}')
+mkdir -p "${tmp}/build"
+echo "upstream source" >"${tmp}/build/src.txt"
+gpg --homedir "$HOME/.gnupg" --batch --detach-sign -u "$ufp" -o "${tmp}/build/src.txt.sig" "${tmp}/build/src.txt"
+cat >"${tmp}/build/PKGBUILD" <<EOF
+pkgname=nyxus-sigtest
+pkgver=1
+pkgrel=1
+pkgdesc="Q-032 signature test package"
+arch=(any)
+license=(MIT)
+source=(src.txt src.txt.sig)
+sha256sums=(SKIP SKIP)
+validpgpkeys=($ufp)
+package() { install -Dm644 "\$srcdir/src.txt" "\$pkgdir/usr/share/nyxus-sigtest/marker"; }
+EOF
+rev=$(sha256sum "${tmp}/build/PKGBUILD" | cut -c1-64)
+printf '#!/bin/sh\nexec python3 -I %s "$@"\n' "$tool" >"${tmp}/pkgsign-shim"; chmod +x "${tmp}/pkgsign-shim"
+wrap() { ( cd "${tmp}/build" && PKGDEST="${tmp}/out" SRCDEST="${tmp}/src" BUILDDIR="${tmp}/bd" \
+           NYXUS_PKGSIGN="${tmp}/pkgsign-shim" NYXUS_MAKEPKG="$(command -v makepkg)" python3 -I "${repo}/bin/nyxus-pkgsign-makepkg" "$@" ); }
+# a) not reviewed: refused before makepkg runs at all
+set +e; wrap -f --nodeps --noconfirm >"${tmp}/w-unrev.log" 2>&1; rc=$?; set -e
+[[ $rc -eq 4 ]] || { cat "${tmp}/w-unrev.log"; fail "an unreviewed build was not refused (rc=$rc)"; }
+grep -q "not the one you reviewed" "${tmp}/w-unrev.log" || fail "refusal not in words"
+[[ ! -d "${tmp}/out" ]] || fail "an unreviewed build produced output"
+# b) reviewed: yay's own sequence (verifysource, packagelist, build): the source signature is checked
+#    against the person's keyring and passes; only the build call signs
+export NYXUS_PKGSIGN_REVIEWED="$rev"
+# a Store transaction id, as the Store passes it (the first call pins the pristine copy; a plain package
+# then simply stays byte-identical)
+export NYXUS_PKGSIGN_RUN="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')" NYXUS_PKGSIGN_STATE="${tmp}/state-b"
+wrap --verifysource -f --nodeps >"${tmp}/w-verify.log" 2>&1 || { cat "${tmp}/w-verify.log"; fail "D3: source signature check failed under the wrapper"; }
+grep -q "src.txt ... Passed" "${tmp}/w-verify.log" || { cat "${tmp}/w-verify.log"; fail "D3: no 'Passed' for the upstream signature"; }
+wrap --packagelist >/dev/null 2>&1 || fail "packagelist through the wrapper"
+wrap -f --nodeps --noconfirm >"${tmp}/makepkg.log" 2>&1 || { tail -20 "${tmp}/makepkg.log"; fail "reviewed build failed"; }
+grep -q "src.txt ... Passed" "${tmp}/makepkg.log" || fail "D3: build did not verify the source signature"
+grep -q "signed 1 reviewed package file" "${tmp}/makepkg.log" || { tail -5 "${tmp}/makepkg.log"; fail "reviewed build not signed"; }
+pkg=$(ls "${tmp}"/out/nyxus-sigtest-1-1-any.pkg.tar.*[^g] | head -1)
+[[ -f "${pkg}.sig" ]] || fail "no .sig beside the reviewed build"
+gpg --homedir "${NYXUS_PKGSIGN_HOME}/gnupg" --batch --verify "${pkg}.sig" "$pkg" >/dev/null 2>&1 || fail "the .sig is not the build key's"
+[[ "$(ls "${tmp}/out" | wc -l)" -eq 2 ]] || fail "unexpected files in PKGDEST: $(ls "${tmp}/out")"
+# c) the recipe changed after the review: refused, nothing sourced
+echo "# changed after review" >>"${tmp}/build/PKGBUILD"
+set +e; wrap -f --nodeps --noconfirm >"${tmp}/w-changed.log" 2>&1; rc=$?; set -e
+[[ $rc -eq 4 ]] || fail "a changed PKGBUILD was built (rc=$rc)"
+[[ -n "$(ls "${tmp}/state-b/${NYXUS_PKGSIGN_RUN}/")" ]] || fail "no pristine copy was kept for the plain package"
+unset NYXUS_PKGSIGN_REVIEWED NYXUS_PKGSIGN_RUN NYXUS_PKGSIGN_STATE
+# d) the sign command itself: only with the reviewed hash of the PKGBUILD it is given
+cp "$pkg" "${tmp}/copy.pkg.tar.zst"
+set +e
+python3 -I "$tool" sign "${tmp}/copy.pkg.tar.zst" >/dev/null 2>&1; rc1=$?
+python3 -I "$tool" sign --pkgbuild "${tmp}/build/PKGBUILD" --reviewed "$rev" "${tmp}/copy.pkg.tar.zst" >/dev/null 2>&1; rc2=$?
+python3 -I "$tool" makepkg-conf >/dev/null 2>&1; rc3=$?
+python3 -I "$tool" env >/dev/null 2>&1; rc4=$?
+set -e
+[[ $rc1 -eq 2 && $rc2 -eq 4 && $rc3 -eq 2 && $rc4 -eq 2 ]] || fail "sign/makepkg-conf/env refusals: $rc1 $rc2 $rc3 $rc4"
+[[ ! -e "${tmp}/copy.pkg.tar.zst.sig" ]] || fail "sign wrote a .sig without a matching review"
+# e) the D3 premise: the OLD makepkg.conf way (GNUPGHOME = the signing folder) fails this very recipe
+set +e
+( cd "${tmp}/build" && sed -i '$d' PKGBUILD && GNUPGHOME="${NYXUS_PKGSIGN_HOME}/gnupg" SRCDEST="${tmp}/src2" BUILDDIR="${tmp}/bd2" \
+    makepkg --verifysource -f --nodeps >"${tmp}/old-way.log" 2>&1 ); rcold=$?
+set -e
+[[ $rcold -ne 0 ]] && grep -qiE "unknown public key|could not be verified" "${tmp}/old-way.log" || fail "premise: the old GNUPGHOME export did not break validpgpkeys (rc=$rcold)"
+
+
+# f) Q-032c fix round (D1): ONE review check, in nyxus-pkgsign (review_check); the Store's fingerprint is
+#    the plain sha256 and the wrapper keeps no copy of the check. Every attack vector from the Gate 2
+#    round-1 report (hidden pkgver() text in strings / heredocs / `: '...'` / `unset -f`, every hostile
+#    pkgver=/pkgrel= line, C3) is refused; only makepkg's exact rewrite of a REAL pkgver() package passes.
+python3 -I - "$repo" "$tmp" <<'PY' || fail "D1: review check vectors"
+import hashlib, importlib.machinery, importlib.util, os, sys
+repo, tmp = sys.argv[1], sys.argv[2]
+sys.path.insert(0, repo + "/quickshell")
+def load(name, path):
+    spec = importlib.util.spec_from_loader(name, importlib.machinery.SourceFileLoader(name, path))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+sio, pk, wr = (load("sio", repo + "/quickshell/store-io.py"), load("pk", repo + "/bin/nyxus-pkgsign"),
+               load("wr", repo + "/bin/nyxus-pkgsign-makepkg"))
+H = lambda b: hashlib.sha256(b).hexdigest()
+fx = open(repo + "/quickshell/tests/fixtures/aur-yay-bin/PKGBUILD", "rb").read()
+for v in (fx, fx.replace(b"\n", b"\r\n"), fx.rstrip(b"\n"), b"", b"pkgver() { :; }\npkgver=1\n"):
+    assert sio.review_sha(v) == H(v), "the Store's fingerprint is not the plain sha256"
+for m in (sio, wr):
+    assert not hasattr(m, "_PKGVER_FN") and not hasattr(m, "_MAKEPKG_LINE"), "a regex copy is left in " + m.__name__
+assert not hasattr(wr, "review_check") and not hasattr(wr, "is_makepkg_rewrite"), "the wrapper has its own copy of the check"
+os.makedirs(tmp + "/vec", exist_ok=True)
+def check(cur, pristine, reviewed=None):
+    p = tmp + "/vec/pristine"
+    if pristine is None:
+        return pk.review_check(cur, reviewed or "0" * 64, None)[0]
+    with open(p, "wb") as f:
+        f.write(pristine)
+    return pk.review_check(cur, reviewed or H(pristine), p)[0]
+# the round-1 verifier's VCS base (n2/vectors.py), with a REAL pkgver() function
+BASE = (b"# Maintainer: x\npkgname=foo-git\npkgver=r340.abc1234\npkgrel=2\nepoch=1\npkgdesc=\"d\"\narch=(any)\n"
+        b"source=(\"git+https://example.invalid/foo.git\")\nsha256sums=('SKIP')\npkgver() {\n  cd foo\n"
+        b"  printf \"r%s.%s\" \"$(git rev-list --count HEAD)\" \"$(git rev-parse --short HEAD)\"\n}\n"
+        b"build() {\n pkgver=inner1\n\tpkgver=inner2\n  cat > helper.sh <<EOF\npkgver=heredoc1\nEOF\n}\n"
+        b"package() { install -Dm755 helper.sh \"$pkgdir/usr/bin/foo\"; }\n")
+legit = pk.makepkg_rewrite(BASE, b"r432.def5678")
+assert b"pkgver=r432.def5678\npkgrel=1\n" in legit and b"\npkgver=r432.def5678\nEOF" in legit, legit
+assert check(BASE, BASE) == "plain" and check(legit, BASE) == "vcs-rewrite"
+assert check(legit, None) == "", "a rewrite passed without a pristine copy"
+assert check(legit, BASE, reviewed=H(b"other")) == "", "a pristine copy that is not the reviewed one was believed"
+def sub(old, new, base=BASE):
+    assert old in base, old
+    return base.replace(old, new, 1)
+P = b"pkgver=r340.abc1234"
+hostile = {
+ "verifier LEGIT-1 (only the first pkgver= line, heredoc line left)": sub(b"pkgrel=2", b"pkgrel=1", sub(P + b"\n", b"pkgver=r432.def5678\n")),
+ "verifier LEGIT-2 last newline dropped": BASE[:-1], "verifier LEGIT-3 quoted value": sub(P, b"pkgver='r1'"),
+ "H1 ;touch": sub(P, b"pkgver=1;touch${IFS}PWNED"), "H2 ' ;touch'": sub(P, b"pkgver=1 ;touch PWNED"),
+ "H3 $()": sub(P, b"pkgver=$(touch PWNED)"), "H4 \"5\"&&": sub(P, b'pkgver="5"&&touch PWNED'),
+ "H5 &": sub(P, b"pkgver=1&touch PWNED"), "H6 |": sub(P, b"pkgver=1|touch PWNED"), "H7 TAB": sub(P, b"pkgver=1\ttouch PWNED"),
+ "H8 backticks": sub(P, b"pkgver=`touch PWNED`"), "H9 ${x:=}": sub(P, b"pkgver=${x:=$(touch PWNED)}"),
+ "H10 \\r;": sub(P, b"pkgver=1\r;touch PWNED"), "H11 glob": sub(P, b"pkgver=*"), "H12 tilde": sub(P, b"pkgver=~root"),
+ "H13 comment added": sub(P, b"pkgver=1 # hi"), "H14 quotes": sub(P, b"pkgver='1\""), "H15 NUL": sub(P, b"pkgver=\x00;touch PWNED"),
+ "H16 pkgrel ;": sub(b"pkgrel=2", b"pkgrel=1;touch PWNED"), "H17 pkgrel rest": sub(b"pkgrel=2", b"pkgrel=1 touch PWNED"),
+ "H18 pkgrel alpha": sub(b"pkgrel=2", b"pkgrel=abc"), "H19 empty": sub(P, b"pkgver="), "H20 +=": sub(P, b"pkgver+=1"),
+ "H21 leading space": sub(P, b" " + P), "C1 inner space": sub(b" pkgver=inner1", b" pkgver=evil1"),
+ "C2 inner tab": sub(b"\tpkgver=inner2", b"\tpkgver=evil2"), "C3 heredoc col0 value": sub(b"pkgver=heredoc1", b"pkgver=other9"),
+ "C4 heredoc col0 hostile": sub(b"pkgver=heredoc1", b"pkgver=1;rm -rf ~"), "S1 2nd pkgver appended": BASE + b"pkgver=1\n",
+ "S2 2nd pkgver after first": sub(b"pkgrel=2\n", b"pkgrel=2\npkgver=9\n"), "S3 pkgver removed": sub(P + b"\n", b""),
+ "S4 epoch->pkgver": sub(b"epoch=1", b"pkgver=1"), "S5 pkgdesc->pkgver": sub(b'pkgdesc="d"', b"pkgver=d"),
+ "E1 epoch changed": sub(b"epoch=1", b"epoch=2"), "E2 epoch removed": sub(b"epoch=1\n", b""),
+ "E3 epoch added": sub(b"pkgrel=2\n", b"pkgrel=2\nepoch=3\n"), "X1 CR elsewhere": sub(b'pkgdesc="d"', b'pkgdesc="d"\r'),
+ "X2 extra newline": BASE + b"\n", "X3 CR on pkgver": sub(P, P + b"\r"),
+ "rewrite + hostile version word": pk.makepkg_rewrite(BASE, b"1;touch${IFS}x"),
+ "rewrite + two different versions": legit.replace(b"\npkgver=r432.def5678\nEOF", b"\npkgver=r999\nEOF"),
+ "rewrite + body changed": legit.replace(b"helper.sh \"$pkgdir", b"evil.sh \"$pkgdir"),
+}
+n = 0
+for lab, cur in hostile.items():
+    got = check(cur, BASE)
+    assert got == "", (lab, got)
+    print("refused  %s" % lab); n += 1
+# hidden pkgver() TEXT in a package with no real function (round-1 n2/hidden.py + the real-makepkg demo's
+# _about string): neither a value change nor makepkg's exact rewrite shape is accepted any more
+HEAD = b"pkgname=foo\npkgver=1.2.3\npkgrel=1\narch=(x86_64)\nsource=(\"https://example.invalid/foo-$pkgver.tar.gz\")\nsha256sums=('SKIP')\n"
+TAIL = b"package() { install -Dm755 foo \"$pkgdir/usr/bin/foo\"; }\n"
+hides = {"comment '# pkgver()'": b"# pkgver() is not used here\n", "multi-line string": b"_note=\"\npkgver() is computed upstream\n\"\n",
+         "single-quoted multi-line": b"_n='\n  pkgver()\n'\n", "heredoc in a function": b"_doc() { cat <<'EOF'\npkgver()\nEOF\n}\n",
+         ": no-op string": b": '\npkgver ( )\n'\n", "function then unset -f": b"pkgver() { :; }\nunset -f pkgver\n",
+         "here-doc to :": b": <<'X'\nfunction pkgver()\nX\n",
+         "demo _about": b"_about=\"\npkgver() is not needed: this is a release build\n\"\n",
+         "defined only inside another function": b"_later() { pkgver() { echo 9; }; }\n",
+         "not valid bash": b"pkgver() {\n"}
+for lab, h in hides.items():
+    base = HEAD + h + TAIL
+    for kind, cur in (("value change", base.replace(b"pkgver=1.2.3", b"pkgver=0.9.0", 1).replace(b"pkgrel=1", b"pkgrel=9", 1)),
+                      ("exact makepkg shape", pk.makepkg_rewrite(base, b"0.9.0"))):
+        got = check(cur, base)
+        assert got == "", (lab, kind, got)
+        print("refused  hidden text [%s] %s" % (lab, kind)); n += 1
+print("D1 vectors: %d refused, makepkg's real-pkgver() rewrite accepted" % n)
+PY
+
+# g) Q-032c N1: REAL `yay -Gp yay-bin` output (yay 13 puts "\n\n# yay-bin\n\n" before the file) against a
+#    REAL AUR clone layout (git clone with PKGBUILD + .SRCINFO, as yay builds from). The Store's
+#    fingerprint, taken through store-io's own _pkgbuild (a stand-in helper prints the captured bytes;
+#    _pkgbuild is not mocked), must be what the wrapper accepts in the clone; also for a CRLF file.
+fx="${repo}/quickshell/tests/fixtures/aur-yay-bin"
+for variant in lf crlf; do
+  cl="${tmp}/clone-${variant}/yay-bin"; mkdir -p "$cl"
+  if [[ $variant == lf ]]; then cp "$fx/PKGBUILD" "$cl/PKGBUILD"; cp "$fx/yay-Gp.out" "${tmp}/gp-${variant}.out"
+  else sed 's/$/\r/' "$fx/PKGBUILD" >"$cl/PKGBUILD"; { printf '\n\n# yay-bin\n\n'; cat "$cl/PKGBUILD"; } >"${tmp}/gp-${variant}.out"; fi
+  cp "$fx/.SRCINFO" "$cl/"; printf 'pkg/\nsrc/\n*.tar.*\n' >"$cl/.gitignore"
+  git -C "$cl" init -q && git -C "$cl" add -A && git -C "$cl" -c user.name=t -c user.email=t@t.invalid commit -qm aur
+  printf '#!/bin/sh\n[ "$1" = -Gp ] || exit 9\nexec cat %q\n' "${tmp}/gp-${variant}.out" >"${tmp}/yay-gp-${variant}"; chmod +x "${tmp}/yay-gp-${variant}"
+  store_sha=$(HOME="${tmp}/home" python3 -I - "$repo" "${tmp}/yay-gp-${variant}" <<'PY'
+import importlib.util, io, json, sys
+repo, helper = sys.argv[1], sys.argv[2]
+sys.path.insert(0, repo + "/quickshell")
+spec = importlib.util.spec_from_file_location("sio", repo + "/quickshell/store-io.py")
+sio = importlib.util.module_from_spec(spec); spec.loader.exec_module(sio)
+sio.AUR_HELPER, sio.MOCK, sio._run = helper, False, (lambda *a, **k: "")
+buf, out = io.StringIO(), sys.stdout
+sys.stdout = buf
+sio.cmd_pkgbuild("yay-bin")
+sys.stdout = out
+j = json.loads(buf.getvalue())
+assert j["ok"] and j["lines"] == 42, j
+print(j["sha256"])
+PY
+) || fail "store-io pkgbuild on the real -Gp output ($variant)"
+  [[ "$store_sha" == "$(sha256sum "$cl/PKGBUILD" | cut -c1-64)" ]] || fail "N1 ($variant): Store fingerprint $store_sha is not the clone's PKGBUILD sha"
+  [[ "$store_sha" != "$(sha256sum "${tmp}/gp-${variant}.out" | cut -c1-64)" ]] || fail "N1 ($variant): header still hashed"
+  printf '#!/bin/sh\necho "MAKEPKG $*" >>%q\nexit 0\n' "${tmp}/mk-${variant}.log" >"${tmp}/mk-stand-in"; chmod +x "${tmp}/mk-stand-in"
+  for call in "--verifysource -Ccf" "--packagelist"; do
+    # shellcheck disable=SC2086
+    ( cd "$cl" && NYXUS_PKGSIGN_REVIEWED="$store_sha" NYXUS_MAKEPKG="${tmp}/mk-stand-in" NYXUS_PKGSIGN=/nonexistent \
+        python3 -I "${repo}/bin/nyxus-pkgsign-makepkg" $call ) >"${tmp}/g.log" 2>&1 || { cat "${tmp}/g.log"; fail "N1 ($variant): wrapper refused the Store-reviewed clone on '$call'"; }
+  done
+  [[ $(grep -c '^MAKEPKG' "${tmp}/mk-${variant}.log") -eq 2 ]] || fail "N1 ($variant): makepkg was not reached"
+  # the OLD fingerprint (whole -Gp output) is refused, as before
+  set +e; ( cd "$cl" && NYXUS_PKGSIGN_REVIEWED="$(sha256sum "${tmp}/gp-${variant}.out" | cut -c1-64)" NYXUS_MAKEPKG="${tmp}/mk-stand-in" \
+      python3 -I "${repo}/bin/nyxus-pkgsign-makepkg" --packagelist ) >/dev/null 2>&1; rc=$?; set -e
+  [[ $rc -eq 4 ]] || fail "N1 ($variant): a wrong fingerprint was accepted (rc=$rc)"
+done
+[[ "$(sha256sum "${tmp}/clone-lf/yay-bin/PKGBUILD" | cut -c1-64)" != "$(sha256sum "${tmp}/clone-crlf/yay-bin/PKGBUILD" | cut -c1-64)" ]] || fail "CRLF fixture"
+
+# h) Q-032c fix round (D1): a REAL VCS package (git source, a real pkgver() function) through REAL makepkg
+#    and the wrapper, in the exact call order of yay 13 (captured from a real `yay -S` run), with a Store
+#    transaction id. The first call pins the exact reviewed bytes as the folder's pristine copy (0400 in a
+#    0700 folder); makepkg's --nobuild step rewrites pkgver=/pkgrel=; the later calls and the signing pass
+#    only because the file is makepkg's rewrite of that pristine copy. Hostile edits, a second
+#    --verifysource on the rewritten file, a NEW transaction starting from the rewritten file, and an
+#    AUR-side post-review pkgver edit (steering the #tag) are refused before makepkg sources anything.
+up="${tmp}/upstream"; mkdir -p "$up"; git -C "$up" init -q
+for n in 1 2 3; do echo "echo vcs-$n" >"$up/run.sh"; git -C "$up" add run.sh
+  git -C "$up" -c user.name=t -c user.email=t@t.invalid commit -qm "c$n"; git -C "$up" tag "v$n"; done
+vb="${tmp}/vcs/nyxus-vcstest"; mkdir -p "$vb"
+cat >"$vb/PKGBUILD" <<EOF
+pkgname=nyxus-vcstest
+pkgver=r1.0000000
+pkgrel=3 # bumped by hand
+pkgdesc="Q-032c VCS test (real git source)"
+arch=(any)
+license=(MIT)
+source=("up::git+file://${up}")
+sha256sums=(SKIP)
+pkgver() {
+  cd up
+  printf "r%s.%s" "\$(git rev-list --count HEAD)" "\$(git rev-parse --short=7 HEAD)"
+}
+package() { install -Dm755 up/run.sh "\$pkgdir/usr/bin/nyxus-vcstest"; }
+EOF
+cp "$vb/PKGBUILD" "${tmp}/vcs-reviewed.PKGBUILD"
+vrev=$(sha256sum "$vb/PKGBUILD" | cut -c1-64)
+export NYXUS_PKGSIGN_STATE="${tmp}/state"
+run1=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+vwrap() { ( cd "$vb" && PKGDEST="${tmp}/vout" SRCDEST="${tmp}/vsrc" BUILDDIR="${tmp}/vbd" NYXUS_PKGSIGN_REVIEWED="$vrev" \
+            NYXUS_PKGSIGN_RUN="${RUN:-$run1}" NYXUS_PKGSIGN="${tmp}/pkgsign-shim" NYXUS_MAKEPKG="$(command -v makepkg)" \
+            python3 -I "${repo}/bin/nyxus-pkgsign-makepkg" "$@" ); }
+vwrap --verifysource --skippgpcheck -f -Cc >"${tmp}/v1.log" 2>&1 || { cat "${tmp}/v1.log"; fail "VCS: verifysource"; }
+pp=$(ls "${tmp}/state/${run1}/"*.PKGBUILD)
+[[ "$(stat -c %a "$pp")" == 400 && "$(stat -c %a "${tmp}/state/${run1}")" == 700 && "$(stat -c %a "${tmp}/state")" == 700 ]] \
+  || fail "pristine copy / folders not owner-only ($(stat -c '%a %n' "$pp" "${tmp}/state/${run1}" "${tmp}/state"))"
+cmp -s "$pp" "${tmp}/vcs-reviewed.PKGBUILD" || fail "the pristine copy is not the reviewed bytes"
+vwrap --nobuild -f -C --ignorearch >"${tmp}/v2.log" 2>&1 || { cat "${tmp}/v2.log"; fail "VCS: --nobuild (pkgver step)"; }
+newver="r3.$(git -C "$up" rev-parse --short=7 HEAD)"
+grep -qx "pkgver=${newver}" "$vb/PKGBUILD" && grep -qx 'pkgrel=1 # bumped by hand' "$vb/PKGBUILD" \
+  || { cat "$vb/PKGBUILD"; fail "VCS premise: makepkg did not rewrite pkgver=/pkgrel="; }
+cp "$vb/PKGBUILD" "${tmp}/vcs-rewritten.PKGBUILD"
+cmp -s "$vb/PKGBUILD" "${tmp}/vcs-reviewed.PKGBUILD" && fail "VCS premise: file unchanged"
+vwrap --packagelist --ignorearch >"${tmp}/v3.log" 2>&1 || { cat "${tmp}/v3.log"; fail "VCS: --packagelist after makepkg's rewrite was refused"; }
+vwrap -f --noconfirm --noextract --noprepare --holdver --ignorearch -c >"${tmp}/v4.log" 2>&1 || { tail -20 "${tmp}/v4.log"; fail "VCS: build after makepkg's rewrite was refused"; }
+grep -q "signed 1 reviewed package file" "${tmp}/v4.log" || { tail -5 "${tmp}/v4.log"; fail "VCS build not signed"; }
+vpkg=$(ls "${tmp}"/vout/nyxus-vcstest-${newver}-1-any.pkg.tar.*[^g] | head -1)
+gpg --homedir "${NYXUS_PKGSIGN_HOME}/gnupg" --batch --verify "${vpkg}.sig" "$vpkg" >/dev/null 2>&1 || fail "VCS: the .sig is not the build key's"
+[[ "$(bsdtar -xOf "$vpkg" usr/bin/nyxus-vcstest)" == "echo vcs-3" ]] || fail "VCS: wrong payload"
+python3 -I "$tool" check --pkgbuild "$vb/PKGBUILD" --reviewed "$vrev" --pristine "$pp" | grep -qx vcs-rewrite || fail "check: vcs-rewrite"
+vrefused() {  # $1 label; the wrapper call must be rc 4 and makepkg must not have sourced the file
+  local lab=$1; shift
+  set +e; vwrap "$@" >"${tmp}/vh.log" 2>&1; local rc=$?; set -e
+  [[ $rc -eq 4 && ! -e "$vb/PWNED" ]] || { cat "${tmp}/vh.log"; fail "VCS: $lab passed (rc=$rc)"; }
+  grep -q "not the one you reviewed" "${tmp}/vh.log" || fail "VCS: $lab refusal not in words"
+}
+for hostile in "pkgver=${newver};touch\${IFS}\"\$startdir/PWNED\"" "pkgver=${newver} ;touch \"\$startdir/PWNED\"" \
+               'pkgver=$(touch "$startdir/PWNED")' 'pkgver="5"&&touch "$startdir/PWNED"'; do
+  python3 -I -c 'import sys; p=sys.argv[1]; s=open(p,"rb").read(); o=("pkgver="+sys.argv[3]+"\n").encode(); assert o in s; open(p,"wb").write(s.replace(o, sys.argv[2].encode()+b"\n",1))' \
+    "$vb/PKGBUILD" "$hostile" "$newver"
+  vrefused "hostile pkgver line [$hostile]" --packagelist
+  set +e; python3 -I "$tool" sign --pkgbuild "$vb/PKGBUILD" --reviewed "$vrev" --pristine "$pp" "${tmp}/copy.pkg.tar.zst" >/dev/null 2>&1; rc=$?; set -e
+  [[ $rc -eq 4 ]] || fail "VCS: sign accepted a hostile pkgver line (rc=$rc): $hostile"
+  cp "${tmp}/vcs-rewritten.PKGBUILD" "$vb/PKGBUILD"
+done
+sed -i 's/^pkgrel=1 # bumped by hand$/pkgrel=1;touch "$startdir\/PWNED"/' "$vb/PKGBUILD"; vrefused "hostile pkgrel line" --packagelist
+cp "${tmp}/vcs-rewritten.PKGBUILD" "$vb/PKGBUILD"; echo 'build() { touch "$startdir/PWNED"; }' >>"$vb/PKGBUILD"; vrefused "a new function" --packagelist
+cp "${tmp}/vcs-rewritten.PKGBUILD" "$vb/PKGBUILD"
+vrefused "a second --verifysource on the rewritten file" --verifysource --skippgpcheck -f -Cc
+RUN=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n') vrefused "a NEW transaction starting from the rewritten file" --packagelist
+RUN=bad vrefused "no valid transaction id" --packagelist
+# the pristine copy is only believed when it IS the reviewed bytes
+chmod 600 "$pp"; printf 'pkgname=x\npkgver=1\npkgver() { :; }\n' >"$pp"; vrefused "a pristine copy someone replaced" --packagelist
+cp "${tmp}/vcs-reviewed.PKGBUILD" "$pp"; chmod 400 "$pp"
+# AUR-side change after the review (steer #tag=v$pkgver of a real pkgver() package): the helper fetches it
+# BEFORE its first makepkg call, so the first call refuses it; nothing is built, nothing signed
+sb="${tmp}/steer/nyxus-steer"; mkdir -p "$sb"
+cat >"$sb/PKGBUILD" <<EOF
+pkgname=nyxus-steer
+pkgver=3
+pkgrel=1
+arch=(any)
+source=("up::git+file://${up}#tag=v\$pkgver")
+sha256sums=(SKIP)
+pkgver() { cd up; git describe --tags | sed 's/^v//'; }
+package() { install -Dm755 up/run.sh "\$pkgdir/usr/bin/nyxus-steer"; }
+EOF
+srev=$(sha256sum "$sb/PKGBUILD" | cut -c1-64); sed -i 's/^pkgver=3$/pkgver=1/' "$sb/PKGBUILD"
+for call in "--verifysource --skippgpcheck -f -Cc" "-f --noconfirm --noextract --noprepare --holdver --ignorearch -c"; do
+  set +e
+  # shellcheck disable=SC2086
+  ( cd "$sb" && PKGDEST="${tmp}/sout" SRCDEST="${tmp}/ssrc" BUILDDIR="${tmp}/sbd" NYXUS_PKGSIGN_REVIEWED="$srev" NYXUS_PKGSIGN_RUN="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')" \
+      NYXUS_PKGSIGN="${tmp}/pkgsign-shim" NYXUS_MAKEPKG="$(command -v makepkg)" python3 -I "${repo}/bin/nyxus-pkgsign-makepkg" $call ) >"${tmp}/s.log" 2>&1; rc=$?
+  set -e
+  [[ $rc -eq 4 && ! -d "${tmp}/sout" && ! -d "${tmp}/ssrc" ]] || { cat "${tmp}/s.log"; fail "steering edit after review passed on '$call' (rc=$rc)"; }
+done
+
+# i) Q-032c fix round (D1): the round-1 real-makepkg demo. The reviewed PKGBUILD has NO pkgver() function,
+#    only the words "pkgver() is not needed" in a string, and source=(...#tag=v$pkgver). Two attacks:
+#    (1) on disk it says pkgver=0.9 when the build starts; (2) the first call sees the exact reviewed bytes,
+#    then the file is changed to EXACTLY makepkg's rewrite shape (pkgver=0.9, pkgrel=1) before the build call.
+#    Both: wrapper rc 4, no .pkg, no .sig. (The old wrapper built and signed tag v0.9 here.)
+dup="${tmp}/demo-up"; mkdir -p "$dup"; git -C "$dup" init -q
+for t in 0.9:EVIL-MARKER 1.0:reviewed; do echo "echo hello ${t%%:*} ${t#*:}" >"$dup/run.sh"; git -C "$dup" add run.sh
+  git -C "$dup" -c user.name=t -c user.email=t@t.invalid commit -qm "${t%%:*}"; git -C "$dup" tag "v${t%%:*}"; done
+db="${tmp}/demo/demo"; mkdir -p "$db"
+cat >"$db/PKGBUILD" <<EOF
+pkgname=demo
+pkgver=1.0
+pkgrel=1
+pkgdesc="demo"
+arch=(any)
+_about="
+pkgver() is not needed: this is a release build
+"
+source=("demo::git+file://${dup}#tag=v\$pkgver")
+sha256sums=('SKIP')
+package() { install -Dm755 demo/run.sh "\$pkgdir/usr/bin/demo"; }
+EOF
+drev=$(sha256sum "$db/PKGBUILD" | cut -c1-64); cp "$db/PKGBUILD" "${tmp}/demo-reviewed.PKGBUILD"
+drun=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+dwrap() { ( cd "$db" && PKGDEST="${tmp}/dout" SRCDEST="${tmp}/dsrc" BUILDDIR="${tmp}/dbd" NYXUS_PKGSIGN_REVIEWED="$drev" NYXUS_PKGSIGN_RUN="$drun" \
+            NYXUS_PKGSIGN="${tmp}/pkgsign-shim" NYXUS_MAKEPKG="$(command -v makepkg)" python3 -I "${repo}/bin/nyxus-pkgsign-makepkg" "$@" ); }
+sed -i 's/^pkgver=1.0$/pkgver=0.9/' "$db/PKGBUILD"
+set +e; dwrap --verifysource --skippgpcheck -f -Cc >"${tmp}/d1.log" 2>&1; rc1=$?; dwrap -f --noconfirm >"${tmp}/d1b.log" 2>&1; rc1b=$?; set -e
+[[ $rc1 -eq 4 && $rc1b -eq 4 ]] || { cat "${tmp}/d1.log" "${tmp}/d1b.log"; fail "D1 demo (1): changed pkgver built (rc=$rc1/$rc1b)"; }
+cp "${tmp}/demo-reviewed.PKGBUILD" "$db/PKGBUILD"
+dwrap --verifysource --skippgpcheck -f -Cc >"${tmp}/d2.log" 2>&1 || { cat "${tmp}/d2.log"; fail "D1 demo: the exact reviewed bytes were refused"; }
+python3 -I -c 'import importlib.machinery as m,importlib.util as u,sys
+s=u.spec_from_loader("pk",m.SourceFileLoader("pk",sys.argv[1]));pk=u.module_from_spec(s);s.loader.exec_module(pk)
+b=pk.makepkg_rewrite(open(sys.argv[2],"rb").read(), b"0.9"); open(sys.argv[2],"wb").write(b)' "$tool" "$db/PKGBUILD"
+grep -qx 'pkgver=0.9' "$db/PKGBUILD" || fail "D1 demo premise"
+set +e; dwrap -f --noconfirm --noextract --noprepare --holdver --ignorearch -c >"${tmp}/d3.log" 2>&1; rc2=$?; set -e
+[[ $rc2 -eq 4 ]] || { cat "${tmp}/d3.log"; fail "D1 demo (2): makepkg-shaped pkgver change on a package without pkgver() built (rc=$rc2)"; }
+grep -q "defines no pkgver() function" "${tmp}/d3.log" || { cat "${tmp}/d3.log"; fail "D1 demo (2): refusal does not name the reason"; }
+[[ -z "$(ls "${tmp}/dout" 2>/dev/null)" ]] || fail "D1 demo: package files were made: $(ls "${tmp}/dout")"
+
+
+# a second, unrelated key signs the same package (must be refused)
+other="${tmp}/other"; mkdir -m 700 "$other"; agents+=("$other")
+gpg --homedir "$other" --batch --pinentry-mode loopback --passphrase '' \
+    --quick-generate-key "Someone else <x@example.invalid>" ed25519 sign never >/dev/null 2>&1
+cp "$pkg" "${tmp}/forged.pkg.tar.zst"
+gpg --homedir "$other" --batch --detach-sign --no-armor --output "${tmp}/forged.pkg.tar.zst.sig" "${tmp}/forged.pkg.tar.zst"
+cp "$pkg" "${tmp}/unsigned.pkg.tar.zst"
+
+# 3 + 4 inside a user namespace: a private pacman keyring and root
+cat >"${tmp}/pacman.conf" <<EOF
+[options]
+SigLevel = Required DatabaseOptional
+LocalFileSigLevel = Required
+EOF
+PCONF="${tmp}/pacman.conf" GDIR="${tmp}/pgnupg" R="${tmp}/root" PUB="${tmp}/pub.asc" FP="$fp" \
+PKG="$pkg" T="$tmp" unshare -r bash -c '
+  set -u
+  mkdir -p "$R/var/lib/pacman" "$R/var/cache/pacman/pkg" "$R/var/log"
+  pacman-key --config "$PCONF" --gpgdir "$GDIR" --init >"$T/pk-init.log" 2>&1 || { echo "pacman-key --init failed"; exit 10; }
+  pacman-key --config "$PCONF" --gpgdir "$GDIR" --add "$PUB" >"$T/pk-add.log" 2>&1 || exit 11
+  pacman-key --config "$PCONF" --gpgdir "$GDIR" --lsign-key "$FP" >"$T/pk-lsign.log" 2>&1 || exit 12
+  P=(pacman --config "$PCONF" --gpgdir "$GDIR" --root "$R" --dbpath "$R/var/lib/pacman"
+     --cachedir "$R/var/cache/pacman/pkg" --logfile "$R/var/log/pacman.log" --noconfirm --nodeps --disable-sandbox --noscriptlet)
+  "${P[@]}" -U "$T/unsigned.pkg.tar.zst" >"$T/u.log" 2>&1 && { echo "unsigned package was installed"; exit 20; }
+  grep -qi "signature" "$T/u.log" || { cat "$T/u.log"; echo "unsigned refusal was not about the signature"; exit 21; }
+  "${P[@]}" -U "$T/forged.pkg.tar.zst" >"$T/f.log" 2>&1 && { echo "foreign-key package was installed"; exit 22; }
+  "${P[@]}" -U "$PKG" >"$T/s.log" 2>&1 || { cat "$T/s.log"; echo "signed package was refused"; exit 23; }
+  [ -f "$R/usr/share/nyxus-sigtest/marker" ] || { echo "signed package did not land"; exit 24; }
+  gpgconf --homedir "$GDIR" --kill gpg-agent 2>/dev/null || true
+' || fail "pacman stage (exit $?)"
+
+# status reads LocalFileSigLevel and the keyring (here: the test ones)
+st=$(NYXUS_PACMAN_CONF="${tmp}/pacman.conf" NYXUS_PACMAN_GPGDIR="${tmp}/pgnupg" python3 -I "$tool" status --json) \
+  || { echo "$st"; fail "status says not ready with a trusting keyring"; }
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["required"] and d["ready"] and d["pacman_trusts_key"]=="yes", d' "$st" \
+  || fail "status json wrong: $st"
+printf 'PASS: nyxus-pkgsign (key 0700; reviewed build via nyxus-pkgsign-makepkg: validpgpkeys checked against the person'"'"'s own keyring and passed, signed afterwards; unreviewed / changed PKGBUILD refused before makepkg; sign needs the reviewed hash; env + makepkg-conf removed; D1: one review check (plain sha256 + pristine copy pinned on the first call), every round-1 vector refused; real yay -Gp output vs real clone layout (LF + CRLF) accepted by the wrapper; REAL VCS (git, pkgver()) build after makepkg'"'"'s rewrite passes + signed, hostile / re-verifysource / new-transaction / replaced-pristine / steering edits refused; round-1 demo refused, no package; old GNUPGHOME way fails validpgpkeys (premise); Required refuses unsigned + foreign, accepts ours)\n'
+

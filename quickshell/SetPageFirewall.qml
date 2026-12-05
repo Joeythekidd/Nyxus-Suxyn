@@ -18,6 +18,13 @@ pragma ComponentBehavior: Bound
 // a page load must never prompt (see readLists()).
 // ufw and bare nft are NOT driven from here — this machine runs firewalld;
 // on any other backend the card says so instead of pretending.
+//
+// sec-clean-listeners (Q-032, 2026-12-04) · LISTENING ON THIS COMPUTER. Every
+// program that waits for connections, put together with what the firewall lets
+// in on each network it is on, from `nyxus-listeners-check --json` (read-only:
+// sockets + the zone XML files, no password). Each row says WHO can reach it:
+// this computer only / your own devices (Tailscale) / this network / blocked,
+// and whether it is expected. "Too open" and "unexpected" are the findings.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -71,11 +78,68 @@ SetPage {
     onReshown: {
         page.reload();
         backendProbe.running = true;
+        listenProc.running = true;
     }
 
     Component.onCompleted: {
         page.reload();
         backendProbe.running = true;
+        listenProc.running = true;
+    }
+
+    // ── listening programs (nyxus-listeners-check) ──────────────────────
+    property var listen: ({})
+    property bool listenRead: false
+    property string listenError: ""
+    property bool showLocal: false
+    readonly property var listenRows: {
+        var all = (page.listen && page.listen.listeners) || [];
+        return all.filter(function (r) { return page.showLocal || r.verdict !== "local"; })
+                  .sort(function (a, b) {
+                      function rank(r) { return r.verdict === "unexpected" ? 0 : r.verdict === "too-open" ? 1
+                                             : r.verdict === "blocked" ? 2 : r.verdict === "local" ? 5 : 3; }
+                      return rank(a) - rank(b) || a.port - b.port;
+                  });
+    }
+    readonly property int localCount: ((page.listen && page.listen.listeners) || [])
+                                      .filter(function (r) { return r.verdict === "local"; }).length
+    // Q-032 D6: the zone rules mean nothing while firewalld is not running (nyxus-listeners-check asks
+    // systemd, read-only); every listener that is not local-only is then open on every network.
+    readonly property bool fwOff: page.listenRead && page.listenError === "" && !!page.listen.firewall
+                                  && page.listen.firewall.running === false
+    function listenWho(r) {
+        if (r.verdict === "local") return qsTr("This computer only");
+        if (r.verdict === "tailnet-only") return qsTr("Your own devices (Tailscale) only");
+        if (page.fwOff) return qsTr("Anyone on every network you are on: the firewall is not running");
+        var open = (r.reach || []).filter(function (x) { return x.state !== "blocked"; });
+        if (open.length === 0) return qsTr("Blocked by the firewall on every network you are on");
+        return open.map(function (x) {
+            var w = x.where === "tailnet" ? qsTr("your devices (Tailscale)")
+                  : qsTr("%1 network (%2 zone)").arg(x.iface).arg(x.zone);
+            return (x.state === "restricted" ? qsTr("%1, %2").arg(w).arg(x.via) : w);
+        }).join(" · ");
+    }
+    function listenTitle(r) {
+        var n = r.name && r.name !== "" ? r.name : (r.process ? String(r.process).split(" (pid")[0] : qsTr("Unknown program"));
+        return qsTr("%1 · %2 %3").arg(n).arg(String(r.proto).toUpperCase()).arg(r.port);
+    }
+
+    Process {
+        id: listenProc
+        running: false
+        command: ["sh", "-c",
+            'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
+          + 'command -v nyxus-listeners-check >/dev/null 2>&1 || { echo __NOTOOL__; exit 0; }; '
+          + 'nyxus-listeners-check --json; true']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(this.text).trim();
+                page.listenRead = true;
+                if (t.indexOf("__NOTOOL__") >= 0) { page.listenError = qsTr("The listening check (nyxus-listeners-check) is not installed"); return; }
+                try { page.listen = JSON.parse(t); page.listenError = ""; }
+                catch (e) { page.listenError = qsTr("The listening check gave no answer"); }
+            }
+        }
     }
 
     function zoneLabel(z) {
@@ -638,6 +702,115 @@ SetPage {
                    : (ruleReload.running ? qsTr("Reloading the firewall…")
                       : (page.ruleOk ? qsTr("Done") : qsTr("Not changed")))
             sub: ruleWrite.running || ruleReload.running ? page.pendingWhat : page.ruleNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Listening on this computer")
+        tone: page.tone
+        note: qsTr("Programs that wait for connections, and who can reach each one on the networks you are on now. Read from the system, no password.")
+
+        SetRow {
+            icon: "net"
+            title: !page.listenRead ? qsTr("Checking…")
+                   : page.listenError !== "" ? page.listenError
+                   : page.fwOff ? qsTr("The firewall is not running, so nothing is blocked")
+                   : page.listen.ok ? qsTr("Only expected programs can be reached")
+                   : qsTr("%1 need a look").arg(page.listen.findings)
+            sub: !page.listenRead || page.listenError !== "" ? ""
+                 : page.fwOff ? qsTr("firewalld is %1 · open to every network you join").arg(page.listen.firewall.state)
+
+                 : qsTr("%1 reachable from outside · %2 on this computer only").arg(
+                       ((page.listen.listeners || []).length - page.localCount)).arg(page.localCount)
+            chip: !page.listenRead || page.listenError !== "" ? "" : page.fwOff ? qsTr("Firewall off")
+                  : (page.listen.ok ? qsTr("Clean") : qsTr("Check"))
+            chipTone: page.fwOff ? "hot" : page.listen.ok ? "ok" : "warn"
+            SetButton {
+                text: qsTr("Check again")
+                icon: "refresh"
+                small: true
+                ghost: true
+                tone: page.tone
+                busy: listenProc.running
+                onClicked: listenProc.running = true
+            }
+        }
+
+        Repeater {
+            model: page.listenRows
+            // Q-032 D7: the row keeps its one approved caption line (who can reach it); the finding and
+            // the program sit UNDER the row, wrapped, never cut off. The wrapper says isSetRow so the
+            // card draws no second slab under it (the row draws its own).
+            delegate: Column {
+                id: lw
+                required property var modelData
+                readonly property bool isSetRow: true
+                readonly property bool available: true
+                readonly property string caption: lr.caption
+                Layout.fillWidth: true
+                width: parent ? parent.width : 0
+                spacing: Theme.s2
+                SetRow {
+
+                    id: lr
+                    width: lw.width
+                    icon: lw.modelData.verdict === "unexpected" || lw.modelData.verdict === "too-open" ? "warn"
+                          : lw.modelData.verdict === "local" ? "lock" : "net"
+                    title: page.listenTitle(lw.modelData)
+                    sub: page.listenWho(lw.modelData)
+                    chip: lw.modelData.verdict === "unexpected" ? qsTr("Unexpected")
+                          : lw.modelData.verdict === "too-open" ? qsTr("Too open")
+                          : lw.modelData.verdict === "blocked" ? qsTr("Blocked")
+                          : lw.modelData.verdict === "local" ? qsTr("Local")
+                          : lw.modelData.verdict === "tailnet-only" ? qsTr("Your devices") : qsTr("Expected")
+                    chipTone: lw.modelData.verdict === "unexpected" || lw.modelData.verdict === "too-open" ? "hot"
+                              : lw.modelData.verdict === "blocked" ? "warn" : lw.modelData.verdict === "local" ? "dim" : "ok"
+                }
+                Repeater {
+                    model: lw.modelData.problems || []
+                    Text {
+                        required property string modelData
+                        x: Theme.s6 + 32 + Theme.s5          // under the row's text (icon slot + gap)
+                        width: lw.width - x - Theme.s6
+                        text: modelData
+                        color: Theme.warn
+                        wrapMode: Text.Wrap
+                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                        renderType: Theme.textCrisp
+                    }
+                }
+                Text {
+                    visible: !!lw.modelData.process
+                    x: Theme.s6 + 32 + Theme.s5
+                    width: lw.width - x - Theme.s6
+                    bottomPadding: Theme.s3
+                    text: qsTr("Program: %1").arg(lw.modelData.process || "")
+                    color: Theme.textMuted
+                    wrapMode: Text.Wrap
+                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                    renderType: Theme.textCrisp
+                }
+            }
+        }
+
+
+        SetRow {
+            visible: page.listenRead && page.localCount > 0
+            icon: "lock"
+            title: page.showLocal ? qsTr("Hide programs only this computer can reach")
+                                  : qsTr("Show %1 programs only this computer can reach").arg(page.localCount)
+            sub: qsTr("They listen on 127.0.0.1 or ::1: nothing from outside can connect to them")
+            SetSwitch {
+                checked: page.showLocal
+                onToggled: page.showLocal = !page.showLocal
+            }
+        }
+
+        SetRow {
+            visible: page.listenRead && page.listenError === ""
+            icon: "doc"
+            title: qsTr("Expected programs")
+            sub: qsTr("Built-in system services, plus /etc/nyxus/listeners.allow and ~/.config/nyxus/listeners.allow for your own. One line each: protocol, port, name, where it may be reached.")
         }
     }
 }

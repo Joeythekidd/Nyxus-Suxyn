@@ -39,7 +39,8 @@ fi
 
 # Live user groups (sysusers + usermod: packages create audio/video after overlay).
 if id nyx >/dev/null 2>&1; then
-  for g in wheel audio video network storage input lp scanner optical rfkill sys users; do
+  # no `input`: it reads every keystroke; seat ACLs cover the devices (sec-udev)
+  for g in wheel audio video network storage lp scanner optical rfkill sys users; do
     getent group "${g}" >/dev/null 2>&1 && usermod -aG "${g}" nyx || true
   done
 

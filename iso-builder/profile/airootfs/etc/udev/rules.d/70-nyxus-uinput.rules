@@ -1,0 +1,21 @@
+# Nyxus — /dev/uinput for the person at the seat and for the remote group, not for `input` (sec-udev / S-16).
+#
+# /dev/uinput creates virtual keyboards and mice. Nyxus uses it for ydotool
+# (the phone remote and the lock helper type through it). It used to be reached
+# through membership of `input`, which ALSO opens every /dev/input/event* node:
+# any program the person runs could then read every keystroke, passwords
+# included. The account is no longer in `input`.
+#
+# `uaccess` makes systemd-logind give the person signed in at the active seat
+# an ACL on the node (and take it away when they switch out or sign out). It
+# must sort before 73-seat-late.rules, hence 70-. The real keyboards and mice
+# are untouched: Hyprland opens them through logind, which needs no group.
+#
+# `nyxus-uinput` (Q-032 fix round 1): a phone remote that runs as a user service
+# from linger (before anyone signs in, or while the seat is someone else's) has no
+# seat ACL. Members of this group keep /dev/uinput there too. It opens NOTHING else:
+# not /dev/input/event*, so no keystroke can be read through it. Nobody is in it by
+# default; the Q-032 installer adds the owner of an existing remote (Helm).
+# `:=` makes the group and mode final: package rules that sort later (80-uinput.rules,
+# GROUP="input") cannot hand the node back to `input`.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", GROUP:="nyxus-uinput", MODE:="0660", OPTIONS+="static_node=uinput"

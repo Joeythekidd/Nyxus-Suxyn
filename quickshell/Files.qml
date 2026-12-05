@@ -84,8 +84,13 @@ AppWindow {
     property var closedTabs: []                 // paths, newest last (Ctrl+Shift+T)
     property int paneSerial: 0
     readonly property var at: (win.tabIndex >= 0 && win.tabIndex < win.tabs.length) ? win.tabs[win.tabIndex] : null
-    readonly property bool split: !!(win.at && win.at.right)
-    readonly property var otherPane: !win.at || !win.at.right ? null : (win.ap === win.at.left ? win.at.right : win.at.left)
+    // A tab is a plain object ({left, right, focus}): giving it a second pane changes nothing QML can see,
+    // so everything read off a tab also reads layoutRev (bumped in relayout / focusPane). Without it `split`
+    // stayed false with two panes on screen, and Tab / "Copy to other pane" / the toolbar light never woke up.
+    property int layoutRev: 0
+    readonly property bool split: { win.layoutRev; return !!(win.at && win.at.right); }
+    readonly property var otherPane: { win.layoutRev; return !win.at || !win.at.right ? null : (win.ap === win.at.left ? win.at.right : win.at.left); }
+    property var lockedDevs: ({})               // device path -> true once udisks said "an administrator must unlock this"
 
     // ── pick mode (other apps ask Files for a file) ──────────────────
     property bool pickMode: false
@@ -241,15 +246,22 @@ AppWindow {
     property real xferT0: 0
     property real xferSpeed: 0                  // bytes / s, smoothed
     property var xferQueue: []                  // [{op, dest, paths}]
+    // The helper printed its last line (the step or transfer is over) but may still be exiting. The next
+    // queued job starts only from transferProc's onExited, so the old helper's exit is never mistaken for
+    // the new one dying, and a new helper never replaces one that is still running (Q-017c round 2, D2).
+    property bool xferFinalSeen: false
     property var xferPolicy: ({})
     property var xferPending: null              // { op, dest, paths, clashes, i }
     // Log out / restart / shut down (SessionEnd.qml, 2026-12-04): a copy or move in flight HOLDS the session
     // end ("Files · Copying 3 items · 45 %"), so it is never cut off mid-file; Cancel or the end of the
     // transfer releases it. A click on the row in the session card brings Files forward.
-    readonly property string _holdReason: !win.xferActive ? ""
-        : qsTr("%1 %2 · %3 %").arg(win.xferOp === "move" ? qsTr("Moving") : qsTr("Copying"))
+    // A queued job keeps the hold too, so the instant between one job's end and the next one's start never lets a
+    // log-out through (Q-017c round 2, D2).
+    readonly property string _holdReason: win.xferActive
+        ? qsTr("%1 %2 · %3 %").arg(win.xferVerb())
               .arg(win.xferCount === 1 ? qsTr("1 item") : qsTr("%1 items").arg(win.xferCount))
               .arg(Math.round(win.xferProgress * 100))
+        : win.xferQueue.length ? qsTr("%1 more waiting").arg(win.xferQueue.length) : ""
     on_HoldReasonChanged: {
         if (win._holdReason !== "") Bus.holdSession("files-xfer", qsTr("Files"), win._holdReason, "nyxus-files");
         else Bus.releaseSession("files-xfer");
@@ -274,6 +286,9 @@ AppWindow {
     property string sheetTitle: ""
     property string sheetTarget: ""
     property string sheetSeed: ""
+    property string sheetErr: ""                // why the name in the prompt was refused: shown IN the sheet, which stays open
+    property bool sheetBusy: false
+    onSheetChanged: { win.sheetErr = ""; win.sheetBusy = false; }
     property var sheetData: ({})
 
     readonly property string homePath: Quickshell.env("HOME") || "/"
@@ -459,13 +474,14 @@ AppWindow {
         var t = win.at;
         if (t) { v.push(t.left); if (t.right) v.push(t.right); }
         win.visPanes = v;
-        win.tabs = win.tabs.slice();             // tab titles re-read
+        win.layoutRev += 1;                      // tab titles, split, otherPane re-read (the chips stay alive: a tab drag survives)
     }
     function focusPane(pn) {
         if (!pn || win.ap === pn) return;
         win.ap = pn;
         var t = win.at;
         if (t) t.focus = (pn === t.right) ? 1 : 0;
+        win.layoutRev += 1;
         win.selChanged();
     }
     function newTab(path, activate) {
@@ -522,6 +538,21 @@ AppWindow {
         var p = win.closedTabs[win.closedTabs.length - 1];
         win.closedTabs = win.closedTabs.slice(0, -1);
         win.newTab(p);
+    }
+    // Reorder: tab `from` lands at position `to` (drag a tab, Ctrl+Shift+PgUp/PgDn, or the tab menu).
+    // The tab he is looking at stays the one he is looking at.
+    function moveTab(from, to) {
+        var n = win.tabs.length;
+        if (win.pickMode || n < 2 || from < 0 || from >= n) return;
+        to = Math.max(0, Math.min(n - 1, to));
+        if (to === from) return;
+        var cur = win.tabs[win.tabIndex];
+        var list = win.tabs.slice();
+        var t = list.splice(from, 1)[0];
+        list.splice(to, 0, t);
+        win.tabs = list;
+        win.tabIndex = list.indexOf(cur);
+        win.relayout();
     }
     function cycleTab(d) {
         if (win.tabs.length < 2) return;
@@ -824,23 +855,57 @@ AppWindow {
             win.redoLabel = (r.redo || [])[0] || "";
         });
     }
-    function undo() {
+    // Undo / Redo run on the transfer lane (Q-017c): a big one (a move back from another drive) shows the
+    // same progress card as a move, with Cancel, and holds a log-out like a copy does. A small one is done
+    // before the card's 400 ms delay, so it never flashes. One at a time, queued behind a copy in flight.
+    function undo() { win.step("undo"); }
+    function redo() { win.step("redo"); }
+    function step(kind) {
         if (win.pickMode) return;
-        win.runOp(["undo"], function (r) {
-            win.say(r.ok ? qsTr("Undid: %1").arg(r.label) : (r.error || qsTr("Could not undo")));
-            win.undoLabel = r.nextUndo || "";
-            win.redoLabel = r.nextRedo || "";
-            win.refreshAll();
-        });
+        if (win.xferActive || win.xferPending) {
+            win.xferQueue = win.xferQueue.concat([{ "op": kind, "dest": "", "paths": [] }]);
+            win.say(kind === "undo" ? qsTr("Queued: Undo after the current one") : qsTr("Queued: Redo after the current one"));
+            return;
+        }
+        if (transferProc.running) {             // the last helper has finished but not exited yet: start on its exit
+            win.xferQueue = [{ "op": kind, "dest": "", "paths": [] }].concat(win.xferQueue);
+            return;
+        }
+        win.xferOp = kind;
+        win.xferProgress = 0;
+        win.xferBytes = 0;
+        win.xferTotal = 0;
+        win.xferSpeed = 0;
+        win.xferName = "";
+        win.xferPhase = "copy";
+        win.xferIndex = 0;
+        win.xferCount = 1;
+        win.xferActive = true;
+        win.xferCancelling = false;
+        win.xferT0 = Date.now();
+        xferShowTimer.restart();
+        transferProc.command = ["python3", win.io(), kind];
+        win.xferFinalSeen = false;
+        transferProc.running = true;
     }
-    function redo() {
-        if (win.pickMode) return;
-        win.runOp(["redo"], function (r) {
-            win.say(r.ok ? qsTr("Redid: %1").arg(r.label) : (r.error || qsTr("Could not redo")));
-            win.undoLabel = r.nextUndo || "";
-            win.redoLabel = r.nextRedo || "";
-            win.refreshAll();
-        });
+    function stepDone(r) {
+        win.xferFinalSeen = true;
+        win.xferActive = false;
+        win.xferShow = false;
+        win.xferCancelling = false;
+        if (r.ok) win.say(r.op === "undo" ? qsTr("Undid: %1").arg(r.label) : qsTr("Redid: %1").arg(r.label));
+        else win.say(r.error || (r.op === "undo" ? qsTr("Could not undo") : qsTr("Could not redo")));
+        win.undoLabel = r.nextUndo || "";
+        win.redoLabel = r.nextRedo || "";
+        if (r.ok) Quickshell.execDetached(["python3", Quickshell.shellPath("startfind.py"), "ensure", "60"]);
+        DiskGuardian.checkSoon();
+        win.refreshAll();
+        if (!transferProc.running) Qt.callLater(win.nextQueued);   // else onExited starts it
+    }
+    // "Moving" / "Copying" / "Undoing" / "Redoing": the card's verb and the log-out hold's
+    function xferVerb() {
+        return win.xferOp === "move" ? qsTr("Moving") : win.xferOp === "copy" ? qsTr("Copying")
+             : win.xferOp === "undo" ? qsTr("Undoing") : qsTr("Redoing");
     }
 
     // ── trash ────────────────────────────────────────────────────────
@@ -950,6 +1015,10 @@ AppWindow {
                     .arg(clean.length === 1 ? win.baseName(clean[0]) : qsTr("%1 items").arg(clean.length)));
             return;
         }
+        if (transferProc.running) {             // the last helper has finished but not exited yet: start on its exit
+            win.xferQueue = [{ "op": op, "dest": dest, "paths": clean }].concat(win.xferQueue);
+            return;
+        }
         win.xferPolicy = ({});
         win.xferPending = { "op": op, "dest": dest, "paths": clean, "clashes": [], "i": 0 };
         win.runOp(["conflicts", dest].concat(clean), function (r) {
@@ -961,10 +1030,11 @@ AppWindow {
         });
     }
     function nextQueued() {
-        if (!win.xferQueue.length || win.xferActive || win.xferPending) return;
+        if (!win.xferQueue.length || win.xferActive || win.xferPending || transferProc.running) return;
         var j = win.xferQueue[0];
         win.xferQueue = win.xferQueue.slice(1);
-        win.transfer(j.op, j.dest, j.paths);
+        if (j.op === "undo" || j.op === "redo") win.step(j.op);
+        else win.transfer(j.op, j.dest, j.paths);
     }
     function askClash() {
         var pend = win.xferPending;
@@ -1023,7 +1093,7 @@ AppWindow {
         xferShowTimer.restart();
         transferProc.command = ["python3", win.io(), "xfer", pend.op, pend.dest,
                                 JSON.stringify(win.xferPolicy)].concat(pend.paths);
-        transferProc.running = false;
+        win.xferFinalSeen = false;
         transferProc.running = true;
     }
     function cancelTransfer() {
@@ -1034,6 +1104,7 @@ AppWindow {
     function xferLine(line) {
         var j;
         try { j = JSON.parse(String(line)); } catch (e) { return; }
+        if (j.final) { win.stepDone(j); return; }       // the last line of an Undo / Redo
         if (j.progress !== undefined) {
             var now = Date.now();
             if (j.bytes !== undefined && j.phase === "copy") {
@@ -1053,6 +1124,7 @@ AppWindow {
         }
         if (j.done) {
             DiskGuardian.checkSoon();          // a big copy is the usual way a disk fills: look again shortly
+            win.xferFinalSeen = true;
             win.xferActive = false;
             win.xferShow = false;
             win.xferCancelling = false;
@@ -1063,7 +1135,7 @@ AppWindow {
             else win.say(j.error || qsTr("Something could not be copied"));
             if (j.ok && j.undoNote) win.say((win.notice ? win.notice + " — " : "") + j.undoNote);
             win.refreshAll();
-            Qt.callLater(win.nextQueued);
+            if (!transferProc.running) Qt.callLater(win.nextQueued);   // else onExited starts it
         }
     }
     function dropUrls(drop, dest) {
@@ -1230,21 +1302,35 @@ AppWindow {
             });
             return;
         }
-        if (name.indexOf("/") >= 0 || name === "." || name === "..") { win.say(qsTr("A name cannot contain “/”")); return; }
+        if (name.indexOf("/") >= 0 || name === "." || name === "..") {
+            win.sheetErr = name.indexOf("/") >= 0 ? qsTr("A name cannot contain “/”.") : qsTr("That name cannot be used.");
+            return;
+        }
+        if (win.sheetBusy) return;
         var pn = win.ap;
-        win.closeSheet();
+        // A refused name (taken, too long, no permission) keeps the sheet open with the reason under the
+        // box, so the name can be fixed in place. It used to close and leave one dim line in the footer.
+        function refused(r) {
+            win.sheetBusy = false;
+            if (win.sheet === "prompt" && win.sheetAction === act) win.sheetErr = r.error || qsTr("That did not work.");
+            else win.say(r.error);
+        }
         if (act === "rename") {
-            if (name === win.baseName(target)) return;
+            if (name === win.baseName(target)) { win.closeSheet(); return; }
+            win.sheetBusy = true;
             win.runOp(["rename", target, name], function (r) {
-                if (!r.ok) { win.say(r.error); return; }
+                if (!r.ok) { refused(r); return; }
+                win.closeSheet();
                 win.say(qsTr("Renamed to “%1”").arg(name), true);
                 if (pn) pn.selectAfter = r.path;
                 win.refreshAll();
             });
         } else {
             var dest = (target === "/" ? "" : target) + "/" + name;
+            win.sheetBusy = true;
             win.runOp([act, dest], function (r) {
-                if (!r.ok) { win.say(r.error); return; }
+                if (!r.ok) { refused(r); return; }
+                win.closeSheet();
                 win.say(act === "mkdir" ? qsTr("Folder “%1” made").arg(name) : qsTr("File “%1” made").arg(name), true);
                 if (pn) pn.selectAfter = r.path;
                 win.refreshAll();
@@ -1314,6 +1400,8 @@ AppWindow {
     function closeSheet() {
         if (win.sheet === "clash" && win.xferPending) { win.cancelClash(); return; }
         win.sheet = "";
+        win.sheetErr = "";
+        win.sheetBusy = false;
         win.sheetData = ({});
         body.forceActiveFocus();
     }
@@ -1490,7 +1578,15 @@ AppWindow {
         win.say(qsTr("Mounting “%1”…").arg(info.label));
         win.runOp(["mount", target], function (r) {
             win.loadPlaces();
-            if (!r.ok) { win.say(r.error || qsTr("It could not be mounted.")); return; }
+            if (!r.ok) {
+                // Opening it would need an administrator's password. Files never asks for one: the drive stays
+                // in the sidebar, marked locked, and the line below says why.
+                if (r.needsAdmin && info.dev) { var lk = Object.assign({}, win.lockedDevs); lk[info.dev] = true; win.lockedDevs = lk; }
+                win.say(r.needsAdmin ? qsTr("“%1” is locked: opening it needs an administrator, and Files does not ask for that password. It stays listed here.").arg(info.label)
+                                     : (r.error || qsTr("It could not be mounted.")));
+                return;
+            }
+            if (info.dev && win.lockedDevs[info.dev]) { var ul = Object.assign({}, win.lockedDevs); delete ul[info.dev]; win.lockedDevs = ul; }
             win.say(r.message || qsTr("Mounted."));
             if (r.path && r.path.length) win.go(r.path);
         });
@@ -1498,12 +1594,26 @@ AppWindow {
     function unmountDev(info) {
         var key = (info.uri && info.uri.length) ? info.uri : info.path;
         if (!key || !key.length) return;
+        // Panes showing the drive step out first (so Files itself does not keep it busy). If the
+        // unmount is refused (busy, needs an administrator, no answer) they go back where they were.
+        var moved = [];
         for (var i = 0; i < win.tabs.length; i++)
             [win.tabs[i].left, win.tabs[i].right].forEach(function (pn) {
-                if (pn && info.path && info.path.length && pn.currentPath.indexOf(info.path) === 0) pn.go(win.homePath);
+                if (pn && info.path && info.path.length && (pn.currentPath === info.path || pn.currentPath.indexOf(info.path + "/") === 0)) {
+                    moved.push({ pn: pn, path: pn.currentPath });
+                    pn.go(win.homePath, true, true);
+                }
             });
-        win.runOp(["unmount", key, info.removable ? "1" : "0"], function (r) {
+        win.runOp(["unmount", key, info.removable ? "1" : "0", info.dev || ""], function (r) {
             win.say(r.ok ? (r.message || qsTr("Unmounted.")) : (r.error || qsTr("It could not be unmounted.")));
+            if (!r.ok)
+                moved.forEach(function (m) {
+                    // still Home, or the Home listing has not even landed yet (a fast refusal): go back.
+                    // A pane he has taken somewhere else since is left alone.
+                    try {
+                        if (m.pn && (m.pn.currentPath === win.homePath || m.pn.currentPath === m.path)) m.pn.go(m.path, true, true);
+                    } catch (e) { }   // its tab may be closed by now
+                });
             win.loadPlaces();
         });
     }
@@ -1736,6 +1846,9 @@ AppWindow {
             { label: qsTr("Reopen closed tab"), icon: "undo", hint: "Ctrl+Shift+T", enabled: win.closedTabs.length > 0,
               action: function () { win.reopenTab(); } },
             { separator: true },
+            { label: qsTr("Move tab left"), icon: "chevl", hint: "Ctrl+Shift+PgUp", enabled: i > 0, action: function () { win.moveTab(i, i - 1); } },
+            { label: qsTr("Move tab right"), icon: "chev", hint: "Ctrl+Shift+PgDn", enabled: i < win.tabs.length - 1, action: function () { win.moveTab(i, i + 1); } },
+            { separator: true },
             { label: qsTr("Close other tabs"), enabled: win.tabs.length > 1, action: function () { win.closeOtherTabs(i); } },
             { label: qsTr("Close tab"), icon: "x", hint: "Ctrl+W", action: function () { win.closeTab(i); } }
         ];
@@ -1882,9 +1995,11 @@ AppWindow {
             break;
         case Qt.Key_W: if (ctrl) { win.closeTab(); return true; } break;
         case Qt.Key_PageUp:
+            if (ctrl && shift) { win.moveTab(win.tabIndex, win.tabIndex - 1); return true; }
             if (ctrl) { win.cycleTab(-1); return true; }
             pn.moveCursor(-pn.pageRows(), shift); return true;
         case Qt.Key_PageDown:
+            if (ctrl && shift) { win.moveTab(win.tabIndex, win.tabIndex + 1); return true; }
             if (ctrl) { win.cycleTab(1); return true; }
             pn.moveCursor(pn.pageRows(), shift); return true;
         case Qt.Key_1: case Qt.Key_2: case Qt.Key_3: case Qt.Key_4: case Qt.Key_5:
@@ -2081,12 +2196,15 @@ AppWindow {
                                     "previewPane": win.previewPane, "sheet": win.sheet,
                                     "devices": win.devices.length, "bookmarks": win.bookmarks.length,
                                     "thumbs": Object.keys(win.thumbs).length, "notice": win.notice,
-                                    "xfer": win.xferActive, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
+                                    "xfer": win.xferActive, "xferShown": win.xferShow, "xferOp": win.xferOp, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
                                     "cursor": (pn && pn.cursorIdx >= 0 && pn.cursorIdx < pn.shown.length) ? pn.shown[pn.cursorIdx].name : "",
                                     "preview": win.previewPath, "network": win.network.length,
                                     "sel": pn ? pn.selPaths.map(function (x) { return win.baseName(x); }) : [],
                                     "clipHas": win.clipHas, "inTrash": win.inTrash,
-                                    "undo": win.undoLabel, "redo": win.redoLabel });
+                                    "undo": win.undoLabel, "redo": win.redoLabel,
+                                    "order": win.tabs.map(function (t) { return win.baseName(t.left.currentPath); }),
+                                    "other": win.otherPane ? win.otherPane.currentPath : "",
+                                    "locked": Object.keys(win.lockedDevs) });
         }
         function select(path: string): string {
             var s = {};
@@ -2259,14 +2377,21 @@ AppWindow {
         command: ["true"]
         stdout: SplitParser { onRead: function (data) { win.xferLine(data); } }
         onExited: function (code) {
-            if (win.xferActive) {      // died without a final line
+            var finished = win.xferFinalSeen;
+            win.xferFinalSeen = false;
+            if (!finished && win.xferActive) {      // died without a final line
+                var wasStep = win.xferOp === "undo" || win.xferOp === "redo";
                 win.xferActive = false;
                 win.xferShow = false;
                 win.xferCancelling = false;
-                win.say(qsTr("The copy stopped unexpectedly. Check the folder for unfinished files."));
+                if (wasStep) {         // the helper keeps the step until it has finished: nothing is half done
+                    win.say(win.xferOp === "undo" ? qsTr("Undo stopped before it finished. Nothing was lost, and Undo is still there.")
+                                                  : qsTr("Redo stopped before it finished. Nothing was lost, and Redo is still there."));
+                    win.loadUndoLabels();
+                } else win.say(qsTr("The copy stopped unexpectedly. Check the folder for unfinished files."));
                 win.refreshAll();
-                Qt.callLater(win.nextQueued);
             }
+            Qt.callLater(win.nextQueued);      // the ONLY place a queued job starts after a helper ran
         }
     }
     Process {

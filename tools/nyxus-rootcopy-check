@@ -12,7 +12,13 @@ Proves, for every program in tools/root-scripts.list:
   4. a user-writable shadow in ~/.local/bin, if any, is identical to the build
      source (stale shadows are reported; --sync-shadows updates them after a
      backup, never deletes);
-  5. no installed copy calls pkexec with a bare (PATH-resolved) program name.
+  5. no installed copy calls pkexec with a bare (PATH-resolved) program name;
+  6. DRIFT (S04-17, 2026-12-04): every OTHER file in /usr/local/bin and
+     /usr/local/libexec that has a namesake in the build source is identical
+     to it, or has a decision row in tools/root-drift.list (`leave <reason>`
+     is a note; `install` that is still different, or no row, is a finding);
+  7. no symlink in /usr/local/{bin,sbin,libexec} points into a folder that is
+     not root-owned (AUD-016: /usr/local/bin/nyxus-tape -> ~/.local/bin).
 
 Also checks every com.nyxus.* / dev.nyxus.* polkit action: exec.path absolute,
 present, root-owned, not group/other-writable, every parent folder root-owned.
@@ -89,9 +95,23 @@ def resolve(name: str, dirs) -> str:
 
 
 def code_lines(text: str):
+    """Lines that are code: comments and Python docstring/triple-quoted prose skipped."""
+    in_doc = ""
     for n, ln in enumerate(text.splitlines(), 1):
         s = ln.strip()
-        if not s or s.startswith(("#", "//", "*", '"""')):
+        if in_doc:
+            if in_doc in s:
+                in_doc = ""
+            continue
+        for q in ('"""', "'''"):
+            if s.startswith(q) or s.startswith(("r" + q, "f" + q)):
+                body = s.split(q, 1)[1]
+                if q not in body:
+                    in_doc = q
+                break
+        else:
+            q = ""
+        if q or not s or s.startswith(("#", "//", "*")):
             continue
         yield n, ln
 
@@ -124,11 +144,73 @@ def load_list(src: Path):
     return rows
 
 
+LOCAL_DIRS = ("/usr/local/bin", "/usr/local/sbin", "/usr/local/libexec")
+
+
+def load_drift(src: Path) -> dict:
+    """tools/root-drift.list -> {(kind, name): (decision, reason)}"""
+    out = {}
+    f = src / "tools" / "root-drift.list"
+    if not f.is_file():
+        return out
+    for ln in f.read_text().splitlines():
+        ln = ln.split("#", 1)[0].split()
+        if len(ln) < 3:
+            continue
+        kind, name, decision = ln[0], ln[1], ln[2]
+        if kind not in DEST or decision not in ("install", "leave"):
+            raise SystemExit(f"root-drift.list: bad row {' '.join(ln)!r}")
+        out[(kind, name)] = (decision, " ".join(ln[3:]))
+    return out
+
+
+def drift_scan(src: Path, listed: set, local_dirs=LOCAL_DIRS, dest=DEST):
+    """(rows, symlink_rows): unlisted namesakes that differ, and symlinks out of root-owned folders."""
+    decisions = load_drift(src)
+    rows = []
+    for kind, d in dest.items():
+        base = Path(d)
+        if not base.is_dir():
+            continue
+        for p in sorted(base.iterdir()):
+            name = p.name
+            if name in listed or ".bak" in name or ".pre-" in name or name.endswith((".orig", ".old")):
+                continue
+            s = src / kind / name
+            if p.is_symlink() or not p.is_file() or not s.is_file():
+                continue
+            if sha(p) == sha(s):
+                continue
+            dec, why = decisions.get((kind, name), ("", ""))
+            r = {"kind": kind, "name": name, "installed": str(p), "decision": dec or "undecided",
+                 "reason": why, "problems": []}
+            if dec == "install":
+                r["problems"].append("differs from the build source; decided `install` but not installed yet")
+            elif not dec:
+                r["problems"].append("differs from the build source and tools/root-drift.list has no decision")
+            rows.append(r)
+    links = []
+    for d in local_dirs:
+        base = Path(d)
+        if not base.is_dir():
+            continue
+        for p in sorted(base.iterdir()):
+            if not p.is_symlink():
+                continue
+            target = os.path.realpath(p)
+            why = root_only(target) or parents_root_only(target)
+            if why:
+                links.append({"link": str(p), "target": target, "problems": [f"points at {target}: {why}"]})
+    return rows, links
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="which copy runs as root?")
     ap.add_argument("--src", default=str(Path(__file__).resolve().parent.parent),
                     help="build source (default: this checkout)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--no-drift", action="store_true",
+                    help="only the programs in root-scripts.list (skip the drift + symlink scan)")
     ap.add_argument("--sync-shadows", action="store_true",
                     help="copy the build version over stale ~/.local/bin shadows (backup first)")
     a = ap.parse_args()
@@ -147,6 +229,8 @@ def main() -> int:
         if not s.is_file():
             r["problems"].append(f"not in the build source ({s})")
         why = root_only(dst) or parents_root_only(dst)
+        if os.path.islink(dst):
+            why = "a symlink (to %s), not a root-owned file" % os.path.realpath(dst)
         if why:
             r["problems"].append(f"installed copy: {why}")
         elif s.is_file() and sha(Path(dst)) != sha(s):
@@ -206,9 +290,17 @@ def main() -> int:
             bad += bool(e["problems"])
             pol.append(e)
 
+    drift, links = ([], []) if a.no_drift else drift_scan(src, {n for _, n, _ in load_list(src)})
+    for r in drift:
+        if r["problems"]:
+            bad += 1
+        else:
+            info.append(f"{r['name']}: installed copy differs, left on purpose ({r['reason']})")
+    bad += len(links)
+
     if a.json:
         print(json.dumps({"ok": bad == 0, "programs": rows, "polkit": pol, "notes": info,
-                          "synced": synced}, indent=1))
+                          "drift": drift, "symlinks": links, "synced": synced}, indent=1))
         return 0 if bad == 0 else 1
 
     for r in rows:
@@ -225,6 +317,18 @@ def main() -> int:
             for p in e["problems"]:
                 print(f"       - {p}")
     print(f"polkit: {len(pol)} actions checked, {sum(1 for e in pol if e['problems'])} with problems")
+    if not a.no_drift:
+        nd = sum(1 for r in drift if r["problems"])
+        print(f"drift: {len(drift)} other installed copies differ from the build source, {nd} need action")
+        for r in drift:
+            if r["problems"]:
+                print(f"FAIL drift   {r['kind']:7} {r['name']}")
+                for p in r["problems"]:
+                    print(f"       - {p}")
+        for e in links:
+            print(f"FAIL symlink {e['link']}")
+            for p in e["problems"]:
+                print(f"       - {p}")
     for n in info:
         print(f"note: {n}")
     if synced:

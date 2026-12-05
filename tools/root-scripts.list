@@ -51,9 +51,22 @@ bin nyxus-update
 bin nyxus-usbguard-helper
 
 # called by full path (legacy-keys P2): the dispatcher and the retired-launcher redirect
-# (nyxus-tape, P11, is a symlink to the user's copy since 12-03 -- not listed)
 bin nyxus user
 bin nyxus-launcher user
+# nyxus-tape: nyxus-tape-resume.service runs /usr/local/bin/nyxus-tape by full path.
+# Since 12-03 that was a SYMLINK into ~/.local/bin (AUD-016): a file the user can
+# rewrite, reached through a root-owned folder. The installer replaces the link
+# with a root-owned copy of the build file (the link is kept as a .bak).
+bin nyxus-tape user
+# nyxus-pkgsign (sec-sigs): the Store runs the root-owned copy by full path (rootbin)
+bin nyxus-pkgsign user
+# nyxus-pkgsign-makepkg (sec-sigs, Q-032 r1): the Store hands it to the AUR helper as --makepkg for a REVIEWED build
+bin nyxus-pkgsign-makepkg user
+
+# nyxus-listeners-check (sec-clean-listeners): Settings > Firewall reads it (read-only)
+# nyxus-permguard (sec-privacy-perms): the user service nyxus-permguard.service runs this root-owned copy
+bin nyxus-listeners-check user
+bin nyxus-permguard user
 
 # root helpers (polkit exec.path, one job each)
 libexec nyxus-account-helper

@@ -11,6 +11,13 @@ pragma ComponentBehavior: Bound
 // guard, so there is no second lock implementation.
 //
 // Ships from shell/ only (QS_SRC).
+//
+// sec-ids (Q-032, 2026-12-04) · ENDPOINT PROTECTION. Cerberus (the owner's own endpoint
+// protection; display name of the jeTT daemon) is shown READ-ONLY: whether its daemon and its
+// alert bridge are running, since when, and how often they restarted, from `systemctl show`
+// (a read, no password). There is no start / stop / setting here on purpose: the owner starts
+// it himself, and nothing in the shell may change it (Services and Logs leave it out for the
+// same reason).
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -121,9 +128,57 @@ SetPage {
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
         page.refresh();
+        idsProc.running = true;
     }
 
-    Component.onCompleted: page.refresh()
+    Component.onCompleted: { page.refresh(); idsProc.running = true; }
+
+    // ── Cerberus, read-only (sec-ids) ─────────────────────────────────
+    readonly property var idsUnits: [
+        { unit: "jett-daemon.service", title: qsTr("Protection engine") },
+        { unit: "jett-alert-bridge.service", title: qsTr("Alerts") }
+    ]
+    property var ids: ({})              // unit -> { active, sub, since, restarts, known }
+    property bool idsRead: false
+    property bool idsAsked: false      // the button shows Working/Done only for a check the owner asked for
+    readonly property bool idsGreen: page.idsRead && page.idsUnits.every(function (u) {
+        var s = page.ids[u.unit]; return s && s.active === "active"; })
+    readonly property bool idsInstalled: page.idsRead && page.idsUnits.some(function (u) {
+        var s = page.ids[u.unit]; return s && s.known; })
+    function idsSub(u) {
+        var s = page.ids[u.unit];
+        if (!s || !s.known) return qsTr("Not installed");
+        if (s.active !== "active") return qsTr("Not running (%1)").arg(s.sub || s.active);
+        var bits = [qsTr("Running")];
+        if (s.since !== "") bits.push(qsTr("since %1").arg(s.since));
+        bits.push(Number(s.restarts) === 0 ? qsTr("no restarts") : qsTr("%1 restarts").arg(s.restarts));
+        return bits.join(" · ");
+    }
+    Process {
+        id: idsProc
+        command: ["systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState",
+                  "-p", "ActiveEnterTimestamp", "-p", "NRestarts", "jett-daemon.service", "jett-alert-bridge.service"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = {}, cur = {};
+                var lines = String(text || "").split("\n").concat([""]);
+                for (var i = 0; i < lines.length; ++i) {
+                    var l = lines[i];
+                    if (l.trim() === "") {
+                        if (cur.Id) out[cur.Id] = { known: cur.LoadState === "loaded", active: cur.ActiveState || "",
+                                                    sub: cur.SubState || "", restarts: cur.NRestarts || "0",
+                                                    since: (cur.ActiveEnterTimestamp || "").replace(/^\w+ /, "").replace(/ [A-Z]+$/, "") };
+                        cur = {};
+                        continue;
+                    }
+                    var eq = l.indexOf("=");
+                    if (eq > 0) cur[l.slice(0, eq)] = l.slice(eq + 1);
+                }
+                page.ids = out;
+                page.idsRead = true;
+            }
+        }
+    }
 
     Process {
         id: postureProc
@@ -432,6 +487,40 @@ SetPage {
             icon: page.lastOk ? "check" : "warn"
             title: page.lastOk ? qsTr("Done") : qsTr("Not done")
             sub: page.lastNote
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Endpoint protection")
+        tone: page.tone
+        SetRow {
+            icon: "shieldok"
+            title: !page.idsRead ? qsTr("Reading Cerberus")
+                 : !page.idsInstalled ? qsTr("Cerberus is not installed")
+                 : page.idsGreen ? qsTr("Cerberus is protecting this computer")
+                 : qsTr("Cerberus is not fully running")
+            sub: !page.idsRead ? "" : !page.idsInstalled ? qsTr("Endpoint protection watches programs and the network for attacks")
+                 : page.idsGreen ? qsTr("Watching programs and the network; alerts reach you as notifications")
+                 : qsTr("Only you start it: this page only reads its state and never changes it")
+            chip: !page.idsRead || !page.idsInstalled ? "" : (page.idsGreen ? qsTr("Healthy") : qsTr("Check"))
+            chipTone: page.idsGreen ? "ok" : "warn"
+            SetButton {
+                small: true; ghost: true; icon: "refresh"
+                text: qsTr("Check again")
+                busy: idsProc.running && page.idsAsked
+                onClicked: { page.idsAsked = true; idsProc.running = true; }
+            }
+        }
+        Repeater {
+            model: page.idsInstalled ? page.idsUnits : []
+            delegate: SetRow {
+                id: iu
+                required property var modelData
+                icon: (page.ids[iu.modelData.unit] || {}).active === "active" ? "check" : "warn"
+                title: iu.modelData.title
+                sub: page.idsSub(iu.modelData)
+                valueText: iu.modelData.unit
+            }
         }
     }
 

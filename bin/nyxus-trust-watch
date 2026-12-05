@@ -29,10 +29,25 @@ _notify() {
 # no stronger. Keep the query bounded and preserve an honest unknown state:
 # a timeout, missing command, failed startup, or unexpected reply is not
 # evidence that the firewall is either running or stopped.
+#
+# 2026-11-15 (merged forward from the installed copy, Q-032 2026-12-04): from a
+# USER timer `firewall-cmd --state` is a polkit-checked D-Bus call; with no
+# active session it answers "Authorization failed", which made this notice
+# fire falsely. The unit's own state is readable without any authorisation,
+# so it is asked first; firewall-cmd is only the fallback when systemd gives
+# no clear answer.
 fw_state=unknown
 fw_reply=""
 fw_rc=0
-if [[ -x "${SYSTEM_BIN}/timeout" && -x "${SYSTEM_BIN}/firewall-cmd" ]]; then
+fw_unit=""
+if [[ -x "${SYSTEM_BIN}/systemctl" ]]; then
+  fw_unit=$(LC_ALL=C "${SYSTEM_BIN}/systemctl" is-active firewalld.service 2>&1) || true
+fi
+case "$fw_unit" in
+  active) fw_state=running ;;
+  inactive|failed) fw_state=not-running ;;
+esac
+if [[ "$fw_state" == unknown && -x "${SYSTEM_BIN}/timeout" && -x "${SYSTEM_BIN}/firewall-cmd" ]]; then
   fw_reply=$(LC_ALL=C "${SYSTEM_BIN}/timeout" --signal=TERM --kill-after=1s 5s \
     "${SYSTEM_BIN}/firewall-cmd" --state 2>&1) || fw_rc=$?
   if (( fw_rc == 0 )) \

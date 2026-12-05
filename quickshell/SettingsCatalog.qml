@@ -71,7 +71,7 @@ Singleton {
           blurb: qsTr("Sign-in, protection, firewall and permissions"),
           glyph: "\uf132",
           sections: [
-              { title: "", keys: ["security", "privacy", "firewall"] },
+              { title: "", keys: ["security", "privacy", "permissions", "firewall"] },
               { title: qsTr("Sharing"), keys: ["screen_share"] },
               { title: qsTr("Firmware"), keys: ["secboot"] } ] },
         { id: "updates",  title: qsTr("Updates & backup"),
@@ -498,6 +498,12 @@ Singleton {
                   + "clear,clipboard history,search history,location,cliphist,"
                   + "automatic time zone,weather location,weather finds my place,use my location,geolocation,gps,"
                   + "crash reports,crash report,kde connect,phone link,kdeconnect" },
+        { key: "permissions", title: qsTr("App permissions"),
+          blurb: qsTr("Which apps may use the microphone, the camera and the screen"),
+          glyph: "", cat: "privacy", module: 6, page: "SetPagePermissions.qml",
+          group: "What leaves",
+          keywords: "app permissions,microphone,mic,camera,webcam,screen recording,screen sharing,deny,allow,block app,"
+                  + "privacy,silence,permission,location,files,flatpak,per-app,access" },
         { key: "firewall", title: qsTr("Firewall"),
           blurb: qsTr("Block incoming connections and choose what is allowed in"),
           glyph: "", cat: "privacy", module: 6, page: "SetPageFirewall.qml",

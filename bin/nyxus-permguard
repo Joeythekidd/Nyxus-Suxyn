@@ -1,0 +1,891 @@
+#!/usr/bin/python3 -I
+"""nyxus-permguard -- which apps may use the microphone, the camera and the screen.
+(sec-privacy-perms, Q-032, 2026-12-04; Settings > Privacy & security > App permissions)
+
+Windows and macOS let you turn the microphone off for ONE app; the app then hears
+silence. On Linux every app of yours may open every PipeWire source, so Nyxus
+enforces the choice itself, in PipeWire, the moment an app starts:
+
+  MICROPHONE  a denied app's capture stream (Stream/Input/Audio) is MUTED as soon as
+              it appears (PipeWire's own stream volume, the same switch `wpctl
+              set-mute` flips). The app keeps running and records digital silence;
+              if anything unmutes it, it is muted again on that very change.
+  CAMERA      every link from a camera (a Video/Source that is not a screen share)
+              into a denied app's video stream is cut as soon as it is made: the app
+              gets no picture. An app that opens /dev/video* directly, not through
+              PipeWire, is not stopped by this (no app-level gate exists for that on
+              Linux); the privacy pill still shows it the moment it does.
+  SCREEN      the same for screen shares (xdg-desktop-portal-hyprland's
+              "xdph-streaming" nodes): a denied app's link is cut.
+  LOCATION, FILES  only sandboxed (Flatpak) apps have a gate for these; this tool sets
+              it there (the portal permission store, `flatpak override`). Other apps
+              are not sandboxed; Location services off (Privacy) stops all of them.
+
+SWITCHED BACK ON = SOUND BACK (Q-032 fix round 1). WirePlumber remembers each app's
+              mute (its restore-stream state, ~/.local/state/wireplumber/stream-properties)
+              and puts it back the next time the app records. So the guard keeps a list of
+              the apps whose mute it caused ("wp_saved" in its state file) and clears that
+              remembered mute when the app is allowed again: at once if the app is running;
+              otherwise with a short silent stand-in stream that carries the app's name, is
+              linked to nothing (it hears nothing), takes WirePlumber's remembered mute and
+              is unmuted, which WirePlumber saves. `nyxus-permguard release` does the same for
+              every app on the list (the undo/uninstall path, with the guard stopped).
+              A mute YOU set on an app yourself is never touched: only apps on the list, and
+              only the mute WirePlumber puts back in the first seconds of a recording.
+CHILDREN DIE WITH IT: pw-dump, the interactive pw-cli and any stand-in stream are started
+              with PR_SET_PDEATHSIG, so a killed guard leaves nothing running.
+
+EVENT-DRIVEN: it follows `pw-dump --monitor` (PipeWire tells it every change); no timer
+(a half-second tick runs only while a stand-in stream is out).
+
+The choices live in ~/.config/nyxus/app-permissions.json (NOT settings.json):
+    {"version": 1, "mic": {"deny": ["discord"]}, "camera": {"deny": []}, "screen": {"deny": []}}
+An entry matches an app by its program name or its application name (any case), or
+its Flatpak id. The guard re-reads the file when it changes (inotify).
+What it has done and which apps asked are kept in ~/.local/state/nyxus/permguard.json
+(the last 200 events; the Settings page shows them).
+
+Usage:
+  nyxus-permguard run                      the guard (a user service: nyxus-permguard.service)
+  nyxus-permguard status [--json]          choices, apps seen, running streams, recent events
+  nyxus-permguard deny  mic|camera|screen APP
+  nyxus-permguard allow mic|camera|screen APP
+  nyxus-permguard flatpak-set location|files|camera|mic APPID yes|no   (Flatpak gates only)
+  nyxus-permguard release                  give every app the guard ever muted its sound back
+                                           (stop the guard first; used by the undo/uninstall)
+Test hooks: NYXUS_PERMGUARD_CONFIG, NYXUS_PERMGUARD_STATE (files), NYXUS_PERMGUARD_PWDUMP,
+NYXUS_PERMGUARD_PWCLI, NYXUS_PERMGUARD_PWRECORD (programs).
+"""
+from __future__ import annotations
+
+import ctypes
+import ctypes.util
+import fcntl
+import json
+import os
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+KINDS = ("mic", "camera", "screen")
+HOME = os.path.expanduser("~")
+CONFIG = os.environ.get("NYXUS_PERMGUARD_CONFIG") or os.path.join(
+    os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "nyxus", "app-permissions.json")
+STATE = os.environ.get("NYXUS_PERMGUARD_STATE") or os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"), "nyxus", "permguard.json")
+LOCK = STATE + ".lock"
+PWDUMP = os.environ.get("NYXUS_PERMGUARD_PWDUMP") or "pw-dump"
+PWCLI = os.environ.get("NYXUS_PERMGUARD_PWCLI") or "pw-cli"
+PWRECORD = os.environ.get("NYXUS_PERMGUARD_PWRECORD") or "pw-record"
+# WirePlumber's own record of each app's volume/mute (read only: to CHECK that a cleared mute was saved)
+WPSTATE = os.environ.get("NYXUS_PERMGUARD_WPSTATE") or os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"), "wireplumber", "stream-properties")
+MAX_EVENTS = 200
+YOUNG = 3.0          # s: WirePlumber puts a remembered mute back within milliseconds of a stream appearing
+STANDIN_MAX = 4.0    # s: a stand-in stream is ended after this, done or not
+ID_KEYS = ("application.process.binary", "application.name", "application.id",
+           "pipewire.access.portal.app_id", "flatpak.app-id")
+LIBC = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+
+
+def die_with_parent():
+    """preexec_fn: the child gets SIGKILL when the guard dies, however it dies (D2: an orphaned
+    interactive pw-cli spun a whole core). The getppid check closes the race of a guard that died
+    between fork and prctl."""
+    parent = os.getpid()
+
+    def setup() -> None:
+        LIBC.prctl(1, signal.SIGKILL, 0, 0, 0)      # PR_SET_PDEATHSIG
+        if os.getppid() != parent:
+            os._exit(1)
+    return setup
+
+
+def log(msg: str) -> None:
+    sys.stderr.write("nyxus-permguard: %s\n" % msg)
+    sys.stderr.flush()
+
+
+# ── the choices file ────────────────────────────────────────────────────────
+def empty_config() -> dict:
+    return {"version": 1, "mic": {"deny": []}, "camera": {"deny": []}, "screen": {"deny": []}}
+
+
+def load_config() -> dict:
+    cfg = empty_config()
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            raw = json.load(f)
+    except FileNotFoundError:
+        return cfg
+    except (OSError, ValueError) as e:
+        log("cannot read %s (%s): nothing is denied until it is fixed" % (CONFIG, e))
+        return cfg
+    for k in KINDS:
+        d = raw.get(k, {}) if isinstance(raw, dict) else {}
+        deny = d.get("deny", []) if isinstance(d, dict) else []
+        cfg[k]["deny"] = sorted({str(x).strip() for x in deny if str(x).strip()}, key=str.lower)
+    return cfg
+
+
+def write_json_atomic(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1, sort_keys=True)
+            f.write("\n")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def load_state() -> dict:
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            st = json.load(f)
+        if isinstance(st, dict):
+            st.setdefault("seen", {})
+            st.setdefault("events", [])
+            return st
+    except (OSError, ValueError):
+        pass
+    return {"seen": {}, "events": []}
+
+
+# ── matching an app ─────────────────────────────────────────────────────────
+def ids_of(props: dict) -> list[str]:
+    out = []
+    for k in ID_KEYS:
+        v = props.get(k)
+        if v:
+            out.append(str(v))
+    return out
+
+
+def wp_key(props: dict) -> tuple[str, str, str]:
+    """(key, property, value) under which WirePlumber's restore-stream remembers this stream's
+    volume and mute: the same rule as its formKey() (state-stream.lua, WirePlumber 0.5)."""
+    cls = str(props.get("media.class", ""))
+    cls = cls[len("Stream/"):] if cls.startswith("Stream/") else cls
+    if props.get("media.role") == "Notification":
+        return ("%s:media.role:Notification" % cls, "", "")
+    for k in ("application.id", "application.name", "media.name", "node.name"):
+        v = props.get(k)
+        if v:
+            return ("%s:%s:%s" % (cls, k, v), k, str(v))
+    return ("", "", "")
+
+
+def wp_saved_mute(key: str) -> bool | None:
+    """The mute WirePlumber has SAVED for this key: True, False, or None (no entry / no file)."""
+    try:
+        with open(WPSTATE, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    for ln in lines:
+        k, sep, v = ln.partition("=")
+        if not sep:
+            continue
+        k = re.sub(r"\\(.)", lambda m: {"s": " ", "t": "\t", "n": "\n", "r": "\r"}.get(m.group(1), m.group(1)), k)
+        if k == key:
+            m = re.search(r'"mute"\s*:\s*(true|false)', v)
+            return None if not m else m.group(1) == "true"
+    return None
+
+
+def spa_str(v: str) -> str:
+    return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def label_of(props: dict) -> str:
+    for k in ("application.name", "application.process.binary", "node.description", "node.name"):
+        v = props.get(k)
+        if v:
+            return str(v)
+    return "?"
+
+
+def denied(cfg: dict, kind: str, props: dict) -> str:
+    want = {d.lower(): d for d in cfg[kind]["deny"]}
+    for i in ids_of(props):
+        if i.lower() in want:
+            return want[i.lower()]
+    return ""
+
+
+def is_screen_source(props: dict) -> bool:
+    nm = str(props.get("node.name", ""))
+    return nm.startswith("xdph-streaming") or nm.startswith("xdpw-stream")
+
+
+# ── the guard ───────────────────────────────────────────────────────────────
+class Guard:
+    def __init__(self, persistent: bool = False, release_all: bool = False) -> None:
+        self.persistent = persistent
+        self.release_all = release_all       # `release`: nothing is denied, every remembered mute is cleared
+        self.session: subprocess.Popen | None = None
+        self.born: dict[int, float] = {}     # node id -> when the guard first saw it (monotonic)
+        self.standins: dict[int, dict] = {}  # stand-in pid -> {"proc", "key", "t", "seen", "unmuted"}
+        self.verify: dict[str, dict] = {}    # key -> {"t", "tries", "nid"}: unmuted, waiting for WirePlumber to save it
+        self.objs: dict[int, dict] = {}      # id -> pw-dump object
+        self.cfg = empty_config() if release_all else load_config()
+        self.state = load_state()
+        self.state.setdefault("wp_saved", {})
+        self.dirty = False
+        self.muted: dict[int, str] = {}      # node id -> deny entry (mic streams we muted)
+        self.seen_muted: set[int] = set()    # ...and PipeWire has since SHOWN muted (re-mute only after that,
+                                             # or the updates still in flight from before our mute cause repeats)
+        self.cut: set[int] = set()           # link ids we destroyed
+        self.unmuting: set[int] = set()      # node ids we unmuted (a too-new id is retried one-shot)
+
+    # bookkeeping ------------------------------------------------------------
+    def event(self, what: str, kind: str, app: str, detail: str = "") -> None:
+        ev = {"t": int(time.time()), "what": what, "kind": kind, "app": app}
+        if detail:
+            ev["detail"] = detail
+        self.state["events"] = (self.state["events"] + [ev])[-MAX_EVENTS:]
+        self.dirty = True
+        log("%s %s %s %s" % (what, kind, app, detail))
+
+    def saw(self, kind: str, props: dict) -> None:
+        app = label_of(props)
+        seen = self.state["seen"].setdefault(kind, {})
+        now = int(time.time())
+        row = seen.get(app)
+        if row is None:
+            row = seen[app] = {"first": now, "count": 0}
+        row.update({"last": now, "count": int(row.get("count", 0)) + 1,
+                    "ids": sorted(set(row.get("ids", [])) | set(ids_of(props)))})
+        self.dirty = True
+
+    # WirePlumber's remembered mute (D1) -------------------------------------
+    def remember(self, props: dict) -> None:
+        key, k, v = wp_key(props)
+        if key and key not in self.state["wp_saved"]:
+            self.state["wp_saved"][key] = {"prop": k, "value": v, "label": label_of(props), "t": int(time.time()),
+                                           "ids": {i: str(props[i]) for i in ID_KEYS if props.get(i)}}
+            self.dirty = True
+
+    def forget(self, key: str, why: str) -> None:
+        row = self.state["wp_saved"].pop(key, None)
+        if row is not None:
+            self.dirty = True
+            self.event("cleared", "mic", row.get("label", "?"), why)
+
+    def still_denied(self, row: dict) -> bool:
+        return bool(denied(self.cfg, "mic", row.get("ids") or {}))
+
+    def standin_of(self, props: dict) -> dict | None:
+        """Our stand-in stream for this key, if one is out (application.process.id is a client
+        property, not on the node). An app that copies the marker gains nothing: this is only
+        consulted for an app that is ALLOWED and on the list, i.e. one that gets its sound back anyway."""
+        if props.get("nyxus.permguard.release") not in (True, "true"):
+
+            return None
+        key = wp_key(props)[0]
+        for s in self.standins.values():
+            if s["key"] == key:
+                return s
+        return None
+
+    def release_allowed(self) -> None:
+        """Clear WirePlumber's remembered mute of every app on the list that is allowed now and is not
+        running (a running one is handled by check_node). Only application.id / application.name keys
+        can be stood in for: pw-record always carries an application.name of its own."""
+        live = {wp_key(self.props(o))[0] for o in self.objs.values()
+                if str(self.props(o).get("media.class", "")) == "Stream/Input/Audio"}
+        busy = {s["key"] for s in self.standins.values()}
+        for key, row in list(self.state["wp_saved"].items()):
+            if key in live or key in busy or self.still_denied(row):
+                continue
+            if row.get("prop") not in ("application.id", "application.name"):
+                log("cannot clear the remembered mute of %s by a stand-in (%s): it clears the next time it records"
+                    % (row.get("label"), row.get("prop")))
+                continue
+            props = "{ %s = %s node.autoconnect = false nyxus.permguard.release = true media.name = %s }" % (
+                row["prop"], spa_str(row["value"]), spa_str("nyxus-permguard: clearing a remembered mute"))
+            try:
+                p = subprocess.Popen([PWRECORD, "--rate", "48000", "--channels", "1", "-P", props, "-"],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     preexec_fn=die_with_parent())
+            except OSError as e:
+                log("cannot start %s: %s" % (PWRECORD, e))
+                return
+            self.standins[p.pid] = {"proc": p, "key": key, "t": time.monotonic(), "seen": False, "unmuted": False}
+
+    def cleared(self, key: str, nid: int) -> None:
+        """We unmuted a stream of an app on the list: keep it on the list until WirePlumber has
+        SAVED the unmute (it can miss a change that lands right on top of its own restore)."""
+        self.verify[key] = {"t": time.monotonic(), "tries": 1, "nid": nid}
+
+    def end_standin(self, pid: int) -> None:
+        s = self.standins.pop(pid, None)
+        if s and s["proc"].poll() is None:
+            s["proc"].terminate()
+            try:
+                s["proc"].wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                s["proc"].kill()
+                s["proc"].wait()
+
+    def tick(self) -> None:
+        now = time.monotonic()
+        for key, v in list(self.verify.items()):
+            saved = wp_saved_mute(key)
+            if saved is False or (saved is None and now - v["t"] > 1.2):
+                self.verify.pop(key, None)
+                self.forget(key, "allowed again: the mute WirePlumber remembered is cleared")
+                for pid, s in list(self.standins.items()):
+                    if s["key"] == key:
+                        self.end_standin(pid)
+            elif now - v["t"] > 1.6:
+                if v["tries"] < 3 and v["nid"] in self.objs:
+                    # WirePlumber missed it: flip the stream once more so it sees a change to save
+                    self.pwcli("set-param", str(v["nid"]), "Props", "{ mute: true }")
+                    self.unmute(v["nid"])
+                    v.update(t=now, tries=v["tries"] + 1)
+                else:
+                    self.verify.pop(key, None)
+                    log("WirePlumber did not save the unmute of %s; tried again the next time it records" % key)
+                    for pid, s in list(self.standins.items()):
+                        if s["key"] == key:
+                            self.end_standin(pid)
+        for pid, s in list(self.standins.items()):
+            if s["key"] in self.verify:
+                continue
+            if s["proc"].poll() is not None and not s["seen"]:
+                log("stand-in for %s ended before PipeWire showed it" % s["key"])
+                self.end_standin(pid)
+            elif now - s["t"] > STANDIN_MAX:
+                if s["seen"] and not s["unmuted"] and wp_saved_mute(s["key"]) is not True:
+                    self.forget(s["key"], "WirePlumber had no mute remembered for it")
+                elif not s["seen"]:
+                    log("stand-in for %s never appeared; tried again on the next start" % s["key"])
+                self.end_standin(pid)
+
+    def stop_children(self) -> None:
+        for pid in list(self.standins):
+            self.end_standin(pid)
+        if self.session is not None and self.session.poll() is None:
+            try:
+                self.session.stdin.close()
+            except OSError:
+                pass
+            self.session.terminate()
+            try:
+                self.session.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.session.kill()
+
+    def flush(self) -> None:
+        if self.dirty:
+            try:
+                write_json_atomic(STATE, self.state)
+                self.dirty = False
+            except OSError as e:
+                log("cannot write %s: %s" % (STATE, e))
+
+    # PipeWire actions -------------------------------------------------------
+    def pwcli(self, *args: str) -> bool:
+        # the guard keeps ONE interactive pw-cli open and writes commands to it: no process start per
+        # action, so a denied stream is muted within a millisecond or two of appearing (a fresh
+        # pw-cli per action took ~30 ms, enough for the first buffers of sound to reach the app)
+        if self.persistent:
+            if self.session is None or self.session.poll() is not None:
+                self.open_session()
+            if self.session is not None:
+                try:
+                    self.session.stdin.write(" ".join(args) + "\n")
+                    self.session.stdin.flush()
+                    return True
+                except (BrokenPipeError, OSError) as e:
+                    log("%s session lost (%s): one-shot instead" % (PWCLI, e))
+                    self.session = None
+        try:
+            r = subprocess.run([PWCLI, *args], capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log("%s %s failed: %s" % (PWCLI, " ".join(args), e))
+            return False
+        if r.returncode != 0 or "rror" in (r.stderr or ""):
+            log("%s %s: rc=%d %s" % (PWCLI, " ".join(args), r.returncode, (r.stderr or "").strip()))
+            return r.returncode == 0
+        return True
+
+    def open_session(self) -> None:
+        """Start the interactive pw-cli. Started when the guard starts, so it already knows every
+        object (its own registry) by the time a new stream needs muting; a command for an object it
+        has not seen yet fails with "unknown global", which stderr_line() turns into a one-shot retry."""
+        try:
+            self.session = subprocess.Popen([PWCLI], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                            stderr=subprocess.PIPE, text=True, bufsize=1,
+                                            preexec_fn=die_with_parent())
+            os.set_blocking(self.session.stderr.fileno(), False)
+        except OSError as e:
+            log("cannot start %s: %s" % (PWCLI, e))
+            self.session = None
+
+    def stderr_line(self, line: str) -> None:
+        line = line.strip()
+        if not line:
+            return
+        m = re.search(r"unknown global '(\d+)'", line)
+        if m:
+            nid = int(m.group(1))
+            if nid in self.muted:
+                self.persistent = False
+                try:
+                    self.mute(nid)                      # one-shot pw-cli, which syncs its registry first
+                finally:
+                    self.persistent = True
+                return
+            if nid in self.unmuting:
+                self.persistent = False
+                try:
+                    self.unmute(nid)
+                finally:
+                    self.persistent = True
+                return
+        if "unsupported type" not in line:
+            log("pw-cli: " + line)
+
+    def mute(self, nid: int) -> bool:
+        return self.pwcli("set-param", str(nid), "Props", "{ mute: true }")
+
+    def unmute(self, nid: int) -> bool:
+        self.unmuting.add(nid)
+        return self.pwcli("set-param", str(nid), "Props", "{ mute: false }")
+
+    # one object ---------------------------------------------------------------
+    @staticmethod
+    def props(o: dict) -> dict:
+        info = o.get("info") or {}
+        return info.get("props") or {}
+
+    @staticmethod
+    def node_muted(o: dict) -> bool | None:
+        params = ((o.get("info") or {}).get("params") or {}).get("Props") or []
+        for p in params:
+            if isinstance(p, dict) and "mute" in p:
+                return bool(p["mute"])
+        return None
+
+    def check_node(self, nid: int, o: dict, fresh: bool, sweep: bool = False) -> None:
+        pr = self.props(o)
+        cls = str(pr.get("media.class", ""))
+        if cls == "Stream/Input/Audio":
+            if pr.get("stream.capture.sink") in (True, "true"):
+                return                      # records a speaker's sound, not the microphone
+            standin = self.standin_of(pr)
+            if fresh and standin is None:
+                self.saw("mic", pr)
+            who = denied(self.cfg, "mic", pr)
+            if not who:
+                key = wp_key(pr)[0]
+                m = self.node_muted(o)
+                if nid in self.muted:       # allowed again: give the app its sound back
+                    if self.unmute(nid):
+                        self.event("unmuted", "mic", label_of(pr), "allowed again")
+                        if key in self.state["wp_saved"]:
+                            self.cleared(key, nid)
+                    self.muted.pop(nid, None)
+                    return
+                if key in self.verify:
+                    self.verify[key]["nid"] = nid
+                    return
+                if not key or key not in self.state["wp_saved"]:
+                    return
+                if standin is not None:     # our own stand-in: take the remembered mute, unmute, then tick() checks
+                    standin["seen"] = True  # that WirePlumber saved it and ends the stand-in
+                    if m is True and not standin["unmuted"]:
+                        standin["unmuted"] = self.unmute(nid)
+                        if standin["unmuted"]:
+                            self.cleared(key, nid)
+                    return
+
+                young = time.monotonic() - self.born.get(nid, 0.0) < YOUNG
+                if m is True and (young or sweep):
+                    # the mute WirePlumber put back from when the guard muted this app: not the owner's
+                    if self.unmute(nid):
+                        self.event("unmuted", "mic", label_of(pr), "allowed again: remembered mute cleared")
+                        self.cleared(key, nid)
+                elif m is False and not young and wp_saved_mute(key) is not True:
+                    self.forget(key, "WirePlumber had no mute remembered for it")
+                return
+            m = self.node_muted(o)
+            if m is True and nid in self.muted:
+                self.seen_muted.add(nid)
+            if nid not in self.muted or (m is False and nid in self.seen_muted):
+                self.seen_muted.discard(nid)
+                if self.mute(nid):
+                    self.event("muted" if nid not in self.muted else "muted-again", "mic", label_of(pr),
+                               "denied (%s)" % who)
+                    self.muted[nid] = who
+                    self.remember(pr)       # WirePlumber now remembers this mute for the app (D1)
+        elif cls == "Stream/Input/Video" and fresh:
+            # camera or screen: which one is decided per link (what it is linked FROM)
+            self.saw("video", pr)
+
+    def check_link(self, lid: int, o: dict) -> None:
+        info = o.get("info") or {}
+        src, dst = info.get("output-node-id"), info.get("input-node-id")
+        so, do = self.objs.get(src), self.objs.get(dst)
+        if not so or not do or lid in self.cut:
+            return
+        sp, dp = self.props(so), self.props(do)
+        if str(dp.get("media.class", "")) != "Stream/Input/Video":
+            return
+        scls = str(sp.get("media.class", ""))
+        if not scls.startswith("Video/Source") and not is_screen_source(sp):
+            return
+        kind = "screen" if is_screen_source(sp) else "camera"
+        self.saw(kind, dp)
+        who = denied(self.cfg, kind, dp)
+        if who and self.pwcli("destroy", str(lid)):
+            self.cut.add(lid)
+            self.event("blocked", kind, label_of(dp), "denied (%s): link from %s cut" % (who, label_of(sp)))
+
+    def apply(self, items: list) -> None:
+        changed_nodes: list[tuple[int, bool]] = []
+        links: list[int] = []
+        for o in items:
+            if not isinstance(o, dict) or "id" not in o:
+                continue
+            oid = int(o["id"])
+            if o.get("info") is None and "type" not in o:
+                self.objs.pop(oid, None)            # removed
+                self.born.pop(oid, None)
+                self.unmuting.discard(oid)
+                self.muted.pop(oid, None)
+                self.seen_muted.discard(oid)
+                self.cut.discard(oid)
+                continue
+            fresh = oid not in self.objs
+            if fresh:
+                self.born[oid] = time.monotonic()
+            if fresh or o.get("type"):
+                self.objs[oid] = o
+            else:
+                # partial update (pw-dump sends whole objects; keep it simple and safe)
+                self.objs[oid].update(o)
+            t = str(self.objs[oid].get("type", ""))
+            if t.endswith("Interface:Node"):
+                changed_nodes.append((oid, fresh))
+            elif t.endswith("Interface:Link"):
+                links.append(oid)
+        for nid, fresh in changed_nodes:
+            self.check_node(nid, self.objs[nid], fresh)
+        for lid in links:
+            if lid in self.objs:
+                self.check_link(lid, self.objs[lid])
+
+    def recheck_all(self) -> None:
+        for oid, o in list(self.objs.items()):
+            t = str(o.get("type", ""))
+            if t.endswith("Interface:Node"):
+                self.check_node(oid, o, False, sweep=True)
+
+        for oid, o in list(self.objs.items()):
+            if str(o.get("type", "")).endswith("Interface:Link"):
+                self.check_link(oid, o)
+
+
+class ConfigWatch:
+    """inotify on the folder of the choices file (editors replace files)."""
+
+    def __init__(self, path: str) -> None:
+        libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+        self.fd = libc.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
+        d = os.path.dirname(path)
+        os.makedirs(d, exist_ok=True)
+        libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+        # IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_DELETE
+        libc.inotify_add_watch(self.fd, d.encode(), 0x08 | 0x80 | 0x100 | 0x200)
+
+    def drain(self) -> None:
+        while True:
+            try:
+                if not os.read(self.fd, 65536):
+                    return
+            except BlockingIOError:
+                return
+
+
+def run(release_all: bool = False) -> int:
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+    lk = open(LOCK, "w")
+    try:
+        fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        if release_all:
+            print("nyxus-permguard: the guard is running; stop it first "
+                  "(systemctl --user stop nyxus-permguard.service)", file=sys.stderr)
+            return 1
+        log("already running")
+        return 0
+    lk.write(str(os.getpid()))
+    lk.flush()
+    g = Guard(persistent=True, release_all=release_all)
+    if release_all and not g.state["wp_saved"]:
+        print("nyxus-permguard: no app has a mute from the guard remembered; nothing to clear")
+        return 0
+    if not shutil.which(PWDUMP):
+        log("%s not found" % PWDUMP)
+        return 1
+
+    g.open_session()
+    cw = ConfigWatch(CONFIG)
+    proc = subprocess.Popen([PWDUMP, "--monitor", "--no-colors"], stdout=subprocess.PIPE, bufsize=0,
+                            preexec_fn=die_with_parent())
+
+    def on_term(*_a) -> None:
+        g.stop_children()
+        proc.terminate()
+        g.flush()
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, on_term)
+    dec = json.JSONDecoder()
+    buf = ""
+    started = time.monotonic()
+    primed = False                          # the first full dump has been read
+    if release_all:
+        log("release: clearing the remembered mute of %d app(s)" % len(g.state["wp_saved"]))
+    else:
+        log("watching (mic deny %d, camera deny %d, screen deny %d)" % tuple(len(g.cfg[k]["deny"]) for k in KINDS))
+    poll = select.poll()
+    poll.register(proc.stdout.fileno(), select.POLLIN | select.POLLHUP)
+    poll.register(cw.fd, select.POLLIN)
+    sess_fd = -1
+    while True:
+        if g.session is not None and g.session.stderr.fileno() != sess_fd:
+            if sess_fd >= 0:
+                try:
+                    poll.unregister(sess_fd)
+                except KeyError:
+                    pass
+            sess_fd = g.session.stderr.fileno()
+            poll.register(sess_fd, select.POLLIN | select.POLLHUP)
+        if release_all and primed and not g.standins and not g.verify:
+            g.flush()
+            g.stop_children()
+            left = sorted(r.get("label", "?") for r in g.state["wp_saved"].values())
+            print("nyxus-permguard: remembered mutes cleared" + ("; still remembered: " + ", ".join(left) if left else ""))
+            return 1 if left else 0
+        if release_all and time.monotonic() - started > 20:
+            g.flush()
+            g.stop_children()
+            print("nyxus-permguard: release timed out", file=sys.stderr)
+            return 1
+        g.tick()
+        g.flush()
+        events = poll.poll(250 if (g.standins or g.verify or release_all) else None)   # blocks: event-driven
+
+        for fd, mask in events:
+            if fd == sess_fd:
+                try:
+                    data = g.session.stderr.read() or ""
+                except (OSError, ValueError):
+                    data = ""
+                for ln in data.splitlines():
+                    g.stderr_line(ln)
+                if mask & select.POLLHUP and not data:
+                    poll.unregister(sess_fd)
+                    sess_fd = -1
+                    g.session = None        # restarted on the next command
+                continue
+            if fd == cw.fd:
+                cw.drain()
+                new = load_config()
+                if release_all:
+                    continue                # `release`: nothing is denied, whatever the file says
+                if new != g.cfg:
+                    g.cfg = new
+                    g.event("choices", "all", "", "re-read: mic %d, camera %d, screen %d denied"
+                            % tuple(len(new[k]["deny"]) for k in KINDS))
+                    g.recheck_all()
+                    g.release_allowed()
+                continue
+            chunk = os.read(fd, 1 << 16)
+            if not chunk:
+                rc = proc.wait()
+                g.flush()
+                g.stop_children()
+                log("pw-dump ended (rc=%s): PipeWire went away" % rc)
+                return 1                    # the service restarts us when PipeWire is back
+            buf += chunk.decode("utf-8", "replace")
+            while True:
+                s = buf.lstrip()
+                if not s:
+                    buf = ""
+                    break
+                try:
+                    val, end = dec.raw_decode(s)
+                except ValueError:
+                    buf = s
+                    break                   # an incomplete array: wait for more
+                buf = s[end:]
+                if isinstance(val, list):
+                    g.apply(val)
+                    if not primed:          # everything PipeWire had at the start is known now
+                        primed = True
+                        g.recheck_all()
+                        g.release_allowed()
+
+
+# ── status / choices ────────────────────────────────────────────────────────
+def running() -> bool:
+    try:
+        with open(LOCK, "a+") as lk:
+            fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lk, fcntl.LOCK_UN)
+            return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+
+
+def live_streams() -> tuple[list[dict], str]:
+    try:
+        r = subprocess.run([PWDUMP, "--no-colors"], capture_output=True, text=True, timeout=6)
+        objs = json.loads(r.stdout or "[]")
+    except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+        return [], "PipeWire could not be read (%s)" % e
+    nodes = {o["id"]: o for o in objs if str(o.get("type", "")).endswith("Interface:Node")}
+    cfg = load_config()
+    out = []
+    for o in objs:
+        t = str(o.get("type", ""))
+        if not t.endswith("Interface:Node"):
+            continue
+        pr = Guard.props(o)
+        cls = str(pr.get("media.class", ""))
+        if cls == "Stream/Input/Audio" and pr.get("stream.capture.sink") not in (True, "true"):
+            out.append({"kind": "mic", "app": label_of(pr), "ids": ids_of(pr), "id": o["id"],
+                        "denied": bool(denied(cfg, "mic", pr)), "muted": bool(Guard.node_muted(o))})
+        elif cls == "Stream/Input/Video":
+            kind = "camera"
+            for l in objs:
+                if str(l.get("type", "")).endswith("Interface:Link") and \
+                        (l.get("info") or {}).get("input-node-id") == o["id"]:
+                    src = nodes.get((l.get("info") or {}).get("output-node-id"))
+                    if src and is_screen_source(Guard.props(src)):
+                        kind = "screen"
+            out.append({"kind": kind, "app": label_of(pr), "ids": ids_of(pr), "id": o["id"],
+                        "denied": bool(denied(cfg, kind, pr)), "muted": False})
+    return out, ""
+
+
+def flatpak_apps() -> list[str]:
+    if not shutil.which("flatpak"):
+        return []
+    try:
+        r = subprocess.run(["flatpak", "list", "--app", "--columns=application"], capture_output=True,
+                           text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return sorted({x.strip() for x in r.stdout.splitlines() if x.strip() and x.strip() != "Application ID"})
+
+
+def status(as_json: bool) -> int:
+    cfg = load_config()
+    st = load_state()
+    streams, err = live_streams()
+    data = {"config": cfg, "config_path": CONFIG, "running": running(), "streams": streams,
+            "stream_error": err, "seen": st.get("seen", {}), "events": st.get("events", [])[-50:],
+            "flatpak": flatpak_apps()}
+    if as_json:
+        print(json.dumps(data))
+        return 0
+    print("guard: %s" % ("running" if data["running"] else "NOT running"))
+    for k in KINDS:
+        print("%-7s denied: %s" % (k, ", ".join(cfg[k]["deny"]) or "(none)"))
+    for s in streams:
+        print("now: %-6s %-24s %s" % (s["kind"], s["app"], "DENIED, muted" if s["denied"] and s["muted"]
+                                       else "DENIED" if s["denied"] else "allowed"))
+    if err:
+        print(err)
+    for e in data["events"][-10:]:
+        print("%s %-11s %-6s %s %s" % (time.strftime("%H:%M:%S", time.localtime(e["t"])), e["what"], e["kind"],
+                                       e["app"], e.get("detail", "")))
+    return 0
+
+
+def set_choice(verb: str, kind: str, app: str) -> int:
+    if kind not in KINDS or not app.strip():
+        print("usage: nyxus-permguard %s mic|camera|screen APP" % verb, file=sys.stderr)
+        return 2
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    with open(CONFIG + ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        cfg = load_config()
+        deny = [d for d in cfg[kind]["deny"] if d.lower() != app.strip().lower()]
+        if verb == "deny":
+            deny.append(app.strip())
+        cfg[kind]["deny"] = sorted(deny, key=str.lower)
+        write_json_atomic(CONFIG, cfg)
+    print("%s: %s %s" % (kind, "denied" if verb == "deny" else "allowed", app.strip()))
+    return 0
+
+
+FLATPAK_GATES = {
+    # kind: how the yes/no is stored for a sandboxed app
+    "location": lambda app, yes: ["flatpak", "permission-set", "location", "location", app,
+                                  "EXACT" if yes else "NONE", "0"],
+    "camera": lambda app, yes: ["flatpak", "permission-set", "devices", "camera", app, "yes" if yes else "no"],
+    "mic": lambda app, yes: ["flatpak", "permission-set", "devices", "microphone", app, "yes" if yes else "no"],
+    "files": lambda app, yes: ["flatpak", "override", "--user", ("--filesystem=home" if yes else "--nofilesystem=home"),
+                               app],
+}
+
+
+def flatpak_set(kind: str, app: str, yn: str) -> int:
+    if kind not in FLATPAK_GATES or yn not in ("yes", "no") or not app:
+        print("usage: nyxus-permguard flatpak-set location|files|camera|mic APPID yes|no", file=sys.stderr)
+        return 2
+    if app not in flatpak_apps():
+        print("%s is not an installed Flatpak app: only sandboxed apps have this gate" % app, file=sys.stderr)
+        return 1
+    cmd = FLATPAK_GATES[kind](app, yn == "yes")
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    sys.stdout.write(r.stdout)
+    sys.stderr.write(r.stderr)
+    return r.returncode
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0 if argv else 2
+    cmd = argv[0]
+    if cmd == "run":
+        return run()
+    if cmd == "release" and len(argv) == 1:
+        return run(release_all=True)
+
+    if cmd == "status":
+        return status("--json" in argv)
+    if cmd in ("deny", "allow") and len(argv) == 3:
+        return set_choice(cmd, argv[1], argv[2])
+    if cmd == "flatpak-set" and len(argv) == 4:
+        return flatpak_set(argv[1], argv[2], argv[3])
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(0)

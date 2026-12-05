@@ -7,7 +7,8 @@ if id nyx >/dev/null 2>&1; then
   exit 0
 fi
 groups=()
-for g in wheel audio video storage input lp network optical scanner power; do
+# no `input`: it reads every keystroke; seat ACLs cover the devices (sec-udev)
+for g in wheel audio video storage lp network optical scanner power; do
   getent group "$g" >/dev/null 2>&1 && groups+=("$g")
 done
 gopt=()

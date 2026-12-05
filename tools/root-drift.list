@@ -1,0 +1,33 @@
+# Root-owned copies in /usr/local/bin and /usr/local/libexec that are NOT in
+# root-scripts.list but have the same name as a program in this build source,
+# and differ from it (S04-17 / root-scripts-reinstall, 2026-12-04).
+#
+#     <kind> <name> install            the build copy is current: the installer
+#                                      (`install-root-scripts.sh --drifted`)
+#                                      puts it in place, backup first
+#     <kind> <name> leave <reason>     never replaced by the installer; the
+#                                      check reports it as a note, not a failure
+#
+# A drifted copy that has no row here is a FAILURE in nyxus-rootcopy-check
+# --drift: somebody has to look at it and decide (merge anything newer in the
+# installed copy into the build source first, then mark it `install`).
+# Decided 2026-12-04 from evidence/drift/*.diff (each diff read, direction per file):
+
+# build copy is a strict superset / the later fix of the installed copy
+bin nyxus-beat-engine      install   # 11-18 re-check 1 s -> 5 s (CPU)
+bin nyxus-context-menu.sh  install   # installed copy is 09-02; build has 11-27 + Q-011 default apps
+bin nyxus-get              install   # installed copy is 09-17 (old repo address)
+bin nyxus-house            install   # XDG data dir + quoted launcher path
+bin nyxus-hwdetect         install   # --facts + any-machine GPU classes (installer)
+bin nyxus-pacman-toast     install   # stdin count fix
+bin nyxus-record           install   # S-17: pid file out of shared /tmp
+bin nyxus-trust-watch      install   # build now carries the installed copy's no-polkit firewall check
+bin nyxus-update-check     install   # unreadable state file kept as .corrupt, not forgotten
+bin nyxus-welcome          install   # /opt/nyxus fallback + never on the live stick
+
+# never by this installer (nyxus-loginscreen is a `check` row in root-scripts.list: Q-006b)
+bin nyxus-greeter          leave  login screen (lockout-class): by hand, with the owner present
+bin nyxus-greeter-safety   leave  login screen (lockout-class): by hand, with the owner present
+bin nyxus-session-start    leave  the session the login screen starts (lockout-class): by hand
+bin nyxus-media            leave  Media lane (Q-018) owns it: the installed copy has newer engine paths
+bin nyxus-helm             leave  the owner's own app: the installed copy is his live launcher, the build has the public shim

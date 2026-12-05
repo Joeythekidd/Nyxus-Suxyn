@@ -447,6 +447,19 @@ else
   [[ -d "${FROM_DIR}" ]] || { printf 'nyxus-update: --from %s is not a directory\n' "${FROM_DIR}" >&2; exit 2; }
   mapfile -t BUNDLE < <(find "${FROM_DIR}" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' | sort)
   (( ${#BUNDLE[@]} )) || { printf 'nyxus-update: no *.pkg.tar.* in %s\n' "${FROM_DIR}" >&2; exit 2; }
+  # Q-032 D8: with LocalFileSigLevel = Required pacman refuses a package file that has no
+  # signature, but only after the password and the snapshot. Check first; change nothing.
+  if pacman-conf LocalFileSigLevel 2>/dev/null | grep -q Required; then
+    _unsigned=()
+    for _f in "${BUNDLE[@]}"; do [[ -f "${_f}.sig" ]] || _unsigned+=("${_f##*/}"); done
+    if (( ${#_unsigned[@]} )); then
+      printf 'nyxus-update: %s package file(s) in %s have no signature (.sig beside them):\n' "${#_unsigned[@]}" "${FROM_DIR}" >&2
+      printf '  %s\n' "${_unsigned[@]:0:12}" >&2
+      printf 'This computer installs only signed package files (LocalFileSigLevel = Required). Nothing was changed\nand no password was asked: copy the bundle again together with its .sig files.\n' >&2
+      exit 4
+    fi
+  fi
+
   printf 'Offline bundle: %s package file(s) in %s\n' "${#BUNDLE[@]}" "${FROM_DIR}"
   printf '%s\n' "${BUNDLE[@]##*/}"
   printf '\nThis will: snapshot (snapper) → pkexec pacman -U <bundle> → nyxus-verify-installed\n'

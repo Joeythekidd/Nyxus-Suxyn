@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# test-nyxus-permguard — sec-privacy-perms: "revoke the microphone for an app; it gets silence".
+#   part 1 (always): the choices file (deny/allow), and the guard's decisions on recorded pw-dump events
+#                    with a stand-in pw-cli (what it would mute / cut).
+#   part 2 (when bwrap + pipewire + wireplumber + gst pipewiresrc exist): a SEALED lab — own /dev (no sound
+#                    card, no camera), own /run, no D-Bus, no network — with a private PipeWire + WirePlumber:
+#                    an allowed and a denied recorder at once (denied = all-zero samples, even after the app
+#                    unmutes itself; allowed again = sound comes back), and a camera + a screen share where the
+#                    denied app's link is cut (no picture) and the allowed app gets its frames.
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+tool="$repo/bin/nyxus-permguard"
+tmp=$(mktemp -d); trap 'rm -rf -- "$tmp"' EXIT
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+export NYXUS_PERMGUARD_CONFIG="$tmp/cfg/app-permissions.json" NYXUS_PERMGUARD_STATE="$tmp/state/permguard.json"
+
+# ── part 1 ──
+python3 -I "$tool" deny mic Discord >/dev/null
+python3 -I "$tool" deny mic discord >/dev/null        # same app, any case: one entry
+python3 -I "$tool" deny camera zoom >/dev/null
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["mic"]["deny"]==["discord"], d; assert d["camera"]["deny"]==["zoom"], d' \
+  "$NYXUS_PERMGUARD_CONFIG" || fail "choices file"
+[[ $(stat -c %a "$NYXUS_PERMGUARD_CONFIG") == 600 ]] || fail "choices file mode"
+python3 -I "$tool" allow camera ZOOM >/dev/null
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["camera"]["deny"]==[], d' "$NYXUS_PERMGUARD_CONFIG" || fail "allow"
+python3 -I "$tool" deny bogus x >/dev/null 2>&1 && fail "bad kind accepted"
+printf '%s\n' '#!/bin/sh' 'echo "$*" >> "$PGLOG"' > "$tmp/pw-cli"; chmod +x "$tmp/pw-cli"
+PGLOG="$tmp/pwcli.log" NYXUS_PERMGUARD_PWCLI="$tmp/pw-cli" python3 -I - "$tool" <<'PY'
+import importlib.machinery, importlib.util, sys
+loader = importlib.machinery.SourceFileLoader("pg", sys.argv[1])
+spec = importlib.util.spec_from_loader("pg", loader); pg = importlib.util.module_from_spec(spec); loader.exec_module(pg)
+g = pg.Guard()
+node = lambda i, cls, app, mute=None, **kw: {"id": i, "type": "PipeWire:Interface:Node", "info": {
+    "props": dict({"media.class": cls, "application.name": app, "application.process.binary": app.lower()}, **kw),
+    "params": {"Props": [{"mute": mute}]} if mute is not None else {}}}
+g.apply([node(40, "Stream/Input/Audio", "Discord"), node(41, "Stream/Input/Audio", "Firefox"),
+         node(42, "Stream/Input/Audio", "Discord", **{"stream.capture.sink": "true"})])
+g.apply([node(40, "Stream/Input/Audio", "Discord", mute=True)])
+g.apply([node(40, "Stream/Input/Audio", "Discord", mute=False)])       # the app unmutes itself
+g.apply([{"id": 40, "info": None}])                                    # it went away
+log = open(sys.argv[0] if False else __import__("os").environ["PGLOG"]).read().splitlines()
+assert log == ["set-param 40 Props { mute: true }", "set-param 40 Props { mute: true }"], log
+ev = [(e["what"], e["app"]) for e in g.state["events"]]
+assert ev == [("muted", "Discord"), ("muted-again", "Discord")], ev
+assert set(g.state["seen"]["mic"]) == {"Discord", "Firefox"}, g.state["seen"]   # the sink-monitor capture is not "mic"
+print("part 1 ok")
+PY
+
+# ── part 2 ──
+need=(bwrap pipewire wireplumber pw-record pw-link gst-launch-1.0)
+for n in "${need[@]}"; do command -v "$n" >/dev/null || { echo "SKIP part 2: $n missing"; echo "PASS: nyxus-permguard (part 1 only)"; exit 0; }; done
+gst-inspect-1.0 pipewiresrc >/dev/null 2>&1 || { echo "SKIP part 2: no pipewiresrc"; echo "PASS: nyxus-permguard (part 1 only)"; exit 0; }
+mkdir -p "$tmp/out"
+lab() { timeout 240 bwrap --unshare-net --unshare-ipc --unshare-pid --die-with-parent --new-session \
+  --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib /lib64 --symlink usr/bin /bin --symlink usr/bin /sbin \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --tmpfs /var --tmpfs /home \
+  --ro-bind "$repo" /lab/src --bind "$tmp/out" /lab/out --perms 0700 --dir /run/lab \
+  --clearenv --setenv PATH /usr/bin --setenv HOME /run/lab/home --setenv XDG_RUNTIME_DIR /run/lab \
+  --setenv PIPEWIRE_RUNTIME_DIR /run/lab --setenv DBUS_SESSION_BUS_ADDRESS unix:path=/nonexistent \
+  --setenv DBUS_SYSTEM_BUS_ADDRESS unix:path=/nonexistent --setenv LANG C.UTF-8 \
+  --setenv NYXUS_PERMGUARD_CONFIG /run/lab/cfg/app-permissions.json --setenv NYXUS_PERMGUARD_STATE /run/lab/state/pg.json \
+  bash /lab/src/tests/permguard-lab/lab.sh; }
+lab > "$tmp/lab.txt" 2>&1 || { cat "$tmp/lab.txt"; fail "lab run"; }
+cat "$tmp/lab.txt"
+grep -q '^RESULT allowed.wav frames [1-9][0-9]* nonzero [1-9]' "$tmp/lab.txt" || fail "allowed recorder got no sound"
+grep -q '^RESULT denied.wav frames [1-9][0-9]* nonzero 0 ' "$tmp/lab.txt" || fail "denied recorder heard something"
+grep -q '^RESULT self-unmute muted=True' "$tmp/lab.txt" || fail "the app's own unmute stuck"
+grep -q '^RESULT allowed-again first 0 second [1-9]' "$tmp/lab.txt" || fail "allowing again did not give the sound back"
+grep -q '^RESULT fresh-starts 8 nonzero-total 0$' "$tmp/lab.txt" || fail "a denied app heard sound at the start of a recording"
+for c in "AllowedCam rc=0" "DeniedCam rc=124" "AllowedShare rc=0" "DeniedShare rc=124"; do
+  grep -q "^RESULT video $c" "$tmp/lab.txt" || fail "video: expected $c"; done
+# D1 (Q-032 fix round 1): switched back on = sound back, also across WirePlumber restarts and after `release`
+grep -q '^RESULT sticky remembered-after-deny mute=true' "$tmp/lab.txt" || fail "lab premise: WirePlumber did not remember the mute"
+grep -q '^RESULT sticky remembered-after-allow mute=false' "$tmp/lab.txt" || fail "allow did not clear the remembered mute"
+grep -q '^RESULT sticky-denied sticky-a.wav frames [1-9][0-9]* nonzero 0 ' "$tmp/lab.txt" || fail "sticky: denied run heard sound"
+grep -q '^RESULT sticky-allowed sticky-b.wav frames [1-9][0-9]* nonzero [1-9]' "$tmp/lab.txt" || fail "switched back on (app not running): still silent"
+grep -q '^RESULT restart remembered-after-deny mute=true' "$tmp/lab.txt" || fail "lab premise: restart"
+grep -q '^RESULT restart remembered-after-allow mute=false' "$tmp/lab.txt" || fail "remembered mute back after a WirePlumber restart"
+grep -q '^RESULT restart-allowed rs-b.wav frames [1-9][0-9]* nonzero [1-9]' "$tmp/lab.txt" || fail "silent after WirePlumber restarts"
+grep -q '^RESULT own-mute-kept own-b.wav frames [1-9][0-9]* nonzero 0 .* remembered mute=true' "$tmp/lab.txt" || fail "the owner's own mute was touched"
+grep -q '^RESULT release rc=0' "$tmp/lab.txt" || fail "release failed"
+grep -q '^RESULT gone remembered-after-release mute=false denied-recorder mute=false' "$tmp/lab.txt" || fail "release left a remembered mute"
+grep -q '^RESULT gone-after-release gone-b.wav frames [1-9][0-9]* nonzero [1-9]' "$tmp/lab.txt" || fail "after release (guard gone) still silent"
+# D2: children die with the guard
+for s in TERM KILL; do
+  grep -q "^RESULT children SIG$s before \[.*pw-cli.*\] alive-after \[\]$" "$tmp/lab.txt" || fail "SIG$s: a child of the guard outlived it"
+  grep -q "^RESULT children SIG$s before \[.*pw-dump.*\]" "$tmp/lab.txt" || fail "SIG$s: lab premise (pw-dump child)"; done
+
+printf 'PASS: nyxus-permguard (choices, decisions, sealed-lab: denied mic = digital silence (also 8 fresh starts: 0 samples), self-unmute re-muted, allow restores; camera + screen share links cut for the denied app only; switched back on while not running = sound, also across WirePlumber restarts; owner mute kept; release after the guard is gone = sound; no child outlives the guard on SIGTERM/SIGKILL)\n'
+

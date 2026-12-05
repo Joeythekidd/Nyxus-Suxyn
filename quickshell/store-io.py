@@ -82,6 +82,68 @@ AUR_UNATTENDED = False
 AUR_REVIEWED = ""
 
 
+def _local_sig_required(conf: str = "/etc/pacman.conf") -> bool:
+    """pacman's [options] LocalFileSigLevel names Required (sec-sigs, Q-032)."""
+    section = ""
+    try:
+        lines = Path(os.environ.get("NYXUS_PACMAN_CONF", conf)).read_text(errors="replace").splitlines()
+    except OSError:
+        return False
+    req = False
+    for raw in lines:
+        ln = raw.split("#", 1)[0].strip()
+        if ln.startswith("["):
+            section = ln
+        elif section == "[options]" and _re.match(r"LocalFileSigLevel\s*=", ln):
+            req = "Required" in ln.split("=", 1)[1].split()
+    return req
+
+
+def _aur_sign() -> tuple[list[str], list[str]]:
+    """(command prefix, helper flags) that sign a REVIEWED AUR build with this computer's own
+    build key (sec-sigs; Q-032 fix round 1, D3 + D4).
+
+    Only a build the person reviewed on the Store's sheet (AUR_REVIEWED = the PKGBUILD's sha256)
+    is signed. The helper runs nyxus-pkgsign-makepkg in place of makepkg: it refuses any PKGBUILD
+    but the reviewed one (exact bytes on the first makepkg call; later only makepkg's own pkgver()
+    update of that pristine copy), builds with the person's own environment (GNUPGHOME untouched, so the
+    developers' source signatures - validpgpkeys - are checked against the person's own keyring)
+    and signs the package files afterwards with the key's own keyring. --rebuild: a package file
+    left over from an earlier, unreviewed build is never what gets installed.
+    pacman's LocalFileSigLevel = Required refuses an unsigned package file, so a build that could
+    not be signed is refused BEFORE it starts, in words."""
+    if not _local_sig_required():
+        return ([], [])             # pacman takes unsigned package files here: nothing to sign for
+    if not AUR_REVIEWED:
+        raise RuntimeError("This computer only installs signed package files, and only builds you "
+                           "reviewed in the Store are signed. Turn off “build AUR packages without "
+                           "review” in Settings > Store and install it from its page, one at a time.")
+    tool, wrap = _root_or_empty("nyxus-pkgsign"), _root_or_empty("nyxus-pkgsign-makepkg")
+    ok = False
+    if tool and wrap:
+        try:
+            ok = subprocess.run([tool, "fingerprint"], capture_output=True, text=True, timeout=20,
+                                stdin=subprocess.DEVNULL).returncode == 0
+        except Exception:
+            ok = False
+    if ok:
+        # NYXUS_PKGSIGN_RUN: a fresh id for this one transaction, so the wrapper's pristine copy of the
+        # reviewed PKGBUILD (pinned on the helper's first makepkg call) can never come from an older run
+        return ([rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED, "NYXUS_PKGSIGN_RUN=" + os.urandom(16).hex()],
+                ["--makepkg", wrap, "--rebuild"])
+    raise RuntimeError("This computer only installs signed package files, and the key that signs "
+                       "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
+                       "then ask an administrator to trust it (Settings > Store shows how).")
+
+
+
+def _aur_cmd(*args: str) -> list[str]:
+    """The AUR helper command; a reviewed build is signed (see _aur_sign)."""
+    prefix, sign = _aur_sign()
+    return [*prefix, AUR_HELPER, *args[:1], *_aur_flags(), *sign, *args[1:]]
+
+
+
 def _aur_flags() -> list[str]:
     """Flags for the AUR helper on a closed stdin; polkit (pkexec) instead of a terminal sudo."""
     if not AUR_HELPER:
@@ -92,20 +154,40 @@ def _aur_flags() -> list[str]:
     return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", pk]
 
 
-def _pkgbuild(pkg: str) -> tuple[str, str]:
-    """(PKGBUILD text, error) for an AUR package, fetched without building anything."""
+# Q-032c (N1; fix round D1): the review fingerprint is the PLAIN sha256 of the PKGBUILD's raw bytes,
+# exactly as AUR serves them (no text decoding, so a CRLF file hashes alike everywhere). The sheet
+# shows it as "SHA-256", and that is what it is. Nothing is left out of it any more: a VCS package's
+# own pkgver()/pkgver= update during the build is checked by nyxus-pkgsign-makepkg against the
+# pristine reviewed copy it pins on the helper's first makepkg call (see `nyxus-pkgsign check`).
+def review_sha(raw: bytes) -> str:
+    """The review fingerprint of a PKGBUILD's raw bytes: their plain sha256."""
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _strip_gp_header(out: bytes, pkg: str) -> bytes:
+    """yay -Gp prints "\\n\\n# <pkg>\\n\\n" before the PKGBUILD; the build clone has the file
+    without it. Drop exactly that header so the Store hashes the same bytes the build uses."""
+    head = b"\n\n# " + pkg.encode() + b"\n\n"
+    return out[len(head):] if out.startswith(head) else out
+
+
+def _pkgbuild(pkg: str) -> tuple[bytes, str]:
+    """(raw PKGBUILD bytes, error) for an AUR package, fetched without building anything."""
+    if MOCK:   # test mode: the build script comes from the fixture ("pkgbuild": {pkg: text}); nothing is fetched
+        text = (_fix().get("pkgbuild") or {}).get(pkg, "")
+        return (text.encode(), "") if text else (b"", "no build script for %s in the fixture" % pkg)
     if not AUR_HELPER:
-        return "", "No AUR helper (yay or paru)."
+        return b"", "No AUR helper (yay or paru)."
     if _bad_pkg(pkg):
-        return "", "bad package name"
+        return b"", "bad package name"
     try:
-        r = subprocess.run([AUR_HELPER, "-Gp", pkg], capture_output=True, text=True, timeout=40,
-                           stdin=subprocess.DEVNULL, env=dict(os.environ, PATH=ROOT_PATH, LC_ALL="C"), errors="replace")
+        r = subprocess.run([AUR_HELPER, "-Gp", pkg], capture_output=True, timeout=40,
+                           stdin=subprocess.DEVNULL, env=dict(os.environ, PATH=ROOT_PATH, LC_ALL="C"))
     except Exception as exc:
-        return "", str(exc)
+        return b"", str(exc)
     if r.returncode != 0 or not r.stdout.strip():
-        return "", (r.stderr or "could not fetch the build script").strip()[-300:]
-    return r.stdout, ""
+        return b"", (r.stderr.decode("utf-8", "replace") or "could not fetch the build script").strip()[-300:]
+    return _strip_gp_header(r.stdout, pkg), ""
 
 
 def _aur_gate(pkgs: list[str]) -> None:
@@ -116,10 +198,10 @@ def _aur_gate(pkgs: list[str]) -> None:
         raise RuntimeError("AUR packages are installed one at a time, so each build script can be reviewed.")
     if not AUR_REVIEWED:
         raise RuntimeError("Review the build script first (it has not been shown yet).")
-    text, err = _pkgbuild(pkgs[0])
+    raw, err = _pkgbuild(pkgs[0])
     if err:
         raise RuntimeError("Could not re-check the build script: " + err)
-    if hashlib.sha256(text.encode()).hexdigest() != AUR_REVIEWED:
+    if review_sha(raw) != AUR_REVIEWED:
         raise RuntimeError("The build script changed after you reviewed it. Nothing was built; review it again.")
 
 # ── TEST MODES ───────────────────────────────────────────────────────────
@@ -757,7 +839,17 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         files = [p for p in pkgs if LOCAL_PKG.match(p) and os.path.isfile(p)]
         if not files:
             raise ValueError("not a package file (.pkg.tar.zst or .flatpakref)")
+        # Q-032 D8: with LocalFileSigLevel = Required pacman refuses a file without a signature -
+        # but only AFTER the password. Say so first, and ask for nothing.
+        unsigned = [p for p in files if not os.path.isfile(p + ".sig")]
+        if unsigned and _local_sig_required():
+            raise RuntimeError("%s has no signature (no %s beside it), and this computer installs only "
+                               "signed package files. Nothing was installed and no password was asked. Get "
+                               "the file together with its .sig from where it came from, or install the "
+                               "app from the Store." % (os.path.basename(unsigned[0]),
+                                                        os.path.basename(unsigned[0]) + ".sig"))
         return [rootbin("pkexec"), rootbin("pacman"), "-U", "--needed", "--noconfirm", *files]
+
     if act == "appstream":
         # Flathub's app catalog (names, descriptions, screenshots): metadata
         # only, nothing is installed
@@ -791,7 +883,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             if not AUR_HELPER:
                 raise RuntimeError("No AUR helper (yay or paru).")
             _aur_gate(pkgs)
-            return [AUR_HELPER, "-S", *_aur_flags(), *pkgs]
+            return _aur_cmd("-S", *pkgs)
         # Arch does not support partial upgrades: one repo package alone
         # would be built against libraries this machine does not have yet.
         raise RuntimeError("Packages from the official repositories update together (Arch does not support updating just one). Use Update system.")
@@ -805,7 +897,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
                 raise RuntimeError("No AUR helper (yay or paru).")
             if not AUR_UNATTENDED:
                 raise RuntimeError("AUR packages are updated one at a time so each build script can be reviewed.")
-            return [AUR_HELPER, "-Sua", *_aur_flags()]
+            return _aur_cmd("-Sua")
         if NYXUS_UPDATE:
             # one polkit prompt; snapshots + the [nyxus] channel + self-check
             return [rootbin("pkexec"), NYXUS_UPDATE, "--yes"]
@@ -823,7 +915,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not helper:
             raise RuntimeError("No AUR helper (yay or paru).")
         _aur_gate(pkgs)
-        return [helper, "-S", "--needed", *_aur_flags(), *pkgs]
+        return _aur_cmd("-S", "--needed", *pkgs)
     if src in ("flatpak", "flathub"):
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
@@ -2204,10 +2296,11 @@ def cmd_shot(url: str) -> None:
 
 def cmd_pkgbuild(pkg: str) -> None:
     """The AUR build script, for the review step. Nothing is built."""
-    text, err = _pkgbuild(pkg)
+    raw, err = _pkgbuild(pkg)
     if err:
         json.dump({"ok": False, "error": err}, sys.stdout)
         return
+    text = raw.decode("utf-8", "replace")
     deps = []
     out = _run([AUR_HELPER, "-Si", pkg], 25)
     for b in _parse_blocks(out):
@@ -2218,8 +2311,10 @@ def cmd_pkgbuild(pkg: str) -> None:
                     deps.append(n)
     aur_deps = [d for d in deps if not _bad_pkg(d) and subprocess.run(["pacman", "-Si", d], capture_output=True).returncode != 0
                 and subprocess.run(["pacman", "-Qi", d], capture_output=True).returncode != 0]
-    json.dump({"ok": True, "pkg": pkg, "sha256": hashlib.sha256(text.encode()).hexdigest(),
-               "lines": text.count("\n") + 1, "text": text[:60000], "truncated": len(text) > 60000,
+    # N4: a last line that ends in a newline is not one more line
+    lines = text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+    json.dump({"ok": True, "pkg": pkg, "sha256": review_sha(raw),
+               "lines": lines, "text": text[:60000], "truncated": len(text) > 60000,
                "aurDeps": aur_deps}, sys.stdout)
 
 

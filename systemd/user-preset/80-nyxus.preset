@@ -18,6 +18,7 @@ enable nyxus-usb-watch.service
 enable nyxus-sentry.timer
 enable nyxus-crashd.service
 enable nyxus-trust-watch.timer
+enable nyxus-permguard.service
 enable nyxus-trash-tidy.timer
 enable nyxus-quiet-hours.timer
 enable nyxus-portal-watch.service

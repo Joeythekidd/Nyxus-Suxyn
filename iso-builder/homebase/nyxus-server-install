@@ -189,7 +189,8 @@ def main() -> None:
     write(MNT / "etc/sudoers.d/10-wheel", "%wheel ALL=(ALL:ALL) ALL\n", 0o440)
 
     # ── user, root, SSH (key-only) ──────────────────────────────────────────
-    run(["useradd", "-m", "-s", "/bin/bash", "-G", "wheel,video,input,audio", a.user], chroot=True)
+    # no `input` group: it reads every keystroke (sec-udev, 2026-12-04)
+    run(["useradd", "-m", "-s", "/bin/bash", "-G", "wheel,video,audio", a.user], chroot=True)
     run(["chpasswd"], chroot=True, input=f"{a.user}:{password}\n", quiet=True)
     run(["passwd", "-l", "root"], chroot=True, check=False, quiet=True)
     ak = Path("/root/.ssh/authorized_keys")

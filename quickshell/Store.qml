@@ -658,16 +658,29 @@ AppWindow {
                 win.status = qsTr("Could not fetch the build script for %1, so nothing was installed. %2").arg(job.name).arg(p && p.error ? p.error : "");
                 return;
             }
-            var all = String(p.text || "").split("\n"), shown = all.slice(0, 44);
+            // Q-032 D5: the WHOLE script in a scrolling well (nothing elided), build()/package() one click
+            // away, line count + fingerprint pinned under it; Continue only once it was read to the end.
+            var text = String(p.text || "");
+            var all = text.split("\n"), marks = [];
+            for (var li = 0; li < all.length; li++) {
+                var fm = /^\s*(prepare|pkgver|build|check|package[A-Za-z0-9_-]*)\s*\(\s*\)/.exec(all[li]);
+                if (fm) marks.push({ label: fm[1] + "()", line: li + 1 });
+            }
             var deps = p.aurDeps || [];
+            var whole = p.truncated !== true;
             ask.show({
                 title: qsTr("Review the build script for %1").arg(job.name),
                 body: qsTr("This is the recipe (PKGBUILD) that will be built on this computer and then installed with administrator rights. Read it before you continue: it can run any command.")
-                      + (deps.length ? "  " + qsTr("It also needs other AUR packages (%1) that have their own scripts; install those first, one at a time.").arg(deps.join(", ")) : ""),
-                detail: shown.join("\n") + (all.length > shown.length || p.truncated ? "\n" + qsTr("… %1 lines in all. Full text: aur.archlinux.org/packages/%2").arg(p.lines).arg(job.pkgs[0]) : "") + "\n" + qsTr("Fingerprint %1").arg(String(p.sha256).slice(0, 16)),
+                      + (deps.length ? "  " + qsTr("It also needs other AUR packages (%1) that have their own scripts; install those first, one at a time.").arg(deps.join(", ")) : "")
+                      + (whole ? "" : "  " + qsTr("It is too long to show here whole, so it cannot be installed from the Store; read it at aur.archlinux.org/packages/%1.").arg(job.pkgs[0])),
+                code: text,
+                codeMarks: marks,
+                codeNote: qsTr("%1 lines in all  ·  fingerprint (SHA-256) %2").arg(p.lines).arg(String(p.sha256)),
                 warn: qsTr("Only continue if you trust the people who wrote this and the places it downloads from."),
-                choices: [{ id: "go", label: qsTr("I reviewed it – Continue") }], defaultId: "", cancelLabel: qsTr("Cancel")
+                choices: whole ? [{ id: "go", label: qsTr("I reviewed it – Continue"), needsRead: true }] : [],
+                defaultId: "", cancelLabel: qsTr("Cancel")
             }, function (id) {
+
                 if (id !== "go") return;
                 job.reviewed = String(p.sha256);
                 next(job, a, null);

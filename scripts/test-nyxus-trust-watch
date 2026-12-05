@@ -28,6 +28,7 @@ fail() {
 
 run_watcher() {
   : >"$notifications"
+  NYXUS_TEST_UNIT="${NYXUS_TEST_UNIT:-}" \
   XDG_CONFIG_HOME="$config_home" \
   NYXUS_TRUST_WATCH_SYSTEM_BIN="$system_bin" \
   NYXUS_TRUST_WATCH_LOCAL_BIN="$local_bin" \
@@ -140,5 +141,30 @@ notification_has "Firewall status unavailable" \
   || fail "failed not-running reply was accepted"
 notification_has "Nyxus firewall is not running" \
   && fail "failed not-running reply was classified stopped"
+
+# Q-032 (merged forward from the installed copy): from a user timer
+# firewall-cmd answers "Authorization failed". The unit state comes first and
+# needs no authorisation, so an active unit means no notice at all.
+install_firewall_stub <<'EOF'
+#!/usr/bin/env bash
+printf 'Authorization failed.\n' >&2
+exit 11
+EOF
+cat >"${system_bin}/systemctl" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1" == is-active && "$2" == firewalld.service ]] || exit 2
+printf '%s\n' "$NYXUS_TEST_UNIT"
+[[ "$NYXUS_TEST_UNIT" == active ]]
+EOF
+chmod +x "${system_bin}/systemctl"
+NYXUS_TEST_UNIT=active run_watcher
+[[ ! -s "$notifications" ]] || fail "active unit + polkit-refused firewall-cmd emitted a notice"
+NYXUS_TEST_UNIT=inactive run_watcher
+notification_has "Nyxus firewall is not running" || fail "inactive unit was not reported stopped"
+NYXUS_TEST_UNIT=failed run_watcher
+notification_has "Nyxus firewall is not running" || fail "failed unit was not reported stopped"
+# systemd without a clear answer falls back to firewall-cmd (here: refused -> unknown)
+NYXUS_TEST_UNIT=activating run_watcher
+notification_has "Firewall status unavailable" || fail "unclear unit state did not fall back"
 
 printf 'PASS: nyxus-trust-watch firewall states\n'

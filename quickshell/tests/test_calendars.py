@@ -1,23 +1,35 @@
 #!/usr/bin/env python3
-"""Backend tests for the multi-calendar layer. Run with HOME pointing at a SCRATCH
-directory that holds an OLD-format agenda.json (never the owner's real one):
+"""Backend tests for the multi-calendar layer. Self-contained: it makes its OWN fresh scratch HOME
+(never the owner's real one; set NYX_TEST_TMP to choose where) seeded with the OLD-format agenda
+in tests/fixtures/calendars/agenda-old.json:
 
-    HOME=<scratch> python3 test_calendars.py <worktree> <old-calendar-io.py>
+    python3 test_calendars.py <worktree> [<old-calendar-io.py>]
+
+The widget contract is checked against range-old.json, the pre-multi-calendar calendar-io's own
+output for that fixture (`range 2026-11-01 2026-12-31`). Pass an old calendar-io.py to compare
+against it live instead.
 
 Proves: backward compatibility, the calendars model, the widget's data contract,
 .ics export (valid, folded, CRLF) and a lossless round trip, import depth, search."""
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import date
 
-WT = sys.argv[1]
-OLD = sys.argv[2]
-HOME = os.environ["HOME"]
+WT = os.path.abspath(sys.argv[1])
+OLD = sys.argv[2] if len(sys.argv) > 2 else ""
+FX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "calendars")
+HOME = tempfile.mkdtemp(prefix="nyx-caltest-", dir=os.environ.get("NYX_TEST_TMP") or None)
+os.environ["HOME"] = HOME
 AG = os.path.join(HOME, ".config/nyxus/agenda.json")
 CALS = os.path.join(HOME, ".config/nyxus/calendars.json")
+os.makedirs(os.path.dirname(AG))
+shutil.copyfile(os.path.join(FX, "agenda-old.json"), AG)
+print("scratch HOME", HOME)
 fails = 0
 
 
@@ -49,7 +61,7 @@ A, B = "2026-11-01", "2026-12-31"
 raw = json.load(open(AG))
 check("old-format fixture has no 'calendar' field anywhere", not any("calendar" in i for i in raw["items"]))
 h0 = sha(AG)
-old = run(OLD, "range", A, B)
+old = run(OLD, "range", A, B) if OLD else json.load(open(os.path.join(FX, "range-old.json")))
 new = io("range", A, B)
 check("reading never writes agenda.json", sha(AG) == h0)
 check("reading never creates calendars.json", not os.path.exists(CALS))

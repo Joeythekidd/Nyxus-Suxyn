@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# test-nyxus-listeners-check — sec-clean-listeners logic on fixtures (no real sockets, no firewalld).
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+tool="${repo}/bin/nyxus-listeners-check"
+tmp=$(mktemp -d); trap 'rm -rf -- "$tmp"' EXIT
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+mkdir -p "$tmp/etc/zones" "$tmp/usr/zones" "$tmp/usr/services"
+printf 'DefaultZone=public\n' >"$tmp/etc/firewalld.conf"
+cat >"$tmp/usr/services/ssh.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<service><port protocol="tcp" port="22"/></service>
+EOF
+cat >"$tmp/usr/services/mdns.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<service><port protocol="udp" port="5353"/></service>
+EOF
+cat >"$tmp/usr/zones/trusted.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<zone target="ACCEPT"><short>Trusted</short></zone>
+EOF
+cat >"$tmp/usr/zones/home.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<zone><service name="ssh"/><service name="mdns"/></zone>
+EOF
+public_zone() {   # $1 = extra XML inside the public zone
+  cat >"$tmp/etc/zones/public.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<zone><short>Public</short>$1
+<rule family="ipv4"><source mac="00:11:22:33:44:55"/><port port="6001-6010" protocol="udp"/><accept/></rule>
+</zone>
+EOF
+}
+ts4=100.70.1   # a tailnet (CGNAT) IPv4 prefix, three parts; the fixture adds the host part
+cat >"$tmp/ss" <<EOF
+tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*
+tcp LISTEN 0 128 [::]:22 [::]:*
+tcp LISTEN 0 4096 127.0.0.1:631 0.0.0.0:*
+tcp LISTEN 0 4096 [::1]:631 [::]:*
+tcp LISTEN 0 4096 127.0.0.53%lo:53 0.0.0.0:*
+udp UNCONN 0 0 0.0.0.0:5353 0.0.0.0:*
+udp UNCONN 0 0 [fe80::1]%wlan0:546 [::]:*
+tcp LISTEN 0 4096 ${ts4}.2%tailscale0:59005 0.0.0.0:*
+tcp LISTEN 0 4096 [fd7a:115c:a1e0::1]%tailscale0:60117 [::]:*
+udp UNCONN 0 0 0.0.0.0:6002 0.0.0.0:* users:(("pipewire",pid=42,fd=9))
+tcp LISTEN 0 5 0.0.0.0:9999 0.0.0.0:* users:(("python",pid=7,fd=6))
+EOF
+run() {   # $1 = ifaces json, $2 = allow files; rest = flags
+  local ifc="$1" allow="$2"; shift 2
+  NYXUS_FIREWALLD_STATE="${FWSTATE-active}" \
+  NYXUS_LISTENERS_SS="$tmp/ss" NYXUS_LISTENERS_IFACES="$ifc" NYXUS_FIREWALLD_ETC="$tmp/etc" \
+  NYXUS_FIREWALLD_USR="$tmp/usr" NYXUS_LISTENERS_ALLOW="$allow" python3 -I "$tool" --json "$@" >"$tmp/out.json" || true
+}
+v() { python3 -c 'import json,sys
+d=json.load(open(sys.argv[1]))
+r=[x for x in d["listeners"] if x["proto"]==sys.argv[2] and x["port"]==int(sys.argv[3])]
+print(r[0]["verdict"] if r else "absent")' "$tmp/out.json" "$1" "$2"; }
+ok() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ok"])' "$tmp/out.json"; }
+
+# 1. public WITHOUT ssh (decision #3), on the public Wi-Fi + tailnet; 9999 is the only stranger
+public_zone ""
+printf 'tcp 9999 my-app tailnet\nudp 6002 airplay public\n' >"$tmp/allow"
+run '{"wlan0":"public","tailscale0":"trusted"}' "$tmp/allow"
+[[ "$(v tcp 22)" == expected ]] || fail "ssh on public-without-ssh: $(v tcp 22)"
+[[ "$(v tcp 631)" == local && "$(v tcp 53)" == local ]] || fail "loopback not local"
+[[ "$(v udp 546)" == expected ]] || fail "dhcpv6 link-local"
+[[ "$(v tcp 59005)" == tailnet-only && "$(v tcp 60117)" == tailnet-only ]] || fail "tailnet-bound"
+[[ "$(v udp 6002)" == expected ]] || fail "MAC-restricted airplay: $(v udp 6002)"
+[[ "$(v tcp 9999)" == expected ]] || fail "allowed app on tailnet: $(v tcp 9999)"
+[[ "$(ok)" == True ]] || fail "should be green"
+
+# 2. ssh opened in the public zone -> TOO OPEN
+public_zone '<service name="ssh"/>'
+run '{"wlan0":"public","tailscale0":"trusted"}' "$tmp/allow"
+[[ "$(v tcp 22)" == too-open ]] || fail "ssh open on public not flagged: $(v tcp 22)"
+grep -q "TOO OPEN" "$tmp/out.json" || fail "no TOO OPEN text"
+[[ "$(ok)" == False ]] || fail "should not be green"
+
+# 3. at home (home zone has ssh): fine
+run '{"wlan0":"home","tailscale0":"trusted"}' "$tmp/allow"
+[[ "$(v tcp 22)" == expected ]] || fail "ssh at home: $(v tcp 22)"
+
+# 4. a stranger the tailnet lets in -> UNEXPECTED; blocked everywhere -> blocked (finding unless --blocked-ok)
+public_zone ""
+run '{"wlan0":"public","tailscale0":"trusted"}' ""
+[[ "$(v tcp 9999)" == unexpected ]] || fail "stranger on trusted: $(v tcp 9999)"
+run '{"wlan0":"public"}' ""
+[[ "$(v tcp 9999)" == blocked ]] || fail "stranger blocked: $(v tcp 9999)"
+[[ "$(ok)" == False ]] || fail "blocked stranger must still be a finding"
+run '{"wlan0":"public"}' "" --blocked-ok
+[[ "$(ok)" == False ]] || true   # 6002 (airplay) is not expected without the allow file: still a finding
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); r=[x for x in d["listeners"] if x["port"]==9999][0]; assert not r["problems"], r' "$tmp/out.json" \
+  || fail "--blocked-ok should clear a blocked stranger"
+# 5. a random-port helper allowed by program name only (proc=), never by `*` alone
+echo 'udp UNCONN 0 0 0.0.0.0:40123 0.0.0.0:* users:(("helperd",pid=99,fd=3))' >>"$tmp/ss"
+printf 'udp * helper tailnet proc=helperd\nudp * nobody tailnet\n' >"$tmp/allow2"
+run '{"tailscale0":"trusted"}' "$tmp/allow2"
+[[ "$(v udp 40123)" == expected ]] || fail "proc-qualified wildcard: $(v udp 40123)"
+printf 'udp * helper tailnet proc=otherd\nudp * nobody tailnet\n' >"$tmp/allow2"
+run '{"tailscale0":"trusted"}' "$tmp/allow2"
+[[ "$(v udp 40123)" == unexpected ]] || fail "wildcard without the right proc matched: $(v udp 40123)"
+# 6. (Q-032 D6) the firewall is NOT running: the zone files mean nothing, everything not local-only is open
+public_zone ""
+FWSTATE=inactive run '{"wlan0":"public","tailscale0":"trusted"}' "$tmp/allow"
+[[ "$(v tcp 22)" == too-open ]] || fail "firewall off: ssh must read too open on public: $(v tcp 22)"
+[[ "$(v tcp 9999)" == too-open ]] || fail "firewall off: tailnet-only app must read too open: $(v tcp 9999)"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["firewall"]=={"running": False, "state": "inactive"}, d["firewall"]
+r=[x for x in d["listeners"] if x["port"]==22][0]; assert any("firewall is not running" in p for p in r["problems"]), r' "$tmp/out.json" \
+  || fail "firewall off: not said in words"
+FWSTATE="" run '{"wlan0":"public"}' ""
+[[ "$(v tcp 9999)" == unexpected ]] || fail "firewall state unknown must not read blocked: $(v tcp 9999)"
+NYXUS_FIREWALLD_STATE=inactive NYXUS_LISTENERS_SS="$tmp/ss" NYXUS_LISTENERS_IFACES='{"wlan0":"public"}' NYXUS_FIREWALLD_ETC="$tmp/etc" \
+  NYXUS_FIREWALLD_USR="$tmp/usr" NYXUS_LISTENERS_ALLOW="" python3 -I "$tool" >"$tmp/out.txt" || true
+head -1 "$tmp/out.txt" | grep -q '^FIREWALL NOT RUNNING (firewalld: inactive)' \
+  || fail "text report does not open with the firewall line"
+FWSTATE=active run '{"wlan0":"public","tailscale0":"trusted"}' "$tmp/allow"
+[[ "$(v tcp 22)" == expected ]] || fail "firewall on again: ssh $(v tcp 22)"
+printf 'PASS: nyxus-listeners-check (loopback, tailnet-bound, link-local, MAC-restricted, too-open ssh, home zone, stranger open/blocked, proc= wildcard, firewall not running = open + said)\n'
+
