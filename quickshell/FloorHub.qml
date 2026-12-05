@@ -183,7 +183,7 @@ Item {
                 renderType: Theme.textCrisp
                 text: "NYXUS"
                 color: Theme.text
-                font.family: Theme.fUiTitle
+                font.family: Theme.uiFont(Math.round(hub.height * 0.030))
                 font.pixelSize: Math.round(hub.height * 0.030)
                 font.weight: Theme.wTitle
                 font.letterSpacing: 12
@@ -199,7 +199,7 @@ Item {
                 renderType: Theme.textCrisp
                 text: qsTr("THE FLOOR")
                 color: Theme.textMuted
-                font.family: Theme.fUi
+                font.family: Theme.uiFont(Math.round(hub.height * 0.0155))
                 font.pixelSize: Math.round(hub.height * 0.0155)
                 font.letterSpacing: 7
             }
@@ -223,82 +223,87 @@ Item {
 
                     width: Math.round(hub.width * 0.15)
                     height: Math.round(hub.height * 0.26)
-                    transformOrigin: Item.Center
-                    scale: door.sel ? 1.0 : 0.94
-                    opacity: door.sel ? 1.0 : 0.5
-                    Behavior on scale {
+                    // hover grows sharp (owner 12-04): this item keeps its layout size; `doorFace` below is its real, whole-pixel size
+                    property real hv: door.sel ? 1.0 : 0.94
+                    Behavior on hv {
                         NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
                     }
+                    opacity: door.sel ? 1.0 : 0.5
                     Behavior on opacity {
                         NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
                     }
 
-                    // The open door's ink, bled past the rim. This is the
-                    // only thing on the home screen that says "this one".
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: -Math.round(door.height * 0.055)
-                        radius: Theme.r3
-                        color: Theme.soften(door.modelData.ink, 0.11)
-                        opacity: door.sel ? 1 : 0
-                        Behavior on opacity {
-                            NumberAnimation { duration: Theme.durQuick }
-                        }
-                    }
-
-                    // Glass on the stars — the Floor's own material, so the
-                    // Headliner sky stays visible through the card.
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r3
-                        color: Theme.soften(Theme.void_, 0.62)
-                        border.width: 2
-                        border.color: door.sel ? door.modelData.ink
-                                               : Theme.soften(Theme.lookSeam, 0.75)
-                        Behavior on border.color {
-                            ColorAnimation { duration: Theme.durQuick }
-                        }
-                    }
-
-                    Column {
+                    Item {
+                        id: doorFace
                         anchors.centerIn: parent
-                        width: parent.width - Math.round(door.width * 0.14)
-                        spacing: Math.round(door.height * 0.065)
-
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: String(door.modelData.title)
-                            color: door.modelData.ink
-                            font.family: Theme.fUiTitle
-                            font.pixelSize: Math.round(hub.height * 0.050)
-                            font.weight: Theme.wTitle
-                            font.letterSpacing: 4
-                        }
+                        width: Theme.grow(parent.width, door.hv); height: Theme.grow(parent.height, door.hv)
+                        // The open door's ink, bled past the rim. This is the
+                        // only thing on the home screen that says "this one".
                         Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: Math.round(door.width * 0.30)
-                            height: 2
-                            radius: 1
-                            color: door.modelData.ink
-                            opacity: door.sel ? 0.95 : 0.55
+                            anchors.fill: parent
+                            anchors.margins: -Math.round(door.height * 0.055)
+                            radius: Theme.r3
+                            color: Theme.soften(door.modelData.ink, 0.11)
+                            opacity: door.sel ? 1 : 0
                             Behavior on opacity {
                                 NumberAnimation { duration: Theme.durQuick }
                             }
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: String(door.modelData.sub)
-                            color: Theme.textMuted
-                            font.family: Theme.fUi
-                            font.pixelSize: Math.round(hub.height * 0.0135)
-                            font.letterSpacing: 3
-                            wrapMode: Text.WordWrap
+                        // Glass on the stars — the Floor's own material, so the
+                        // Headliner sky stays visible through the card.
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.r3
+                            color: Theme.soften(Theme.void_, 0.62)
+                            border.width: 2
+                            border.color: door.sel ? door.modelData.ink
+                                                   : Theme.soften(Theme.lookSeam, 0.75)
+                            Behavior on border.color {
+                                ColorAnimation { duration: Theme.durQuick }
+                            }
+                        }
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width - Math.round(door.width * 0.14)
+                            spacing: Math.round(door.height * 0.065)
+
+                            Text {
+                                renderType: Theme.textCrisp
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: String(door.modelData.title)
+                                color: door.modelData.ink
+                                font.family: Theme.uiFont(Math.round(hub.height * 0.050))
+                                font.pixelSize: Math.round(hub.height * 0.050 * door.hv)
+                                font.weight: Theme.wTitle
+                                font.letterSpacing: 4
+                            }
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: Math.round(door.width * 0.30 * door.hv)
+                                height: 2
+                                radius: 1
+                                color: door.modelData.ink
+                                opacity: door.sel ? 0.95 : 0.55
+                                Behavior on opacity {
+                                    NumberAnimation { duration: Theme.durQuick }
+                                }
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                text: String(door.modelData.sub)
+                                color: Theme.textMuted
+                                font.family: Theme.uiFont(Math.round(hub.height * 0.0135))
+                                font.pixelSize: Math.round(hub.height * 0.0135 * door.hv)
+                                font.letterSpacing: 3
+                                wrapMode: Text.WordWrap
+                            }
                         }
                     }
+
+
 
                     HoverHandler {
                         cursorShape: Qt.PointingHandCursor
@@ -322,7 +327,7 @@ Item {
             anchors.topMargin: Math.round(hub.height * 0.045)
             text: qsTr("←  →   CHOOSE          ENTER   OPEN          H   HOME")
             color: Theme.textDim
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Math.round(hub.height * 0.0125))
             font.pixelSize: Math.round(hub.height * 0.0125)
             font.letterSpacing: 4
         }

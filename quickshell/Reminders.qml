@@ -766,7 +766,7 @@ Singleton {
 
     Component.onCompleted: {
         if (!store.migrateScript.length)
-            store.migrateScript = Quickshell.shellPath("clock-io.py");
+            store.migrateScript = Quickshell.env("HOME") + "/.config/quickshell/clock-io.py";
         if (!store.migrated) {
             store.migrated = true;
             migrator.running = true;

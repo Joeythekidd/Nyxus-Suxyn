@@ -186,7 +186,10 @@ Item {
         // ONE caption line, as approved: every row with a caption is the same height. A caption
         // too long for the line is cut with an ellipsis and shown in full when the pointer rests
         // on the row (and it is what Copy takes).
-        Text { id: capText; visible: row.caption !== ""; width: parent.width; text: row.caption
+        // Width allowance for hinted text (Theme.textRoom): the caption may reach half way into the gap that
+        // separates it from the row's controls. That gap is s4 (8 px), so 4 px always stay clear. (A first
+        // version allowed s6 and ran two captions into their control: the s6 is the tail's own right margin.)
+        Text { id: capText; visible: row.caption !== ""; width: Theme.textRoom(parent.width, Theme.s2); text: row.caption
             color: Theme.textMuted
             elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
@@ -222,7 +225,7 @@ Item {
                 id: reservedValue
                 readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                 readonly property real origin: tail.x + valueSlot.x
-                x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
+                x: Theme.px(reservedValue.origin + valueSlot.width - reservedValue.width)
                    - reservedValue.origin
                 text: row.valueText; color: Theme.textMuted
                 width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight
@@ -237,7 +240,7 @@ Item {
             enabled: row.available }
         Text { renderType: Theme.textCrisp; visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
             text: "›"; color: row.hot ? Theme.text : Theme.textDim
-            font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
+            font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle }
     }
 
     // ALIGNMENT AND OVERFLOW, MEASURED ON WHAT IS DRAWN (owner 2026-11-28: the gate must check

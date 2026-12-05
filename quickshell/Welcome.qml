@@ -224,7 +224,7 @@ PanelWindow {
             border.width: 1
             border.color: Theme.soften(Theme.lookSeam, 0.55)
             opacity: root.shown ? 1 : 0
-            scale: root.shown ? 1 : 0.97
+            scale: root.shown ? 1 : 0.97   // pixel-lint: motion — the open/close move only: it is 0.97 while the card is fully transparent and settles on exactly 1 when shown
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
             Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
@@ -502,6 +502,7 @@ PanelWindow {
                                     source: "file://" + pt.modelData; sourceSize.width: 128; sourceSize.height: 128
                                     fillMode: Image.PreserveAspectCrop; asynchronous: true
                                     layer.enabled: true
+                                    layer.textureSize: Theme.texSize(width, height)
                                 }
                                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.setFace(pt.modelData) }
                             }
@@ -669,26 +670,26 @@ PanelWindow {
                 spacing: Theme.s4
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
-                    text: qsTr("Three choices, all off until you say so. Nothing leaves this computer unless you turn it on.")
+                    text: qsTr("Three choices. Each switch shows what this computer is doing right now and changes it as soon as you flip it. Crash reports never leave this computer. Weather location asks outside services, and Phone link talks to a phone you pair.")
                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 SetRow {
                     icon: "log"
                     title: qsTr("Keep crash reports")
-                    sub: qsTr("When an app crashes, save a report on this computer so the cause can be looked at. Never sent anywhere.")
-                    SetSwitch { key: "privacy_crash_reports"; defaultValue: false }
+                    sub: pcCrash.sub
+                    PrivacyChoice { id: pcCrash; kind: "crash" }
                 }
                 SetRow {
                     icon: "globe"
                     title: qsTr("Weather finds my place")
-                    sub: qsTr("Let Weather guess your city from your internet address. Off: you type a place yourself.")
-                    SetSwitch { key: "weather_auto_location"; defaultValue: false }
+                    sub: pcWeather.sub
+                    PrivacyChoice { id: pcWeather; kind: "weather" }
                 }
                 SetRow {
                     icon: "phone"
                     title: qsTr("Phone link")
-                    sub: qsTr("Allow pairing a phone (KDE Connect) for files, notifications and clipboard. You still approve each phone.")
-                    SetSwitch { key: "phone_link_enabled"; defaultValue: false }
+                    sub: pcPhone.sub
+                    PrivacyChoice { id: pcPhone; kind: "phone" }
                 }
                 Item { Layout.fillHeight: true }
                 Text {

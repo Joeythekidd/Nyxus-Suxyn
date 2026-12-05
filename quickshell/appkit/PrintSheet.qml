@@ -11,6 +11,7 @@ import QtQuick.Layouts
 //   prn.open({ kind: "file", path: "/home/me/a.pdf" })                       // pdf, image, text / markdown / code
 //   prn.open({ kind: "text", title: "Shopping", text: "...", markdown: true })
 //   prn.open({ kind: "note", title: "Trip", blocks: [{ t: "text", text: "..." }, { t: "image", path: "/..png" }] })
+//   prn.open({ kind: "photos", title: "3 pictures", paths: ["/…/a.jpg", …], layout: "4x6" })   // print sizes, contact sheet
 //   prn.open({ kind: "calendar", mode: "month|week|day|agenda", title: "...", weekdays: [...], days: [{label, inMonth, events:[{time,title,where}]}] })
 //
 // The sheet reads the printers CUPS knows (lpstat), what the chosen one offers (lpoptions -l: paper sizes,
@@ -41,6 +42,8 @@ Item {
     property string colour: "colour"
     property string sides: "one"
     property bool fit: true
+    property string layout: "full"            // photos: full | 8x10 | 5x7 | 4x6 | 3.5x5 | wallet | contact
+    readonly property bool isPhotos: !!(sh.src && sh.src.kind === "photos")
 
     // the preview
     property int pages: 1
@@ -100,7 +103,7 @@ Item {
         sh.heading = s.title || (s.path ? String(s.path).split("/").pop() : "");
         sh.sendErr = ""; sh.sending = false; sh.previewErr = ""; sh.previewPath = "";
         sh.copies = 1; sh.rangeAll = true; sh.rangeText = ""; sh.page = 1; sh.pages = 1;
-        sh.orient = "auto"; sh.fit = true; sh.docKind = "";
+        sh.orient = "auto"; sh.fit = true; sh.docKind = ""; sh.layout = s.layout || "full";
         sh.svc = "loading"; sh.capsReady = false;
         if (!sh.shown) {
             var w = sh.Window.window;
@@ -124,7 +127,7 @@ Item {
     function spec(extra) {
         var o = { src: sh.src, printer: sh.printer, copies: sh.copies, range: sh.rangeAll ? "" : sh.rangeText,
                   orient: sh.orient, paper: sh.paper || "Letter", colour: sh.colour, sides: sh.sides, fit: sh.fit,
-                  page: sh.page };
+                  page: sh.page, layout: sh.layout };
         if (extra) for (var k in extra) o[k] = extra[k];
         return o;
     }
@@ -214,6 +217,7 @@ Item {
     onPaperChanged: queueRender()
     onColourChanged: queueRender()
     onFitChanged: queueRender()
+    onLayoutChanged: { sh.page = 1; queueRender(); }
     onPageChanged: if (sh.shown && sh.previewPath !== "") queueRender()
 
     // ── Print ───────────────────────────────────────────────────────
@@ -246,7 +250,8 @@ Item {
     function state() {
         return JSON.stringify({ shown: sh.shown, svc: sh.svc, printer: sh.printer, copies: sh.copies, range: sh.rangeAll ? "" : sh.rangeText,
                                 orient: sh.orient, paper: sh.paper, colour: sh.colour, sides: sh.sides, pages: sh.pages, page: sh.page,
-                                canPrint: sh.canPrint, err: sh.sendErr || sh.previewErr, lastCmd: sh.lastCmd });
+                                canPrint: sh.canPrint, err: sh.sendErr || sh.previewErr, lastCmd: sh.lastCmd,
+                                layout: sh.layout, fit: sh.fit, kind: (sh.src && sh.src.kind) || "" });
     }
 
     // keep the keyboard inside the sheet: Tab must not walk into the app behind it
@@ -262,6 +267,7 @@ Item {
     }
 
     Rectangle {
+        Accessible.ignored: true
         anchors.fill: parent
         opacity: sh._p
         color: Theme.soften(Theme.void_, 0.72)
@@ -343,9 +349,9 @@ Item {
                                 readonly property real maxW: pvArea.width - 2 * Theme.s5
                                 readonly property real maxH: pvArea.height - 2 * Theme.s5
                                 width: Math.min(maxW, maxH * ar)
-                                height: width / ar
+                                height: Theme.px(width / ar)
                                 anchors.centerIn: parent
-                                Rectangle { anchors.fill: parent; color: "#ffffff" }
+                                Rectangle { anchors.fill: parent; color: ContentPalette.white2 }
                                 Image {
                                     anchors.fill: parent
                                     source: sh.previewPath !== "" ? "file://" + sh.previewPath : ""
@@ -498,6 +504,27 @@ Item {
                             }
                             Item { Layout.fillWidth: true; visible: sh.rangeAll }
                         }
+                        // photos: the print size, several to a sheet, or a contact sheet
+                        RowLayout {
+                            visible: sh.svc === "ok" && sh.isPhotos
+                            Layout.fillWidth: true
+                            spacing: Theme.s4
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Layout"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            SetChoice {
+                                id: layoutPick
+                                Layout.fillWidth: true
+                                segmentLimit: 0
+                                defaultValue: sh.layout
+                                options: [{ value: "full", label: qsTr("Full page"), sub: qsTr("one picture a sheet") },
+                                          { value: "8x10", label: qsTr("8 × 10 in"), sub: qsTr("20 × 25 cm") },
+                                          { value: "5x7", label: qsTr("5 × 7 in"), sub: qsTr("13 × 18 cm") },
+                                          { value: "4x6", label: qsTr("4 × 6 in"), sub: qsTr("10 × 15 cm") },
+                                          { value: "3.5x5", label: qsTr("3.5 × 5 in"), sub: qsTr("9 × 13 cm") },
+                                          { value: "wallet", label: qsTr("Wallet"), sub: qsTr("2.5 × 3.5 in") },
+                                          { value: "contact", label: qsTr("Contact sheet"), sub: qsTr("small pictures with their names") }]
+                                onChosen: function (v) { sh.layout = String(v); }
+                            }
+                        }
                         // orientation
                         RowLayout {
                             visible: sh.svc === "ok"
@@ -575,14 +602,15 @@ Item {
                         }
                         // fit (pictures and PDFs)
                         RowLayout {
-                            visible: sh.svc === "ok" && (sh.docKind === "image" || (sh.src && sh.src.kind === "file" && String(sh.src.path || "").toLowerCase().slice(-4) === ".pdf"))
+                            visible: sh.svc === "ok" && (sh.docKind === "image" || (sh.isPhotos && sh.layout !== "contact") || (sh.src && sh.src.kind === "file" && String(sh.src.path || "").toLowerCase().slice(-4) === ".pdf"))
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Scale"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: sh.isPhotos ? qsTr("In the frame") : qsTr("Scale"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 segmentLimit: 3
                                 defaultValue: sh.fit ? "fit" : "full"
-                                options: [{ value: "fit", label: qsTr("Fit to page") }, { value: "full", label: qsTr("Actual size") }]
+                                options: sh.isPhotos ? [{ value: "fit", label: qsTr("Whole picture") }, { value: "full", label: qsTr("Fill (trim edges)") }]
+                                                     : [{ value: "fit", label: qsTr("Fit to page") }, { value: "full", label: qsTr("Actual size") }]
                                 onChosen: function (v) { sh.fit = (v === "fit"); }
                             }
                             Item { Layout.fillWidth: true }

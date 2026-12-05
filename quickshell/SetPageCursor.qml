@@ -213,7 +213,7 @@ SetPage {
                     for (var i = 0; i < p.length; i++) { if (i === 0) g.moveTo(p[i][0] * k, p[i][1] * k); else g.lineTo(p[i][0] * k, p[i][1] * k); }
                     g.closePath();
                     g.fillStyle = Theme.text; g.fill();
-                    g.lineJoin = "round"; g.lineWidth = Math.max(1, k / 20); g.strokeStyle = Qt.rgba(0, 0, 0, 0.85); g.stroke();
+                    g.lineJoin = "round"; g.lineWidth = Math.max(1, k / 20); g.strokeStyle = Qt.rgba(0, 0, 0, 0.85); g.stroke();   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
                 }
             }
         }

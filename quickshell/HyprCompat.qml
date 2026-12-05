@@ -70,7 +70,9 @@ Singleton {
         }
         return luaStr(s);
     }
-    readonly property var _renames: ({ "input.touchpad.tap-to-click": "input.touchpad.tap_to_click" })
+    // Q-023: tap-and-drag is `input.touchpad.tap_and_drag` in 0.57 (/usr/share/hypr/stubs/hl.meta.lua).
+    readonly property var _renames: ({ "input.touchpad.tap-to-click": "input.touchpad.tap_to_click",
+                                       "input.touchpad.tap-and-drag": "input.touchpad.tap_and_drag" })
     function _key(k) {
         const d = String(k).replace(/:/g, ".");
         return compat._renames[d] || d;
@@ -214,6 +216,8 @@ Singleton {
             return "hl.dsp.window.pin(" + (arg === "" ? "" : "{ window = " + luaStr(arg) + " }") + ")";
         case "bringactivetotop":
             return "hl.dsp.window.bring_to_top()";
+        case "dpms":   // Q-031 screen off: the same form hypridle.conf's after_sleep_cmd uses on 0.57
+            return "hl.dsp.dpms({ action = " + luaStr(arg === "" ? "toggle" : arg) + " })";
         }
         console.warn("HyprCompat: no 0.57 translation for dispatcher '" + name + "', sending as-is");
         return s;

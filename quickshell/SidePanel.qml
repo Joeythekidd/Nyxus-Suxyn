@@ -57,7 +57,9 @@ PanelWindow {
     visible: !Prefs.arcadeMode
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "nyxus-side"
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // Exclusive while OPEN on purpose (key, bar, Start, ipc): the flyout takes keyboard focus at once, so Tab
+    // works without a click (Q-015b). A peek (revealed, not open) takes none.
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // read by the shell's `flyoutGeom` debug door (shell.qml), which names the old pane's figures
     readonly property int panelCap: root.cardH
@@ -171,7 +173,7 @@ PanelWindow {
         if (!Sys.btOn) return qsTr("Off");
         var d = Sys.btDevices || [], names = [];
         for (var i = 0; i < d.length; i++)
-            if (d[i] && d[i].connected) names.push(Sys.btLabel(d[i]));
+            if (d[i] && Sys.btLinked(d[i])) names.push(Sys.btLabel(d[i]));
         if (names.length === 1) return names[0];
         if (names.length > 1) return qsTr("%1 devices").arg(names.length);
         return qsTr("On");
@@ -446,15 +448,8 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
         }
         return out;
     }
-    function btGroup(kind) {
-        var all = Sys.btDevices || [], out = [];
-        for (var i = 0; i < all.length; i++) {
-            var d = all[i];
-            if (((d.paired || d.connected) ? "mine" : "near") === kind)
-                out.push(d);
-        }
-        return out;
-    }
+    // bt-flyout-1204: the two lists are Sys.btMine / Sys.btNearby (BtModel rules: paired vs heard-this-scan)
+    function btGroup(kind) { return (kind === "mine" ? Sys.btMine : kind === "saved" ? Sys.btSaved : kind === "distant" ? Sys.btDistant : Sys.btNearby) || []; }
     // ── now-playing keys for the flyout's media card (read-only views of MediaSource; a press is one call) ──
     readonly property string mpArt: MediaSource.artUrl
     readonly property string mpAlbum: MediaSource.album || ""
@@ -601,6 +596,8 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
         Bus.flyoutOpen = true;
         card.showSection(key, key !== "quick");
     }
+    // an explicit focus grab once the layer has taken keyboard focus (Tab needs an active-focus item)
+    onOpenChanged: if (open) Qt.callLater(function () { keyRoot.forceActiveFocus(); })
     function collapse() {
         root.open = false;
         root.revealed = false;
@@ -649,7 +646,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
             profile.reload();
             disks.reload();
         } else {
-            Sys.btSetScanning(false);
+            Sys.btSetScanning(false, "flyout");
             card.opened = "";
             card.disarmPower();
         }
@@ -657,7 +654,9 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
     Connections {
         target: Sys
         function onWifiOnChanged() { if (card.opened === "network" && Sys.wifiOn) Sys.wifiScan(); }
-        function onBtOnChanged()   { if (card.opened === "bluetooth") Sys.btSetScanning(Sys.btOn); }
+        // switched on with the list open: look again (bt-scan waits for Powered=true itself, so this cannot
+        // land in the adapter's power-up window the way the old one-shot write did)
+        function onBtOnChanged()   { if (card.opened === "bluetooth" && Sys.btOn) BtScan.rescan(); }
     }
 
     // ── what FlyCard asks its host, beyond the functions above ──
@@ -715,6 +714,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
 
     // ── the card ──
     Item {
+        id: keyRoot
         anchors.fill: parent
         focus: root.open
         Keys.onEscapePressed: root.collapse()
@@ -836,9 +836,9 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
     // — there is no flag to fall out of sync with reality, and a crashed shell
     // releases the lock rather than leaving the machine awake forever.
     Process { id: idle
-        command: ["systemd-inhibit", "--what=idle:sleep",
+        command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=idle:sleep",
                   "--who=Nyxus Suxyn", "--why=Keep awake",
-                  "sleep", "infinity"] }
+                  "setpriv", "--pdeathsig", "TERM", "sleep", "infinity"] }
 
     // ── clipboard ────────────────────────────────────────────────────
     // Re-read when the section OPENS, not on a timer. A clipboard history is

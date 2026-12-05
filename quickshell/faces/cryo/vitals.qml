@@ -92,7 +92,7 @@ Item {
         return r;
     }
 
-    FaceGround { r: 12 }
+    FaceSlab { r: 12 }
 
     component SectionLabel: Item {
         id: sl
@@ -197,7 +197,7 @@ Item {
                 Rectangle {
                     visible: vs.modelData.warn
                     x: vs.vx + vs.vw - 3; y: Math.round(vs.vBot - 0.75 * vs.vh)
-                    width: 3; height: 1.5; color: FaceKit.a(FaceKit.warn, 0.7)
+                    width: 3; height: Theme.px(1.5); color: FaceKit.a(FaceKit.warn, 0.7)
                 }
                 FaceLabel {
                     bx: vs.vx + vs.vw / 2; by: vs.vBot + 16; align: "center"
@@ -243,13 +243,13 @@ Item {
                     }
                 }
                 Rectangle {
-                    x: cap.tx - 2 - 6.5; y: cap.ry + 0.5 - 6.5; width: 13; height: 13; radius: 6.5
+                    x: Theme.px(cap.tx - 2 - 6.5); y: Theme.px(cap.ry + 0.5 - 6.5); width: 13; height: 13; radius: 6.5
                     color: FaceKit.heat(35); border.width: 1; border.color: FaceKit.a(FaceKit.l5, 0.4)
                     antialiasing: true
                 }
                 Rectangle {
-                    x: cap.tx + cap.tw * (cap.modelData[3] - 20) / 90; y: cap.ry - 6
-                    width: 1.2; height: 13; color: FaceKit.a(FaceKit.warn, 0.8)
+                    x: Theme.px(cap.tx + cap.tw * (cap.modelData[3] - 20) / 90); y: cap.ry - 6
+                    width: Theme.px(1.2); height: 13; color: FaceKit.a(FaceKit.warn, 0.8)
                 }
                 FaceLabel {
                     bx: 326; by: cap.ry + 4.5; align: "right"
@@ -336,8 +336,8 @@ Item {
                         required property int index
                         readonly property real pr: 1.2 + (index % 2) * 0.6
                         width: 2 * pr; height: width; radius: pr
-                        x: ((index * 17.3 + face.flowPh * (0.8 + (index % 3) * 0.15)) % 304) - pr
-                        y: 5 + Math.sin(index * 1.3 + amb.t * 2) * 2 - pr
+                        x: Theme.px(((index * 17.3 + face.flowPh * (0.8 + (index % 3) * 0.15)) % 304) - pr)
+                        y: 5 + Math.sin(index * 1.3 + amb.t * 2) * 2 - pr   // pixel-lint: motion — a mote that bobs without rest: sub-pixel steps keep the motion smooth
                         color: FaceKit.a(index % 3 ? FaceKit.l0 : FaceKit.l6, 0.85)
                         antialiasing: true
                     }

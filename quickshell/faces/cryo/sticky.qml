@@ -23,7 +23,7 @@ Item {
 
     FaceAmbient { id: amb; active: face.motion }
 
-    FaceGround { r: 12 }
+    FaceSlab { r: 12 }
 
     Item {
         id: m
@@ -69,9 +69,9 @@ Item {
                     required property int index
                     readonly property real dx: (index ? 326 : 18) - 7
                     readonly property real dy: 60 + ((amb.t * (6 + index * 3) + index * 90) % 220) - 7
-                    Rectangle { x: parent.dx - 0.5; y: 53; width: 1; height: Math.max(0, parent.dy - 53); color: FaceKit.a(FaceKit.l6, 0.1) }
+                    Rectangle { x: Theme.px(parent.dx - 0.5); y: 53; width: 1; height: Math.max(0, parent.dy - 53); color: FaceKit.a(FaceKit.l6, 0.1) }
                     Rectangle {
-                        x: parent.dx - 2.4; y: parent.dy - 2.4; width: 4.8; height: 4.8; radius: 2.4
+                        x: Theme.px(parent.dx - 2.4); y: Theme.px(parent.dy - 2.4); width: Theme.px(4.8); height: Theme.px(4.8); radius: 2.4
                         color: FaceKit.a(FaceKit.l6, 0.3); antialiasing: true
                     }
                 }
@@ -114,7 +114,7 @@ Item {
             contentWidth: width
             contentHeight: edit.paintedHeight + 6
 
-            TextEdit {
+            TextEdit { renderType: Theme.textCrisp
                 id: edit
                 width: flick.width
                 wrapMode: TextEdit.Wrap
@@ -135,7 +135,7 @@ Item {
                         flick.contentY = r.y + r.height - flick.height;
                 }
             }
-            Text {
+            Text { renderType: Theme.textCrisp
                 enabled: false
                 visible: edit.text.length === 0 && !edit.activeFocus
                 width: flick.width

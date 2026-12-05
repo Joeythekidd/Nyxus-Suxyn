@@ -214,7 +214,7 @@ AppWindow {
     }
 
     function io() {
-        return Quickshell.shellPath("notes-io.py");
+        return (Quickshell.env("HOME") || "") + "/.config/quickshell/notes-io.py";
     }
     function enc(s) {
         return encodeURIComponent(String(s));
@@ -710,7 +710,7 @@ AppWindow {
         return (Quickshell.env("HOME") || "") + "/.cache/nyxus/spell-in.txt";
     }
     function spellIo() {
-        return Quickshell.shellPath("spell-io.py");
+        return (Quickshell.env("HOME") || "") + "/.config/quickshell/spell-io.py";
     }
     function runSpell() {
         if (win.noteLocked || !win.visible)
@@ -2197,7 +2197,7 @@ AppWindow {
                                 z: 1
                                 wrapMode: TextEdit.Wrap
                                 color: Theme.text
-                                font.family: Theme.fUi
+                                font.family: Theme.uiFont(win.editorSize)
                                 font.pixelSize: win.editorSize
                                 selectByMouse: true
                                 persistentSelection: true
@@ -2263,7 +2263,7 @@ AppWindow {
                                     visible: editor.text.length === 0 && !editor.activeFocus
                                     text: qsTr("Nothing noted. Click to write.")
                                     color: Theme.textDim
-                                    font.family: Theme.fUi
+                                    font.family: Theme.uiFont(win.editorSize)
                                     font.italic: true
                                     font.pixelSize: win.editorSize
                                     wrapMode: Text.Wrap
@@ -2321,7 +2321,7 @@ AppWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("No note open")
                         color: Theme.text
-                        font.family: Theme.fUiTitle
+                        font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
                         renderType: Theme.textCrisp
@@ -2364,7 +2364,7 @@ AppWindow {
                             width: parent.width
                             text: qsTr("This note is locked")
                             color: Theme.text
-                            font.family: Theme.fUiTitle
+                            font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter

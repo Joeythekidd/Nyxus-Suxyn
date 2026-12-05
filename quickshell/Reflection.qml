@@ -166,6 +166,7 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
+        layer.textureSize: Theme.texSize(width, height)
         Item {
             id: flip
             anchors.fill: parent
@@ -221,7 +222,7 @@ Item {
     // difference across the visible band is under three pixels, and the mask
     // — not the geometry — is what the eye reads as the length of a
     // reflection. A copy-content Reflection still squashes normally.
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — the mirror reflection under a surface: intentionally soft and faded
         id: liveSrc
         anchors.fill: parent
         visible: false
@@ -236,6 +237,7 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
+        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {

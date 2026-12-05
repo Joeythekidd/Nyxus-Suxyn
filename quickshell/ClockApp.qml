@@ -1045,7 +1045,7 @@ AppWindow {
                                             }
                                             ColumnLayout {
                                                 x: Theme.s7 + 34; anchors.verticalCenter: parent.verticalCenter
-                                                width: parent.width * 0.42
+                                                width: Theme.px(parent.width * 0.42)
                                                 spacing: 0
                                                 Text {
                                                     renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
@@ -1062,12 +1062,12 @@ AppWindow {
                                             Item {
                                                 id: dayBar
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                x: parent.width * 0.42 + Theme.s7 + 40
+                                                x: Theme.px(parent.width * 0.42 + Theme.s7 + 40)
                                                 width: Math.max(60, parent.width - x - 150)
                                                 height: 10
                                                 Rectangle { anchors.fill: parent; radius: 5; color: Theme.soften(Theme.text, 0.06); border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule) }
-                                                Rectangle { x: 1; y: 1; height: parent.height - 2; width: (parent.width - 2) * 6 / 24; radius: 4; color: Theme.soften(Theme.void_, 0.55) }
-                                                Rectangle { x: 1 + (parent.width - 2) * 20 / 24; y: 1; height: parent.height - 2; width: (parent.width - 2) * 4 / 24; radius: 4; color: Theme.soften(Theme.void_, 0.55) }
+                                                Rectangle { x: 1; y: 1; height: parent.height - 2; width: Theme.px((parent.width - 2) * 6 / 24); radius: 4; color: Theme.soften(Theme.void_, 0.55) }
+                                                Rectangle { x: Theme.px(1 + (parent.width - 2) * 20 / 24); y: 1; height: parent.height - 2; width: Theme.px((parent.width - 2) * 4 / 24); radius: 4; color: Theme.soften(Theme.void_, 0.55) }
                                                 Rectangle {
                                                     x: Math.round((parent.width - 4) * cy.modelData.frac); y: -3
                                                     width: 4; height: parent.height + 6; radius: 2
@@ -1361,7 +1361,7 @@ AppWindow {
                                         }
                                         Small {
                                             x: Theme.s6; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s4
-                                            width: parent.width * 0.5
+                                            width: Theme.px(parent.width * 0.5)
                                             text: tm.t.text + " · " + (tm.t.done ? qsTr("Paused") : qsTr("ends %1").arg(Qt.formatTime(new Date(tm.t.ts), win.fmt)))
                                                   + (tm.t.dur ? " · " + win.hms(tm.t.dur / 1000) : "")
                                         }
@@ -1459,13 +1459,13 @@ AppWindow {
                                 RowCard { anchors.fill: parent; lit: lpHov.hovered }
                                 Text { renderType: Theme.textCrisp; x: Theme.s5; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Lap %1").arg(lp.modelData.n); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                                 Text {
-                                    renderType: Theme.textCrisp; x: parent.width * 0.3; anchors.verticalCenter: parent.verticalCenter
+                                    renderType: Theme.textCrisp; x: Theme.px(parent.width * 0.3); anchors.verticalCenter: parent.verticalCenter
                                     visible: lp.best || lp.worst
                                     text: lp.best ? qsTr("FASTEST") : qsTr("SLOWEST")
                                     color: lp.best ? Theme.tokenAccentPrimary : Theme.copperGlow
                                     font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
                                 }
-                                Big { x: parent.width * 0.48; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.lap); color: lp.best ? Theme.tokenAccentPrimary : lp.worst ? Theme.copperGlow : Theme.text }
+                                Big { x: Theme.px(parent.width * 0.48); anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.lap); color: lp.best ? Theme.tokenAccentPrimary : lp.worst ? Theme.copperGlow : Theme.text }
                                 Big { anchors.right: parent.right; anchors.rightMargin: Theme.s5; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.total); color: Theme.textMuted }
                                 HoverHandler { id: lpHov }
                                 TapHandler {
@@ -1489,7 +1489,7 @@ AppWindow {
 
                     // the ring
                     Item {
-                        Layout.preferredWidth: Math.min(300, parent.height - 20, parent.width * 0.4)
+                        Layout.preferredWidth: Theme.px(Math.min(300, parent.height - 20, parent.width * 0.4))
                         Layout.fillHeight: true
                         Canvas {
                             id: ring
@@ -1607,18 +1607,19 @@ AppWindow {
                                     model: win.weekFocus
                                     delegate: Item {
                                         required property var modelData
-                                        width: (bars.width - 6 * Theme.s3) / 7
+                                        required property int index
+                                        width: Theme.pxCell(index, 7, bars.width, Theme.s3)
                                         height: bars.height
                                         Rectangle {
                                             anchors.bottom: parent.bottom
                                             width: parent.width; radius: 4
-                                            height: Math.max(3, (parent.height - 16) * modelData.min / weekBox.mx)
+                                            height: Theme.px(Math.max(3, (parent.height - 16) * modelData.min / weekBox.mx))
                                             color: modelData.today ? Theme.copperGlow : Theme.soften(Theme.tokenAccentPrimary, 0.42)
                                         }
                                         Text {
                                             renderType: Theme.textCrisp
                                             anchors.horizontalCenter: parent.horizontalCenter
-                                            y: parent.height - Math.max(3, (parent.height - 16) * modelData.min / weekBox.mx) - 16
+                                            y: Theme.px(parent.height - Math.max(3, (parent.height - 16) * modelData.min / weekBox.mx) - 16)
                                             visible: modelData.min > 0
                                             text: modelData.min + "m"; color: Theme.textMuted
                                             font.family: Theme.fNum; font.pixelSize: Theme.tMicro

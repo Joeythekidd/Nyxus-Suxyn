@@ -15,7 +15,7 @@ Node {
         position: Qt.vector3d(0, 55, 0)
         scale: Qt.vector3d(1.8, 1.1, 0.9)
         materials: PrincipledMaterial {
-            baseColor: "#1a1030"
+            baseColor: ContentPalette.violetDark3
             roughness: 0.25
             emissiveFactor: Qt.vector3d(0.15, 0.08, 0.35 * booth.pulse)
         }
@@ -35,13 +35,13 @@ Node {
         scale: Qt.vector3d(2.2, 0.55, 1)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#00e5ff"
+            baseColor: ContentPalette.cyanNeon1
             emissiveFactor: Qt.vector3d(0.1, 0.9 * booth.pulse, 1.2)
         }
     }
     PointLight {
         position: Qt.vector3d(0, 140, 60)
-        color: "#00e5ff"
+        color: ContentPalette.cyanNeon1
         brightness: 10 + 12 * booth.pulse
         quadraticFade: 0.0005
     }

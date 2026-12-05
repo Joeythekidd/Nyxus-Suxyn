@@ -45,6 +45,10 @@ AppWindow {
     property bool fetching: false
     property bool offline: false
     property bool finding: false
+    property bool findDone: false                  // a search has answered for the text in the box
+    property var here: ({})                        // { on, active, name, admin, source }: "My location"
+    property string hereErr: ""                    // why the last location lookup failed, in plain words
+    property bool locating: false
     property int selDay: 0
     property real skyPhase: 0
     property int tick: 0                    // bumps every 30 s: "now" moves without a refetch
@@ -287,6 +291,7 @@ AppWindow {
     function apply(j) {
         if (!j) return;
         if (j.places !== undefined) win.places = j.places || [];
+        if (j.here !== undefined) win.here = j.here || ({});
         if (j.empty) {
             win.wx = ({});
             win.offline = false;
@@ -294,6 +299,9 @@ AppWindow {
             return;
         }
         if (j.ok === false) {
+            // the place on show was changed (a city was just added) but its forecast did not come: drop the
+            // forecast of the OLD place so the page says what is wrong with the NEW one
+            if (j.active && win.has && win.wx.name !== j.active) win.wx = ({});
             win.failed(j.error, j.kind);
             return;
         }
@@ -323,18 +331,50 @@ AppWindow {
     function searchCity() {
         var q = win.query.trim();
         if (!q.length) return;
+        findTimer.stop();
         win.finding = true;
+        win.findDone = false;
         win.findNote = "";
         findProc.command = ["python3", win.io(), "find", q];
         findProc.running = false;
         findProc.running = true;
     }
+    function foundLabel(r) { return r.name + ((r.state || r.admin) ? ", " + (r.state || r.admin) : ""); }
+    function foundSub(r) {
+        var bits = [];
+        if (r.county) bits.push(r.county + (r.cc === "US" ? " County" : ""));
+        if (r.admin && r.state) bits.push(r.admin);
+        else if (r.admin && !r.county) bits.push(r.admin);
+        if (r.country) bits.push(r.country);
+        return bits.join(" · ");
+    }
     function pick(r) {
+        findTimer.stop();
         win.found = [];
+        win.findDone = false;
         win.query = "";
         qField.text = "";
         win.fetching = true;
         win.run("pick", [String(r.lat), String(r.lon), r.name, r.admin || r.country || ""]);
+        win.hereErr = "";
+    }
+    // ── My location ──────────────────────────────────────────────────
+    function locate(force) {
+        if (locProc.running || (win.here.on === false && !force)) return;
+        win.locating = true;
+        locProc.command = ["python3", win.io(), "locate"].concat(force ? ["--force"] : []);
+        locProc.running = true;
+    }
+    function setHere(on) {
+        if (hereProc.running) return;
+        win.locating = on;
+        win.hereErr = "";
+        SettingsStore.setValue("weather_auto_location", on);          // the same choice as Settings > Privacy / first run
+        hereProc.command = ["python3", win.io(), "here", on ? "on" : "off"].concat(win.alertsOn ? [] : ["--no-alerts"]).concat(on ? ["--allow"] : []);
+        hereProc.running = true;
+    }
+    function movePlace(name, d) {
+        win.run("move", [name, String(d)]);
     }
     function loadRadar(force) {
         if (!win.has || rdProc.running) return;
@@ -346,6 +386,7 @@ AppWindow {
 
     onOpenChanged: if (open) {
         win.tick++;
+        locDelay.restart();
         win.run("deepshow");
         ovProc.running = false;
         ovProc.running = true;
@@ -449,8 +490,18 @@ AppWindow {
         var o = win.ovFor(p.name);
         if (o)
             rows.push({ label: qsTr("Copy its weather now"), icon: "clip", action: function () { win.copyText(p.name + " — " + win.deg(o.temp) + (o.hi !== undefined ? qsTr(", today %1 / %2").arg(win.deg(o.hi)).arg(win.deg(o.lo)) : "")); } });
-        rows.push({ separator: true },
-                  { label: qsTr("Remove from the list"), icon: "x", action: function () { win.removePlace(p.name); } });
+        var pos = -1;
+        for (var q = 0; q < win.places.length; q++) if (win.places[q].name === p.name) pos = q;
+        var lo = (win.places.length && win.places[0].here) ? 1 : 0;
+        if (!p.here && pos > lo)
+            rows.push({ label: qsTr("Move up"), icon: "up", action: function () { win.movePlace(p.name, -1); } });
+        if (!p.here && pos >= 0 && pos < win.places.length - 1)
+            rows.push({ label: qsTr("Move down"), icon: "down", action: function () { win.movePlace(p.name, 1); } });
+        rows.push({ separator: true });
+        if (p.here)
+            rows.push({ label: qsTr("Stop using my location"), icon: "x", action: function () { win.setHere(false); } });
+        else
+            rows.push({ label: qsTr("Remove from the list"), icon: "x", action: function () { win.removePlace(p.name); } });
         Menu.openAtPointer(rows, null, p.name, 0, 0);
     }
     function dayMenu(d, i) {
@@ -524,19 +575,59 @@ AppWindow {
             }
         }
     }
+    Timer { id: findTimer; interval: 350; repeat: false; onTriggered: win.searchCity() }
+    Timer { id: locDelay; interval: 1500; repeat: false; onTriggered: win.locate(false) }
+    Timer { interval: 30 * 60 * 1000; running: win.open; repeat: true; onTriggered: win.locate(false) }
+    Process {
+        id: locProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                win.locating = false;
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.here !== undefined) win.here = j.here || ({});
+                    if (j.ok === false) { win.hereErr = j.error || qsTr("Your location could not be found."); return; }
+                    win.hereErr = "";
+                    if (j.changed && win.here.active) win.refresh();
+                    else if (j.changed) { ovProc.running = false; ovProc.running = true; }
+                } catch (e) { win.hereErr = qsTr("Your location could not be found."); }
+            }
+        }
+    }
+    Process {
+        id: hereProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                win.locating = false;
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.here !== undefined) win.here = j.here || ({});
+                    if (j.ok === false) { win.hereErr = j.error || qsTr("Your location could not be found."); return; }
+                    win.hereErr = "";
+                    win.run("deepshow");
+                    ovProc.running = false; ovProc.running = true;
+                } catch (e) { win.hereErr = qsTr("Your location could not be found."); }
+            }
+        }
+    }
     Process {
         id: findProc
         running: false
         command: ["python3", win.io(), "find", ""]
         stdout: StdioCollector {
             onStreamFinished: {
-                win.finding = false;
                 try {
                     var j = JSON.parse(String(this.text));
+                    if (j.query !== undefined && j.query !== win.query.trim().replace(/\s+/g, " ")) return;   // an older answer: the box has moved on
+                    win.finding = false;
+                    win.findDone = true;
                     if (j.ok === false) { win.found = []; win.findNote = j.error || qsTr("Could not search."); return; }
                     win.found = j.results || [];
-                    win.findNote = win.found.length ? "" : qsTr("No place called “%1”.").arg(j.query || win.query);
-                } catch (e) { win.found = []; win.findNote = qsTr("Could not search."); }
+                    win.findNote = win.found.length ? ""
+                        : qsTr("No place called “%1”. Try the town and state, like Gaylord, MI, or a ZIP code.").arg(j.query || win.query);
+                } catch (e) { win.finding = false; win.found = []; win.findNote = qsTr("Could not search. Try again."); }
             }
         }
     }
@@ -662,7 +753,7 @@ AppWindow {
                 for (i = 1; i < v.length; i++) ctx.lineTo(X(i), Y(v[i]));
             }
             ctx.strokeStyle = sp.line;
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 1.5;   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
             ctx.lineJoin = "round";
             ctx.stroke();
             ctx.beginPath();
@@ -714,7 +805,7 @@ AppWindow {
             width: parent.width - numT.width - Theme.s3; height: 4; radius: 2
             color: Theme.soften(Theme.text, Theme.aWash)
             Rectangle {
-                width: parent.width * Math.max(0, Math.min(100, Number(pb.pop || 0))) / 100
+                width: Theme.px(parent.width * Math.max(0, Math.min(100, Number(pb.pop || 0))) / 100)
                 height: parent.height; radius: 2
                 color: Theme.soften(Theme.teal, 0.9)
             }
@@ -761,7 +852,7 @@ AppWindow {
             model: !sky.day && sky.gray < 1 ? 46 : (!sky.day ? 12 : 0)
             Rectangle {
                 required property int index
-                width: sky.rnd(index, 3) > 0.85 ? 3 : (sky.rnd(index, 3) > 0.5 ? 2 : 1)
+                width: Theme.px(sky.rnd(index, 3) > 0.85 ? 3 : (sky.rnd(index, 3) > 0.5 ? 2 : 1))
                 height: width; radius: width / 2
                 x: Math.round(sky.rnd(index, 1) * sky.width)
                 y: Math.round(sky.rnd(index, 2) * sky.height * 0.85)
@@ -772,7 +863,7 @@ AppWindow {
         // the sun: a solid disc with two crisp rings
         Item {
             visible: sky.day && sky.gray < 1
-            x: sky.width * 0.50; y: 16 + Math.sin(sky.phase * Math.PI * 2) * 3
+            x: Theme.px(sky.width * 0.50); y: 16 + Math.sin(sky.phase * Math.PI * 2) * 3
             width: 56; height: 56
             Rectangle { anchors.centerIn: parent; width: 56; height: 56; radius: 28; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warn, 0.30) }
             Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warn, 0.50) }
@@ -785,17 +876,18 @@ AppWindow {
                 id: cl
                 required property int index
                 readonly property real h: 30 + sky.rnd(index, 6) * 22
-                width: h * (2.6 + sky.rnd(index, 5) * 1.2)
+                width: Theme.px(h * (2.6 + sky.rnd(index, 5) * 1.2))
                 height: h
-                y: 8 + sky.rnd(index, 7) * (sky.height * 0.50)
-                x: ((sky.rnd(index, 8) + sky.phase * (0.5 + sky.rnd(index, 9) * 0.7)) % 1) * (sky.width + width) - width
+                y: Theme.px(8 + sky.rnd(index, 7) * (sky.height * 0.50))
+                x: ((sky.rnd(index, 8) + sky.phase * (0.5 + sky.rnd(index, 9) * 0.7)) % 1) * (sky.width + width) - width   // pixel-lint: motion — a cloud that never stops drifting: sub-pixel steps keep the drift smooth
                 opacity: Math.min(0.92, 0.50 + sky.cloud / 200 + sky.gray * 0.12)
                 layer.enabled: true
+                layer.textureSize: Theme.texSize(width, height)
                 readonly property color tone: sky.day ? Theme.lookPale : Theme.soften(Theme.text, 1).darker(2.4)
-                Rectangle { y: cl.h * 0.42; width: cl.width; height: cl.h * 0.58; radius: height / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
-                Rectangle { x: cl.width * 0.14; y: cl.h * 0.12; width: cl.h * 0.74; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
-                Rectangle { x: cl.width * 0.38; y: 0; width: cl.h * 0.96; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
-                Rectangle { x: cl.width * 0.62; y: cl.h * 0.20; width: cl.h * 0.66; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                Rectangle { y: Theme.px(cl.h * 0.42); width: cl.width; height: Theme.px(cl.h * 0.58); radius: height / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                Rectangle { x: Theme.px(cl.width * 0.14); y: Theme.px(cl.h * 0.12); width: Theme.px(cl.h * 0.74); height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                Rectangle { x: Theme.px(cl.width * 0.38); y: 0; width: Theme.px(cl.h * 0.96); height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                Rectangle { x: Theme.px(cl.width * 0.62); y: Theme.px(cl.h * 0.20); width: Theme.px(cl.h * 0.66); height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
             }
         }
         // fog
@@ -803,9 +895,9 @@ AppWindow {
             model: sky.kind === "fog" ? 4 : 0
             Rectangle {
                 required property int index
-                width: sky.width * 0.9; height: 22; radius: 11
-                x: ((index * 0.31 + sky.phase) % 1) * sky.width * 0.4
-                y: sky.height * (0.18 + index * 0.2)
+                width: Theme.px(sky.width * 0.9); height: 22; radius: 11
+                x: ((index * 0.31 + sky.phase) % 1) * sky.width * 0.4   // pixel-lint: motion — mist bands that never stop drifting: sub-pixel steps keep the drift smooth
+                y: Theme.px(sky.height * (0.18 + index * 0.2))
                 color: Theme.soften(Theme.text, 0.22)
             }
         }
@@ -818,7 +910,7 @@ AppWindow {
                 color: Theme.tealGlow
                 rotation: 14
                 x: sky.rnd(index, 12) * (sky.width + 40) - 20
-                y: ((sky.rnd(index, 13) + sky.phase * (sky.kind === "drizzle" ? 3 : 6) * (0.8 + sky.rnd(index, 14) * 0.5)) % 1) * (sky.height + 20) - 10
+                y: ((sky.rnd(index, 13) + sky.phase * (sky.kind === "drizzle" ? 3 : 6) * (0.8 + sky.rnd(index, 14) * 0.5)) % 1) * (sky.height + 20) - 10   // pixel-lint: motion — falling rain, always in motion: sub-pixel steps keep the fall smooth
                 opacity: 0.55 + sky.rnd(index, 15) * 0.4
             }
         }
@@ -830,7 +922,7 @@ AppWindow {
                 width: 3 + Math.round(sky.rnd(index, 21) * 3); height: width; radius: width / 2
                 color: Theme.lookPale
                 x: sky.rnd(index, 22) * sky.width + Math.sin((sky.phase * 6 + sky.rnd(index, 23)) * Math.PI * 2) * 8
-                y: ((sky.rnd(index, 24) + sky.phase * 2 * (0.6 + sky.rnd(index, 25) * 0.6)) % 1) * (sky.height + 10) - 5
+                y: ((sky.rnd(index, 24) + sky.phase * 2 * (0.6 + sky.rnd(index, 25) * 0.6)) % 1) * (sky.height + 10) - 5   // pixel-lint: motion — falling snow, always in motion: sub-pixel steps keep the fall smooth
                 opacity: 0.75 + sky.rnd(index, 26) * 0.25
             }
         }
@@ -964,7 +1056,7 @@ AppWindow {
                     AppNav {
                         id: pnav
                         anchors.fill: parent
-                        icon: win.ovFor(pr.modelData.name) ? win.glyph(win.ovFor(pr.modelData.name).kind, win.ovFor(pr.modelData.name).day) : "cloud"
+                        icon: pr.modelData.here ? "globe" : (win.ovFor(pr.modelData.name) ? win.glyph(win.ovFor(pr.modelData.name).kind, win.ovFor(pr.modelData.name).day) : "cloud")
                         label: pr.modelData.name || "—"
                         count: prHov.hovered && win.places.length > 0 ? "" : (win.ovFor(pr.modelData.name) ? win.deg(win.ovFor(pr.modelData.name).temp) : "")
                         current: pr.modelData.name === win.shownName
@@ -983,6 +1075,7 @@ AppWindow {
                         }
                         NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: Theme.textMuted }
                         HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
+                        KitTip { hovered: xHov.hovered; text: qsTr("Remove place"); alignEnd: true }
                         TapHandler { onTapped: win.removePlace(pr.modelData.name) }
                     }
                 }
@@ -1002,7 +1095,12 @@ AppWindow {
                 Layout.rightMargin: Theme.s4
                 FieldMenu { target: qField.inputItem }
                 placeholder: qsTr("City, e.g. Kyoto")
-                onEdited: function (t) { win.query = t; if (t.trim() === "") { win.found = []; win.findNote = ""; } }
+                onEdited: function (t) {
+                    win.query = t;
+                    win.findDone = false;
+                    if (t.trim() === "") { findTimer.stop(); win.found = []; win.findNote = ""; win.finding = false; }
+                    else if (t.trim().length >= 2) findTimer.restart();
+                }
                 onAccepted: win.searchCity()
             }
             Ghost {
@@ -1015,13 +1113,32 @@ AppWindow {
             }
             Repeater {
                 model: win.found
-                AppNav {
+                ColumnLayout {
+                    id: fr
                     required property var modelData
-                    icon: "plus"
-                    label: modelData.name + (modelData.admin ? ", " + modelData.admin : "")
-                    count: modelData.country ? modelData.country.substring(0, 3).toUpperCase() : ""
-                    onTapped: win.pick(modelData)
+                    Layout.fillWidth: true
+                    spacing: 0
+                    AppNav {
+                        icon: "plus"
+                        label: win.foundLabel(fr.modelData)
+                        count: fr.modelData.cc || ""
+                        onTapped: win.pick(fr.modelData)
+                    }
+                    Dim {
+                        visible: win.foundSub(fr.modelData).length > 0
+                        Layout.leftMargin: Theme.s5 + 24
+                        Layout.rightMargin: Theme.s4
+                        Layout.topMargin: -4
+                        text: win.foundSub(fr.modelData)
+                        elide: Text.ElideRight
+                    }
                 }
+            }
+            Dim {
+                visible: win.finding && win.found.length === 0
+                Layout.leftMargin: Theme.s5
+                Layout.rightMargin: Theme.s4
+                text: qsTr("Searching…")
             }
             Dim {
                 visible: win.findNote.length > 0
@@ -1030,6 +1147,23 @@ AppWindow {
                 text: win.findNote
             }
 
+            AppNav { cap: qsTr("My location") }
+            AppNav {
+                icon: "globe"
+                label: qsTr("Use my location")
+                count: win.locating ? qsTr("…") : (win.here.on === true ? qsTr("On") : qsTr("Off"))
+                current: win.here.on === true
+                onTapped: win.setHere(win.here.on !== true)
+            }
+            Dim {
+                Layout.leftMargin: Theme.s5
+                Layout.rightMargin: Theme.s4
+                wrapMode: Text.WordWrap
+                color: win.hereErr.length > 0 ? Theme.warn : Theme.textDim
+                text: win.hereErr.length > 0 ? win.hereErr
+                      : win.here.on === true && win.here.name ? qsTr("You are in %1. Updates by itself.").arg(win.here.name + (win.here.admin ? ", " + win.here.admin : ""))
+                      : qsTr("Show the weather where you are, and keep it current as you travel.")
+            }
             AppNav { cap: qsTr("Units") }
             AppSeg {
                 Layout.leftMargin: Theme.s4
@@ -1150,7 +1284,7 @@ AppWindow {
                                 // a scrim so the words stay readable over any sky
                                 Rectangle {
                                     anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                                    width: parent.width * 0.62
+                                    width: Theme.px(parent.width * 0.62)
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
                                         GradientStop { position: 0; color: Theme.soften(Theme.void_, 0.82) }
@@ -1161,7 +1295,7 @@ AppWindow {
                             // place and time, top left
                             ColumnLayout {
                                 x: Theme.s6; y: Theme.s5
-                                width: parent.width * 0.58
+                                width: Theme.px(parent.width * 0.58)
                                 spacing: 0
                                 Text {
                                     Layout.fillWidth: true
@@ -1182,7 +1316,7 @@ AppWindow {
                             ColumnLayout {
                                 x: Theme.s6
                                 anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s5
-                                width: parent.width * 0.62
+                                width: Theme.px(parent.width * 0.62)
                                 spacing: Theme.s1
                                 RowLayout {
                                     spacing: Theme.s5
@@ -1190,13 +1324,13 @@ AppWindow {
                                     Row {
                                         spacing: Theme.s2
                                         SetNum { text: win.n(win.now.temp); size: Theme.instTHero }
-                                        Text { y: Theme.s2; text: win.unit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
+                                        Text { y: Theme.s2; text: win.unit; color: Theme.textMuted; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
                                     }
                                     Text {
                                         Layout.fillWidth: true
                                         text: win.now.text || ""
                                         color: Theme.text
-                                        font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp; elide: Text.ElideRight
                                     }
                                 }
@@ -1909,7 +2043,7 @@ AppWindow {
                     id: bar
                     required property var modelData
                     required property int index
-                    width: (parent.width - (nc.rows.length - 1) * 2) / Math.max(1, nc.rows.length)
+                    width: Theme.pxCell(index, nc.rows.length, parent.width, 2)
                     height: parent.height
                     readonly property real v: nc.quarter ? Number(bar.modelData.v || 0) : Number(bar.modelData.pop || 0)
                     Rectangle {
@@ -1920,7 +2054,7 @@ AppWindow {
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width
-                        height: Math.max(bar.v > 0 ? 3 : 0, parent.height * bar.v / nc.peak)
+                        height: Theme.px(Math.max(bar.v > 0 ? 3 : 0, parent.height * bar.v / nc.peak))
                         radius: 2
                         color: nc.quarter ? Theme.soften(Theme.teal, 0.92) : Theme.soften(Theme.teal, 0.25 + 0.65 * bar.v / 100)
                     }
@@ -2057,7 +2191,7 @@ AppWindow {
                 var y2 = T + ht * (1 - Number(h[i].precip || 0) / peak);
                 if (i === 0) ctx.moveTo(X(i), y2); else ctx.lineTo(X(i), y2);
             }
-            ctx.strokeStyle = Theme.text; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.strokeStyle = Theme.text; ctx.lineWidth = 1.5; ctx.stroke();   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
             ctx.fillStyle = Theme.textDim; ctx.textAlign = "right";
             ctx.fillText(win.amt(peak) + " " + win.punit + "/h", L + w - 4, T + 10);
             ctx.textAlign = "center";
@@ -2085,7 +2219,7 @@ AppWindow {
                     id: col
                     required property var modelData
                     required property int index
-                    width: (parent.width - (win.days.length - 1) * Theme.s3) / Math.max(1, win.days.length)
+                    width: Theme.pxCell(index, win.days.length, parent.width, Theme.s3)
                     height: parent.height
                     ColumnLayout {
                         anchors.fill: parent
@@ -2102,7 +2236,7 @@ AppWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 width: Math.min(28, parent.width)
-                                height: Math.max(col.modelData.precip > 0 ? 3 : 0, parent.height * Number(col.modelData.precip || 0) / db.peak)
+                                height: Theme.px(Math.max(col.modelData.precip > 0 ? 3 : 0, parent.height * Number(col.modelData.precip || 0) / db.peak))
                                 radius: 3
                                 color: col.modelData.snow > 0 ? Theme.lookPale : Theme.soften(Theme.teal, 0.9)
                                 opacity: col.index === 0 ? 1 : 0.8
@@ -2175,7 +2309,7 @@ AppWindow {
         }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            x: Math.max(0, Math.min(1, uvs.uv / 11)) * (parent.width - width)
+            x: Theme.px(Math.max(0, Math.min(1, uvs.uv / 11)) * (parent.width - width))
             width: 8; height: 18; radius: 4
             color: Theme.text
             border.width: 1; border.color: Theme.soften(Theme.void_, 0.8)

@@ -7,6 +7,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "AccountPresets.js" as AccountPresets
 
 SetPage {
     id: page
@@ -27,6 +28,15 @@ SetPage {
     property bool busy: false
     property string pendingRemove: ""
 
+    property string presetHint: ""
+    readonly property string serverWarn: AccountPresets.unavailable(page.server)
+    function usePreset(id) {
+        var p = AccountPresets.find(id);
+        if (!p) return;
+        srvField.text = p.server; page.server = p.server; page.found = [];
+        page.presetHint = p.hint;
+        usrField.focusField();
+    }
     function reload() { listProc.running = false; listProc.running = true; }
     Component.onCompleted: reload()
 
@@ -41,6 +51,7 @@ SetPage {
     function say(t, bad) { page.note = t; page.noteBad = !!bad; }
     function creds() { return { server: page.server.trim(), user: page.user.trim(), password: page.password, name: page.label.trim() }; }
     function findCalendars() {
+        if (page.serverWarn !== "") { page.say(page.serverWarn, true); return; }
         var c = page.creds();
         if (!c.server || !c.user || !c.password) { page.say(qsTr("Fill in the server, user name and password."), true); return; }
         page.say(qsTr("Signing in…"), false);
@@ -55,6 +66,7 @@ SetPage {
         var f = page.found.slice(); f[i] = Object.assign({}, f[i], { on: !f[i].on }); page.found = f;
     }
     function addAccount() {
+        if (page.serverWarn !== "") { page.say(page.serverWarn, true); return; }
         var c = page.creds();
         c.calendars = page.found.filter(function (x) { return x.on; }).map(function (x) { return { url: x.url, name: x.name, colour: x.colour }; });
         if (!c.calendars.length) { page.say(qsTr("Tick at least one calendar."), true); return; }
@@ -140,12 +152,30 @@ SetPage {
     SetCard {
         heading: qsTr("Add a calendar account")
         tone: page.tone
-        note: qsTr("CalDAV: Nextcloud, Radicale, Baikal, Fastmail, or any server that gives you a calendar address. Use an app password where the service offers one.")
+        note: qsTr("CalDAV: Nextcloud, Radicale, Baikal, iCloud, Fastmail, or any server that gives you a calendar address. Use an app password where the service offers one. Google and Microsoft sign-ins are not offered: that keeps every account here a plain password you control.")
+        SetRow {
+            icon: "cloud"
+            title: qsTr("Quick fill")
+            sub: page.presetHint !== "" ? page.presetHint : qsTr("Fill in the server for a common service")
+            Row {
+                spacing: Theme.s3
+                Repeater {
+                    model: AccountPresets.presets()
+                    SetButton {
+                        id: pb
+                        required property var modelData
+                        text: pb.modelData.name
+                        small: true
+                        onClicked: page.usePreset(pb.modelData.id)
+                    }
+                }
+            }
+        }
         SetRow {
             icon: "globe"
             title: qsTr("Server")
-            sub: qsTr("The address, like cloud.example.com or https://dav.example.com/")
-            SetField { id: srvField; width: 280; implicitWidth: 280; placeholder: "cloud.example.com"
+            sub: page.serverWarn !== "" ? page.serverWarn : qsTr("The address, like cloud.example.com or https://dav.example.com/")
+            SetField { id: srvField; width: 280; implicitWidth: 280; placeholder: "cloud.example.com"; invalid: page.serverWarn !== ""
                        onEdited: function (t) { page.server = t; page.found = []; } onAccepted: usrField.focusField() }
         }
         SetRow {

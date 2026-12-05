@@ -57,7 +57,7 @@ Item {
                 readonly property real lw: face.h24 ? 27 : 21
                 x: m.endX + 6 + index * 25; y: 42
                 Rectangle {
-                    x: 0.5; y: 0.5; width: lamp.lw; height: 13
+                    x: Theme.px(0.5); y: Theme.px(0.5); width: lamp.lw; height: 13
                     color: "transparent"; border.width: 1
                     border.color: lamp.lit ? FaceKit.l5 : FaceKit.a(FaceKit.l4, 0.3)
                 }
@@ -92,8 +92,8 @@ Item {
             Rectangle {
                 required property int index
                 readonly property real f: FaceKit.clamp(face.dayFrac * 24 - index)
-                x: 52 + index * 10.4; y: 147
-                width: 8.4; height: 11
+                x: Theme.px(52 + index * 10.4); y: 147
+                width: Theme.px(8.4); height: 11
                 color: f >= 1 ? FaceKit.l5 : f > 0 ? FaceKit.l6 : FaceKit.a(FaceKit.l4, 0.16)
                 opacity: f > 0 && f < 1 && face.motion ? 0.5 + 0.4 * Math.sin(amb.t * 4) : 1
             }

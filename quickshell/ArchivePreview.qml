@@ -197,7 +197,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width * 0.62
+                        width: Theme.px(parent.width * 0.62)
                         horizontalAlignment: Text.AlignRight
                         text: fact.modelData.value
                         color: fact.modelData.warm ? pv.host.warm : FaceKit.text

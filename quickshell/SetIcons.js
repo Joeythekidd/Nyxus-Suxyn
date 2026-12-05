@@ -432,8 +432,92 @@ function n(v) { return Math.round(v * 100) / 100; }
 function n3(v) { return Math.round(v * 1000) / 1000; }
 // slash: optional, the DISC tier's struck line for this glyph (DISC_SLASH, round 5): it replaces the family's
 // "P 4,3 20,21" so the slash ends inside the ring; the small tier never passes it (the OSD's own mic-off is that line)
-function glyphSvg(name, ink, faint, slash) {
+// GRID FIT (owner 12-04, decision 42: small icons are drawn again for each size, on the pixel grid).
+// `fit(px)` describes one device size: k = device pixels per unit of the 24 grid, sw = the stroke in
+// device pixels (the tier weight, unchanged: 1.40 at 16, 1.75 at 20, 2.10 at 24), c = the pixel line
+// the drawing's centre (12, 12) sits on. With a fit, glyphSvg writes the drawing straight in device
+// pixels and puts every line where a pixel can hold it: the centre line of a stroke sits on a pixel
+// CENTRE when the stroke is nearer 1 px wide (or 3), and on a pixel BOUNDARY when it is nearer 2, so
+// a horizontal or vertical stroke fills whole pixels instead of two half-lit rows. Distances are
+// rounded from the centre outward, so a symmetric drawing stays symmetric. At 16 px the stroke is
+// 1.4 px, so the centre is the pixel centre 7.5 (the 15 px live area every 16 px icon set uses); at
+// 20 and 24 the stroke is about 2 px and the centre is the boundary 10 / 12. Circles and arcs keep one
+// shared centre on the half-pixel grid, with the radius fitted so their tangent points land on the
+// same lines as the straight strokes.
+function fit(px, units, sw) {
+    var k = px * units, odd = (Math.max(1, Math.round(sw)) % 2) === 1;
+    var c = odd ? Math.ceil(px / 2) - 0.5 : Math.floor(px / 2);
+    function off(u, step) { var d = (u - 12) * k; return (d < 0 ? -1 : 1) * Math.round(Math.abs(d) * step) / step; }
+    return { k: k, sw: sw, c: c, px: px,
+             s: function (u) { return c + off(u, 1); },      // a stroke's centre line (u in grid units)
+             h: function (u) { return c + off(u, 2); },      // a shared centre: the half-pixel grid
+             p: function (u, isOdd) { var v = c + (u - 12) * k; return isOdd ? Math.floor(v) + 0.5 : Math.round(v); },   // a dot's centre
+             e: function (x, r) { var t = c + Math.round(x + r * k - c) - x; return t < 0.75 ? r * k : t; } };   // a fitted radius
+}
+function _arcOut(g, cx, cy, r, a0, a1) {
+    var lo = g.sw / 2 - 0.05, hi = g.px - g.sw / 2 + 0.05;
+    for (var i = 0; i <= 24; i++) {
+        var t = a0 + (a1 - a0) * i / 24, x = cx + r * Math.cos(t), y = cy + r * Math.sin(t);
+        if (x < lo || x > hi || y < lo || y > hi) return true;
+    }
+    return false;
+}
+// THE STRAIGHT LINES OF ONE GLYPH, FITTED TOGETHER. Rounding each line on its own can close a gap:
+// two parallel strokes 2.4 px apart both round toward each other and touch. So the positions of a
+// glyph's vertical strokes (and, separately, its horizontal ones) are fitted in order from the centre
+// outward, each side on its own so a symmetric glyph stays symmetric: a line that had a clear gap to
+// the one inside it (at least 0.4 px of background between the two strokes) keeps a whole clear pixel.
+// Returns { x: {unit: px}, y: {unit: px} } for those lines; every other point is rounded on its own.
+function _axes(g, cmds) {
+    var xs = {}, ys = {}, i, j;
+    for (i = 0; i < cmds.length; i++) {
+        var cmd = String(cmds[i]); if (cmd.charAt(0) === "~") cmd = cmd.substring(1);
+        var t = cmd.split(" "), op = t[0], a = t.slice(1);
+        if (op === "P" || op === "Z" || op === "F") {
+            var pts = a.map(function (q) { var p = q.split(","); return [+p[0], +p[1]]; });
+            var m = pts.length - (op === "P" ? 1 : 0);
+            for (j = 0; j < m; j++) {
+                var p0 = pts[j], p1 = pts[(j + 1) % pts.length];
+                if (p0[0] === p1[0] && p0[1] !== p1[1]) xs[p0[0]] = 1;
+                if (p0[1] === p1[1] && p0[0] !== p1[0]) ys[p0[1]] = 1;
+            }
+        } else if (op === "R" || op === "Q") {
+            xs[+a[0]] = 1; xs[+a[0] + +a[2]] = 1; ys[+a[1]] = 1; ys[+a[1] + +a[3]] = 1;
+        }
+    }
+    var need = Math.max(1, Math.round(g.sw)) + 1;
+    function side(vals, sign) {
+        var out = {}, list = vals.filter(function (u) { return sign * (u - 12) > 0; }).sort(function (p, q) { return sign * (p - q); });
+        var prevD = 0, prevS = 0, has = vals.indexOf(12) >= 0;
+        for (var n2 = 0; n2 < list.length; n2++) {
+            var d = Math.abs(list[n2] - 12) * g.k, sn = Math.round(d);
+            if ((n2 > 0 || has) && d - prevD - g.sw >= 0.4 && sn - prevS < need) sn = prevS + need;
+            if (g.c + sign * sn < g.sw / 2 - 0.3 || g.c + sign * sn > g.px - g.sw / 2 + 0.3) sn = Math.round(d);   // never out of the box
+            out[list[n2]] = g.c + sign * sn; prevD = d; prevS = sn;
+        }
+        return out;
+    }
+    function axis(set) {
+        var vals = Object.keys(set).map(Number), lo = side(vals, -1), hi = side(vals, 1), out = {}, k2;
+        for (k2 in lo) out[k2] = lo[k2];
+        for (k2 in hi) out[k2] = hi[k2];
+        if (vals.indexOf(12) >= 0) out[12] = g.c;
+        return out;
+    }
+    return { x: axis(xs), y: axis(ys) };
+}
+// a circle or an arc under a fit: [cx, cy, r] in device pixels (see GRID FIT); without one, as drawn
+function _round(g, cx, cy, r) {
+    if (!g) return [cx, cy, r];
+    var x = g.h(cx), y = g.h(cy);
+    return [x, y, g.e(x, r)];
+}
+function glyphSvg(name, ink, faint, slash, g) {
+    var K = g ? g.k : 1;
     var cmds = EXTRA[name] || Icons.ICONS[name] || Icons.ICONS["gear"], out = "";   // EXTRA first: its "sound" redraws the house one
+    var ax = g ? _axes(g, cmds) : null;
+    var X = g ? function (v) { return ax.x[v] !== undefined ? ax.x[v] : g.s(v); } : function (v) { return v; };
+    var Y = g ? function (v) { return ax.y[v] !== undefined ? ax.y[v] : g.s(v); } : function (v) { return v; };
     for (var i = 0; i < cmds.length; i++) {
         var cmd = String(cmds[i]), dim = cmd.charAt(0) === "~";
         if (slash && cmd === SLASH) cmd = String(slash);
@@ -441,14 +525,14 @@ function glyphSvg(name, ink, faint, slash) {
         var t = cmd.split(" "), op = t[0], a = t.slice(1), j, d;
         if (op === "P" || op === "Z" || op === "F") {
             d = "";
-            for (j = 0; j < a.length; j++) { var p = a[j].split(","); d += (j ? "L" : "M") + n(+p[0]) + " " + n(+p[1]); }
+            for (j = 0; j < a.length; j++) { var p = a[j].split(","); d += (j ? "L" : "M") + n(X(+p[0])) + " " + n(Y(+p[1])); }
             if (op !== "P") d += "Z";
             // a FILLED shape of the house set (a play triangle, a solid square) is drawn as its
             // OUTLINE here: the approved discs and small glyphs are outline drawings throughout,
             // and a solid shape among them read as a font-icon character (the page verifier's FAIL)
             out += '<path d="' + d + '"/>';
         } else if (op === "R" || op === "Q") {
-            var x = +a[0], y = +a[1], w = +a[2], h = +a[3], c = +(a[4] || 0), x1 = x + w, y1 = y + h;
+            var x = X(+a[0]), y = Y(+a[1]), x1 = X(+a[0] + +a[2]), y1 = Y(+a[1] + +a[3]), c = +(a[4] || 0) * K;
             d = op === "R"
                 ? "M" + n(x + c) + " " + n(y) + "L" + n(x1) + " " + n(y) + "L" + n(x1) + " " + n(y1 - c) + "L" + n(x1 - c) + " " + n(y1)
                   + "L" + n(x) + " " + n(y1) + "L" + n(x) + " " + n(y + c) + "Z"
@@ -456,15 +540,25 @@ function glyphSvg(name, ink, faint, slash) {
                   + "L" + n(x1 - c) + " " + n(y1) + "L" + n(x + c) + " " + n(y1) + "L" + n(x) + " " + n(y1 - c) + "L" + n(x) + " " + n(y + c) + "Z";
             out += '<path d="' + d + '"/>';
         } else if (op === "C") {
-            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="' + n(+a[2]) + '"/>';
+            var q = _round(g, +a[0], +a[1], +a[2]);
+            out += '<circle cx="' + n(q[0]) + '" cy="' + n(q[1]) + '" r="' + n(q[2]) + '"/>';
         } else if (op === "A") {
-            var cx = +a[0], cy = +a[1], r = +a[2], a0 = +a[3] * Math.PI / 180, a1 = +a[4] * Math.PI / 180;
+            var qa = _round(g, +a[0], +a[1], +a[2]);
+            var cx = qa[0], cy = qa[1], r = qa[2], a0 = +a[3] * Math.PI / 180, a1 = +a[4] * Math.PI / 180;
+            // a fitted radius that rounded UP must not push the arc's ink out of the box: step it back in
+            while (g && r > 1.5 && _arcOut(g, cx, cy, r, a0, a1)) r -= 1;
             var large = Math.abs(+a[4] - +a[3]) > 180 ? 1 : 0;
             out += '<path d="M' + n(cx + r * Math.cos(a0)) + " " + n(cy + r * Math.sin(a0)) + "A" + n(r) + " " + n(r) + " 0 " + large
                  + " 1 " + n(cx + r * Math.cos(a1)) + " " + n(cy + r * Math.sin(a1)) + '"/>';
         } else if (op === "D") {
             // a POINT: r 1.1 (1.0x the line at 16), or its own r (round 5: "D x y r", at most 1.6 = 1.46x the line at 16)
-            out += '<circle cx="' + n(+a[0]) + '" cy="' + n(+a[1]) + '" r="' + n(a.length > 2 ? +a[2] : 1.1) + '" fill="' + (ink || "currentColor") + '" stroke="none"/>';
+            // a dot sits like a stroke of its own width: on a pixel centre when it is about 1 px (or 3) across, else on a boundary
+            var dr = (a.length > 2 ? +a[2] : 1.1) * K, dodd = (Math.max(1, Math.round(2 * dr)) % 2) === 1;
+            // ...but a dot ON a fitted line (the dot of an "i" over its stem) or on the glyph's centre goes where that
+            // line went: placed by its own width it can land half a pixel beside the stroke it belongs to
+            var qd = g ? [ax.x[+a[0]] !== undefined ? ax.x[+a[0]] : (+a[0] === 12 ? g.c : g.p(+a[0], dodd)),
+                          ax.y[+a[1]] !== undefined ? ax.y[+a[1]] : (+a[1] === 12 ? g.c : g.p(+a[1], dodd))] : [+a[0], +a[1]];
+            out += '<circle cx="' + n(qd[0]) + '" cy="' + n(qd[1]) + '" r="' + n((a.length > 2 ? +a[2] : 1.1) * K) + '" fill="' + (ink || "currentColor") + '" stroke="none"/>';
         }
         if (dim) out += '</g>';
     }
@@ -485,14 +579,24 @@ var SM_DENSE = [];
 // The same idea for the 32 px DISCS, kept as its own list so the menus' glyphs (verified as they
 // are) do not change with it: glyphs with a small closed shape, drawn finer so it stays open.
 var DISC_FINE = [];
-function glyphSmUrl(name, color, faint) {
+function glyphSmUrl(name, color, faint, px) {
     // `color` is REQUIRED and comes from Theme on the QML side (owner 2026-11-28: every icon colour
     // is bound to Theme, none is a literal here). A caller that forgets it gets no picture and a
     // warning in the log, which shows at once instead of quietly looking right in one look.
     if (color === undefined || color === null || String(color) === "") { console.warn("SetIcons.glyphSmUrl: no colour for '" + name + "'"); return ""; }
-    var k = String(name || "gear"), c = String(color), f = faint === undefined ? 0.35 : +faint, key = k + "|" + c + "|" + f;
+    // px: the DEVICE pixels the glyph is shown at (16, 20, 24...). Given, the glyph is drawn again for
+    // exactly that size on the pixel grid (GRID FIT above); left out, it is the one soft 64-box drawing.
+    var P = (px === undefined || px === null) ? 0 : Math.round(+px);
+    var k = String(name || "gear"), c = String(color), f = faint === undefined ? 0.35 : +faint, key = k + "|" + c + "|" + f + "|" + P;
     if (_smCache[key]) return _smCache[key];
     var w = SM_DENSE.indexOf(k) >= 0 ? 1.82 : 2.19;
+    if (P >= 8) {
+        var gf = fit(P, 2.56 / 64, w * 2.56 * P / 64);
+        _smCache[key] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + P + ' ' + P
+            + '" width="' + P + '" height="' + P + '"><g fill="none" stroke="' + c + '" stroke-width="' + n(gf.sw)
+            + '" stroke-linecap="round" stroke-linejoin="round">' + glyphSvg(k, c, f, undefined, gf) + '</g></svg>');
+        return _smCache[key];
+    }
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
         + '<g transform="translate(32 32) scale(2.56) translate(-12 -12)" fill="none" stroke="' + c
         + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round">' + glyphSvg(k, c, f) + '</g></svg>';
@@ -543,20 +647,185 @@ function _shell(p) {
 // a hand-drawn SMALL glyph (SetDiscArt.SM), its colours filled from the caller's Theme colours:
 // ink, the accent stroke, and the three status colours
 function hasSm(name) { return Art.SM[String(name)] !== undefined; }
-function smArtUrl(name, ink, acc, ok, bad, warn, faint, rings, deco) {
+// ---- THE DRAWN SMALL GLYPHS, FITTED TO ONE SIZE (owner 12-04, decision 42) ------------------------
+// The hand-drawn small glyphs (SetDiscArt.js SM) are one 64-box drawing each, so at 16 px their lines
+// fall between pixels. fitArt(markup, px) redraws one for exactly `px` device pixels, the way a font
+// hinter does: (1) every straight horizontal or vertical stroke (a "stem": path H / V / axis-aligned L,
+// <line>, the sides of a <rect>, <polyline> / <polygon> runs) is moved to where a pixel can hold it,
+// on a pixel centre when its stroke is nearer 1 px and on a boundary when nearer 2, measured from the
+// centre outward so a symmetric drawing stays symmetric, and a clear gap between two stems stays one
+// whole pixel; (2) everything else (diagonals, curves and their control points) is carried along
+// between the stems it lies between, so shapes keep their proportions; (3) circles are fitted so
+// their left / right / top / bottom points sit on the same lines. The weight is unchanged.
+// Same centre rule as fit(): at 16 px the drawing's centre is the pixel centre 7.5.
+var _fitCache = {};
+function fitArt(markup, px) {
+    var key = px + "|" + markup;
+    if (_fitCache[key] !== undefined) return _fitCache[key];
+    var u = px / 64, tagRe = /<(\/?)([a-z]+)([^>]*?)(\/?)>/g, m, stack = [[1, 0, 0]], els = [];
+    function attr(a, nme) { var r = new RegExp('(?:^|\\s)' + nme + '="([^"]*)"').exec(a); return r ? r[1] : null; }
+    function tf(str, base) {
+        var k = base[0], tx = base[1], ty = base[2], re = /(translate|scale)\(([^)]*)\)/g, t;
+        while ((t = re.exec(str)) !== null) {
+            var v = t[2].split(/[ ,]+/).map(Number);
+            if (t[1] === "translate") { tx += k * v[0]; ty += k * (v.length > 1 ? v[1] : 0); } else k *= v[0];
+        }
+        return [k, tx, ty];
+    }
+    // pass 0: the elements, each with its matrix to device pixels and its coordinates there
+    while ((m = tagRe.exec(markup)) !== null) {
+        var close = m[1] === "/", tag = m[2], a = m[3];
+        if (tag === "g") {
+            if (close) { stack.pop(); els.push({ raw: "</g>" }); continue; }
+            var tr = attr(a, "transform"), top = stack[stack.length - 1];
+            stack.push(tr ? tf(tr, top) : top);
+            els.push({ raw: "<g" + a.replace(/\s*transform="[^"]*"/, "") + ">" });
+            continue;
+        }
+        var M = stack[stack.length - 1], k = M[0] * u, ox = M[1] * u, oy = M[2] * u;
+        var sw = attr(a, "stroke-width"), swp = sw === null ? 0 : +sw * k, hasStroke = sw !== null && attr(a, "stroke") !== "none";
+        var e = { tag: tag, a: a, k: k, sw: swp, odd: hasStroke ? (Math.max(1, Math.round(swp)) % 2) === 1 : false, stroked: hasStroke };
+        function PX(v) { return v * k + ox; } function PY(v) { return v * k + oy; }
+        if (tag === "path") {
+            var toks = (attr(a, "d") || "").match(/[A-Za-z]|-?[0-9.]+(?:e-?[0-9]+)?/g) || [], seg = [], i = 0, cx = 0, cy = 0, sx = 0, sy = 0, c;
+            while (i < toks.length) {
+                if (/[A-Za-z]/.test(toks[i])) c = toks[i++];
+                if (c === "M" || c === "L") { var x = PX(+toks[i]), y = PY(+toks[i + 1]); i += 2; seg.push({ c: c, p: [[x, y]], from: [cx, cy] }); cx = x; cy = y; if (c === "M") { sx = x; sy = y; c = "L"; } }
+                else if (c === "H") { var hx = PX(+toks[i++]); seg.push({ c: "L", p: [[hx, cy]], from: [cx, cy] }); cx = hx; }
+                else if (c === "V") { var vy = PY(+toks[i++]); seg.push({ c: "L", p: [[cx, vy]], from: [cx, cy] }); cy = vy; }
+                else if (c === "Q") { var q1 = [PX(+toks[i]), PY(+toks[i + 1])], q2 = [PX(+toks[i + 2]), PY(+toks[i + 3])]; i += 4; seg.push({ c: "Q", p: [q1, q2] }); cx = q2[0]; cy = q2[1]; }
+                else if (c === "A") { var ar = [+toks[i] * k, +toks[i + 1] * k, toks[i + 2], toks[i + 3], toks[i + 4]], ap = [PX(+toks[i + 5]), PY(+toks[i + 6])]; i += 7; seg.push({ c: "A", r: ar, p: [ap] }); cx = ap[0]; cy = ap[1]; }
+                else if (c === "Z" || c === "z") { seg.push({ c: "Z", p: [], from: [cx, cy], to: [sx, sy] }); cx = sx; cy = sy; }
+                else { _fitCache[key] = null; return null; }      // a command this fitter does not know: leave the drawing as it is
+            }
+            e.seg = seg;
+        } else if (tag === "line") {
+            e.pts = [[PX(+attr(a, "x1")), PY(+attr(a, "y1"))], [PX(+attr(a, "x2")), PY(+attr(a, "y2"))]];
+        } else if (tag === "polyline" || tag === "polygon") {
+            var nums = (attr(a, "points") || "").trim().split(/[ ,]+/).map(Number); e.pts = [];
+            for (var j = 0; j + 1 < nums.length; j += 2) e.pts.push([PX(nums[j]), PY(nums[j + 1])]);
+        } else if (tag === "rect") {
+            var rx0 = PX(+attr(a, "x")), ry0 = PY(+attr(a, "y"));
+            e.box = [rx0, ry0, rx0 + (+attr(a, "width")) * k, ry0 + (+attr(a, "height")) * k];
+        } else if (tag === "circle" || tag === "ellipse") {
+            var rr = tag === "circle" ? +attr(a, "r") : +attr(a, "rx"), rr2 = tag === "circle" ? rr : +attr(a, "ry");
+            e.c = [PX(+attr(a, "cx")), PY(+attr(a, "cy"))]; e.r = [rr * k, rr2 * k];
+        } else { _fitCache[key] = null; return null; }
+        els.push(e);
+    }
+    // pass 1: the stems of each axis
+    var stems = [{}, {}];   // x: value -> odd?, y: value -> odd?
+    function stem(ax, v, e2) { var kx = Math.round(v * 1000) / 1000; if (stems[ax][kx] === undefined || e2.odd) stems[ax][kx] = e2.stroked ? e2.odd : false; }
+    function run(p0, p1, e2) {
+        if (Math.abs(p0[0] - p1[0]) < 0.001 && Math.abs(p0[1] - p1[1]) > 0.3) stem(0, p0[0], e2);
+        if (Math.abs(p0[1] - p1[1]) < 0.001 && Math.abs(p0[0] - p1[0]) > 0.3) stem(1, p0[1], e2);
+    }
+    els.forEach(function (e2) {
+        if (e2.seg) e2.seg.forEach(function (sg) { if (sg.c === "L") run(sg.from, sg.p[0], e2); else if (sg.c === "Z") run(sg.from, sg.to, e2); });
+        else if (e2.pts) { for (var q = 0; q + 1 < e2.pts.length; q++) run(e2.pts[q], e2.pts[q + 1], e2); if (e2.tag === "polygon" && e2.pts.length > 2) run(e2.pts[e2.pts.length - 1], e2.pts[0], e2); }
+        else if (e2.box) { stem(0, e2.box[0], e2); stem(0, e2.box[2], e2); stem(1, e2.box[1], e2); stem(1, e2.box[3], e2); }
+    });
+    var tier = 0; els.forEach(function (e2) { if (e2.sw > tier) tier = e2.sw; });
+    var tOdd = (Math.max(1, Math.round(tier || 1)) % 2) === 1, mid = px / 2;
+    function centre(odd) { return odd ? Math.ceil(px / 2) - 0.5 : Math.floor(px / 2); }
+    function warp(ax) {
+        var vals = Object.keys(stems[ax]).map(Number).sort(function (p2, q2) { return p2 - q2; }), map = [];
+        function side(sign) {
+            var list = vals.filter(function (v) { return sign * (v - mid) > 0.05; }).sort(function (p2, q2) { return sign * (p2 - q2); });
+            var prevD = 0, prevS = null, hasMid = vals.some(function (v) { return Math.abs(v - mid) <= 0.05; });
+            for (var n2 = 0; n2 < list.length; n2++) {
+                var odd = stems[ax][Math.round(list[n2] * 1000) / 1000], c2 = centre(odd), d = Math.abs(list[n2] - mid), sn = c2 + sign * Math.round(d);
+                var need = Math.max(1, Math.round(tier)) + 1;
+                if (prevS !== null && d - prevD - tier >= 0.4 && sign * (sn - prevS) < need) sn = prevS + sign * need;
+                if (sn < tier / 2 - 0.3 || sn > px - tier / 2 + 0.3) sn = c2 + sign * Math.round(d);
+                map.push([list[n2], sn]); prevD = d; prevS = sn;
+                if (n2 === 0 && !hasMid) { /* the innermost stem of a side has nothing inside it to keep clear of */ }
+            }
+        }
+        side(-1); side(1);
+        vals.forEach(function (v) { if (Math.abs(v - mid) <= 0.05) map.push([v, centre(stems[ax][Math.round(v * 1000) / 1000])]); });
+        map.sort(function (p2, q2) { return p2[0] - q2[0]; });
+        var shift = centre(tOdd) - mid;
+        return function (v) {
+            if (!map.length) return v + shift;
+            if (v <= map[0][0]) return v + (map[0][1] - map[0][0]);
+            var L = map.length - 1;
+            if (v >= map[L][0]) return v + (map[L][1] - map[L][0]);
+            for (var q = 0; q < L; q++) if (v >= map[q][0] && v <= map[q + 1][0]) {
+                var w = map[q + 1][0] - map[q][0]; if (w < 1e-6) return map[q][1];
+                return map[q][1] + (v - map[q][0]) / w * (map[q + 1][1] - map[q][1]);
+            }
+            return v;
+        };
+    }
+    var WX = warp(0), WY = warp(1);
+    function P(pt) { return n(WX(pt[0])) + " " + n(WY(pt[1])); }
+    function onStem(ax, v) { for (var kk in stems[ax]) if (Math.abs(+kk - v) < 0.05) return true; return false; }
+    function edge(v, odd) { var c2 = centre(odd), d = v - mid; return c2 + (d < 0 ? -1 : 1) * Math.round(Math.abs(d)); }
+    // pass 2: write it out in device pixels
+    var out = "";
+    els.forEach(function (e2) {
+        if (e2.raw) { out += e2.raw; return; }
+        var a2 = e2.a.replace(/\s(d|points|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|width|height|stroke-width)="[^"]*"/g, "").replace(/\s*\/\s*$/, "");
+        var swa = e2.a.indexOf("stroke-width=") >= 0 ? ' stroke-width="' + n(e2.sw) + '"' : "";
+        if (e2.seg) {
+            var d = "";
+            e2.seg.forEach(function (sg) {
+                if (sg.c === "Z") d += "Z";
+                else if (sg.c === "A") d += "A" + n(sg.r[0]) + " " + n(sg.r[1]) + " " + sg.r[2] + " " + sg.r[3] + " " + sg.r[4] + " " + P(sg.p[0]);
+                else if (sg.c === "Q") d += "Q" + P(sg.p[0]) + " " + P(sg.p[1]);
+                else d += sg.c + P(sg.p[0]);
+            });
+            out += "<path" + a2 + swa + ' d="' + d + '"/>';
+        } else if (e2.tag === "line") {
+            out += "<line" + a2 + swa + ' x1="' + n(WX(e2.pts[0][0])) + '" y1="' + n(WY(e2.pts[0][1])) + '" x2="' + n(WX(e2.pts[1][0])) + '" y2="' + n(WY(e2.pts[1][1])) + '"/>';
+        } else if (e2.pts) {
+            out += "<" + e2.tag + a2 + swa + ' points="' + e2.pts.map(P).join(" ") + '"/>';
+        } else if (e2.box) {
+            var x0 = WX(e2.box[0]), y0 = WY(e2.box[1]), x1 = WX(e2.box[2]), y1 = WY(e2.box[3]), rxa = attr(e2.a, "rx"), rya = attr(e2.a, "ry");
+            out += "<rect" + a2 + swa + ' x="' + n(x0) + '" y="' + n(y0) + '" width="' + n(x1 - x0) + '" height="' + n(y1 - y0) + '"'
+                 + (rxa !== null ? ' rx="' + n(+rxa * e2.k) + '"' : "") + (rya !== null ? ' ry="' + n(+rya * e2.k) + '"' : "") + "/>";
+        } else {
+            var cxx = e2.c[0], cyy = e2.c[1], r0 = e2.r[0], r1 = e2.r[1], dia = 2 * Math.max(r0, r1) + (e2.stroked ? 0 : 0);
+            if (!e2.stroked && dia < 3.2) {
+                // a dot: on a pixel centre when about 1 px (or 3) across, else on a boundary
+                var dodd = (Math.max(1, Math.round(dia)) % 2) === 1, sh = centre(tOdd) - mid;
+                // ...unless it sits ON a stem's line (a keyhole's dot over its slot, the dot of an "i"): then it goes
+                // where that stem went, or the two part company by half a pixel and the pair reads as bent
+                // ...and a dot on the drawing's own centre line (the dot under a Wi-Fi fan) stays on the fit's centre,
+                // where the arcs around it are centred: symmetry first, even if its sides then fall on half pixels
+                cxx = onStem(0, cxx) ? WX(cxx) : Math.abs(cxx - mid) < 0.05 ? centre(tOdd) : (dodd ? Math.floor(cxx + sh) + 0.5 : Math.round(cxx + sh));
+                cyy = onStem(1, cyy) ? WY(cyy) : Math.abs(cyy - mid) < 0.05 ? centre(tOdd) : (dodd ? Math.floor(cyy + sh) + 0.5 : Math.round(cyy + sh));
+            } else {
+                var od = e2.stroked ? e2.odd : false;
+                var l = edge(cxx - r0, od), r = edge(cxx + r0, od), tp = edge(cyy - r1, od), bt = edge(cyy + r1, od);
+                if (r - l >= 1.5 && bt - tp >= 1.5) { cxx = (l + r) / 2; cyy = (tp + bt) / 2; r0 = (r - l) / 2; r1 = (bt - tp) / 2; if (e2.tag === "circle") { r0 = r1 = Math.min(r0, r1); } }
+                else { cxx = WX(cxx); cyy = WY(cyy); }
+            }
+            out += e2.tag === "circle" ? "<circle" + a2 + swa + ' cx="' + n(cxx) + '" cy="' + n(cyy) + '" r="' + n(r0) + '"/>'
+                                       : "<ellipse" + a2 + swa + ' cx="' + n(cxx) + '" cy="' + n(cyy) + '" rx="' + n(r0) + '" ry="' + n(r1) + '"/>';
+        }
+    });
+    _fitCache[key] = out;
+    return out;
+}
+function smArtUrl(name, ink, acc, ok, bad, warn, faint, rings, deco, px) {
     var f = faint === undefined ? 0.35 : +faint;    // Theme.aGlyphFaint from the caller (SetGlyph, SetDisc)
     // rings: the look's ring stops 1..4 (Theme.indigoGlow, violetGlow, plumGlow, plum), so a small glyph that
     // uses them has the SAME colours as its disc (round 3); left out, they take `acc`. deco: the @DECO@ slot
     // (Theme.iconPaletteDot4, the palette's fourth dot, round 4); left out, it takes `acc`.
     var R = (rings && rings.length === 4) ? rings.map(String) : [acc, acc, acc, acc].map(String);
     var D = (deco === undefined || deco === null) ? String(acc) : String(deco);
-    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].concat(R, [D]).join("|");
+    // px: the DEVICE pixels the glyph is shown at; given, the drawing is fitted to that size (fitArt above)
+    var P = (px === undefined || px === null) ? 0 : Math.round(+px), fitted = P >= 8 ? fitArt(String(Art.SM[String(name)]), P) : null;
+    var k = "sm|" + name + "|" + [ink, acc, ok, bad, warn, f].concat(R, [D]).join("|") + "|" + (fitted ? P : 0);
     if (_smCache[k]) return _smCache[k];
-    var g = String(Art.SM[String(name)]).replace(/@INK@/g, String(ink)).replace(/@ACC@/g, String(acc))
+    var box = fitted ? P : 64;
+    var g = String(fitted ? fitted : Art.SM[String(name)]).replace(/@INK@/g, String(ink)).replace(/@ACC@/g, String(acc))
         .replace(/@R1@/g, R[0]).replace(/@R2@/g, R[1]).replace(/@R3@/g, R[2]).replace(/@R4@/g, R[3]).replace(/@G[01]@/g, "none")
         .replace(/@OK@/g, String(ok)).replace(/@BAD@/g, String(bad)).replace(/@WARN@/g, String(warn))
         .replace(/@DECO@/g, D).replace(/@FAINT@/g, String(f));
-    _smCache[k] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' + g + '</svg>');
+    _smCache[k] = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + box + ' ' + box + '" width="' + box + '" height="' + box + '">' + g + '</svg>');
     return _smCache[k];
 }
 var _cache = {};

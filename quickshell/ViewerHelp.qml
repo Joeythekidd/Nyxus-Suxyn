@@ -35,7 +35,7 @@ FocusScope {
             [qsTr("Turn right / left"), "R  L"], [qsTr("Mirror across / down"), "H  V"] ] },
         { cap: qsTr("Edit"), rows: [
             [qsTr("Edit this picture"), "E"], [qsTr("See the original while held"), "\\"],
-            [qsTr("Revert"), "Ctrl Z"], [qsTr("Save a copy"), "Ctrl S"],
+            [qsTr("Undo"), "Ctrl Z"], [qsTr("Redo"), "Ctrl Shift Z"], [qsTr("Save a copy"), "Ctrl S"],
             [qsTr("Save as…"), "Ctrl Shift S"], [qsTr("Leave without saving"), "Esc"] ] },
         { cap: qsTr("Compare"), rows: [
             [qsTr("Compare with another"), "C  Shift-click"], [qsTr("Choose the second picture"), "[ ]"],

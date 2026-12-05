@@ -30,7 +30,7 @@ Item {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: 2
-        width: Math.min(150, parent.width * 0.36)
+        width: Theme.px(Math.min(150, parent.width * 0.36))
         text: pl.label
         color: FaceKit.instDim
         font.family: Theme.fUi

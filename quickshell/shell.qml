@@ -1,3 +1,11 @@
+//@ pragma DefaultEnv QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi
+//@ pragma DefaultEnv QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi
+// ↑ Q-002 / S04-06 (2026-12-04): Quickshell reads `//@ pragma` lines before the first import and sets
+// these in its own environment before Qt starts (DefaultEnv = only if the session has not set them).
+// Without them Qt Multimedia's FFmpeg backend probes every hardware decoder it knows, CUDA included,
+// and the live shell held /dev/nvidia0, nvidia-uvm and libcuda (a `cuda000` thread) for its whole
+// life: one of the holders that keep the NVIDIA card from ever runtime-suspending. VA-API is the
+// AMD iGPU (Mesa), which is what plays the shell's video previews anyway.
 // NYXUS Daily Driver — Quickshell shell entry point.
 //
 // This is the file `qs` loads (default config, ~/.config/quickshell/shell.qml).
@@ -121,7 +129,9 @@ ShellRoot {
         const ss = Quickshell.screens;
         for (let i = 0; i < ss.length; i++) {
             const s = ss[i];
-            if (String(s.name || "").indexOf("HDMI") !== 0)
+            // Q-010: only the ten-foot screen goes without (Prefs.tvScreen). This window IS the
+            // bar's glass body and icon tiles, so an HDMI monitor that has a bar needs it too.
+            if (!Prefs.tvScreen(s))
                 out.push(s);
         }
         return out;
@@ -402,7 +412,7 @@ ShellRoot {
             required property var modelData
             screen: modelData
             wallEnabled: true
-            // 2026-11-28 (Joseph: "my background keeps moving / shakes then stops" on the rose):
+            // 2026-11-28 (the owner: "my background keeps moving / shakes then stops" on the rose):
             // the cursor stir was made for galaxy skies; on any other picture it ripples the subject
             // itself. Stir only galaxy/nebula/starlight walls; every other wallpaper stays still.
             interactive: shellRoot.livingWallpaper && /galaxy|nebula|starlight/i.test(String(wallpaper))
@@ -420,6 +430,7 @@ ShellRoot {
                 twinkling: !Prefs.reducedMotion
                 twinkleDepth: 0.45
                 layer.enabled: visible
+                layer.textureSize: Theme.texSize(width, height)
                 layer.effect: ShaderEffect {
                     fragmentShader: Qt.resolvedUrl("shaders/starlight-add.frag.qsb")
                 }
@@ -517,7 +528,12 @@ ShellRoot {
     // ae206c and yellow fffe42), and the two fight. bin/nyxus-supernova:162
     // carries the same warning. Note that `nyxus-beat off` reports
     // "beat: off" while leaving the daemon alive on a stale pidfile.
-    BorderPulse {}
+    // Q-002: it writes only while a rim can be seen (not locked, no screensaver over it, somebody there,
+    // a window on screen) and only the keywords that changed. See BorderPulse.qml § WHEN NOBODY CAN SEE A RIM.
+    BorderPulse {
+        locked: nyxLock.locked
+        covered: nyxSaver.shown
+    }
 
     // ── the Spill · REMOVED on the owner's instruction, 2026-08-05 ──────
     // HORIZON §5.35 argued this was bias lighting for an operating system —
@@ -558,6 +574,7 @@ ShellRoot {
     PowerMenu {}
     // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
     SessionEnd {}
+    SecurityScreen {}
     // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
     PolkitSheet {}
     // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
@@ -577,6 +594,16 @@ ShellRoot {
             screen: modelData
         }
     }
+    // ── title bars for windows that have none (2026-12-04, win-titlebar) ──
+    // One surface per screen; which windows get a bar and how it stays on its window: WinDeco.qml.
+    Variants {
+        model: Quickshell.screens
+        WinBars {
+            required property var modelData
+            screen: modelData
+        }
+    }
+    Binding { target: WinDeco; property: "locked"; value: nyxLock.locked }
     // The left mouse button, as the compositor sees it (bindn … global, nyxus:lmb): drag-to-edge snapping
     // samples the pointer only while it is held. Only with Hyprland; the protocol does not exist elsewhere.
     Loader {
@@ -588,6 +615,24 @@ ShellRoot {
                 description: "Left mouse button (window drag snapping)"
                 onPressed: WinCtl.lmb(true)
                 onReleased: WinCtl.lmb(false)
+            }
+            // Super + right button (resize): bindn $mod, mouse:273, global, nyxus:rmb — so a title bar follows
+            // the resize. Without that bind this simply never fires.
+            GlobalShortcut {
+                appid: "nyxus"
+                name: "rmb"
+                description: "Right mouse button (window resize tracking)"
+                onPressed: WinCtl.rmb(true)
+                onReleased: WinCtl.rmb(false)
+            }
+            // Keys that move, resize or centre a window without Hyprland announcing it (centerwindow, resizeactive,
+            // the snap script): bindn … global, nyxus:winpoke. Wakes the title-bar re-check for its hot window, so
+            // the bars follow with zero polling while the desktop is idle.
+            GlobalShortcut {
+                appid: "nyxus"
+                name: "winpoke"
+                description: "Window moved or resized by a key (title bars re-check)"
+                onPressed: WinDeco.warm()
             }
         }
     }
@@ -645,8 +690,7 @@ ShellRoot {
     // chip, so with no settings.json this is dormant — no windows mapped,
     // no timers running.
     // Widget themes: the faces' ambient motion stands down under the lock.
-    Widgets { locked: nyxLock.locked }
-    Binding { target: Bus; property: "screenLocked"; value: nyxLock.locked }
+    Widgets { locked: nyxLock.locked; covered: nyxSaver.shown }
 
     // The Rail (WIP-127). One instance: a single edge-docked surface like the
     // Launcher and the Flyout, shown on the focused output.
@@ -679,6 +723,7 @@ ShellRoot {
     Settings {}
     Condition {}
     Notes {}
+    Cards {}
     Calculator {}
     Media {}
     Files {}
@@ -721,6 +766,8 @@ ShellRoot {
             HyprApply.apply();
             UsbWatch.refresh();
             BatteryWatch.start();
+            ThermalWatch.start();     // Q-031: one notice when the CPU throttles (Settings > Power > Heat)
+            PowerUsage.start();       // Q-031: 5-min sampler for Settings > Power > Battery usage
             LinkWatch.start();
             RecordWatch.start();
             UpdateWatch.start();
@@ -753,9 +800,6 @@ ShellRoot {
         // overlay-bug escape hatch: `qs ipc call nyxus release` closes every
         // popup / menu / grab. String return: `qs ipc call` exits 0 regardless.
         function release(): string { Bus.releaseOverlays(); return "released"; }
-        // HIDDEN-IDLE: `qs ipc call nyxus dpms off|on` — hypridle / the lock guard
-        // tells the shell the panel is dark so every animation clock sleeps.
-        function dpms(state: string): string { Bus.dpmsOff = (state === "off"); return Bus.dpmsOff ? "off" : "on"; }
         function condition(): void { Bus.toggleCondition(); }
         function flyout(): void { Bus.toggleFlyout(); }
         // TRK-2400 — `qs ipc call nyxus flyoutAt sound`. The flyout shows ONE
@@ -869,6 +913,7 @@ ShellRoot {
     // `lock_secs` listener is what hands over to it. See Screensaver.qml for
     // why splitting the chain across the two is the safe arrangement.
     Screensaver {
+        id: nyxSaver
         // The one wire between the two stages. With the lock up the saver
         // stands down: it could never obscure a session-lock surface anyway,
         // but left alone it would sit underneath it stepping a 25 Hz twinkle
@@ -924,6 +969,27 @@ ShellRoot {
         // the left button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
         function lmb(down: string): string { WinCtl.lmb(down === "1"); return down === "1" ? "down" : "up"; }
         function preview(): string { return JSON.stringify(WinCtl.preview); }
+    }
+    IpcHandler {
+        target: "winbar"
+        function status(): string { return WinDeco.status(); }
+        // every window, whether it has a Nyxus title bar, and why
+        function why(): string { return WinDeco.why(); }
+        // the window menu for the window you are in (Alt+Space)
+        function menu(): string { return WinDeco.menuForActive(); }
+        // always | never | auto for an app (its window class)
+        function mode(cls: string, m: string): string {
+            if (["always", "never", "auto"].indexOf(m) < 0) return "always | never | auto";
+            WinDeco.setMode(cls, m);
+            return cls + " = " + m;
+        }
+        // the master switch (the same one as Settings › Windows › Title bars): 1 = on, 0 = off
+        function enable(on: string): string { SettingsStore.setValue("win_bars", on === "1"); return on === "1" ? "on" : "off"; }
+        // the right button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
+        function rmb(down: string): string { WinCtl.rmb(down === "1"); return down === "1" ? "down" : "up"; }
+        // what the winpoke global shortcut does (a key that moved or resized a window without an event); for a
+        // compositor without the protocol, and for the fence
+        function poke(): string { WinDeco.warm(); return "warm"; }
     }
     IpcHandler {
         target: "winctl"

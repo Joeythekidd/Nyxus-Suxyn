@@ -113,7 +113,7 @@ Item {
                     Rectangle {
                         visible: tx.frac >= 0
                         height: parent.height; radius: 2
-                        width: parent.width * Math.max(0.02, tx.frac)
+                        width: Theme.px(parent.width * Math.max(0.02, tx.frac))
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: Theme.copperDeep }
@@ -126,7 +126,7 @@ Item {
                         id: sheen
                         visible: tx.frac < 0
                         height: parent.height; radius: 2
-                        width: parent.width * 0.28
+                        width: Theme.px(parent.width * 0.28)
                         color: Theme.soften(Theme.copper, 0.85)
                         NumberAnimation on x {
                             running: sheen.visible && tx.visible
@@ -208,6 +208,10 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         SetGlyph {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Remove from queue")
+                            Accessible.focusable: true
+                            Accessible.onPressAction: tx.s.unqueue(qi.modelData.id)
                             name: "x"; size: 12; color: xh.hovered ? Theme.text : Theme.textDim
                             anchors.verticalCenter: parent.verticalCenter
                             HoverHandler { id: xh; cursorShape: Qt.PointingHandCursor }

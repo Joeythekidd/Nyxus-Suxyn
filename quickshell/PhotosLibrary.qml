@@ -55,7 +55,9 @@ Item {
         for (var i = 0; i < ph.length; i++)
             rows.push({ label: qsTr("Send to %1").arg(ph[i].name), icon: "phone",
                         action: (function (d) { return function () { lv.lib.sendToPhone(d.id, d.name, paths); }; })(ph[i]) });
-        if (!ph.length)
+        if (!ph.length && !SettingsStore.boolValue("phone_link_enabled", false))
+            rows.push({ label: qsTr("Turn on Phone link"), icon: "phone", action: function () { Bus.openSettings("phone"); } });
+        else if (!ph.length)
             rows.push({ label: lv.lib.phonesOffline ? qsTr("Phone out of reach: try again") : qsTr("Pair a phone in Settings"),
                         icon: "phone", action: function () { lv.lib.loadPhones(); lv.lib.notice(qsTr("Looking for your phone…")); } });
         return rows;
@@ -82,15 +84,19 @@ Item {
         rows.push({ label: fav ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"), icon: "heart", hint: "F",
                     action: function () { lv.lib.favourite(paths, !fav); } });
         rows.push({ label: qsTr("Add to album"), icon: "layers", items: lv.albumEntries(paths) });
-        if (lv.lib.section === "album")
+        if (lv.lib.section === "album") {
+            if (one) rows.push({ label: qsTr("Make album cover"), icon: "img", action: function () { lv.lib.setAlbumCover(lv.lib.arg.album, paths[0]); } });
             rows.push({ label: qsTr("Remove from this album"), icon: "minus", action: function () { lv.lib.removeFromAlbum(paths); } });
+        }
         rows.push({ separator: true });
         rows.push({ label: qsTr("Share"), icon: "share", items: lv.shareEntries(paths) });
         rows.push({ label: one ? (video ? qsTr("Copy") : qsTr("Copy picture")) : qsTr("Copy %1 files").arg(paths.length), icon: "copy", hint: "Ctrl+C",
                     action: function () { lv.lib.share(paths); } });
         if (one) rows.push({ label: qsTr("Copy path"), icon: "code", cmd: ["nyxus-context-menu.sh", "act", "copy-path", p] });
         rows.push({ label: qsTr("Export"), icon: "dl", items: lv.exportEntries(paths) });
-        if (one && !video) rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { lv.win.printPath(p); } });
+        var stills = paths.filter(function (x) { var t = lv.lib.itemOf(x); return !(t && t[4] === "video"); });
+        if (stills.length) rows.push({ label: stills.length === 1 ? qsTr("Print…") : qsTr("Print %1 pictures…").arg(stills.length), icon: "printer", hint: "Ctrl+P",
+                                       action: function () { lv.win.printPaths(stills); } });
         if (one && !video) rows.push({ label: qsTr("Set as wallpaper"), icon: "screen", action: function () { lv.lib.wallpaper(p); } });
         if (one) rows.push({ label: qsTr("Show in Files"), icon: "folder", hint: "Ctrl+R", cmd: ["nyxus-context-menu.sh", "act", "open-folder", p] });
         rows.push({ separator: true });
@@ -130,6 +136,11 @@ Item {
     }
     function moreEntries() {
         var rows = [];
+        if (lv.lib.section === "people") {
+            rows.push({ label: lv.lib.showHiddenPeople ? qsTr("Back to People") : qsTr("Hidden people"), icon: lv.lib.showHiddenPeople ? "user" : "eye-off",
+                        action: function () { lv.lib.showHiddenPeople = !lv.lib.showHiddenPeople; lv.lib.loadPeople(); } });
+            rows.push({ separator: true });
+        }
         if (lv.lib.items.length && lv.lib.gridSection) rows.push({ label: qsTr("Slideshow"), icon: "play", action: function () { lv.slideshow(lv.lib.paths(), 0); } });
         rows.push({ label: qsTr("Rescan library"), icon: "refresh", hint: "F5", action: function () { lv.lib.scan(); } });
         rows.push({ label: qsTr("Library folders"), icon: "folder", items: lv.rootEntries() });
@@ -160,6 +171,27 @@ Item {
         rows.push({ label: qsTr("Rescan library"), icon: "refresh", action: function () { lv.lib.scan(); } });
         return rows;
     }
+    function personMenu(c) {
+        var rows = [{ label: qsTr("Show their pictures"), icon: "user", action: function () { lv.lib.open("person", { person: c.id, name: c.name }); } },
+                    { label: qsTr("Rename…"), icon: "pen", action: function () { lv.askName("person", [], c); } }];
+        if (c.hidden) rows.push({ label: qsTr("Show in People again"), icon: "eye", action: function () { lv.lib.personPref(c.id, "unhide", undefined, qsTr("“%1” is back in People.").arg(c.name)); } });
+        else rows.push({ label: qsTr("Hide from People"), icon: "eye-off", action: function () { lv.lib.personPref(c.id, "hide", undefined, qsTr("“%1” is hidden. Hidden people are under More ▸ Hidden people.").arg(c.name)); } });
+        var merged = c.merged || [];
+        if (merged.length) {
+            rows.push({ separator: true });
+            for (var m = 0; m < merged.length; m++)
+                rows.push({ label: qsTr("Separate %1").arg(merged[m].name), icon: "user",
+                            action: (function (o) { return function () { lv.lib.personPref(o.id, "unmerge", undefined, qsTr("“%1” is a person of their own again.").arg(o.name)); if (lv.lib.section === "person") lv.lib.reload(); }; })(merged[m]) });
+        }
+        var others = lv.lib.people.filter(function (o) { return o.id !== c.id; }).slice(0, 8);
+        if (others.length && !c.hidden) {
+            rows.push({ separator: true });
+            for (var i = 0; i < others.length; i++)
+                rows.push({ label: qsTr("Merge into %1").arg(others[i].name), icon: "user",
+                            action: (function (o) { return function () { lv.lib.personPref(c.id, "merge", o.id, qsTr("“%1” merged into “%2”. Their pictures are together now.").arg(c.name).arg(o.name)); }; })(others[i]) });
+        }
+        return rows;
+    }
     function albumMenu(a) {
         return [{ label: qsTr("Open"), icon: "layers", action: function () { lv.lib.open("album", { album: a.id, name: a.name }); } },
                 { label: qsTr("Slideshow"), icon: "play", action: function () { if (a.n) { lv.lib.call(["list", JSON.stringify({ section: "album", album: a.id })], function (j) { if (j && j.items) lv.slideshow(j.items.map(function (x) { return x[0]; }), 0); }); } } },
@@ -177,7 +209,7 @@ Item {
         nameSheet.shown = true;
         Qt.callLater(function () {
             nameSheet.passwordBox.inputItem.echoMode = TextInput.Normal;
-            nameSheet.passwordBox.text = mode === "rename" && album ? album.name : "";
+            nameSheet.passwordBox.text = (mode === "rename" || mode === "person") && album ? album.name : "";
             nameSheet.passwordBox.inputItem.selectAll();
         });
     }
@@ -356,7 +388,7 @@ Item {
                     }
                     AppField {
                         id: search
-                        Layout.preferredWidth: Math.min(300, Math.max(180, lv.width * 0.24))
+                        Layout.preferredWidth: Theme.px(Math.min(300, Math.max(180, lv.width * 0.24)))
                         hint: qsTr("Search places, dates, people, names")
                         onEdited: searchTimer.restart()
                         onAccepted: { searchTimer.stop(); lv.lib.search(search.text); lv.focusGrid(); }
@@ -480,7 +512,7 @@ Item {
                                     lv.menuAt([{ label: qsTr("Open"), icon: "folder", action: function () { lv.lib.open("folder", { folder: c.folder, name: c.name }); } },
                                               { label: qsTr("Show in Files"), icon: "folder", cmd: ["nyxus-context-menu.sh", "act", "open-folder", c.folder] },
                                               { label: qsTr("Copy path"), icon: "code", cmd: ["nyxus-context-menu.sh", "act", "copy-path", c.folder] }], c.name, x, y);
-                                else lv.menuAt([{ label: qsTr("Show their pictures"), icon: "user", action: function () { lv.lib.open("person", { person: c.id, name: c.name }); } }], c.name, x, y);
+                                else lv.menuAt(lv.personMenu(c), c.name, x, y);
                             }
                             onDroppedOn: function (c, paths) { if (lv.lib.section === "albums") lv.lib.addToAlbum(c.id, c.name, paths); }
                         }
@@ -546,7 +578,7 @@ Item {
                             anchors.centerIn: parent
                             text: qsTr("Drop to import into the library")
                             color: Theme.text
-                            font.family: Theme.fUiTitle
+                            font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
                             renderType: Theme.textCrisp
@@ -643,7 +675,7 @@ Item {
                 // the progress, as a hairline along the pill's foot
                 Rectangle {
                     anchors.left: parent.left; anchors.bottom: parent.bottom
-                    anchors.leftMargin: workPill.height / 2; anchors.bottomMargin: 4
+                    anchors.leftMargin: Theme.px(workPill.height / 2); anchors.bottomMargin: 4
                     width: (parent.width - workPill.height) * workPill.frac
                     height: 2; radius: 1
                     color: Theme.soften(Theme.accent, 0.7)
@@ -707,19 +739,31 @@ Item {
 
     AppSheet {
         id: nameSheet
-        title: lv.nameMode === "rename" ? qsTr("Rename the album") : (lv.namePaths.length ? qsTr("New album with %1").arg(lv.namePaths.length === 1 ? qsTr("1 picture") : qsTr("%1 pictures").arg(lv.namePaths.length)) : qsTr("New album"))
+        title: lv.nameMode === "person" ? qsTr("Rename this person") : lv.nameMode === "rename" ? qsTr("Rename the album") : (lv.namePaths.length ? qsTr("New album with %1").arg(lv.namePaths.length === 1 ? qsTr("1 picture") : qsTr("%1 pictures").arg(lv.namePaths.length)) : qsTr("New album"))
         password: true
-        passwordLabel: qsTr("Album name")
-        primaryText: lv.nameMode === "rename" ? qsTr("Rename") : qsTr("Make album")
+        passwordLabel: lv.nameMode === "person" ? qsTr("Name") : qsTr("Album name")
+        primaryText: lv.nameMode === "rename" || lv.nameMode === "person" ? qsTr("Rename") : qsTr("Make album")
         onPrimary: {
             var nm = String(nameSheet.value).trim();
             nameSheet.shown = false;
             if (!nm.length) return;
-            if (lv.nameMode === "rename" && lv.nameAlbum) lv.lib.renameAlbum(lv.nameAlbum.id, nm);
+            if (lv.nameMode === "person" && lv.nameAlbum) lv.lib.personPref(lv.nameAlbum.id, "rename", nm);
+            else if (lv.nameMode === "rename" && lv.nameAlbum) lv.lib.renameAlbum(lv.nameAlbum.id, nm);
             else lv.lib.newAlbum(nm, lv.namePaths, function (j) { if (lv.namePaths.length) lv.lib.clearSel(); });
         }
         onCancelled: nameSheet.shown = false
         onClosed: lv.focusGrid()
+    }
+    // the window's short message, over the library too (it used to show only on the picture)
+    PhotosNotice {
+        z: 40
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.s6
+        text: lv.win ? lv.win.notice : ""
+        canUndo: !!(lv.win && lv.win.noticeRun)
+        onUndo: lv.win.runNoticeUndo()
+        onHeld: lv.win.holdNotice()
     }
     AppSheet {
         id: trashSheet

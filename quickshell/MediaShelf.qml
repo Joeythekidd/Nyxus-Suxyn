@@ -43,7 +43,7 @@ Item {
                     text: shelf.pg === "albums" ? qsTr("Albums") : shelf.pg === "artists" ? qsTr("Artists")
                         : shelf.pg === "genres" ? qsTr("Genres") : qsTr("Playlists")
                     color: Theme.text
-                    font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * shelf.app.ui); font.weight: Font.DemiBold
+                    font.family: Theme.uiFont(Math.round(Theme.tDisplay * shelf.app.ui)); font.pixelSize: Math.round(Theme.tDisplay * shelf.app.ui); font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                 }
                 Text {

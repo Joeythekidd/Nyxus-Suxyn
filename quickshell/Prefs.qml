@@ -138,9 +138,13 @@ Singleton {
     // and back to nyxus-galaxy under ICE; before this Qt apps stayed ICE in both.
     function applyHyprLook() {
         const magma = prefs.lookSet === "magma";
+        // pixel-lint: content — CSS text written into GTK's own theme files for other toolkits' apps (a file format, not a shell surface colour)
         const magmaGtk3Css = "@define-color accent_color #ff4500;\n@define-color accent_bg_color #0d0b0a;\n@define-color theme_selected_bg_color #4a2318;\n@define-color window_bg_color #0d0b0a;\n@define-color view_bg_color #1a1513;\n@define-color headerbar_bg_color #1a1513;";
+        // pixel-lint: content — CSS text written into GTK's own theme files for other toolkits' apps (a file format, not a shell surface colour)
         const iceGtk3Css = "@define-color accent_color #7fe8ff;\n@define-color accent_bg_color #040b0e;\n@define-color theme_selected_bg_color #274b7a;";
+        // pixel-lint: content — CSS text written into GTK's own theme files for other toolkits' apps (a file format, not a shell surface colour)
         const magmaGtk4Css = ":root { --accent-color: #ff4500; --accent-fg-color: #0d0b0a; }\n" + magmaGtk3Css;
+        // pixel-lint: content — CSS text written into GTK's own theme files for other toolkits' apps (a file format, not a shell surface colour)
         const iceGtk4Css = ":root { --accent-color: #7fe8ff; --accent-fg-color: #020506; }\n" + iceGtk3Css;
         const applyScript = "gtk3_css=\"$1\"; gtk4_css=\"$2\"; icon=\"$3\"; active=\"$4\"; inactive=\"$5\"; if [ \"$7\" = lua ]; then hyprctl eval \"$8\" >/dev/null 2>&1 || true; else hyprctl keyword general:col.active_border \"$active\" >/dev/null 2>&1 || true; hyprctl keyword general:col.inactive_border \"$inactive\" >/dev/null 2>&1 || true; fi; for gtk in gtk-3.0 gtk-4.0; do dir=\"$HOME/.config/$gtk\"; settings=\"$dir/settings.ini\"; mkdir -p \"$dir\"; if [ \"$gtk\" = gtk-3.0 ]; then css=\"$gtk3_css\"; else css=\"$gtk4_css\"; fi; printf '%s\\n' \"$css\" > \"$dir/look-override.css\"; if [ -f \"$settings\" ]; then awk -v icon=\"$icon\" 'BEGIN{done=0; seen=0} /^\\[Settings\\]$/{seen=1; in_s=1} /^\\[.*\\]$/{if ($0 != \"[Settings]\") in_s=0} in_s && /^gtk-icon-theme-name=/{if (!done) { print \"gtk-icon-theme-name=\" icon; done=1 } next} {print} END{if (!seen) print \"[Settings]\"; if (!done) print \"gtk-icon-theme-name=\" icon}' \"$settings\" > \"$settings.nyxus.$$\" && mv \"$settings.nyxus.$$\" \"$settings\"; else printf '[Settings]\\ngtk-icon-theme-name=%s\\n' \"$icon\" > \"$settings\"; fi; done; command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface icon-theme \"$icon\" 2>/dev/null || true; command -v nyxus-publish-look >/dev/null 2>&1 && nyxus-publish-look \"$6\" || true; command -v nyxus-qt-look >/dev/null 2>&1 && nyxus-qt-look \"$6\" || true";
         hyprLook.command = [
@@ -434,6 +438,10 @@ Singleton {
     readonly property real barVizStrength: Math.max(0.5, Math.min(2.0, adapter.bar_viz_strength > 0 ? Number(adapter.bar_viz_strength) : 1.35))
     readonly property real barVizSize: Math.max(0.8, Math.min(3.0, adapter.bar_viz_size > 0 ? Number(adapter.bar_viz_size) : 1.8))
     readonly property real barFogSpeed: Math.max(0.25, Math.min(1.5, Number(adapter.bar_fog_speed) || 1.0))
+    // Q-002b (owner, decision #28): the bar fog holds still on its current frame after 5 min with no input
+    // and no audible music (AwayWatch.away), and carries on from that frame the moment you are back. On by
+    // default; Settings ▸ Appearance ▸ Living paint turns it off.
+    readonly property bool barFogAwayPause: adapter.bar_fog_away_pause
 
     // ── starlight (Starlight.qml; the RR headliner — WIP-204) ──────────
     readonly property bool starlightEnabled: adapter.starlight_enabled
@@ -626,7 +634,7 @@ Singleton {
     // A themed card is 336 px in the 348 px layer where a classic chip is
     // 300, so each themed card grows 18 px each side of its classic centre,
     // and the LEFT column moves this far left so the 12 px gutter between
-    // the columns survives. Joseph OK'd it 2026-11-20; it is the single
+    // the columns survives. the owner OK'd it 2026-11-20; it is the single
     // constant, read by Widgets.qml and by widgetBoardLeft() below.
     readonly property int widgetThemeShift: 36
     readonly property int widgetThemedW: 336
@@ -761,6 +769,41 @@ Singleton {
     // HDMI screen whole. Ships false; see the adapter property for why.
     readonly property bool floorEnabled: adapter.floor_enabled
 
+    // ── which screen is which (Q-010, external monitors) ─────────────────
+    // ONE rule for every surface, so the bar, the fog under it, the pull-downs
+    // and the frost cannot disagree about a second screen.
+    //
+    // `tvScreen(s)`: a screen is the ten-foot screen only while Ten-Foot Mode
+    // (`floor_enabled`) is ON and its connector is HDMI. Until Q-010 seven files
+    // each said "name starts with HDMI = the TV, no chrome there", whatever the
+    // switch said, so with Ten-Foot Mode off an HDMI monitor got neither the
+    // Floor nor a taskbar: a bare wallpaper. Now an HDMI monitor is an ordinary
+    // desktop with its own bar unless Ten-Foot Mode claims it.
+    //
+    // `primaryScreen`: the main screen, where the one-per-desk surfaces live (the
+    // editable widget column, desktop notes, the pull-down edge, the Rooms map).
+    // Settings > Display > Main screen writes `display_primary`; empty means
+    // automatic: the built-in panel if there is one, otherwise the first
+    // screen. A named screen that is unplugged falls back to automatic, and
+    // comes back as the main one when it returns.
+    readonly property string displayPrimary: adapter.display_primary
+    function tvScreen(s) {
+        return prefs.floorEnabled && !!s && String(s.name || "").indexOf("HDMI") === 0;
+    }
+    readonly property var primaryScreen: {
+        const ss = Quickshell.screens;
+        let builtin = null, first = null;
+        for (let i = 0; i < ss.length; i++) {
+            const s = ss[i], n = String(s.name || "");
+            if (prefs.tvScreen(s)) continue;
+            if (prefs.displayPrimary !== "" && n === prefs.displayPrimary) return s;
+            if (!first) first = s;
+            if (!builtin && /^(eDP|LVDS|DSI)/i.test(n)) builtin = s;
+        }
+        return builtin || first || (ss.length > 0 ? ss[0] : null);
+    }
+    readonly property string primaryName: prefs.primaryScreen ? String(prefs.primaryScreen.name || "") : ""
+
     // ── desktop ground source (WIP-555) ─────────────────────────────────
     // shell.qml's `voyageSky` picks Starlight vs Starlight Voyage and stays
     // the owner's call, default unchanged by this. This is the escape
@@ -877,6 +920,12 @@ Singleton {
     readonly property bool  saverEnabled: adapter.power.saver_on !== 0
     readonly property int   saverSecs:    Math.max(15, adapter.power.saver_secs)
     readonly property int   lockSecs:     adapter.power.lock_secs
+    // Q-031 (decision #4): the screen goes dark after this long idle, plugged in / on battery. 0 = never.
+    // Screensaver.qml owns the stage; PowerRule.displaySecs picks the one that applies and floors hand edits.
+    readonly property int   displaySecs:        adapter.power.display_secs
+    readonly property int   displaySecsBattery: adapter.power.display_secs_battery
+    // Q-031 (pow-thermal): ThermalWatch's "running hot" notice. 1 = on (default).
+    readonly property bool  heatNotice:         adapter.power.heat_toast !== 0
 
     // Is the chain coherent? A lock timer at or below the saver timer means
     // the screensaver would be replaced by the lock in the same breath, or
@@ -1085,8 +1134,9 @@ Singleton {
             property string bar_fog_bolt_colors: "moon"
             property bool bar_fog_inlay: true
             property real bar_fog_speed: 1.0
+            property bool bar_fog_away_pause: true
             property real bar_viz_strength: 1.35
-            property real bar_viz_size: 1.8   // 'Visualizer size': 1 = hairline field as before; >1 = wider strokes + taller reach
+            property real bar_viz_size: 1.8   // 'Visualizer size': 1 = hairline field as before; >1 = wider strokes + taller reach (the owner 12-02: 'far away, bring it in close')
             // The RR Starlight headliner over the wallpaper — ON by default:
             // the owner asked for it by name, and the layer costs one 25 fps
             // procedural pass only while enabled.
@@ -1189,6 +1239,10 @@ Singleton {
             // override is left alone so a developer can still force it.
             property bool floor_enabled: false
 
+            // Q-010: the main screen, by connector name ("" = automatic: the
+            // built-in panel, else the first screen). See `primaryScreen`.
+            property string display_primary: ""
+
             // Owner 08-20: keep Starlight. "headliner" is the shipped
             // ground (WIP-874). "voyage" is the 3D sky pick. "wallpaper"
             // hands the Bottom layer back to wallpaper.conf.
@@ -1262,6 +1316,10 @@ Singleton {
                 property int saver_on:   1
                 property int saver_secs: 300
                 property int lock_secs:  600
+                // Q-031, additive: screen off (decision #4: 10 min, "Never" = 0) and the heat notice.
+                property int display_secs:         600
+                property int display_secs_battery: 600
+                property int heat_toast:           1
             }
         }
     }

@@ -17,7 +17,8 @@ stdout (one JSON object per line, to the shell):
             display_passkey (code, entered) DisplayPasskey  - "type this on the keyboard"
             display_pin (code)             DisplayPinCode
   {"ev":"progress","id":N,"entered":k}      DisplayPasskey called again with more digits typed
-  {"ev":"done","id":N,"result":"accepted|rejected|cancelled|timeout|replaced"}
+  {"ev":"done","id":N,"result":"accepted|rejected|cancelled|timeout|replaced|paired"}
+        paired = a display sheet (type this code / PIN on the device) ended because pairing succeeded
   {"ev":"cancel","id":N}                   BlueZ called Cancel() while this was open
   {"ev":"released"}                        BlueZ called Release()
 stdin (one JSON object per line, from the shell):
@@ -209,11 +210,47 @@ class Agent(dbus.service.Object):
     def AuthorizeService(self, device, uuid, ok, err):
         self.open_request("service", device, ok, err, service=str(uuid), service_name=service_name(uuid))
 
+    # bt-flyout-1204 / S04-02: BlueZ also calls Cancel() when a DISPLAY request ends because pairing
+    # SUCCEEDED (the code was typed on the keyboard), and the sheet then said "Keyboard K3 stopped pairing.
+    # Nothing was paired" over a device that had just paired. A display sheet ends as "paired" when the
+    # device is Paired (now, or within a moment: BlueZ's Cancel and the Paired change race); only a real
+    # cancellation reads "stopped pairing".
+    def device_paired(self, path):
+        try:
+            props = dbus.Interface(self.bus.get_object(BLUEZ, path), "org.freedesktop.DBus.Properties")
+            return bool(props.Get("org.bluez.Device1", "Paired"))
+        except dbus.DBusException:
+            return False
+
+    def on_device_props(self, iface, changed, invalidated, path=None):
+        if iface != "org.bluez.Device1" or not bool(changed.get("Paired", False)):
+            return
+        for rid, p in list(self.pending.items()):
+            if p.device == str(path) and p.kind in ("display_passkey", "display_pin"):
+                self.close(rid, "paired")
+
     @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
     def Cancel(self):
         for rid, p in list(self.pending.items()):
+            if p.kind in ("display_passkey", "display_pin"):
+                if self.device_paired(p.device):
+                    self.close(rid, "paired")
+                else:
+                    GLib.timeout_add(700, self.cancel_display_later, rid)
+                continue
             out({"ev": "cancel", "id": rid})
             self.close(rid, "cancelled", error=Canceled("cancelled by BlueZ"))
+
+    def cancel_display_later(self, rid):
+        p = self.pending.get(rid)
+        if p is None:
+            return False                       # already closed (paired)
+        if self.device_paired(p.device):
+            self.close(rid, "paired")
+        else:
+            out({"ev": "cancel", "id": rid})
+            self.close(rid, "cancelled")
+        return False
 
     # ---- answers from the shell ----------------------------------------------------------
     def command(self, c):
@@ -351,6 +388,8 @@ def main():
         agent = Agent(bus)
         state["agent"] = agent
         bus.watch_name_owner(BLUEZ, agent.on_bluez_owner)
+        bus.add_signal_receiver(agent.on_device_props, "PropertiesChanged", "org.freedesktop.DBus.Properties",
+                                BLUEZ, path_keyword="path")
         agent.status()
         return False
 

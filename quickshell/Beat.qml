@@ -19,6 +19,8 @@ pragma Singleton
 // that profile so a dead monitor cannot be pumped into a fake beat.
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 import QtQuick
 
 Singleton {
@@ -207,7 +209,7 @@ Singleton {
     // Master switch — Settings → Appearance → Follow music. Off = no cava,
     // still rims. Living-paint OFF must NOT mute the borders: the 08-09
     // ruling kept Hyprland rims pulsing when the swirl Frame was on hold.
-    property bool enabled: beat._alive && Prefs.swirlMusic && !Bus.shellIdle
+    property bool enabled: beat._alive && Prefs.swirlMusic
 
     // ── beat detection state ─────────────────────────────────────────
     // Spectral-flux onset detector: previous frame per band, plus the flux's
@@ -303,6 +305,12 @@ Singleton {
         onExited: function (code) {
             if (beat._destroying)
                 return;
+            beat._tapAnswered = true;
+            if (beat._tapAgain) {           // Q-002: an event landed while this run was in flight
+                beat._tapAgain = false;
+                if (beat.enabled)
+                    tapStart.restart();
+            }
             if (beat._tapStopping) {
                 beat._tapStopping = false;
                 return;
@@ -393,7 +401,13 @@ Singleton {
         // running. If a previous run has not finished, this tick is simply
         // skipped: the next one is 500 ms away, and a late answer is better
         // than no answer plus a corpse.
-        interval: 2000
+        // Q-002 / AUD-027: 2 s only while there IS a route candidate (something playing: a pause has to drop
+        // cava quickly) and until the first answer. With nothing playing, the tap — bash, four pactl, python3,
+        // two playerctl, ~64 ms of CPU a run — used to run every 2 s all day for an answer that cannot change
+        // without an event. Now the events below ask for it the moment one happens, and this only re-checks
+        // every 15 s, for the one case no event announces (a long-lived stream with no MPRIS player that
+        // un-corks; games and old browser tabs).
+        interval: (beat.haveAudioCandidate || !beat._tapAnswered) ? 2000 : 15000
         repeat: true
         triggeredOnStart: true
         running: beat.enabled
@@ -402,6 +416,48 @@ Singleton {
                 tap.running = true;
         }
     }
+    // ── what can make the tap's answer change, as events (Q-002) ───────────────────────────────────────
+    //   · any MPRIS player starts or stops playing (the tap's `mpris_playing`)
+    //   · a playback stream appears or goes (the tap's sink-inputs; the same `Stream/Output/Audio` class
+    //     Sys.appStreams uses, so the capture streams cava/the engine open do not count)
+    //   · the default sink changes (the tap's fallback sink)
+    // Each asks for one tap run, 250 ms later so a burst (a player starting opens its stream too) is one run.
+    readonly property bool _mprisPlaying: {
+        const v = (Mpris.players && Mpris.players.values) ? Mpris.players.values : [];
+        for (let i = 0; i < v.length; i++)
+            if (v[i] && v[i].isPlaying === true)
+                return true;
+        return false;
+    }
+    readonly property string _streamKey: {
+        const all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        let k = Pipewire.defaultAudioSink ? ("sink " + Pipewire.defaultAudioSink.id + ":") : "nosink:";
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            const cls = (n && n.properties) ? String(n.properties["media.class"] || "") : "";
+            if (cls === "Stream/Output/Audio")
+                k += n.id + ",";
+        }
+        return k;
+    }
+    on_MprisPlayingChanged: tapSoon.restart()
+    on_StreamKeyChanged: tapSoon.restart()
+    Timer {
+        id: tapSoon
+        interval: 250
+        onTriggered: {
+            if (!beat.enabled)
+                return;
+            if (tap.running)
+                beat._tapAgain = true;      // a run already in flight may have looked before the event
+            else
+                tap.running = true;
+        }
+    }
+    property bool _tapAgain: false
+    // The first run has ended, with an answer or without one (no sink at all is an answer too: exit 1 and
+    // nothing on stdout). Until then the poll stays at 2 s.
+    property bool _tapAnswered: false
     Timer {
         // Still used by feedRestartTap, which restarts the tap deliberately
         // after a sink or route change. The 20 ms gap gives the process a
@@ -578,7 +634,7 @@ Singleton {
     // This is only a tiny local UDP sender; it does not capture or analyze audio.
     Process {
         id: neonTelemetryProc
-        command: ["python3", "-u", "-c",
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-u", "-c",
                   "import socket,sys\n" +
                   "s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)\n" +
                   "for line in sys.stdin.buffer:\n" +
@@ -614,7 +670,7 @@ Singleton {
         // NOT a binding -- see 2. above. Started by Component.onCompleted,
         // by onEnabledChanged and by the retry timer, which together cover
         // every path back to life.
-        command: ["sh", "-c", beat._engineResolver,
+        command: ["setpriv", "--pdeathsig", "TERM", "sh", "-c", beat._engineResolver,
                   "nyxus-beat-engine", beat._tapPath, beat._shellDir]
         stdout: SplitParser {
             onRead: data => beat._engineFrame(data)
@@ -806,7 +862,7 @@ Singleton {
         // Only while the engine is NOT delivering -- never both ears at once.
         running: beat.enabled && beat.haveAudioCandidate && beat._liveReady
                  && !beat.engineOk
-        command: ["cava", "-p", beat._liveConf]
+        command: ["setpriv", "--pdeathsig", "TERM", "cava", "-p", beat._liveConf]
         stdout: SplitParser {
             onRead: data => beat._frame(data)
         }

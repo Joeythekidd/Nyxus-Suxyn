@@ -24,7 +24,7 @@ Item {
     readonly property real sec: now.getSeconds()
     readonly property string monthFull: FaceKit.monthNames[now.getMonth()].toUpperCase()
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -42,6 +42,7 @@ Item {
         Item {
             width: 200; height: 234
             layer.enabled: true
+            layer.textureSize: Theme.texSize(width, height)
             layer.smooth: true
             FaceArc {
                 cx: face.cx; cy: face.cy; r: 82; lw: 6; a0: -90; sweep: 360; n: 60
@@ -125,7 +126,7 @@ Item {
             fam: "num"; px: 9; w: 600; color: FaceKit.l5
         }
         RxSegBar {
-            x: 200; y: 118; width: 24 * 5.25; height: 7
+            x: 200; y: 118; width: Theme.px(24 * 5.25); height: 7
             n: 24; frac: face.df; gapPx: 1.05
             on: FaceKit.l5; off: FaceKit.a(FaceKit.l4, 0.2)
         }

@@ -12,7 +12,7 @@ Item {
         Rectangle {
             required property int index
             x: ld.x0 + index * 4; y: ld.ly - 2
-            width: 1.2; height: 1.2
+            width: Theme.px(1.2); height: Theme.px(1.2)
             color: FaceKit.a(FaceKit.seam, 0.7)
         }
     }

@@ -2290,7 +2290,7 @@ AppWindow {
                             Text {
                                 x: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width * 0.5
+                                width: Theme.px(parent.width * 0.5)
                                 text: urow.modelData.name
                                 color: urow.isFrom || urow.isTo ? Theme.text : Theme.textMuted
                                 font.family: Theme.fUi
@@ -2303,7 +2303,7 @@ AppWindow {
                                 anchors.right: parent.right
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width * 0.5 - Theme.s5
+                                width: Theme.px(parent.width * 0.5 - Theme.s5)
                                 text: (urow.amount === null ? "\u2014" : win.fmt(urow.amount)) + "  " + urow.modelData.sym
                                 color: Theme.text
                                 font.family: Theme.fNum

@@ -8,7 +8,7 @@ pragma ComponentBehavior: Bound
 // you drag up or down on that curve.
 //
 // Easy Effects SYSTEM presets are shown and can be switched (load by name).
-// Joseph's approved nyxus-deep-bass preset is marked locked: Media loads it,
+// the owner's approved nyxus-deep-bass preset is marked locked: Media loads it,
 // never writes it. Output device, ReplayGain, gapless and speed are the
 // player's own (mpv) settings and are remembered for the next session.
 import Quickshell
@@ -140,7 +140,7 @@ Item {
                         c.fill();
                         c.beginPath();
                         for (var m = 0; m < pts.length; m++) { if (m === 0) c.moveTo(pts[m][0], pts[m][1]); else c.lineTo(pts[m][0], pts[m][1]); }
-                        c.lineWidth = 2.2;
+                        c.lineWidth = 2.2;   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
                         c.strokeStyle = Theme.tealGlow;
                         c.stroke();
                     }
@@ -149,7 +149,7 @@ Item {
                     model: [12, 6, 0, -6, -12]
                     Text {
                         required property int modelData
-                        x: 0; y: curve.yOf(modelData) - height / 2
+                        x: 0; y: Theme.px(curve.yOf(modelData) - height / 2)
                         width: curve.padL - 6; horizontalAlignment: Text.AlignRight
                         text: (modelData > 0 ? "+" : "") + modelData
                         color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
@@ -165,13 +165,13 @@ Item {
                         y: 0
                         width: 28; height: curve.height
                         Rectangle {
-                            x: 13.5; y: 8; width: 1; height: curve.ph
+                            x: Theme.px(13.5); y: 8; width: 1; height: curve.ph
                             color: Theme.soften(Theme.lookSeam, hHov.hovered || hMouse.pressed ? 0.8 : 0.25)
                         }
                         Rectangle {
                             id: knob
-                            x: 14 - width / 2
-                            y: curve.yOf(h.db) - height / 2
+                            x: Theme.px(14 - width / 2)
+                            y: Theme.px(curve.yOf(h.db) - height / 2)
                             width: hMouse.pressed || hHov.hovered ? 18 : 14; height: width; radius: width / 2
                             color: hMouse.pressed ? Theme.copperGlow : Theme.text
                             border.width: 2

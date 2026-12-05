@@ -204,7 +204,7 @@ Singleton {
         // never paints on a room it is only passing through
         if (carrying !== "") batch += " ; dispatch movetoworkspacesilent " + target + ",address:" + carrying;
         batch += " ; dispatch workspace " + target;
-        stepProc.command = ["hyprctl", "--batch", batch];
+        stepProc.command = HyprCompat.batchCommand(batch);   // Phase 10: 0.57 needs hl.animation + Lua dispatchers
         stepProc.running = true;
     }
     function animFor(kind) {
@@ -223,7 +223,7 @@ Singleton {
             rooms.pump();               // whatever arrived while we were busy
         }
     }
-    Process { id: restoreProc; running: false; command: ["hyprctl", "keyword", "animation", rooms.animFor("rest")] }
+    Process { id: restoreProc; running: false; command: HyprCompat.batchCommand("keyword animation " + rooms.animFor("rest")) }
     // one shot, 600 ms after the last step — no timer runs while you are still
     Timer { id: restoreTimer; interval: 600; repeat: false; onTriggered: restoreProc.running = true }
 

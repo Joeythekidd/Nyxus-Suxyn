@@ -232,7 +232,7 @@ Item {
             body: 0
             wash: 0
             glaze: slab.edgeGlaze
-            edging: slab.edgeEdging
+            edging: Theme.edgeG(slab.edgeEdging)
             bleed: slab.edgeBleed
             Behavior on glaze { NumberAnimation { duration: Theme.durQuick } }
             Behavior on edging { NumberAnimation { duration: Theme.durQuick } }
@@ -263,8 +263,8 @@ Item {
         radius: slab.cornerRadius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam,
-                                  slab.lifted ? 0.85
+        borderColor: Theme.seamC(
+                                 slab.lifted ? 0.85
                                   : (Theme.lookMagma ? 0.62 : 0.45))
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
     }

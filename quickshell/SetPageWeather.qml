@@ -9,7 +9,14 @@ SetPage {
     property var entry: null
 
     title: qsTr("Weather")
-    blurb: qsTr("Units, the sky picture and how often the weather updates.")
+    blurb: qsTr("Your location, units, the sky picture and how often the weather updates.")
+
+    // "Use my location": weather-io.py keeps a first entry in the places list that follows this computer.
+    property var hereInfo: ({})
+    property bool hereBusy: false
+    property string hereError: ""
+    readonly property bool hereOn: page.hereInfo.on === true
+    readonly property string hereTown: (page.hereInfo.name || "") + (page.hereInfo.admin ? ", " + page.hereInfo.admin : "")
 
     property string units: "imperial"
     property bool pendingUnits: false
@@ -22,9 +29,38 @@ SetPage {
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
         show.running = true;
+        hereRead.running = true;
     }
 
-    Component.onCompleted: show.running = true
+    Component.onCompleted: { show.running = true; hereRead.running = true; }
+
+    Process {
+        id: hereRead
+        running: false
+        command: ["python3", page.io(), "here", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { page.hereInfo = JSON.parse(String(this.text)).here || ({}); } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: hereSet
+        property bool want: true
+        running: false
+        command: ["python3", page.io(), "here", hereSet.want ? "on" : "off", "--no-alerts"].concat(hereSet.want ? ["--allow"] : [])
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.hereBusy = false;
+                try {
+                    var j = JSON.parse(String(this.text));
+                    if (j.here) page.hereInfo = j.here;
+                    page.hereError = j.ok === false ? (j.error || qsTr("Your location could not be found.")) : "";
+                } catch (e) { page.hereError = qsTr("Your location could not be found."); }
+                hereRead.running = true;
+            }
+        }
+    }
 
     Process {
         id: show
@@ -64,6 +100,7 @@ SetPage {
         live: qsTr("weather")
         subtitle: page.failedUnits ? qsTr("The weather settings could not be read · the units below may not be the ones in use") : ""
         readouts: [
+            { label: qsTr("Location"), value: page.hereOn ? (page.hereInfo.name || qsTr("On")) : qsTr("Off") },
             { label: qsTr("Units"), value: page.units === "imperial" ? "°F" : "°C" },
             { label: qsTr("Wind"), value: page.units === "imperial" ? "mph" : "km/h" },
             { label: qsTr("Refresh"), value: String(SettingsStore.value("app_weather_refresh_mins", 60)), unit: "min" },
@@ -96,6 +133,28 @@ SetPage {
                     page.pendingUnits = true;
                     page.failedUnits = false;
                     setUnits.running = true;
+                }
+            }
+        }
+        SetRow {
+            icon: "globe"
+            title: qsTr("Use my location")
+            sub: page.hereBusy ? qsTr("Finding where you are…")
+                 : page.hereError !== "" ? page.hereError
+                 : page.hereOn && page.hereTown !== "" ? qsTr("The weather follows you and updates by itself. You are in %1.").arg(page.hereTown)
+                 : qsTr("Show the weather where you are and keep it current as you travel. Uses the location service, or your internet address (city level).")
+            SetSwitch {
+                checked: page.hereOn
+                pending: page.hereBusy
+                failed: page.hereError !== ""
+                tone: page.tone
+                onToggled: function (v) {
+                    if (hereSet.running) return;
+                    hereSet.want = v;
+                    SettingsStore.setValue("weather_auto_location", v);   // the same choice as Settings > Privacy / first run
+                    page.hereBusy = v;
+                    page.hereError = "";
+                    hereSet.running = true;
                 }
             }
         }

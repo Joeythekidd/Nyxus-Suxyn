@@ -53,7 +53,7 @@ Item {
                     wrapMode: Text.WordWrap
                     text: pi.dayText
                     color: Theme.text
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
@@ -95,10 +95,11 @@ Item {
                 readonly property real zm: 1.6
                 readonly property real px: (pi.info.lon + 180) * 10
                 readonly property real py: (90 - pi.info.lat) * 10
-                x: parent.width / 2 - mini.px * mini.zm
-                y: parent.height / 2 - mini.py * mini.zm
+                x: Theme.px(parent.width / 2 - mini.px * mini.zm)
+                y: Theme.px(parent.height / 2 - mini.py * mini.zm)
                 width: World.W; height: World.H
                 transformOrigin: Item.TopLeft
+                // pixel-lint: content — the small locator map is the world drawing shown at a fixed zoom (1.6); a drawing's zoom, not the state of an interface element
                 scale: mini.zm
                 Shape {
                     anchors.fill: parent
@@ -106,7 +107,7 @@ Item {
                     ShapePath {
                         fillColor: Theme.soften(Theme.accent, 0.18)
                         strokeColor: Theme.soften(Theme.accent, 0.45)
-                        strokeWidth: 0.8
+                        strokeWidth: 0.8   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                         fillRule: ShapePath.WindingFill
                         PathSvg { path: World.LAND }
                     }

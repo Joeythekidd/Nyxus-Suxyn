@@ -40,12 +40,12 @@ Item {
             }
             Rectangle {
                 visible: cell.c === ":"
-                x: 1; y: run.dh * 0.28; width: run.th; height: run.th
+                x: 1; y: Theme.px(run.dh * 0.28); width: run.th; height: run.th
                 color: run.colonOn ? run.on : run.off
             }
             Rectangle {
                 visible: cell.c === ":"
-                x: 1; y: run.dh * 0.66; width: run.th; height: run.th
+                x: 1; y: Theme.px(run.dh * 0.66); width: run.th; height: run.th
                 color: run.colonOn ? run.on : run.off
             }
         }

@@ -68,7 +68,7 @@ Item {
                 text: "°"; fam: "tech"; px: 10; w: 700; color: FaceKit.l5
             }
             Chamfer {
-                x: 106.5; y: 40.5; width: 44; height: 44; c1: 6; c2: 0
+                x: Theme.px(106.5); y: Theme.px(40.5); width: 44; height: 44; c1: 6; c2: 0
                 stroke: FaceKit.a(FaceKit.l5, 0.5)
             }
             FaceGlyph {
@@ -103,11 +103,11 @@ Item {
                     readonly property real r0: face.hasSun ? face.host.sunriseMin / 60 : 99
                     readonly property real r1: face.hasSun ? face.host.sunsetMin / 60 : -1
                     readonly property bool day: index + 1 > r0 && index < r1
-                    x: 22 + index * 12.7; y: 112; width: 10.5; height: 12
+                    x: Theme.px(22 + index * 12.7); y: 112; width: Theme.px(10.5); height: 12
                     color: index < face.nowH && day ? FaceKit.l5 : day ? FaceKit.a(FaceKit.l5, 0.3) : FaceKit.a(FaceKit.l4, 0.14)
                 }
             }
-            Rectangle { x: 22 + face.nowH * 12.7 - 0.5; y: 106; width: 1.5; height: 24; color: FaceKit.warn }
+            Rectangle { x: Theme.px(22 + face.nowH * 12.7 - 0.5); y: 106; width: Theme.px(1.5); height: 24; color: FaceKit.warn }
             FaceLabel {
                 visible: face.hasSun
                 bx: 22; by: 146; text: face.hasSun ? "↑ " + face.host.hhmm(face.host.sunriseMin) : ""

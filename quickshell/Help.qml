@@ -151,6 +151,19 @@ AppWindow {
         Menu.openAtPointer(rows, null, qsTr("On this page"), 0, 0);
     }
 
+    // The page as SHOWN: win.body with a spacer paragraph before every heading but the first (Qt's
+    // Markdown adds no block margins, so headings sat flush on the paragraph above). win.body stays
+    // untouched: the headings list, jump-to and find all read heading TEXT, which is unchanged.
+    readonly property string shownBody: {
+        var ls = String(win.body || "").split("\n"), out = [], seen = false;
+        for (var i = 0; i < ls.length; i++) {
+            if (/^#{2,4}\s+/.test(ls[i]) && seen)
+                out.push("", "&nbsp;", "");
+            if (ls[i].trim() !== "") seen = true;
+            out.push(ls[i]);
+        }
+        return out.join("\n");
+    }
     // ── on this page: the headings; find ───────────────────────────────────
     readonly property var headings: {
         var out = [], ls = String(win.body || "").split("\n");
@@ -538,6 +551,9 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // width allowance for hinted text (Theme.textRoom): it reaches at most half way into the tile's right
+                // margin (4 of 8 px); a line that needs more wraps, which this text box is built for
+                Layout.rightMargin: -(Theme.textRoom(tile.width - 2 * Theme.s4, Theme.s2) - (tile.width - 2 * Theme.s4))
                 text: tile.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
@@ -897,7 +913,7 @@ AppWindow {
                                         Layout.fillWidth: true
                                         text: krow.modelData.does
                                         color: Theme.text
-                                        font.family: Theme.fUi
+                                        font.family: Theme.uiFont(Math.round(Theme.tLabel * win.zoom))
                                         font.pixelSize: Math.round(Theme.tLabel * win.zoom)
                                         elide: Text.ElideRight
                                     }
@@ -960,11 +976,11 @@ AppWindow {
                             readOnly: true
                             selectByMouse: true
                             persistentSelection: true
-                            text: win.body
+                            text: win.shownBody
                             color: FaceKit.text
                             selectionColor: Theme.soften(Theme.accent, 0.40)
                             selectedTextColor: Theme.text
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(Theme.instTBody * win.zoom))
                             font.pixelSize: Math.round(Theme.instTBody * win.zoom)
                             font.hintingPreference: Theme.textHint
                             renderType: Theme.textRender

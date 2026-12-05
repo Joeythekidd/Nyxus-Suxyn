@@ -51,6 +51,18 @@ Scope {
     // shell.qml hands the session lock in. Under the lock every poll here stands down (the lock surface
     // covers the desktop; a clock ticking behind it is cost with no picture) and resumes on unlock.
     property bool locked: false
+    // Q-002 / AUD-027: the screensaver is an opaque Overlay over every output, so while it is up no card can be
+    // seen. Like the lock it stops every card's clock, the 2 s vitals pass and the 8 s system snapshot; the
+    // timers that matter fire on start, so the cards are current again the moment it goes. It takes hold
+    // 1.5 s after the saver comes up (its window is mapped by then, so no card is ever seen emptying) and
+    // lets go at once.
+    property bool covered: false
+    property bool _coverHeld: false
+    onCoveredChanged: {
+        if (root.covered) coverHold.restart();
+        else { coverHold.stop(); root._coverHeld = false; }
+    }
+    Timer { id: coverHold; interval: 1500; onTriggered: root._coverHeld = root.covered }
 
     // ══ which widgets, in what order ═════════════════════════════════════════════════════════════════
     readonly property var defaultOrder: ["clock", "vitals", "sticky", "calendar", "weather", "nowplaying"]
@@ -73,7 +85,7 @@ Scope {
         return true;
     }
     readonly property var shownSlugs: root.order.filter(function (s) { return root.shown(s); })
-    readonly property bool live: win.visible && !root.locked
+    readonly property bool live: win.visible && !root.locked && !root._coverHeld
     function on(slug) { return root.live && root.shownSlugs.indexOf(slug) >= 0; }
 
     function saveOrder(o) { SettingsStore.setValue("widget_order", o.join(",")); }
@@ -97,7 +109,26 @@ Scope {
     readonly property int szCalendar: root.sizeOf("calendar")
     readonly property int szWeather: root.sizeOf("weather")
     readonly property int szNowplaying: root.sizeOf("nowplaying")
-    function openMenu(entries, title) { Menu.openAtPointer(entries, win.screen, title, 0, 0); }
+    function openMenu(entries, title) { Menu.openAtPointer(entries, root.actWin.screen, title, 0, 0); }
+
+    // ══ one stream, every screen (Q-010) ═════════════════════════════════════════════════════════════
+    // `win` (THE WINDOW, at the foot of this file) is the column on the main screen (Prefs.primaryScreen).
+    // Every other screen gets the same stream in a window of its own (THE OTHER SCREENS, below it): same
+    // cards, same data, same order key, one data owner (this Scope). `hotWin` is the column the pointer is
+    // in, so a menu opens on that screen and a carried note is drawn there. Desktop notes themselves live
+    // on the main screen only: their saved x/y are that screen's, so a note carried off a column on
+    // another screen lands in a free spot on the main one, and the chip under the pointer says so.
+    property var hotWin: null
+    readonly property var actWin: (root.hotWin && root.hotWin.visible) ? root.hotWin : win
+    readonly property bool onMirror: root.actWin !== win
+    property int mirrorEditing: 0                       // how many of the other columns hold the caret
+    readonly property bool anyEditing: column.editing || root.mirrorEditing > 0
+    readonly property var mirrorScreens: {
+        var out = [], ss = Quickshell.screens;
+        for (var i = 0; i < ss.length; i++)
+            if (ss[i] !== Prefs.primaryScreen && !Prefs.tvScreen(ss[i])) out.push(ss[i]);
+        return out;
+    }
 
     // A click on a card opens the surface that owns its subject. Each is a real destination.
     function openApp(slug) {
@@ -298,7 +329,7 @@ Scope {
     //  · From sysmon-io.py (the Hardware app's own backend), one `snapshot` every 8 s while this card is on screen and (3 s -> 8 s, lead 2026-11-29: it shells out to nvidia-smi and the MSI runs hot)
     //    not locked: what Sys does not keep - processes, per-core, disk and network throughput, GPU, swap, load.
     //    It keeps its OWN baseline file (a private XDG_RUNTIME_DIR), so it never skews the Hardware app's deltas.
-    //  · Ported from the Alienware widgets (Joseph approved): the state light (inBand), the near/at-limit bands, the
+    //  · Ported from the Alienware widgets (the owner approved): the state light (inBand), the near/at-limit bands, the
     //    battery history and readout, the Wired / Wi-Fi name, the Sound and Bluetooth rows.
     // History is in memory only (72 s); it does not survive a restart (a persistent history would need a background
     // sampler, which is the owner's decision).
@@ -317,7 +348,7 @@ Scope {
     }
     Process {
         id: vsProc
-        command: ["python3", Quickshell.shellPath("sysmon-io.py"), "snapshot", "12"]
+        command: ["python3", (Quickshell.env("HOME") || "") + "/.config/quickshell/sysmon-io.py", "snapshot", "12"]
         environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card" })
         stdout: StdioCollector {
             onStreamFinished: {
@@ -375,7 +406,17 @@ Scope {
         soundText: Sys.playbackSink !== null ? Sys.sinkLabel(Sys.playbackSink) : "", soundMuted: Sys.muted,
         btText: root.vsBtText
     })
-    readonly property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    // IDLE COST (shell-cpu-1204, port of shell-idle-cost 2026-12-01): ONE build per pass of the event loop, not one
+    // per Sys property. `vsSys` reads ~30 Sys properties and Sys assigns them one at a time on each tick, so a plain
+    // binding re-ran VitalsModel.build (every graph, row and fact) once per assignment and handed the vitals face a
+    // new view each time (fence qmlprofiler 12 s idle: VitalsModel 11.6k JS calls). The first build is the binding
+    // (the face never sees `null` at start); later input changes go through Qt.callLater, which runs once after the
+    // whole tick has landed, so the face shows exactly the same numbers, built once.
+    property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    function _vitBuild() { root.vitView = VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys }); }
+    onVsSysChanged: Qt.callLater(root._vitBuild)
+    onVsSnapChanged: Qt.callLater(root._vitBuild)
+    onVsHistChanged: Qt.callLater(root._vitBuild)
     readonly property var vitCopyExtra: VitalsModel.copyExtra(root.vitView)
     // ══ end of the enriched VITALS block ════════════════════════════════════════════════════════════════
 
@@ -553,7 +594,7 @@ Scope {
     // Disk -> card. Never while the line has the caret (a reload must not eat a keystroke), and it never
     // marks the note "saved": only a real write does that.
     function hydrateNote() {
-        if (column.editing) return;
+        if (root.anyEditing) return;
         var t = stickyFile.text() || "";
         if (root.rawText !== t) root.load(t);
     }
@@ -698,6 +739,8 @@ Scope {
     readonly property int deskScreenH: win.screen ? win.screen.height : 1080
     // the widget column's place on the screen (a drag that leaves it is measured from here)
     readonly property int colX0: root.deskScreenW - win.margins.right - win.width
+    // the same edge on the screen the pointer is on (every column sits s8 from its own right edge)
+    readonly property int actColX0: (root.actWin.screen ? root.actWin.screen.width : root.deskScreenW) - win.margins.right - win.width
     readonly property int colY0: win.margins.top
     readonly property bool deskShown: Prefs.widgetsEnabled && !Prefs.arcadeMode && !root.locked
     function deskIndex(name) {
@@ -854,13 +897,15 @@ Scope {
     function deskNextColor() { return root.paperIds[1 + (root.deskList.length % (root.paperIds.length - 1))]; }
     function noteTearMove(p, lx, ly) {
         var nm = StickyModel.nameAt(root.doc, p), sz = root.deskSizeFor(p);
-        root.ghostHome = lx > -Theme.s6;                     // still over the column: nothing happens on release
-        root.ghostWord = qsTr("Drag it onto the desktop");
-        root.ghostShow(nm, root.deskNextColor(), root.colX0 + lx - root.tearGrabX, root.colY0 + ly - root.tearGrabY, sz.w, sz.h);
+        var off = lx <= -Theme.s6;                           // off the column: letting go puts it on the desktop
+        root.ghostHome = !off || root.onMirror;              // still over the column: nothing happens on release
+        root.ghostWord = (off && root.onMirror) ? qsTr("Let go: onto the main screen's desktop") : qsTr("Drag it onto the desktop");
+        root.ghostShow(nm, root.deskNextColor(), root.actColX0 + lx - root.tearGrabX, root.colY0 + ly - root.tearGrabY, sz.w, sz.h);
     }
     function noteTearDrop(p, lx, ly) {
         var out = lx <= -Theme.s6;
         root.ghostHide();
+        if (out && root.onMirror) return root.noteTearOff(p);      // from another screen: a free spot on the main one
         return out ? root.noteTearOff(p, root.colX0 + lx - root.tearGrabX, root.colY0 + ly - root.tearGrabY) : "";
     }
 
@@ -873,7 +918,7 @@ Scope {
     }
     PanelWindow {
         id: ghostWin
-        screen: win.screen
+        screen: root.actWin.screen
         visible: root.ghostOn
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -1147,6 +1192,31 @@ Scope {
         interval: 4000
         onTriggered: if (!root.noFetch && !wxKick.running) wxKick.running = true
     }
+    // "My location": the first saved place follows this computer. Asked 40 s after start, every 30 minutes,
+    // and again when Wi-Fi reconnects (travel). weather-io.py does nothing when the switch is off; the
+    // cache then follows through the weather.json watcher above, so the card, the app and the lock agree.
+    Process {
+        id: wxLocate
+        command: ["python3", Quickshell.shellPath("weather-io.py"), "locate"]
+    }
+    Timer {
+        id: wxLocateTimer
+        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        interval: 30 * 60 * 1000; repeat: true
+        onTriggered: if (!wxLocate.running) wxLocate.running = true
+    }
+    Timer {
+        id: wxLocateFirst
+        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        interval: 40000; repeat: false
+        onTriggered: if (!wxLocate.running) wxLocate.running = true
+    }
+    Connections {
+        target: LinkWatch
+        function onWifiStateChanged() { wxLocateSoon.restart(); }
+    }
+    Timer { id: wxLocateSoon; interval: 12000; repeat: false; onTriggered: if (!root.noFetch && !wxLocate.running) wxLocate.running = true }
+
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {
         running: root.on("weather") && !root.wxHas
@@ -1296,12 +1366,14 @@ Scope {
     }
 
     // ══ THE WINDOW ═══════════════════════════════════════════════════════════════════════════════════
-    // Right edge of the first screen, where the board always sat (the desktop icons own the left).
+    // Right edge of the MAIN screen (Q-010: Prefs.primaryScreen; it was "the first screen", which is whichever
+    // output the compositor happened to announce first), where the board always sat (the desktop icons own
+    // the left).
     // One gutter (s8) from the top, the right edge and the bar's reserved zone. `Theme.chromeH` IS the
     // zone `Bar.qml` reserves, so the clearance follows the bar if it ever changes.
     PanelWindow {
         id: win
-        screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+        screen: Prefs.primaryScreen
         visible: root.shownSlugs.length > 0
         anchors { top: true; right: true }
         margins { top: Theme.s8; right: Theme.s8 }
@@ -1329,6 +1401,9 @@ Scope {
         Binding { target: BarGeo; property: "colRight"; value: win.margins.right }
         Binding { target: BarGeo; property: "colBottom"
                   value: win.screen ? win.screen.height - win.margins.top - column.inputBottom : 0 }
+        // the pointer is back in this column: menus and a carried note belong to this screen again
+        // (a handler of the window itself, as Bar.qml does: it hears the pointer whatever card is under it)
+        HoverHandler { onHoveredChanged: if (hovered) root.hotWin = null }
         WidgetColumn {
             id: column
             height: win.height
@@ -1344,6 +1419,55 @@ Scope {
         HyprlandFocusGrab {
             windows: [win]
             active: column.editing
+        }
+    }
+
+    // ══ THE OTHER SCREENS (Q-010) ════════════════════════════════════════════════════════════════════
+    // The same stream at the same place on every screen that is not the main one and not the ten-foot
+    // screen. No screen but the main one: an empty model, so no window, no surface, no cost. Each window
+    // is the main one's twin (layer, namespace, mask, keys only while writing); the data, the settings
+    // keys and every action are still this Scope's, so the two columns can never disagree.
+    Variants {
+        model: root.mirrorScreens
+        PanelWindow {
+            id: mwin
+            required property var modelData
+            screen: modelData
+            visible: root.shownSlugs.length > 0
+            anchors { top: true; right: true }
+            margins { top: Theme.s8; right: Theme.s8 }
+            implicitWidth: Theme.wWidget
+            implicitHeight: Math.max(Theme.s12, (mwin.screen ? mwin.screen.height : 0) - Theme.chromeH - 2 * Theme.s8)
+            exclusiveZone: 0
+            color: "transparent"
+            WlrLayershell.layer: WlrLayer.Bottom
+            WlrLayershell.namespace: "nyxus-widget-column"
+            WlrLayershell.keyboardFocus: (mcol.editing || mcol.stickyHover) ? WlrKeyboardFocus.OnDemand
+                                                                         : WlrKeyboardFocus.None
+            mask: Region {
+                x: 0
+                y: Math.floor(mcol.inputTop)
+                width: mcol.width
+                height: Math.max(0, Math.ceil(mcol.inputBottom) - Math.floor(mcol.inputTop))
+            }
+            HoverHandler { onHoveredChanged: if (hovered) root.hotWin = mwin }
+            WidgetColumn {
+                id: mcol
+                height: mwin.height
+                host: root
+                slugs: root.shownSlugs
+                order: root.order
+                dimmed: Bus.flyoutOpen
+                onEditingChanged: root.mirrorEditing = Math.max(0, root.mirrorEditing + (mcol.editing ? 1 : -1))
+            }
+            HyprlandFocusGrab {
+                windows: [mwin]
+                active: mcol.editing
+            }
+            Component.onDestruction: {
+                if (mcol.editing) root.mirrorEditing = Math.max(0, root.mirrorEditing - 1);
+                if (root.hotWin === mwin) root.hotWin = null;
+            }
         }
     }
 }

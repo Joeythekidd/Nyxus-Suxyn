@@ -232,104 +232,6 @@ float lattice(vec2 fc, float ca, float sa, float invCS, float cellScale,
     return bri * tw;
 }
 
-// The cool blue-white sparkle tint from the crystal/gem shaders (an in-project
-// colour, not invented) — gives the diamonds their icy glint.
-const vec3 CRYST = vec3(0.82, 0.95, 1.00);
-
-// A GEM GLINT: bright core + facet spikes forming an 8-point star whose arms
-// lengthen as the flash peaks — a turning-diamond scintillation, the same
-// language as the etched-crystal buttons. `g` is the fragment in the glint's
-// own 2D frame; `r` its size; `fl` 0..1 the flash.
-float gemGlint(vec2 g, float r, float fl) {
-    float d    = length(g);
-    float core = 1.0 - smoothstep(0.0, r * 0.55, d);
-    float arm  = r * (1.3 + 3.4 * fl);                   // spike length grows with flash
-    float sx = (1.0 - smoothstep(0.0, arm, abs(g.x))) * (1.0 - smoothstep(0.0, r * 0.15, abs(g.y)));
-    float sy = (1.0 - smoothstep(0.0, arm, abs(g.y))) * (1.0 - smoothstep(0.0, r * 0.15, abs(g.x)));
-    vec2  gd = vec2(g.x + g.y, g.x - g.y) * 0.70710678;  // 45° axes
-    float d1 = (1.0 - smoothstep(0.0, arm * 0.8, abs(gd.x))) * (1.0 - smoothstep(0.0, r * 0.13, abs(gd.y)));
-    float d2 = (1.0 - smoothstep(0.0, arm * 0.8, abs(gd.y))) * (1.0 - smoothstep(0.0, r * 0.13, abs(gd.x)));
-    return core * 1.5 + (sx + sy) * 0.95 + (d1 + d2) * 0.55;
-}
-
-// ── SHOOTING STARS ───────────────────────────────────────────────────────────
-// Streaks that SHOOT ACROSS the whole sky, each firing once per randomised cycle
-// from a random edge point, angle and length — no two share a time or place; some
-// cycles stay empty so it is never crowded. A big bright FIBRE head and a long
-// trail of DIAMOND GLINTS (gemGlint, cool CRYST tint) that flash and turn as it
-// travels. Real depth: near = large & bright, far = small & faint. Returns its own
-// additive colour. Portable GLSL.
-vec3 shootingStars(vec2 fc, vec2 res, float t) {
-    vec3 acc   = vec3(0.0);
-    float sc   = max(1.0, res.y / REF_H);
-    float diag = length(res);
-    for (int i = 0; i < 3; i++) {
-        float fi  = float(i);
-        float per = 5.5 + 4.0 * h11(fi * 12.9 + 3.1);   // a firing every few seconds
-        float tt  = t + per * h11(fi * 7.7 + 1.3);
-        float cyc = floor(tt / per);
-        float lp  = fract(tt / per);
-        vec2  hsd = vec2(cyc, fi * 31.0 + 5.0);
-        if (h21(hsd + 2.33) < 0.32) continue;           // here and there, but actually visible
-        float dur = 0.24 + 0.10 * h21(hsd + 1.91);      // slow enough to watch it cross
-        if (lp > dur) continue;
-        float u    = lp / dur;
-        float life = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.82, 1.0, u));
-        if (life <= 0.0) continue;
-
-        float dep  = h21(hsd + 0.73);                    // depth 0..1
-        float near = 0.45 + 0.55 * dep;                  // all visible; near = bigger
-        float ww   = (1.9 + 3.2 * near) * sc;            // smaller heads/points
-
-        vec2  p0   = vec2((-0.10 + 1.15 * h21(hsd + 0.11)) * res.x,
-                          (0.62 + 0.42 * h21(hsd + 0.57)) * res.y);
-        float ang  = -0.18 - 0.95 * h21(hsd + 0.93);
-        vec2  dir  = vec2(cos(ang), sin(ang));
-        vec2  nrm  = vec2(-dir.y, dir.x);
-        float rlen = h21(hsd + 1.37);
-        float span = (0.85 + 0.55 * rlen) * diag * (0.6 + 0.5 * near);  // crosses the sky
-        vec2  head = p0 + dir * span * u;
-        float tl   = (0.24 + 0.16 * rlen) * diag * (0.6 + 0.5 * near);  // trail length
-
-        vec2  d     = fc - head;
-        float along = dot(d, -dir);
-        float sperp = dot(d, nrm);
-        float onSeg = step(0.0, along) * step(along, tl);
-        float fade  = pow(1.0 - clamp(along / tl, 0.0, 1.0), 1.25);
-
-        // SMALL crisp head — a tight point, only a subtle glint, no big spiky star
-        float dh   = length(d);
-        float core = 1.0 - smoothstep(0.0, ww * 0.40, dh); core *= core;  // small tight point
-        float hgl  = gemGlint(d, ww * 0.55, 0.7) * 0.45;                  // subtle, small
-        float glow = (1.0 - smoothstep(0.0, ww * 2.0, dh)) * 0.10;        // faint halo only
-        float base = (1.0 - smoothstep(0.0, ww * 0.6, abs(sperp))) * fade * onSeg * 0.40;
-        acc += FIBRE * life * near * (core * 1.7 + hgl + glow + base);
-
-        // DIAMOND-DUST TRAIL — tons of tiny twinkling diamonds packed in a fine 2D
-        // grid in the trail's own frame, collectively forming the streak. Dense and
-        // bright near the head, feathering down to the tail and across the band, each
-        // a gem glint flashing on its own phase.
-        float along01 = clamp(along / tl, 0.0, 1.0);
-        float bandH   = ww * (1.9 - 1.05 * along01);         // fuller trail, narrows to the tail
-        if (onSeg > 0.5 && abs(sperp) < bandH) {
-            float cs  = 1.7 * sc;                            // very fine cells -> tons of tiny diamonds
-            vec2  gid = floor(vec2(along, sperp) / cs);
-            float oc  = h21(gid * 1.7 + vec2(cyc, fi * 13.0));
-            if (oc >= 0.14) {                               // ~86% of cells carry a diamond — tons
-                vec2  ctr = (gid + 0.5 + (fract(vec2(oc * 91.7, oc * 57.3)) - 0.5) * 0.6) * cs;
-                vec2  gg  = vec2(along, sperp) - ctr;
-                float ph  = 6.28318 * h21(gid * 3.1 + vec2(fi, cyc * 2.0));
-                float fl  = pow(max(0.0, sin(t * (12.0 + 16.0 * oc) + ph)), 3.3); // more lit at once
-                float gl  = gemGlint(gg, cs * (0.55 + 0.40 * oc) * mix(1.0, 0.55, along01), fl)
-                          * (0.28 + 2.8 * fl);               // harder + brighter
-                float across = 1.0 - smoothstep(bandH * 0.28, bandH, abs(sperp));
-                acc += mix(FIBRE, CRYST, 0.55) * life * near * gl * fade * across;
-            }
-        }
-    }
-    return acc;
-}
-
 void main() {
     vec2 res = uRes.xy;
     vec2 fc = vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y) * res;
@@ -374,10 +276,6 @@ void main() {
                  0.90 * dens, 401.0, gauge, uTime, twd, 1.34);
 
     vec3 col = FIBRE * min(v, 1.0) * clamp(uLook.z, 0.0, 2.0);
-
-    // shooting stars on top — their own colour (FIBRE head + streak, cool CRYST
-    // diamond glints), master-scaled like the field.
-    col += shootingStars(fc, res, uTime) * clamp(uLook.z, 0.0, 2.0);
 
     // Opaque. This surface IS the ground, so the void has to be this shader's
     // own black and not whatever happens to be underneath it — property 3 is

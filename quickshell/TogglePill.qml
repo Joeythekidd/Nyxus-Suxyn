@@ -390,6 +390,14 @@ Item {
     // Right-hand zone of a `more` pill. Declared after the Pane so it sits above the
     // pill's own TapHandler in the event order and takes the tap first.
     Item {
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: pill.label + ", " + qsTr("more options")
+        Accessible.focusable: true
+        Accessible.onPressAction: pill.moreTapped()
+        Keys.onReturnPressed: function (e) { pill.moreTapped(); e.accepted = true; }
+        Keys.onSpacePressed: function (e) { pill.moreTapped(); e.accepted = true; }
+        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
         visible: pill.more && pill.enabled && pill.editMark === ""
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
         anchors.bottomMargin: 4

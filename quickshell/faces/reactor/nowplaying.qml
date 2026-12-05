@@ -29,7 +29,7 @@ Item {
     readonly property real cy: 91
     readonly property color heatC: face.playing ? FaceKit.l0 : FaceKit.l4
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -47,7 +47,7 @@ Item {
         }
         // progress: 48 segments round the core
         FaceArc {
-            layer.enabled: true; layer.smooth: true
+            layer.enabled: true; layer.textureSize: Theme.texSize(width, height); layer.smooth: true
             x: face.cx - 72; y: face.cy - 72; width: 144; height: 144
             cx: 72; cy: 72; r: 62; lw: 6; a0: -90; sweep: 360; n: 48
             frac: face.hasTimeline ? face.frac : 0
@@ -128,7 +128,7 @@ Item {
         readonly property real ty: 140
         MediaGlyph {
             readonly property bool can: face.media ? face.media.canGoPrevious === true : false
-            x: 190 - width / 2; y: m.ty - height / 2
+            x: Theme.px(190 - width / 2); y: Theme.px(m.ty - height / 2)
             name: "prev"; size: 15
             color: can ? FaceKit.muted : FaceKit.seam
             TapHandler { enabled: parent.can; onTapped: face.media.previous() }
@@ -140,20 +140,20 @@ Item {
         }
         MediaGlyph {
             readonly property bool can: face.media ? face.media.canTogglePlaying === true : false
-            x: 236 - width / 2; y: m.ty - height / 2
+            x: Theme.px(236 - width / 2); y: Theme.px(m.ty - height / 2)
             name: face.playing ? "pause" : "play"; size: 18
             color: can ? FaceKit.l0 : FaceKit.seam
             TapHandler { enabled: parent.can; onTapped: face.media.togglePlaying() }
         }
         MediaGlyph {
             readonly property bool can: face.media ? face.media.canGoNext === true : false
-            x: 282 - width / 2; y: m.ty - height / 2
+            x: Theme.px(282 - width / 2); y: Theme.px(m.ty - height / 2)
             name: "next"; size: 15
             color: can ? FaceKit.muted : FaceKit.seam
             TapHandler { enabled: parent.can; onTapped: face.media.next() }
         }
         MediaGlyph {
-            x: 318 - width / 2; y: m.ty - height / 2
+            x: Theme.px(318 - width / 2); y: Theme.px(m.ty - height / 2)
             name: "more"; size: 15
             color: FaceKit.dim
             TapHandler { onTapped: Bus.openMedia() }

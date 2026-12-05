@@ -13,6 +13,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import QtQuick
 import QtQuick.Layouts
+import "NotifyRules.js" as NotifyRules
 
 SetPage {
     id: page
@@ -263,6 +264,144 @@ SetPage {
             sub: qsTr("Notifications and media while locked · the switches are in Privacy")
             navigates: true
             onActivated: Bus.openSettings("screenlock")
+        }
+    }
+
+    // ══ PER-APP RULES (Q-038 / AUD-025) ════════════════════════════════
+    // Every app that has sent a notification here (and any you pre-set) with its own Allow and
+    // Sound. The rules are `notify_apps`, enforced in Sys.qml's one notification path. A blocked
+    // app is silenced, not lost: its notifications are still in the inbox.
+    property string appQuery: ""
+    property string addName: ""
+    property int _rulesTick: 0
+    readonly property var appRules: { page._rulesTick; return SettingsStore.value("notify_apps", null); }
+    readonly property var appNames: NotifyRules.filter(Sys.notifyApps, page.appQuery)
+    readonly property var appSummary: NotifyRules.summary(Sys.notifyApps, page.appRules)
+    readonly property string addError: page.addName.trim() === "" ? "" : NotifyRules.nameError(page.addName)
+
+    SetCard {
+        heading: qsTr("Apps")
+        tone: page.tone
+        summary: page.appSummary.total === 0 ? ""
+                 : (page.appSummary.blocked > 0 ? qsTr("%1 blocked").arg(page.appSummary.blocked)
+                    : page.appSummary.quiet > 0 ? qsTr("%1 silent").arg(page.appSummary.quiet)
+                    : qsTr("%1 apps").arg(page.appSummary.total))
+        summaryTone: "dim"
+        note: qsTr("Each app can be allowed or blocked, and kept silent. A blocked app is not lost: what it sends still waits in Recent notifications. An app appears here once it has sent something.")
+
+        SetRow {
+            visible: page.appSummary.total > 0
+            icon: "search"
+            title: qsTr("Find an app")
+            SetField {
+                id: appFind
+                placeholder: qsTr("Search apps")
+                text: page.appQuery
+                onEdited: function (t) { page.appQuery = t; }
+            }
+        }
+
+        Repeater {
+            model: page.appNames
+            delegate: SetRow {
+                id: ar
+                required property var modelData
+                icon: "bell"
+                title: String(ar.modelData)
+                sub: NotifyRules.describe(page.appRules, ar.modelData)
+                Row {
+                    spacing: Theme.s4
+                    SetButton {
+                        visible: Sys.hasAppNotifyRule(ar.modelData)
+                        text: qsTr("Reset")
+                        small: true
+                        ghost: true
+                        onClicked: { Sys.clearAppNotifyRule(ar.modelData); page._rulesTick++; }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        renderType: Theme.textCrisp
+                        text: qsTr("Sound")
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.instTCap
+                    }
+                    SetSwitch {
+                        tone: page.tone
+                        checked: NotifyRules.sound(page.appRules, ar.modelData)
+                        enabled: NotifyRules.allowed(page.appRules, ar.modelData)
+                        onToggled: function (v) { Sys.setAppNotifyRule(ar.modelData, "sound", v); page._rulesTick++; }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        renderType: Theme.textCrisp
+                        text: qsTr("Allow")
+                        color: Theme.textDim
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.instTCap
+                    }
+                    SetSwitch {
+                        tone: page.tone
+                        checked: NotifyRules.allowed(page.appRules, ar.modelData)
+                        onToggled: function (v) { Sys.setAppNotifyRule(ar.modelData, "allow", v); page._rulesTick++; }
+                    }
+                }
+            }
+        }
+
+        SetEmpty {
+            visible: page.appSummary.total === 0
+            icon: "bell"
+            title: qsTr("No app has sent a notification yet")
+            text: qsTr("One appears here as soon as it does. You can also set one up ahead of time below.")
+        }
+        SetEmpty {
+            visible: page.appSummary.total > 0 && page.appNames.length === 0
+            icon: "search"
+            title: qsTr("No app matches")
+            text: qsTr("Nothing is called that. Clear the search to see them all.")
+        }
+
+        SetRow {
+            visible: page.appSummary.total > 0
+            icon: "bell-off"
+            title: qsTr("All apps")
+            sub: qsTr("Allow or block every app at once. Critical alerts always get through.")
+            Row {
+                spacing: Theme.s3
+                SetButton { text: qsTr("Allow all"); small: true; onClicked: { Sys.setAllAppNotify(true); page._rulesTick++; } }
+                SetButton { text: qsTr("Block all"); small: true; danger: true; confirmText: qsTr("Block all apps"); onClicked: { Sys.setAllAppNotify(false); page._rulesTick++; } }
+            }
+        }
+
+        SetRow {
+            icon: "plus"
+            title: qsTr("Set up an app ahead of time")
+            sub: page.addError !== "" ? page.addError : qsTr("Type its name as its notifications show it")
+            Row {
+                spacing: Theme.s3
+                SetField {
+                    id: addField
+                    placeholder: qsTr("App name")
+                    invalid: page.addError !== ""
+                    maximumLength: 64
+                    text: page.addName
+                    onEdited: function (t) { page.addName = t; }
+                    onAccepted: addBtn.clicked()
+                }
+                SetButton {
+                    id: addBtn
+                    text: qsTr("Block it")
+                    small: true
+                    enabled: page.addName.trim() !== "" && page.addError === ""
+                    onClicked: {
+                        if (page.addName.trim() === "" || page.addError !== "") return;
+                        Sys.setAppNotifyRule(page.addName.trim(), "allow", false);
+                        page.addName = "";
+                        page._rulesTick++;
+                    }
+                }
+            }
         }
     }
 
@@ -521,6 +660,18 @@ SetPage {
 
         SetRow {
             icon: "refresh"
+            title: qsTr("Restart to finish updating")
+            sub: qsTr("One reminder when an update needs a restart · the card in Updates always shows it")
+
+            SetSwitch {
+                key: "notify_restart_prompt"
+                defaultValue: true
+                tone: page.tone
+            }
+        }
+
+        SetRow {
+            icon: "refresh"
             title: qsTr("Updates")
             sub: qsTr("New updates are announced here · install them in Updates")
             navigates: true
@@ -540,7 +691,7 @@ SetPage {
         // TRK-3664 adds the three the redesigned card brought with it.
         keys: ["notify_auto_dnd", "toast_seconds", "toast_stack", "toast_corner", "toast_actions",
                "toast_dwell", "ui_sound_notify", "notify_battery",
-               "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report",
+               "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report", "notify_restart_prompt",
                "osd_position", "notifications"]   // TRK-4300: quiet-hours block
     }
 }

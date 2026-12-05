@@ -494,8 +494,9 @@ SetPage {
                 var w = String(Sys.batteryStatusWord || "");
                 if (Sys.batteryCharging)
                     return w !== "" ? w.charAt(0).toUpperCase() + w.substring(1) : qsTr("On the charger");
-                return Sys.batteryPercent <= 15 ? qsTr("On battery · if you wait, it will sleep, then switch off")
-                                                : qsTr("On battery");
+                return Sys.batteryPercent <= BatteryWatch.lowPercent
+                    ? qsTr("On battery · at %1% it will %2 by itself").arg(BatteryWatch.actionPercent).arg(BatteryWatch.actionPhrase)
+                    : qsTr("On battery");
             }
             valueText: qsTr("%1%").arg(Sys.batteryPercent)
         }

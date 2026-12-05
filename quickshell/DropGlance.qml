@@ -350,7 +350,7 @@ Item {
                 var ctx = getContext("2d");
                 ctx.reset();
                 var w = width, h = height, cx = w * 0.5, cy = h * 0.5, r = w * 0.26;
-                ctx.lineWidth = Math.max(1.4, w * 0.065);
+                ctx.lineWidth = Math.max(1.4, w * 0.065);   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
                 ctx.lineCap = "round"; ctx.lineJoin = "round";
                 var sunC = wm.day ? wm.ink : wm.sub;
                 function sun(ox, oy, rr) {
@@ -449,7 +449,7 @@ Item {
             anchors.fill: parent
             radiusTL: 0; radiusTR: 0
             radiusBR: Theme.r3; radiusBL: Theme.r3
-            body: 0; wash: 0; edging: 0.85
+            body: 0; wash: 0; edging: Theme.edgeG(0.85)
         }
         MirrorEdge {
             radiusTL: 0; radiusTR: 0
@@ -461,7 +461,7 @@ Item {
             radius: Theme.r3
             color: "transparent"
             borderWidth: Theme.lookOutlineW
-            borderColor: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.62 : 0.45)
+            borderColor: Theme.seamC(Theme.lookMagma ? 0.62 : 0.45)
         }
     }
 

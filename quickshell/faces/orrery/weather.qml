@@ -40,7 +40,7 @@ Item {
         return FaceKit.clamp(((nowMin - host.sunsetMin + 1440) % 1440) / Math.max(1, nightLen));
     }
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -116,8 +116,8 @@ Item {
                         readonly property bool rain: face.sky === "rain"
                         x: rx
                         y: 90 + ((r0 + amb.t * (rain ? 40 : 10)) % 60)
-                        width: rain ? 1 : 1.6
-                        height: rain ? 5 : 1.6
+                        width: Theme.px(rain ? 1 : 1.6)
+                        height: Theme.px(rain ? 5 : 1.6)
                         color: FaceKit.a(FaceKit.l5, 0.45)
                     }
                 }

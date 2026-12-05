@@ -46,6 +46,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 Item {
+    activeFocusOnTab: chip.enabled && !chip.bare
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: Theme.a11yLabel(chip).length > 0 ? Theme.a11yLabel(chip) : chip.icon
+    Accessible.focusable: true
+    Accessible.onPressAction: { chip.active = !chip.active; chip.toggled(); chip.ignite(); }
+    Keys.onReturnPressed: function (e) { { chip.active = !chip.active; chip.toggled(); chip.ignite(); }; e.accepted = true; }
+    Keys.onSpacePressed: function (e) { { chip.active = !chip.active; chip.toggled(); chip.ignite(); }; e.accepted = true; }
+    FocusRing { anchors.fill: parent; radius: height / 2; active: parent.activeFocus }
     id: chip
 
     // ── the control ──────────────────────────────────────────────────

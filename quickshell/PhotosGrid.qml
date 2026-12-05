@@ -414,8 +414,9 @@ Item {
                             Text {
                                 text: rowItem.modelData.title || ""
                                 color: Theme.text
-                                font.family: Theme.fUiTitle
-                                font.pixelSize: rowItem.modelData.big ? Theme.tDisplay : (g.mode === "all" ? Theme.tHead : Theme.tTitle)
+                                readonly property int titlePx: rowItem.modelData.big ? Theme.tDisplay : (g.mode === "all" ? Theme.tHead : Theme.tTitle)
+                                font.family: Theme.uiFont(titlePx)
+                                font.pixelSize: titlePx
                                 font.weight: Font.DemiBold
                                 renderType: Theme.textCrisp
                             }
@@ -501,7 +502,7 @@ Item {
                                     Text {
                                         text: memo.modelData.ago === 1 ? qsTr("1 year ago") : qsTr("%1 years ago").arg(memo.modelData.ago)
                                         color: Theme.text
-                                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
                                     }
                                     Text {
@@ -592,7 +593,7 @@ Item {
                                 Text {
                                     text: card.isYear ? card.obj.y : g.ymTitle(card.obj.ym)
                                     color: Theme.text
-                                    font.family: Theme.fUiTitle
+                                    font.family: Theme.uiFont(card.isYear ? Theme.tJumbo : Theme.tHead)
                                     font.pixelSize: card.isYear ? Theme.tJumbo : Theme.tHead
                                     font.weight: Font.Bold
                                     renderType: Theme.textCrisp
@@ -832,7 +833,7 @@ Item {
             }
         }
         SmoothRect {
-            x: (scrub.width - width) / 2
+            x: Theme.px((scrub.width - width) / 2)
             y: scrub.thumbF * scrub.height
             width: 6; height: scrub.thumbH
             radius: 3
@@ -842,7 +843,7 @@ Item {
         Rectangle {
             visible: scrubMa.containsMouse || scrubMa.pressed
             x: -width - Theme.s2
-            y: Math.max(0, Math.min(scrub.height - height, scrubMa.mouseY - height / 2))
+            y: Theme.px(Math.max(0, Math.min(scrub.height - height, scrubMa.mouseY - height / 2)))
             width: tipText.implicitWidth + 2 * Theme.s4
             height: tipText.implicitHeight + 2 * Theme.s2
             radius: Theme.r1

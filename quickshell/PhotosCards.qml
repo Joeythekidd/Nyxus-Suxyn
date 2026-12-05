@@ -113,7 +113,7 @@ Item {
                         delegate: PhotosTile {
                             required property int index
                             width: art.width - Math.round(art.width * 0.66) - 2
-                            height: (art.height - 8) / 3
+                            height: Theme.pxCell(index, 3, art.height, 4)
                             src: cd.thumbAt(index + 1)
                             radius: Theme.r2
                             showMarks: false
@@ -127,7 +127,7 @@ Item {
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.accent, cd.hot ? 0.12 : 0.05)
-                    border.width: 1.5
+                    border.width: Theme.strokeW(1.5)
                     border.color: Theme.soften(Theme.accent, cd.hot ? 0.8 : 0.4)
                     Column {
                         anchors.centerIn: parent

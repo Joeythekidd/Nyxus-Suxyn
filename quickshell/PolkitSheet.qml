@@ -153,7 +153,7 @@ PanelWindow {
         var r = /[`'‘“]([^`'’”]+)['’”]\s+as\b/.exec(String(m));
         return r ? r[1] : "";
     }
-    function io() { return Quickshell.shellPath("polkit-io.py"); }
+    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/polkit-io.py"; }
     function focusField() { if (pk.open) pass.forceActiveFocus(); }
 
     Process {

@@ -24,6 +24,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import "NyxOpen.js" as NyxOpen
+import "PhotosHistory.js" as PhotosHistory
 import QtQuick
 import QtQuick.Layouts
 import "./appkit"
@@ -125,6 +126,8 @@ AppWindow {
         id: plib
         onOpened: function (paths, index) { win.openList(paths, index, "view"); }
         onNotice: function (t) { win.say(t); }
+        onNoticeUndo: function (t, run) { win.sayUndo(t, run); }
+        onNoticeSoft: function (t) { if (!win.noticeRun) win.say(t); }
     }
     function videoPath(p) { return /\.(mp4|mov|m4v|mkv|webm|avi|3gp)$/i.test(String(p || "")); }
     function poke() { win.idle = false; idleTimer.restart(); }
@@ -165,6 +168,8 @@ AppWindow {
         win.playing = false;
         if (!show.start(paths, index)) { win.say(qsTr("A slideshow needs pictures (clips are skipped).")); return; }
         win.goFullscreen(true);
+        // the library (or a menu closing) may take focus back as it hides: the show keeps the keys
+        Qt.callLater(function () { if (show.running) show.forceActiveFocus(); });
     }
     function toggleFav() {
         if (!win.current.length || !win.pinfo.indexed) return;
@@ -215,7 +220,7 @@ AppWindow {
         return i >= 0 ? p.substring(i + 1) : p;
     }
 
-    function io() { return Quickshell.shellPath("viewer-io.py"); }
+    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/viewer-io.py"; }
     function fileUrl(p) {
         var s = String(p || "");
         if (!s.length) return "";
@@ -348,20 +353,62 @@ AppWindow {
         return false;
     }
     function say(text) {
+        win.noticeRun = null;
         win.notice = text;
         win.status = text;
+        noticeTimer.interval = 2800;
         noticeTimer.restart();
     }
-    function takeKeys() { keyHost.forceActiveFocus(); }
-    // Print: the shared sheet. A picture prints fitted to the page; the file on disk is what is printed
-    // (a turn that is not saved yet is not in it).
-    function printPath(path) {
-        if (!path || !path.length || win.videoPath(path) || win.isArchivePath(path)) return;
-        prn.open({ kind: "file", path: path, title: String(path).split("/").pop() });
+    // a notice with an Undo button: `run` puts it back (it stays a little longer so there is time to reach it)
+    property var noticeRun: null
+    function sayUndo(text, run) {
+        win.notice = text;
+        win.status = text;
+        win.noticeRun = run || null;
+        noticeTimer.interval = 7000;
+        noticeTimer.restart();
     }
+    // Undo for the folder viewer's Trash (it trashes through viewer-io): find those files in the Trash by where
+    // they came from (newest first), put them back, and show the first one again
+    property var trashGone: []
+    function undoTrashOf(paths, wasIdx) {
+        plib.call(["trashlist"], function (j) {
+            var items = (j && j.items) || [], ids = [];
+            for (var k = 0; k < paths.length; k++)
+                for (var t = 0; t < items.length; t++)
+                    if (items[t].orig === paths[k] && ids.indexOf(items[t].id) < 0) { ids.push(items[t].id); break; }
+            if (!ids.length) { win.say(qsTr("That is no longer in the Trash.")); return; }
+            plib.restore(ids, function (back) {
+                if (win.libraryOn || !back.length) return;
+                var g = win.files.slice(), at = Math.max(0, Math.min(wasIdx, g.length));
+                for (var b = back.length - 1; b >= 0; b--) if (g.indexOf(back[b]) < 0) g.splice(at, 0, back[b]);
+                win.files = g; win.index = Math.max(0, g.indexOf(back[0]));
+                win.newPicture(); win.showCurrent(); win.loadThumbs();
+            });
+        });
+    }
+    function holdNotice() { if (win.noticeRun) noticeTimer.restart(); }
+    function runNoticeUndo() {
+        var r = win.noticeRun;
+        win.noticeRun = null;
+        win.notice = "";
+        if (r) r();
+    }
+    function takeKeys() { keyHost.forceActiveFocus(); }
+    // after a sheet: the library's grid takes the keys again (its own Esc, arrows, Delete), else the picture
+    function keysBack() { if (win.libraryOn) library.focusGrid(); else win.takeKeys(); }
+    // Print: the shared sheet, as photos: a print size (several to a sheet), a full page, or a contact sheet
+    // of a selection. The file on disk is what is printed (a turn that is not saved yet is not in it).
+    function printPaths(paths) {
+        var ps = (paths || []).filter(function (p) { return p && p.length && !win.videoPath(p) && !win.isArchivePath(p); });
+        if (!ps.length) { win.say(qsTr("There is no picture to print (clips cannot be printed).")); return; }
+        prn.open({ kind: "photos", paths: ps, layout: ps.length > 12 ? "contact" : "full",
+                   title: ps.length === 1 ? String(ps[0]).split("/").pop() : qsTr("%1 pictures").arg(ps.length) });
+    }
+    function printPath(path) { win.printPaths([path]); }
     function printCurrent() {
         if (!win.current.length || win.isVideo || win.isArchivePath(win.current)) { win.say(qsTr("There is no picture to print.")); return; }
-        prn.open({ kind: "file", path: win.current, title: win.currentName });
+        win.printPaths([win.current]);
     }
     // `fullscreen` is the window's own property (Quickshell FloatingWindow): it asks the compositor
     function goFullscreen(on) { win.fullscreen = on; }
@@ -518,6 +565,7 @@ AppWindow {
             win.ed.reset();
             win.editRot0 = win.rot;
             win.editFlip0 = win.flip;
+            win.histClear();
             // the picture's own turn / mirror stay and are part of the edit
         } else if (m === "compare") {
             win.playing = false;
@@ -591,7 +639,47 @@ AppWindow {
     readonly property string editLine: win.editDirty
         ? qsTr("Result %1 × %2 px  ·  %3 MP  ·  will be saved as “%4”, beside the original").arg(win.outW).arg(win.outH).arg(win._mp(win.outW, win.outH)).arg(win.saveName)
         : qsTr("Editing “%1”. The original is never changed: Save a copy writes a new picture.").arg(win.currentName)
+    // ── undo / redo of the edit session: every settled change (a pause after a drag or slider move) is one step ──
+    readonly property string editSig: win.editing ? JSON.stringify(win.ed.snapshot(win.rot, win.flip)) : ""
+    property var editHist: PhotosHistory.fresh("")
+    property bool histBusy: false
+    readonly property int undoDepth: win.editHist.undo.length
+    readonly property int redoDepth: win.editHist.redo.length
+    readonly property bool canUndo: win.editing && PhotosHistory.canUndo(win.editHist, win.editSig)
+    readonly property bool canRedo: win.editing && PhotosHistory.canRedo(win.editHist)
+    function histClear() { histT.stop(); win.editHist = PhotosHistory.fresh(win.editSig); }
+    onEditSigChanged: { if (win.editing && !win.histBusy) histT.restart(); }
+    onEditingChanged: win.histClear()
+    function histCommit() {
+        histT.stop();
+        if (!win.editing || win.histBusy) return;
+        win.editHist = PhotosHistory.commit(win.editHist, win.editSig);
+    }
+    function histApply(sig) {
+        var o = JSON.parse(sig);
+        win.histBusy = true;
+        win.ed.restore(o);
+        win.rot = o.rot; win.flip = o.flip;
+        win.histBusy = false;
+        win.persist();
+    }
+    function undoEdit() {
+        var r = PhotosHistory.undo(win.editHist, win.editSig);
+        win.editHist = r.h;
+        if (r.apply === null) return false;
+        win.histApply(r.apply);
+        return true;
+    }
+    function redoEdit() {
+        var r = PhotosHistory.redo(win.editHist, win.editSig);
+        win.editHist = r.h;
+        if (r.apply === null) return false;
+        win.histApply(r.apply);
+        return true;
+    }
+    Timer { id: histT; interval: 450; onTriggered: win.histCommit() }
     function resetEdit() {
+        win.histCommit();
         win.ed.reset();
         win.rot = win.editRot0;
         win.flip = win.editFlip0;
@@ -641,13 +729,18 @@ AppWindow {
         var shift = (mods & Qt.ShiftModifier) !== 0;
         if (mods & Qt.AltModifier) return false;
         win.poke();
+        // a running slideshow owns every key (Esc ends the show, never the window), wherever focus is
+        if (show.running) return show.key(key, mods);
+        // Undo a move to Recently Deleted while its notice is up
+        if (ctrl && !shift && key === Qt.Key_Z && win.noticeRun && !win.editing) { win.runNoticeUndo(); return true; }
         // the library has its own keys (the grid's, PhotosLibrary.key); what reaches here is unused there
         if (win.libraryOn) {
             if (ctrl && key === Qt.Key_O) { win.pick(); return true; }
-            if (ctrl && key === Qt.Key_P) { var sp = plib.selected(); if (sp.length === 1) { win.printPath(sp[0]); return true; } win.say(qsTr("Select one picture to print.")); return true; }
+            if (ctrl && key === Qt.Key_P) { var sp = plib.selected(); if (sp.length) { win.printPaths(sp); return true; } win.say(qsTr("Select the pictures to print.")); return true; }
+            // Esc with pictures selected clears the selection (wherever focus is, e.g. after a sheet closed)
+            if (key === Qt.Key_Escape && plib.selCount > 0) { plib.clearSel(); return true; }
             return false;                       // Esc with nothing selected: the window closes
         }
-        if (show.running) return false;
         // a clip on the stage: its own transport keys first
         if (win.isVideo && win.mode === "view" && !ctrl && videoItem.key(key, mods)) return true;
         if (key === Qt.Key_Backspace) { win.backToLibrary(); return true; }
@@ -658,7 +751,8 @@ AppWindow {
             if (win.rot !== 0 || win.flip !== "") { win.saveEdit("copy", ""); return true; }
             return false;
         }
-        if (ctrl && key === Qt.Key_Z) { if (win.editing) { win.ed.reset(); return true; } return false; }
+        if (ctrl && key === Qt.Key_Z) { if (!win.editing) return false; if (shift) win.redoEdit(); else win.undoEdit(); return true; }
+        if (ctrl && key === Qt.Key_Y) { if (!win.editing) return false; win.redoEdit(); return true; }
         if (ctrl && key === Qt.Key_P) { win.printCurrent(); return true; }
         if (ctrl && key === Qt.Key_R) { if (win.current.length) Quickshell.execDetached(win.actCmd("open-folder", win.current)); return true; }
         switch (key) {
@@ -853,12 +947,23 @@ AppWindow {
                 win.index = Math.max(0, Math.min(wasIdx, f.length - 1));
                 win.newPicture();
                 win.showCurrent();
-                win.say(qsTr("Moved to Recently Deleted"));
+                var ids = j.ids || [];
+                if (ids.length) win.sayUndo(qsTr("Moved to Recently Deleted"), function () {
+                    plib.restore(ids, function (back) {
+                        if (win.libraryOn || !back.length) return;
+                        var g = win.files.slice();
+                        g.splice(Math.min(wasIdx, g.length), 0, back[0]);
+                        win.files = g; win.index = Math.min(wasIdx, g.length - 1);
+                        win.newPicture(); win.showCurrent();
+                    });
+                });
+                else win.say(qsTr("Moved to Recently Deleted"));
                 plib.reload();
                 if (!f.length) win.backToLibrary();
             });
             return;
         }
+        win.trashGone = [win.current];
         trashProc.command = ["python3", win.io(), "trash", win.current];
         trashProc.running = false;
         trashProc.running = true;
@@ -866,16 +971,25 @@ AppWindow {
     function trashPicks() {
         if (!win.picks.length) return;
         if (win.listMode === "library") {
-            var ps = win.picks.slice(), cur = win.current;
+            var ps = win.picks.slice(), cur = win.current, before = win.files.slice();
             win.picks = [];
             plib.call(["trash"].concat(ps), function (j) {
-                var moved = j && j.moved ? j.moved : [];
+                var moved = j && j.moved ? j.moved : [], ids = j && j.ids ? j.ids : [];
                 var f = win.files.filter(function (x) { return moved.indexOf(x) < 0; });
                 win.files = f;
                 var i = f.indexOf(cur);
                 win.index = i >= 0 ? i : Math.max(0, Math.min(win.index, f.length - 1));
                 win.newPicture(); win.showCurrent();
-                win.say(qsTr("Moved %1 to Recently Deleted").arg(moved.length));
+                if (ids.length) win.sayUndo(qsTr("Moved %1 to Recently Deleted").arg(moved.length), function () {
+                    plib.restore(ids, function (back) {
+                        if (win.libraryOn || !back.length) return;
+                        var at = win.current;
+                        win.files = before.filter(function (x) { return moved.indexOf(x) < 0 || back.indexOf(x) >= 0; });
+                        win.index = Math.max(0, win.files.indexOf(at));
+                        win.newPicture(); win.showCurrent();
+                    });
+                });
+                else win.say(qsTr("Moved %1 to Recently Deleted").arg(moved.length));
                 plib.reload();
                 if (!f.length) win.backToLibrary();
             });
@@ -925,6 +1039,7 @@ AppWindow {
         else plib.pause();
     }
     onCurrentChanged: {
+        if (win.editing) win.histClear();
         win.poke();
         win.showCurrent();
         if (win.comparing && win.current === win.cmpPath) win.cmpPath = win.otherPicture(1);
@@ -972,7 +1087,8 @@ AppWindow {
                                     fit: Math.round(win.fitScale * 1000) / 1000, fullscreen: win.fullscreen,
                                     askTrash: win.askTrash, notice: win.notice,
                                     mode: win.mode, rot: win.rot, flip: win.flip, compare: win.cmpPath, cmpMode: win.cmpMode,
-                                    editChanged: win.ed.changed });
+                                    editChanged: win.ed.changed,
+                                    show: { running: show.running, paused: show.paused, at: show.at, count: show.order.length, shown: show.shownPath, every: show.every } });
         }
         function key(name: string): string {
             var map = { "Enter": Qt.Key_Return, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Escape": Qt.Key_Escape,
@@ -984,6 +1100,10 @@ AppWindow {
             if (map[name] === undefined) return "unknown key";
             return win.onKey(map[name], 0) ? "handled" : "not handled";
         }
+        function undo(): string { return win.undoEdit() ? "undone" : "nothing to undo"; }
+        function redo(): string { return win.redoEdit() ? "redone" : "nothing to redo"; }
+        function editdepth(): string { win.histCommit(); return "undo=" + win.undoDepth + " redo=" + win.redoDepth + " dirty=" + win.editDirty + " rot=" + win.rot + " bright=" + win.ed.bright.toFixed(2) + " angle=" + win.ed.angle.toFixed(1); }
+        function adjust(kv: string): string { var a = kv.split("="); win.ed[a[0]] = parseFloat(a[1]); return kv; }
         function click(): string { win.clickZoomAt(picFlick.width / 2, picFlick.height / 2); return "clicked"; }
         function menu(): string {
             var r = win.fileContextEntries(win.current), out = [];
@@ -1167,7 +1287,8 @@ AppWindow {
                         win.shown = win.current.length ? win.shown : "";
                         if (win.files.length) {
                             win.refreshInfo();
-                            win.say(qsTr("Moved to the Trash"));
+                            var gone = win.trashGone.slice();
+                            win.sayUndo(qsTr("Moved to the Trash"), function () { win.undoTrashOf(gone, wasIdx); });
                         } else {
                             win.imgW = 0; win.imgH = 0;
                             win.status = qsTr("No more pictures in that folder.");
@@ -1199,8 +1320,11 @@ AppWindow {
                         if (win.files.length) { win.refreshInfo(); win.showCurrent(); }
                         else { win.imgW = 0; win.imgH = 0; win.shown = ""; win.status = qsTr("No more pictures in that folder."); }
                         win.loadThumbs();
-                        win.say(j.failed.length ? qsTr("Moved %1 to the Trash, %2 could not be moved").arg(j.moved.length).arg(j.failed.length)
-                                                : qsTr("Moved %1 pictures to the Trash").arg(j.moved.length));
+                        var went = (j.moved || []).slice(), at = win.index;
+                        var tmsg = j.failed.length ? qsTr("Moved %1 to the Trash, %2 could not be moved").arg(j.moved.length).arg(j.failed.length)
+                                                   : qsTr("Moved %1 pictures to the Trash").arg(j.moved.length);
+                        if (went.length) win.sayUndo(tmsg, function () { win.undoTrashOf(went, at); });
+                        else win.say(tmsg);
                     } else
                         win.say(qsTr("Those pictures could not be moved to the Trash."));
                 } catch (e) { win.say(qsTr("Those pictures could not be moved to the Trash.")); }
@@ -1318,7 +1442,7 @@ AppWindow {
             }
         }
     }
-    Timer { id: noticeTimer; interval: 2800; onTriggered: win.notice = "" }
+    Timer { id: noticeTimer; interval: 2800; onTriggered: { win.notice = ""; win.noticeRun = null; } }
 
     // ── APP KIT · the figures the summary strip carries ──────────────────
     // Derived from what the app already holds (files, index, imgW/imgH, bytes,
@@ -1461,8 +1585,8 @@ AppWindow {
                         id: holder
                         width: win.turned ? pic.height : pic.width
                         height: win.turned ? pic.width : pic.height
-                        x: Math.max(0, (picFlick.width - width) / 2)
-                        y: Math.max(0, (picFlick.height - height) / 2)
+                        x: Theme.px(Math.max(0, (picFlick.width - width) / 2))
+                        y: Theme.px(Math.max(0, (picFlick.height - height) / 2))
                         // turn (outer) around mirror (inner): the file is made flip first, then turn
                         Item {
                             id: turnBox
@@ -1622,6 +1746,7 @@ AppWindow {
                                     yScale: win.flipV ? -1 : 1
                                 }
                                 layer.enabled: win.ed.toned && !win.peek
+                                layer.textureSize: Theme.texSize(width, height)
                                 layer.smooth: true
                                 layer.effect: ShaderEffect {
                                     property real bright: win.ed.bright
@@ -1772,7 +1897,7 @@ AppWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: win.loadError.length ? qsTr("Cannot show this picture") : qsTr("Converting…")
                         color: Theme.text
-                        font.family: Theme.fUiTitle
+                        font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
                     }
@@ -1789,25 +1914,14 @@ AppWindow {
                     }
                 }
                 // short message (copied, moved to the Trash …) — also in full screen
-                Rectangle {
-                    visible: win.notice.length > 0
-                    z: 30
+                PhotosNotice {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: (stripCap.visible ? stripCap.height + Theme.s4 : 0) + (videoItem.visible ? 60 : 0) + Theme.s5
-                    width: noticeText.implicitWidth + 2 * Theme.s5
-                    height: noticeText.implicitHeight + 2 * Theme.s3
-                    radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.8)
-                    Text {
-                        id: noticeText
-                        renderType: Theme.textCrisp
-                        anchors.centerIn: parent
-                        text: win.notice
-                        color: Theme.text
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                    }
+                    text: win.notice
+                    canUndo: !!win.noticeRun
+                    onUndo: win.runNoticeUndo()
+                    onHeld: if (win.noticeRun) noticeTimer.restart()
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
@@ -1870,7 +1984,9 @@ AppWindow {
                         z: 20
                         x: Theme.s4; y: Theme.s4
                         height: 52
-                        width: Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5)
+                        // never under the verbs: the room left of them (the sub-line elides in the middle); snapped to the pixel grid (Q-042)
+                        width: Theme.px(Math.max(0, Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5,
+                                                             chromeArea.width - (verbCap.visible ? verbCap.width + Theme.s4 : 0) - 2 * Theme.s4)))
                         opacity: win.chromeShown || titleHov.hovered ? 1 : 0
                         visible: opacity > 0.01 && (win.current.length > 0 || win.files.length > 0)
                         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
@@ -1953,7 +2069,9 @@ AppWindow {
                                 tip: qsTr("Hold to see the original (\\)")
                                 onPressedChanged2: function (down) { win.peek = down; }
                             }
-                            PhotosBtn { visible: win.editing && win.editDirty; icon: "undo"; mark: qsTr("Revert"); tip: qsTr("Back to the original (Ctrl+Z)"); onTapped: win.resetEdit() }
+                            PhotosBtn { visible: win.editing; enabled: win.canUndo; icon: "undo"; tip: qsTr("Undo (Ctrl+Z)"); onTapped: win.undoEdit() }
+                            PhotosBtn { visible: win.editing; enabled: win.canRedo; icon: "redo"; tip: qsTr("Redo (Ctrl+Shift+Z)"); onTapped: win.redoEdit() }
+                            PhotosBtn { visible: win.editing && win.editDirty; icon: "undo"; mark: qsTr("Revert"); tip: qsTr("Back to the original; Undo brings it back"); onTapped: win.resetEdit() }
                             PhotosBtn { visible: win.editing; mark: qsTr("Save as…"); tip: qsTr("Name, format, size (Ctrl+Shift+S)"); onTapped: win.saveSheetOn = true }
                             PhotosBtn {
                                 visible: win.editing
@@ -2239,6 +2357,7 @@ AppWindow {
             anchors.fill: parent
             z: 50
             lib: plib
+            onSkipped: function (left) { if (!left) win.say(qsTr("None of these pictures can be shown.")); }
             onFinished: function (last) {
                 win.goFullscreen(false);
                 var i = win.files.indexOf(last);
@@ -2386,6 +2505,6 @@ AppWindow {
     }
 
     PrintSheet { id: prn; anchors.fill: parent; z: 91
-        onPrinted: function (m) { win.say(m); win.takeKeys(); }
-        onCancelled: win.takeKeys() }
+        onPrinted: function (m) { win.say(m); win.keysBack(); }
+        onCancelled: win.keysBack() }
 }

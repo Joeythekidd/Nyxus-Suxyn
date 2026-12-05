@@ -237,6 +237,10 @@ ColumnLayout {
 
             // one update
             Item {
+                Accessible.role: Accessible.ListItem
+                Accessible.name: String(row.u ? (row.u.name || row.u.id) : "")
+                Accessible.focusable: true
+                Accessible.onPressAction: { lv.forceActiveFocus(); lv.currentIndex = row.index; up.toggle(row.u); }
                 visible: !row.isG
                 anchors.fill: parent
                 SmoothRect {

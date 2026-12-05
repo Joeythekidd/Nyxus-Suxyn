@@ -1023,7 +1023,7 @@ AppWindow {
             side: "below"
             text: tool.tip
             kbd: tool.keys
-            x: Math.min(0, tool.width / 2 - 16)
+            x: Theme.px(Math.min(0, tool.width / 2 - 16))
             y: tool.height + 6
             z: 100
         }

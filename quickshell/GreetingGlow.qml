@@ -9,7 +9,7 @@ Item {
     opacity: strength
     Item {
         width: gg.width; height: gg.width
-        y: (gg.height - height) / 2
+        y: Theme.px((gg.height - height) / 2)
         transform: Scale { origin.x: 0; origin.y: gg.width / 2; yScale: gg.width > 0 ? gg.height / gg.width : 1 }
         Shape {
             anchors.fill: parent

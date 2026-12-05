@@ -401,7 +401,7 @@ AppWindow {
     }
 
     // ── opening archives ─────────────────────────────────────────────────────────────────────
-    function io() { return Quickshell.shellPath("archive-io.py"); }
+    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/archive-io.py"; }
     function takeKeys() { keyHost.forceActiveFocus(); }
     function openPath(p) {
         if (!p || !String(p).length) return;
@@ -1598,7 +1598,7 @@ AppWindow {
                                                 visible: win.renaming !== row.modelData.p
                                                 renderType: Theme.textCrisp
                                                 Layout.fillWidth: !pathText.visible
-                                                Layout.preferredWidth: pathText.visible ? Math.min(implicitWidth + 2, row.width * 0.4) : -1
+                                                Layout.preferredWidth: Theme.px(pathText.visible ? Math.min(implicitWidth + 2, row.width * 0.4) : -1)
                                                 text: win.leaf(row.modelData.p)
                                                 color: FaceKit.text
                                                 font.family: Theme.fUi; font.pixelSize: Theme.instTBody
@@ -1744,6 +1744,9 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     Layout.topMargin: Theme.s4
+                                    // width allowance for hinted text (Theme.textRoom), shared left and right: the first line only just fitted
+                                    Layout.leftMargin: -Math.ceil((Theme.textRoom(parent.width, 2 * Theme.s4) - parent.width) / 2)
+                                    Layout.rightMargin: Layout.leftMargin
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
                                     text: qsTr("Opens ZIP · 7z · RAR · TAR (.gz .bz2 .xz .zst) · ISO · split .001 sets\nMakes ZIP · 7z · TAR — with a password, hidden names and split volumes")
@@ -1909,7 +1912,7 @@ AppWindow {
                         Rectangle {
                             id: bar
                             height: parent.height; radius: 2
-                            width: win.prog >= 0 ? parent.width * win.prog : parent.width * 0.28
+                            width: Theme.px(win.prog >= 0 ? parent.width * win.prog : parent.width * 0.28)
                             x: win.prog >= 0 ? 0 : sweep.pos * (parent.width - width)
                             color: win.warm
                             Behavior on width { enabled: win.prog >= 0; NumberAnimation { duration: 120 } }

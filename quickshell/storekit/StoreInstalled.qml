@@ -193,6 +193,10 @@ ColumnLayout {
         }
 
         delegate: Item {
+            Accessible.role: Accessible.ListItem
+            Accessible.name: String(row.modelData.name)
+            Accessible.focusable: true
+            Accessible.onPressAction: ip.s.openDetail(row.modelData)
             id: row
             required property var modelData
             required property int index

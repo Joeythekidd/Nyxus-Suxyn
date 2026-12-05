@@ -68,7 +68,7 @@ Item {
         }
     }
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -170,9 +170,9 @@ Item {
                     readonly property real dy: b && a ? b.y - a.y : 0
                     visible: !!a && !!b && a.visible && b.visible
                     x: a ? a.x : 0
-                    y: a ? a.y - 0.4 : 0
+                    y: Theme.px(a ? a.y - 0.4 : 0)
                     width: Math.hypot(dx, dy)
-                    height: 0.8
+                    height: Theme.px(0.8)
                     transformOrigin: Item.Left
                     rotation: Math.atan2(dy, dx) * 180 / Math.PI
                     color: FaceKit.a(FaceKit.l5, 0.16)
@@ -241,9 +241,9 @@ Item {
                     }
                     Rectangle {
                         visible: pl.moon && face.charging
-                        x: -pl.r - 2.5; y: -pl.r - 2.5
-                        width: 2 * (pl.r + 2.5); height: width; radius: width / 2
-                        color: "transparent"; border.width: 0.8; border.color: FaceKit.a(FaceKit.ok, 0.6)
+                        x: Theme.px(-pl.r - 2.5); y: Theme.px(-pl.r - 2.5)
+                        width: Theme.px(2 * (pl.r + 2.5)); height: width; radius: width / 2
+                        color: "transparent"; border.width: Theme.strokeW(0.8); border.color: FaceKit.a(FaceKit.ok, 0.6)
                         antialiasing: true
                     }
                     // fan ring: a dashed ring in a tilted, squashed plane; the
@@ -258,7 +258,7 @@ Item {
                                 preferredRendererType: Shape.CurveRenderer
                                 ShapePath {
                                     strokeColor: FaceKit.a(FaceKit.lvFan(pl.rpm, face.sy) ? FaceKit.tone(FaceKit.lvFan(pl.rpm, face.sy)) : FaceKit.l0, 0.85)
-                                    strokeWidth: 1.3; fillColor: "transparent"
+                                    strokeWidth: 1.3; fillColor: "transparent"   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                                     strokeStyle: ShapePath.DashLine; dashPattern: [3 / 1.3, 2.5 / 1.3]
                                     PathAngleArc { centerX: 0; centerY: 0; radiusX: pl.r + 6; radiusY: pl.r + 6; startAngle: 0; sweepAngle: 360 }
                                 }
@@ -286,8 +286,8 @@ Item {
                         mid: 0.25
                         c0: FaceKit.a(FaceKit.l6, 0.95); c1: FaceKit.a(parent.hcS, 0.55); c2: FaceKit.a(parent.hcS, 0)
                     }
-                    Rectangle { x: face.cx - 30; y: face.cy - 0.5; width: 60; height: 1; color: FaceKit.a(FaceKit.l6, 0.55) }
-                    Rectangle { x: face.cx - 0.5; y: face.cy - 24; width: 1; height: 48; color: FaceKit.a(FaceKit.l6, 0.55) }
+                    Rectangle { x: face.cx - 30; y: Theme.px(face.cy - 0.5); width: 60; height: 1; color: FaceKit.a(FaceKit.l6, 0.55) }
+                    Rectangle { x: Theme.px(face.cx - 0.5); y: face.cy - 24; width: 1; height: 48; color: FaceKit.a(FaceKit.l6, 0.55) }
                     Rectangle { x: face.cx - 6; y: face.cy - 6; width: 12; height: 12; radius: 6; color: FaceKit.l6; antialiasing: true }
                     Rectangle {
                         x: face.cx - 13; y: face.cy - 13; width: 26; height: 26; radius: 13
@@ -347,8 +347,8 @@ Item {
                     readonly property real tl: 10 + Math.log(face.netK + 1) / Math.LN10 * 16
                     readonly property real ta: Math.atan2(hy - face.cy, hx - face.cx)
                     Rectangle {
-                        x: cometItem.hx; y: cometItem.hy - 1.2
-                        width: cometItem.tl; height: 2.4; radius: 1.2
+                        x: cometItem.hx; y: Theme.px(cometItem.hy - 1.2)
+                        width: cometItem.tl; height: Theme.px(2.4); radius: 1.2
                         transformOrigin: Item.Left
                         rotation: cometItem.ta * 180 / Math.PI
                         antialiasing: true
@@ -359,7 +359,7 @@ Item {
                         }
                     }
                     Rectangle {
-                        x: cometItem.hx - 2.2; y: cometItem.hy - 2.2; width: 4.4; height: 4.4; radius: 2.2
+                        x: Theme.px(cometItem.hx - 2.2); y: Theme.px(cometItem.hy - 2.2); width: Theme.px(4.4); height: Theme.px(4.4); radius: 2.2
                         color: FaceKit.l6; antialiasing: true
                     }
                     FaceLabel {
@@ -436,7 +436,7 @@ Item {
                     Item {
                         visible: row.rid === "net"
                         Rectangle {
-                            x: 23; y: row.by - 1 - 0.8; width: Math.hypot(8, 5); height: 1.6
+                            x: 23; y: Theme.px(row.by - 1 - 0.8); width: Math.hypot(8, 5); height: Theme.px(1.6)
                             transformOrigin: Item.Left; rotation: -32
                             color: FaceKit.a(FaceKit.l0, 0.9); antialiasing: true
                         }
@@ -444,9 +444,9 @@ Item {
                     }
                     Item {
                         visible: row.rid === "snd" || row.rid === "bt" || row.rid === "scr"
-                        Rectangle { x: 25; y: row.by - 5; width: 1.5; height: 1.5; color: FaceKit.a(FaceKit.l6, 0.7) }
-                        Rectangle { x: 22; y: row.by - 4.4; width: 7.5; height: 0.6; color: FaceKit.a(FaceKit.l6, 0.7) }
-                        Rectangle { x: 25.5; y: row.by - 8; width: 0.6; height: 7.5; color: FaceKit.a(FaceKit.l6, 0.7) }
+                        Rectangle { x: 25; y: row.by - 5; width: Theme.px(1.5); height: Theme.px(1.5); color: FaceKit.a(FaceKit.l6, 0.7) }
+                        Rectangle { x: 22; y: Theme.px(row.by - 4.4); width: Theme.px(7.5); height: Theme.px(0.6); color: FaceKit.a(FaceKit.l6, 0.7) }
+                        Rectangle { x: Theme.px(25.5); y: row.by - 8; width: Theme.px(0.6); height: Theme.px(7.5); color: FaceKit.a(FaceKit.l6, 0.7) }
                     }
                     Rectangle {
                         visible: ["net", "snd", "bt", "scr"].indexOf(row.rid) < 0

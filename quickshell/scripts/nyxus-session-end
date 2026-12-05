@@ -1,0 +1,153 @@
+#!/bin/bash
+# nyxus-session-end — the outside-the-shell half of the ONE Nyxus session-end flow
+# (roadmap sess-logout-confirm + pow-graceful, 2026-12-04).
+#
+# Every way to log out / restart / shut down (power menu, Start, side panel, Settings, Super+Shift+M,
+# Ctrl+Alt+Delete, the power button) goes through SessionEnd.qml in the shell:
+#   confirm dialog (60 s countdown, Esc = Cancel) -> systemd inhibitors shown (wait / anyway) ->
+#   every app window asked to close (closewindow, like its own X) -> "Waiting for <App>" / "End anyway" ->
+#   apps whose windows are gone but whose process stays get SIGTERM and a short grace -> the action.
+# This script is the part that must work from OUTSIDE the shell (keybinds) and AFTER it (log out ends
+# Hyprland, and the shell with it).
+#
+#   ask <logout|restart|shutdown|firmware>   keybinds and other apps: open the shell's confirm dialog.
+#                                            If the shell does not answer, a plain fallback dialog asks
+#                                            instead; if that cannot open either, the old direct action
+#                                            runs (lockout care: you can ALWAYS log out / shut down).
+#   security                                 Ctrl+Alt+Delete: the shell's security screen (Lock, Switch user,
+#                                            Sign out, Change password, Task Manager, power), or the old
+#                                            GTK menu if the shell is down.
+#   menu                                     the Nyxus power menu, or the old one if the shell is down.
+#   powerkey                                 the power button (only while the shell holds logind's
+#                                            power-key inhibitor; otherwise logind acts on its own).
+#   final logout                             run by the shell once apps are closed: end Hyprland, then end
+#                                            the login session (systemd sends SIGTERM to whatever is left,
+#                                            SIGKILL only after its stop timeout).
+#   direct <id>                              the old instant action (the fallback, and the setting
+#                                            "Ask before ending the session" = off for keybind callers).
+# Log: ~/.local/state/nyxus/session-end.log
+set -u
+LOG="${XDG_STATE_HOME:-$HOME/.local/state}/nyxus/session-end.log"
+mkdir -p "$(dirname "$LOG")" 2>>/dev/null || LOG=/dev/null
+log() { printf '%s [%s] %s\n' "$(date '+%F %T')" "$$" "$*" >> "$LOG"; }
+
+label() {
+  case "$1" in
+    logout) echo "Log out" ;; restart) echo "Restart" ;; shutdown) echo "Shut down" ;;
+    firmware) echo "Restart to firmware settings" ;; *) echo "" ;;
+  esac
+}
+
+hypr_exit() {
+  # 0.56 form first; the 0.57 Lua session answers it with an error, then gets hl.dsp.exit()
+  local r
+  r=$(hyprctl dispatch exit 2>&1); log "hyprctl dispatch exit -> $r"
+  case "$r" in ok*) return 0 ;; esac
+  r=$(hyprctl dispatch 'hl.dsp.exit()' 2>&1); log "hyprctl dispatch hl.dsp.exit() -> $r"
+  case "$r" in ok*) return 0 ;; esac
+  return 1
+}
+
+direct() {
+  local id=$1
+  log "direct $id"
+  case "$id" in
+    logout)   hypr_exit || { [ -n "${XDG_SESSION_ID:-}" ] && loginctl terminate-session "$XDG_SESSION_ID"; } ;;
+    restart)  systemctl reboot ;;
+    shutdown) systemctl poweroff ;;
+    firmware) systemctl reboot --firmware-setup ;;
+    *) echo "nyxus-session-end: unknown action '$id'" >&2; return 2 ;;
+  esac
+}
+
+# The no-shell path: ask with hyprland-dialog, ask windows to close, wait, ask again about holdouts.
+fallback() {
+  local id=$1 L ans rc
+  L=$(label "$id")
+  log "fallback $id (the shell did not answer)"
+  if ! command -v hyprland-dialog >/dev/null 2>&1; then log "no hyprland-dialog: direct"; direct "$id"; return; fi
+  # (hyprland-dialog: --title is the big heading, --apptitle the window's name; long text is cut to one line)
+  ans=$(hyprland-dialog --title "$L?" --apptitle "Nyxus" \
+        --text "Open apps are asked to close first, so they can save." \
+        --buttons "Cancel;$L" 2>>"$LOG"); rc=$?
+  log "fallback dialog rc=$rc answer='$ans'"
+  [ $rc -ne 0 ] && { log "dialog failed: direct"; direct "$id"; return; }
+  [ "$ans" = "$L" ] || { log "fallback cancelled"; return 0; }
+  local addrs n i
+  addrs=$(hyprctl -j clients 2>>"$LOG" | jq -r '.[] | select(.mapped != false) | select(.class != "org.quickshell") | .address' 2>>"$LOG")
+  if [ -n "$addrs" ]; then
+    local batch=""
+    for a in $addrs; do batch="${batch}dispatch closewindow address:$a ; "; done
+    hyprctl --batch "$batch" >> "$LOG" 2>&1
+    i=0
+    while [ $i -lt 60 ]; do
+      n=$(hyprctl -j clients 2>>"$LOG" | jq '[.[] | select(.mapped != false) | select(.class != "org.quickshell")] | length' 2>>"$LOG")
+      [ "${n:-0}" = 0 ] && break
+      sleep 0.5; i=$((i+1))
+    done
+    if [ "${n:-0}" != 0 ]; then
+      local names
+      names=$(hyprctl -j clients 2>>"$LOG" | jq -r '[.[] | select(.mapped != false) | select(.class != "org.quickshell") | .class] | unique | join(", ")' 2>>"$LOG")
+      ans=$(hyprland-dialog --title "Still open: $names" --apptitle "Nyxus" \
+            --text "They may have unsaved work. $L anyway?" --buttons "Cancel;$L anyway" 2>>"$LOG"); rc=$?
+      log "fallback holdouts '$names' rc=$rc answer='$ans'"
+      [ $rc -eq 0 ] && [ "$ans" != "$L anyway" ] && return 0
+    fi
+  fi
+  case "$id" in logout) final_logout ;; *) direct "$id" ;; esac
+}
+
+ask() {
+  local id=$1 r rc
+  [ -n "$(label "$id")" ] || { echo "usage: nyxus-session-end ask logout|restart|shutdown|firmware" >&2; return 2; }
+  r=$(timeout 4 qs ipc call session request "$id" 2>&1); rc=$?
+  log "ask $id -> rc=$rc '$r'"
+  case "$rc:$r" in
+    0:confirm*|0:waitinhib*|0:closing*|0:blocked*|0:quitting*|0:going*|0:busy*|0:direct*) return 0 ;;
+  esac
+  fallback "$id"
+}
+
+final_logout() {
+  local sid=${XDG_SESSION_ID:-} hp=""
+  hp=$(hyprctl -j instances 2>>"$LOG" | jq -r --arg s "${HYPRLAND_INSTANCE_SIGNATURE:-}" '.[] | select(.instance == $s) | .pid' 2>>"$LOG")
+  log "final logout: session=$sid hyprland=$hp"
+  command -v nyxus-sound >/dev/null 2>&1 && { nyxus-sound logout >> "$LOG" 2>&1 & sleep 0.7; }
+  if ! hypr_exit; then
+    log "Hyprland did not take exit"
+    [ -n "$sid" ] && { log "loginctl terminate-session $sid"; loginctl terminate-session "$sid" >> "$LOG" 2>&1; }
+    return
+  fi
+  local i=0
+  if [ -n "$hp" ]; then
+    while [ $i -lt 40 ] && kill -0 "$hp" 2>>/dev/null; do sleep 0.25; i=$((i+1)); done
+    kill -0 "$hp" 2>>/dev/null && log "Hyprland $hp still running after 10 s"
+  fi
+  # What is left in this login session (exec-once helpers, tray apps): systemd stops the session scope -
+  # SIGTERM first, SIGKILL only after its stop timeout. This process is in the scope too, so it is last.
+  if [ -n "$sid" ]; then
+    log "loginctl terminate-session $sid (SIGTERM to what is left in the session)"
+    loginctl terminate-session "$sid" >> "$LOG" 2>&1
+  fi
+}
+
+cmd=${1:-}; shift || true
+case "$cmd" in
+  ask)      ask "${1:-}" ;;
+  menu)     # `qs ipc call` exits 0 even when a target is missing: ask for the shell's pong first
+            p=$(timeout 4 qs ipc call nyxus ping 2>&1); log "menu: ping -> '$p'"
+            if [ "$p" = pong ]; then timeout 4 qs ipc call nyxus power >> "$LOG" 2>&1
+            elif command -v nyxus-powermenu >/dev/null 2>&1; then log "menu: the old power menu"; exec nyxus-powermenu
+            else fallback shutdown; fi ;;
+  security) # Ctrl+Alt+Delete: the shell's security screen; the old GTK menu only if the shell does not answer
+            r=$(timeout 4 qs ipc call security open 2>&1); rc=$?; log "security -> rc=$rc '$r'"
+            if [ "$rc:$r" != "0:open" ]; then
+              if command -v nyxus-powermenu >/dev/null 2>&1; then log "security: the old power menu"; exec nyxus-powermenu; fi
+              fallback shutdown
+            fi ;;
+  powerkey) r=$(timeout 4 qs ipc call session powerkey 2>&1); log "powerkey -> rc=$? '$r'" ;;
+  final)    case "${1:-}" in logout) final_logout ;; *) echo "usage: nyxus-session-end final logout" >&2; exit 2 ;; esac ;;
+  direct)   direct "${1:-}" ;;
+  fallback) fallback "${1:-}" ;;
+  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

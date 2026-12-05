@@ -33,7 +33,7 @@ Item {
 
     FaceAmbient { id: amb; active: face.motion }
 
-    FaceGround { r: 4 }
+    FaceSlab { r: 4 }
 
     Item {
         id: m
@@ -110,14 +110,14 @@ Item {
                         required property int index
                         readonly property real h: index / 2
                         readonly property bool day: h >= ruler.r0 && h <= ruler.r1
-                        x: 22 + index * 6.33
+                        x: Theme.px(22 + index * 6.33)
                         y: 126 + (index % 4 ? 3 : 0)
                         width: 1; height: index % 4 ? 6 : 9
                         color: day ? (h <= ruler.now ? FaceKit.l5 : FaceKit.a(FaceKit.l5, 0.4))
                                    : FaceKit.a(FaceKit.l4, 0.3)
                     }
                 }
-                Rectangle { x: 22 + ruler.now * 12.66; y: 122; width: 1.5; height: 15; color: FaceKit.warn }
+                Rectangle { x: Theme.px(22 + ruler.now * 12.66); y: 122; width: Theme.px(1.5); height: 15; color: FaceKit.warn }
                 FaceLabel {
                     bx: 22; by: 154
                     text: "↑ " + (face.host ? face.host.hhmm(face.host.sunriseMin) : "")

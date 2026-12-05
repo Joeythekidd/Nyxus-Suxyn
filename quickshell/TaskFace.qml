@@ -53,7 +53,7 @@ Item {
     // Canvas keeps only STATE. seam false: the Canvas draws its own ladder.
     SetSlab {
         anchors.fill: parent
-        anchors.margins: 1.5
+        anchors.margins: Theme.px(1.5)
         cornerRadius: 16
         lifted: face.hovered
         seam: false
@@ -110,7 +110,7 @@ Item {
                 implicitWidth: Math.max(implicitHeight, lensTxt.implicitWidth + 24)
                 radius: height / 2
                 color: Theme.soften(face.iceFocus, face.lit ? 0.22 : 0.14)
-                border.width: 1.6
+                border.width: Theme.strokeW(1.6)
                 border.color: face.iceFocus
 
                 Text {

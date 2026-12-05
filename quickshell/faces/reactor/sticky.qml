@@ -19,7 +19,7 @@ Item {
 
     FaceAmbient { id: amb; active: face.motion }
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -45,7 +45,7 @@ Item {
                     cx: 336 - 7; cy: 300 - 7
                     rotation: (index % 2 ? 1 : -1) * amb.t * (5 + index * 2) / r * 180 / Math.PI
                     FaceArc {
-                        layer.enabled: true; layer.smooth: true
+                        layer.enabled: true; layer.textureSize: Theme.texSize(width, height); layer.smooth: true
                         x: -ring.r - 4; y: -ring.r - 4; width: 2 * ring.r + 8; height: width
                         cx: ring.r + 4; cy: ring.r + 4; r: ring.r; lw: 2; a0: 0; sweep: 360
                         n: Math.round(2 * Math.PI * ring.r / (ring.dashLen + 6))
@@ -88,7 +88,7 @@ Item {
                 }
             }
 
-            TextEdit {
+            TextEdit { renderType: Theme.textCrisp
                 id: edit
                 x: 0; y: 4
                 width: 300
@@ -105,7 +105,7 @@ Item {
                     if (!edit._seeding && face.host && face.host.noteText !== edit.text)
                         face.host.noteEdited(edit.text);
                 }
-                Text {
+                Text { renderType: Theme.textCrisp
                     anchors.fill: parent
                     enabled: false
                     visible: edit.text.length === 0 && !edit.activeFocus

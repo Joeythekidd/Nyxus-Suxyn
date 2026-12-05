@@ -60,6 +60,7 @@ SetPage {
     // TRK-3419: `updates_interval` deleted — nothing ever wrote it, nothing
     // in this file used it, and the "How often" row is deliberately the
     // honest hard-coded "6 hours" the timer actually runs at.
+    // Q-036: it is read from the timers now (updates-io.py cadence), so the caption can never disagree with them.
     readonly property bool snapBefore: SettingsStore.boolValue("updates_snapshot", true)
 
     function say(line) {
@@ -73,12 +74,14 @@ SetPage {
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
+        page.loadExtras();
         page.check();
         historyProc.running = true;
         undoCheck.running = true;
     }
 
     Component.onCompleted: {
+        page.loadExtras();
         page.syncAutoCheckFile(page.autoCheck);
         page.check();
         historyProc.running = true;
@@ -317,12 +320,148 @@ SetPage {
         }
     }
 
+    // ── Q-036: what this machine really does, and what the last update changed ───────────────
+    // updates-io.py is read-only: `cadence` reads the two timers, `notes` the pacman record.
+    property var cad: ({ ok: false, install_enabled: false, install: "", check_enabled: false, check: "" })
+    property var notes: ({ found: false, groups: [] })
+    property bool notesLoaded: false
+    readonly property string checkEvery: page.cad.check_enabled && page.cad.check !== "" ? page.cad.check : ""
+    // "Looks for updates every 6 hours · installs daily around 05:00 (snapshot first)"
+    readonly property string cadenceLine: {
+        if (!page.cad.ok) return qsTr("Could not read the update schedule");
+        var chk = page.cad.check_enabled && page.cad.check !== "" ? qsTr("Looks for updates %1").arg(page.cad.check)
+                                                                    : qsTr("Background looking is off");
+        var ins = page.cad.install_enabled ? qsTr("installs %1, snapshot first").arg(page.cad.install !== "" ? page.cad.install : qsTr("on a schedule"))
+                                           : qsTr("installing is never automatic");
+        return chk + " · " + ins;
+    }
+    // the notes as ONE flat list of rows (a group header, then up to 8 of its packages, then "N more"):
+    // a SetCard lays out only SetRow children, so no nested containers
+    readonly property var noteRows: {
+        var out = [], g = page.notes.groups || [];
+        for (var i = 0; i < g.length; ++i) {
+            var k = g[i].key;
+            out.push({ icon: k === "drivers" ? "chip" : (k === "apps" ? "box" : "refresh"), title: g[i].title, chip: String(g[i].count),
+                       sub: k === "system" ? qsTr("The desktop and the parts it runs on")
+                            : (k === "drivers" ? qsTr("Graphics, firmware and hardware support") : qsTr("Programs you use")) });
+            for (var j = 0; j < g[i].items.length && j < 8; ++j) {
+                var it = g[i].items[j];
+                out.push({ icon: "dl", title: it.name, chip: "",
+                           sub: (it.from !== "" ? it.from + " → " : "") + it.to + (it.plain !== "" ? " · " + it.plain : "") });
+            }
+            if (g[i].items.length > 8)
+                out.push({ icon: "list", title: qsTr("%1 more").arg(g[i].items.length - 8), chip: "",
+                           sub: qsTr("The full list is in Update history below") });
+        }
+        return out;
+    }
+    function loadExtras() {
+        if (!cadProc.running) cadProc.running = true;
+        if (!notesProc.running) notesProc.running = true;
+        UpdateWatch.checkRestart();
+    }
+    function reasonLine(r) {
+        if (r.kind === "kernel") return qsTr("Kernel %1 is running, %2 is installed").arg(r.running).arg(r.installed);
+        if (r.kind === "nvidia") return qsTr("NVIDIA driver %1 is loaded, %2 is installed").arg(r.running).arg(r.installed);
+        return qsTr("%1 was updated after this start (%2 → %3)").arg(r.package).arg(r.running).arg(r.installed);
+    }
+    Process {
+        id: cadProc
+        running: false
+        command: ["python3", Quickshell.shellPath("updates-io.py"), "cadence"]
+        onExited: function (code) { if (code !== 0) console.warn("[Updates] cadence read exited code " + code); }
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.cad = JSON.parse(String(this.text)); } catch (e) { page.cad = ({ ok: false }); } }
+        }
+    }
+    Process {
+        id: notesProc
+        running: false
+        command: ["python3", Quickshell.shellPath("updates-io.py"), "notes"]
+        onExited: function (code) { if (code !== 0) console.warn("[Updates] notes read exited code " + code); }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var j = null;
+                try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
+                page.notes = (j && j.ok && j.found) ? j : ({ found: false, groups: [] });
+                page.notesLoaded = true;
+            }
+        }
+    }
+
     // ONE count of what is waiting (batch 4): the summary chip said "Up to date" while the Nyxus row
     // below it said "5 Nyxus update(s) waiting", because the chip left out the packages a first
     // Nyxus update adopts. Every line on the page now reads these three numbers.
     readonly property int nyxPending: page.nyxChecked ? page.nyx.nyxus.length + page.nyx.adopt.length : 0
     readonly property int _pendingTotal: page.archPending.length + page.nyxPending
     readonly property bool canInstall: page.pending.length > 0 || page.nyx.adopt.length > 0
+
+    // ══ RESTART TO FINISH UPDATING (Q-036) — only while something updated is still the old one in memory ══
+    SetCard {
+        visible: UpdateWatch.restartNeeded || UpdateWatch.tonightAt > 0
+        heading: qsTr("Restart to finish updating")
+        tone: page.tone
+        note: qsTr("Until you restart, programs started from now on may not work with what was updated. ")
+              + qsTr("A restart asks every open app to save and close first. Restart now asks you to confirm; Tonight restarts at 03:00 by itself, and is skipped if an app holds back.")
+
+        SetRow {
+            icon: "refresh"
+            implicitHeight: Theme.gramRowHero
+            title: UpdateWatch.restartNeeded ? qsTr("Restart to finish updating") : qsTr("Restart planned")
+            sub: UpdateWatch.tonightAt > 0
+                 ? qsTr("Planned for tonight at %1 · cancel it any time").arg(Qt.formatDateTime(new Date(UpdateWatch.tonightAt * 1000), "HH:mm"))
+                 : (UpdateWatch.restartWhat !== "" ? UpdateWatch.restartWhat.charAt(0).toUpperCase() + UpdateWatch.restartWhat.slice(1) : "")
+            chip: UpdateWatch.tonightAt > 0 ? qsTr("Tonight") : UpdateWatch.restartShellOnly ? qsTr("Shell restart") : qsTr("Restart needed")
+            chipTone: "warn"
+        }
+
+        Repeater {
+            model: UpdateWatch.restartReasons
+            delegate: SetRow {
+                required property var modelData
+                icon: "refresh"
+                title: modelData.what.charAt(0).toUpperCase() + modelData.what.slice(1)
+                sub: page.reasonLine(modelData)
+            }
+        }
+
+        SetRow {
+            icon: "power"
+            title: UpdateWatch.updateBusy ? qsTr("Updating first") : qsTr("When to restart")
+            sub: UpdateWatch.updateBusy ? UpdateWatch.updateNote
+                 : qsTr("Now, tonight at 03:00 or later")
+
+            Row {
+                spacing: Theme.s4
+                SetButton {
+                    visible: !UpdateWatch.updateBusy
+                    text: qsTr("Restart now")
+                    tone: page.tone
+                    danger: true
+                    confirmText: qsTr("Restart now · asks apps to close")
+                    onClicked: UpdateWatch.restartNow()
+                }
+                SetButton {
+                    visible: !UpdateWatch.updateBusy && UpdateWatch.tonightAt <= 0
+                    text: qsTr("Tonight")
+                    tone: page.tone
+                    onClicked: UpdateWatch.restartTonight()
+                }
+                SetButton {
+                    visible: !UpdateWatch.updateBusy && UpdateWatch.tonightAt > 0
+                    text: qsTr("Cancel tonight")
+                    tone: page.tone
+                    onClicked: UpdateWatch.cancelTonight()
+                }
+                SetButton {
+                    visible: !UpdateWatch.updateBusy && UpdateWatch.tonightAt <= 0
+                    text: qsTr("Remind me later")
+                    tone: page.tone
+                    onClicked: UpdateWatch.remindLater()
+                }
+            }
+        }
+    }
 
     // ══ UPDATES ════════════════════════════════════════════════════════
     SetCard {
@@ -357,7 +496,8 @@ SetPage {
         SetRow {
             icon: "search"
             title: qsTr("Check for updates")
-            sub: page.autoCheck ? qsTr("Also checked in the background every 6 hours")
+            sub: page.autoCheck ? (page.checkEvery !== "" ? qsTr("Also checked in the background %1").arg(page.checkEvery)
+                                                        : qsTr("Also checked in the background"))
                                 : qsTr("Background checking is off · check here when you want")
 
             Row {   // a hidden control takes no room in the row (batch 4)
@@ -493,6 +633,24 @@ SetPage {
                     busy: shellModeProc.running
                     onClicked: shellModeProc.running = true
                 }
+            }
+        }
+
+        // Q-036 / upd-channel: which Nyxus releases this computer follows. Stable is the default and what every
+        // computer follows today. Testing is the same list shown early the day a testing source is published;
+        // none is, so the page says so instead of pretending the choice changes anything yet.
+        SetRow {
+            icon: "dl"
+            title: qsTr("Update channel")
+            sub: SettingsStore.stringValue("update_channel", "stable") === "testing"
+                 ? qsTr("Testing: Nyxus releases early. No testing source is published yet, so you get the same updates as Stable today.")
+                 : qsTr("Stable: tested Nyxus releases only. This is the default.")
+
+            SetChoice {
+                tone: page.tone
+                key: "update_channel"
+                defaultValue: "stable"
+                options: [{ value: "stable", label: qsTr("Stable") }, { value: "testing", label: qsTr("Testing") }]
             }
         }
     }
@@ -816,6 +974,33 @@ SetPage {
         }
     }
 
+    // ══ WHAT CHANGED in the last update, in plain words (Q-036 / upd-notes) ══════════════════════════════
+    SetCard {
+        heading: qsTr("What changed in the last update")
+        tone: page.tone
+        note: page.notes.found
+              ? qsTr("Read from the update record · %1 · %2").arg(Qt.formatDateTime(new Date(page.notes.when), "d MMM HH:mm")).arg(page.notes.summary)
+              : qsTr("Nothing has been updated yet, or the update record could not be read.")
+
+        SetRow {
+            visible: !page.notes.found
+            icon: "history"
+            title: page.notesLoaded ? qsTr("No update recorded") : qsTr("Reading the update record")
+            sub: qsTr("After the next update, what changed is listed here in plain words")
+        }
+
+        Repeater {
+            model: page.noteRows
+            delegate: SetRow {
+                required property var modelData
+                icon: modelData.icon
+                title: modelData.title
+                sub: modelData.sub
+                chip: modelData.chip
+            }
+        }
+    }
+
     SetCard {
         heading: qsTr("Update history")
         tone: page.tone
@@ -970,15 +1155,18 @@ SetPage {
     SetCard {
         heading: qsTr("Checking automatically")
         tone: page.tone
-        note: qsTr("Checking is safe and quiet. Installing is never automatic, because an ")
-              + qsTr("update that restarts your computer while you are working is not "
-                     + "a feature.")
+        note: page.cad.install_enabled
+              ? qsTr("Checking is safe and quiet. This computer also installs updates by itself, with a snapshot first, ")
+                + qsTr("and never restarts without asking: when a restart is needed it tells you here.")
+              : qsTr("Checking is safe and quiet. Installing is never automatic, because an ")
+                + qsTr("update that restarts your computer while you are working is not "
+                       + "a feature.")
 
         SetRow {
             icon: "clock"
             title: qsTr("Background check")
             sub: page.autoNote !== "" ? page.autoNote
-                 : qsTr("Every 6 hours · installing is never automatic")
+                 : page.cadenceLine
 
             SetSwitch {
                 tone: page.tone
@@ -1052,7 +1240,7 @@ SetPage {
 
     SetResetRow {
         what: qsTr("Updates")
-        keys: ["updates_autocheck", "updates_snapshot"]
+        keys: ["updates_autocheck", "updates_snapshot", "update_channel"]
     }
 
     Process {

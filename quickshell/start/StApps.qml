@@ -72,6 +72,10 @@ ColumnLayout {
                 }
 
                 StGlassChip {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: hero.modelData.name
+                    Accessible.focusable: true
+                    Accessible.onPressAction: root.launch(hero.modelData.exec)
                     anchors.fill: parent
                     anchors.bottomMargin: 6
                     focusLevel: heroHover.hovered ? 1.0 : 0.22
@@ -148,6 +152,10 @@ ColumnLayout {
         Repeater {
             model: root.categories
             delegate: Rectangle {
+                Accessible.role: Accessible.Button
+                Accessible.name: String(chip.modelData.label)
+                Accessible.focusable: true
+                Accessible.onPressAction: { root.activeCat = chip.modelData.key; root.query = ""; stSearch.search.text = ""; }
                 id: chip
                 required property var modelData
                 readonly property bool on: root.activeCat === chip.modelData.key
@@ -190,6 +198,10 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         Text {
+            Accessible.role: Accessible.Link
+            Accessible.name: qsTr("All apps")
+            Accessible.focusable: true
+            Accessible.onPressAction: { root.activeCat = "all"; root.query = ""; stSearch.search.text = ""; }
             renderType: Theme.textCrisp
             text: qsTr("All apps  ›")
             color: root.iceInteractive

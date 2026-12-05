@@ -59,11 +59,13 @@ Item {
     property bool selecting: false        // the Select button: a click ticks instead of opening
 
     signal notice(string text)
+    signal noticeUndo(string text, var run)     // a notice with an Undo button (the window shows it a little longer)
+    signal noticeSoft(string text)              // background news (a rescan): never pushes an Undo notice away
     signal opened(var paths, int index)   // the viewer is asked to show `paths` from `index`
     signal changed()                      // something on disk / in the index changed (the viewer re-reads)
 
     readonly property string home: Quickshell.env("HOME") || ""
-    function io() { return Quickshell.shellPath("photos-io.py"); }
+    function io() { return lib.home + "/.config/quickshell/photos-io.py"; }
 
     // ── titles ──
     readonly property var sectionNames: ({
@@ -225,8 +227,23 @@ Item {
             lib.pruneSel();
         });
     }
+    property bool showHiddenPeople: false
+    function personPref(id, act, arg, note) {
+        var a = ["personpref", String(id), act]; if (arg !== undefined) a.push(String(arg));
+        lib.call(a, function (j) {
+            if (j && j.ok === false) { lib.notice(j.error); return; }
+            if (note) lib.notice(note);
+            lib.loadPeople();
+        });
+    }
+    function setAlbumCover(albumId, path) {
+        lib.call(["album", "cover", String(albumId), path], function () {
+            lib.notice(qsTr("Album cover changed."));
+            if (lib.section === "albums") lib.loadAlbums();
+        });
+    }
     function loadPeople() {
-        lib.call(["people"], function (j) {
+        lib.call(lib.showHiddenPeople ? ["people", "hidden"] : ["people"], function (j) {
             lib.loaded = true;
             lib.peopleAvailable = !!(j && j.available);
             lib.people = (j && j.people) ? j.people : [];
@@ -267,7 +284,7 @@ Item {
                 if (!lib._firstShown) { lib._firstShown = true; lib.reload(); }
                 if (!liveReloadT.running) liveReloadT.start();
             } else if (j.ok) {
-                if (j.added || j.removed) lib.notice(j.added && j.removed ? qsTr("%1 new, %2 gone").arg(j.added).arg(j.removed)
+                if (j.added || j.removed) lib.noticeSoft(j.added && j.removed ? qsTr("%1 new, %2 gone").arg(j.added).arg(j.removed)
                                                     : j.added ? qsTr("%1 new pictures").arg(j.added) : qsTr("%1 pictures are gone").arg(j.removed));
             }
         }, function () {
@@ -307,7 +324,7 @@ Item {
         lib._watching = key;
         if (watcher.running) watcher.running = false;
         if (!lib.watchRoots.length) return;
-        watcher.command = ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
+        watcher.command = ["setpriv", "--pdeathsig", "TERM", "nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
                            "--format", "%e|%w%f"].concat(lib.watchRoots);
         watcher.running = true;
     }
@@ -366,7 +383,7 @@ Item {
     function thumb(it) {
         var p = it[0];
         var t = it[6];
-        return lib.thumbs[p] || (t ? (t.charAt(0) === "/" ? t : lib.thumbDir + t + ".jpg") : "");
+        return lib.thumbs[p] || (t ? (t.charAt(0) === "/" ? t : (lib.thumbDir.length ? lib.thumbDir + t + ".jpg" : "")) : "");
     }
     function need(path) {
         if (!path || lib.thumbs[path] || lib._want[path]) return;
@@ -483,20 +500,24 @@ Item {
         if (!paths.length) return;
         lib.call(["trash"].concat(paths), function (j) {
             var n = j && j.moved ? j.moved.length : 0, f = j && j.failed ? j.failed.length : 0;
-            lib.notice(f ? qsTr("Moved %1 to Recently Deleted, %2 could not be moved").arg(n).arg(f)
-                         : (n === 1 ? qsTr("Moved to Recently Deleted") : qsTr("Moved %1 to Recently Deleted").arg(n)));
+            var ids = j && j.ids ? j.ids : [];
+            var msg = f ? qsTr("Moved %1 to Recently Deleted, %2 could not be moved").arg(n).arg(f)
+                        : (n === 1 ? qsTr("Moved to Recently Deleted") : qsTr("Moved %1 to Recently Deleted").arg(n));
+            if (ids.length) lib.noticeUndo(msg, function () { lib.restore(ids); });
+            else lib.notice(msg);
             lib.clearSel();
             lib.reload();
             lib.changed();
         });
     }
-    function restore(ids) {
+    function restore(ids, then) {
         if (!ids.length) return;
         lib.call(["restore"].concat(ids), function (j) {
             lib.notice(j && j.restored === 1 ? qsTr("Put back") : qsTr("Put back %1").arg(j ? j.restored : 0));
             lib.clearSel();
             lib.reload();
             lib.changed();
+            if (then) then(j && j.paths ? j.paths : []);
         });
     }
     function purge(ids) {
@@ -558,6 +579,10 @@ Item {
     property string phoneErr: ""
     Timer { interval: 1500; running: true; onTriggered: lib.loadPhones() }
     function loadPhones() {
+        if (!SettingsStore.boolValue("phone_link_enabled", false)) {     // Q-014: asking KDE Connect would start it
+            lib.phones = []; lib.phonesOffline = 0; lib.phoneErr = "";
+            return;
+        }
         lib.call(["phones"], function (j) {
             lib.phones = (j && j.phones) ? j.phones : [];
             lib.phonesOffline = (j && j.pairedOffline) || 0;

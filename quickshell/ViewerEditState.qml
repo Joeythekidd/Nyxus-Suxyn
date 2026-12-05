@@ -103,4 +103,17 @@ QtObject {
         if (ed.cropped) o.crop = [ed.cropX, ed.cropY, ed.cropW, ed.cropH];
         return o;
     }
+
+    // ── undo / redo: the whole session as one plain object (the window adds its turn / mirror) ──
+    function snapshot(rot, flip) {
+        return { angle: ed.angle, cropX: ed.cropX, cropY: ed.cropY, cropW: ed.cropW, cropH: ed.cropH,
+                 ratio: ed.ratio, portrait: ed.portrait, bright: ed.bright, contrast: ed.contrast, sat: ed.sat,
+                 warm: ed.warm, expo: ed.expo, hi: ed.hi, sh: ed.sh, vig: ed.vig, filter: ed.filter,
+                 format: ed.format, quality: ed.quality, resize: ed.resize, rot: rot || 0, flip: flip || "" };
+    }
+    function restore(o) {
+        var k = ["angle", "cropX", "cropY", "cropW", "cropH", "ratio", "portrait", "bright", "contrast", "sat",
+                 "warm", "expo", "hi", "sh", "vig", "filter", "format", "quality", "resize"];
+        for (var i = 0; i < k.length; i++) if (o[k[i]] !== undefined) ed[k[i]] = o[k[i]];
+    }
 }

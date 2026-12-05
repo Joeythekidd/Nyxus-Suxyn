@@ -309,10 +309,8 @@ PanelWindow {
         // update — the sample is ~0.1 s and stacking it is a rattle.
         if (root.kind === "volume" || root.kind === "mic") {
             var now = Date.now();
-            if (now - root.lastTickMs > 180) {
+            if (now - root.lastTickMs > 180)
                 root.lastTickMs = now;
-                Sys.playSound("audio-volume-change");
-            }
         }
     }
 

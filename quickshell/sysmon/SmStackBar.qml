@@ -32,7 +32,7 @@ Item {
                 required property var modelData
                 required property int index
                 height: sb.height
-                width: sb.width * (Math.max(0, Number(seg.modelData.val) || 0) / sb.total)
+                width: Theme.px(sb.width * (Math.max(0, Number(seg.modelData.val) || 0) / sb.total))
                 Rectangle {
                     anchors.fill: parent
                     anchors.rightMargin: seg.index < sb.parts.length - 1 ? 1 : 0

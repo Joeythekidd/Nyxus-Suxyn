@@ -2,7 +2,7 @@ pragma Singleton
 // ===== NYXUS SIGNATURE LAYERED LOOK — LOCKED — DO NOT EDIT (see nyxus-look-guard) =====
 // The plum/galaxy layered glass (glassFill*/glassScrim*/glassLip*/glassSheen*, plum*, iceLayer/emberLayer,
 // paintLayers, glassField/Filament/Sweep/Decouple) lives in THIS file; GlassMaterial/GlassEdge/Pane/BarSeam/Bar/
-// SidePanel/Widgets only read it. Joseph: "it should never ever change". Run `nyxus-look-guard --check` first.
+// SidePanel/Widgets only read it. the owner: "it should never ever change". Run `nyxus-look-guard --check` first.
 // =====================================================================================
 // Nyxus Suxyn — the one palette every shell surface reads.
 //
@@ -50,6 +50,7 @@ pragma Singleton
 // The single-value tokens exist because some things genuinely cannot take a
 // gradient (a one-pixel border, an icon tint).
 import Quickshell
+import Quickshell.Io
 import QtQuick
 
 Singleton {
@@ -328,7 +329,7 @@ Singleton {
     // TRK-4147 — was #f7a83b, the same value `tealGlow` and `goldGlow` both
     // returned. Peach keeps it in the signature lane while separating it.
     readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F7A2FF"
-    // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as Joseph approved
+    // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as the owner approved
     // it live 2026-11-28; copper belongs to Magma (his rule: "copper on Magma, glacier on Glacier").
     readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#B7E6F2"
     readonly property color windowGlowWarm: lookMagma ? "#F2955F" : "#D765A2"
@@ -503,6 +504,12 @@ Singleton {
     property real   _driftTo:    paintCenter
     property double _driftStart: 0
 
+    FileView {
+        id: shellFontBlock
+        path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/fontconfig/fonts.conf"
+        blockLoading: true
+        printErrors: false
+    }
     Timer {
         id: driftStep
         interval: theme._driftStepMs
@@ -2746,6 +2753,88 @@ Singleton {
                                 ? Quickshell.screens[0].devicePixelRatio : 1.0
     readonly property real hair: 1 / dpr
     function px(v) { return Math.round(v * dpr) / dpr; }
+    // ── THE PIXEL-GRID SPEC (Q-042, 2026-12-04) ─────────────────────────
+    // One place for every rule that keeps an edge on a device pixel. tools/pixel-lint.sh
+    // (run by scripts/check-all.sh) fails on geometry that can leave the grid and does not go
+    // through one of these, so the rule cannot drift.
+    //   px(v)      nearest whole device pixel           positions, sizes, margins, spacing
+    //   pxUp(v)    next whole device pixel up           a size that must not clip its content
+    //   pxDown(v)  next whole device pixel down         a size that must fit inside something
+    //   pxMid(a,b) the snapped offset that centres b inside a
+    //   pxCell(i,n,total,gap) the width of cell i when `total` is split into n equal cells
+    //   strokeW(v) a stroke: whole device pixels, never thinner than one (0 stays 0: no stroke)
+    //   texSize(w,h) the device-pixel size of a layer / effect-source texture for an item w × h
+    function pxUp(v)   { return Math.ceil(v * dpr - 0.001) / dpr; }
+    function pxDown(v) { return Math.floor(v * dpr + 0.001) / dpr; }
+    function pxMid(outer, inner) { return Math.round((outer - inner) * dpr / 2) / dpr; }
+    // cell i of n equal cells across `total` with `gap` between them: whole-pixel widths that still add up exactly
+    function pxCell(i, n, total, gap) {
+        var c = (total - (n - 1) * gap) / Math.max(1, n);
+        return px((i + 1) * c) - px(i * c);
+    }
+    function strokeW(v) { return v > 0 ? Math.max(1, Math.round(v * dpr)) / dpr : 0; }
+    function texSize(w, h) {
+        return Qt.size(Math.max(1, Math.ceil(w * dpr - 0.001)), Math.max(1, Math.ceil(h * dpr - 0.001)));
+    }
+    // Allowed stroke widths. `hair` (above) is exactly one device pixel; nothing is drawn thinner.
+    readonly property real strokeHair: hair          // rules, dividers, borders, rims
+    readonly property real strokeBold: 2 * hair      // focus rings, selected / active outlines
+    readonly property var  gridStrokes: [strokeHair, strokeBold]
+    // Allowed spacing steps: the s1…s12 scale below this block, all whole device pixels at 1x.
+    readonly property var  gridSpace: [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48]
+    // Allowed icon sizes. A glyph is drawn AT one of these (sourceSize = the size × dpr, see iconTex),
+    // never scaled from a bitmap of another size. 16/20/24 have their own pixel-fitted drawings.
+    readonly property int iconXs: 12
+    readonly property int iconSm: 16
+    readonly property int iconMd: 20
+    readonly property int iconLg: 24
+    readonly property int iconXl: 32
+    readonly property var  gridIcons: [iconXs, iconSm, iconMd, iconLg, iconXl]
+    // HOVER GROWS SHARP (owner 12-04, decision 42). A tile that grows under the pointer (or sinks when
+    // pressed) changes its real SIZE by whole device pixels, and what is inside is drawn again at that
+    // size. No scale transform rests on screen: a scaled picture of a tile is soft for as long as the
+    // pointer stays there. Use: `property real hv: hot ? 1.06 : 1.0` with a Behavior, then
+    // `width: Theme.grow(base, hv)`. The size steps through whole pixels while hv animates and lands
+    // within half a pixel of base x factor.
+    function grow(base, f) { return Math.round(base * f * dpr) / dpr; }
+    // Something centred inside a grown box grows by the same rule (Theme.grow of its own size); when the
+    // two margins cannot be equal it sits on the whole pixel nearest the centre, never on a half pixel.
+    // GLASS EDGE STRENGTH (owner 12-04: decision 44 chose +2 steps = 1.67; decision 47: that strength, but
+    // in today's ice-blue hue). 1.0 = the edge as it was before. One gain for the edge of every pane of
+    // glass, and for nothing else: not the body, the ramp or the glow, and never a width.
+    //   seamC(alpha)  the 1 px glacier seam that outlines a pane. Above 1.0 its alpha rises with the gain
+    //                 and the seam colour gets LIGHTER IN ITS OWN HUE (same hue, same saturation, higher
+    //                 lightness), so an edge that is already near full alpha still gets brighter. It
+    //                 never moves toward another colour: the first preview mixed toward the ladder's pale
+    //                 rung and turned every edge lavender, which the owner turned down.
+    //                 The lightness step is sized so that 1.67 is as bright as that preview was.
+    //   edgeG(edging) the edge layer's own strength (GlassEdge `edging`: the lip of light along the top).
+    // At 1.0 both functions return exactly what the callers used to write.
+    readonly property real glassEdgeGain: 1.67
+    function seamC(a) {
+        if (glassEdgeGain === 1.0) return soften(lookSeam, a);
+        var l = lookSeam.hslLightness;
+        var up = Math.max(0, Math.min(0.3, (glassEdgeGain - 1) * 0.42));
+        return Qt.hsla(lookSeam.hslHue, lookSeam.hslSaturation, l + (1 - l) * up, Math.min(1, a * glassEdgeGain));
+    }
+    function edgeG(e) { return Math.min(1.5, e * glassEdgeGain); }
+    function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
+
+    // ── literals lifted out of surface files (Q-042, tools/pixel-lint.sh: no hex outside the token modules) ──
+    // Every value is byte-for-byte what sat in the surface file; nothing here changes a colour.
+    readonly property color barFloorMagma: "#0a0404"   // the bar's floor under the fog (Magma)
+    readonly property color barFloorIce:   "#0d060d"   // the bar's floor under the fog (the one look)
+    readonly property color glassBodyDeep: "#0b0510"   // GlassBody foot: the near-black plum of the widget cards
+    readonly property color glassBodyMid:  "#1a0b26"   // GlassBody body
+    readonly property color glassBodyHigh: "#2a1240"   // GlassBody upper body, where the glass catches light
+    readonly property string etchInkHex:   "#ffffff"   // ink handed to the etched-glyph SVG builder (a string on purpose)
+    readonly property color labRampPale:   "#b7e6f2"   // Layer Lab / Mimir fallbacks when no ramp is loaded yet
+    readonly property color labRampMid:    "#4f7fa6"
+    readonly property color labRampDark:   "#123a5e"
+    readonly property color labRampPeak:   "#eefcff"
+    readonly property color mimirMagma:    "#ff7847"
+    readonly property color sigilFillTop:  "#1a1024"   // the bar mark's dark glass fill, top
+    readonly property color sigilFillBot:  "#05040a"   // … and bottom
     function up4(v) { return Math.ceil(v / 4 - 0.001) * 4; }     // control widths
     readonly property int s12: 48
 
@@ -2819,6 +2908,7 @@ Singleton {
     readonly property real aBorder: 0.55   // tile, card and field borders
     readonly property real aStrong: 0.70   // avatar border, accent tint
     readonly property real aFocus:  0.85   // focused field border, accent rule peak
+    readonly property real aInactive: 0.62 // an unfocused window's title-bar title and glyphs (WinBars)
     readonly property real aLogo:   0.85   // brand logo on an app plate
 
     // The GROUND family (grammar 6c, owner-approved 2026-11-28). The a* ladder
@@ -3194,7 +3284,39 @@ Singleton {
     // with harder stem edges (measured +15..20% edge, no wider layout, no colour fringes), and it
     // stays sharp under scale and rotation. Change this ONE line to Text.QtRendering to undo the
     // whole pass. (textRender above stays as it was for the apps that already chose it.)
-    readonly property int textCrisp: Text.CurveRendering
+    // TEXT, HINTED (owner 12-04, decision 42): the shell's text is drawn by FreeType with every stem
+    // snapped to whole pixels and grey antialiasing. That needs a font setting for the shell alone
+    // (the NYXUS-SHELL-TEXT block in the user's fonts.conf: hintfull + autohint + rgba none, matched on
+    // the shell's program name; its installer adds it and its undo removes it; Settings > Fonts keeps it
+    // when it is there, holds it back while Hinting is off, and never adds it by itself). Without that
+    // block the native renderer would use the desktop-wide sub-pixel setting and fringe every glyph
+    // with colour, so the renderer follows the block: present = native (hinted), absent = the curve
+    // renderer as before. fontconfig is read when the shell starts, and so is this.
+    readonly property bool textHinted: {
+        const t = shellFontBlock.text();
+        const a = t.indexOf("NYXUS-SHELL-TEXT-BEGIN"), b = t.indexOf("NYXUS-SHELL-TEXT-END");
+        return a >= 0 && b > a && t.substring(a, b).indexOf("autohint") >= 0;
+    }
+    readonly property int textCrisp: textHinted ? Text.NativeRendering : Text.CurveRendering
+    // WIDTH ALLOWANCE for a label in a fixed-width slot. Hinted text sets every glyph on whole pixels,
+    // so a line runs wider than the curve renderer drew it. Measured on the target laptop over 2,300
+    // labels: the median is +2 to +6 % depending on size (largest at 10 to 12 px), nine in ten are
+    // under +8 %, the worst +10 %. A label that only just fitted would now wrap or be cut.
+    // `textRoom(w)` is the slot's width with 8 % added (rounded up) while the hinted renderer is on,
+    // and exactly `w` otherwise; `textRoom(w, cap)` never adds more than `cap` pixels, for a slot whose
+    // neighbour or edge is that close. THE RULE FOR `cap`: at most HALF of the clear space the slot has
+    // to its neighbour or edge today (an 8 px gap gives 4), so text never comes to touch what is beside
+    // it. A label that needs more is cut with an ellipsis and has a tooltip, or wraps where its box is
+    // built for it. Never a smaller font.
+    function textRoom(w, cap) {
+        if (!textHinted) return w;
+        var r = Math.ceil(w * 1.08);
+        return cap === undefined ? r : Math.min(r, w + cap);
+    }
+    // THE TYPE RULE (owner 12-04): Inter (text) below 20 px, Inter Display at 20 px and over.
+    // Use uiFont(size) wherever the size is not a fixed number; tools/pixel-lint.sh enforces the rule.
+    readonly property int displayFromPx: 20
+    function uiFont(px) { return px >= displayFromPx ? fUiTitle : fUi; }
 
     // ── weight ───────────────────────────────────────────────────────
     // Four weights, named by their job rather than their number, because

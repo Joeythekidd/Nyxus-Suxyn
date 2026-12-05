@@ -39,7 +39,7 @@ Item {
     readonly property real cx: 72
     readonly property real cy: 84
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -71,12 +71,12 @@ Item {
                 rotation: amb.t * 8 / 52 * 180 / Math.PI
                 Item {
                     x: -56; y: -56; width: 112; height: 112
-                    layer.enabled: true; layer.smooth: true
+                    layer.enabled: true; layer.textureSize: Theme.texSize(width, height); layer.smooth: true
                     FaceArc { cx: 56; cy: 56; r: 52; lw: 1.2; a0: 0; sweep: 360; n: 47; gapDeg: 4.4; frac: 1; on: FaceKit.a(FaceKit.l5, 0.4); off: "transparent" }
                 }
             }
             FaceArc {
-                layer.enabled: true; layer.smooth: true
+                layer.enabled: true; layer.textureSize: Theme.texSize(width, height); layer.smooth: true
                 x: face.cx - 50; y: face.cy - 50; width: 100; height: 100
                 cx: 50; cy: 50; r: 45; lw: 4; a0: 135; sweep: 270; n: 27
                 frac: isNaN(face.hi) || isNaN(face.lo) || isNaN(face.temp) ? 0
@@ -123,13 +123,13 @@ Item {
                 visible: face.hasSun
                 anchors.fill: parent
                 RxSegBar {
-                    x: 140; y: 128; width: 26 * 7.1; height: 6
+                    x: 140; y: 128; width: Theme.px(26 * 7.1); height: 6
                     n: 26; frac: face.sf; gapPx: 1.5
                     on: FaceKit.l5; off: FaceKit.a(FaceKit.l4, 0.2)
                 }
                 Rectangle {
                     visible: !face.night
-                    x: 140 + face.sf * 184 - 3.5; y: 131 - 3.5; width: 7; height: 7; radius: 3.5
+                    x: Theme.px(140 + face.sf * 184 - 3.5); y: Theme.px(131 - 3.5); width: 7; height: 7; radius: 3.5
                     color: FaceKit.l6; antialiasing: true
                 }
                 FaceLabel {

@@ -59,7 +59,7 @@ Item {
                     Layout.fillWidth: true
                     text: win.sheetTitle
                     color: Theme.text
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
                     elide: Text.ElideMiddle

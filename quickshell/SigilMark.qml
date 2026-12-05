@@ -30,8 +30,8 @@ Item {
     readonly property string _grad: "<defs><linearGradient id='g' x1='0' y1='0' x2='0.35' y2='1'>"
         + "<stop offset='0' stop-color='" + _h(cTop) + "'/><stop offset='0.55' stop-color='" + _h(Theme.mix(cTop, cBot, 0.55)) + "'/>"
         + "<stop offset='1' stop-color='" + _h(cBot) + "'/></linearGradient>"
-        + "<linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#1a1024' stop-opacity='0.92'/>"
-        + "<stop offset='1' stop-color='#05040a' stop-opacity='0.96'/></linearGradient></defs>"
+        + "<linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='" + _h(Theme.sigilFillTop) + "' stop-opacity='0.92'/>"
+        + "<stop offset='1' stop-color='" + _h(Theme.sigilFillBot) + "' stop-opacity='0.96'/></linearGradient></defs>"
 
     function _svg(layer) {
         var shapes = mk.kind === "alien" ? [mk._head, mk._eyeR, mk._eyeL] : [mk._moon];
@@ -47,6 +47,7 @@ Item {
                                                               + mk._grad + body + "</svg>");
     }
 
+    // pixel-lint: soft — hidden source of the two blurred glows beneath the mark (never drawn itself); kept at 128 so the glow is unchanged
     Image { id: edgeImg; visible: false; anchors.fill: parent; source: mk._svg("edge"); sourceSize: Qt.size(128, 128); smooth: true; mipmap: true }
 
     // wide bloom, then a tight corona: the edge itself is lit, not a fog behind a box
@@ -63,6 +64,7 @@ Item {
         blurEnabled: true; blurMax: 10; blur: 0.45; brightness: mk.lit ? 0.60 : 0.32
         Behavior on brightness { NumberAnimation { duration: Theme.durQuick } }
     }
-    Image { z: 0; anchors.fill: parent; source: mk._svg("fill"); sourceSize: Qt.size(128, 128); smooth: true; mipmap: true }
-    Image { z: 1; anchors.fill: parent; source: mk._svg("edge"); sourceSize: Qt.size(128, 128); smooth: true; mipmap: true }
+    // the mark itself: drawn from the vector at exactly the device pixels it covers (was a 128 px bitmap scaled down)
+    Image { z: 0; anchors.fill: parent; source: mk._svg("fill"); sourceSize: Theme.texSize(width, height); smooth: true }
+    Image { z: 1; anchors.fill: parent; source: mk._svg("edge"); sourceSize: Theme.texSize(width, height); smooth: true }
 }

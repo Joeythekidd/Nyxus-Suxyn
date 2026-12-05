@@ -291,7 +291,7 @@ Item {
                     anchors.centerIn: parent
                     spacing: 3
                     opacity: rowHov.hovered || gripMouse.pressed ? 0.9 : 0.35
-                    Repeater { model: 3; Rectangle { width: 10; height: 1.6; radius: 0.8; color: Theme.textMuted } }
+                    Repeater { model: 3; Rectangle { width: 10; height: Theme.px(1.6); radius: 0.8; color: Theme.textMuted } }
                 }
                 MouseArea {
                     id: gripMouse

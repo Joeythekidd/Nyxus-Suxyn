@@ -146,21 +146,32 @@ PanelWindow {
         // Phase 10: Log out goes through HyprCompat (see run()): a raw `hyprctl dispatch exit` is the 0.56 form
         // and does nothing in the 0.57 Lua session, where the dispatcher is `hl.dsp.exit()`. `cmd` stays the
         // 0.56 form for readers and tests; run() swaps in HyprCompat.dispatchArgv("exit") at press time.
-        { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true,
+        // 2026-12-04 (sess-logout-confirm): Log out / Restart / Shut down open the ONE session-end flow
+        // (SessionEnd.qml), whose confirm card IS the question (60 s countdown, Esc = Cancel), so the tile
+        // acts on one press: `confirm: false, why: "asks-itself"` (reviewed: tools/menu-confirm-allow.txt).
+        // `cmd` is the old direct action, kept for readers and as Bus.sessionEndDirectArgv's twin.
+        { id: "logout",   label: qsTr("Log out"),   icon: "logout", danger: true, confirm: false, why: "asks-itself",
           cmd: ["hyprctl", "dispatch", "exit"] },
-        { id: "restart",  label: qsTr("Restart"),   icon: "refresh", danger: true,
+        { id: "restart",  label: qsTr("Restart"),   icon: "refresh", danger: true, confirm: false, why: "asks-itself",
           cmd: ["systemctl", "reboot"] },
-        { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true,
+        { id: "shutdown", label: qsTr("Shut down"), icon: "power", danger: true, confirm: false, why: "asks-itself",
           cmd: ["systemctl", "poweroff"] },
+        // Q-036: only on screen while updates are waiting or a restart is owed (UpdateWatch.pendingAny).
+        // They install first (nyxus-update --yes) and only then take the normal Restart / Shut down flow.
+        { id: "updrestart",  label: qsTr("Update and restart"),   icon: "refresh", danger: true, confirm: false, why: "asks-itself",
+          cmd: [] },
+        { id: "updshutdown", label: qsTr("Update and shut down"), icon: "power",   danger: true, confirm: false, why: "asks-itself",
+          cmd: [] },
         // Phase 10: Windows' Shift+Restart. Shift+click Restart (or Shift+R) restarts straight into the
         // computer's UEFI firmware settings. No tile of its own: it rides the Restart tile, and it is only
         // offered on an EFI machine (fwOk). Asks twice like Restart.
         { id: "firmware", label: qsTr("Restart to firmware settings"), icon: "refresh", danger: true, hidden: true,
+          confirm: false, why: "asks-itself",
           cmd: ["systemctl", "reboot", "--firmware-setup"] }
     ]
     // The keyboard letters of every OS shutdown dialog (Phase 10). Same press as a click: a danger
     // action arms on the first press and runs on a second one.
-    readonly property var accel: ({ "L": "lock", "S": "sleep", "H": "hibernate", "O": "logout", "R": "restart", "U": "shutdown" })
+    readonly property var accel: ({ "L": "lock", "S": "sleep", "H": "hibernate", "O": "logout", "R": "restart", "U": "shutdown", "A": "updrestart", "W": "updshutdown" })
     // "L LOCK · S SLEEP · …" for the tiles on screen, in their order
     readonly property string accelLine: {
         var out = [];
@@ -179,7 +190,8 @@ PanelWindow {
 
     // What is on screen: every action but an unavailable Hibernate (hidden, not grey).
     readonly property var shown: root.actions.filter(function (a) {
-        return !a.hidden && (a.id !== "hibernate" || root.hibAvailable);
+        return !a.hidden && (a.id !== "hibernate" || root.hibAvailable)
+            && ((a.id !== "updrestart" && a.id !== "updshutdown") || UpdateWatch.pendingAny);
     })
     function actionById(id) {
         for (var i = 0; i < root.actions.length; i++)
@@ -283,15 +295,19 @@ PanelWindow {
         }
         root.disarm();
         Bus.powerOpen = false;
-        var argv = a.id === "logout" ? HyprCompat.dispatchArgv("exit") : a.cmd;
-        // Audit G1 (2026-12-02): the actions that END the session first ask every open app to close and
-        // wait for them (SessionEnd.qml), like Windows' "these apps are preventing shutdown". Lock, Sleep
-        // and Hibernate keep the session and its apps, so they still run at once.
-        if (a.id === "logout" || a.id === "restart" || a.id === "shutdown" || a.id === "firmware") {
-            Bus.beginSessionEnd(a.id, a.id === "firmware" ? qsTr("Restart") : a.label, argv);
+        // Audit G1 (2026-12-02) + sess-logout-confirm (2026-12-04): the actions that END the session go
+        // through the one flow (SessionEnd.qml): confirm card with a countdown, inhibitors, then every open
+        // app is asked to close and waited for, like Windows' "these apps are preventing shutdown". Lock,
+        // Sleep and Hibernate keep the session and its apps, so they still run at once.
+        if (a.id === "updrestart" || a.id === "updshutdown") {
+            UpdateWatch.updateThenEnd(a.id === "updrestart" ? "restart" : "shutdown");
             return;
         }
-        Quickshell.execDetached(argv);
+        if (a.id === "logout" || a.id === "restart" || a.id === "shutdown" || a.id === "firmware") {
+            Bus.requestSessionEnd(a.id);
+            return;
+        }
+        Quickshell.execDetached(a.cmd);
     }
 
     onVisibleChanged: {
@@ -399,7 +415,7 @@ PanelWindow {
     Item {
         id: sea
         anchors { left: parent.left; right: parent.right }
-        y: parent.height * (Bus.powerOpen ? 0.52 : 1.0)
+        y: Theme.px(parent.height * (Bus.powerOpen ? 0.52 : 1.0))
         height: 1
         opacity: Bus.powerOpen ? 1 : 0
 
@@ -550,8 +566,7 @@ PanelWindow {
             elide: Text.ElideNone
             text: root.pendingAction
                   ? qsTr("%1? Press again to confirm.").arg(root.pendingAction.label) + "\n"
-                    + (root.pendingAction.id === "hibernate" ? qsTr("Your session is saved to disk.")
-                                                             : qsTr("Open apps are asked to close first, so they can save."))
+                    + qsTr("Your session is saved to disk.")
                   : qsTr("What would you like to do?")
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tTitle
@@ -580,12 +595,9 @@ PanelWindow {
                 required property int index
                 width: 116
                 height: 116
-                clip: true
-                transformOrigin: Item.Center
-                scale: tap.pressed ? 0.97
-                     : (act.armed ? 1.06
-                        : (hov.hovered ? 1.04 : 1.0))
-                Behavior on scale {
+                // hover grows sharp (owner 12-04): this item keeps its layout size; `actFace` below is its real, whole-pixel size
+                property real hv: tap.pressed ? 0.97 : (act.armed ? 1.06 : (hov.hovered ? 1.04 : 1.0))
+                Behavior on hv {
                     NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
                 }
 
@@ -600,180 +612,189 @@ PanelWindow {
                 readonly property real fade: act.dimmed ? 0.30 : 1.0
                 readonly property string pipKind: (!act.armed && act.restIce && hov.hovered) ? "ice" : "off"
 
-                // The keyboard highlight: a ring round the tile.
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.bottomMargin: Theme.s5
-                    z: 40
-                    radius: Theme.r2
-                    color: "transparent"
-                    border.width: 2
-                    border.color: act.armed ? Theme.danger : Theme.copper     // copper weave: the active tile ring is warm
-                    visible: act.kbOn
-                }
-
-                Pane {
-                    // Direction A floor mode "token" (owner-approved option a): every
-                    // FLOATING surface sits on the one floor token. This surface had none,
-                    // so app windows read straight through it.
-                    SurfaceFloor { cornerRadius: Theme.r3 }
-
-                    anchors.fill: parent
-                    anchors.bottomMargin: Theme.s5
-                    elevation: 3
-                    radius: Theme.r2
-                    opacity: act.fade
-                    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                    // TRK-3370 — the widgets' stack (opaque elevated floor as
-                    // the Pane fill, panelMid + swellGround below), replacing
-                    // the glassFill wash: the tiles now stand on the same
-                    // slab as every widget. Hover is a wash OVER the stack.
-                    fill: Theme.elevated
-                    focusLevel: tap.pressed ? 1.0 : (hov.hovered || act.armed ? 1.0 : 0.35)
-
+                Item {
+                    id: actFace
+                    anchors.centerIn: parent
+                    width: Theme.grow(parent.width, act.hv); height: Theme.grow(parent.height, act.hv)
+                    clip: true
+                    // The keyboard highlight: a ring round the tile.
                     Rectangle {
                         anchors.fill: parent
-                        radius: Theme.r2
-                        color: Theme.panelMid
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        gradient: Gradient {
-                            GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                            GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                            GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-                        }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        // Qt.color: paintLayers holds hex STRINGS and soften() reads .r/.g/.b (GAPS D-1), so the
-                        // hover wash was a black 10 % instead of the pale glacier one it was written to be.
-                        color: Theme.soften(Qt.color(Theme.paintLayers.glacier[5]), 0.10)
-                        visible: (hov.hovered || tap.pressed) && !act.armed
-                    }
-                    // armed: the tile is washed in the danger colour (a warning, not an invitation)
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: Theme.soften(Theme.danger, Theme.aWash)
-                        visible: act.armed
-                    }
-
-                    GlassEdge {
-                        anchors.fill: parent
-                        radiusTL: Theme.r2
-                        radiusTR: Theme.r2
-                        radiusBR: Theme.r2
-                        radiusBL: Theme.r2
-                        // TRK-3629 · quieted with the Start menu and the side panel.
-                        // `edging` scales the Lip and the Sheen — the layers the owner
-                        // saw stacked on the Start menu's edge on 2026-09-01. This
-                        // surface had never set it either, so it took the 1.0 default
-                        // while SidePanel ran 0.85, the widget chips 0.70/0.85, SetSlab
-                        // 0.46/0.66 and Toasts 0.35. 0.85 is SidePanel's value: the same
-                        // rung every other floating pane that was actually tuned uses.
-                        // Nothing else moves — body stays 0, the swell, ReactiveEdge and
-                        // the seam are untouched.
-                        edging: 0.85
-                        // Deliberately NO body (WIP-259). These five tiles are
-                        // the one floating surface whose backdrop this shell
-                        // controls: the power menu dims the entire screen
-                        // behind itself first, so there is no window left to
-                        // read through — the condition every other Swell has
-                        // to solve does not exist here. They already carry
-                        // glassFill / glassFillStrong, which on a 90%-dimmed
-                        // screen is a slab. Adding a body would make them the
-                        // black rectangles the comment above says they must
-                        // not be.
-                        body: 0
-                        wash: 0
-                    }
-                    // The mirror rim — Launcher.qml § the mirror rim carries
-                    // the ruling (2026-08-14, "complete … system wide").
-                    // Card weight, SetCard's own numbers.
-                    MirrorEdge {
-                        radiusTL: Theme.r2; radiusTR: Theme.r2
-                        radiusBR: Theme.r2; radiusBL: Theme.r2
-                        depth: 12
-                        strength: 0.62
-                    }
-                    // 1 px glacier[4] seam (widget chips). glacier[0] is the
-                    // hover rim, never a fill. Theme.danger only while armed.
-                    CutRect {
-                        anchors.fill: parent
+                        anchors.bottomMargin: Theme.s5
+                        z: 40
                         radius: Theme.r2
                         color: "transparent"
-                        borderWidth: 1
-                        borderColor: act.armed
-                            ? Theme.danger
-                            : Theme.soften(hov.hovered || tap.pressed
-                                           ? Theme.copper            // copper weave: the hover rim is warm
-                                           : root.iceHairline,
-                                           hov.hovered || tap.pressed ? 0.85 : 0.45)
-                        Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
+                        border.width: 2
+                        border.color: act.armed ? Theme.danger : Theme.copper     // copper weave: the active tile ring is warm
+                        visible: act.kbOn
                     }
+                    Pane {
+                        // Direction A floor mode "token" (owner-approved option a): every
+                        // FLOATING surface sits on the one floor token. This surface had none,
+                        // so app windows read straight through it.
+                        SurfaceFloor { cornerRadius: Theme.r3 }
 
-                    StatusPip {
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.rightMargin: Theme.s3
-                        anchors.topMargin: Theme.s3
-                        kind: act.pipKind
-                        pulse: false
-                        z: 8
-                    }
+                        anchors.fill: parent
+                        anchors.bottomMargin: Theme.s5
+                        elevation: 3
+                        radius: Theme.r2
+                        opacity: act.fade
+                        Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+                        // TRK-3370 — the widgets' stack (opaque elevated floor as
+                        // the Pane fill, panelMid + swellGround below), replacing
+                        // the glassFill wash: the tiles now stand on the same
+                        // slab as every widget. Hover is a wash OVER the stack.
+                        fill: Theme.elevated
+                        focusLevel: tap.pressed ? 1.0 : (hov.hovered || act.armed ? 1.0 : 0.35)
 
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - Theme.s5 * 2
-                        spacing: Theme.s4
-
-                        // the house outline glyph, ring-less (iconSmallMax = the largest glyph-alone tier)
-                        SetGlyph {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            name: act.modelData.icon
-                            size: Theme.iconSmallMax
-                            color: act.armed ? Theme.danger
-                                 : (hov.hovered || tap.pressed
-                                    ? root.icePrimary
-                                    : Theme.textMuted)
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            color: Theme.panelMid
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: parent.width
-                            text: act.modelData.label
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            clip: true
-                            color: hov.hovered || tap.pressed || act.armed ? Theme.text : Theme.textMuted
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            gradient: Gradient {
+                                GradientStop { position: 0.00; color: Theme.swellGroundTop }
+                                GradientStop { position: 0.50; color: Theme.swellGroundMid }
+                                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
+                            }
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            // Qt.color: paintLayers holds hex STRINGS and soften() reads .r/.g/.b (GAPS D-1), so the
+                            // hover wash was a black 10 % instead of the pale glacier one it was written to be.
+                            color: Theme.soften(Qt.color(Theme.paintLayers.glacier[5]), 0.10)
+                            visible: (hov.hovered || tap.pressed) && !act.armed
+                        }
+                        // armed: the tile is washed in the danger colour (a warning, not an invitation)
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            color: Theme.soften(Theme.danger, Theme.aWash)
+                            visible: act.armed
+                        }
+
+                        GlassEdge {
+                            anchors.fill: parent
+                            radiusTL: Theme.r2
+                            radiusTR: Theme.r2
+                            radiusBR: Theme.r2
+                            radiusBL: Theme.r2
+                            // TRK-3629 · quieted with the Start menu and the side panel.
+                            // `edging` scales the Lip and the Sheen — the layers the owner
+                            // saw stacked on the Start menu's edge on 2026-09-01. This
+                            // surface had never set it either, so it took the 1.0 default
+                            // while SidePanel ran 0.85, the widget chips 0.70/0.85, SetSlab
+                            // 0.46/0.66 and Toasts 0.35. 0.85 is SidePanel's value: the same
+                            // rung every other floating pane that was actually tuned uses.
+                            // Nothing else moves — body stays 0, the swell, ReactiveEdge and
+                            // the seam are untouched.
+                            edging: 0.85
+                            // Deliberately NO body (WIP-259). These five tiles are
+                            // the one floating surface whose backdrop this shell
+                            // controls: the power menu dims the entire screen
+                            // behind itself first, so there is no window left to
+                            // read through — the condition every other Swell has
+                            // to solve does not exist here. They already carry
+                            // glassFill / glassFillStrong, which on a 90%-dimmed
+                            // screen is a slab. Adding a body would make them the
+                            // black rectangles the comment above says they must
+                            // not be.
+                            body: 0
+                            wash: 0
+                        }
+                        // The mirror rim — Launcher.qml § the mirror rim carries
+                        // the ruling (2026-08-14, "complete … system wide").
+                        // Card weight, SetCard's own numbers.
+                        MirrorEdge {
+                            radiusTL: Theme.r2; radiusTR: Theme.r2
+                            radiusBR: Theme.r2; radiusBL: Theme.r2
+                            depth: 12
+                            strength: 0.62
+                        }
+                        // 1 px glacier[4] seam (widget chips). glacier[0] is the
+                        // hover rim, never a fill. Theme.danger only while armed.
+                        CutRect {
+                            anchors.fill: parent
+                            radius: Theme.r2
+                            color: "transparent"
+                            borderWidth: 1
+                            borderColor: act.armed
+                                ? Theme.danger
+                                : Theme.soften(hov.hovered || tap.pressed
+                                               ? Theme.copper            // copper weave: the hover rim is warm
+                                               : root.iceHairline,
+                                               hov.hovered || tap.pressed ? 0.85 : 0.45)
+                            Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
+                        }
+
+                        StatusPip {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.rightMargin: Theme.s3
+                            anchors.topMargin: Theme.s3
+                            kind: act.pipKind
+                            pulse: false
+                            z: 8
+                        }
+
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width - Theme.s5 * 2
+                            spacing: Theme.s4
+
+                            // the house outline glyph, ring-less (iconSmallMax = the largest glyph-alone tier)
+                            SetGlyph {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                name: act.modelData.icon
+                                size: Theme.grow(Theme.iconSmallMax, act.hv)
+                                bare: true
+                                color: act.armed ? Theme.danger
+                                     : (hov.hovered || tap.pressed
+                                        ? root.icePrimary
+                                        : Theme.textMuted)
+                            }
+                            Text {
+                                renderType: Theme.textCrisp
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: parent.width
+                                text: act.modelData.label
+                                font.family: Theme.uiFont(Theme.tLabel)
+                                font.pixelSize: Math.round(Theme.tLabel * act.hv)      // set again at the tile's size, never stretched
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap      // Q-036: "Update and shut down" is two lines, not "Update and s..."
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                clip: true
+                                color: hov.hovered || tap.pressed || act.armed ? Theme.text : Theme.textMuted
+                                Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                            }
+                        }
+                    }
+                    // Its root in the risen seam — the same language as an app's
+                    // root in the Row. The danger colour when the action is armed.
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: actFace.height - 3
+                        height: 3
+                        radius: 1.5
+                        width: act.armed ? 74 : (hov.hovered || tap.pressed ? 46 : 0)
+                        color: act.tone
+                        opacity: act.fade
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: Theme.durBase
+                                easing.type: Easing.Bezier
+                                easing.bezierCurve: Theme.curveMove
+                            }
                         }
                     }
                 }
 
-                // Its root in the risen seam — the same language as an app's
-                // root in the Row. The danger colour when the action is armed.
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: act.height - 3
-                    height: 3
-                    radius: 1.5
-                    width: act.armed ? 74 : (hov.hovered || tap.pressed ? 46 : 0)
-                    color: act.tone
-                    opacity: act.fade
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: Theme.durBase
-                            easing.type: Easing.Bezier
-                            easing.bezierCurve: Theme.curveMove
-                        }
-                    }
-                }
+
 
                 HoverHandler {
                     id: hov

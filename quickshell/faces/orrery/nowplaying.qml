@@ -27,7 +27,7 @@ Item {
     readonly property real orx: 56
     readonly property real tilt: 0.62
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -129,7 +129,7 @@ Item {
                 cx: 0; cy: 0; radius: 12; mid: 0.4
                 c0: FaceKit.a(FaceKit.l6, 0.6); c1: FaceKit.a(FaceKit.l0, 0.25); c2: FaceKit.a(FaceKit.l0, 0)
             }
-            Rectangle { x: -3.5; y: -3.5; width: 7; height: 7; radius: 3.5; color: FaceKit.l6; antialiasing: true }
+            Rectangle { x: Theme.px(-3.5); y: Theme.px(-3.5); width: 7; height: 7; radius: 3.5; color: FaceKit.l6; antialiasing: true }
         }
 
         // ── the readout ─────────────────────────────────────────────
@@ -170,12 +170,12 @@ Item {
                 model: Math.floor(chart.width / 6) + 1
                 Rectangle {
                     required property int index
-                    x: index * 6; y: 5.5; width: 1.5; height: 1.5
+                    x: index * 6; y: Theme.px(5.5); width: Theme.px(1.5); height: Theme.px(1.5)
                     color: index * 6 <= chart.width * face.frac ? FaceKit.l0 : FaceKit.a(FaceKit.l4, 0.55)
                 }
             }
-            Rectangle { x: 0; y: 6; width: chart.width * face.frac; height: 0.8; color: FaceKit.a(FaceKit.l0, 0.6) }
-            Rectangle { x: chart.width * face.frac - 0.5; y: 1; width: 1; height: 11; color: FaceKit.l6 }
+            Rectangle { x: 0; y: 6; width: chart.width * face.frac; height: Theme.px(0.8); color: FaceKit.a(FaceKit.l0, 0.6) }
+            Rectangle { x: Theme.px(chart.width * face.frac - 0.5); y: 1; width: 1; height: 11; color: FaceKit.l6 }
             Rectangle { x: chart.width * face.frac - 5; y: 6; width: 11; height: 1; color: FaceKit.l6 }
             TapHandler {
                 enabled: face.md !== null && face.md.canSeek

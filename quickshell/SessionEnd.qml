@@ -1,25 +1,35 @@
-// Nyxus Suxyn — GRACEFUL SESSION END (audit G1, 2026-12-02).
+// Nyxus Suxyn — THE SESSION-END FLOW (audit G1 2026-12-02; sess-logout-confirm + pow-graceful 2026-12-04).
 //
-// Before: Log out / Restart / Shut down ran `systemctl poweroff` (or Hyprland's exit) the instant the
-// second press landed. Every open app was killed by SIGTERM with no chance to show its own "Save
-// changes?" — the power menu even said so ("Unsaved work will be lost").
+// ONE flow for every way out. The power menu, Start, the side panel, Settings, Super+Shift+M,
+// Ctrl+Alt+Delete and the power button all call Bus.requestSessionEnd(id) (in the shell) or
+// `scripts/nyxus-session-end ask <id>` (keybinds), which lands here as `qs ipc call session request`.
 //
-// Now (Windows' "these apps are preventing shutdown", macOS' "each app asks to save"):
-//   1. Bus.sessionEnding() — every Nyxus app with a debounced write flushes NOW (Notes, Settings,
-//      Calculator, Reader, sticky notes).
-//   2. Every app window (Hyprland clients; the shell's own `org.quickshell` windows excepted — step 1
-//      saved them) is asked to close ONCE: `closewindow address:…`, the same as its own ✕.
-//   3. A card at the top of the screen lists what is still open while they close. A window that
-//      appears now (an app's "Save changes?") is listed, never closed by us.
-//   4. All gone -> the action runs. Still open after `session_close_wait` seconds (Settings key,
-//      default 8) -> "N apps are still open — Waiting for X, it may have unsaved work", with
-//      Cancel and "<Action> anyway" (a danger button: arms, then runs on the second press).
-//      Clicking an app's row brings its window forward so you can answer it.
-//   5. Nothing ever auto-forces. The card takes the keyboard only on demand, so an app's save dialog
-//      can still be typed into.
-// Esc = Cancel. F = "… anyway" (twice: the danger rule). Return/Space = the focused button.
+//   1. CONFIRM  (like GNOME's "You will be logged out automatically in 60 seconds")
+//      A modal card: "Log out now?" / "Restart now?" / "Shut down now?", the open apps that will be
+//      asked to close, a 60 s countdown (Settings: session_confirm_secs, 0 = never by itself).
+//      Enter = the action, Esc / a click outside = Cancel. Settings: session_confirm = false skips it.
+//   2. INHIBITORS  systemd block inhibitors that hold a shutdown (a backup, an update) are listed in the
+//      card ("Backup is running — Saving snapshot"); the countdown stops; the choices are Wait (Nyxus
+//      carries on by itself when it is done), Cancel, or "<Action> anyway" (danger: two presses).
+//   3. CLOSE    Bus.sessionEnding() — every Nyxus app with a pending write flushes NOW (Notes, Settings,
+//      Calculator, Reader, sticky notes) and the Screenshot editor asks about unsaved marks. Every app
+//      window (Hyprland clients; the shell's own windows excepted) is asked to close ONCE:
+//      `closewindow address:…`, exactly like its own ✕ — never killed.
+//   4. WAIT     A card at the top of the screen (it never covers the desktop: the save dialogs it waits
+//      for must stay usable) lists what is still open: "Waiting for Writer — it is asking you something".
+//      Nyxus apps with work in flight (a Files copy, unsaved marks) HOLD the end the same way
+//      (Bus.holdSession). After session_close_wait s: "N apps are still open" with Cancel and
+//      "<Action> anyway". Clicking a row brings that window forward. Nothing ever auto-forces.
+//   5. QUIT     apps whose windows are gone but whose process stays (tray apps) get SIGTERM and
+//      session_term_wait s (default 5) to finish.
+//   6. GO       Restart / Shut down: `systemctl reboot|poweroff` (refusals are shown, never swallowed).
+//      Log out: `scripts/nyxus-session-end final logout` — ends Hyprland, then the login session, so
+//      systemd gives whatever is left a SIGTERM before anything harder.
 //
-// The card does not cover the desktop: the dialogs it is waiting for must stay visible and usable.
+// LOCKOUT CARE (nothing here may leave you unable to log out or shut down): if this file fails to load,
+// Bus.requestSessionEnd runs the old direct action; if the shell does not answer a keybind,
+// nyxus-session-end shows a plain hyprland-dialog instead, then the direct action; if the system does
+// not act, the card says so and offers "<Action> now", the old direct action.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
@@ -27,112 +37,370 @@ import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
 
-PanelWindow {
+Scope {
     id: se
 
-    // idle | closing | blocked | going | stuck
+    // idle | confirm | waitinhib | closing | blocked | quitting | going | stuck
     property string phase: "idle"
-    property var req: null
+    property var req: null              // { id, label, at }
     property var sent: ({})             // address -> true: windows already asked to close (never twice)
     property var apps: []               // [{ key, name, icon, cls, pid, windows: [{address, title}] }]
+    property var firstPids: ({})        // pid -> app name, for the SIGTERM grace
+    property var strays: []             // names of apps that got SIGTERM
     property int firstCount: 0          // windows open when the end began
     property real startedAt: 0
     property real nowMs: 0
     property bool firstPoll: true
+    property bool planned: false        // an unattended end (Restart tonight): no confirm, skipped if anything holds back
+    property bool forced: false         // "anyway" past an inhibitor: systemctl --check-inhibitors=no
+    property int countLeft: 0
+    property var inhib: []              // [{ who, why, what, uid, pid }] blocking THIS action
+    property string stuckWhy: ""
+    property string myUid: ""
+
+    readonly property bool askFirst: SettingsStore.value("session_confirm", true) !== false
+    readonly property int countdownSecs: {
+        var v = Number(SettingsStore.value("session_confirm_secs", 60));
+        return isNaN(v) ? 60 : Math.max(0, Math.min(300, Math.round(v)));
+    }
     readonly property int graceSecs: Math.max(2, Math.min(120, Number(SettingsStore.value("session_close_wait", 8)) || 8))
+    readonly property int termSecs: Math.max(1, Math.min(30, Number(SettingsStore.value("session_term_wait", 5)) || 5))
+    readonly property string script: Quickshell.shellPath("scripts/nyxus-session-end")
+
+    readonly property var holds: {
+        var h = Bus.sessionHolds, out = [];
+        for (var k in h) out.push(h[k]);
+        return out;
+    }
     readonly property int openWindows: {
         var n = 0;
         for (var i = 0; i < se.apps.length; i++) n += se.apps[i].windows.length;
         return n;
     }
+    readonly property int pending: se.apps.length + se.holds.length
     readonly property real waitFrac: se.phase === "closing"
         ? Math.max(0, Math.min(1, (se.nowMs - se.startedAt) / (se.graceSecs * 1000))) : 1
     readonly property string verb: se.req ? se.req.label : ""
+    readonly property string rid: se.req ? se.req.id : ""
+    readonly property bool modal: se.phase === "confirm"
+    readonly property bool topCard: se.phase !== "idle" && se.phase !== "confirm"
 
-    visible: se.phase !== "idle" || lingerT.running
-    Timer { id: lingerT; interval: Theme.durSink + 80 }
-    onPhaseChanged: if (se.phase === "idle") lingerT.restart()
-
-    anchors { top: true; left: true; right: true }
-    margins.top: Theme.s8
-    implicitHeight: card.height + Theme.s8
-    color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: se.phase === "idle" ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
-    WlrLayershell.namespace: "nyxus-session-end"
-    mask: Region { item: card }
-
-    // ── the flow ─────────────────────────────────────────────────────────
-    Connections {
-        target: Bus
-        function onSessionEndReqChanged() { if (Bus.sessionEndReq) se.begin(Bus.sessionEndReq); }
+    Component.onCompleted: {
+        Bus.sessionEndAlive = true;
+        uidProc.running = true;
+        pkProbe.running = true;
+    }
+    Component.onDestruction: {
+        Bus.sessionEndAlive = false;
+        pkInhib.running = false;         // a shell reload must not leave an orphan power-key inhibitor behind
     }
 
-    function begin(r) {
-        if (se.phase === "going") return;               // already on its way out
-        se.req = r;
+    Connections {
+        target: Bus
+        function onSessionEndReqChanged() { if (Bus.sessionEndReq) se.request(Bus.sessionEndReq.id, Bus.sessionEndReq.planned === true); }
+        function onLogindPolicyChanged() { pkProbe.running = false; pkProbe.running = true; }
+    }
+
+    function labelFor(id) {
+        return id === "logout" ? qsTr("Log out") : id === "shutdown" ? qsTr("Shut down") : qsTr("Restart");
+    }
+
+    // ── 1. the request ───────────────────────────────────────────────────
+    function request(id, planned) {
+        id = String(id);
+        if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return "unknown " + id;
+        if (se.phase === "going") return "going";
+        if (se.phase === "closing" || se.phase === "blocked" || se.phase === "quitting") return "busy " + se.phase;
+        Bus.powerOpen = false;
+        se.req = { id: id, label: se.labelFor(id), at: Date.now() };
+        se.forced = false;
+        se.planned = planned === true;
+        se.inhib = [];
+        se.apps = [];
+        se.strays = [];
+        if (se.planned) {
+            console.info("[SessionEnd] request " + id + " (planned: no confirm, no countdown; skipped if an app holds back)");
+            se.beginClosing();
+            return se.phase;
+        }
+        console.info("[SessionEnd] request " + id + (se.askFirst ? " (confirm first)" : " (no confirm: setting)"));
+        if (!se.askFirst) {
+            se.beginClosing();
+            return se.phase;
+        }
+        se.countLeft = se.countdownSecs;
+        se.phase = "confirm";
+        countT.restart();
+        se.pollInhib();
+        se.poll();                       // the open apps, shown in the card (nothing is closed yet)
+        tick.start();
+        Qt.callLater(function () { confirmCard.forceActiveFocus(); });
+        return "confirm";
+    }
+    // Enter / the action button in the card
+    function confirmGo() {
+        if (se.phase !== "confirm" && se.phase !== "waitinhib") return;
+        if (se.inhib.length > 0) {
+            se.forced = true;
+            console.info("[SessionEnd] " + se.rid + " anyway, past: "
+                         + se.inhib.map(function (b) { return b.who; }).join(", "));
+        }
+        se.beginClosing();
+    }
+    function waitInhib() {
+        if (se.phase !== "confirm" || se.inhib.length === 0) return;
+        console.info("[SessionEnd] waiting for " + se.inhib.map(function (b) { return b.who; }).join(", "));
+        countT.stop();
+        se.phase = "waitinhib";
+        inhibT.restart();
+    }
+    function cancel() {
+        if (se.phase === "idle" || se.phase === "going") return;
+        console.info("[SessionEnd] cancelled in " + se.phase + "; " + se.openWindows + " window(s) left open");
+        se.reset();
+    }
+    function dismiss() { se.reset(); }
+    // a planned end that cannot go ahead safely: stop, leave every window as it is, tell the shell
+    function skipPlanned(why) {
+        var id = se.rid, names = se.apps.map(function (a) { return a.name; }).concat(se.holds.map(function (h) { return h.name; }));
+        console.info("[SessionEnd] planned " + id + " skipped (" + why + "): " + names.join(", "));
+        se.reset();
+        Bus.sessionEndSkipped(id, names, why);
+    }
+    function reset() {
+        se.planned = false;
+        tick.stop(); countT.stop(); inhibT.stop(); stuckT.stop();
+        if (termProc.running) termProc.running = false;
+        se.phase = "idle";
+        se.req = null;
+        se.inhib = [];
+        Bus.sessionEndReq = null;
+    }
+
+    // ── 3. close ─────────────────────────────────────────────────────────
+    function beginClosing() {
+        countT.stop(); inhibT.stop();
         se.sent = ({});
         se.apps = [];
+        se.firstPids = ({});
         se.firstCount = 0;
         se.firstPoll = true;
         se.startedAt = Date.now();
         se.nowMs = se.startedAt;
         se.phase = "closing";
-        console.info("[SessionEnd] " + r.id + ": flushing Nyxus apps, asking windows to close");
+        console.info("[SessionEnd] " + se.rid + ": flushing Nyxus apps, asking windows to close");
         Bus.sessionEnding();
         flushT.restart();
         se.poll();
         tick.start();
     }
-    function cancel() {
-        if (se.phase === "idle" || se.phase === "going") return;
-        console.info("[SessionEnd] cancelled by the user; " + se.openWindows + " window(s) left open");
+    // all windows and holds are gone: SIGTERM grace for what stayed behind, then go
+    function allClosed() {
+        var pids = Object.keys(se.firstPids);
+        if (pids.length === 0) { se.go(); return; }
+        se.phase = "quitting";
         tick.stop();
-        se.phase = "idle";
-        se.req = null;
-        Bus.sessionEndReq = null;
+        termProc.command = ["sh", "-c", se.termScript, "nyxus-session-end", String(se.termSecs)].concat(pids);
+        termProc.running = true;
     }
-    function dismiss() {
-        tick.stop();
-        stuckT.stop();
-        se.phase = "idle";
-        se.req = null;
-        Bus.sessionEndReq = null;
+    readonly property string termScript:
+        'n=$1; shift; me=$(id -u); left=""\n'
+      + 'for p; do [ -d /proc/$p ] || continue; [ "$(stat -c %u /proc/$p)" = "$me" ] || continue\n'
+      + '  case "$(cat /proc/$p/comm)" in Hyprland|Xwayland|qs|quickshell|start-hyprland|greetd|systemd|sh|bash) continue;; esac\n'
+      + '  left="$left $p"; done\n'
+      + '[ -z "$left" ] && { echo none; exit 0; }\n'
+      + 'echo "term$left"; kill -TERM $left\n'
+      + 'i=0; while [ $i -lt $((n*4)) ]; do s=""; for p in $left; do kill -0 $p 2>/dev/null && s="$s $p"; done\n'
+      + '  [ -z "$s" ] && { echo gone; exit 0; }; sleep 0.25; i=$((i+1)); done\n'
+      + 'echo "left$s"\n'
+    Process {
+        id: termProc
+        stdout: SplitParser {
+            onRead: function (line) {
+                line = String(line);
+                if (line.indexOf("term ") === 0) {
+                    var ns = [];
+                    line.slice(5).trim().split(/\s+/).forEach(function (p) {
+                        var n = se.firstPids[p];
+                        if (n && ns.indexOf(n) < 0) ns.push(n);
+                    });
+                    se.strays = ns;
+                    console.info("[SessionEnd] SIGTERM to background app(s) " + line.slice(5) + " (" + ns.join(", ") + ")");
+                } else if (line.indexOf("left") === 0) {
+                    console.info("[SessionEnd] still running after " + se.termSecs + " s:" + line.slice(4) + " — systemd ends them");
+                } else if (line === "gone") {
+                    console.info("[SessionEnd] background apps quit");
+                }
+            }
+        }
+        onExited: if (se.phase === "quitting") se.go()
     }
+
+    // ── 6. go ────────────────────────────────────────────────────────────
     function go() {
         if (!se.req || se.phase === "going") return;
         tick.stop();
         se.phase = "going";
-        console.info("[SessionEnd] " + se.req.id + ": running " + JSON.stringify(se.req.argv)
-                     + (se.openWindows > 0 ? " (forced, " + se.openWindows + " window(s) still open)" : ""));
-        Quickshell.execDetached(se.req.argv);
+        se.stuckWhy = "";
+        if (se.rid === "logout") {
+            console.info("[SessionEnd] logout: " + se.script + " final logout");
+            if (scriptOk.ok) Quickshell.execDetached(["setsid", "-f", se.script, "final", "logout"]);
+            else {
+                console.warn("[SessionEnd] " + se.script + " missing: the direct log out");
+                Quickshell.execDetached(Bus.sessionEndDirectArgv("logout"));
+            }
+        } else {
+            var argv = ["systemctl", se.rid === "shutdown" ? "poweroff" : "reboot"];
+            if (se.rid === "firmware") argv.push("--firmware-setup");
+            if (se.forced) argv.push("--check-inhibitors=no");
+            console.info("[SessionEnd] " + se.rid + ": running " + JSON.stringify(argv)
+                         + (se.openWindows > 0 ? " (" + se.openWindows + " window(s) still open: anyway)" : ""));
+            actProc.command = argv;
+            actProc.running = true;
+        }
         stuckT.restart();
     }
-    function focusApp(app) {
-        if (!app || app.windows.length === 0) return;
-        var w = app.windows[app.windows.length - 1];        // the newest window: a "Save changes?" sheet
-        Quickshell.execDetached(HyprCompat.dispatchArgv("focuswindow address:" + w.address));
+    // "<Action> now": the old direct action, offered when the system did not act
+    function goDirect() {
+        if (!se.req) return;
+        console.warn("[SessionEnd] " + se.rid + ": the direct action, from the stuck card");
+        se.phase = "going";
+        Quickshell.execDetached(Bus.sessionEndDirectArgv(se.rid));
+        stuckT.restart();
+    }
+    Process {
+        id: actProc
+        stderr: StdioCollector { id: actErr }
+        onExited: function (code) {
+            if (code !== 0 && se.phase === "going") {
+                se.stuckWhy = String(actErr.text).trim();
+                console.warn("[SessionEnd] " + JSON.stringify(actProc.command) + " refused (exit " + code + "): " + se.stuckWhy);
+                stuckT.stop();
+                if (se.planned) { se.skipPlanned("refused"); return; }
+                se.phase = "stuck";
+            }
+        }
+    }
+    Process {
+        id: scriptOk
+        property bool ok: false
+        running: true
+        command: ["test", "-x", se.script]
+        onExited: function (code) { scriptOk.ok = code === 0; if (code !== 0) console.warn("[SessionEnd] no " + se.script + " (logout falls back to the direct action)"); }
     }
 
-    // the shell's own saves have a moment to land before anything ends
-    Timer { id: flushT; interval: 700 }
+    // ── timers ───────────────────────────────────────────────────────────
+    Timer { id: flushT; interval: 700 }          // the shell's own saves land before anything ends
     Timer {
         id: tick
-        interval: 400
+        interval: se.phase === "confirm" ? 2000 : 400     // the card only shows the open apps: no hurry
         repeat: true
         onTriggered: {
             se.nowMs = Date.now();
             if (!clientsProc.running) se.poll();
         }
     }
-    // the action was sent but the session is still here (an inhibitor, polkit said no): say so
+    Timer {
+        id: countT
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (se.phase !== "confirm") { stop(); return; }
+            if (!inhibProc.running) se.pollInhib();
+            if (se.countdownSecs === 0 || se.inhib.length > 0) return;    // never by itself / held by an inhibitor
+            se.countLeft = Math.max(0, se.countLeft - 1);
+            if (se.countLeft === 0) {
+                console.info("[SessionEnd] countdown reached 0: " + se.rid);
+                se.beginClosing();
+            }
+        }
+    }
+    Timer {
+        id: inhibT
+        interval: 2000
+        repeat: true
+        onTriggered: {
+            if (se.phase !== "waitinhib") { stop(); return; }
+            if (!inhibProc.running) se.pollInhib();
+        }
+    }
     Timer {
         id: stuckT
-        interval: 15000
+        interval: 20000
         onTriggered: if (se.phase === "going") se.phase = "stuck"
     }
 
+    // ── 2. inhibitors (logind ListInhibitors) ────────────────────────────
+    function pollInhib() {
+        inhibProc.running = false;
+        inhibProc.running = true;
+    }
+    Process {
+        id: inhibProc
+        command: ["busctl", "--system", "--json=short", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                  "org.freedesktop.login1.Manager", "ListInhibitors"]
+        stdout: StdioCollector { onStreamFinished: se.digestInhib(String(this.text)) }
+    }
+    function digestInhib(raw) {
+        var rows = [];
+        try { var j = JSON.parse(raw); rows = (j && j.data && j.data[0]) ? j.data[0] : []; } catch (e) { rows = []; }
+        var out = [];
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];                    // [what, who, why, mode, uid, pid]
+            if (!r || r.length < 6 || r[3] !== "block") continue;
+            if (String(r[0]).split(":").indexOf("shutdown") < 0) continue;
+            // log out ends only this user's things: a system job (an update) carries on
+            if (se.rid === "logout" && String(r[4]) !== se.myUid) continue;
+            out.push({ what: String(r[0]), who: String(r[1]), why: String(r[2]), uid: r[4], pid: r[5] });
+        }
+        var was = se.inhib.length;
+        se.inhib = out;
+        if (out.length !== was) console.info("[SessionEnd] blocking inhibitors: " + (out.length ? out.map(function (b) { return b.who + " (" + b.why + ")"; }).join(", ") : "none"));
+        if (se.phase === "waitinhib" && out.length === 0) {
+            console.info("[SessionEnd] the inhibitor is gone: carrying on");
+            se.beginClosing();
+        }
+    }
+    Process {
+        id: uidProc
+        command: ["id", "-u"]
+        stdout: StdioCollector { onStreamFinished: se.myUid = String(this.text).trim() }
+    }
+
+    // ── the power button ─────────────────────────────────────────────────
+    // logind acts on the power key by itself. When its policy is to power off / restart, Nyxus holds
+    // logind's handle-power-key inhibitor (as GNOME does), so the press reaches Hyprland's
+    // XF86PowerOff bind -> `nyxus-session-end powerkey` -> here -> the confirm card. The inhibitor
+    // dies with the shell (pdeathsig), so with no shell logind is back in charge: never a dead button.
+    property string powerKeyPolicy: ""
+    readonly property bool wantPowerKey: se.powerKeyPolicy === "poweroff" || se.powerKeyPolicy === "reboot"
+    onWantPowerKeyChanged: { if (se.wantPowerKey) pkInhib.running = true; else pkInhib.running = false; }
+    Process {
+        id: pkProbe
+        command: ["busctl", "--system", "--json=short", "get-property", "org.freedesktop.login1", "/org/freedesktop/login1",
+                  "org.freedesktop.login1.Manager", "HandlePowerKey"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = "";
+                try { v = String(JSON.parse(String(this.text)).data || ""); } catch (e) { v = ""; }
+                if (v !== se.powerKeyPolicy) console.info("[SessionEnd] logind HandlePowerKey=" + (v || "(unread)"));
+                se.powerKeyPolicy = v;
+            }
+        }
+    }
+    Process {
+        id: pkInhib
+        command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=handle-power-key", "--mode=block",
+                  "--who=Nyxus", "--why=Nyxus asks before shutting down", "setpriv", "--pdeathsig", "TERM", "sleep", "infinity"]
+        onExited: function (code) { if (se.wantPowerKey) { console.warn("[SessionEnd] power-key inhibitor ended (" + code + "), again in 10 s"); pkRetry.restart(); } }
+    }
+    Timer { id: pkRetry; interval: 10000; onTriggered: if (se.wantPowerKey && !pkInhib.running) pkInhib.running = true }
+    function powerKey() {
+        if (!pkInhib.running) return "ignored: logind handles the power key (" + (se.powerKeyPolicy || "unread") + ")";
+        return se.request(se.powerKeyPolicy === "reboot" ? "restart" : "shutdown");
+    }
+
+    // ── clients ──────────────────────────────────────────────────────────
     function poll() {
         clientsProc.running = false;
         clientsProc.running = true;
@@ -142,7 +410,6 @@ PanelWindow {
         command: ["hyprctl", "-j", "clients"]
         stdout: StdioCollector { onStreamFinished: se.digest(String(this.text)) }
     }
-
     function nameFor(cls, title) {
         var de = cls ? DesktopEntries.heuristicLookup(cls) : null;
         if (de && de.name) return { name: String(de.name), icon: String(de.icon || "") };
@@ -150,9 +417,9 @@ PanelWindow {
         base = base.split(".").pop();
         return { name: base.charAt(0).toUpperCase() + base.slice(1), icon: "" };
     }
-
     function digest(raw) {
-        if (se.phase !== "closing" && se.phase !== "blocked") return;
+        var preview = se.phase === "confirm" || se.phase === "waitinhib";
+        if (!preview && se.phase !== "closing" && se.phase !== "blocked") return;
         var list = [];
         try { list = JSON.parse(raw); } catch (e) { list = []; }
         if (!Array.isArray(list)) list = [];
@@ -162,7 +429,7 @@ PanelWindow {
             var cls = String(c["class"] || c.initialClass || "");
             var addr = String(c.address || "");
             if (addr === "" || cls === "org.quickshell" || c.mapped === false) continue;
-            if (se.firstPoll && !se.sent[addr]) toClose.push(addr);
+            if (!preview && se.firstPoll && !se.sent[addr]) toClose.push(addr);
             var key = cls + "|" + String(c.pid);
             if (!byKey[key]) {
                 var nm = se.nameFor(cls, c.title);
@@ -174,9 +441,13 @@ PanelWindow {
         var out = [];
         for (var k = 0; k < order.length; k++) out.push(byKey[order[k]]);
         se.apps = out;
+        if (preview) return;
         if (se.firstPoll) {
             se.firstPoll = false;
             se.firstCount = se.openWindows;
+            var fp = {};
+            for (var q = 0; q < out.length; q++) if (Number(out[q].pid) > 1) fp[String(out[q].pid)] = out[q].name;
+            se.firstPids = fp;
             if (toClose.length > 0) {
                 var parts = [];
                 var s = se.sent;
@@ -189,191 +460,322 @@ PanelWindow {
                 Quickshell.execDetached(HyprCompat.batchCommand(parts.join(" ; ")));
             }
         }
-        if (out.length === 0) {
+        if (out.length === 0 && se.holds.length === 0) {
             if (flushT.running) return;     // the next tick proceeds once the shell's own saves are down
-            se.go();
+            se.allClosed();
             return;
         }
         if (se.phase === "closing" && Date.now() - se.startedAt >= se.graceSecs * 1000) {
+            if (se.planned) { se.skipPlanned("blocked"); return; }
             se.phase = "blocked";
             console.info("[SessionEnd] still open after " + se.graceSecs + " s: "
-                         + out.map(function (a) { return a.name; }).join(", "));
+                         + out.map(function (a) { return a.name; }).concat(se.holds.map(function (h) { return h.name; })).join(", "));
         }
     }
+    function focusApp(app) {
+        if (!app) return;
+        if (app.hold) { Bus.showSessionHold(app.key); return; }
+        if (app.windows.length === 0) return;
+        var w = app.windows[app.windows.length - 1];        // the newest window: a "Save changes?" sheet
+        Quickshell.execDetached(HyprCompat.dispatchArgv("focuswindow address:" + w.address));
+    }
 
-    // ── the card ─────────────────────────────────────────────────────────
-    property real _p: (se.phase !== "idle") ? 1 : 0
-    Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: se.phase !== "idle" ? Theme.curveRise : Theme.curveSink } }
-
+    // ── words ────────────────────────────────────────────────────────────
+    readonly property string confirmTitle: se.rid === "logout" ? qsTr("Log out now?")
+                                         : se.rid === "shutdown" ? qsTr("Shut down now?")
+                                         : se.rid === "firmware" ? qsTr("Restart to firmware settings?")
+                                         : qsTr("Restart now?")
+    readonly property string countText: {
+        if (se.inhib.length > 0) return qsTr("Nothing happens by itself while this is running.");
+        if (se.countdownSecs === 0) return "";
+        var n = se.countLeft;
+        if (se.rid === "logout") return n === 1 ? qsTr("You will be logged out automatically in 1 second.")
+                                                : qsTr("You will be logged out automatically in %1 seconds.").arg(n);
+        if (se.rid === "shutdown") return n === 1 ? qsTr("The computer will shut down automatically in 1 second.")
+                                                  : qsTr("The computer will shut down automatically in %1 seconds.").arg(n);
+        return n === 1 ? qsTr("The computer will restart automatically in 1 second.")
+                       : qsTr("The computer will restart automatically in %1 seconds.").arg(n);
+    }
+    readonly property string appsText: {
+        var n = se.apps.length + se.holds.length;
+        if (n === 0) return qsTr("No apps are open.");
+        return n === 1 ? qsTr("1 app is open. It is asked to close first, so it can save your work.")
+                       : qsTr("%1 apps are open. They are asked to close first, so they can save your work.").arg(n);
+    }
     readonly property string titleText: {
+        if (se.phase === "waitinhib")
+            return se.inhib.length === 1 ? qsTr("Waiting for %1 to finish").arg(se.inhib[0].who)
+                                         : qsTr("Waiting for %1 jobs to finish").arg(se.inhib.length);
         if (se.phase === "blocked")
-            return se.apps.length === 1 ? qsTr("1 app is still open") : qsTr("%1 apps are still open").arg(se.apps.length);
-        if (se.phase === "going") return se.req && se.req.id === "logout" ? qsTr("Logging out…")
-                                      : se.req && (se.req.id === "restart" || se.req.id === "firmware") ? qsTr("Restarting…")
-                                      : qsTr("Shutting down…");
-        if (se.phase === "stuck") return qsTr("%1 did not start").arg(se.verb);
+            return se.pending === 1 ? qsTr("1 app is still open") : qsTr("%1 apps are still open").arg(se.pending);
+        if (se.phase === "quitting") return qsTr("Letting background apps finish");
+        if (se.phase === "going") return se.rid === "logout" ? qsTr("Logging out…")
+                                      : se.rid === "shutdown" ? qsTr("Shutting down…") : qsTr("Restarting…");
+        if (se.phase === "stuck") return qsTr("%1 did not happen").arg(se.verb);
         return qsTr("Closing apps before you %1").arg(se.verb.toLowerCase());
     }
     readonly property string subText: {
+        if (se.phase === "waitinhib")
+            return qsTr("Nyxus will %1 by itself when it is done. You can keep working.").arg(se.verb.toLowerCase());
         if (se.phase === "blocked")
             return qsTr("They may have unsaved work. Click one to switch to it, or %1 anyway — anything unsaved in them is lost.").arg(se.verb.toLowerCase());
+        if (se.phase === "quitting")
+            return se.strays.length ? qsTr("Asked %1 to quit. A few seconds at most.").arg(se.strays.join(", "))
+                                    : qsTr("A few seconds at most.");
         if (se.phase === "going") return qsTr("All apps are closed.");
-        if (se.phase === "stuck") return qsTr("The system did not act on the request. Something may be holding it (an update, a copy), or permission was refused.");
-        return se.openWindows === 0 ? qsTr("Saving Nyxus apps…")
-             : se.openWindows === 1 ? qsTr("Asking 1 open window to close. If it asks to save, answer it.")
-             : qsTr("Asking %1 open windows to close. If an app asks to save, answer it.").arg(se.openWindows);
+        if (se.phase === "stuck")
+            return se.stuckWhy !== "" ? qsTr("The system refused: %1").arg(se.stuckWhy)
+                 : qsTr("The system did not act on the request. Something may be holding it (an update, a copy), or permission was refused.");
+        return se.openWindows === 0 && se.holds.length === 0 ? qsTr("Saving Nyxus apps…")
+             : se.pending === 1 ? qsTr("Asking 1 app to close. If it asks to save, answer it.")
+             : qsTr("Asking %1 apps to close. If an app asks to save, answer it.").arg(se.pending);
+    }
+    readonly property var rows: {
+        var out = se.apps.slice();
+        for (var i = 0; i < se.holds.length; i++) {
+            var h = se.holds[i];
+            out.push({ key: h.key, name: h.name, icon: h.icon, hold: true, reason: h.reason, windows: [] });
+        }
+        return out;
     }
 
-    FocusScope {
-        id: card
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: (1 - se._p) * -Theme.openRisePx
-        opacity: se._p
-        width: 500
-        height: col.implicitHeight + 2 * Theme.s6
-        focus: true
-        Accessible.role: Accessible.Dialog
-        Accessible.name: se.titleText
-        Accessible.description: se.subText
+    // ══ THE CONFIRM CARD (modal) ═════════════════════════════════════════
+    PanelWindow {
+        id: confirmWin
+        visible: se.modal || confirmLinger.running
+        Timer { id: confirmLinger; interval: Theme.durSink + 80 }
+        Connections { target: se; function onModalChanged() { if (!se.modal) confirmLinger.restart(); } }
+        anchors { top: true; bottom: true; left: true; right: true }
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: se.modal ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.namespace: "nyxus-session-confirm"
+        mask: Region { width: se.modal ? confirmWin.width : 0; height: se.modal ? confirmWin.height : 0 }
 
-        Keys.onEscapePressed: function (ev) { se.cancel(); ev.accepted = true; }
-        Keys.onPressed: function (ev) {
-            if (ev.key === Qt.Key_F && !ev.isAutoRepeat && (se.phase === "closing" || se.phase === "blocked")) {
-                forceBtn.forceActiveFocus();
-                forceBtn.press();
-                ev.accepted = true;
-            }
-        }
+        property real _p: se.modal ? 1 : 0
+        Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: se.modal ? Theme.curveRise : Theme.curveSink } }
 
-        StartSlab {
+        Rectangle {
             anchors.fill: parent
-            cornerRadius: Theme.r3
-            floorOn: true
-            floorAlpha: Theme.floorAlpha
-            seam: true
+            color: Theme.soften(Theme.void_, 0.78)
+            opacity: confirmWin._p
         }
-        MouseArea { anchors.fill: parent; onPressed: card.forceActiveFocus() }
+        // a click outside the card = Cancel (default-safe)
+        MouseArea { anchors.fill: parent; onClicked: se.cancel() }
 
-        ColumnLayout {
-            id: col
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s6 }
-            spacing: Theme.s4
+        FocusScope {
+            id: confirmCard
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: (1 - confirmWin._p) * Theme.openRisePx
+            opacity: confirmWin._p
+            width: 560
+            height: cCol.implicitHeight + 2 * Theme.s8
+            focus: true
+            Accessible.role: Accessible.Dialog
+            Accessible.name: se.confirmTitle
+            Accessible.description: se.countText
 
-            RowLayout {
-                Layout.fillWidth: true
+            Keys.onEscapePressed: function (ev) { se.cancel(); ev.accepted = true; }
+            Keys.onReturnPressed: function (ev) { if (!ev.isAutoRepeat) goBtn.press(); ev.accepted = true; }
+            Keys.onEnterPressed: function (ev) { if (!ev.isAutoRepeat) goBtn.press(); ev.accepted = true; }
+            Keys.onPressed: function (ev) {
+                if (ev.key === Qt.Key_W && !ev.isAutoRepeat && se.inhib.length > 0) { se.waitInhib(); ev.accepted = true; }
+            }
+
+            StartSlab {
+                anchors.fill: parent
+                cornerRadius: Theme.r3
+                floorOn: true
+                floorAlpha: Theme.floorAlpha
+                seam: true
+            }
+            MouseArea { anchors.fill: parent; onPressed: confirmCard.forceActiveFocus() }   // a click on the card is not "outside"
+
+            ColumnLayout {
+                id: cCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s8 }
                 spacing: Theme.s5
-                SetGlyph {
-                    Layout.alignment: Qt.AlignTop
-                    name: se.req && se.req.id === "logout" ? "logout" : (se.req && se.req.id !== "shutdown" ? "restart" : "power")
-                    size: Theme.iconRow
-                    color: se.phase === "blocked" || se.phase === "stuck" ? Theme.warn : Theme.textBase
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s6
+                    // the glyph inside the countdown ring
+                    Item {
+                        Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: 56
+                        Layout.preferredHeight: 56
+                        Canvas {
+                            id: ring
+                            anchors.fill: parent
+                            property real frac: se.countdownSecs > 0 && se.inhib.length === 0 ? se.countLeft / se.countdownSecs : 1
+                            property color trackC: Theme.soften(Theme.lookSeam, 0.55)
+                            property color fillC: se.inhib.length > 0 ? Theme.warn : Theme.copper
+                            onFracChanged: requestPaint()
+                            onFillCChanged: requestPaint()
+                            onPaint: {
+                                var ctx = getContext("2d");
+                                ctx.reset();
+                                var c = width / 2, r = c - 2;
+                                ctx.lineWidth = 2;
+                                ctx.strokeStyle = trackC;
+                                ctx.beginPath(); ctx.arc(c, c, r, 0, 2 * Math.PI); ctx.stroke();
+                                ctx.strokeStyle = fillC;
+                                ctx.lineCap = "round";
+                                ctx.beginPath(); ctx.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * frac); ctx.stroke();
+                            }
+                        }
+                        SetGlyph {
+                            anchors.centerIn: parent
+                            name: se.rid === "logout" ? "logout" : (se.rid === "shutdown" ? "power" : "restart")
+                            size: Theme.iconRow
+                            color: se.inhib.length > 0 ? Theme.warn : Theme.textBase
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        Text {
+                            renderType: Theme.textCrisp
+                            text: (se.verb || qsTr("Power")).toUpperCase()
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tMicro
+                            font.weight: Font.Medium
+                            font.letterSpacing: Theme.trackMicro * 2
+                            color: Theme.copper
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: se.confirmTitle
+                            font.family: Theme.fUiTitle
+                            font.pixelSize: Theme.tTitle
+                            font.weight: Font.Light
+                            font.letterSpacing: Theme.trackTitle
+                            color: Theme.text
+                            wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            text: se.countText
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tBody
+                            color: se.inhib.length > 0 ? Theme.warn : Theme.textMuted
+                            wrapMode: Text.WordWrap
+                        }
+                    }
                 }
+
+                // the open apps (nothing is closed yet: this is what will be asked)
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.s2
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: (se.verb || qsTr("Power")).toUpperCase()
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tMicro
-                        font.weight: Font.Medium
-                        font.letterSpacing: Theme.trackMicro * 2
-                        color: Theme.copper
-                    }
+                    spacing: Theme.s3
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: se.titleText
+                        text: se.appsText
                         font.family: Theme.fUi
-                        font.pixelSize: Theme.tHead
-                        font.weight: Font.DemiBold
-                        color: Theme.text
+                        font.pixelSize: Theme.tLabel
+                        color: Theme.textDim
                         wrapMode: Text.WordWrap
                     }
-                    Text {
-                        renderType: Theme.textCrisp
+                    Flow {
                         Layout.fillWidth: true
-                        text: se.subText
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tBody
-                        color: Theme.textMuted
-                        wrapMode: Text.WordWrap
+                        spacing: Theme.s3
+                        visible: se.rows.length > 0
+                        Repeater {
+                            model: se.rows.slice(0, 7)
+                            delegate: Item {
+                                id: chip
+                                required property var modelData
+                                width: chipRow.implicitWidth + 2 * Theme.s4
+                                height: 30
+                                SmoothRect {
+                                    anchors.fill: parent
+                                    radius: height / 2
+                                    color: Theme.soften(Theme.stateLayer[0], 0.06)
+                                    border.width: 1
+                                    border.color: chip.modelData.hold ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.lookSeam, 0.45)
+                                }
+                                Row {
+                                    id: chipRow
+                                    anchors.centerIn: parent
+                                    spacing: Theme.s3
+                                    Item {
+                                        width: 16; height: 16
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        Image {
+                                            id: chipIcon
+                                            anchors.fill: parent
+                                            source: chip.modelData.icon !== "" ? Quickshell.iconPath(chip.modelData.icon, true) : ""
+                                            sourceSize: Theme.iconTex(16)
+                                            visible: status === Image.Ready
+                                            asynchronous: true
+                                        }
+                                        SetGlyph {
+                                            anchors.centerIn: parent
+                                            visible: chipIcon.status !== Image.Ready
+                                            name: chip.modelData.hold ? "warn" : "app"
+                                            size: 14
+                                            color: chip.modelData.hold ? Theme.warn : Theme.textMuted
+                                        }
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: chip.modelData.hold ? chip.modelData.name + " · " + chip.modelData.reason
+                                              : chip.modelData.windows.length > 1 ? qsTr("%1 · %2 windows").arg(chip.modelData.name).arg(chip.modelData.windows.length)
+                                              : chip.modelData.name
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tLabel
+                                        color: chip.modelData.hold ? Theme.warn : Theme.text
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            visible: se.rows.length > 7
+                            height: 30
+                            verticalAlignment: Text.AlignVCenter
+                            text: qsTr("and %1 more").arg(se.rows.length - 7)
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tLabel
+                            color: Theme.textDim
+                        }
                     }
                 }
-            }
 
-            // the wait, as a thin copper line that fills toward the "still open" question
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 2
-                visible: se.phase === "closing"
-                radius: 1
-                color: Theme.soften(Theme.lookSeam, 0.35)
-                Rectangle {
-                    width: parent.width * se.waitFrac
-                    height: parent.height
-                    radius: 1
-                    color: Theme.copper
-                    Behavior on width { NumberAnimation { duration: 380 } }
-                }
-            }
-
-            // the apps still open
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                visible: se.apps.length > 0 && (se.phase === "closing" || se.phase === "blocked")
+                // systemd inhibitors that hold this action
                 Repeater {
-                    model: se.apps.slice(0, 6)
+                    model: se.inhib
                     delegate: Item {
-                        id: row
+                        id: ib
                         required property var modelData
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Switch to %1").arg(row.modelData.name)
-                        Keys.onReturnPressed: se.focusApp(row.modelData)
-                        Keys.onSpacePressed: se.focusApp(row.modelData)
-                        readonly property bool askSave: row.modelData.windows.length > 1
+                        Layout.preferredHeight: ibCol.implicitHeight + 2 * Theme.s4
                         SmoothRect {
                             anchors.fill: parent
                             radius: Theme.r2
-                            color: rowHov.hovered || row.activeFocus ? Theme.soften(Theme.stateLayer[0], 0.10) : "transparent"
-                            border.width: row.activeFocus ? Theme.focusW : 1
-                            border.color: row.activeFocus ? Theme.copper : Theme.soften(Theme.lookSeam, rowHov.hovered ? 0.6 : 0.25)
+                            color: Theme.soften(Theme.warn, 0.08)
+                            border.width: 1
+                            border.color: Theme.soften(Theme.warn, 0.55)
                         }
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.s4
-                            anchors.rightMargin: Theme.s4
+                            anchors.margins: Theme.s4
                             spacing: Theme.s4
-                            Item {
-                                Layout.preferredWidth: 24
-                                Layout.preferredHeight: 24
-                                Image {
-                                    id: appIcon
-                                    anchors.fill: parent
-                                    source: row.modelData.icon !== "" ? Quickshell.iconPath(row.modelData.icon, true) : ""
-                                    sourceSize: Qt.size(48, 48)
-                                    visible: status === Image.Ready
-                                    asynchronous: true
-                                }
-                                SetGlyph {
-                                    anchors.centerIn: parent
-                                    visible: appIcon.status !== Image.Ready
-                                    name: "app"
-                                    size: Theme.iconMenu
-                                    color: Theme.textMuted
-                                }
-                            }
+                            SetGlyph { Layout.alignment: Qt.AlignTop; name: "warn"; size: Theme.iconMenu; color: Theme.warn }
                             ColumnLayout {
+                                id: ibCol
                                 Layout.fillWidth: true
                                 spacing: 0
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
-                                    text: row.modelData.name
+                                    text: qsTr("%1 is running").arg(ib.modelData.who)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.Medium
@@ -383,68 +785,323 @@ PanelWindow {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
-                                    text: se.phase === "blocked"
-                                          ? (row.askSave ? qsTr("Waiting for %1 — it is asking you something").arg(row.modelData.name)
-                                                         : qsTr("Waiting for %1 — it may have unsaved work").arg(row.modelData.name))
-                                          : (row.modelData.windows[row.modelData.windows.length - 1].title || qsTr("Closing…"))
+                                    text: (ib.modelData.why !== "" ? ib.modelData.why + " · " : "")
+                                          + (se.rid === "logout" ? qsTr("Logging out now may stop it.")
+                                             : se.rid === "shutdown" ? qsTr("Shutting down now may interrupt it.")
+                                             : qsTr("Restarting now may interrupt it."))
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
-                                    color: se.phase === "blocked" ? Theme.warn : Theme.textDim
-                                    elide: Text.ElideRight
+                                    color: Theme.textMuted
+                                    wrapMode: Text.WordWrap
                                 }
                             }
-                            Text {
-                                renderType: Theme.textCrisp
-                                visible: row.modelData.windows.length > 1
-                                text: qsTr("%1 windows").arg(row.modelData.windows.length)
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                color: Theme.textDim
-                            }
-                            SetGlyph { name: "right"; size: Theme.iconMenu; color: Theme.textDim; visible: rowHov.hovered || row.activeFocus }
                         }
-                        HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: se.focusApp(row.modelData) }
                     }
                 }
-                Text {
-                    renderType: Theme.textCrisp
-                    visible: se.apps.length > 6
-                    text: qsTr("and %1 more").arg(se.apps.length - 6)
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    color: Theme.textDim
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.s2
+                    spacing: Theme.s4
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: se.inhib.length > 0 ? qsTr("W WAIT · ESC CANCEL")
+                                                  : qsTr("ENTER %1 · ESC CANCEL").arg(se.verb.toUpperCase())
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tMicro
+                        font.letterSpacing: Theme.trackMicro
+                        color: Theme.textDim
+                        elide: Text.ElideRight
+                    }
+                    SetButton {
+                        id: cCancel
+                        text: qsTr("Cancel")
+                        onClicked: se.cancel()
+                    }
+                    SetButton {
+                        id: cWait
+                        visible: se.inhib.length > 0
+                        text: qsTr("Wait")
+                        onClicked: se.waitInhib()
+                    }
+                    SetButton {
+                        id: goBtn
+                        text: se.inhib.length > 0 ? qsTr("%1 anyway").arg(se.verb) : se.verb
+                        primary: se.inhib.length === 0
+                        danger: se.inhib.length > 0
+                        confirmText: qsTr("Press again to %1").arg(se.verb.toLowerCase())
+                        onClicked: se.confirmGo()
+                    }
+                }
+            }
+        }
+    }
+
+    // ══ THE TOP CARD (waiting / closing / still open / going) ════════════
+    PanelWindow {
+        id: cardWin
+        visible: se.topCard || lingerT.running
+        Timer { id: lingerT; interval: Theme.durSink + 80 }
+        Connections { target: se; function onTopCardChanged() { if (!se.topCard) lingerT.restart(); } }
+
+        anchors { top: true; left: true; right: true }
+        margins.top: Theme.s8
+        implicitHeight: card.height + Theme.s8
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: se.topCard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.namespace: "nyxus-session-end"
+        mask: Region { item: card }
+
+        property real _p: se.topCard ? 1 : 0
+        Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: se.topCard ? Theme.curveRise : Theme.curveSink } }
+
+        FocusScope {
+            id: card
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: (1 - cardWin._p) * -Theme.openRisePx
+            opacity: cardWin._p
+            width: 500
+            height: col.implicitHeight + 2 * Theme.s6
+            focus: true
+            Accessible.role: Accessible.Dialog
+            Accessible.name: se.titleText
+            Accessible.description: se.subText
+
+            Keys.onEscapePressed: function (ev) { se.cancel(); ev.accepted = true; }
+            Keys.onPressed: function (ev) {
+                if (ev.key === Qt.Key_F && !ev.isAutoRepeat && (se.phase === "closing" || se.phase === "blocked" || se.phase === "waitinhib")) {
+                    forceBtn.forceActiveFocus();
+                    forceBtn.press();
+                    ev.accepted = true;
                 }
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.s2
+            StartSlab {
+                anchors.fill: parent
+                cornerRadius: Theme.r3
+                floorOn: true
+                floorAlpha: Theme.floorAlpha
+                seam: true
+            }
+            MouseArea { anchors.fill: parent; onPressed: card.forceActiveFocus() }
+
+            ColumnLayout {
+                id: col
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s6 }
                 spacing: Theme.s4
-                visible: se.phase !== "going"
-                Text {
-                    renderType: Theme.textCrisp
+
+                RowLayout {
                     Layout.fillWidth: true
-                    text: se.phase === "stuck" ? "" : qsTr("ESC CANCEL · F %1 ANYWAY").arg(se.verb.toUpperCase())
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
-                    elide: Text.ElideRight
+                    spacing: Theme.s5
+                    SetGlyph {
+                        Layout.alignment: Qt.AlignTop
+                        name: se.phase === "waitinhib" ? "clock" : se.rid === "logout" ? "logout" : (se.rid !== "shutdown" ? "restart" : "power")
+                        size: Theme.iconRow
+                        color: se.phase === "blocked" || se.phase === "stuck" || se.phase === "waitinhib" ? Theme.warn : Theme.textBase
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        Text {
+                            renderType: Theme.textCrisp
+                            text: (se.verb || qsTr("Power")).toUpperCase()
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tMicro
+                            font.weight: Font.Medium
+                            font.letterSpacing: Theme.trackMicro * 2
+                            color: Theme.copper
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: se.titleText
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tHead
+                            font.weight: Font.DemiBold
+                            color: Theme.text
+                            wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            text: se.subText
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tBody
+                            color: Theme.textMuted
+                            wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            visible: se.phase === "waitinhib"
+                            text: se.inhib.map(function (b) { return b.who + (b.why !== "" ? " — " + b.why : ""); }).join("\n")
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tLabel
+                            color: Theme.warn
+                            wrapMode: Text.WordWrap
+                        }
+                    }
                 }
-                SetButton {
-                    id: cancelBtn
-                    text: se.phase === "stuck" ? qsTr("Close") : qsTr("Cancel")
-                    visible: se.phase !== "going"
-                    onClicked: se.phase === "stuck" ? se.dismiss() : se.cancel()
+
+                // the wait, as a thin copper line that fills toward the "still open" question
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 2
+                    visible: se.phase === "closing" || se.phase === "quitting"
+                    radius: 1
+                    color: Theme.soften(Theme.lookSeam, 0.35)
+                    Rectangle {
+                        width: parent.width * (se.phase === "quitting" ? 1 : se.waitFrac)
+                        height: parent.height
+                        radius: 1
+                        color: Theme.copper
+                        Behavior on width { NumberAnimation { duration: 380 } }
+                    }
                 }
-                SetButton {
-                    id: forceBtn
-                    visible: se.phase === "closing" || se.phase === "blocked"
-                    text: qsTr("%1 anyway").arg(se.verb)
-                    confirmText: qsTr("Press again to %1").arg(se.verb.toLowerCase())
-                    danger: true
-                    onClicked: se.go()
+
+                // what is still open
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s2
+                    visible: se.rows.length > 0 && (se.phase === "closing" || se.phase === "blocked")
+                    Repeater {
+                        model: se.rows.slice(0, 6)
+                        delegate: Item {
+                            id: row
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 44
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Switch to %1").arg(row.modelData.name)
+                            Keys.onReturnPressed: se.focusApp(row.modelData)
+                            Keys.onSpacePressed: se.focusApp(row.modelData)
+                            readonly property bool askSave: row.modelData.windows.length > 1
+                            SmoothRect {
+                                anchors.fill: parent
+                                radius: Theme.r2
+                                color: rowHov.hovered || row.activeFocus ? Theme.soften(Theme.stateLayer[0], 0.10) : "transparent"
+                                border.width: row.activeFocus ? Theme.focusW : 1
+                                border.color: row.activeFocus ? Theme.copper : Theme.soften(Theme.lookSeam, rowHov.hovered ? 0.6 : 0.25)
+                            }
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Theme.s4
+                                anchors.rightMargin: Theme.s4
+                                spacing: Theme.s4
+                                Item {
+                                    Layout.preferredWidth: 24
+                                    Layout.preferredHeight: 24
+                                    Image {
+                                        id: appIcon
+                                        anchors.fill: parent
+                                        source: row.modelData.icon !== "" ? Quickshell.iconPath(row.modelData.icon, true) : ""
+                                        sourceSize: Theme.iconTex(24)
+                                        visible: status === Image.Ready
+                                        asynchronous: true
+                                    }
+                                    SetGlyph {
+                                        anchors.centerIn: parent
+                                        visible: appIcon.status !== Image.Ready
+                                        name: row.modelData.hold ? "warn" : "app"
+                                        size: Theme.iconMenu
+                                        color: row.modelData.hold ? Theme.warn : Theme.textMuted
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: row.modelData.name
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tBody
+                                        font.weight: Font.Medium
+                                        color: Theme.text
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        Layout.fillWidth: true
+                                        text: row.modelData.hold
+                                              ? (se.phase === "blocked" ? qsTr("Waiting for %1 — %2").arg(row.modelData.name).arg(row.modelData.reason) : row.modelData.reason)
+                                              : se.phase === "blocked"
+                                              ? (row.askSave ? qsTr("Waiting for %1 — it is asking you something").arg(row.modelData.name)
+                                                             : qsTr("Waiting for %1 — it may have unsaved work").arg(row.modelData.name))
+                                              : (row.modelData.windows[row.modelData.windows.length - 1].title || qsTr("Closing…"))
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tLabel
+                                        color: se.phase === "blocked" ? Theme.warn : Theme.textDim
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                Text {
+                                    renderType: Theme.textCrisp
+                                    visible: row.modelData.windows.length > 1
+                                    text: qsTr("%1 windows").arg(row.modelData.windows.length)
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tCaption
+                                    color: Theme.textDim
+                                }
+                                SetGlyph { name: "right"; size: Theme.iconMenu; color: Theme.textDim; visible: rowHov.hovered || row.activeFocus }
+                            }
+                            HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: se.focusApp(row.modelData) }
+                        }
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        visible: se.rows.length > 6
+                        text: qsTr("and %1 more").arg(se.rows.length - 6)
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                        color: Theme.textDim
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.s2
+                    spacing: Theme.s4
+                    visible: se.phase !== "going" && se.phase !== "quitting"
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: se.phase === "stuck" ? "" : qsTr("ESC CANCEL · F %1 ANYWAY").arg(se.verb.toUpperCase())
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tMicro
+                        font.letterSpacing: Theme.trackMicro
+                        color: Theme.textDim
+                        elide: Text.ElideRight
+                    }
+                    SetButton {
+                        id: cancelBtn
+                        text: se.phase === "stuck" ? qsTr("Close") : qsTr("Cancel")
+                        onClicked: se.phase === "stuck" ? se.dismiss() : se.cancel()
+                    }
+                    SetButton {
+                        id: againBtn
+                        visible: se.phase === "stuck"
+                        text: qsTr("%1 now").arg(se.verb)
+                        danger: true
+                        confirmText: qsTr("Press again to %1").arg(se.verb.toLowerCase())
+                        onClicked: se.goDirect()
+                    }
+                    SetButton {
+                        id: forceBtn
+                        visible: se.phase === "closing" || se.phase === "blocked" || se.phase === "waitinhib"
+                        text: qsTr("%1 anyway").arg(se.verb)
+                        confirmText: qsTr("Press again to %1").arg(se.verb.toLowerCase())
+                        danger: true
+                        onClicked: {
+                            if (se.phase === "waitinhib") { se.forced = true; se.beginClosing(); }
+                            else se.go();
+                        }
+                    }
                 }
             }
         }
@@ -452,14 +1109,22 @@ PanelWindow {
 
     IpcHandler {
         target: "session"
+        // `qs ipc call session request logout|restart|shutdown|firmware` -> "confirm" (the card is up)
+        function request(id: string): string { return se.request(id); }
         // `qs ipc call session state` -> "closing 2/3 apps=Firefox,Text Editor"
         function state(): string { return se.stateLine(); }
         function cancel(): string { se.cancel(); return se.phase; }
         // escape hatch (also after "going" when the system did not act): hide the card, forget the request
         function dismiss(): string { se.dismiss(); return se.phase; }
+        // XF86PowerOff (hypr bind -> nyxus-session-end powerkey)
+        function powerkey(): string { return se.powerKey(); }
     }
     function stateLine() {
         return se.phase + " " + se.openWindows + "/" + se.firstCount + " apps="
-             + se.apps.map(function (a) { return a.name; }).join(",");
+             + se.apps.map(function (a) { return a.name; }).join(",")
+             + " holds=" + se.holds.map(function (h) { return h.key; }).join(",")
+             + " inhib=" + se.inhib.map(function (b) { return b.who; }).join(",")
+             + (se.phase === "confirm" ? " count=" + se.countLeft : "")
+             + " powerkey=" + (pkInhib.running ? "held" : "logind:" + (se.powerKeyPolicy || "?"));
     }
 }

@@ -93,3 +93,7 @@ net                 samba                   optional  File Sharing creates and r
 smbd                samba                   optional  File Sharing can opt in to serving this computer over SMB.
 nmbd                samba                   optional  NetBIOS discovery for the explicit SMB serving opt-in.
 firewall-cmd        firewalld               optional  File Sharing opens the Samba firewall service only after opt-in.
+busctl              base                    base      Session end asks logind (inhibitors, sessions) before sign-out or shutdown; from systemd, in base.
+id                  base                    base      Session end and account pages read the current user and groups; from coreutils, in base.
+getent              base                    base      The security screen resolves the signed-in account details; from glibc, in base.
+upower              upower                  optional  Battery and power-source readings; the battery card hides without it.

@@ -24,7 +24,7 @@ Item {
     onNowChanged: face.tickT = amb.t
     readonly property real sec: now.getSeconds() + (motion ? Math.min(0.999, Math.max(0, amb.t - tickT)) : 0)
 
-    FaceGround { r: 12 }
+    FaceSlab { r: 12 }
 
     Item {
         id: m

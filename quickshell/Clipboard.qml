@@ -59,10 +59,14 @@ AppWindow {
 
     readonly property string io: decodeURIComponent(String(Qt.resolvedUrl("clip-io.py")).replace(/^file:\/\//, ""))
     readonly property string nc: "/usr/local/bin/nyxus-clipboard"
+    // the entry the preview shows: only one that the current search / filter still lists, so a search with no
+    // matches never leaves a stale entry (and its Copy / Pin / Remove) beside "Nothing matches"
     readonly property var curEntry: {
-        for (var i = 0; i < win.entries.length; i++) if (win.entries[i].ref === win.cur) return win.entries[i];
+        for (var i = 0; i < win.shown.length; i++) if (win.shown[i].ref === win.cur) return win.shown[i];
         return null;
     }
+    // the ref that actions may touch: the previewed entry only while the search / filter still lists it
+    readonly property string visCur: win.curEntry ? win.cur : ""
     readonly property var shown: {
         var q = win.query.trim().toLowerCase(), f = win.filter, out = [];
         var now = new Date(), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
@@ -164,12 +168,12 @@ AppWindow {
     }
     function copyCurrent(close) {
         if (win.selRefs.length > 1) { win.copyJoined(close); return; }
-        if (!win.cur.length) return;
+        if (!win.visCur.length) return;
         if (win.edited && win.editText.length) {
             win.runOp(["copytext", win.editText], function (r) { win.say(r.ok ? qsTr("Copied as edited") : r.error); if (r.ok && close) quitT.start(); });
             return;
         }
-        win.copyRef(win.cur, false, close);
+        win.copyRef(win.visCur, false, close);
     }
     function copyJoined(close) {
         var refs = win.selRefs.filter(function (x) { var e = win.entryOf(x); return e && e.kind !== "image" && e.kind !== "binary"; });
@@ -198,13 +202,13 @@ AppWindow {
             quitT.start();
         };
         if (win.edited && win.editText.length) win.runOp(["copytext", win.editText], finish);
-        else win.runOp(["copy", win.cur, "plain"], finish);
+        else win.runOp(["copy", win.visCur, "plain"], finish);
     }
     function entryOf(ref) {
         for (var i = 0; i < win.entries.length; i++) if (win.entries[i].ref === ref) return win.entries[i];
         return null;
     }
-    function targets() { return win.selRefs.length ? win.selRefs : (win.cur.length ? [win.cur] : []); }
+    function targets() { return win.selRefs.length ? win.selRefs : (win.visCur.length ? [win.visCur] : []); }
     function pinToggle(refs) {
         refs = refs || win.targets();
         var pins = [], ids = [];
@@ -226,7 +230,7 @@ AppWindow {
     // separate press within 4 s removes. A held key (auto-repeat), a press inside the double-click
     // interval, moving to another entry or the timeout never remove anything.
     function deleteKey(autoRepeat) {
-        if (!win.cur.length || autoRepeat) return;
+        if (!win.targets().length || autoRepeat) return;
         var key = win.targets().join("|");
         var r = MenuModel.confirmStep(win.armRef, win.armAt, key, Date.now(), MenuModel.dblMs(Qt.styleHints));
         if (r.verdict === "act") { win.armRef = ""; win.armAt = 0; win.removeRefs(); return; }
@@ -236,7 +240,7 @@ AppWindow {
         win.say(win.targets().length > 1 ? qsTr("Press Delete again to remove %1 entries").arg(win.targets().length)
                                          : qsTr("Press Delete again to remove it from the history"));
     }
-    function saveCurrent() { if (win.cur.length) win.act(["save", win.cur]); }
+    function saveCurrent() { if (win.visCur.length) win.act(["save", win.visCur]); }
     function openLink() { var e = win.curEntry; if (e && e.url) Quickshell.execDetached(["xdg-open", e.url]); }
     function setRecording(on) { win.runOp(["recording", on ? "on" : "off"], function (r) { win.recording = !!r.recording; win.say(r.message); }); }
 
@@ -369,7 +373,7 @@ AppWindow {
     Process {
         id: watch
         running: win.visible
-        command: ["inotifywait", "-mq", "-e", "close_write,modify,moved_to", "--format", "%e",
+        command: ["setpriv", "--pdeathsig", "TERM", "inotifywait", "-mq", "-e", "close_write,modify,moved_to", "--format", "%e",
                   (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/cliphist"]
         stdout: SplitParser { onRead: function () { settle.restart(); } }
     }
@@ -437,10 +441,10 @@ AppWindow {
                         inputItem.Keys.onEscapePressed: { search.text = ""; win.query = ""; body.forceActiveFocus(); }
                     }
                     trailing: [
-                        AppGhost { icon: "copy"; mark: win.selRefs.length > 1 ? qsTr("Copy %1").arg(win.selRefs.length) : qsTr("Copy"); enabled: win.cur.length > 0; onTapped: win.copyCurrent(false) },
-                        AppGhost { icon: "star"; on: !!win.curEntry && win.curEntry.pinned; checked: !!win.curEntry && win.curEntry.pinned; enabled: win.cur.length > 0; onTapped: win.pinToggle() },
+                        AppGhost { icon: "copy"; mark: win.selRefs.length > 1 ? qsTr("Copy %1").arg(win.selRefs.length) : qsTr("Copy"); enabled: win.visCur.length > 0 || win.selRefs.length > 0; onTapped: win.copyCurrent(false) },
+                        AppGhost { icon: "star"; on: !!win.curEntry && win.curEntry.pinned; checked: !!win.curEntry && win.curEntry.pinned; enabled: win.visCur.length > 0 || win.selRefs.length > 0; onTapped: win.pinToggle() },
                         AppDiv {},
-                        AppGhost { icon: "trash"; enabled: win.cur.length > 0; onTapped: win.deleteKey(false) }
+                        AppGhost { icon: "trash"; enabled: win.visCur.length > 0 || win.selRefs.length > 0; onTapped: win.deleteKey(false) }
                     ]
                 }
 
@@ -730,7 +734,7 @@ AppWindow {
                                 spacing: Theme.s3
                                 SetButton { primary: true; small: true; text: win.edited ? qsTr("Copy edited") : qsTr("Copy"); onClicked: win.copyCurrent(false) }
                                 SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Paste"); onClicked: win.pasteCurrent() }
-                                SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Plain text"); onClicked: win.copyRef(win.cur, true, false) }
+                                SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Plain text"); onClicked: win.copyRef(win.visCur, true, false) }
                                 SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind === "image"; text: qsTr("Copy text"); onClicked: win.ocrImage(null) }
                                 SetButton { small: true; visible: !!win.curEntry && !!win.curEntry.url; text: qsTr("Open link"); onClicked: win.openLink() }
                                 SetButton { small: true; text: win.curEntry && win.curEntry.pinned ? qsTr("Unpin") : qsTr("Pin"); onClicked: win.pinToggle() }
@@ -748,7 +752,7 @@ AppWindow {
                             Text {
                                 text: qsTr("%1 entries selected").arg(win.selRefs.length)
                                 color: Theme.text
-                                font.family: Theme.fUiTitle
+                                font.family: Theme.fUi
                                 font.pixelSize: Theme.tHead
                                 font.weight: Font.DemiBold
                                 renderType: Theme.textCrisp
@@ -849,7 +853,7 @@ AppWindow {
                 RowLayout {
                     spacing: Theme.s4
                     SetGlyph { name: "trash"; size: 32; color: Theme.danger }
-                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 }
                 Text {
                     Layout.fillWidth: true

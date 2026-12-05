@@ -18,6 +18,7 @@
 module nyxus
 
 singleton Theme 1.0 Theme.qml
+singleton ContentPalette 1.0 ContentPalette.qml
 singleton ArcadeLibrary 1.0 ArcadeLibrary.qml
 singleton Bus   1.0 Bus.qml
 singleton Run   1.0 Run.qml
@@ -39,7 +40,10 @@ singleton DiagnosticBus   1.0 DiagnosticBus.qml
 singleton SettingsIndex   1.0 SettingsIndex.qml
 singleton UsbWatch        1.0 UsbWatch.qml
 singleton BatteryWatch    1.0 BatteryWatch.qml
+singleton ThermalWatch    1.0 ThermalWatch.qml
+singleton PowerUsage      1.0 PowerUsage.qml
 singleton LinkWatch       1.0 LinkWatch.qml
+singleton BtScan          1.0 BtScan.qml
 singleton RecordWatch     1.0 RecordWatch.qml
 singleton UpdateWatch     1.0 UpdateWatch.qml
 singleton UpdateReport    1.0 UpdateReport.qml
@@ -80,6 +84,7 @@ PullGlance    1.0 PullGlance.qml
 DropGlance    1.0 DropGlance.qml
 PowerMenu     1.0 PowerMenu.qml
 SessionEnd    1.0 SessionEnd.qml
+SecurityScreen 1.0 SecurityScreen.qml
 PolkitSheet   1.0 PolkitSheet.qml
 BtPair        1.0 BtPair.qml
 TaskView      1.0 TaskView.qml
@@ -239,6 +244,7 @@ SetRow          1.0 SetRow.qml
 # TRK-1261 — the Reset row every writing page ends with.
 SetResetRow     1.0 SetResetRow.qml
 SetSwitch       1.0 SetSwitch.qml
+PrivacyChoice   1.0 PrivacyChoice.qml
 SetSlider       1.0 SetSlider.qml
 SetChoice       1.0 SetChoice.qml
 SetButton       1.0 SetButton.qml
@@ -325,6 +331,16 @@ SkyForeground 1.0 SkyForeground.qml
 # Next Cut — one FloatingWindow chrome for migrated GTK apps.
 AppWindow     1.0 AppWindow.qml
 Notes         1.0 Notes.qml
+Cards         1.0 Cards.qml
+singleton CardsTheme 1.0 cards/Theme.qml
+GlowingCard   1.0 GlowingCard.qml
+FrostedGlassCard 1.0 FrostedGlassCard.qml
+DynamicArtBackground 1.0 DynamicArtBackground.qml
+AdviceBadge   1.0 AdviceBadge.qml
+PriceBadge    1.0 PriceBadge.qml
+HotTicker     1.0 HotTicker.qml
+GlowingModal  1.0 GlowingModal.qml
+CardDetailModal 1.0 CardDetailModal.qml
 Calculator    1.0 Calculator.qml
 CalcDate      1.0 CalcDate.qml
 CalcGraph     1.0 CalcGraph.qml
@@ -376,6 +392,7 @@ PhotosInfo      1.0 PhotosInfo.qml
 PhotosNav       1.0 PhotosNav.qml
 PhotosGlass     1.0 PhotosGlass.qml
 PhotosBtn       1.0 PhotosBtn.qml
+PhotosNotice    1.0 PhotosNotice.qml
 PhotosSliderRow 1.0 PhotosSliderRow.qml
 AppSheet       1.0 AppSheet.qml
 OcrSheet       1.0 OcrSheet.qml
@@ -416,6 +433,9 @@ singleton WinCtl 1.0 WinCtl.qml
 AltTab        1.0 AltTab.qml
 SnapPreview   1.0 SnapPreview.qml
 SnapLayouts   1.0 SnapLayouts.qml
+# 2026-12-04 (win-titlebar): Nyxus title bars for windows that have none
+singleton WinDeco 1.0 WinDeco.qml
+WinBars       1.0 WinBars.qml
 # to-do S2 — Settings extras
 SetPageDrives  1.0 SetPageDrives.qml
 SetPageStoreSearch 1.0 SetPageStoreSearch.qml
@@ -524,7 +544,10 @@ ShotCountdownCard 1.0 ShotCountdownCard.qml
 NoteRender      1.0 NoteRender.qml
 NotesTasks      1.0 NotesTasks.qml
 singleton BarGeo 1.0 BarGeo.qml
+# Q-002b — is anybody there (idle + audible music): ONE source for BorderPulse and the bar fog's away pause.
+singleton AwayWatch 1.0 AwayWatch.qml
 BarInlay 1.0 BarInlay.qml
+BarKbLayout 1.0 BarKbLayout.qml
 InlayTile 1.0 InlayTile.qml
 SigilMark 1.0 SigilMark.qml
 EdgeDissolve 1.0 EdgeDissolve.qml

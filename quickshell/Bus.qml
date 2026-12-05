@@ -38,37 +38,6 @@ Singleton {
     // (0…1, absent = 1). Written by the bar; empty = no islands.
     property var barIslands: []
 
-    // ── HIDDEN-IDLE (2026-11-26) ───────────────────────────────────────────
-    // One shared "is anything of this shell actually on a screen" signal.
-    // Qt keeps every PanelWindow `visible` while its VT is in the background,
-    // so FrameAnimations, solver clocks and polls kept burning ~24 % of a core
-    // on the MSI while the user worked on another VT. Every animation clock
-    // gates on `Bus.shellIdle` (or `sessionVisible`) and resumes the instant
-    // it flips back — there is no visual state to restore, only clocks.
-    //   sessionActive : logind Session.Active for OUR session (VT in front)
-    //   dpmsOff       : set by `qs ipc call nyxus dpms off|on` (hypridle/guard)
-    //   screenLocked  : set from shell.qml (nyxLock.locked); the lock surface
-    //                   covers the chrome, so the chrome underneath may sleep
-    //   sessionVisible: the lock screen / anything over it may animate
-    //   shellIdle     : the desktop chrome (bar, wallpaper, widgets) may not
-    property bool sessionActive: true
-    property bool dpmsOff: false
-    property bool screenLocked: false
-    readonly property bool sessionVisible: sessionActive && !dpmsOff
-    readonly property bool shellIdle: !sessionVisible || screenLocked
-
-    Process {
-        id: sessionWatch
-        running: true
-        command: ["sh", "-c",
-            "sid=${XDG_SESSION_ID:-auto}; q(){ loginctl show-session \"$sid\" -p Active --value 2>/dev/null || echo yes; }; q; " +
-            "gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1/session/_3${sid} 2>/dev/null " +
-            "| while read -r l; do case \"$l\" in *Active*) q;; esac; done"]
-        stdout: SplitParser {
-            onRead: data => { bus.sessionActive = (data.trim() !== "no"); }
-        }
-    }
-
     // HORIZON §5.2 (the Tell): "launching an app" is a Tell trigger, not just
     // "launching an app from the Row." The Start menu used to close silently
     // on launch — same light as pressing Escape — so the one action a Start
@@ -241,10 +210,72 @@ Singleton {
     // `sessionEnding` is the shell's own "save now": every Nyxus app with a
     // debounced write (Notes, Settings, Calculator, Reader, sticky notes)
     // flushes on it, before any window is asked to close.
-    property var sessionEndReq: null          // { id, label, argv, at } or null
+    //
+    // 2026-12-04 (sess-logout-confirm + pow-graceful): ONE entry for every caller —
+    // requestSessionEnd("logout" | "restart" | "shutdown" | "firmware"). SessionEnd.qml
+    // first shows the confirm dialog (60 s countdown, Esc = Cancel, systemd inhibitors
+    // listed), then runs the close-apps flow above. Lockout care: if SessionEnd is not
+    // there to take the request (it failed to load), the old direct action runs.
+    property var sessionEndReq: null          // { id, at } or null
+    property bool sessionEndAlive: false      // set by SessionEnd.qml once it is loaded
     signal sessionEnding()
-    function beginSessionEnd(id, label, argv) {
-        sessionEndReq = { id: String(id), label: String(label), argv: argv, at: Date.now() };
+    signal sessionEndSkipped(string id, var names, string why)   // a planned (unattended) end that did not go ahead
+    // A PLANNED end (Settings "Restart tonight"): the person chose the time in advance, so no confirm card and
+    // no countdown. Apps are still asked to close and nothing is force-killed; if an app holds back, or
+    // SessionEnd is not there, it is SKIPPED (sessionEndSkipped) instead of running the direct action.
+    function requestSessionEndPlanned(id) {
+        id = String(id);
+        if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return;
+        if (!sessionEndAlive) { sessionEndSkipped(id, [], "notloaded"); return; }
+        sessionEndReq = { id: id, at: Date.now(), planned: true };
+    }
+    function requestSessionEnd(id) {
+        id = String(id);
+        if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return;
+        if (!sessionEndAlive) {
+            console.warn("[Bus] session end '" + id + "': SessionEnd is not loaded, running the direct action");
+            Quickshell.execDetached(sessionEndDirectArgv(id));
+            return;
+        }
+        sessionEndReq = { id: id, at: Date.now() };
+    }
+    // the old instant actions: the fallback, and SessionEnd's own "do it now" when the flow is stuck
+    function sessionEndDirectArgv(id) {
+        if (id === "logout") return HyprCompat.dispatchArgv("exit");
+        if (id === "restart") return ["systemctl", "reboot"];
+        if (id === "firmware") return ["systemctl", "reboot", "--firmware-setup"];
+        return ["systemctl", "poweroff"];
+    }
+    function beginSessionEnd(id, label, argv) { requestSessionEnd(id); }   // the 12-02 name, kept for callers
+
+    // ── Ctrl+Alt+Delete: the security screen (SecurityScreen.qml, 2026-12-04) ──
+    // Lock · Switch user · Sign out · Change password · Task Manager, power bottom-right. It takes the
+    // keyboard, so it closes every other keyboard-taking surface first (as the power menu does).
+    property bool securityOpen: false
+    function openSecurity() {
+        clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false;
+        taskViewOpen = false; emojiOpen = false; powerOpen = false;
+        securityOpen = true;
+    }
+
+    // Nyxus's own windows are not closed by Hyprland (the shell owns them); an app with work that
+    // would be lost (Screenshot editor marks, a Files copy) HOLDS the session end while it lasts:
+    // holdSession("shot-editor", qsTr("Annotate"), qsTr("Marks not saved")). SessionEnd lists the
+    // holds with the open windows and waits for them; showSessionHold(key) asks the app to come forward.
+    property var sessionHolds: ({})           // key -> { key, name, reason, icon }
+    signal showSessionHold(string key)
+    // Settings > Power wrote a new lid / power-key policy: SessionEnd re-reads HandlePowerKey
+    signal logindPolicyChanged()
+    function holdSession(key, name, reason, icon) {
+        var h = Object.assign({}, sessionHolds);
+        h[key] = { key: String(key), name: String(name), reason: String(reason || ""), icon: String(icon || "") };
+        sessionHolds = h;
+    }
+    function releaseSession(key) {
+        if (sessionHolds[key] === undefined) return;
+        var h = Object.assign({}, sessionHolds);
+        delete h[key];
+        sessionHolds = h;
     }
 
     function toggleTaskView() {
@@ -395,7 +426,7 @@ Singleton {
     // First-run welcome and the guided tour (Welcome.qml, Tour.qml). Both are full-screen overlays;
     // opening one closes every other surface so the screen is theirs. Help's "Take the tour", Settings >
     // About's "Run the welcome again" and `qs ipc call welcome|tour show` all come through here.
-    // The project manifesto, word for word. The Welcome's
+    // the owner's manifesto, word for word (his message of the boot/login design session). The Welcome's
     // opening page and Settings > About both read it from here so the two can never drift apart.
     // The one repair: "frontier.Born" had lost its space, which is where the third paragraph starts.
     readonly property var manifestoParas: [
@@ -480,7 +511,7 @@ Singleton {
     // 08-14 (WIP-599) routed every click through `nyxus-settings`. On tty1
     // that name resolves to host `~/.local/bin/nyxus-settings` (NYXUS Panel,
     // class `io.nyxus.settings`) because qs PATH starts with
-    // `/home/cosmic/.local/bin` — not this window. Measured 17:08: the mapped
+    // `~/.local/bin` — not this window. Measured 17:08: the mapped
     // clients after a Settings click were that panel plus fullscreen
     // `app.nyxus.Screensaver` (stars / orbs). Owner 08-19 later: ONE glass
     // Settings. This function never execs python3, never PATH-launches
@@ -521,6 +552,7 @@ Singleton {
         usbDockOpen = false;
         emojiOpen = false;
         conditionOpen = false;
+        securityOpen = false;
         // a region selector (slurp) is a full-screen, near-invisible input grab
         Quickshell.execDetached(["pkill", "-x", "slurp"]);
     }

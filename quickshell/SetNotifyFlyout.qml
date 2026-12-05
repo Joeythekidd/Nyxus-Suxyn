@@ -126,6 +126,14 @@ Item {
 
                 // Dismiss everything waiting.
                 NyxIcon {
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Clear all notifications")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: Sys.clearNotifications()
+                    Keys.onReturnPressed: function (e) { Sys.clearNotifications(); e.accepted = true; }
+                    Keys.onSpacePressed: function (e) { Sys.clearNotifications(); e.accepted = true; }
+                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     name: "trash"; size: 16
                     visible: fly.entries.length > 0
                     color: clearHov.hovered ? Theme.text : Theme.textDim
@@ -137,6 +145,14 @@ Item {
                 // host owns both — but a person who opened this with a button
                 // expects to see the way back on the panel.
                 NyxIcon {
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Close")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: fly.closeRequested()
+                    Keys.onReturnPressed: function (e) { fly.closeRequested(); e.accepted = true; }
+                    Keys.onSpacePressed: function (e) { fly.closeRequested(); e.accepted = true; }
+                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     name: "x"; size: 16
                     color: shutHov.hovered ? Theme.text : Theme.textDim
                     HoverHandler { id: shutHov; cursorShape: Qt.PointingHandCursor }
@@ -258,6 +274,14 @@ Item {
                                     }
 
                                     NyxIcon {
+                                        activeFocusOnTab: true
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: qsTr("Dismiss notification")
+                                        Accessible.focusable: true
+                                        Accessible.onPressAction: entryRow.modelData.dismiss()
+                                        Keys.onReturnPressed: function (e) { entryRow.modelData.dismiss(); e.accepted = true; }
+                                        Keys.onSpacePressed: function (e) { entryRow.modelData.dismiss(); e.accepted = true; }
+                                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                                         name: "x"; size: 12
                                         visible: entryHov.hovered
                                         color: Theme.textDim

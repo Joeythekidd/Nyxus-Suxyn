@@ -174,7 +174,7 @@ ColumnLayout {
                                 required property var modelData
                                 readonly property string cid: cell.modelData.id
                                 height: pr.height
-                                width: cell.modelData.w ? win.colWidth(cell.modelData) : Math.max(cell.modelData.min || 30, (procList.width - win.fixedColsW) / Math.max(1, win.flexCols))
+                                width: Theme.pxDown(cell.modelData.w ? win.colWidth(cell.modelData) : Math.max(cell.modelData.min || 30, (procList.width - win.fixedColsW) / Math.max(1, win.flexCols)))
                                 // name cell: tree indent, fold arrow, state bar
                                 Rectangle {
                                     visible: cell.cid === "name"
@@ -234,7 +234,7 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            width: Math.min(380, parent.width * 0.48)
+            width: Theme.px(Math.min(380, parent.width * 0.48))
             z: 10
             SmoothRect {
                 anchors.fill: parent
@@ -261,7 +261,7 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             text: dcol.d && dcol.d.name ? dcol.d.name : (dcol.p ? dcol.p.name : qsTr("Process %1").arg(win.detailPid))
-                            color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Theme.wTitle
+                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead + 2; font.weight: Theme.wTitle
                             elide: Text.ElideRight; renderType: Theme.textCrisp
                         }
                         Text {

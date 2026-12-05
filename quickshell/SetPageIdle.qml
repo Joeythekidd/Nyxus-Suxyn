@@ -1,36 +1,46 @@
 pragma ComponentBehavior: Bound
 // Nyxus Suxyn — Settings ▸ Ease of Access ▸ Keep awake.
 // Nested `power` object in settings.json. Prefs / Screensaver read
-// saver_on, saver_secs and lock_secs. TRK-4210: the old comment named a
+// saver_on, saver_secs, lock_secs and (Q-031) display_secs / display_secs_battery. TRK-4210: the old comment named a
 // hypridle generator that is not in this repo or on the owner's machine, so
 // lock_secs was a stored number with no actor. The shell now owns the idle
 // timers and still hands locking to nyxus-lock-guard.
 import Quickshell
 import QtQuick
+import "PowerRule.js" as PowerRule
 
 SetPage {
     id: page
     property var entry: null
     title: qsTr("Keep awake")
-    blurb: qsTr("When the screensaver and the lock screen take over.")
+    blurb: qsTr("When the screen turns off, and when the screensaver and the lock screen take over.")
 
+    // Every key of the `power` object, defaults filled in. Q-031: the object now also carries the screen-off times
+    // (display_secs / display_secs_battery, 0 = never) and heat_toast, and a write keeps every key it did not
+    // change: the old three-key write would have dropped the new ones (and anything a later page adds).
+    readonly property var defaults: ({ saver_on: 1, saver_secs: 300, lock_secs: 600,
+                                       display_secs: 600, display_secs_battery: 600, heat_toast: 1 })
     readonly property var power: {
         var p = SettingsStore.value("power", null);
+        var out = {};
+        var k;
         if (p && typeof p === "object")
-            return {
-                saver_on: p.saver_on === undefined ? 1 : p.saver_on,
-                saver_secs: p.saver_secs === undefined ? 300 : p.saver_secs,
-                lock_secs: p.lock_secs === undefined ? 600 : p.lock_secs
-            };
-        return { saver_on: 1, saver_secs: 300, lock_secs: 600 };
+            for (k in p)
+                out[k] = p[k];
+        for (k in page.defaults)
+            if (out[k] === undefined)
+                out[k] = page.defaults[k];
+        return out;
     }
 
     function writePower(next) {
-        SettingsStore.setValue("power", {
-            saver_on: next.saver_on,
-            saver_secs: next.saver_secs,
-            lock_secs: next.lock_secs
-        });
+        var out = {};
+        var k;
+        for (k in page.power)
+            out[k] = page.power[k];
+        for (k in next)
+            out[k] = next[k];
+        SettingsStore.setValue("power", out);
     }
 
     readonly property bool saverOn: Number(page.power.saver_on) !== 0
@@ -55,6 +65,34 @@ SetPage {
     // returns to the owner's number instead of silently resetting to ten.
     property int lastLock: 600
     onLockSecsChanged: if (page.lockSecs > 0) page.lastLock = page.lockSecs;
+
+    // ── screen off (Q-031, decision #4) ──
+    // 0 is "never", as for the lock. The two times are independent; the switch turns both on or off together and
+    // remembers the last real values so off-and-on again returns to them.
+    function _secs(v, dflt) {
+        var n = Math.round(Number(v));
+        if (n !== n)
+            n = dflt;
+        return n <= 0 ? 0 : Math.max(60, Math.min(3600, n));
+    }
+    readonly property int displayAc: page._secs(page.power.display_secs, 600)
+    readonly property int displayBattery: page._secs(page.power.display_secs_battery, 600)
+    readonly property bool displayOn: page.displayAc > 0 || page.displayBattery > 0
+    property int lastDisplayAc: 600
+    property int lastDisplayBattery: 600
+    onDisplayAcChanged: if (page.displayAc > 0) page.lastDisplayAc = page.displayAc;
+    onDisplayBatteryChanged: if (page.displayBattery > 0) page.lastDisplayBattery = page.displayBattery;
+    readonly property bool hasBattery: Sys.hasBattery === true
+    // Q-031 r1 (D5): with the lock on, the screen goes dark only after the computer has locked. A display time
+    // shorter than the lock time therefore means "right after the lock", and the page says so.
+    readonly property bool acWaits: page.lockOn && PowerRule.waitsForLock(page.displayAc, page.lockSecs)
+    readonly property bool batteryWaits: page.lockOn && PowerRule.waitsForLock(page.displayBattery, page.lockSecs)
+    function _offWords(secs) {
+        if (secs <= 0)
+            return qsTr("never");
+        return page.lockOn && PowerRule.waitsForLock(secs, page.lockSecs)
+            ? qsTr("right after the lock (%1)").arg(page._mins(page.lockSecs)) : qsTr("after %1").arg(page._mins(secs));
+    }
 
     // Minutes, as a person reads a timeout ("5 min", "1 h 30 min"); the slider used to print "300 s".
     function _mins(sec) {
@@ -110,6 +148,77 @@ SetPage {
                     p.saver_secs = Math.round(v);
                     page.writePower(p);
                 }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Screen")
+        tone: page.tone
+        note: qsTr("Only the screen goes dark: the computer keeps running and does not go to sleep. A playing video, a call, a full-screen window or Keep awake keeps it on, and any key or mouse movement brings it back.")
+              + (page.lockOn ? " " + qsTr("It never goes dark before the lock: the computer locks first, then the screen turns off.") : "")
+
+        SetRow {
+            icon: "screen"
+            title: qsTr("Turn the screen off")
+            sub: !page.displayOn ? qsTr("Off · the screen stays on while the computer is idle")
+                 : page.hasBattery
+                   ? qsTr("On · plugged in %1, on battery %2")
+                         .arg(page._offWords(page.displayAc)).arg(page._offWords(page.displayBattery))
+                   : qsTr("On · %1").arg(page._offWords(page.displayAc))
+            SetSwitch {
+                tone: page.tone
+                checked: page.displayOn
+                onToggled: function (v) {
+                    page.writePower(v ? { display_secs: page.lastDisplayAc, display_secs_battery: page.lastDisplayBattery }
+                                      : { display_secs: 0, display_secs_battery: 0 });
+                }
+            }
+        }
+
+        SetRow {
+            icon: "clock"
+            title: page.hasBattery ? qsTr("When plugged in, after") : qsTr("Turn off after")
+            sub: page.acWaits ? qsTr("Waits for the lock: turns off right after it locks, at %1").arg(page._mins(page.lockSecs))
+                              : qsTr("How long the computer sits idle first")
+            available: page.displayOn
+            unavailableReason: qsTr("Switch on “Turn the screen off” first")
+
+            SetSlider {
+                width: 220
+                from: 60
+                to: 3600
+                snap: 60
+                live: false
+                format: function (v) { return page._mins(v); }
+                value: page.displayAc > 0 ? page.displayAc : page.lastDisplayAc
+                tone: page.tone
+                onReleased: function (v) {
+                    var n = Math.round(v);
+                    page.writePower(page.hasBattery ? { display_secs: n } : { display_secs: n, display_secs_battery: n });
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.hasBattery
+            icon: "plug"
+            title: qsTr("On battery, after")
+            sub: page.batteryWaits ? qsTr("Waits for the lock: turns off right after it locks, at %1").arg(page._mins(page.lockSecs))
+                                   : qsTr("A shorter time saves battery")
+            available: page.displayOn
+            unavailableReason: qsTr("Switch on “Turn the screen off” first")
+
+            SetSlider {
+                width: 220
+                from: 60
+                to: 3600
+                snap: 60
+                live: false
+                format: function (v) { return page._mins(v); }
+                value: page.displayBattery > 0 ? page.displayBattery : page.lastDisplayBattery
+                tone: page.tone
+                onReleased: function (v) { page.writePower({ display_secs_battery: Math.round(v) }); }
             }
         }
     }

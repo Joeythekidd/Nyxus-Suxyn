@@ -73,7 +73,7 @@ Item {
         model: [4, 3, 2, 1]
         Glyphs {
             required property int modelData
-            x: st.pad + modelData * 0.8
+            x: Theme.px(st.pad + modelData * 0.8)
             y: st.pad + modelData
             color: FaceKit.a(modelData > 2 ? FaceKit.void_ : FaceKit.limb, 0.95)
         }
@@ -84,6 +84,7 @@ Item {
         id: mask
         anchors.fill: parent
         layer.enabled: true
+        layer.textureSize: Theme.texSize(width, height)
         visible: false
         Glyphs { x: st.pad; y: st.pad; color: "white" }
     }
@@ -92,6 +93,7 @@ Item {
         id: faceLayer
         anchors.fill: parent
         layer.enabled: true
+        layer.textureSize: Theme.texSize(width, height)
         visible: false
         readonly property real gTop: st.pad + glyph.baselineOffset - st.asc
         readonly property real gBot: st.pad + glyph.baselineOffset

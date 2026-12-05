@@ -325,7 +325,7 @@ Pane {
         radiusBL: Theme.r3
         body: 0
         wash: 0
-        edging: 0.85
+        edging: Theme.edgeG(0.85)
     }
 
     ReactiveEdge {
@@ -351,7 +351,7 @@ Pane {
         radius: Theme.r3
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam, 0.45)
+        borderColor: Theme.seamC(0.45)
     }
 
     // Colour may move; legibility may not (accent.json _swirl rule 5).

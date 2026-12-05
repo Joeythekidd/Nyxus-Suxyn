@@ -418,7 +418,7 @@ Item {
             var s = G.sample(g.comp[i].f, x0, ppu, w, STEP);
             ys.push(s);
             var tone = g.palette[g.fns[i].ci % g.palette.length];
-            ctx.beginPath(); ctx.strokeStyle = tone; ctx.lineWidth = (g.traceOn && g.traceI === i) ? 2.6 : 2;
+            ctx.beginPath(); ctx.strokeStyle = tone; ctx.lineWidth = (g.traceOn && g.traceI === i) ? 2.6 : 2;   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
             var pen = false, k, py, prev = NaN;
             for (k = 0; k < n; k++) {
                 var y = s[k];
@@ -451,7 +451,7 @@ Item {
             if (fx < -6 || fx > w + 6 || fy < -6 || fy > h + 6) continue;
             ctx.beginPath(); ctx.arc(fx, fy, f.b < 0 ? 4 : 4.5, 0, Math.PI * 2);
             ctx.fillStyle = g.rgba(Theme.surface, 0.85); ctx.fill();
-            ctx.lineWidth = 1.6; ctx.strokeStyle = f.b < 0 ? g.palette[g.fns[f.a].ci % g.palette.length] : Theme.copper; ctx.stroke();
+            ctx.lineWidth = 1.6; ctx.strokeStyle = f.b < 0 ? g.palette[g.fns[f.a].ci % g.palette.length] : Theme.copper; ctx.stroke();   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
         }
 
         // the trace

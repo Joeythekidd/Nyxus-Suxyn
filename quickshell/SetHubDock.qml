@@ -348,6 +348,14 @@ Item {
                 }
 
                 Text {
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Close")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: dock.closeRequested()
+                    Keys.onReturnPressed: function (e) { dock.closeRequested(); e.accepted = true; }
+                    Keys.onSpacePressed: function (e) { dock.closeRequested(); e.accepted = true; }
+                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     renderType: Theme.textCrisp
                     text: "\uf00d"
                     font.family: Theme.fIcon
@@ -462,6 +470,14 @@ Item {
                     spacing: 3
 
                     Text {
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Link
+                        Accessible.name: qsTr("Look, open Appearance settings")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: dock.goto("appearance")
+                        Keys.onReturnPressed: function (e) { dock.goto("appearance"); e.accepted = true; }
+                        Keys.onSpacePressed: function (e) { dock.goto("appearance"); e.accepted = true; }
+                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         Layout.leftMargin: 2
@@ -620,6 +636,14 @@ Item {
                         model: dock.appCells
 
                         delegate: Rectangle {
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: appCell.modelData.name
+                            Accessible.focusable: true
+                            Accessible.onPressAction: Tasks.activate(appCell.modelData)
+                            Keys.onReturnPressed: function (e) { Tasks.activate(appCell.modelData); e.accepted = true; }
+                            Keys.onSpacePressed: function (e) { Tasks.activate(appCell.modelData); e.accepted = true; }
+                            FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                             id: appCell
                             required property var modelData
                             Layout.fillWidth: true
@@ -873,7 +897,7 @@ Item {
         }
         function release() { owner = ""; }
 
-        x: Math.max(Theme.s3, Math.min(dock.width - width - Theme.s3, anchorX - width / 2))
+        x: Theme.px(Math.max(Theme.s3, Math.min(dock.width - width - Theme.s3, anchorX - width / 2)))
         y: hubCap.baseY - hubCap.lift - height
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
@@ -925,6 +949,14 @@ Item {
     // face with a glacier[4] seam — so the dock reads as the same product as
     // the desktop widgets rather than as a second design.
     component Slab: Item {
+        activeFocusOnTab: slab.navigateOnTap
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Open")
+        Accessible.focusable: true
+        Accessible.onPressAction: slab.activated()
+        Keys.onReturnPressed: function (e) { slab.activated(); e.accepted = true; }
+        Keys.onSpacePressed: function (e) { slab.activated(); e.accepted = true; }
+        FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
         id: slab
         property bool navigateOnTap: true
         signal activated()
@@ -949,6 +981,14 @@ Item {
     // One picked-or-not cell. ON is a FILLED GROUND — the build's state
     // language — and never a second hue.
     component Stone: Rectangle {
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: stone.label
+        Accessible.focusable: true
+        Accessible.onPressAction: stone.picked()
+        Keys.onReturnPressed: function (e) { stone.picked(); e.accepted = true; }
+        Keys.onSpacePressed: function (e) { stone.picked(); e.accepted = true; }
+        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
         id: stone
         property string label: ""
         property bool on: false

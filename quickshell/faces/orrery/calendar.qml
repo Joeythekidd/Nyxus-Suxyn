@@ -34,7 +34,7 @@ Item {
     readonly property int extraRows: Math.max(0, agenda.length - 1)
     implicitHeight: 301 + holH + extraRows * 18
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m

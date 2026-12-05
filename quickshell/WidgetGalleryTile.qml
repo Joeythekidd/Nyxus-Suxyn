@@ -75,7 +75,7 @@ Item {
             Layout.fillWidth: true
             spacing: 2
             Text { Layout.fillWidth: true; text: tile.title; color: Theme.text; font.pixelSize: Theme.tHead
-                   font.family: Theme.fUiTitle; font.weight: Font.Medium; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                   font.family: Theme.fUi; font.weight: Font.Medium; elide: Text.ElideRight; renderType: Theme.textCrisp }
             Text { Layout.fillWidth: true; text: tile.sub; color: Theme.textMuted; font.pixelSize: Theme.tCaption
                    wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; renderType: Theme.textCrisp
                    Layout.preferredHeight: Math.ceil(Theme.tCaption * 1.4) * 2; verticalAlignment: Text.AlignTop }
@@ -110,11 +110,11 @@ Item {
         Item {
             Dim { text: qsTr("CLOCK") }
             Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -6; text: "10:42"; color: Theme.text; font.pixelSize: 40
-                   font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
+                   font.weight: Font.Light; font.family: Theme.uiFont(40); renderType: Theme.textCrisp }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 }
                    text: qsTr("TUESDAY 2 DECEMBER"); color: Theme.textMuted; font.pixelSize: 10; font.letterSpacing: 1.4; renderType: Theme.textCrisp }
             Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3; radius: 1.5; color: Theme.soften(Theme.text, 0.10)
-                Rectangle { width: parent.width * 0.44; height: parent.height; radius: 1.5; color: Theme.copper } }
+                Rectangle { width: Theme.px(parent.width * 0.44); height: parent.height; radius: 1.5; color: Theme.copper } }
         }
     }
     Component {
@@ -176,7 +176,7 @@ Item {
             Dim { text: qsTr("WEATHER") }
             Row {
                 anchors.centerIn: parent; anchors.verticalCenterOffset: 4; spacing: Theme.s5
-                Text { text: "21°"; color: Theme.text; font.pixelSize: 38; font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
+                Text { text: "21°"; color: Theme.text; font.pixelSize: 38; font.weight: Font.Light; font.family: Theme.uiFont(38); renderType: Theme.textCrisp }
                 NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: "sun"; size: 30; color: Theme.goldGlow }
             }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }

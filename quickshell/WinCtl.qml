@@ -14,6 +14,9 @@ pragma Singleton
 //   • drag-to-edge              while the left button is down and a window is really being moved, the pointer
 //                               at a screen edge arms a zone (`preview`), the drop snaps the window there
 //   • remembered positions      per app, per monitor, in ~/.config/nyxus/winpos.json
+//   • title bars (WinDeco)       2026-12-04: `wins` keeps the compositor's STACKING order (bottom first), each
+//                               window says whether it is on screen (`vis`), and a window that wears a Nyxus
+//                               title bar snaps and maximises BELOW that bar (`topInset`)
 //
 // How it talks to the compositor
 //   Reads go over Hyprland's request socket directly (`ask`), one short-lived socket per request and NO
@@ -152,6 +155,7 @@ Singleton {
         ctl.ask("j/monitors", function (mt) {
             ctl._ingestMons(ctl._json(mt));
             ctl.ask("j/clients", function (ct) {
+                ctl._clientsText = String(ct || "");
                 ctl._ingestClients(ctl._json(ct));
                 ctl.syncBusy = false;
                 ctl.syncs++;
@@ -165,6 +169,26 @@ Singleton {
     }
     Timer { id: syncSoon; interval: 25; onTriggered: ctl.sync() }
     function touch() { syncSoon.restart(); }
+    // The compositor sends NO event when a window is resized or moved by its own program (a terminal changing
+    // its font size, a player loading a video) or by a keyboard dispatcher. `recheck` asks for the window list
+    // and does nothing at all when the reply is byte-for-byte what it was (the usual case): no parsing, no
+    // bindings touched. WinDeco calls it a few times a second ONLY while a Nyxus title bar is on screen.
+    property string _clientsText: ""
+    property int rechecks: 0
+    property int recheckHits: 0
+    function recheck() {
+        if (!ctl.haveHypr || ctl.syncBusy || ctl._recheckBusy) return;
+        ctl._recheckBusy = true;
+        ctl.rechecks++;
+        ctl.ask("j/clients", function (ct) {
+            ctl._recheckBusy = false;
+            var t = String(ct || "");
+            if (t === ctl._clientsText || t.length < 2) return;
+            ctl.recheckHits++;
+            ctl.sync();
+        });
+    }
+    property bool _recheckBusy: false
 
     function _ingestMons(arr) {
         if (!arr || !arr.length) return;
@@ -181,7 +205,8 @@ Singleton {
                 id: m.id, name: String(m.name || ""), x: m.x | 0, y: m.y | 0, w: w, h: h,
                 wx: (m.x | 0) + r[0], wy: (m.y | 0) + r[1], ww: w - r[0] - r[2], wh: h - r[1] - r[3],
                 focused: m.focused === true,
-                wsId: (m.activeWorkspace && typeof m.activeWorkspace.id === "number") ? m.activeWorkspace.id : 0
+                wsId: (m.activeWorkspace && typeof m.activeWorkspace.id === "number") ? m.activeWorkspace.id : 0,
+                special: (m.specialWorkspace && m.specialWorkspace.name) ? String(m.specialWorkspace.name) : ""
             });
         }
         ctl.mons = out;
@@ -217,7 +242,11 @@ Singleton {
                 fs: (typeof c.fullscreen === "number") ? c.fullscreen : (c.fullscreen ? 2 : 0),
                 pinned: c.pinned === true,
                 pid: c.pid | 0,
-                focusId: (typeof c.focusHistoryID === "number") ? c.focusHistoryID : 999
+                focusId: (typeof c.focusHistoryID === "number") ? c.focusHistoryID : 999,
+                xw: c.xwayland === true,
+                // on screen right now (not faded out under a full-screen window, not a hidden group member)
+                vis: c.visible !== false && c.hidden !== true,
+                z: i                    // the compositor lists windows bottom-most first
             };
             out.push(w);
             map[a] = w;
@@ -279,6 +308,12 @@ Singleton {
                 ctl.touch();
                 break;
             }
+            case "minimized": {
+                // a program (or a taskbar) asked for this window to be minimised: do what Super+M does
+                var mp = dt.split(",");
+                if (mp.length >= 2 && mp[1].trim() === "1") ctl.minimise(mp[0]);
+                break;
+            }
             case "closewindow":
             case "movewindowv2":
             case "fullscreen":
@@ -287,9 +322,13 @@ Singleton {
             case "windowtitlev2":
             case "workspacev2":
             case "focusedmonv2":
-            case "monitoraddedv2":
             case "monitorremoved":
             case "moveworkspacev2":
+                ctl.touch();
+                break;
+            case "monitoraddedv2":
+                // a screen was plugged in (ID,NAME,DESCRIPTION): settle its scale once it is up (decision 37)
+                ctl.settleNewScreen(dt);
                 ctl.touch();
                 break;
             default:
@@ -299,6 +338,72 @@ Singleton {
         }
     }
     Component.onCompleted: { ctl._loadStore(); ctl.sync(); }
+
+    // ── a screen just plugged in: scale (head decision 37) ───────────────
+    // The catch-all monitor rule gives a new screen `auto` scale. A screen that reports no physical
+    // size (0 x 0 mm, as some TVs, projectors and AV receivers do) gets 100% instead, the way Windows
+    // treats a 1080p TV. The helper leaves a screen with a saved line alone: a Keep always wins.
+    // Names wait in a queue, so a dock that adds two screens within the wait settles both; the planner gets
+    // them in one call. Once at start (_settleAll) it also looks at every screen that is already on, so a TV
+    // that was plugged in before sign-in (or before a shell restart) gets the same rule.
+    property var _settleQueue: []
+    property bool _settleAll: true
+    property bool _settleWarned: false
+    function settleNewScreen(data) {
+        var p = String(data || "").split(",");
+        var name = p.length >= 2 ? String(p[1]).trim() : "";
+        if (name === "")
+            return;
+        if (ctl._settleQueue.indexOf(name) < 0)
+            ctl._settleQueue = ctl._settleQueue.concat([name]);
+        settleWait.restart();
+    }
+    // emitted when a settle pass has finished (it may have changed a scale or a place): an open
+    // Settings > Display page reads the screens again, or it would still show the 2x it saw at the plug
+    signal screensSettled()
+    property double _settleStarted: 0
+    function _settleRun() {
+        if (!ctl._settleAll && ctl._settleQueue.length === 0)
+            return;
+        if (settleProc.running) {
+            // the last pass is still going: look again after the wait (onExited also does). A pass takes
+            // well under a second; one that hangs for 15 s is stopped so new screens are never stuck behind it.
+            if (Date.now() - ctl._settleStarted < 15000) {
+                settleWait.restart();
+                return;
+            }
+            console.warn("WinCtl: new-screen scale: the last pass took over 15 s; stopping it");
+            settleProc.running = false;
+        }
+        var args = ["nyxus-monitor-plan", "--apply"];
+        if (ctl._settleAll)
+            args.push("--settle-all");
+        if (ctl._settleQueue.length > 0)
+            args = args.concat(["--settle-new"], ctl._settleQueue);
+        console.info("WinCtl: new-screen scale: " + (ctl._settleAll ? "every screen" : "") + (ctl._settleAll && ctl._settleQueue.length ? " + " : "")
+                     + ctl._settleQueue.join(" "));
+        ctl._settleAll = false;
+        ctl._settleQueue = [];
+        ctl._settleStarted = Date.now();
+        settleProc.command = ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH")]
+                             .concat(args);
+        settleProc.running = true;
+    }
+    Timer { id: settleWait; interval: 900; running: true; onTriggered: ctl._settleRun() }
+    Process {
+        id: settleProc
+        onExited: function (code) {
+            console.info("WinCtl: new-screen scale: pass done (" + code + ")");
+            ctl.screensSettled();
+            if (ctl._settleQueue.length > 0) settleWait.restart();
+        }
+        stderr: StdioCollector { onStreamFinished: {
+            var t = String(this.text).trim();
+            if (t === "" || ctl._settleWarned) return;
+            ctl._settleWarned = true;            // once per session: an old planner must not fill the log
+            console.warn("WinCtl: new-screen scale: " + t);
+        } }
+    }
 
     // ── ownership: which address is which AppWindow ──────────────────────
     property var owners: ({})       // addr -> AppWindow
@@ -400,6 +505,12 @@ Singleton {
     function toggleMax(a) {
         a = ctl.addr(a);
         var w = ctl.byAddr[a];
+        if (w && ctl.topInset(a) > 0) {
+            // a window with a Nyxus title bar: "maximised" is the whole work area UNDER its bar
+            if (w.fs !== 0) { ctl.setMax(a, false); return; }
+            if (ctl.zoneOf(a) === "max") ctl.unsnap(a); else ctl.snap(a, "max");
+            return;
+        }
         ctl.setMax(a, !(w && w.fs === 1));
     }
     function setPinned(a, on) {
@@ -444,11 +555,19 @@ Singleton {
         return null;
     }
     // the rectangle of a zone on a monitor; edges are rounded once so neighbouring zones meet exactly
-    function zoneRect(zone, m) {
+    // `a` (optional): the window the zone is for. A window that wears a Nyxus title bar (WinDeco) gets every
+    // zone that much lower and shorter, so its bar is inside the zone and never off the top of the screen.
+    function topInset(a) {
+        a = ctl.addr(a);
+        return a ? WinDeco.insetFor(a) : 0;
+    }
+    function zoneRect(zone, m, a) {
         var f = ctl.zoneFr(zone);
         if (!f || !m) return null;
         var x0 = m.wx + Math.round(m.ww * f[0]), x1 = m.wx + Math.round(m.ww * (f[0] + f[2]));
         var y0 = m.wy + Math.round(m.wh * f[1]), y1 = m.wy + Math.round(m.wh * (f[1] + f[3]));
+        var ins = a ? ctl.topInset(a) : 0;
+        if (ins > 0 && y1 - y0 > ins + 80) y0 += ins;
         return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     }
     function zoneOf(a) {
@@ -481,7 +600,7 @@ Singleton {
         if (!w || !ctl.zoneFr(zone)) return false;
         var m = onMon || ctl.monOfWin(w);
         if (!m) return false;
-        if (zone === "max") {
+        if (zone === "max" && ctl.topInset(a) === 0) {
             // Maximising a window that was snapped (or was dragged to the top edge) first gives it back the size
             // it had as a free window: that is what "Restore" must return to, not the half it was a moment ago.
             var back = preGeom ? preGeom : (ctl.snapRec[a] ? ctl.snapRec[a].pre : null);
@@ -492,7 +611,7 @@ Singleton {
             }
             ctl.setMax(a, true); ctl._knock(); return true;
         }
-        var r = ctl.zoneRect(zone, m);
+        var r = ctl.zoneRect(zone, m, a);
         var pre = preGeom ? preGeom : (ctl.snapRec[a] ? ctl.snapRec[a].pre
                 : (ctl._normal[a] ? ctl._normal[a] : { x: w.x, y: w.y, w: w.w, h: w.h }));
         if (w.fs !== 0) ctl.setMax(a, false);
@@ -597,31 +716,61 @@ Singleton {
             ctl.preview = null;
             ctl._dragBusy = false;
             ctl._dragTicks = 0;
-            ctl._dragOff = false;
+            // a press on a Nyxus title bar is WinDeco's drag, not the compositor's: nothing to sample
+            ctl._dragOff = WinDeco.drag !== null;
+            ctl._sizing = false;
         } else {
             ctl._dragEnd();
         }
     }
+    // Super + right button resizes a window (bindm … mouse:273, resizewindow) and the compositor sends no event
+    // for it either. `rmb` comes from a second non-consuming bind; while it is held the active window's
+    // geometry is sampled (so a Nyxus title bar follows the resize), and the snapshot is re-read at the end.
+    property bool rmbDown: false
+    function rmb(down) {
+        if (down === ctl.rmbDown) return;
+        ctl.rmbDown = down;
+        if (down) { ctl._dragBusy = false; ctl._dragTicks = 0; ctl._dragOff = false; ctl._sizing = false; }
+        else if (!ctl.lmbDown) { ctl._landLive(); ctl.touch(); }
+    }
+    // the last sample becomes the snapshot's value until the next read, so nothing jumps back for a moment
+    function _landLive() {
+        var lv = ctl.live;
+        if (lv && ctl.byAddr[lv.addr]) {
+            var w = ctl.byAddr[lv.addr];
+            w.x = lv.x; w.y = lv.y; w.w = lv.w; w.h = lv.h;
+        }
+        ctl.live = null;
+    }
+    // The active window's geometry as last sampled while a button is held: { addr, x, y, w, h }. WinDeco draws
+    // the title bar from this instead of the (older) snapshot, so the bar follows a Super+drag or a resize.
+    property var live: null
+    property bool _sizing: false
     property bool _dragBusy: false
     property int _dragTicks: 0
     property bool _dragOff: false       // this press cannot be a window move (a full-screen window has the pointer)
     // Most presses are not window moves (a click, a text selection, a game). Sample fast for the first half
     // second, then slowly until a window is actually seen moving, and not at all under a full-screen window.
-    readonly property bool _dragFast: (ctl.drag !== null && ctl.drag.moving === true) || ctl._dragTicks < 15
+    readonly property bool _dragFast: (ctl.drag !== null && ctl.drag.moving === true) || ctl._sizing || ctl._dragTicks < 15
+    // a window with a Nyxus title bar that is really being moved or resized: sample at the frame rate so its
+    // bar stays on it (only for the length of that drag)
+    readonly property bool _dragBar: ctl.live !== null && WinDeco.shownFor(ctl.live.addr)
+                                     && ((ctl.drag !== null && ctl.drag.moving === true) || ctl._sizing)
     Timer {
         id: dragPoll
-        interval: ctl._dragFast ? 33 : 160
+        interval: ctl._dragBar ? 12 : (ctl._dragFast ? 33 : 160)
         repeat: true
-        running: ctl.lmbDown && !ctl._dragOff && ctl.haveHypr && ctl.snapDragOn
+        running: (ctl.lmbDown || ctl.rmbDown) && !ctl._dragOff && ctl.haveHypr && (ctl.snapDragOn || WinDeco.count > 0)
+                 && !WinDeco.dragging
         onTriggered: {
             if (ctl._dragBusy) return;
             // a button that never came back up (a lost release) must not sample for ever
-            if (++ctl._dragTicks > 1500) { ctl.lmbDown = false; ctl.drag = null; ctl.preview = null; return; }
+            if (++ctl._dragTicks > 6000) { ctl.lmbDown = false; ctl.rmbDown = false; ctl.drag = null; ctl.preview = null; ctl.live = null; return; }
             ctl._dragBusy = true;
             ctl.ask("j/activewindow", function (wt) {
                 ctl.ask("j/cursorpos", function (ct) {
                     ctl._dragBusy = false;
-                    if (ctl.lmbDown) ctl._dragTick(ctl._json(wt), ctl._json(ct));
+                    if (ctl.lmbDown || ctl.rmbDown) ctl._dragTick(ctl._json(wt), ctl._json(ct));
                 });
             });
         }
@@ -646,6 +795,12 @@ Singleton {
         if ((aw.fullscreen | 0) === 2) { ctl._dragOff = true; return; }     // a real full-screen window: nothing to snap
         var a = ctl.addr(aw.address);
         var g = { x: aw.at[0] | 0, y: aw.at[1] | 0, w: aw.size[0] | 0, h: aw.size[1] | 0 };
+        var lv = ctl.live;
+        if (!lv || lv.addr !== a || lv.x !== g.x || lv.y !== g.y || lv.w !== g.w || lv.h !== g.h) {
+            if (lv && lv.addr === a && (lv.w !== g.w || lv.h !== g.h)) ctl._sizing = true;
+            ctl.live = { addr: a, x: g.x, y: g.y, w: g.w, h: g.h };
+        }
+        if (!ctl.lmbDown) return;           // the right button: geometry only, nothing to snap
         var dg = ctl.drag;
         if (!dg || dg.addr !== a) {
             // snapPre: it is snapped now (dragging it away gives that size back). free: where it last stood as a
@@ -675,13 +830,15 @@ Singleton {
         if (z === dg.zone && (!m || !dg.mon || m.id === dg.mon.id)) return;
         dg.zone = z; dg.mon = m;
         if (z === "") { ctl.preview = null; return; }
-        var r = ctl.zoneRect(z, m);
+        var r = ctl.zoneRect(z, m, a);
         ctl.preview = { x: r.x, y: r.y, w: r.w, h: r.h, mon: m.name, zone: z, from: g };
     }
     function _dragEnd() {
         var dg = ctl.drag;
         ctl.drag = null;
         ctl.preview = null;
+        ctl._sizing = false;
+        if (!ctl.rmbDown) ctl._landLive();
         if (!dg || !dg.moving) { ctl.touch(); return; }
         var a = dg.addr, z = dg.zone, m = dg.mon, at = { x: dg.cx, y: dg.cy };
         // read where the compositor left it, then act on that
@@ -771,7 +928,14 @@ Singleton {
             } else {
                 g = { x: w.x, y: w.y, w: w.w, h: w.h, max: false };
             }
-            if (!old || old.x !== g.x || old.y !== g.y || old.w !== g.w || old.h !== g.h || (old.max === true) !== g.max) {
+            // the spot is kept together with where its screen sat in the layout, so that it still
+            // means the same place on that screen after the screens are arranged differently
+            g.mx = m.x; g.my = m.y;
+            if (w.fs === 1 && !ctl.snapRec[w.address] && !ctl._normal[w.address] && old && typeof old.mx === "number") {
+                g.mx = old.mx; g.my = old.my;      // an old spot carried over keeps the layout it was taken in
+            }
+            if (!old || old.x !== g.x || old.y !== g.y || old.w !== g.w || old.h !== g.h || (old.max === true) !== g.max
+                    || old.mx !== g.mx || old.my !== g.my) {
                 app[m.name] = g;
                 changed = true;
             }
@@ -806,7 +970,9 @@ Singleton {
                         && (area < was * 0.8)) continue;
             }
             // other windows of the same app already there: cascade, the way a second window opens on Windows
-            var x = g.x, y = g.y, step = 0;
+            // remembered against the screen's old place in the layout: follow the screen to where it is now
+            var x = g.x + (typeof g.mx === "number" ? m.x - g.mx : 0);
+            var y = g.y + (typeof g.my === "number" ? m.y - g.my : 0), step = 0;
             for (var guard = 0; guard < 8; guard++) {
                 var hit = false;
                 for (var i = 0; i < ctl.wins.length; i++) {
@@ -854,7 +1020,8 @@ Singleton {
             owned: Object.keys(ctl.owners).length, waiting: ctl._claims.length,
             snapped: Object.keys(ctl.snapRec).length, lmbEvents: ctl.lmbEvents, lmbDown: ctl.lmbDown,
             remembered: Object.keys(ctl.store.apps).length, restored: ctl.restored,
-            snapDrag: ctl.snapDragOn, remember: ctl.rememberOn
+            snapDrag: ctl.snapDragOn, remember: ctl.rememberOn,
+            rechecks: ctl.rechecks, recheckHits: ctl.recheckHits
         });
     }
     function dump() {

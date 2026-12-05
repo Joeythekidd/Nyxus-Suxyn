@@ -101,9 +101,8 @@ PanelWindow {
         // he is never stretched.
         height: 250
         width: Math.round(height * 278 / 560)
-        x: root.posX - width / 2
+        x: Theme.px(root.posX - width / 2)
         y: root.height - height
-        transformOrigin: Item.Bottom
 
         // A walk is a long ease, not a constant slide — he sets off and settles.
         Behavior on x {
@@ -130,38 +129,45 @@ PanelWindow {
             }
         }
 
-        // The ground shadow — an ellipse that tightens as he lifts, which is
-        // what sells the bob as weight rather than a floating cutout.
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: -6
-            width: parent.width * 0.52
-            height: 12
-            radius: height / 2
-            color: Theme.soften(Theme.void_, 0.55)
-            opacity: 0.7
-        }
-
-        Image {
-            id: art
-            anchors.fill: parent
-            source: Qt.resolvedUrl(root.facingLeft ? "companion-side.png"
-                                                   : "companion-front.png")
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            mipmap: true
-            // Mirror the side view so one asset serves both directions.
-            transform: Scale {
-                origin.x: art.width / 2
-                xScale: root.facingLeft ? -1 : 1
+        Item {
+            id: spriteFace
+            // he squashes toward his feet, as the old bottom origin did
+            anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
+            width: Theme.grow(parent.width, sprite.hv); height: Theme.grow(parent.height, sprite.hv)
+            // The ground shadow — an ellipse that tightens as he lifts, which is
+            // what sells the bob as weight rather than a floating cutout.
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: -6
+                width: Theme.px(parent.width * 0.52)
+                height: 12
+                radius: height / 2
+                color: Theme.soften(Theme.void_, 0.55)
+                opacity: 0.7
+            }
+            Image {
+                id: art
+                anchors.fill: parent
+                source: Qt.resolvedUrl(root.facingLeft ? "companion-side.png"
+                                                       : "companion-front.png")
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+                // Mirror the side view so one asset serves both directions.
+                transform: Scale {
+                    origin.x: art.width / 2
+                    xScale: root.facingLeft ? -1 : 1
+                }
             }
         }
 
+
         // A press squashes him a touch — the same confirmation language the
         // buttons use (`Theme.curveSnap`), so the desktop feels like one kit.
-        scale: tap.pressed ? 0.96 : 1.0
-        Behavior on scale {
+        // hover grows sharp (owner 12-04): this item keeps its layout size; `spriteFace` below is its real, whole-pixel size
+        property real hv: tap.pressed ? 0.96 : 1.0
+        Behavior on hv {
             NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic }
         }
 

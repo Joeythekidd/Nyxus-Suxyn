@@ -31,7 +31,7 @@ Node {
                 iz * 48 - 120)
             scale: Qt.vector3d(0.48, 0.42, 0.44)
             materials: PrincipledMaterial {
-                baseColor: tint === 0 ? "#e8f6ff" : (tint === 1 ? "#ffe6f6" : "#fff6d0")
+                baseColor: tint === 0 ? ContentPalette.skyPale2 : (tint === 1 ? ContentPalette.pinkPale2 : ContentPalette.yellowPale2)
                 metalness: 0.0
                 roughness: 0.04
                 transmissionFactor: 0.9
@@ -52,7 +52,7 @@ Node {
         position: Qt.vector3d(0, 72, 0)
         scale: Qt.vector3d(4.2, 0.86, 1.9)
         materials: PrincipledMaterial {
-            baseColor: "#241028"
+            baseColor: ContentPalette.purpleDark2
             roughness: 0.22
             metalness: 0.15
             emissiveFactor: Qt.vector3d(0.35 * island.pulse, 0.06, 0.22)
@@ -65,7 +65,7 @@ Node {
         position: Qt.vector3d(-255, 64, 36)
         scale: Qt.vector3d(1.4, 0.72, 1.22)
         materials: PrincipledMaterial {
-            baseColor: "#1a1230"
+            baseColor: ContentPalette.indigoDark2
             roughness: 0.25
             emissiveFactor: Qt.vector3d(0.12, 0.18, 0.45 * island.pulse)
         }
@@ -86,7 +86,7 @@ Node {
         position: Qt.vector3d(255, 64, 36)
         scale: Qt.vector3d(1.4, 0.72, 1.22)
         materials: PrincipledMaterial {
-            baseColor: "#1a1230"
+            baseColor: ContentPalette.indigoDark2
             roughness: 0.25
             emissiveFactor: Qt.vector3d(0.4 * island.pulseB, 0.08, 0.18)
         }
@@ -107,7 +107,7 @@ Node {
         position: Qt.vector3d(0, 168, -8)
         scale: Qt.vector3d(4.5, 1.18, 0.48)
         materials: PrincipledMaterial {
-            baseColor: "#140814"
+            baseColor: ContentPalette.magentaNight
             roughness: 0.2
             emissiveFactor: Qt.vector3d(0.55 * island.pulse, 0.08, 0.32)
         }
@@ -144,7 +144,7 @@ Node {
 
     // Four huge black-glass TVs above the island, tilted down toward +Z.
     component Tv: Node {
-        property color rim: "#00e5ff"
+        property color rim: ContentPalette.cyanNeon1
         property real scan: 0
         eulerRotation: Qt.vector3d(-16, 0, 0)
         Model {
@@ -164,7 +164,7 @@ Node {
             position: Qt.vector3d(0, 0, 5)
             scale: Qt.vector3d(1.78, 1.04, 1)
             materials: PrincipledMaterial {
-                baseColor: "#07080c"
+                baseColor: ContentPalette.black3
                 roughness: 0.06
                 metalness: 0.45
                 emissiveFactor: Qt.vector3d(
@@ -187,10 +187,10 @@ Node {
             }
         }
     }
-    Tv { position: Qt.vector3d(-285, 388, -18); rim: "#ff2bd6"; scan: 0.0 }
-    Tv { position: Qt.vector3d(-95, 388, -8); rim: "#00e5ff"; scan: 0.8 }
-    Tv { position: Qt.vector3d(95, 388, -8); rim: "#ffea00"; scan: 1.6 }
-    Tv { position: Qt.vector3d(285, 388, -18); rim: "#ff6b2b"; scan: 2.4 }
+    Tv { position: Qt.vector3d(-285, 388, -18); rim: ContentPalette.magentaNeon2; scan: 0.0 }
+    Tv { position: Qt.vector3d(-95, 388, -8); rim: ContentPalette.cyanNeon1; scan: 0.8 }
+    Tv { position: Qt.vector3d(95, 388, -8); rim: ContentPalette.yellowNeon1; scan: 1.6 }
+    Tv { position: Qt.vector3d(285, 388, -18); rim: ContentPalette.orangeNeon3; scan: 2.4 }
 
     // Neon trim
     Model {
@@ -199,7 +199,7 @@ Node {
         scale: Qt.vector3d(4.4, 0.05, 0.05)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#ffea00"
+            baseColor: ContentPalette.yellowNeon1
             emissiveFactor: Qt.vector3d(1.3 * island.pulse, 1.0, 0.15)
         }
     }
@@ -209,7 +209,7 @@ Node {
         scale: Qt.vector3d(4.4, 0.05, 0.05)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#00e5ff"
+            baseColor: ContentPalette.cyanNeon1
             emissiveFactor: Qt.vector3d(0.12, 1.1 * island.pulseB, 1.3)
         }
     }
@@ -219,7 +219,7 @@ Node {
         scale: Qt.vector3d(0.06, 1.9, 0.06)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#ff2bd6"
+            baseColor: ContentPalette.magentaNeon2
             emissiveFactor: Qt.vector3d(1.6 * island.pulse, 0.12, 0.85)
         }
     }
@@ -229,7 +229,7 @@ Node {
         scale: Qt.vector3d(0.06, 1.9, 0.06)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#00e5ff"
+            baseColor: ContentPalette.cyanNeon1
             emissiveFactor: Qt.vector3d(0.1, 1.1 * island.pulseB, 1.4)
         }
     }
@@ -237,37 +237,37 @@ Node {
     // Neon INSIDE the glass so it shows through the blocks.
     PointLight {
         position: Qt.vector3d(0, 30, 70)
-        color: "#ff2bd6"
+        color: ContentPalette.magentaNeon2
         brightness: 26 + 18 * island.pulse
         quadraticFade: 0.0007
     }
     PointLight {
         position: Qt.vector3d(0, 30, -70)
-        color: "#00e5ff"
+        color: ContentPalette.cyanNeon1
         brightness: 22 + 16 * island.pulseB
         quadraticFade: 0.00075
     }
     PointLight {
         position: Qt.vector3d(-220, 28, 10)
-        color: "#ffea00"
+        color: ContentPalette.yellowNeon1
         brightness: 20 + 14 * island.pulse
         quadraticFade: 0.0008
     }
     PointLight {
         position: Qt.vector3d(220, 28, 10)
-        color: "#ff2bd6"
+        color: ContentPalette.magentaNeon2
         brightness: 20 + 14 * island.pulseB
         quadraticFade: 0.0008
     }
     PointLight {
         position: Qt.vector3d(-90, 26, 40)
-        color: "#00e5ff"
+        color: ContentPalette.cyanNeon1
         brightness: 18 + 14 * island.pulseB
         quadraticFade: 0.00085
     }
     PointLight {
         position: Qt.vector3d(90, 26, 40)
-        color: "#ffea00"
+        color: ContentPalette.yellowNeon1
         brightness: 16 + 12 * island.pulse
         quadraticFade: 0.00085
     }
@@ -277,7 +277,7 @@ Node {
         scale: Qt.vector3d(3.4, 0.08, 1.4)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#ff2bd6"
+            baseColor: ContentPalette.magentaNeon2
             emissiveFactor: Qt.vector3d(1.8 * island.pulse, 0.15, 1.0)
         }
     }
@@ -287,7 +287,7 @@ Node {
         scale: Qt.vector3d(1.1, 0.07, 0.9)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#ffea00"
+            baseColor: ContentPalette.yellowNeon1
             emissiveFactor: Qt.vector3d(1.4 * island.pulse, 1.1, 0.12)
         }
     }
@@ -297,20 +297,20 @@ Node {
         scale: Qt.vector3d(1.1, 0.07, 0.9)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
-            baseColor: "#00e5ff"
+            baseColor: ContentPalette.cyanNeon1
             emissiveFactor: Qt.vector3d(0.1, 1.2 * island.pulseB, 1.5)
         }
     }
 
     PointLight {
         position: Qt.vector3d(0, 210, 40)
-        color: "#ff4ad8"
+        color: ContentPalette.magentaNeon1
         brightness: 10 + 10 * island.pulse
         quadraticFade: 0.0004
     }
     PointLight {
         position: Qt.vector3d(0, 400, 20)
-        color: "#00e5ff"
+        color: ContentPalette.cyanNeon1
         brightness: 8 + 8 * island.pulseB
         quadraticFade: 0.00035
     }

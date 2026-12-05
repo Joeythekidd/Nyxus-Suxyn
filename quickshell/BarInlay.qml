@@ -39,7 +39,7 @@ Item {
     visible: BarGeo.on
     anchors.fill: parent
 
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — the swirl paint, sampled by the inlay shader: intentionally soft smoke, not shown 1:1
         id: tex
         sourceItem: inlay.paintItem
         visible: false
@@ -65,8 +65,8 @@ Item {
                 return Math.max(0, Math.min(1, BarGeo.reveal * (1 + k * n) - tile.index * k));
             }
             readonly property bool isHot: BarGeo.hover === tile.index
-            x: BarGeo.rowX + tile.index * (Theme.dockSlot + Theme.s1) + (Theme.dockSlot - width) / 2
-            y: inlay.tileCy - height / 2
+            x: Theme.px(BarGeo.rowX + tile.index * (Theme.dockSlot + Theme.s1) + (Theme.dockSlot - width) / 2)
+            y: Theme.px(inlay.tileCy - height / 2)
             px: x
             py: y - inlay.paintY
             paintTex: tex
@@ -80,8 +80,11 @@ Item {
             on: modelData.focused || modelData.running
             rv: rvv
             lift: isHot ? 3 : 0
-            scale: isHot ? 1.08 : 1.0
-            Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
+            // hover grows sharp: the tile's real size in whole pixels, the glyph drawn again at its size
+            property real hv: isHot ? 1.08 : 1.0
+            Behavior on hv { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
+            size: Theme.grow(40, hv)
+            glyphPx: Theme.grow(26, hv)
         }
     }
 
@@ -89,8 +92,8 @@ Item {
     InlayTile {
         id: start
         size: 46; rad: 13
-        x: BarGeo.sigilX + 14 - width / 2
-        y: inlay.seamH - (16 + Theme.barHeight / 2) - height / 2
+        x: Theme.px(BarGeo.sigilX + 14 - width / 2)
+        y: Theme.px(inlay.seamH - (16 + Theme.barHeight / 2) - height / 2)
         px: x; py: y
         paintTex: tex
         paintFade: inlay.paintFade

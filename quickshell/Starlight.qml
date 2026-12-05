@@ -165,7 +165,7 @@ PanelWindow {
         // for motion this slow and pays a fraction of the GPU. Wraps at 3600 s
         // so uTime stays small for the shader's sin() precision.
         Timer {
-            running: root.visible && !Bus.shellIdle
+            running: root.visible
             repeat: true
             interval: 40
             onTriggered: parent.uTime = (parent.uTime + 0.040) % 3600

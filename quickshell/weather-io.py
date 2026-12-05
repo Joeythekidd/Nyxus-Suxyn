@@ -30,10 +30,29 @@ WMO = {
 }
 
 
-def _get(url: str, timeout: int = 12) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+def _fetch(url: str, timeout: int = 12, accept: str = "application/json") -> str:
+    """One GET, as text. Test seam (the sealed UI fence has no network): NYXUS_WX_FIXTURES=<dir> answers
+    from <dir>/<sha1(url)[:12]>.json; NYXUS_WX_RECORD=<dir> also saves each live answer there."""
+    import hashlib
+    fx = os.environ.get("NYXUS_WX_FIXTURES", "")
+    key = hashlib.sha1(url.encode()).hexdigest()[:12] + ".json"
+    if fx:
+        f = Path(fx) / key
+        if f.exists():
+            return f.read_text()
+        raise OSError("no fixture for " + url)
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode())
+        text = r.read().decode()
+    rec = os.environ.get("NYXUS_WX_RECORD", "")
+    if rec:
+        Path(rec).mkdir(parents=True, exist_ok=True)
+        (Path(rec) / key).write_text(text)
+    return text
+
+
+def _get(url: str, timeout: int = 12) -> dict:
+    return json.loads(_fetch(url, timeout))
 
 
 def _why(e: Exception) -> tuple[str, str]:
@@ -468,17 +487,19 @@ def cmd_deep(name: str | None, net: bool, alerts: bool) -> None:
     conf = _conf()
     imperial = conf.get("units", "imperial") == "imperial"
     p = _place_by_name(conf, name)
+    # Every answer, failures too, carries the saved places: a city that was saved but whose forecast could
+    # not load (travelling, a slow hotspot) must still show up in the list (it used to vanish from the UI).
+    ctx = {"places": conf.get("places") or [], "active": conf.get("name") or "",
+           "activeAdmin": conf.get("admin") or "", "here": _here_state(conf)}
     if p is None:
-        _out({"ok": True, "empty": True, "units": "imperial" if imperial else "metric",
-              "places": conf.get("places") or []})
+        _out({"ok": True, "empty": True, "units": "imperial" if imperial else "metric", **ctx})
         return
     try:
         float(p["lat"]); float(p["lon"])
     except (KeyError, TypeError, ValueError):
-        _out({"ok": False, "kind": "location", "error": "This place has no position. Remove it and search for it again."})
+        _out({"ok": False, "kind": "location", "error": "This place has no position. Remove it and search for it again.", **ctx})
         return
     key = _dkey(p, imperial)
-    ctx = {"places": conf.get("places") or [], "active": conf.get("name") or ""}
     if not net:
         c = _deep_read().get(key)
         if c:
@@ -509,16 +530,14 @@ def cmd_deep(name: str | None, net: bool, alerts: bool) -> None:
         if c:
             _out(dict(c, cached=True, offline=True, why=kind, whyText=words, **ctx))
         else:
-            _out({"ok": False, "kind": kind, "error": words})
+            _out({"ok": False, "kind": kind, "error": words, **ctx})
         return
     nws, ok = None, True
     if alerts:
         try:
-            req = urllib.request.Request(
+            nws = json.loads(_fetch(
                 f"https://api.weather.gov/alerts/active?point={round(float(p['lat']), 2)},{round(float(p['lon']), 2)}",
-                headers={"User-Agent": UA, "Accept": "application/geo+json"})
-            with urllib.request.urlopen(req, timeout=8) as r:
-                nws = json.loads(r.read().decode())
+                8, "application/geo+json"))
         except Exception:
             ok = False
     try:
@@ -528,7 +547,7 @@ def cmd_deep(name: str | None, net: bool, alerts: bool) -> None:
         if c:
             _out(dict(c, cached=True, offline=True, why="api", whyText="The forecast service sent something unreadable.", **ctx))
         else:
-            _out({"ok": False, "kind": "api", "error": "The forecast service sent something unreadable. Try again shortly."})
+            _out({"ok": False, "kind": "api", "error": "The forecast service sent something unreadable. Try again shortly.", **ctx})
         return
     _deep_store(key, packed)
     _out(dict(packed, cached=False, **ctx))
@@ -575,26 +594,110 @@ def cmd_overview() -> None:
         _out({"ok": True, "cities": c.get("cities") or [], "offline": True})
 
 
+US_STATES = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
+    "CT": "Connecticut", "DE": "Delaware", "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho",
+    "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana",
+    "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota",
+    "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada",
+    "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York", "NC": "North Carolina",
+    "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania",
+    "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas",
+    "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington", "WV": "West Virginia",
+    "WI": "Wisconsin", "WY": "Wyoming", "DC": "District of Columbia",
+}
+US_ABBR = {v.lower(): k for k, v in US_STATES.items()}
+
+
+def _geocode(name: str, count: int = 20) -> list:
+    url = ("https://geocoding-api.open-meteo.com/v1/search?name=" + urllib.parse.quote(name) +
+           f"&count={count}&language=en&format=json")
+    return _get(url).get("results") or []
+
+
+def _hint_ok(r: dict, hint: str) -> bool:
+    """Does a geocoder result match the 'MI' / 'Michigan' / 'USA' part the person typed after the town?"""
+    h = hint.strip().lower().rstrip(".")
+    if not h:
+        return True
+    admin = (r.get("admin1") or "").lower()
+    cands = {admin, (r.get("admin2") or "").lower(), (r.get("country") or "").lower(),
+             (r.get("country_code") or "").lower()}
+    if (r.get("country_code") or "") == "US":
+        cands.add(US_ABBR.get(admin, "").lower())
+        if h in ("usa", "u.s.", "u.s.a", "us"):
+            return True
+    return h in cands or (len(h) > 2 and any(c.startswith(h) for c in cands if c))
+
+
+def _populated(r: dict) -> bool:
+    return str(r.get("feature_code") or "").startswith(("PPL", "ADM")) or "postcodes" in r
+
+
+def _search(q: str) -> list:
+    """Towns for what was typed. Accepts 'Gaylord', 'Gaylord, MI', 'Traverse City MI', 'Paris, France', '49684'."""
+    q = " ".join(q.split())
+    tries: list[tuple[str, str]] = []
+    if "," in q:
+        head, _, tail = q.partition(",")
+        tries.append((head.strip(), tail.strip()))
+    tries.append((q, ""))
+    words = q.replace(",", " ").split()
+    for k in (1, 2):                                   # 'Traverse City MI' -> name 'Traverse City', hint 'MI'
+        if len(words) > k:
+            tries.append((" ".join(words[:-k]), " ".join(words[-k:])))
+    seen: set = set()
+    for name, hint in tries:
+        if not name or (name, hint) in seen:
+            continue
+        seen.add((name, hint))
+        res = [r for r in _geocode(name) if _hint_ok(r, hint)]
+        if not res:
+            continue
+        town = [r for r in res if _populated(r)]
+        return (town or res)[:8]
+    return []
+
+
+def _label(r: dict) -> dict:
+    admin = r.get("admin1") or ""
+    sub = r.get("admin2") or ""
+    return {"lat": r["latitude"], "lon": r["longitude"], "name": r["name"], "admin": admin,
+            "country": r.get("country") or "", "cc": r.get("country_code") or "",
+            "state": US_ABBR.get(admin.lower(), "") if r.get("country_code") == "US" else "",
+            "county": sub, "pop": r.get("population") or 0}
+
+
 def cmd_find(q: str) -> None:
-    url = ("https://geocoding-api.open-meteo.com/v1/search?name=" + urllib.parse.quote(q) +
-           "&count=6&language=en&format=json")
     try:
-        res = _get(url).get("results") or []
+        res = _search(q)
     except Exception as e:
-        _out({"ok": False, "kind": _why(e)[0], "error": ("No internet connection, so the search could not run." if _why(e)[0] == "offline" else "The search service had a problem. Try again shortly.")})
+        kind, words = _why(e)
+        _out({"ok": False, "kind": kind,
+              "error": ("No internet connection, so the search could not run." if kind == "offline"
+                        else "The search service had a problem. Try again shortly.")})
         return
-    _out({"ok": True, "query": q, "results": [
-        {"lat": r["latitude"], "lon": r["longitude"], "name": r["name"],
-         "admin": r.get("admin1") or "", "country": r.get("country") or ""} for r in res]})
+    _out({"ok": True, "query": q, "results": [_label(r) for r in res]})
+
+
+def _activate(conf: dict, p: dict) -> None:
+    conf.update({"lat": p["lat"], "lon": p["lon"], "name": p.get("name", ""), "admin": p.get("admin", "")})
+    conf["here_active"] = bool(p.get("here"))
 
 
 def cmd_pick(lat: str, lon: str, name: str, admin: str, alerts: bool) -> None:
     place = {"lat": float(lat), "lon": float(lon), "name": name, "admin": admin}
     conf = _conf()
-    conf.update(place)
-    places = [x for x in (conf.get("places") or []) if not (x.get("lat") == place["lat"] and x.get("lon") == place["lon"])]
-    places.insert(0, place)
-    conf["places"] = places[:8]
+    old = [x for x in (conf.get("places") or []) if isinstance(x, dict)]
+    here = [x for x in old if x.get("here")]
+    # picking the very town "My location" shows makes that entry the active one rather than a twin
+    twin = next((x for x in here if abs(x["lat"] - place["lat"]) < 0.06 and abs(x["lon"] - place["lon"]) < 0.06), None)
+    if twin is not None:
+        _activate(conf, twin)
+    else:
+        _activate(conf, place)
+        rest = [x for x in old if not x.get("here") and not (x.get("lat") == place["lat"] and x.get("lon") == place["lon"])]
+        conf["places"] = (here + [place] + rest)[:8]
     if not _save_conf(conf):
         return
     cmd_deep(None, True, alerts)
@@ -602,17 +705,34 @@ def cmd_pick(lat: str, lon: str, name: str, admin: str, alerts: bool) -> None:
 
 def cmd_remove(name: str, alerts: bool) -> None:
     conf = _conf()
+    gone = [x for x in (conf.get("places") or []) if x.get("name") == name]
+    if any(x.get("here") for x in gone):             # removing "My location" turns it off
+        conf["here_on"] = False
     places = [x for x in (conf.get("places") or []) if x.get("name") != name]
     conf["places"] = places
     if conf.get("name") == name:
         if places:
-            conf.update({"lat": places[0]["lat"], "lon": places[0]["lon"],
-                         "name": places[0].get("name", ""), "admin": places[0].get("admin", "")})
+            _activate(conf, places[0])
         else:
-            for k in ("lat", "lon", "name", "admin"):
+            for k in ("lat", "lon", "name", "admin", "here_active"):
                 conf.pop(k, None)
     if not _save_conf(conf):
         return
+    cmd_deep(None, False, alerts)
+
+
+def cmd_move(name: str, delta: str, alerts: bool) -> None:
+    """Reorder: move a saved place up (-1) or down (+1). 'My location' always stays first."""
+    conf = _conf()
+    places = [x for x in (conf.get("places") or []) if isinstance(x, dict)]
+    idx = next((i for i, x in enumerate(places) if x.get("name") == name), -1)
+    if idx >= 0 and not places[idx].get("here"):
+        lo = 1 if places and places[0].get("here") else 0
+        j = max(lo, min(len(places) - 1, idx + (1 if int(delta) > 0 else -1)))
+        places.insert(j, places.pop(idx))
+        conf["places"] = places
+        if not _save_conf(conf):
+            return
     cmd_deep(None, False, alerts)
 
 
@@ -620,7 +740,7 @@ def cmd_activate(name: str, alerts: bool) -> None:
     conf = _conf()
     for p in conf.get("places") or []:
         if p.get("name") == name:
-            conf.update({"lat": p["lat"], "lon": p["lon"], "name": p.get("name", ""), "admin": p.get("admin", "")})
+            _activate(conf, p)
             if not _save_conf(conf):
                 return
             cmd_deep(None, False, alerts)
@@ -634,6 +754,176 @@ def cmd_units_deep(alerts: bool) -> None:
     if not _save_conf(conf):
         return
     cmd_deep(None, True, alerts)
+
+
+# ── "My location" (2026-12-04) ──────────────────────────────────────────────────────────────────────────
+# Source 1: GeoClue2 over the system bus (Wi-Fi / GPS, city level), as nyxus-autotz does, under its own
+#           client id `nyxus-weather` (needs /etc/geoclue/conf.d/51-nyxus-weather.conf: see
+#           scripts/weather-geoclue-allow.sh).
+# Source 2: the internet address, city level, from a keyless provider (geojs.io, then ipwho.is).
+# Nothing is sent but the request itself; no account, no key. The result is rounded to ~1 km.
+GC_DESKTOP_ID = "nyxus-weather"
+HERE_MIN_MOVE_KM = 3.0
+
+
+def _km(a_lat: float, a_lon: float, b_lat: float, b_lon: float) -> float:
+    import math
+    p = math.pi / 180
+    x = (math.sin((b_lat - a_lat) * p / 2) ** 2
+         + math.cos(a_lat * p) * math.cos(b_lat * p) * math.sin((b_lon - a_lon) * p / 2) ** 2)
+    return 12742 * math.asin(math.sqrt(x))
+
+
+def _reverse(lat: float, lon: float) -> dict | None:
+    """Town name for a coordinate (OpenStreetMap Nominatim, keyless, one request)."""
+    try:
+        j = _get("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en"
+                 f"&lat={lat}&lon={lon}", 8)
+        a = j.get("address") or {}
+        town = ""
+        for k in ("city", "town", "village", "hamlet", "locality", "suburb", "municipality", "county"):
+            if a.get(k):
+                town = a[k]
+                break
+        if town:
+            return {"name": town, "admin": a.get("state") or a.get("region") or "", "country": a.get("country") or ""}
+    except Exception:
+        pass
+    return None
+
+
+def _resolve_here() -> tuple[dict | None, str, str]:
+    """-> (place {lat,lon,name,admin,source}, error words, ""). Rounded to 2 places (about 1 km)."""
+    import nyxus_location as loc
+    r = loc.locate(GC_DESKTOP_ID, fetch=lambda u, t=8: _get(u, t))
+    if not r["ok"]:
+        return None, r["error"], ""
+    lat, lon = round(r["lat"], 2), round(r["lon"], 2)
+    src = "geoclue" if r["source"] in ("geoclue", "test") else "ip"
+    if r["city"]:
+        nm = {"name": r["city"], "admin": r["region"]}
+    else:
+        nm = _reverse(lat, lon)
+        if nm is None:
+            nm = {"name": f"{lat:.2f}, {lon:.2f}", "admin": ""}
+    return {"lat": lat, "lon": lon, "name": nm["name"], "admin": nm.get("admin", ""), "source": src}, "", ""
+
+
+SETTINGS = Path.home() / ".config/nyxus/settings.json"
+_FORCE_ALLOW = False       # `here on --allow`: the caller just switched the setting on, settings.json is saved a moment later
+
+
+
+
+def _auto_alias():
+    """settings.json `weather_auto_location` (the first-run Welcome / Settings > Privacy switch).
+    The same choice as weather.json `here_on`, written beside it by the QML switches. -> True / False / None (never set).
+    A False here is a hard stop: no location lookup of any kind."""
+    if _FORCE_ALLOW:
+        return True
+    d, _n = _safe.read_json(SETTINGS, validate=lambda x: isinstance(x, dict))
+    v = d.get("weather_auto_location") if isinstance(d, dict) else None
+    return v if isinstance(v, bool) else None
+
+
+def _eff_on(conf: dict):
+    """The one answer for "may Weather look up where this computer is": True / False / None (never decided).
+    The switch said off => False. weather.json `here_on` otherwise; if the switch was turned ON after an
+    earlier off (here_on False, switch True) the person has just allowed it again => None (undecided: one try)."""
+    a = _auto_alias()
+    on = conf.get("here_on")
+    if a is False:
+        return False
+    if a is True and on is False:
+        return None
+    return on
+
+
+def _here_state(conf: dict) -> dict:
+    h = next((x for x in (conf.get("places") or []) if isinstance(x, dict) and x.get("here")), None)
+    return {"on": _eff_on(conf), "allowed": _auto_alias(), "active": bool(conf.get("here_active")),
+            "name": (h or {}).get("name", ""), "admin": (h or {}).get("admin", ""),
+            "source": (h or {}).get("source", ""), "at": (h or {}).get("at", "")}
+
+
+def cmd_locate(force: bool, alerts: bool, quiet_fail: bool = False) -> dict:
+    """Find where this computer is and keep the 'My location' entry current.
+    Off (switched off in Settings or at first run): does nothing, no network at all, even when forced.
+    Never decided: does nothing either, until the person allows it (Welcome, Settings > Privacy, Settings > Weather)
+    or, once the switch is on, tries once and, if it works, keeps it on."""
+    conf = _conf()
+    on = _eff_on(conf)
+    alias = _auto_alias()
+    if alias is False or (on is False and not force):
+        return {"ok": True, "off": True, "here": _here_state(conf)}
+    if on is None and alias is not True and not force:
+        return {"ok": True, "off": True, "undecided": True, "here": _here_state(conf)}
+    here, err, _ = _resolve_here()
+    if here is None:
+        return {"ok": False, "kind": "offline" if err.startswith("No internet") else "location", "error": err,
+                "here": _here_state(conf)}
+    now = datetime.now().isoformat(timespec="minutes")
+    places = [x for x in (conf.get("places") or []) if isinstance(x, dict)]
+    old = next((x for x in places if x.get("here")), None)
+    changed = (old is None or _km(old["lat"], old["lon"], here["lat"], here["lon"]) >= HERE_MIN_MOVE_KM
+               or old.get("name") != here["name"] or old.get("source") != here["source"])
+    first = on is None
+    if not changed and not first:
+        return {"ok": True, "changed": False, "here": _here_state(conf)}
+    entry = {"lat": here["lat"], "lon": here["lon"], "name": here["name"], "admin": here["admin"],
+             "here": True, "source": here["source"], "at": now}
+    rest = [x for x in places if not x.get("here")
+            and not (abs(x["lat"] - entry["lat"]) < 0.06 and abs(x["lon"] - entry["lon"]) < 0.06 and x.get("name") == entry["name"])]
+    conf["places"] = ([entry] + rest)[:8]
+    conf["here_on"] = True
+    if first or conf.get("here_active") or conf.get("lat") is None:
+        _activate(conf, entry)
+    if not _save_conf(conf):
+        return {"ok": False, "kind": "save", "error": "Your location could not be saved."}
+    return {"ok": True, "changed": True, "moved": old is not None, "here": _here_state(conf)}
+
+
+def cmd_here(mode: str, alerts: bool) -> None:
+    """Settings switch. on: use my location (and show it); off: take it away; status: just report."""
+    conf = _conf()
+    if mode == "status":
+        _out({"ok": True, "here": _here_state(conf)})
+        return
+    if mode == "off":
+        conf["here_on"] = False
+        places = [x for x in (conf.get("places") or []) if isinstance(x, dict) and not x.get("here")]
+        was = conf.get("here_active")
+        conf["places"] = places
+        conf["here_active"] = False
+        if was:
+            if places:
+                _activate(conf, places[0])
+            else:
+                for k in ("lat", "lon", "name", "admin"):
+                    conf.pop(k, None)
+        if not _save_conf(conf):
+            return
+        _out({"ok": True, "off": True, "here": _here_state(conf)})
+        return
+    if mode == "allow":                              # first-run / Privacy consent: no lookup now, Weather does it when opened
+        if conf.get("here_on") is False:
+            conf.pop("here_on", None)
+        if not _save_conf(conf):
+            return
+        _out({"ok": True, "here": _here_state(conf)})
+        return
+    conf["here_on"] = True
+    conf["here_active"] = True
+    if not _save_conf(conf):
+        return
+    r = cmd_locate(True, alerts)
+    if not r.get("ok"):                              # a failed lookup must not leave the switch on with nothing behind it
+        c2 = _conf()
+        c2.pop("here_on", None)                      # back to "never decided"
+        c2["here_active"] = False
+        _save_conf(c2)
+        r["here"] = _here_state(c2)
+    _out(r)
 
 
 RADAR_DIR = Path.home() / ".cache/nyxus/radar"
@@ -716,8 +1006,11 @@ def cmd_radar(force: bool) -> None:
 
 
 def _deep_main(op: str, argv: list[str]) -> bool:
+    global _FORCE_ALLOW
     alerts = "--no-alerts" not in argv
     a = [x for x in argv if not x.startswith("--")]
+    if op == "here" and a[:1] == ["on"] and "--allow" in argv:
+        _FORCE_ALLOW = True
     if op == "deep":
         cmd_deep(a[0] if a else None, True, alerts)
     elif op == "deepshow":
@@ -730,6 +1023,12 @@ def _deep_main(op: str, argv: list[str]) -> bool:
         cmd_pick(a[0], a[1], a[2], a[3], alerts)
     elif op == "remove" and a:
         cmd_remove(" ".join(a), alerts)
+    elif op == "move" and len(a) >= 2:
+        cmd_move(a[0], a[1], alerts)
+    elif op == "locate":
+        _out(cmd_locate("--force" in argv, alerts))
+    elif op == "here" and a:
+        cmd_here(a[0], alerts)
     elif op == "activate" and a:
         cmd_activate(" ".join(a), alerts)
     elif op == "unitsdeep":

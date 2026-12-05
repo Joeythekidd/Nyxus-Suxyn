@@ -46,7 +46,7 @@ Item {
         property string title: ""
         property string sub: ""
         spacing: 2
-        Text { text: parent.title; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * src.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+        Text { text: parent.title; color: Theme.text; font.family: Theme.uiFont(Math.round(Theme.tDisplay * src.a.ui)); font.pixelSize: Math.round(Theme.tDisplay * src.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
         Text { text: parent.sub; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
     }
 
@@ -340,7 +340,7 @@ Item {
                         required property string modelData
                         required property int index
                         height: 10
-                        width: fmBar.width * (parent.parent.fm[modelData] || 0) / parent.parent.total
+                        width: Theme.px(fmBar.width * (parent.parent.fm[modelData] || 0) / parent.parent.total)
                         color: [Theme.tealGlow, Theme.plum, Theme.copper, Theme.tokenAccentPrimary, Theme.textMuted][index % 5]
                     }
                 }

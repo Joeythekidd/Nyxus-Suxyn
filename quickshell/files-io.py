@@ -1868,6 +1868,156 @@ def cmd_mount(target: str) -> None:
     out({"ok": False, "error": err})
 
 
+# ── CONNECT TO SERVER (audit O1): address + user / password / domain, remembered in the keyring ─────────────
+SERVER_SCHEMES = {"smb": "smb", "sftp": "sftp", "ssh": "sftp", "ftp": "ftp", "ftps": "ftps", "dav": "dav",
+                  "davs": "davs", "http": "dav", "https": "davs", "nfs": "nfs", "afp": "afp"}
+
+
+def _server_uri(raw: str) -> str:
+    """What was typed -> the address gvfs takes. `\\\\host\\share` is an smb:// address; a bare `host/share` is not guessed."""
+    t = (raw or "").strip()
+    if t.startswith("\\\\"):
+        t = "smb://" + t[2:].replace("\\", "/")
+    m = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*)://(.*)$", t)
+    if not m:
+        return ""
+    sch = SERVER_SCHEMES.get(m.group(1).lower())
+    return (sch + "://" + m.group(2)) if sch and m.group(2) else ""
+
+
+def _keyring_running() -> bool:
+    try:
+        G = gio()
+        c = G.bus_get_sync(G.BusType.SESSION, None)
+        r = c.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                        __import__("gi.repository.GLib", fromlist=["GLib"]).Variant("(s)", ("org.freedesktop.secrets",)),
+                        None, G.DBusCallFlags.NONE, 3000, None)
+        return bool(r.unpack()[0])
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def cmd_connect(spec_json: str) -> None:
+    """Mount a server. spec: {uri, user, password, domain, remember, anonymous, hostkey}.
+    Answers {ok, path, message} or, when the server wants more, {ok:false, needs:"login", fields:{...}} /
+    {ok:false, needs:"question", question, choices} so the sheet can ask. Wrong password -> {error, wrong:true}.
+    The password is only ever handed to gvfs (which keeps it in the keyring when `remember` is set)."""
+    try:
+        spec = json.loads(spec_json)
+    except ValueError:
+        return out({"ok": False, "error": "That request was not understood."})
+    uri = _server_uri(spec.get("uri", ""))
+    if not uri:
+        return out({"ok": False, "error": "Start the address with smb://, sftp://, ftp://, davs:// or nfs://, for example smb://nas/photos."})
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    user, pw, dom = spec.get("user") or "", spec.get("password") or "", spec.get("domain") or ""
+    given = bool(user or pw or dom or spec.get("anonymous"))
+    remember = bool(spec.get("remember"))
+    state = {"asked": 0, "needs": None, "question": None, "wrong": False, "saveable": False, "done": False, "err": None}
+    loop = GLib.MainLoop()
+    op = Gio.MountOperation()
+
+    def on_pw(o, message, def_user, def_dom, flags):
+        state["asked"] += 1
+        fl = Gio.AskPasswordFlags
+        state["saveable"] = bool(flags & fl.SAVING_SUPPORTED)
+        if not given:
+            state["needs"] = {"message": message, "user": def_user or "", "domain": def_dom or "",
+                              "needUser": bool(flags & fl.NEED_USERNAME), "needDomain": bool(flags & fl.NEED_DOMAIN),
+                              "needPassword": bool(flags & fl.NEED_PASSWORD), "anonymous": bool(flags & fl.ANONYMOUS_SUPPORTED),
+                              "save": bool(flags & fl.SAVING_SUPPORTED)}
+            o.reply(Gio.MountOperationResult.ABORTED)
+            return
+        if state["asked"] > 1:                           # it asked again after we answered: the answer was refused
+            state["wrong"] = True
+            o.reply(Gio.MountOperationResult.ABORTED)
+            return
+        if spec.get("anonymous") and (flags & fl.ANONYMOUS_SUPPORTED):
+            o.set_anonymous(True)
+        else:
+            if flags & fl.NEED_USERNAME:
+                o.set_username(user)
+            if flags & fl.NEED_DOMAIN:
+                o.set_domain(dom or def_dom or "WORKGROUP")
+            if flags & fl.NEED_PASSWORD:
+                o.set_password(pw)
+        o.set_password_save(Gio.PasswordSave.PERMANENTLY if (remember and flags & fl.SAVING_SUPPORTED) else Gio.PasswordSave.NEVER)
+        o.reply(Gio.MountOperationResult.HANDLED)
+
+    def on_q(o, message, choices):
+        hk = spec.get("hostkey")
+        if isinstance(hk, int) and 0 <= hk < len(choices):
+            o.set_choice(hk)
+            o.reply(Gio.MountOperationResult.HANDLED)
+            return
+        state["question"] = {"message": message, "choices": list(choices)}
+        o.reply(Gio.MountOperationResult.ABORTED)
+
+    op.connect("ask-password", on_pw)
+    op.connect("ask-question", on_q)
+    f = Gio.File.new_for_uri(uri)
+
+    def finished(src, res):
+        try:
+            src.mount_enclosing_volume_finish(res)
+        except GLib.Error as e:
+            state["err"] = e
+        state["done"] = True
+        loop.quit()
+
+    def timeout():
+        if not state["done"]:
+            state["err"] = "timeout"
+            loop.quit()
+        return False
+
+    f.mount_enclosing_volume(Gio.MountMountFlags.NONE, op, None, finished)
+    GLib.timeout_add_seconds(60, timeout)
+    loop.run()
+    e = state["err"]
+    host = re.sub(r"^[a-z]+://", "", uri).split("/")[0].split("@")[-1]
+    if e is None or (isinstance(e, GLib.Error) and e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.ALREADY_MOUNTED)):
+        msg = "Connected to %s." % host
+        if remember and given:
+            if state["saveable"] and _keyring_running():
+                msg += " The password is saved in your keyring."
+            elif state["saveable"]:
+                msg += " The password could not be saved: no keyring is running."
+        return out({"ok": True, "path": f.get_path() or "", "uri": uri, "message": msg})
+    if state["question"]:
+        return out({"ok": False, "needs": "question", "question": state["question"]["message"],
+                    "choices": state["question"]["choices"]})
+    if state["needs"]:
+        return out({"ok": False, "needs": "login", "fields": state["needs"]})
+    if state["wrong"]:
+        return out({"ok": False, "wrong": True, "error": "The user name or password was not accepted by %s." % host})
+    if e == "timeout":
+        return out({"ok": False, "error": "%s did not answer in time. Check the address and that the server is on." % host})
+    em = str(e.message if isinstance(e, GLib.Error) else e)
+    low = em.lower()
+    IE = Gio.IOErrorEnum
+    if isinstance(e, GLib.Error) and e.matches(Gio.io_error_quark(), IE.FAILED_HANDLED):
+        err = "The connection was cancelled."
+    elif any(w in low for w in ("authentication", "permission denied", "logon failure", "access denied", "401", "unauthorized")):
+        err = "The user name or password was not accepted by %s." % host
+    elif "refused" in low:
+        err = "%s refused the connection. Is the server running, and is the address right?" % host
+    elif any(w in low for w in ("not found", "no such host", "resolve", "name or service")) or \
+            (isinstance(e, GLib.Error) and e.matches(Gio.io_error_quark(), IE.HOST_NOT_FOUND)):
+        err = "Could not find %s. Check the address." % host
+    elif "timed out" in low or "timeout" in low or (isinstance(e, GLib.Error) and e.matches(Gio.io_error_quark(), IE.TIMED_OUT)):
+        err = "%s did not answer in time. Check the address and that the server is on." % host
+    elif "not supported" in low or (isinstance(e, GLib.Error) and e.matches(Gio.io_error_quark(), IE.NOT_SUPPORTED)):
+        err = "That kind of address is not supported."
+    elif "share" in low and ("not" in low or "invalid" in low):
+        err = "That share does not exist on %s." % host
+    else:
+        err = "Could not connect to %s. (%s)" % (host, em.strip()[:140])
+    out({"ok": False, "error": err})
+
+
 def _uri_path(uri: str) -> str:
     try:
         return gio().File.new_for_uri(uri).get_path() or ""
@@ -3265,6 +3415,8 @@ def main() -> None:
             cmd_bookmark(arg, a[2] if len(a) > 2 else "", a[3] if len(a) > 3 else "")
         elif op == "mount":
             cmd_mount(arg)
+        elif op == "connect":
+            cmd_connect(arg)
         elif op == "mimeset":
             cmd_mimeset(arg, a[2] if len(a) > 2 else "")
         elif op == "clipset":

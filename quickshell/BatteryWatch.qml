@@ -37,7 +37,9 @@ pragma Singleton
 // subprocesses every 50 ms starved the event loop and cost a hard reset; the
 // cheapest way to obey a floor is to own no clock.
 import Quickshell
+import Quickshell.Io
 import QtQuick
+import "BatteryLogic.js" as BL
 
 Singleton {
     id: watch
@@ -50,32 +52,29 @@ Singleton {
     // disagreeing with what it does.
     readonly property bool notify: SettingsStore.boolValue("notify_battery", true)
 
-    // ── the two levels ──────────────────────────────────────────────────
-    // 20 is a warning: enough charge left to finish a sentence, save, and
-    // find a cable. 10 is the one that interrupts.
-    readonly property int lowPercent: 20
-    readonly property int criticalPercent: 10
-    // Hysteresis. A battery sitting exactly on a threshold jitters across it,
-    // and a warning that fires every jitter is the notification behaviour
-    // people turn off and never turn back on (`UsbWatch.qml` records the same
-    // reasoning for its first read). A level re-arms only once the charge has
-    // climbed a real margin back above it.
-    readonly property int rearmMargin: 5
+    // ── the three levels: ONE truth (Q-008) ─────────────────────────────
+    // low 15 % · critical 5 % · action 3 %, from `BatteryLogic.js` — the same numbers as
+    // /etc/UPower/UPower.conf, which is what acts at 3 %. Settings › Power reads these properties too.
+    // Hysteresis and the once-per-crossing rules live in that file and are unit-tested
+    // (tests/test_battery_logic.js).
+    readonly property int lowPercent: BL.LOW
+    readonly property int criticalPercent: BL.CRITICAL
+    readonly property int actionPercent: BL.ACTION
 
-    // Latches. False = this level has already been announced for this
-    // discharge and must not be announced again.
-    property bool lowArmed: true
-    property bool criticalArmed: true
+    // What UPower will really do at the action level, read once from `upower -d` (no polling).
+    property string criticalAction: ""
+    readonly property string actionPhrase: BL.actionPhrase(watch.criticalAction)
 
-    // The first reading is the state the machine was ALREADY in when the
-    // shell started. It arms the latches and announces nothing: logging in
-    // with a laptop already at 8% should not throw a card, because the user
-    // has not just crossed anything, and because `Sys.batteryPercent` reads 0
-    // for a moment before UPower answers — which would otherwise trip both
-    // levels on every single login, on desktops included.
-    property bool primed: false
-    property int lastPercent: -1
-    property bool lastCharging: false
+    property var logic: BL.newState()
+
+    Process {
+        id: confRead
+        // UPower's own resolved answer (read-only `upower -d`), not the config file's wish.
+        command: ["upower", "-d"]
+        stdout: StdioCollector {
+            onStreamFinished: watch.criticalAction = BL.parseCriticalAction(this.text)
+        }
+    }
 
     // ── the route ───────────────────────────────────────────────────────
     // `Sys.notified` — NOT `Sys.urgent`. `Toasts.qml` connects to `onNotified`
@@ -97,68 +96,44 @@ Singleton {
     }
 
     function _evaluate() {
-        var pct = Sys.batteryPercent;
-        var charging = Sys.batteryCharging;
+        watch._apply(Sys.batteryPercent, Sys.batteryCharging, Sys.hasBattery);
+    }
 
-        // No battery, or UPower has not answered yet. `hasBattery` is false on
-        // a desktop, and this is what keeps a desktop silent.
-        if (!Sys.hasBattery || pct <= 0) {
-            watch.lastPercent = -1;
-            return;
+    function _apply(pct, charging, hasBattery) {
+        var r = BL.step(watch.logic, pct, charging, hasBattery, watch.notify);
+        watch.logic = r.state;
+        for (var i = 0; i < r.events.length; i++) {
+            var e = r.events[i];
+            if (e.kind === "unplug")
+                watch._announce("Running on battery", "The charger was unplugged · " + e.pct + "% left",
+                                false, "unplug");
+            else if (e.kind === "plug") {
+                Sys.playSound("plug");
+                // plugged in: the warnings no longer apply, so close their cards (the flyout keeps the record)
+                Sys.retracted("Battery critically low", "Battery");
+                Sys.retracted("Battery low", "Battery");
+            }
+            else if (e.kind === "critical")
+                watch._announce("Battery critically low", BL.criticalBody(e.pct, watch.criticalAction),
+                                true, "battery-critical");
+            else if (e.kind === "low")
+                watch._announce("Battery low",
+                                e.pct + "% left — a good moment to find the charger",
+                                false, "battery-low");
         }
+    }
 
-        var wasCharging = watch.lastCharging;
-        var first = !watch.primed;
-        watch.lastPercent = pct;
-        watch.lastCharging = charging;
-        watch.primed = true;
-
-        // Re-arm on the way up, whether that is from charging or from a
-        // battery that recovered a little on its own.
-        if (pct >= watch.lowPercent + watch.rearmMargin)
-            watch.lowArmed = true;
-        if (pct >= watch.criticalPercent + watch.rearmMargin)
-            watch.criticalArmed = true;
-
-        if (first)
-            return;
-
-        if (!watch.notify)
-            return;
-
-        // ── the charger came out ────────────────────────────────────────
-        // Announced because it is frequently an accident — a foot on a cable,
-        // a dock that dropped — and on a machine whose screen is full of work
-        // the first sign otherwise is the 20% warning an hour later.
-        if (wasCharging && !charging) {
-            watch._announce("Running on battery",
-                            "The charger was unplugged · " + pct + "% left",
-                            false, "unplug");
+    // Fence proofs: feed a fake reading through the same rules (the real battery is untouched).
+    IpcHandler {
+        target: "batterywatch"
+        function feed(pct: string, charging: string): string {
+            watch._apply(Number(pct), charging === "1", true);
+            return "fed " + pct + (charging === "1" ? " charging" : " on battery");
         }
-
-        if (!wasCharging && charging)
-            Sys.playSound("plug");
-
-        // A machine that is plugged in and filling is not running out, and
-        // saying so while the cable is in is noise.
-        if (charging)
-            return;
-
-        if (pct <= watch.criticalPercent && watch.criticalArmed) {
-            watch.criticalArmed = false;
-            watch.lowArmed = false;      // the louder one supersedes the other
-            watch._announce("Battery critically low",
-                            pct + "% left — save your work and plug in now",
-                            true, "battery-critical");
-            return;                      // never both cards for one step
-        }
-
-        if (pct <= watch.lowPercent && watch.lowArmed) {
-            watch.lowArmed = false;
-            watch._announce("Battery low",
-                            pct + "% left — a good moment to find the charger",
-                            false, "battery-low");
-        }
+        function action(a: string): string { watch.criticalAction = a; return "action " + a; }
+        function reset(): string { watch.logic = BL.newState(); return "reset"; }
+        function state(): string { return JSON.stringify({ low: watch.lowPercent, critical: watch.criticalPercent,
+            action: watch.actionPercent, criticalAction: watch.criticalAction, logic: watch.logic }); }
     }
 
     // ── what wakes it: property changes, nothing else ───────────────────
@@ -184,7 +159,7 @@ Singleton {
     // one and that is how it was caught. Waking a second time is not an
     // event, and only events are announced.
     function start() {
-        if (watch.primed)
+        if (watch.logic.primed)
             return;
         watch._evaluate();
     }
@@ -192,5 +167,5 @@ Singleton {
     // Read the state once at startup so the latches start from the truth and
     // the first real change has something to be a change FROM. This one call
     // announces nothing — see `primed`.
-    Component.onCompleted: watch.start()
+    Component.onCompleted: { confRead.running = true; watch.start(); }
 }

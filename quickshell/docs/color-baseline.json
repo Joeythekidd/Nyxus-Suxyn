@@ -1,0 +1,2264 @@
+{
+ "_how": "Target laptop (1920x1200, scale 1), sealed test compositor, frozen capture mode: the fence's planned settings with swirls off, so nothing in the sampled glass moves between runs. Two identical runs of the same commit give the run-to-run noise per point; a point is gated only where the two runs agree. Re-sample with the colour gate tool (see docs/PIXEL-PERFECT-LOG.md, section 10).",
+ "_tool": "colorgate.py: exact pixels, sRGB -> Lab (D65), CIEDE2000",
+ "surfaces": {
+  "widget-clock": {
+   "shot": "a0-desktop",
+   "rect": [
+    1548,
+    40,
+    1895,
+    395
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 1721,
+     "y": 225,
+     "rgb": [
+      2,
+      6,
+      7
+     ],
+     "rgb_run2": [
+      2,
+      6,
+      7
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 1572,
+     "y": 235,
+     "rgb": [
+      2,
+      5,
+      6
+     ],
+     "rgb_run2": [
+      2,
+      5,
+      6
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 1861,
+     "y": 207,
+     "rgb": [
+      4,
+      13,
+      15
+     ],
+     "rgb_run2": [
+      4,
+      13,
+      15
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 1699,
+     "y": 58,
+     "rgb": [
+      18,
+      17,
+      28
+     ],
+     "rgb_run2": [
+      18,
+      17,
+      28
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 1715,
+     "y": 365,
+     "rgb": [
+      12,
+      8,
+      22
+     ],
+     "rgb_run2": [
+      12,
+      8,
+      22
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 1717,
+     "y": 150,
+     "rgb": [
+      8,
+      8,
+      13
+     ],
+     "rgb_run2": [
+      8,
+      8,
+      13
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 1717,
+     "y": 316,
+     "rgb": [
+      7,
+      7,
+      15
+     ],
+     "rgb_run2": [
+      7,
+      7,
+      15
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 1721,
+     "y": 398,
+     "rgb": [
+      35,
+      16,
+      55
+     ],
+     "rgb_run2": [
+      35,
+      16,
+      55
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 1721,
+     "y": 37,
+     "rgb": [
+      1,
+      11,
+      16
+     ],
+     "rgb_run2": [
+      1,
+      11,
+      16
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 1545,
+     "y": 217,
+     "rgb": [
+      1,
+      0,
+      0
+     ],
+     "rgb_run2": [
+      1,
+      0,
+      0
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 1898,
+     "y": 217,
+     "rgb": [
+      1,
+      0,
+      0
+     ],
+     "rgb_run2": [
+      1,
+      0,
+      0
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 1548,
+     "y": 217,
+     "rgb": [
+      33,
+      82,
+      124
+     ],
+     "rgb_run2": [
+      33,
+      82,
+      124
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 1895,
+     "y": 217,
+     "rgb": [
+      34,
+      80,
+      124
+     ],
+     "rgb_run2": [
+      34,
+      80,
+      124
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 1721,
+     "y": 40,
+     "rgb": [
+      38,
+      89,
+      135
+     ],
+     "rgb_run2": [
+      38,
+      89,
+      135
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 1721,
+     "y": 395,
+     "rgb": [
+      34,
+      78,
+      124
+     ],
+     "rgb_run2": [
+      34,
+      78,
+      124
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "widget-vitals": {
+   "shot": "a0-desktop",
+   "rect": [
+    1548,
+    412,
+    1895,
+    1072
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 1705,
+     "y": 752,
+     "rgb": [
+      2,
+      4,
+      6
+     ],
+     "rgb_run2": [
+      2,
+      4,
+      6
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 1564,
+     "y": 734,
+     "rgb": [
+      5,
+      7,
+      9
+     ],
+     "rgb_run2": [
+      5,
+      7,
+      9
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 1861,
+     "y": 740,
+     "rgb": [
+      6,
+      14,
+      17
+     ],
+     "rgb_run2": [
+      6,
+      14,
+      17
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 1745,
+     "y": 424,
+     "rgb": [
+      13,
+      15,
+      22
+     ],
+     "rgb_run2": [
+      13,
+      15,
+      22
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 1719,
+     "y": 1062,
+     "rgb": [
+      13,
+      9,
+      22
+     ],
+     "rgb_run2": [
+      13,
+      9,
+      22
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 1723,
+     "y": 555,
+     "rgb": [
+      11,
+      10,
+      17
+     ],
+     "rgb_run2": [
+      11,
+      10,
+      17
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 1699,
+     "y": 931,
+     "rgb": [
+      7,
+      6,
+      14
+     ],
+     "rgb_run2": [
+      7,
+      6,
+      14
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 1721,
+     "y": 1075,
+     "rgb": [
+      44,
+      27,
+      67
+     ],
+     "rgb_run2": [
+      44,
+      27,
+      67
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 1721,
+     "y": 409,
+     "rgb": [
+      2,
+      11,
+      16
+     ],
+     "rgb_run2": [
+      2,
+      11,
+      16
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 1545,
+     "y": 742,
+     "rgb": [
+      7,
+      8,
+      10
+     ],
+     "rgb_run2": [
+      7,
+      8,
+      10
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 1898,
+     "y": 742,
+     "rgb": [
+      1,
+      1,
+      0
+     ],
+     "rgb_run2": [
+      1,
+      1,
+      0
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 1548,
+     "y": 742,
+     "rgb": [
+      32,
+      81,
+      123
+     ],
+     "rgb_run2": [
+      32,
+      81,
+      123
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 1895,
+     "y": 742,
+     "rgb": [
+      34,
+      81,
+      124
+     ],
+     "rgb_run2": [
+      34,
+      81,
+      124
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 1721,
+     "y": 412,
+     "rgb": [
+      38,
+      91,
+      135
+     ],
+     "rgb_run2": [
+      38,
+      91,
+      135
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 1721,
+     "y": 1072,
+     "rgb": [
+      34,
+      78,
+      122
+     ],
+     "rgb_run2": [
+      34,
+      78,
+      122
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "start": {
+   "shot": "a1-start-home",
+   "rect": [
+    20,
+    432,
+    627,
+    1103
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 321,
+     "y": 763,
+     "rgb": [
+      3,
+      6,
+      9
+     ],
+     "rgb_run2": [
+      3,
+      6,
+      9
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 30,
+     "y": 791,
+     "rgb": [
+      3,
+      5,
+      7
+     ],
+     "rgb_run2": [
+      3,
+      5,
+      7
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 605,
+     "y": 751,
+     "rgb": [
+      5,
+      12,
+      15
+     ],
+     "rgb_run2": [
+      5,
+      12,
+      15
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 341,
+     "y": 454,
+     "rgb": [
+      26,
+      24,
+      36
+     ],
+     "rgb_run2": [
+      26,
+      24,
+      36
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 319,
+     "y": 1095,
+     "rgb": [
+      13,
+      9,
+      23
+     ],
+     "rgb_run2": [
+      13,
+      9,
+      23
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 327,
+     "y": 615,
+     "rgb": [
+      6,
+      8,
+      11
+     ],
+     "rgb_run2": [
+      6,
+      8,
+      11
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 313,
+     "y": 955,
+     "rgb": [
+      7,
+      8,
+      16
+     ],
+     "rgb_run2": [
+      7,
+      8,
+      16
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 323,
+     "y": 1106,
+     "rgb": [
+      58,
+      43,
+      97
+     ],
+     "rgb_run2": [
+      58,
+      43,
+      97
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 323,
+     "y": 429,
+     "rgb": [
+      2,
+      2,
+      2
+     ],
+     "rgb_run2": [
+      2,
+      2,
+      2
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 17,
+     "y": 767,
+     "rgb": [
+      14,
+      19,
+      21
+     ],
+     "rgb_run2": [
+      14,
+      19,
+      21
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 630,
+     "y": 767,
+     "rgb": [
+      49,
+      14,
+      71
+     ],
+     "rgb_run2": [
+      49,
+      14,
+      71
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 20,
+     "y": 767,
+     "rgb": [
+      51,
+      109,
+      157
+     ],
+     "rgb_run2": [
+      38,
+      97,
+      149
+     ],
+     "noise_dE": 4.317
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 627,
+     "y": 767,
+     "rgb": [
+      38,
+      96,
+      149
+     ],
+     "rgb_run2": [
+      38,
+      96,
+      149
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 323,
+     "y": 432,
+     "rgb": [
+      39,
+      101,
+      155
+     ],
+     "rgb_run2": [
+      39,
+      101,
+      155
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 323,
+     "y": 1103,
+     "rgb": [
+      38,
+      94,
+      149
+     ],
+     "rgb_run2": [
+      38,
+      94,
+      149
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "toast": {
+   "shot": "a3-toasts",
+   "rect": [
+    1528,
+    977,
+    1907,
+    1079
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 1697,
+     "y": 1032,
+     "rgb": [
+      3,
+      6,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      6,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 1538,
+     "y": 1050,
+     "rgb": [
+      1,
+      4,
+      6
+     ],
+     "rgb_run2": [
+      1,
+      4,
+      6
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 1889,
+     "y": 1034,
+     "rgb": [
+      6,
+      15,
+      19
+     ],
+     "rgb_run2": [
+      6,
+      15,
+      19
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 1721,
+     "y": 1007,
+     "rgb": [
+      8,
+      8,
+      14
+     ],
+     "rgb_run2": [
+      8,
+      8,
+      14
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 1709,
+     "y": 1071,
+     "rgb": [
+      12,
+      9,
+      22
+     ],
+     "rgb_run2": [
+      12,
+      9,
+      22
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 1721,
+     "y": 1007,
+     "rgb": [
+      8,
+      8,
+      14
+     ],
+     "rgb_run2": [
+      8,
+      8,
+      14
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 1711,
+     "y": 1035,
+     "rgb": [
+      2,
+      6,
+      8
+     ],
+     "rgb_run2": [
+      2,
+      6,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 1717,
+     "y": 1082,
+     "rgb": [
+      42,
+      27,
+      74
+     ],
+     "rgb_run2": [
+      42,
+      27,
+      74
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 1717,
+     "y": 974,
+     "rgb": [
+      11,
+      18,
+      33
+     ],
+     "rgb_run2": [
+      11,
+      18,
+      33
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 1525,
+     "y": 1028,
+     "rgb": [
+      15,
+      36,
+      49
+     ],
+     "rgb_run2": [
+      15,
+      36,
+      49
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 1910,
+     "y": 1028,
+     "rgb": [
+      32,
+      21,
+      47
+     ],
+     "rgb_run2": [
+      32,
+      21,
+      47
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 1528,
+     "y": 1028,
+     "rgb": [
+      33,
+      82,
+      124
+     ],
+     "rgb_run2": [
+      33,
+      82,
+      124
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 1907,
+     "y": 1028,
+     "rgb": [
+      35,
+      81,
+      124
+     ],
+     "rgb_run2": [
+      35,
+      81,
+      124
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 1717,
+     "y": 977,
+     "rgb": [
+      37,
+      90,
+      134
+     ],
+     "rgb_run2": [
+      37,
+      90,
+      134
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 1717,
+     "y": 1079,
+     "rgb": [
+      35,
+      79,
+      124
+     ],
+     "rgb_run2": [
+      35,
+      79,
+      124
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "settings": {
+   "shot": "a4-settings-home",
+   "rect": [
+    360,
+    158,
+    1559,
+    955
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 969,
+     "y": 572,
+     "rgb": [
+      3,
+      6,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      6,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 390,
+     "y": 532,
+     "rgb": [
+      6,
+      7,
+      11
+     ],
+     "rgb_run2": [
+      6,
+      7,
+      11
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 1531,
+     "y": 568,
+     "rgb": [
+      3,
+      11,
+      14
+     ],
+     "rgb_run2": [
+      3,
+      11,
+      14
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 965,
+     "y": 178,
+     "rgb": [
+      16,
+      17,
+      26
+     ],
+     "rgb_run2": [
+      16,
+      17,
+      26
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 981,
+     "y": 933,
+     "rgb": [
+      13,
+      9,
+      23
+     ],
+     "rgb_run2": [
+      13,
+      9,
+      23
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 957,
+     "y": 375,
+     "rgb": [
+      3,
+      6,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      6,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 981,
+     "y": 753,
+     "rgb": [
+      3,
+      6,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      6,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 959,
+     "y": 958,
+     "rgb": [
+      65,
+      77,
+      98
+     ],
+     "rgb_run2": [
+      65,
+      77,
+      98
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 959,
+     "y": 155,
+     "rgb": [
+      1,
+      1,
+      1
+     ],
+     "rgb_run2": [
+      1,
+      1,
+      1
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 357,
+     "y": 556,
+     "rgb": [
+      16,
+      17,
+      17
+     ],
+     "rgb_run2": [
+      16,
+      17,
+      17
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 1562,
+     "y": 556,
+     "rgb": [
+      17,
+      13,
+      25
+     ],
+     "rgb_run2": [
+      17,
+      13,
+      25
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 360,
+     "y": 556,
+     "rgb": [
+      33,
+      82,
+      124
+     ],
+     "rgb_run2": [
+      33,
+      82,
+      124
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 1559,
+     "y": 556,
+     "rgb": [
+      36,
+      81,
+      125
+     ],
+     "rgb_run2": [
+      36,
+      81,
+      125
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 959,
+     "y": 158,
+     "rgb": [
+      37,
+      89,
+      133
+     ],
+     "rgb_run2": [
+      37,
+      89,
+      133
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 959,
+     "y": 955,
+     "rgb": [
+      39,
+      91,
+      137
+     ],
+     "rgb_run2": [
+      39,
+      91,
+      137
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "settings-row": {
+   "shot": "a4-settings-home",
+   "rect": [
+    740,
+    267,
+    1419,
+    343
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 1057,
+     "y": 301,
+     "rgb": [
+      3,
+      5,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      5,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 748,
+     "y": 309,
+     "rgb": [
+      3,
+      5,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      5,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 1395,
+     "y": 323,
+     "rgb": [
+      6,
+      16,
+      21
+     ],
+     "rgb_run2": [
+      6,
+      16,
+      21
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 1057,
+     "y": 301,
+     "rgb": [
+      3,
+      5,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      5,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 1069,
+     "y": 317,
+     "rgb": [
+      5,
+      8,
+      12
+     ],
+     "rgb_run2": [
+      5,
+      8,
+      12
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 1057,
+     "y": 301,
+     "rgb": [
+      3,
+      5,
+      8
+     ],
+     "rgb_run2": [
+      3,
+      5,
+      8
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 1073,
+     "y": 306,
+     "rgb": [
+      3,
+      6,
+      9
+     ],
+     "rgb_run2": [
+      3,
+      6,
+      9
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 1079,
+     "y": 346,
+     "rgb": [
+      17,
+      22,
+      28
+     ],
+     "rgb_run2": [
+      17,
+      22,
+      28
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 1079,
+     "y": 264,
+     "rgb": [
+      13,
+      24,
+      34
+     ],
+     "rgb_run2": [
+      13,
+      24,
+      34
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 737,
+     "y": 305,
+     "rgb": [
+      20,
+      36,
+      59
+     ],
+     "rgb_run2": [
+      20,
+      36,
+      59
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 1422,
+     "y": 305,
+     "rgb": [
+      28,
+      19,
+      46
+     ],
+     "rgb_run2": [
+      28,
+      19,
+      46
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 740,
+     "y": 305,
+     "rgb": [
+      32,
+      82,
+      124
+     ],
+     "rgb_run2": [
+      32,
+      82,
+      124
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 1419,
+     "y": 305,
+     "rgb": [
+      35,
+      81,
+      125
+     ],
+     "rgb_run2": [
+      35,
+      81,
+      125
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 1079,
+     "y": 267,
+     "rgb": [
+      39,
+      91,
+      136
+     ],
+     "rgb_run2": [
+      39,
+      91,
+      136
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 1079,
+     "y": 343,
+     "rgb": [
+      38,
+      90,
+      135
+     ],
+     "rgb_run2": [
+      38,
+      90,
+      135
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "flyout": {
+   "shot": "a7-flyout",
+   "rect": [
+    1496,
+    24,
+    1895,
+    1091
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 1705,
+     "y": 581,
+     "rgb": [
+      4,
+      8,
+      10
+     ],
+     "rgb_run2": [
+      4,
+      8,
+      10
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 1516,
+     "y": 543,
+     "rgb": [
+      5,
+      7,
+      10
+     ],
+     "rgb_run2": [
+      5,
+      7,
+      10
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 1885,
+     "y": 565,
+     "rgb": [
+      5,
+      13,
+      16
+     ],
+     "rgb_run2": [
+      5,
+      13,
+      16
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 1697,
+     "y": 40,
+     "rgb": [
+      16,
+      18,
+      26
+     ],
+     "rgb_run2": [
+      16,
+      18,
+      26
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 1703,
+     "y": 1063,
+     "rgb": [
+      13,
+      10,
+      24
+     ],
+     "rgb_run2": [
+      13,
+      10,
+      24
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 1685,
+     "y": 306,
+     "rgb": [
+      72,
+      26,
+      95
+     ],
+     "rgb_run2": [
+      72,
+      26,
+      95
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 1715,
+     "y": 830,
+     "rgb": [
+      7,
+      10,
+      17
+     ],
+     "rgb_run2": [
+      7,
+      10,
+      17
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 1695,
+     "y": 1094,
+     "rgb": [
+      10,
+      11,
+      13
+     ],
+     "rgb_run2": [
+      10,
+      11,
+      13
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 1695,
+     "y": 21,
+     "rgb": [
+      0,
+      0,
+      0
+     ],
+     "rgb_run2": [
+      0,
+      0,
+      0
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 1493,
+     "y": 557,
+     "rgb": [
+      2,
+      2,
+      2
+     ],
+     "rgb_run2": [
+      2,
+      2,
+      2
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 1898,
+     "y": 557,
+     "rgb": [
+      34,
+      15,
+      52
+     ],
+     "rgb_run2": [
+      34,
+      15,
+      52
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 1496,
+     "y": 557,
+     "rgb": [
+      33,
+      83,
+      126
+     ],
+     "rgb_run2": [
+      33,
+      83,
+      126
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 1895,
+     "y": 557,
+     "rgb": [
+      36,
+      81,
+      126
+     ],
+     "rgb_run2": [
+      36,
+      81,
+      126
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 1695,
+     "y": 24,
+     "rgb": [
+      39,
+      93,
+      138
+     ],
+     "rgb_run2": [
+      39,
+      93,
+      138
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 1695,
+     "y": 1091,
+     "rgb": [
+      35,
+      78,
+      124
+     ],
+     "rgb_run2": [
+      35,
+      78,
+      124
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "bar": {
+   "shot": "a0-desktop",
+   "rect": [
+    0,
+    1118,
+    1919,
+    1199
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 951,
+     "y": 1168,
+     "rgb": [
+      33,
+      15,
+      46
+     ],
+     "rgb_run2": [
+      33,
+      15,
+      46
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 6,
+     "y": 1182,
+     "rgb": [
+      24,
+      27,
+      51
+     ],
+     "rgb_run2": [
+      24,
+      27,
+      51
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 1903,
+     "y": 1172,
+     "rgb": [
+      35,
+      23,
+      57
+     ],
+     "rgb_run2": [
+      35,
+      23,
+      57
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 943,
+     "y": 1144,
+     "rgb": [
+      53,
+      26,
+      68
+     ],
+     "rgb_run2": [
+      53,
+      26,
+      68
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 953,
+     "y": 1183,
+     "rgb": [
+      32,
+      18,
+      52
+     ],
+     "rgb_run2": [
+      32,
+      18,
+      52
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 943,
+     "y": 1144,
+     "rgb": [
+      53,
+      26,
+      68
+     ],
+     "rgb_run2": [
+      53,
+      26,
+      68
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 951,
+     "y": 1168,
+     "rgb": [
+      33,
+      15,
+      46
+     ],
+     "rgb_run2": [
+      33,
+      15,
+      46
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  },
+  "bar-chip": {
+   "shot": "a0-desktop",
+   "rect": [
+    204,
+    1138,
+    243,
+    1177
+   ],
+   "points": [
+    {
+     "name": "centre",
+     "kind": "body",
+     "x": 236,
+     "y": 1154,
+     "rgb": [
+      35,
+      38,
+      57
+     ],
+     "rgb_run2": [
+      35,
+      38,
+      57
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-left",
+     "kind": "body",
+     "x": 234,
+     "y": 1166,
+     "rgb": [
+      44,
+      35,
+      43
+     ],
+     "rgb_run2": [
+      44,
+      35,
+      43
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-right",
+     "kind": "body",
+     "x": 236,
+     "y": 1154,
+     "rgb": [
+      35,
+      38,
+      57
+     ],
+     "rgb_run2": [
+      35,
+      38,
+      57
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-top",
+     "kind": "body",
+     "x": 236,
+     "y": 1154,
+     "rgb": [
+      35,
+      38,
+      57
+     ],
+     "rgb_run2": [
+      35,
+      38,
+      57
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "near-bottom",
+     "kind": "body",
+     "x": 236,
+     "y": 1154,
+     "rgb": [
+      35,
+      38,
+      57
+     ],
+     "rgb_run2": [
+      35,
+      38,
+      57
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-upper",
+     "kind": "ramp",
+     "x": 236,
+     "y": 1154,
+     "rgb": [
+      35,
+      38,
+      57
+     ],
+     "rgb_run2": [
+      35,
+      38,
+      57
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "ramp-lower",
+     "kind": "ramp",
+     "x": 236,
+     "y": 1155,
+     "rgb": [
+      35,
+      37,
+      54
+     ],
+     "rgb_run2": [
+      35,
+      37,
+      54
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-below",
+     "kind": "glow",
+     "x": 223,
+     "y": 1180,
+     "rgb": [
+      24,
+      23,
+      51
+     ],
+     "rgb_run2": [
+      24,
+      23,
+      51
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-above",
+     "kind": "glow",
+     "x": 223,
+     "y": 1135,
+     "rgb": [
+      60,
+      38,
+      79
+     ],
+     "rgb_run2": [
+      60,
+      38,
+      79
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-left",
+     "kind": "glow",
+     "x": 201,
+     "y": 1157,
+     "rgb": [
+      37,
+      26,
+      61
+     ],
+     "rgb_run2": [
+      37,
+      26,
+      61
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "glow-right",
+     "kind": "glow",
+     "x": 246,
+     "y": 1157,
+     "rgb": [
+      38,
+      25,
+      59
+     ],
+     "rgb_run2": [
+      38,
+      25,
+      59
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-left",
+     "kind": "edge",
+     "x": 204,
+     "y": 1157,
+     "rgb": [
+      131,
+      198,
+      254
+     ],
+     "rgb_run2": [
+      131,
+      198,
+      254
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-right",
+     "kind": "edge",
+     "x": 243,
+     "y": 1157,
+     "rgb": [
+      235,
+      178,
+      181
+     ],
+     "rgb_run2": [
+      235,
+      178,
+      181
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-top",
+     "kind": "edge",
+     "x": 223,
+     "y": 1138,
+     "rgb": [
+      85,
+      233,
+      251
+     ],
+     "rgb_run2": [
+      85,
+      233,
+      251
+     ],
+     "noise_dE": 0.0
+    },
+    {
+     "name": "edge-bottom",
+     "kind": "edge",
+     "x": 223,
+     "y": 1177,
+     "rgb": [
+      255,
+      176,
+      123
+     ],
+     "rgb_run2": [
+      255,
+      176,
+      123
+     ],
+     "noise_dE": 0.0
+    }
+   ]
+  }
+ }
+}

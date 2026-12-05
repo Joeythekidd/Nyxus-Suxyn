@@ -90,7 +90,7 @@ Item {
     // Canvas keeps only STATE. seam false: the Canvas draws its own ladder.
     SetSlab {
         anchors.fill: parent
-        anchors.margins: 1.5
+        anchors.margins: Theme.px(1.5)
         cornerRadius: 16
         lifted: face.hovered
         seam: false
@@ -137,7 +137,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             radius: 6
             color: face.done ? face.iceFocus : "transparent"
-            border.width: face.done ? 0 : 1.2
+            border.width: Theme.strokeW(face.done ? 0 : 1.2)
             border.color: face.hovered ? face.iceHover : face.iceSeam
             Accessible.role: Accessible.CheckBox
             Accessible.name: face.done ? qsTr("Mark not done") : qsTr("Mark done")
@@ -152,7 +152,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             radius: height / 2
             color: Theme.soften(face.iceFocus, 0.16)
-            border.width: 1.6
+            border.width: Theme.strokeW(1.6)
             border.color: face.iceFocus
 
             Text {
@@ -161,7 +161,7 @@ Item {
                 anchors.centerIn: parent
                 text: face.when
                 color: face.icePeak
-                font.family: Theme.fUiTitle
+                font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.weight: Font.DemiBold
                 font.features: ({ "tnum": 1 })
@@ -190,6 +190,7 @@ Item {
             font.weight: Font.DemiBold
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Delete reminder")
+            KitTip { hovered: delHov.hovered; text: qsTr("Delete reminder"); alignEnd: true }
             HoverHandler {
                 id: delHov
                 cursorShape: Qt.PointingHandCursor

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
+import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
@@ -78,9 +79,9 @@ Item {
         var it = page.current()
         var h = it && it.href ? String(it.href) : ""
         if (h.indexOf("https://") === 0)
-            Quickshell.execDetached(["xdg-open", h])
+            Quickshell.execDetached(NyxOpen.open(h))
         else
-            Quickshell.execDetached(["xdg-open", page.kioskPath])
+            Quickshell.execDetached(NyxOpen.open(page.kioskPath))
     }
 
     function itemCount(i) {
@@ -227,7 +228,7 @@ Item {
                 width: parent.width
                 text: String(card.show.title || "")
                 color: card.hot ? Theme.icePlumGlow : Theme.textMuted
-                font.family: Theme.fUi
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tTitle
                 font.weight: card.hot ? Theme.wStrong : Theme.wBody
                 wrapMode: Text.WordWrap
@@ -273,7 +274,7 @@ Item {
                           ? (page.featured.title + "  ·  " + page.featured.sub)
                           : qsTr("Midnight Society  ·  official playlists")
                     color: Theme.textMuted
-                    font.family: Theme.fUi
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tTitle
                     elide: Text.ElideRight
                 }
@@ -295,7 +296,7 @@ Item {
                     anchors.centerIn: parent
                     text: qsTr("Esc  ·  home")
                     color: Theme.icePlumGlow
-                    font.family: Theme.fUi
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tTitle
                     font.weight: Theme.wStrong
                 }

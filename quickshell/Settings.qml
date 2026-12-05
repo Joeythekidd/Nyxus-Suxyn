@@ -7,7 +7,7 @@
 // dump door.
 //
 // ══ the shape — TRK-4300 (owner 2026-11-20, mockup approved) ═══════════════
-// Joseph: "I was hoping to get settings and all those pages to look more
+// the owner: "I was hoping to get settings and all those pages to look more
 // normal of a setup, like normal as in Windows or Mac, but keep my design and
 // look ... clean and professional and like a real system." He approved the
 // mockup (both looks, 2026-11-20) with "settings looks great".
@@ -985,6 +985,7 @@ FloatingWindow {
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         }
                         HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                        KitTip { hovered: closeHov.hovered; text: qsTr("Close Settings"); kbd: "Esc"; alignEnd: true }
                         TapHandler { onTapped: Bus.settingsOpen = false }
                     }
                 }
@@ -1066,7 +1067,7 @@ FloatingWindow {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: pageLoader.status === Loader.Error && win.currentKey !== ""
-                        width: parent.width * 0.7
+                        width: Theme.px(parent.width * 0.7)
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: qsTr("This page could not be loaded.\n")
@@ -1373,7 +1374,7 @@ FloatingWindow {
             readonly property int btConnected: {
                 var n = 0, d = Sys.btDevices;
                 for (var i = 0; i < d.length; i++)
-                    if (d[i] && d[i].connected) n++;
+                    if (d[i] && Sys.btLinked(d[i])) n++;
                 return n;
             }
 

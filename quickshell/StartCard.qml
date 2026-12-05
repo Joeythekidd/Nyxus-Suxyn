@@ -449,6 +449,10 @@ Item {
 
     // a pinned / grid app tile: icon on top, one label line
     component Tile: Item {
+        Accessible.role: Accessible.Button
+        Accessible.name: tl.app ? String(tl.app.name || "") : ""
+        Accessible.focusable: true
+        Accessible.onPressAction: tl.activated()
         id: tl
         property var app: null
         property bool hot: false
@@ -470,8 +474,8 @@ Item {
         HoverWash { anchors.fill: parent; radius: Theme.r2
             hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
         AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
-            x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
-        Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
+            x: Theme.px((parent.width - Theme.s10) / 2); y: Theme.s4 }
+        Text { width: Theme.textRoom(parent.width - 2 * Theme.s2, Theme.s2); x: Math.round((parent.width - width) / 2); y: Theme.s4 + Theme.s10 + Theme.s4
             text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
@@ -500,6 +504,10 @@ Item {
 
     // a list row: icon, name (with the match in bold), an optional hint line, the kind on the right
     component AppRow: Item {
+        Accessible.role: Accessible.Button
+        Accessible.name: ar.app ? String(ar.app.name || "") : ""
+        Accessible.focusable: true
+        Accessible.onPressAction: ar.activated()
         id: ar
         property var app: null
         property string kind: ""
@@ -539,12 +547,12 @@ Item {
         FileMark {
             visible: ar.isFile
             name: ar.isFile ? String(ar.app.name || "") : ""
-            x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
+            x: Theme.px(Theme.s4 + (ar.iconSize - width) / 2); anchors.verticalCenter: parent.verticalCenter
         }
         LookGlyph {
             visible: ar.sysGlyph !== ""
             name: ar.sysGlyph
-            x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
+            x: Theme.px(Theme.s4 + (ar.iconSize - width) / 2); anchors.verticalCenter: parent.verticalCenter
         }
         Column {
             x: Theme.s4 + ar.iconSize + Theme.s4; anchors.verticalCenter: parent.verticalCenter
@@ -627,6 +635,10 @@ Item {
                     id: titleCol
                     spacing: Theme.s2
                     Item {
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Back to Start")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: start.showStart()
                         id: backLink
                         visible: start.view === "all"
                         width: backRow.width; height: backRow.height
@@ -634,7 +646,7 @@ Item {
                         Row {
                             id: backRow
                             spacing: Theme.s4
-                            Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle
+                            Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                                 lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                             Text { text: qsTr("Start"); color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
@@ -651,7 +663,7 @@ Item {
                         color: Theme.text
                         x: start.view === "all" ? 0 : -start.opticalScript
                         width: body.colW + (start.view === "all" ? 0 : start.opticalScript); elide: Text.ElideRight
-                        font.family: start.view === "all" ? Theme.fUiTitle : Theme.fScript
+                        font.family: start.view === "all" ? Theme.uiFont(Theme.tTitle) : Theme.fScript
                         font.pixelSize: start.view === "all" ? Theme.tTitle : start.tHero
                         font.letterSpacing: start.view === "all" ? 0 : Theme.trackScript
                         font.weight: start.view === "all" ? Font.DemiBold : Font.Bold
@@ -763,6 +775,10 @@ Item {
                             // it) or Tab to it, and the count gives way to "All apps ›"; a click or Enter
                             // goes there. The approved frame shows no link, so none is drawn until asked for.
                             Item {
+                                Accessible.role: Accessible.Link
+                                Accessible.name: qsTr("All apps")
+                                Accessible.focusable: true
+                                Accessible.onPressAction: start.showAll()
                                 id: moreLink
                                 anchors.fill: parent
                                 readonly property bool hot: launcher.kbIs("more", 0) || moreHov.hovered
@@ -814,7 +830,7 @@ Item {
                     Row {
                         spacing: Theme.s6
                         Column {
-                            spacing: Theme.s4; width: (body.colW - Theme.s6) / 2
+                            spacing: Theme.s4; width: Theme.px((body.colW - Theme.s6) / 2)
                             SecLabel { label: qsTr("Recent"); width: parent.width }
                             Column {
                                 spacing: Theme.s2
@@ -822,10 +838,14 @@ Item {
                                     id: recentRep
                                     model: start.recent
                                     Item {
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: String(rc.modelData.name || rc.modelData.path)
+                                        Accessible.focusable: true
+                                        Accessible.onPressAction: launcher.openPath(rc.modelData.path)
                                         id: rc
                                         required property var modelData
                                         required property int index
-                                        width: (body.colW - Theme.s6) / 2; height: start.gramRowCompact
+                                        width: Theme.px((body.colW - Theme.s6) / 2); height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("recent", rc.index) }
                                         HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered; pressed: rcTap.pressed }
                                         // GRAMMAR 9c2: a recent FILE is a system item, so it is a glyph in a row - no tile
@@ -843,7 +863,7 @@ Item {
                                 // empty state: the column stays, and says why it is empty
                                 Text {
                                     visible: start.recent.length === 0
-                                    width: (body.colW - Theme.s6) / 2; wrapMode: Text.WordWrap
+                                    width: Theme.px((body.colW - Theme.s6) / 2); wrapMode: Text.WordWrap
                                     topPadding: Theme.s4
                                     text: qsTr("Files you open will show up here.")
                                     color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
@@ -852,7 +872,7 @@ Item {
                             }
                         }
                         Column {
-                            spacing: Theme.s4; width: (body.colW - Theme.s6) / 2
+                            spacing: Theme.s4; width: Theme.px((body.colW - Theme.s6) / 2)
                             SecLabel { label: qsTr("Quick folders"); width: parent.width }
                             Grid {
                                 columns: 2; spacing: Theme.s2
@@ -860,10 +880,14 @@ Item {
                                     id: placeRep
                                     model: start.folders
                                     Item {
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: String(pl.modelData.name || pl.modelData.path)
+                                        Accessible.focusable: true
+                                        Accessible.onPressAction: start.openPlace(pl.modelData.path)
                                         id: pl
                                         required property var modelData
                                         required property int index
-                                        width: ((body.colW - Theme.s6) / 2 - Theme.s2) / 2; height: start.gramRowCompact
+                                        width: Theme.px(((body.colW - Theme.s6) / 2 - Theme.s2) / 2); height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("places", pl.index) }
                                         HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered; pressed: plTap.pressed }
                                         // GRAMMAR 9c2: tiles/plates are for APPS. A folder is a glyph in a row and follows the look
@@ -986,13 +1010,17 @@ Item {
                             bottomPadding: Theme.s9
                             SecLabel { label: qsTr("Answer") }
                             Item {
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Copy answer: %1").arg(launcher.answer ? launcher.answer.text : "")
+                                Accessible.focusable: true
+                                Accessible.onPressAction: launcher.copyAnswer()
                                 width: body.colW; height: start.gramRowHero
                                 Wash { anchors.fill: parent }
                                 Column {
                                     x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - x - ansKind.width - Theme.s6 - Theme.s4
                                     Text { text: launcher.answer ? launcher.answer.text : ""; width: parent.width; elide: Text.ElideRight
-                                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                                     Text { text: launcher.answer ? launcher.answer.line : ""; width: parent.width; elide: Text.ElideRight
                                         color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
@@ -1070,6 +1098,10 @@ Item {
                 Rectangle { y: -Theme.s6; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aRule) }
 
                 Item {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Account settings")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: launcher.openQmlSettings("account")
                     id: account
                     width: Theme.s10 + Theme.s4 + Math.max(nameText.implicitWidth, hostText.implicitWidth) + Theme.s4
                     height: parent.height
@@ -1093,7 +1125,7 @@ Item {
                     }
                     MultiEffect { anchors.fill: face; source: face; visible: face.status === Image.Ready
                         maskEnabled: true; maskSource: faceMask }
-                    Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
+                    Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
                         Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
                     Column { x: Theme.s10 + Theme.s4; anchors.verticalCenter: parent.verticalCenter
                         Text { id: nameText; text: launcher.userName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
@@ -1114,6 +1146,10 @@ Item {
                         // Power is accented: its edge and glyph take the look's interactive accent.
                         // Hover / press are the shared HoverWash; the keyboard cursor lights the edge.
                         SmoothRect {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: String(fb.modelData.label || fb.modelData.key)
+                            Accessible.focusable: true
+                            Accessible.onPressAction: start.footAct(fb.modelData.key)
                             id: fb
                             required property var modelData
                             required property int index
@@ -1127,6 +1163,7 @@ Item {
                                                     : Theme.soften(fb.kb ? start.hot0 : Theme.lookSeam, Theme.aBorder)
                             HoverWash { anchors.fill: parent; radius: fb.radius
                                 hovered: fbHov.hovered; pressed: fbTap.pressed }
+                            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s1; radius: Theme.r2 + Theme.s1; active: fb.kb }
                             SetGlyph { anchors.centerIn: parent
                                 name: fb.modelData.key === "settings" ? "gear" : (fb.modelData.key === "lock" ? "lock" : "power")
                                 size: Theme.iconSmallMax

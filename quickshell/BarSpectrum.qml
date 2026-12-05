@@ -223,7 +223,7 @@ Item {
             const h = root._held;
             if (!h || h.length === 0)
                 return;
-            // TRK-4210: this is the jitter. Joseph described it as the meter
+            // TRK-4210: this is the jitter. the owner described it as the meter
             // flashing "on and off really quick, like a jitter" the whole time
             // music plays, and it survived every earlier theory - Beat.hot and
             // the old route gate were both measured stable, and the sp-absent /
@@ -360,7 +360,7 @@ Item {
         id: clock
         interval: 13
         repeat: true
-        running: root.liveT > 0.004 && !Bus.shellIdle
+        running: root.liveT > 0.004
         onRunningChanged: if (running) root._tickAt = Date.now()
         onTriggered: {
             const now = Date.now();
@@ -608,7 +608,7 @@ Item {
         }
     }
 
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — the spectrum data texture read by the bar shader: values, not pixels shown 1:1
         id: specSrc
         sourceItem: specTex
         live: true
@@ -1398,7 +1398,7 @@ Item {
             readonly property real _gDur: note.isWord ? 2.09 : 1.04
             readonly property real _peak: note.isWord ? 1.0 : 0.92
             readonly property real _fp: note._t0 < 0 ? 1 : Math.max(0, Math.min(1, (root.time - note._t0) / note._fDur))
-            x: note.x0 + (note.x1 - note.x0) * (-(Math.cos(Math.PI * note._fp) - 1) / 2)
+            x: note.x0 + (note.x1 - note.x0) * (-(Math.cos(Math.PI * note._fp) - 1) / 2)   // pixel-lint: motion — a note in flight, lit only while it moves or fades: sub-pixel steps keep the flight smooth
             y: note.y0 + (note.y1 - note.y0) * (1 - Math.pow(1 - note._fp, 3))
             opacity: {
                 if (note._t0 < 0) return 0;
@@ -1412,7 +1412,7 @@ Item {
                 return note._peak * (1 - q * q);
             }
             visible: opacity > 0.01 && root.liveT > 0.004
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Theme.typePx(16))
             font.pixelSize: Theme.typePx(16)
             // ⚠ OUTLINE FOR A WORD, RAISED FOR A NOTE, and it is the one
             // legibility decision that matters. A raised glyph reads fine

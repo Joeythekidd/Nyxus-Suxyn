@@ -32,13 +32,13 @@ Item {
     property real glyphSize: 20
     property bool alarmed: false
 
-    implicitHeight: glyphSize * 1.4
+    implicitHeight: Theme.px(glyphSize * 1.4)
 
     readonly property color magma: Theme.paintLayers["magma"][5]
     readonly property color ice: Theme.paintLayers["glacier"][0]
     // Star temperatures: blue-white, white, white, warm white. Near-white
     // throughout (headliner property 4), the tint is a whisper.
-    readonly property var _tints: ["#d6e8ff", "#ffffff", "#f4f8ff", "#fff1dc"]
+    readonly property var _tints: [ContentPalette.bluePale3, ContentPalette.white2, ContentPalette.bluePale1, ContentPalette.amberPale1]
 
     readonly property real unit: glyphSize / 22
     readonly property real pitch: count > 0
@@ -81,7 +81,7 @@ Item {
     Timer {
         interval: 40
         repeat: true
-        running: track.count > 0 && track.visible && !track.alarmed && !Bus.shellIdle
+        running: track.count > 0 && track.visible && !track.alarmed
         onTriggered: { track._clock += 40; track.tick(track._clock); }
     }
 
@@ -112,7 +112,7 @@ Item {
                                                       + (y2 - y1) * (y2 - y1))
                 property real grow: 0
                 x: x1
-                y: y1 - height / 2
+                y: Theme.px(y1 - height / 2)
                 height: 1
                 width: len * grow
                 antialiasing: true
@@ -134,13 +134,13 @@ Item {
             delegate: Rectangle {
                 id: star
                 required property int index
-                readonly property var rec: track._stars[index] || ({ r: 2, b: 1, tint: "#ffffff", rate: 2400 })
+                readonly property var rec: track._stars[index] || ({ r: 2, b: 1, tint: ContentPalette.white2, rate: 2400 })
                 width: rec.r * 2
                 height: width
                 radius: width / 2
                 antialiasing: true
-                x: track.px(index) - width / 2
-                y: track.py(index) - height / 2
+                x: Theme.px(track.px(index) - width / 2)
+                y: Theme.px(track.py(index) - height / 2)
                 color: track.alarmed ? track.magma : rec.tint
                 Behavior on color { ColorAnimation { duration: 160 } }
                 Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }

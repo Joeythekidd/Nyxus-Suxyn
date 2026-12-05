@@ -24,6 +24,7 @@ import QtQuick.Effects
 import Quickshell.Io
 import Quickshell.Hyprland
 import "FogMusic.js" as FM
+import "AwayRule.js" as Rule
 
 PanelWindow {
     id: seam
@@ -207,7 +208,14 @@ PanelWindow {
     // once it is fully out the solver stops stepping (no work for a fog nobody sees) and the moment the music
     // goes down it runs again, so the fade back in is the living fog, not a frozen frame.
     readonly property bool musicFaded: Bus.barMusicUp && paint.opacity <= 0.001
-    readonly property bool fogHeld: seam.locked || seam.fullscreenOver || seam.musicFaded
+    // away (Q-002b, owner decision #28): after 5 min with no keyboard/mouse input and no audible music
+    // (AwayWatch.away, the same rule BorderPulse stops its rim on) the fog holds still on the frame it is
+    // showing: no fade, no blank, no jump (restOpacity is 1, so a held paint keeps full opacity). Nothing
+    // steps, no frame is asked for, no layer re-renders. Any input or music starting lifts it in the same
+    // turn and the solver carries on from that frame with its own clock (sim time does not advance while
+    // held, so the stirrers and the dye pick up exactly where they stopped). Switch: bar_fog_away_pause.
+    readonly property bool fogHeld: Rule.fogHeld(seam.locked, seam.fullscreenOver, seam.musicFaded,
+                                                 Prefs.barFogAwayPause, AwayWatch.away)
     // TRK-4214: shell.log's BarSeam loops pointed at the shell.qml delegate
     // lines because this component wrote `onHdmiScreen` from `seam.screen`
     // during creation while `visible` was bound to that same flag. Eligibility
@@ -229,7 +237,7 @@ PanelWindow {
     // swirl fully off. A floor is the one thing that cannot be argued with.
     property bool barFloor: true
     // ICE widget body #0d060d. MAGMA matches Theme.void_ (#0a0404), not leftover plum.
-    readonly property color floorBody: Theme.lookMagma ? Theme.void_ : "#0d060d"
+    readonly property color floorBody: Theme.lookMagma ? Theme.void_ : Theme.barFloorIce
     // TRK-3487 probe — the seam's OWN glass. The Shelf above already draws
     // the bar's glass; this is a second copy, and at panelMid 0.34 over
     // swellGround 0.89 it blocks ~93% on its own.
@@ -483,7 +491,7 @@ PanelWindow {
         radius: 0
     }
 
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — the sky behind the bar glass, sampled by the glass shader: a soft background, not content
         id: skyTex
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
@@ -502,6 +510,7 @@ PanelWindow {
         height: Theme.chromeH
         visible: false
         layer.enabled: seam.edgeMelt > 0
+        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             id: meltR
             anchors.fill: parent
@@ -522,6 +531,7 @@ PanelWindow {
         height: Theme.chromeH
         // open-top fog keeps its own melt mask; otherwise the live eased top-edge dissolve (mock/bar-layered)
         layer.enabled: seam.edgeMelt > 0 || seam.edgeDissolve > 0
+        layer.textureSize: Theme.texSize(width, height)
         layer.effect: seam.edgeMelt > 0 ? meltFx : dissolveFx
         Component { id: meltFx; MultiEffect { maskEnabled: true; maskSource: meltMask } }
         Component { id: dissolveFx; EdgeDissolve { fadePx: seam.edgeDissolve } }
@@ -655,13 +665,14 @@ PanelWindow {
         // The widget column is a Bottom-layer window UNDER this one, so fog in the air would wash its bottom
         // cards: the fog is cleared (soft-edged) where the cards are and returns below their bottom edge.
         layer.enabled: seam.edgeDissolve > 0 || seam.colHole
+        layer.textureSize: Theme.texSize(width, height)
         layer.effect: EdgeDissolve {
             fadePx: seam.edgeDissolve > 0 ? (seam.airOpen ? seam.openFade : seam.edgeDissolve) : 0
             holeOn: seam.colHole
             hole: seam.colHoleRect
         }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        anchors.bottomMargin: -(Theme.paintH / 2 - seam.barLift)
+        anchors.bottomMargin: Theme.px(-(Theme.paintH / 2 - seam.barLift))
         // The tank is `paintH`, as it has been since TRK-3396; `airH` is air
         // added ABOVE it and declared as such (`headroom`), so the field is
         // fitted to the tank and not to this number. At "off" both are 0
@@ -782,7 +793,7 @@ PanelWindow {
         // plum-black room (plumHaze), and a body almost as dark as the
         // plate it replaces. This cut measures (48,18,42) at the top and
         // H296 at the foot. The first cut was three times lighter and pink.
-        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? "#3a1a55" : seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
+        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? ContentPalette.violetDark1 : seam.mixc(Theme.violetDeep, Theme.plumHaze), ContentPalette.skyDark1, seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
         // ── "bar": the fog is the bar ───────────────────────────────────
         // Solid, not see-through: the ITEM runs at 1.0 (below) and the light
         // is cut by the same factor instead, so the fog is as dark as the
@@ -794,7 +805,7 @@ PanelWindow {
         // there any more, and the left of the bar emptied)
         // The body is the DARK stop of whichever ramp it wears; what the
         // stirrers lay through it is the light.
-        fogBedColor: [ "#d8c4d2", seam.alienTone ? "#8a46b0" : Theme.paintPaleWine[3], "#274b7a", "#6b3320", "#d8c4d2" ][seam.fogKind]
+        fogBedColor: [ ContentPalette.pinkDustyLight, seam.alienTone ? ContentPalette.purple : Theme.paintPaleWine[3], ContentPalette.blueDeep1, ContentPalette.orangeDeep2, ContentPalette.pinkDustyLight ][seam.fogKind]
         ambientRoam: seam.airBar ? (seam.fluidFog ? 0.45 : 1.0) : 0
         fogBody: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 0.6 : 0.8) : 0
         fogFolds: seam.airBar && !seam.fluidFog ? (seam.fogKind === 2 ? 1.4 : 0.55) : 0   // soft depth inside, not flat ash
@@ -818,10 +829,10 @@ PanelWindow {
         fogFar: 0.3
         fogGrain: seam.airBar && !seam.fluidFog ? 0.06 : 1.0   // no popcorn: the edge curls, it does not crust
         fogShadow: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 1.0 : 0.8) : 1.0
-        fogKey:  [ Theme.lookPeak, seam.alienTone ? "#E69BF0" : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
+        fogKey:  [ Theme.lookPeak, seam.alienTone ? ContentPalette.purpleLight2 : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
         // Lightning is blue-white whatever the fog is wearing — it is the
         // one light in here that is not the look's. MAGMA's is its hot cream.
-        boltColor: Theme.lookMagma ? Theme.lookPeak : "#e6e2ff"
+        boltColor: Theme.lookMagma ? Theme.lookPeak : ContentPalette.indigoPale1
         // 1.1 on the fog bar, down from the 1.6 it was first tried at: on fog
         // this dark a full-strength strike at 1.6 washed 45% of the bar under
         // 4.5:1 for one frame (measured, real QML). Lightning is meant to be
@@ -871,13 +882,13 @@ PanelWindow {
         // "tinted to the palette (no orange)". One pale tint of the fog's
         // own hue for the line, and the look's two lights for the notes.
         //                 fog        bar·plum   bar·glacier  bar·magma  fog·magma
-        inlayColor: [ "#eef6ff", Theme.lookPeak, "#c8e8f8",   Theme.lookPeak, "#ffdcb8" ][seam.fogKind]
+        inlayColor: [ ContentPalette.skyPale1, Theme.lookPeak, ContentPalette.skyPale5,   Theme.lookPeak, ContentPalette.amberPale3 ][seam.fogKind]
         // the two ends of the one gradient everything in the fog glows in
         // (swirl_view.frag § ITS LIGHT): low and high. In "bar·plum" they are
         // the treble clef's, warm orange-cream below and teal-mint above.
-        inlayWarm:  [ "#f29ccf", Theme.iceCyan, "#a9dcf7",   Theme.iceCyan, "#ffb070" ][seam.fogKind]
-        inlayCool:  [ "#a9dcf7", Theme.iceCyan, "#cbbcff",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]
-        fogGlow: [ Theme.lookPale, seam.alienTone ? "#20BBED" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
+        inlayWarm:  [ ContentPalette.pinkLight2, Theme.iceCyan, ContentPalette.skyLight1,   Theme.iceCyan, ContentPalette.orangeLight ][seam.fogKind]
+        inlayCool:  [ ContentPalette.skyLight1, Theme.iceCyan, ContentPalette.indigoPale2,   Theme.iceCyan, ContentPalette.amberLight1 ][seam.fogKind]
+        fogGlow: [ Theme.lookPale, seam.alienTone ? ContentPalette.sky : seam.mixc(Theme.plumGlow, Theme.plum), ContentPalette.blueDeep1, seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
         // Owner 2026-09-10: swirls on the bar when music is not playing;
         // spectrum FlipPlate is the face when it is. `visible` stays on so
         // the solver keeps a field ready; opacity follows Bus.barMusicUp
@@ -1553,8 +1564,8 @@ PanelWindow {
     // ⚠ `look` by tempo/brightness is argued, not yet heard against real
     // music: the harness has no audio and never will.
     readonly property var boltLights: Theme.lookMagma
-        ? [ Theme.lookPeak, Theme.lookHot, "#ffa500", "#ffd8a8" ]
-        : [ "#e6e2ff", Theme.plumGlow, "#9a6bff", "#7fd8ff" ]
+        ? [ Theme.lookPeak, Theme.lookHot, ContentPalette.amberNeon1, ContentPalette.amberLight1 ]
+        : [ ContentPalette.indigoPale1, Theme.plumGlow, ContentPalette.violetLight3, ContentPalette.skyLight2 ]
     property real _boltHue: Math.random()
     function strikeColor() {
         const how = Prefs.barFogBoltColors;
@@ -1793,6 +1804,10 @@ PanelWindow {
                          paintMode: p.paintMode, fog: p.fog, openTop: p.openTop, headroom: p.headroom,
                          fogBed: p.fogBed, intensity: p.intensity },
                 glass: { visible: glassBase.visible, h: glassBase.height },
+                hold: { held: w.fogHeld, why: Rule.heldWhy(w.locked, w.fullscreenOver, w.musicFaded,
+                                                           Prefs.barFogAwayPause, AwayWatch.away),
+                        awayPause: Prefs.barFogAwayPause, away: AwayWatch.away, steps: p._stepCount,
+                        time: p.time, stalled: p._stalled },
                 sys: { gpuClass: Sys.gpuClass, gpuStep: Sys.swirlGpuStep,
                        hasBattery: Sys.hasBattery, charging: Sys.batteryCharging }
             };

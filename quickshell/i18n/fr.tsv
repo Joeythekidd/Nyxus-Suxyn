@@ -3468,3 +3468,272 @@ The router gives out the address	Le routeur attribue l'adresse
 Pick a network first	Choisissez d'abord un réseau
 Address and prefix	Adresse et préfixe
 Prefix 24 means 255.255.255.0	Le préfixe 24 signifie 255.255.255.0
+%1 %2 · %3 %	%1 %2 · %3 %
+%1 · %2 windows	%1 · %2 fenêtres
+%1 anyway	%1 quand même
+1 app is open. It is asked to close first, so it can save your work.	1 app est ouverte. Elle est invitée à se fermer d’abord pour enregistrer votre travail.
+1 app is still open	1 app est encore ouverte
+%1 apps are open. They are asked to close first, so they can save your work.	%1 apps sont ouvertes. Elles sont invitées à se fermer d’abord pour enregistrer votre travail.
+%1 apps are still open	%1 apps sont encore ouvertes
+%1 did not happen	%1 n’a pas eu lieu
+%1 is running	%1 est en cours
+%1 windows	%1 fenêtres
+A card asks “Log out now?” with a countdown · Esc cancels	Une carte demande « Se déconnecter maintenant ? » avec un compte à rebours · Échap annule
+A few seconds at most.	Quelques secondes au plus.
+and %1 more	et %1 de plus
+Annotate	Annoter
+Asked %1 to quit. A few seconds at most.	%1 a été invité à quitter. Quelques secondes au plus.
+Ask first	Demander d’abord
+Asking %1 apps to close. If an app asks to save, answer it.	%1 apps sont invitées à se fermer. Si une app demande d’enregistrer, répondez-lui.
+Asking 1 app to close. If it asks to save, answer it.	1 app est invitée à se fermer. Si elle demande d’enregistrer, répondez-lui.
+Asks every app to close so it can save, then starts the computer again	Invite chaque app à se fermer pour enregistrer, puis redémarre l’ordinateur
+Asks every app to close so it can save, then turns the computer off	Invite chaque app à se fermer pour enregistrer, puis éteint l’ordinateur
+Closing…	Fermeture…
+Countdown	Compte à rebours
+ENTER %1 · ESC CANCEL	ENTRÉE %1 · ÉCHAP ANNULER
+ESC CANCEL · F %1 ANYWAY	ÉCHAP ANNULER · F %1 QUAND MÊME
+Letting background apps finish	Les apps en arrière-plan se terminent
+Logging out…	Déconnexion…
+Logging out now may stop it.	Se déconnecter maintenant peut l’arrêter.
+Log out now?	Se déconnecter maintenant ?
+Log out, restart and shut down	Déconnexion, redémarrage et arrêt
+Marks not saved	Annotations non enregistrées
+No apps are open.	Aucune app n’est ouverte.
+Nothing happens by itself while this is running.	Rien ne se fera tout seul tant que ceci est en cours.
+Nyxus will %1 by itself when it is done. You can keep working.	Nyxus fera « %1 » tout seul une fois terminé. Vous pouvez continuer à travailler.
+Off · the card waits for you	Désactivé · la carte vous attend
+Open apps are always asked to close first, so they can save. An app that is waiting on you is listed with “Waiting for …”, and nothing is forced unless you choose “… anyway”.	Les apps ouvertes sont toujours invitées à se fermer d’abord, pour enregistrer. Une app qui vous attend est listée avec « En attente de … », et rien n’est forcé sauf si vous choisissez « … quand même ».
+Open apps are asked to close first, so they can save · the system restarts with the older files	Les apps ouvertes sont d’abord invitées à se fermer pour enregistrer · le système redémarre avec les anciens fichiers
+Press again to %1	Appuyez encore pour %1
+Pressing it opens the same card (Nyxus holds the button while the shell runs)	L’appui ouvre la même carte (Nyxus gère le bouton tant que le shell tourne)
+Restart…	Redémarrer…
+Restarting…	Redémarrage…
+Restarting now may interrupt it.	Redémarrer maintenant peut l’interrompre.
+Restart now?	Redémarrer maintenant ?
+Restart now…	Redémarrer maintenant…
+Restart to firmware settings?	Redémarrer dans les réglages du micrologiciel ?
+Saving Nyxus apps…	Enregistrement des apps Nyxus…
+Set under Lid and power button · only Shut down / Restart open the card	Se règle dans Capot et bouton d’alimentation · seuls Éteindre / Redémarrer ouvrent la carte
+Shut down…	Éteindre…
+Shut down now?	Éteindre maintenant ?
+Shutting down…	Arrêt…
+Shutting down now may interrupt it.	Éteindre maintenant peut l’interrompre.
+Switch to %1	Basculer vers %1
+The action starts by itself when it runs out	L’action démarre toute seule à la fin du compte
+The computer will restart automatically in 1 second.	L’ordinateur redémarrera automatiquement dans 1 seconde.
+The computer will restart automatically in %1 seconds.	L’ordinateur redémarrera automatiquement dans %1 secondes.
+The computer will shut down automatically in 1 second.	L’ordinateur s’éteindra automatiquement dans 1 seconde.
+The computer will shut down automatically in %1 seconds.	L’ordinateur s’éteindra automatiquement dans %1 secondes.
+Then the apps still open are listed, with “… anyway”	Ensuite, les apps encore ouvertes sont listées, avec « … quand même »
+The power button	Le bouton d’alimentation
+The system did not act on the request. Something may be holding it (an update, a copy), or permission was refused.	Le système n’a pas donné suite. Quelque chose le retient peut-être (une mise à jour, une copie), ou l’autorisation a été refusée.
+The system refused: %1	Le système a refusé : %1
+Turn on Ask first	Activez Demander d’abord
+Wait for apps to close	Attendre la fermeture des apps
+Waiting for %1 — %2	En attente de %1 — %2
+Waiting for %1 — it is asking you something	En attente de %1 — elle vous pose une question
+Waiting for %1 — it may have unsaved work	En attente de %1 — elle a peut-être du travail non enregistré
+Waiting for %1 jobs to finish	En attente de la fin de %1 tâches
+Waiting for %1 to finish	En attente de la fin de %1
+W WAIT · ESC CANCEL	W ATTENDRE · ÉCHAP ANNULER
+Your session is saved to disk.	Votre session est enregistrée sur le disque.
+You will be logged out automatically in 1 second.	Vous serez déconnecté automatiquement dans 1 seconde.
+You will be logged out automatically in %1 seconds.	Vous serez déconnecté automatiquement dans %1 secondes.
+Asks your apps to close so they can save, then signs you out.	Demande à vos applications de se fermer pour enregistrer, puis vous déconnecte.
+Back	Retour
+Changing…	Modification…
+Ctrl+Shift+Esc	Ctrl+Maj+Échap
+Current password	Mot de passe actuel
+ENTER CHANGE · ESC BACK	ENTRÉE CHANGER · ÉCHAP RETOUR
+For %1 · used to sign in and unlock	Pour %1 · pour se connecter et déverrouiller
+Lock	Verrouiller
+Locks the screen. Your apps keep running.	Verrouille l’écran. Vos applications continuent de tourner.
+↑ ↓ MOVE · ENTER CHOOSE · ESC CANCEL	↑ ↓ DÉPLACER · ENTRÉE CHOISIR · ÉCHAP ANNULER
+New password again	Nouveau mot de passe, encore
+not available	indisponible
+Not available here: the login screen runs one session at a time. Sign out, then sign in as the other account.	Indisponible ici : l’écran de connexion n’ouvre qu’une session à la fois. Déconnectez-vous, puis connectez-vous avec l’autre compte.
+Restart	Redémarrer
+Security options	Options de sécurité
+See what is running, and end an app that is stuck.	Voyez ce qui tourne et fermez une application bloquée.
+Shut down	Éteindre
+SIGNED IN AS %1	CONNECTÉ EN TANT QUE %1
+Sign out	Se déconnecter
+Sleep	Veille
+Sleep, restart or shut down	Veille, redémarrer ou éteindre
+Super+L	Super+L
+Super+Shift+M	Super+Maj+M
+Switch user	Changer d’utilisateur
+Task Manager	Gestionnaire des tâches
+The login screen holds one session at a time	L’écran de connexion n’ouvre qu’une session à la fois
+The new password must be different from the old one.	Le nouveau mot de passe doit être différent de l’ancien.
+The password helper gave no answer. Nothing was changed.	L’assistant de mot de passe n’a pas répondu. Rien n’a été modifié.
+The password you sign in and unlock with.	Le mot de passe pour vous connecter et déverrouiller.
+The two new passwords do not match.	Les deux nouveaux mots de passe ne correspondent pas.
+Type your current password.	Tapez votre mot de passe actuel.
+Pause the bar animation when you're away	Mettre en pause l'animation de la barre en votre absence
+Holds still after 5 minutes with no input or music, and carries on when you're back	S'immobilise après 5 minutes sans activité ni musique, et reprend à votre retour
+Off · the swirls keep moving while you're away	Désactivé · les volutes continuent de bouger en votre absence
+%1 measured	%1 mesurées
+%1% of activity · active %2	%1% de l'activité · active %2
+%1 on battery used %2 Wh (about %3 W)	%1 sur batterie ont utilisé %2 Wh (environ %3 W)
+After	Après
+Apps and services can ask the computer not to sleep, not to turn the screen off, or to ask first before the power button acts. Checked again every 30 seconds while this page is open.	Les apps et les services peuvent demander que l'ordinateur ne se mette pas en veille, n'éteigne pas l'écran ou demande avant que le bouton d'alimentation agisse. Vérifié de nouveau toutes les 30 secondes tant que cette page est ouverte.
+A shorter time saves battery	Un délai plus court économise la batterie
+Asleep	En veille
+Asleep · using no power	En veille · aucune consommation
+Awake	Active
+Awake · the driver reports it cannot switch this card off (Runtime D3: not supported)	Active · le pilote indique qu'il ne peut pas éteindre cette carte (Runtime D3 : non pris en charge)
+Battery usage	Utilisation de la batterie
+Could not ask the system	Impossible d'interroger le système
+Could not check what is keeping the computer awake	Impossible de vérifier ce qui garde l'ordinateur éveillé
+Energy use by app	Consommation par app
+Graphics card (NVIDIA)	Carte graphique (NVIDIA)
+Graphics driver updated	Pilote graphique mis à jour
+Heat	Chaleur
+Holding back %1	Retient %1
+Keeping it awake	Ce qui le garde éveillé
+Last 24 hours	Dernières 24 heures
+Last 7 days	7 derniers jours
+Measured every five minutes from how much processor time each app used, weighed by what the battery was actually delivering at the time. Nothing leaves this computer.	Mesuré toutes les cinq minutes d'après le temps processeur utilisé par chaque app, pondéré par ce que la batterie fournissait à ce moment. Rien ne quitte cet ordinateur.
+never	jamais
+%n holding	%n en cours
+No processor temperature sensor was found	Aucun capteur de température du processeur trouvé
+Nothing holding	Rien ne le retient
+No time on battery in this period · shares of activity shown	Aucun temps sur batterie sur cette période · parts d'activité affichées
+Off · no notice when the processor slows down to cool off	Désactivé · aucun avis quand le processeur ralentit pour refroidir
+Off · the screen stays on	Désactivé · l'écran reste allumé
+Off · the screen stays on until you lock or close it	Désactivé · l'écran reste allumé jusqu'à ce que vous le verrouilliez ou le fermiez
+On · after %1 idle	Activé · après %1 d'inactivité
+On · after %1 plugged in, %2 on battery	Activé · après %1 sur secteur, %2 sur batterie
+On battery, after	Sur batterie, après
+Only the screen goes dark; the computer does not go to sleep. Videos, calls and Keep awake keep it on. Screensaver and lock timers live on Keep awake.	Seul l'écran s'éteint ; l'ordinateur ne se met pas en veille. Les vidéos, les appels et Rester éveillé le gardent allumé. Les délais de l'économiseur et du verrouillage sont dans Rester éveillé.
+Only the screen goes dark: the computer keeps running and does not go to sleep. A playing video, a call, a full-screen window or Keep awake keeps it on, and any key or mouse movement brings it back.	Seul l'écran s'éteint : l'ordinateur continue de tourner et ne se met pas en veille. Une vidéo en lecture, un appel, une fenêtre plein écran ou Rester éveillé le gardent allumé, et n'importe quelle touche ou mouvement de souris le rallume.
+open in %1	ouverte dans %1
+Pause briefly before sleep	Retardent brièvement la veille
+Plugged in, after	Sur secteur, après
+Power profile, battery and what uses it, heat, lid and power button, sleep, screen off.	Profil d'énergie, batterie et ce qui l'utilise, chaleur, capot et bouton d'alimentation, veille, extinction de l'écran.
+Processor %1 °C now · it slows itself down at about %2 °C	Processeur à %1 °C · il ralentit vers %2 °C
+Restart needed	Redémarrage nécessaire
+Running hot	Très chaud
+Screen	Écran
+Shares of activity (this computer has no battery)	Parts d'activité (cet ordinateur n'a pas de batterie)
+Busy apps	Apps occupées
+Still measuring	Mesure en cours
+System service	Service système
+Tell me when it runs hot	Me prévenir quand il chauffe
+The first figures appear about five minutes after you sign in	Les premiers chiffres apparaissent environ cinq minutes après la connexion
+The processor is at %1 °C and is slowing itself down to cool off. Make sure the vents are not covered; the System monitor shows what is keeping it busy.	Le processeur est à %1 °C et ralentit pour refroidir. Vérifiez que les aérations ne sont pas couvertes ; le Moniteur système montre ce qui l'occupe.
+The usage record could not be read	Impossible de lire le relevé d'utilisation
+Turn off after	Éteindre après
+Turn on Turn the screen off first	Activez d'abord Éteindre l'écran
+Turn the screen off	Éteindre l'écran
+Version %1 is installed but %2 is still running · restart to finish	La version %1 est installée mais la %2 tourne encore · redémarrez pour terminer
+Watching the processor temperature · it slows itself down at about %1 °C	Surveillance de la température du processeur · il ralentit vers %1 °C
+When nobody has touched the computer for a while	Quand personne n'a touché l'ordinateur depuis un moment
+When plugged in, after	Sur secteur, après
+When the screen turns off, and when the screensaver and the lock screen take over.	Quand l'écran s'éteint, et quand l'économiseur et l'écran de verrouillage prennent le relais.
+Your computer is running hot	Votre ordinateur chauffe
+Could not check	Impossible de vérifier
+It never goes dark before the lock: the computer locks first, then the screen turns off.	Il ne s’éteint jamais avant le verrouillage : l’ordinateur se verrouille d’abord, puis l’écran s’éteint.
+Off · the screen stays on while the computer is idle	Désactivé · l’écran reste allumé quand l’ordinateur est inactif
+Waits for the lock: turns off right after it locks, at %1	Attend le verrouillage : s’éteint juste après, à %1
+Switch on “Turn the screen off” first	Activez d’abord « Éteindre l’écran »
+Right after it locks, at %1	Juste après le verrouillage, à %1
+%1 · after the lock	%1 · après le verrouillage
+Answer the power button and lid	Répondent au bouton d’alimentation et au capot
+%1 · this does not keep the computer awake	%1 · cela ne garde pas l’ordinateur éveillé
+Saver, Balanced, Performance, the battery, and screen off	Économie, Équilibré, Performances, la batterie et l’extinction de l’écran
+When the screen turns off, and when the screensaver and the lock take over	Quand l’écran s’éteint, et quand l’économiseur et le verrouillage prennent le relais
+right after the lock (%1)	juste après le verrouillage (%1)
+after %1	après %1
+On · plugged in %1, on battery %2	Activé · sur secteur %1, sur batterie %2
+On · %1	Activé · %1
+%1 fingers	%1 doigts
+Add a second layout first	Ajoutez d'abord une deuxième disposition
+Alt + Shift	Alt + Maj
+Alt + Space	Alt + Espace
+A name cannot be empty	Le nom ne peut pas être vide
+Applies at your next sign-in	S'applique à votre prochaine connexion
+Automatic sign-in	Connexion automatique
+Caps Lock	Verr Maj
+Close the window	Fermer la fenêtre
+Ctrl + Shift	Ctrl + Maj
+Display language	Langue d'affichage
+Display name	Nom affiché
+Float or tile the window	Flottant ou mosaïque pour la fenêtre
+Fn lock	Verrouillage Fn
+Four fingers	Quatre doigts
+Full screen	Plein écran
+Function keys	Touches de fonction
+Glide between workspaces	Glisser entre les espaces de travail
+Keep it under 60 characters	60 caractères au maximum
+Keyboard layout · click for the next one	Disposition du clavier · clic pour la suivante
+Menus and labels	Menus et libellés
+Next sign-in: %1	Prochaine connexion : %1
+No gestures are set up	Aucun geste n'est configuré
+Nothing is bound to a swipe or a pinch	Rien n'est associé à un balayage ni à un pincement
+One finger	Un doigt
+Only English is installed	Seul l'anglais est installé
+pinch	pincement
+pinch in	pincement vers l'intérieur
+pinch out	pincement vers l'extérieur
+Pointer speed	Vitesse du pointeur
+Right Alt	Alt droit
+Sign out and back in to see the new language. Windows that are open keep the old one until then.	Déconnectez-vous puis reconnectez-vous pour voir la nouvelle langue. Les fenêtres ouvertes gardent l'ancienne jusque-là.
+swipe down	balayer vers le bas
+swipe left	balayer vers la gauche
+swipe left or right	balayer à gauche ou à droite
+swipe right	balayer vers la droite
+swipe up	balayer vers le haut
+swipe up or down	balayer vers le haut ou le bas
+Tap and drag	Toucher et glisser
+Three fingers	Trois doigts
+Touchpad gestures	Gestes du pavé tactile
+Two-finger click	Clic à deux doigts
+Two fingers	Deux doigts
+Your name	Votre nom
+Reading the installed languages	Lecture des langues installées
+Saved. Menus and labels switch to %1 the next time you sign in.	Enregistré. Les menus et libellés passeront en %1 à votre prochaine connexion.
+The language of the desktop's own menus, settings and labels. It changes the next time you sign in, not straight away.	La langue des menus, réglages et libellés du bureau. Elle change à votre prochaine connexion, pas tout de suite.
+Tap, then touch down again and slide to drag something	Touchez, touchez de nouveau et glissez pour faire glisser un élément
+Same as Speed under Pointer · touchpad and mouse share it	Identique à Vitesse sous Pointeur · le pavé tactile et la souris la partagent
+Shown on the sign-in screen · needs an administrator password	Affiché sur l'écran de connexion · demande un mot de passe administrateur
+This computer has no Fn lock switch	Cet ordinateur n'a pas de verrouillage Fn
+ Changing it asks for an administrator password.	 Le modifier demande un mot de passe administrateur.
+Choose English, Spanish or French for the desktop's menus and labels; applies at next sign-in.	Choisissez l'anglais, l'espagnol ou le français pour les menus et libellés du bureau ; s'applique à la prochaine connexion.
+Choose which output each app plays on; remembered per app. Speakers, headphones, HDMI, Bluetooth.	Choisissez la sortie de chaque application ; mémorisée par application. Haut-parleurs, casque, HDMI, Bluetooth.
+Editing %1 · change automatic or manual IP and DNS in Connection settings below.	Modification de %1 · changez l'IP et le DNS automatiques ou manuels dans Paramètres de connexion ci-dessous.
+Ethernet: automatic (DHCP) or a fixed IP address, gateway and DNS servers; connection status.	Ethernet : automatique (DHCP) ou une adresse IP fixe, une passerelle et des serveurs DNS ; état de la connexion.
+Fn lock and the top row of keys.	Le verrouillage Fn et la rangée supérieure de touches.
+Fn lock decides what the top row of keys does on its own. On: F1 to F12 are plain function keys, and brightness, volume and media need Fn held. Off: brightness, volume and media first.	Le verrouillage Fn décide de ce que fait seule la rangée supérieure de touches. Activé : F1 à F12 sont de simples touches de fonction, et la luminosité, le volume et les médias demandent de maintenir Fn. Désactivé : luminosité, volume et médias d'abord.
+Function keys: whether F1 to F12 are plain function keys or brightness, volume and media first. Shown only on laptops that support it.	Touches de fonction : F1 à F12 comme simples touches de fonction, ou luminosité, volume et médias d'abord. Affiché uniquement sur les portables qui le prennent en charge.
+How fast the pointer moves with the touchpad.	La vitesse du pointeur avec le pavé tactile.
+It could not be saved: %1	Impossible d'enregistrer : %1
+Keyboard layout indicator	Indicateur de disposition du clavier
+Leave out : , = and backslash	N'utilisez pas : , = ni la barre oblique inverse
+Leave out tabs and other control characters	N'utilisez pas de tabulations ni d'autres caractères de contrôle
+Name saved. The sign-in screen shows it from the next sign-in.	Nom enregistré. L'écran de connexion l'affiche dès la prochaine connexion.
+Not chosen · follows the system language, or English	Non choisi · suit la langue du système, ou l'anglais
+Off · every sign-in asks for a password. This is set by the system and is not a switch here.	Désactivé · chaque connexion demande un mot de passe. C'est réglé par le système et ce n'est pas un interrupteur ici.
+Off · the top row does brightness, volume and media	Désactivé · la rangée supérieure règle luminosité, volume et médias
+On for %1 · set in the system sign-in configuration, not here	Activé pour %1 · réglé dans la configuration de connexion du système, pas ici
+On · F1 to F12 are function keys	Activé · F1 à F12 sont des touches de fonction
+Playing	En lecture
+Plays on (per app)	Joue sur (par application)
+Press this to move to the next layout · the bar shows which one is active	Appuyez dessus pour passer à la disposition suivante · la barre montre laquelle est active
+Pressing the pad with two fingers is a right click · off uses the pad's corners	Appuyer sur le pavé avec deux doigts fait un clic droit · désactivé utilise les coins du pavé
+Pressing the touchpad with two fingers is a right click.	Appuyer sur le pavé tactile avec deux doigts fait un clic droit.
+Remembered output is not connected · using the default	La sortie mémorisée n'est pas branchée · la sortie par défaut est utilisée
+Rename your account; shown on the sign-in screen.	Renommez votre compte ; affiché sur l'écran de connexion.
+Shows whether automatic sign-in is on; read-only.	Indique si la connexion automatique est activée ; lecture seule.
+Tap then touch down again and slide to drag. Touchpad.	Touchez, reposez le doigt et glissez pour faire glisser. Pavé tactile.
+The bar shows the layout you are typing with when two or more layouts are set.	La barre montre la disposition utilisée quand deux dispositions ou plus sont définies.
+The key combination that moves to the next keyboard layout: Alt+Shift, Ctrl+Shift, Caps Lock.	La combinaison de touches qui passe à la disposition de clavier suivante : Alt+Maj, Ctrl+Maj, Verr Maj.
+The sign-in settings are not readable from here	Les paramètres de connexion ne sont pas lisibles d'ici
+Three-finger swipe between workspaces; shows the gestures the touchpad runs.	Balayage à trois doigts entre les espaces de travail ; montre les gestes du pavé tactile.
+Touchpad pointer speed	Vitesse du pointeur du pavé tactile
+Typing: %1 · click for the next layout	Saisie : %1 · cliquez pour la disposition suivante
+What swiping on the touchpad does. These come from the desktop's configuration and are shown here, not changed here.	Ce que fait un balayage sur le pavé tactile. Cela vient de la configuration du bureau ; c'est affiché ici, pas modifié ici.
+Wired IP settings	Paramètres IP filaires
+exit %1	code de sortie %1
+The language of the desktop's own menus, settings and labels. Español, Français, English.	La langue des menus, réglages et libellés du bureau. Español, Français, English.

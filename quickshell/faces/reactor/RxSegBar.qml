@@ -15,8 +15,8 @@ Item {
         Rectangle {
             required property int index
             readonly property real sw: bar.width / bar.n
-            x: index * sw
-            width: Math.max(1, sw - bar.gapPx)
+            x: Theme.px(index * sw)
+            width: Math.max(Theme.hair, Theme.px((index + 1) * sw) - Theme.px(index * sw) - Theme.px(bar.gapPx))
             height: bar.height
             color: (index + 0.5) / bar.n <= bar.frac ? bar.on : bar.off
         }

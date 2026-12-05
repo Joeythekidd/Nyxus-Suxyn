@@ -6,9 +6,9 @@ Rectangle {
     id: board
     width: 1024
     height: 220
-    color: "#0a0610"
+    color: ContentPalette.violetNight14
     border.width: 6
-    border.color: "#ff2bd6"
+    border.color: ContentPalette.magentaNeon2
 
     Row {
         anchors.fill: parent
@@ -18,8 +18,8 @@ Rectangle {
         Rectangle {
             width: 380
             height: parent.height
-            color: "#140814"
-            border.color: "#ff2bd6"
+            color: ContentPalette.magentaNight
+            border.color: ContentPalette.magentaNeon2
             border.width: 3
             Column {
                 anchors.centerIn: parent
@@ -27,7 +27,7 @@ Rectangle {
                 Text {
                     renderType: Theme.textCrisp
                     text: "LEFT SIDE"
-                    color: "#ff2bd6"
+                    color: ContentPalette.magentaNeon2
                     font.pixelSize: 22
                     font.letterSpacing: 3
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -35,7 +35,7 @@ Rectangle {
                 Text {
                     renderType: Theme.textCrisp
                     text: "FOR MOVIES"
-                    color: "#ffe8f4"
+                    color: ContentPalette.pinkPale1
                     font.pixelSize: 28
                     font.bold: true
                     font.letterSpacing: 2
@@ -47,8 +47,8 @@ Rectangle {
         Rectangle {
             width: 196
             height: parent.height
-            color: "#101018"
-            border.color: "#00e5ff"
+            color: ContentPalette.indigoDustyNight2
+            border.color: ContentPalette.cyanNeon1
             border.width: 3
             radius: 8
             Column {
@@ -58,7 +58,7 @@ Rectangle {
                     renderType: Theme.textCrisp
                     id: clk
                     text: Qt.formatTime(new Date(), "hh:mm")
-                    color: "#00e5ff"
+                    color: ContentPalette.cyanNeon1
                     font.pixelSize: 44
                     font.bold: true
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -66,7 +66,7 @@ Rectangle {
                 Text {
                     renderType: Theme.textCrisp
                     text: "NOW"
-                    color: "#ffea00"
+                    color: ContentPalette.yellowNeon1
                     font.pixelSize: Theme.typePx(16)
                     font.letterSpacing: 4
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -83,8 +83,8 @@ Rectangle {
         Rectangle {
             width: 380
             height: parent.height
-            color: "#081018"
-            border.color: "#00e5ff"
+            color: ContentPalette.skyNight1
+            border.color: ContentPalette.cyanNeon1
             border.width: 3
             Column {
                 anchors.centerIn: parent
@@ -92,7 +92,7 @@ Rectangle {
                 Text {
                     renderType: Theme.textCrisp
                     text: "RIGHT SIDE"
-                    color: "#00e5ff"
+                    color: ContentPalette.cyanNeon1
                     font.pixelSize: 22
                     font.letterSpacing: 3
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -100,7 +100,7 @@ Rectangle {
                 Text {
                     renderType: Theme.textCrisp
                     text: "FOR ARCADE GAMES"
-                    color: "#e8ffff"
+                    color: ContentPalette.cyanPale
                     font.pixelSize: 26
                     font.bold: true
                     font.letterSpacing: 1

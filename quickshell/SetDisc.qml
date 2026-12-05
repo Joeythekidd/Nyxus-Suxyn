@@ -33,9 +33,9 @@ Item {
         if (d.small) {
             if (d.drawnName !== "" && SetIcons.hasSm(d.drawnName))
                 return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
-                                         [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4);
+                                         [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4, Math.round(d.size * d.dpr));
             var g = (d.drawnName !== "" && SetIcons.ART_FALLBACK[d.drawnName] !== undefined) ? SetIcons.ART_FALLBACK[d.drawnName] : d.glyph;
-            return SetIcons.glyphSmUrl(g, String(Theme.textBase));
+            return SetIcons.glyphSmUrl(g, String(Theme.textBase), undefined, Math.round(d.size * d.dpr));
         }
         if (d.drawnName !== "") {
             if (SetIcons.hasArt(d.drawnName)) return SetIcons.artUrl(d.drawnName, d.pal);

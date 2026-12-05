@@ -14,7 +14,7 @@ Singleton {
     id: catalog
 
     // ══ TRK-4300 · THE OS-STYLE MAP (owner 2026-11-20, mockup approved) ══
-    // Joseph: "look more normal of a setup, like normal as in Windows or
+    // the owner: "look more normal of a setup, like normal as in Windows or
     // Mac, but keep my design and look". The six hub tiles become the
     // left-sidebar categories of Windows 11 Settings / macOS System
     // Settings. Page KEYS did not move — every deep link, stored setting and
@@ -180,7 +180,7 @@ Singleton {
           blurb: qsTr("Units, location and the live sky"),
           glyph: "", cat: "apps", module: 6, page: "SetPageWeather.qml",
           group: "Nyxus apps",
-          keywords: "weather,fahrenheit,celsius,units,forecast,open-meteo" },
+          keywords: "weather,fahrenheit,celsius,units,forecast,open-meteo,location,my location,gps,where am i,city,travel" },
         // batch 5: "Hardware" alone was also About's "This machine's hardware" (key `hardware`);
         // this page sets up the Hardware APP, and its name says so
         { key: "app-control", title: qsTr("Hardware app"),
@@ -194,10 +194,11 @@ Singleton {
           group: "Nyxus apps",
           keywords: "system monitor,sysmon,cpu,memory,processes,graph" },
         { key: "power", title: qsTr("Power"),
-          blurb: qsTr("Saver, Balanced, Performance, and the battery"),
+          blurb: qsTr("Saver, Balanced, Performance, the battery, and screen off"),
           glyph: "", cat: "system", module: 6, page: "SetPagePower.qml",
           keywords: "power mode,power plan,battery saver,battery saver mode,battery,battery life,battery health,power saver mode,performance mode,power button,close lid,laptop lid,power,battery,sleep,suspend,hibernate,lid,timeout,"
-                  + "performance,balanced,power saver,ppd,charge,thermal" },
+                  + "performance,balanced,power saver,ppd,charge,thermal,"
+                  + "battery usage,app usage,energy use,what uses battery,screen off,turn off screen,running hot,overheating,throttle,keeping awake,graphics card" },
         { key: "storage", title: qsTr("Storage"),
           blurb: qsTr("Disks, free space, and what is mounted"),
           glyph: "", cat: "system", module: 3, page: "SetPageStorage.qml",
@@ -248,6 +249,7 @@ Singleton {
                   + "reload,hyprctl,blur,frost,unfocused,inactive,"
                   + "alt tab,alt+tab,switcher,switch windows,snap layouts,edge,half,quarter,maximise,"
                   + "remember position,window position,reopen,"
+                  + "title bar,titlebar,close button,window buttons,minimise button,window decoration,decorations,window menu,"
                   + "background windows,readable,privacy" },
         // Recovery — restore points (restore / create), reset Nyxus settings with an undo, the one-time
         // recovery boot, and the local crash reports. Everything privileged is a pkexec'd shipped helper.
@@ -465,7 +467,7 @@ Singleton {
                   + "assistive,feel" },
 
         { key: "idle", title: qsTr("Keep awake"),
-          blurb: qsTr("When the screensaver and the lock take over"),
+          blurb: qsTr("When the screen turns off, and when the screensaver and the lock take over"),
           glyph: "", cat: "system", module: 6, page: "SetPageIdle.qml",   // an eye: "Keep awake" wore the sleep moon
           keywords: "screen timeout,display timeout,turn off screen,screen off,screen turns off,screen dim,stay awake,idle,away,dim,blank,screen off,inhibit,keep awake,"
                   + "caffeine,presentation mode,timeout,screensaver" },
@@ -493,7 +495,9 @@ Singleton {
           glyph: "", cat: "privacy", module: 6, page: "SetPagePrivacy.qml",
           group: "What leaves",
           keywords: "privacy,camera,microphone access,app permissions,clipboard,clipboard history,recent files,location access,clear history,tracking,privacy,history,recent files,telemetry,tracking,"
-                  + "clear,clipboard history,search history,location,cliphist" },
+                  + "clear,clipboard history,search history,location,cliphist,"
+                  + "automatic time zone,weather location,weather finds my place,use my location,geolocation,gps,"
+                  + "crash reports,crash report,kde connect,phone link,kdeconnect" },
         { key: "firewall", title: qsTr("Firewall"),
           blurb: qsTr("Block incoming connections and choose what is allowed in"),
           glyph: "", cat: "privacy", module: 6, page: "SetPageFirewall.qml",

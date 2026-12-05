@@ -52,7 +52,7 @@ import QtQuick.Layouts
 Scope {
     id: pd
 
-    readonly property var screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    readonly property var screen: Prefs.primaryScreen   // Q-010: the main screen (was screens[0])
     readonly property bool open: Bus.pullDownOpen
 
     // The same question Widgets.qml asks before it animates a chip.
@@ -67,7 +67,7 @@ Scope {
     // `pulldown_edge` (Settings > Taskbar): the top-edge touch can be switched
     // off and the sheet kept on its key alone.
     readonly property bool edgeWanted: SettingsStore.boolValue("pulldown_edge", true)
-    readonly property bool onTv: pd.screen && String(pd.screen.name || "").indexOf("HDMI") === 0
+    readonly property bool onTv: Prefs.tvScreen(pd.screen)
     readonly property bool armed: pd.edgeWanted && !pd.fullscreen && !pd.onTv && !Prefs.arcadeMode
 
     readonly property int holdMs: 200       // how long the pointer rests on the edge
@@ -117,6 +117,7 @@ Scope {
         implicitHeight: 8
 
         Item {
+            Accessible.ignored: true
             id: strip
             width: parent.width
             height: 2
@@ -222,6 +223,14 @@ Scope {
 
     // A glyph button with all three states: hover, pressed, focus.
     component GlyphButton: Item {
+        activeFocusOnTab: gb.enabled
+        Accessible.role: Accessible.Button
+        Accessible.name: gb.hint.length > 0 ? gb.hint : gb.glyph
+        Accessible.focusable: true
+        Accessible.onPressAction: gb.activated()
+        Keys.onReturnPressed: function (e) { gb.activated(); e.accepted = true; }
+        Keys.onSpacePressed: function (e) { gb.activated(); e.accepted = true; }
+        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
         id: gb
         property string glyph: ""
         property int px: Theme.tBody
@@ -372,7 +381,7 @@ Scope {
                     radiusBR: Theme.r3; radiusBL: Theme.r3
                     body: 0
                     wash: 0
-                    edging: 0.85
+                    edging: Theme.edgeG(0.85)
                 }
                 MirrorEdge {
                     radiusTL: 0; radiusTR: 0
@@ -385,7 +394,7 @@ Scope {
                     radius: Theme.r3
                     color: "transparent"
                     borderWidth: Theme.lookOutlineW
-                    borderColor: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.62 : 0.45)
+                    borderColor: Theme.seamC(Theme.lookMagma ? 0.62 : 0.45)
                 }
             }
 
@@ -464,6 +473,14 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                     }
                     // the way to the full panel
                     Item {
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("More quick settings")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: moreLink.activated()
+                        Keys.onReturnPressed: function (e) { moreLink.activated(); e.accepted = true; }
+                        Keys.onSpacePressed: function (e) { moreLink.activated(); e.accepted = true; }
+                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                         id: moreLink
                         signal activated()
                         onActivated: Bus.openFlyoutAt("quick")
@@ -637,6 +654,14 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             return out;
                         }
                         delegate: Item {
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Open notifications")
+                            Accessible.focusable: true
+                            Accessible.onPressAction: Bus.openFlyoutAt("notifications")
+                            Keys.onReturnPressed: function (e) { Bus.openFlyoutAt("notifications"); e.accepted = true; }
+                            Keys.onSpacePressed: function (e) { Bus.openFlyoutAt("notifications"); e.accepted = true; }
+                            FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                             id: note
                             required property var modelData
                             Layout.fillWidth: true

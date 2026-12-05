@@ -75,7 +75,7 @@ Pane {
             visible: door.liveLine.length > 0
             text: door.liveLine
             color: Theme.textMuted
-            font.family: Theme.fUi
+            font.family: Theme.fUiTitle
             font.pixelSize: Theme.tTitle
             elide: Text.ElideRight
         }

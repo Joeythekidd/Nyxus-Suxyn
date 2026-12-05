@@ -210,6 +210,7 @@ PanelWindow {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        Accessible.ignored: true      // the click-away scrim, not a control (Esc closes the menu)
         onPressed: Menu.close()
     }
 
@@ -331,8 +332,8 @@ PanelWindow {
             transform: Scale {
                 origin.x: root.flipLeft ? card.width : 0
                 origin.y: root.flipUp ? card.height : 0
-                xScale: Menu.open ? 1 : 0.94
-                yScale: Menu.open ? 1 : 0.94
+                xScale: Menu.open ? 1 : 0.94   // pixel-lint: motion — the open/close move only: 0.94 while the menu is closed and unseen, exactly 1 when it is open
+                yScale: Menu.open ? 1 : 0.94   // pixel-lint: motion — the open/close move only: 0.94 while the menu is closed and unseen, exactly 1 when it is open
                 Behavior on xScale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 Behavior on yScale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
             }

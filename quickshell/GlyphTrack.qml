@@ -33,7 +33,7 @@ Item {
     property real glyphSize: 20
     property bool alarmed: false
 
-    implicitHeight: glyphSize * 1.4
+    implicitHeight: Theme.px(glyphSize * 1.4)
     implicitWidth: row.width
 
     // Random Latin letters — never derived from the key that was typed.
@@ -66,7 +66,7 @@ Item {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: track.glyphSize * 0.42
+        spacing: Theme.px(track.glyphSize * 0.42)
 
         Repeater {
             model: track._glyphs
@@ -95,6 +95,7 @@ Item {
                 Component.onCompleted: settle.start()
                 SequentialAnimation {
                     id: settle
+                    // pixel-lint: motion — the overshoot inside one arrival sequence; the next step ends at exactly 1.0 and the glyph rests there
                     NumberAnimation { target: parent; property: "scale"; from: 0.4; to: 1.14; duration: 90;  easing.type: Easing.OutQuad }
                     NumberAnimation { target: parent; property: "scale"; to: 1.0;             duration: 130; easing.type: Easing.OutCubic }
                 }

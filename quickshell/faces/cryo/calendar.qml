@@ -37,7 +37,7 @@ Item {
 
     FaceAmbient { id: amb; active: face.motion }
 
-    FaceGround { r: 12 }
+    FaceSlab { r: 12 }
 
     Item {
         id: m

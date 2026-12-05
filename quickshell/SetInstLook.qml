@@ -12,7 +12,7 @@ SetCard {
     SetRow {
         disc: "preferences-desktop-theme"
         title: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
-        sub: (Theme.lookMagma ? qsTr("Ember, magma, gold") : qsTr("Ice, teal, blue")) + " · " + qsTr("changes as you choose")
+        sub: (Theme.lookMagma ? qsTr("Ember, magma, gold") : qsTr("Ice, teal, blue")) + " · " + qsTr("how the desktop looks now")
         Row {
             spacing: Theme.s1 + 1
             Repeater {

@@ -50,7 +50,7 @@ Item {
     }
 
     FrameAnimation {
-        running: root.visible && !Bus.shellIdle
+        running: root.visible
         onTriggered: {
             if (!root.driving)
                 return
@@ -91,11 +91,11 @@ Item {
         property real uTime: 0
     }
 
-    FloorSign { id: signMovies; title: "MOVIES"; sub: "THIS WAY"; neon: "#ffea00"; visible: false }
-    FloorSign { id: signArcade; title: "ARCADE GAMES"; sub: "INSERT COIN"; neon: "#00e5ff"; visible: false }
-    FloorSign { id: signGameOn; title: "GAME ON"; sub: ""; neon: "#00e5ff"; visible: false }
-    FloorSign { id: signRecept; title: "RECEPT. DESK"; sub: "CONTINUE WATCHING"; neon: "#00e5ff"; visible: false }
-    FloorSign { id: signMember; title: "MEMBER SERV."; sub: "CONTINUE PLAYING"; neon: "#ff2bd6"; visible: false }
+    FloorSign { id: signMovies; title: "MOVIES"; sub: "THIS WAY"; neon: ContentPalette.yellowNeon1; visible: false }
+    FloorSign { id: signArcade; title: "ARCADE GAMES"; sub: "INSERT COIN"; neon: ContentPalette.cyanNeon1; visible: false }
+    FloorSign { id: signGameOn; title: "GAME ON"; sub: ""; neon: ContentPalette.cyanNeon1; visible: false }
+    FloorSign { id: signRecept; title: "RECEPT. DESK"; sub: "CONTINUE WATCHING"; neon: ContentPalette.cyanNeon1; visible: false }
+    FloorSign { id: signMember; title: "MEMBER SERV."; sub: "CONTINUE PLAYING"; neon: ContentPalette.magentaNeon2; visible: false }
     FloorHero { id: signHero; visible: false }
     FloorMarquee { id: signMarquee; visible: false }
     FloorNowPlaying { id: nowPlay; x: -8000; visible: true }
@@ -124,14 +124,14 @@ Item {
     Image { id: artMame; visible: false; source: Qt.resolvedUrl("floor-art/mame.png") }
     Image { id: artGba; visible: false; source: Qt.resolvedUrl("floor-art/gba.png") }
     Image { id: artA26; visible: false; source: Qt.resolvedUrl("floor-art/atari2600.png") }
-    FloorPosterArt { id: post0; title: "STARLIGHT"; neon: "#ff2bd6"; x: -5200; visible: true }
-    FloorPosterArt { id: post1; title: "MAGMA"; neon: "#ff6b2b"; x: -5600; visible: true }
-    FloorPosterArt { id: post2; title: "MIDNIGHT"; neon: "#00e5ff"; x: -6000; visible: true }
-    FloorPosterArt { id: post3; title: "SHOWS"; neon: "#ffea00"; x: -6400; visible: true }
-    FloorPosterArt { id: post4; title: "CONTINUE"; neon: "#9b5cff"; x: -6800; visible: true }
-    FloorPosterArt { id: post5; title: "FEATURE"; neon: "#ff2bd6"; x: -7200; visible: true }
+    FloorPosterArt { id: post0; title: "STARLIGHT"; neon: ContentPalette.magentaNeon2; x: -5200; visible: true }
+    FloorPosterArt { id: post1; title: "MAGMA"; neon: ContentPalette.orangeNeon3; x: -5600; visible: true }
+    FloorPosterArt { id: post2; title: "MIDNIGHT"; neon: ContentPalette.cyanNeon1; x: -6000; visible: true }
+    FloorPosterArt { id: post3; title: "SHOWS"; neon: ContentPalette.yellowNeon1; x: -6400; visible: true }
+    FloorPosterArt { id: post4; title: "CONTINUE"; neon: ContentPalette.violetNeon1; x: -6800; visible: true }
+    FloorPosterArt { id: post5; title: "FEATURE"; neon: ContentPalette.magentaNeon2; x: -7200; visible: true }
     // ── audit-0914 · TRK-4121 · the cabinet is not on one machine ────────
-    // These three were `file:///home/gowski/ToonCabinet/posters/...`, a path
+    // These three were `file:///home/<user>/.../posters/...`, a path
     // that exists on exactly one account. `FloorPageMovies.qml` already
     // resolves the same cabinet through `Quickshell.env("HOME")`; a second
     // surface reading the same art must resolve it the same way or the
@@ -147,7 +147,7 @@ Item {
     component Tube: Model {
         source: "#Cube"
         property int index: 0
-        property color glow: "#ff2bd6"
+        property color glow: ContentPalette.magentaNeon2
         property vector3d emit: Qt.vector3d(1.4, 0.15, 0.8)
         materials: PrincipledMaterial {
             lighting: PrincipledMaterial.NoLighting
@@ -190,7 +190,7 @@ Item {
         //   · Dithering, which kills the banding that big dark gradients get
         //     on an 8-bit panel.
         environment: ExtendedSceneEnvironment {
-            clearColor: "#0a0610"
+            clearColor: ContentPalette.violetNight14
             backgroundMode: SceneEnvironment.Color
             antialiasingMode: SceneEnvironment.MSAA
             antialiasingQuality: SceneEnvironment.High
@@ -250,15 +250,15 @@ Item {
             eulerRotation.x: -55
             eulerRotation.y: 20
             brightness: 0.55
-            color: "#ffb0ff"
+            color: ContentPalette.magentaLight1
             castsShadow: true
             shadowMapQuality: Light.ShadowMapQualityHigh
             shadowFactor: 62
             shadowBias: 12
         }
-        PointLight { position: Qt.vector3d(0, 300, 40); color: "#ff2bd6"; brightness: 22; quadraticFade: 0.00022 }
-        PointLight { position: Qt.vector3d(260, 220, -40); color: "#00e5ff"; brightness: 17; quadraticFade: 0.00028 }
-        PointLight { position: Qt.vector3d(-260, 220, -40); color: "#ffea00"; brightness: 12; quadraticFade: 0.0003 }
+        PointLight { position: Qt.vector3d(0, 300, 40); color: ContentPalette.magentaNeon2; brightness: 22; quadraticFade: 0.00022 }
+        PointLight { position: Qt.vector3d(260, 220, -40); color: ContentPalette.cyanNeon1; brightness: 17; quadraticFade: 0.00028 }
+        PointLight { position: Qt.vector3d(-260, 220, -40); color: ContentPalette.yellowNeon1; brightness: 12; quadraticFade: 0.0003 }
 
         // Carpet — locked diamond checker.
         // TRK-4218: this was NoLighting, so the three point lights above it

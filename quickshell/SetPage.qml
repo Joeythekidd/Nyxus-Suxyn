@@ -12,7 +12,7 @@
 //     }
 //
 // ══ TRK-4300 · ONE READABLE COLUMN (owner 2026-11-20, mockup approved) ══
-// Joseph: "look more normal of a setup, like normal as in Windows or Mac".
+// the owner: "look more normal of a setup, like normal as in Windows or Mac".
 // Windows 11 Settings and macOS System Settings both stack a page's groups in
 // ONE column of fixed reading width. The TRK-3215 masonry deal (two or three
 // columns, cards re-parented between them as heights changed) is retired:
@@ -98,6 +98,10 @@ Item {
 
     // Reported upward so the window can show a scroll position; a page that
     // does not overflow reports 0.
+    // Q-010: back to the top of the page (Display jumps to its "Keep these display settings?" card,
+    // which sits under the list of screens, the moment a change is applied from further down).
+    function scrollToTop() { flick.contentY = 0; }
+
     readonly property real scrollFraction:
         flick.contentHeight <= flick.height ? 0
         : Math.max(0, Math.min(1, flick.contentY

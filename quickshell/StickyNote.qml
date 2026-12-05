@@ -426,6 +426,7 @@ PanelWindow {
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: nw.call("noteToggle", nr.modelData.idx) }
+                        KitTip { hovered: boxArea.containsMouse; text: nr.modelData.done ? qsTr("Mark not done") : qsTr("Mark done") }
                     }
                     Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Math.round(nr.height / 2) - 2; width: 4; height: 4; radius: 2; color: Theme.textDim }
                     WidgetColumn.T {
@@ -477,7 +478,7 @@ PanelWindow {
                 width: flick.width - x - nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
+                color: Theme.text; font.family: Theme.uiFont(nw.fontPx); font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; clip: true
                 selectionColor: Theme.soften(Theme.accent, 0.45)
                 // Enter keeps the edit and goes to the next free line (a new line); Tab / Down the next line,
@@ -499,7 +500,7 @@ PanelWindow {
                 width: flick.width - 2 * nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
+                color: Theme.text; font.family: Theme.uiFont(nw.fontPx); font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; activeFocusOnPress: true
                 enabled: nw.addLive
                 clip: addField.text.length > 0

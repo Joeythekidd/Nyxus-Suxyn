@@ -29,14 +29,14 @@ Item {
 
     FaceAmbient { id: amb; active: face.motion }
 
-    FaceGround { r: 4 }
+    FaceSlab { r: 4 }
 
     // the engraving
     Item {
         anchors.fill: parent
         anchors.margins: 1
         clip: true
-        Text {
+        Text { renderType: Theme.textCrisp
             x: 10 - 7   // mockup 10, card = -6, margin 1
             y: 292 - 7 - baselineOffset   // mockup baseline 292
             text: "NOTE"
@@ -82,7 +82,7 @@ Item {
             interactive: contentHeight > height
             contentWidth: width
             contentHeight: edit.paintedHeight + 6
-            TextEdit {
+            TextEdit { renderType: Theme.textCrisp
                 id: edit
                 width: flick.width
                 wrapMode: TextEdit.Wrap
@@ -98,7 +98,7 @@ Item {
                     if (!edit.seeding && face.host && face.host.noteText !== edit.text)
                         face.host.noteEdited(edit.text);
                 }
-                Text {
+                Text { renderType: Theme.textCrisp
                     anchors.fill: parent
                     enabled: false
                     visible: edit.text.length === 0 && !edit.activeFocus

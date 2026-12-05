@@ -113,11 +113,27 @@ SetPage {
     }
     function _muted(n) { return !!(n && n.audio && n.audio.muted); }
 
+    // ── PARTY SPEAKERS (the owner 2026-12-02) ── the "Party (JBL + HomePod)" output (pipewire.conf.d/60-nyxus-party.conf)
+    // plays to every Bluetooth + AirPlay speaker at once; each member keeps its own level here so they can be balanced.
+    readonly property var partyMembers: {
+        var out = [], party = false;
+        for (var i = 0; i < page._all.length; ++i) {
+            var n = page._all[i];
+            if (!n || !n.audio) continue;
+            var nm = String(n.name || "");
+            if (nm === "nyxus_party") party = true;
+            else if (page._class(n) === "Audio/Sink" && (nm.indexOf("bluez_output") === 0 || nm.indexOf("raop_sink") === 0))
+                out.push(n);
+        }
+        return party ? out : [];
+    }
+
     // ── OUTPUT: the one source (Sys, as the flyout's picker reads it) ─────
     readonly property var outputs: Sys.audioSinks || []
     readonly property bool hasOutput: page.outputs.length > 0 && Sys.playbackSink !== null
                                       && Sys.playbackSink !== undefined
     readonly property string outputName: Sys.sink ? Sys.sinkLabel(Sys.sink) : ""
+    function _outputNames() { return page._outputOptions(); }
     function _outputOptions() {
         var out = [];
         for (let i = 0; i < page.outputs.length; ++i) {
@@ -235,6 +251,184 @@ SetPage {
         }
     }
 
+    // ══ PARTY SPEAKERS ═══════════════════════════════════════════════════
+    SetCard {
+        visible: page.partyMembers.length > 0
+        heading: qsTr("Party speakers")
+        tone: page.tone
+        note: qsTr("Pick \"Party (JBL + HomePod)\" as the output to play on all of them at once, kept in time automatically. Balance each speaker here; the main volume moves them all together.")
+
+        Repeater {
+            model: page.partyMembers
+            delegate: SetRow {
+                id: pRow
+                required property var modelData
+                readonly property bool airplay: String(pRow.modelData.name || "").indexOf("raop_sink") === 0
+                icon: "speaker"
+                title: page._label(pRow.modelData)
+                sub: (pRow.airplay ? qsTr("AirPlay") : qsTr("Bluetooth")) + " · " + qsTr("level %1%").arg(page._pctN(pRow.modelData))
+
+                SetSlider {
+                    width: 220
+                    tone: page.tone
+                    from: 0; to: 1; snap: 0.01
+                    value: pRow.modelData.audio ? pRow.modelData.audio.volume : 0
+                    format: function (v) { return Math.round(v * 100) + "%"; }
+                    onMoved: function (v) { if (pRow.modelData.audio) pRow.modelData.audio.volume = v; }
+                }
+            }
+        }
+    }
+
+    // ══ HOMEPOD VOICE ════════════════════════════════════════════════════
+    // nyxus-homepod-voice (systemd --user): desktop alerts spoken on the AirPlay HomePod (the owner 2026-12-02).
+    SetCard {
+        heading: qsTr("HomePod voice")
+        tone: page.tone
+        note: qsTr("Your alerts are read out on the HomePod by the Nyxus voice, made on this laptop. Music on the HomePod dips while it talks.")
+
+        SetRow {
+            icon: "speaker"
+            title: qsTr("Speak my alerts")
+            sub: SettingsStore.boolValue("homepod_voice_on", true)
+                 ? qsTr("On · low-priority alerts and music cards stay silent")
+                 : qsTr("Off · alerts only show on screen")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_on", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_on", v); }
+            }
+        }
+
+        SetRow {
+            icon: "bell"
+            title: qsTr("Only important alerts")
+            sub: SettingsStore.boolValue("homepod_voice_important", true)
+                 ? qsTr("On · health, security, updates, battery, failures, reminders, email")
+                 : qsTr("Off · every alert except low-priority ones and music cards")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_important", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_important", v); }
+            }
+        }
+
+        SetRow {
+            icon: "sound-high"
+            title: qsTr("Voice volume")
+            sub: qsTr("How loud the voice is on the HomePod")
+            SetSlider {
+                width: 220
+                tone: page.tone
+                from: 0.1; to: 1; snap: 0.05
+                value: SettingsStore.numberValue("homepod_voice_volume", 0.40)
+                format: function (v) { return Math.round(v * 100) + "%"; }
+                onMoved: function (v) { SettingsStore.setValue("homepod_voice_volume", v); }
+            }
+        }
+
+        SetRow {
+            icon: "moon"
+            title: qsTr("Quiet at night")
+            sub: SettingsStore.boolValue("homepod_voice_night", false)
+                 ? qsTr("On · 10 PM to 8 AM only urgent alerts speak")
+                 : qsTr("Off · speaks around the clock")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_night", false)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_night", v); }
+            }
+        }
+
+        SetRow {
+            icon: "list"
+            title: qsTr("Read the details")
+            sub: qsTr("Off reads just the title (\"3 new emails\"); on also reads what is under it")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_detail", false)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_detail", v); }
+            }
+        }
+
+        SetRow {
+            icon: "clock"
+            title: qsTr("Every hour")
+            sub: qsTr("The time, the weather where you are right now, and how many emails came in")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_hourly", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_hourly", v); }
+            }
+        }
+
+        SetRow {
+            icon: "clock"
+            title: qsTr("Morning briefing and evening wrap-up")
+            sub: qsTr("A short spoken briefing the first time you are at the computer each morning, and a wrap-up in the evening")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_briefing", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_briefing", v); }
+            }
+        }
+
+        SetRow {
+            icon: "star"
+            title: qsTr("Jokes")
+            sub: qsTr("2 to 3 an hour, around the clock · NYX's 155,000-joke bank, unrated: dark, dirty, all kinds · never twice")
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("homepod_voice_jokes", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_jokes", v); }
+            }
+        }
+
+        SetRow {
+            icon: "star"
+            title: qsTr("Tell me a joke")
+            sub: qsTr("One now, on the HomePod")
+            Row {
+            spacing: 8
+            SetButton {
+                text: qsTr("Any")
+                tone: page.tone
+                busy: hpJoke.running && hpJoke.kind === "any"
+                busyText: qsTr("Telling…")
+                onClicked: { hpJoke.kind = "any"; hpJoke.running = true; }
+            }
+            SetButton {
+                text: qsTr("Dark")
+                tone: page.tone
+                busy: hpJoke.running && hpJoke.kind === "dark"
+                busyText: qsTr("Telling…")
+                onClicked: { hpJoke.kind = "dark"; hpJoke.running = true; }
+            }
+            SetButton {
+                text: qsTr("Dirty")
+                tone: page.tone
+                busy: hpJoke.running && hpJoke.kind === "dirty"
+                busyText: qsTr("Telling…")
+                onClicked: { hpJoke.kind = "dirty"; hpJoke.running = true; }
+            }
+            }
+        }
+
+        SetRow {
+            icon: "play"
+            title: qsTr("Test the voice")
+            sub: qsTr("Says a line on the HomePod now")
+            SetButton {
+                text: qsTr("Test")
+                icon: "play"
+                tone: page.tone
+                busy: hpVoiceTest.running
+                busyText: qsTr("Speaking…")
+                onClicked: hpVoiceTest.running = true
+            }
+        }
+    }
+
     // ══ INPUT ════════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Input")
@@ -348,21 +542,46 @@ SetPage {
                 id: appRow
                 required property var modelData
                 readonly property bool muted: !!(appRow.modelData.audio && appRow.modelData.audio.muted)
+                readonly property string saved: Sys.appRouteFor(appRow.modelData)
+                readonly property var savedSink: appRow.saved !== "" ? Sys.sinkByName(appRow.saved) : null
                 icon: appRow.muted ? "sound-off" : "media"
                 title: Sys.streamLabel(appRow.modelData)
                 sub: appRow.muted ? qsTr("Muted · right-click to unmute")
-                     : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
-                                                                  : qsTr("Playing"))
+                     : (appRow.saved !== "" && !appRow.savedSink ? qsTr("Remembered output is not connected · using the default")
+                        : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
+                                                                      : qsTr("Playing")))
                 menuRows: [{ label: appRow.muted ? qsTr("Unmute") : qsTr("Mute"),
                              action: function () { Sys.toggleStreamMute(appRow.modelData); } }]
 
-                SetSlider {
-                    width: 220
-                    tone: page.tone
-                    from: 0; to: 1; snap: 0.01
-                    value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
-                    format: function (v) { return Math.round(v * 100) + "%"; }
-                    onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                Row {
+                    spacing: Theme.s4
+                    // Q-023 aud-devices: which output this app plays on, remembered by app name.
+                    SetChoice {
+                        visible: page.outputs.length > 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        tone: page.tone
+                        segmentLimit: 0
+                        options: [{ value: "", label: qsTr("System default") }].concat(page._outputNames())
+                        value: appRow.savedSink ? Sys.sinkLabel(appRow.savedSink) : ""
+                        onChosen: function (v) {
+                            if (String(v) === "") { Sys.routeStream(appRow.modelData, null); return; }
+                            for (let i = 0; i < page.outputs.length; ++i)
+                                if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
+                                    Sys.routeStream(appRow.modelData, page.outputs[i]);
+                                    DiagnosticBus.append("pw: " + Sys.streamLabel(appRow.modelData) + " -> " + String(v));
+                                    return;
+                                }
+                        }
+                    }
+                    SetSlider {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 200
+                        tone: page.tone
+                        from: 0; to: 1; snap: 0.01
+                        value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
+                        format: function (v) { return Math.round(v * 100) + "%"; }
+                        onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                    }
                 }
             }
         }
@@ -491,7 +710,8 @@ SetPage {
             title: qsTr("Keep songs while they play")
             sub: TapeState.armed
                  ? (TapeState.waitingForNextTrack
-                    ? qsTr("On · starts with the next song")
+                    ? (TapeState.have.length ? qsTr("On · already saved: %1").arg(TapeState.have)
+                                             : qsTr("On · starts with the next song"))
                     : qsTr("On · keeping: %1").arg(TapeState.taping))
                  : qsTr("Off · nothing is being recorded")
             available: page.tapeOk
@@ -679,6 +899,25 @@ SetPage {
     }
 
     Process {
+        id: hpJoke
+        property string kind: "any"
+        running: false
+        command: ["env", page.execPath, "nyxus-homepod-voice", "joke", hpJoke.kind]
+    }
+
+    Process {
+        id: hpVoiceTest
+        running: false
+        command: ["env", page.execPath, "nyxus-homepod-voice", "test"]
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (String(this.text).trim() !== "")
+                    console.warn("Sound: HomePod voice test — " + String(this.text).trim());
+            }
+        }
+    }
+
+    Process {
         id: testSound
         running: false
         command: ["env", page.execPath, "nyxus-sound", "theme-demo"]
@@ -726,6 +965,6 @@ SetPage {
         what: qsTr("Sound")
         keys: ["ui_sounds", "ui_sound_volume", "ui_sound_press",
                "ui_sound_notify", "ui_sound_knock", "ui_sound_lock",
-               "tape_source", "tape_format", "tape_min_seconds"]
+               "tape_source", "tape_format", "tape_min_seconds", "audio_app_routes"]
     }
 }

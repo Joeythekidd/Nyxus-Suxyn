@@ -25,6 +25,7 @@ Item {
     property int at: 0
     property bool front: true                 // which of the two layers is on top
     property bool idle: false
+    readonly property string shownPath: a.onTop ? a.path : (b.onTop ? b.path : "")     // the picture actually on screen
 
     function start(paths, from) {
         show.paths = paths || [];
@@ -38,6 +39,8 @@ Item {
         show.at = show.shuffle ? 0 : first;
         show.paused = false;
         show.running = true;
+        a.onTop = false; b.onTop = false; show.front = false;     // the first picture goes into `a`, which must be hidden
+        show.dir = 1;
         show.idle = false;
         show.load(true);
         idleTimer.restart();
@@ -50,9 +53,12 @@ Item {
         tick.stop();
         show.finished(cur);
     }
+    property int dir: 1                       // the way the show last moved (a skipped picture keeps going that way)
+    signal skipped(int left)                  // an unreadable picture left the show; `left` = how many remain
     function step(d) {
         var n = show.order.length;
         if (!n) return;
+        show.dir = d < 0 ? -1 : 1;
         var nx = show.at + d;
         if (nx >= n) { if (!show.loop) { show.stop(); return; } nx = 0; }
         if (nx < 0) nx = n - 1;
@@ -66,13 +72,26 @@ Item {
         var layer = first ? a : (show.front ? b : a);
         show.lib.call(["prep", p], function (j) {
             if (!show.running) return;
-            layer.path = p;
-            layer.src = j && j.ok ? "file://" + encodeURI(j.src).replace(/#/g, "%23").replace(/\?/g, "%3F") : "";
+            if (!(j && j.ok && j.src)) { show.drop(p, first); return; }
+            layer.put(p, "file://" + encodeURI(j.src).replace(/#/g, "%23").replace(/\?/g, "%3F"));
         });
         if (show.order.length > 1) {
             var nn = show.stills[show.order[(show.at + 1) % show.order.length]];
             if (nn) show.lib.call(["prep", nn], function () { });        // warm the cache for the next one
         }
+    }
+    // a picture that cannot be read leaves the show (no black slide); the next one in the same direction comes
+    function drop(p, first) {
+        var k = show.stills.indexOf(p);
+        if (k < 0 || show.order[show.at] !== k) return;
+        var o = show.order.slice();
+        o.splice(show.at, 1);
+        show.order = o;
+        show.skipped(o.length);
+        if (!o.length) { show.stop(); return; }
+        if (show.dir < 0) show.at = show.at - 1 < 0 ? o.length - 1 : show.at - 1;
+        else if (show.at >= o.length) { if (!show.loop && !first) { show.at = o.length - 1; show.stop(); return; } show.at = 0; }
+        show.load(first);
     }
     function cycleTransition() {
         var t = ["kenburns", "dissolve", "slide"];
@@ -85,8 +104,8 @@ Item {
     clip: true
     Rectangle { anchors.fill: parent; color: Theme.void_ }       // true black, content colour
 
-    PhotosShowLayer { id: a; anchors.fill: parent; transition: show.transition; every: show.every; onReady: show.reveal(a) }
-    PhotosShowLayer { id: b; anchors.fill: parent; transition: show.transition; every: show.every; onReady: show.reveal(b) }
+    PhotosShowLayer { id: a; anchors.fill: parent; transition: show.transition; every: show.every; onReady: show.reveal(a); onFailed: show.drop(a.path, false) }
+    PhotosShowLayer { id: b; anchors.fill: parent; transition: show.transition; every: show.every; onReady: show.reveal(b); onFailed: show.drop(b.path, false) }
     function reveal(layer) {
         if (layer === a) { a.onTop = true; b.onTop = false; show.front = true; }
         else { b.onTop = true; a.onTop = false; show.front = false; }
@@ -173,17 +192,19 @@ Item {
         renderType: Theme.textCrisp
     }
 
-    Keys.onPressed: function (e) {
+    // every key of the show; Viewer.onKey sends here too while the show runs, so focus cannot lose them
+    function key(k, mods) {
+        if (!show.running) return false;
         show.poke();
-        switch (e.key) {
-        case Qt.Key_Escape: show.stop(); break;
-        case Qt.Key_Space: show.paused = !show.paused; if (!show.paused) tick.restart(); break;
-        case Qt.Key_Left: show.step(-1); break;
-        case Qt.Key_Right: show.step(1); break;
-        case Qt.Key_S: show.shuffle = !show.shuffle; break;
-        case Qt.Key_T: show.cycleTransition(); break;
-        default: e.accepted = false; return;
+        switch (k) {
+        case Qt.Key_Escape: show.stop(); return true;
+        case Qt.Key_Space: show.paused = !show.paused; if (!show.paused) tick.restart(); return true;
+        case Qt.Key_Left: show.step(-1); return true;
+        case Qt.Key_Right: show.step(1); return true;
+        case Qt.Key_S: show.shuffle = !show.shuffle; return true;
+        case Qt.Key_T: show.cycleTransition(); return true;
         }
-        e.accepted = true;
+        return true;                       // nothing else reaches the window under a full-screen show
     }
+    Keys.onPressed: function (e) { e.accepted = show.key(e.key, e.modifiers); }
 }

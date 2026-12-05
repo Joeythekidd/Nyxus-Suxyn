@@ -9,7 +9,7 @@ Item {
     property real len: 10
     property bool full: false
     anchors.fill: parent
-    FaceGround { cut: card.cut }
+    FaceSlab { cut: card.cut }
     // brackets in layer coordinates (card is at layer +6)
     Item {
         x: -6; y: -6

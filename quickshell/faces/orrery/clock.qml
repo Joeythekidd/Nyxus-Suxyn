@@ -32,7 +32,7 @@ Item {
     readonly property real cy: 118
     readonly property real tl: 0.62
 
-    FaceGround {}
+    FaceSlab {}
 
     Item {
         id: m
@@ -67,9 +67,9 @@ Item {
                 required property int index
                 readonly property real a: index / 12 * 2 * Math.PI - Math.PI / 2
                 readonly property bool major: index % 3 === 0
-                width: major ? 2.4 : 1.6; height: width
-                x: face.cx + Math.cos(a) * 82 - 0.8
-                y: face.cy + Math.sin(a) * 82 * face.tl - 0.8
+                width: Theme.px(major ? 2.4 : 1.6); height: width
+                x: Theme.px(face.cx + Math.cos(a) * 82 - 0.8)
+                y: Theme.px(face.cy + Math.sin(a) * 82 * face.tl - 0.8)
                 color: FaceKit.a(FaceKit.l5, major ? 0.8 : 0.35)
             }
         }
@@ -83,8 +83,8 @@ Item {
             cx: face.cx; cy: face.cy; radius: 26; mid: 0.3
             c0: FaceKit.a(FaceKit.l6, 0.95); c1: FaceKit.a(FaceKit.l0, 0.45); c2: FaceKit.a(FaceKit.l0, 0)
         }
-        Rectangle { x: face.cx - 16; y: face.cy - 0.5; width: 32; height: 1; color: FaceKit.a(FaceKit.l6, 0.5) }
-        Rectangle { x: face.cx - 0.5; y: face.cy - 13; width: 1; height: 26; color: FaceKit.a(FaceKit.l6, 0.5) }
+        Rectangle { x: face.cx - 16; y: Theme.px(face.cy - 0.5); width: 32; height: 1; color: FaceKit.a(FaceKit.l6, 0.5) }
+        Rectangle { x: Theme.px(face.cx - 0.5); y: face.cy - 13; width: 1; height: 26; color: FaceKit.a(FaceKit.l6, 0.5) }
 
         // the second body's trail: a static arc in the orbit's own (unsquashed)
         // plane, rotated to the body and squashed with it — a transform per
@@ -98,7 +98,7 @@ Item {
                 Shape {
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
-                        strokeColor: FaceKit.a(FaceKit.l5, 0.6); strokeWidth: 1.6; fillColor: "transparent"
+                        strokeColor: FaceKit.a(FaceKit.l5, 0.6); strokeWidth: 1.6; fillColor: "transparent"   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                         capStyle: ShapePath.RoundCap
                         PathAngleArc { centerX: 0; centerY: 0; radiusX: 76; radiusY: 76; startAngle: -51.6; sweepAngle: 51.6 }
                     }
@@ -168,8 +168,8 @@ Item {
         Rectangle { x: m.rx; y: 150; width: 128; height: 1; color: FaceKit.a(FaceKit.l4, 0.5) }
         Rectangle {
             readonly property real sa: Math.PI + face.dayFrac * Math.PI
-            x: m.rx + 64 + Math.cos(sa) * 62 - 3.5
-            y: 150 + Math.sin(sa) * 18 - 3.5
+            x: Theme.px(m.rx + 64 + Math.cos(sa) * 62 - 3.5)
+            y: Theme.px(150 + Math.sin(sa) * 18 - 3.5)
             width: 7; height: 7; radius: 3.5
             color: FaceKit.l6; antialiasing: true
         }

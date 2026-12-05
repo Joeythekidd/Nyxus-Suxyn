@@ -21,7 +21,7 @@ from gi.repository import GLib
 
 DEVICES = {
     "dev_AA_BB_CC_DD_EE_01": {"Alias": "Joey's Pods", "Address": "AA:BB:CC:DD:EE:01", "Icon": "audio-headphones"},
-    "dev_AA_BB_CC_DD_EE_02": {"Alias": "Keychron K3", "Address": "AA:BB:CC:DD:EE:02", "Icon": "input-keyboard"},
+    "dev_AA_BB_CC_DD_EE_02": {"Alias": "Keyboard K3", "Address": "AA:BB:CC:DD:EE:02", "Icon": "input-keyboard"},
     "dev_AA_BB_CC_DD_EE_03": {"Alias": "Galaxy S24", "Address": "AA:BB:CC:DD:EE:03", "Icon": "phone"},
     "dev_AA_BB_CC_DD_EE_04": {"Alias": "Old Car Kit", "Address": "AA:BB:CC:DD:EE:04", "Icon": "audio-card"},
 }

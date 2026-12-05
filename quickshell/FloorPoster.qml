@@ -5,7 +5,7 @@ import QtQuick
 Pane {
     id: poster
     property string title: "COMING SOON"
-    property color neon: "#ff2bd6"
+    property color neon: ContentPalette.magentaNeon2
     width: 110
     height: 168
     radiusTL: 4; radiusTR: 4; radiusBR: 4; radiusBL: 4

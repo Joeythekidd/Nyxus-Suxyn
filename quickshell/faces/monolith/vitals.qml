@@ -123,7 +123,7 @@ Item {
         return pts;
     }
 
-    FaceGround { r: 4 }
+    FaceSlab { r: 4 }
 
     Item {
         id: m
@@ -159,7 +159,7 @@ Item {
                 model: Math.ceil(face.gh / 16)
                 Rectangle { required property int index; y: index * 16; width: face.gw; height: 1; color: FaceKit.a(FaceKit.l4, 0.10) }
             }
-            Rectangle { y: face.gh / 2; width: face.gw; height: 1; color: FaceKit.a(FaceKit.l4, 0.22) }
+            Rectangle { y: Theme.px(face.gh / 2); width: face.gw; height: 1; color: FaceKit.a(FaceKit.l4, 0.22) }
 
             // traces, in mockup coordinates, sliding left between samples
             Item {
@@ -205,7 +205,7 @@ Item {
                 }
                 Rectangle {
                     readonly property var last: cpuTrace.pts.length ? cpuTrace.pts[cpuTrace.pts.length - 1] : Qt.point(-20, -20)
-                    x: last.x - 2.6; y: last.y - 2.6; width: 5.2; height: 5.2; radius: 2.6
+                    x: Theme.px(last.x - 2.6); y: Theme.px(last.y - 2.6); width: Theme.px(5.2); height: Theme.px(5.2); radius: 2.6
                     color: FaceKit.l6; antialiasing: true
                 }
             }
@@ -237,12 +237,12 @@ Item {
                     preferredRendererType: Shape.CurveRenderer
                     readonly property var pts: face.traceXY(face.mt.hist, face.mt.map)
                     ShapePath {
-                        strokeColor: FaceKit.a(FaceKit.void_, 0.7); strokeWidth: 2.4
+                        strokeColor: FaceKit.a(FaceKit.void_, 0.7); strokeWidth: 2.4   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                         fillColor: "transparent"; joinStyle: ShapePath.RoundJoin
                         PathPolyline { path: etchShape.pts }
                     }
                     ShapePath {
-                        strokeColor: FaceKit.a(FaceKit.l6, 0.5); strokeWidth: 0.8
+                        strokeColor: FaceKit.a(FaceKit.l6, 0.5); strokeWidth: 0.8   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
                         fillColor: "transparent"; joinStyle: ShapePath.RoundJoin
                         PathPolyline { path: etchShape.pts }
                     }

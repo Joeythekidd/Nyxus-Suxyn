@@ -52,7 +52,7 @@ PanelWindow {
                                   && !Bus.mediaCrestDocked
                                   && !Bus.launcherOpen && !Bus.powerOpen
                                   && !Bus.flyoutOpen
-    readonly property bool onTv: root.screen && String(root.screen.name || "").indexOf("HDMI") === 0
+    readonly property bool onTv: Prefs.tvScreen(root.screen)
 
     visible: root.shown && !root.onTv && !Prefs.arcadeMode
     mask: Region { item: root.shown ? card : null }
@@ -365,6 +365,7 @@ PanelWindow {
                     anchors.fill: parent
                     visible: false
                     layer.enabled: true
+                    layer.textureSize: Theme.texSize(width, height)
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r2
@@ -540,7 +541,7 @@ PanelWindow {
                             radius: 4
                             color: keepChip.hot ? Theme.spectrumTip
                                                 : "transparent"
-                            border.width: keepChip.warm ? 1.5 : 1
+                            border.width: Theme.strokeW(keepChip.warm ? 1.5 : 1)
                             border.color: (keepChip.hot || keepChip.warm
                                            || keepChip.broke)
                                           ? Theme.spectrumTip : Theme.textDim

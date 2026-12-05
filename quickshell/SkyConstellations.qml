@@ -180,8 +180,8 @@ Item {
                     sourceSize.height: 128
                     width: px
                     height: px
-                    x: modelData.x * figure.width - px / 2
-                    y: modelData.y * figure.height - px / 2
+                    x: Theme.px(modelData.x * figure.width - px / 2)
+                    y: Theme.px(modelData.y * figure.height - px / 2)
                     smooth: true
                     // Named stars ice, the rest a cooler white -- LockOcular's
                     // two-tone rather than a third colour invented here.

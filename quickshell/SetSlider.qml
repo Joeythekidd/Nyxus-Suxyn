@@ -129,15 +129,37 @@ Item {
         font.family: Theme.fNum
         font.pixelSize: Theme.tLabel
         horizontalAlignment: Text.AlignRight
-        width: Math.max(34, metrics.width)
-        TextMetrics {
-            id: metrics
+        // Wide enough for the widest label the slider can show: either end AND the default, which
+        // may be a word ("Default", "Par défaut") wider than any number (Q-023: it ran into the track).
+        // Each is measured as a hidden Text in the readout's own renderer (Q-042: TextMetrics measures the
+        // unhinted outline, 1 to 3 px short of the hinted line, so the value spilled past its box).
+        width: Math.max(34, Math.ceil(widest.implicitWidth), Math.ceil(widestFrom.implicitWidth),
+                        Math.ceil(widestDef.implicitWidth), Math.ceil(implicitWidth))
+        Text {
+            id: widest
+            visible: false
+            renderType: readout.renderType
             font: readout.font
             text: sld.format(sld.to) + sld.suffix
+        }
+        Text {
+            id: widestFrom
+            visible: false
+            renderType: readout.renderType
+            font: readout.font
+            text: sld.format(sld.from) + sld.suffix
+        }
+        Text {
+            id: widestDef
+            visible: false
+            renderType: readout.renderType
+            font: readout.font
+            text: sld.format(sld.defaultValue) + sld.suffix
         }
     }
 
     Item {
+        Accessible.ignored: true
         id: trackArea
         anchors.left: parent.left
         anchors.right: readout.left
@@ -179,21 +201,22 @@ Item {
                     required property int index
                     width: 2; height: 2; radius: 1
                     color: Theme.soften(Theme.lookSeam, Theme.aStrong)
-                    x: (rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap)))
+                    x: Theme.px((rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap))))
                     y: 12
                 }
             }
         }
         SmoothRect {
             id: thumb
-            width: 16; height: 16; radius: 8
+            // dragging grows sharp: the thumb's real size in whole pixels
+            property real hv: drag.active ? 1.12 : 1.0
+            Behavior on hv { NumberAnimation { duration: Theme.durInstant } }
+            width: Theme.grow(16, hv); height: Theme.grow(16, hv); radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
             color: Theme.text
             border.width: 1
             border.color: drag.active || hov.hovered ? Theme.copper : Theme.lookSeam
-            scale: drag.active ? 1.12 : 1.0
-            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
         }
 
         HoverHandler { id: hov; enabled: sld.enabled; cursorShape: Qt.PointingHandCursor }

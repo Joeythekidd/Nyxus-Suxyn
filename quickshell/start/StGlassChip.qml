@@ -34,14 +34,14 @@ Pane {
         radiusBR: gchip.radius; radiusBL: gchip.radius
         body: 0
         wash: 0
-        edging: gchip.edging
+        edging: Theme.edgeG(gchip.edging)
     }
     CutRect {
         anchors.fill: parent
         radius: gchip.radius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam, gchip.seamA)
+        borderColor: Theme.seamC(gchip.seamA)
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
     }
 }

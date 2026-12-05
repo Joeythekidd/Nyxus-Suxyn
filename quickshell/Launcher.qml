@@ -58,8 +58,12 @@ import "start"
 PanelWindow {
     id: root
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-    // Held OnDemand. Binding Exclusive to launcherOpen remapped the
+    // Q-015c: OnDemand only gets the keyboard once the compositor chooses to hand it over; after the
+    // flyout (Exclusive) lets go, nothing did, and typing in a freshly opened Start went nowhere.
+    // So Start takes an Exclusive claim for the first moments of every open, then settles to OnDemand.
+    property bool kbClaim: false
+    WlrLayershell.keyboardFocus: root.kbClaim ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    // Held OnDemand once settled. Binding Exclusive to launcherOpen remapped the
     // layer — nested grim of nyxus-launcher was wallpaper only.
     // forceActiveFocus on open still runs.
     // See Bar.qml: the blur floor only matches ^(nyxus.*)$.
@@ -1564,6 +1568,15 @@ PanelWindow {
         doorProbe.running = false;
         doorProbe.running = true;
     }
+    // The defaults live in mimeapps.list; when it changes while Start is open (Settings,
+    // xdg-mime), re-ask. File watch, no timer. Only while open: closed Start re-probes on open.
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/mimeapps.list"
+        blockLoading: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: if (Bus.launcherOpen) root.probeDoors()
+    }
     Process {
         id: doorProbe
         command: ["nyxus-default-app", "--info"]
@@ -2029,10 +2042,15 @@ PanelWindow {
                 // caret and a 1 px rest ring, i.e. a field that does not
                 // look focused. One tick later, after the grab, put the
                 // caret in the field that is actually showing.
+                root.kbClaim = true;
+                kbClaimOff.restart();
                 searchFocusSoon.restart();
+            } else {
+                root.kbClaim = false;
             }
         }
     }
+    Timer { id: kbClaimOff; interval: 350; onTriggered: root.kbClaim = false }
     Timer {
         id: searchFocusSoon
         interval: 80
@@ -2346,7 +2364,7 @@ PanelWindow {
             }
         }
 
-        x: Math.max(Theme.s7, Math.min(root.width - width - Theme.s7, anchorX - width / 2))
+        x: Theme.px(Math.max(Theme.s7, Math.min(root.width - width - Theme.s7, anchorX - width / 2)))
         y: gemCap.baseY - gemCap.lift - height
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption

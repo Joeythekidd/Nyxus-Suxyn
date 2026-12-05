@@ -55,7 +55,7 @@ PanelWindow {
     property bool interactive: true
 
     // His picture, at the path an INSTALLED system has it. TRK-3493: this
-    // used to be the absolute repo path under /home/cosmic, which is a
+    // used to be the absolute repo path under the old home folder, which is a
     // developer machine's layout — on any installed system that file does not
     // exist and the surface would come up empty the moment `wallEnabled` was
     // turned on. The airootfs copy is staged to exactly this path by the bake,
@@ -367,7 +367,7 @@ PanelWindow {
                                               root.maskRadiusPx, root.detailRadiusPx)
         onU_maskChanged: root.bake()
     }
-    ShaderEffectSource {
+    ShaderEffectSource {   // pixel-lint: soft — living-wallpaper solver buffer: intentionally soft smoke at the solver's own resolution
         id: prepTex
         anchors.fill: parent
         sourceItem: prepFx
@@ -408,7 +408,7 @@ PanelWindow {
         // The layer FBO is a per-frame render of its own. It is only worth
         // paying for while something is actually being stirred; asleep, this
         // drops away with the composite.
-        layer.enabled: root.composing
+        layer.enabled: root.composing   // pixel-lint: soft — living-wallpaper capture, capped on purpose (the field is 96-224 px): intentionally soft
         layer.smooth: true
         layer.textureSize: Qt.size(480, 270)
         interactive: root.interactive

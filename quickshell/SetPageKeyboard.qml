@@ -287,6 +287,6 @@ SetPage {
 
     SetResetRow {
         what: qsTr("Keyboard")
-        keys: ["kb_layout", "kb_variant", "kb_repeat_delay", "kb_repeat_rate", "kb_numlock", "emoji_insert"]
+        keys: ["kb_layout", "kb_variant", "kb_switch", "kb_repeat_delay", "kb_repeat_rate", "kb_numlock", "emoji_insert"]
     }
 }

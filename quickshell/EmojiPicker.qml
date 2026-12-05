@@ -511,7 +511,7 @@ PanelWindow {
                 Row {
                     spacing: Theme.s2
                     Repeater {
-                        model: ["#f6c844", "#f7d9b5", "#e8b98a", "#c48b5f", "#8d5a38", "#4e3626"]
+                        model: [ContentPalette.yellow1, ContentPalette.amberLight2, ContentPalette.amberLight3, ContentPalette.orange, ContentPalette.orangeDeep1, ContentPalette.orangeDustyDark]
                         delegate: Rectangle {
                             id: sw
                             required property string modelData

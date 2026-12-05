@@ -24,7 +24,7 @@ Item {
 
     FaceAmbient { id: amb; active: face.motion }
 
-    FaceGround { r: 12 }
+    FaceSlab { r: 12 }
 
     Item {
         id: m
@@ -48,7 +48,7 @@ Item {
                     readonly property real sp: rain ? 60 : 14
                     x: rx + (rain ? 0 : Math.sin(amb.t + index) * 3)
                     y: 3 + ((ry0 + amb.t * sp) % 160)
-                    width: rain ? 1 : 2.4; height: rain ? 6 : 2.4
+                    width: Theme.px(rain ? 1 : 2.4); height: Theme.px(rain ? 6 : 2.4)
                     radius: rain ? 0 : 1.2
                     color: FaceKit.a(FaceKit.l5, 0.25)
                     antialiasing: !rain

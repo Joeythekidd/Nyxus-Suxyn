@@ -266,7 +266,7 @@ ColumnLayout {
             value: win.batt.present && win.hasValue(win.batt.pct) ? String(win.batt.pct) : "—"
             unit: win.batt.present && win.hasValue(win.batt.pct) ? "%" : ""
             telemetry: win.batt.present ? win.n(win.batt.status) : qsTr("desktop — no battery")
-            pipKind: (win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= 15) ? "magma" : (win.batt.present ? "ice" : "off")
+            pipKind: (win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= BatteryWatch.lowPercent) ? "magma" : (win.batt.present ? "ice" : "off")
             fill: win.batt.present ? win.frac(win.batt.pct, 100) : -1
         }
         AppCard {

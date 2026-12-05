@@ -32,6 +32,7 @@ Item {
     property real py: 0
     property int size: 40
     property int rad: 11
+    property int glyphPx: 26               // the glyph's box; a tile that grows on hover passes its hover size
     property real lift: 0
     default property alias extra: slot.data
     // Phase 10: with `bar_swirl_air` off (the default) or "open", the paint under the tiles is the plain bright
@@ -89,7 +90,7 @@ Item {
     GlassEdge {
         anchors.fill: parent
         radiusTL: t.rad; radiusTR: t.rad; radiusBR: t.rad; radiusBL: t.rad
-        body: 0; wash: 0; edging: t.hot ? 1.0 : 0.85
+        body: 0; wash: 0; edging: Theme.edgeG(t.hot ? 1.0 : 0.85)
     }
     MirrorEdge {
         radiusTL: t.rad; radiusTR: t.rad; radiusBR: t.rad; radiusBL: t.rad
@@ -112,16 +113,17 @@ Item {
     Image {
         id: glyph
         visible: false
-        width: 26; height: 26
-        sourceSize: Qt.size(104, 104)
-        smooth: true; mipmap: true
+        width: t.glyphPx; height: t.glyphPx
+        // drawn from the vector at exactly the device pixels the lit glyph covers (was a 104 px bitmap, mipmapped down)
+        sourceSize: Theme.iconTex(t.glyphPx)
+        smooth: true
         source: t.markUrl !== "" ? t.markUrl
-              : (t.glyphName !== "" ? SetIcons.glyphEtchUrl(t.glyphName, "#ffffff", Theme.aGlyphFaint) : "")
+              : (t.glyphName !== "" ? SetIcons.glyphEtchUrl(t.glyphName, Theme.etchInkHex, Theme.aGlyphFaint) : "")
     }
     ShaderEffect {
         id: glyphLit
         anchors.centerIn: parent
-        width: 26; height: 26
+        width: t.glyphPx; height: t.glyphPx
         property var source: glyph
         property vector3d uCool: Qt.vector3d(t.cool.r, t.cool.g, t.cool.b)
         property vector3d uWarm: Qt.vector3d(t.warm.r, t.warm.g, t.warm.b)
@@ -130,7 +132,7 @@ Item {
         z: 2
     }
     MultiEffect {
-        anchors.centerIn: parent; width: 26; height: 26
+        anchors.centerIn: parent; width: t.glyphPx; height: t.glyphPx
         source: glyphLit; autoPaddingEnabled: false; paddingRect: Qt.rect(14, 14, 14, 14)
         blurEnabled: true; blurMax: 16; blur: 0.7
         brightness: 0.25

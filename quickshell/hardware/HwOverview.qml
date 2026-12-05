@@ -85,7 +85,7 @@ ColumnLayout {
             unit: win.batt.present && win.hasValue(win.batt.pct) ? "%" : ""
             sub: win.batt.present ? (win.n(win.batt.status) + (win.hasValue(win.batt.power_w) && Number(win.batt.power_w) > 0 ? " · " + Number(win.batt.power_w).toFixed(1) + " W" : "")) : qsTr("no battery")
             series: win.hist.batt
-            warn: !!(win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= 15)
+            warn: !!(win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= BatteryWatch.lowPercent)
             go: "Power"
         }
     }

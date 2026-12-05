@@ -151,6 +151,7 @@ Item {
             // the whole cell is the hit target, and it is dead while the map
             // is not fully up — a stray click on a fading overlay must not
             // teleport anyone
+            KitTip { hovered: gridView.focusWs === cell.ws && gridView.interactive; text: cell.name; side: "above" }
             MouseArea {
                 anchors.fill: parent
                 enabled: gridView.interactive && cell.name !== ""
@@ -204,7 +205,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("CARRYING")
                 color: Theme.text
-                font.family: Theme.fUiTitle
+                font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: 2
                 font.weight: Font.DemiBold

@@ -19,7 +19,7 @@ FrameAnimation {
     property bool active: false
     property real t: 0
     property real _acc: 0
-    running: amb.active && !Bus.shellIdle
+    running: amb.active
     onTriggered: {
         amb._acc += Math.min(0.1, amb.frameTime);
         if (amb._acc >= 0.0325) {

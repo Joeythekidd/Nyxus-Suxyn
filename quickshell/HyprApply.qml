@@ -28,6 +28,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "KbOptions.js" as KbOpts
 import QtQuick
 
 Singleton {
@@ -46,10 +47,49 @@ Singleton {
     readonly property bool tpTap:     SettingsStore.boolValue("touchpad_tap", true)
     readonly property bool tpDwt:     SettingsStore.boolValue("touchpad_dwt", true)
     readonly property real tpScroll:  SettingsStore.numberValue("touchpad_scroll_factor", 1.0)
+    // Q-023 inp-touchpad (additive keys): tap-and-drag, and two-finger click = right click
+    readonly property bool tpTapDrag: SettingsStore.boolValue("touchpad_tap_drag", true)
+    readonly property bool tpTwoFinger: SettingsStore.boolValue("touchpad_two_finger_click", false)
 
     // ── keyboard ────────────────────────────────────────────────────────
     readonly property string kbLayout:  SettingsStore.stringValue("kb_layout", "us")
     readonly property string kbVariant: SettingsStore.stringValue("kb_variant", "")
+    // Q-023: the key that cycles layouts, as an XKB `grp:` option ("" = none). Additive key `kb_switch`.
+    readonly property string kbSwitch:  SettingsStore.stringValue("kb_switch", "")
+    readonly property bool   kbSwitchSet: SettingsStore.value("kb_switch", null) !== null
+    property string _kbLive: ""        // the compositor's kb_options as last read (fresh before every kb_options send)
+    property bool   _kbRead: false
+    // the grp: toggle THIS shell put live ("" = none of ours). Reset (kb_switch removed) takes exactly
+    // that one back out and keeps everything else; a config reload puts hyprland.conf's own value back,
+    // so after a reload nothing of ours is live any more.
+    property string _kbApplied: ""
+    function _kbReread() { applier._kbRead = false; kbReader.running = false; kbReader.running = true; }
+    onKbSwitchChanged: if (applier.kbSwitchSet) applier._kbReread()
+    onKbSwitchSetChanged: if (applier.kbSwitchSet || applier._kbApplied !== "") applier._kbReread()
+    // called once per batch built: a kb_options value is sent from ONE fresh read only, then the next
+    // change reads again (so an edit made meanwhile in hyprland.conf is never overwritten by a stale copy)
+    function _kbBook() {
+        if (!applier._kbRead) return;
+        if (applier.kbSwitchSet)
+            applier._kbApplied = KbOpts.isToggle(applier.kbSwitch) ? applier.kbSwitch : "";
+        else
+            applier._kbApplied = "";
+        applier._kbRead = false;
+    }
+    Process {
+        id: kbReader
+        running: false
+        command: ["hyprctl", "getoption", "input:kb_options", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = "";
+                try { v = String(JSON.parse(String(this.text)).str || ""); } catch (e) { v = ""; }
+                applier._kbLive = v;
+                applier._kbRead = true;
+                settle.restart();
+            }
+        }
+    }
     readonly property int    kbRate:    SettingsStore.numberValue("kb_repeat_rate", 25)
     readonly property int    kbDelay:   SettingsStore.numberValue("kb_repeat_delay", 600)
     readonly property bool   kbNumlock: SettingsStore.boolValue("kb_numlock", false)
@@ -122,6 +162,7 @@ Singleton {
     Component.onCompleted: Qt.callLater(function () {
         applier.applyNight();
         applier.applyIcc();
+        if (applier.kbSwitchSet) kbReader.running = true;
         if (SettingsStore.loaded)
             applier.apply();
     })
@@ -307,6 +348,8 @@ Singleton {
         k.push("keyword input:touchpad:tap-to-click " + applier._b(applier.tpTap));
         k.push("keyword input:touchpad:disable_while_typing " + applier._b(applier.tpDwt));
         k.push("keyword input:touchpad:scroll_factor " + applier.tpScroll.toFixed(2));
+        k.push("keyword input:touchpad:tap-and-drag " + applier._b(applier.tpTapDrag));
+        k.push("keyword input:touchpad:clickfinger_behavior " + applier._b(applier.tpTwoFinger));
 
         // A layout that does not exist leaves you unable to type, and you
         // cannot type your way out of it. Anything that is not a plain XKB
@@ -330,6 +373,18 @@ Singleton {
             console.warn("HyprApply: refusing kb_layout '" + applier.kbLayout
                          + "' — not an XKB layout name. Keeping the current layout.");
         k.push("keyword input:kb_variant " + applier.kbVariant);
+        // Q-023: kb_options is the compositor's, not ours. Never set (kb_switch absent) = send nothing at all;
+        // once the user has picked a shortcut (or None) the grp: toggle is merged into what is live now
+        // (read just before). After Reset, only the toggle we added is taken back out.
+        if (applier._kbRead && (applier.kbSwitchSet || applier._kbApplied !== "")) {
+            const kbo = applier.kbSwitchSet ? KbOpts.merge(applier._kbLive, applier.kbSwitch)
+                                            : KbOpts.without(applier._kbLive, applier._kbApplied);
+            if (kbo === null)
+                console.warn("HyprApply: kb_options from the compositor has characters an XKB option never has;"
+                             + " leaving it exactly as it is");
+            else
+                k.push("keyword input:kb_options " + kbo);
+        }
         k.push("keyword input:repeat_rate " + applier.kbRate);
         k.push("keyword input:repeat_delay " + applier.kbDelay);
         k.push("keyword input:numlock_by_default " + applier._b(applier.kbNumlock));
@@ -415,6 +470,7 @@ Singleton {
             // the memory (see onRawEvent below) so the keywords go back on.
             if (!batch.running) {
                 var b = applier._batch();
+                applier._kbBook();
                 if (b !== applier._lastBatch) {
                     applier._lastBatch = b;
                     batch.command = HyprCompat.batchCommand(b);   // 0.56 keywords or 0.57 Lua (HyprCompat.qml)
@@ -526,6 +582,11 @@ Singleton {
             if (event.name === "configreloaded") {
                 applier._lastBatch = "";
                 applier._lastCursor = "";
+                // Q-023 (Gate 2 D6): the reload put hyprland.conf's kb_options back. Never re-send a copy
+                // read before the reload (it would undo an edit just made in the file): read again first.
+                applier._kbApplied = "";
+                if (applier.kbSwitchSet)
+                    applier._kbReread();
                 applier.apply();
             }
         }

@@ -43,6 +43,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "AboutModel.js" as AboutModel
 
 SetPage {
     id: page
@@ -128,6 +129,18 @@ SetPage {
                           | sed 's/^[^ ]* //; s/^[^:]*: //' | paste -sd';' -)"
             fi
 
+            # storage of the system volume, in bytes (AboutModel formats them)
+            if command -v df >/dev/null 2>&1; then
+              df -B1 --output=size,used,avail / 2>/dev/null | awk 'NR==2{print "storage_total\t" $1; print "storage_used\t" $2; print "storage_free\t" $3}'
+            fi
+            # firmware and serial: only what the kernel lets this user read. The serial is
+            # root-only on most machines and is never asked for with a password prompt.
+            for k in bios_vendor bios_version bios_date product_serial; do
+              [ -r "/sys/class/dmi/id/$k" ] && emit "$k" "$(cat "/sys/class/dmi/id/$k" 2>/dev/null)"
+            done
+            emit installed "$(stat -c %w / 2>/dev/null)"
+            emit machineid_short "$(cut -c1-8 /etc/machine-id 2>/dev/null)"
+
             emit session   "\${XDG_SESSION_TYPE:-unknown}"
             emit desktop   "\${XDG_CURRENT_DESKTOP:-unknown}"
             emit wayland   "\${WAYLAND_DISPLAY:-none}"
@@ -149,19 +162,7 @@ SetPage {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                var next = {};
-                var lines = String(this.text).split("\n");
-                for (var i = 0; i < lines.length; ++i) {
-                    var line = lines[i];
-                    if (line.length === 0)
-                        continue;
-                    var tab = line.indexOf("\t");
-                    if (tab <= 0)
-                        continue;
-                    var v = line.substring(tab + 1).trim();
-                    if (v !== "")
-                        next[line.substring(0, tab)] = v;
-                }
+                var next = AboutModel.parse(this.text);
                 page.facts = next;
                 page.collected = true;
                 if (page.renameVerify) {
@@ -216,11 +217,13 @@ SetPage {
             ["Memory",      "memory"],    ["Graphics",    "gpu"],
             ["Session",     "session"],   ["Desktop",     "desktop"],
             ["Compositor",  "compositor"],["Shell",       "shell"],
-            ["Uptime",      "uptime"]
+            ["Uptime",      "uptime"],
+            ["Firmware version", "bios_version"], ["Installed", "installed"]
         ];
         var out = "Nyxus Suxyn — system report\n";
         for (var i = 0; i < order.length; ++i)
             out += order[i][0] + ": " + page.fact(order[i][1]).split(";").join(" · ") + "\n";
+        out += "Storage: " + (AboutModel.storageLine(page.facts) || page.unknownText) + "\n";
         return out;
     }
 
@@ -403,6 +406,17 @@ SetPage {
             valueText: page.fact("memory")
         }
 
+        SetRow {
+            visible: AboutModel.storageLine(page.facts) !== ""
+            icon: "disk"
+            title: qsTr("Storage")
+            sub: AboutModel.storageLine(page.facts)
+            valueText: AboutModel.percentUsed(page.facts.storage_total, page.facts.storage_used) >= 0
+                       ? qsTr("%1% used").arg(AboutModel.percentUsed(page.facts.storage_total, page.facts.storage_used)) : ""
+            navigates: true
+            onActivated: Bus.openSettings("storage")
+        }
+
         // tour-1202: the first-run welcome and the guided tour, re-openable any time
         SetRow {
             icon: "help"
@@ -428,8 +442,25 @@ SetPage {
         SetRow {
             icon: "chip"
             title: qsTr("Firmware")
-            sub: qsTr("How this computer starts")
+            sub: AboutModel.firmwareLine(page.facts) !== "" ? AboutModel.firmwareLine(page.facts) : qsTr("How this computer starts")
             valueText: page.known("firmware") ? page.fact("firmware") : ""
+        }
+
+        SetRow {
+            icon: "info"
+            title: qsTr("Serial number")
+            sub: AboutModel.realSerial(page.facts.product_serial) !== ""
+                 ? qsTr("From the firmware of this computer")
+                 : qsTr("This computer keeps it private: reading it needs administrator rights, so it is not asked for")
+            valueText: AboutModel.realSerial(page.facts.product_serial)
+        }
+
+        SetRow {
+            visible: AboutModel.installDate(page.facts.installed) !== ""
+            icon: "clock"
+            title: qsTr("Installed")
+            sub: qsTr("When this system was set up")
+            valueText: AboutModel.installDate(page.facts.installed)
         }
 
         SetRow {
@@ -458,13 +489,14 @@ SetPage {
         heading: qsTr("The desktop")
         tone: page.tone
 
-        // the look this window is actually drawn in (it said "glacier accent" on Magma)
+        // ONE look (decision #19): Glacier and copper. Still reads Theme.lookMagma so a machine
+        // carrying an older look is described truthfully, but only Glacier is offered.
         SetRow {
             icon: "brush"
             title: qsTr("Look")
-            sub: Theme.lookMagma ? qsTr("Magma · ember and copper on the Starlight sky")
-                                 : qsTr("Glacier · cyan and violet")
-            valueText: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
+            sub: Theme.lookMagma ? qsTr("An older look is on · open Appearance to return to Glacier")
+                                 : qsTr("Glacier and copper · the one look")
+            valueText: Theme.lookMagma ? qsTr("Older look") : qsTr("Glacier")
             navigates: true
             onActivated: Bus.openSettings("appearance")
         }
@@ -505,8 +537,35 @@ SetPage {
         }
     }
 
+    // ══ LICENCES (Q-038) ═══════════════════════════════════════════════
+    SetCard {
+        heading: qsTr("Open source")
+        tone: page.tone
+        note: qsTr("This desktop stands on free software. These are the main parts and the licences they come under. The full texts of every package are on this computer.")
+
+        Repeater {
+            model: AboutModel.components()
+            delegate: SetRow {
+                id: lc
+                required property var modelData
+                icon: "code"
+                title: lc.modelData.name
+                sub: lc.modelData.what
+                valueText: lc.modelData.licence
+            }
+        }
+
+        SetRow {
+            icon: "folder"
+            title: qsTr("Licence texts")
+            sub: qsTr("Every installed package's licence, as plain files")
+            navigates: true
+            onActivated: Quickshell.execDetached(["xdg-open", "/usr/share/licenses"])
+        }
+    }
+
     // ══ THE MANIFESTO ═════════════════════════════════════════════════
-    // The manifesto, the same text the first-run Welcome opens with (Bus.manifestoParas).
+    // the owner's words, the same ones the first-run Welcome opens with (Bus.manifestoParas).
     FontLoader { id: michroma; source: Qt.resolvedUrl("fonts/Michroma-Regular.ttf") }
     readonly property string wordmarkFont: michroma.status === FontLoader.Ready ? michroma.name : Theme.fUiTitle
     SetCard {

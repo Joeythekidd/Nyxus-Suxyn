@@ -93,7 +93,7 @@ Item {
         Item {
             Rectangle {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                height: Math.min(34, parent.height * 0.45)
+                height: Theme.px(Math.min(34, parent.height * 0.45))
                 radius: t.radius
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "transparent" }
@@ -162,7 +162,7 @@ Item {
                 x: parent.width - width - Theme.s3; y: Theme.s3
                 width: 20; height: 20; radius: 10
                 color: t.selected ? Theme.accent : Theme.soften(Theme.void_, 0.35)
-                border.width: t.selected ? 0 : 1.5
+                border.width: Theme.strokeW(t.selected ? 0 : 1.5)
                 border.color: Theme.soften(Theme.text, 0.9)
                 SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
             }

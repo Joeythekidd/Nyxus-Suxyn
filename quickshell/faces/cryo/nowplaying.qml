@@ -25,7 +25,7 @@ Item {
 
     FaceAmbient { id: amb; active: face.motion }
 
-    FaceGround { r: 12 }
+    FaceSlab { r: 12 }
 
     Item {
         id: m
@@ -60,7 +60,7 @@ Item {
             }
         }
         MediaGlyph {
-            x: 54 - width / 2; y: 54 - height / 2
+            x: Theme.px(54 - width / 2); y: Theme.px(54 - height / 2)
             visible: cover.status !== Image.Ready
             name: "note"; size: 22
             color: FaceKit.a(FaceKit.l5, 0.7)
@@ -71,7 +71,7 @@ Item {
             antialiasing: true
         }
         Rectangle {
-            x: 28; y: 32; width: 2.5; height: 44; radius: 1
+            x: 28; y: 32; width: Theme.px(2.5); height: 44; radius: 1
             gradient: Gradient {
                 GradientStop { position: 0; color: FaceKit.a(FaceKit.white, 0.28) }
                 GradientStop { position: 1; color: FaceKit.a(FaceKit.white, 0.02) }
@@ -136,7 +136,7 @@ Item {
         // ── transport ───────────────────────────────────────────────
         Row {
             id: transport
-            x: 174 - width / 2; y: 156 - height / 2
+            x: Theme.px(174 - width / 2); y: Theme.px(156 - height / 2)
             spacing: 22
             MediaGlyph {
                 anchors.verticalCenter: parent.verticalCenter
@@ -179,7 +179,7 @@ Item {
             }
         }
         MediaGlyph {
-            x: 326 - width; y: 156 - height / 2
+            x: 326 - width; y: Theme.px(156 - height / 2)
             name: "more"; size: Theme.tHead
             color: FaceKit.dim
             TapHandler { onTapped: Bus.openMedia() }
