@@ -657,14 +657,68 @@ OVPN_FILES = ("ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2", "pkc
               "extra-certs", "secret", "auth-user-pass", "http-proxy-user-pass")
 
 
+# Inline blocks OpenVPN knows: their content is data (certificates, keys), not directives. <connection>
+# holds directives, so its lines are checked like any other. Any other tag, or a block that never
+# closes, is refused: we can not tell what OpenVPN would make of what follows.
+OVPN_INLINE_DATA = ("ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2", "dh", "extra-certs", "pkcs12",
+                    "secret", "crl-verify", "http-proxy-user-pass", "auth-user-pass", "peer-fingerprint")
+
+
+def ovpn_tokens(line: str) -> list[str]:
+    """Split one OpenVPN config line the way OpenVPN does: whitespace separates, "double quotes" group
+    (with backslash escapes), 'single quotes' group literally, a backslash escapes the next character."""
+    out, cur, i, n, have = [], [], 0, len(line), False
+    while i < n:
+        ch = line[i]
+        if ch == '"':
+            have = True
+            i += 1
+            while i < n and line[i] != '"':
+                if line[i] == "\\" and i + 1 < n:
+                    i += 1
+                cur.append(line[i])
+                i += 1
+            i += 1
+        elif ch == "'":
+            have = True
+            j = line.find("'", i + 1)
+            j = n if j < 0 else j
+            cur.append(line[i + 1:j])
+            i = j + 1
+        elif ch == "\\" and i + 1 < n:
+            have = True
+            cur.append(line[i + 1])
+            i += 2
+        elif ch.isspace():
+            if have:
+                out.append("".join(cur))
+                cur, have = [], False
+            i += 1
+        else:
+            have = True
+            cur.append(ch)
+            i += 1
+    if have:
+        out.append("".join(cur))
+    return out
+
+
+def ovpn_quote(arg: str) -> str:
+    if arg and not re.search(r'[\s"\'\\#;]', arg):
+        return arg
+    return '"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def vpn_sanitize(kind: str, text: str, origin: Path):
-    """(text, stripped directive names, refusal or ""). Inline <ca>...</ca> blocks are left as they are."""
+    """(text, stripped directive names, refusal or ""). Directive names are read the way the VPN tool
+    reads them (OpenVPN: quotes and backslashes undone, leading dashes and case ignored), so a quoted
+    or escaped "up" is still an up hook. Inline data blocks (<ca>...</ca>) are kept as they are."""
     out, stripped = [], []
     inline = None
     for line in text.replace("\r\n", "\n").split("\n"):
         s = line.strip()
         if kind == "wireguard":
-            m = re.match(r"^([A-Za-z]+)\s*=", s)
+            m = re.match(r"^[\"']?([A-Za-z]+)[\"']?\s*=", s)
             if m and m.group(1).lower() in WG_HOOKS:
                 stripped.append(m.group(1))
                 continue
@@ -675,28 +729,45 @@ def vpn_sanitize(kind: str, text: str, origin: Path):
             if s.lower() == "</%s>" % inline:
                 inline = None
             continue
-        m = re.match(r"^<([a-z0-9-]+)>$", s.lower())
+        m = re.match(r"^<\s*(/?)\s*([A-Za-z0-9_-]+)\s*>$", s)
         if m:
-            inline = m.group(1)
+            tag = m.group(2).lower()
+            if m.group(1):
+                if tag == "connection":
+                    out.append(line)
+                    continue
+                return "", stripped, "This OpenVPN file has a stray </%s> tag, so Nyxus can not tell how it would be read." % tag
+            if tag == "connection":
+                out.append(line)              # its directives follow and are checked line by line
+                continue
+            if tag not in OVPN_INLINE_DATA:
+                return "", stripped, ("This OpenVPN file has an unknown <%s> block, so Nyxus can not tell how the lines "
+                                      "after it would be read. Ask your VPN provider for a plain profile." % tag[:40])
+            inline = tag
             out.append(line)
             continue
         if not s or s[0] in "#;":
             out.append(line)
             continue
-        word = s.split()[0].lower().lstrip("-")
+        toks = ovpn_tokens(s)
+        if not toks:
+            out.append(line)
+            continue
+        word = toks[0].strip().lower().lstrip("-")
         if word in OVPN_REFUSE:
             return "", stripped, ("This OpenVPN file loads a plugin or another file (%s), which Nyxus does not import. "
                                   "Ask your VPN provider for a plain profile." % word)
         if word in OVPN_STRIP:
             stripped.append(word)
             continue
-        if word in OVPN_FILES:
-            parts = s.split(None, 2)
-            if len(parts) >= 2 and parts[1] != "[inline]" and not parts[1].startswith("/"):
-                arg = parts[1].strip('"')
-                parts[1] = str((origin.parent / arg).resolve())
-                line = " ".join(parts)
+        if word in OVPN_FILES and len(toks) >= 2 and toks[1] != "[inline]":
+            arg = toks[1]
+            if not arg.startswith("/"):
+                arg = str((origin.parent / arg).resolve())
+            line = " ".join([word] + [ovpn_quote(arg)] + [ovpn_quote(t) for t in toks[2:]])
         out.append(line)
+    if inline:
+        return "", stripped, "This OpenVPN file opens a <%s> block that never closes." % inline
     return "\n".join(out), stripped, ""
 
 

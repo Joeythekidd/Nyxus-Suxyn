@@ -499,6 +499,57 @@ class Vpn(Base):
             self.assertFalse(r["ok"])
             self.assertIn("does not import", r["error"])
 
+    def test_openvpn_quoted_and_escaped_directives_are_still_hooks(self):
+        # Q-034c (r2 LOW): OpenVPN undoes quotes and backslashes before it reads a directive name
+        text = OVPN + '"up" /bin/evil\n\'down\' /bin/evil\nu\\p /bin/evil\n--UP /bin/evil\n  route-up\t/x\n'
+        r = self.io("vpn", "import", self.f("q.ovpn", text), env={"NMSTUB_KEEP": str(self.t / "kept")})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["stripped"], ["down", "route-up", "up"])
+        self.assertNotIn("evil", (self.t / "kept").read_text())
+        for bad in ('"plugin" /tmp/evil.so\n', "'config' other.ovpn\n", "plu\\gin /x.so\n", "--Config x\n"):
+            r = self.io("vpn", "import", self.f("p.ovpn", OVPN + bad))
+            self.assertFalse(r["ok"], bad)
+            self.assertIn("does not import", r["error"])
+
+    def test_openvpn_unknown_or_unclosed_inline_block_is_refused(self):
+        # Q-034c (r2 LOW): an unknown <x> or a block that never closes used to let every later line through
+        for text, word in ((OVPN + "<x>\nup /bin/evil\nplugin /tmp/e.so\n", "unknown <x>"),
+                           (OVPN + "<ca>\n-----BEGIN-----\nup /bin/evil\n", "never closes"),
+                           (OVPN + "</ca>\nup /bin/evil\n", "stray")):
+            r = self.io("vpn", "import", self.f("u.ovpn", text))
+            self.assertFalse(r["ok"], text)
+            self.assertIn(word, r["error"])
+        self.assertEqual([c for c in self.calls() if "import" in c], [])
+        # a <connection> block holds directives: they are checked like the rest
+        text = OVPN + "<connection>\nremote b.example 1194\nup /bin/evil\n</connection>\n<ca>\nup data\n</ca>\n"
+        r = self.io("vpn", "import", self.f("c.ovpn", text), env={"NMSTUB_KEEP": str(self.t / "kept")})
+        self.assertTrue(r["ok"], r)
+        kept = (self.t / "kept").read_text()
+        self.assertNotIn("/bin/evil", kept)
+        self.assertIn("up data", kept)
+
+    def test_openvpn_quoted_file_path_stays_one_path(self):
+        # Q-034c (r2 LOW): ca "my ca.crt" became …/my ca.crt" (a broken path)
+        d = self.t / "bundle two"
+        d.mkdir()
+        (d / "my ca.crt").write_text("x")
+        p = d / "office.ovpn"
+        p.write_text(OVPN + 'ca "my ca.crt"\ncert \'me.crt\'\n')
+        r = self.io("vpn", "import", str(p), env={"NMSTUB_KEEP": str(self.t / "kept")})
+        self.assertTrue(r["ok"], r)
+        kept = (self.t / "kept").read_text().splitlines()
+        self.assertIn('ca "%s"' % (d / "my ca.crt"), kept)
+        self.assertIn('cert "%s"' % (d / "me.crt"), kept)
+        mod = importlib.util.module_from_spec(importlib.util.spec_from_file_location("nio", IO))
+        importlib.util.spec_from_file_location("nio", IO).loader.exec_module(mod)
+        self.assertEqual(mod.ovpn_tokens('ca "%s"' % (d / "my ca.crt")), ["ca", str(d / "my ca.crt")])
+
+    def test_wireguard_quoted_hook_key_is_stripped(self):
+        text = WG.replace("[Peer]", '"PostUp" = evil\n[Peer]')
+        r = self.io("vpn", "import", self.f("wq.conf", text), env={"NMSTUB_KEEP": str(self.t / "kept")})
+        self.assertTrue(r["ok"], r)
+        self.assertNotIn("evil", (self.t / "kept").read_text())
+
     def test_key_copy_is_gone_after_import(self):
         # Gate 2 D10: no second copy of the private key left at rest (success AND failure)
         self.assertTrue(self.io("vpn", "import", self.f("home.conf", WG))["ok"])
