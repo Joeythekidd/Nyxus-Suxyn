@@ -412,6 +412,8 @@ Hardware      1.0 Hardware.qml
 Sysmon        1.0 Sysmon.qml
 SetPageNotes       1.0 SetPageNotes.qml
 SetPageCalculator  1.0 SetPageCalculator.qml
+SetPageTerminal    1.0 SetPageTerminal.qml
+SetPageBrowser     1.0 SetPageBrowser.qml
 SetPageOnline  1.0 SetPageOnline.qml
 SetPageStore       1.0 SetPageStore.qml
 SetPageMedia       1.0 SetPageMedia.qml
