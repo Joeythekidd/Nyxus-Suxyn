@@ -1,5 +1,5 @@
 pragma Singleton
-// Nyxus Suxyn — HDMI PORT WATCH.   Q-031d (follows Q-031c, Joseph's delegated decision #53.2, option A)
+// Nyxus Suxyn — HDMI PORT WATCH.   Q-031d (follows Q-031c, option A)
 //
 // Q-031c starts Hyprland on the integrated GPU only, so the NVIDIA card can sleep. The HDMI port of this
 // laptop is wired to the NVIDIA card, so a screen plugged in AFTER that login stays dark until the next
