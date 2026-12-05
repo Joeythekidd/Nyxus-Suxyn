@@ -984,10 +984,10 @@ SetPage {
     }
     function noRollbackReason() {
         var u = String(page.lu.undo || "");
-        return u === "unfinished" ? qsTr("That update did not finish, so it cannot be undone as one change. Settings > Recovery can put the whole system back to a restore point from before it.")
-             : u === "nopair" ? qsTr("No restore point pair was recorded around that update. Settings > Recovery lists the restore points that exist.")
-             : u === "notool" ? qsTr("The undo tool (nyxus-update) is not on this computer.")
-             : u === "oldtool" ? qsTr("The installed undo tool cannot be told which update to undo, so it is not offered (it could undo a different one).")
+        return u === "unfinished" ? qsTr("Not offered: that update did not finish · Recovery can restore a point from before it")
+             : u === "nopair" ? qsTr("Not offered: no restore point pair was recorded around that update · see Recovery")
+             : u === "notool" ? qsTr("Not offered: the undo tool (nyxus-update) is not on this computer")
+             : u === "oldtool" ? qsTr("Not offered: the installed undo tool cannot be pinned to this update, so it could undo a different one")
              : "";
     }
 
@@ -1043,16 +1043,18 @@ SetPage {
             visible: !!page.lu.found && page.needRows.length > 0
             icon: "box"
             title: qsTr("Put the earlier versions back")
+            // one line (SetRow shows a caption's first sentence; the hover shows all of it): the facts joined by " · "
             sub: page.cache.ok === false ? String(page.cache.error || "")
                  : page.cache.packages === undefined ? qsTr("Looking in the package cache…")
                  : page.readyFiles.length === 0
-                   ? qsTr("Not possible here: none of the %1 earlier versions is saved on this computer (the package cache is cleaned after updates). Use the restore point below.").arg(page.needRows.length)
-                   : (page.missingNames.length === 0
-                      ? qsTr("All %1 earlier versions are saved here, each with its signature. One step, checked by the package manager.").arg(page.readyFiles.length)
-                      : qsTr("%1 of %2 are saved; %3 would stay new. The package manager refuses, changing nothing, if the mix does not fit together.")
-                        .arg(page.readyFiles.length).arg(page.needRows.length).arg(page.missingNames.slice(0, 3).join(", ") + (page.missingNames.length > 3 ? "…" : "")))
-                     + (page.addedNames.length > 0 ? " " + page.plural(page.addedNames.length, qsTr("The 1 package it added stays."), qsTr("The %1 packages it added stay.")) : "")
-                     + (page.helperVerbs.indexOf("downgrade-files") < 0 ? " " + qsTr("Needs the newer package helper, which is not installed yet.") : "")
+                   ? qsTr("Not possible here: none of the %1 earlier versions is saved on this computer · use the restore point below").arg(page.needRows.length)
+                   : page.helperVerbs.indexOf("downgrade-files") < 0
+                   ? qsTr("Needs the newer package helper, which is not installed yet · nothing is asked or changed")
+                   : [page.missingNames.length === 0 ? qsTr("All %1 earlier versions are saved here, each signed").arg(page.readyFiles.length)
+                                                     : qsTr("%1 of %2 earlier versions saved").arg(page.readyFiles.length).arg(page.needRows.length),
+                      page.missingNames.length > 0 ? qsTr("%1 stays new").arg(page.missingNames.slice(0, 2).join(", ") + (page.missingNames.length > 2 ? "…" : "")) : "",
+                      page.addedNames.length > 0 ? page.plural(page.addedNames.length, qsTr("1 added package stays"), qsTr("%1 added packages stay")) : "",
+                      qsTr("one step, checked by the package manager")].filter(function (x) { return x !== ""; }).join(" · ")
             Row {
                 SetButton {
                     visible: page.canDowngrade && !page.txBusy
@@ -1071,8 +1073,10 @@ SetPage {
             icon: "refresh"
             title: qsTr("Undo with the restore point")
             sub: page.lu.undo === "ok"
-                 ? qsTr("Every system file that update changed goes back (restore points #%1 → #%2), added packages included. A safety restore point is made first; restart afterwards.").arg(page.lu.pre).arg(page.lu.post)
-                   + (page.lu.kernel ? " " + qsTr("The start-up image is rebuilt because the kernel changed.") : "")
+                 ? [qsTr("Every system file goes back to #%1, added packages included").arg(page.lu.pre),
+                    qsTr("safety restore point first"),
+                    page.lu.kernel ? qsTr("start-up image rebuilt") : "",
+                    qsTr("restart after")].filter(function (x) { return x !== ""; }).join(" · ")
                  : page.noRollbackReason()
             Row {
                 spacing: 8
@@ -1125,6 +1129,19 @@ SetPage {
                     onClicked: Bus.openSettings("recovery")
                 }
             }
+        }
+        // the whole answer in plain words, not only its first sentence (the row's caption)
+        Text {
+            visible: page.undoHeadline !== "" && !page.txBusy && page.undoDetail.search(/[.!?]\s+\S/) > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s6
+            Layout.rightMargin: Theme.s6
+            renderType: Theme.textCrisp
+            wrapMode: Text.WordWrap
+            text: page.undoDetail
+            color: page.undoDone ? Theme.textMuted : Theme.warn
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tLabel
         }
     }
 

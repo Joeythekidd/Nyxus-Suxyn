@@ -13,7 +13,7 @@ pragma ComponentBehavior: Bound
 //   · system file back in place pkexec nyxus-recovery-helper restore-root NUM REL keep-both|replace (+ -undo ID)
 //   · home restore points       pkexec nyxus-recovery-helper home-browse on (once: read-only access for this account)
 // Keyboard: arrows move, Enter opens, Space marks, Backspace / Alt+Left goes up a folder, Escape goes back,
-// Ctrl+A marks all, the Menu key (or Shift+F10) opens the row's menu. Mouse: click, Ctrl+click marks,
+// Ctrl+A marks all, Ctrl+Z undoes the last restore, the Menu key (or Shift+F10) opens the row's menu. Mouse: click, Ctrl+click marks,
 // double-click opens, right-click opens the menu.
 import Quickshell
 import Quickshell.Io
@@ -608,6 +608,7 @@ Item {
                     else if (ev.key === Qt.Key_Home) br.cur = 0;
                     else if (ev.key === Qt.Key_End) br.cur = n - 1;
                     else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) br.openPoint(br.shown[br.cur]);
+                    else if (ev.key === Qt.Key_Z && (ev.modifiers & Qt.ControlModifier)) br.undoLast();
                     else if (ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) br.pointMenu(br.shown[br.cur]);
                     else return;
                     listView.positionViewAtIndex(br.cur, ListView.Contain);
@@ -743,6 +744,7 @@ Item {
                     else if (ev.key === Qt.Key_End) br.fcur = n - 1;
                     else if (ev.key === Qt.Key_Space) br.toggleMark(br.entries[br.fcur].name);
                     else if (ev.key === Qt.Key_A && (ev.modifiers & Qt.ControlModifier)) br.markAll();
+                    else if (ev.key === Qt.Key_Z && (ev.modifiers & Qt.ControlModifier)) br.undoLast();
                     else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) br.activate(br.entries[br.fcur]);
                     else if (ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) br.fileMenu(br.entries[br.fcur]);
                     else return;
@@ -871,7 +873,7 @@ Item {
             SetGlyph { name: br.resultOk ? "check" : "warn"; size: 14; color: br.resultOk ? Theme.ok : Theme.warn; Layout.alignment: Qt.AlignTop }
             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: br.resultText
                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
-            SetButton { visible: br.lastIds.length > 0; text: qsTr("Undo"); icon: "undo"; small: true; tone: br.tone; busy: undoProc.running; busyText: qsTr("Undoing…")
+            SetButton { visible: br.lastIds.length > 0; text: qsTr("Undo"); icon: "undo"; small: true; tone: br.tone; busy: undoProc.running; busyText: qsTr("Undoing…"); keys: qsTr("Ctrl+Z")
                         Layout.alignment: Qt.AlignTop; onClicked: br.undoLast() }
             SetButton { visible: br.lastFolder !== ""; text: qsTr("Show in Files"); icon: "folder"; small: true; ghost: true; tone: br.tone
                         Layout.alignment: Qt.AlignTop; onClicked: br.showInFiles(br.lastFolder) }
@@ -983,7 +985,8 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 SetField { id: destField; Layout.fillWidth: true; text: br.sheetDest; placeholder: qsTr("Folder to restore into")
-                           onEdited: function (t) { br.sheetDest = t; } Accessible.name: qsTr("Folder to restore into") }
+                           onEdited: function (t) { br.sheetDest = t; } onAccepted: br.startRestore()
+                           Accessible.name: qsTr("Folder to restore into") }
                 SetButton { text: qsTr("Choose…"); icon: "folder"; small: true; tone: br.tone; busy: pickProc.running; busyText: qsTr("Choosing…"); onClicked: br.pickFolder() }
             }
             Text { visible: br.sheetNote !== ""; renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap
