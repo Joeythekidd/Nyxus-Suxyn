@@ -190,6 +190,7 @@ Item {
             font.weight: Font.DemiBold
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Delete reminder")
+            KitTip { hovered: delHov.hovered; text: qsTr("Delete reminder"); alignEnd: true }
             HoverHandler {
                 id: delHov
                 cursorShape: Qt.PointingHandCursor

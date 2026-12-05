@@ -39,7 +39,7 @@ echo "   $n shell scripts"
 echo "== 3. linters"
 # Known good today; the others (assets, exec-bits, image-dns, part6, settings-index, sudoers-order, sysmon-app,
 # theme-switch, agenda-sync) fail on the baseline and are reported, not gated.
-GATED="check-deps check-display-features check-gtk-css check-live-ssh check-readout-labels check-resolver"
+GATED="check-esc-tooltips check-deps check-display-features check-gtk-css check-live-ssh check-readout-labels check-resolver"
 if [ -d scripts ] && ls scripts/check-*.py >/dev/null 2>&1; then
   for l in scripts/check-*.py; do
     b=$(basename "$l" .py); [ "$b" = check-pdeathsig ] && continue  # run as step 4b

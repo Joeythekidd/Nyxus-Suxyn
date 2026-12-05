@@ -1074,6 +1074,7 @@ AppWindow {
                         }
                         NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: Theme.textMuted }
                         HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
+                        KitTip { hovered: xHov.hovered; text: qsTr("Remove place"); alignEnd: true }
                         TapHandler { onTapped: win.removePlace(pr.modelData.name) }
                     }
                 }

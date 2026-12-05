@@ -25,6 +25,44 @@ SetPage {
     property bool listFailed: false
     property string pollText: ""
 
+    // Q-023: the gestures the compositor is configured with, read from its own config
+    // (never written here). [{ fingers, dir, action }]
+    property var gestures: []
+    property bool gesturesProbed: false
+    function gestureText(g) {
+        var f = g.fingers === 1 ? qsTr("One finger") : (g.fingers === 2 ? qsTr("Two fingers") : (g.fingers === 3 ? qsTr("Three fingers") : (g.fingers === 4 ? qsTr("Four fingers") : qsTr("%1 fingers").arg(g.fingers))));
+        var d = { horizontal: qsTr("swipe left or right"), vertical: qsTr("swipe up or down"),
+                  left: qsTr("swipe left"), right: qsTr("swipe right"), up: qsTr("swipe up"), down: qsTr("swipe down"),
+                  pinch: qsTr("pinch"), pinchin: qsTr("pinch in"), pinchout: qsTr("pinch out") };
+        return f + " " + (d[g.dir] || g.dir);
+    }
+    function gestureDoes(g) {
+        var a = String(g.action);
+        if (a === "workspace") return qsTr("Glide between workspaces");
+        if (a === "fullscreen") return qsTr("Full screen");
+        if (a === "close") return qsTr("Close the window");
+        if (a === "float") return qsTr("Float or tile the window");
+        return a;
+    }
+    Process {
+        id: gestureProbe
+        running: false
+        command: ["sh", "-c",
+            'for f in "$HOME/.config/hypr/hyprland.conf" "$HOME"/.config/hypr/conf.d/*.conf; do '
+          + '[ -r "$f" ] && grep -hE "^[[:space:]]*gesture[[:space:]]*=" "$f"; done; true']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = [], ls = String(this.text).split("\n");
+                for (var i = 0; i < ls.length; ++i) {
+                    var m = /gesture\s*=\s*([0-9]+)\s*,\s*([a-z]+)\s*,\s*([a-z]+)/.exec(ls[i]);
+                    if (m) out.push({ fingers: Number(m[1]), dir: m[2], action: m[3] });
+                }
+                page.gestures = out;
+                page.gesturesProbed = true;
+            }
+        }
+    }
+
     readonly property bool follow: SettingsStore.numberValue("mouse_follow", 1) !== 0
 
     Process {
@@ -76,7 +114,7 @@ SetPage {
         polling.running = true;
     }
 
-    Component.onCompleted: { devices.running = true; polling.running = true; }
+    Component.onCompleted: { devices.running = true; polling.running = true; gestureProbe.running = true; }
 
     SetInstGeneric {
         label: qsTr("Pointer")
@@ -197,6 +235,35 @@ SetPage {
 
         SetRow {
             icon: "mouse"
+            title: qsTr("Tap and drag")
+            sub: qsTr("Tap, then touch down again and slide to drag something")
+            SetSwitch { key: "touchpad_tap_drag"; defaultValue: true; tone: page.tone }
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("Two-finger click")
+            sub: qsTr("Pressing the pad with two fingers is a right click · off uses the pad's corners")
+            SetSwitch { key: "touchpad_two_finger_click"; defaultValue: false; tone: page.tone }
+        }
+
+        SetRow {
+            icon: "gauge"
+            title: qsTr("Pointer speed")
+            sub: qsTr("Same as Speed under Pointer · touchpad and mouse share it")
+            SetSlider {
+                key: "mouse_sensitivity"
+                tone: page.tone
+                from: -1; to: 1; snap: 0.05; defaultValue: 0
+                format: function (v) {
+                    if (Math.abs(v) < 0.001) return qsTr("Default");
+                    return (v > 0 ? "+" : "") + Math.round(v * 100) + "%";
+                }
+            }
+        }
+
+        SetRow {
+            icon: "mouse"
             title: qsTr("Scroll speed")
             sub: qsTr("Touchpad scroll speed")
 
@@ -205,6 +272,32 @@ SetPage {
                 tone: page.tone
                 from: 0.2; to: 3.0; snap: 0.1; defaultValue: 1.0
                 suffix: "×"
+            }
+        }
+    }
+
+    // ══ GESTURES (read from the compositor's own configuration) ════════
+    SetCard {
+        heading: qsTr("Touchpad gestures")
+        tone: page.tone
+        visible: page.touchpads.length > 0
+        note: qsTr("What swiping on the touchpad does. These come from the desktop's configuration and are shown here, not changed here.")
+
+        SetRow {
+            visible: page.gesturesProbed && page.gestures.length === 0
+            icon: "mouse"
+            title: qsTr("No gestures are set up")
+            sub: qsTr("Nothing is bound to a swipe or a pinch")
+        }
+
+        Repeater {
+            model: page.gestures
+            delegate: SetRow {
+                id: grow
+                required property var modelData
+                icon: "mouse"
+                title: page.gestureText(grow.modelData)
+                sub: page.gestureDoes(grow.modelData)
             }
         }
     }
@@ -283,6 +376,6 @@ SetPage {
         keys: ["mouse_sensitivity", "mouse_accel_profile", "mouse_natural_scroll",
                "mouse_scroll_factor", "mouse_left_handed", "mouse_follow",
                "touchpad_tap", "touchpad_natural_scroll", "touchpad_dwt",
-               "touchpad_scroll_factor"]
+               "touchpad_scroll_factor", "touchpad_tap_drag", "touchpad_two_finger_click"]
     }
 }

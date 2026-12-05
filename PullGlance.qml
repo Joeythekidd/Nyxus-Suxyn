@@ -43,7 +43,7 @@ import "NyxOpen.js" as NyxOpen
 Scope {
     id: pd
 
-    readonly property var screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    readonly property var screen: Prefs.primaryScreen   // Q-010: the main screen (was screens[0])
     readonly property bool open: Bus.pullDownOpen
 
     function _fullscreenNow() {
@@ -55,7 +55,7 @@ Scope {
     onFullscreenChanged: if (pd.fullscreen) Bus.pullDownOpen = false
 
     readonly property bool edgeWanted: SettingsStore.boolValue("pulldown_edge", true)
-    readonly property bool onTv: pd.screen && String(pd.screen.name || "").indexOf("HDMI") === 0
+    readonly property bool onTv: Prefs.tvScreen(pd.screen)
     readonly property bool armed: pd.edgeWanted && !pd.fullscreen && !pd.onTv && !Prefs.arcadeMode
 
     readonly property int holdMs: 200

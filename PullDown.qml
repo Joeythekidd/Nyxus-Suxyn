@@ -52,7 +52,7 @@ import QtQuick.Layouts
 Scope {
     id: pd
 
-    readonly property var screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    readonly property var screen: Prefs.primaryScreen   // Q-010: the main screen (was screens[0])
     readonly property bool open: Bus.pullDownOpen
 
     // The same question Widgets.qml asks before it animates a chip.
@@ -67,7 +67,7 @@ Scope {
     // `pulldown_edge` (Settings > Taskbar): the top-edge touch can be switched
     // off and the sheet kept on its key alone.
     readonly property bool edgeWanted: SettingsStore.boolValue("pulldown_edge", true)
-    readonly property bool onTv: pd.screen && String(pd.screen.name || "").indexOf("HDMI") === 0
+    readonly property bool onTv: Prefs.tvScreen(pd.screen)
     readonly property bool armed: pd.edgeWanted && !pd.fullscreen && !pd.onTv && !Prefs.arcadeMode
 
     readonly property int holdMs: 200       // how long the pointer rests on the edge

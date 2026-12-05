@@ -732,6 +732,7 @@ PanelWindow {
                                                         font.pixelSize: Theme.tCaption
                                                     }
                                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                                                    KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                                     TapHandler {
                                                         onTapped: root.closeClient(slot.modelData)
                                                     }

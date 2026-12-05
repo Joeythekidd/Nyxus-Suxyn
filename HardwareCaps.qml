@@ -246,6 +246,13 @@ Singleton {
     }
 
     readonly property bool hasKbdLed: caps.kbdLeds.length > 0
+
+    // Q-023 hw-laptop: Fn lock. Absent from the document on an older helper and on machines whose
+    // kernel exposes no documented Fn-lock interface; both read as "not supported" and the page hides it.
+    readonly property var fnLock: (caps.doc && caps.doc.fn_lock && caps.doc.fn_lock.present === true) ? caps.doc.fn_lock : null
+    readonly property bool hasFnLock: caps.fnLock !== null && typeof caps.fnLock.on === "boolean"
+    readonly property bool canSetFnLock: caps.hasFnLock && (caps.fnLock.writable === true
+                                         || (caps.fnLock.root_writable === true && caps.hasPkexec))
     readonly property bool canSetKbdLed:
         caps.hasKbdLed && (caps.kbdLeds[0].writable === true
                            || (caps.kbdLeds[0].root_writable === true && caps.hasPkexec))
