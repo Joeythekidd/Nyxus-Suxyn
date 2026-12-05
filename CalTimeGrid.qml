@@ -19,7 +19,7 @@ import "CalendarLayout.js" as CL
 //                question, the same rule the month grid already has)
 //
 // What it DOES with the pointer, so the window needs no maths of its own:
-//   tap an event            eventTapped(ev)        right-click: eventMenu(ev)
+//   tap an event            eventTapped(ev) (choose), double-tap: eventOpened(ev)   right-click: eventMenu(ev)
 //   tap an empty slot       dayTapped(iso)
 //   double-click a slot     createRequested(iso, start, start + 60)
 //   drag across empty slots createRequested(iso, start, end)   (15 min steps)
@@ -49,7 +49,9 @@ Item {
     property string tz2Abbr: ""                                  // a second zone beside the hours ("" = none)
     property int tz2Offset: 0                                    // minutes it is ahead of this machine
 
-    signal eventTapped(var ev)
+    signal eventTapped(var ev)               // one click: choose it
+    signal eventOpened(var ev)               // double click: open it
+    property string chosenKey: ""            // "id|occurrence" of the chosen event (drawn with a focus ring)
     signal eventMenu(var ev)
     signal dayTapped(string iso)
     signal dayDoubleTapped(string iso)
@@ -270,7 +272,9 @@ Item {
                                 elide: Text.ElideRight
                             }
                             HoverHandler { cursorShape: tg.canMoveDay(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
-                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev) }
+                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev); onDoubleTapped: tg.eventOpened(pill.ev) }
+                            Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: tg.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
+                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(pill.ev) }
                             // drag a bar sideways onto another day (whole days; the times and the length stay)
                             DragHandler {
@@ -542,7 +546,9 @@ Item {
                                 }
                             }
                             HoverHandler { id: bh; cursorShape: blk.movable ? Qt.OpenHandCursor : Qt.PointingHandCursor }
-                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(blk.ev) }
+                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(blk.ev); onDoubleTapped: tg.eventOpened(blk.ev) }
+                            Rectangle { anchors.fill: parent; radius: 6; color: "transparent"; visible: tg.chosenKey === blk.ev.id + "|" + (blk.ev.occ || blk.ev.iso)
+                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(blk.ev) }
 
                             // the move zone: the whole block but its bottom edge, which is the resize grip. Two handlers on

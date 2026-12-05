@@ -27,7 +27,9 @@ Item {
     property string tomorrowIso: ""
     property string dimBefore: ""           // rows on days before this are dimmed (search shows the past too)
 
-    signal eventTapped(var ev)
+    signal eventTapped(var ev)               // one click: choose it
+    signal eventOpened(var ev)               // double click: open it
+    property string chosenKey: ""
     signal eventMenu(var ev)
     signal dayTapped(string iso)
 
@@ -214,7 +216,10 @@ Item {
                                 }
                             }
                             HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData) }
+                            TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData)
+                                         onDoubleTapped: if (!row.note) ag.eventOpened(row.modelData) }
+                            Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; visible: !row.note && ag.chosenKey === row.modelData.id + "|" + (row.modelData.occ || row.modelData.iso)
+                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (!row.note) ag.eventMenu(row.modelData) }
                         }
                     }
