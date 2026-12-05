@@ -299,6 +299,7 @@ Item {
         if (i && i.ok && i.now === "gone") s += " · " + qsTr("not on the computer now");
         return s;
     }
+    onSheetModeChanged: if (br.sheetOpen && br.sheetMode === "to-folder") Qt.callLater(function () { destField.focusField(); })
     function pickFolder() {
         if (pickProc.running) return;
         pickProc.command = ["python3", br.io, "pick-folder", br.sheetDest];
@@ -734,6 +735,7 @@ Item {
                 Keys.onPressed: function (ev) {
                     var n = br.entries.length;
                     if (br.sheetOpen) return;
+                    if (br.lsBusy && ev.key !== Qt.Key_Escape) { ev.accepted = true; return; }
                     if (ev.key === Qt.Key_Escape) { br.backToList(); ev.accepted = true; return; }
                     if (ev.key === Qt.Key_Backspace || (ev.key === Qt.Key_Left && (ev.modifiers & Qt.AltModifier)) || (ev.key === Qt.Key_Up && (ev.modifiers & Qt.AltModifier))) { br.up(); ev.accepted = true; return; }
                     if (n === 0) return;
@@ -791,13 +793,13 @@ Item {
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideMiddle
                                text: fr.modelData.name + (fr.modelData.kind === "link" ? "  →  " + fr.modelData.target : "")
                                color: fr.modelData.readable ? Theme.text : Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
-                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 64; horizontalAlignment: Text.AlignRight
+                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 76; horizontalAlignment: Text.AlignRight
                                text: fr.modelData.kind === "file" ? br.human(fr.modelData.size) : ""
                                color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
-                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 124; horizontalAlignment: Text.AlignRight
+                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 150; horizontalAlignment: Text.AlignRight
                                text: br.mtimeText(fr.modelData.mtime); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                         Item {
-                            Layout.preferredWidth: 112; Layout.preferredHeight: 24
+                            Layout.preferredWidth: 128; Layout.preferredHeight: 24
                             SetChip { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                                       visible: fr.modelData.now === "gone" || fr.modelData.now === "changed"
                                       text: br.nowText(fr.modelData); tone: fr.modelData.now === "gone" ? "warn" : "dim" }
@@ -926,6 +928,7 @@ Item {
             if (ev.key === Qt.Key_Down) { br.sheetMode = opts[Math.min(opts.length - 1, i + 1)]; ev.accepted = true; }
             else if (ev.key === Qt.Key_Up) { br.sheetMode = opts[Math.max(0, i - 1)]; ev.accepted = true; }
             else if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && !destField.inputItem.activeFocus) { br.startRestore(); ev.accepted = true; }
+            else if (ev.key === Qt.Key_O && (ev.modifiers & Qt.ControlModifier)) { br.sheetMode = "to-folder"; br.pickFolder(); ev.accepted = true; }
         }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
         Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.copperGlow, 0.35) }
@@ -988,7 +991,7 @@ Item {
                 SetField { id: destField; Layout.fillWidth: true; text: br.sheetDest; placeholder: qsTr("Folder to restore into")
                            onEdited: function (t) { br.sheetDest = t; } onAccepted: br.startRestore()
                            Accessible.name: qsTr("Folder to restore into") }
-                SetButton { text: qsTr("Choose…"); icon: "folder"; small: true; tone: br.tone; busy: pickProc.running; busyText: qsTr("Choosing…"); onClicked: br.pickFolder() }
+                SetButton { text: qsTr("Choose…"); icon: "folder"; small: true; tone: br.tone; busy: pickProc.running; busyText: qsTr("Choosing…"); keys: qsTr("Ctrl+O"); onClicked: br.pickFolder() }
             }
             Text { visible: br.sheetNote !== ""; renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap
                    text: br.sheetNote; color: Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
