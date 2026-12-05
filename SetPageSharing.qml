@@ -45,11 +45,17 @@ SetPage {
         if (!page.devShown) { if (devModel.count > 0) devModel.clear(); return; }
         if (page.devPage > page.devPages - 1) { page.devPage = page.devPages - 1; return; }   // re-enters via onDevPageChanged
         var all = NearbyShare.devices, from = page.devPage * page.devPageSize;
-        var want = all.slice(from, from + page.devPageSize);
+        var want = all.slice(from, from + page.devPageSize), wanted = {};
+        for (var w = 0; w < want.length; w++) wanted[String(want[w].fingerprint)] = true;
         for (var i = 0; i < want.length; i++) {
             var r = page.devRole(want[i]), at = -1;
             for (var j = i; j < devModel.count; j++) if (devModel.get(j).fp === r.fp) { at = j; break; }
-            if (at < 0) { devModel.insert(i, r); continue; }
+            if (at < 0) {
+                // a device new to this page takes over a row whose device left it (its text changes, the row
+                // stays): a page flip or a flood re-uses the 8 rows instead of building new ones
+                if (i < devModel.count && !wanted[devModel.get(i).fp]) at = i;
+                else { devModel.insert(i, r); continue; }
+            }
             if (at !== i) devModel.move(at, i, 1);
             var cur = devModel.get(i);
             for (var k in r) if (cur[k] !== r[k]) devModel.setProperty(i, k, r[k]);
