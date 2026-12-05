@@ -1534,7 +1534,7 @@ AppWindow {
         color: Theme.soften(win.tone(av.email), 0.22)
         border.width: Theme.hair
         border.color: win.tone(av.email)
-        Text {
+        Text { textFormat: Text.PlainText;
             anchors.centerIn: parent
             text: win.initials(av.name, av.email)
             color: Theme.text
@@ -1544,7 +1544,7 @@ AppWindow {
             renderType: Theme.textCrisp
         }
     }
-    component Label: Text {
+    component Label: Text { textFormat: Text.PlainText;
         color: Theme.textMuted
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
@@ -1567,7 +1567,7 @@ AppWindow {
             id: chpRow
             anchors.centerIn: parent
             spacing: Theme.s2
-            Text { text: chp.text; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 180 }
+            Text { textFormat: Text.PlainText; text: chp.text; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 180 }
             NyxIcon { visible: chp.closable; name: "x"; size: 10; color: chX.hovered ? Theme.text : Theme.textMuted; HoverHandler { id: chX } TapHandler { onTapped: chp.closed() } }
         }
     }
@@ -1676,7 +1676,7 @@ AppWindow {
                             Layout.preferredHeight: 34
                             Layout.topMargin: Theme.s3
                             Rectangle { id: dot; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: win.toneAt(acctCol.modelData.colour) }
-                            Text {
+                            Text { textFormat: Text.PlainText;
                                 anchors.left: dot.right; anchors.leftMargin: Theme.s3; anchors.right: stateIcon.left; anchors.rightMargin: Theme.s2
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: win.acctName(acctCol.modelData)
@@ -1766,7 +1766,7 @@ AppWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s2
-                            Text {
+                            Text { textFormat: Text.PlainText;
                                 Layout.fillWidth: true
                                 text: win.serverResults ? qsTr("Search results") : win.folderLabel
                                 color: Theme.text
@@ -1815,7 +1815,7 @@ AppWindow {
                                 anchors.margins: Theme.s3
                                 spacing: Theme.s2
                                 NyxIcon { name: "warn"; size: 16; color: Theme.warn }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.listError + " " + qsTr("Showing what's saved on this computer."); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.listError + " " + qsTr("Showing what's saved on this computer."); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                                 Tool { mark: qsTr("Retry"); onTapped: win.checkAll() }
                             }
                         }
@@ -1874,7 +1874,7 @@ AppWindow {
                                         Layout.fillWidth: true
                                         spacing: Theme.s2
                                         NyxIcon { visible: row.m.vipFrom; name: "heart"; size: 12; color: Theme.copper }
-                                        Text {
+                                        Text { textFormat: Text.PlainText;
                                             Layout.fillWidth: win.density !== "compact"
                                             Layout.maximumWidth: win.density === "compact" ? row.width * 0.32 : 100000
                                             text: win.who(row.m.from) || qsTr("(no sender)")
@@ -1885,7 +1885,7 @@ AppWindow {
                                             elide: Text.ElideRight
                                             renderType: Theme.textCrisp
                                         }
-                                        Text {
+                                        Text { textFormat: Text.PlainText;
                                             visible: win.density === "compact"
                                             Layout.fillWidth: true
                                             text: row.m.subject || qsTr("(no subject)")
@@ -1897,19 +1897,19 @@ AppWindow {
                                             visible: row.m.count > 1
                                             implicitWidth: cnt.implicitWidth + 10; implicitHeight: 16; radius: 8
                                             color: Theme.elevated; border.width: Theme.hair; border.color: Theme.lookSeam
-                                            Text { id: cnt; anchors.centerIn: parent; text: String(row.m.count); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                                            Text { textFormat: Text.PlainText; id: cnt; anchors.centerIn: parent; text: String(row.m.count); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                         }
                                         NyxIcon { visible: row.m.muted; name: "sound"; size: 12; color: Theme.textDim; opacity: 0.7 }
                                         NyxIcon { visible: !!row.m.answered; name: "prev"; size: 12; color: Theme.textDim }
                                         NyxIcon { visible: !!row.m.attach; name: "clip"; size: 12; color: Theme.textMuted }
                                         Rectangle { visible: row.m.fcol >= 0; width: 8; height: 8; radius: 2; rotation: 45; color: row.m.fcol >= 0 ? win.flagTones[row.m.fcol] : "transparent" }
-                                        Text { text: win.when(row.m.date); color: row.unread ? Theme.accent : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                                        Text { textFormat: Text.PlainText; text: win.when(row.m.date); color: row.unread ? Theme.accent : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                     }
                                     RowLayout {
                                         visible: win.density !== "compact"
                                         Layout.fillWidth: true
                                         spacing: Theme.s1
-                                        Text {
+                                        Text { textFormat: Text.PlainText;
                                             Layout.fillWidth: true
                                             text: row.m.subject || qsTr("(no subject)")
                                             color: row.unread ? Theme.text : Theme.textMuted
@@ -1931,7 +1931,7 @@ AppWindow {
                                             TapHandler { onTapped: win.flag([row.m], "flagged", !row.m.flagged, true) }
                                         }
                                     }
-                                    Text {
+                                    Text { textFormat: Text.PlainText;
                                         visible: win.pl > 0
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: win.pl * (win.density === "roomy" ? 17 : win.density === "compact" ? 15 : 16)
@@ -1976,7 +1976,7 @@ AppWindow {
                                 visible: !win.shown.length
                                 spacing: Theme.s2
                                 NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.syncing ? "refresh" : win.query.length ? "search" : win.folder === "@vip" ? "heart" : win.folder === "@snoozed" ? "clock" : win.folder === "@followups" ? "bell" : win.folderGlyph(win.folderUse); size: 32; color: Theme.textDim }
-                                Text {
+                                Text { textFormat: Text.PlainText;
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
@@ -2026,7 +2026,7 @@ AppWindow {
                         width: parent.width - Theme.s8 * 2
                         spacing: Theme.s3
                         NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.bodyError.length ? "warn" : "mail"; size: 40; color: win.bodyError.length ? Theme.warn : Theme.textDim }
-                        Text {
+                        Text { textFormat: Text.PlainText;
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
@@ -2037,7 +2037,7 @@ AppWindow {
                             renderType: Theme.textCrisp
                         }
                         Tool { Layout.alignment: Qt.AlignHCenter; visible: win.bodyError.length > 0 && !!win.curMsg; mark: qsTr("Try again"); onTapped: win.loadBody(win.curMsg) }
-                        Text {
+                        Text { textFormat: Text.PlainText;
                             Layout.fillWidth: true
                             visible: !win.bodyError.length && !win.selRows.length
                             horizontalAlignment: Text.AlignHCenter
@@ -2054,7 +2054,7 @@ AppWindow {
                         anchors.fill: parent
                         anchors.margins: Theme.s6
                         spacing: Theme.s3
-                        Text { Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
                         Label { Layout.fillWidth: true; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.accent }
                         Label { Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.warn; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
                         RowLayout {
@@ -2064,7 +2064,7 @@ AppWindow {
                             Tool { icon: "pen"; mark: qsTr("Edit"); onTapped: win.unschedule(readBox.sched, true) }
                             Tool { icon: "x"; mark: qsTr("Don't send"); onTapped: win.unschedule(readBox.sched, false) }
                         }
-                        Text { Layout.fillWidth: true; Layout.fillHeight: true; text: readBox.sched ? (readBox.sched.text || "") : ""; wrapMode: Text.Wrap; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; Layout.fillHeight: true; text: readBox.sched ? (readBox.sched.text || "") : ""; wrapMode: Text.Wrap; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     // a follow-up on something sent
                     ColumnLayout {
@@ -2073,11 +2073,11 @@ AppWindow {
                         width: parent.width - Theme.s8 * 2
                         spacing: Theme.s3
                         NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "bell"; size: 36; color: Theme.accent }
-                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("“%1” to %2").arg(readBox.rem.subject).arg(readBox.rem.to || "") : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("“%1” to %2").arg(readBox.rem.subject).arg(readBox.rem.to || "") : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                         Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("Mail reminds you %1 if nobody has answered by then, and lets it go by itself when someone does.").arg(win.whenWords(readBox.rem.until * 1000)) : "" }
                         Tool { Layout.alignment: Qt.AlignHCenter; icon: "check"; mark: qsTr("Remove the reminder"); onTapped: win.dropReminder(readBox.rem) }
                     }
-                    Text {
+                    Text { textFormat: Text.PlainText;
                         anchors.centerIn: parent
                         visible: win.bodyLoading
                         text: qsTr("Opening…")
@@ -2106,7 +2106,7 @@ AppWindow {
                                 Chip { visible: !!win.body && win.body.acct === "@file"; text: qsTr("Opened from a file"); tint: Theme.copper }
                                 Item { Layout.fillWidth: true }
                             }
-                            Text {
+                            Text { textFormat: Text.PlainText;
                                 Layout.fillWidth: true
                                 text: win.body ? (win.body.subject || qsTr("(no subject)")) : ""
                                 wrapMode: Text.Wrap
@@ -2132,7 +2132,7 @@ AppWindow {
                                     spacing: 2
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { Layout.maximumWidth: readCol.width * 0.45; text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                                        Text { textFormat: Text.PlainText; Layout.maximumWidth: readCol.width * 0.45; text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         NyxIcon { visible: !!win.body && !!win.body.from && !!win.vipSet[String(win.body.from.email).toLowerCase()]; name: "heart"; size: 12; color: Theme.copper }
                                         Label { Layout.fillWidth: true; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
                                         Label { text: win.body ? Qt.formatDateTime(new Date(win.body.date * 1000), "ddd d MMM yyyy, hh:mm") : "" }
@@ -2247,7 +2247,7 @@ AppWindow {
                                             NyxIcon { name: chip.modelData.risky ? "warn" : /^image\//.test(chip.modelData.type) ? "img" : /pdf|text/.test(chip.modelData.type) ? "note" : "clip"; size: 18; color: chip.modelData.risky ? Theme.warn : Theme.accent }
                                             ColumnLayout {
                                                 spacing: 0
-                                                Text { Layout.maximumWidth: 150; text: chip.modelData.name; elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                                Text { textFormat: Text.PlainText; Layout.maximumWidth: 150; text: chip.modelData.name; elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                                                 Label { text: win.fmtSize(chip.modelData.size) + (chip.modelData.risky ? "  ·  " + qsTr("can run programs") : "") }
                                             }
                                             Tool { icon: "eye"; tip: qsTr("Open"); onTapped: win.openAttachment(chip.modelData, false) }
@@ -2318,8 +2318,8 @@ AppWindow {
                     width: Math.min(560, parent.width - Theme.s8 * 2)
                     spacing: Theme.s4
                     NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "mail"; size: 48; color: Theme.accent }
-                    Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: qsTr("All your mail, in Nyxus"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 24; renderType: Theme.textCrisp }
-                    Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: qsTr("iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — as many as you like, side by side. Thunderbird keeps working too."); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: qsTr("All your mail, in Nyxus"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 24; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: qsTr("iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — as many as you like, side by side. Thunderbird keeps working too."); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     SetButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("Add an account"); primary: true; onClicked: win.openSheet("setup") }
                     Tool { Layout.alignment: Qt.AlignHCenter; icon: "folder"; mark: qsTr("Open a saved message (.eml)"); onTapped: win.openEml() }
                 }
@@ -2332,7 +2332,7 @@ AppWindow {
             Layout.preferredHeight: 22
             spacing: Theme.s3
             NyxIcon { visible: win.hoverLink.length > 0; name: "globe"; size: 12; color: Theme.accent }
-            Text {
+            Text { textFormat: Text.PlainText;
                 Layout.fillWidth: true
                 text: win.hoverLink.length ? qsTr("Opens %1").arg(win.hoverLink) + (win.body && win.body.deceptive && win.body.deceptive[win.hoverLink] ? "  —  " + qsTr("not the site the text names") : "")
                     : win.notice.length ? win.notice : win.curAcct ? qsTr("%1 messages · %2").arg(win.msgs.length).arg(win.curAcct.email) : ""
@@ -2365,7 +2365,7 @@ AppWindow {
             anchors.centerIn: parent
             spacing: Theme.s2
             NyxIcon { name: "mail"; size: 14; color: Theme.accent }
-            Text { id: ghostText; Layout.maximumWidth: 230; elide: Text.ElideRight; text: ghost.rows.length === 1 ? (ghost.rows[0].subject || qsTr("(no subject)")) : qsTr("%1 messages").arg(ghost.rows.length); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; id: ghostText; Layout.maximumWidth: 230; elide: Text.ElideRight; text: ghost.rows.length === 1 ? (ghost.rows[0].subject || qsTr("(no subject)")) : qsTr("%1 messages").arg(ghost.rows.length); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         }
     }
 
@@ -2387,7 +2387,7 @@ AppWindow {
             anchors.centerIn: parent
             spacing: Theme.s4
             NyxIcon { name: "next"; size: 16; color: Theme.accent }
-            Text { text: qsTr("Sending in %1 s…").arg(win.undoLeft); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; text: qsTr("Sending in %1 s…").arg(win.undoLeft); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             SetButton { text: qsTr("Undo"); onClicked: win.undoSend() }
             Tool { mark: qsTr("Send now"); onTapped: { undoT.stop(); win.reallySend(); } }
         }

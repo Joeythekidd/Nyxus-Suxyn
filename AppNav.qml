@@ -114,7 +114,7 @@ Item {
                 size: 16
                 color: n.current ? Theme.text : Theme.textMuted
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 Layout.fillWidth: true
                 text: n.label
                 color: n.current ? Theme.text : Theme.textMuted
@@ -134,7 +134,7 @@ Item {
                     radius: height / 2
                     color: n.current ? Theme.copper : Theme.soften(Theme.copper, 0.85)
                 }
-                Text {
+                Text { textFormat: Text.PlainText;
                     id: bdg
                     anchors.centerIn: parent
                     text: n.count
@@ -145,7 +145,7 @@ Item {
                     renderType: Theme.textCrisp
                 }
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 visible: n.count.length > 0 && !n.badge
                 text: n.count
                 color: Theme.textDim

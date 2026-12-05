@@ -653,7 +653,7 @@ AppWindow {
             opacity: chipHov.hovered ? Theme.aHover : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
         }
-        Text {
+        Text { textFormat: Text.PlainText;
             id: chipText
             anchors.centerIn: parent
             text: chip.label
@@ -762,7 +762,7 @@ AppWindow {
                                 size: 14
                                 color: tabItem.current ? Theme.accent : Theme.textMuted
                             }
-                            Text {
+                            Text { textFormat: Text.PlainText;
                                 id: tabLabel
                                 anchors.left: tabGlyph.right
                                 anchors.leftMargin: Theme.s2
@@ -865,7 +865,7 @@ AppWindow {
                         else ev.accepted = win.onKey(ev.key, ev.modifiers, ev.text) && ev.key !== Qt.Key_Escape;
                     }
                 }
-                Text {
+                Text { textFormat: Text.PlainText;
                     Layout.preferredWidth: 96
                     horizontalAlignment: Text.AlignHCenter
                     text: win.matchText
@@ -903,7 +903,7 @@ AppWindow {
             visible: win.gotoOn && !!win.cur
             Layout.fillWidth: true
             spacing: Theme.s2
-            Text {
+            Text { textFormat: Text.PlainText;
                 text: qsTr("Go to line")
                 color: Theme.textMuted
                 font.family: Theme.fUi
@@ -948,7 +948,7 @@ AppWindow {
                     width: Math.min(560, parent.width - Theme.s8 * 2)
                     spacing: Theme.s4
                     NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "note"; size: 40; color: Theme.accent }
-                    Text {
+                    Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: win.started ? qsTr("Nothing open") : qsTr("Getting your files back…")
@@ -957,7 +957,7 @@ AppWindow {
                         font.pixelSize: 22
                         renderType: Theme.textCrisp
                     }
-                    Text {
+                    Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -1015,7 +1015,7 @@ AppWindow {
             Layout.fillWidth: true
             Layout.preferredHeight: 26
             spacing: Theme.s1
-            Text {
+            Text { textFormat: Text.PlainText;
                 Layout.fillWidth: true
                 text: win.notice.length ? win.notice : win.cur ? (win.cur.path.length ? win.homeRel(win.cur.path) : qsTr("Not saved yet — unsaved text is kept safe")) : qsTr("%1 recent files").arg(win.recent.length)
                 color: win.notice.length ? Theme.text : Theme.textDim
@@ -1627,7 +1627,7 @@ AppWindow {
                     spacing: Theme.s3
                     NyxIcon { name: pane.banner === "readonly" ? "lock" : pane.banner === "large" || pane.banner === "latin" || pane.banner === "mixed" ? "info" : "warn"; size: 16
                               color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.accent }
-                    Text {
+                    Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         color: Theme.text
@@ -1676,7 +1676,7 @@ AppWindow {
                         Rectangle { anchors.right: parent.right; width: Theme.hair; height: parent.height; color: Theme.lookSeam }
                         Repeater {
                             model: pane.rows.length
-                            delegate: Text {
+                            delegate: Text { textFormat: Text.PlainText;
                                 id: gnum
                                 required property int index
                                 readonly property var row: pane.rows[gnum.index] || null
@@ -1913,7 +1913,7 @@ AppWindow {
                     id: keysCol
                     width: keysFlick.width
                     spacing: Theme.s2
-                    Text { text: qsTr("Keyboard shortcuts"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 20; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; text: qsTr("Keyboard shortcuts"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 20; renderType: Theme.textCrisp }
                     GridLayout {
                         Layout.fillWidth: true
                         columns: 2
@@ -1933,8 +1933,8 @@ AppWindow {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: Theme.s3
-                                Text { Layout.preferredWidth: 170; text: modelData[0]; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-                                Text { Layout.fillWidth: true; text: modelData[1]; color: Theme.text; elide: Text.ElideRight; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 170; text: modelData[0]; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: modelData[1]; color: Theme.text; elide: Text.ElideRight; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                             }
                         }
                     }

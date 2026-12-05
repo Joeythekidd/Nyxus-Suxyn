@@ -386,7 +386,7 @@ Item {
 
     // ══ VIEW ═════════════════════════════════════════════════════════════════════════════════════════════════
     component Tool: AppGhost { compact: true }
-    component Lbl: Text {
+    component Lbl: Text { textFormat: Text.PlainText;
         color: Theme.textMuted
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
@@ -418,7 +418,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s3
-                Text { Layout.fillWidth: true; text: cSubj.text.length ? cSubj.text : (cmp.draft.inReplyTo ? qsTr("Reply") : qsTr("New message")); elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 20; renderType: Theme.textCrisp }
+                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: cSubj.text.length ? cSubj.text : (cmp.draft.inReplyTo ? qsTr("Reply") : qsTr("New message")); elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 20; renderType: Theme.textCrisp }
                 Lbl { text: cmp.savedOnce ? qsTr("Draft saved %1").arg(Qt.formatTime(new Date(cmp.savedAt || Date.now()), "hh:mm")) : "" }
                 Tool { icon: "x"; tip: qsTr("Close (kept in Drafts)"); keys: "Esc"; onTapped: cmp.app.closeCompose(true) }
             }
@@ -610,7 +610,7 @@ Item {
                                 RowLayout {
                                     anchors.fill: parent; anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
                                     spacing: Theme.s3
-                                    Text { text: hr.modelData.name || hr.modelData.email; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; Layout.maximumWidth: 220; renderType: Theme.textCrisp }
+                                    Text { textFormat: Text.PlainText; text: hr.modelData.name || hr.modelData.email; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; Layout.maximumWidth: 220; renderType: Theme.textCrisp }
                                     Lbl { Layout.fillWidth: true; text: hr.modelData.name ? hr.modelData.email : "" }
                                     NyxIcon { visible: !!hr.modelData.sent; name: "next"; size: 12; color: Theme.textDim }
                                 }
@@ -638,7 +638,7 @@ Item {
                             anchors.fill: parent; anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s3
                             spacing: Theme.s2
                             NyxIcon { name: ac.modelData.image ? "img" : "clip"; size: 14; color: Theme.accent }
-                            Text { Layout.fillWidth: true; Layout.maximumWidth: 180; text: String(ac.modelData.path).split("/").pop(); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; Layout.maximumWidth: 180; text: String(ac.modelData.path).split("/").pop(); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                             Lbl { text: ac.modelData.size ? ML.size(ac.modelData.size) : "" }
                             NyxIcon { name: "x"; size: 12; color: xHov.hovered ? Theme.text : Theme.textMuted; HoverHandler { id: xHov } TapHandler { onTapped: cmp.dropFile(ac.modelData.path) } }
                         }

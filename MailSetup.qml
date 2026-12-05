@@ -168,7 +168,7 @@ ColumnLayout {
     function setId(i, k, v) { var c = su.ids.slice(); c[i] = Object.assign({}, c[i]); c[i][k] = v; su.ids = c; }
     function dropId(i) { var c = su.ids.slice(); c.splice(i, 1); su.ids = c; }
 
-    component Lbl: Text {
+    component Lbl: Text { textFormat: Text.PlainText;
         color: Theme.textMuted
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
@@ -176,7 +176,7 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
     }
-    component Title: Text {
+    component Title: Text { textFormat: Text.PlainText;
         color: Theme.text
         font.family: Theme.fUiTitle
         font.pixelSize: 22
@@ -238,7 +238,7 @@ ColumnLayout {
             AppGhost { visible: su.app.accounts.length > 0; mark: qsTr("Cancel"); onTapped: su.app.closeSheet() }
             AppGhost { mark: qsTr("Pick the provider myself"); onTapped: { su.step = "provider"; su.err = ""; } }
             Item { Layout.fillWidth: true }
-            Text { visible: su.busy; text: su.looking; color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 260 }
+            Text { textFormat: Text.PlainText; visible: su.busy; text: su.looking; color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 260 }
             SetButton { text: su.busy ? qsTr("Looking…") : qsTr("Continue"); primary: true; enabled: !su.busy; onClicked: su.next() }
         }
         // provider grid
@@ -289,13 +289,13 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s2
                     NyxIcon { name: su.isOauth ? "globe" : "key"; size: 16; color: Theme.accent; Layout.alignment: Qt.AlignTop }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.preset ? su.preset.help : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeight: 1.15; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.preset ? su.preset.help : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeight: 1.15; renderType: Theme.textCrisp }
                 }
                 RowLayout {
                     visible: !!su.preset && su.preset.url.length > 0
                     Layout.fillWidth: true
                     AppGhost { icon: "globe"; mark: su.isOauth ? qsTr("Open the app registration page") : qsTr("Open that page in the browser"); onTapped: su.app.openWeb(su.preset.url) }
-                    Text { Layout.fillWidth: true; text: su.preset ? su.preset.url.replace(/^https:\/\//, "").split("/")[0] : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: su.preset ? su.preset.url.replace(/^https:\/\//, "").split("/")[0] : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; renderType: Theme.textCrisp }
                 }
             }
             Lbl { visible: !su.isOauth; text: su.preset ? su.preset.secret : qsTr("Password") }
@@ -316,7 +316,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s4
-                    Text { text: su.oauth ? su.oauth.user_code : ""; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: 28; font.letterSpacing: 2; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; text: su.oauth ? su.oauth.user_code : ""; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: 28; font.letterSpacing: 2; renderType: Theme.textCrisp }
                     AppGhost { icon: "clip"; mark: qsTr("Copy code"); onTapped: { su.app.copyText(su.oauth.user_code); su.app.say(qsTr("Code copied")); } }
                     AppGhost { icon: "globe"; mark: qsTr("Open the page"); onTapped: su.app.openWeb(su.oauth.verification_uri) }
                     Item { Layout.fillWidth: true }
@@ -355,7 +355,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     NyxIcon { name: "warn"; size: 16; color: Theme.warn; Layout.alignment: Qt.AlignTop }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 }
             }
             RowLayout {
@@ -363,7 +363,7 @@ ColumnLayout {
                 spacing: Theme.s2
                 AppGhost { icon: "prev"; mark: qsTr("Back"); onTapped: { su.step = "address"; su.err = ""; su.oauth = null; } }
                 Item { Layout.fillWidth: true }
-                Text { visible: su.busy; text: qsTr("Checking both servers…"); color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { textFormat: Text.PlainText; visible: su.busy; text: qsTr("Checking both servers…"); color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 SetButton {
                     primary: true
                     enabled: !su.busy && !su.oauth
@@ -375,7 +375,7 @@ ColumnLayout {
         Box {
             visible: su.err.length > 0 && su.step !== "signin"
             edge: Theme.warn
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         }
     }
 
@@ -500,7 +500,7 @@ ColumnLayout {
         Box {
             visible: su.acctErr.length > 0
             edge: Theme.warn
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.acctErr; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.acctErr; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -509,7 +509,7 @@ ColumnLayout {
             AppGhost { icon: "up"; tip: qsTr("Move up in the list"); visible: su.app.accounts.length > 1; onTapped: su.app.moveAccount(su.acct.id, -1) }
             AppGhost { icon: "down"; tip: qsTr("Move down in the list"); visible: su.app.accounts.length > 1; onTapped: su.app.moveAccount(su.acct.id, 1) }
             Item { Layout.fillWidth: true }
-            Text { visible: su.busy; text: qsTr("Checking…"); color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; visible: su.busy; text: qsTr("Checking…"); color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             AppGhost { mark: qsTr("Cancel"); onTapped: su.app.closeSheet() }
             SetButton { text: qsTr("Save"); primary: true; enabled: !su.busy; onClicked: su.saveAcct() }
         }

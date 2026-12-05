@@ -423,7 +423,7 @@ Item {
             fillMode: Image.PreserveAspectFit
             smooth: true
         }
-        Text {
+        Text { textFormat: Text.PlainText;
             x: headIcon.visible ? headIcon.x + headIcon.width + Theme.s4 : Theme.s6
             width: head.width - x - Theme.s6
             y: Math.round((head.height - height) / 2)
@@ -545,7 +545,7 @@ Item {
                         }
                     }
 
-                    Text {
+                    Text { textFormat: Text.PlainText;
                         visible: !row.sep
                         x: card.hasLead ? Theme.s6 + card.glyphPx + Theme.s4 : Theme.s6
                         width: Math.max(0, trailBox.x - x - Theme.s4)
@@ -599,7 +599,7 @@ Item {
                             }
                             HoverHandler { id: trailHov }
                         }
-                        Text {
+                        Text { textFormat: Text.PlainText;
                             id: hintText
                             visible: !row.opens && !trailBox.hasTrail && trailBox.hint.length > 0
                             y: Math.round((row.height - height) / 2)

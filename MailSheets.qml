@@ -14,7 +14,7 @@ ColumnLayout {
     property string kind: ""                 // prefs | rules | templates | vip | blocked | keys | prompt | when | unsub
     spacing: Theme.s3
 
-    component Lbl: Text {
+    component Lbl: Text { textFormat: Text.PlainText;
         color: Theme.textMuted
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
@@ -22,7 +22,7 @@ ColumnLayout {
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
     }
-    component Title: Text {
+    component Title: Text { textFormat: Text.PlainText;
         color: Theme.text
         font.family: Theme.fUiTitle
         font.pixelSize: 22
@@ -41,8 +41,8 @@ ColumnLayout {
             Layout.preferredWidth: 200
             Layout.alignment: Qt.AlignTop
             spacing: 0
-            Text { Layout.fillWidth: true; text: r2.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
-            Text { Layout.fillWidth: true; visible: r2.hint.length > 0; text: r2.hint; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: r2.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; visible: r2.hint.length > 0; text: r2.hint; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
         }
         RowLayout { id: r2slot; Layout.fillWidth: true; spacing: Theme.s2 }
     }
@@ -117,7 +117,7 @@ ColumnLayout {
         Row2 {
             label: qsTr("Default mail app")
             hint: qsTr("Which app opens email links and .eml files")
-            Text { Layout.fillWidth: true; text: sh.app.defaultMailer; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: sh.app.defaultMailer; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
             AppGhost { mark: qsTr("Change in Settings…"); onTapped: Bus.openSettings("apps") }
         }
         RowLayout {
@@ -344,7 +344,7 @@ ColumnLayout {
             rowSpacing: Theme.s2
             Repeater {
                 model: sh.keyRows.length * 2
-                delegate: Text {
+                delegate: Text { textFormat: Text.PlainText;
                     id: kc
                     required property int index
                     readonly property var row: sh.keyRows[Math.floor(kc.index / 2)]
@@ -414,9 +414,9 @@ ColumnLayout {
                     border.color: dc.on ? Theme.soften(Theme.accent, Theme.aFocus) : Theme.lookSeam
                     Column {
                         anchors.centerIn: parent
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: dc.modelData.rel === 0 ? qsTr("Today") : dc.modelData.rel === 1 ? qsTr("Tomorrow") : Qt.locale().dayName(dc.modelData.dow, Locale.ShortFormat); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: String(dc.modelData.day); color: Theme.text; font.family: Theme.fNum; font.pixelSize: 20; renderType: Theme.textCrisp }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().monthName(dc.modelData.month, Locale.ShortFormat); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: dc.modelData.rel === 0 ? qsTr("Today") : dc.modelData.rel === 1 ? qsTr("Tomorrow") : Qt.locale().dayName(dc.modelData.dow, Locale.ShortFormat); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: String(dc.modelData.day); color: Theme.text; font.family: Theme.fNum; font.pixelSize: 20; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().monthName(dc.modelData.month, Locale.ShortFormat); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: dcHov }
                     TapHandler { onTapped: sh.whenDay = dc.modelData.ms }
@@ -470,7 +470,7 @@ ColumnLayout {
                 : sh.unsub.how === "mailto" ? qsTr("This list unsubscribes by email. Mail sends one short message to %1 from your account (no copy is kept in Sent).").arg(String(sh.unsub.mailto).replace(/^mailto:/i, "").split("?")[0])
                 : qsTr("This list unsubscribes on its web page, which opens in the browser:")
         }
-        Text { visible: !!sh.unsub && sh.unsub.how === "web"; Layout.fillWidth: true; text: sh.unsub ? sh.unsub.url : ""; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
+        Text { textFormat: Text.PlainText; visible: !!sh.unsub && sh.unsub.how === "web"; Layout.fillWidth: true; text: sh.unsub ? sh.unsub.url : ""; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
         Lbl { visible: sh.unsubDone.length > 0; color: Theme.ok; text: sh.unsubDone }
         RowLayout {
             Layout.fillWidth: true
