@@ -772,6 +772,10 @@ def vpn_sanitize(kind: str, text: str, origin: Path):
             out.append(line)
             continue
         word = toks[0].strip().lower().lstrip("-")
+        if word == "setenv" and len(toks) >= 3 and toks[1] == "opt":
+            # OpenVPN reads "setenv opt <directive> ..." as <directive> itself (only its errors become
+            # warnings), so "setenv opt up /x" IS an up hook
+            word = toks[2].strip().lower().lstrip("-")
         if word in OVPN_REFUSE:
             return "", stripped, ("This OpenVPN file loads a plugin or another file (%s), which Nyxus does not import. "
                                   "Ask your VPN provider for a plain profile." % word)

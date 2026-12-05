@@ -543,6 +543,13 @@ class Vpn(Base):
             r = self.io("vpn", "import", self.f("o.ovpn", OVPN + odd))
             self.assertFalse(r["ok"], odd)
         self.assertEqual([c for c in self.calls() if "import" in c], [])
+        # "setenv opt <directive>" is read by OpenVPN as <directive>: hooks stripped, plugins refused
+        r = self.io("vpn", "import", self.f("s.ovpn", OVPN + "setenv opt up /tmp/evil.sh\n"), env={"NMSTUB_KEEP": str(self.t / "kept")})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["stripped"], ["up"])
+        self.assertNotIn("evil", (self.t / "kept").read_text())
+        r = self.io("vpn", "import", self.f("s2.ovpn", OVPN + "setenv opt plugin /tmp/e.so\n"))
+        self.assertFalse(r["ok"], r)
         # the plain forms still import: close tag alone on its line (leading blanks allowed)
         r = self.io("vpn", "import", self.f("ok.ovpn", OVPN + CA + "   </ca>\n"), env={"NMSTUB_KEEP": str(self.t / "kept")})
         self.assertTrue(r["ok"], r)
