@@ -3336,7 +3336,7 @@ AppWindow {
             spacing: Theme.s4
             Ghost {
                 visible: win.subEditId.length > 0
-                mark: subUi.acct ? qsTr("Remove from this computer…") : qsTr("Unsubscribe…"); danger: true
+                mark: subUi.acct ? qsTr("Remove…") : qsTr("Unsubscribe…"); danger: true
                 onTapped: win.askUnsub(win.subEditId)
             }
             Ghost {
