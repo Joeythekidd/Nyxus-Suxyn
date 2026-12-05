@@ -3413,6 +3413,38 @@ def _undo_one(e: dict) -> tuple:
     return 0, ["That step cannot be undone"], None, None
 
 
+_JOINABLE = ("move", "renames", "trash", "restored", "copy", "create")
+
+
+def _join(old: dict, new: dict) -> dict:
+    """One inverse for one step: `old` (already on the list) joined with `new` (its resumed or finished rest).
+    Items are united by identity, `new` winning (its stamps are the fresh ones). Kinds that cannot be joined
+    item by item: `new` replaces `old` (only reachable for a resumed step, whose inverse is a superset)."""
+    t = new.get("t")
+    if t not in _JOINABLE or old.get("t") != t:
+        return new
+    res = dict(new, label=old.get("label", new.get("label", "")))
+    if t in ("move", "renames"):
+        a = list(zip(old.get("pairs") or [], old.get("ids") or []))
+        b = list(zip(new.get("pairs") or [], new.get("ids") or []))
+        key = {tuple(pr) for pr, _r in b if isinstance(pr, list)}
+        both = [x for x in a if not (isinstance(x[0], list) and tuple(x[0]) in key)] + b
+        res["pairs"], res["ids"] = [x[0] for x in both], [x[1] for x in both]
+    elif t == "trash":
+        b = [it for it in new.get("items") or [] if isinstance(it, dict)]
+        key = {(it.get("orig"), it.get("name")) for it in b}
+        res["items"] = [it for it in old.get("items") or []
+                        if isinstance(it, dict) and (it.get("orig"), it.get("name")) not in key] + b
+    else:
+        a = list(zip(_made_list(old), old.get("ids") or []))
+        b = list(zip(_made_list(new), new.get("ids") or []))
+        key = {q for q, _r in b}
+        both = [x for x in a if x[0] not in key] + b
+        res.pop("made", None)
+        res["paths"], res["ids"] = [x[0] for x in both], [x[1] for x in both]
+    return res
+
+
 def _first_name(e, depth: int = 0) -> str:
     """Name of the first item a step on `e` works on (for the card's first line)."""
     if not isinstance(e, dict) or depth > 40:
@@ -3502,9 +3534,13 @@ def _step(src_list: str) -> None:
         same = isinstance(w, dict) and w.get("list") == src_list and w.get("entry") == e
         prior = w.get("items") if same else []
         prior = prior if isinstance(prior, list) else []
-        # the step's id: a resumed step keeps it, so its inverse is never put on the other list twice
-        sid = w["sid"] if same and isinstance(w.get("sid"), str) and re.fullmatch(r"[0-9a-f]{12}", w["sid"]) \
-            else os.urandom(6).hex()
+        # The step's id. A resumed step keeps it, so its inverse is never put on the other list twice; the part
+        # of a step left over after a Cancel carries it too, so finishing that part later JOINS the inverse that
+        # is already there (one Redo for the whole step, never two halves).
+        def _sid_ok(v):
+            return isinstance(v, str) and re.fullmatch(r"[0-9a-f]{12}", v) is not None
+        sid = w["sid"] if same and _sid_ok(w.get("sid")) else \
+            (e["sid"] if isinstance(e, dict) and _sid_ok(e.get("sid")) else os.urandom(6).hex())
         _STEP["moved"] = {i["src"]: i["dst"] for i in prior if isinstance(i, dict) and i.get("state") == "done"}
         _STEP["trashed"] = {i["src"]: i["titem"] for i in prior
                             if isinstance(i, dict) and i.get("state") == "trashed" and isinstance(i.get("titem"), dict)}
@@ -3531,6 +3567,8 @@ def _step(src_list: str) -> None:
             inv["sid"] = sid
         if rest:
             rest["ts"] = e.get("ts", int(time.time())) if isinstance(e, dict) else int(time.time())
+            if rest.get("t") in _JOINABLE:
+                rest["sid"] = sid
 
         def commit(undo, redo):
             here = undo if src_list == "undo" else redo
@@ -3539,8 +3577,12 @@ def _step(src_list: str) -> None:
                     del here[i]
                     break
             there = redo if src_list == "undo" else undo
-            if inv and not any(isinstance(x, dict) and x.get("sid") == sid for x in there):
+            j = next((i for i in range(len(there) - 1, -1, -1)
+                      if isinstance(there[i], dict) and there[i].get("sid") == sid), None)
+            if inv and j is None:
                 there.append(inv)
+            elif inv:        # the same step already has an inverse there (a resumed step, or the rest of a stopped one)
+                there[j] = _join(there[j], inv)
             if rest:          # what failed for a reason that may pass stays on top: he can try again
                 here.append(rest)
         committed = False

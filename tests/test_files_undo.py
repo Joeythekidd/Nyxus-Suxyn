@@ -899,10 +899,10 @@ class ManyItemsSurviveAStop(FilesCase):
                     self.assertNotIn("gone", res["error"])
                     u, r = self.labels()
                 self.assertEqual(sorted(os.listdir(self.a)), self.names())
-                done = 0
-                while self.labels()[1]:
-                    done += self.io("redo")["done"]
-                self.assertEqual(done, self.N)
+                self.assertEqual(len(self.labels()[1]), 1)         # the finished rest JOINED the first part: one Redo
+                r = self.io("redo")
+                self.assertTrue(r["ok"] and r["done"] == self.N, r)
+                self.assertEqual(self.labels(), ([f"Moved {self.N} items"], []))
                 self.assertEqual(sorted(os.listdir(self.b)), self.names())
                 for x in self.names():
                     os.unlink(self.b / x)
