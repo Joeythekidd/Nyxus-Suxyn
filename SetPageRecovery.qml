@@ -48,8 +48,6 @@ SetPage {
     property bool homeReadable: true
     property int latest: 0
     property bool listRead: false
-    property bool showAll: false
-    readonly property int shownMax: 6
 
     property int chosen: 0            // restore point picked for a restore
     property var plan: null           // nyxus-undo preview answer
@@ -77,15 +75,6 @@ SetPage {
     }
     readonly property var chosenPoint: page.pointByNum(page.chosen)
 
-    // the rows: root and home together, newest first, a few at a time
-    readonly property var allPoints: {
-        var a = [];
-        for (var i = 0; i < page.rootPoints.length; ++i) a.push(page.rootPoints[i]);
-        for (var j = 0; j < page.homePoints.length; ++j) a.push(page.homePoints[j]);
-        a.sort(function (x, y) { return y.ts - x.ts; });
-        return a;
-    }
-    readonly property var shownPoints: page.showAll ? page.allPoints : page.allPoints.slice(0, page.shownMax)
     readonly property var shownCrashes: page.crashShowAll ? page.crashes : page.crashes.slice(0, 5)
 
     function reload() {
@@ -102,14 +91,6 @@ SetPage {
         var d = new Date(String(p.date).replace(" ", "T"));
         return isNaN(d.getTime()) ? String(p.date) : Qt.formatDateTime(d, "ddd d MMM, HH:mm");
     }
-    function whatText(p) {
-        var area = p.config === "home" ? qsTr("Home folder") : qsTr("System files");
-        var d = String(p.description || "");
-        if (p.kind === "update" || p.kind === "auto" || d === "")
-            return area;
-        return area + " · " + d;
-    }
-
     // ── processes ──────────────────────────────────────────────────────────────
     Process {
         id: pointsProc
