@@ -171,13 +171,15 @@ Item {
                 required property int index
                 readonly property real slot: viz.width / viz.barCount
                 readonly property real lvl: viz._at(index)
-                x: index * slot
-                width: slot
+                // each slot starts and ends on a whole pixel (the row still spans the full width; a slot is
+                // the nearest whole pixel to its share, so neighbouring gaps differ by at most one pixel)
+                x: Math.round(index * slot)
+                width: Math.round((index + 1) * slot) - Math.round(index * slot)
                 height: viz.height
 
                 Rectangle {
                     id: bar
-                    width: Math.max(2, parent.slot * (1 - viz.gap))
+                    width: Math.max(2, Math.round(parent.slot * (1 - viz.gap)))
                     x: Theme.px((parent.width - width) / 2)
                     radius: width / 2
                     // Never zero: a bar that vanishes leaves a gap-toothed
@@ -223,7 +225,7 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     readonly property real slot: viz.width / viz.barCount
-                    width: Math.max(2, slot * (1 - viz.gap))
+                    width: Math.max(2, Math.round(slot * (1 - viz.gap)))
                     x: Theme.px(index * slot + (slot - width) / 2)
                     y: 0
                     radius: width / 2
