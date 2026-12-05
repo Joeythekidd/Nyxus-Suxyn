@@ -536,6 +536,12 @@ AppWindow {
         win.takeKeys();
     }
     function takeKeys() { keyHost.forceActiveFocus(); }
+    // a sheet that just closed hands the keys back, unless they already went somewhere on purpose while it faded
+    // out (Esc then Ctrl+F at once: the search field must keep them, not lose the typing to the day grid)
+    function restoreKeys() {
+        if (win.dlg || searchField.activeFocus || draftField.activeFocus) return;
+        keyHost.forceActiveFocus();
+    }
     function moveSel(days) {
         var d = new Date(win.selYear, win.selMonth, win.selDay + days);
         win.evCur = -1;
@@ -3126,7 +3132,7 @@ AppWindow {
 
     // ── THE EDITOR (CalEditor.qml): every field of an event or reminder ──
     CalEditor { id: editor; app: win }
-    CalZoneSheet { id: zoneSheet; app: win; onClosed: win.takeKeys() }
+    CalZoneSheet { id: zoneSheet; app: win; onClosed: win.restoreKeys() }
 
     // ══ SHEETS ═══════════════════════════════════════════════════════════
     // CALENDAR: make one, rename it, recolour it, delete it
@@ -3137,7 +3143,7 @@ AppWindow {
         title: win.calEditId.length ? qsTr("Edit calendar") : qsTr("New calendar")
         subtitle: win.calEditId.length ? "" : qsTr("Keep work, family and travel apart: each has its own colour and can be shown or hidden.")
         onCancelled: win.calSheet = false
-        onClosed: win.takeKeys()
+        onClosed: win.restoreKeys()
         Connections {
             target: win
             function onCalSheetChanged() {
@@ -3240,7 +3246,7 @@ AppWindow {
         title: win.subEditId.length ? qsTr("Subscription") : qsTr("Subscribe to a calendar")
         subtitle: win.subEditId.length ? "" : qsTr("Holidays, a team's fixtures, a shared calendar: paste its web address (webcal:// or https://, ending in .ics). Its events show here, read-only, and stay current.")
         onCancelled: win.subSheet = false
-        onClosed: win.takeKeys()
+        onClosed: win.restoreKeys()
         Connections {
             target: win
             function onSubSheetChanged() {
@@ -3340,7 +3346,7 @@ AppWindow {
         title: win.exScope === "event" ? qsTr("Export event") : qsTr("Export as .ics")
         subtitle: qsTr("A standard calendar file. Google Calendar, Apple Calendar, Outlook and Thunderbird all open it.")
         onCancelled: win.exOpen = false
-        onClosed: win.takeKeys()
+        onClosed: win.restoreKeys()
         Connections {
             target: win
             function onExOpenChanged() { if (win.exOpen) exPathField.text = win.exPath; }
@@ -3469,7 +3475,7 @@ AppWindow {
         title: qsTr("Import a calendar file")
         subtitle: qsTr("Choose an .ics file, or drop one on this window. Events already imported are skipped, so importing twice is safe.")
         onCancelled: win.imOpen = false
-        onClosed: win.takeKeys()
+        onClosed: win.restoreKeys()
         Connections {
             target: win
             function onImOpenChanged() { if (win.imOpen) { imPathField.text = win.imPath; Qt.callLater(imPathField.focusField); } }
@@ -3577,7 +3583,7 @@ AppWindow {
         cardW: 520
         title: qsTr("Calendar settings")
         onCancelled: win.prefSheet = false
-        onClosed: win.takeKeys()
+        onClosed: win.restoreKeys()
         FormRow {
             label: qsTr("Week starts on")
             AppSeg {
@@ -3713,7 +3719,7 @@ AppWindow {
         title: qsTr("Quick add")
         subtitle: qsTr("Type it the way you would say it: “Dentist fri 3pm @Main St #health”, “Standup every weekday 9:30”, “Ski trip jan 10-14”.")
         onCancelled: win.quickOpen = false
-        onClosed: win.takeKeys()
+        onClosed: win.restoreKeys()
         Connections {
             target: win
             function onQuickOpenChanged() { if (win.quickOpen) { quickField.text = win.quickText; Qt.callLater(quickField.focusField); } }
@@ -3757,7 +3763,7 @@ AppWindow {
         cardW: 640
         title: qsTr("Keyboard shortcuts")
         onCancelled: win.keysSheet = false
-        onClosed: win.takeKeys()
+        onClosed: win.restoreKeys()
         GridLayout {
             Layout.fillWidth: true
             columns: 4
@@ -3803,5 +3809,5 @@ AppWindow {
         onShownChanged: if (!ask.shown && win.dlg) editor.forceActiveFocus() }
     PrintSheet { id: prn; anchors.fill: parent; z: 91
         onPrinted: function (m) { Quickshell.execDetached(["notify-send", "-a", "Calendar", qsTr("Print"), m]); win.takeKeys(); }
-        onCancelled: win.takeKeys() }
+        onCancelled: win.restoreKeys() }
 }

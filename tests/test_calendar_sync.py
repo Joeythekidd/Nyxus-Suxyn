@@ -218,6 +218,8 @@ check("a wrong password is said plainly", not r.get("ok") and "refused" in r.get
 r = acc("discover", {"server": base + "/", "user": "u", "password": "s3cret-pw"})
 names = sorted(c["name"] for c in r.get("calendars", []))
 check("discover finds the event calendars (not the task list)", r.get("ok") and names == ["Shared (read-only)", "Work (server)"], r)
+wr = {c["name"]: c.get("writable") for c in r.get("calendars", [])}
+check("discover reads the privilege set: the shared one is read-only before any write", wr == {"Work (server)": True, "Shared (read-only)": False}, wr)
 r = acc("add", {"server": base + "/", "user": "u", "password": "s3cret-pw", "calendars": r["calendars"]})
 check("add the account", r.get("ok") and r.get("added") == 2, r)
 raw = open(os.path.join(HOME, ".config/nyxus/accounts.json")).read()
@@ -272,6 +274,14 @@ u = io("restore", json.dumps(r["undo"]))
 agenda = open(os.path.join(HOME, ".config/nyxus/agenda.json")).read()
 check("undo the move: back home, gone from the server", u.get("ok") and "Local errand" in agenda
       and not any("Local errand" in open(f).read() for f in glob.glob(os.path.join(SRV, "cal/work/*.ics"))), u)
+check("the read-only calendar is added read-only", RO["sub"]["writable"] is False and W["sub"]["writable"] is True, (RO, W))
+# a server that does not say (no privilege set) is taken as writable until it refuses: the first 403 marks it read-only
+cj = os.path.join(HOME, ".config/nyxus/calendars.json")
+d = json.load(open(cj))
+for c in (d["calendars"] if isinstance(d, dict) else d):
+    if c["id"] == RO["id"]:
+        c["sub"]["writable"] = True
+json.dump(d, open(cj, "w"))
 r = io("save", json.dumps({"title": "Nope", "date": "2026-12-09", "calendar": RO["id"]}))
 check("a calendar the server will not let us write: plain words", not r.get("ok") and "does not let you" in r.get("error", ""), r)
 ro = next(c for c in io("calendars")["calendars"] if c["id"] == RO["id"])

@@ -186,7 +186,8 @@ def discover(server: str, user: str, pw: str) -> dict:
         home = urllib.parse.urljoin(url2, _href_of(ET.fromstring(body), ".//c:calendar-home-set/d:href") or url2)
         st, body, url3 = _dav("PROPFIND", home, auth,
                               '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">'
-                              '<d:prop><d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>',
+                              '<d:prop><d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/>'
+                              '<d:current-user-privilege-set/></d:prop></d:propfind>',
                               depth="1")
         if st not in (200, 207):
             return {"ok": False, "error": _problem(st)}
@@ -205,7 +206,14 @@ def discover(server: str, user: str, pw: str) -> dict:
             continue                                     # a task list, not a calendar
         href = urllib.parse.urljoin(url3, _href_of(r, "d:href"))
         name = (r.findtext(".//d:displayname", default="", namespaces=NS) or "").strip() or href.rstrip("/").rsplit("/", 1)[-1]
-        cals.append({"url": href, "name": name[:60], "colour": SLOTS[len(cals) % len(SLOTS)]})
+        # RFC 3744 current-user-privilege-set: a calendar shared read-only says so before the first write is refused
+        # (no privilege set at all = unknown: treat as writable; the first 403 still marks it read-only)
+        privs = r.find(".//d:current-user-privilege-set", NS)
+        writable = True
+        if privs is not None:
+            names = {p.tag.rsplit("}", 1)[-1] for p in privs.findall("d:privilege/*", NS)}
+            writable = bool(names & {"all", "write", "write-content", "bind"})
+        cals.append({"url": href, "name": name[:60], "colour": SLOTS[len(cals) % len(SLOTS)], "writable": writable})
     if not cals:
         return {"ok": False, "error": "Signed in, but this account has no calendars."}
     return {"ok": True, "calendars": cals}
