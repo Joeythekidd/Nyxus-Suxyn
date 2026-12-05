@@ -254,6 +254,37 @@ try:
     after = run("list", sa, "INBOX")["messages"]
     ok(not fsy["ok"] and "kept" in fsy.get("error", "") and len(before) > 0 and [m["uid"] for m in after] == [m["uid"] for m in before], "sync: a refused SEARCH keeps the cached list", (fsy, len(before), len(after)))
     ok(len(run("sync", sa, "INBOX")["messages"]) == len(before), "the next good sync is whole again")
+    # D4: Delete / Archive / Move can be undone — the message comes back to where it was, nothing else moves
+    def inbox_subjects():
+        return sorted(m["subject"] for m in run("sync", sa, "INBOX")["messages"])
+    base_subj = inbox_subjects()
+    victim = next(m for m in run("list", sa, "INBOX")["messages"] if m["subject"] == "Second lunch idea")
+    tu = run("trash", sa, "INBOX", str(victim["uid"]))
+    ok(tu["ok"] and tu["to"] == "Trash" and tu["from"] == "INBOX" and len(tu["back"]) == 1 and len(tu["mids"]) == 1, "trash says where it went + how to find it (COPYUID + Message-ID)", tu)
+    ok("Second lunch idea" not in inbox_subjects(), "trashed: gone from the Inbox")
+    un = run("unmove", sa, tu["to"], tu["from"], json.dumps({"back": tu["back"], "mids": tu["mids"]}))
+    ok(un["ok"] and un["moved"] == 1, "undo delete: moved back", un)
+    ok(inbox_subjects() == base_subj, "undo delete: the Inbox is exactly as before")
+    ok("Second lunch idea" not in [m["subject"] for m in run("sync", sa, "Trash")["messages"]], "undo delete: no copy left in Trash")
+    # a server without COPYUID: found again by Message-ID only; two at once, the rest of the folder untouched
+    (base / "std" / "no-copyuid").write_text("1")
+    try:
+        two = [m for m in run("list", sa, "INBOX")["messages"] if m["mid"]][:2]
+        mv = run("move", sa, "INBOX", ",".join(str(m["uid"]) for m in two), "Archive")
+        ok(mv["ok"] and mv["back"] == [] and len(mv["mids"]) == 2, "move without COPYUID: Message-IDs kept for Undo", mv)
+        arch_before = len(run("sync", sa, "Archive")["messages"])
+        un2 = run("unmove", sa, "Archive", "INBOX", json.dumps({"back": [], "mids": mv["mids"]}))
+        ok(un2["ok"] and un2["moved"] == 2, "undo move by Message-ID: both back", un2)
+        ok(inbox_subjects() == base_subj and len(run("sync", sa, "Archive")["messages"]) == arch_before - 2, "undo move by Message-ID: Inbox as before, Archive lost only those two")
+    finally:
+        (base / "std" / "no-copyuid").unlink()
+    ok(not run("unmove", sa, "Archive", "INBOX", json.dumps({"back": [], "mids": ['<x" OR ALL>']}))["ok"], "undo refuses a malformed Message-ID (no search injection)")
+    ok(not run("unmove", sa, "Archive", "INBOX", json.dumps({"back": [], "mids": ["<nobody@nowhere.example>"]}))["ok"], "undo of a message that is gone: plain refusal")
+    # D7: no Date header -> the reading pane uses the server's receive date (as the list does), never 1970
+    append(21143, "sam@example.org", "INBOX", b"From: Undated <u@example.org>\r\nTo: sam@example.org\r\nSubject: No date header\r\nMessage-ID: <undated-1@example.org>\r\n\r\nno date here\r\n")
+    nd = next(m for m in run("sync", sa, "INBOX")["messages"] if m["subject"] == "No date header")
+    ndb = run("body", sa, "INBOX", str(nd["uid"]))
+    ok(nd["date"] > 1e9 and ndb["ok"] and abs(ndb["date"] - nd["date"]) < 1, "no Date header: body date = the list's receive date", (nd["date"], ndb.get("date")))
     nb = run("body", sa, "INBOX", str(news["uid"]))
     ok(nb["unsub"]["how"] == "oneclick" and nb["unsub"]["url"] == "https://news.example.org/unsub", "one-click unsubscribe found")
     ok(nb["deceptive"].get("https://login.evil.example/steal") == "https://bank.example.com/login", "deceptive link caught", nb["deceptive"])

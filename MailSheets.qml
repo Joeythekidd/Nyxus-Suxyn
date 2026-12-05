@@ -325,7 +325,7 @@ ColumnLayout {
     // ════ SHORTCUTS ════
     readonly property var keyRows: [
         ["Ctrl+N", qsTr("New message")], ["R / Ctrl+R", qsTr("Reply")], ["Shift+R / Ctrl+Shift+R", qsTr("Reply all")], ["F / Ctrl+Shift+F", qsTr("Forward")],
-        ["E", qsTr("Archive")], ["Del / #", qsTr("Delete")], ["!", qsTr("Junk")], ["V", qsTr("Move to…")], ["S", qsTr("Star")], ["U / Ctrl+U", qsTr("Read / unread")],
+        ["E", qsTr("Archive")], ["Del / #", qsTr("Delete")], ["Ctrl+Z", qsTr("Undo delete, archive or move")], ["!", qsTr("Junk")], ["V", qsTr("Move to…")], ["S", qsTr("Star")], ["U / Ctrl+U", qsTr("Read / unread")],
         ["L", qsTr("Flag with a colour")], ["B", qsTr("Snooze")], ["H", qsTr("Remind me")], ["M", qsTr("Mute the conversation")],
         ["↑ ↓ / J K", qsTr("Previous / next message")], ["Shift+↑ ↓", qsTr("Select several")], ["Ctrl+A", qsTr("Select all")], ["Enter", qsTr("Open (reading pane off)")], ["Esc", qsTr("Back / clear")],
         ["/ / Ctrl+F", qsTr("Search")], ["Ctrl+1 … 9", qsTr("Inbox of account 1 … 9")], ["Ctrl+0", qsTr("All inboxes")], ["F5", qsTr("Check for new mail")],

@@ -488,14 +488,17 @@ class IMAPHandler(socketserver.StreamRequestHandler):
             dest = _unq(what.strip())
             if dest not in st.d["folders"]:
                 self.send("%s NO [TRYCREATE] no such folder\r\n" % tag); return
-            for mm in sel:
-                st.add(dest, base64.b64decode(mm["raw"]), [x for x in mm["flags"] if x != "\\Deleted"], mm["date"], mm.get("labels"))
+            new = [st.add(dest, base64.b64decode(mm["raw"]), [x for x in mm["flags"] if x != "\\Deleted"], mm["date"], mm.get("labels")) for mm in sel]
+            # UIDPLUS (RFC 4315 / 6851): COPYUID says which new UID each message got (switch file no-copyuid = a server that doesn't)
+            cu = "" if (st.path.parent / "no-copyuid").exists() or not sel else "[COPYUID 7 %s %s] " % (",".join(str(mm["uid"]) for mm in sel), ",".join(str(u) for u in new))
             if sub == "MOVE":
+                if cu:
+                    self.send("* OK %s\r\n" % cu.strip())
                 for mm in sel:
                     mm["flags"].append("\\Deleted")
                 self.expunge(st, {mm["uid"] for mm in sel})
             st.save()
-            self.send("%s OK %s\r\n" % (tag, sub.lower())); return
+            self.send("%s OK %s%s\r\n" % (tag, cu if sub == "COPY" else "", sub.lower())); return
         if sub == "EXPUNGE":
             self.expunge(st, {mm["uid"] for mm in sel})
             self.send("%s OK expunge\r\n" % tag); return
@@ -532,6 +535,10 @@ class IMAPHandler(socketserver.StreamRequestHandler):
             a = self.match_one(mm, toks)
             b = self.match_one(mm, toks)
             return a or b
+        if K == "HEADER":
+            name = _unq(toks.pop(0))
+            w = _unq(toks.pop(0)).lower()
+            return w in _hdr(raw, name).lower()
         if K in ("FROM", "TO", "CC", "SUBJECT"):
             w = _unq(toks.pop(0)).lower()
             return w in _hdr(raw, K.title() if K != "CC" else "Cc").lower()

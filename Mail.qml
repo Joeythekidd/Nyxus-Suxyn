@@ -632,15 +632,61 @@ AppWindow {
         if (!rows.length || !dest) return;
         var g = win.byAcctFolder(rows);
         win.drop(rows);
+        var label = verb || (rows.length === 1 ? qsTr("Moved to %1").arg(win.folderNameLabel(rows[0].acct, dest)) : qsTr("%1 messages moved to %2").arg(rows.length).arg(win.folderNameLabel(rows[0].acct, dest)));
+        var u = win.offerUndo(label, Object.keys(g).length, "box");
         Object.keys(g).forEach(function (k) {
             var p = k.split("\u0001");
             net.run(["move", p[0], p[1], g[k].map(function (m) { return m.uid; }).join(","), dest], function (r) {
+                win.undoAdd(u, p[0], r);
                 if (!r.ok) { win.say(r.error); win.sync(); return; }
                 win.loadFolders(p[0]);
             });
         });
-        win.say(verb || (rows.length === 1 ? qsTr("Moved to %1").arg(win.folderNameLabel(rows[0].acct, dest)) : qsTr("%1 messages moved to %2").arg(rows.length).arg(win.folderNameLabel(rows[0].acct, dest))));
+        win.say(label);
     }
+    // ── Undo for Delete / Archive / Junk / Move (Q-039a D4) ──
+    // The last one can be taken back for 10 s: the Undo button on the bar, or Ctrl+Z. The server tells each move's new
+    // UIDs (COPYUID) and the Message-IDs, so exactly those messages go back to where they were, and nothing else moves.
+    property var moveUndo: null              // { label, icon, ops: [{acct, from, to, back, mids}], waiting, want }
+    property int moveUndoLeft: 0
+    function offerUndo(label, groups, icon) {
+        var u = { label: String(label || ""), icon: icon || "box", ops: [], waiting: groups, want: false };
+        win.moveUndo = u;
+        win.moveUndoLeft = 10;
+        moveUndoT.restart();
+        return u;
+    }
+    function undoAdd(u, aid, r) {
+        if (!u) return;
+        u.waiting--;
+        if (r && r.ok && r.to && r.from && ((r.back && r.back.length) || (r.mids && r.mids.length)))
+            u.ops.push({ acct: aid, from: r.from, to: r.to, back: r.back || [], mids: r.mids || [] });
+        if (u.waiting <= 0 && u.want) win.runMoveUndo(u);
+    }
+    function undoMove() {
+        var u = win.moveUndo;
+        if (!u) return false;
+        moveUndoT.stop();
+        win.moveUndo = null;
+        win.moveUndoLeft = 0;
+        if (u.waiting > 0) { u.want = true; win.say(qsTr("Undoing…")); return true; }   // the move is still on its way: undo as soon as it lands
+        win.runMoveUndo(u);
+        return true;
+    }
+    function runMoveUndo(u) {
+        if (!u.ops.length) { win.say(qsTr("That can't be undone any more.")); win.sync(); return; }
+        var left = u.ops.length, bad = "";
+        win.say(qsTr("Undoing…"));
+        u.ops.forEach(function (op) {
+            net.run(["unmove", op.acct, op.to, op.from, JSON.stringify({ back: op.back, mids: op.mids })], function (r) {
+                if (!r.ok) bad = r.error || qsTr("That can't be undone any more.");
+                win.loadFolders(op.acct);
+                if (--left === 0) { win.say(bad.length ? bad : qsTr("Undone: back in %1").arg(win.folderNameLabel(op.acct, op.from))); win.sync(); }
+            });
+        });
+    }
+    Timer { id: moveUndoT; interval: 1000; repeat: true; onTriggered: { win.moveUndoLeft--; if (win.moveUndoLeft <= 0) { stop(); win.moveUndo = null; } } }
+    function fmtStamp(ts, f) { return ts > 0 ? Qt.formatDateTime(new Date(ts * 1000), f) : ""; }
     function folderNameLabel(aid, name) { var fl = win.folders[aid] || []; for (var i = 0; i < fl.length; i++) if (fl[i].name === name) return fl[i].label; return name; }
     function useFolder(aid, use) { var fl = win.folders[aid] || []; for (var i = 0; i < fl.length; i++) if (fl[i].use === use) return fl[i].name; return ""; }
     function archiveOf(aid) { return win.useFolder(aid, "archive") || win.useFolder(aid, "all"); }
@@ -681,11 +727,16 @@ AppWindow {
         var go = function () {
             var g = win.byAcctFolder(t);
             win.drop(t);
+            var label = forever ? (t.length === 1 ? qsTr("Deleted for good") : qsTr("%1 messages deleted for good").arg(t.length)) : (t.length === 1 ? qsTr("Moved to Trash") : qsTr("%1 messages moved to Trash").arg(t.length));
+            var u = forever ? null : win.offerUndo(label, Object.keys(g).length, "trash");   // "delete for good" asked first; it can't come back
             Object.keys(g).forEach(function (k) {
                 var p = k.split("\u0001");
-                net.run(["trash", p[0], p[1], g[k].map(function (m) { return m.uid; }).join(",")], function (r) { if (!r.ok) { win.say(r.error); win.sync(); } else win.loadFolders(p[0]); });
+                net.run(["trash", p[0], p[1], g[k].map(function (m) { return m.uid; }).join(",")], function (r) {
+                    if (u) win.undoAdd(u, p[0], r);
+                    if (!r.ok) { win.say(r.error); win.sync(); } else win.loadFolders(p[0]);
+                });
             });
-            win.say(forever ? (t.length === 1 ? qsTr("Deleted for good") : qsTr("%1 messages deleted for good").arg(t.length)) : (t.length === 1 ? qsTr("Moved to Trash") : qsTr("%1 messages moved to Trash").arg(t.length)));
+            win.say(label);
         };
         if (!forever) { go(); return; }
         ask.show({ title: t.length === 1 ? qsTr("Delete this message for good?") : qsTr("Delete %1 messages for good?").arg(t.length),
@@ -964,7 +1015,7 @@ AppWindow {
         var b = win.body;
         if (!b) return;
         var head = qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("To: %1").arg(win.addrList(b.to)) + (b.cc.length ? "\n" + qsTr("Cc: %1").arg(win.addrList(b.cc)) : "")
-                 + "\n" + qsTr("Date: %1").arg(Qt.formatDateTime(new Date(b.date * 1000), "ddd d MMM yyyy, hh:mm")) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n\n";
+                 + "\n" + qsTr("Date: %1").arg(win.fmtStamp(b.date, "ddd d MMM yyyy, hh:mm")) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n\n";
         prn.open({ kind: "text", title: b.subject || qsTr("Message"), text: head + (b.text || ""), markdown: false });
     }
     function openLink(l) {
@@ -1010,7 +1061,7 @@ AppWindow {
         win.composeOn = true;
         composer.load(d);
     }
-    function quoteHead(b) { return qsTr("On %1, %2 wrote:").arg(Qt.formatDateTime(new Date(b.date * 1000), "d MMM yyyy, hh:mm")).arg(win.who(b.from)); }
+    function quoteHead(b) { return b.date > 0 ? qsTr("On %1, %2 wrote:").arg(win.fmtStamp(b.date, "d MMM yyyy, hh:mm")).arg(win.who(b.from)) : qsTr("%1 wrote:").arg(win.who(b.from)); }
     function replySeed(b, all, extra) {
         var a = win.acctById(b.acct), mine = {};
         ML.identities(win.accounts).forEach(function (i) { mine[i.email.toLowerCase()] = true; });
@@ -1035,7 +1086,7 @@ AppWindow {
         var b = win.body;
         if (!b) return;
         var a = win.acctById(b.acct), id = win.identityFor(b.acct, b.to || []), sig = win.sigFor(id), rich = win.prefs.compose !== "plain";
-        var headT = qsTr("---------- Forwarded message ----------") + "\n" + qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("Date: %1").arg(Qt.formatDateTime(new Date(b.date * 1000), "d MMM yyyy, hh:mm")) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n" + qsTr("To: %1").arg(win.addrList(b.to));
+        var headT = qsTr("---------- Forwarded message ----------") + "\n" + qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("Date: %1").arg(win.fmtStamp(b.date, "d MMM yyyy, hh:mm")) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n" + qsTr("To: %1").arg(win.addrList(b.to));
         var text = (sig ? "\n\n-- \n" + sig : "") + "\n\n" + headT + "\n\n" + (b.text || "");
         var html = (sig ? "<br><br>-- <br>" + ML.textToHtml(sig) : "") + "<br><br>" + ML.textToHtml(headT) + "<br><br>" + (b.hasHtml ? String(b.html).replace(/@@QUOTE@@/g, Paper.sentQuote) : ML.textToHtml(b.text || ""));
         var fwd = /^fwd?:/i.test(b.subject) ? b.subject : "Fwd: " + b.subject;
@@ -1307,6 +1358,7 @@ AppWindow {
         if (ctrl && k === Qt.Key_0) { if (win.accounts.length > 1) win.openFolder(win.acctId, "@all"); return true; }
         if (ctrl && k >= Qt.Key_1 && k <= Qt.Key_9) { var ai = k - Qt.Key_1; if (ai < win.accounts.length) win.openFolder(win.accounts[ai].id, "INBOX"); return true; }
         if (ctrl && k === Qt.Key_A && !searchField.editing) { var s = {}; win.shown.forEach(function (m) { s[win.keyOf(m)] = true; }); win.sel = s; return true; }
+        if (ctrl && !shift && k === Qt.Key_Z && !searchField.editing) { if (win.undoLeft > 0) { win.undoSend(); return true; } return win.undoMove(); }
         if (k === Qt.Key_F5) { win.checkAll(); return true; }
         if (k === Qt.Key_Delete) { win.trash(); return true; }
         if (searchField.editing) return false;
@@ -1431,7 +1483,7 @@ AppWindow {
         function setpref(k: string, v: string): string { var val = v === "true" ? true : v === "false" ? false : isNaN(Number(v)) ? v : Number(v); win.setPref(k, val); return JSON.stringify(win.prefs); }
         function key(name: string, mods: string): string {
             var map = { "N": Qt.Key_N, "R": Qt.Key_R, "F": Qt.Key_F, "U": Qt.Key_U, "S": Qt.Key_S, "E": Qt.Key_E, "M": Qt.Key_M, "Delete": Qt.Key_Delete, "Down": Qt.Key_Down, "Up": Qt.Key_Up,
-                        "F5": Qt.Key_F5, "Escape": Qt.Key_Escape, "Return": Qt.Key_Return, "A": Qt.Key_A, "1": Qt.Key_1, "2": Qt.Key_2, "0": Qt.Key_0, "O": Qt.Key_O, "End": Qt.Key_End, "P": Qt.Key_P, "B": Qt.Key_B, "V": Qt.Key_V, "L": Qt.Key_L, "H": Qt.Key_H, "J": Qt.Key_J, "K": Qt.Key_K, "Home": Qt.Key_Home };
+                        "F5": Qt.Key_F5, "Escape": Qt.Key_Escape, "Return": Qt.Key_Return, "A": Qt.Key_A, "1": Qt.Key_1, "2": Qt.Key_2, "0": Qt.Key_0, "O": Qt.Key_O, "End": Qt.Key_End, "P": Qt.Key_P, "B": Qt.Key_B, "V": Qt.Key_V, "L": Qt.Key_L, "H": Qt.Key_H, "J": Qt.Key_J, "K": Qt.Key_K, "Home": Qt.Key_Home, "Z": Qt.Key_Z };
             var txt = name === "?" || name === "#" || name === "!" || name === "/" ? name : "";
             if (map[name] === undefined && !txt) return "unknown key";
             var m = (mods.indexOf("ctrl") >= 0 ? Qt.ControlModifier : 0) | (mods.indexOf("shift") >= 0 ? Qt.ShiftModifier : 0);
@@ -1458,6 +1510,7 @@ AppWindow {
         function composestate(): string { return win.composeOn ? JSON.stringify(composer.snapshot()) : "{}"; }
         function send(when: string): string { if (!win.composeOn) return "no compose"; if (when === "now") composer.sendNow(); else win.trySend(composer.read(), Date.now() + Number(when) * 1000); return "sending"; }
         function undo(): string { win.undoSend(); return "undone"; }
+        function undomove(): string { return win.undoMove() ? "undoing" : "nothing to undo"; }
         function closecompose(): string { win.closeCompose(true); return "closed"; }
         function act(what: string, arg: string): string {
             var t = win.targets;
@@ -1515,7 +1568,7 @@ AppWindow {
                                     shown: win.shown.length, msgs: win.msgs.length, cur: win.curMsg ? win.curMsg.subject : "", sel: win.selRows.length, filter: win.filter, chips: win.parsedQuery.chips,
                                     body: win.body ? { subject: win.body.subject, blocked: win.body.blocked, atts: win.body.attachments.map(function (a) { return a.name + (a.risky ? "!" : ""); }), remote: win.showRemote, original: win.original, unsub: win.body.unsub ? win.body.unsub.how : "", deceptive: Object.keys(win.body.deceptive || {}).length, labels: win.curMsg ? (win.curMsg.labels || []) : [] } : null,
                                     bodyError: win.bodyError, listError: win.listError, syncing: win.syncing, sheet: win.sheet, compose: win.composeOn, readOpen: win.readOpen,
-                                    drafts: win.drafts.length, outbox: win.outbox.length, undo: win.undoLeft, notice: win.notice, ask: ask.shown ? ask.title : "", prefs: win.prefs,
+                                    drafts: win.drafts.length, outbox: win.outbox.length, undo: win.undoLeft, undoMove: win.moveUndo ? win.moveUndo.label + " " + win.moveUndoLeft + "s" : "", notice: win.notice, ask: ask.shown ? ask.title : "", prefs: win.prefs,
                                     marks: { flags: Object.keys(win.marks.flags || {}).length, muted: Object.keys(win.marks.muted || {}).length, snooze: (win.marks.snooze || []).length, remind: (win.marks.remind || []).length },
                                     vip: win.vip, blocked: win.blocked, rules: win.rules.length, templates: win.templates.length, searches: win.searches.map(function (s) { return s.name; }),
                                     conn: win.conn, unread: win.inboxUnread, badge: Bus.mailUnread, pushOn: win.pushOn, defaultMailer: win.defaultMailer,
@@ -2135,7 +2188,7 @@ AppWindow {
                                         Text { textFormat: Text.PlainText; Layout.maximumWidth: readCol.width * 0.45; text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         NyxIcon { visible: !!win.body && !!win.body.from && !!win.vipSet[String(win.body.from.email).toLowerCase()]; name: "heart"; size: 12; color: Theme.copper }
                                         Label { Layout.fillWidth: true; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
-                                        Label { text: win.body ? Qt.formatDateTime(new Date(win.body.date * 1000), "ddd d MMM yyyy, hh:mm") : "" }
+                                        Label { text: win.body ? win.fmtStamp(win.body.date || (win.curMsg ? win.curMsg.date : 0), "ddd d MMM yyyy, hh:mm") : "" }
                                     }
                                     Label { Layout.fillWidth: true; text: win.body ? qsTr("To: %1").arg(win.whoList(win.body.to)) + (win.body.cc.length ? "   " + qsTr("Cc: %1").arg(win.whoList(win.body.cc)) : "") : "" }
                                 }
@@ -2394,6 +2447,30 @@ AppWindow {
     }
 
     // ══ COMPOSE ═════════════════════════════════════════════════════════════════════════════════
+    // ══ UNDO DELETE / MOVE (D4) ═════════════════════════════════════════════════════════════════
+    Rectangle {
+        visible: win.moveUndo !== null && win.moveUndoLeft > 0 && win.undoLeft <= 0
+        z: 80
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.s8
+        width: moveUndoRow.implicitWidth + Theme.s5 * 2
+        height: 48
+        radius: Theme.r2
+        color: Theme.elevated
+        border.width: Theme.hair
+        border.color: Theme.tokenAccentHairline
+        RowLayout {
+            id: moveUndoRow
+            anchors.centerIn: parent
+            spacing: Theme.s4
+            NyxIcon { name: win.moveUndo ? win.moveUndo.icon : "box"; size: 16; color: Theme.accent }
+            Text { textFormat: Text.PlainText; Layout.maximumWidth: 420; elide: Text.ElideRight; text: win.moveUndo ? win.moveUndo.label : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            SetButton { text: qsTr("Undo"); onClicked: win.undoMove() }
+            Text { textFormat: Text.PlainText; text: qsTr("Ctrl+Z"); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+        }
+    }
+
     MailCompose { id: composer; app: win; z: 70 }
 
     // ══ SHEETS ══════════════════════════════════════════════════════════════════════════════════

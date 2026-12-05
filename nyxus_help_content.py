@@ -2313,7 +2313,7 @@ them to change it. Ctrl+? lists every shortcut.
     Topic(
         "mail-app", "Mail", "Apps",
         "Read and send email from all your accounts in one place.",
-        "mail,email,inbox,imap,smtp,gmail,outlook,icloud,yahoo,aol,fastmail,proton,app password,compose,reply,attachments,snooze,schedule,send later,undo send,rules,filters,vip,signature,unsubscribe,mailto,eml,default mail app",
+        "mail,email,inbox,imap,smtp,gmail,outlook,icloud,yahoo,aol,fastmail,proton,app password,compose,reply,attachments,snooze,schedule,send later,undo send,undo delete,trash,archive,rules,filters,vip,signature,unsubscribe,mailto,eml,default mail app",
         """
 # Mail
 
@@ -2370,6 +2370,10 @@ replies you send often.
 
 ## Staying on top of it
 
+* **Delete** (Del) moves a message to the Trash, **Archive** (E) files it
+  away and **Move** (V) puts it in any folder. Each one shows an **Undo**
+  button for ten seconds (or press Ctrl+Z), and the message goes back where
+  it was.
 * **Snooze** (B) hides a message until later; **Remind me** brings it back.
 * **Flag** in seven colours, **star** (S), **mute** a noisy conversation (M).
 * **VIP** senders get their own list and can be the only ones that notify.

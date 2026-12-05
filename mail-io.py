@@ -1529,7 +1529,7 @@ def _apply_plan(m, aid: str, folder: str, plan: list, use_of: dict) -> list:
                     did.append(d)
                 elif d in ("move", "junk", "trash", "archive") and not moved:
                     dest = a.get("folder") if d == "move" else (use_of.get("archive") or use_of.get("all") if d == "archive" else use_of.get(d))
-                    if dest and dest != folder and _move(m, u, dest) == "OK":
+                    if dest and dest != folder and _move(m, u, dest)[0] == "OK":
                         moved = True
                         did.append("%s:%s" % (d, dest))
                 elif d == "flag":
@@ -1698,10 +1698,14 @@ def cmd_body(aid: str, folder: str, uid: str, remote: str = "0") -> dict:
         rows = _jload(_hdrs_path(aid, folder), [])
         snip = re.sub(r"\s+", " ", " ".join(x for x in (r["text"] or "").splitlines() if not x.strip().startswith(">")))[:220].strip()
         for row in rows:
-            if row["uid"] == int(uid) and not row.get("snippet") and snip:
+            if row["uid"] != int(uid):
+                continue
+            if not r["date"]:
+                r["date"] = row.get("date") or 0      # no (or a broken) Date header: the server's receive date, as the list shows (D7)
+            if not row.get("snippet") and snip:
                 row["snippet"] = snip
                 _jsave(_hdrs_path(aid, folder), rows, indent=None)
-                break
+            break
     r["folder"] = folder
     r["size"] = len(raw)
     return r
@@ -1791,19 +1795,63 @@ def cmd_flagall(aid: str, folder: str, sign: str, which: str) -> dict:
     return {"ok": typ == "OK"}
 
 
-def _move(m: imaplib.IMAP4, us: str, dest: str) -> str:
+def _expand(spec: str) -> list:
+    out = []
+    for part in str(spec or "").split(","):
+        a, _, b = part.partition(":")
+        if not a.strip().isdigit():
+            continue
+        lo = int(a)
+        hi = int(b) if b.strip().isdigit() else lo
+        out.extend(range(lo, hi + 1) if lo <= hi else range(lo, hi - 1, -1))
+    return out
+
+
+def _copyuid(m: imaplib.IMAP4) -> dict:
+    """old UID -> new UID in the destination, from the server's COPYUID answer (UIDPLUS), else {}"""
+    got = {}
+    for d in m.untagged_responses.pop("COPYUID", []) or []:
+        p = (d.decode(errors="replace") if isinstance(d, bytes) else str(d or "")).split()
+        if len(p) >= 3:
+            src, dst = _expand(p[1]), _expand(p[2])
+            if len(src) == len(dst):
+                got.update(zip(src, dst))
+    return got
+
+
+def _mids(m: imaplib.IMAP4, us: str) -> dict:
+    """UID -> Message-ID for the selected folder (how a moved message is found again for Undo)"""
+    out = {}
+    try:
+        typ, data = m.uid("FETCH", us, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+    except imaplib.IMAP4.error:
+        return out
+    for item in data or []:
+        if not isinstance(item, tuple):
+            continue
+        um = re.search(rb"UID (\d+)", item[0] or b"")
+        mm = re.search(rb"Message-ID:\s*(<[^>\r\n]+>)", item[1] or b"", re.I)
+        if um and mm:
+            out[int(um.group(1))] = mm.group(1).decode(errors="replace")
+    return out
+
+
+def _move(m: imaplib.IMAP4, us: str, dest: str):
+    """move UIDs to dest; returns (status, {old UID: new UID}) — the map is empty when the server doesn't say"""
+    m.untagged_responses.pop("COPYUID", None)
     if "MOVE" in _caps(m):
         typ, data = m.uid("MOVE", us, _q(dest))
-        return typ
+        return typ, _copyuid(m)
     typ, _ = m.uid("COPY", us, _q(dest))
     if typ != "OK":
-        return typ
+        return typ, {}
+    nu = _copyuid(m)
     m.uid("STORE", us, "+FLAGS.SILENT", "(\\Deleted)")
     if "UIDPLUS" in _caps(m):
         m.uid("EXPUNGE", us)
     else:
         m.expunge()
-    return "OK"
+    return "OK", nu
 
 
 def cmd_move(aid: str, folder: str, uids: str, dest: str) -> dict:
@@ -1814,13 +1862,51 @@ def cmd_move(aid: str, folder: str, uids: str, dest: str) -> dict:
     m = _imap(a)
     try:
         typ, _ = m.select(_q(folder))
-        typ = _move(m, us, dest)
+        mids = _mids(m, us)
+        typ, nu = _move(m, us, dest)
     finally:
         _bye(m)
     if typ != "OK":
         return {"ok": False, "error": "The server couldn't move that message."}
     _update_cache(aid, folder, [int(u) for u in us.split(",")], lambda r: None)
-    return {"ok": True, "moved": len(us.split(","))}
+    # what Undo needs to bring them back: where they went, their new UIDs there (when the server says) and their Message-IDs
+    old = [int(u) for u in us.split(",")]
+    return {"ok": True, "moved": len(old), "from": folder, "to": dest,
+            "back": [nu[u] for u in old if u in nu], "mids": [mids[u] for u in old if u in mids]}
+
+
+def cmd_unmove(aid: str, folder: str, orig: str, blob: str) -> dict:
+    """Undo a move: the messages now in `folder` go back to `orig`. They are found by the new UIDs the server
+    gave when it moved them, else by Message-ID; nothing else in the folder is touched."""
+    a = _account(aid)
+    try:
+        q = json.loads(blob or "{}")
+    except ValueError:
+        return {"ok": False, "error": "That can't be undone."}
+    want = [int(u) for u in q.get("back") or [] if str(u).isdigit()]
+    mids = [str(x) for x in q.get("mids") or [] if re.fullmatch(r"<[^<>\s\"]{1,400}>", str(x))]
+    if folder == orig or not (want or mids):
+        return {"ok": False, "error": "That can't be undone."}
+    m = _imap(a)
+    try:
+        typ, _ = m.select(_q(folder))
+        if typ != "OK":
+            return {"ok": False, "error": "The server couldn't find those messages any more."}
+        if not want:
+            for mid in mids:
+                typ, data = m.uid("SEARCH", None, "HEADER", "Message-ID", '"%s"' % mid)
+                if typ == "OK":
+                    want.extend(int(x) for x in (data[0] or b"").split() if x.isdigit())
+        if not want:
+            return {"ok": False, "error": "The server couldn't find those messages any more."}
+        us = ",".join(str(u) for u in sorted(set(want)))
+        typ, nu = _move(m, us, orig)
+    finally:
+        _bye(m)
+    if typ != "OK":
+        return {"ok": False, "error": "The server couldn't move them back."}
+    _update_cache(aid, folder, [int(u) for u in us.split(",")], lambda r: None)
+    return {"ok": True, "moved": len(us.split(",")), "to": orig}
 
 
 def _use_folder(aid: str, use: str) -> str:
@@ -2727,6 +2813,8 @@ def main() -> int:
             out(cmd_flagall(a[0], a[1], a[2], a[3]))
         elif op == "move" and len(a) >= 4:
             out(cmd_move(a[0], a[1], a[2], a[3]))
+        elif op == "unmove" and len(a) >= 4:
+            out(cmd_unmove(a[0], a[1], a[2], a[3]))
         elif op == "trash" and len(a) >= 3:
             out(cmd_trash(a[0], a[1], a[2]))
         elif op == "empty" and len(a) >= 2:
