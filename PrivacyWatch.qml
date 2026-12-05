@@ -197,7 +197,7 @@ Singleton {
     Process {
         id: camProc
         running: true
-        command: ["python3", "-I", "-u", Quickshell.shellPath("privacy-watch.py")]
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", "-u", Quickshell.shellPath("privacy-watch.py")]
         stdout: SplitParser {
             onRead: function (line) {
                 try {
