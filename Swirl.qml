@@ -1097,9 +1097,11 @@ Item {
             if (root._stalled) root._stalled = false;
         }
     }
+    // Not while `hold` is up (Q-002b): a held field asks for no frames at all, and the probe comes back by
+    // itself if the gate is still stalled when the hold lifts.
     Timer {
         interval: 400; repeat: true
-        running: root._stalled
+        running: root._stalled && !root.hold
         onTriggered: if (root._win) root._win.update()
     }
     function _stallCheck() {
