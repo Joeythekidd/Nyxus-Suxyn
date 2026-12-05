@@ -18,4 +18,10 @@ for fn in ("copyCurrent", "pasteCurrent", "targets", "deleteKey", "saveCurrent")
 for m in re.finditer(r"AppGhost \{[^\n]*enabled: ([^;]*);", src):
     ok("win.cur." not in m.group(1) or "visCur" in m.group(1), "header button enabled uses visible state: " + m.group(1))
 ok("win.copyRef(win.cur," not in src, "no direct copyRef(win.cur")
+# range select (Shift+Up/Down/PageUp/PageDown/Home/End extend the selection over win.shown only)
+hk = body("handleKey")
+for key in ("Key_Up", "Key_Down", "Key_PageUp", "Key_PageDown", "Key_Home", "Key_End"):
+    ok(re.search(r"case Qt\." + key + r":[^\n]*shift \? Qt\.ShiftModifier : 0", hk) is not None, key + " passes Shift to the selection")
+sc = body("setCur")
+ok("win.shown[k].ref" in sc and "win.entries" not in sc, "range walks the visible list, never hidden entries")
 sys.exit(1 if bad else 0)

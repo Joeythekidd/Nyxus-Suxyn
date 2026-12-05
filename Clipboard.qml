@@ -157,7 +157,9 @@ AppWindow {
         if (win.cur !== e.ref) { win.cur = e.ref; win.armRef = ""; fullT.restart(); }
         list.positionViewAtIndex(i, ListView.Contain);
     }
-    function step(d) { win.setCur(Math.max(0, Math.min(win.shown.length - 1, (win.curIdx < 0 ? -1 : win.curIdx) + d)), 0); }
+    // mods: Shift extends the selection from the anchor to the new row, like Files. setCur walks `win.shown`
+    // (the entries the filter and the search leave visible), so a hidden entry is never swept into the range.
+    function step(d, mods) { win.setCur(Math.max(0, Math.min(win.shown.length - 1, (win.curIdx < 0 ? -1 : win.curIdx) + d)), mods || 0); }
 
     // ── actions ──────────────────────────────────────────────────────
     function copyRef(ref, plain, close) {
@@ -289,12 +291,12 @@ AppWindow {
         if (ocrSheet.shown) return false;
         if (ctrl && ev.key === Qt.Key_E) { win.ocrImage(null); return true; }
         switch (ev.key) {
-        case Qt.Key_Up: win.step(-1); return true;
-        case Qt.Key_Down: win.step(1); return true;
-        case Qt.Key_PageUp: win.step(-8); return true;
-        case Qt.Key_PageDown: win.step(8); return true;
-        case Qt.Key_Home: win.setCur(0, 0); return true;
-        case Qt.Key_End: win.setCur(win.shown.length - 1, 0); return true;
+        case Qt.Key_Up: win.step(-1, shift ? Qt.ShiftModifier : 0); return true;
+        case Qt.Key_Down: win.step(1, shift ? Qt.ShiftModifier : 0); return true;
+        case Qt.Key_PageUp: win.step(-8, shift ? Qt.ShiftModifier : 0); return true;
+        case Qt.Key_PageDown: win.step(8, shift ? Qt.ShiftModifier : 0); return true;
+        case Qt.Key_Home: win.setCur(0, shift ? Qt.ShiftModifier : 0); return true;
+        case Qt.Key_End: win.setCur(win.shown.length - 1, shift ? Qt.ShiftModifier : 0); return true;
         case Qt.Key_Return: case Qt.Key_Enter:
             if (shift) win.pasteCurrent(); else win.copyCurrent(true);
             return true;
