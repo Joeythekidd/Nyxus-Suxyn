@@ -153,7 +153,7 @@ def restartneeded() -> dict:
         if r["what"] not in labels:
             labels.append(r["what"])
     sig = "|".join("%s:%s" % (r["kind"], r.get("installed") or r.get("package", "")) for r in reasons)
-    return {"ok": True, "needed": bool(reasons), "reasons": reasons, "what": _join(labels), "sig": sig,
+    return {"ok": True, "needed": bool(reasons), "shell_only": bool(reasons) and all(r.get("package") == "qt6-base" for r in reasons), "reasons": reasons, "what": _join(labels), "sig": sig,
             "boot": _btime(), "checked": time.time()}
 
 

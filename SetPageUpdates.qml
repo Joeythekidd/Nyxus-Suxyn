@@ -402,7 +402,7 @@ SetPage {
         heading: qsTr("Restart to finish updating")
         tone: page.tone
         note: qsTr("Until you restart, programs started from now on may not work with what was updated. ")
-              + qsTr("The restart asks every open app to save and close first; nothing is closed until you confirm.")
+              + qsTr("A restart asks every open app to save and close first. Restart now asks you to confirm; Tonight restarts at 03:00 by itself, and is skipped if an app holds back.")
 
         SetRow {
             icon: "refresh"
@@ -411,7 +411,7 @@ SetPage {
             sub: UpdateWatch.tonightAt > 0
                  ? qsTr("Planned for tonight at %1 · cancel it any time").arg(Qt.formatDateTime(new Date(UpdateWatch.tonightAt * 1000), "HH:mm"))
                  : (UpdateWatch.restartWhat !== "" ? UpdateWatch.restartWhat.charAt(0).toUpperCase() + UpdateWatch.restartWhat.slice(1) : "")
-            chip: UpdateWatch.tonightAt > 0 ? qsTr("Tonight") : qsTr("Restart needed")
+            chip: UpdateWatch.tonightAt > 0 ? qsTr("Tonight") : UpdateWatch.restartShellOnly ? qsTr("Shell restart") : qsTr("Restart needed")
             chipTone: "warn"
         }
 
@@ -429,7 +429,7 @@ SetPage {
             icon: "power"
             title: UpdateWatch.updateBusy ? qsTr("Updating first") : qsTr("When to restart")
             sub: UpdateWatch.updateBusy ? UpdateWatch.updateNote
-                 : qsTr("Restart now, tonight at 03:00, or be reminded in four hours")
+                 : qsTr("Now, tonight at 03:00 or later")
 
             Row {
                 spacing: Theme.s4

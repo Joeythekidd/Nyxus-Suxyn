@@ -57,6 +57,13 @@ class T(unittest.TestCase):
         self.assertEqual([x["package"] for x in r["reasons"]], ["mesa", "qt6-base"])
         self.assertEqual(r["what"], "the graphics stack and the Qt toolkit")
 
+    def test_shell_only_for_qt(self):
+        (self.d / "pacman.log").write_text("[2026-12-04T05:17:01+0000] [ALPM] upgraded qt6-base (6.12.1-1 -> 6.12.2-1)\n")
+        self.assertTrue(run("restartneeded", self.env)["shell_only"])
+        (self.d / "pacman.log").write_text("[2026-12-04T05:17:01+0000] [ALPM] upgraded qt6-base (1 -> 2)\n[2026-12-04T05:17:02+0000] [ALPM] upgraded glibc (1 -> 2)\n")
+        self.assertFalse(run("restartneeded", self.env)["shell_only"])
+        self.assertFalse(run("restartneeded", {**self.env, "NYXUS_UPD_PACLOG": str(self.d / "none")})["shell_only"])
+
     def test_all_three(self):
         self.mods("7.3.6-arch1-2")
         (self.d / "pkgs").write_text("nvidia-utils 620.85.02-1\n")
