@@ -1166,10 +1166,10 @@ Singleton {
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
-    onAwayChanged: if (!sys.away && (sys.vitalsActive || sys.ambientVitals) && !vitalsProc.running) vitalsProc.running = true
+    // (the return sample: both timers above have triggeredOnStart, so the first input samples at once)
     Process {
         id: vitalsProc
-        command: ["sh", "-c", "aw=" + (sys.away ? "1" : "0") + "; " +
+        command: ["sh", "-c", "aw=" + (AwayWatch.away ? "1" : "0") + "; " +
             (sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore)]
         stdout: StdioCollector {
             onStreamFinished: {
