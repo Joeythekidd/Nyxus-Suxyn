@@ -278,6 +278,9 @@ def _save_overlay(o: dict) -> None:
 if MOCK:
     AUR_HELPER = "/usr/bin/paru"
     HAS_FLATPAK = True
+    # test hook (fence proofs): read the catalog from STORE_CATALOG instead of ~/.config/nyxus
+    if os.environ.get("STORE_CATALOG"):
+        CATALOG = Path(os.environ["STORE_CATALOG"])
 
 
 # ── SEALED PATH (stub mode; incident 12-04 07:46) ─────────────────────────

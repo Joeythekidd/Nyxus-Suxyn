@@ -1,4 +1,4 @@
-// StoreHeader — the toolbar: Back, where you are, the status line, and on the
+// StoreHeader — the toolbar: Back / Forward, where you are, the status line, and on the
 // right the search field (Ctrl+F or /), Check for updates and the Store menu.
 import ".."
 import "../appkit"
@@ -25,11 +25,19 @@ AppBar {
         return "";
     }
 
+    // Back (Alt+←, Backspace, the mouse's Back button) and Forward (Alt+→, the mouse's Forward button)
     AppGhost {
         icon: "chev"
         rotation: 180
-        visible: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0)
+        visible: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0 || hd.s.fwdStack.length > 0)
+        enabled: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0)
+        opacity: enabled ? 1 : 0.35
         onTapped: hd.s.back()
+    }
+    AppGhost {
+        icon: "chev"
+        visible: hd.s && hd.s.fwdStack.length > 0
+        onTapped: hd.s.forward()
     }
     ColumnLayout {
         spacing: 0

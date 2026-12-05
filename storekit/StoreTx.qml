@@ -19,6 +19,7 @@ Item {
     readonly property var job: tx.s ? tx.s.txCur : null
     readonly property var pr: tx.s ? tx.s.txProgress : ({})
     readonly property bool failed: !!tx.s && tx.s.txState === "failed"
+    readonly property bool stopped: !!tx.s && tx.s.txState === "cancelled"
     readonly property real frac: {
         if (!tx.pr) return -1;
         if (tx.pr.m > 0) {
@@ -161,14 +162,26 @@ Item {
                 onClicked: tx.s.launch({ id: tx.s.txOpen.id, name: tx.s.txOpen.name, desktop: tx.s.txOpen.desktop })
             }
             SetButton {
-                // the ONE fix a failure offers: update first, try again, clean up
-                visible: !tx.running && tx.failed && tx.s.txFix.length > 0
+                // the ONE fix a failure offers: update first, try again, clean up, review again
+                visible: !tx.running && (tx.failed || tx.stopped) && tx.s.txFix.length > 0
                 small: true
                 primary: true
                 icon: !tx.s ? "refresh" : tx.s.txFix === "upgrade" ? "dl" : tx.s.txFix === "cache" ? "disk"
-                    : tx.s.txFix === "recovery" ? "history" : tx.s.txFix === "lookagain" ? "search" : "refresh"
+                    : tx.s.txFix === "recovery" ? "history" : tx.s.txFix === "lookagain" ? "search" : tx.s.txFix === "review" ? "eye" : "refresh"
                 text: tx.s ? tx.s.fixLabel(tx.s.txFix) : ""
                 onClicked: tx.s.runFix()
+            }
+            SetButton {
+                // the retry path: every failed or stopped job can be run again (beside its one fix, if any)
+                visible: !tx.running && (tx.failed || tx.stopped) && tx.s.txFailedJob !== null
+                         && ["retry", "lookagain", "recovery", "review"].indexOf(tx.s.txFix) < 0
+                         && tx.s.txFailedJob.action !== "rollback"
+                small: true
+                primary: tx.s && tx.s.txFix.length === 0
+                ghost: tx.s && tx.s.txFix.length > 0
+                icon: "refresh"
+                text: qsTr("Try again")
+                onClicked: tx.s.retryTx()
             }
             SetButton {
                 small: true
@@ -182,8 +195,8 @@ Item {
                 small: true
                 ghost: true
                 icon: "x"
-                text: tx.s && tx.s.txCancelAsked ? qsTr("Stopping…") : qsTr("Cancel")
-                enabled: tx.s && !tx.s.txCancelAsked
+                text: tx.s && tx.s.txCantStop ? qsTr("Cannot stop now") : tx.s && tx.s.txCancelAsked ? qsTr("Stopping…") : qsTr("Cancel")
+                enabled: tx.s && !tx.s.txCancelAsked && !tx.s.txCantStop
                 onClicked: tx.s.cancelTx()
             }
             AppGhost {
