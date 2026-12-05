@@ -170,7 +170,7 @@ ColumnLayout {
                 }
                 // more than one page of results: bring the next ones in (or type more to narrow it)
                 SetButton {
-                    visible: row.isCap && row.modelData.total > row.modelData.n && row.modelData.gid !== "catalog" && row.st.searchLimit < 5000
+                    visible: row.isCap && !!row.st && row.modelData.total > row.modelData.n && row.modelData.gid !== "catalog" && row.st.searchLimit < 5000
                     small: true; ghost: true; icon: "down"
                     text: qsTr("Show %1 more").arg(Math.min(240, row.modelData.total - row.modelData.n))
                     onClicked: row.st.showMoreResults()
