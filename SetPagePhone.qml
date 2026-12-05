@@ -30,11 +30,22 @@ SetPage {
 
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
-    onReshown: {
-        phoneStatus.running = true;
+    // Q-014: Phone link is a choice (Welcome / Settings > Privacy). While it is off this page must not talk to
+    // KDE Connect at all: a D-Bus call would start kdeconnectd and open its network port by itself.
+    readonly property bool phoneOn: SettingsStore.boolValue("phone_link_enabled", false)
+    property bool linkDaemon: false       // kdeconnectd really running (nyxus-phone-link status), for honest wording
+    property bool linkBusy: false
+    property string linkNote: ""
+    onPhoneOnChanged: { if (page.phoneOn) page.refresh(); else page.devices = []; }
+    onReshown: { linkRead.running = true; page.refresh(); }
+    Component.onCompleted: { linkRead.running = true; page.refresh(); }
+    Process {
+        id: linkRead
+        command: ["nyxus-phone-link", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.linkDaemon = JSON.parse(String(this.text)).daemon === true; } catch (e) { } }
+        }
     }
-
-    Component.onCompleted: phoneStatus.running = true
 
     function lookupDevice(id) {
         for (var i = 0; i < page.devices.length; i++)
@@ -52,12 +63,14 @@ SetPage {
     }
 
     function refresh() {
+        if (!page.phoneOn)
+            return;
         if (!phoneStatus.running)
             phoneStatus.running = true;
     }
 
     function runPhone(action) {
-        if (phoneAction.running)
+        if (!page.phoneOn || phoneAction.running)
             return;
         if (action === "open-app")
             phoneAction.command = ["env", page.execPath, "nyxus-phone", "open-app"];
@@ -162,7 +175,7 @@ SetPage {
     // phone actions when it is paired and has the plugin for them. Picking a phone marks its row.
     SetInstGeneric {
         label: qsTr("Phone")
-        status: page.hasSelection ? (page.selectedDevice.paired ? qsTr("Linked") : qsTr("Selected"))
+        status: !page.phoneOn ? qsTr("Off") : page.hasSelection ? (page.selectedDevice.paired ? qsTr("Linked") : qsTr("Selected"))
                 : (page.devices.length > 0 ? qsTr("Available") : qsTr("None seen"))
         level: page.devices.length === 0 ? -1 : 0
         live: page.hasSelection ? String(page.selectedDevice.name || page.selectedDevice.id) : ""
@@ -185,8 +198,48 @@ SetPage {
     }
 
     SetCard {
+        heading: qsTr("Phone link")
+        tone: page.tone
+        visible: !page.phoneOn
+        note: page.linkDaemon ? qsTr("Phone link is off, but KDE Connect is still running until you sign out. Nothing on this page talks to it.")
+                           : qsTr("Phone link is off, so KDE Connect is not running and nothing listens for phones. Nothing on this page talks to it until you turn it on.")
+
+        SetRow {
+            icon: "phone"
+            title: qsTr("Turn on phone link")
+            sub: page.linkNote !== "" ? page.linkNote : page.linkDaemon ? qsTr("KDE Connect is still running until you sign out; turn on to keep it")
+                 : qsTr("Starts KDE Connect so a phone on this network can ask to pair")
+            SetButton {
+                text: qsTr("Turn on")
+                busy: page.linkBusy
+                onClicked: {
+                    if (page.linkBusy) return;
+                    page.linkBusy = true; page.linkNote = "";
+                    SettingsStore.setValue("phone_link_enabled", true);
+                    linkOn.running = true;
+                }
+            }
+        }
+    }
+
+    // the daemon can start or stop outside this page (sign-in, another window), so look again while it is shown and off
+    Timer { interval: 4000; repeat: true; running: page.visible && page.Window.window !== null && page.Window.window.visible && !page.phoneOn; onTriggered: { if (!linkRead.running) linkRead.running = true; } }
+    Timer { id: linkRefresh; interval: 700; onTriggered: page.refresh() }
+
+    Process {
+        id: linkOn
+        command: ["nyxus-phone-link", "on"]
+        onExited: function (code) {
+            page.linkBusy = false;
+            if (code !== 0) page.linkNote = qsTr("The phone-link helper is not installed yet.");
+            else { linkRead.running = true; linkRefresh.restart(); }     // settings.json is saved ~0.3 s after the switch; nyxus-phone reads the file
+        }
+    }
+
+    SetCard {
         heading: qsTr("KDE Connect")
         tone: page.tone
+        visible: page.phoneOn
         note: qsTr("Uses KDE Connect. Pairing requests are shown by device name, and Nyxus never accepts or requests pairing by itself.")
 
         SetIceFace {
@@ -238,6 +291,7 @@ SetPage {
     SetCard {
         heading: qsTr("Phones")
         tone: page.tone
+        visible: page.phoneOn
         note: qsTr("A phone in range can ask to pair. It appears here until you accept or decline it.")
 
         SetRow {
@@ -277,7 +331,7 @@ SetPage {
     SetCard {
         heading: qsTr("Pairing")
         tone: page.tone
-        visible: page.hasSelection && (!!page.selectedDevice.pairRequestedByPeer || !!page.selectedDevice.pairRequested
+        visible: page.phoneOn && page.hasSelection && (!!page.selectedDevice.pairRequestedByPeer || !!page.selectedDevice.pairRequested
                                        || (!!page.selectedDevice.reachable && !page.selectedDevice.paired))
         note: qsTr("Accepting is always your choice. Request pair only asks the selected phone; it is not trusted automatically.")
 
@@ -328,7 +382,7 @@ SetPage {
     SetCard {
         heading: qsTr("Phone actions")
         tone: page.tone
-        visible: page.hasSelection && !!page.selectedDevice.paired
+        visible: page.phoneOn && page.hasSelection && !!page.selectedDevice.paired
         note: qsTr("These actions work on the selected paired phone. An action is listed when the phone has its plugin turned on.")
 
         SetRow {

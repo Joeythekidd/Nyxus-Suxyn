@@ -1596,8 +1596,20 @@ def _phone_tool():
     return shutil.which("nyxus-phone") or str(HOME / ".local" / "bin" / "nyxus-phone")
 
 
+def _phone_link_on() -> bool:
+    """Q-014: no KDE Connect call of any kind unless Phone link is switched on (settings.json phone_link_enabled);
+    even asking the daemon over D-Bus would start it."""
+    try:
+        v = json.loads((HOME / ".config" / "nyxus" / "settings.json").read_text()).get("phone_link_enabled")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return v is True or v == "true"
+
+
 def cmd_phones(args):
     """paired, reachable phones (KDE Connect through nyxus-phone) that can take a file"""
+    if not _phone_link_on():
+        return out({"ok": False, "phones": [], "pairedOffline": 0, "off": True, "error": "Phone link is off."})
     try:
         r = subprocess.run([_phone_tool(), "status"], capture_output=True, text=True, timeout=15)
         j = json.loads(r.stdout or "{}")
@@ -1613,6 +1625,8 @@ def cmd_phones(args):
 def cmd_sendphone(args):
     """send files to a phone: sendphone <device-id> <path>..."""
     dev, files = args[0], args[1:]
+    if not _phone_link_on():
+        return out({"ok": False, "sent": 0, "of": len(files), "off": True})
     sent = 0
     for f in files:
         try:
