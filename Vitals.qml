@@ -372,7 +372,7 @@ Row {
 
     // ── battery · a real gauge, not a picture of one ─────────────────
     //
-    // ══ WHY PRESENCE IS NOT `visible` ════════════════════ TRK-4152 · 09-15 ══
+    // ══ WHY PRESENCE IS NOT `visible` ════════════════════ 09-15 ══
     // Owner, with a photograph of the bar: "the two at the end do not have a
     // reflection so we need to fix that please".
     //
@@ -476,11 +476,11 @@ Row {
     // is noise; a percentage under 30 is information.
     //
     // Width and opacity, not `visible`, for the same reason as the two icons
-    // above (TRK-4152) — this one appears and disappears with the charge, so
+    // above — this one appears and disappears with the charge, so
     // if it gated on `visible` the mirror would shift by the width of "29%"
     // at exactly the moment the owner is most likely to be looking at it.
     //
-    // TRK-4214: shell.log still caught two loops on `width` because a Text's
+    // shell.log still caught two loops on `width` because a Text's
     // implicitWidth is part of the same layout pass that consumes width. The
     // Row contract stays width+opacity; the measurement moves to TextMetrics,
     // which has no dependency on this Text item's own width.

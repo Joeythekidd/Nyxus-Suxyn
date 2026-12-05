@@ -146,7 +146,7 @@ FloatingWindow {
     readonly property bool hasLanding: win.currentCategory !== ""
                                        && SettingsCatalog.inCategory(win.currentCategory).length > 1
 
-    // ══ THE DRAWERS (TRK-3224) ══════════════════════════════════════════
+    // ══ THE DRAWERS ══════════════════════════════════════════
     // "" · "notify". (TRK-4300: the "hub" drawer is retired — the sidebar IS
     // the switcher now; SetHubDock.qml is kept on disk, unused.) ONE string, and that is the whole enforcement of
     // the owner's TRK-1811 ruling — *one section at a time, the rail is the
@@ -166,7 +166,7 @@ FloatingWindow {
     }
 
     readonly property bool searching: win.query.trim().length > 0
-    // TRK-4300: keep the results that are real answers. Cross-link keywords
+    // keep the results that are real answers. Cross-link keywords
     // (Display lists "bluetooth, sound, printers" so those words find it)
     // also make five other pages match "night light" weakly; anything under
     // 40% of the best score is that echo, not an answer.
@@ -248,7 +248,7 @@ FloatingWindow {
               emit model "$(hostnamectl --json=short 2>/dev/null \\
                             | sed -n 's/.*"HardwareModel":"\\([^"]*\\)".*/\\1/p')"
             fi
-            # TRK-4300 · Home's "This device" card. Same one Process.
+            # Home's "This device" card. Same one Process.
             emit cpu "$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
             emit mem "$(awk '/^MemTotal:/ { printf "%.0f GiB", $2 / 1048576 }' /proc/meminfo 2>/dev/null)"
             emit kernel "$(uname -r 2>/dev/null)"
@@ -463,7 +463,7 @@ FloatingWindow {
             win.focusRetry();
         }
     }
-    // ── audit-0908 · TRK-3964 · the dispatch that raced the compositor ──
+    // ── audit-0908 · the dispatch that raced the compositor ──
     //
     // This was a one-shot 80 ms timer that dispatched
     // `focuswindow title:^(Settings)` and hoped. On the FIRST open the

@@ -9,7 +9,7 @@ pragma ComponentBehavior: Bound
 // NOW PLAYING line notifications already use on the right. Click that
 // line to raise the card again. The clock stays the clock.
 //
-// ── 2026-08-22, TRK-2600: the card used to VANISH while audio played ─────
+// ── 2026-08-22, the card used to VANISH while audio played ─────
 // It was gated on `Sys.playerHasTrack`, and `Sys.player` skips any player
 // whose title is empty. Chromium registers its MPRIS name the moment a media
 // session starts but fills `Metadata` from the page's MediaSession API, so a
@@ -131,7 +131,7 @@ PanelWindow {
     }
 
     // ── ⚠ THE KEEP CHIP'S ONE COMMAND ────────────────────────── TRK-3959
-    // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
+    // shipped-first PATH through `env`, so argv never crosses a
     // shell. Identical form to Bar.qml's `shippedPath` and SetPage*'s
     // `execPath`; HardwareCaps.qml carries the ruling.
     readonly property string execPath: "PATH="
@@ -221,7 +221,7 @@ PanelWindow {
         // Pane/GlassEdge round corners and a square scissor showed at
         // once. Bloom is off so the shader cannot square the rim either.
 
-        // TRK-3082: same sky-under-glass as Clock / WidgetChip. This card
+        // same sky-under-glass as Clock / WidgetChip. This card
         // is Overlay over windows; without the crop it is a hole.
         SkyBehind {
             anchors.fill: parent
@@ -263,7 +263,7 @@ PanelWindow {
             // theme's values carried up in alpha only, so the hue and the
             // top-to-foot deepening are unchanged.
             gradient: Gradient {
-                // TRK-4196: was three hardcoded COLD rgba literals, the only
+                // was three hardcoded COLD rgba literals, the only
                 // ones of their shape in the tree, which is why this card read
                 // blue-black under MAGMA while the widget column read warm.
                 GradientStop { position: 0.00; color: Theme.paneTop }
@@ -279,7 +279,7 @@ PanelWindow {
             radiusBR: Theme.r3
             radiusBL: Theme.r3
             // Density is sky + swell under the paint, not GlassEdge.body
-            // (WIP-259 / WIP-265). Edging matches Clock / WidgetChip.
+            // Edging matches Clock / WidgetChip.
             body: 0
             wash: 0
             edging: 0.85
@@ -292,7 +292,7 @@ PanelWindow {
             strength: 0.46
         }
 
-        // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────────
+        // ── 4 · THE SEAM ─────────────────────────────────────
         // 1 px glacier[4]. The crest had layers 0 (SkyBehind), 1, 2 and 3
         // and stopped there — the only borders in this file are on the
         // controls inside it. Same rung and same resting alpha as
@@ -466,7 +466,7 @@ PanelWindow {
                 //
                 // Owner, 2026-09-08: "i need something to show if its
                 // recording or no so i no" -- the SECOND time he asked, and
-                // he already had the bar lamp (TRK-3830). Two things were
+                // he already had the bar lamp. Two things were
                 // wrong and only one of them was the lamp's size:
                 //
                 //  1 · THIS is the surface he actually watches. His own
@@ -485,7 +485,7 @@ PanelWindow {
                 //
                 // ⚠ NOTHING HERE IS HARDCODED AND NOTHING HERE IS A WISH.
                 // Every state comes from `TapeState`, which is the daemon's
-                // own file AND its heartbeat (TRK-3829): a tape killed by an
+                // own file AND its heartbeat: a tape killed by an
                 // OOM or a reboot takes this chip with it inside 45 s. The
                 // chip does not move on the press either -- it acts, and
                 // lets the watched file move the visual. If arming fails the
@@ -656,7 +656,7 @@ PanelWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: text !== ""
-                // TRK-3979 — reconnected. This read `MediaSource.lyricNote`,
+                // reconnected. This read `MediaSource.lyricNote`,
                 // was left dangling at `""` when that file was reverted on
                 // 2026-09-08, and the property is back (MediaSource § THE
                 // PANEL'S HALF) as a STRING ONLY: nothing branches on it.

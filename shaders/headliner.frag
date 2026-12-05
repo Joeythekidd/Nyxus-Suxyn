@@ -144,7 +144,7 @@ float h21(vec2 p) {
 // walls while the point itself is ~1 device px across. A footprint that cannot
 // cross a cell wall cannot need its neighbours read, and that is the other
 // half of why this costs what it costs.
-// ── TRK-3490 · STRATA · owner 2026-08-30 ────────────────────────────────
+// ── STRATA · owner 2026-08-30 ────────────────────────────────
 // "make it more intense with the stars ... 3D in depth so looking at it will
 // look as real as possible."
 //
@@ -254,7 +254,7 @@ void main() {
     // as a scatter. Occupancy well under 1 in all three is where "a lot of
     // dark between them" comes from — the dark is the default state of a
     // cell, not a gap left between things.
-    // TRK-3490 — FIVE strata, not three. Two more pitches (a fine far field
+    // FIVE strata, not three. Two more pitches (a fine far field
     // and a coarse near one) roughly double the population, and because each
     // now carries its own point size the field reads as depth rather than as
     // more of the same. Pitches stay pairwise coprime-ish and every rotation

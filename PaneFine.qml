@@ -43,7 +43,7 @@ Item {
                      : elevation === 1 ? Theme.e1Rim
                      : elevation === 2 ? Theme.e2Rim : Theme.e3Rim
 
-    // ── THE OUTER BLOOM AT REST (TRK-3651) ───────────────────────────
+    // ── THE OUTER BLOOM AT REST ───────────────────────────
     // Opt-OUT, defaulting to today's behaviour so no untouched surface
     // moves. Set false on a floating pane; leave it alone everywhere else.
     //
@@ -101,7 +101,7 @@ Item {
     // focus, and shadowing it would silently break the real one.
     property real focusLevel: 0
 
-    // ── the rim as a STATE CUE (TRK-3546) ────────────────────────────
+    // ── the rim as a STATE CUE ────────────────────────────
     // §4.4 says focus is expressed as LIGHT, never as a second outline
     // colour, and these two keep that promise: neither adds a layer, a
     // border or a hue. They move the DISPERSION GAIN of the rim that is
@@ -220,7 +220,7 @@ Item {
         z: 0
         active: pane.livingPaint && Prefs.swirlEnabled
         // URL, not `SwirlChip {}`. Naming the type here cycles with
-        // SwirlChip.qml's inner Pane at load (TRK-3083) and the whole
+        // SwirlChip.qml's inner Pane at load and the whole
         // shell fails to start. The chip is the same file; it is just
         // not a compile-time parent of this one.
         source: Qt.resolvedUrl("SwirlChip.qml")
