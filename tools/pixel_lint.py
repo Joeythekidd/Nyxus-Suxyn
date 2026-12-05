@@ -253,6 +253,7 @@ def elem_stack_walk(qf):
 
 SCALE_KEY_RE = re.compile(r"(?<![\w.])(scale|xScale|yScale)\s*:\s*")
 # a property declaration, anywhere a binding can stand: `property real grown: <expr>` (group 1 = its name)
+SCALE_ANIM_RE = re.compile(r"""propert(?:y|ies)\s*:\s*["'][^"']*\b(?:scale|xScale|yScale)\b|\bScaleAnimator\b|\bon\s+(?:scale|xScale|yScale)\s*\{""")
 SCALE_SET_RE = re.compile(r"(?<![\w$.])((?:[A-Za-z_]\w*\.)*)(scale|xScale|yScale)\s*=(?!=)")
 PROP_DECL_RE = re.compile(r"(?<![\w.])((?:readonly\s+|required\s+|default\s+)*property\s+[\w.<>]+\s+\w+)\s*:\s*")
 
@@ -684,6 +685,32 @@ def main():
                         break
                 else:
                     note("GEOM", i, msg, "motion")
+
+        # An ANIMATION that drives a scale and ends a step on a number other than 1 (`NumberAnimation on scale
+        # { to: 1.05 }`, `property: "scale"; to: 1.1`, a ScaleAnimator): unless a later step brings it back,
+        # the item rests there. The marker is read from the raw line (the property name is a string).
+        for i, rawln in enumerate(qf.raw):
+            if not qf.code[i].strip():
+                continue
+            if not SCALE_ANIM_RE.search(rawln.split("//")[0]):
+                continue
+            span, depth = [], 0
+            for j in range(i, min(len(qf.code), i + 8)):
+                seg = qf.code[j] if j > i else qf.code[j][max(0, qf.code[j].find("{")) if "{" in qf.code[j] else 0:]
+                span.append(seg); depth += seg.count("{") - seg.count("}")
+                if depth <= 0:
+                    break
+            for tm in re.finditer(r"(?<![\w.])to\s*:\s*(-?\d+(?:\.\d+)?)\b", " ".join(span)):
+                if abs(float(tm.group(1)) - 1.0) > 1e-9:
+                    msg = "an animation ends a scale step at %s  [if no later step returns to 1 the item rests there: grow the real size, Theme.grow]" % tm.group(1)
+                    for code in ("motion", "content", "soft", "locked"):
+                        reason, bad = qf.exemption(i, code)
+                        if reason or bad:
+                            note("GEOM", i, msg, code)
+                            break
+                    else:
+                        note("GEOM", i, msg, "motion")
+                    break
 
         # A scale SET from JavaScript (`item.scale = …`, `scale = …` in a handler) can come to rest at any
         # value, and no binding shows which. It always needs a written reason. (`var scale = …` is a

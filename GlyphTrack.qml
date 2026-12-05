@@ -95,6 +95,7 @@ Item {
                 Component.onCompleted: settle.start()
                 SequentialAnimation {
                     id: settle
+                    // pixel-lint: motion — the overshoot inside one arrival sequence; the next step ends at exactly 1.0 and the glyph rests there
                     NumberAnimation { target: parent; property: "scale"; from: 0.4; to: 1.14; duration: 90;  easing.type: Easing.OutQuad }
                     NumberAnimation { target: parent; property: "scale"; to: 1.0;             duration: 130; easing.type: Easing.OutCubic }
                 }
