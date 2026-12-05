@@ -718,7 +718,8 @@ SetPage {
                    : page.listen.ok ? qsTr("Only expected programs can be reached")
                    : qsTr("%1 need a look").arg(page.listen.findings)
             sub: !page.listenRead || page.listenError !== "" ? ""
-                 : page.fwOff ? qsTr("firewalld is %1: every program below that is not local-only can be reached from every network you join").arg(page.listen.firewall.state)
+                 : page.fwOff ? qsTr("firewalld is %1 · open to every network you join").arg(page.listen.firewall.state)
+
                  : qsTr("%1 reachable from outside · %2 on this computer only").arg(
                        ((page.listen.listeners || []).length - page.localCount)).arg(page.localCount)
             chip: !page.listenRead || page.listenError !== "" ? "" : page.fwOff ? qsTr("Firewall off")
