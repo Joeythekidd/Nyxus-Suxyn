@@ -70,7 +70,7 @@ layout(std140, binding = 0) uniform buf {
     vec4  u_look;         // x twinkleSpeed · y sparkle · z warmth · w master
     vec4  u_scene;        // x density · y driftSpeed · z galaxyGain · w quality
     vec4  u_flags;        // x bodies on · y galaxy on · z dust-immersion · w reserved
-    // WIP-553 — the owner's approved dark-glass ground, carried in from
+    // the owner's approved dark-glass ground, carried in from
     // Theme.qml rather than hardcoded here (rgb only; .w unused, padding).
     // Two surfaces he approved in writing — the desktop widgets and the
     // shelf right-click menu — are the reference: Theme.surfaceTop/Mid/Deep
@@ -1424,7 +1424,7 @@ void main() {
     col = clamp(col, 0.0, 1.0);
     col = col * col * (3.0 - 2.0 * col) * 0.34 + col * 0.66;
 
-    // ── WIP-553: wear the owner's approved dark-glass material ───────────
+    // ── wear the owner's approved dark-glass material ───────────
     // Owner, on the earlier flat-blue sky: "the background it is now i
     // wanted a darker background this one is super light almost like a
     // baby blue." A same-night VM audit read this exact volume through the

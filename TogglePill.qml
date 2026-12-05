@@ -45,7 +45,7 @@ Item {
     property string editMark: ""
     readonly property int moreW: 30
 
-    // TRK-2401 · the 2026-08-22 mockup draws `.tpill` at h56 / r14, two lines
+    // the 2026-08-22 mockup draws `.tpill` at h56 / r14, two lines
     // of 12 + 10 on a 12 px inset. It was 62 with 10 + 9 type, which is why a
     // grid of them read as captions rather than as controls. The Pool sits in
     // the bottom 4, so the Pane is 52 and the two text lines (12 * 1.2 +
@@ -56,7 +56,7 @@ Item {
 
     readonly property color markOn: Theme.stateLayer[5]
     readonly property color markFocus: Theme.stateLayer[0]
-    // TRK-3045 — 4 px sheen only: glacier peak toward swirl teal glow.
+    // 4 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
     readonly property color swirlPeak: Theme.mix(Theme.tokenAccentPeak, Theme.tealGlow, 0.30)
 
@@ -77,7 +77,7 @@ Item {
         anchors.bottomMargin: 4
         elevation: 1
         radius: Theme.r2
-        // TRK-3022 — OFF was void@0.50, same dark plate as every idle
+        // OFF was void@0.50, same dark plate as every idle
         // neighbour. Deeper well so the ice facet above it reads as a cut
         // chip, not six identical rectangles. ON stays 0.34 (lit, open).
         fill: Theme.soften(Theme.void_, pill.active ? 0.34 : 0.82)
@@ -175,7 +175,7 @@ Item {
         // does not.
         //
         // ⚠ It is ABOVE the paint and BELOW the RowLayout, which is what
-        // makes it a scrim rather than a veil (WIP-783): it is bounded by the
+        // makes it a scrim rather than a veil: it is bounded by the
         // pill, it exists to make text legible, and nothing is hidden beneath
         // it that anyone needs to inspect.
         Rectangle {
@@ -198,7 +198,7 @@ Item {
             anchors.margins: 1
             radius: Theme.r2
             visible: pill.active || hov.hovered || tap.pressed
-            // TRK-2989: a full-strength wash over a frozen field is why
+            // a full-strength wash over a frozen field is why
             // latched pills looked faint next to the bar. Tint, do not cover.
             opacity: tap.pressed ? 0.22 : (pill.active ? 0.0 : 0.28)
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
@@ -211,12 +211,12 @@ Item {
             }
         }
 
-        // TRK-3022 — cut ice chip. 1px crowns failed the Calendar lesson.
+        // cut ice chip. 1px crowns failed the Calendar lesson.
         // Sibling Rectangles around SwirlChip (knobs untouched). Peak sits
         // on the pane, lip directly under it. Inset Theme.r2 so the bands
         // stay on the straight, same as GlassEdge / Settings Home.
         //
-        // ── TRK-3685 · THREE CONTROLS COMPUTED THIS BAND, ONE HARD-CODED IT ──
+        // ── THREE CONTROLS COMPUTED THIS BAND, ONE HARD-CODED IT ──
         // SetButton, SetChoice's dropdown and SetSwitch all derive the crown
         // from the body's height — `min(5, round(h * 0.14))` for the sheen and
         // `min(3, round(h * 0.10))` for the lip. This one wrote 4 and 3 flat.
@@ -247,7 +247,7 @@ Item {
                                 : (tap.pressed ? 0.95
                                 : (pill.active ? 0.90
                                 : (hov.hovered ? 0.48 : 0.30))))
-            // ── TRK-4141 · THE BROW WAS LIT WHETHER OR NOT ANYTHING WAS ON ──
+            // ── THE BROW WAS LIT WHETHER OR NOT ANYTHING WAS ON ──
             // Owner, 2026-09-15, on the theme reading same-y everywhere.
             // Measured the flyout brows straight off a screenshot:
             //
@@ -307,11 +307,11 @@ Item {
             anchors.rightMargin: Theme.s5
             spacing: Theme.s4
 
-            // TRK-2407 — the mockup is explicit: `.tpill .ic{flex:0 0 auto}`.
+            // the mockup is explicit: `.tpill .ic{flex:0 0 auto}`.
             // The icon never gives up width; the LABEL is what elides. This
             // had no width hint at all, so it took its implicit size and the
             // layout was free to squeeze it once the label went from 10 to
-            // the mockup's 12 (TRK-2401) and "Do Not Disturb" stopped fitting
+            // the mockup's 12 and "Do Not Disturb" stopped fitting
             // a 148 px half-pill. A floor plus a centred alignment is the
             // 20 px column the mockup draws.
             Text {
@@ -337,7 +337,7 @@ Item {
                     text: pill.label
                     color: pill.active ? Theme.text : Theme.textMuted
                     font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel      // TRK-2401 — mockup `.tt` 12
+                    font.pixelSize: Theme.tLabel      // mockup `.tt` 12
                     font.weight: Font.Medium
                     elide: Text.ElideRight
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
@@ -349,7 +349,7 @@ Item {
                     visible: pill.sub.length > 0
                     color: Theme.textDim
                     font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption    // TRK-2401 — mockup `.ss` 10
+                    font.pixelSize: Theme.tCaption    // mockup `.ss` 10
                     elide: Text.ElideRight
                 }
             }

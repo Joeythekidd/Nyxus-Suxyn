@@ -701,7 +701,10 @@ def _gpus() -> list:
             m = re.search(r"Model:\s*(.+)", info)
             if m:
                 entry["name"] = m.group(1).strip()
-            if not entry["sleeping"]:
+            # Q-002c: nvidia-smi wakes the card, so only an `active` one is asked (suspending / resuming /
+            # error / unknown all count as "do not touch"). NYXUS_AWAY=1 (set by the shell while nobody is
+            # at the machine) never asks at all.
+            if rt == "active" and os.environ.get("NYXUS_AWAY") != "1":
                 nv = _gpu_nvidia()
                 if nv:
                     entry.update({k: v for k, v in nv.items() if v is not None})

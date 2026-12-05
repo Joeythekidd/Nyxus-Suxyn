@@ -34,7 +34,7 @@ pragma Singleton
 // parent does not exist fails, and it fails quietly enough to look like "the
 // toggle did nothing". One `mkdir -p`, once, on the first save of a session.
 //
-// ── the schema (TRK-1260) ────────────────────────────────────────────────
+// ── the schema ────────────────────────────────────────────────
 // The file carries `schema_version`. `SettingsSchema.js` owns the number and
 // the ordered migration table; this file only RUNS it, on every successful
 // load: a document behind the current schema is backed up to
@@ -45,7 +45,7 @@ pragma Singleton
 // about stays closed. `migrationDryRun()` lists what a migration would do and
 // changes nothing; the Reset page (SetPageReset.qml) has the button for it.
 //
-// ── reset (TRK-1261) ────────────────────────────────────────────────────
+// ── reset ────────────────────────────────────────────────────
 // `clearValues(keys)` is a page's Reset row: the keys go, in one write, so
 // each falls back to the shipped default. `resetAll()` backs the whole file
 // up to `settings.json.bak-reset-<stamp>` and writes a fresh document that
@@ -206,7 +206,7 @@ Singleton {
         saveTimer.restart();
     }
 
-    // Several keys, one removal, one write — a page's Reset row (TRK-1261).
+    // Several keys, one removal, one write — a page's Reset row.
     // Keys that are not in the document are skipped, so resetting a page that
     // is already at its defaults costs no write.
     function clearValues(keys) {
@@ -231,7 +231,7 @@ Singleton {
         saveTimer.restart();
     }
 
-    // Everything back to the shipped defaults (TRK-1261). Backup FIRST, from
+    // Everything back to the shipped defaults. Backup FIRST, from
     // the text on disk, to `settings.json.bak-reset-<stamp>`; if that write
     // fails nothing else happens and `status` says so. Then the document
     // becomes `{ schema_version: CURRENT }` and is written at once — not
@@ -495,7 +495,7 @@ Singleton {
                 }
                 store.parseError = "";
 
-                // ── migrate (TRK-1260) ───────────────────────────────
+                // ── migrate ───────────────────────────────
                 // Pure table walk first; the file is touched only if it
                 // says so, and only after the backup is on disk.
                 var mig = Schema.migrate(parsed);

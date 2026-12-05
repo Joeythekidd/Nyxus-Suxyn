@@ -25,7 +25,7 @@ SetPage {
     property bool refused: false      // snapper answered "No permissions."
 
     function reload() { listProc.running = true; }
-    // TRK-4300: the readable /.snapshots list first; snapper is the fallback
+    // the readable /.snapshots list first; snapper is the fallback
     // (diskProc calls reload() itself when /.snapshots cannot be read).
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
@@ -37,7 +37,7 @@ SetPage {
 
     Component.onCompleted: { diskProc.running = true; undoCheckProc.running = true; bkProbe.running = true; }
 
-    // ── TRK-3745 · one parser, two callers ──────────────────────────────
+    // ── one parser, two callers ──────────────────────────────
     // The bare list below and the elevated one further down produce exactly
     // the same text, so they must not read it two different ways.
     //
@@ -54,7 +54,7 @@ SetPage {
         return s.indexOf("No permissions") >= 0 || s.indexOf("no permissions") >= 0;
     }
 
-    // ── audit-0908 · TRK-3963 · CLI text is not UI copy ─────────────────
+    // ── audit-0908 · CLI text is not UI copy ─────────────────
     //
     // Seven places on this page assigned `String(v.error)` straight into the
     // note under a control. `nyxus-backup`'s messages are written for a
@@ -182,7 +182,7 @@ SetPage {
     Process {
         id: takeProc
         running: false
-        // TRK-4300: bounded like HardwareCaps — a dismissed prompt no longer
+        // bounded like HardwareCaps — a dismissed prompt no longer
         // leaves the button busy forever. 124 = timed out, 126/127 = cancelled.
         command: ["env", page.rootPath, "timeout", "-k", "5", "60",
                   "/usr/bin/pkexec", "snapper", "-c", "root", "create", "--description", "Settings"]
@@ -199,7 +199,7 @@ SetPage {
         }
     }
 
-    // ══ TRK-4300 · RESTORE FROM A SNAPSHOT, WITHOUT A TERMINAL ═══════════
+    // ══ RESTORE FROM A SNAPSHOT, WITHOUT A TERMINAL ═══════════
     //
     // The list. snapper will not `list` for this account (ALLOW_USERS is
     // empty), but on this layout /.snapshots/N/info.xml is world-readable, so
@@ -744,7 +744,7 @@ SetPage {
         }
     }
 
-    // ══ TRK-1353 / TRK-1601 · the OFF-DISK half ═══════════════════════════
+    // ══ TRK-1353 / the OFF-DISK half ═══════════════════════════
     //
     // Snapper (above) keeps snapshots ON this disk; they die with the drive.
     // `nyxus-backup` writes to a place that is NOT this disk and reads it back
@@ -826,7 +826,7 @@ SetPage {
             bkListProc.running = true;
     }
 
-    // ── TRK-3435 · SHIPPED-FIRST RESOLUTION, the whole batch ─────────────
+    // ── SHIPPED-FIRST RESOLUTION, the whole batch ─────────────
     // Every `nyxus-*` shell-out on this page (and its nine sibling pages)
     // used to exec by BARE NAME through qs's PATH, which starts with
     // `~/.local/bin` — the TRK-3367 trap: a stale preview copy, or a
@@ -873,7 +873,7 @@ SetPage {
         }
     }
 
-    // TRK-4300 · "Choose the backup drive" — labelled filesystems that are
+    // "Choose the backup drive" — labelled filesystems that are
     // not on the disk this system runs from (settings-io.py drives-list).
     Process {
         id: bkDrivesProc
@@ -1013,7 +1013,7 @@ SetPage {
             page.bkNote = qsTr("Give the destination a name and a place.");
             return;
         }
-        bkAddProc.command = ["env", page.execPath,   // TRK-3435 — argv, no shell
+        bkAddProc.command = ["env", page.execPath,   // argv, no shell
                              "nyxus-backup", "target", "add", name,
                              page.bkNewIsLabel ? "--label" : "--path", where,
                              "--json"];
@@ -1463,7 +1463,7 @@ SetPage {
         visible: page.bkPresent
         // Owner ruling 2026-08-22, "split the console, keep the config":
         // starting a backup is an ACTION and stays; the run history and the
-        // last result CHANGE WITHOUT YOU and are Condition's (TRK-1609).
+        // last result CHANGE WITHOUT YOU and are Condition's.
         // `status --json` still feeds this page — for the targets and the
         // schedule, which are configuration — and its `last_run` / `summary`
         // are deliberately not read here.
@@ -1477,7 +1477,7 @@ SetPage {
             sub: qsTr("Add a backup place above first")
         }
 
-        // TRK-4300: the schedule is a real switch now, and its sub line is the
+        // the schedule is a real switch now, and its sub line is the
         // timer's own state (`systemctl --user is-enabled / is-active
         // nyxus-backup.timer`, quoted by `nyxus-backup status --json`), not
         // the click.

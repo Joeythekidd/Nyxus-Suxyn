@@ -610,7 +610,7 @@ Item {
                 return;
 
             // Clip to the pane so the outward half of the stroke cannot
-            // paint the bite outside a rounded corner (WIP-335).
+            // paint the bite outside a rounded corner.
             ctx.beginPath();
             mat._roundRect(ctx, 0, 0, W, H, rtl, rtr, rbr, rbl);
             ctx.clip();
@@ -663,7 +663,7 @@ Item {
             // quarter-circle sitting in the corner — thinning the pen
             // does not change the shape the owner named. Straights keep
             // the 2 px field-sampled hairline. The bend is already traced
-            // by the 1 px seam Rectangle below. No ctx.fill. Radii untouched (WIP-348).
+            // by the 1 px seam Rectangle below. No ctx.fill. Radii untouched.
             ctx.globalCompositeOperation = "source-over";
             ctx.globalAlpha = 1.0;
 

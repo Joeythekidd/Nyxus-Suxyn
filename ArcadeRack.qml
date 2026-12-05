@@ -33,7 +33,7 @@ Item {
         rack.current ? ArcadeLibrary.inkFor(String(rack.current.id))
                      : ArcadeLibrary.fallbackInk
 
-    // TRK-4218: shell.log/checklist found the arcade room frozen in ICE
+    // shell.log/checklist found the arcade room frozen in ICE
     // purples at :119/:278/:1040/:1086 and through the rack/cabinet
     // gradients. The left side of every branch below is the shipped ICE byte;
     // the MAGMA side is drawn only from ruled Theme tokens, never fresh hexes
