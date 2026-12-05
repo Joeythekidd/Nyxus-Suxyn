@@ -3729,4 +3729,9 @@ Singleton {
                        a.g + (b.g - a.g) * t,
                        a.b + (b.b - a.b) * t, 1.0);
     }
+
+    // CONTENT colours, never themed: a QR code only scans as dark modules on a light ground,
+    // in either look (Q-034, Settings > Network > Hotspot).
+    readonly property color qrInk: "#0B0A10"
+    readonly property color qrPaper: "#FFFFFF"
 }

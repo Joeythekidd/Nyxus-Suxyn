@@ -539,6 +539,11 @@ FloatingWindow {
     // Click door is `Bus.openSettings` (flyout gear, `qs ipc call nyxus
     // settings`). This handler is the stills / preview door. Verb is
     // `engage`, not `show` — `qs ipc` eats `show` (see Screensaver.qml).
+
+    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
+    // shell crash it reopens HERE and not on its first page.
+    readonly property string restoreWhere: win.currentKey
+    onRestoreWhereChanged: SessionRestore.note("settings", win.restoreWhere)
     IpcHandler {
         target: "qmlsettings"
         function ready(): string { return "ready"; }

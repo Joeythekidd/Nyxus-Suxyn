@@ -379,7 +379,7 @@ class Transactions(Base):
         self._colon_case(STORE_STUB_TOOLS=str(self.tools) + ":")
         self._colon_case(STORE_STUB_DIR="")
         m = self.module(STORE_STUB_TOOLS="")
-        self.assertIn("set but empty", m.STUB_PROBLEM)
+        self.assertIn("not empty", m.STUB_PROBLEM)
 
     def test_d10_stub_path_is_built_from_real_paths(self):
         link = self.t / "stublink"
@@ -394,6 +394,103 @@ class Transactions(Base):
         self.assertFalse(d["ok"])
         self.assertIn("stub mode refused to run anything", d["error"])
         self.assertEqual(self.calls(), [], "nothing ran")
+
+    # ── D10b: the folder's REAL path is checked too (a plain-named link to a ':' folder) ──
+    def _link_case(self, var, link, expect="real path"):
+        m = self.module(**{var: str(link)})
+        self.assertIn(expect, m.STUB_PROBLEM)
+        self.assertEqual(m.STUB_PATH, "", "a refused seal leaves no PATH at all")
+        self.env[var] = str(link)
+        d, _ = self.done("install", "pacman", "krita")
+        self.assertFalse(d["ok"])
+        self.assertIn("stub mode refused to run anything", d["error"])
+        self.assertEqual(self.calls(), [], "nothing ran")
+
+    def test_d10b_p8f_link_to_a_colon_stub_folder_is_refused(self):
+        d = self.t / "s:/usr/bin"
+        shutil.copytree(self.stub, d, symlinks=True)
+        os.symlink(d, self.t / "lnstub")
+        self._link_case("STORE_STUB_DIR", self.t / "lnstub")
+
+    def test_d10b_p8g_link_to_a_colon_tools_folder_is_refused(self):
+        d = self.t / "t:/usr/bin"
+        d.mkdir(parents=True)
+        for n in ("sh", "cat", "env"):
+            os.symlink(os.path.realpath(self.tools / n), d / n)
+        os.symlink(d, self.t / "lntools")
+        self._link_case("STORE_STUB_TOOLS", self.t / "lntools")
+
+    def test_d10b_p8h_link_to_an_empty_path_element_is_refused(self):
+        d = self.t / "e:"
+        shutil.copytree(self.stub, d, symlinks=True)
+        os.symlink(d, self.t / "lne")
+        self._link_case("STORE_STUB_DIR", self.t / "lne")
+
+    def test_d10b_p8i_colon_in_a_parent_real_path_is_refused(self):
+        d = self.t / "x:" / "usr" / "bin" / "real"
+        shutil.copytree(self.stub, d, symlinks=True)
+        os.symlink(self.t / "x:", self.t / "lnparent")
+        self._link_case("STORE_STUB_DIR", self.t / "lnparent" / "usr" / "bin" / "real")
+
+    def test_d10b_path_is_exactly_the_vetted_folders(self):
+        os.symlink(self.stub, self.t / "lnplain")
+        m = self.module(STORE_STUB_DIR=str(self.t / "lnplain"))
+        self.assertEqual(m.STUB_PROBLEM, "")
+        want = [os.path.realpath(self.stub), os.path.realpath(self.tools)]
+        self.assertEqual(m.STUB_PATH.split(":"), want)
+        self.assertEqual([m.STUB_DIR, m.STUB_TOOLS], want, "the raw strings are never used again")
+        self.assertNotEqual(os.environ.get("PATH"), m.STUB_PATH, "the test process itself is left alone")
+
+    # ── D10b: the KERNEL seal on every child (no_new_privs + Landlock + seccomp) ──
+    def _helper_runs(self, body):
+        write_exec(self.stub / "nyxus-pkg-helper",
+                   '#!/bin/sh\n# verbs: install remove remove-deps clean-cache install-file update\n'
+                   '{ %s ; } >> "$STUB_STATE/calls" 2>&1\necho installed krita\n' % body)
+        d, lines = self.done("install", "pacman", "krita")
+        return self.calls(), d
+
+    def test_d10b_every_child_runs_under_the_kernel_seal(self):
+        calls, _ = self._helper_runs("cat /proc/self/status")
+        self.assertIn("NoNewPrivs:\t1", calls)
+        self.assertIn("Seccomp:\t2", calls)
+
+    def test_d10b_an_absolute_real_program_cannot_run(self):
+        # /usr/bin/id is harmless and not a vetted tool: the kernel refuses it by file, not by name
+        calls, _ = self._helper_runs('/usr/bin/id -u; echo "rc=$?"')
+        self.assertIn("rc=126", calls)
+        self.assertTrue(any("Permission denied" in c for c in calls), calls)
+
+    def test_d10b_a_file_made_after_the_check_cannot_run(self):
+        late = self.state / "late.sh"
+        calls, _ = self._helper_runs('printf "#!/bin/sh\\necho LATE-RAN\\n" > %s; chmod 755 %s 2>/dev/null || '
+                                     'python3 -c "import os; os.chmod(\'%s\', 0o755)"; %s; echo "rc=$?"' % (late, late, late, late))
+        self.assertNotIn("LATE-RAN", calls)
+        self.assertIn("rc=126", calls)
+
+    def test_d10b_no_socket_can_be_opened(self):
+        calls, _ = self._helper_runs('python3 -c "import socket\ntry:\n socket.socket(socket.AF_UNIX); print(\'OPENED\')\n'
+                                     'except OSError as e: print(\'refused\', e.errno)"')
+        self.assertIn("refused 1", calls)
+        self.assertNotIn("OPENED", calls)
+
+    def test_d10b_a_privileged_interpreter_is_refused(self):
+        write_exec(self.stub / "nyxus-pkg-helper", "#!/usr/bin/sudo -n\n")
+        m = self.module()
+        self.assertIn("privileged or package tool", m.STUB_PROBLEM)
+        d, _ = self.done("install", "pacman", "krita")
+        self.assertIn("stub mode refused to run anything", d["error"])
+        self.assertEqual(self.calls(), [])
+
+    def test_d10b_no_kernel_seal_means_nothing_runs(self):
+        m = self.module()
+        def broken(fds):
+            raise OSError(38, "Landlock is not available in this kernel")
+        m._landlock = broken
+        why, sd, td, seal = m._stub_seal()
+        self.assertIn("kernel seal could not be set up", why)
+        self.assertEqual((sd, td, seal), ("", "", None))
+        m._KSEAL = None
+        self.assertFalse(m._stub_allowed("pacman"), "no seal object: nothing is allowed")
 
     def test_d9_store_pins_rc14_like_rc23(self):
         # Store.qml has no unit runner: the source rule is checked here and the

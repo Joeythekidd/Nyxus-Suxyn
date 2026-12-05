@@ -71,7 +71,7 @@ Singleton {
           blurb: qsTr("Sign-in, protection, firewall and permissions"),
           glyph: "\uf132",
           sections: [
-              { title: "", keys: ["security", "privacy", "firewall"] },
+              { title: "", keys: ["security", "privacy", "permissions", "firewall"] },
               { title: qsTr("Sharing"), keys: ["screen_share"] },
               { title: qsTr("Firmware"), keys: ["secboot"] } ] },
         { id: "updates",  title: qsTr("Updates & backup"),
@@ -291,7 +291,8 @@ Singleton {
                   + "forget,known networks,hotspot,tether,proxy,"
                   + "networkmanager,nmcli,airplane mode,dns,ip address,ssid,"
                   + "captive portal,hotel wifi,"
-                  + "sign in to this network" },
+                  + "sign in to this network,airport wifi,hotel sign in,login page,wireguard,openvpn,tailscale,"
+                  + "qr code,share wifi,mobile data,flight mode,hotspot band,5ghz,2.4ghz,connected devices" },
         { key: "bluetooth", title: qsTr("Bluetooth"),
           blurb: qsTr("Pair, connect, forget devices and see battery where reported"),
           glyph: "", cat: "devices", module: 3, page: "SetPageBluetooth.qml",
@@ -308,10 +309,10 @@ Singleton {
                   + "find my phone,ring phone,browse phone,sftp,notifications,"
                   + "remote media,media control" },
         { key: "sharing", title: qsTr("File sharing"),
-          blurb: qsTr("Browse network shares and guarded local folder sharing"),
+          blurb: qsTr("Nearby Share to phones and computers, network shares and guarded folder sharing"),
           glyph: "", cat: "network", module: 3, page: "SetPageSharing.qml",
           group: "Connect",
-          keywords: "sharing,file sharing,share files,network share,smb,samba,"
+          keywords: "sharing,file sharing,share files,nearby share,localsend,airdrop,quick share,send to phone,send file to iphone,send link,network share,smb,samba,"
                   + "windows share,gvfs,sftp,nfs,nas,server,serve folder,"
                   + "copy files,another computer,msi,open network" },
         { key: "usb", title: qsTr("USB & removable devices"),
@@ -498,6 +499,12 @@ Singleton {
                   + "clear,clipboard history,search history,location,cliphist,"
                   + "automatic time zone,weather location,weather finds my place,use my location,geolocation,gps,"
                   + "crash reports,crash report,kde connect,phone link,kdeconnect" },
+        { key: "permissions", title: qsTr("App permissions"),
+          blurb: qsTr("Which apps may use the microphone, the camera and the screen"),
+          glyph: "", cat: "privacy", module: 6, page: "SetPagePermissions.qml",
+          group: "What leaves",
+          keywords: "app permissions,microphone,mic,camera,webcam,screen recording,screen sharing,deny,allow,block app,"
+                  + "privacy,silence,permission,location,files,flatpak,per-app,access" },
         { key: "firewall", title: qsTr("Firewall"),
           blurb: qsTr("Block incoming connections and choose what is allowed in"),
           glyph: "", cat: "privacy", module: 6, page: "SetPageFirewall.qml",

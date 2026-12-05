@@ -12,6 +12,8 @@ import json
 import os
 import re as _re
 import shutil
+import stat
+import struct
 import subprocess
 import sys
 import time as _time
@@ -82,6 +84,68 @@ AUR_UNATTENDED = False
 AUR_REVIEWED = ""
 
 
+def _local_sig_required(conf: str = "/etc/pacman.conf") -> bool:
+    """pacman's [options] LocalFileSigLevel names Required (sec-sigs, Q-032)."""
+    section = ""
+    try:
+        lines = Path(os.environ.get("NYXUS_PACMAN_CONF", conf)).read_text(errors="replace").splitlines()
+    except OSError:
+        return False
+    req = False
+    for raw in lines:
+        ln = raw.split("#", 1)[0].strip()
+        if ln.startswith("["):
+            section = ln
+        elif section == "[options]" and _re.match(r"LocalFileSigLevel\s*=", ln):
+            req = "Required" in ln.split("=", 1)[1].split()
+    return req
+
+
+def _aur_sign() -> tuple[list[str], list[str]]:
+    """(command prefix, helper flags) that sign a REVIEWED AUR build with this computer's own
+    build key (sec-sigs; Q-032 fix round 1, D3 + D4).
+
+    Only a build the person reviewed on the Store's sheet (AUR_REVIEWED = the PKGBUILD's sha256)
+    is signed. The helper runs nyxus-pkgsign-makepkg in place of makepkg: it refuses any PKGBUILD
+    but the reviewed one (exact bytes on the first makepkg call; later only makepkg's own pkgver()
+    update of that pristine copy), builds with the person's own environment (GNUPGHOME untouched, so the
+    developers' source signatures - validpgpkeys - are checked against the person's own keyring)
+    and signs the package files afterwards with the key's own keyring. --rebuild: a package file
+    left over from an earlier, unreviewed build is never what gets installed.
+    pacman's LocalFileSigLevel = Required refuses an unsigned package file, so a build that could
+    not be signed is refused BEFORE it starts, in words."""
+    if not _local_sig_required():
+        return ([], [])             # pacman takes unsigned package files here: nothing to sign for
+    if not AUR_REVIEWED:
+        raise RuntimeError("This computer only installs signed package files, and only builds you "
+                           "reviewed in the Store are signed. Turn off “build AUR packages without "
+                           "review” in Settings > Store and install it from its page, one at a time.")
+    tool, wrap = _root_or_empty("nyxus-pkgsign"), _root_or_empty("nyxus-pkgsign-makepkg")
+    ok = False
+    if tool and wrap:
+        try:
+            ok = subprocess.run([tool, "fingerprint"], capture_output=True, text=True, timeout=20,
+                                stdin=subprocess.DEVNULL).returncode == 0
+        except Exception:
+            ok = False
+    if ok:
+        # NYXUS_PKGSIGN_RUN: a fresh id for this one transaction, so the wrapper's pristine copy of the
+        # reviewed PKGBUILD (pinned on the helper's first makepkg call) can never come from an older run
+        return ([rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED, "NYXUS_PKGSIGN_RUN=" + os.urandom(16).hex()],
+                ["--makepkg", wrap, "--rebuild"])
+    raise RuntimeError("This computer only installs signed package files, and the key that signs "
+                       "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
+                       "then ask an administrator to trust it (Settings > Store shows how).")
+
+
+
+def _aur_cmd(*args: str) -> list[str]:
+    """The AUR helper command; a reviewed build is signed (see _aur_sign)."""
+    prefix, sign = _aur_sign()
+    return [*prefix, AUR_HELPER, *args[:1], *_aur_flags(), *sign, *args[1:]]
+
+
+
 def _aur_flags() -> list[str]:
     """Flags for the AUR helper on a closed stdin; polkit (pkexec) instead of a terminal sudo."""
     if not AUR_HELPER:
@@ -92,20 +156,40 @@ def _aur_flags() -> list[str]:
     return ["--noconfirm", "--answerdiff", "None", "--answerclean", "None", "--sudo", pk]
 
 
-def _pkgbuild(pkg: str) -> tuple[str, str]:
-    """(PKGBUILD text, error) for an AUR package, fetched without building anything."""
+# Q-032c (N1; fix round D1): the review fingerprint is the PLAIN sha256 of the PKGBUILD's raw bytes,
+# exactly as AUR serves them (no text decoding, so a CRLF file hashes alike everywhere). The sheet
+# shows it as "SHA-256", and that is what it is. Nothing is left out of it any more: a VCS package's
+# own pkgver()/pkgver= update during the build is checked by nyxus-pkgsign-makepkg against the
+# pristine reviewed copy it pins on the helper's first makepkg call (see `nyxus-pkgsign check`).
+def review_sha(raw: bytes) -> str:
+    """The review fingerprint of a PKGBUILD's raw bytes: their plain sha256."""
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _strip_gp_header(out: bytes, pkg: str) -> bytes:
+    """yay -Gp prints "\\n\\n# <pkg>\\n\\n" before the PKGBUILD; the build clone has the file
+    without it. Drop exactly that header so the Store hashes the same bytes the build uses."""
+    head = b"\n\n# " + pkg.encode() + b"\n\n"
+    return out[len(head):] if out.startswith(head) else out
+
+
+def _pkgbuild(pkg: str) -> tuple[bytes, str]:
+    """(raw PKGBUILD bytes, error) for an AUR package, fetched without building anything."""
+    if MOCK:   # test mode: the build script comes from the fixture ("pkgbuild": {pkg: text}); nothing is fetched
+        text = (_fix().get("pkgbuild") or {}).get(pkg, "")
+        return (text.encode(), "") if text else (b"", "no build script for %s in the fixture" % pkg)
     if not AUR_HELPER:
-        return "", "No AUR helper (yay or paru)."
+        return b"", "No AUR helper (yay or paru)."
     if _bad_pkg(pkg):
-        return "", "bad package name"
+        return b"", "bad package name"
     try:
-        r = subprocess.run([AUR_HELPER, "-Gp", pkg], capture_output=True, text=True, timeout=40,
-                           stdin=subprocess.DEVNULL, env=dict(os.environ, PATH=ROOT_PATH, LC_ALL="C"), errors="replace")
+        r = subprocess.run([AUR_HELPER, "-Gp", pkg], capture_output=True, timeout=40,
+                           stdin=subprocess.DEVNULL, env=dict(os.environ, PATH=ROOT_PATH, LC_ALL="C"))
     except Exception as exc:
-        return "", str(exc)
+        return b"", str(exc)
     if r.returncode != 0 or not r.stdout.strip():
-        return "", (r.stderr or "could not fetch the build script").strip()[-300:]
-    return r.stdout, ""
+        return b"", (r.stderr.decode("utf-8", "replace") or "could not fetch the build script").strip()[-300:]
+    return _strip_gp_header(r.stdout, pkg), ""
 
 
 def _aur_gate(pkgs: list[str]) -> None:
@@ -116,10 +200,10 @@ def _aur_gate(pkgs: list[str]) -> None:
         raise RuntimeError("AUR packages are installed one at a time, so each build script can be reviewed.")
     if not AUR_REVIEWED:
         raise RuntimeError("Review the build script first (it has not been shown yet).")
-    text, err = _pkgbuild(pkgs[0])
+    raw, err = _pkgbuild(pkgs[0])
     if err:
         raise RuntimeError("Could not re-check the build script: " + err)
-    if hashlib.sha256(text.encode()).hexdigest() != AUR_REVIEWED:
+    if review_sha(raw) != AUR_REVIEWED:
         raise RuntimeError("The build script changed after you reviewed it. Nothing was built; review it again.")
 
 # ── TEST MODES ───────────────────────────────────────────────────────────
@@ -191,9 +275,6 @@ def _save_overlay(o: dict) -> None:
 if MOCK:
     AUR_HELPER = "/usr/bin/paru"
     HAS_FLATPAK = True
-if STUB:
-    # the AUR helper is a stand-in too (it would otherwise be a real binary)
-    AUR_HELPER = os.path.join(STUB_DIR, "paru") if STUB_DIR and os.access(os.path.join(STUB_DIR, "paru"), os.X_OK) else ""
 
 
 # ── SEALED PATH (stub mode; incident 12-04 07:46) ─────────────────────────
@@ -259,66 +340,323 @@ def _real_root() -> bool:
         return True
 
 
-def _stub_seal_problem() -> str:
-    """'' when the stub PATH is sealed, else why it is not (then nothing runs).
-    Q-021c N1: EVERY entry of the stand-in folder is checked, whatever its
-    name: it must be a file of our own that lives in that folder (a link may
-    only point at another stand-in there), never a link out to a real tool
-    (`elevate -> /usr/bin/sudo`), never root's or anyone else's, never
-    set-user-id; the folder is ours and not a system folder."""
-    if _real_root():
-        return "stub mode never runs as the real root"
-    # Q-021c D10: a ":" (or an empty value) would split into extra PATH entries
-    # (/usr/bin, or the current folder for an empty one): refuse before anything else.
-    for _name, _val in (("STORE_STUB_DIR", STUB_DIR), ("STORE_STUB_TOOLS", STUB_TOOLS)):
-        if ":" in _val or "\0" in _val or (_name == "STORE_STUB_DIR" and not _val.strip()):
-            return f"{_name} must be one plain folder (no ':' and not empty)"
-    if "STORE_STUB_TOOLS" in os.environ and not STUB_TOOLS.strip():
-        return "STORE_STUB_TOOLS is set but empty"
-    if not STUB_DIR or not os.path.isabs(STUB_DIR) or not os.path.isdir(STUB_DIR):
-        return "STORE_STUB_DIR is not an existing absolute folder"
-    sd = os.path.realpath(STUB_DIR)
-    if _is_system_dir(sd):
-        return f"STORE_STUB_DIR is a system folder ({sd})"
-    why = _privileged_file(sd)
-    if why:
-        return f"STORE_STUB_DIR {why} ({sd})"
-    for n in sorted(os.listdir(STUB_DIR)):
-        rp = os.path.realpath(os.path.join(STUB_DIR, n))
-        if os.path.dirname(rp) != sd:
-            kind = "a privileged or package tool" if _dangerous(rp) else "another file"
-            return f"the stand-in {n} in STORE_STUB_DIR points outside it, at {kind} ({rp})"
-        if os.path.isdir(rp):
-            return f"STORE_STUB_DIR holds a folder: {n}"
-        why = _privileged_file(rp)
-        if why:
-            return f"the stand-in {n} in STORE_STUB_DIR {why}"
-    if STUB_TOOLS:
-        if not os.path.isabs(STUB_TOOLS) or not os.path.isdir(STUB_TOOLS) or os.path.realpath(STUB_TOOLS) == sd:
-            return "STORE_STUB_TOOLS is not a separate existing absolute folder"
-        if _is_system_dir(os.path.realpath(STUB_TOOLS)):
-            return f"STORE_STUB_TOOLS is a system folder ({os.path.realpath(STUB_TOOLS)})"
-        for n in sorted(os.listdir(STUB_TOOLS)):
-            rp = os.path.realpath(os.path.join(STUB_TOOLS, n))
-            if _dangerous(n) or _dangerous(rp):
-                return f"STORE_STUB_TOOLS holds a privileged or package tool: {n} -> {rp}"
-            if os.path.isdir(rp):
-                return f"STORE_STUB_TOOLS holds a folder: {n}"
-            try:
-                if os.stat(rp).st_mode & 0o6000:
-                    return f"STORE_STUB_TOOLS holds a set-user-id tool: {n} -> {rp}"
-            except OSError as e:
-                return f"STORE_STUB_TOOLS entry {n} cannot be checked ({e.strerror})"
+# ── KERNEL SEAL (stub mode; Q-021c D10b) ───────────────────────────────────
+# THE INVARIANT: in stub mode every program store-io starts, and everything
+# those start in turn, runs with the kernel's no_new_privs flag, a Landlock
+# rule set that lets it execute ONLY the vetted stand-ins and tools (each
+# allowed through the very file that was checked) and a seccomp filter that
+# refuses every socket, so no set-user-id or file-capability tool (sudo,
+# pkexec, su, doas ...) can gain root and nothing can reach polkit, D-Bus or
+# systemd; its PATH is exactly the vetted real folders; and when any of this
+# cannot be set up, nothing runs at all.
+#
+# Why the kernel and not only path checks: rounds 1 and 2 showed that every
+# check on a path STRING can be outflanked by another spelling of the same
+# place (a ':' in a folder, a link whose real path holds one, a link added
+# after the check, a stand-in that names /usr/bin/sudo itself). The kernel
+# checks every execve and every socket() of the whole process tree, by file
+# and not by name, and the three restrictions can never be undone by a child.
+_PR_SET_NO_NEW_PRIVS, _PR_SET_SECCOMP, _SECCOMP_MODE_FILTER = 38, 22, 2
+_NR_LL_CREATE, _NR_LL_ADD, _NR_LL_RESTRICT = 444, 445, 446      # the same number on every architecture
+_LL_EXECUTE, _LL_RULE_PATH_BENEATH, _LL_VERSION = 1, 1, 1
+# x86_64 syscalls the seal refuses (EPERM): sockets (D-Bus/polkit/systemd/sudo's
+# own channels), io_uring (it can open and connect sockets itself), tracing or
+# reading other processes, and taking another process's open files.
+_SECCOMP_DENY = (41,    # socket
+                 42,    # connect (a socket handed down from outside)
+                 101,   # ptrace
+                 310,   # process_vm_readv
+                 311,   # process_vm_writev
+                 425,   # io_uring_setup
+                 438)   # pidfd_getfd
+_SECCOMP_DENY_IOCTL = (0x5412, 0x541C)      # TIOCSTI (type into a terminal), TIOCLINUX
+_AUDIT_ARCH_X86_64 = 0xC000003E
+
+
+def _seccomp_program() -> bytes:
+    """The classic-BPF filter (struct sock_filter[]): any other architecture
+    or the x32 ABI is refused outright; the calls above get EPERM."""
+    LD, JEQ, JGE, RET = 0x20, 0x15, 0x35, 0x06
+    ALLOW, DENY, KILL = 0x7FFF0000, 0x00050000 | 1, 0x80000000
+    prog: list[tuple[int, int, int, int]] = []
+    jumps: list[tuple[int, str, str]] = []         # (index, jt label, jf label)
+
+    def op(code, k, jt="", jf=""):
+        if jt or jf:
+            jumps.append((len(prog), jt, jf))
+        prog.append((code, 0, 0, k))
+
+    op(LD, 4)                                       # seccomp_data.arch
+    op(JEQ, _AUDIT_ARCH_X86_64, "", "kill")
+    op(LD, 0)                                       # seccomp_data.nr
+    op(JGE, 0x40000000, "deny", "")                 # x32 ABI: never
+    for nr in _SECCOMP_DENY:
+        op(JEQ, nr, "deny", "")
+    op(JEQ, 16, "", "allow")                        # ioctl: look at the request
+    op(LD, 24)                                      # seccomp_data.args[1] (low half)
+    for req in _SECCOMP_DENY_IOCTL:
+        op(JEQ, req, "deny", "")
+    labels = {"allow": len(prog)}
+    prog.append((RET, 0, 0, ALLOW))
+    labels["deny"] = len(prog)
+    prog.append((RET, 0, 0, DENY))
+    labels["kill"] = len(prog)
+    prog.append((RET, 0, 0, KILL))
+    for i, jt, jf in jumps:
+        code, _, _, k = prog[i]
+        prog[i] = (code, labels[jt] - i - 1 if jt else 0, labels[jf] - i - 1 if jf else 0, k)
+    return b"".join(struct.pack("<HBBI", *ins) for ins in prog)
+
+
+def _elf_interp(head: bytes, fd: int) -> str:
+    """PT_INTERP of a 64-bit little-endian ELF (the dynamic loader the kernel
+    also opens for execution), '' for a static one. Anything else: ValueError."""
+    if head[4:6] != b"\x02\x01":
+        raise ValueError("not a 64-bit little-endian program")
+    phoff, = struct.unpack_from("<Q", head, 32)
+    phentsize, phnum = struct.unpack_from("<HH", head, 54)
+    for i in range(min(phnum, 64)):
+        ph = os.pread(fd, 56, phoff + i * phentsize)
+        if len(ph) == 56 and struct.unpack_from("<I", ph, 0)[0] == 3:
+            off, = struct.unpack_from("<Q", ph, 8)
+            size, = struct.unpack_from("<Q", ph, 32)
+            return os.pread(fd, min(size, 4096), off).split(b"\0", 1)[0].decode("utf-8", "strict")
     return ""
 
 
-STUB_PROBLEM = _stub_seal_problem() if STUB else ""
-# built from the REAL paths of two vetted single folders, never from the raw strings
-STUB_PATH = (os.path.realpath(STUB_DIR) + (":" + os.path.realpath(STUB_TOOLS) if STUB_TOOLS else "")) if STUB and not STUB_PROBLEM else ""
+def _vet_exec(path: str, stand_in: bool, seen: dict, depth: int = 0) -> str:
+    """Open ONE file a stub-mode child may execute and check that very open
+    file ('' = fine; the fd then goes into seen and becomes a Landlock rule,
+    so what was checked is exactly what may run: a later swap or link is a
+    different file and is refused by the kernel). Its interpreter (#! line,
+    or the ELF loader) is vetted the same way, since the kernel executes it too."""
+    if depth > 4:
+        return f"{path}: too many interpreters in a row"
+    rp = os.path.realpath(path)
+    if _dangerous(path) or _dangerous(rp):
+        return f"{path} is a privileged or package tool ({rp})"
+    try:
+        fd = os.open(rp, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as e:
+        return f"{path} cannot be opened ({e.strerror})"
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return f"{path} is not a plain file"
+        if st.st_mode & 0o6000:
+            return f"{path} is set-user-id or set-group-id"
+        if stand_in and st.st_uid != os.geteuid():
+            return f"the stand-in {path} is not owned by this user (owner id {st.st_uid})"
+        try:
+            os.getxattr(fd, "security.capability")
+            return f"{path} carries file capabilities"
+        except OSError:
+            pass                                    # none (ENODATA) or not supported: fine
+        key = (st.st_dev, st.st_ino)
+        if key in seen:
+            return ""
+        head = os.pread(fd, 4096, 0)
+        seen[key] = fd
+        fd = -1
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if head.startswith(b"#!"):
+        words = head[2:].split(b"\n", 1)[0].split()
+        if not words or not words[0].startswith(b"/"):
+            return f"{path}: its #! line names no absolute interpreter"
+        return _vet_exec(os.fsdecode(words[0]), False, seen, depth + 1)
+    if head.startswith(b"\x7fELF"):
+        try:
+            interp = _elf_interp(head, seen[key])
+        except (ValueError, UnicodeDecodeError, struct.error, OSError) as e:
+            return f"{path}: its program header cannot be read ({e})"
+        return _vet_exec(interp, False, seen, depth + 1) if interp else ""
+    return ""                                       # not executable by the kernel at all: harmless
+
+
+def _landlock(fds) -> int:
+    """A Landlock rule set that handles EXECUTE and allows it for these open
+    files only. Returns the rule-set fd (close-on-exec); raises OSError."""
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    sc = libc.syscall
+    sc.restype = ctypes.c_long
+    L = ctypes.c_long
+    if sc(L(_NR_LL_CREATE), L(0), L(0), L(_LL_VERSION)) < 1:
+        raise OSError(ctypes.get_errno(), "Landlock is not available in this kernel")
+    attr = ctypes.create_string_buffer(struct.pack("<Q", _LL_EXECUTE))
+    rs = sc(L(_NR_LL_CREATE), L(ctypes.addressof(attr)), L(8), L(0))
+    if rs < 0:
+        raise OSError(ctypes.get_errno(), "landlock_create_ruleset")
+    for fd in fds:
+        pb = ctypes.create_string_buffer(struct.pack("<Qi", _LL_EXECUTE, fd))     # packed: 12 bytes
+        if sc(L(_NR_LL_ADD), L(rs), L(_LL_RULE_PATH_BENEATH), L(ctypes.addressof(pb)), L(0)) != 0:
+            e = ctypes.get_errno()
+            os.close(rs)
+            raise OSError(e, "landlock_add_rule")
+    return rs
+
+
+class _KernelSeal:
+    """What every stub-mode child applies to itself between fork and exec."""
+
+    def __init__(self, ruleset: int):
+        import ctypes
+        self.ct = ctypes
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.libc.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong]
+        self.libc.syscall.restype = ctypes.c_long
+        self.ruleset = ruleset
+        filt = _seccomp_program()
+        self.filt = ctypes.create_string_buffer(filt, len(filt))
+        # struct sock_fprog { unsigned short len; struct sock_filter *filter; }
+        self.fprog = ctypes.create_string_buffer(struct.pack("<HxxxxxxQ", len(filt) // 8, ctypes.addressof(self.filt)))
+
+    def __call__(self) -> None:
+        ct, libc = self.ct, self.libc
+        if libc.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0:
+            raise OSError(ct.get_errno(), "no_new_privs")
+        if libc.syscall(ct.c_long(_NR_LL_RESTRICT), ct.c_long(self.ruleset), ct.c_long(0)) != 0:
+            raise OSError(ct.get_errno(), "landlock_restrict_self")
+        if libc.prctl(_PR_SET_SECCOMP, _SECCOMP_MODE_FILTER, ct.addressof(self.fprog), 0, 0) != 0:
+            raise OSError(ct.get_errno(), "seccomp")
+
+
+def _stub_folder(name: str, raw: str) -> tuple[str, str]:
+    """(problem, real path) of one stub folder. Q-021c D10 + D10b: the value
+    AND its real path (a link may lead to a folder whose name, or whose
+    parent's name, holds a ':') must each be ONE plain absolute folder: no
+    ':' (the PATH separator), no NUL or newline, not empty."""
+    if not raw or any(c in raw for c in ":\0\n"):
+        return f"{name} must be one plain folder (no ':' and not empty)", ""
+    if not os.path.isabs(raw) or not os.path.isdir(raw):
+        return f"{name} is not an existing absolute folder", ""
+    rp = os.path.realpath(raw)
+    if not rp or any(c in rp for c in ":\0\n"):
+        return f"{name} must be one plain folder: its real path {rp!r} holds a ':'", ""
+    if _is_system_dir(rp):
+        return f"{name} is a system folder ({rp})", ""
+    return "", rp
+
+
+def _stub_seal() -> tuple[str, str, str, object]:
+    """(problem, stand-in folder, tools folder, kernel seal), each a REAL path.
+    problem '' = sealed. Q-021c N1: EVERY entry of the stand-in folder is
+    checked, whatever its name: it must be a file of our own that lives in
+    that folder (a link may only point at another stand-in there), never a
+    link out to a real tool (`elevate -> /usr/bin/sudo`), never root's or
+    anyone else's, never set-user-id; the folder is ours and not a system
+    folder. Every check reads the REAL folders, and only they go on PATH."""
+    if _real_root():
+        return "stub mode never runs as the real root", "", "", None
+    if os.uname().machine != "x86_64":
+        return "stub mode is sealed by the kernel on x86_64 only", "", "", None
+    why, sd = _stub_folder("STORE_STUB_DIR", STUB_DIR)
+    if why:
+        return why, "", "", None
+    why = _privileged_file(sd)
+    if why:
+        return f"STORE_STUB_DIR {why} ({sd})", "", "", None
+    td = ""
+    if "STORE_STUB_TOOLS" in os.environ:
+        why, td = _stub_folder("STORE_STUB_TOOLS", STUB_TOOLS)
+        if why:
+            return why, "", "", None
+        if td == sd:
+            return "STORE_STUB_TOOLS is not a separate folder", "", "", None
+    seen: dict = {}
+    try:
+        for n in sorted(os.listdir(sd)):
+            rp = os.path.realpath(os.path.join(sd, n))
+            if os.path.dirname(rp) != sd:
+                kind = "a privileged or package tool" if _dangerous(rp) else "another file"
+                return f"the stand-in {n} in STORE_STUB_DIR points outside it, at {kind} ({rp})", "", "", None
+            if os.path.isdir(rp):
+                return f"STORE_STUB_DIR holds a folder: {n}", "", "", None
+            why = _privileged_file(rp)
+            if why:
+                return f"the stand-in {n} in STORE_STUB_DIR {why}", "", "", None
+            if os.access(rp, os.X_OK):
+                # a stand-in may be NAMED like a real tool (that is its job): the name check is for tools only
+                why = _vet_stand_in(rp, seen)
+                if why:
+                    return f"STORE_STUB_DIR: {why}", "", "", None
+        for n in sorted(os.listdir(td)) if td else ():
+            rp = os.path.realpath(os.path.join(td, n))
+            if _dangerous(n) or _dangerous(rp):
+                return f"STORE_STUB_TOOLS holds a privileged or package tool: {n} -> {rp}", "", "", None
+            if os.path.isdir(rp):
+                return f"STORE_STUB_TOOLS holds a folder: {n}", "", "", None
+            try:
+                if os.stat(rp).st_mode & 0o6000:
+                    return f"STORE_STUB_TOOLS holds a set-user-id tool: {n} -> {rp}", "", "", None
+            except OSError as e:
+                return f"STORE_STUB_TOOLS entry {n} cannot be checked ({e.strerror})", "", "", None
+            why = _vet_exec(os.path.join(td, n), False, seen)
+            if why:
+                return f"STORE_STUB_TOOLS: {why}", "", "", None
+        seal = _KernelSeal(_landlock(seen.values()))
+    except OSError as e:
+        return f"the kernel seal could not be set up ({e})", "", "", None
+    finally:
+        for fd in seen.values():
+            os.close(fd)
+    return "", sd, td, seal
+
+
+def _vet_stand_in(rp: str, seen: dict) -> str:
+    """A stand-in: our own plain file in the stand-in folder (any name), and
+    its interpreter chain vetted like a tool."""
+    try:
+        fd = os.open(rp, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as e:
+        return f"the stand-in {os.path.basename(rp)} cannot be opened ({e.strerror})"
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o6000 or st.st_uid != os.geteuid():
+            return f"the stand-in {os.path.basename(rp)} is not a plain file of this user"
+        key = (st.st_dev, st.st_ino)
+        if key in seen:
+            return ""
+        head = os.pread(fd, 4096, 0)
+        seen[key] = fd
+        fd = -1
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if head.startswith(b"#!"):
+        words = head[2:].split(b"\n", 1)[0].split()
+        if not words or not words[0].startswith(b"/"):
+            return f"the stand-in {os.path.basename(rp)}: its #! line names no absolute interpreter"
+        return _vet_exec(os.fsdecode(words[0]), False, seen, 1)
+    if head.startswith(b"\x7fELF"):
+        try:
+            interp = _elf_interp(head, seen[key])
+        except (ValueError, UnicodeDecodeError, struct.error, OSError) as e:
+            return f"the stand-in {os.path.basename(rp)}: its program header cannot be read ({e})"
+        return _vet_exec(interp, False, seen, 1) if interp else ""
+    return ""
+
+
 if STUB:
+    STUB_PROBLEM, _SD, _TD, _KSEAL = _stub_seal()
+    # from here on the stub folders ARE their vetted real paths (never the raw strings)
+    STUB_DIR, STUB_TOOLS = (_SD, _TD) if not STUB_PROBLEM else ("", "")
+    _entries = [d for d in (STUB_DIR, STUB_TOOLS) if d]
+    STUB_PATH = ":".join(_entries)
+    # the structural half of the invariant, asserted rather than assumed: PATH splits into
+    # exactly the vetted folders, each absolute, none empty, none a system folder
+    if STUB_PATH and (STUB_PATH.split(":") != _entries
+                      or not all(os.path.isabs(e) and not _is_system_dir(e) for e in _entries)):
+        STUB_PROBLEM, STUB_DIR, STUB_TOOLS, STUB_PATH, _KSEAL = "the sealed PATH did not split into its folders", "", "", "", None
+    # the AUR helper is a stand-in too (it would otherwise be a real binary)
+    AUR_HELPER = os.path.join(STUB_DIR, "paru") if STUB_DIR and os.access(os.path.join(STUB_DIR, "paru"), os.X_OK) else ""
     # every subprocess of this process (shutil.which, bare names, the
     # stand-ins' own children) resolves on the sealed PATH only
     os.environ["PATH"] = STUB_PATH or "/nonexistent"
+else:
+    STUB_PROBLEM, STUB_PATH, _KSEAL = "", "", None
 
 
 def _stub_env() -> dict:
@@ -334,8 +672,8 @@ def _stub_allowed(head: str) -> bool:
     """Stub mode: may this program run? A stand-in in STORE_STUB_DIR, or a
     plain tool in STORE_STUB_TOOLS that is not (and does not link to) a
     privileged / package tool. Anything else, absolute real paths included,
-    is refused."""
-    if STUB_PROBLEM or not STUB_DIR:
+    is refused. (A first, friendly check: the kernel seal is what holds.)"""
+    if STUB_PROBLEM or not STUB_DIR or _KSEAL is None:
         return False
     if "/" not in head:
         head = shutil.which(head, path=STUB_PATH) or ""
@@ -343,9 +681,9 @@ def _stub_allowed(head: str) -> bool:
             return False
     head = os.path.abspath(head)
     rp = os.path.realpath(head)
-    if os.path.dirname(rp) == os.path.realpath(STUB_DIR):
+    if os.path.dirname(rp) == STUB_DIR:
         return os.access(rp, os.X_OK)
-    if STUB_TOOLS and os.path.dirname(head) == os.path.abspath(STUB_TOOLS):
+    if STUB_TOOLS and os.path.dirname(head) == STUB_TOOLS:
         return not _dangerous(head) and not _dangerous(rp) and os.access(head, os.X_OK)
     return False
 
@@ -360,25 +698,34 @@ def _stub_guard(cmd: list[str]) -> list[str]:
     head = cmd[0]
     if "/" not in head:
         head = os.path.join(STUB_DIR, head)
-    if not STUB_DIR or os.path.dirname(os.path.realpath(head)) != os.path.realpath(STUB_DIR) or not os.access(head, os.X_OK):
+    if not STUB_DIR or os.path.dirname(os.path.realpath(head)) != STUB_DIR or not os.access(head, os.X_OK):
         raise RuntimeError(f"stub mode refused a real program: {cmd[0]}")
     return [head, *cmd[1:]]
 
 
 if STUB:
     # Belt and braces: in stub mode EVERY program this process starts (the
-    # read-only queries included) goes through _stub_allowed, so no code path
-    # can reach a real tool by an absolute path either.
+    # read-only queries included) goes through _stub_allowed AND puts the
+    # kernel seal on itself before it executes anything, so no code path can
+    # reach a real tool by an absolute path either.
     class _SealedPopen(subprocess.Popen):
         def __init__(self, args, *a, **kw):
             argv = [args] if isinstance(args, (str, bytes)) else list(args)
             head = str(kw.get("executable") or (argv[0] if argv else ""))
-            if kw.get("shell") or not _stub_allowed(head):
+            if kw.get("shell") or not _stub_allowed(head) or a:
                 raise PermissionError(1, f"stub mode refused a real program: {head}")
             env = kw.get("env")
             if env is not None and env.get("PATH") != STUB_PATH:
                 kw["env"] = dict(env, PATH=STUB_PATH)
-            super().__init__(args, *a, **kw)
+            theirs = kw.get("preexec_fn")
+
+            def _sealed_child(seal=_KSEAL, theirs=theirs):
+                seal()                  # no_new_privs + Landlock + seccomp: cannot be undone below
+                if theirs is not None:
+                    theirs()
+            kw["preexec_fn"] = _sealed_child
+            kw["close_fds"] = True
+            super().__init__(args, **kw)
 
     subprocess.Popen = _SealedPopen     # subprocess.run / check_output use it too
 
@@ -387,6 +734,8 @@ def _rb(name: str) -> str:
     """The program a transaction runs: rootbin() (absolute, root-owned), or
     in stub mode the stand-in of the same name in $STORE_STUB_DIR."""
     if STUB:
+        if STUB_PROBLEM:
+            raise RuntimeError("stub mode refused to run anything: " + STUB_PROBLEM)
         p = os.path.join(STUB_DIR, os.path.basename(name))
         if not STUB_DIR or not os.access(p, os.X_OK):
             raise RuntimeError(f"stub mode: no stand-in for {os.path.basename(name)} in STORE_STUB_DIR")
@@ -1011,9 +1360,20 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         files = [p for p in pkgs if LOCAL_PKG.match(p) and os.path.isfile(p)]
         if not files:
             raise ValueError("not a package file (.pkg.tar.zst or .flatpakref)")
+        # Q-032 D8: with LocalFileSigLevel = Required pacman refuses a file without a signature -
+        # but only AFTER the password. Say so first, and ask for nothing.
+        unsigned = [p for p in files if not os.path.isfile(p + ".sig")]
+        if unsigned and _local_sig_required():
+            raise RuntimeError("%s has no signature (no %s beside it), and this computer installs only "
+                               "signed package files. Nothing was installed and no password was asked. Get "
+                               "the file together with its .sig from where it came from, or install the "
+                               "app from the Store." % (os.path.basename(unsigned[0]),
+                                                        os.path.basename(unsigned[0]) + ".sig"))
+        # Q-021 D3: the helper checks the file and hands pacman a root-owned copy (with its .sig)
         if "install-file" in _helper_verbs():
             return [_rb("pkexec"), _rb(PKG_HELPER), "install-file", files[0]]
         return [_rb("pkexec"), _rb("pacman"), "-U", "--needed", "--noconfirm", *files]
+
     if act == "appstream":
         # Flathub's app catalog (names, descriptions, screenshots): metadata
         # only, nothing is installed
@@ -1065,7 +1425,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             if not AUR_HELPER:
                 raise RuntimeError("No AUR helper (yay or paru).")
             _aur_gate(pkgs)
-            return [AUR_HELPER, "-S", *_aur_flags(), *pkgs]
+            return _aur_cmd("-S", *pkgs)
         # Arch does not support partial upgrades: one repo package alone
         # would be built against libraries this machine does not have yet.
         raise RuntimeError("Packages from the official repositories update together (Arch does not support updating just one). Use Update system.")
@@ -1079,7 +1439,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
                 raise RuntimeError("No AUR helper (yay or paru).")
             if not AUR_UNATTENDED:
                 raise RuntimeError("AUR packages are updated one at a time so each build script can be reviewed.")
-            return [AUR_HELPER, "-Sua", *_aur_flags()]
+            return _aur_cmd("-Sua")
         nu = _nyxus_update()
         if nu:
             # one polkit prompt; snapshots + the [nyxus] channel + self-check
@@ -1102,7 +1462,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not helper:
             raise RuntimeError("No AUR helper (yay or paru).")
         _aur_gate(pkgs)
-        return [helper, "-S", "--needed", *_aur_flags(), *pkgs]
+        return _aur_cmd("-S", "--needed", *pkgs)
     if src in ("flatpak", "flathub"):
         if not HAS_FLATPAK:
             raise RuntimeError("Flatpak is not installed.")
@@ -2791,10 +3151,11 @@ def cmd_shot(url: str) -> None:
 
 def cmd_pkgbuild(pkg: str) -> None:
     """The AUR build script, for the review step. Nothing is built."""
-    text, err = _pkgbuild(pkg)
+    raw, err = _pkgbuild(pkg)
     if err:
         json.dump({"ok": False, "error": err}, sys.stdout)
         return
+    text = raw.decode("utf-8", "replace")
     deps = []
     out = _run([AUR_HELPER, "-Si", pkg], 25)
     for b in _parse_blocks(out):
@@ -2805,8 +3166,10 @@ def cmd_pkgbuild(pkg: str) -> None:
                     deps.append(n)
     aur_deps = [d for d in deps if not _bad_pkg(d) and subprocess.run(["pacman", "-Si", d], capture_output=True).returncode != 0
                 and subprocess.run(["pacman", "-Qi", d], capture_output=True).returncode != 0]
-    json.dump({"ok": True, "pkg": pkg, "sha256": hashlib.sha256(text.encode()).hexdigest(),
-               "lines": text.count("\n") + 1, "text": text[:60000], "truncated": len(text) > 60000,
+    # N4: a last line that ends in a newline is not one more line
+    lines = text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+    json.dump({"ok": True, "pkg": pkg, "sha256": review_sha(raw),
+               "lines": lines, "text": text[:60000], "truncated": len(text) > 60000,
                "aurDeps": aur_deps}, sys.stdout)
 
 

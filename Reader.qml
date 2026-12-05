@@ -1305,6 +1305,18 @@ AppWindow {
     onProgressChanged: win.syncGoto()
     onDocKindChanged: Qt.callLater(win.syncGoto)
 
+
+    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
+    // shell crash it reopens HERE and not on its first page.
+    readonly property string restoreWhere: win.mode === "read" ? String(win.docPath || "") : ""
+    onRestoreWhereChanged: SessionRestore.note("reader", win.restoreWhere)
+    Connections {
+        target: SessionRestore
+        function onReopenAt(app: string, where: string) {
+            if (app !== "reader" || where === "") return;
+            Bus.readerOpen = true; win.openPath(where);
+        }
+    }
     IpcHandler {
         target: "reader"
         function ready(): string { return "ready"; }

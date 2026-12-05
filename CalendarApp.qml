@@ -1802,7 +1802,7 @@ AppWindow {
         win.job(["import-preview", p], function (j) {
             if (p !== win.imPath.trim()) return;
             if (j && j.ok) {
-                win.imPrev = j; win.imErr = "";
+                win.imPrev = j; win.imErr = j.count === 0 ? qsTr("No events were found in that file. Is it a calendar (.ics) file?") : "";
                 if (j.calname && win.imTarget === "my") win.imTarget = "new";
             } else { win.imPrev = null; win.imErr = (j && j.error) || qsTr("That file could not be read."); }
         });

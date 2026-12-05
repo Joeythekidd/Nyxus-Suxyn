@@ -654,13 +654,13 @@ ShellRoot {
     // the shard declares no workspace and no layer rule at all, so a desktop
     // with the Rooms switched off is the desktop that was there before.
     LazyLoader {
-        active: Prefs.stationEnabled
+        active: Prefs.stationEnabled && !SafeMode.on      // Q-035: not in the safe session
         Station {}
     }
     // Pointer trail (2026-08-20). Empty model = no Overlay and the
     // hyprctl loop in PointerCursor stays stopped. Not a veil (WIP-783).
     Variants {
-        model: Prefs.pointerTrailEnabled ? Quickshell.screens : []
+        model: Prefs.pointerTrailEnabled && !SafeMode.on ? Quickshell.screens : []   // Q-035: not in safe mode
         PointerTrail {
             required property var modelData
             screen: modelData
@@ -671,6 +671,7 @@ ShellRoot {
     // holds the compact line (same slot as a notice). Off in Appearance.
     MediaCrest {}
     RecordHud {}
+    PrivacyPill {}   // sec-indicators (Q-032): mic / camera / screen in use, top-right
 
     // The emoji & symbol picker (WIP-704 · GAP-B7 · GAP-923). One instance,
     // like the Launcher: a single edge-less overlay the compositor centres,
@@ -690,7 +691,16 @@ ShellRoot {
     // chip, so with no settings.json this is dormant — no windows mapped,
     // no timers running.
     // Widget themes: the faces' ambient motion stands down under the lock.
-    Widgets { locked: nyxLock.locked; covered: nyxSaver.shown }
+    // Q-035: the safe session leaves the desktop widgets out (LazyLoader: never created there)
+    LazyLoader {
+        active: !SafeMode.on
+        Widgets { locked: nyxLock.locked; covered: nyxSaver.shown }
+    }
+    // Q-035: the safe-mode card (only in the safe session)
+    LazyLoader {
+        active: SafeMode.on
+        SafeModeBanner {}
+    }
 
     // The Rail (WIP-127). One instance: a single edge-docked surface like the
     // Launcher and the Flyout, shown on the focused output.
@@ -769,14 +779,20 @@ ShellRoot {
             ThermalWatch.start();     // Q-031: one notice when the CPU throttles (Settings > Power > Heat)
             PowerUsage.start();       // Q-031: 5-min sampler for Settings > Power > Battery usage
             LinkWatch.start();
+            NetWatch.start();
+            NearbyShare.start();
             RecordWatch.start();
             UpdateWatch.start();
             UpdateReport.start();
             DiskGuardian.start();
-            SessionRestore.start();
-            // to-do S2: the user's own binds (Settings ▸ Keyboard shortcuts)
-            // come back at login and after every Hyprland reload.
-            UserBinds.start();
+            // Q-035: the safe session reopens nothing and leaves the user's own binds out; it also
+            // leaves session.json alone, so the next normal sign-in still knows what was open.
+            if (!SafeMode.on) {
+                SessionRestore.start();
+                // to-do S2: the user's own binds (Settings ▸ Keyboard shortcuts)
+                // come back at login and after every Hyprland reload.
+                UserBinds.start();
+            }
         }
     }
 
@@ -928,7 +944,22 @@ ShellRoot {
     // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
     IpcHandler {
         target: "recovery"
-        function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(","); }
+        function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(",")
+                                          + " | where=" + JSON.stringify(SessionRestore.where) + " | safe=" + (SafeMode.on ? (SafeMode.reason || "1") : "0"); }
+        // Q-035: open Settings ▸ Recovery on a readable report (FILE = a digest in ~/.cache/nyxus/crashes, or "last")
+        function crash(file: string): string {
+            SessionRestore.pendingCrash = "";
+            SessionRestore.pendingCrash = file === "" ? "last" : file;
+            Bus.openSettings("recovery");
+            return "showing";
+        }
+        // Q-035 test door: reopen a list the way the crash path does ("files,settings" + a where JSON)
+        function reopen(list: string, where: string): string {
+            var w = {};
+            try { w = JSON.parse(where || "{}"); } catch (e) { w = {}; }
+            SessionRestore.reopen(String(list).split(",").filter(function (x) { return x !== ""; }), w);
+            return "reopening";
+        }
     }
     IpcHandler {
         target: "alttab"

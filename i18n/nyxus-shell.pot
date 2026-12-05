@@ -15,6 +15,10 @@ msgid "Desktop %1"
 msgstr ""
 
 msgctxt "AltTab|"
+msgid "Close window"
+msgstr ""
+
+msgctxt "AltTab|"
 msgid ""
 "Arrows to move · Enter to switch · Del closes the window · Esc to cancel"
 msgstr ""
@@ -4058,6 +4062,10 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Print"
+msgstr ""
+
+msgctxt "CardDetailModal|"
+msgid "Close"
 msgstr ""
 
 msgctxt "Cards|"
@@ -9837,6 +9845,18 @@ msgctxt "FloorPageMusic|"
 msgid "Nothing playing"
 msgstr ""
 
+msgctxt "FloorPageMusic|"
+msgid "Previous"
+msgstr ""
+
+msgctxt "FloorPageMusic|"
+msgid "Play / Pause"
+msgstr ""
+
+msgctxt "FloorPageMusic|"
+msgid "Next"
+msgstr ""
+
 msgctxt "FlyCard|"
 msgid "Off"
 msgstr ""
@@ -11756,6 +11776,14 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Your picture, Wi-Fi, wallpaper and privacy choices, one step at a time."
+msgstr ""
+
+msgctxt "Help|"
+msgid "Tip of the day"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Next tip"
 msgstr ""
 
 msgctxt "Help|"
@@ -13748,6 +13776,21 @@ msgctxt "Launcher|"
 msgid "yesterday"
 msgstr ""
 
+#, qt-format
+msgctxt "Launcher|"
+msgid "Run “%1” as a command"
+msgstr ""
+
+#, qt-format
+msgctxt "Launcher|"
+msgid "Search all of Files for “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "Launcher|"
+msgid "Search the web for “%1”"
+msgstr ""
+
 msgctxt "Launcher|"
 msgid "RUN"
 msgstr ""
@@ -13758,6 +13801,10 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "FILES"
+msgstr ""
+
+msgctxt "Launcher|"
+msgid "WEB"
 msgstr ""
 
 msgctxt "Launcher|"
@@ -13774,6 +13821,10 @@ msgstr ""
 
 msgctxt "Launcher|"
 msgid "RUN A COMMAND"
+msgstr ""
+
+msgctxt "Launcher|"
+msgid "NO MATCH"
 msgstr ""
 
 msgctxt "Launcher|"
@@ -17672,6 +17723,10 @@ msgctxt "PhotosLib|"
 msgid "Search"
 msgstr ""
 
+msgctxt "PhotosLib|"
+msgid "Album cover changed."
+msgstr ""
+
 #, qt-format
 msgctxt "PhotosLib|"
 msgid "%1 new, %2 gone"
@@ -17975,6 +18030,10 @@ msgid "Add to album"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Make album cover"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Remove from this album"
 msgstr ""
 
@@ -17996,6 +18055,11 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Print…"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Print %1 pictures…"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -18056,6 +18120,14 @@ msgid "Rescan library"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Back to People"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Hidden people"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Library folders"
 msgstr ""
 
@@ -18093,7 +18165,49 @@ msgid "No camera or phone connected"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Show their pictures"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Rename…"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Show in People again"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” is back in People."
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Hide from People"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” is hidden. Hidden people are under More ▸ Hidden people."
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Separate %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” is a person of their own again."
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Merge into %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” merged into “%2”. Their pictures are together now."
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -18222,10 +18336,6 @@ msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Select"
-msgstr ""
-
-msgctxt "PhotosLibrary|"
-msgid "Show their pictures"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -18472,6 +18582,10 @@ msgid "Pictures you delete wait here so you can put them back."
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Rename this person"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Rename the album"
 msgstr ""
 
@@ -18487,6 +18601,10 @@ msgstr ""
 #, qt-format
 msgctxt "PhotosLibrary|"
 msgid "%1 pictures"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Name"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -18592,6 +18710,14 @@ msgstr ""
 #, qt-format
 msgctxt "PhotosMap|"
 msgid "%1 items"
+msgstr ""
+
+msgctxt "PhotosNotice|"
+msgid "Undo"
+msgstr ""
+
+msgctxt "PhotosNotice|"
+msgid "Put it back (Ctrl+Z)"
 msgstr ""
 
 msgctxt "PhotosShow|"
@@ -18842,6 +18968,14 @@ msgid "Shut down"
 msgstr ""
 
 msgctxt "PowerMenu|"
+msgid "Update and restart"
+msgstr ""
+
+msgctxt "PowerMenu|"
+msgid "Update and shut down"
+msgstr ""
+
+msgctxt "PowerMenu|"
 msgid "Restart to firmware settings"
 msgstr ""
 
@@ -18994,6 +19128,66 @@ msgid "1-3, 5"
 msgstr ""
 
 msgctxt "PrintSheet|"
+msgid "Layout"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Full page"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "one picture a sheet"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "8 × 10 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "20 × 25 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "5 × 7 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "13 × 18 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "4 × 6 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "10 × 15 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "3.5 × 5 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "9 × 13 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Wallet"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "2.5 × 3.5 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Contact sheet"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "small pictures with their names"
+msgstr ""
+
+msgctxt "PrintSheet|"
 msgid "Orientation"
 msgstr ""
 
@@ -19046,7 +19240,19 @@ msgid "Short edge"
 msgstr ""
 
 msgctxt "PrintSheet|"
+msgid "In the frame"
+msgstr ""
+
+msgctxt "PrintSheet|"
 msgid "Scale"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Whole picture"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Fill (trim edges)"
 msgstr ""
 
 msgctxt "PrintSheet|"
@@ -20636,6 +20842,79 @@ msgctxt "Rooms|"
 msgid "no station.json on this system — showing a single HOME room"
 msgstr ""
 
+msgctxt "SafeMode|"
+msgid "Chosen from the sign-in screen"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "Chosen in Settings for this sign-in"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "Shift was held while the desktop started"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "Started in safe mode"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "startup apps"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "desktop widgets"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "your own shortcuts and window rules"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "Station"
+msgstr ""
+
+msgctxt "SafeMode|"
+msgid "reopening windows"
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid "Safe mode"
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid ""
+"Startup apps, desktop widgets, Station and your own shortcuts and window "
+"rules are off for this sign-in. Nothing was changed or removed: sign in "
+"normally and everything is back."
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid ""
+"The sign-in screen may remember this choice: next time, pick “Nyxus Suxyn” "
+"there to sign in normally."
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid "Open Recovery"
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid "Restart normally…"
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid "Help"
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid "Hide"
+msgstr ""
+
+msgctxt "SafeModeBanner|"
+msgid "Safe mode: show details"
+msgstr ""
+
 #, qt-format
 msgctxt "Screenshot|"
 msgid "%1 capture"
@@ -21134,6 +21413,11 @@ msgid "Settings"
 msgstr ""
 
 msgctxt "SessionRestore|"
+msgid ""
+"It stopped again soon after starting, so nothing was reopened on its own."
+msgstr ""
+
+msgctxt "SessionRestore|"
 msgid "Reopen your windows?"
 msgstr ""
 
@@ -21147,6 +21431,14 @@ msgstr ""
 
 msgctxt "SessionRestore|"
 msgid "Not now"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Your windows are back where they were"
+msgstr ""
+
+msgctxt "SessionRestore|"
+msgid "Recovery settings"
 msgstr ""
 
 msgctxt "SetButton|"
@@ -21544,7 +21836,7 @@ msgid "Ice, teal, blue"
 msgstr ""
 
 msgctxt "SetInstLook|"
-msgid "changes as you choose"
+msgid "how the desktop looks now"
 msgstr ""
 
 msgctxt "SetInstSound|"
@@ -21827,6 +22119,15 @@ msgid "Memory"
 msgstr ""
 
 msgctxt "SetPageAbout|"
+msgid "Storage"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "%1% used"
+msgstr ""
+
+msgctxt "SetPageAbout|"
 msgid "Welcome and tour"
 msgstr ""
 
@@ -21852,6 +22153,28 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "How this computer starts"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Serial number"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "From the firmware of this computer"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid ""
+"This computer keeps it private: reading it needs administrator rights, so it "
+"is not asked for"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Installed"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "When this system was set up"
 msgstr ""
 
 msgctxt "SetPageAbout|"
@@ -21888,15 +22211,15 @@ msgid "Look"
 msgstr ""
 
 msgctxt "SetPageAbout|"
-msgid "Magma · ember and copper on the Starlight sky"
+msgid "An older look is on · open Appearance to return to Glacier"
 msgstr ""
 
 msgctxt "SetPageAbout|"
-msgid "Glacier · cyan and violet"
+msgid "Glacier and copper · the one look"
 msgstr ""
 
 msgctxt "SetPageAbout|"
-msgid "Magma"
+msgid "Older look"
 msgstr ""
 
 msgctxt "SetPageAbout|"
@@ -21946,6 +22269,25 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "The display this session draws on"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Open source"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid ""
+"This desktop stands on free software. These are the main parts and the "
+"licences they come under. The full texts of every package are on this "
+"computer."
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Licence texts"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Every installed package's licence, as plain files"
 msgstr ""
 
 msgctxt "SetPageAbout|"
@@ -23429,21 +23771,20 @@ msgid "Look"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "Two complete themes, the mark, and the corners of the shell's panels."
+msgid "The look, the mark, and the corners of the shell's panels."
 msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid ""
-"Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA "
-"is magma-to-black dye, the same Starlight sky, and the lava world as its own "
-"layer · not a photo of the two flattened together."
+"One look for the whole system: glacier living paint, plum, and Starlight, "
+"with copper for what is active or selected."
 msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid ""
-"NYXUS is the default. This switch moves five things only: the mark on the "
-"bar, the lock fallback, the login screen, system sounds, and the password "
-"mask. Desktop paint and widgets are the Desktop theme below."
+"NYXUS is the default. The mark moves five things only: the mark on the bar, "
+"the lock fallback, the login screen, system sounds, and the password mask. "
+"Desktop paint and widgets are the Desktop theme below."
 msgstr ""
 
 msgctxt "SetPageAppearance|"
@@ -23461,19 +23802,19 @@ msgid "Theme"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "Hot magma colours and the Starlight sky"
+msgid "An older look is on · one tap returns to Glacier"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "Cool glacier and plum"
+msgid "Glacier and copper · the one look"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "ICE"
+msgid "Return to Glacier"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "MAGMA"
+msgid "GLACIER"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
@@ -23703,11 +24044,11 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "GLACIER"
+msgid "ROSE"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "ROSE"
+msgid "MAGMA"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
@@ -24058,6 +24399,13 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPageAppearance|"
+msgid ""
+"NYXUS is the default. This switch moves five things only: the mark on the "
+"bar, the lock fallback, the login screen, system sounds, and the password "
+"mask. Desktop paint and widgets are the Desktop theme below."
+msgstr ""
+
+msgctxt "SetPageAppearance|"
 msgid "Swirl preview"
 msgstr ""
 
@@ -24066,6 +24414,10 @@ msgid ""
 "Look only. Tapping a colour turns PAINT on so you can see the dye. For "
 "widgets + stones + the bar on one page, open Layer lab from Personalization. "
 "Put GLACIER back when you are done."
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "ICE"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
@@ -26887,6 +27239,14 @@ msgid "The screen change was not accepted."
 msgstr ""
 
 msgctxt "SetPageDisplay|"
+msgid "Automatic"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The built-in screen, or the first one connected"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
 msgid "Extend normally"
 msgstr ""
 
@@ -26949,12 +27309,25 @@ msgctxt "SetPageDisplay|"
 msgid "scale %1×"
 msgstr ""
 
+#, qt-format
 msgctxt "SetPageDisplay|"
-msgid "Selected"
+msgid "shows a copy of %1"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Primary"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Main · selected"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Main"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Selected"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -26966,7 +27339,7 @@ msgid "No screen answered · the desktop may not be running under Hyprland"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
-msgid "Keep this display setting?"
+msgid "Keep these display settings?"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -27025,12 +27398,37 @@ msgctxt "SetPageDisplay|"
 msgid "Refresh rate"
 msgstr ""
 
+#, qt-format
+msgctxt "SetPageDisplay|"
+msgid "How often %1 redraws"
+msgstr ""
+
 msgctxt "SetPageDisplay|"
 msgid "How often the screen redraws"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Scale"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageDisplay|"
+msgid "%1 · no size reported"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Screen reports no size"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid ""
+"This screen does not report its physical size, so it starts at 100% instead "
+"of an automatic size. Pick any size here; Keep makes it stay."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageDisplay|"
+msgid "%1 · text and app size"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -27241,9 +27639,10 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid ""
-"Drag each output to match the desk. The command is staged and then "
-"confirmed, exactly like a resolution change, so a bad layout rolls back "
-"instead of becoming the next boot."
+"Drag each screen to where it stands on the desk. It clicks into place beside "
+"its neighbour. The layout is applied and then confirmed, exactly like a "
+"resolution change, so a bad one rolls back instead of becoming the next "
+"sign-in. A screen you plug in for the first time is added on the right."
 msgstr ""
 
 #, qt-format
@@ -27262,6 +27661,15 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Click or drag a screen, then apply the layout"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Main screen"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageDisplay|"
+msgid "Home of desktop notes and the pull-down · now %1"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -27419,6 +27827,18 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "If you cannot read this, wait — the previous setting comes back"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid ""
+"Drag each screen to where it stands on the desk. It clicks into place beside "
+"its neighbour."
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid ""
+"Home of desktop notes and the pull-down · the taskbar and widgets are on "
+"every screen"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -33226,6 +33646,106 @@ msgid "Notifications and media while locked · the switches are in Privacy"
 msgstr ""
 
 msgctxt "SetPageNotifications|"
+msgid "Apps"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNotifications|"
+msgid "%1 blocked"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNotifications|"
+msgid "%1 silent"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNotifications|"
+msgid "%1 apps"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid ""
+"Each app can be allowed or blocked, and kept silent. A blocked app is not "
+"lost: what it sends still waits in Recent notifications. An app appears here "
+"once it has sent something."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Find an app"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Search apps"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Reset"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Sound"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Allow"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "No app has sent a notification yet"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid ""
+"One appears here as soon as it does. You can also set one up ahead of time "
+"below."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "No app matches"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Nothing is called that. Clear the search to see them all."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "All apps"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Allow or block every app at once. Critical alerts always get through."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Allow all"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Block all"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Block all apps"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Set up an app ahead of time"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Type its name as its notifications show it"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "App name"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Block it"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
 msgid "How they appear"
 msgstr ""
 
@@ -33287,10 +33807,6 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Bottom left"
-msgstr ""
-
-msgctxt "SetPageNotifications|"
-msgid "Sound"
 msgstr ""
 
 msgctxt "SetPageNotifications|"
@@ -33418,6 +33934,16 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Once after an update: what was updated, and whether to restart"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Restart to finish updating"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid ""
+"One reminder when an update needs a restart · the card in Updates always "
+"shows it"
 msgstr ""
 
 msgctxt "SetPageNotifications|"
@@ -33623,8 +34149,18 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid ""
-"CalDAV: Nextcloud, Radicale, Baikal, Fastmail, or any server that gives you "
-"a calendar address. Use an app password where the service offers one."
+"CalDAV: Nextcloud, Radicale, Baikal, iCloud, Fastmail, or any server that "
+"gives you a calendar address. Use an app password where the service offers "
+"one. Google and Microsoft sign-ins are not offered: that keeps every account "
+"here a plain password you control."
+msgstr ""
+
+msgctxt "SetPageOnline|"
+msgid "Quick fill"
+msgstr ""
+
+msgctxt "SetPageOnline|"
+msgid "Fill in the server for a common service"
 msgstr ""
 
 msgctxt "SetPageOnline|"
@@ -35976,7 +36512,8 @@ msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid ""
-"Go back to an earlier point, reset Nyxus settings, and read crash reports."
+"Go back to an earlier point, reset this PC, start in safe mode, and read "
+"crash reports."
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -36076,6 +36613,98 @@ msgctxt "SetPageRecovery|"
 msgid ""
 "Done. The next restart opens the Nyxus recovery menu once; the one after "
 "that is normal."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Saved on this computer as %1 · nothing is sent"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Shown only: it could not be saved (%1)"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "No report"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "The report could not be made."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "That did not work. %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Set. The next sign-in starts in safe mode, once."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Cancelled. The next sign-in is normal."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "from the sign-in screen"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "from Settings"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "with the Shift key"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Last used %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Could not check what would change."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Already standard · nothing to reset"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "1 changed setting"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 changed settings"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "1 file"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 files"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Done · your files were not touched · sign out to finish"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Nothing was reset."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Put back · %1 · sign out to see all of it"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "It could not be put back. %1"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -36250,43 +36879,222 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPageRecovery|"
-msgid "Reset Nyxus settings"
+msgid "Reset this PC"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid ""
-"Puts every Nyxus setting back to how a fresh install has it. Your files and "
-"programs are not touched."
+"Keeps your files. Puts Nyxus back to how a fresh install has it: settings, "
+"look, shortcuts, app preferences, startup apps and default apps. You see "
+"what changes first, and it can be undone."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Reset this PC · keep my files"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Choose what to reset below, then press Reset"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Shows what would change before anything happens"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Preview reset…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Sign out now…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Undo"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Will reset"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Left alone"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Nothing is chosen"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Reset the chosen parts"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Switch on at least one part above"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid ""
-"Saves your current settings in an archive first, so you can undo it below"
+"Everything reset is kept in one bundle, so Undo puts it back · sign out "
+"afterwards"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
-msgid "Reset settings"
+msgid "Reset"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
-msgid "Yes, reset all Nyxus settings"
+msgid "Yes, reset (files are kept)"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
-msgid "Saving archive…"
-msgstr ""
-
-msgctxt "SetPageRecovery|"
-msgid "Undo the last reset"
+msgid "Resetting…"
 msgstr ""
 
 #, qt-format
 msgctxt "SetPageRecovery|"
-msgid "Puts back the settings saved on %1"
+msgid "Reset stopped part-way on %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Reset on %1"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
-msgid "Undo reset"
+msgid "1 file was moved aside"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 files were moved aside"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Undo puts them back"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "1 file kept"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 files kept"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Undo puts it all back"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Put back saved settings"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "The settings saved on %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Put back"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Safe mode"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Safe mode starts the desktop without startup apps, desktop widgets, Station, "
+"or your own shortcuts and window rules, so you can fix what stops Nyxus from "
+"working. Nothing is changed or removed."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "This sign-in is in safe mode"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Restart normally…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Start in safe mode at the next sign-in"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Once only · the sign-in after that is normal"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Sign out and start in safe mode"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Apps are asked to close first, so they can save"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Sign out…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Other ways in"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Pick “Nyxus Suxyn (safe mode)” on the sign-in screen (pick “Nyxus Suxyn” "
+"there again afterwards), or hold Shift as the desktop starts"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "After a problem"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"If the desktop stops and starts again, your Nyxus windows can come back "
+"where they were: the same Settings page, folder, note, photo, document or "
+"help topic. If it stops again within a minute of starting, you are asked "
+"instead."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Reopen windows"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Nothing is reopened"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "A notification asks first"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "They come back at once, where they were"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "At once"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Ask first"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Never"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Open now"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "No Nyxus windows besides this one"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -36346,7 +37154,19 @@ msgid "%1 crash reports"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
+msgid "Crash reports are off · new crashes are not saved"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
 msgid "Kept on this computer only · nothing is sent"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Report on the latest"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Collecting…"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -36354,7 +37174,40 @@ msgid "Open folder"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
-msgid "Copy report"
+msgid "Keep crash reports"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Collecting the report…"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "Report · %1"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Copy"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Copied. It stays on this computer; paste it where you choose."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Close"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Crash report"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "View"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Copy summary"
 msgstr ""
 
 msgctxt "SetPageReset|"
@@ -41303,7 +42156,9 @@ msgid "Empty every week"
 msgstr ""
 
 msgctxt "SetPageStorage|"
-msgid "On · the Trash empties itself once a week"
+msgid ""
+"On · once a week, anything that has been in the Trash for more than 7 days "
+"is removed"
 msgstr ""
 
 msgctxt "SetPageStorage|"
@@ -41854,6 +42709,134 @@ msgid "Updating without a snapshot."
 msgstr ""
 
 msgctxt "SetPageUpdates|"
+msgid "Could not read the update schedule"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Looks for updates %1"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Background looking is off"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "installs %1, snapshot first"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "on a schedule"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "installing is never automatic"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "The desktop and the parts it runs on"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Graphics, firmware and hardware support"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Programs you use"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "%1 more"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "The full list is in Update history below"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Kernel %1 is running, %2 is installed"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "NVIDIA driver %1 is loaded, %2 is installed"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "%1 was updated after this start (%2 → %3)"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart to finish updating"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"Until you restart, programs started from now on may not work with what was "
+"updated. "
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"A restart asks every open app to save and close first. Restart now asks you "
+"to confirm; Tonight restarts at 03:00 by itself, and is skipped if an app "
+"holds back."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart planned"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Planned for tonight at %1 · cancel it any time"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Tonight"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Shell restart"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart needed"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Updating first"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "When to restart"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Now, tonight at 03:00 or later"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart now"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart now · asks apps to close"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Cancel tonight"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Remind me later"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
 msgid ""
 "Checking changes nothing on your computer. A snapshot is taken automatically "
 "before anything is installed."
@@ -41944,8 +42927,13 @@ msgctxt "SetPageUpdates|"
 msgid "Check for updates"
 msgstr ""
 
+#, qt-format
 msgctxt "SetPageUpdates|"
-msgid "Also checked in the background every 6 hours"
+msgid "Also checked in the background %1"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Also checked in the background"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
@@ -42097,6 +43085,28 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Switch at next sign-in · your copy is kept"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Update channel"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"Testing: Nyxus releases early. No testing source is published yet, so you "
+"get the same updates as Stable today."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Stable: tested Nyxus releases only. This is the default."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Stable"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Testing"
 msgstr ""
 
 #, qt-format
@@ -42272,6 +43282,31 @@ msgid "Undoing…"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
+msgid "What changed in the last update"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Read from the update record · %1 · %2"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Nothing has been updated yet, or the update record could not be read."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "No update recorded"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Reading the update record"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "After the next update, what changed is listed here in plain words"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
 msgid "Update history"
 msgstr ""
 
@@ -42374,6 +43409,18 @@ msgid "Checking automatically"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
+msgid ""
+"Checking is safe and quiet. This computer also installs updates by itself, "
+"with a snapshot first, "
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"and never restarts without asking: when a restart is needed it tells you "
+"here."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
 msgid "Checking is safe and quiet. Installing is never automatic, because an "
 msgstr ""
 
@@ -42384,10 +43431,6 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Background check"
-msgstr ""
-
-msgctxt "SetPageUpdates|"
-msgid "Every 6 hours · installing is never automatic"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
@@ -43578,6 +44621,10 @@ msgstr ""
 
 msgctxt "Settings|"
 msgid "settings.json is unreadable — showing defaults, nothing overwritten"
+msgstr ""
+
+msgctxt "Settings|"
+msgid "Close Settings"
 msgstr ""
 
 msgctxt "Settings|"
@@ -46983,6 +48030,10 @@ msgid "Files"
 msgstr ""
 
 msgctxt "StartCard|"
+msgid "Web"
+msgstr ""
+
+msgctxt "StartCard|"
 msgid "File"
 msgstr ""
 
@@ -46996,6 +48047,10 @@ msgstr ""
 
 msgctxt "StartCard|"
 msgid "Run"
+msgstr ""
+
+msgctxt "StartCard|"
+msgid "No match"
 msgstr ""
 
 msgctxt "StartCard|"
@@ -47093,6 +48148,10 @@ msgstr ""
 
 msgctxt "StartCard|"
 msgid "Run  ·  Enter"
+msgstr ""
+
+msgctxt "StartCard|"
+msgid "Search  ·  Enter"
 msgstr ""
 
 msgctxt "StartCard|"
@@ -50727,6 +51786,10 @@ msgctxt "ToastCard|"
 msgid "Send"
 msgstr ""
 
+msgctxt "ToastCard|"
+msgid "Dismiss"
+msgstr ""
+
 msgctxt "ToastStack|"
 msgid "Dismiss"
 msgstr ""
@@ -50933,6 +51996,104 @@ msgctxt "UpdateWatch|"
 msgid "Open Store"
 msgstr ""
 
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "Restart to finish updating: %1"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Restart planned for tonight"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid ""
+"Your computer will restart at %1 to finish updating. Cancel any time in "
+"Settings > Updates."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Tonight's restart did not happen"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid ""
+"%1 would not close, so nothing was restarted. The update still needs a "
+"restart."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid ""
+"Something would not let the computer restart. The update still needs a "
+"restart."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Restart now"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Tonight"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Restart to finish updating"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "%1 were updated. Restart to use them."
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "%1 was updated. Restart to use it."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Remind me later"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "Installing updates before the %1…"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "shut down"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "restart"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Updating first"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid ""
+"Your computer will %1 when the updates are installed. Do not switch it off."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "The update did not finish, so nothing was restarted."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Update did not finish"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Nothing was restarted. Open Settings > Updates to see what happened."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Open Updates"
+msgstr ""
+
 msgctxt "UsbDock|"
 msgid "Removable"
 msgstr ""
@@ -51104,6 +52265,19 @@ msgid "Viewer"
 msgstr ""
 
 msgctxt "Viewer|"
+msgid "That is no longer in the Trash."
+msgstr ""
+
+msgctxt "Viewer|"
+msgid "There is no picture to print (clips cannot be printed)."
+msgstr ""
+
+#, qt-format
+msgctxt "Viewer|"
+msgid "%1 pictures"
+msgstr ""
+
+msgctxt "Viewer|"
 msgid "There is no picture to print."
 msgstr ""
 
@@ -51147,7 +52321,7 @@ msgid "Copies in black and white"
 msgstr ""
 
 msgctxt "Viewer|"
-msgid "Select one picture to print."
+msgid "Select the pictures to print."
 msgstr ""
 
 msgctxt "Viewer|"
@@ -51466,11 +52640,19 @@ msgid "Hold to see the original ()"
 msgstr ""
 
 msgctxt "Viewer|"
+msgid "Undo (Ctrl+Z)"
+msgstr ""
+
+msgctxt "Viewer|"
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr ""
+
+msgctxt "Viewer|"
 msgid "Revert"
 msgstr ""
 
 msgctxt "Viewer|"
-msgid "Back to the original (Ctrl+Z)"
+msgid "Back to the original; Undo brings it back"
 msgstr ""
 
 msgctxt "Viewer|"
@@ -51578,11 +52760,6 @@ msgctxt "Viewer|"
 msgid "Resized, PNG, WebP or black-and-white copies"
 msgstr ""
 
-#, qt-format
-msgctxt "Viewer|"
-msgid "%1 pictures"
-msgstr ""
-
 msgctxt "Viewer|"
 msgid "Slideshow of these"
 msgstr ""
@@ -51602,6 +52779,10 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Untick (Esc)"
+msgstr ""
+
+msgctxt "Viewer|"
+msgid "None of these pictures can be shown."
 msgstr ""
 
 msgctxt "Viewer|"
@@ -51928,7 +53109,11 @@ msgid "See the original while held"
 msgstr ""
 
 msgctxt "ViewerHelp|"
-msgid "Revert"
+msgid "Undo"
+msgstr ""
+
+msgctxt "ViewerHelp|"
+msgid "Redo"
 msgstr ""
 
 msgctxt "ViewerHelp|"
@@ -52657,6 +53842,10 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Places"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "Remove place"
 msgstr ""
 
 msgctxt "Weather|"
@@ -54309,6 +55498,10 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "Gold"
+msgstr ""
+
+msgctxt "Widgets|"
+msgid "Let go: onto the main screen's desktop"
 msgstr ""
 
 msgctxt "Widgets|"

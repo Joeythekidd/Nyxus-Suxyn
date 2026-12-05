@@ -161,6 +161,7 @@ Item {
         case "keepawake": return "awake";
         case "vpn": return "vpn";
         case "hotspot": return "broadcast";
+        case "nearby": return "share";
         case "access": return "access";
         case "project": return "screen";
         }
@@ -174,7 +175,7 @@ Item {
     }
     function tileState(k) {
         switch (k) {
-        case "wifi": return !Sys.wifiOn ? qsTr("Off") : (Sys.wifiName ? Sys.wifiName : qsTr("Not connected"));
+        case "wifi": return !Sys.wifiOn ? qsTr("Off") : (NetWatch.portal ? qsTr("Sign in") : (Sys.wifiName ? Sys.wifiName : qsTr("Not connected")));
         case "bluetooth": return !Sys.btOn ? qsTr("Off") : (fly.btFirst ? Sys.btLabel(fly.btFirst) : qsTr("Nothing connected"));
         case "dnd": return Sys.dnd ? (fly.notifCount > 0 ? qsTr("On · %1 held").arg(fly.notifCount) : qsTr("On · quiet")) : qsTr("Off");
         case "mute": return Sys.muted ? qsTr("Muted") : qsTr("Sound on");
@@ -1355,7 +1356,15 @@ Item {
         if (!hst) return rows;
         var order = hst.tilesShown || [], i = order.indexOf(k);
         if (hst.tileEnabled(k))
-            rows.push({ label: hst.tileActive(k) ? qsTr("Turn off") : qsTr("Turn on"), action: function () { hst.tileTap(k); } });
+            rows.push({ label: hst.tileActive(k) ? qsTr("Turn off") : qsTr("Turn on"), action: function () { hst.tileTap(k, true); } });
+        if (k === "wifi" && NetWatch.portal)
+            rows.unshift({ label: qsTr("Sign in to this network"), action: function () { NetWatch.portalOpen(); } });
+        if (k === "nearby") {
+            rows.push({ label: qsTr("Look for devices"), action: function () { NearbyShare.scan(); } });
+            rows.push({ label: qsTr("Nearby Share settings…"), action: function () { Bus.openSettings("sharing"); } });
+        }
+        if (k === "hotspot")
+            rows.push({ label: qsTr("Hotspot settings…"), action: function () { Bus.openSettings("network"); } });
         if (k === "wifi" || k === "bluetooth")
             rows.push({ label: qsTr("Show the list"), action: function () { fly.showSection(k === "wifi" ? "network" : "bluetooth"); } });
         rows.push({ separator: true });

@@ -381,6 +381,11 @@ AppWindow {
 
     onOpenChanged: if (open) { win.refresh(); win.takeTopic(); }
 
+
+    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
+    // shell crash it reopens HERE and not on its first page.
+    readonly property string restoreWhere: win.slug
+    onRestoreWhereChanged: SessionRestore.note("help", win.restoreWhere)
     IpcHandler {
         target: "help"
         function ready(): string { return "ready"; }
