@@ -407,7 +407,7 @@ Singleton {
         // without an event. Now the events below ask for it the moment one happens, and this only re-checks
         // every 15 s, for the one case no event announces (a long-lived stream with no MPRIS player that
         // un-corks; games and old browser tabs).
-        interval: (beat.haveAudioCandidate || !beat._tapAnswered) ? 2000 : 15000
+        interval: (beat.haveAudioCandidate || !beat._tapAnswered) ? 2000 : (AwayWatch.away ? 60000 : 15000)
         repeat: true
         triggeredOnStart: true
         running: beat.enabled
@@ -616,8 +616,18 @@ Singleton {
     // (udp/46781 had no listener on the Alienware). It now runs only while something listens;
     // a TV visualizer that starts later is picked up within 10 s.
     property bool _tvListening: false
+    // Q-002c: while AwayWatch.away both of these quiet polls run once a minute instead of every 15 s / 10 s
+    // (the events above still ask the tap at once); the first input asks for one run of each straight away.
+    Connections {
+        target: AwayWatch
+        function onAwayChanged() {
+            if (AwayWatch.away || !beat.enabled) return;
+            if (!tap.running) tap.running = true;
+            if (!tvProbe.running) tvProbe.running = true;
+        }
+    }
     Timer {
-        interval: 10000; repeat: true; triggeredOnStart: true
+        interval: AwayWatch.away ? 60000 : 10000; repeat: true; triggeredOnStart: true
         running: beat.enabled
         onTriggered: if (!tvProbe.running) tvProbe.running = true
     }
