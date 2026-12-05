@@ -157,7 +157,7 @@ ColumnLayout {
                             visible: win.topKind !== 2
                             Layout.preferredWidth: 90; Layout.preferredHeight: 4; radius: 2
                             color: Theme.soften(Theme.text, 0.08)
-                            Rectangle { width: parent.width * Math.min(1, tr.metric / 100); height: parent.height; radius: 2; color: win.topKind === 1 ? win.cPlum : win.topKind === 3 ? win.cLav : win.cTeal }
+                            Rectangle { width: Theme.px(parent.width * Math.min(1, tr.metric / 100)); height: parent.height; radius: 2; color: win.topKind === 1 ? win.cPlum : win.topKind === 3 ? win.cLav : win.cTeal }
                         }
                         SmCellText {
                             Layout.preferredWidth: 92

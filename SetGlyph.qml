@@ -40,10 +40,15 @@ Item {
     width: size
     height: size
 
-    readonly property bool small: g.size <= Theme.iconSmallMax
+    // `bare`: stay the glyph alone at any size. A tile that grows on hover draws its 20 px glyph again at
+    // 21 px; without this it crossed into the disc tier and came back with a ring and in another colour.
+    property bool bare: false
+    readonly property bool small: g.bare || g.size <= Theme.iconSmallMax
     readonly property var res: SetIcons.resolve(g.name)
     readonly property bool mono: !Qt.colorEqual(g.color, Theme.textBase)
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    // the device pixels the glyph covers: the small tier is drawn again for exactly this size, on the pixel grid
+    readonly property int devPx: Math.round(g.size * g.dpr)
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
                                             Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
                                             Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
@@ -52,10 +57,10 @@ Item {
         var r = g.res, c = String(g.color);
         if (g.small) {
             if (r.drawn !== "" && SetIcons.hasSm(r.drawn))
-                return g.mono ? SetIcons.smArtUrl(r.drawn, c, c, c, c, c, Theme.aGlyphFaint)
+                return g.mono ? SetIcons.smArtUrl(r.drawn, c, c, c, c, c, Theme.aGlyphFaint, undefined, undefined, g.devPx)
                               : SetIcons.smArtUrl(r.drawn, Theme.textBase, g.accent, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
-                                                  [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4);
-            return SetIcons.glyphSmUrl(r.glyph, c, Theme.aGlyphFaint);
+                                                  [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4, g.devPx);
+            return SetIcons.glyphSmUrl(r.glyph, c, Theme.aGlyphFaint, g.devPx);
         }
         if (r.drawn !== "" && SetIcons.hasArt(r.drawn)) return SetIcons.artUrl(r.drawn, g.pal);
         return SetIcons.discUrl(r.glyph, g.pal);

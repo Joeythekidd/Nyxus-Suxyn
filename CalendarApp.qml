@@ -2884,7 +2884,7 @@ AppWindow {
                             Layout.fillWidth: true
                             text: Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "dddd d MMMM")
                             color: Theme.text
-                            font.family: Theme.fUiTitle
+                            font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight

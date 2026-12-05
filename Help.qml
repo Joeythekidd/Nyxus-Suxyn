@@ -538,6 +538,9 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // width allowance for hinted text (Theme.textRoom): it reaches at most half way into the tile's right
+                // margin (4 of 8 px); a line that needs more wraps, which this text box is built for
+                Layout.rightMargin: -(Theme.textRoom(tile.width - 2 * Theme.s4, Theme.s2) - (tile.width - 2 * Theme.s4))
                 text: tile.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
@@ -897,7 +900,7 @@ AppWindow {
                                         Layout.fillWidth: true
                                         text: krow.modelData.does
                                         color: Theme.text
-                                        font.family: Theme.fUi
+                                        font.family: Theme.uiFont(Math.round(Theme.tLabel * win.zoom))
                                         font.pixelSize: Math.round(Theme.tLabel * win.zoom)
                                         elide: Text.ElideRight
                                     }
@@ -964,7 +967,7 @@ AppWindow {
                             color: FaceKit.text
                             selectionColor: Theme.soften(Theme.accent, 0.40)
                             selectedTextColor: Theme.text
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(Theme.instTBody * win.zoom))
                             font.pixelSize: Math.round(Theme.instTBody * win.zoom)
                             font.hintingPreference: Theme.textHint
                             renderType: Theme.textRender

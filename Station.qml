@@ -200,7 +200,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("ROOMS")
                     color: Theme.textDim
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: 3
                     font.weight: Font.DemiBold
@@ -266,13 +266,13 @@ Scope {
             anchors.centerIn: parent
             text: hud.plateText.toUpperCase()
             color: Theme.text
-            font.family: Theme.fUiTitle
+            font.family: Theme.fUi
             font.pixelSize: Theme.tHead
             font.letterSpacing: 8
             font.weight: Font.DemiBold
             renderType: Text.NativeRendering
             opacity: plateWin.plateV
-            scale: hud.plateText !== "" ? 1 : 0.96
+            scale: hud.plateText !== "" ? 1 : 0.96   // pixel-lint: motion — the plate's arrive/leave move only: it is 0.96 while the plate has no text and is transparent, exactly 1 when it shows
             Behavior on scale { NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
         }
     }

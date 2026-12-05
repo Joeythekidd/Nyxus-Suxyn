@@ -1067,7 +1067,7 @@ FloatingWindow {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: pageLoader.status === Loader.Error && win.currentKey !== ""
-                        width: parent.width * 0.7
+                        width: Theme.px(parent.width * 0.7)
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: qsTr("This page could not be loaded.\n")

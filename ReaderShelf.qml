@@ -108,7 +108,7 @@ Item {
                             Layout.preferredHeight: 4
                             Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
                             Rectangle {
-                                width: parent.width * Math.max(0.01, sh.hero ? sh.hero.progress : 0)
+                                width: Theme.px(parent.width * Math.max(0.01, sh.hero ? sh.hero.progress : 0))
                                 height: parent.height
                                 radius: 2
                                 color: Theme.tokenAccentPrimary

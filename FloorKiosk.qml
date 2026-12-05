@@ -33,7 +33,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 text: "NOW PLAYING"
-                color: "#ff2bd6"
+                color: ContentPalette.magentaNeon2
                 font.pixelSize: 22
                 font.letterSpacing: 3.0
                 width: parent.width
@@ -42,7 +42,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 text: "Continue watching  ·  Posters"
-                color: "#e8e4dc"
+                color: ContentPalette.amberDustyPale
                 font.pixelSize: Theme.typePx(14)
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
@@ -72,7 +72,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 text: "INSERT COIN"
-                color: "#00e5ff"
+                color: ContentPalette.cyanNeon1
                 font.pixelSize: 22
                 font.letterSpacing: 3.0
                 width: parent.width
@@ -81,7 +81,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 text: "Continue playing  ·  Scores"
-                color: "#e8e4dc"
+                color: ContentPalette.amberDustyPale
                 font.pixelSize: Theme.typePx(14)
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
@@ -97,9 +97,9 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 8
-        color: "#120814"
+        color: ContentPalette.purpleNight2
         border.width: 2
-        border.color: "#ff2bd6"
+        border.color: ContentPalette.magentaNeon2
     }
 
     Pane {
@@ -122,7 +122,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 text: "THE FLOOR"
-                color: "#ffea00"
+                color: ContentPalette.yellowNeon1
                 font.pixelSize: 26
                 font.letterSpacing: 3.0
                 width: parent.width
@@ -131,12 +131,12 @@ Item {
             Rectangle {
                 width: parent.width
                 height: 2
-                color: "#ff2bd6"
+                color: ContentPalette.magentaNeon2
             }
             Text {
                 renderType: Theme.textCrisp
                 text: "Pins  ·  Continue  ·  Mix"
-                color: "#c8c4cc"
+                color: ContentPalette.silver
                 font.pixelSize: Theme.typePx(15)
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter

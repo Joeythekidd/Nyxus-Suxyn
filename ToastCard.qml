@@ -325,7 +325,7 @@ Item {
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
                 // the same text, unclamped and unseen: it says whether a click can show more (E3)
-                Text {
+                Text { renderType: Theme.textCrisp
                     id: bodyFull
                     visible: false
                     width: parent.width
@@ -364,14 +364,14 @@ Item {
                         id: progFill
                         height: parent.height; radius: 2
                         visible: card.progress >= 0
-                        width: parent.width * Math.max(0.02, Math.min(1, card.progress))
+                        width: Theme.px(parent.width * Math.max(0.02, Math.min(1, card.progress)))
                         color: card.progress >= 1 ? Theme.ok : Theme.copper
                         Behavior on width { NumberAnimation { duration: card.ms(Theme.durQuick) } }
                     }
                     Rectangle {
                         id: progSweep
                         visible: card.progress < 0 && card.progress > -1.5
-                        height: parent.height; radius: 2; width: parent.width * 0.3
+                        height: parent.height; radius: 2; width: Theme.px(parent.width * 0.3)
                         color: Theme.copper
                         SequentialAnimation on x {
                             running: progSweep.visible && !card.still

@@ -104,7 +104,7 @@ ColumnLayout {
                             radius: 3
                             color: Theme.soften(Theme.text, 0.08)
                             Rectangle {
-                                width: parent.width * Math.min(1, Number(fr.modelData.pct) / 100)
+                                width: Theme.px(parent.width * Math.min(1, Number(fr.modelData.pct) / 100))
                                 height: parent.height; radius: 3
                                 color: Number(fr.modelData.pct) >= win.diskAlert ? win.cHot : Number(fr.modelData.pct) >= 80 ? win.cWarmGlow : win.cTeal
                             }

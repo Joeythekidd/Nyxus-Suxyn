@@ -13,7 +13,7 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
         strokeColor: tk.color
-        strokeWidth: 1.6
+        strokeWidth: 1.6   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
         fillColor: "transparent"
         PathSvg {
             path: {
