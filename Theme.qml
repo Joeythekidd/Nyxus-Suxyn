@@ -2908,6 +2908,7 @@ Singleton {
     readonly property real aBorder: 0.55   // tile, card and field borders
     readonly property real aStrong: 0.70   // avatar border, accent tint
     readonly property real aFocus:  0.85   // focused field border, accent rule peak
+    readonly property real aInactive: 0.62 // an unfocused window's title-bar title and glyphs (WinBars)
     readonly property real aLogo:   0.85   // brand logo on an app plate
 
     // The GROUND family (grammar 6c, owner-approved 2026-11-28). The a* ladder

@@ -985,6 +985,7 @@ FloatingWindow {
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         }
                         HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
+                        KitTip { hovered: closeHov.hovered; text: qsTr("Close Settings"); kbd: "Esc"; alignEnd: true }
                         TapHandler { onTapped: Bus.settingsOpen = false }
                     }
                 }

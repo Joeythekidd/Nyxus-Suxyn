@@ -129,7 +129,9 @@ ShellRoot {
         const ss = Quickshell.screens;
         for (let i = 0; i < ss.length; i++) {
             const s = ss[i];
-            if (String(s.name || "").indexOf("HDMI") !== 0)
+            // Q-010: only the ten-foot screen goes without (Prefs.tvScreen). This window IS the
+            // bar's glass body and icon tiles, so an HDMI monitor that has a bar needs it too.
+            if (!Prefs.tvScreen(s))
                 out.push(s);
         }
         return out;
@@ -592,6 +594,16 @@ ShellRoot {
             screen: modelData
         }
     }
+    // ── title bars for windows that have none (2026-12-04, win-titlebar) ──
+    // One surface per screen; which windows get a bar and how it stays on its window: WinDeco.qml.
+    Variants {
+        model: Quickshell.screens
+        WinBars {
+            required property var modelData
+            screen: modelData
+        }
+    }
+    Binding { target: WinDeco; property: "locked"; value: nyxLock.locked }
     // The left mouse button, as the compositor sees it (bindn … global, nyxus:lmb): drag-to-edge snapping
     // samples the pointer only while it is held. Only with Hyprland; the protocol does not exist elsewhere.
     Loader {
@@ -603,6 +615,24 @@ ShellRoot {
                 description: "Left mouse button (window drag snapping)"
                 onPressed: WinCtl.lmb(true)
                 onReleased: WinCtl.lmb(false)
+            }
+            // Super + right button (resize): bindn $mod, mouse:273, global, nyxus:rmb — so a title bar follows
+            // the resize. Without that bind this simply never fires.
+            GlobalShortcut {
+                appid: "nyxus"
+                name: "rmb"
+                description: "Right mouse button (window resize tracking)"
+                onPressed: WinCtl.rmb(true)
+                onReleased: WinCtl.rmb(false)
+            }
+            // Keys that move, resize or centre a window without Hyprland announcing it (centerwindow, resizeactive,
+            // the snap script): bindn … global, nyxus:winpoke. Wakes the title-bar re-check for its hot window, so
+            // the bars follow with zero polling while the desktop is idle.
+            GlobalShortcut {
+                appid: "nyxus"
+                name: "winpoke"
+                description: "Window moved or resized by a key (title bars re-check)"
+                onPressed: WinDeco.warm()
             }
         }
     }
@@ -736,6 +766,8 @@ ShellRoot {
             HyprApply.apply();
             UsbWatch.refresh();
             BatteryWatch.start();
+            ThermalWatch.start();     // Q-031: one notice when the CPU throttles (Settings > Power > Heat)
+            PowerUsage.start();       // Q-031: 5-min sampler for Settings > Power > Battery usage
             LinkWatch.start();
             RecordWatch.start();
             UpdateWatch.start();
@@ -937,6 +969,27 @@ ShellRoot {
         // the left button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
         function lmb(down: string): string { WinCtl.lmb(down === "1"); return down === "1" ? "down" : "up"; }
         function preview(): string { return JSON.stringify(WinCtl.preview); }
+    }
+    IpcHandler {
+        target: "winbar"
+        function status(): string { return WinDeco.status(); }
+        // every window, whether it has a Nyxus title bar, and why
+        function why(): string { return WinDeco.why(); }
+        // the window menu for the window you are in (Alt+Space)
+        function menu(): string { return WinDeco.menuForActive(); }
+        // always | never | auto for an app (its window class)
+        function mode(cls: string, m: string): string {
+            if (["always", "never", "auto"].indexOf(m) < 0) return "always | never | auto";
+            WinDeco.setMode(cls, m);
+            return cls + " = " + m;
+        }
+        // the master switch (the same one as Settings › Windows › Title bars): 1 = on, 0 = off
+        function enable(on: string): string { SettingsStore.setValue("win_bars", on === "1"); return on === "1" ? "on" : "off"; }
+        // the right button, for a compositor without the global-shortcut bind: 1 = down, 0 = up
+        function rmb(down: string): string { WinCtl.rmb(down === "1"); return down === "1" ? "down" : "up"; }
+        // what the winpoke global shortcut does (a key that moved or resized a window without an event); for a
+        // compositor without the protocol, and for the fence
+        function poke(): string { WinDeco.warm(); return "warm"; }
     }
     IpcHandler {
         target: "winctl"

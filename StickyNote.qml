@@ -426,6 +426,7 @@ PanelWindow {
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: nw.call("noteToggle", nr.modelData.idx) }
+                        KitTip { hovered: boxArea.containsMouse; text: nr.modelData.done ? qsTr("Mark not done") : qsTr("Mark done") }
                     }
                     Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Math.round(nr.height / 2) - 2; width: 4; height: 4; radius: 2; color: Theme.textDim }
                     WidgetColumn.T {

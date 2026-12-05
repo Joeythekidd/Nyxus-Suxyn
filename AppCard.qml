@@ -5,6 +5,14 @@ import QtQuick
 import QtQuick.Layouts
 
 Item {
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: card.unit.length > 0 ? card.kicker + ", " + card.value + " " + card.unit : card.kicker + ", " + card.value
+    Accessible.focusable: true
+    Accessible.onPressAction: card.activated()
+    Keys.onReturnPressed: function (e) { card.activated(); e.accepted = true; }
+    Keys.onSpacePressed: function (e) { card.activated(); e.accepted = true; }
+    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
     id: card
 
     property string kicker: ""

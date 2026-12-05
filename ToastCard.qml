@@ -454,7 +454,13 @@ Item {
                             id: btn
                             required property var modelData
                             required property int index
-                            readonly property real maxW: (textCol.width - Theme.s4 * 2) / 3
+                            // Q-036: the room is shared in proportion to the label length (an equal third cut "Remind me later" to "Remind me ...")
+                            readonly property real maxW: {
+                                var n = card.actions.length, tot = 0;
+                                for (var i = 0; i < n; ++i) tot += String(card.actions[i] && card.actions[i].text ? card.actions[i].text : "").length + 4;
+                                var mine = String(btn.modelData && btn.modelData.text ? btn.modelData.text : "").length + 4;
+                                return (textCol.width - Theme.s4 * Math.max(0, n - 1)) * mine / Math.max(1, tot);
+                            }
                             width: Math.min(btn.maxW, Math.ceil(lbl.implicitWidth) + Theme.s5 * 2)
                             height: Theme.instBtnHSm
                             SmoothRect {
@@ -526,6 +532,7 @@ Item {
                 acceptedButtons: Qt.LeftButton
                 onClicked: card.closeRequested("close")
             }
+            KitTip { hovered: closeArea.containsMouse; text: qsTr("Dismiss"); alignEnd: true }
         }
     }
 

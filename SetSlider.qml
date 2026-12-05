@@ -129,9 +129,12 @@ Item {
         font.family: Theme.fNum
         font.pixelSize: Theme.tLabel
         horizontalAlignment: Text.AlignRight
-        // as wide as its widest value really is in the renderer in use (TextMetrics measures the unhinted
-        // outline, 1 to 3 px short of the hinted line: the value spilled past its box)
-        width: Math.max(34, Math.ceil(widest.implicitWidth), Math.ceil(implicitWidth))
+        // Wide enough for the widest label the slider can show: either end AND the default, which
+        // may be a word ("Default", "Par défaut") wider than any number (Q-023: it ran into the track).
+        // Each is measured as a hidden Text in the readout's own renderer (Q-042: TextMetrics measures the
+        // unhinted outline, 1 to 3 px short of the hinted line, so the value spilled past its box).
+        width: Math.max(34, Math.ceil(widest.implicitWidth), Math.ceil(widestFrom.implicitWidth),
+                        Math.ceil(widestDef.implicitWidth), Math.ceil(implicitWidth))
         Text {
             id: widest
             visible: false
@@ -139,9 +142,24 @@ Item {
             font: readout.font
             text: sld.format(sld.to) + sld.suffix
         }
+        Text {
+            id: widestFrom
+            visible: false
+            renderType: readout.renderType
+            font: readout.font
+            text: sld.format(sld.from) + sld.suffix
+        }
+        Text {
+            id: widestDef
+            visible: false
+            renderType: readout.renderType
+            font: readout.font
+            text: sld.format(sld.defaultValue) + sld.suffix
+        }
     }
 
     Item {
+        Accessible.ignored: true
         id: trackArea
         anchors.left: parent.left
         anchors.right: readout.left

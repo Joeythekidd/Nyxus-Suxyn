@@ -52,7 +52,7 @@ PanelWindow {
                                   && !Bus.mediaCrestDocked
                                   && !Bus.launcherOpen && !Bus.powerOpen
                                   && !Bus.flyoutOpen
-    readonly property bool onTv: root.screen && String(root.screen.name || "").indexOf("HDMI") === 0
+    readonly property bool onTv: Prefs.tvScreen(root.screen)
 
     visible: root.shown && !root.onTv && !Prefs.arcadeMode
     mask: Region { item: root.shown ? card : null }

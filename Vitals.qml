@@ -408,7 +408,7 @@ Row {
         opacity: present ? 1 : 0
         width: present ? 25 : 0
         height: vitals.iconSize
-        readonly property bool low: Sys.batteryPercent <= 15 && !Sys.batteryCharging
+        readonly property bool low: Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging
         readonly property color c: low ? Theme.danger
                                  : (Sys.batteryCharging ? Theme.ok : vitals.tone)
 
@@ -497,7 +497,7 @@ Row {
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium
-        color: Sys.batteryPercent <= 15 ? Theme.danger : vitals.tone
+        color: Sys.batteryPercent <= BatteryWatch.lowPercent ? Theme.danger : vitals.tone
 
         TextMetrics {
             id: pctMetrics
