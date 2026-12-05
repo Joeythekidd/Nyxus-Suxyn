@@ -965,19 +965,30 @@ SetPage {
         }
     }
     property string undoFix: ""
+    // the answer is shown where it is read: scroll just enough that the row (and its detail) is in view
+    function showUndoAnswer(it) {
+        var f = it ? it.parent : null;
+        while (f && f.contentY === undefined) f = f.parent;
+        if (!f || !f.contentItem || !it.visible) return;
+        var top = it.mapToItem(f.contentItem, 0, 0).y, bottom = top + it.height + (undoDetailText.visible ? undoDetailText.height + Theme.s4 : 0);
+        if (bottom > f.contentY + f.height - Theme.s6) f.contentY = Math.min(bottom - f.height + Theme.s8, f.contentHeight - f.height);
+        else if (top < f.contentY) f.contentY = Math.max(0, top - Theme.s8);
+    }
+    onUndoHeadlineChanged: if (page.undoHeadline !== "") Qt.callLater(page.showUndoAnswer, undoAnswerRow)
+    onTxBusyChanged: if (page.txBusy) Qt.callLater(page.showUndoAnswer, undoBusyRow)
     function lookAgainSoft() { if (!luProc.running) luProc.running = true; }
     Timer { interval: 200000; running: undoPreview.running; onTriggered: if (undoPreview.running) undoPreview.running = false }
     Timer { interval: 3960000; running: undoTx.running; onTriggered: if (undoTx.running) undoTx.running = false }
 
     function runDowngrade() {
         if (undoTx.running || !page.canDowngrade) return;
-        page.undoRoute = "downgrade"; page.undoFix = "";
+        page.undoRoute = "downgrade"; page.undoFix = ""; page.undoHeadline = "";
         undoTx.command = ["timeout", "-k", "5", "3900", "python3", page.storeIo, "transaction", "downgrade", "pacman"].concat(page.readyFiles);
         undoTx.running = true;
     }
     function runRollback() {
         if (undoTx.running || !page.lu.pair) return;
-        page.undoRoute = "rollback"; page.undoFix = "";
+        page.undoRoute = "rollback"; page.undoFix = ""; page.undoHeadline = "";
         undoTx.command = ["timeout", "-k", "5", "3900", "python3", page.storeIo, "transaction", "rollback", "pacman",
                           "--expect=" + String(page.lu.pair)];
         undoTx.running = true;
@@ -1101,12 +1112,14 @@ SetPage {
             }
         }
         SetRow {
+            id: undoBusyRow
             visible: page.txBusy
             icon: "clock"
             title: page.undoRoute === "downgrade" ? qsTr("Putting the earlier versions back…") : qsTr("Undoing the update…")
             sub: page.txLine !== "" ? page.txLine : qsTr("Waiting for your password")
         }
         SetRow {
+            id: undoAnswerRow
             visible: page.undoHeadline !== "" && !page.txBusy
             icon: page.undoDone ? "check" : (page.undoPlan ? "list" : "warn")
             title: page.undoHeadline
@@ -1132,6 +1145,7 @@ SetPage {
         }
         // the whole answer in plain words, not only its first sentence (the row's caption)
         Text {
+            id: undoDetailText
             visible: page.undoHeadline !== "" && !page.txBusy && page.undoDetail.search(/[.!?]\s+\S/) > 0
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s6
