@@ -17,6 +17,10 @@ msgid "Desktop %1"
 msgstr ""
 
 msgctxt "AltTab|"
+msgid "Close window"
+msgstr ""
+
+msgctxt "AltTab|"
 msgid ""
 "Arrows to move · Enter to switch · Del closes the window · Esc to cancel"
 msgstr ""
@@ -1231,6 +1235,16 @@ msgctxt "AskSheet|"
 msgid "Cancel"
 msgstr "Annuler"
 
+msgctxt "AskSheet|"
+msgid "Jump to"
+msgstr ""
+
+msgctxt "AskSheet|"
+msgid ""
+"Scroll through the whole script to continue (PageDown, the wheel or the "
+"rail): every line has to have been on screen."
+msgstr ""
+
 msgctxt "Bar|"
 msgid "Start"
 msgstr "Démarrer"
@@ -2424,6 +2438,10 @@ msgid "CARRY "
 msgstr ""
 
 msgctxt "Calculator|"
+msgid "HISTORY"
+msgstr ""
+
+msgctxt "Calculator|"
 msgid "COPY"
 msgstr ""
 
@@ -3486,6 +3504,10 @@ msgid "Could not save the file."
 msgstr "Impossible d'enregistrer le fichier."
 
 msgctxt "CalendarApp|"
+msgid "No events were found in that file. Is it a calendar (.ics) file?"
+msgstr ""
+
+msgctxt "CalendarApp|"
 msgid "That file could not be read."
 msgstr "Ce fichier n'a pas pu être lu."
 
@@ -4086,6 +4108,10 @@ msgstr "Cette liste"
 msgctxt "CalendarApp|"
 msgid "Print"
 msgstr "Imprimer"
+
+msgctxt "CardDetailModal|"
+msgid "Close"
+msgstr "Fermer"
 
 msgctxt "Cards|"
 msgid "Cards"
@@ -8124,7 +8150,7 @@ msgstr ""
 
 msgctxt "Editor|"
 msgid "New file"
-msgstr ""
+msgstr "Nouveau fichier"
 
 #, qt-format
 msgctxt "Editor|"
@@ -8578,6 +8604,10 @@ msgctxt "FaceKit|"
 msgid "Saturday"
 msgstr ""
 
+msgctxt "FiColGrip|"
+msgid "Resize column"
+msgstr "Redimensionner la colonne"
+
 msgctxt "FiColumns|"
 msgid "Reading…"
 msgstr "Lecture…"
@@ -8729,6 +8759,10 @@ msgid "Properties"
 msgstr "Propriétés"
 
 msgctxt "FiListHeader|"
+msgid "Columns"
+msgstr "Colonnes"
+
+msgctxt "FiListHeader|"
 msgid "Name"
 msgstr "Nom"
 
@@ -8790,6 +8824,10 @@ msgctxt "FiLocBar|"
 msgid "Filter"
 msgstr "Filtre"
 
+msgctxt "FiNameEdit|"
+msgid "New name"
+msgstr "Nouveau nom"
+
 msgctxt "FiPane|"
 msgid "Trash"
 msgstr "Corbeille"
@@ -8842,6 +8880,22 @@ msgstr "%1 résultats"
 msgctxt "FiPane|"
 msgid "That place does not exist"
 msgstr "Cet emplacement n'existe pas"
+
+msgctxt "FiPane|"
+msgid "This folder could not be read."
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "This folder cannot be shown"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Go up"
+msgstr ""
+
+msgctxt "FiPane|"
+msgid "Try again"
+msgstr ""
 
 msgctxt "FiPane|"
 msgid "Searching…"
@@ -8924,14 +8978,6 @@ msgctxt "FiProgress|"
 msgid "Checking the copy of"
 msgstr "Vérification de la copie de"
 
-msgctxt "FiProgress|"
-msgid "Moving"
-msgstr "Déplacement de"
-
-msgctxt "FiProgress|"
-msgid "Copying"
-msgstr "Copie de"
-
 #, qt-format
 msgctxt "FiProgress|"
 msgid "%1 of %2"
@@ -9004,6 +9050,14 @@ msgid "Bookmarks"
 msgstr "Favoris"
 
 msgctxt "FiRail|"
+msgid "Drop to bookmark"
+msgstr "Déposer pour ajouter un signet"
+
+msgctxt "FiRail|"
+msgid "Add bookmark"
+msgstr "Ajouter un signet"
+
+msgctxt "FiRail|"
 msgid "Devices"
 msgstr "Appareils"
 
@@ -9012,8 +9066,16 @@ msgid "Computer"
 msgstr "Ordinateur"
 
 msgctxt "FiRail|"
+msgid "locked"
+msgstr "verrouillée"
+
+msgctxt "FiRail|"
 msgid "mount"
 msgstr "monter"
+
+msgctxt "FiRail|"
+msgid "read-only"
+msgstr "lecture seule"
 
 msgctxt "FiRail|"
 msgid "Network"
@@ -9392,6 +9454,14 @@ msgid "Next tab"
 msgstr "Onglet suivant"
 
 msgctxt "FiSheetKeys|"
+msgid "Move tab left / right"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
+msgid "Other pane"
+msgstr ""
+
+msgctxt "FiSheetKeys|"
 msgid "Split view / other pane"
 msgstr "Vue partagée / autre panneau"
 
@@ -9438,6 +9508,10 @@ msgstr "Menu contextuel"
 msgctxt "FiSheetKeys|"
 msgid "Back / forward / up"
 msgstr "Précédent / suivant / dossier parent"
+
+msgctxt "FiSheetKeys|"
+msgid "Up one folder"
+msgstr "Dossier parent"
 
 msgctxt "FiSheetKeys|"
 msgid "Bookmark folder"
@@ -9614,6 +9688,10 @@ msgctxt "FiStatusLine|"
 msgid "%1 selected"
 msgstr "%1 sélectionnés"
 
+msgctxt "FiStatusLine|"
+msgid "Read-only"
+msgstr "Lecture seule"
+
 #, qt-format
 msgctxt "FiStatusLine|"
 msgid "%1 hidden"
@@ -9654,6 +9732,18 @@ msgid "Tab"
 msgstr "Onglet"
 
 msgctxt "FiToolbar|"
+msgid "Back"
+msgstr "Retour"
+
+msgctxt "FiToolbar|"
+msgid "Forward"
+msgstr ""
+
+msgctxt "FiToolbar|"
+msgid "Up one folder"
+msgstr "Dossier parent"
+
+msgctxt "FiToolbar|"
 msgid "List"
 msgstr "Liste"
 
@@ -9672,6 +9762,26 @@ msgstr "Colonnes"
 msgctxt "FiToolbar|"
 msgid "New"
 msgstr "Nouveau"
+
+msgctxt "FiToolbar|"
+msgid "New folder or file"
+msgstr "Nouveau dossier ou fichier"
+
+msgctxt "FiToolbar|"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "FiToolbar|"
+msgid "Split view"
+msgstr "Vue partagée"
+
+msgctxt "FiToolbar|"
+msgid "Preview pane"
+msgstr "Volet d'aperçu"
+
+msgctxt "FiToolbar|"
+msgid "More"
+msgstr "Plus"
 
 msgctxt "FiToolbar|"
 msgid "Files"
@@ -9696,6 +9806,26 @@ msgstr "Tout sélectionner"
 msgctxt "Files|"
 msgid "Files"
 msgstr "Fichiers"
+
+msgctxt "Files|"
+msgid "Size"
+msgstr "Taille"
+
+msgctxt "Files|"
+msgid "Kind"
+msgstr "Genre"
+
+msgctxt "Files|"
+msgid "Deleted"
+msgstr "Supprimé"
+
+msgctxt "Files|"
+msgid "Modified"
+msgstr "Modifié"
+
+msgctxt "Files|"
+msgid "Reset column widths"
+msgstr "Réinitialiser la largeur des colonnes"
 
 msgctxt "Files|"
 msgid "Save a file"
@@ -9787,14 +9917,6 @@ msgid "%1 %2 · %3 %"
 msgstr "%1 %2 · %3 %"
 
 msgctxt "Files|"
-msgid "Moving"
-msgstr "Déplacement de"
-
-msgctxt "Files|"
-msgid "Copying"
-msgstr "Copie de"
-
-msgctxt "Files|"
 msgid "1 item"
 msgstr "1 élément"
 
@@ -9802,6 +9924,11 @@ msgstr "1 élément"
 msgctxt "Files|"
 msgid "%1 items"
 msgstr "%1 éléments"
+
+#, qt-format
+msgctxt "Files|"
+msgid "%1 more waiting"
+msgstr ""
 
 msgctxt "Files|"
 msgid "Folder link"
@@ -9907,14 +10034,18 @@ msgctxt "Files|"
 msgid "That did not work. Please try again."
 msgstr "Cela n'a pas fonctionné. Veuillez réessayer."
 
+msgctxt "Files|"
+msgid "Queued: Undo after the current one"
+msgstr ""
+
+msgctxt "Files|"
+msgid "Queued: Redo after the current one"
+msgstr ""
+
 #, qt-format
 msgctxt "Files|"
 msgid "Undid: %1"
 msgstr "Annulé : %1"
-
-msgctxt "Files|"
-msgid "Could not undo"
-msgstr "Impossible d'annuler"
 
 #, qt-format
 msgctxt "Files|"
@@ -9922,8 +10053,28 @@ msgid "Redid: %1"
 msgstr "Rétabli : %1"
 
 msgctxt "Files|"
+msgid "Could not undo"
+msgstr "Impossible d'annuler"
+
+msgctxt "Files|"
 msgid "Could not redo"
 msgstr "Impossible de rétablir"
+
+msgctxt "Files|"
+msgid "Moving"
+msgstr "Déplacement de"
+
+msgctxt "Files|"
+msgid "Copying"
+msgstr "Copie de"
+
+msgctxt "Files|"
+msgid "Undoing"
+msgstr ""
+
+msgctxt "Files|"
+msgid "Redoing"
+msgstr ""
 
 msgctxt "Files|"
 msgid "Moved to Trash"
@@ -9933,6 +10084,13 @@ msgstr "Déplacé dans la corbeille"
 msgctxt "Files|"
 msgid "Moved %1 items to Trash"
 msgstr "%1 éléments déplacés dans la corbeille"
+
+#, qt-format
+msgctxt "Files|"
+msgid "“%1” is read-only: you can open and copy from it, but not change it."
+msgstr ""
+"« %1 » est en lecture seule : vous pouvez l’ouvrir et en copier, mais pas le "
+"modifier."
 
 msgctxt "Files|"
 msgid "Select something in the Trash to restore"
@@ -10040,12 +10198,43 @@ msgid "Something could not be copied"
 msgstr "Un élément n'a pas pu être copié"
 
 msgctxt "Files|"
-msgid "Open a folder first"
-msgstr "Ouvrez d'abord un dossier"
+msgid "A name cannot contain “/”."
+msgstr "Un nom ne peut pas contenir « / »."
+
+msgctxt "Files|"
+msgid "That name cannot be used."
+msgstr "Ce nom ne peut pas être utilisé."
+
+msgctxt "Files|"
+msgid "That did not work."
+msgstr "Cela n'a pas fonctionné."
+
+#, qt-format
+msgctxt "Files|"
+msgid "Renamed to “%1”"
+msgstr "Renommé en « %1 »"
 
 msgctxt "Files|"
 msgid "New folder"
 msgstr "Nouveau dossier"
+
+msgctxt "Files|"
+msgid "New file"
+msgstr "Nouveau fichier"
+
+msgctxt "Files|"
+msgid "Open a folder first"
+msgstr "Ouvrez d'abord un dossier"
+
+#, qt-format
+msgctxt "Files|"
+msgid "Folder “%1” made"
+msgstr "Dossier « %1 » créé"
+
+#, qt-format
+msgctxt "Files|"
+msgid "File “%1” made"
+msgstr "Fichier « %1 » créé"
 
 msgctxt "Files|"
 msgid "New empty file"
@@ -10082,25 +10271,6 @@ msgstr "Connexion impossible."
 msgctxt "Files|"
 msgid "Could not rename it"
 msgstr "Impossible de renommer"
-
-msgctxt "Files|"
-msgid "A name cannot contain “/”"
-msgstr "Un nom ne peut pas contenir « / »"
-
-#, qt-format
-msgctxt "Files|"
-msgid "Renamed to “%1”"
-msgstr "Renommé en « %1 »"
-
-#, qt-format
-msgctxt "Files|"
-msgid "Folder “%1” made"
-msgstr "Dossier « %1 » créé"
-
-#, qt-format
-msgctxt "Files|"
-msgid "File “%1” made"
-msgstr "Fichier « %1 » créé"
 
 #, qt-format
 msgctxt "Files|"
@@ -10176,6 +10346,10 @@ msgid "Could not add it to the sidebar"
 msgstr "Impossible de l'ajouter à la barre latérale"
 
 msgctxt "Files|"
+msgid "That bookmark cannot move further."
+msgstr "Ce signet ne peut pas aller plus loin."
+
+msgctxt "Files|"
 msgid "Could not remove it"
 msgstr "Impossible de le retirer"
 
@@ -10187,6 +10361,13 @@ msgstr "Cet emplacement ne peut pas être ouvert d'ici"
 msgctxt "Files|"
 msgid "Mounting “%1”…"
 msgstr "Montage de « %1 »…"
+
+#, qt-format
+msgctxt "Files|"
+msgid ""
+"“%1” is locked: opening it needs an administrator, and Files does not ask "
+"for that password. It stays listed here."
+msgstr ""
 
 msgctxt "Files|"
 msgid "It could not be mounted."
@@ -10319,6 +10500,10 @@ msgid "Make link"
 msgstr "Créer un lien"
 
 msgctxt "Files|"
+msgid "Send to a nearby device…"
+msgstr ""
+
+msgctxt "Files|"
 msgid "Compress…"
 msgstr "Compresser…"
 
@@ -10394,14 +10579,6 @@ msgstr "Taille normale"
 msgctxt "Files|"
 msgid "Name"
 msgstr "Nom"
-
-msgctxt "Files|"
-msgid "Modified"
-msgstr "Modifié"
-
-msgctxt "Files|"
-msgid "Size"
-msgstr "Taille"
 
 msgctxt "Files|"
 msgid "Type"
@@ -10490,6 +10667,14 @@ msgid "Mount"
 msgstr "Monter"
 
 msgctxt "Files|"
+msgid "Move up"
+msgstr "Monter"
+
+msgctxt "Files|"
+msgid "Move down"
+msgstr "Descendre"
+
+msgctxt "Files|"
 msgid "Rename bookmark…"
 msgstr "Renommer le favori…"
 
@@ -10522,6 +10707,14 @@ msgid "Reopen closed tab"
 msgstr "Rouvrir l'onglet fermé"
 
 msgctxt "Files|"
+msgid "Move tab left"
+msgstr ""
+
+msgctxt "Files|"
+msgid "Move tab right"
+msgstr ""
+
+msgctxt "Files|"
 msgid "Close other tabs"
 msgstr "Fermer les autres onglets"
 
@@ -10540,6 +10733,16 @@ msgstr "Raccourcis clavier"
 msgctxt "Files|"
 msgid "Select one PDF, picture or text file to print."
 msgstr "Sélectionnez un PDF, une image ou un fichier texte à imprimer."
+
+msgctxt "Files|"
+msgid ""
+"Undo stopped before it finished. Nothing was lost, and Undo is still there."
+msgstr ""
+
+msgctxt "Files|"
+msgid ""
+"Redo stopped before it finished. Nothing was lost, and Redo is still there."
+msgstr ""
 
 msgctxt "Files|"
 msgid "The copy stopped unexpectedly. Check the folder for unfinished files."
@@ -10652,9 +10855,25 @@ msgctxt "FloorPageMusic|"
 msgid "Nothing playing"
 msgstr ""
 
+msgctxt "FloorPageMusic|"
+msgid "Previous"
+msgstr ""
+
+msgctxt "FloorPageMusic|"
+msgid "Play / Pause"
+msgstr ""
+
+msgctxt "FloorPageMusic|"
+msgid "Next"
+msgstr ""
+
 msgctxt "FlyCard|"
 msgid "Off"
 msgstr "Désactivé"
+
+msgctxt "FlyCard|"
+msgid "Sign in"
+msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Not connected"
@@ -11240,6 +11459,22 @@ msgstr ""
 msgctxt "FlyCard|"
 msgid "Turn off"
 msgstr "Désactiver"
+
+msgctxt "FlyCard|"
+msgid "Sign in to this network"
+msgstr "Se connecter à ce réseau"
+
+msgctxt "FlyCard|"
+msgid "Look for devices"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Nearby Share settings…"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Hotspot settings…"
+msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Show the list"
@@ -12554,6 +12789,14 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Your picture, Wi-Fi, wallpaper and privacy choices, one step at a time."
+msgstr ""
+
+msgctxt "Help|"
+msgid "Tip of the day"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Next tip"
 msgstr ""
 
 msgctxt "Help|"
@@ -14550,6 +14793,21 @@ msgctxt "Launcher|"
 msgid "yesterday"
 msgstr "hier"
 
+#, qt-format
+msgctxt "Launcher|"
+msgid "Run “%1” as a command"
+msgstr ""
+
+#, qt-format
+msgctxt "Launcher|"
+msgid "Search all of Files for “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "Launcher|"
+msgid "Search the web for “%1”"
+msgstr ""
+
 msgctxt "Launcher|"
 msgid "RUN"
 msgstr "EXÉCUTER"
@@ -14561,6 +14819,10 @@ msgstr "PARAMÈTRE"
 msgctxt "Launcher|"
 msgid "FILES"
 msgstr "FICHIERS"
+
+msgctxt "Launcher|"
+msgid "WEB"
+msgstr ""
 
 msgctxt "Launcher|"
 msgid "FILE"
@@ -14577,6 +14839,10 @@ msgstr "APPLICATION"
 msgctxt "Launcher|"
 msgid "RUN A COMMAND"
 msgstr "EXÉCUTER UNE COMMANDE"
+
+msgctxt "Launcher|"
+msgid "NO MATCH"
+msgstr ""
 
 msgctxt "Launcher|"
 msgid "SETTINGS"
@@ -20222,6 +20488,224 @@ msgid_plural "%n reminder(s)"
 msgstr[0] "%n rappel"
 msgstr[1] "%n rappels"
 
+msgctxt "NearbyShare|"
+msgid "That is not an address. Try 192.168.1.20 or 192.168.1.20:53317."
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "Looking for a device at %1…"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Not sent"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Sending…"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "Asking %1…"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Turn on Nearby Share…"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Nearby Share is starting…"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "No devices found · look again"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 more devices · all of them in Settings…"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Nearby Share settings…"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Send to a nearby device"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 wants to send you a message"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 wants to send you %2"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "Nearby Share · saved to %1"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Accept"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Decline"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Receiving"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Sending"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 of %2 files"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "1 file"
+msgstr "1 fichier"
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 files"
+msgstr "%1 fichiers"
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "Received %1 from %2"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Open folder"
+msgstr "Ouvrir le dossier"
+
+msgctxt "NearbyShare|"
+msgid "Copy"
+msgstr "Copier"
+
+msgctxt "NearbyShare|"
+msgid "Open"
+msgstr "Ouvrir"
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 sent you a message"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 moved: nothing was sent"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "Send to %1 without encryption?"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid ""
+"It now answers at %1, not where you said yes. Send there unencrypted? Anyone "
+"on this network could read it."
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid ""
+"%1 (%2) only takes unencrypted transfers: anyone on this network could read "
+"it, and the device can't be verified."
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Send anyway"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "NearbyShare|"
+msgid "Sent"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 received it"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 declined"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Declined"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "%1 did not accept it"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Cancelled"
+msgstr ""
+
+#, qt-format
+msgctxt "NearbyShare|"
+msgid "The transfer stopped · %1 of %2 files arrived"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "The transfer stopped before anything arrived"
+msgstr ""
+
+msgctxt "NearbyShare|"
+msgid "Nearby Share"
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "Sign in"
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "The sign-in helper did not answer."
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "The sign-in page is open in its own window."
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "The sign-in page could not be opened."
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "Couldn't open the sign-in page"
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "The radio helper did not answer."
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "The radio change was refused."
+msgstr ""
+
+msgctxt "NetWatch|"
+msgid "Airplane mode did not change"
+msgstr ""
+
 #, qt-format
 msgctxt "NoteRender|"
 msgid "Picture missing: %1"
@@ -20500,6 +20984,44 @@ msgid "Due day"
 msgstr ""
 
 msgctxt "Notes|"
+msgid ""
+"Couldn't keep a backup copy: a draft file is a link, and Notes never follows "
+"links. Your text is still here."
+msgstr ""
+
+msgctxt "Notes|"
+msgid ""
+"Couldn't keep a backup copy: this folder doesn't support the hard links "
+"recovery needs. Your text is still here."
+msgstr ""
+
+msgctxt "Notes|"
+msgid ""
+"Couldn't keep a backup copy: the notes folder can't be written. Your text is "
+"still here."
+msgstr ""
+
+msgctxt "Notes|"
+msgid " (recovered)"
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid "Recovered %n unsaved note(s)"
+msgid_plural "Recovered %n unsaved note(s)"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Notes|"
+msgid "Recovered an unsaved edit from before the shell closed"
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid "An unsaved edit was kept as a separate note: %1"
+msgstr ""
+
+msgctxt "Notes|"
 msgid "No suggestions"
 msgstr ""
 
@@ -20599,6 +21121,14 @@ msgstr ""
 msgctxt "Notes|"
 msgid "Export"
 msgstr "Exporter"
+
+msgctxt "Notes|"
+msgid "Insert a picture…"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Export…"
+msgstr ""
 
 msgctxt "Notes|"
 msgid "Duplicate"
@@ -20859,6 +21389,87 @@ msgstr "Écriture"
 
 msgctxt "Notes|"
 msgid "Split"
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid ""
+"This note changed outside Notes after the shell closed, and your unsaved "
+"edit could not be saved as a note. Nothing was overwritten: the edit is "
+"still in %1."
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid ""
+"This note changed outside Notes after the shell closed. Nothing was "
+"overwritten: the note is shown as it is on disk now, and your unsaved edit "
+"was kept as a separate note, “%1”."
+msgstr ""
+
+msgctxt "Notes|"
+msgid ""
+"Recovered 1 unsaved note from before the shell closed. It has been opened."
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid ""
+"Recovered %n unsaved notes from before the shell closed. All of them have "
+"been opened."
+msgid_plural ""
+"Recovered %n unsaved notes from before the shell closed. All of them have "
+"been opened."
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Notes|"
+msgid ""
+"1 more recovered note from before the shell closed. Its note had been "
+"renamed, deleted or damaged."
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid ""
+"%1 more recovered notes from before the shell closed. Their notes had been "
+"renamed, deleted or damaged."
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid ""
+"Recovered 1 unsaved note from before the shell closed. Its note had been "
+"renamed, deleted or damaged, so the text was kept as a separate note, “%1”."
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid ""
+"Recovered %n unsaved notes from before the shell closed. Their notes had "
+"been renamed, deleted or damaged, so each text was kept as a separate note "
+"marked “(recovered)”."
+msgid_plural ""
+"Recovered %n unsaved notes from before the shell closed. Their notes had "
+"been renamed, deleted or damaged, so each text was kept as a separate note "
+"marked “(recovered)”."
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Notes|"
+msgid "Open the next one"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Open the first one"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Open the recovered note"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Dismiss"
 msgstr ""
 
 msgctxt "Notes|"
@@ -21530,6 +22141,10 @@ msgctxt "PhotosLib|"
 msgid "Search"
 msgstr "Rechercher"
 
+msgctxt "PhotosLib|"
+msgid "Album cover changed."
+msgstr ""
+
 #, qt-format
 msgctxt "PhotosLib|"
 msgid "%1 new, %2 gone"
@@ -21766,6 +22381,10 @@ msgid "Send to %1"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Turn on Phone link"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Phone out of reach: try again"
 msgstr ""
 
@@ -21829,6 +22448,10 @@ msgid "Add to album"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Make album cover"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Remove from this album"
 msgstr ""
 
@@ -21851,6 +22474,11 @@ msgstr "Exporter"
 msgctxt "PhotosLibrary|"
 msgid "Print…"
 msgstr "Imprimer…"
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Print %1 pictures…"
+msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Set as wallpaper"
@@ -21910,6 +22538,14 @@ msgid "Rescan library"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Back to People"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Hidden people"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Library folders"
 msgstr ""
 
@@ -21947,8 +22583,50 @@ msgid "No camera or phone connected"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Show their pictures"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Rename…"
 msgstr "Renommer…"
+
+msgctxt "PhotosLibrary|"
+msgid "Show in People again"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” is back in People."
+msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Hide from People"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” is hidden. Hidden people are under More ▸ Hidden people."
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Separate %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” is a person of their own again."
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "Merge into %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PhotosLibrary|"
+msgid "“%1” merged into “%2”. Their pictures are together now."
+msgstr ""
 
 msgctxt "PhotosLibrary|"
 msgid "Delete album…"
@@ -22076,10 +22754,6 @@ msgstr "Terminé"
 
 msgctxt "PhotosLibrary|"
 msgid "Select"
-msgstr ""
-
-msgctxt "PhotosLibrary|"
-msgid "Show their pictures"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
@@ -22326,6 +23000,10 @@ msgid "Pictures you delete wait here so you can put them back."
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Rename this person"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Rename the album"
 msgstr ""
 
@@ -22342,6 +23020,10 @@ msgstr ""
 msgctxt "PhotosLibrary|"
 msgid "%1 pictures"
 msgstr ""
+
+msgctxt "PhotosLibrary|"
+msgid "Name"
+msgstr "Nom"
 
 msgctxt "PhotosLibrary|"
 msgid "Album name"
@@ -22447,6 +23129,14 @@ msgstr "1 élément"
 msgctxt "PhotosMap|"
 msgid "%1 items"
 msgstr "%1 éléments"
+
+msgctxt "PhotosNotice|"
+msgid "Undo"
+msgstr "Annuler"
+
+msgctxt "PhotosNotice|"
+msgid "Put it back (Ctrl+Z)"
+msgstr ""
 
 msgctxt "PhotosShow|"
 msgid "Previous (←)"
@@ -22696,6 +23386,14 @@ msgid "Shut down"
 msgstr "Éteindre"
 
 msgctxt "PowerMenu|"
+msgid "Update and restart"
+msgstr ""
+
+msgctxt "PowerMenu|"
+msgid "Update and shut down"
+msgstr ""
+
+msgctxt "PowerMenu|"
 msgid "Restart to firmware settings"
 msgstr ""
 
@@ -22848,6 +23546,66 @@ msgid "1-3, 5"
 msgstr ""
 
 msgctxt "PrintSheet|"
+msgid "Layout"
+msgstr "Disposition"
+
+msgctxt "PrintSheet|"
+msgid "Full page"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "one picture a sheet"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "8 × 10 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "20 × 25 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "5 × 7 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "13 × 18 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "4 × 6 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "10 × 15 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "3.5 × 5 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "9 × 13 cm"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Wallet"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "2.5 × 3.5 in"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Contact sheet"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "small pictures with their names"
+msgstr ""
+
+msgctxt "PrintSheet|"
 msgid "Orientation"
 msgstr "Orientation"
 
@@ -22900,8 +23658,20 @@ msgid "Short edge"
 msgstr ""
 
 msgctxt "PrintSheet|"
+msgid "In the frame"
+msgstr ""
+
+msgctxt "PrintSheet|"
 msgid "Scale"
 msgstr "Échelle"
+
+msgctxt "PrintSheet|"
+msgid "Whole picture"
+msgstr ""
+
+msgctxt "PrintSheet|"
+msgid "Fill (trim edges)"
+msgstr ""
 
 msgctxt "PrintSheet|"
 msgid "Fit to page"
@@ -22942,6 +23712,144 @@ msgstr "Annuler"
 
 msgctxt "PrintSheet|"
 msgid "Sending…"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "On: reports are kept on this computer only, never sent"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off: no new Nyxus reports; the system keeps its own crash dumps"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid ""
+"On: Weather checks where you are at start, every 30 min, on Wi-Fi change"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off: Weather never looks up your place; you type a city"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "On: phones on this network can find this computer; you approve each"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "On, but KDE Connect is not running yet; it starts at your next sign-in"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off, but KDE Connect is still running until you sign out"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off: KDE Connect is not running and nothing listens for phones"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Could not change crash reports."
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Switched on, but the crash watcher did not start"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Could not change this."
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "The phone-link helper is not installed yet."
+msgstr ""
+
+#, qt-format
+msgctxt "PrivacyPill|"
+msgid "%1 (switched off)"
+msgstr ""
+
+#, qt-format
+msgctxt "PrivacyPill|"
+msgid "Microphone · %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PrivacyPill|"
+msgid "Camera · %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PrivacyPill|"
+msgid "Screen · %1"
+msgstr ""
+
+#, qt-format
+msgctxt "PrivacyPill|"
+msgid "In use: %1"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "In use now"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Microphone"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Unmute"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Mute"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Muted · the app hears silence"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Switched off in App permissions · it hears silence"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Camera"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Screen"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Stop recording"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "Choose which apps may use them"
+msgstr ""
+
+msgctxt "PrivacyPill|"
+msgid "App permissions"
+msgstr ""
+
+msgctxt "PrivacyWatch|"
+msgid "An app"
+msgstr ""
+
+msgctxt "PrivacyWatch|"
+msgid "Through the share picker"
+msgstr ""
+
+msgctxt "PrivacyWatch|"
+msgid "Screen recording (Nyxus)"
+msgstr ""
+
+msgctxt "PrivacyWatch|"
+msgid "An app of another user"
+msgstr ""
+
+msgctxt "PrivacyWatch|"
+msgid "An app through PipeWire"
 msgstr ""
 
 msgctxt "PullDown|"
@@ -25353,7 +26261,7 @@ msgid "Ice, teal, blue"
 msgstr ""
 
 msgctxt "SetInstLook|"
-msgid "changes as you choose"
+msgid "how the desktop looks now"
 msgstr ""
 
 msgctxt "SetInstSound|"
@@ -25455,7 +26363,15 @@ msgid "%1 Mb/s"
 msgstr ""
 
 msgctxt "SetInstWifi|"
+msgid "sign-in needed"
+msgstr ""
+
+msgctxt "SetInstWifi|"
 msgid "no internet"
+msgstr ""
+
+msgctxt "SetInstWifi|"
+msgid "Sign in"
 msgstr ""
 
 msgctxt "SetInstWifi|"
@@ -25634,6 +26550,15 @@ msgid "Memory"
 msgstr "Mémoire"
 
 msgctxt "SetPageAbout|"
+msgid "Storage"
+msgstr "Stockage"
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "%1% used"
+msgstr ""
+
+msgctxt "SetPageAbout|"
 msgid "Welcome and tour"
 msgstr ""
 
@@ -25660,6 +26585,28 @@ msgstr "Micrologiciel"
 msgctxt "SetPageAbout|"
 msgid "How this computer starts"
 msgstr "Comment cet ordinateur démarre"
+
+msgctxt "SetPageAbout|"
+msgid "Serial number"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "From the firmware of this computer"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid ""
+"This computer keeps it private: reading it needs administrator rights, so it "
+"is not asked for"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Installed"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "When this system was set up"
+msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Kernel"
@@ -25695,16 +26642,16 @@ msgid "Look"
 msgstr "Apparence"
 
 msgctxt "SetPageAbout|"
-msgid "Magma · ember and copper on the Starlight sky"
-msgstr "Magma · braise et cuivre sur le ciel Starlight"
+msgid "An older look is on · open Appearance to return to Glacier"
+msgstr ""
 
 msgctxt "SetPageAbout|"
-msgid "Glacier · cyan and violet"
-msgstr "Glacier · cyan et violet"
+msgid "Glacier and copper · the one look"
+msgstr ""
 
 msgctxt "SetPageAbout|"
-msgid "Magma"
-msgstr "Magma"
+msgid "Older look"
+msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Glacier"
@@ -25755,6 +26702,25 @@ msgstr "Affichage Wayland"
 msgctxt "SetPageAbout|"
 msgid "The display this session draws on"
 msgstr "L'affichage sur lequel cette session dessine"
+
+msgctxt "SetPageAbout|"
+msgid "Open source"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid ""
+"This desktop stands on free software. These are the main parts and the "
+"licences they come under. The full texts of every package are on this "
+"computer."
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Licence texts"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Every installed package's licence, as plain files"
+msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Manifesto"
@@ -27305,29 +28271,21 @@ msgid "Look"
 msgstr "Apparence"
 
 msgctxt "SetPageAppearance|"
-msgid "Two complete themes, the mark, and the corners of the shell's panels."
-msgstr "Deux thèmes complets, l'emblème et les coins des panneaux du shell."
+msgid "The look, the mark, and the corners of the shell's panels."
+msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid ""
-"Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA "
-"is magma-to-black dye, the same Starlight sky, and the lava world as its own "
-"layer · not a photo of the two flattened together."
+"One look for the whole system: glacier living paint, plum, and Starlight, "
+"with copper for what is active or selected."
 msgstr ""
-"Deux thèmes complets. ICE est une peinture vivante glacier, prune et "
-"Starlight. MAGMA est une teinte de magma à noir, le même ciel Starlight et "
-"le monde de lave en couche à part · pas une photo des deux aplaties ensemble."
 
 msgctxt "SetPageAppearance|"
 msgid ""
-"NYXUS is the default. This switch moves five things only: the mark on the "
-"bar, the lock fallback, the login screen, system sounds, and the password "
-"mask. Desktop paint and widgets are the Desktop theme below."
+"NYXUS is the default. The mark moves five things only: the mark on the bar, "
+"the lock fallback, the login screen, system sounds, and the password mask. "
+"Desktop paint and widgets are the Desktop theme below."
 msgstr ""
-"NYXUS est le choix par défaut. Ce réglage ne change que cinq choses : "
-"l'emblème de la barre, le repli de verrouillage, l'écran de connexion, les "
-"sons système et le masque du mot de passe. La peinture du bureau et les "
-"widgets relèvent du thème de bureau ci-dessous."
 
 msgctxt "SetPageAppearance|"
 msgid ""
@@ -27351,20 +28309,20 @@ msgid "Theme"
 msgstr "Thème"
 
 msgctxt "SetPageAppearance|"
-msgid "Hot magma colours and the Starlight sky"
-msgstr "Couleurs de magma brûlant et ciel Starlight"
+msgid "An older look is on · one tap returns to Glacier"
+msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "Cool glacier and plum"
-msgstr "Glacier frais et prune"
+msgid "Glacier and copper · the one look"
+msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "ICE"
-msgstr "ICE"
+msgid "Return to Glacier"
+msgstr ""
 
 msgctxt "SetPageAppearance|"
-msgid "MAGMA"
-msgstr "MAGMA"
+msgid "GLACIER"
+msgstr "GLACIER"
 
 msgctxt "SetPageAppearance|"
 msgid "Mark"
@@ -27590,12 +28548,12 @@ msgstr ""
 "choisir"
 
 msgctxt "SetPageAppearance|"
-msgid "GLACIER"
-msgstr "GLACIER"
-
-msgctxt "SetPageAppearance|"
 msgid "ROSE"
 msgstr "ROSE"
+
+msgctxt "SetPageAppearance|"
+msgid "MAGMA"
+msgstr "MAGMA"
 
 msgctxt "SetPageAppearance|"
 msgid "VIOLET"
@@ -27987,6 +28945,17 @@ msgstr ""
 "Ligne se règle."
 
 msgctxt "SetPageAppearance|"
+msgid ""
+"NYXUS is the default. This switch moves five things only: the mark on the "
+"bar, the lock fallback, the login screen, system sounds, and the password "
+"mask. Desktop paint and widgets are the Desktop theme below."
+msgstr ""
+"NYXUS est le choix par défaut. Ce réglage ne change que cinq choses : "
+"l'emblème de la barre, le repli de verrouillage, l'écran de connexion, les "
+"sons système et le masque du mot de passe. La peinture du bureau et les "
+"widgets relèvent du thème de bureau ci-dessous."
+
+msgctxt "SetPageAppearance|"
 msgid "Swirl preview"
 msgstr "Aperçu des volutes"
 
@@ -27999,6 +28968,10 @@ msgstr ""
 "Aspect uniquement. Toucher une couleur active PAINT pour voir la teinte. "
 "Pour voir widgets + pierres + barre sur une page, ouvrez Layer lab depuis "
 "Personnalisation. Remettez GLACIER quand vous avez terminé."
+
+msgctxt "SetPageAppearance|"
+msgid "ICE"
+msgstr "ICE"
 
 msgctxt "SetPageAppearance|"
 msgid "Glacier + plum"
@@ -28921,6 +29894,106 @@ msgstr ""
 "Redémarrez et choisissez l'entrée des instantanés dans le menu de démarrage "
 "pour essayer un système plus ancien"
 
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 min ago"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 h ago"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 days ago"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 bytes"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 KB"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 on %2"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "At least 8 characters"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "The two passwords do not match yet"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Type where the backup should live first."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Setting up · creating the encrypted backup…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Backing up · this runs at low priority, you can keep working"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Reading the backup…"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Restoring %1…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Setting up the backup did not finish."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "The backup stopped without saying why."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "The health check stopped without saying why."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "The restore test stopped without saying why."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "The list of backups could not be read."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "That folder could not be read."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "This folder is empty in that backup."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "The restore stopped without saying why."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Restored into %1 · nothing was overwritten"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "The schedule could not be changed."
+msgstr "Impossible de modifier la planification."
+
 msgctxt "SetPageBackup|"
 msgid "Backup status could not be read."
 msgstr "Impossible de lire l'état de la sauvegarde."
@@ -29002,10 +30075,6 @@ msgid "Copying…"
 msgstr "Copie en cours…"
 
 msgctxt "SetPageBackup|"
-msgid "The schedule could not be changed."
-msgstr "Impossible de modifier la planification."
-
-msgctxt "SetPageBackup|"
 msgid "Daily backup is on."
 msgstr "La sauvegarde quotidienne est activée."
 
@@ -29075,6 +30144,425 @@ msgstr ""
 msgctxt "SetPageBackup|"
 msgid "Not installed"
 msgstr "Non installé"
+
+msgctxt "SetPageBackup|"
+msgid "Encrypted backup"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"A locked, versioned copy of your home folder on your backup drive. Only your "
+"password opens it. Old copies are kept 7 days, 4 weeks and 12 months, then "
+"tidied automatically."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Looking at your backup…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Checking the backup drive and your keyring"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Not set up yet"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Choose where the backup lives and set its password below"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Last backup %1"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "No backup yet"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 · %2 files · %3 · backup size %4"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Your files have not been backed up to this place yet"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Over a week old"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Needs attention"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Backup drive"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Ready · %1 free · %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Ready · %1"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Look again"
+msgstr "Chercher à nouveau"
+
+msgctxt "SetPageBackup|"
+msgid "Looking…"
+msgstr "Recherche…"
+
+msgctxt "SetPageBackup|"
+msgid "Back up automatically"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Off · backups run only when you press Back up now"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "On · once a day, as soon as the backup drive is reachable"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Back up now"
+msgstr "Sauvegarder maintenant"
+
+msgctxt "SetPageBackup|"
+msgid "Copies only what changed since the last backup"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Back up"
+msgstr "Sauvegarder"
+
+msgctxt "SetPageBackup|"
+msgid "Backing up…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Check the backup's health"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Last checked %1 · %2"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "healthy"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "problem found"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Reads part of the backup back to prove it is intact"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Check"
+msgstr "Vérifier"
+
+msgctxt "SetPageBackup|"
+msgid "Checking…"
+msgstr "Vérification…"
+
+msgctxt "SetPageBackup|"
+msgid "Test a restore"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Last test %1 · passed · %2 of %3 files identical%4"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid " · the rest changed since the backup"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Last test %1 · FAILED · %2 files did not come back identical"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"Brings 40 random files back into a scratch folder and compares them byte for "
+"byte"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Test"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Testing…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Restoring 40 files and comparing…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Backup password"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Set up encrypted backup"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"The password locks the backup. It is kept in your keyring on this computer "
+"and nowhere else. If you lose it, nobody can open the backup, not even you, "
+"so write it on the recovery note and keep that note away from this computer."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Where the backup lives"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"A folder on a drive here, or sftp:machine:/folder on another computer you "
+"can reach with ssh"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "sftp:backup-pc:/mnt/drive/backup"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Drive mount point (optional)"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"Where the drive is mounted on that computer · backups wait until it is "
+"mounted"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "/mnt/drive"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Enter the backup password"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+msgctxt "SetPageBackup|"
+msgid "Saved in your keyring"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "At least 8 characters · a short sentence is easy to remember"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "SetPageBackup|"
+msgid "Type it again"
+msgstr "Saisissez-le à nouveau"
+
+msgctxt "SetPageBackup|"
+msgid "So a typing slip cannot lock you out"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Password again"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Save password"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Create the backup"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"Nothing is copied yet · the first backup starts when you press Back up now "
+"or the schedule runs"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "SetPageBackup|"
+msgid "Create"
+msgstr "Créer"
+
+msgctxt "SetPageBackup|"
+msgid "Setting up…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Recovery note saved"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid ""
+"%1 · print it or copy it off this computer, and write your password on it"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "What the encrypted backup includes"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"Your whole home folder, except the things below that rebuild themselves or "
+"can be downloaded again."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Include Music"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "On · your Music folder is backed up"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"Off · your Music folder is left out (it may not fit on the backup drive)"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Include the release signing key"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"On · ~/.nyxus-signing is in the backup · keep the backup password as safe as "
+"the key"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Off · the private signing key stays only on this computer"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Cloud account keys are never included"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"~/.aws/credentials can spend money on your accounts, so it never leaves this "
+"computer in a backup"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Left out"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid ""
+"%1 rules · caches, build folders, downloaded models, games, virtual machine "
+"disks"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Hide"
+msgstr "Masquer"
+
+msgctxt "SetPageBackup|"
+msgid "Restore from the encrypted backup"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid ""
+"Pick a backup, open folders, and restore any file or folder. Restored files "
+"go into a new folder inside the one you choose, so nothing on this computer "
+"is ever overwritten."
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Reading the list of backups…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "No backups to restore from yet"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Backup from"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Newest first"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Restore into"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "A new \"Restored …\" folder is made inside this folder"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Folder, for example ~/Restored"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 items"
+msgstr "%1 éléments"
+
+msgctxt "SetPageBackup|"
+msgid "Up"
+msgstr "Haut"
+
+msgctxt "SetPageBackup|"
+msgid "Restore folder"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Restoring…"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Folder · open to look inside"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "%1 · changed %2"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Restore"
+msgstr "Restaurer"
+
+#, qt-format
+msgctxt "SetPageBackup|"
+msgid "Showing the first 200 of %1 items"
+msgstr ""
+
+msgctxt "SetPageBackup|"
+msgid "Restore the whole folder to get everything"
+msgstr ""
 
 msgctxt "SetPageBackup|"
 msgid "Where backups go"
@@ -29161,14 +30649,6 @@ msgid "No other drive with a label is plugged in"
 msgstr "Aucun autre lecteur étiqueté n'est branché"
 
 msgctxt "SetPageBackup|"
-msgid "Look again"
-msgstr "Chercher à nouveau"
-
-msgctxt "SetPageBackup|"
-msgid "Looking…"
-msgstr "Recherche…"
-
-msgctxt "SetPageBackup|"
 msgid "Drive label"
 msgstr "Étiquette du lecteur"
 
@@ -29217,10 +30697,6 @@ msgstr "Choisissez d'abord un lecteur ou un dossier et donnez-lui un nom"
 msgctxt "SetPageBackup|"
 msgid "Add"
 msgstr "Ajouter"
-
-msgctxt "SetPageBackup|"
-msgid "Restore"
-msgstr "Restaurer"
 
 msgctxt "SetPageBackup|"
 msgid ""
@@ -29296,10 +30772,6 @@ msgid "Restore now · writes these files back"
 msgstr "Restaurer maintenant · réécrit ces fichiers"
 
 msgctxt "SetPageBackup|"
-msgid "Back up now"
-msgstr "Sauvegarder maintenant"
-
-msgctxt "SetPageBackup|"
 msgid ""
 "Your files, your desktop settings, and a list of the packages you installed "
 "on purpose. A dry run writes nothing."
@@ -29344,10 +30816,6 @@ msgstr "Montre ce qui serait copié · n'écrit rien"
 msgctxt "SetPageBackup|"
 msgid "Copies to every backup place that is plugged in"
 msgstr "Copie vers tous les emplacements de sauvegarde branchés"
-
-msgctxt "SetPageBackup|"
-msgid "Back up"
-msgstr "Sauvegarder"
 
 msgctxt "SetPageBackup|"
 msgid "SNAPSHOTS"
@@ -29814,6 +31282,399 @@ msgctxt "SetPageBluetooth|"
 msgid "PipeWire did not expose A2DP/HFP profiles for this device."
 msgstr "PipeWire n'a pas exposé de profils A2DP/HFP pour cet appareil."
 
+msgctxt "SetPageBrowser|"
+msgid "Browser"
+msgstr "Navigateur"
+
+msgctxt "SetPageBrowser|"
+msgid "The look, start-up and passwords of the web browser."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Browser's own file turned down"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"Your saved password is encrypted by the system keyring and the browser's own "
+"file cannot read it, so the browser keeps using the keyring."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBrowser|"
+msgid ""
+"Your %1 saved passwords are encrypted by the system keyring and the "
+"browser's own file cannot read them, so the browser keeps using the keyring."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"Settings could not read the browser's password file, so it cannot rule out "
+"passwords that only the keyring can open, and the browser keeps using the "
+"keyring."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"To move them, export them in the password manager and remove them there "
+"first; then this choice works and you can import them again."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Saved passwords locked for now"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"No system keyring is answering, so your saved passwords cannot be read until "
+"it is back; nothing is lost."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The browser keeps using the keyring, so they open again by themselves."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "No system keyring"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"No system keyring is answering, so the browser cannot save or fill passwords "
+"until one is running."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The browser's own file, for now"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"No system keyring is answering, so new passwords go in the browser's own "
+"file until one does."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"This is checked every time the browser starts, and passwords saved meanwhile "
+"stay readable once the keyring is back."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Older passwords stay readable"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"Passwords saved earlier in the browser's own file stay readable, and new "
+"ones are encrypted by the keyring."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Keyring kept to be safe"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"Settings could not read the browser's password file, so the browser keeps "
+"using the system keyring."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Now: the browser's own file, only lightly protected"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Now: encrypted by the system keyring"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "On"
+msgstr "Activé"
+
+msgctxt "SetPageBrowser|"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "SetPageBrowser|"
+msgid "Saved. The browser uses it the next time it starts."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The helper gave no answer."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Reading"
+msgstr "Lecture"
+
+msgctxt "SetPageBrowser|"
+msgid "Unreadable"
+msgstr "Illisible"
+
+msgctxt "SetPageBrowser|"
+msgid "Not installed"
+msgstr "Non installé"
+
+msgctxt "SetPageBrowser|"
+msgid "Default"
+msgstr "Par défaut"
+
+msgctxt "SetPageBrowser|"
+msgid "Not the default"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "chromium"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Version"
+msgstr "Version"
+
+msgctxt "SetPageBrowser|"
+msgid "Theme"
+msgstr "Thème"
+
+msgctxt "SetPageBrowser|"
+msgid "Nyxus"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Browser's own"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Passwords"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Own file"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Keyring"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "HTTPS only"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The browser helper could not be read"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Settings asks again when this page is shown. Changes below still save."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Look"
+msgstr "Apparence"
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"The browser's frame, tabs and toolbar follow the Nyxus look: void ground, "
+"ice text, copper accents."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Nyxus theme"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Void ground, copper icons and accents"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The theme files are not installed, so the browser keeps its own colours"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The theme is installed by the Nyxus build"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Dark menus and dialogs"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The browser's own windows, settings pages and menus"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Dark mode for every page"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"Darkens sites that have no dark theme of their own. Some pictures and pages "
+"can look wrong."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Sites use their dark theme"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Comes with Dark menus and dialogs: the browser tells sites it is dark"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Start"
+msgstr "Démarrer"
+
+msgctxt "SetPageBrowser|"
+msgid "When it opens"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "A new tab"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Where I left off"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "New tab page"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Nyxus: clock, search and your most-visited sites. Works offline."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "The browser's own new tab page"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Chromium default"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Draw natively on Wayland"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"Sharper text and smoother scrolling. Turn it off if the window misbehaves."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"Saved passwords live in the browser's own password manager, on this "
+"computer. Nyxus never reads or copies them, and nothing is sent to a cloud "
+"account."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Password manager"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Offer to save and fill passwords"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Where they are kept"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Automatic"
+msgstr "Automatique"
+
+msgctxt "SetPageBrowser|"
+msgid "System keyring"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Browser's own file"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Leak check"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Checking a password against a breach list sends data out, so it is off"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Open the password manager"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "See, edit, export or import saved passwords (a CSV file)"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Open"
+msgstr "Ouvrir"
+
+msgctxt "SetPageBrowser|"
+msgid "Safety set by the system"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid ""
+"These come from the system's browser policy. Changing them takes an "
+"administrator."
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Pages load over a secure connection; a plain one asks first"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Safe Browsing"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Warns about known harmful sites"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Policy files read"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "None found, so the browser keeps its own defaults"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Last change"
+msgstr "Dernière modification"
+
+msgctxt "SetPageBrowser|"
+msgid "Needs attention"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Saved"
+msgstr "Enregistré"
+
+msgctxt "SetPageBrowser|"
+msgid "Open the browser"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Open browser"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Default web browser"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBrowser|"
+msgid "Now: %1"
+msgstr ""
+
+msgctxt "SetPageBrowser|"
+msgid "Choose which app opens links, Super+B and the taskbar pin"
+msgstr ""
+
 msgctxt "SetPageCalculator|"
 msgid "Calculator"
 msgstr "Calculatrice"
@@ -30086,6 +31947,65 @@ msgstr ""
 
 msgctxt "SetPageCompositor|"
 msgid "Rest the pointer on a window's maximise button to pick a layout"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Title bars"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid ""
+"A program with no title bar of its own gets a Nyxus one: drag it to move, "
+"double-click to maximise, right-click for the window menu. Programs that "
+"draw their own are left alone."
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Give bare windows a title bar"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Not on this Hyprland version yet (0.57 needs its own move commands)"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "On · 1 window is wearing one now"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageCompositor|"
+msgid "On · %1 windows are wearing one now"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid ""
+"Off · a window with no title bar is moved with Super+drag and closed with "
+"Alt+F4"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Turn on title bars first"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Automatic"
+msgstr "Automatique"
+
+msgctxt "SetPageCompositor|"
+msgid "Always"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid "Never"
+msgstr "Jamais"
+
+msgctxt "SetPageCompositor|"
+msgid "No other apps are open"
+msgstr ""
+
+msgctxt "SetPageCompositor|"
+msgid ""
+"Open a program and it is listed here, with what was decided for it and why"
 msgstr ""
 
 msgctxt "SetPageCompositor|"
@@ -32258,6 +34178,53 @@ msgstr ""
 "Empêche les connexions extérieures indésirables d'atteindre cet ordinateur."
 
 msgctxt "SetPageFirewall|"
+msgid "This computer only"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Your own devices (Tailscale) only"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Anyone on every network you are on: the firewall is not running"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Blocked by the firewall on every network you are on"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "your devices (Tailscale)"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "%1 network (%2 zone)"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "%1, %2"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Unknown program"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "%1 · %2 %3"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "The listening check (nyxus-listeners-check) is not installed"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "The listening check gave no answer"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
 msgid "default"
 msgstr "par défaut"
 
@@ -32583,6 +34550,109 @@ msgstr "En attente de la demande de mot de passe…"
 msgctxt "SetPageFirewall|"
 msgid "Reloading the firewall…"
 msgstr "Rechargement du pare-feu…"
+
+msgctxt "SetPageFirewall|"
+msgid "Listening on this computer"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid ""
+"Programs that wait for connections, and who can reach each one on the "
+"networks you are on now. Read from the system, no password."
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "The firewall is not running, so nothing is blocked"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Only expected programs can be reached"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "%1 need a look"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "firewalld is %1 · open to every network you join"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "%1 reachable from outside · %2 on this computer only"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Firewall off"
+msgstr "Pare-feu désactivé"
+
+msgctxt "SetPageFirewall|"
+msgid "Clean"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Check"
+msgstr "Vérifier"
+
+msgctxt "SetPageFirewall|"
+msgid "Check again"
+msgstr "Revérifier"
+
+msgctxt "SetPageFirewall|"
+msgid "Unexpected"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Too open"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Blocked"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Local"
+msgstr "Local"
+
+msgctxt "SetPageFirewall|"
+msgid "Your devices"
+msgstr "Vos appareils"
+
+msgctxt "SetPageFirewall|"
+msgid "Expected"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "Program: %1"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Hide programs only this computer can reach"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageFirewall|"
+msgid "Show %1 programs only this computer can reach"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid ""
+"They listen on 127.0.0.1 or ::1: nothing from outside can connect to them"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid "Expected programs"
+msgstr ""
+
+msgctxt "SetPageFirewall|"
+msgid ""
+"Built-in system services, plus /etc/nyxus/listeners.allow and "
+"~/.config/nyxus/listeners.allow for your own. One line each: protocol, port, "
+"name, where it may be reached."
+msgstr ""
 
 msgctxt "SetPageFirewall|"
 msgid "App confinement, encrypted DNS, and MAC randomisation live on Security"
@@ -35896,14 +37966,6 @@ msgstr ""
 "été refusée."
 
 msgctxt "SetPageNetwork|"
-msgid "Opened the sign-in page"
-msgstr "Page de connexion ouverte"
-
-msgctxt "SetPageNetwork|"
-msgid "Could not open the sign-in page"
-msgstr "Impossible d'ouvrir la page de connexion"
-
-msgctxt "SetPageNetwork|"
 msgid "Could not read proxy settings."
 msgstr "Impossible de lire les réglages du proxy."
 
@@ -35913,25 +37975,25 @@ msgstr "Mise à jour du proxy terminée."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
-msgid "The radio change was refused: %1"
-msgstr "Le changement de la radio a été refusé : %1"
-
-msgctxt "SetPageNetwork|"
-msgid ""
-"A radio is still on · a hardware switch or another app may be holding it"
+msgid "Could not read the VPN list: %1"
 msgstr ""
-"Une radio est toujours activée · un interrupteur matériel ou une autre "
-"application la retient peut-être"
-
-msgctxt "SetPageNetwork|"
-msgid "A radio is still off · check for a Wi-Fi switch or key"
-msgstr ""
-"Une radio est toujours désactivée · cherchez un interrupteur ou une touche "
-"Wi-Fi"
 
 msgctxt "SetPageNetwork|"
 msgid "Could not read the VPN list."
 msgstr "Impossible de lire la liste des VPN."
+
+msgctxt "SetPageNetwork|"
+msgid "The VPN helper did not answer."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "That was refused."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNetwork|"
+msgid "Tailscale: %1"
+msgstr ""
 
 #, qt-format
 msgctxt "SetPageNetwork|"
@@ -35963,21 +38025,18 @@ msgid "Importing %1…"
 msgstr "Importation de %1…"
 
 msgctxt "SetPageNetwork|"
-msgid "Imported. It is listed below · connect when you are ready."
+msgid "The import helper did not answer."
 msgstr ""
-"Importé. Il figure dans la liste ci-dessous · connectez-vous quand vous "
-"voulez."
 
 #, qt-format
 msgctxt "SetPageNetwork|"
-msgid "Import failed: %1"
-msgstr "Échec de l'importation : %1"
-
-msgctxt "SetPageNetwork|"
-msgid " (WireGuard uses the file name, so it must be short, like wg0.conf.)"
+msgid "%1 It is listed above, connect when you are ready."
 msgstr ""
-" (WireGuard utilise le nom du fichier, qui doit donc être court, comme "
-"wg0.conf.)"
+
+#, qt-format
+msgctxt "SetPageNetwork|"
+msgid "Not imported: %1"
+msgstr ""
 
 #, qt-format
 msgctxt "SetPageNetwork|"
@@ -36014,6 +38073,22 @@ msgid "The password could not be shown: %1"
 msgstr "Impossible d'afficher le mot de passe : %1"
 
 msgctxt "SetPageNetwork|"
+msgid "The code helper did not answer."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "The helper did not answer."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Band saved."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "The band was not changed."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
 msgid "Hotspot is on. Use Show password below to see what other devices need."
 msgstr ""
 "Le point d'accès est activé. Utilisez Afficher le mot de passe ci-dessous "
@@ -36033,6 +38108,38 @@ msgstr ""
 msgctxt "SetPageNetwork|"
 msgid "Could not stop the hotspot: %1"
 msgstr "Impossible d'arrêter le point d'accès : %1"
+
+msgctxt "SetPageNetwork|"
+msgid "Sign in to this network"
+msgstr "Se connecter à ce réseau"
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"Hotel, airport and cafe Wi-Fi look connected until you sign in on a web "
+"page. Signing in happens in a small window of its own, so nothing you are "
+"logged into is involved."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "SIGN-IN"
+msgstr "CONNEXION"
+
+#, qt-format
+msgctxt "SetPageNetwork|"
+msgid "%1 is waiting for you to sign in"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "This network is waiting for a sign-in"
+msgstr "Ce réseau attend une connexion"
+
+msgctxt "SetPageNetwork|"
+msgid "Sign in…"
+msgstr "Se connecter…"
+
+msgctxt "SetPageNetwork|"
+msgid "NOTE"
+msgstr "NOTE"
 
 msgctxt "SetPageNetwork|"
 msgid "Other networks"
@@ -36124,10 +38231,6 @@ msgstr "Rejoindre un réseau masqué"
 msgctxt "SetPageNetwork|"
 msgid "Type the name yourself"
 msgstr "Saisissez le nom vous-même"
-
-msgctxt "SetPageNetwork|"
-msgid "NOTE"
-msgstr "NOTE"
 
 msgctxt "SetPageNetwork|"
 msgid "Join a network"
@@ -36239,6 +38342,28 @@ msgctxt "SetPageNetwork|"
 msgid "None"
 msgstr "Aucun"
 
+msgctxt "SetPageNetwork|"
+msgid "Connect at login"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Brings this VPN up by itself when you sign in"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Send all traffic through the VPN"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Everything you do online goes through it"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"Only the VPN's own network goes through it; the rest uses your normal "
+"connection"
+msgstr ""
+
 #, qt-format
 msgctxt "SetPageNetwork|"
 msgid "Remove %1"
@@ -36255,6 +38380,16 @@ msgstr "Retirer"
 msgctxt "SetPageNetwork|"
 msgid "Click again to delete this VPN"
 msgstr "Cliquez à nouveau pour supprimer ce VPN"
+
+#, qt-format
+msgctxt "SetPageNetwork|"
+msgid "Connected · %1 · %2 other devices"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNetwork|"
+msgid "Not connected · %1"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Import a WireGuard file"
@@ -36280,53 +38415,52 @@ msgstr "Mode avion"
 
 msgctxt "SetPageNetwork|"
 msgid ""
-"Turns off Wi-Fi and Bluetooth together, like the flyout switch. Turning it "
-"off brings both back."
+"Turns off every radio together: Wi-Fi, Bluetooth and mobile data. Turning it "
+"off brings back exactly the ones that were on before. You can still switch "
+"one radio back on while airplane mode is on."
 msgstr ""
-"Désactive le Wi-Fi et le Bluetooth ensemble, comme l'interrupteur du volet. "
-"En le désactivant, les deux reviennent."
-
-#, qt-format
-msgctxt "SetPageNetwork|"
-msgid "Turns off Wi-Fi and Bluetooth together · %1"
-msgstr "Désactive le Wi-Fi et le Bluetooth ensemble · %1"
 
 msgctxt "SetPageNetwork|"
-msgid "on"
-msgstr "activé"
+msgid "This computer has no Wi-Fi, Bluetooth or mobile data"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
-msgid "off"
-msgstr "désactivé"
+msgid "Held off by a hardware switch or key"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
-msgid "This computer has no Wi-Fi or Bluetooth"
-msgstr "Cet ordinateur n'a ni Wi-Fi ni Bluetooth"
+msgid "On"
+msgstr "Activé"
 
 msgctxt "SetPageNetwork|"
-msgid "Sign in to this network"
-msgstr "Se connecter à ce réseau"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "SetPageNetwork|"
+msgid "Coming back when you turn it off"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Sign-in pages"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid ""
-"Hotel and cafe Wi-Fi can look connected until you sign in on a page. This "
-"opens that page. It never opens a browser by itself."
+"When a network wants a sign-in, you always get a notification. This also "
+"opens the page for you, once per network. Do Not Disturb holds it back."
 msgstr ""
-"Le Wi-Fi des hôtels et cafés peut sembler connecté tant que vous ne vous "
-"identifiez pas sur une page. Ceci ouvre cette page. Un navigateur ne s'ouvre "
-"jamais tout seul."
 
 msgctxt "SetPageNetwork|"
-msgid "SIGN-IN"
-msgstr "CONNEXION"
+msgid "Open sign-in pages by themselves"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
-msgid "This network is waiting for a sign-in"
-msgstr "Ce réseau attend une connexion"
+msgid "On · a small window opens when a network asks for a sign-in"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
-msgid "Sign in…"
-msgstr "Se connecter…"
+msgid "Off · use the notification or the Wi-Fi tile"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Network sign-in check"
@@ -36377,10 +38511,6 @@ msgstr "Mode"
 msgctxt "SetPageNetwork|"
 msgid "For offices and hotels that require a proxy"
 msgstr "Pour les bureaux et hôtels qui exigent un proxy"
-
-msgctxt "SetPageNetwork|"
-msgid "Off"
-msgstr "Désactivé"
 
 msgctxt "SetPageNetwork|"
 msgid "Manual"
@@ -36772,6 +38902,53 @@ msgid "Hidden"
 msgstr ""
 
 msgctxt "SetPageNetwork|"
+msgid "Band"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Takes effect the next time the hotspot starts"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "5 GHz is faster, 2.4 GHz reaches further and works with every device"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Auto"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Connected devices"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Join by scanning"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Point a phone camera at the code and it joins, no typing"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Hide code"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Show code"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNetwork|"
+msgid "Scan to join %1"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"The code holds the password, so keep it to yourself. It hides again when you "
+"leave this page."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
 msgid "Also on this machine"
 msgstr "Aussi sur cet ordinateur"
 
@@ -36867,6 +39044,15 @@ msgstr ""
 msgctxt "SetPageNetwork|"
 msgid "NETWORKMANAGER"
 msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"Hotel and cafe Wi-Fi can look connected until you sign in on a page. This "
+"opens that page. It never opens a browser by itself."
+msgstr ""
+"Le Wi-Fi des hôtels et cafés peut sembler connecté tant que vous ne vous "
+"identifiez pas sur une page. Ceci ouvre cette page. Un navigateur ne s'ouvre "
+"jamais tout seul."
 
 msgctxt "SetPageNetwork|"
 msgid "PORTAL"
@@ -37268,6 +39454,106 @@ msgid "Notifications and media while locked · the switches are in Privacy"
 msgstr ""
 
 msgctxt "SetPageNotifications|"
+msgid "Apps"
+msgstr "Applications"
+
+#, qt-format
+msgctxt "SetPageNotifications|"
+msgid "%1 blocked"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNotifications|"
+msgid "%1 silent"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNotifications|"
+msgid "%1 apps"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid ""
+"Each app can be allowed or blocked, and kept silent. A blocked app is not "
+"lost: what it sends still waits in Recent notifications. An app appears here "
+"once it has sent something."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Find an app"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Search apps"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Reset"
+msgstr "Réinitialiser"
+
+msgctxt "SetPageNotifications|"
+msgid "Sound"
+msgstr "Son"
+
+msgctxt "SetPageNotifications|"
+msgid "Allow"
+msgstr "Autoriser"
+
+msgctxt "SetPageNotifications|"
+msgid "No app has sent a notification yet"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid ""
+"One appears here as soon as it does. You can also set one up ahead of time "
+"below."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "No app matches"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Nothing is called that. Clear the search to see them all."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "All apps"
+msgstr "Toutes les applications"
+
+msgctxt "SetPageNotifications|"
+msgid "Allow or block every app at once. Critical alerts always get through."
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Allow all"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Block all"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Block all apps"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Set up an app ahead of time"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Type its name as its notifications show it"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "App name"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Block it"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
 msgid "How they appear"
 msgstr ""
 
@@ -37330,10 +39616,6 @@ msgstr ""
 msgctxt "SetPageNotifications|"
 msgid "Bottom left"
 msgstr ""
-
-msgctxt "SetPageNotifications|"
-msgid "Sound"
-msgstr "Son"
 
 msgctxt "SetPageNotifications|"
 msgid "Plays the standard notification sound"
@@ -37460,6 +39742,16 @@ msgstr ""
 
 msgctxt "SetPageNotifications|"
 msgid "Once after an update: what was updated, and whether to restart"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid "Restart to finish updating"
+msgstr ""
+
+msgctxt "SetPageNotifications|"
+msgid ""
+"One reminder when an update needs a restart · the card in Updates always "
+"shows it"
 msgstr ""
 
 msgctxt "SetPageNotifications|"
@@ -37665,8 +39957,18 @@ msgstr ""
 
 msgctxt "SetPageOnline|"
 msgid ""
-"CalDAV: Nextcloud, Radicale, Baikal, Fastmail, or any server that gives you "
-"a calendar address. Use an app password where the service offers one."
+"CalDAV: Nextcloud, Radicale, Baikal, iCloud, Fastmail, or any server that "
+"gives you a calendar address. Use an app password where the service offers "
+"one. Google and Microsoft sign-ins are not offered: that keeps every account "
+"here a plain password you control."
+msgstr ""
+
+msgctxt "SetPageOnline|"
+msgid "Quick fill"
+msgstr ""
+
+msgctxt "SetPageOnline|"
+msgid "Fill in the server for a common service"
 msgstr ""
 
 msgctxt "SetPageOnline|"
@@ -37795,6 +40097,281 @@ msgctxt "SetPagePending|"
 msgid "This page is not available yet"
 msgstr ""
 
+msgctxt "SetPagePermissions|"
+msgid "App permissions"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Microphone"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Hears silence"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "used the microphone"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Camera"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Gets no picture"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "used the camera"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Screen sharing"
+msgstr "Partage d'écran"
+
+msgctxt "SetPagePermissions|"
+msgid "shared the screen"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "App permissions (nyxus-permguard) are not installed"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "App permissions gave no answer"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "Not changed: %1"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "the microphone"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "the camera"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "screen sharing"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "%1 may use %2 again"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "%1 is switched off from %2 · it hears silence from now on"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "%1 is switched off from %2 · it gets no picture from now on"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "just now"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "%1 min ago"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "%1 h ago"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "%1 days ago"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "microphone muted"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "unmuted itself, muted again"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "microphone given back"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "picture blocked"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "choices changed"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Reading…"
+msgstr "Lecture…"
+
+msgctxt "SetPagePermissions|"
+msgid "App permissions are enforced"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "The permission guard is not running"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid ""
+"Apps you switch off below hear silence or get no picture, from the moment "
+"they start"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid ""
+"Your choices are saved but nothing enforces them until it runs: it starts at "
+"sign-in (nyxus-permguard.service)"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "On"
+msgstr "Activé"
+
+msgctxt "SetPagePermissions|"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "SetPagePermissions|"
+msgid "Check again"
+msgstr "Revérifier"
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "No app has %1 yet"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid ""
+"Apps appear here the first time they ask; you can also switch one off before "
+"that, below"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Asking now · denied"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Using it now"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "Last %1"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Switched off before it asked"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Blocked"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "In use"
+msgstr "Utilisée"
+
+#, qt-format
+msgctxt "SetPagePermissions|"
+msgid "%1 may use the %2"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Switch off an app before it asks"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "What to switch off"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "The microphone, the camera or screen sharing"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Screen"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Program name"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "As it runs: discord, zoom, firefox (any case)"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "program name"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Switch off"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Location and files"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "No sandboxed (Flatpak) apps are installed"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid ""
+"Only sandboxed apps can be kept from your location and your files; other "
+"apps run with your own rights. Location services off (Privacy) stops every "
+"app."
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Location · Home folder"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "No location"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "No home folder"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Stored permissions and Reset are in Privacy"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Recent activity"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "Nothing blocked yet"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid "What this cannot stop"
+msgstr ""
+
+msgctxt "SetPagePermissions|"
+msgid ""
+"An app that opens the camera device itself, not through PipeWire, still gets "
+"a picture; the privacy pill at the top right shows it the moment it does. A "
+"program that records the screen without asking through the share picker is "
+"not seen."
+msgstr ""
+
 msgctxt "SetPagePhone|"
 msgid "Phone"
 msgstr "Téléphone"
@@ -37811,6 +40388,10 @@ msgstr ""
 msgctxt "SetPagePhone|"
 msgid "KDE Connect action finished."
 msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "Off"
+msgstr "Désactivé"
 
 msgctxt "SetPagePhone|"
 msgid "Linked"
@@ -37849,12 +40430,44 @@ msgid "On"
 msgstr "Activé"
 
 msgctxt "SetPagePhone|"
-msgid "Off"
-msgstr "Désactivé"
-
-msgctxt "SetPagePhone|"
 msgid "Paired"
 msgstr "Associé"
+
+msgctxt "SetPagePhone|"
+msgid "Phone link"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid ""
+"Phone link is off, but KDE Connect is still running until you sign out. "
+"Nothing on this page talks to it."
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid ""
+"Phone link is off, so KDE Connect is not running and nothing listens for "
+"phones. Nothing on this page talks to it until you turn it on."
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "Turn on phone link"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "KDE Connect is still running until you sign out; turn on to keep it"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "Starts KDE Connect so a phone on this network can ask to pair"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "Turn on"
+msgstr "Activer"
+
+msgctxt "SetPagePhone|"
+msgid "The phone-link helper is not installed yet."
+msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "KDE Connect"
@@ -39503,20 +42116,59 @@ msgstr "Non modifié"
 
 msgctxt "SetPagePrivacy|"
 msgid ""
-"This system has no location service, so nothing here can turn tracking on."
+"Two things look up where this computer is, each with its own switch: "
+"automatic time zone when you join a network, and Weather at start and every "
+"30 minutes. They ask the location service (nearby Wi-Fi, through BeaconDB), "
+"then your internet address (geojs.io, ipwho.is); Weather names the town "
+"through OpenStreetMap."
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
-msgid "Location services"
+msgid "Automatic time zone"
+msgstr "Fuseau horaire automatique"
+
+msgctxt "SetPagePrivacy|"
+msgid "On: set from where you are when you join a network"
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
-msgid "None on this system · Weather looks up your place only when you ask"
+msgid "Off: it only changes when you change it"
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
-msgid "None"
-msgstr "Aucun"
+msgid "Could not read the state of automatic time zone"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "On"
+msgstr "Activé"
+
+msgctxt "SetPagePrivacy|"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "SetPagePrivacy|"
+msgid "Weather finds my place"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "Crash reports and Phone link"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid ""
+"Crash reports stay on this computer. Phone link sends files, notifications "
+"and clipboard to a phone you pair, over your local network, and opens a "
+"network port while it is on."
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "Keep crash reports"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "Phone link"
+msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "What else remembers"
@@ -39576,8 +42228,9 @@ msgstr "NOTE"
 
 msgctxt "SetPagePrivacy|"
 msgid ""
-"This image does not run a location daemon. Nothing here can look like it "
-"turns tracking on."
+"Two things look up where this computer is, each with its own switch: "
+"automatic time zone when you join a network, and Weather at start and every "
+"30 minutes."
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
@@ -40938,6 +43591,41 @@ msgid "Could not read the SecureBoot variable"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
+msgid "Protection engine"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Alerts"
+msgstr "Alertes"
+
+msgctxt "SetPageSecurity|"
+msgid "Not installed"
+msgstr "Non installé"
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "Not running (%1)"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Running"
+msgstr "En cours"
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "since %1"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "no restarts"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 restarts"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
 msgid "Protection updated."
 msgstr ""
 
@@ -41019,6 +43707,50 @@ msgstr "Terminé"
 msgctxt "SetPageSecurity|"
 msgid "Not done"
 msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Endpoint protection"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Reading Cerberus"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Cerberus is not installed"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Cerberus is protecting this computer"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Cerberus is not fully running"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Endpoint protection watches programs and the network for attacks"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Watching programs and the network; alerts reach you as notifications"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Only you start it: this page only reads its state and never changes it"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Healthy"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Check"
+msgstr "Vérifier"
+
+msgctxt "SetPageSecurity|"
+msgid "Check again"
+msgstr "Revérifier"
 
 msgctxt "SetPageSecurity|"
 msgid "Sign-in and lock"
@@ -42209,9 +44941,19 @@ msgid "File sharing"
 msgstr "Partage de fichiers"
 
 msgctxt "SetPageSharing|"
-msgid ""
-"Open shared folders on other computers, and see what is missing to share "
-"this one."
+msgid "Send files to nearby devices, open network shares, share a folder."
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "A device you marked"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "The Files picker did not open, so nothing was sent."
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "The clipboard is empty."
 msgstr ""
 
 msgctxt "SetPageSharing|"
@@ -42253,6 +44995,165 @@ msgstr "Oui"
 msgctxt "SetPageSharing|"
 msgid "No"
 msgstr "Non"
+
+msgctxt "SetPageSharing|"
+msgid "Nearby Share"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid ""
+"Send files, links and text to a phone or another computer on the same "
+"network, and receive from them. It works with the free LocalSend app on "
+"iPhone, Android, Windows, Mac and Linux. While it is on, other devices on "
+"your network can see this computer's name. Nothing arrives until you press "
+"Accept."
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Off · other devices cannot see this computer"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Starting…"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSharing|"
+msgid "On · visible as %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSharing|"
+msgid "%1 wants to send you %2"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "a message"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSharing|"
+msgid "It is saved to %1 once you accept"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Accept"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Decline"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Device name"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "What other devices see in their list · press Enter to apply"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "this computer's name"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Save received files to"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Devices nearby"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid ""
+"None found yet · both devices need to be on the same network, with LocalSend "
+"open"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Tap a device to send it something"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Look again"
+msgstr "Chercher à nouveau"
+
+#, qt-format
+msgctxt "SetPageSharing|"
+msgid "Devices %1–%2 of %3"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSharing|"
+msgid "Page %1 of %2"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Previous"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Next"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Send a file…"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Choose it in the Files window"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Send the clipboard"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "A link or text you copied arrives as a message"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Mark as trusted"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid ""
+"Not for an unencrypted device: it can't prove who it is, and a trusted "
+"device is never sent anything unencrypted."
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid ""
+"Marked earlier, but this device only takes unencrypted transfers, so nothing "
+"is sent to it. Switch off to unmark."
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid ""
+"A label on its offers, and never sent to unencrypted. Offers still ask: "
+"LocalSend can't prove who is sending."
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Marked trusted · not nearby now · switch off to unmark"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "Connect by address"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid ""
+"For networks where devices cannot find each other · for example 192.168.1.20"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "192.168.1.20"
+msgstr ""
+
+msgctxt "SetPageSharing|"
+msgid "NOTE"
+msgstr "NOTE"
 
 msgctxt "SetPageSharing|"
 msgid "Browse another computer"
@@ -42462,10 +45363,6 @@ msgstr ""
 msgctxt "SetPageSharing|"
 msgid "Share %1"
 msgstr ""
-
-msgctxt "SetPageSharing|"
-msgid "NOTE"
-msgstr "NOTE"
 
 msgctxt "SetPageSharing|"
 msgid ""
@@ -45006,7 +47903,9 @@ msgid "Empty every week"
 msgstr ""
 
 msgctxt "SetPageStorage|"
-msgid "On · the Trash empties itself once a week"
+msgid ""
+"On · once a week, anything that has been in the Trash for more than 7 days "
+"is removed"
 msgstr ""
 
 msgctxt "SetPageStorage|"
@@ -45168,6 +48067,15 @@ msgid "History"
 msgstr "Historique"
 
 msgctxt "SetPageStore|"
+msgid "Build key made. One administrator step is left: trust it (below)."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageStore|"
+msgid "The key was not made: %1"
+msgstr ""
+
+msgctxt "SetPageStore|"
 msgid "Store"
 msgstr "Boutique"
 
@@ -45225,6 +48133,12 @@ msgstr ""
 
 msgctxt "SetPageStore|"
 msgid ""
+"Off: you read each build script first. On: builds run unreviewed, are never "
+"signed, and so cannot install here"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid ""
 "Off: you read each build script first and AUR stays out of Update all. On: "
 "AUR builds run unattended."
 msgstr ""
@@ -45255,6 +48169,99 @@ msgstr "Demander d’abord"
 
 msgctxt "SetPageStore|"
 msgid "Confirm before installing or uninstalling anything"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Signed builds"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Install only signed package files"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid ""
+"On · a package file with no signature, or one signed by a key this computer "
+"does not trust, is refused"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid ""
+"Off · package files install even when nobody signed them (an administrator "
+"turns this on)"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "This computer's build key"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Reading…"
+msgstr "Lecture…"
+
+msgctxt "SetPageStore|"
+msgid "The signing tool (nyxus-pkgsign) is not installed"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageStore|"
+msgid "Signs what this computer builds (AUR installs) · %1"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Not made yet · AUR installs cannot be signed"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Ready"
+msgstr "Prête"
+
+msgctxt "SetPageStore|"
+msgid "Make the key"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Trusted by the package manager"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Yes · AUR builds you reviewed are signed and pacman accepts them"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Not yet · an administrator runs the two commands below once"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Trusted"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Waiting"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Copy commands"
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid "Copied. Paste them into a terminal as an administrator."
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid ""
+"What gets signed: only an AUR build you reviewed in the Store, one package "
+"at a time; the build script must still be the one you read. A build you "
+"start yourself (makepkg, yay) is not signed, so while this is on pacman "
+"refuses to install it: install AUR packages and their updates from the Store."
+msgstr ""
+
+msgctxt "SetPageStore|"
+msgid ""
+"The limit: the build key has no password (the Store uses it on its own) and "
+"lives in your home folder, so a program that already runs as you could use "
+"it. This stops mistakes and tricked installs; it is no wall against software "
+"already running as you."
 msgstr ""
 
 msgctxt "SetPageStore|"
@@ -45516,6 +48523,459 @@ msgid ""
 "and Flatpak — and install in one place."
 msgstr ""
 
+msgctxt "SetPageTerminal|"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"Font, size, opacity, tabs and profiles for the terminal that Super+Return "
+"opens."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Default"
+msgstr "Par défaut"
+
+msgctxt "SetPageTerminal|"
+msgid "Nyxus default"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageTerminal|"
+msgid "The terminal refused part of it: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageTerminal|"
+msgid "Applied to %1 open terminal(s)."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Saved. New terminals use it."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "The helper gave no answer."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Give the profile a name."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Reading"
+msgstr "Lecture"
+
+msgctxt "SetPageTerminal|"
+msgid "Unreadable"
+msgstr "Illisible"
+
+msgctxt "SetPageTerminal|"
+msgid "Not installed"
+msgstr "Non installé"
+
+#, qt-format
+msgctxt "SetPageTerminal|"
+msgid "%1 open"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Ready"
+msgstr "Prête"
+
+msgctxt "SetPageTerminal|"
+msgid "ghostty"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Font"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Size"
+msgstr "Taille"
+
+#, qt-format
+msgctxt "SetPageTerminal|"
+msgid "%1 pt"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Opacity"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Profile"
+msgstr "Profil"
+
+msgctxt "SetPageTerminal|"
+msgid "Profiles"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "The terminal helper could not be read"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Settings asks again when this page is shown. Changes below still save."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Preview"
+msgstr "Aperçu"
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"What a terminal looks like with these settings. Below 100 % opacity the "
+"desktop shows through."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Text"
+msgstr "Texte"
+
+msgctxt "SetPageTerminal|"
+msgid "Monospace faces installed on this machine"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Ctrl + plus and Ctrl + minus change it for one window only"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid " pt"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Padding"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Space between the text and the window edge"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid " px"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Window"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"100 % keeps the Nyxus material solid. Lower lets the desktop show through."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Cursor"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Block"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Bar"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Underline"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Outline"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Cursor blink"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Automatic follows what the program asks for"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Automatic"
+msgstr "Automatique"
+
+msgctxt "SetPageTerminal|"
+msgid "On"
+msgstr "Activé"
+
+msgctxt "SetPageTerminal|"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "SetPageTerminal|"
+msgid "Tabs"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"A terminal window holds as many tabs as you open. The tab bar draws under "
+"the title bar."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Tab bar"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "With two or more"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Always"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Never"
+msgstr "Jamais"
+
+msgctxt "SetPageTerminal|"
+msgid "New tab opens"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Next to this one"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "At the end"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "New tab"
+msgstr "Nouvel onglet"
+
+msgctxt "SetPageTerminal|"
+msgid "Opens in the same folder"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Close tab"
+msgstr "Fermer l'onglet"
+
+msgctxt "SetPageTerminal|"
+msgid "Next / previous tab"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Go to tab 1 to 8"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Move tab"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Scrollback and selection"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Scrollback"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Lines kept per terminal before the oldest are dropped"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid " lines"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Copy on select"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Selecting text copies it without a key press"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Middle-click"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Clipboard"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Both"
+msgstr "Les deux"
+
+msgctxt "SetPageTerminal|"
+msgid "Ask before closing a running terminal"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "A program is still running in it"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"A profile is a named terminal: its own font, size, opacity, cursor colour, "
+"program and folder. Each one also gets an entry in Start."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "The settings above, nothing else"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Starts with Super+Return"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Open"
+msgstr "Ouvrir"
+
+msgctxt "SetPageTerminal|"
+msgid "Make default"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Edit"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Remove"
+msgstr "Retirer"
+
+msgctxt "SetPageTerminal|"
+msgid "Remove it"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "No profiles of your own yet"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"Make one for a server you log in to, a bigger font for a talk, or a "
+"see-through one"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "New profile"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Edit profile"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Name"
+msgstr "Nom"
+
+msgctxt "SetPageTerminal|"
+msgid "Server, Talk, Glass…"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Same"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Cursor colour"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Ice"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Copper"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Violet"
+msgstr "Violet"
+
+msgctxt "SetPageTerminal|"
+msgid "Green"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Cursor shape"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Program"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Runs instead of your shell, for example ssh host. Empty = your shell."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Your shell"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Folder"
+msgstr "Dossier"
+
+msgctxt "SetPageTerminal|"
+msgid "Where it starts. Empty = the folder it was opened from."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Home"
+msgstr "Accueil"
+
+msgctxt "SetPageTerminal|"
+msgid "Not saved"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Save this profile"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "SetPageTerminal|"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "SetPageTerminal|"
+msgid "Last change"
+msgstr "Dernière modification"
+
+msgctxt "SetPageTerminal|"
+msgid "Needs attention"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Saved"
+msgstr "Enregistré"
+
+msgctxt "SetPageTerminal|"
+msgid "Open a terminal"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageTerminal|"
+msgid "With the %1 profile"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Open terminal"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Which app is the terminal"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"Super+Return, the taskbar and Open terminal here start the default terminal"
+msgstr ""
+
 msgctxt "SetPageUpdates|"
 msgid "Updates"
 msgstr "Mises à jour"
@@ -45555,6 +49015,134 @@ msgstr ""
 msgctxt "SetPageUpdates|"
 msgid "Updating without a snapshot."
 msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Could not read the update schedule"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Looks for updates %1"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Background looking is off"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "installs %1, snapshot first"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "on a schedule"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "installing is never automatic"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "The desktop and the parts it runs on"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Graphics, firmware and hardware support"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Programs you use"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "%1 more"
+msgstr "%1 de plus"
+
+msgctxt "SetPageUpdates|"
+msgid "The full list is in Update history below"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Kernel %1 is running, %2 is installed"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "NVIDIA driver %1 is loaded, %2 is installed"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "%1 was updated after this start (%2 → %3)"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart to finish updating"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"Until you restart, programs started from now on may not work with what was "
+"updated. "
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"A restart asks every open app to save and close first. Restart now asks you "
+"to confirm; Tonight restarts at 03:00 by itself, and is skipped if an app "
+"holds back."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart planned"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Planned for tonight at %1 · cancel it any time"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Tonight"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Shell restart"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart needed"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Updating first"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "When to restart"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Now, tonight at 03:00 or later"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Restart now"
+msgstr "Redémarrer maintenant"
+
+msgctxt "SetPageUpdates|"
+msgid "Restart now · asks apps to close"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Cancel tonight"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Remind me later"
+msgstr "Me le rappeler plus tard"
 
 msgctxt "SetPageUpdates|"
 msgid ""
@@ -45647,8 +49235,13 @@ msgctxt "SetPageUpdates|"
 msgid "Check for updates"
 msgstr ""
 
+#, qt-format
 msgctxt "SetPageUpdates|"
-msgid "Also checked in the background every 6 hours"
+msgid "Also checked in the background %1"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Also checked in the background"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
@@ -45800,6 +49393,28 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Switch at next sign-in · your copy is kept"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Update channel"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"Testing: Nyxus releases early. No testing source is published yet, so you "
+"get the same updates as Stable today."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Stable: tested Nyxus releases only. This is the default."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Stable"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Testing"
 msgstr ""
 
 #, qt-format
@@ -45978,6 +49593,31 @@ msgid "Undoing…"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
+msgid "What changed in the last update"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageUpdates|"
+msgid "Read from the update record · %1 · %2"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Nothing has been updated yet, or the update record could not be read."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "No update recorded"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "Reading the update record"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "After the next update, what changed is listed here in plain words"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
 msgid "Update history"
 msgstr ""
 
@@ -46080,6 +49720,18 @@ msgid "Checking automatically"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
+msgid ""
+"Checking is safe and quiet. This computer also installs updates by itself, "
+"with a snapshot first, "
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid ""
+"and never restarts without asking: when a restart is needed it tells you "
+"here."
+msgstr ""
+
+msgctxt "SetPageUpdates|"
 msgid "Checking is safe and quiet. Installing is never automatic, because an "
 msgstr ""
 
@@ -46090,10 +49742,6 @@ msgstr ""
 
 msgctxt "SetPageUpdates|"
 msgid "Background check"
-msgstr ""
-
-msgctxt "SetPageUpdates|"
-msgid "Every 6 hours · installing is never automatic"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
@@ -46878,7 +50526,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "SetPageWeather|"
-msgid "You are in %1. The weather follows you and updates by itself."
+msgid "The weather follows you and updates by itself. You are in %1."
 msgstr ""
 
 msgctxt "SetPageWeather|"
@@ -47289,6 +50937,10 @@ msgstr ""
 "écrasé"
 
 msgctxt "Settings|"
+msgid "Close Settings"
+msgstr ""
+
+msgctxt "Settings|"
 msgid "This page could not be loaded.\n"
 msgstr "Cette page n'a pas pu être chargée.\n"
 
@@ -47646,6 +51298,22 @@ msgid "Browser, photos, mail, files — which app opens what"
 msgstr "Navigateur, photos, courrier, fichiers — quelle application ouvre quoi"
 
 msgctxt "SettingsCatalog|"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "SettingsCatalog|"
+msgid "Font, size, opacity, tabs, profiles"
+msgstr ""
+
+msgctxt "SettingsCatalog|"
+msgid "Browser"
+msgstr "Navigateur"
+
+msgctxt "SettingsCatalog|"
+msgid "Theme, start-up, passwords, safety"
+msgstr ""
+
+msgctxt "SettingsCatalog|"
 msgid "Notes"
 msgstr "Notes"
 
@@ -47828,10 +51496,10 @@ msgid "File sharing"
 msgstr "Partage de fichiers"
 
 msgctxt "SettingsCatalog|"
-msgid "Browse network shares and guarded local folder sharing"
+msgid ""
+"Nearby Share to phones and computers, network shares and guarded folder "
+"sharing"
 msgstr ""
-"Parcourez les partages réseau et partagez des dossiers locaux de façon "
-"protégée"
 
 msgctxt "SettingsCatalog|"
 msgid "USB & removable devices"
@@ -48048,6 +51716,14 @@ msgctxt "SettingsCatalog|"
 msgid "Clipboard history and what shows while locked"
 msgstr ""
 "Historique du presse-papiers et ce qui s'affiche pendant le verrouillage"
+
+msgctxt "SettingsCatalog|"
+msgid "App permissions"
+msgstr ""
+
+msgctxt "SettingsCatalog|"
+msgid "Which apps may use the microphone, the camera and the screen"
+msgstr ""
 
 msgctxt "SettingsCatalog|"
 msgid "Firewall"
@@ -48915,12 +52591,45 @@ msgid "Hotspot"
 msgstr ""
 
 msgctxt "SidePanel|"
+msgid "Nearby"
+msgstr "À proximité"
+
+msgctxt "SidePanel|"
 msgid "Access"
 msgstr "Accès"
 
 msgctxt "SidePanel|"
 msgid "Project"
 msgstr ""
+
+msgctxt "SidePanel|"
+msgid "Sign in"
+msgstr ""
+
+msgctxt "SidePanel|"
+msgid "Working…"
+msgstr ""
+
+msgctxt "SidePanel|"
+msgid "Partly on"
+msgstr ""
+
+msgctxt "SidePanel|"
+msgid "Unavailable"
+msgstr "Indisponible"
+
+msgctxt "SidePanel|"
+msgid "Starting…"
+msgstr ""
+
+#, qt-format
+msgctxt "SidePanel|"
+msgid "%1 nearby"
+msgstr ""
+
+msgctxt "SidePanel|"
+msgid "Visible"
+msgstr "Visible"
 
 msgctxt "SidePanel|"
 msgid "Muted"
@@ -48935,25 +52644,12 @@ msgid "Set up"
 msgstr ""
 
 msgctxt "SidePanel|"
-msgid "Working…"
-msgstr ""
-
-msgctxt "SidePanel|"
 msgid "Sharing"
 msgstr "Partage"
 
 msgctxt "SidePanel|"
 msgid "Open"
 msgstr "Ouvrir"
-
-msgctxt "SidePanel|"
-msgid "Airplane mode did not change"
-msgstr ""
-
-#, qt-format
-msgctxt "SidePanel|"
-msgid "Couldn't switch the radios — %1"
-msgstr ""
 
 msgctxt "SidePanel|"
 msgid "Duplicate"
@@ -50740,6 +54436,10 @@ msgid "Files"
 msgstr "Fichiers"
 
 msgctxt "StartCard|"
+msgid "Web"
+msgstr ""
+
+msgctxt "StartCard|"
 msgid "File"
 msgstr "Fichier"
 
@@ -50754,6 +54454,10 @@ msgstr "Application"
 msgctxt "StartCard|"
 msgid "Run"
 msgstr "Exécuter"
+
+msgctxt "StartCard|"
+msgid "No match"
+msgstr "Aucun résultat"
 
 msgctxt "StartCard|"
 msgid "Folders"
@@ -50844,6 +54548,10 @@ msgstr "Ouvrir  ·  Entrée"
 msgctxt "StartCard|"
 msgid "Run  ·  Enter"
 msgstr "Exécuter  ·  Entrée"
+
+msgctxt "StartCard|"
+msgid "Search  ·  Enter"
+msgstr ""
 
 msgctxt "StartCard|"
 msgid "Launch  ·  Enter"
@@ -51195,12 +54903,14 @@ msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "… %1 lines in all. Full text: aur.archlinux.org/packages/%2"
+msgid ""
+"It is too long to show here whole, so it cannot be installed from the Store; "
+"read it at aur.archlinux.org/packages/%1."
 msgstr ""
 
 #, qt-format
 msgctxt "Store|"
-msgid "Fingerprint %1"
+msgid "%1 lines in all  ·  fingerprint (SHA-256) %2"
 msgstr ""
 
 msgctxt "Store|"
@@ -51493,23 +55203,111 @@ msgctxt "Store|"
 msgid "Unneeded packages"
 msgstr ""
 
+#, qt-format
 msgctxt "Store|"
-msgid "Undo the last system update?"
+msgid ""
+"That update did not finish (%1), so it cannot be undone as one change. The "
+"restore points in Settings ▸ System ▸ Recovery include the one taken just "
+"before it."
+msgstr ""
+
+msgctxt "Store|"
+msgid "it stopped partway"
 msgstr ""
 
 msgctxt "Store|"
 msgid ""
-"nyxus-update reverts exactly what its last update changed, between the "
-"snapshots it took before and after. Work you did since is kept. If that "
-"update has no snapshot pair, it says so and changes nothing. You will be "
-"asked for the administrator password."
+"No snapshot pair was recorded around that update, so the Store cannot undo "
+"exactly that one, and it will not undo a different one instead. The restore "
+"points in Settings ▸ System ▸ Recovery are the way back."
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"The undo tool (nyxus-update) is not on this computer. The restore points in "
+"Settings ▸ System ▸ Recovery are the way back."
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"The installed undo tool is too old to be told which update to undo, so it "
+"could undo a different one. Update the system to get the newer tool, or use "
+"the restore points in Settings ▸ System ▸ Recovery."
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"The undo tool says a different update is the last one, but the update "
+"history still shows this one, so the Store cannot show you what would be "
+"undone. It will not undo an update it cannot show. The restore points in "
+"Settings ▸ System ▸ Recovery are the way back."
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"The undo tool could not tell which update to undo, because an earlier update "
+"run stopped partway and left an unfinished snapshot. Nothing was changed. "
+"The Store will not offer Undo for this update again. The restore points in "
+"Settings ▸ System ▸ Recovery are the way back."
+msgstr ""
+
+msgctxt "Store|"
+msgid "Could not read the update history."
+msgstr ""
+
+msgctxt "Store|"
+msgid "No update to undo"
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"The update history (pacman.log) has no system update in it, so there is "
+"nothing to undo here. Settings ▸ System ▸ Recovery lists the restore points."
+msgstr ""
+
+msgctxt "Store|"
+msgid "Open Recovery"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Close"
+msgstr "Fermer"
+
+#, qt-format
+msgctxt "Store|"
+msgid "The update of %1 cannot be undone here"
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"The Store cannot pin the undo to that update, so it does not offer one. "
+"Settings ▸ System ▸ Recovery lists the restore points."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Undo the update of %1?"
 msgstr ""
 
 #, qt-format
 msgctxt "Store|"
 msgid ""
-"Last automatic update: %1 (it left snapshots %2 and %3; sudo snapper -c root "
-"undochange %2..%3 also reverts it)."
+"This puts back exactly what that update changed (%1 packages), using the "
+"snapshots taken just before and after it. Everything you did since is kept, "
+"and a safety snapshot is taken first so the undo itself can be undone. If "
+"another update landed in the meantime, nothing is changed and you are told. "
+"You will be asked for the administrator password."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Snapshots %1 → %2"
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"It changed the kernel or the graphics driver: restart as soon as the undo is "
+"done, and do not switch off while it runs."
 msgstr ""
 
 msgctxt "Store|"
@@ -51625,6 +55423,22 @@ msgstr ""
 msgctxt "Store|"
 msgid "It did not finish (error %1). The log below says why."
 msgstr ""
+
+msgctxt "Store|"
+msgid "Update the system first"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Clean up the cache"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Look again"
+msgstr "Chercher à nouveau"
 
 msgctxt "Store|"
 msgid "(test mode: nothing was really changed)"
@@ -51782,6 +55596,12 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Reload everything"
+msgstr ""
+
+msgctxt "Store|"
+msgid ""
+"Test mode: sample data, and every install, update and uninstall runs against "
+"a stand-in package manager. Nothing on this computer changes."
 msgstr ""
 
 msgctxt "Store|"
@@ -53141,6 +56961,22 @@ msgid "Test run"
 msgstr ""
 
 msgctxt "StoreUpdates|"
+msgid "Up to date"
+msgstr "À jour"
+
+msgctxt "StoreUpdates|"
+msgid "Failed"
+msgstr "En échec"
+
+msgctxt "StoreUpdates|"
+msgid "Warning"
+msgstr "Avertissement"
+
+msgctxt "StoreUpdates|"
+msgid "Note"
+msgstr "Remarque"
+
+msgctxt "StoreUpdates|"
 msgid "Updates"
 msgstr "Mises à jour"
 
@@ -53215,7 +57051,59 @@ msgid "Schedule…"
 msgstr ""
 
 msgctxt "StoreUpdates|"
-msgid "Undo last update…"
+msgid "Could not read the update history"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "No system update in the history yet"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreUpdates|"
+msgid "Last update · %1"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid ""
+"When an update runs, it shows here with what it changed and a way to undo it."
+msgstr ""
+
+#, qt-format
+msgctxt "StoreUpdates|"
+msgid "%1 packages changed"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreUpdates|"
+msgid "snapshots %1 → %2"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "no snapshot pair recorded"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "kernel or driver included"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "did not finish"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "Hide changes"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "What changed"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "Undo this update…"
+msgstr ""
+
+msgctxt "StoreUpdates|"
+msgid "Open Recovery"
 msgstr ""
 
 msgctxt "StoreUpdates|"
@@ -54446,6 +58334,10 @@ msgctxt "ToastCard|"
 msgid "Send"
 msgstr ""
 
+msgctxt "ToastCard|"
+msgid "Dismiss"
+msgstr ""
+
 msgctxt "ToastStack|"
 msgid "Dismiss"
 msgstr ""
@@ -54648,6 +58540,104 @@ msgctxt "UpdateWatch|"
 msgid "Open Store"
 msgstr ""
 
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "Restart to finish updating: %1"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Restart planned for tonight"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid ""
+"Your computer will restart at %1 to finish updating. Cancel any time in "
+"Settings > Updates."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Tonight's restart did not happen"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid ""
+"%1 would not close, so nothing was restarted. The update still needs a "
+"restart."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid ""
+"Something would not let the computer restart. The update still needs a "
+"restart."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Restart now"
+msgstr "Redémarrer maintenant"
+
+msgctxt "UpdateWatch|"
+msgid "Tonight"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Restart to finish updating"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "%1 were updated. Restart to use them."
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "%1 was updated. Restart to use it."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Remind me later"
+msgstr "Me le rappeler plus tard"
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid "Installing updates before the %1…"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "shut down"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "restart"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Updating first"
+msgstr ""
+
+#, qt-format
+msgctxt "UpdateWatch|"
+msgid ""
+"Your computer will %1 when the updates are installed. Do not switch it off."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "The update did not finish, so nothing was restarted."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Update did not finish"
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Nothing was restarted. Open Settings > Updates to see what happened."
+msgstr ""
+
+msgctxt "UpdateWatch|"
+msgid "Open Updates"
+msgstr ""
+
 msgctxt "UsbDock|"
 msgid "Removable"
 msgstr "Amovible"
@@ -54819,6 +58809,19 @@ msgid "Viewer"
 msgstr ""
 
 msgctxt "Viewer|"
+msgid "That is no longer in the Trash."
+msgstr ""
+
+msgctxt "Viewer|"
+msgid "There is no picture to print (clips cannot be printed)."
+msgstr ""
+
+#, qt-format
+msgctxt "Viewer|"
+msgid "%1 pictures"
+msgstr ""
+
+msgctxt "Viewer|"
 msgid "There is no picture to print."
 msgstr ""
 
@@ -54862,7 +58865,7 @@ msgid "Copies in black and white"
 msgstr ""
 
 msgctxt "Viewer|"
-msgid "Select one picture to print."
+msgid "Select the pictures to print."
 msgstr ""
 
 msgctxt "Viewer|"
@@ -55181,11 +59184,19 @@ msgid "Hold to see the original ()"
 msgstr ""
 
 msgctxt "Viewer|"
+msgid "Undo (Ctrl+Z)"
+msgstr ""
+
+msgctxt "Viewer|"
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr ""
+
+msgctxt "Viewer|"
 msgid "Revert"
 msgstr ""
 
 msgctxt "Viewer|"
-msgid "Back to the original (Ctrl+Z)"
+msgid "Back to the original; Undo brings it back"
 msgstr ""
 
 msgctxt "Viewer|"
@@ -55293,11 +59304,6 @@ msgctxt "Viewer|"
 msgid "Resized, PNG, WebP or black-and-white copies"
 msgstr ""
 
-#, qt-format
-msgctxt "Viewer|"
-msgid "%1 pictures"
-msgstr ""
-
 msgctxt "Viewer|"
 msgid "Slideshow of these"
 msgstr ""
@@ -55317,6 +59323,10 @@ msgstr "Copie impossible — %1"
 
 msgctxt "Viewer|"
 msgid "Untick (Esc)"
+msgstr ""
+
+msgctxt "Viewer|"
+msgid "None of these pictures can be shown."
 msgstr ""
 
 msgctxt "Viewer|"
@@ -55643,8 +59653,12 @@ msgid "See the original while held"
 msgstr ""
 
 msgctxt "ViewerHelp|"
-msgid "Revert"
-msgstr ""
+msgid "Undo"
+msgstr "Annuler"
+
+msgctxt "ViewerHelp|"
+msgid "Redo"
+msgstr "Rétablir"
 
 msgctxt "ViewerHelp|"
 msgid "Save a copy"
@@ -56373,6 +60387,10 @@ msgstr ""
 msgctxt "Weather|"
 msgid "Places"
 msgstr "Emplacements"
+
+msgctxt "Weather|"
+msgid "Remove place"
+msgstr ""
 
 msgctxt "Weather|"
 msgid "No saved places yet."
@@ -57126,8 +61144,10 @@ msgstr ""
 
 msgctxt "Welcome|"
 msgid ""
-"Three choices, all off until you say so. Nothing leaves this computer unless "
-"you turn it on."
+"Three choices. Each switch shows what this computer is doing right now and "
+"changes it as soon as you flip it. Crash reports never leave this computer. "
+"Weather location asks outside services, and Phone link talks to a phone you "
+"pair."
 msgstr ""
 
 msgctxt "Welcome|"
@@ -57135,29 +61155,11 @@ msgid "Keep crash reports"
 msgstr ""
 
 msgctxt "Welcome|"
-msgid ""
-"When an app crashes, save a report on this computer so the cause can be "
-"looked at. Never sent anywhere."
-msgstr ""
-
-msgctxt "Welcome|"
 msgid "Weather finds my place"
 msgstr ""
 
 msgctxt "Welcome|"
-msgid ""
-"Let Weather guess your city from your internet address. Off: you type a "
-"place yourself."
-msgstr ""
-
-msgctxt "Welcome|"
 msgid "Phone link"
-msgstr ""
-
-msgctxt "Welcome|"
-msgid ""
-"Allow pairing a phone (KDE Connect) for files, notifications and clipboard. "
-"You still approve each phone."
 msgstr ""
 
 msgctxt "Welcome|"
@@ -58143,4 +62145,152 @@ msgstr ""
 
 msgctxt "Widgets|"
 msgid "Player"
+msgstr ""
+
+msgctxt "WinBars|"
+msgid "Minimise"
+msgstr ""
+
+msgctxt "WinBars|"
+msgid "Restore"
+msgstr "Restaurer"
+
+msgctxt "WinBars|"
+msgid "Maximise"
+msgstr ""
+
+msgctxt "WinBars|"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "WinDeco|"
+msgid "no such window"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "title bars are switched off"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "a Nyxus window (its own title bar)"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "you chose: never for this app"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "tiled"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "full screen"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "too small to be a main window"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "you chose: always for this app"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "unnamed (a menu or tooltip)"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "known to draw its own title bar"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "known to have no title bar"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "being judged"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "this app"
+msgstr ""
+
+#, qt-format
+msgctxt "WinDeco|"
+msgid "Desktop %1"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Restore"
+msgstr "Restaurer"
+
+msgctxt "WinDeco|"
+msgid "Maximise"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Minimise"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Snap left"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Snap right"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Move to desktop"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Always on top"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Title bar"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Automatic"
+msgstr "Automatique"
+
+#, qt-format
+msgctxt "WinDeco|"
+msgid "Always show for %1"
+msgstr ""
+
+#, qt-format
+msgctxt "WinDeco|"
+msgid "Never show for %1"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "WinDeco|"
+msgid "Always wears a Nyxus title bar"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Never wears one"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Automatic · being looked at"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Automatic · it has no title bar of its own, so it wears one"
+msgstr ""
+
+msgctxt "WinDeco|"
+msgid "Automatic · it draws its own title bar"
+msgstr ""
+
+#, qt-format
+msgctxt "WinDeco|"
+msgid "Automatic · none: %1"
 msgstr ""

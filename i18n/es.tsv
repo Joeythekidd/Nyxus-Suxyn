@@ -3574,3 +3574,15 @@ Only %1 of %2 came back to %3: the rest was moved or deleted after you moved it.
 Nothing came back: those messages were moved or deleted after you moved them.	No volvió nada: esos mensajes se movieron o se eliminaron después de que los movieras.
 their folders	sus carpetas
 That can't be undone any more.	Eso ya no se puede deshacer.
+“%1” is read-only: you can open and copy from it, but not change it.	«%1» es de solo lectura: puedes abrirlo y copiar desde él, pero no cambiarlo.
+Add bookmark	Añadir marcador
+A name cannot contain “/”.	Un nombre no puede contener «/».
+Drop to bookmark	Suelta para añadir marcador
+New file	Archivo nuevo
+New folder or file	Carpeta o archivo nuevo
+Read-only	Solo lectura
+Reset column widths	Restablecer anchos de columna
+Resize column	Cambiar tamaño de columna
+That bookmark cannot move further.	Ese marcador no puede moverse más.
+That name cannot be used.	Ese nombre no se puede usar.
+Up one folder	Subir una carpeta
