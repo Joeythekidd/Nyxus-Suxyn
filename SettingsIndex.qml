@@ -616,7 +616,7 @@ Singleton {
           label: qsTranslate("SetPagePower", "Hibernate"), sub: "" },
         { key: "power", kind: "control",
           label: qsTranslate("SetPagePower", "Last sleep"),
-          sub: qsTranslate("SetPagePower", "lock, Wi-Fi, Bluetooth, sound and screens all came back") },
+          sub: qsTranslate("SetPagePower", "Nothing recorded yet · after each wake the sleep check writes down what came back") },
         { key: "power", kind: "control",
           label: qsTranslate("SetPagePower", "Recent sleeps"), sub: "" },
         { key: "storage", kind: "section",

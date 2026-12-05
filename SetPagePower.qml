@@ -362,6 +362,7 @@ SetPage {
 
     // ── last sleep (nyxus-resume-check) ──────────────────────────────────
     property var lastSleep: null
+    property bool lastSleepUnreadable: false
     readonly property string resumeFile: (Quickshell.env("XDG_STATE_HOME")
                                           || (Quickshell.env("HOME") + "/.local/state")) + "/nyxus/resume-last.json"
     FileView {
@@ -372,14 +373,16 @@ SetPage {
         printErrors: false
         onFileChanged: resumeView.reload()
         onLoaded: page.readLastSleep(resumeView.text())
-        onLoadFailed: page.lastSleep = null
+        onLoadFailed: { page.lastSleep = null; page.lastSleepUnreadable = false; }
     }
     function readLastSleep(text) {
         try {
             var j = JSON.parse(String(text || "").trim() || "null");
             page.lastSleep = (j && j.v === 1 && Array.isArray(j.problems)) ? j : null;
+            page.lastSleepUnreadable = page.lastSleep === null;
         } catch (e) {
             page.lastSleep = null;
+            page.lastSleepUnreadable = true;
         }
     }
     function sleepSpan(s) {
@@ -391,7 +394,9 @@ SetPage {
     }
     readonly property string lastSleepSub: {
         var r = page.lastSleep;
-        if (!r) return qsTr("Nothing recorded yet · after each wake the sleep check writes down what came back");
+        if (!r) return page.lastSleepUnreadable
+                       ? qsTr("The last sleep record could not be read · the next wake writes a new one")
+                       : qsTr("Nothing recorded yet · after each wake the sleep check writes down what came back");
         var parts = [];
         var when = r.woke_epoch ? new Date(r.woke_epoch * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : "";
         if (r.kind === "lost") parts.push(qsTr("Restarted instead of waking"));
@@ -404,7 +409,7 @@ SetPage {
                                                 : qsTr("battery −%1 %").arg(b.drop_pct.toFixed(1)));
         if (r.deep_sleep && r.deep_sleep.share !== null && r.deep_sleep.share !== undefined)
             parts.push(qsTr("deep sleep %1 %").arg(Math.round(r.deep_sleep.share * 100)));
-        if (r.ok) parts.push(qsTr("lock, Wi-Fi, Bluetooth, sound and screens all came back"));
+        if (r.ok) parts.push(qsTr("everything came back"));
         return parts.join(" · ");
     }
 
