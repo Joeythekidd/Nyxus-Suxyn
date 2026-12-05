@@ -148,6 +148,14 @@ r = io("import-ics", os.path.join(tmp, "half.ics"))
 check("broken events are skipped, not crashed on", r.get("ok") and r.get("added") == 0, r)
 check("bad .ics: no events appeared", rows() == [] or all(e.get("source") == "holiday" for e in rows()))
 
+# ── 3b. Outlook writes Windows zone names: "Eastern Standard Time" is America/New_York, not this machine's zone
+fresh_home()
+write(os.path.join(tmp, "outlook.ics"), "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:o1@fx\r\nDTSTART;TZID=Tokyo Standard Time:20261210T090000\r\n"
+      "DTEND;TZID=Tokyo Standard Time:20261210T100000\r\nSUMMARY:Tokyo call\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+io("import-ics", os.path.join(tmp, "outlook.ics"))
+tk = rows(pred=lambda e: e["title"] == "Tokyo call")
+check("a Windows zone name maps to its IANA zone", len(tk) == 1 and tk[0]["tz"] == "Asia/Tokyo", tk)
+
 # ── fixture server ─────────────────────────────────────────────────────────────────────────────────────
 SRV = tempfile.mkdtemp(dir=HOME)
 port, hport = free_port(), free_port()
