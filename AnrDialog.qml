@@ -43,6 +43,7 @@ Scope {
     property int woke: 0                 // how many cleared themselves because the program answered again
     property var demoRect: null          // { x, y, w, h } when there is no compositor to ask (the fence)
     property int _seq: 0
+    property bool keys: false            // the card on screen has the keyboard (Esc/Enter reach it); for state()
     readonly property int readyMs: 600   // READY_MS: a new card takes no press or key before this (R2-1)
 
     readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/anr"
@@ -135,7 +136,7 @@ Scope {
     function has(token: string): string { return anr._find(anr._cleanTok(token)) >= 0 && anr._cleanTok(token) !== "" ? "yes" : "no"; }
     function stateLine(): string {
         return (anr.open ? "open " + anr.app : "closed") + " queued=" + Math.max(0, anr.asks.length - 1) + " shown=" + anr.shown
-               + " woke=" + anr.woke + (anr.outcome !== "" ? " last=" + anr.outcome : "");
+               + " woke=" + anr.woke + (anr.outcome !== "" ? " last=" + anr.outcome : "") + (anr.open ? " keys=" + (anr.keys ? "yes" : "no") : "");
     }
 
     // Waits on the wrapper's pid with a pidfd (no polling) and ends when it does: Hyprland SIGKILLs the wrapper the
@@ -160,10 +161,15 @@ Scope {
     Behavior on _p { NumberAnimation { duration: Theme.durOpen; easing.type: Easing.BezierSpline; easing.bezierCurve: anr.open ? Theme.curveRise : Theme.curveSink } }
 
     // ── the veil on the frozen window ────────────────────────────────────
+    // The veil window stays up as long as there is a question, and only its look and its input come and go with
+    // veilOk: a layer window appearing while the card has the keyboard made the compositor take the keyboard from
+    // the card (Esc/Enter did nothing on the next card, fence q033c-esc7). Not shown, it is clear and lets every
+    // click through (an empty input mask).
     LazyLoader {
-        active: anr.open && anr.rect !== null && anr.scr !== null && anr.veilOk
+        active: anr.open && anr.scr !== null
         PanelWindow {
             id: veil
+            readonly property bool shows: anr.veilOk && anr.rect !== null
             // the rectangle can go null for a moment while the card moves to the next question (the loader is then
             // on its way out): read it through a fallback so no binding touches null
             readonly property var r: anr.rect || ({ x: 0, y: 0, w: 80, h: 60 })
@@ -180,11 +186,13 @@ Scope {
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             WlrLayershell.namespace: "nyxus-anr-veil"
+            mask: Region { item: veil.shows ? veilFill : null }
             Rectangle {
+                id: veilFill
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.46)
-                opacity: anr._p
+                opacity: veil.shows ? anr._p : 0
                 Rectangle {
                     anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: Theme.s4 }
                     height: 24
@@ -205,7 +213,7 @@ Scope {
                     }
                 }
             }
-            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; cursorShape: Qt.BusyCursor; onWheel: function (w) { w.accepted = true; } }
+            MouseArea { anchors.fill: parent; enabled: veil.shows; acceptedButtons: Qt.AllButtons; cursorShape: Qt.BusyCursor; onWheel: function (w) { w.accepted = true; } }
         }
     }
 
@@ -218,7 +226,7 @@ Scope {
             screen: anr.scr
             anchors { top: true; left: true }
             readonly property real cw: 460
-            property real colH: 160              // the current card's column (the card lives in the Repeater below)
+            property real colH: 160              // the card's column height (set by the card below)
             readonly property real ch: dlg.colH + 2 * Theme.s7
             implicitWidth: cw
             implicitHeight: ch
@@ -232,138 +240,148 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             WlrLayershell.namespace: "nyxus-anr"
 
-            // one fresh card per question: a "Close the app" armed on one app's card can never carry over to the
-            // next app's card (the Repeater builds a new delegate for every token)
-            Repeater {
-              model: anr.token !== "" ? [anr.token] : []
-              FocusScope {
-                id: card
-                required property string modelData
-                // a press or key that lands in the first moments after a card appears was aimed at the one before it
-                // (its app woke up, or it was answered): for readyMs the card takes nothing, not even the first
-                // click of "Close the app" that only arms it (R2-1). The catcher below swallows the presses.
-                property bool ready: false
-                readonly property double bornAt: Date.now()
-                function pick(kind) { if (card.ready && Date.now() - card.bornAt >= anr.readyMs) anr.answer(kind); }
-                Timer {
-                    interval: anr.readyMs
-                    running: true
-                    onTriggered: { card.ready = true; card.forceActiveFocus(); }
-                }
-                // nothing armed survives a change of card (the Repeater builds a fresh card per token; this holds even
-                // if the same card were ever reused)
-                Connections {
-                    target: anr
-                    function onTokenChanged() { closeBtn._armed = false; card.ready = false; }
-                }
-                focus: true
-                width: dlg.width
-                height: dlg.height
-                opacity: anr._p
-                Accessible.role: Accessible.AlertMessage
-                Accessible.name: qsTr("%1 is not responding").arg(anr.app)
-                Accessible.description: qsTr("Wait for it, or close the app.")
-                Keys.onEscapePressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
-                Keys.onReturnPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
-                Keys.onEnterPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
-                Keys.onPressed: function (ev) { if (!card.ready) ev.accepted = true; }   // Tab, Space: nothing yet
-                Binding { target: dlg; property: "colH"; value: col.implicitHeight }
-                // the card before this one may still hold the focus at this moment (it goes a moment later), so the
-                // focus is taken again on the next turn and once more when the card is ready: Esc/Enter reach it
-                Component.onCompleted: { card.forceActiveFocus(); Qt.callLater(function () { card.forceActiveFocus(); }); }
+            // ONE card that moves on from question to question. Every change of question starts it afresh: "Close the
+            // app" disarmed, and for readyMs it takes no press or key at all, not even the first click of "Close the
+            // app" that only arms it (R2-1): a click or key aimed at the question before (its app woke up, or it was
+            // just answered) never reaches the next app's card. The catcher below swallows the presses.
+            // (One card rather than a new one per question: swapping the card item made the compositor take the
+            // keyboard away from the card, so Esc/Enter did nothing on the next card, fence q033c-esc*.)
+            FocusScope {
+              id: card
+              visible: anr.token !== ""
+              property bool ready: false
+              property double bornAt: Date.now()
+              function pick(kind) { if (card.ready && Date.now() - card.bornAt >= anr.readyMs) anr.answer(kind); }
+              function fresh() {
+                  closeBtn._armed = false;
+                  card.ready = false;
+                  card.bornAt = Date.now();
+                  readyT.restart();
+                  card.forceActiveFocus();
+              }
+              Timer {
+                  id: readyT
+                  interval: anr.readyMs
+                  running: true
+                  onTriggered: { card.ready = true; card.forceActiveFocus(); }
+              }
+              Connections {
+                  target: anr
+                  function onTokenChanged() { if (anr.token !== "") card.fresh(); }
+              }
+              focus: true
+              onActiveFocusChanged: anr.keys = card.activeFocus
+              width: dlg.width
+              height: dlg.height
+              opacity: anr._p
+              Accessible.role: Accessible.AlertMessage
+              Accessible.name: qsTr("%1 is not responding").arg(anr.app)
+              Accessible.description: qsTr("Wait for it, or close the app.")
+              Keys.onEscapePressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
+              Keys.onReturnPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
+              Keys.onEnterPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
+              Keys.onPressed: function (ev) { if (!card.ready) ev.accepted = true; }   // Tab, Space: nothing yet
+              Binding { target: dlg; property: "colH"; value: col.implicitHeight }
+              Component.onCompleted: card.forceActiveFocus()
 
-                StartSlab {
-                    anchors.fill: parent
-                    cornerRadius: Theme.r3
-                    floorOn: true
-                    floorAlpha: Theme.floorAlpha
-                    seam: true
-                }
-                ColumnLayout {
-                    id: col
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s7 }
-                    spacing: Theme.s5
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.s5
-                        SetGlyph { Layout.alignment: Qt.AlignTop; name: "warn"; size: Theme.iconRow; color: Theme.copper }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.s2
-                            Text {
-                                renderType: Theme.textCrisp
-                                text: qsTr("NOT RESPONDING")
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.weight: Font.Medium
-                                font.letterSpacing: Theme.trackMicro * 2
-                                color: Theme.copper
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.fillWidth: true
-                                text: qsTr("%1 is not responding").arg(anr.app)
-                                font.family: Theme.fUiTitle
-                                font.pixelSize: Theme.tTitle
-                                font.weight: Font.Light
-                                color: Theme.text
-                                wrapMode: Text.WordWrap
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.fillWidth: true
-                                text: qsTr("It has stopped answering. You can wait a little longer for it to recover, or close it and lose anything in it you have not saved.")
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tBody
-                                color: Theme.textMuted
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.s4
-                        // more frozen apps wait their turn: said beside the buttons, so the card keeps its size
-                        Text {
-                            renderType: Theme.textCrisp
-                            Layout.fillWidth: true
-                            text: anr.asks.length === 2 ? qsTr("1 more app waiting")
-                                  : anr.asks.length > 2 ? qsTr("%1 more apps waiting").arg(anr.asks.length - 1) : ""
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            color: Theme.copper
-                            elide: Text.ElideRight
-                        }
-                        // the frozen window is out of sight (another window on top of it, or another desktop): bring
-                        // it forward so the user sees which app this is before choosing
-                        SetButton {
-                            visible: !anr.veilOk && anr.win !== null
-                            text: qsTr("Show it")
-                            onClicked: if (card.ready) WinCtl.focus(anr.addr)
-                        }
-                        SetButton {
-                            id: closeBtn
-                            text: qsTr("Close the app")
-                            danger: true
-                            confirmText: qsTr("Click again to close it")
-                            onClicked: card.pick("close")
-                        }
-                        SetButton {
-                            text: qsTr("Wait")
-                            primary: true
-                            onClicked: card.pick("wait")
-                        }
-                    }
-                }
-                // swallows every press while the card is new (above the buttons; hover still reaches them)
-                MouseArea {
-                    anchors.fill: parent
-                    z: 10
-                    enabled: !card.ready
-                    acceptedButtons: Qt.AllButtons
-                    onWheel: function (w) { w.accepted = true; }
-                }
-            }
+              StartSlab {
+                  anchors.fill: parent
+                  cornerRadius: Theme.r3
+                  floorOn: true
+                  floorAlpha: Theme.floorAlpha
+                  seam: true
+              }
+              ColumnLayout {
+                  id: col
+                  anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s7 }
+                  spacing: Theme.s5
+                  RowLayout {
+                      Layout.fillWidth: true
+                      spacing: Theme.s5
+                      SetGlyph { Layout.alignment: Qt.AlignTop; name: "warn"; size: Theme.iconRow; color: Theme.copper }
+                      ColumnLayout {
+                          Layout.fillWidth: true
+                          spacing: Theme.s2
+                          // more frozen apps wait their turn: said on the label line, so the card keeps its size and
+                          // the button row has room for "Show it"
+                          RowLayout {
+                              Layout.fillWidth: true
+                              spacing: Theme.s4
+                              Text {
+                                  renderType: Theme.textCrisp
+                                  text: qsTr("NOT RESPONDING")
+                                  font.family: Theme.fUi
+                                  font.pixelSize: Theme.tMicro
+                                  font.weight: Font.Medium
+                                  font.letterSpacing: Theme.trackMicro * 2
+                                  color: Theme.copper
+                              }
+                              Text {
+                                  renderType: Theme.textCrisp
+                                  Layout.fillWidth: true
+                                  horizontalAlignment: Text.AlignRight
+                                  text: anr.asks.length === 2 ? qsTr("1 more app waiting")
+                                        : anr.asks.length > 2 ? qsTr("%1 more apps waiting").arg(anr.asks.length - 1) : ""
+                                  font.family: Theme.fUi
+                                  font.pixelSize: Theme.tCaption
+                                  color: Theme.copper
+                                  elide: Text.ElideRight
+                              }
+                          }
+                          Text {
+                              renderType: Theme.textCrisp
+                              Layout.fillWidth: true
+                              text: qsTr("%1 is not responding").arg(anr.app)
+                              font.family: Theme.fUiTitle
+                              font.pixelSize: Theme.tTitle
+                              font.weight: Font.Light
+                              color: Theme.text
+                              wrapMode: Text.WordWrap
+                          }
+                          Text {
+                              renderType: Theme.textCrisp
+                              Layout.fillWidth: true
+                              text: qsTr("It has stopped answering. You can wait a little longer for it to recover, or close it and lose anything in it you have not saved.")
+                              font.family: Theme.fUi
+                              font.pixelSize: Theme.tBody
+                              color: Theme.textMuted
+                              wrapMode: Text.WordWrap
+                          }
+                      }
+                  }
+                  RowLayout {
+                      Layout.fillWidth: true
+                      spacing: Theme.s4
+                      Item { Layout.fillWidth: true }
+                      // the frozen window is out of sight (another window on top of it, or another desktop): bring
+                      // it forward so the user sees which app this is before choosing
+                      SetButton {
+                          visible: !anr.veilOk && anr.win !== null
+                          text: qsTr("Show it")
+                          onClicked: if (card.ready) WinCtl.focus(anr.addr)
+                      }
+                      SetButton {
+                          id: closeBtn
+                          text: qsTr("Close the app")
+                          danger: true
+                          confirmText: qsTr("Click again to close it")
+                          onClicked: card.pick("close")
+                      }
+                      SetButton {
+                          text: qsTr("Wait")
+                          primary: true
+                          onClicked: card.pick("wait")
+                      }
+                  }
+              }
+              // swallows every press while the card is new (above the buttons; hover still reaches them)
+              MouseArea {
+                  anchors.fill: parent
+                  z: 10
+                  enabled: !card.ready
+                  acceptedButtons: Qt.AllButtons
+                  onWheel: function (w) { w.accepted = true; }
+              }
             }
         }
     }
