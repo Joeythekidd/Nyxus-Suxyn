@@ -196,7 +196,9 @@ SetPage {
             visible: NearbyShare.ready && NearbyShare.pending !== null
             icon: "share"
             title: NearbyShare.pending ? qsTr("%1 wants to send you %2").arg(String(NearbyShare.pending.from.alias)).arg(NearbyShare.pending.kind === "text" ? qsTr("a message") : L.filesSummary(NearbyShare.pending.files)) : ""
-            sub: NearbyShare.pending && NearbyShare.pending.kind === "text" ? String(NearbyShare.pending.text || "").slice(0, 120) : qsTr("It is saved to %1 once you accept").arg(NearbyShare.folder)
+            // where it came from, and that LocalSend can not prove the sender (Q-034c): every offer asks
+            sub: !NearbyShare.pending ? "" : L.offerOrigin(NearbyShare.pending.from) + " · "
+                 + (NearbyShare.pending.kind === "text" ? String(NearbyShare.pending.text || "").slice(0, 120) : qsTr("It is saved to %1 once you accept").arg(NearbyShare.folder))
             Row {
                 spacing: Theme.s3
                 SetButton {
