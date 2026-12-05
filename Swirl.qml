@@ -46,6 +46,7 @@
 // them there first. qsb shaders rebuild with shell/shaders/build.sh.
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 
 Item {
     id: root
@@ -1480,22 +1481,44 @@ Item {
         root._roamStep();
         root._boltLive = (root._bolts[0] || root._bolts[1]) ? root._boltStep() : false;
         if (root._open) root._kickChain();
-        if (root.detSeed !== 0 && root.detAt.indexOf(root._stepCount) >= 0) { root._detHold = true; root.detPause(root._stepCount); }
+        if (root.detSeed !== 0 && root.detAt.indexOf(root._stepCount) >= 0) root._detPause(root._stepCount);
     }
 
-    // ── FENCE TEST HOOK · REPRODUCIBLE SOLVE (Q-002d, 2026-12-04) ─────────────────────────────────────────
-    // `detSeed` != 0 (the host sets it from NYXUS_SWIRL_DET, never set in a real session) makes this instance's
-    // field a pure function of its step count: every random draw comes from a seeded generator, every step
-    // advances exactly `detDt` (the 165 Hz cadence's own 2 x 6 ms), and the mood pulse (a load reading) is held
-    // at 0. Two builds can then be compared frame for frame at the same step (`detAt`: the steps at which the
-    // field pauses and `detPause(step)` fires so the host can grab it; `detResume()` carries on). Off (0) nothing
-    // here runs and every draw is Math.random() as before.
-    property int detSeed: 0
+    // ── FENCE TEST HOOK · REPRODUCIBLE SOLVE (Q-002d, 2026-12-04/05) ───────────────────────────────────────
+    // Only for a `vsyncCadence` host (the bar) started with NYXUS_SWIRL_DET=<seed> in its environment, which no
+    // real session sets: `detSeed` != 0 makes this field a pure function of its step count. Every random draw
+    // comes from a seeded generator, every step advances exactly `detDt` (the 165 Hz cadence's own 2 x 6 ms) and
+    // the mood pulse (a load reading) is held at 0. Two builds can then be compared frame for frame:
+    // NYXUS_SWIRL_DET_AT=<step,step,...> pauses the field at those steps, NYXUS_SWIRL_DET_DIR gets win-<step>.png
+    // (this window's own picture) and the field stays paused NYXUS_SWIRL_DET_HOLD ms more (time for a screen
+    // capture) before it carries on. Unset: detSeed 0, every draw is Math.random() and nothing here runs.
+    readonly property int detSeed: vsyncCadence ? (parseInt(Quickshell.env("NYXUS_SWIRL_DET") || "0") || 0) : 0
     property real detDt: 0.012
-    property var detAt: []
-    signal detPause(int step)
+    readonly property var detAt: detSeed === 0 ? []
+        : String(Quickshell.env("NYXUS_SWIRL_DET_AT") || "").split(",").filter(x => x.length > 0).map(x => parseInt(x))
     property bool _detHold: false
     property int _detS: 0
+    property int _detStep: 0
+    function _detPause(k) { _detHold = true; _detStep = k; detShot.restart(); }
+    Timer {
+        id: detShot
+        interval: 600
+        onTriggered: {
+            const w = root._win, dir = Quickshell.env("NYXUS_SWIRL_DET_DIR") || Quickshell.env("XDG_RUNTIME_DIR");
+            const ok = w && w.contentItem.grabToImage(function (r) {
+                const path = dir + "/win-" + root._detStep + ".png";
+                console.warn("SWIRLDET step", root._detStep, "saved", path, r.saveToFile(path), "time", root.time.toFixed(4));
+                detHold.restart();
+            });
+            console.warn("SWIRLDET pause at", root._detStep, "grab requested", !!ok);
+            if (w) w.update();              // the paused field asks for no frames; the grab needs one
+        }
+    }
+    Timer {
+        id: detHold
+        interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_HOLD") || "0") || 0)
+        onTriggered: { console.warn("SWIRLDET resume after", root._detStep); root._detHold = false; }
+    }
     function _rand() {
         if (detSeed === 0) return Math.random();
         // mulberry32
@@ -1506,7 +1529,6 @@ Item {
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     }
-    function detResume() { _detHold = false; }
 
     // ── THE VSYNC CADENCE (aw-swirl-lag, owner 2026-12-01: "the swirls look like they're lagging") ──
     // With more than one window on screen Qt advances animations from a timer of int(1000 / refresh) ms

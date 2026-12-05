@@ -1035,12 +1035,6 @@ PanelWindow {
         restOpacity: 1.0
         // bar-fog-perf: out of sight = idle (see WHEN NOBODY CAN SEE THE BAR above)
         hold: seam.fogHeld
-        // FENCE TEST HOOK (Q-002d): NYXUS_SWIRL_DET=<seed> makes this field reproducible (Swirl § REPRODUCIBLE SOLVE);
-        // NYXUS_SWIRL_DET_AT=<step,step,...> pauses it there and NYXUS_SWIRL_DET_DIR gets seam-<step>.png of this
-        // window, so two builds can be compared frame for frame. Unset (every real session): detSeed 0, nothing runs.
-        detSeed: parseInt(Quickshell.env("NYXUS_SWIRL_DET") || "0") || 0
-        detAt: String(Quickshell.env("NYXUS_SWIRL_DET_AT") || "").split(",").filter(x => x.length > 0).map(x => parseInt(x))
-        onDetPause: step => detShot.take(step)
         stallGate: true
         // bar-fog-perf: the OPTIONAL resting rate, OFF by default (0 = always 72 Hz = the approved motion).
         // Measured (3 seeds, lab): at 48 Hz the fog keeps its brightness, colour and detail but moves ~22%
@@ -1841,23 +1835,6 @@ PanelWindow {
             }
             walk(p, 0, "");
             return JSON.stringify(out);
-        }
-    }
-
-    // FENCE TEST HOOK (Q-002d): the grab for a paused deterministic step (see `detSeed` on the paint above)
-    Timer {
-        id: detShot
-        property int step: 0
-        interval: 600
-        function take(k) { step = k; restart(); }
-        onTriggered: {
-            const ok = seam.contentItem.grabToImage(function (r) {
-                const path = (Quickshell.env("NYXUS_SWIRL_DET_DIR") || Quickshell.env("XDG_RUNTIME_DIR")) + "/seam-" + detShot.step + ".png";
-                console.warn("SWIRLDET step", detShot.step, "saved", path, r.saveToFile(path), "time", paint.time.toFixed(4));
-                paint.detResume();
-            });
-            console.warn("SWIRLDET pause at", detShot.step, "grab requested", ok);
-            if (paint._win) paint._win.update();     // the paused field asks for no frames; the grab needs one
         }
     }
 }
