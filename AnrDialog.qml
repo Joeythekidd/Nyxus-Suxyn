@@ -100,7 +100,7 @@ Scope {
         anr.shown++;
         anr._write("ack-" + tok, String(anr.shown));    // "I have it" (queued counts): without this the wrapper runs the stock dialog
         if (pid > 1)
-            watchC.createObject(anr, { tok: tok, command: ["python3", "-I", "-c", anr.watchPy, String(pid)] }).running = true;
+            watchC.createObject(anr, { tok: tok, command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", "-c", anr.watchPy, String(pid)] }).running = true;
         return (anr.asks.length > 1 ? "queued " : "shown ") + nm;
     }
     function demo(name: string): string {
@@ -140,7 +140,7 @@ Scope {
 
     // Waits on the wrapper's pid with a pidfd (no polling) and ends when it does: Hyprland SIGKILLs the wrapper the
     // moment the program answers again. A pid that is gone already, or now belongs to something that is not the
-    // dialog (reused), counts as gone. Read-only.
+    // dialog (reused), counts as gone. Read-only. setpriv --pdeathsig: the kernel ends the watcher with the shell (Q-043).
     readonly property string watchPy: "import os,select,sys\n"
         + "p=int(sys.argv[1])\n"
         + "try:\n fd=os.pidfd_open(p)\nexcept OSError:\n sys.exit(0)\n"
