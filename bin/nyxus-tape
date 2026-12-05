@@ -740,7 +740,13 @@ def player_sink() -> str:
 # The player's OWN per-app volume is still applied by PipeWire at that point
 # (cubic); stream_gain() undoes it. A per-app MUTE cannot be undone.
 EVENT_APPS = ("nyxus-sound", "canberra", "libcanberra", "speech-dispatcher",
-              "notify", "quickshell", "EventDing")
+              "notify", "quickshell", "EventDing",
+              # the shell's UI sounds are played by nyxus-sfx / nyxus-sound via pw-play or paplay;
+              # those are short-lived players, never the music (ls-tape-no-ui-sounds, 2026-12-04)
+              "paplay", "pw-play", "pw-cat", "aplay", "speech", "espeak", "piper")
+# a stream whose media.name is a path INSIDE a sound-theme directory is a UI sound whatever app
+# played it. Bare file names / extensions are NOT matched: mpv names its stream "song.ogg".
+UI_SOUND_NAME = re.compile(r'media\.name\s*=\s*"(?:/usr(?:/local)?/share/sounds/|[^"]*/\.local/share/sounds/|~/\.local/share/sounds/)')
 
 
 def _blocks() -> list:
@@ -748,22 +754,29 @@ def _blocks() -> list:
     return [b for b in out.split("Sink Input #") if b.strip()]
 
 
-def player_stream() -> tuple:
+def is_ui_stream(b: str) -> bool:
+    """True for a sink-input block that is an event / UI sound, never a song."""
+    app = re.search(r'application\.name\s*=\s*"([^"]*)"', b)
+    app = app.group(1) if app else ""
+    return bool(
+        re.search(r'media\.role\s*=\s*"?(event|notification|a11y|phone)', b)
+        or any(x.lower() in app.lower() for x in EVENT_APPS)
+        or re.search(r'media\.name\s*=\s*"(?:ui-|nyxus-|bell|audio-volume)', b)
+        or UI_SOUND_NAME.search(b))
+
+
+def player_stream(blocks=None) -> tuple:
     """(index, sink_name, gain, muted) of the player's sink-input, or
     ("", "", 1.0, False). Event/UI streams are never chosen."""
     best = None
-    for b in _blocks():
+    for b in (blocks if blocks is not None else _blocks()):
         m = re.match(r"\s*(\d+)", b)
         sk = re.search(r"^\s*Sink:\s*(\d+)\s*$", b, re.M)
         if not m or not sk:
             continue
         app = re.search(r'application\.name\s*=\s*"([^"]*)"', b)
         app = app.group(1) if app else ""
-        if re.search(r'media\.role\s*=\s*"?(event|notification|a11y|phone)', b):
-            continue
-        if any(x.lower() in app.lower() for x in EVENT_APPS):
-            continue
-        if re.search(r'media\.name\s*=\s*"(?:ui-|nyxus-|bell|audio-volume)', b):
+        if is_ui_stream(b):
             continue
         score = 1
         if re.search(r"media\.role\s*=\s*\"?music", b) or \
