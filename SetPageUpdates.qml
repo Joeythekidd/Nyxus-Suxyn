@@ -974,8 +974,10 @@ SetPage {
         if (bottom > f.contentY + f.height - Theme.s6) f.contentY = Math.min(bottom - f.height + Theme.s8, f.contentHeight - f.height);
         else if (top < f.contentY) f.contentY = Math.max(0, top - Theme.s8);
     }
-    onUndoHeadlineChanged: if (page.undoHeadline !== "") Qt.callLater(page.showUndoAnswer, undoAnswerRow)
-    onTxBusyChanged: if (page.txBusy) Qt.callLater(page.showUndoAnswer, undoBusyRow)
+    // after the layout has placed the new row (a frame later is not always enough while the card regrows)
+    Timer { id: answerTimer; interval: 180; property var item: null; onTriggered: page.showUndoAnswer(item) }
+    onUndoHeadlineChanged: if (page.undoHeadline !== "") { answerTimer.item = undoAnswerRow; answerTimer.restart(); }
+    onTxBusyChanged: if (page.txBusy) { answerTimer.item = undoBusyRow; answerTimer.restart(); }
     function lookAgainSoft() { if (!luProc.running) luProc.running = true; }
     Timer { interval: 200000; running: undoPreview.running; onTriggered: if (undoPreview.running) undoPreview.running = false }
     Timer { interval: 3960000; running: undoTx.running; onTriggered: if (undoTx.running) undoTx.running = false }
