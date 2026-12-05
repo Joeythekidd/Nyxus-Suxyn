@@ -1412,6 +1412,34 @@ def _ics_dates(v: str, params: str) -> list:
     return out
 
 
+# Windows time-zone names (Outlook, Exchange, Teams invites) -> IANA, for the common ones (CLDR windowsZones).
+_WIN_TZ = {k.lower(): v for k, v in {
+    "Dateline Standard Time": "Etc/GMT+12", "Hawaiian Standard Time": "Pacific/Honolulu",
+    "Alaskan Standard Time": "America/Anchorage", "Pacific Standard Time": "America/Los_Angeles",
+    "US Mountain Standard Time": "America/Phoenix", "Mountain Standard Time": "America/Denver",
+    "Central Standard Time": "America/Chicago", "Canada Central Standard Time": "America/Regina",
+    "Central America Standard Time": "America/Guatemala", "Eastern Standard Time": "America/New_York",
+    "US Eastern Standard Time": "America/Indiana/Indianapolis", "Atlantic Standard Time": "America/Halifax",
+    "Newfoundland Standard Time": "America/St_Johns", "SA Eastern Standard Time": "America/Cayenne",
+    "E. South America Standard Time": "America/Sao_Paulo", "Argentina Standard Time": "America/Buenos_Aires",
+    "Mexico Standard Time": "America/Mexico_City", "Central Standard Time (Mexico)": "America/Mexico_City",
+    "UTC": "UTC", "Coordinated Universal Time": "UTC", "GMT Standard Time": "Europe/London",
+    "Greenwich Standard Time": "Atlantic/Reykjavik", "W. Europe Standard Time": "Europe/Berlin",
+    "Central Europe Standard Time": "Europe/Budapest", "Central European Standard Time": "Europe/Warsaw",
+    "Romance Standard Time": "Europe/Paris", "E. Europe Standard Time": "Europe/Chisinau",
+    "FLE Standard Time": "Europe/Kiev", "GTB Standard Time": "Europe/Bucharest", "Turkey Standard Time": "Europe/Istanbul",
+    "Israel Standard Time": "Asia/Jerusalem", "South Africa Standard Time": "Africa/Johannesburg",
+    "Russian Standard Time": "Europe/Moscow", "Arabian Standard Time": "Asia/Dubai", "Arab Standard Time": "Asia/Riyadh",
+    "Iran Standard Time": "Asia/Tehran", "Pakistan Standard Time": "Asia/Karachi", "India Standard Time": "Asia/Kolkata",
+    "Nepal Standard Time": "Asia/Kathmandu", "Bangladesh Standard Time": "Asia/Dhaka", "SE Asia Standard Time": "Asia/Bangkok",
+    "China Standard Time": "Asia/Shanghai", "Singapore Standard Time": "Asia/Singapore", "Taipei Standard Time": "Asia/Taipei",
+    "Tokyo Standard Time": "Asia/Tokyo", "Korea Standard Time": "Asia/Seoul", "W. Australia Standard Time": "Australia/Perth",
+    "Cen. Australia Standard Time": "Australia/Adelaide", "AUS Central Standard Time": "Australia/Darwin",
+    "E. Australia Standard Time": "Australia/Brisbane", "AUS Eastern Standard Time": "Australia/Sydney",
+    "Tasmania Standard Time": "Australia/Hobart", "New Zealand Standard Time": "Pacific/Auckland",
+}.items()}
+
+
 def parse_ics(text: str) -> list[dict]:
     """VEVENTs of an .ics text. Properties of a nested component (a VALARM) are
     kept apart from the event's own, so an alarm's DESCRIPTION can no longer
@@ -1460,7 +1488,8 @@ def parse_ics(text: str) -> list[dict]:
         tzm = re.search(r"TZID=\"?([^;:\"]+)", e["DTSTART"][1] or "", re.I)
         tz = tzm.group(1).strip() if (tzm and not all_day and not e["DTSTART"][0].strip().endswith("Z")) else ""
         if tz and not cl.valid_tz(tz):
-            tz = ""
+            tz = _WIN_TZ.get(tz.strip().lower(), "")           # Outlook / Exchange write Windows zone names
+            tz = tz if (tz and cl.valid_tz(tz)) else ""
         en = None
         if "DTEND" in e:
             try:
