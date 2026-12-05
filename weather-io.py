@@ -177,7 +177,20 @@ def cmd_show() -> None:
         json.dump({"ok": True, "empty": True, "units": conf.get("units", "imperial"),
                    "places": conf.get("places") or [], "name": ""}, sys.stdout)
         return
-    cmd_fetch()
+    _fetch_or_say(conf)
+
+
+def _fetch_or_say(conf: dict) -> None:
+    """cmd_fetch, but offline (or any failed fetch) it still answers in JSON with the place and the chosen
+    units, instead of dying with a traceback: Settings > Weather > Units read nothing back from a dead
+    process and sat on "Changing…" with the old unit shown, though the change was already saved
+    (set-coverage-1205, found by use in the network-less fence)."""
+    try:
+        cmd_fetch()
+    except Exception as e:  # noqa: BLE001 — every failure is put into words by _why
+        kind, words = _why(e)
+        json.dump({"ok": False, "kind": kind, "error": words, "units": conf.get("units", "imperial"),
+                   "places": conf.get("places") or [], "name": conf.get("name") or ""}, sys.stdout)
 
 
 def cmd_fetch() -> None:
@@ -249,7 +262,7 @@ def cmd_units() -> None:
     conf["units"] = "imperial" if conf.get("units") != "imperial" else "metric"
     if not _save_conf(conf):
         return
-    cmd_fetch()
+    _fetch_or_say(conf)     # the switch is saved; a failed refetch is said, not a crash
 
 
 def cmd_place(name: str) -> None:

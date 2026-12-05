@@ -299,6 +299,8 @@ SetPagePrivacy       1.0 SetPagePrivacy.qml
 SetPagePermissions   1.0 SetPagePermissions.qml
 SetPageSecurity      1.0 SetPageSecurity.qml
 SetPageSecboot       1.0 SetPageSecboot.qml
+SetPageSearch        1.0 SetPageSearch.qml
+ScreenFlash          1.0 ScreenFlash.qml
 SetPageCompositor    1.0 SetPageCompositor.qml
 # Settings ▸ System ▸ Reset (schema state, dry run, reset all).
 SetPageReset         1.0 SetPageReset.qml
