@@ -1943,6 +1943,16 @@ def cmd_sub_remove(cid: str) -> None:
     err = cl.forget(cid)
     if err:
         return _out({"ok": False, "error": err})
+    if c["sub"].get("account"):                         # the account no longer lists it (Settings › Online accounts)
+        try:
+            import nyxus_accounts as acc
+            accts = acc.load()
+            for a in accts:
+                if a["id"] == c["sub"]["account"]:
+                    a["calendars"] = [x for x in a.get("calendars", []) if x.get("id") != cid]
+            acc.save(accts)
+        except Exception:
+            pass
     try:
         _sub_path(cid).unlink()
     except OSError:
