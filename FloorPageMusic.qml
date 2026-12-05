@@ -670,7 +670,8 @@ Item {
                         height: 40
                         enabled: MediaSource.canGoPrevious
                         opacity: enabled ? 1 : 0.35
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: tipH_MediaSourceprevious; cursorShape: Qt.PointingHandCursor }
+                        KitTip { hovered: tipH_MediaSourceprevious.hovered; text: qsTr("Previous") }
                         TapHandler { onTapped: MediaSource.previous() }
                         MediaGlyph {
                             anchors.centerIn: parent
@@ -683,7 +684,8 @@ Item {
                         width: 52
                         height: 40
                         enabled: MediaSource.canTogglePlaying
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: tipH_MediaSourcetogglePlaying; cursorShape: Qt.PointingHandCursor }
+                        KitTip { hovered: tipH_MediaSourcetogglePlaying.hovered; text: qsTr("Play / Pause") }
                         TapHandler { onTapped: MediaSource.togglePlaying() }
                         CutRect {
                             anchors.fill: parent
@@ -704,7 +706,8 @@ Item {
                         height: 40
                         enabled: MediaSource.canGoNext
                         opacity: enabled ? 1 : 0.35
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        HoverHandler { id: tipH_MediaSourcenext; cursorShape: Qt.PointingHandCursor }
+                        KitTip { hovered: tipH_MediaSourcenext.hovered; text: qsTr("Next") }
                         TapHandler { onTapped: MediaSource.next() }
                         MediaGlyph {
                             anchors.centerIn: parent

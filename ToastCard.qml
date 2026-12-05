@@ -532,6 +532,7 @@ Item {
                 acceptedButtons: Qt.LeftButton
                 onClicked: card.closeRequested("close")
             }
+            KitTip { hovered: closeArea.containsMouse; text: qsTr("Dismiss"); alignEnd: true }
         }
     }
 
