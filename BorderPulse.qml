@@ -381,15 +381,13 @@ Item {
     //     constants (border_size, rounding_power, borderangle) go once, and again after anything that
     //     can have replaced them: a Hyprland config reload, a look change, coming back from not-live.
     //     Near the ends of the fade the 8-bit colours repeat for a few ticks; those ticks send nothing.
+    // `away` is AwayWatch's (Q-002b): the same IdleMonitor (300 s, inhibitors respected) and the same
+    // Beat.hot rule that lived here, moved to one place so the bar fog's away pause reads the identical answer.
+    // The D1 condition (`_awayCovers`) stays HERE: it is the rim's own rule, not the fog's.
     property bool locked: false
     property bool covered: false
-    IdleMonitor {
-        id: away
-        timeout: 300
-        respectInhibitors: true
-    }
     // D1: true only when the screensaver will be up over the screen no later than `away` fires.
-    readonly property bool _awayCovers: Prefs.saverEnabled && Prefs.saverSecs <= away.timeout
+    readonly property bool _awayCovers: Prefs.saverEnabled && Prefs.saverSecs <= AwayWatch.timeoutSecs
     // A window counts when its workspace is the one shown on its monitor (`active`), or it sits on a special
     // workspace (scratchpad) that a monitor is showing right now. Minimised windows live on
     // `special:minimized`, which is never shown, so they do not keep the writer awake. Fail OPEN: a window
@@ -418,7 +416,7 @@ Item {
         return false;
     }
     readonly property bool live: !root.locked && !root.covered && root._windowsShown
-                                 && (!root._awayCovers || !away.isIdle || (Beat.enabled && Beat.hot))
+                                 && (!root._awayCovers || !AwayWatch.away)
     onLiveChanged: {
         if (!root.live) return;
         root._lastTickMs = Date.now();
@@ -593,7 +591,7 @@ Item {
     IpcHandler {
         target: "borderpulse"
         function state(): string {
-            return JSON.stringify({ live: root.live, locked: root.locked, covered: root.covered, away: away.isIdle, awayCovers: root._awayCovers,
+            return JSON.stringify({ live: root.live, locked: root.locked, covered: root.covered, away: AwayWatch.idle, awayCovers: root._awayCovers,
                                     windowsShown: root._windowsShown, writes: root.writes, iceT: root.iceT });
         }
     }

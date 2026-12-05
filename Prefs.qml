@@ -434,6 +434,10 @@ Singleton {
     readonly property real barVizStrength: Math.max(0.5, Math.min(2.0, adapter.bar_viz_strength > 0 ? Number(adapter.bar_viz_strength) : 1.35))
     readonly property real barVizSize: Math.max(0.8, Math.min(3.0, adapter.bar_viz_size > 0 ? Number(adapter.bar_viz_size) : 1.8))
     readonly property real barFogSpeed: Math.max(0.25, Math.min(1.5, Number(adapter.bar_fog_speed) || 1.0))
+    // Q-002b (owner, decision #28): the bar fog holds still on its current frame after 5 min with no input
+    // and no audible music (AwayWatch.away), and carries on from that frame the moment you are back. On by
+    // default; Settings ▸ Appearance ▸ Living paint turns it off.
+    readonly property bool barFogAwayPause: adapter.bar_fog_away_pause
 
     // ── starlight (Starlight.qml; the RR headliner — WIP-204) ──────────
     readonly property bool starlightEnabled: adapter.starlight_enabled
@@ -877,6 +881,12 @@ Singleton {
     readonly property bool  saverEnabled: adapter.power.saver_on !== 0
     readonly property int   saverSecs:    Math.max(15, adapter.power.saver_secs)
     readonly property int   lockSecs:     adapter.power.lock_secs
+    // Q-031 (decision #4): the screen goes dark after this long idle, plugged in / on battery. 0 = never.
+    // Screensaver.qml owns the stage; PowerRule.displaySecs picks the one that applies and floors hand edits.
+    readonly property int   displaySecs:        adapter.power.display_secs
+    readonly property int   displaySecsBattery: adapter.power.display_secs_battery
+    // Q-031 (pow-thermal): ThermalWatch's "running hot" notice. 1 = on (default).
+    readonly property bool  heatNotice:         adapter.power.heat_toast !== 0
 
     // Is the chain coherent? A lock timer at or below the saver timer means
     // the screensaver would be replaced by the lock in the same breath, or
@@ -1085,6 +1095,7 @@ Singleton {
             property string bar_fog_bolt_colors: "moon"
             property bool bar_fog_inlay: true
             property real bar_fog_speed: 1.0
+            property bool bar_fog_away_pause: true
             property real bar_viz_strength: 1.35
             property real bar_viz_size: 1.8   // 'Visualizer size': 1 = hairline field as before; >1 = wider strokes + taller reach (Joseph 12-02: 'far away, bring it in close')
             // The RR Starlight headliner over the wallpaper — ON by default:
@@ -1262,6 +1273,10 @@ Singleton {
                 property int saver_on:   1
                 property int saver_secs: 300
                 property int lock_secs:  600
+                // Q-031, additive: screen off (decision #4: 10 min, "Never" = 0) and the heat notice.
+                property int display_secs:         600
+                property int display_secs_battery: 600
+                property int heat_toast:           1
             }
         }
     }

@@ -307,7 +307,7 @@ Item {
         lib._watching = key;
         if (watcher.running) watcher.running = false;
         if (!lib.watchRoots.length) return;
-        watcher.command = ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
+        watcher.command = ["setpriv", "--pdeathsig", "TERM", "nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
                            "--format", "%e|%w%f"].concat(lib.watchRoots);
         watcher.running = true;
     }
@@ -558,6 +558,10 @@ Item {
     property string phoneErr: ""
     Timer { interval: 1500; running: true; onTriggered: lib.loadPhones() }
     function loadPhones() {
+        if (!SettingsStore.boolValue("phone_link_enabled", false)) {     // Q-014: asking KDE Connect would start it
+            lib.phones = []; lib.phonesOffline = 0; lib.phoneErr = "";
+            return;
+        }
         lib.call(["phones"], function (j) {
             lib.phones = (j && j.phones) ? j.phones : [];
             lib.phonesOffline = (j && j.pairedOffline) || 0;

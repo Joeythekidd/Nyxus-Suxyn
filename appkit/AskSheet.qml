@@ -150,6 +150,7 @@ Item {
     }
 
     Rectangle {
+        Accessible.ignored: true
         anchors.fill: parent
         opacity: sh._p
         color: Theme.soften(Theme.void_, 0.72)
