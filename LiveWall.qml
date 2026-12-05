@@ -55,7 +55,7 @@ PanelWindow {
     property bool interactive: true
 
     // His picture, at the path an INSTALLED system has it. TRK-3493: this
-    // used to be the absolute repo path under /home/cosmic, which is a
+    // used to be the absolute repo path under the old home folder, which is a
     // developer machine's layout — on any installed system that file does not
     // exist and the surface would come up empty the moment `wallEnabled` was
     // turned on. The airootfs copy is staged to exactly this path by the bake,
