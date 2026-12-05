@@ -60,8 +60,8 @@ try:
 
     r = run(env, "fx-trytool", "fx-other", "/no/such/abs", "fx-trytool")
     eq(sorted(r["missing"]), ["/no/such/abs", "fx-other", "fx-trytool"], "nothing in the stub: all missing, once each")
-    eq(sorted(r["deadIds"]), ["fx-abs.desktop", "fx-try.desktop", "vendor-fx-sub.desktop"],
-       "dead TryExec (sub-folder id uses '-'; action groups, Hidden and the user's own copy are not judged)")
+    eq(sorted(r["deadIds"]), ["fx-abs", "fx-try", "vendor-fx-sub"],
+       "dead TryExec (ids as Quickshell gives them: no .desktop, sub-folder id uses '-'; action groups, Hidden and the user's own copy are not judged)")
 
     tool(stub, "fx-trytool", True); tool(stub, "fx-other", True); tool(stub, "fx-abs", True); tool(stub, "fx-subtool", True)
     r = run(env, "fx-trytool", "fx-other", os.path.join(stub, "fx-abs"))
@@ -71,7 +71,7 @@ try:
     tool(stub, "fx-trytool", False)
     r = run(env, "fx-trytool", "fx-other")
     eq(r["missing"], ["fx-trytool"], "removed again: missing again")
-    eq(r["deadIds"], ["fx-try.desktop"], "removed again: its entry is dead again")
+    eq(r["deadIds"], ["fx-try"], "removed again: its entry is dead again")
 
     # a file that is there but not executable is not a program
     p = os.path.join(stub, "fx-trytool")

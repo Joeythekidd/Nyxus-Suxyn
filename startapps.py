@@ -5,7 +5,8 @@
       JSON {"missing": [BIN, ...], "deadIds": [desktop id, ...]}
       missing  the BINs that are not here: an absolute path must be an executable file, a bare name must
                be on PATH (this process's PATH, the one Start launches with).
-      deadIds  every installed .desktop entry whose TryExec= program is not here. The applications/ folders
+      deadIds  every installed .desktop entry whose TryExec= program is not here, by desktop id WITHOUT the
+               ".desktop" suffix (the id Quickshell's DesktopEntries gives: "Asphalt Legends", "vendor-app"). The applications/ folders
                of XDG_DATA_HOME, then XDG_DATA_DIRS, are read in that order and the FIRST file for an id wins
                (as the desktop-entry spec says), so a user's own copy without TryExec is never written off
                because of a system copy that has one.
@@ -74,7 +75,7 @@ def desktop_files(adir):
         for n in sorted(files):
             if n.endswith(".desktop"):
                 p = os.path.join(root, n)
-                yield p[len(base):].replace("/", "-"), p
+                yield p[len(base):-len(".desktop")].replace("/", "-"), p
 
 
 def dead_ids(env=None):
