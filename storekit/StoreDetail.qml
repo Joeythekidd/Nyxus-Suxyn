@@ -66,11 +66,11 @@ Flickable {
         else { e.accepted = false; return; }
         e.accepted = true;
     }
-    // the page takes the keys when it opens (unless you are typing in the search field)
-    Component.onCompleted: Qt.callLater(function () { if (!dt.s || !dt.s.searchHasFocus()) dt.forceActiveFocus(); })
+    // the page takes the keys when it opens, however it was opened (like a browser page)
+    Component.onCompleted: Qt.callLater(function () { dt.forceActiveFocus(); })
     Connections {
         target: dt.s
-        function onDetailAppChanged() { dt.contentY = 0; if (dt.s.detailApp && !dt.s.searchHasFocus()) dt.forceActiveFocus(); }
+        function onDetailAppChanged() { dt.contentY = 0; if (dt.s.detailApp) dt.forceActiveFocus(); }
     }
     // a focused control further down (Tab) is scrolled into view
     function reveal(it) {

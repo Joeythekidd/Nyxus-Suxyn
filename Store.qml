@@ -482,6 +482,9 @@ AppWindow {
             win.back();
         }
     }
+    // Down from the search field: into the results (search page), else the next control
+    signal resultsFocusRequested()
+    function focusResults() { if (win.page === "search" && !win.detailApp) { win.resultsFocusRequested(); return true; } return false; }
     function searchHasFocus() { return !!(header.field && header.field.inputItem.activeFocus); }
     // ARROW KEYS ON A PAGE OF CARDS (Home): move to the nearest focusable card in that direction,
     // within `root` only, and scroll it into view. Returns false for any other key (so Enter etc. still work).
@@ -565,14 +568,15 @@ AppWindow {
             win.updChecking = false;
             win.updLoaded = true;
             if (!j) { win.updError = qsTr("the update helper did not answer"); win.status = qsTr("Couldn't check for updates — %1.").arg(win.updError); return; }
-            win.updates = j.updates || [];
             if (j.ok === false && (j.errors || []).length) {
-                // a failed check is never shown as "up to date"
+                // a failed check is never shown as "up to date": the last good list stays, under the error
                 win.updError = j.errors.join("; ");
                 win.status = qsTr("Couldn't check for updates — %1.").arg(win.updError);
                 return;
             }
+            win.updates = j.updates || [];
             win.updError = "";
+            if (win.status.indexOf(qsTr("Couldn't check for updates")) === 0) win.status = "";     // the old error is over
             win.updChecked = j.checked || Date.now() / 1000;
             win.publishUpdates();
             if (manual)
@@ -1277,9 +1281,16 @@ AppWindow {
     }
 
     // ══ keyboard ══════════════════════════════════════════════════════════
+    function refreshKey() {
+        if (win.page === "updates" && !win.detailApp) win.loadUpdates(true); else win.refresh();
+        return true;
+    }
     function onKey(key, mods, text) {
         var ctrl = (mods & Qt.ControlModifier) !== 0, alt = (mods & Qt.AltModifier) !== 0;
         if (ask.shown) return false;
+        // Tab while the Store itself holds the keyboard (just opened, or the focused item went away):
+        // start in the app, at the search field, never in the title bar
+        if ((key === Qt.Key_Tab || key === Qt.Key_Backtab) && keyRoot.Window.activeFocusItem === keyRoot) { win.focusSearch(); return true; }
         if ((ctrl && key === Qt.Key_F) || (key === Qt.Key_Slash && !ctrl)) { win.focusSearch(); return true; }
         if (key === Qt.Key_Escape) {
             if (win.lightboxAt >= 0) { win.lightboxAt = -1; return true; }
@@ -1289,10 +1300,7 @@ AppWindow {
         }
         if ((alt && key === Qt.Key_Left) || key === Qt.Key_Back || key === Qt.Key_Backspace) return win.back();
         if ((alt && key === Qt.Key_Right) || key === Qt.Key_Forward) return win.forward();
-        if (key === Qt.Key_F5 || (ctrl && key === Qt.Key_R)) {
-            if (win.page === "updates" && !win.detailApp) win.loadUpdates(true); else win.refresh();
-            return true;
-        }
+        if (key === Qt.Key_F5 || (ctrl && key === Qt.Key_R)) return win.refreshKey();
         if (ctrl && key >= Qt.Key_1 && key <= Qt.Key_6) {
             win.go(["home", "installed", "updates", "history", "sources", "home"][key - Qt.Key_1]);
             return true;
@@ -1462,6 +1470,11 @@ AppWindow {
         anchors.fill: parent
         focus: true
         Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev.key, ev.modifiers, ev.text); }
+        // the app-wide keys work wherever the keyboard is in this window (also on the title bar buttons)
+        Shortcut { sequences: ["Alt+Left"]; enabled: win.visible && !ask.shown; onActivated: win.back() }
+        Shortcut { sequences: ["Alt+Right"]; enabled: win.visible && !ask.shown; onActivated: win.forward() }
+        Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && !ask.shown; onActivated: win.focusSearch() }
+        Shortcut { sequences: ["F5", "Ctrl+R"]; enabled: win.visible && !ask.shown; onActivated: win.refreshKey() }
 
         MouseArea {
             anchors.fill: parent

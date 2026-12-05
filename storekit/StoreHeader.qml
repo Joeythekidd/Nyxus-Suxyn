@@ -70,7 +70,7 @@ AppBar {
             Layout.preferredWidth: 300
             placeholder: qsTr("Search apps and packages  ( / )")
             onEdited: function (t) { hd.s.setQuery(t); }
-            inputItem.Keys.onDownPressed: function (e) { var n = qField.inputItem.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); e.accepted = true; }
+            inputItem.Keys.onDownPressed: function (e) { if (!hd.s.focusResults()) { var n = qField.inputItem.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); } e.accepted = true; }
             inputItem.Keys.onReturnPressed: function (e) { hd.s.setQuery(qField.text); hd.s.runSearch(); e.accepted = true; }
             FieldMenu { target: qField.inputItem }
         },

@@ -1654,7 +1654,7 @@ _EXPLAIN = (
     (r"No space left on device", "The disk filled up while it was working, so it stopped partway: some packages may already be changed and others not. Free some space (cleaning up the package cache helps), then run the system update so everything matches again.", "cache"),
     # APP-store finish: the three signature/hash failures each get their own words and their own fix
     (r"required key missing from keyring|key .* could not be looked up|unknown public key|signature from .* is unknown trust",
-     "The key that signed this package is not in this computer's list of trusted keys, so it was refused before anything was installed. Updating the system first brings the newest keys (archlinux-keyring); then try again.", "upgrade"),
+     "The key that signed this package is not among this computer's trusted keys, so it was refused and nothing was installed. Update the system first (it brings the newest keys), then try again.", "upgrade"),
     (r"invalid or corrupted package|signature from .* is (invalid|marginal trust)|checksum|is corrupted",
      "The downloaded package did not match its signature: the file was damaged or changed on the way. It was not installed and the bad copy was thrown away. Try again to download it fresh; if it keeps failing, the mirror may be broken, so update the system first.", "retry"),
     # Q-032c: the reviewed-build check (nyxus-pkgsign-makepkg) and the signing step
@@ -2495,6 +2495,7 @@ def cmd_info(source: str, pkg: str) -> None:
             out["installedSize"] = q["installedSize"] or out.get("installedSize", 0)
             out["requiredBy"] = q["requiredBy"] or out.get("requiredBy", [])
             out["optionalFor"] = q["optionalFor"]
+            out["validatedBy"] = q.get("validatedBy") or []      # how pacman checked it when it was installed
             if not bl:
                 out.update({k: v for k, v in q.items() if v and k not in ("installed",)})
         else:

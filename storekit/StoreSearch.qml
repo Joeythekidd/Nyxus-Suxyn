@@ -58,6 +58,12 @@ ColumnLayout {
         for (var i = 0; i < sp.groups.length; i++) n += sp.groups[i].rows.length;
         return n;
     }
+    // every match, also the ones past the shown cap ("Show more" brings them in)
+    readonly property int allHits: {
+        var n = 0;
+        for (var i = 0; i < sp.groups.length; i++) n += Math.max(sp.groups[i].total || 0, sp.groups[i].rows.length);
+        return n;
+    }
     function count(id) {
         if (id === "catalog") return sp.s.catalogHits.length;
         if (!sp.fresh) return 0;
@@ -72,6 +78,7 @@ ColumnLayout {
     AppCap {
         Layout.fillWidth: true
         label: sp.s && sp.s.searching ? qsTr("Searching every source for “%1”…").arg(sp.s.query.trim())
+                   : sp.allHits > sp.hits ? qsTr("%1 results for “%2” · %3 shown").arg(sp.allHits).arg(sp.s ? sp.s.query.trim() : "").arg(sp.hits)
                    : qsTr("%1 results for “%2”").arg(sp.hits).arg(sp.s ? sp.s.query.trim() : "")
     }
     RowLayout {
@@ -145,6 +152,7 @@ ColumnLayout {
         Keys.onEnterPressed: if (lv.currentIndex >= 0) sp.s.openDetail(sp.flat[lv.currentIndex].app)
         Keys.onMenuPressed: if (lv.currentIndex >= 0) sp.s.appMenu(sp.flat[lv.currentIndex].app, "search")
         onActiveFocusChanged: if (activeFocus && currentIndex < 0) sp.step(1)
+        Connections { target: sp.s; function onResultsFocusRequested() { lv.forceActiveFocus(); } }
         ScrollRail { flick: lv }
 
         delegate: Item {

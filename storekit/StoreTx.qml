@@ -87,7 +87,7 @@ Item {
                         font.weight: Font.DemiBold
                         // a failure is a sentence that must be read whole (Q-021)
                         wrapMode: tx.failed ? Text.WordWrap : Text.NoWrap
-                        maximumLineCount: tx.failed ? 3 : 1
+                        maximumLineCount: (tx.failed || tx.stopped) ? 4 : 1
                         elide: Text.ElideRight
                     }
                     Text {
