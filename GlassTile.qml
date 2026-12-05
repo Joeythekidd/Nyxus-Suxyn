@@ -7,6 +7,14 @@ import QtQuick
 import QtQuick.Layouts
 
 Item {
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: tile.label
+    Accessible.focusable: true
+    Accessible.onPressAction: tile.activated()
+    Keys.onReturnPressed: function (e) { tile.activated(); e.accepted = true; }
+    Keys.onSpacePressed: function (e) { tile.activated(); e.accepted = true; }
+    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
     id: tile
 
     property string iconName: ""

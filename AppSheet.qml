@@ -74,7 +74,15 @@ FocusScope {
         }
     }
 
-    function accept() { sh.primary(); }
+    // Return in the field fires twice (the field's accepted, then the sheet's own Return key, because the
+    // field lets the key go on): one press, one primary
+    property bool _accepting: false
+    function accept() {
+        if (sh._accepting) return;
+        sh._accepting = true;
+        Qt.callLater(function () { sh._accepting = false; });
+        sh.primary();
+    }
 
     Keys.onEscapePressed: function (ev) { sh.cancelled(); ev.accepted = true; }
     Keys.onReturnPressed: function (ev) { sh.accept(); ev.accepted = true; }
