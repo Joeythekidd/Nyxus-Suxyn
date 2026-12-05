@@ -409,6 +409,8 @@ class IMAPHandler(socketserver.StreamRequestHandler):
             self.send("%s NO select first\r\n" % tag); return
         f = self.folder(st)
         if sub == "SEARCH":
+            if (st.path.parent / "fail-search").exists():   # test switch: the server refuses to list (sync must keep its cache)
+                self.send("%s NO [UNAVAILABLE] search failed, try later\r\n" % tag); return
             q = rest
             if q.upper().startswith("CHARSET"):
                 q = q.split(" ", 2)[2]

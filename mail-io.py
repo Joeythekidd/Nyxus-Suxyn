@@ -171,8 +171,20 @@ def _private_dir(p: Path) -> Path:
     return p
 
 
-def _atomic(path: Path, data: bytes, mode: int = 0o600) -> None:
-    _private_dir(path.parent)
+def _umask_mode() -> int:
+    """The mode a new file would get from the user's umask (0644 under the usual 022)."""
+    um = os.umask(0)
+    os.umask(um)
+    return 0o666 & ~um
+
+
+def _atomic(path: Path, data: bytes, mode: int = 0o600, own_dir: bool = True) -> None:
+    """Write atomically. own_dir=True: the folder is one of Mail's own and is made private (0700).
+    own_dir=False: a folder the user picked; it must exist and is never touched (Q-039a D5)."""
+    if own_dir:
+        _private_dir(path.parent)
+    elif not path.parent.is_dir():
+        raise FileNotFoundError(str(path.parent))
     fd, tmp = tempfile.mkstemp(prefix="." + path.name[:40] + ".", dir=str(path.parent))
     try:
         with os.fdopen(fd, "wb") as f:
@@ -1564,7 +1576,9 @@ def cmd_sync(aid: str, folder: str, n: int | None = None) -> dict:
         if meta.get("uidvalidity") != uv:
             cached = {}                                   # the server renumbered the folder: start again
         typ, data = m.uid("SEARCH", None, "ALL")
-        uids = sorted(int(x) for x in (data[0] or b"").split()) if typ == "OK" else []
+        if typ != "OK":                                   # a server hiccup is not an empty folder: keep the offline list (D8)
+            return {"ok": False, "error": "The server didn't list “%s” just now. The copy on this computer is kept; Mail tries again." % folder}
+        uids = sorted(int(x) for x in (data[0] or b"").split())
         want = uids[-keep:] if keep > 0 else uids
         wset = set(want)
         new = [u for u in want if u not in cached]
@@ -2005,14 +2019,18 @@ def cmd_att(aid: str, folder: str, uid: str, n: str, dest: str) -> dict:
             else:
                 data = part.get_payload(decode=True) or b""
             name = _safe_name(_dec(fname) or ("message.eml" if ctype == "message/rfc822" else "attachment"))
-            if dest == "-":
-                d = _private_dir(CACHE / "open" / hashlib.sha1(("%s|%s|%s|%s" % (aid, folder, uid, n)).encode()).hexdigest()[:10])
-                p = d / name
+            key = hashlib.sha1(("%s|%s|%s|%s" % (aid, folder, uid, n)).encode()).hexdigest()[:10]
+            if dest == "-":                               # opened for viewing: a private 0600 copy
+                p = _private_dir(CACHE / "open" / key) / name
+                _atomic(p, data, 0o600)
+            elif dest == "@drag":                         # dragged out: the folder stays private (0700), the file
+                p = _private_dir(CACHE / "drag" / key) / name   # gets normal permissions, so the copy that lands
+                _atomic(p, data, _umask_mode())           # in Files is like one from the Save button (D6)
             else:
                 p = Path(dest)
                 if p.is_dir():
                     p = _unique(p / name)
-            _atomic(p, data, 0o600 if dest == "-" else 0o644)
+                _atomic(p, data, _umask_mode(), own_dir=False)
             return {"ok": True, "path": str(p), "name": p.name, "size": len(data), "risky": _risky(name, ctype)}
         i += 1
     return {"ok": False, "error": "That attachment is no longer in the message."}
@@ -2023,7 +2041,7 @@ def cmd_saveeml(aid: str, folder: str, uid: str, dest: str) -> dict:
     p = Path(dest)
     if p.is_dir():
         p = _unique(p / "message.eml")
-    _atomic(p, raw, 0o644)
+    _atomic(p, raw, _umask_mode(), own_dir=False)
     return {"ok": True, "path": str(p), "size": len(raw)}
 
 

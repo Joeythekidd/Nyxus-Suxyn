@@ -28,7 +28,7 @@ IO = str(HERE.parent / "mail-io.py")
 FAKE = str(HERE / "fake_mail.py")
 base = Path(tempfile.mkdtemp(prefix="mailtest2-", dir=os.environ.get("TMPDIR")))
 env = dict(os.environ, XDG_CONFIG_HOME=str(base / "cfg"), XDG_CACHE_HOME=str(base / "cache"), XDG_STATE_HOME=str(base / "state"),
-           DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent", NYXUS_MAIL_TIMEOUT="8", PATH="/usr/bin:/bin")
+           DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent", NYXUS_MAIL_TIMEOUT="8", PATH=os.environ.get("PATH", ""))   # run it on a sealed PATH (stub dir only)
 env.pop("XDG_DOWNLOAD_DIR", None)
 spec = importlib.util.spec_from_file_location("mailio", IO)
 mio = importlib.util.module_from_spec(spec)
@@ -230,6 +230,30 @@ try:
     eb = run("body", sa, "INBOX", str(evm["uid"]))
     ok([a["name"] for a in eb["attachments"]] == ["passwd", "hidden launcher.desktop"] and eb["attachments"][1]["risky"] and not eb["attachments"][0]["risky"], "attachment names made safe + risky marked", eb["attachments"])
     sv = run("att", sa, "INBOX", str(evm["uid"]), "0", str(dl)); ok(sv["ok"] and Path(sv["path"]).parent == dl and not Path("/etc/passwd.x").exists(), "saved inside the chosen folder only", sv)
+    # D5/D6: saving never changes the chosen folder's permissions; saved and dragged copies get normal ones
+    um = os.umask(0); os.umask(um); norm = 0o666 & ~um
+    pub = base / "Public"; pub.mkdir(); os.chmod(pub, 0o755); os.chmod(dl, 0o755)
+    sp = run("att", sa, "INBOX", str(att["uid"]), "0", str(pub))
+    ok(sp["ok"] and (pub.stat().st_mode & 0o777) == 0o755 and (Path(sp["path"]).stat().st_mode & 0o777) == norm, "save: folder stays 0755, file gets the umask mode", oct(pub.stat().st_mode))
+    se2 = run("saveeml", sa, "INBOX", str(att["uid"]), str(pub))
+    ok(se2["ok"] and (pub.stat().st_mode & 0o777) == 0o755 and (Path(se2["path"]).stat().st_mode & 0o777) == norm, "save .eml: folder untouched", se2)
+    ok((dl.stat().st_mode & 0o777) == 0o755, "earlier saves left their folder alone", oct(dl.stat().st_mode))
+    nodir = run("att", sa, "INBOX", str(att["uid"]), "0", str(base / "no-such-dir" / "x.txt"))
+    ok(not nodir.get("ok") and not (base / "no-such-dir").exists(), "a missing destination is not created behind the user's back", nodir)
+    dg = run("att", sa, "INBOX", str(att["uid"]), "0", "@drag")
+    ok(dg["ok"] and (Path(dg["path"]).stat().st_mode & 0o777) == norm and (Path(dg["path"]).parent.stat().st_mode & 0o777) == 0o700, "drag-out copy: normal file in a private folder", dg)
+    op = run("att", sa, "INBOX", str(att["uid"]), "0", "-")
+    ok(op["ok"] and (Path(op["path"]).stat().st_mode & 0o777) == 0o600, "opened for viewing: still a private 0600 copy", op)
+    # D8: a server error while listing keeps the offline list
+    before = run("list", sa, "INBOX")["messages"]
+    (base / "std" / "fail-search").write_text("1")
+    try:
+        fsy = run("sync", sa, "INBOX")
+    finally:
+        (base / "std" / "fail-search").unlink()
+    after = run("list", sa, "INBOX")["messages"]
+    ok(not fsy["ok"] and "kept" in fsy.get("error", "") and len(before) > 0 and [m["uid"] for m in after] == [m["uid"] for m in before], "sync: a refused SEARCH keeps the cached list", (fsy, len(before), len(after)))
+    ok(len(run("sync", sa, "INBOX")["messages"]) == len(before), "the next good sync is whole again")
     nb = run("body", sa, "INBOX", str(news["uid"]))
     ok(nb["unsub"]["how"] == "oneclick" and nb["unsub"]["url"] == "https://news.example.org/unsub", "one-click unsubscribe found")
     ok(nb["deceptive"].get("https://login.evil.example/steal") == "https://bank.example.com/login", "deceptive link caught", nb["deceptive"])
@@ -307,7 +331,15 @@ try:
     ok(mio._err(imaplib.IMAP4.error("[OVERQUOTA] Mailbox is full"), "mail")[0] == "quota", "quota")
     ok(mio._err(Exception("534-5.7.9 Application-specific password required"), "outgoing mail")[0] == "auth", "app password required")
     ok(mio._err(ConnectionRefusedError(111, "Connection refused"), "incoming mail")[0] == "server", "server down")
-    ok(mio._err(socket.gaierror(-3, "Temporary failure in name resolution"), "incoming mail")[0] == "offline", "offline (this test runs with no network)")
+    _real_offline = mio._offline                    # hermetic: the answer must not depend on this machine's network (D9)
+    try:
+        mio._offline = lambda: True
+        ok(mio._err(socket.gaierror(-3, "Temporary failure in name resolution"), "incoming mail")[0] == "offline", "offline: no route at all")
+        mio._offline = lambda: False
+        ok(mio._err(socket.gaierror(-2, "Name or service not known"), "incoming mail")[0] == "server", "online: a wrong server name is the server's")
+    finally:
+        mio._offline = _real_offline
+    ok(isinstance(mio._offline(), bool), "route-table probe answers yes/no")
     ok(mio._err(Exception("552 5.3.4 Message size exceeds fixed limit"), "outgoing mail")[0] == "size", "too big")
     r = run("addaccount", json.dumps(acc("full@example.org", 27143)), stdin="app-pass-1234"); qa = r["account"]["id"]; run("folders", qa)
     qs = run("send", qa, json.dumps({"to": "ada@example.org", "subject": "x", "text": "y"})); ok(qs["ok"] and qs["savedIn"] == "", "full mailbox: sent anyway, the copy is skipped", qs)

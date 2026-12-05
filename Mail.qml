@@ -947,7 +947,7 @@ AppWindow {
     function stageAttachment(a) {
         var b = win.body, k = b ? b.acct + ":" + b.folderName + ":" + b.uid + ":" + a.n : "";
         if (!b || win.attPaths[k] || a.size > 40 * 1048576) return;
-        reading.run(["att", b.acct, b.folderName, String(b.uid), String(a.n), "-"], function (r) { if (r.ok) { var o = Object.assign({}, win.attPaths); o[k] = r.path; win.attPaths = o; } });
+        reading.run(["att", b.acct, b.folderName, String(b.uid), String(a.n), "@drag"], function (r) { if (r.ok) { var o = Object.assign({}, win.attPaths); o[k] = r.path; win.attPaths = o; } });
     }
     function attPath(a) { var b = win.body; return b ? (win.attPaths[b.acct + ":" + b.folderName + ":" + b.uid + ":" + a.n] || "") : ""; }
     function saveAllAttachments() {
