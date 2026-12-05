@@ -275,6 +275,10 @@ Scope {
               // again, so keys meant for another window never walk onto it (Q-033d, r2 defect 1).
               property bool reach: false
               property bool typed: false
+              // the card's own focus spot (no button): forceActiveFocus on the FocusScope itself would hand the focus
+              // back to the child that had it last, which could be "Close the app" (fence vq033d-d2c C2f)
+              function home() { homeKey.forceActiveFocus(); }
+              Item { id: homeKey; focus: true; width: 0; height: 0 }
               function pick(kind) { if (card.ready && Date.now() - card.bornAt >= anr.readyMs) anr.answer(kind); }
               function fresh() {
                   closeBtn._armed = false;
@@ -284,13 +288,13 @@ Scope {
                   card.ready = false;
                   card.bornAt = Date.now();
                   readyT.restart();
-                  card.forceActiveFocus();
+                  card.home();
               }
               Timer {
                   id: readyT
                   interval: anr.readyMs
                   running: true
-                  onTriggered: { card.ready = true; card.forceActiveFocus(); }
+                  onTriggered: { card.ready = true; card.home(); }
               }
               Connections {
                   target: anr
@@ -312,7 +316,8 @@ Scope {
               Keys.onEscapePressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
               Keys.onReturnPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
               Keys.onEnterPressed: function (ev) { if (card.ready) anr.answer("wait"); ev.accepted = true; }
-              Keys.onPressed: function (ev) {
+              Keys.onPressed: function (ev) { card.guard(ev); }
+              function guard(ev) {
                   if (!card.ready) { ev.accepted = true; return; }   // Tab, Space: nothing yet
                   var k = ev.key;
                   var confirmKey = k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space;
@@ -325,7 +330,7 @@ Scope {
                   if (closeBtn._armed && !confirmKey) {
                       closeBtn._armed = false;
                       if (!nav && !mod) { card.typed = true; card.reach = false; }
-                      card.forceActiveFocus();
+                      card.home();
                       ev.accepted = true;
                       return;
                   }
@@ -334,7 +339,7 @@ Scope {
                   // typing (letters, digits, arrows...) is not choosing: Close leaves the Tab path, and the focus too
                   card.typed = true;
                   card.reach = false;
-                  if (closeBtn.activeFocus) card.forceActiveFocus();
+                  if (closeBtn.activeFocus) card.home();
               }
               // the pointer MOVING on the card (or a click on its body) is the user looking at it: "Close the app"
               // joins the Tab path. Only real movement counts: Qt re-sends a hover at the same spot whenever the
@@ -352,7 +357,7 @@ Scope {
               }
               TapHandler { onTapped: if (card.ready) { card.reach = true; card.typed = false; } }
               Binding { target: dlg; property: "colH"; value: col.implicitHeight }
-              Component.onCompleted: { card.forceActiveFocus(); anr.keys = card.hasKeys; }
+              Component.onCompleted: { card.home(); anr.keys = card.hasKeys; }
               Component.onDestruction: { anr.keys = false; anr.armed = false; anr.reach = false; }
 
               StartSlab {
@@ -438,6 +443,10 @@ Scope {
                           confirmText: qsTr("Click again to close it")
                           confirmGapMs: anr.confirmGapMs
                           activeFocusOnTab: closeBtn.enabled && card.reach
+                          // keys on Close go through the card's guard FIRST: a focused item's own Tab navigation runs
+                          // before its parents see the key, so an armed Close must disarm here (Return/Enter/Space
+                          // are SetButton's own handlers and never reach this)
+                          Keys.onPressed: function (ev) { card.guard(ev); }
                           onClicked: card.pick("close")
                       }
                       SetButton {
