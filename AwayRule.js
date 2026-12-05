@@ -32,3 +32,13 @@ function heldWhy(locked, fullscreenOver, musicFaded, awayPause, isAway) {
     if (awayPause && isAway) return "away";
     return "";
 }
+
+// Q-002c round 2: one line of `pactl subscribe` -> does it ask the beat tap for a fresh look? The tap's
+// answer (which sink, which playback streams, is anything uncorked) can only move when a playback stream
+// comes, goes or changes (cork/uncork is a 'change' on its sink-input), or the server changes (a new default
+// sink). Sink, source, card and client chatter does not move it. While this stream is alive the tap needs no
+// timer to catch the one case no Quickshell event announces (a long-lived stream that un-corks).
+function tapEvent(line) {
+    var m = /^Event '(new|change|remove)' on (sink-input|server)\b/.exec(String(line || "").trim());
+    return !!m;
+}

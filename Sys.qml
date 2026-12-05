@@ -1147,21 +1147,22 @@ Singleton {
     }
 
     // Q-002c (S04-05, decision #34): while AwayWatch.away (5 min with no input and nothing audible) the
-    // numbers have no reader, so the sample drops to once a minute and never asks the NVIDIA card
-    // (`aw=1` below). The moment input ends `away`, one sample runs at once and the full rate returns.
+    // numbers have no reader, so the sample RESTS (round 2: it was once a minute; nothing alerts from these
+    // numbers, the bar and the cards only draw them) and never asks the NVIDIA card (`aw=1` below, for a
+    // sample already on its way when `away` begins). The moment input ends `away`, one sample runs at once
+    // and the full rate returns.
     readonly property bool away: AwayWatch.away
-    readonly property int awayMs: 60000
     Timer {
-        interval: sys.away ? sys.awayMs : 2000
+        interval: 2000
         repeat: true
-        running: sys.vitalsActive
+        running: sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
     Timer {
-        interval: sys.away ? sys.awayMs : 5000
+        interval: 5000
         repeat: true
-        running: sys.ambientVitals && !sys.vitalsActive
+        running: sys.ambientVitals && !sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }

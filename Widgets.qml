@@ -231,9 +231,27 @@ Scope {
     // beyond them and rides on the "Next" header as "+N more in Clock". The timers and alarms themselves
     // are untouched — this is only how many the card draws before it points at the app.
     readonly property int clockAgendaCap: root.szClock === 2 ? 5 : 2
-    readonly property var clockAgendaAll: {
-        Reminders.items;
-        return ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(4), root.clockTickMs, Prefs.timeFmt, root.clockWords, 6);
+    // Q-002c round 2: the agenda list used to be rebuilt from the 1 s tick as a NEW array every second, so the
+    // card's Repeater threw away and re-made every row each second even when nothing in it had changed (no
+    // timer running: "in 2 h" only moves once a minute). It is still worked out on every tick, but handed to
+    // the card only when its text differs, so the rows stay put and only a running timer's countdown redraws.
+    property var clockAgendaAll: []
+    property string _agendaKey: ""
+    function _agendaRefresh() {
+        var a = ClockWorld.agenda(Reminders.timerList(), Reminders.upcoming(4), root.clockTickMs, Prefs.timeFmt, root.clockWords, 6);
+        var k = JSON.stringify(a);
+        if (k === root._agendaKey) return;
+        root._agendaKey = k;
+        root.clockAgendaAll = a;
+    }
+    onClockTickMsChanged: root._agendaRefresh()
+    Connections {
+        target: Reminders
+        function onItemsChanged() { root._agendaRefresh(); }
+    }
+    Connections {
+        target: Prefs
+        function onTimeFmtChanged() { root._agendaRefresh(); }
     }
     readonly property var clockAgenda: root.clockAgendaAll.slice(0, root.clockAgendaCap)
     readonly property int clockAgendaMore: Math.max(0, root.clockAgendaAll.length - root.clockAgendaCap)
@@ -346,11 +364,12 @@ Scope {
             }
         }
     }
-    // Q-002c: while away (AwayWatch) this is once a minute; the first input runs one sample at once.
+    // Q-002c: while away (AwayWatch) this rests (round 2: it was once a minute); the first input runs one
+    // sample at once (the Connections below).
     Timer {
-        interval: AwayWatch.away ? 60000 : 8000
+        interval: 8000
         repeat: true
-        running: root.on("vitals")
+        running: root.on("vitals") && !AwayWatch.away
         triggeredOnStart: true
         onTriggered: if (!vsProc.running) vsProc.running = true
     }
@@ -360,6 +379,7 @@ Scope {
             if (AwayWatch.away) return;
             if (root.on("vitals") && !vsProc.running) vsProc.running = true;
             if (root.on("nowplaying") && MediaSource.hasPlayer && !mpStat.running) mpStat.running = true;
+            if (root.on("weather") && !root.wxHas) wxFile.reload();
             // calendar, zone and weather timers above restart on resume (triggeredOnStart)
         }
     }
@@ -1210,8 +1230,8 @@ Scope {
 
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {
-        running: root.on("weather") && !root.wxHas
-        interval: AwayWatch.away ? 60000 : 5000; repeat: true
+        running: root.on("weather") && !root.wxHas && !AwayWatch.away
+        interval: 5000; repeat: true
         onTriggered: wxFile.reload()
     }
     // Once a minute while shown: is the cache stale enough to ask its owner for a new copy?
@@ -1332,8 +1352,8 @@ Scope {
         }
     }
     Timer {
-        running: root.on("nowplaying") && MediaSource.hasPlayer
-        interval: AwayWatch.away ? 60000 : (root.mpIpc.alive === true ? 2500 : 8000)
+        running: root.on("nowplaying") && MediaSource.hasPlayer && !AwayWatch.away
+        interval: root.mpIpc.alive === true ? 2500 : 8000
         repeat: true; triggeredOnStart: true
         onTriggered: if (!mpStat.running) mpStat.running = true
     }
