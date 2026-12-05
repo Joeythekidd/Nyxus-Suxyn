@@ -249,6 +249,7 @@ Singleton {
                   + "reload,hyprctl,blur,frost,unfocused,inactive,"
                   + "alt tab,alt+tab,switcher,switch windows,snap layouts,edge,half,quarter,maximise,"
                   + "remember position,window position,reopen,"
+                  + "title bar,titlebar,close button,window buttons,minimise button,window decoration,decorations,window menu,"
                   + "background windows,readable,privacy" },
         // Recovery — restore points (restore / create), reset Nyxus settings with an undo, the one-time
         // recovery boot, and the local crash reports. Everything privileged is a pkexec'd shipped helper.
