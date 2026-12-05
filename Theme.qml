@@ -504,6 +504,18 @@ Singleton {
     property real   _driftTo:    paintCenter
     property double _driftStart: 0
 
+    // Q-002c (S04-05): while AwayWatch.away (5 min, no input, nothing audible; the same rule that holds the
+    // bar fog and the window rim still) the 4 Hz colour wander is held on its frame: it repainted every glass
+    // surface four times a second for a screen nobody is looking at. On the first input it carries on from
+    // exactly where it stopped (the away time is added to _driftStart, so the curve does not jump).
+    readonly property bool _awayHold: AwayWatch.away
+    property double _awayAt: 0
+    on_AwayHoldChanged: {
+        if (theme._awayHold) { theme._awayAt = Date.now(); return; }
+        if (theme._awayAt > 0) theme._driftStart += Date.now() - theme._awayAt;
+        theme._awayAt = 0;
+    }
+
     FileView {
         id: shellFontBlock
         path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/fontconfig/fonts.conf"
@@ -513,7 +525,7 @@ Singleton {
     Timer {
         id: driftStep
         interval: theme._driftStepMs
-        running: !theme.stillMotion && theme._driftTo !== theme._driftFrom
+        running: !theme.stillMotion && !theme._awayHold && theme._driftTo !== theme._driftFrom
         repeat: true
         onTriggered: {
             var span = Math.max(1, theme._driftMs);
@@ -528,7 +540,7 @@ Singleton {
 
     Timer {
         interval: theme._driftMs
-        running: !theme.stillMotion
+        running: !theme.stillMotion && !theme._awayHold
         repeat: true
         onTriggered: {
             // Re-rolled every hop, so the rhythm never becomes a pattern
