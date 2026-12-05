@@ -1051,6 +1051,18 @@ AppWindow {
     onInfoOnChanged: if (win.infoOn && win.hist === null && !win.isVideo) win.loadHist()
     onModeChanged: if (win.mode === "edit" && win.hist === null) win.loadHist()     // Auto needs the histogram
 
+
+    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
+    // shell crash it reopens HERE and not on its first page.
+    readonly property string restoreWhere: win.libraryOn ? "" : String(win.current || "")
+    onRestoreWhereChanged: SessionRestore.note("viewer", win.restoreWhere)
+    Connections {
+        target: SessionRestore
+        function onReopenAt(app: string, where: string) {
+            if (app !== "viewer" || where === "") return;
+            Bus.viewerOpen = true; win.openPath(where);
+        }
+    }
     IpcHandler {
         target: "viewer"
         function ready(): string { return "ready"; }

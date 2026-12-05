@@ -2121,6 +2121,18 @@ AppWindow {
         if (win.ap && win.ap.currentPath.length === 0 && !win.ap.listing) win.ap.go(win.homePath);
     }
 
+
+    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
+    // shell crash it reopens HERE and not on its first page.
+    readonly property string restoreWhere: (win.ap && String(win.ap.currentPath).indexOf("/") === 0) ? String(win.ap.currentPath) : ""
+    onRestoreWhereChanged: SessionRestore.note("files", win.restoreWhere)
+    Connections {
+        target: SessionRestore
+        function onReopenAt(app: string, where: string) {
+            if (app !== "files" || where === "") return;
+            Bus.filesOpen = true; win.firstOpen(); win.ap.go(where);
+        }
+    }
     IpcHandler {
         target: "files"
         function ready(): string { return "ready"; }
