@@ -182,11 +182,13 @@ Item {
         if (r.kind === "run") return qsTr("Command");
         if (r.kind === "settings") return qsTr("Setting");
         if (r.kind === "morefiles") return qsTr("Files");
+        if (r.kind === "web") return qsTr("Web");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("File") : qsTr("Folder");
         return qsTr("Application");
     }
     function groupWord(g) {
         if (g === "run") return qsTr("Run");
+        if (g === "nomatch") return qsTr("No match");
         return g === "settings" ? qsTr("Settings") : (g === "files" ? qsTr("Files") : (g === "folders" ? qsTr("Folders") : (g === "more" ? qsTr("Search") : qsTr("Applications"))));
     }
     // Every result in a group, the best match included: the approved frame reads "5 results"
@@ -1045,12 +1047,12 @@ Item {
                                 required property var modelData
                                 required property int index
                                 // row 0 is the best match; every later group opens with its own label
-                                readonly property bool labelled: index === 0 || index === 1 || modelData.head === true
+                                readonly property bool labelled: index === 0 || (index === 1 && modelData.group !== "nomatch") || modelData.head === true
                                 width: body.colW; spacing: 0
                                 Item { width: 1; height: rw.index === 0 ? 0 : (rw.labelled ? Theme.s9 : Theme.s2) }
                                 SecLabel {
                                     visible: rw.labelled
-                                    label: rw.index === 0 ? (launcher.runMode ? qsTr("Run") : qsTr("Best match")) : start.groupWord(rw.modelData.group)
+                                    label: rw.index === 0 ? (launcher.runMode ? qsTr("Run") : (rw.modelData.group === "nomatch" ? qsTr("No match") : qsTr("Best match"))) : start.groupWord(rw.modelData.group)
                                     // a count only where there is something to count: one row needs none
                                     count: (rw.index === 0 || start.groupCount(rw.modelData.group) < 2) ? ""
                                            : (start.groupCount(rw.modelData.group) + " " + qsTr("results"))
@@ -1061,7 +1063,7 @@ Item {
                                     app: rw.modelData; hi: launcher.query
                                     kind: start.kindWord(rw.modelData)
                                     hint: rw.modelData.sub ? (rw.index === 0 ? qsTr("Open  ·  Enter") + "  ·  " + rw.modelData.sub : rw.modelData.sub)
-                                          : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter") : ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
+                                          : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter") : ((rw.modelData.kind === "morefiles" || rw.modelData.kind === "web") ? qsTr("Search  ·  Enter") : (rw.modelData.kind === "file" || rw.modelData.kind === "settings")
                                                             ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter"))) : "")
                                     rh: rw.index === 0 ? start.gramRowHero : (rw.modelData.sub ? start.gramRowRoomy : start.gramRowCompact)
                                     // Direction A's search frame: the Best match is NOT lit by default; it

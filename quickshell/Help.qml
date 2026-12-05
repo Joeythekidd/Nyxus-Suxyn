@@ -36,6 +36,11 @@ AppWindow {
 
     property var categories: []
     property var topics: []
+    // help-tips: one tip a day, each an existing line of an existing topic (help-io.py tips); nothing is written for it
+    property var tips: []
+    property int tipShift: 0
+    readonly property var tipNow: win.tips.length
+        ? win.tips[(Math.floor(Date.now() / 86400000) + win.tipShift) % win.tips.length] : null
     property string query: ""
     property string slug: ""
     property string pageTitle: ""
@@ -310,6 +315,8 @@ AppWindow {
     function refresh() {
         listProc.running = false;
         listProc.running = true;
+        tipsProc.running = false;
+        tipsProc.running = true;
     }
     function openSlug(s) {
         win.slug = s;
@@ -407,6 +414,16 @@ AppWindow {
                     else
                         win.go("@home");
                 } catch (e) { }
+            }
+        }
+    }
+    Process {
+        id: tipsProc
+        running: false
+        command: ["python3", win.io(), "tips"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { win.tips = JSON.parse(String(this.text)).tips || []; } catch (e) { win.tips = []; }
             }
         }
     }
@@ -789,6 +806,17 @@ AppWindow {
                             spacing: Theme.s3
                             Tile { icon: "help"; title: qsTr("Take the tour"); sub: qsTr("A guided walk that points at Start, search, the flyout, the widgets, Task View and Settings."); onTapped: Bus.openTour() }
                             Tile { icon: "user"; title: qsTr("Run the welcome again"); sub: qsTr("Your picture, Wi-Fi, wallpaper and privacy choices, one step at a time."); onTapped: Bus.openWelcome() }
+                        }
+                        RowLayout {
+                            visible: win.tipNow !== null
+                            Layout.fillWidth: true
+                            spacing: Theme.s3
+                            Tile {
+                                icon: "bell"; title: qsTr("Tip of the day")
+                                sub: win.tipNow ? win.tipNow.text : ""
+                                onTapped: if (win.tipNow) win.go(win.tipNow.slug)
+                            }
+                            SetButton { small: true; ghost: true; text: qsTr("Next tip"); onClicked: win.tipShift = win.tipShift + 1 }
                         }
                         SecHead { visible: win.marks.length > 0; text: qsTr("BOOKMARKS") }
                         Repeater {

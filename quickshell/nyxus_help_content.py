@@ -1123,8 +1123,9 @@ sheet, which is read straight from the live configuration.
 * **Super** + **.** — emoji picker
 * **Super** + **Shift** + **D** — run a command by name
 * **Super** + **Ctrl** + **V** — paste as plain text
-* **Super** + **I** — colour picker: click any pixel and its colour code is
-  copied
+* **Super** + **I** — Settings (**Super** + **,** does the same)
+* **Super** + **Shift** + **I** — colour picker: click any pixel and its
+  colour code is copied
 * **Super** + **Shift** + **H** — the system doctor
 * **Super** + **Shift** + **Y** — Settings, on the Security page
 * **Ctrl** + **Shift** + **Esc** — System Monitor

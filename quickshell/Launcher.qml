@@ -206,11 +206,10 @@ PanelWindow {
         // with Settings and Hardware rather than with the calculator. Its
         // accent is coral for exactly that reason — see APP_ACCENTS.
         { name: qsTr("Hardware"),       icon: "nyxus-control",                      exec: "@hardware",              cat: "system" },
-        // WIP-463 / GAP-945: gnome-disk-utility. Arch extra desktop id is
-        // org.gnome.DiskUtility.desktop (Exec=gnome-disks). The GNOME extra
-        // entries (image mounter/writer + that desktop) are NoDisplay'd in
-        // customize_airootfs — this tile is the findable path.
-        { name: qsTr("Disks"),          icon: "drive-harddisk",           exec: "gnome-disks",            cat: "system" },
+        // aud-B6: the Disks tile opens Nyxus Settings > Drives (the stock
+        // gnome-disk-utility desktop entry stays NoDisplay'd; this tile is
+        // the findable path and no longer launches the GNOME tool).
+        { name: qsTr("Disks"),          icon: "drive-harddisk",           exec: "@settings:drives",       cat: "system" },
         // WIP-495: Clock returns to the Start Menu. It is the only alarm,
         // timer, stopwatch and world clock on the build; the bar clock and
         // the desktop widget only print the time and cannot wake you up.
@@ -779,6 +778,39 @@ PanelWindow {
         Run.copy(String(root.answer.copy), function () { root.answerCopied = true; },
                  function (why) { root.answerCopied = false; console.warn("[Launcher] copy failed: " + why); });
     }
+    // ══ aud-C2 / start-web · Enter on a query with no match is never a dead end ═════════════
+    // When nothing matched (apps, settings, files, no sum), Start offers what can still be done with the
+    // words, best first: run them as a command (only when the first word IS a program on PATH, asked
+    // 200 ms after the typing stops), search all of Files for them, search the web for them (through the
+    // same default-browser hand-off the Web tile uses: nothing leaves the machine until Enter / a click).
+    // Settings is already part of every search, so a no-match means it had nothing either.
+    readonly property string cmdWord: {
+        var w = root.query.trim().split(/\s+/)[0] || "";
+        return /^[A-Za-z0-9_.\/+][A-Za-z0-9_.\/+@-]*$/.test(w) ? w : "";
+    }
+    property string cmdChecked: ""      // the word `cmdProc` last confirmed as a program
+    onCmdWordChanged: { if (root.cmdWord !== "") cmdAsk.restart(); else cmdAsk.stop(); }
+    Timer { id: cmdAsk; interval: 200; onTriggered: { cmdProc.word = root.cmdWord; cmdProc.running = false; if (cmdProc.word !== "") cmdProc.running = true; } }
+    Process {
+        id: cmdProc
+        property string word: ""
+        command: ["sh", "-c", "command -v -- \"$1\" >/dev/null 2>&1 && printf %s \"$1\"", "w", cmdProc.word]
+        stdout: StdioCollector { onStreamFinished: root.cmdChecked = String(this.text).trim() }
+    }
+    function webUrl(q) { return "https://duckduckgo.com/?q=" + encodeURIComponent(String(q)); }
+    function noMatchRows() {
+        var q = root.query.trim();
+        var run = { name: qsTr("Run \u201c%1\u201d as a command").arg(q), icon: "utilities-terminal", exec: "@run:" + q,
+                    kind: "run", group: "nomatch", head: false, keys: "" };
+        var fil = { name: qsTr("Search all of Files for \u201c%1\u201d").arg(q), icon: "nyxus-files", exec: "@filesearch:" + q,
+                    kind: "morefiles", group: "nomatch", head: false, keys: "" };
+        var web = { name: qsTr("Search the web for \u201c%1\u201d").arg(q), icon: "web-browser", exec: "@web:" + q,
+                    kind: "web", group: "nomatch", head: false, keys: "" };
+        var isCmd = root.cmdWord !== "" && root.cmdChecked === root.cmdWord;
+        var rows = isCmd ? [run, fil, web] : [fil, web];
+        rows[0] = Object.assign({}, rows[0], { head: true });
+        return rows;
+    }
     // The matches, best first inside three groups (apps, settings, files). A name that
     // STARTS with what was typed beats a word inside the name, which beats a match on a
     // keyword. `head` marks the first row of a group so the list can label it.
@@ -827,18 +859,22 @@ PanelWindow {
                            kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0 });
             }
         }
-        return root.withHomeHits(out);
+        var res = root.withHomeHits(out);
+        if (res.length === 0 && !root.answer) return root.noMatchRows();     // aud-C2: never a dead end
+        return res;
     }
     function rowTag(r) {
         if (!r) return "";
         if (r.kind === "run") return qsTr("RUN");
         if (r.kind === "settings") return qsTr("SETTING");
         if (r.kind === "morefiles") return qsTr("FILES");
+        if (r.kind === "web") return qsTr("WEB");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("FILE") : qsTr("FOLDER");
         return qsTr("APP");
     }
     function groupLabel(g) {
         if (g === "run") return qsTr("RUN A COMMAND");
+        if (g === "nomatch") return qsTr("NO MATCH");
         return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES") : (g === "folders" ? qsTr("FOLDERS") : (g === "more" ? qsTr("SEARCH") : qsTr("APPS"))));
     }
 
@@ -1403,6 +1439,14 @@ PanelWindow {
         }
         if (cmd && cmd.indexOf("@file:") === 0) {
             root.openPath(cmd.substring(6));
+            return;
+        }
+        if (cmd && cmd.indexOf("@web:") === 0) {
+            // aud-C2: the same default-browser hand-off as the Web tile (doorCmd), with a search URL
+            Bus.launcherOpen = false;
+            Quickshell.execDetached(["sh", "-c", "command -v nyxus-default-app >/dev/null && exec nyxus-default-app browser \"$1\"; exec chromium \"$1\"",
+                                     "w", root.webUrl(cmd.substring(5))]);
+            Bus.appLaunched();
             return;
         }
         if (cmd && cmd.indexOf("@filesearch:") === 0) {

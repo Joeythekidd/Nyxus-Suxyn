@@ -52,7 +52,7 @@ COREDUMP_MSG_ID = "fc2e22bc6ee647b6b90729ab34a250b1"
 
 
 # 2026-12-02: crashes of AGENT TEST processes (nested Hyprland, fence shells,
-# harness apps) must not toast Joseph's real screen. Anything whose command
+# harness apps) must not toast the owner's real screen. Anything whose command
 # line, working directory or executable is under ~/.nyxus/agent-state/ is logged
 # quietly and gets a digest, but no notification.
 AGENT_ROOT = str(HOME / ".nyxus" / "agent-state")
@@ -75,6 +75,19 @@ def _is_agent_test(payload: dict) -> bool:
         for h in hay:
             if root in h:
                 return True
+    # 2026-12-05: sealed fence/test shells run inside the agents' bwrap sandbox, which hides
+    # the agent-state path (cwd = HOME, cmdline = /usr/bin/quickshell). systemd-coredump records
+    # the sandbox in COREDUMP_CONTAINER_CMDLINE. The agents' sandbox cuts network, PID and
+    # hostname together; Flatpak apps (also bwrap) never cut all three, so they still toast.
+    c = payload.get("COREDUMP_CONTAINER_CMDLINE") or ""
+    if isinstance(c, list):
+        try:
+            c = bytes(c).decode("utf-8", "replace")
+        except Exception:
+            c = ""
+    c = str(c)
+    if c.startswith("bwrap") and all(f in c for f in ("--unshare-net", "--unshare-pid", "--unshare-uts")):
+        return True
     return False
 
 

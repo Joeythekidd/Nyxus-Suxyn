@@ -64,7 +64,7 @@ Item {
     // for the proof in the test fence: the last command line the sheet ran, and a way to drive it from IPC
     property string lastCmd: ""
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/print-io.py"; }
+    function io() { return Quickshell.shellPath("print-io.py"); }
 
     visible: _p > 0.001
     enabled: sh.shown

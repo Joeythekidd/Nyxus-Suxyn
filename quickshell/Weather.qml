@@ -549,7 +549,9 @@ AppWindow {
         id: wxProc
         running: false
         command: ["python3", win.io(), "deepshow"]
-        onExited: function (code) { if (code !== 0) { win.failed(); console.warn("[Weather] io exited code " + code); } }
+        // S04-25: run() restarts this Process (running = false, then true); the SUPERSEDED run ends with SIGTERM (15) while the new one
+        // is already running. That is not a failure: it used to log "io exited code 15" and flash "Couldn't update" over the new fetch.
+        onExited: function (code) { if (code !== 0 && !(code === 15 && wxProc.running)) { win.failed(); console.warn("[Weather] io exited code " + code); } }
         stdout: StdioCollector {
             onStreamFinished: {
                 win.fetching = false;

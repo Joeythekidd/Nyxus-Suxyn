@@ -1,7 +1,18 @@
 [Unit]
-Description=Nyxus Suxyn — empty Trash (opt-in weekly timer)
+Description=Nyxus Suxyn — weekly Trash clean-up (opt-in: Settings > Storage > Empty every week)
 Documentation=file:///usr/share/doc/nyxus
+# Same two guards as nyxus-trash-tidy.service: no tidier installed, or no Trash yet, means nothing to do (and no failure).
+ConditionPathExists=/usr/local/bin/nyxus-trash-tidy
+ConditionPathExists=%h/.local/share/Trash/info
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/gio trash --empty
+# files-trash (1205): this used to be `gio trash --empty`, which empties EVERYTHING, including what was deleted five
+# minutes ago, and every other mounted drive's trash as well. Now it removes only items that have been in the user's
+# OWN Trash (~/.local/share/Trash) for more than 7 days, judged by each item's recorded DeletionDate, never by the file's
+# age; an item with no readable date is kept. The program's containment rules are documented in nyxus-trash-tidy.
+ExecStart=/usr/local/bin/nyxus-trash-tidy --days 7
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

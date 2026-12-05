@@ -26,7 +26,7 @@ pkgver=0
 pkgrel=1
 pkgdesc='Nyxus OS tools (nyxus-*), privileged helpers and polkit actions'
 arch=(any)
-url='https://nyxus.invalid/'
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
 license=(MIT)
 # fakeroot: checkupdates and nyxus-pin-check need it; binutils: readelf (pin check).
 depends=(bash python polkit pacman-contrib fakeroot binutils)

@@ -66,6 +66,10 @@ FloatingWindow {
     // "dead after IPC dismiss" QA bug: reproduced 2026-11-24 headless). A
     // Binding element re-asserts on the next Bus.settingsOpen change.
     Binding { target: win; property: "visible"; value: Bus.settingsOpen }
+    // ls-win-by-address: WinCtl hands this window its Hyprland address when the toplevel maps (the same claim every
+    // AppWindow makes), so focusing and "is it mapped" no longer depend on the TRANSLATED title.
+    property string hyprAddress: ""
+    Component.onDestruction: WinCtl.release(win)
     // Opaque void, not transparent: a see-through window on tty1 is the
     // voyage sky (stars + planet) and reads as "Settings opened a wallpaper".
     color: Theme.void_
@@ -426,10 +430,13 @@ FloatingWindow {
                   ? Hyprland.toplevels.values : [];
         if (!all || all.length === 0)
             return -1;
+        var own = String(qsTr("Settings"));     // translated: the window's own title prefix, not an English literal
         for (var i = 0; i < all.length; i++) {
+            if (win.hyprAddress !== "" && String(all[i].address || "").replace(/^0x/, "") === win.hyprAddress.replace(/^0x/, ""))
+                return 1;
             var ipc = all[i].lastIpcObject || {};
             var title = String(all[i].title || ipc.title || "");
-            if (title.indexOf("Settings") === 0)
+            if (title.indexOf("Settings") === 0 || title.indexOf(own) === 0)
                 return 1;
         }
         return 0;
@@ -504,7 +511,10 @@ FloatingWindow {
                 // found "Settings — Wi-Fi" (86 "No such window found" in one
                 // QA session, 2026-11-20). Measured on 0.56.2: `^(Fil)` fails
                 // on "Files", `^(Fil.*)$` focuses it.
-                HyprCompat.dispatch("focuswindow title:^(Settings.*)$");
+                if (win.hyprAddress !== "")
+                    HyprCompat.dispatch("focuswindow address:" + (win.hyprAddress.indexOf("0x") === 0 ? win.hyprAddress : "0x" + win.hyprAddress));
+                else    // address not claimed yet: the translated title, escaped, as the fallback
+                    HyprCompat.dispatch("focuswindow title:^(" + String(qsTr("Settings")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ".*)$");
                 return;
             }
             win.focusTry += 1;
@@ -599,6 +609,7 @@ FloatingWindow {
     Timer { id: pageKeep; interval: 30000 }
     onVisibleChanged: {
         if (win.visible) pageKeep.stop(); else pageKeep.restart();
+        if (win.visible) WinCtl.claim(win); else WinCtl.release(win);
         // Closed from outside (WM close, Super+Q): bring the flag back in line
         // so the next open is a real false -> true edge, not a no-op.
         if (!win.visible && Bus.settingsOpen)

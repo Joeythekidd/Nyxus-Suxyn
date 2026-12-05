@@ -214,7 +214,7 @@ AppWindow {
     }
 
     function io() {
-        return (Quickshell.env("HOME") || "") + "/.config/quickshell/notes-io.py";
+        return Quickshell.shellPath("notes-io.py");
     }
     function enc(s) {
         return encodeURIComponent(String(s));
@@ -710,7 +710,7 @@ AppWindow {
         return (Quickshell.env("HOME") || "") + "/.cache/nyxus/spell-in.txt";
     }
     function spellIo() {
-        return (Quickshell.env("HOME") || "") + "/.config/quickshell/spell-io.py";
+        return Quickshell.shellPath("spell-io.py");
     }
     function runSpell() {
         if (win.noteLocked || !win.visible)

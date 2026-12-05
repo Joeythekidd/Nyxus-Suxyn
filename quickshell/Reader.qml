@@ -118,7 +118,7 @@ AppWindow {
     readonly property string shelfView: win.prefs.shelfView || "grid"
 
     // ══ HELPERS ════════════════════════════════════════════════════════════════════════════════
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/reader-io.py"; }
+    function io() { return Quickshell.shellPath("reader-io.py"); }
     function actCmd(action, arg) { return ["nyxus-context-menu.sh", "act", action, arg]; }
     function say(t) { win.flash = t; flashT.restart(); }
     Timer { id: flashT; interval: 4200; onTriggered: win.flash = "" }

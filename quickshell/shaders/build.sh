@@ -7,6 +7,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+# S04-38: qsb is a Qt tool and warns ("Detected locale C ... not UTF-8", 4 journal lines per call) when it runs under a
+# bare C locale (build hosts, sealed test shells). It switches to C.UTF-8 itself, so say so up front.
+case "${LC_ALL:-${LANG:-C}}" in *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;; *) export LC_ALL=C.UTF-8 ;; esac
+
 QSB="${QSB:-/usr/lib/qt6/bin/qsb}"
 [[ -x "$QSB" ]] || QSB="$(command -v qsb)" || { echo "qsb not found (pacman -S qt6-shadertools)" >&2; exit 1; }
 

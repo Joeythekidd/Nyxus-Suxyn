@@ -54,7 +54,7 @@ PanelWindow {
         }
     }
 
-    function agentPath() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/bt-agent.py"; }
+    function agentPath() { return Quickshell.shellPath("bt-agent.py"); }
     function send(o) { if (proc.running) proc.write(JSON.stringify(o) + "\n"); }
     function stateLine() {
         if (!bp.wanted) return "off";

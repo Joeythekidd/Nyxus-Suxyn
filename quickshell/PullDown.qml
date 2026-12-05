@@ -142,7 +142,7 @@ Scope {
             height: 2
             radius: 1
             // rest / under the pointer / pressed
-            color: edgeTap.pressed ? Theme.text : Theme.soften(Theme.lookSeam, edgeHover.hovered ? 1.0 : 0.72)
+            color: edgeTap.pressed ? Theme.copperGlow : (edgeHover.hovered ? Theme.copper : Theme.soften(Theme.lookSeam, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
     }
@@ -515,7 +515,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 renderType: Theme.textCrisp
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: ""
-                                color: moreHov.hovered ? Theme.text : Theme.textMuted
+                                color: moreHov.hovered ? Theme.copperGlow : Theme.textMuted     // copper accent (aud-J1): the arrow lights
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tMicro
                             }
@@ -719,7 +719,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                 radius: Theme.r1 + 3
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.tokenAccentPrimary
+                border.color: Theme.soften(Theme.copper, 0.9)     // copper accent (aud-J1): the keyboard ring, as SetButton's
             }
 
             // the grip the sheet hangs by

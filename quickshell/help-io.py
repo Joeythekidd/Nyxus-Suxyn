@@ -67,6 +67,35 @@ def _plain(text: str) -> str:
     return re.sub(r"\s+", " ", _MD.sub("", text)).strip()
 
 
+# help-tips: a tip is ONE existing bullet of an existing topic that names a shortcut ("**Super** + **E** for Files ..."
+# or "**Super** + **A** — the side panel"), shown as it already reads there; nothing is written for it. The order is the
+# book's own, so the same install always yields the same list (the Help home picks today's by date).
+_TIP = re.compile(r"^\* \*\*(?:Super|Ctrl|Alt|Shift)\*\*(?: \+ \*\*[^*]+\*\*)*\s+\S.{8,}[^,;:\s]$")
+
+
+def tips_from(topics) -> list[dict]:
+    out = []
+    for t in topics:
+        if t.category == "What's new":
+            continue
+        lines = (t.body or "").splitlines()
+        for i, line in enumerate(lines):
+            if not line.startswith("* "):
+                continue
+            joined = line.strip()
+            k = i + 1
+            while k < len(lines) and lines[k].startswith("  ") and lines[k].strip():     # a bullet wrapped over lines
+                joined += " " + lines[k].strip()
+                k += 1
+            if _TIP.match(joined):
+                out.append({"slug": t.slug, "title": t.title, "text": _plain(joined[2:])})
+    return out
+
+
+def cmd_tips() -> None:
+    json.dump({"ok": True, "tips": tips_from(_ordered())}, sys.stdout)
+
+
 def _snippet(body: str, words: list[str], width: int = 110) -> str:
     """A short piece of the page around the first word that appears in it."""
     body = re.sub(r"^\s*#[^\n]*\n", "", body, count=1)       # the page's own title line
@@ -386,7 +415,9 @@ def cmd_export(slug: str, kind: str = "txt") -> None:
 
 if __name__ == "__main__":
     op = sys.argv[1] if len(sys.argv) > 1 else "list"
-    if op == "page" and len(sys.argv) > 2:
+    if op == "tips":
+        cmd_tips()
+    elif op == "page" and len(sys.argv) > 2:
         cmd_page(sys.argv[2])
     elif op == "search":
         cmd_search(" ".join(sys.argv[2:]))

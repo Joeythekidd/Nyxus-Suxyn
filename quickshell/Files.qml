@@ -281,7 +281,7 @@ AppWindow {
     readonly property var stepsCell: [104, 128, 160, 200]
     readonly property bool inTrash: !!(win.ap && win.ap.inTrash)
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/files-io.py"; }
+    function io() { return Quickshell.shellPath("files-io.py"); }
     function actCmd(action, arg) { return ["nyxus-context-menu.sh", "act", action, arg]; }
 
     // ── small helpers ────────────────────────────────────────────────

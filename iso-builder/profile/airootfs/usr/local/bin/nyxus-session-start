@@ -27,7 +27,7 @@ export PATH="${HOME}/.local/bin:${PATH}"
 # to contain /usr/local/bin, but nothing in this tree asserts that, and if it
 # ever stops being true every keybind and exec-once in the desktop dies silently
 # and identically to the ~/.local/bin bug. Assert it here instead of trusting it.
-# This is NOT the banned hardcoded `env = PATH,/home/cosmic/...` from PR #77 —
+# This is NOT the banned hardcoded `env = PATH,/home/<user>/...` (a PR#77 mistake) —
 # that pinned an absolute path for a user who does not exist on the stick.
 case ":${PATH}:" in
   *:/usr/local/bin:*) ;;

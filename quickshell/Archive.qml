@@ -401,7 +401,7 @@ AppWindow {
     }
 
     // ── opening archives ─────────────────────────────────────────────────────────────────────
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/archive-io.py"; }
+    function io() { return Quickshell.shellPath("archive-io.py"); }
     function takeKeys() { keyHost.forceActiveFocus(); }
     function openPath(p) {
         if (!p || !String(p).length) return;

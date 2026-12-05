@@ -51,7 +51,7 @@ Item {
     signal backRequested()
 
     function io() {
-        return (Quickshell.env("HOME") || "") + "/.config/quickshell/media-io.py"
+        return Quickshell.shellPath("media-io.py")
     }
     function artUrl(p) {
         if (!p || p.length === 0)

@@ -46,7 +46,7 @@ def register(path: str, now: str = "") -> str:
     if not os.path.isfile(path):
         return "not a file - nothing registered"
     # The shell's own pages and assets are not "a file you opened".
-    own = os.path.expanduser("~/.config/quickshell") + os.sep
+    own = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "quickshell") + os.sep
     if path.startswith(own):
         return "the shell's own file - nothing registered"
     if not tracking_enabled():

@@ -391,7 +391,7 @@ var ALIAS = {
 // house glyph for a DRAWN name, for a tier the drawing does not exist in (a disc-only drawing at 16 px,
 // a small-only drawing at 32 px): the inverse of GLYPH_DISC plus the small drawings' subjects
 var DRAWN_GLYPH = {
-    "go-home": "home", "user-home-symbolic": "home", "preferences-system-bluetooth": "bt", "network-wireless": "wifi",
+    "go-home": "home", "user-home-symbolic": "home", "preferences-system-bluetooth": "bt", "bluetooth": "bt", "network-wireless": "wifi",
     "network-wireless-encrypted": "wifi", "network-wired": "net", "network-wired-disconnected": "net",
     "applications-all": "apps", "accessibility": "access", "weather-clear-night": "moon", "view-refresh": "refresh",
     "st-scale": "zoom", "preferences-system": "gear", "preferences-desktop-theme": "brush",

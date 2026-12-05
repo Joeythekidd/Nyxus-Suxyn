@@ -200,7 +200,7 @@ AppWindow {
     readonly property string selIso: win.iso(win.selYear, win.selMonth, win.selDay)
     readonly property int monthWeeks: CL.weeksIn(win.viewYear, win.viewMonth, win.weekStart)
 
-    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/calendar-io.py"; }
+    function io() { return Quickshell.shellPath("calendar-io.py"); }
     function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
     function firstOffset(y, m) { return (new Date(y, m, 1).getDay() - win.weekStart + 7) % 7; }
     function iso(y, m, d) {
