@@ -710,7 +710,7 @@ Scope {
                                             id: chipIcon
                                             anchors.fill: parent
                                             source: chip.modelData.icon !== "" ? Quickshell.iconPath(chip.modelData.icon, true) : ""
-                                            sourceSize: Qt.size(32, 32)
+                                            sourceSize: Theme.iconTex(16)
                                             visible: status === Image.Ready
                                             asynchronous: true
                                         }
@@ -999,7 +999,7 @@ Scope {
                                         id: appIcon
                                         anchors.fill: parent
                                         source: row.modelData.icon !== "" ? Quickshell.iconPath(row.modelData.icon, true) : ""
-                                        sourceSize: Qt.size(48, 48)
+                                        sourceSize: Theme.iconTex(24)
                                         visible: status === Image.Ready
                                         asynchronous: true
                                     }

@@ -15,9 +15,9 @@ import QtQuick
 Item {
     id: body
     property bool gloss: false
-    readonly property color deep: "#0b0510"       // foot: the near-black plum of the widget cards
-    readonly property color mid: "#1a0b26"        // body
-    readonly property color high: "#2a1240"       // upper body, where the glass catches light
+    readonly property color deep: Theme.glassBodyDeep       // foot: the near-black plum of the widget cards
+    readonly property color mid: Theme.glassBodyMid        // body
+    readonly property color high: Theme.glassBodyHigh       // upper body, where the glass catches light
 
     // 1. the body
     Rectangle {
@@ -37,6 +37,7 @@ Item {
         // feathered top like the body gradient above: a flat tint is a hard line at the bar top
         // (measured 0 -> 10.6 in one row on black, bar-live-fix 2026-11-30); the bar has no ceiling.
         layer.enabled: visible
+        layer.textureSize: Theme.texSize(width, height)
         layer.effect: EdgeDissolve { fadePx: body.height * 0.45 }
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -50,8 +51,8 @@ Item {
     Rectangle {
         visible: body.gloss
         anchors { left: parent.left; right: parent.right }
-        y: parent.height * 0.14
-        height: parent.height * 0.42
+        y: Theme.px(parent.height * 0.14)
+        height: Theme.px(parent.height * 0.42)
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(0.90, 0.61, 0.94, 0.00) }
             GradientStop { position: 0.5; color: Qt.rgba(0.90, 0.61, 0.94, 0.075) }
@@ -61,7 +62,7 @@ Item {
     Rectangle {
         visible: body.gloss
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: parent.height * 0.30
+        height: Theme.px(parent.height * 0.30)
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(0.125, 0.733, 0.929, 0.00) }
             GradientStop { position: 1.0; color: Qt.rgba(0.125, 0.733, 0.929, 0.07) }

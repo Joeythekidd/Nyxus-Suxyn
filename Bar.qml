@@ -399,7 +399,7 @@ PanelWindow {
         height: 6
         z: 999
         visible: !bar.seamOwnsBody
-        color: Theme.lookMagma ? "#0a0404" : "#0d060d"
+        color: Theme.lookMagma ? Theme.barFloorMagma : Theme.barFloorIce
     }
 
     // ── THE TOP DISSOLVES ───────────────────────────────────────────────
@@ -470,7 +470,7 @@ PanelWindow {
     Rectangle {
         visible: false
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.paintH / 2
+        height: Theme.px(Theme.paintH / 2)
         gradient: Gradient {
             GradientStop { position: 0.00; color: Theme.paintGroundTop }
             GradientStop { position: 0.55; color: Theme.paintGroundMid }
@@ -535,7 +535,7 @@ PanelWindow {
         // both grids, the splat scale and the corner-bleed band are
         // bit-identical to what shipped. A filament crossing the old edge
         // is one filament because it is one texture read from one solver.
-        anchors.bottomMargin: -(Theme.paintH / 2 - bar.dissolveH)
+        anchors.bottomMargin: Theme.px(-(Theme.paintH / 2 - bar.dissolveH))
         height: Theme.paintH
         // The display pass ramps the top `dissolveH` px of THIS ITEM out to
         // nothing. Its top now sits exactly at the window's top, so the
@@ -1617,7 +1617,9 @@ PanelWindow {
                             Scale {
                                 origin.x: icon.width / 2
                                 origin.y: icon.height
+                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 xScale: slot.mag
+                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 yScale: slot.mag
                             },
                             // The rise: 8 px, in whole pixels, so the last
@@ -1680,7 +1682,9 @@ PanelWindow {
                         transform: Scale {
                             origin.x: icon.width / 2
                             origin.y: 0
+                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             xScale: slot.mag
+                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             yScale: slot.mag
                         }
                         // ── TRK-4124 · the fall is the STONE, not the file ──
@@ -1836,7 +1840,7 @@ PanelWindow {
                 owner = "";
             }
 
-            x: Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2))
+            x: Theme.px(Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2)))
             y: caption.baseY - caption.lift - height
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption

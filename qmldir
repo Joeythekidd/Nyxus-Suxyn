@@ -18,6 +18,7 @@
 module nyxus
 
 singleton Theme 1.0 Theme.qml
+singleton ContentPalette 1.0 ContentPalette.qml
 singleton ArcadeLibrary 1.0 ArcadeLibrary.qml
 singleton Bus   1.0 Bus.qml
 singleton Run   1.0 Run.qml

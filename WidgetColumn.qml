@@ -889,7 +889,7 @@ Flickable {
                                 p: rgw.modelData.p
                                 T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
                                     text: Math.round(rgw.modelData.p * 100) + "%"; font.pixelSize: Theme.tHead
-                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 22 }
+                                    font.family: Theme.fUi; font.weight: Font.Medium; lineHeight: 22 }
                             }
                             Column {
                                 id: rgTxt
@@ -1987,7 +1987,7 @@ Flickable {
             Glyph {
                 visible: col.h("wxHas", false)
                 x: col.padCard + wf.headX + wxTempT.width + Theme.s4
-                y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
+                y: Theme.px(col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2))
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
             }
             Label { visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }

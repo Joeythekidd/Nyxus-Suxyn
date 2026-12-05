@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tests/test_bt_scan.py — bt-scan.py against tests/fake_bluez_radio.py on a PRIVATE dbus-daemon
 (bt-flyout-1204). Models Joseph's away-from-home evening: a paired JBL that is not in range, a stale
-Govee object left from an earlier scan, real neighbours advertising, BT switched off and on.
+lamp object left from an earlier scan, real neighbours advertising, BT switched off and on.
 
 Never touches the real adapter: the children get env -i style environments whose system/session bus
 addresses point at nothing; bt-scan.py only ever gets NYXUS_BT_SCAN_BUS (the private bus).
@@ -22,13 +22,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCAN = os.path.join(os.path.dirname(HERE), "bt-scan.py")
 FAKE = os.path.join(HERE, "fake_bluez_radio.py")
 AGENT = os.path.join(os.path.dirname(HERE), "bt-agent.py")
-KEYB = "DC:2C:26:00:0B:03"
-TV65 = "00:7D:3B:14:EC:F7"
-JBL = "34:D0:B8:82:52:76"
-STALE_GOVEE = "D4:AD:FC:7C:1E:00"
-LIVE_GOVEE = "C7:01:AE:1B:44:6B"
-BUDS = "A0:B1:C2:D3:E4:01"
-PIXEL = "5C:11:22:33:44:88"
+KEYB = "02:00:00:00:00:0A"
+TV65 = "02:00:00:00:00:04"
+JBL = "02:00:00:00:00:0C"
+STALE_LAMP = "02:00:00:00:00:0D"
+LIVE_LAMP = "02:00:00:00:00:06"
+BUDS = "02:00:00:00:00:01"
+PIXEL = "02:00:00:00:00:02"
 
 
 class Proc:
@@ -106,14 +106,14 @@ class ScanTest(unittest.TestCase):
     def test_away_scenario(self):
         s = self.scan("--timeout", "8")
         s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is True)
-        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == LIVE_GOVEE, timeout=6)
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == LIVE_LAMP, timeout=6)
         got = self.seen(s)
-        # the paired JBL is not in range: never "seen"; the stale Govee object is never "seen"
+        # the paired JBL is not in range: never "seen"; the stale lamp object is never "seen"
         self.assertNotIn(JBL, got)
-        self.assertNotIn(STALE_GOVEE, got)
-        # real neighbours are, with their signal; the far Govee is weak
+        self.assertNotIn(STALE_LAMP, got)
+        # real neighbours are, with their signal; the far lamp is weak
         self.assertIn(BUDS, got)
-        self.assertLess(got[LIVE_GOVEE]["rssi"], -88)
+        self.assertLess(got[LIVE_LAMP]["rssi"], -88)
         self.assertGreater(got[BUDS]["rssi"], -60)
         # the Pixel walks closer (-80 -> -48): a fresh "seen" line carries the new signal
         s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == PIXEL and o["rssi"] > -60, timeout=8)
@@ -225,11 +225,11 @@ class ScanTest(unittest.TestCase):
     def test_pair_passkey_entry(self):
         a = self.agent()
         s = self.scan("--timeout", "40")
-        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == "E4:5F:01:AA:20:07", timeout=6)
-        s.send({"cmd": "pair", "addr": "E4:5F:01:AA:20:07"})
+        s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == "02:00:00:00:00:0B", timeout=6)
+        s.send({"cmd": "pair", "addr": "02:00:00:00:00:0B"})
         req = a.wait(lambda o: o.get("ev") == "request" and o.get("kind") == "passkey", timeout=8)
         a.send({"cmd": "passkey", "id": req["id"], "value": 123456})
-        s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == "E4:5F:01:AA:20:07" and o.get("state") == "ok", timeout=12)
+        s.wait(lambda o: o.get("ev") == "op" and o.get("addr") == "02:00:00:00:00:0B" and o.get("state") == "ok", timeout=12)
         self.fake.wait(lambda o: o.get("ev") == "agent-reply" and o.get("value") == 123456)
 
     def test_in_range_paired_device_stays_after_the_scan_ends(self):
@@ -237,7 +237,7 @@ class ScanTest(unittest.TestCase):
         # into "Saved · not nearby" 35 s after the scan stopped, nor flicker out when a new scan starts
         s = self.scan("--timeout", "3")
         s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is True, timeout=6)
-        self.fake.send({"cmd": "appear", "addr": JBL, "name": "JBL CINEMA SB580", "rssi": -61})
+        self.fake.send({"cmd": "appear", "addr": JBL, "name": "SOUNDBAR SB500", "rssi": -61})
         s.wait(lambda o: o.get("ev") == "seen" and o.get("addr") == JBL, timeout=6)
         s.wait(lambda o: o.get("ev") == "scan" and o.get("on") is False and o.get("why") == "timeout", timeout=8)
         time.sleep(8.5)                                   # > NYXUS_BT_SCAN_STALE (6) with nothing heard

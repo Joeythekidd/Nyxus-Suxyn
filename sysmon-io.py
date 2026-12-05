@@ -1983,10 +1983,17 @@ def _affinity(raw_pid: str, cpulist: str) -> dict:
     return {"ok": True, "pid": pid, "cpus": sorted(cpus)}
 
 
+def _write_private(path: Path, text: str) -> None:
+    """Exports hold command lines and paths: create them owner-only (0600), never overwrite."""
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+
+
 def _export(kind: str, outdir: str) -> dict:
     """Write a full snapshot (system + process table) to a NEW timestamped file.
     Never overwrites. kind: json | csv (process table only)."""
-    snap = _snapshot(want_procs=True, cap=600)
+    snap = _snapshot(want_procs=True, cap=100000)   # every process: no silent cap
     snap["power"] = _power()
     snap["exportedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     d = Path(outdir) if outdir else Path.home() / "Downloads"
@@ -2003,10 +2010,10 @@ def _export(kind: str, outdir: str) -> dict:
         path = d / f"system-monitor-{snap['host']}-{stamp}-{n}.{ext}"
     try:
         if ext == "json":
-            path.write_text(json.dumps(snap, indent=2))
+            _write_private(path, json.dumps(snap, indent=2))
         else:
             import csv
-            with open(path, "w", newline="") as f:
+            with open(os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", newline="") as f:
                 w = csv.writer(f)
                 cols = ["pid", "name", "user", "state", "cpu", "rssKb", "threads", "nice", "rBps", "wBps", "cpuSecs", "cmd"]
                 w.writerow(cols)
@@ -2300,7 +2307,7 @@ def _export_history(outdir: str) -> dict:
         n += 1
         path = d / f"system-monitor-history-{host}-{stamp}-{n}.csv"
     try:
-        path.write_text(data)
+        _write_private(path, data)
     except OSError as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "path": str(path), "bytes": path.stat().st_size, "rows": data.count("\n") - 1}
