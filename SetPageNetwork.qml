@@ -917,7 +917,7 @@ SetPage {
             if (code !== 0) {
                 page.editNote = qsTr("NetworkManager refused the change: %1").arg(
                     String(editWriteErr.text || "").trim() || ("exit " + code));
-                page.readEdit();
+                // keep what was typed so it can be fixed and applied again; Undo still puts back the stored values
                 return;
             }
             if (page.editActive) {
