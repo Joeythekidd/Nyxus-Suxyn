@@ -748,5 +748,284 @@ class UndoSurvivesAStop(FilesCase):
         self.assertEqual(foreign.read_bytes(), b"his")
 
 
+class ManyItemsSurviveAStop(FilesCase):
+    """Q-017c round 2 (D1): Undo / Redo of MANY items on one drive (renames, the Trash) and Undo of a copy
+    (item by item to the Trash) is stopped exactly before and after one item's action, and between the
+    two journal writes. Every run: nothing under a half name, a retry finishes with no "is gone" and no
+    item lost or doubled, the step is on exactly one list, and Redo then redoes ALL items."""
+    N = 12
+
+    def run_kill(self, op, point, n, sig=signal.SIGKILL):
+        e = dict(self.env, NYXUS_FILES_STEP_HOOK=f"{point}:30:{n}")
+        p = subprocess.Popen([sys.executable, str(IO), op], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, env=e, cwd=str(self.home))
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), p.communicate()))
+        for line in p.stdout:
+            try:
+                j = json.loads(line)
+            except ValueError:
+                continue
+            if j.get("hook") == point:
+                break
+            if j.get("final"):
+                self.fail(f"{op} ended before {point} #{n}: {j}")
+        p.send_signal(sig)
+        p.wait(timeout=60)
+
+    def names(self):
+        return [f"f{i:02d}.txt" for i in range(self.N)]
+
+    def seed(self, where):
+        for n in self.names():
+            self.put(where / n, n * 40)
+
+    def one_list(self):
+        u, r = self.labels()
+        self.assertEqual(len(u) + len(r), 1, (u, r))
+        return u, r
+
+    def finish(self, op="undo"):
+        u, r = self.one_list()
+        if (u if op == "undo" else r):
+            res = self.io(op)
+            self.assertTrue(res["ok"], res)
+            self.assertNotIn("gone", res["error"])
+            self.assertNotIn("no longer", res["error"])
+            self.assertEqual(res["done"], self.N, res)
+        self.one_list()
+
+    def infos(self):
+        d = self.home / ".local/share/Trash/info"
+        return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
+
+    def test_same_drive_move_undo_and_redo(self):
+        for point in ("same-before", "same-after"):
+            for n in (1, 5, self.N):
+                with self.subTest(point=point, n=n):
+                    self.seed(self.a)
+                    self.assertTrue(self.io("xfer", "move", self.b, "{}", *[self.a / x for x in self.names()])["ok"])
+                    self.run_kill("undo", point, n)
+                    self.assertFalse(set(os.listdir(self.a)) & set(os.listdir(self.b)))   # each item in one place
+                    self.assertEqual(len(os.listdir(self.a)) + len(os.listdir(self.b)), self.N)
+                    self.finish("undo")
+                    self.assertEqual(sorted(os.listdir(self.a)), self.names())
+                    self.run_kill("redo", point, n)
+                    self.finish("redo")
+                    self.assertEqual(sorted(os.listdir(self.b)), self.names())
+                    self.assertEqual(os.listdir(self.a), [])
+                    r = self.io("undo")                          # and the whole step undoes again
+                    self.assertTrue(r["ok"] and r["done"] == self.N, r)
+                    for x in self.names():
+                        os.unlink(self.a / x)
+                    self.journal([])
+                    (self.home / ".local/state/nyxus/files-redo.json").write_text("[]")
+
+    def test_trash_undo_and_redo(self):
+        for point in ("same-before", "same-after", "info-before"):
+            for n in (1, 6, self.N):
+                with self.subTest(point=point, n=n):
+                    self.seed(self.a)
+                    self.assertTrue(self.io("trash", *[self.a / x for x in self.names()])["ok"])
+                    self.run_kill("undo", point, n)
+                    self.finish("undo")
+                    self.assertEqual(sorted(os.listdir(self.a)), self.names())
+                    for x in self.names():
+                        self.assertEqual((self.a / x).read_text(), x * 40)
+                    self.assertEqual(self.trashed(), [])
+                    self.assertEqual(self.infos(), [])               # no orphan .trashinfo
+                    self.run_kill("redo", "trash-after", n)          # Redo = trash them again, item by item
+                    self.finish("redo")
+                    self.assertEqual(os.listdir(self.a), [])
+                    self.assertEqual(len(self.trashed()), self.N)
+                    self.assertEqual(self.io("undo")["done"], self.N)
+                    for x in self.names():
+                        os.unlink(self.a / x)
+                    self.journal([])
+                    (self.home / ".local/state/nyxus/files-redo.json").write_text("[]")
+
+    def test_copy_undo_trashes_item_by_item(self):
+        for point in ("trash-before", "trash-after"):
+            for n in (1, 7, self.N):
+                with self.subTest(point=point, n=n):
+                    self.seed(self.a)
+                    self.assertTrue(self.io("xfer", "copy", self.b, "{}", *[self.a / x for x in self.names()])["ok"])
+                    self.run_kill("undo", point, n)
+                    self.finish("undo")
+                    self.assertEqual(os.listdir(self.b), [])
+                    self.assertEqual(len(self.trashed()), self.N)
+                    self.assertEqual(len(self.infos()), self.N)
+                    r = self.io("redo")                              # Redo restores every copy from the Trash
+                    self.assertTrue(r["ok"] and r["done"] == self.N, r)
+                    self.assertEqual(sorted(os.listdir(self.b)), self.names())
+                    self.assertEqual(self.trashed(), [])
+                    for x in self.names():
+                        os.unlink(self.a / x)
+                        os.unlink(self.b / x)
+                    self.journal([])
+                    (self.home / ".local/state/nyxus/files-redo.json").write_text("[]")
+
+    def test_stopped_between_the_two_list_writes(self):
+        """A kill after the inverse was written but before the entry left its list: the step is on BOTH
+        lists for a moment; the retry counts every item done and the other list still holds ONE copy."""
+        for point in ("commit-mid", "commit-done"):
+            with self.subTest(point=point):
+                self.seed(self.a)
+                self.assertTrue(self.io("xfer", "move", self.b, "{}", *[self.a / x for x in self.names()])["ok"])
+                self.run_kill("undo", point, 1)
+                u, r = self.labels()
+                self.assertEqual(len(r), 1, (u, r))                  # never on neither list
+                if u:
+                    res = self.io("undo")
+                    self.assertTrue(res["ok"] and res["done"] == self.N, res)
+                self.assertEqual(self.labels(), ([], [f"Moved {self.N} items"]))
+                self.assertEqual(sorted(os.listdir(self.a)), self.names())
+                self.assertEqual(self.io("redo")["done"], self.N)
+                self.assertEqual(sorted(os.listdir(self.b)), self.names())
+                for x in self.names():
+                    os.unlink(self.b / x)
+                self.journal([])
+                (self.home / ".local/state/nyxus/files-redo.json").write_text("[]")
+
+    def test_sigterm_and_sighup_and_sigint_between_items(self):
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            with self.subTest(sig=sig):
+                self.seed(self.a)
+                self.assertTrue(self.io("xfer", "move", self.b, "{}", *[self.a / x for x in self.names()])["ok"])
+                self.run_kill("undo", "same-after", 4, sig)
+                u, r = self.labels()
+                self.assertEqual(len(os.listdir(self.a)) + len(os.listdir(self.b)), self.N)
+                while u:
+                    res = self.io("undo")
+                    self.assertNotIn("gone", res["error"])
+                    u, r = self.labels()
+                self.assertEqual(sorted(os.listdir(self.a)), self.names())
+                done = 0
+                while self.labels()[1]:
+                    done += self.io("redo")["done"]
+                self.assertEqual(done, self.N)
+                self.assertEqual(sorted(os.listdir(self.b)), self.names())
+                for x in self.names():
+                    os.unlink(self.b / x)
+                self.journal([])
+                (self.home / ".local/state/nyxus/files-redo.json").write_text("[]")
+
+
+class StateFilesAreNeverFollowed(FilesCase):
+    """Q-017c round 2 (D3/D4): the step note, the step lock, the journal lock and their temp files are
+    refused when they are not plain files of ours, and are never written through a link. A forged note
+    never removes a real file, even one with a byte-identical twin, inside or outside HOME."""
+
+    def setUp(self):
+        super().setUp()
+        self.st = self.home / ".local/state/nyxus"
+        self.st.mkdir(parents=True)
+        self.victim = self.put(self.home / "precious.txt", "PRECIOUS\n" * 100)
+
+    def one_move(self):
+        f = self.put(self.a / "t.txt", "t")
+        self.assertTrue(self.io("xfer", "move", self.b, "{}", f)["ok"])
+
+    def test_lock_names_as_links_are_refused_never_truncated(self):
+        for name in ("files-undo.json.step", "files-undo.json.lock"):
+            with self.subTest(name=name):
+                lk = self.st / name
+                self.one_move()
+                if os.path.lexists(lk):
+                    lk.unlink()
+                lk.symlink_to(self.victim)
+                self.labels()
+                r = self.io("undo")
+                self.assertFalse(r["ok"], r)
+                self.assertIn("Nothing was changed", r["error"])
+                self.assertEqual(self.victim.read_text(), "PRECIOUS\n" * 100)
+                self.assertTrue((self.b / "t.txt").exists())        # nothing moved
+                lk.unlink()
+                self.assertTrue(self.io("undo")["ok"])
+                self.journal([])
+
+    def test_note_as_link_or_not_a_file_is_never_followed(self):
+        note = self.st / "files-step.json"
+        note.symlink_to(self.victim)
+        self.one_move()
+        self.assertTrue(self.io("undo")["ok"])
+        self.assertEqual(self.victim.read_text(), "PRECIOUS\n" * 100)
+        if os.path.lexists(note):
+            note.unlink()
+        os.mkfifo(note)                                             # a FIFO: never opened for reading
+        self.one_move()
+        r = subprocess.run([sys.executable, str(IO), "undolist"], capture_output=True, text=True, env=self.env,
+                           timeout=20)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(stat.S_ISFIFO(os.lstat(note).st_mode))
+
+    def test_temp_file_planted_as_a_link_at_our_own_name(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("files_io_t", IO)
+        old = dict(os.environ)
+        os.environ.update(self.env)
+        try:
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            tgt = m.STEP_WAL
+            (tgt.parent / f"{tgt.name}.{os.getpid()}.tmp").symlink_to(self.victim)
+            m._write_atomic(tgt, "{}")
+            self.assertEqual(self.victim.read_text(), "PRECIOUS\n" * 100)
+            self.assertEqual(tgt.read_text(), "{}")
+            real = os.geteuid
+            m.os.geteuid = lambda: real() + 4242                     # the note now "belongs to another user"
+            try:
+                with self.assertRaises(m._NotOurs):
+                    m._read_own(tgt)
+                with self.assertRaises(m._NotOurs):
+                    m._open_lock(m.STEP_LOCK)
+                self.assertEqual(m._jload(m.JOURNAL), [])
+            finally:
+                m.os.geteuid = real
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+
+    def test_forged_note_never_removes_a_file_with_an_identical_twin(self):
+        twin = self.put(self.home / "other" / "twin.txt", "PRECIOUS\n" * 100)
+        outside = Path(tempfile.mkdtemp(prefix="files-undo-outside-"))
+        self.addCleanup(shutil.rmtree, outside, True)
+        o = outside / "outside.txt"
+        o.write_text("OUT\n" * 50)
+        otwin = self.put(self.home / "other" / "outtwin.txt", "OUT\n" * 50)
+        self.one_move()                                             # a real entry on the list
+        entry = json.loads((self.st / "files-undo.json").read_text())[-1]
+        note = self.st / "files-step.json"
+        for ent in (entry, {}, None):
+            for st_ in ("placing", "placed"):
+                for src, dst in ((self.victim, twin), (o, otwin)):
+                    st_dst = os.lstat(dst)
+                    note.write_text(json.dumps({"pid": 1, "list": "undo", "entry": ent, "items": [
+                        {"src": str(src), "dst": str(dst), "state": st_, "tino": [st_dst.st_dev, st_dst.st_ino]}]}))
+                    self.labels()
+                    self.assertEqual(src.read_text(), twin.read_text() if src == self.victim else otwin.read_text(),
+                                     (ent is entry, st_, src))
+        self.assertTrue(self.io("undo")["ok"])                     # the real step is untouched by all that
+
+    def test_a_note_for_a_real_entry_cannot_reach_outside_it(self):
+        """Even naming the CURRENT journal entry, a record whose source or target folder that entry never
+        named is ignored (here: the twin trick on the entry's own folders, and a temp name elsewhere)."""
+        self.one_move()
+        entry = json.loads((self.st / "files-undo.json").read_text())[-1]
+        twin = self.put(self.a / "twin.txt", "PRECIOUS\n" * 100)
+        st_t = os.lstat(twin)
+        stray = self.put(self.home / "other" / ".nyxus-undo-1-0badc0de.part", "his")
+        note = self.st / "files-step.json"
+        note.write_text(json.dumps({"pid": 1, "list": "undo", "entry": entry, "items": [
+            {"src": str(self.victim), "dst": str(twin), "state": "placed", "tino": [st_t.st_dev, st_t.st_ino]},
+            {"src": str(self.b / "t.txt"), "dst": str(self.home / "other" / "t.txt"),
+             "tmp": str(stray), "state": "copy"}]}))
+        self.labels()
+        self.assertEqual(self.victim.read_text(), "PRECIOUS\n" * 100)
+        self.assertEqual(stray.read_text(), "his")
+        r = self.io("undo")
+        self.assertTrue(r["ok"] and r["done"] == 1, r)
+        self.assertTrue((self.a / "t.txt").exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
