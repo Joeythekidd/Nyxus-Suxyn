@@ -1499,12 +1499,19 @@ Item {
     property real detDt: 0.012
     readonly property var detAt: detSeed === 0 ? []
         : String(Quickshell.env("NYXUS_SWIRL_DET_AT") || "").split(",").filter(x => x.length > 0).map(x => parseInt(x))
-    property bool _detHold: false
+    // the first step waits NYXUS_SWIRL_DET_START ms (default 9000) so that nothing that settles on the wall clock
+    // while the shell starts (window size, perf tier, fades) can land on a different step from run to run
+    property bool _detHold: detSeed !== 0
+    Timer {
+        interval: Math.max(1, parseInt(Quickshell.env("NYXUS_SWIRL_DET_START") || "9000") || 9000)
+        running: root.detSeed !== 0
+        onTriggered: { console.warn("SWIRLDET start", root.width, root.height, root.simW, root.simH, root._detS); root._detHold = false; }
+    }
     property int _detS: 0
     property int _detStep: 0
     function _detPause(k) {
         _detHold = true; _detStep = k; detHold.restart();
-        console.warn("SWIRLDET pause at", k, "time", time.toFixed(4));
+        console.warn("SWIRLDET pause at", k, "time", time.toFixed(4), "rng", _detS, "size", width, height, simW, simH);
     }
     Timer {
         id: detHold
