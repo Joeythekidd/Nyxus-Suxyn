@@ -341,7 +341,7 @@ def add(p: dict) -> dict:
     done, failed = [], []
     for c in chosen:
         r = _calio("sub-add", json.dumps({"url": c["url"], "name": c.get("name", ""), "colour": c.get("colour"),
-                                          "interval": 360, "account": aid, "writable": c.get("writable", True) is not False}))
+                                          "interval": 15, "account": aid, "writable": c.get("writable", True) is not False}))
         (done if r.get("ok") else failed).append({"url": c["url"], "name": c.get("name", ""), "id": (r.get("calendar") or {}).get("id", ""),
                                                   "error": r.get("error", "")})
     accts = load()
