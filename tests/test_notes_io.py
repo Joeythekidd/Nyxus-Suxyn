@@ -143,5 +143,169 @@ check("a second recovery never overwrites the first", rv2.get("ok") and rv2["pat
 open(dp, "w").write("x\nkept")
 check("draft-clear empties a draft", io("draft-clear", dp).get("ok") and open(dp).read() == ""
       and stat.S_IMODE(os.stat(dp).st_mode) == 0o600)
+
+# Q-020c: a draft is NEVER skipped and overwritten (D6), and never stranded when its note is gone (D7)
+import glob  # noqa: E402
+import shutil  # noqa: E402
+
+
+def jsname(paths):
+    """draftPathFor() exactly as Notes.qml computes it (run in node when present, else the same arithmetic)."""
+    js = ("var h=5381;for(var i=0;i<p.length;i++)h=((h*33)^p.charCodeAt(i))>>>0;")
+    node = shutil.which("node")
+    if node:
+        src = "var a=JSON.parse(process.argv[1]);console.log(JSON.stringify(a.map(function(p){" + js + \
+              "return 'notes-draft-'+h.toString(16)+'.txt';})))"
+        r = subprocess.run([node, "-e", src, json.dumps(paths)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)
+    out = []
+    for p in paths:
+        h, u = 5381, p.encode("utf-16-le", "surrogatepass")
+        for i in range(0, len(u), 2):
+            h = ((h * 33) & 0xFFFFFFFF) ^ (u[i] | (u[i + 1] << 8))
+        out.append("notes-draft-%x.txt" % h)
+    return out
+
+
+def recs(folder):
+    return sorted(glob.glob(os.path.join(folder, "*(recovered*")))
+
+
+def dwrite(name, note, body, base="1:0"):
+    p = os.path.join(DR, name)
+    open(p, "w").write(note + "\n" + ("nyxus-draft-base " + base + "\n" if base is not None else "") + body)
+    os.chmod(p, 0o600)
+    return p
+
+
+SUF = q(" (recovered)")
+c = io("create", "Ideas", "--name", "Kites.md", "--text-uri", "# Kites\nbox kite\n")
+cdir = os.path.dirname(c)
+odd = os.path.join(cdir, "Café ☕ list.md")                     # (made outside Notes: create() keeps names ASCII)
+open(odd, "w").write("# Café\n")
+names = jsname([c, odd])
+s1 = io("draft-slot", c, "Notes", SUF)
+check("draft-slot names the same draft file as Notes.qml draftPathFor (node)", s1.get("ok")
+      and os.path.basename(s1["path"]) == names[0] and s1["recovered"] == [], (s1, names))
+s2 = io("draft-slot", odd, "Notes", SUF)
+check("draft-slot / draftPathFor agree on a non-ASCII name (UTF-16 units)", os.path.basename(s2["path"]) == names[1],
+      (s2, names))
+check("the chosen draft is made 0600 before anything is written", stat.S_IMODE(os.stat(s1["path"]).st_mode) == 0o600)
+
+# D6 repro (verifier mkdraft badpath): the header names another note -> kept as a (recovered) note, then reused
+prim = s1["path"]
+dwrite(os.path.basename(prim), c + ".corrupt", "CORRUPT-PATH-TEXT keep me\n")
+r6 = io("draft-slot", c, "Notes", SUF)
+check("D6: a draft whose header names another note is kept as a (recovered) note", r6.get("ok") and len(r6["recovered"]) == 1
+      and open(r6["recovered"][0]["path"]).read() == "CORRUPT-PATH-TEXT keep me (recovered)\n", r6)
+check("D6: the recovered note is next to the note, named after it", r6["recovered"] and
+      os.path.basename(r6["recovered"][0]["path"]) == "Kites (recovered).md", r6)
+check("D6: only then is the file handed to the note (emptied)", r6["path"] == prim and open(prim).read() == "", r6)
+check("D6: asking again makes nothing twice", io("draft-slot", c, "Notes", SUF)["recovered"] == []
+      and len(recs(cdir)) == 1)
+
+# D6 variant: keeping it fails (folder not writable) -> the draft stays untouched and the note gets another file
+dwrite(os.path.basename(prim), c + ".corrupt", "CANNOT-KEEP-YET\n")
+gone = os.path.join(HOME, "nowhere-note.md")                      # header outside the store -> the Notes folder
+nd = ROOT
+os.chmod(cdir, 0o500)
+os.chmod(nd, 0o500)
+try:
+    rf = io("draft-slot", c, "Notes", SUF)
+finally:
+    os.chmod(cdir, 0o755)
+    os.chmod(nd, 0o755)
+check("D6: when the recovered note cannot be written the draft is left exactly as it is", rf.get("ok") and rf["failed"]
+      and "CANNOT-KEEP-YET" in open(prim).read() and rf["path"] != prim and rf["path"].endswith("-2.txt"), rf)
+r6b = io("draft-scan", "Notes", SUF)
+check("D6: the start-up scan keeps it once the folder is writable again", len(r6b["recovered"]) == 1
+      and open(prim).read() == "" and any("CANNOT-KEEP-YET" in open(f).read() for f in recs(cdir)), r6b)
+
+# a real 32-bit draft-name collision between two existing notes
+seen, pair = {}, None
+rnd = __import__("random").Random(7)
+for i in range(2000000):                                          # birthday search: ~80k names on average
+    pth = os.path.join(cdir, "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz") for _k in range(rnd.randint(4, 9))) + ".md")
+    u = pth.encode("utf-16-le")
+    hh = 5381
+    for k in range(0, len(u), 2):
+        hh = ((hh * 33) & 0xFFFFFFFF) ^ (u[k] | (u[k + 1] << 8))
+    if hh in seen and seen[hh] != pth:
+        pair = (seen[hh], pth)
+        break
+    seen[hh] = pth
+check("found two note paths with the same draft name", pair is not None)
+x, y = pair
+open(x, "w").write("# X\n")
+open(y, "w").write("# Y\n")
+check("node agrees the two names collide", len(set(jsname([x, y]))) == 1)
+sx = io("draft-slot", x, "Notes", SUF)
+dwrite(os.path.basename(sx["path"]), x, "X-UNSAVED\n")
+sy = io("draft-slot", y, "Notes", SUF)
+check("collision: the second note gets a different draft file", sy.get("ok") and sy["path"] != sx["path"]
+      and sy["path"].endswith("-2.txt") and sy["recovered"] == [], sy)
+check("collision: the first note's unsaved text is untouched", open(sx["path"]).read().endswith("X-UNSAVED\n"))
+dwrite(os.path.basename(sy["path"]), y, "Y-UNSAVED\n")
+rx, ry = io("draft-read-for", x), io("draft-read-for", y)
+check("collision: each note reads back its own draft", rx["body"] == "X-UNSAVED\n" and ry["body"] == "Y-UNSAVED\n"
+      and rx["path"] == sx["path"] and ry["path"] == sy["path"], (rx, ry))
+check("collision: the second note keeps its -2 file when asked again", io("draft-slot", y, "Notes", SUF)["path"] == sy["path"])
+before = recs(cdir)
+check("collision: the start-up scan leaves both live drafts alone", io("draft-scan", "Notes", SUF)["recovered"] == []
+      and recs(cdir) == before and open(sx["path"]).read().endswith("X-UNSAVED\n"))
+io("draft-clear", sx["path"])
+io("draft-clear", sy["path"])
+
+# D7: two drafts at once whose notes are gone (renamed / deleted outside Notes after a crash)
+g = io("create", "Notes", "--name", "Groceries.md", "--text-uri", "# Groceries\n")
+w = io("create", "Work", "--name", "Standup.md", "--text-uri", "# Standup\n")
+gs, ws = io("draft-slot", g, "Notes", SUF), io("draft-slot", w, "Notes", SUF)
+dwrite(os.path.basename(gs["path"]), g, "# Groceries\nRENAME-LOST-gg\n")
+dwrite(os.path.basename(ws["path"]), w, "# Standup\nDELETE-LOST-dd\n")
+os.rename(g, g.replace("Groceries.md", "Groceries-renamed.md"))
+os.rename(w, os.path.join(HOME, "standup-moved-out.md"))          # gone from the store (as if deleted)
+# a draft whose note exists and matches: the normal restore must still get it
+good = dwrite(os.path.basename(io("draft-slot", a, "Notes", SUF)["path"]), a, "# Alpha plan\nNORMAL-RESTORE\n")
+# a corrupt header with an empty body: no junk note
+junk = dwrite("notes-draft-deadbeef.txt", "\x00garbage-line", "", base=None)
+n0 = len(recs(os.path.dirname(g))) + len(recs(os.path.dirname(w)))
+r7 = io("draft-scan", "Notes", SUF)
+texts = sorted(open(t["path"]).read() for t in r7["recovered"])
+check("D7: both stranded drafts become (recovered) notes in one scan", r7.get("ok") and len(r7["recovered"]) == 2
+      and texts == ["# Groceries (recovered)\nRENAME-LOST-gg\n", "# Standup (recovered)\nDELETE-LOST-dd\n"], r7)
+check("D7: the stranded drafts are emptied only after that", open(gs["path"]).read() == "" and open(ws["path"]).read() == "")
+check("D7: a draft for a note that exists and matches is left for the normal restore",
+      open(good).read().endswith("NORMAL-RESTORE\n") and io("draft-read-for", a)["body"] == "# Alpha plan\nNORMAL-RESTORE\n")
+check("D7: a corrupt header with an empty body makes no junk note",
+      not any(t["path"].endswith("note (recovered).txt") for t in r7["recovered"]) and os.path.exists(junk))
+r7b = io("draft-scan", "Notes", SUF)
+n1 = len(recs(os.path.dirname(g))) + len(recs(os.path.dirname(w)))
+check("D7: a second start makes no duplicates", r7b["recovered"] == [] and n1 == n0 + 2, (r7b, n0, n1))
+
+# crash between writing the recovered note and emptying the draft: the next scan reuses it, never a second copy
+odraft = dwrite("notes-draft-1.txt", os.path.join(ROOT, "Vanished.md"), "# Vanished\nHALF-DONE\n")
+first = io("draft-scan", "Notes", SUF)["recovered"]
+open(odraft, "w").write(os.path.join(ROOT, "Vanished.md") + "\nnyxus-draft-base 1:0\n# Vanished\nHALF-DONE\n")
+again = io("draft-scan", "Notes", SUF)["recovered"]
+check("idempotent after a crash mid-recovery: the same note is reused", len(first) == 1 and len(again) == 1
+      and again[0]["path"] == first[0]["path"] and open(odraft).read() == ""
+      and not glob.glob(os.path.join(ROOT, "Vanished (recovered 2)*")), (first, again))
+
+# a second draft of the SAME note (e.g. left in a -2 file) is kept as a note, never dropped
+s5 = io("draft-slot", c, "Notes", SUF)
+dwrite(os.path.basename(s5["path"]), c, "# Kites\nMAIN-DRAFT\n")
+extra = dwrite(os.path.basename(s5["path"])[:-4] + "-3.txt", c, "# Kites\nSECOND-DRAFT\n")
+r5 = io("draft-slot", c, "Notes", SUF)
+check("a second draft of the same note is kept as a (recovered) note; the first stays the note's draft",
+      r5["path"] == s5["path"] and len(r5["recovered"]) == 1 and "SECOND-DRAFT" in open(r5["recovered"][0]["path"]).read()
+      and open(extra).read() == "" and open(s5["path"]).read().endswith("MAIN-DRAFT\n"), r5)
+check("a non-ASCII note name survives in the recovered file name", (lambda r: r.get("ok") and
+      os.path.basename(r["path"]) == "Café - list (recovered).md")(io("recover-draft", dwrite("notes-draft-2.txt", odd + ".bad", "x\n"), "Notes", SUF)))
+outside = os.path.join(HOME, "outside-secret.txt")
+open(outside, "w").write(os.path.join(ROOT, "Nope.md") + "\nnyxus-draft-base 1:0\nOUTSIDE-TEXT\n")
+os.symlink(outside, os.path.join(DR, "notes-draft-feed.txt"))
+rl = io("draft-scan", "Notes", SUF)
+check("draft-scan never follows a link out of the folder", rl["recovered"] == [] and "OUTSIDE-TEXT" in open(outside).read(), rl)
 print("FAILS", fails)
 sys.exit(1 if fails else 0)
