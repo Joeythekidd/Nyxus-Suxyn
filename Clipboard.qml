@@ -143,7 +143,9 @@ AppWindow {
             if (s[e.ref]) delete s[e.ref]; else s[e.ref] = true;
             win.sel = s;
             win.anchorIdx = i;
-        } else if ((mods & Qt.ShiftModifier) && win.anchorIdx >= 0) {
+        } else if ((mods & Qt.ShiftModifier) && (win.anchorIdx >= 0 || win.curIdx >= 0)) {
+            // no anchor yet, or one left over from a longer list: the row the cursor is on is the anchor (as in Files)
+            if (win.anchorIdx < 0 || win.anchorIdx >= win.shown.length) win.anchorIdx = Math.min(Math.max(win.curIdx, 0), win.shown.length - 1);
             var r = {};
             for (var k = Math.min(win.anchorIdx, i); k <= Math.max(win.anchorIdx, i); k++) r[win.shown[k].ref] = true;
             win.sel = r;
