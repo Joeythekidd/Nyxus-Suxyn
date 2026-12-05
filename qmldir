@@ -241,6 +241,7 @@ SetRow          1.0 SetRow.qml
 # TRK-1261 — the Reset row every writing page ends with.
 SetResetRow     1.0 SetResetRow.qml
 SetSwitch       1.0 SetSwitch.qml
+PrivacyChoice   1.0 PrivacyChoice.qml
 SetSlider       1.0 SetSlider.qml
 SetChoice       1.0 SetChoice.qml
 SetButton       1.0 SetButton.qml
