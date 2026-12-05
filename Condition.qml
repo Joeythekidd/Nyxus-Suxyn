@@ -609,7 +609,7 @@ AppWindow {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.topMargin: 2
-            width: Math.min(150, parent.width * 0.36)
+            width: Theme.px(Math.min(150, parent.width * 0.36))
             text: pl.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -1423,14 +1423,14 @@ AppWindow {
                                     Item {
                                         id: bar
                                         required property var modelData
-                                        width: Math.max(6, (parent.width - 3 * 23) / Math.max(1, Math.min(24, win.bkRuns.length)))
+                                        width: Theme.pxDown(Math.max(6, (parent.width - 3 * 23) / Math.max(1, Math.min(24, win.bkRuns.length))))
                                         height: parent.height
                                         HoverHandler { id: barHov }
                                         SetTooltip { visible: barHov.hovered; side: "above"; text: win.when(bar.modelData.when) + " · " + win.bytes(bar.modelData.bytes) + (bar.modelData.ok ? "" : qsTr(" · failed")); y: -height - 6; z: 100 }
                                         Rectangle {
                                             anchors.bottom: parent.bottom
                                             width: parent.width
-                                            height: Math.max(3, parent.height * (Number(bar.modelData.bytes) || 0) / bar.parent.parent.peak)
+                                            height: Theme.px(Math.max(3, parent.height * (Number(bar.modelData.bytes) || 0) / bar.parent.parent.peak))
                                             radius: 2
                                             color: bar.modelData.ok ? (barHov.hovered ? win.iceInteractive : Theme.soften(win.iceInteractive, 0.6)) : win.heat
                                         }
@@ -1767,9 +1767,10 @@ AppWindow {
                                 Item {
                                     id: dayCol
                                     required property var modelData
+                                    required property int index
                                     readonly property bool picked: win.relDay === dayCol.modelData.day
                                     readonly property bool bad: dayCol.modelData.crashes > 0 || dayCol.modelData.kernel > 0
-                                    width: Math.max(18, (chart.width - 4 * (chart.days.length - 1)) / Math.max(1, chart.days.length))
+                                    width: Math.max(18, Theme.pxCell(index, chart.days.length, chart.width, 4))
                                     height: chart.height
                                     HoverHandler { id: dayHov }
                                     TapHandler { onTapped: { win.relDay = dayCol.picked ? "" : dayCol.modelData.day; evList.forceActiveFocus(); } }
@@ -1790,7 +1791,7 @@ AppWindow {
                                         anchors.bottom: dayLab.top
                                         anchors.bottomMargin: 3
                                         width: Math.min(22, parent.width - 6)
-                                        height: Math.max(3, (parent.height - 22) * Math.max(0, Math.min(10, Number(dayCol.modelData.score) || 0)) / 10)
+                                        height: Theme.px(Math.max(3, (parent.height - 22) * Math.max(0, Math.min(10, Number(dayCol.modelData.score) || 0)) / 10))
                                         radius: 2
                                         color: dayCol.bad ? win.heat : Theme.soften(win.iceInteractive, dayCol.picked || dayHov.hovered ? 0.95 : (dayCol.modelData.errors > 0 ? 0.42 : 0.62))
                                     }

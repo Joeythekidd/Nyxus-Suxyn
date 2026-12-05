@@ -1585,8 +1585,8 @@ AppWindow {
                         id: holder
                         width: win.turned ? pic.height : pic.width
                         height: win.turned ? pic.width : pic.height
-                        x: Math.max(0, (picFlick.width - width) / 2)
-                        y: Math.max(0, (picFlick.height - height) / 2)
+                        x: Theme.px(Math.max(0, (picFlick.width - width) / 2))
+                        y: Theme.px(Math.max(0, (picFlick.height - height) / 2))
                         // turn (outer) around mirror (inner): the file is made flip first, then turn
                         Item {
                             id: turnBox
@@ -1746,6 +1746,7 @@ AppWindow {
                                     yScale: win.flipV ? -1 : 1
                                 }
                                 layer.enabled: win.ed.toned && !win.peek
+                                layer.textureSize: Theme.texSize(width, height)
                                 layer.smooth: true
                                 layer.effect: ShaderEffect {
                                     property real bright: win.ed.bright
@@ -1896,7 +1897,7 @@ AppWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: win.loadError.length ? qsTr("Cannot show this picture") : qsTr("Converting…")
                         color: Theme.text
-                        font.family: Theme.fUiTitle
+                        font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
                     }
@@ -1983,9 +1984,9 @@ AppWindow {
                         z: 20
                         x: Theme.s4; y: Theme.s4
                         height: 52
-                        // never under the verbs: the room left of them (the sub-line elides in the middle)
-                        width: Math.max(0, Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5,
-                                                    chromeArea.width - (verbCap.visible ? verbCap.width + Theme.s4 : 0) - 2 * Theme.s4))
+                        // never under the verbs: the room left of them (the sub-line elides in the middle); snapped to the pixel grid (Q-042)
+                        width: Theme.px(Math.max(0, Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5,
+                                                             chromeArea.width - (verbCap.visible ? verbCap.width + Theme.s4 : 0) - 2 * Theme.s4)))
                         opacity: win.chromeShown || titleHov.hovered ? 1 : 0
                         visible: opacity > 0.01 && (win.current.length > 0 || win.files.length > 0)
                         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }

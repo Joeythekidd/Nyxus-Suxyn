@@ -110,7 +110,7 @@ Item {
         anchors.centerIn: parent
         width: 76; height: 76; radius: 38
         color: Theme.soften(Theme.void_, 0.55)
-        border.width: 1.5
+        border.width: Theme.strokeW(1.5)
         border.color: Theme.soften(Theme.text, 0.7)
         SetGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 3; name: "play"; size: 30; color: Theme.text }
     }
@@ -172,7 +172,7 @@ Item {
                 }
                 Rectangle {
                     visible: scrMa.containsMouse
-                    x: Math.max(0, Math.min(scr.width - width, scrMa.mouseX - width / 2))
+                    x: Theme.px(Math.max(0, Math.min(scr.width - width, scrMa.mouseX - width / 2)))
                     y: -height - 4
                     width: hoverT.implicitWidth + 12; height: hoverT.implicitHeight + 6; radius: Theme.r1
                     color: Theme.soften(Theme.void_, 0.92)

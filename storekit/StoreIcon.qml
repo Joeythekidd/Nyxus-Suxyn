@@ -26,8 +26,7 @@ Item {
         anchors.fill: parent
         anchors.margins: Math.round(ic.size * 0.04)
         source: ic.path.length ? (ic.path.indexOf("file:") === 0 ? ic.path : "file://" + ic.path) : ""
-        sourceSize.width: ic.size * 2
-        sourceSize.height: ic.size * 2
+        sourceSize: Theme.iconTex(Math.max(1, width))   // exactly the box it is shown in
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         smooth: true

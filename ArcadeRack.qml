@@ -38,41 +38,41 @@ Item {
     // gradients. The left side of every branch below is the shipped ICE byte;
     // the MAGMA side is drawn only from ruled Theme tokens, never fresh hexes
     // and never by remapping magmaEmber.
-    readonly property color roomTop: Theme.lookMagma ? Theme.void_ : "#14041f"
-    readonly property color roomBottom: Theme.lookMagma ? Theme.plumBody : "#04000b"
-    readonly property color floorMid: Theme.lookMagma ? Theme.surface : "#0d0617"
-    readonly property color floorFoot: Theme.lookMagma ? Theme.void_ : "#050210"
-    readonly property color metalTop: Theme.lookMagma ? Theme.elevated : "#2a2038"
-    readonly property color metalMid: Theme.lookMagma ? Theme.surface : "#171021"
-    readonly property color metalFoot: Theme.lookMagma ? Theme.void_ : "#0d0915"
-    readonly property color metalBorder: Theme.lookMagma ? Theme.lookWidgetBorder : "#3a2c4d"
-    readonly property color shellTop: Theme.lookMagma ? Theme.elevated : "#2b2139"
-    readonly property color shellMid: Theme.lookMagma ? Theme.surface : "#140e20"
-    readonly property color shellFoot: Theme.lookMagma ? Theme.void_ : "#0b0714"
-    readonly property color shellBorder: Theme.lookMagma ? Theme.lookWidgetBorder : "#241a33"
-    readonly property color deepPanel: Theme.lookMagma ? Theme.surface : "#140d20"
-    readonly property color deepPanelBorder: Theme.lookMagma ? Theme.lookWidgetBorder : "#2b2040"
-    readonly property color brightText: Theme.lookMagma ? Theme.text : "#ffffff"
-    readonly property color softText: Theme.lookMagma ? Theme.textMuted : "#e2d8ee"
-    readonly property color dimText: Theme.lookMagma ? Theme.textDim : "#8f80a4"
-    readonly property color markText: Theme.lookMagma ? Theme.textDim : "#4a3b5e"
-    readonly property color arcadeGold: Theme.lookMagma ? Theme.magmaGold : "#ffea00"
-    readonly property color bulbWarm: Theme.lookMagma ? Theme.goldGlow : "#fff6d8"
-    readonly property color neckSideMid: Theme.lookMagma ? rack.shellMid : "#150e22"
-    readonly property color neckSideLow: Theme.lookMagma ? rack.metalFoot : "#100a1a"
-    readonly property color neckSideFoot: Theme.lookMagma ? rack.floorFoot : "#070410"
-    readonly property color panelFoot: Theme.lookMagma ? rack.shellMid : "#120c1d"
-    readonly property color lipFoot: Theme.lookMagma ? rack.deepPanel : "#1a1228"
-    readonly property color bodyTop: Theme.lookMagma ? rack.metalMid : "#1f1730"
-    readonly property color bodyMid: Theme.lookMagma ? rack.deepPanel : "#110b1c"
-    readonly property color bodyLow: Theme.lookMagma ? rack.metalFoot : "#0d0817"
-    readonly property color bodyFoot: Theme.lookMagma ? rack.floorFoot : "#06040d"
-    readonly property color coinDoor: Theme.lookMagma ? rack.deepPanel : "#0a0712"
-    readonly property color coinText: Theme.lookMagma ? rack.dimText : "#5b4a72"
-    readonly property color listenDotHot: Theme.lookMagma ? Theme.success.bright : "#39ff14"
-    readonly property color listenTextHot: Theme.lookMagma ? Theme.success.bright : "#9fe8a0"
-    readonly property color listenTextIdle: Theme.lookMagma ? rack.dimText : "#6b5c80"
-    readonly property color shortcutValueText: Theme.lookMagma ? rack.softText : "#d8ccea"
+    readonly property color roomTop: Theme.lookMagma ? Theme.void_ : ContentPalette.violetNight11
+    readonly property color roomBottom: Theme.lookMagma ? Theme.plumBody : ContentPalette.black13
+    readonly property color floorMid: Theme.lookMagma ? Theme.surface : ContentPalette.violetNight13
+    readonly property color floorFoot: Theme.lookMagma ? Theme.void_ : ContentPalette.black10
+    readonly property color metalTop: Theme.lookMagma ? Theme.elevated : ContentPalette.violetDustyDark4
+    readonly property color metalMid: Theme.lookMagma ? Theme.surface : ContentPalette.violetDustyNight1
+    readonly property color metalFoot: Theme.lookMagma ? Theme.void_ : ContentPalette.violetNight9
+    readonly property color metalBorder: Theme.lookMagma ? Theme.lookWidgetBorder : ContentPalette.violetDustyDark1
+    readonly property color shellTop: Theme.lookMagma ? Theme.elevated : ContentPalette.violetDustyDark2
+    readonly property color shellMid: Theme.lookMagma ? Theme.surface : ContentPalette.violetNight2
+    readonly property color shellFoot: Theme.lookMagma ? Theme.void_ : ContentPalette.violetNight12
+    readonly property color shellBorder: Theme.lookMagma ? Theme.lookWidgetBorder : ContentPalette.violetDustyDark5
+    readonly property color deepPanel: Theme.lookMagma ? Theme.surface : ContentPalette.violetNight3
+    readonly property color deepPanelBorder: Theme.lookMagma ? Theme.lookWidgetBorder : ContentPalette.violetDustyDark3
+    readonly property color brightText: Theme.lookMagma ? Theme.text : ContentPalette.white2
+    readonly property color softText: Theme.lookMagma ? Theme.textMuted : ContentPalette.violetPale
+    readonly property color dimText: Theme.lookMagma ? Theme.textDim : ContentPalette.violetDusty2
+    readonly property color markText: Theme.lookMagma ? Theme.textDim : ContentPalette.violetDustyDeep3
+    readonly property color arcadeGold: Theme.lookMagma ? Theme.magmaGold : ContentPalette.yellowNeon1
+    readonly property color bulbWarm: Theme.lookMagma ? Theme.goldGlow : ContentPalette.yellowPale1
+    readonly property color neckSideMid: Theme.lookMagma ? rack.shellMid : ContentPalette.violetNight1
+    readonly property color neckSideLow: Theme.lookMagma ? rack.metalFoot : ContentPalette.violetNight6
+    readonly property color neckSideFoot: Theme.lookMagma ? rack.floorFoot : ContentPalette.black5
+    readonly property color panelFoot: Theme.lookMagma ? rack.shellMid : ContentPalette.violetNight4
+    readonly property color lipFoot: Theme.lookMagma ? rack.deepPanel : ContentPalette.violetDustyDark10
+    readonly property color bodyTop: Theme.lookMagma ? rack.metalMid : ContentPalette.violetDustyDark6
+    readonly property color bodyMid: Theme.lookMagma ? rack.deepPanel : ContentPalette.violetNight5
+    readonly property color bodyLow: Theme.lookMagma ? rack.metalFoot : ContentPalette.violetNight10
+    readonly property color bodyFoot: Theme.lookMagma ? rack.floorFoot : ContentPalette.black7
+    readonly property color coinDoor: Theme.lookMagma ? rack.deepPanel : ContentPalette.indigoNight
+    readonly property color coinText: Theme.lookMagma ? rack.dimText : ContentPalette.violetDustyDeep2
+    readonly property color listenDotHot: Theme.lookMagma ? Theme.success.bright : ContentPalette.greenNeon
+    readonly property color listenTextHot: Theme.lookMagma ? Theme.success.bright : ContentPalette.greenLight2
+    readonly property color listenTextIdle: Theme.lookMagma ? rack.dimText : ContentPalette.violetDusty4
+    readonly property color shortcutValueText: Theme.lookMagma ? rack.softText : ContentPalette.violetLight1
 
     signal systemChosen(string id)
     signal backRequested()
@@ -188,9 +188,9 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: parent.height * 0.20
+        height: Theme.px(parent.height * 0.20)
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#00000000" }
+            GradientStop { position: 0.0; color: ContentPalette.blackA00 }
             GradientStop { position: 0.35; color: rack.floorMid }
             GradientStop { position: 1.0; color: rack.floorFoot }
         }
@@ -503,12 +503,12 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        height: parent.height * 0.44
+                        height: Theme.px(parent.height * 0.44)
                         rotation: -3
                         opacity: sign.sel ? 0.28 : 0.10
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#38ffffff" }
-                            GradientStop { position: 1.0; color: "#00ffffff" }
+                            GradientStop { position: 0.0; color: ContentPalette.whiteA38 }
+                            GradientStop { position: 1.0; color: ContentPalette.whiteA00 }
                         }
                     }
                 }
@@ -556,7 +556,7 @@ Item {
             text: ArcadeLibrary.subtitleFor(rack.current).replace(
                       " GAMES", " GAMES AVAILABLE")
             color: rack.arcadeGold
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Math.round(rack.height * 0.022))
             font.pixelSize: Math.round(rack.height * 0.022)
             font.letterSpacing: 5
         }
@@ -585,19 +585,19 @@ Item {
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: -body.unit * 1.2
-                width: body.px(body.wBase * 1.12)
-                height: body.unit * 3.2
+                anchors.bottomMargin: Theme.px(-body.unit * 1.2)
+                width: Theme.px(body.px(body.wBase * 1.12))
+                height: Theme.px(body.unit * 3.2)
                 radius: height / 2
-                color: "#000000"
+                color: ContentPalette.black14
                 opacity: 0.75
             }
 
             // Ambient bounce on the wall behind, in the machine's colour.
             Rectangle {
                 anchors.centerIn: parent
-                width: parent.width * 1.35
-                height: parent.height * 1.06
+                width: Theme.px(parent.width * 1.35)
+                height: Theme.px(parent.height * 1.06)
                 radius: width * 0.5
                 opacity: 0.10 + 0.05 * Beat.kick
                 gradient: Gradient {
@@ -627,10 +627,10 @@ Item {
                     // Spill onto the wall above.
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: -body.unit * 2.2
+                        anchors.margins: Theme.px(-body.unit * 2.2)
                         radius: body.unit * 2
                         color: "transparent"
-                        border.width: body.unit * 2.2
+                        border.width: Theme.strokeW(body.unit * 2.2)
                         border.color: body.ink
                         opacity: 0.28 + 0.10 * Beat.kick
                     }
@@ -652,7 +652,7 @@ Item {
                     Rectangle {
                         id: marqueeFace
                         anchors.fill: parent
-                        anchors.margins: body.unit * 0.9
+                        anchors.margins: Theme.px(body.unit * 0.9)
                         radius: body.unit * 0.7
                         gradient: Gradient {
                             GradientStop {
@@ -688,14 +688,14 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            height: parent.height * 0.5
+                            height: Theme.px(parent.height * 0.5)
                             opacity: 0.34
                             gradient: Gradient {
                                 GradientStop {
-                                    position: 0.0; color: "#4dffffff"
+                                    position: 0.0; color: ContentPalette.whiteA4D
                                 }
                                 GradientStop {
-                                    position: 1.0; color: "#00ffffff"
+                                    position: 1.0; color: ContentPalette.whiteA00
                                 }
                             }
                         }
@@ -727,11 +727,11 @@ Item {
                     Repeater {
                         model: 2
                         Rectangle {
-                            width: body.unit * 1.6
+                            width: Theme.px(body.unit * 1.6)
                             height: parent.height
-                            x: index === 0
+                            x: Theme.px(index === 0
                                 ? body.unit * 1.2
-                                : parent.width - body.unit * 2.8
+                                : parent.width - body.unit * 2.8)
                             gradient: Gradient {
                                 GradientStop {
                                     position: 0.0
@@ -755,9 +755,9 @@ Item {
                         width: parent.width - body.unit * 9
                         height: parent.height - body.unit * 7
                         radius: body.unit * 0.8
-                        color: Theme.lookMagma ? Theme.void_ : "#040309"
-                        border.width: body.unit * 1.5
-                        border.color: Theme.lookMagma ? Theme.lookWidgetBorder : "#0d0916"
+                        color: Theme.lookMagma ? Theme.void_ : ContentPalette.black11
+                        border.width: Theme.strokeW(body.unit * 1.5)
+                        border.color: Theme.lookMagma ? Theme.lookWidgetBorder : ContentPalette.violetNight8
                         clip: true
 
                         // Two images crossfading, so changing machine does
@@ -765,7 +765,7 @@ Item {
                         Image {
                             id: shotA
                             anchors.fill: parent
-                            anchors.margins: body.unit * 0.8
+                            anchors.margins: Theme.px(body.unit * 0.8)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
@@ -778,7 +778,7 @@ Item {
                         Image {
                             id: shotB
                             anchors.fill: parent
-                            anchors.margins: body.unit * 0.8
+                            anchors.margins: Theme.px(body.unit * 0.8)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
@@ -826,7 +826,7 @@ Item {
                         // that failed to switch on.
                         Column {
                             anchors.centerIn: parent
-                            spacing: body.unit * 1.5
+                            spacing: Theme.px(body.unit * 1.5)
 
                             Text {
                                 renderType: Theme.textCrisp
@@ -846,8 +846,8 @@ Item {
 
                             Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: bezel.width * 0.42
-                                height: Math.max(2, body.unit * 0.5)
+                                width: Theme.px(bezel.width * 0.42)
+                                height: Theme.px(Math.max(2, body.unit * 0.5))
                                 radius: height / 2
                                 color: body.ink
                             }
@@ -857,7 +857,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("PRESS ENTER TO PLAY")
                                 color: Qt.lighter(body.ink, 1.5)
-                                font.family: Theme.fUi
+                                font.family: Theme.uiFont(Math.round(bezel.height * 0.055))
                                 font.pixelSize: Math.round(bezel.height * 0.055)
                                 font.letterSpacing: 4
                                 opacity: 0.55 + 0.45 * Math.abs(
@@ -880,10 +880,10 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: "#7a000000" }
-                                GradientStop { position: 0.30; color: "#00000000" }
-                                GradientStop { position: 0.72; color: "#00000000" }
-                                GradientStop { position: 1.0; color: "#96000000" }
+                                GradientStop { position: 0.0; color: ContentPalette.blackA7A }
+                                GradientStop { position: 0.30; color: ContentPalette.blackA00 }
+                                GradientStop { position: 0.72; color: ContentPalette.blackA00 }
+                                GradientStop { position: 1.0; color: ContentPalette.blackA96 }
                             }
                         }
 
@@ -894,12 +894,12 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            height: parent.height * 0.40
+                            height: Theme.px(parent.height * 0.40)
                             rotation: -4
                             opacity: 0.13
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: "#4dffffff" }
-                                GradientStop { position: 1.0; color: "#00ffffff" }
+                                GradientStop { position: 0.0; color: ContentPalette.whiteA4D }
+                                GradientStop { position: 1.0; color: ContentPalette.whiteA00 }
                             }
                         }
                     }
@@ -952,8 +952,8 @@ Item {
                         Image {
                             id: pad
                             anchors.centerIn: parent
-                            width: parent.width * 0.60
-                            height: parent.height * 0.92
+                            width: Theme.px(parent.width * 0.60)
+                            height: Theme.px(parent.height * 0.92)
                             source: rack.current
                                 ? ArcadeLibrary.padFor(String(rack.current.id))
                                 : ""
@@ -986,7 +986,7 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        height: body.unit * 1.4
+                        height: Theme.px(body.unit * 1.4)
                         radius: height / 2
                         gradient: Gradient {
                             GradientStop {
@@ -1021,8 +1021,8 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.top
                         anchors.topMargin: body.unit * 2
-                        width: parent.width * 0.52
-                        height: parent.height * 0.44
+                        width: Theme.px(parent.width * 0.52)
+                        height: Theme.px(parent.height * 0.44)
                         radius: body.unit * 0.6
                         color: rack.coinDoor
                         border.width: 1
@@ -1035,7 +1035,7 @@ Item {
                                 model: 2
                                 Rectangle {
                                     width: body.unit * 4
-                                    height: body.unit * 1.1
+                                    height: Theme.px(body.unit * 1.1)
                                     radius: height / 2
                                     color: Qt.rgba(body.ink.r, body.ink.g,
                                                    body.ink.b, 0.55)
@@ -1050,7 +1050,7 @@ Item {
                             anchors.bottomMargin: body.unit
                             text: qsTr("INSERT COIN")
                             color: rack.coinText
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(body.height * 0.021))
                             font.pixelSize: Math.round(body.height * 0.021)
                             font.letterSpacing: 3
                         }
@@ -1060,18 +1060,18 @@ Item {
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        width: parent.width * 0.94
-                        height: parent.height * 0.26
-                        color: Theme.lookMagma ? Theme.void_ : "#05030b"
+                        width: Theme.px(parent.width * 0.94)
+                        height: Theme.px(parent.height * 0.26)
+                        color: Theme.lookMagma ? Theme.void_ : ContentPalette.black9
                         border.width: 1
-                        border.color: Theme.lookMagma ? Theme.lookWidgetBorder : "#1b1329"
+                        border.color: Theme.lookMagma ? Theme.lookWidgetBorder : ContentPalette.violetDustyDark7
 
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent
                             text: "NYXUS SUXYN"
                             color: rack.markText
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(body.height * 0.020))
                             font.pixelSize: Math.round(body.height * 0.020)
                             font.letterSpacing: 5
                         }
@@ -1090,7 +1090,7 @@ Item {
             ? (ArcadeLibrary.error || qsTr("NO MACHINES FOUND"))
             : qsTr("READING THE LIBRARY…")
         color: rack.arcadeGold
-        font.family: Theme.fUi
+        font.family: Theme.uiFont(Math.round(rack.height * 0.026))
         font.pixelSize: Math.round(rack.height * 0.026)
         font.letterSpacing: 6
     }
@@ -1114,7 +1114,7 @@ Item {
                   + qsTr(" GAMES") + "  ·  "
                   + ArcadeLibrary.systems.length + qsTr(" SYSTEMS")
             color: rack.arcadeGold
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Math.round(rack.height * 0.026))
             font.pixelSize: Math.round(rack.height * 0.026)
             font.letterSpacing: 6
             visible: ArcadeLibrary.systems.length > 0
@@ -1149,7 +1149,7 @@ Item {
                         : qsTr("LISTENING"))
                     : qsTr("SILENT")
                 color: Beat.hot ? rack.listenTextHot : rack.listenTextIdle
-                font.family: Theme.fUi
+                font.family: Theme.uiFont(Math.round(rack.height * 0.016))
                 font.pixelSize: Math.round(rack.height * 0.016)
                 font.letterSpacing: 4
             }
@@ -1166,7 +1166,7 @@ Item {
             visible: ArcadeLibrary.stale && !ArcadeLibrary.loaded
             text: qsTr("LAST KNOWN · RECOUNTING…")
             color: rack.dimText
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Math.round(rack.height * 0.016))
             font.pixelSize: Math.round(rack.height * 0.016)
             font.letterSpacing: 4
         }
@@ -1201,7 +1201,7 @@ Item {
                             renderType: Theme.textCrisp
                             text: modelData.k
                             color: rack.dimText
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(rack.height * 0.020))
                             font.pixelSize: Math.round(rack.height * 0.020)
                             font.letterSpacing: 3
                         }
@@ -1209,7 +1209,7 @@ Item {
                             renderType: Theme.textCrisp
                             text: modelData.v
                             color: rack.shortcutValueText
-                            font.family: Theme.fUi
+                            font.family: Theme.uiFont(Math.round(rack.height * 0.020))
                             font.pixelSize: Math.round(rack.height * 0.020)
                             font.letterSpacing: 5
                         }

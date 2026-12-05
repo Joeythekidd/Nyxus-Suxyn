@@ -474,8 +474,8 @@ Item {
         HoverWash { anchors.fill: parent; radius: Theme.r2
             hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
         AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
-            x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
-        Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
+            x: Theme.px((parent.width - Theme.s10) / 2); y: Theme.s4 }
+        Text { width: Theme.textRoom(parent.width - 2 * Theme.s2, Theme.s2); x: Math.round((parent.width - width) / 2); y: Theme.s4 + Theme.s10 + Theme.s4
             text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
@@ -547,12 +547,12 @@ Item {
         FileMark {
             visible: ar.isFile
             name: ar.isFile ? String(ar.app.name || "") : ""
-            x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
+            x: Theme.px(Theme.s4 + (ar.iconSize - width) / 2); anchors.verticalCenter: parent.verticalCenter
         }
         LookGlyph {
             visible: ar.sysGlyph !== ""
             name: ar.sysGlyph
-            x: Theme.s4 + (ar.iconSize - width) / 2; anchors.verticalCenter: parent.verticalCenter
+            x: Theme.px(Theme.s4 + (ar.iconSize - width) / 2); anchors.verticalCenter: parent.verticalCenter
         }
         Column {
             x: Theme.s4 + ar.iconSize + Theme.s4; anchors.verticalCenter: parent.verticalCenter
@@ -646,7 +646,7 @@ Item {
                         Row {
                             id: backRow
                             spacing: Theme.s4
-                            Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle
+                            Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                                 lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                             Text { text: qsTr("Start"); color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
@@ -663,7 +663,7 @@ Item {
                         color: Theme.text
                         x: start.view === "all" ? 0 : -start.opticalScript
                         width: body.colW + (start.view === "all" ? 0 : start.opticalScript); elide: Text.ElideRight
-                        font.family: start.view === "all" ? Theme.fUiTitle : Theme.fScript
+                        font.family: start.view === "all" ? Theme.uiFont(Theme.tTitle) : Theme.fScript
                         font.pixelSize: start.view === "all" ? Theme.tTitle : start.tHero
                         font.letterSpacing: start.view === "all" ? 0 : Theme.trackScript
                         font.weight: start.view === "all" ? Font.DemiBold : Font.Bold
@@ -830,7 +830,7 @@ Item {
                     Row {
                         spacing: Theme.s6
                         Column {
-                            spacing: Theme.s4; width: (body.colW - Theme.s6) / 2
+                            spacing: Theme.s4; width: Theme.px((body.colW - Theme.s6) / 2)
                             SecLabel { label: qsTr("Recent"); width: parent.width }
                             Column {
                                 spacing: Theme.s2
@@ -845,7 +845,7 @@ Item {
                                         id: rc
                                         required property var modelData
                                         required property int index
-                                        width: (body.colW - Theme.s6) / 2; height: start.gramRowCompact
+                                        width: Theme.px((body.colW - Theme.s6) / 2); height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("recent", rc.index) }
                                         HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered; pressed: rcTap.pressed }
                                         // GRAMMAR 9c2: a recent FILE is a system item, so it is a glyph in a row - no tile
@@ -863,7 +863,7 @@ Item {
                                 // empty state: the column stays, and says why it is empty
                                 Text {
                                     visible: start.recent.length === 0
-                                    width: (body.colW - Theme.s6) / 2; wrapMode: Text.WordWrap
+                                    width: Theme.px((body.colW - Theme.s6) / 2); wrapMode: Text.WordWrap
                                     topPadding: Theme.s4
                                     text: qsTr("Files you open will show up here.")
                                     color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
@@ -872,7 +872,7 @@ Item {
                             }
                         }
                         Column {
-                            spacing: Theme.s4; width: (body.colW - Theme.s6) / 2
+                            spacing: Theme.s4; width: Theme.px((body.colW - Theme.s6) / 2)
                             SecLabel { label: qsTr("Quick folders"); width: parent.width }
                             Grid {
                                 columns: 2; spacing: Theme.s2
@@ -887,7 +887,7 @@ Item {
                                         id: pl
                                         required property var modelData
                                         required property int index
-                                        width: ((body.colW - Theme.s6) / 2 - Theme.s2) / 2; height: start.gramRowCompact
+                                        width: Theme.px(((body.colW - Theme.s6) / 2 - Theme.s2) / 2); height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("places", pl.index) }
                                         HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered; pressed: plTap.pressed }
                                         // GRAMMAR 9c2: tiles/plates are for APPS. A folder is a glyph in a row and follows the look
@@ -1020,7 +1020,7 @@ Item {
                                     x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - x - ansKind.width - Theme.s6 - Theme.s4
                                     Text { text: launcher.answer ? launcher.answer.text : ""; width: parent.width; elide: Text.ElideRight
-                                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                                     Text { text: launcher.answer ? launcher.answer.line : ""; width: parent.width; elide: Text.ElideRight
                                         color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
@@ -1125,7 +1125,7 @@ Item {
                     }
                     MultiEffect { anchors.fill: face; source: face; visible: face.status === Image.Ready
                         maskEnabled: true; maskSource: faceMask }
-                    Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
+                    Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
                         Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
                     Column { x: Theme.s10 + Theme.s4; anchors.verticalCenter: parent.verticalCenter
                         Text { id: nameText; text: launcher.userName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
