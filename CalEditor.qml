@@ -438,8 +438,8 @@ FocusScope {
                     // ═══ RIGHT: where it lives, how it tells you ═══
                     ColumnLayout {
                         visible: ed.isEvent
-                        Layout.preferredWidth: Math.min(340, card.width * 0.42)
-                        Layout.maximumWidth: Math.min(340, card.width * 0.42)
+                        Layout.preferredWidth: Theme.px(Math.min(340, card.width * 0.42))
+                        Layout.maximumWidth: Theme.px(Math.min(340, card.width * 0.42))
                         Layout.alignment: Qt.AlignTop
                         spacing: Theme.s3
                         AppCap { visible: ed.app.calendars.length > 1; label: qsTr("Calendar") }

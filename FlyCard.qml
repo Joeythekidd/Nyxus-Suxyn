@@ -504,8 +504,10 @@ Item {
             border.width: 1; border.color: Theme.soften(c.on ? Theme.lookSeam : Theme.text, c.on ? Theme.aFocus : Theme.aWash)
             T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
                 font.pixelSize: Theme.tCaption; color: c.on ? Theme.text : Theme.textMuted } }
+        // the label's allowance is half of the chip's 8 px padding: measured on the target laptop, "Night Light"
+        // (67 px hinted) stays on one line and "Keep Awake" (72 px) keeps its two lines, both as they are today
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
-            T { width: parent.width; text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            T { width: Theme.textRoom(parent.width, Theme.s2); text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
             T { width: parent.width; text: c.state; elide: Text.ElideRight; color: Theme.textMuted
                 font.pixelSize: Theme.tCaption; lineHeight: 13 } }
@@ -662,8 +664,9 @@ Item {
                     sourceSize: Qt.size(Math.round(40 * fly.dpr), Math.round(40 * fly.dpr))
                     fillMode: Image.PreserveAspectCrop; cache: false
                     layer.enabled: true
+                    layer.textureSize: Theme.texSize(width, height)
                     layer.effect: MultiEffect { maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 } }
-                Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
+                Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
                     Rectangle { anchors.fill: parent; radius: width / 2 } }
             }
             Column { x: av.width + Theme.s4; y: 0; height: 40; width: parent.width - x
@@ -1285,8 +1288,8 @@ Item {
         opacity: (fl.moving || scrollAnim.running) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         x: fly.width - Theme.s2 - 1; width: 3; radius: 2
-        y: fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height))
-        height: Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight))
+        y: Theme.px(fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height)))
+        height: Theme.px(Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight)))
         color: Theme.soften(Theme.text, Theme.aHover)
     }
 

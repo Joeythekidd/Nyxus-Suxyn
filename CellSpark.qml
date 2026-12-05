@@ -152,8 +152,8 @@ Item {
                     required property int index
                     width: col.width
                     height: spark.cellH
-                    y: col.height - (index + 1) * spark.pitch
-                       + (spark.pitch - spark.cellH) / 2
+                    y: Theme.px(col.height - (index + 1) * spark.pitch
+                       + (spark.pitch - spark.cellH) / 2)
                     radius: Math.min(width, height) / 2
                     color: col.tone
                 }

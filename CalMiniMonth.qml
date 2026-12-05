@@ -76,7 +76,16 @@ Item {
             x: mm.weekW + 4
             anchors.verticalCenter: parent.verticalCenter
             renderType: Theme.textCrisp
-            text: mm.names[mm.viewMonth] + (mm.titleBig ? "" : "  " + mm.viewYear)
+            // The title must stay clear of the arrows. In the calendar's 154 px side column "December  2026"
+            // ends 2.5 px short of the first arrow today, and with hinted text it is 4 px wider and met it;
+            // "September" never fitted. So, in order: the title as it is; the same with one space before the
+            // year; the month's first three letters. Never a smaller font, and no ellipsis in a title.
+            // `room` ends 2 px before the arrow's drawing (the arrow sits 5 px inside its 22 px box).
+            readonly property string yr: mm.titleBig ? "" : String(mm.viewYear)
+            readonly property real room: (nav.visible ? nav.x + 3 : head.width) - x
+            text: ttlWide.implicitWidth <= room ? ttlWide.text
+                : ttlTight.implicitWidth <= room ? ttlTight.text
+                : mm.names[mm.viewMonth].substring(0, 3) + (yr === "" ? "" : "  " + yr)
             color: ttlHov.hovered ? Theme.accent : Theme.text
             font.family: Theme.fUi
             font.pixelSize: mm.titleBig ? Theme.tBody + 1 : Theme.tLabel + 1
@@ -84,7 +93,13 @@ Item {
             HoverHandler { id: ttlHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: mm.titleTapped() }
         }
+        // the two full-length candidates, measured with the title's own font and renderer (never shown)
+        Text { id: ttlWide; visible: false; renderType: ttl.renderType; font: ttl.font
+            text: mm.names[mm.viewMonth] + (ttl.yr === "" ? "" : "  " + ttl.yr) }
+        Text { id: ttlTight; visible: false; renderType: ttl.renderType; font: ttl.font
+            text: mm.names[mm.viewMonth] + (ttl.yr === "" ? "" : " " + ttl.yr) }
         Row {
+            id: nav
             visible: mm.showNav
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
@@ -122,6 +137,8 @@ Item {
                 width: mm.cellW; height: mm.dowH
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
+                // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
+                topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
                 text: ["S", "M", "T", "W", "T", "F", "S"][(index + mm.weekStart) % 7]
                 color: Theme.textDim
@@ -153,6 +170,8 @@ Item {
                 x: 0; y: index * mm.cellH; width: mm.weekW; height: mm.cellH
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
+                // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
+                topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
                 text: mm.isoWeek(new Date(mm.viewYear, mm.viewMonth, 1 - mm.off + index * 7 + (mm.weekStart === 0 ? 1 : 0)))
                 color: Theme.textDim

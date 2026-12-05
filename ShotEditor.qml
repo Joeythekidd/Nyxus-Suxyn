@@ -210,7 +210,7 @@ AppWindow {
         var it = ed.items[i];
         if (!it) return null;
         var b = Doc.bbox(it);
-        return { type: it.type, x: b.x, y: b.y, w: b.w, h: b.h, amount: it.amount || 0, color: it.color || "#fff",
+        return { type: it.type, x: b.x, y: b.y, w: b.w, h: b.h, amount: it.amount || 0, color: it.color || ContentPalette.white1,
                  text: it.text || "", size: it.size || 0, bg: it.bg === true };
     }
 
@@ -313,7 +313,7 @@ AppWindow {
     }
     property real editSize: 24
     property bool editBg: false
-    property color editColor: "#ffffff"
+    property color editColor: ContentPalette.white2
     function finishText() {
         if (!ed.textEditing) return;
         ed.textEditing = false;
@@ -332,10 +332,10 @@ AppWindow {
         keys.forceActiveFocus();
     }
     function cancelText() { ed.textEditing = false; keys.forceActiveFocus(); }
-    Text {
+    Text {   // pixel-lint: type — measuring text for screenshot annotations: must match the canvas painter (ShotDoc.paintAll), content not interface
         id: meas
         visible: false
-        font.family: Theme.fUi
+        font.family: Theme.fUi   // pixel-lint: type — screenshot annotation text is content: measured, edited and painted (ShotDoc.paintAll) in ONE family at any size
         font.weight: Font.Medium
         renderType: Text.QtRendering
     }
@@ -729,7 +729,7 @@ AppWindow {
 
     component Swatch: Item {
         id: sw
-        property string value: "#ffffff"
+        property string value: ContentPalette.white2
         property bool on: false
         signal picked()
         implicitWidth: 24
@@ -795,7 +795,7 @@ AppWindow {
                     mipmap: true
                 }
             }
-            ShaderEffectSource {
+            ShaderEffectSource {   // pixel-lint: soft — the screenshot editor's blur tool: the texture is reduced on purpose, that is the blur
                 id: shrunk
                 visible: false
                 width: bh.width
@@ -814,7 +814,7 @@ AppWindow {
                 autoPaddingEnabled: false
             }
         }
-        ShaderEffectSource {
+        ShaderEffectSource {   // pixel-lint: soft — the screenshot editor's pixelate tool: the texture is reduced on purpose, that is the effect
             visible: !rd.isBlur
             anchors.fill: parent
             sourceItem: rd.baseItem
@@ -841,11 +841,11 @@ AppWindow {
             radius: tm.g ? tm.g.size * 0.28 : 0
             color: tm.g ? tm.g.color : "transparent"
         }
-        Text {
+        Text {   // pixel-lint: type — screenshot annotation text: content, matched to the canvas painter
             x: tm.padX
             y: tm.padY
             text: tm.g ? tm.g.text : ""
-            font.family: Theme.fUi
+            font.family: Theme.fUi   // pixel-lint: type — screenshot annotation text is content: measured, edited and painted (ShotDoc.paintAll) in ONE family at any size
             font.weight: Font.Medium
             font.pixelSize: tm.g ? tm.g.size : 12
             color: tm.g ? (tm.g.bg ? Doc.contrast(tm.g.color) : tm.g.color) : "transparent"
@@ -1161,8 +1161,8 @@ AppWindow {
                                             required property var modelData
                                             width: 9 * ed.px1
                                             height: 9 * ed.px1
-                                            x: modelData.x - width / 2
-                                            y: modelData.y - height / 2
+                                            x: Theme.px(modelData.x - width / 2)
+                                            y: Theme.px(modelData.y - height / 2)
                                             color: Theme.text
                                             border.width: ed.px1
                                             border.color: Theme.accent
@@ -1191,8 +1191,8 @@ AppWindow {
                                             delegate: Rectangle {
                                                 required property int index
                                                 readonly property bool vert: index < 2
-                                                x: vert ? cropUi.d.x + cropUi.d.w * (index + 1) / 3 : cropUi.d.x
-                                                y: vert ? cropUi.d.y : cropUi.d.y + cropUi.d.h * (index - 1) / 3
+                                                x: Theme.px(vert ? cropUi.d.x + cropUi.d.w * (index + 1) / 3 : cropUi.d.x)
+                                                y: Theme.px(vert ? cropUi.d.y : cropUi.d.y + cropUi.d.h * (index - 1) / 3)
                                                 width: vert ? ed.px1 : cropUi.d.w
                                                 height: vert ? cropUi.d.h : ed.px1
                                                 color: Theme.soften(Theme.text, 0.35)
@@ -1204,8 +1204,8 @@ AppWindow {
                                                 required property var modelData
                                                 width: 10 * ed.px1
                                                 height: 10 * ed.px1
-                                                x: cropUi.d.x + cropUi.d.w * modelData[0] - width / 2
-                                                y: cropUi.d.y + cropUi.d.h * modelData[1] - height / 2
+                                                x: Theme.px(cropUi.d.x + cropUi.d.w * modelData[0] - width / 2)
+                                                y: Theme.px(cropUi.d.y + cropUi.d.h * modelData[1] - height / 2)
                                                 color: Theme.text
                                                 border.width: ed.px1
                                                 border.color: Theme.accent
@@ -1230,18 +1230,18 @@ AppWindow {
                                         y: ed.editY
                                         width: Math.max(tedit.contentWidth, ed.editSize * 2) + 2 * tpadX
                                         height: tedit.contentHeight + 2 * tpadY
-                                        readonly property real tpadX: ed.editBg ? ed.editSize * 0.45 : 0
-                                        readonly property real tpadY: ed.editBg ? ed.editSize * 0.25 : 0
+                                        readonly property real tpadX: ed.editBg ? Theme.px(ed.editSize * 0.45) : 0
+                                        readonly property real tpadY: ed.editBg ? Theme.px(ed.editSize * 0.25) : 0
                                         radius: ed.editBg ? ed.editSize * 0.28 : 0
                                         color: ed.editBg ? ed.editColor : "transparent"
                                         border.width: ed.px1
                                         border.color: Theme.accent
-                                        TextEdit {
+                                        TextEdit {   // pixel-lint: type — screenshot annotation editor: content, matched to the canvas painter
                                             id: tedit
                                             x: parent.tpadX
                                             y: parent.tpadY
                                             width: Math.max(contentWidth + 4, ed.editSize * 2)
-                                            font.family: Theme.fUi
+                                            font.family: Theme.fUi   // pixel-lint: type — screenshot annotation text is content: measured, edited and painted (ShotDoc.paintAll) in ONE family at any size
                                             font.weight: Font.Medium
                                             font.pixelSize: ed.editSize
                                             color: ed.editBg ? Doc.contrast(ed.editColor) : ed.editColor

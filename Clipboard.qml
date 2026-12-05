@@ -748,7 +748,7 @@ AppWindow {
                             Text {
                                 text: qsTr("%1 entries selected").arg(win.selRefs.length)
                                 color: Theme.text
-                                font.family: Theme.fUiTitle
+                                font.family: Theme.fUi
                                 font.pixelSize: Theme.tHead
                                 font.weight: Font.DemiBold
                                 renderType: Theme.textCrisp
@@ -849,7 +849,7 @@ AppWindow {
                 RowLayout {
                     spacing: Theme.s4
                     SetGlyph { name: "trash"; size: 32; color: Theme.danger }
-                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 }
                 Text {
                     Layout.fillWidth: true

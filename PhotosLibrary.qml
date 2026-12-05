@@ -388,7 +388,7 @@ Item {
                     }
                     AppField {
                         id: search
-                        Layout.preferredWidth: Math.min(300, Math.max(180, lv.width * 0.24))
+                        Layout.preferredWidth: Theme.px(Math.min(300, Math.max(180, lv.width * 0.24)))
                         hint: qsTr("Search places, dates, people, names")
                         onEdited: searchTimer.restart()
                         onAccepted: { searchTimer.stop(); lv.lib.search(search.text); lv.focusGrid(); }
@@ -578,7 +578,7 @@ Item {
                             anchors.centerIn: parent
                             text: qsTr("Drop to import into the library")
                             color: Theme.text
-                            font.family: Theme.fUiTitle
+                            font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
                             renderType: Theme.textCrisp
@@ -675,7 +675,7 @@ Item {
                 // the progress, as a hairline along the pill's foot
                 Rectangle {
                     anchors.left: parent.left; anchors.bottom: parent.bottom
-                    anchors.leftMargin: workPill.height / 2; anchors.bottomMargin: 4
+                    anchors.leftMargin: Theme.px(workPill.height / 2); anchors.bottomMargin: 4
                     width: (parent.width - workPill.height) * workPill.frac
                     height: 2; radius: 1
                     color: Theme.soften(Theme.accent, 0.7)
