@@ -48,9 +48,11 @@ Scope {
     property var demoRect: null          // { x, y, w, h } when there is no compositor to ask (the fence)
     property int _seq: 0
     property bool keys: false            // the card on screen has the keyboard (Esc/Enter reach it); for state()
+    property bool armed: false           // "Close the app" is armed (waiting for its second ask); for state()
     readonly property int readyMs: 1000  // READY_MS: a new card takes no press or key before this (R2-1)
-    readonly property int confirmGapMs: 400  // "Close the app" confirms only on a press this long after the one before
-                                             // (a double-click never arms and confirms; Q-033c-fix defect 1)
+    // "Close the app" confirms only on a press this long after the one before: longer than the system's double-click
+    // time (Qt default 400 ms, some set 500), so no double-click ever arms AND confirms (Q-033c-fix defect 1)
+    readonly property int confirmGapMs: Math.max(500, Qt.styleHints.mouseDoubleClickInterval + 100)
 
     readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/anr"
     readonly property var win: anr.addr !== "" ? WinCtl.byAddr[WinCtl.addr(anr.addr)] : null
@@ -142,7 +144,7 @@ Scope {
     function has(token: string): string { return anr._find(anr._cleanTok(token)) >= 0 && anr._cleanTok(token) !== "" ? "yes" : "no"; }
     function stateLine(): string {
         return (anr.open ? "open " + anr.app : "closed") + " queued=" + Math.max(0, anr.asks.length - 1) + " shown=" + anr.shown
-               + " woke=" + anr.woke + (anr.outcome !== "" ? " last=" + anr.outcome : "") + (anr.open ? " keys=" + (anr.keys ? "yes" : "no") : "");
+               + " woke=" + anr.woke + (anr.outcome !== "" ? " last=" + anr.outcome : "") + (anr.open ? " keys=" + (anr.keys ? "yes" : "no") + " armed=" + (anr.armed ? "yes" : "no") : "");
     }
 
     // Waits on the wrapper's pid with a pidfd (no polling) and ends when it does: Hyprland SIGKILLs the wrapper the
@@ -283,6 +285,8 @@ Scope {
               // keys= in state() is the COMPOSITOR's keyboard (the window is active) and the card's own focus
               readonly property bool hasKeys: card.activeFocus && card.Window.active
               onHasKeysChanged: anr.keys = card.hasKeys
+              readonly property bool closeArmed: closeBtn._armed
+              onCloseArmedChanged: anr.armed = card.closeArmed
               width: dlg.width
               height: dlg.height
               opacity: anr._p
@@ -300,7 +304,7 @@ Scope {
               }
               Binding { target: dlg; property: "colH"; value: col.implicitHeight }
               Component.onCompleted: { card.forceActiveFocus(); anr.keys = card.hasKeys; }
-              Component.onDestruction: anr.keys = false
+              Component.onDestruction: { anr.keys = false; anr.armed = false; }
 
               StartSlab {
                   anchors.fill: parent
