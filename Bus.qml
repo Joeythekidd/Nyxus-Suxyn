@@ -19,7 +19,7 @@ Singleton {
     property bool flyoutOpen: false
     property bool powerOpen: false
     property bool taskViewOpen: false
-    // The Run dialog (Super+R; RunDialog.qml). `runPrefill` is what the box starts with; `runGo` runs it at
+    // The Run dialog (Super+Shift+D; RunDialog.qml; Super+R stays the clipboard, decision #43). `runPrefill` is what the box starts with; `runGo` runs it at
     // once (Start's "> command" line and `qs ipc call nyxus run <command>`), so the one engine that checks a
     // command exists, remembers it and explains a failure serves every way of running a line.
     property bool runOpen: false
@@ -28,7 +28,7 @@ Singleton {
     property int runSeq: 0
     function openRun(text, go) {
         clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false
-        powerOpen = false; taskViewOpen = false; emojiOpen = false
+        powerOpen = false; taskViewOpen = false; emojiOpen = false; securityOpen = false
         runPrefill = String(text || ""); runGo = !!go
         runOpen = true
         runSeq = runSeq + 1          // after runOpen: RunDialog starts a fresh line when it sees the new number
@@ -63,6 +63,7 @@ Singleton {
 
     // Opening one surface always closes the others, so they never overlap.
     function toggleLauncher() {
+        runOpen = false            // the Run dialog takes the keyboard too (Q-037 D5)
         clockOpen = false
         usbDockOpen = false
         flyoutOpen = false
@@ -74,6 +75,9 @@ Singleton {
 
 
     function toggleCondition() {
+
+
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -84,6 +88,7 @@ Singleton {
         conditionOpen = !conditionOpen
     }
     function toggleFlyout() {
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -127,6 +132,8 @@ Singleton {
     }
 
     function openFlyoutAt(section) {
+
+        runOpen = false
         _sectionTapAt = Date.now()
         clockOpen = false
         usbDockOpen = false
@@ -187,6 +194,7 @@ Singleton {
         pullDownOpen = true
     }
     function toggleUsbDock() {
+        runOpen = false
         clockOpen = false
         launcherOpen = false
         flyoutOpen = false
@@ -196,6 +204,7 @@ Singleton {
         usbDockOpen = !usbDockOpen
     }
     function toggleClock() {
+        runOpen = false
         launcherOpen = false
         flyoutOpen = false
         powerOpen = false
@@ -208,6 +217,7 @@ Singleton {
     // The power menu closes the other two — it takes exclusive keyboard focus,
     // so leaving the launcher open behind it would trap input.
     function togglePower() {
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -268,6 +278,7 @@ Singleton {
     // keyboard, so it closes every other keyboard-taking surface first (as the power menu does).
     property bool securityOpen: false
     function openSecurity() {
+        runOpen = false;
         clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false;
         taskViewOpen = false; emojiOpen = false; powerOpen = false;
         securityOpen = true;
@@ -294,6 +305,8 @@ Singleton {
     }
 
     function toggleTaskView() {
+
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -325,6 +338,7 @@ Singleton {
     property bool storageAuto: false
     function openCondition(page) { conditionGo = ""; conditionGo = String(page || ""); conditionOpen = true; }
     function toggleEmoji() {
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -335,6 +349,8 @@ Singleton {
     }
 
     function closeAll() {
+
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false

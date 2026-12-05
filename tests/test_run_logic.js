@@ -41,8 +41,28 @@ eq(ctx.launchArgv({ kind: "path", path: "/etc" }, "open", {}), ["xdg-open", "/et
 eq(ctx.launchArgv({ kind: "path", path: "/x/it's" }, "exec", {})[4], "'/x/it'\\''s'", "exec path quoted");
 eq(ctx.launchArgv({ kind: "command", line: "echo hi" }, "exec", {}), ["setsid", "-f", "sh", "-c", "echo hi"], "command argv");
 const t = ctx.launchArgv({ kind: "command", line: "top" }, "exec", { terminal: true });
-eq(t.slice(0, 5), ["setsid", "-f", "ghostty", "-e", "sh"], "terminal wrap");
-eq(/^top; printf .*read _$/.test(t[6]), true, "terminal keeps the window");
+eq(t.slice(0, 4), ["setsid", "-f", "sh", "-c"], "terminal wrap goes through a fixed launcher script");
+eq(t.slice(5, 8), ["nyxus-run-term", "sh", "-c"], "the line is its own argument after sh -c");
+eq(/^top; printf .*read _$/.test(t[8]), true, "terminal keeps the window");
+eq(t.join(" ").indexOf("ghostty -e sh") < 0 && t[4].indexOf("nyxus-default-app terminal -e") >= 0, true, "D6: the default terminal, not a hard-coded one");
+// D6, run for real in a SEALED PATH (a stub dir only; the stubs print their argv, nothing else runs)
+{
+    const os = require("os"), path = require("path");
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), "q037-term-"));
+    const stub = (name) => { fs.writeFileSync(path.join(d, name), "#!/bin/sh\nprintf '%s\\037' " + name + " \"$@\"\n"); fs.chmodSync(path.join(d, name), 0o755); };
+    const hostile = "echo 'a b' \"$(id)\"; ls ; `x` | y";
+    const a = ctx.launchArgv({ kind: "command", line: hostile }, "exec", { terminal: true });
+    const runIt = () => cp.execFileSync("/bin/sh", a.slice(3), { env: { PATH: d } }).toString();
+    stub("nyxus-default-app");
+    const out1 = runIt().split("\x1f");
+    eq(out1.slice(0, 6), ["nyxus-default-app", "terminal", "-e", "sh", "-c", hostile + '; printf "\\n[ done - press Enter to close ]"; read _'],
+       "default terminal gets -e sh -c LINE, the line one untouched argument");
+    fs.renameSync(path.join(d, "nyxus-default-app"), path.join(d, "x-moved"));
+    stub("ghostty");
+    eq(runIt().split("\x1f").slice(0, 4), ["ghostty", "-e", "sh", "-c"], "no helper: Ghostty, same argv");
+    for (const f of fs.readdirSync(d)) fs.unlinkSync(path.join(d, f));
+    fs.rmdirSync(d);
+}
 
 // the probe, run for real in a sealed shell (sh only, no PATH leak)
 const probe = (kind, x, env) => cp.execFileSync("/bin/sh", ["-c", ctx.PROBE, "p", kind, x], { env: env || { PATH: "/usr/bin" } }).toString().trim();

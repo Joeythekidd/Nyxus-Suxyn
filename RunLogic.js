@@ -1,5 +1,5 @@
 .pragma library
-// RunLogic — what the Run dialog (Super+R) does with the line that was typed. Pure functions, no I/O:
+// RunLogic — what the Run dialog (Super+Shift+D) does with the line that was typed. Pure functions, no I/O:
 // RunDialog.qml feeds them and does the probing / launching; tests/test_run_logic.js checks every rule.
 //
 // Windows' Run box takes a program, a folder, a document or a web address; so does this one:
@@ -119,10 +119,13 @@ function launchArgv(c, how, opts) {
     return terminalWrap(c.line, terminal);
 }
 function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-// A command that should stay visible: a terminal that waits for Enter once the command is done.
+// A command that should stay visible: the DEFAULT terminal (Settings > Apps & defaults, through nyxus-default-app;
+// Ghostty when that helper is missing) runs it and waits for Enter once it is done. The line travels as ONE
+// separate argument ("$@" = sh -c LINE), never spliced into the launcher's own shell text.
+var TERM_SH = 'command -v nyxus-default-app >/dev/null 2>&1 && exec nyxus-default-app terminal -e "$@"; exec ghostty -e "$@"';
 function terminalWrap(line, terminal) {
     if (!terminal) return ["setsid", "-f", "sh", "-c", line];
-    return ["setsid", "-f", "ghostty", "-e", "sh", "-c",
+    return ["setsid", "-f", "sh", "-c", TERM_SH, "nyxus-run-term", "sh", "-c",
             line + '; printf "\\n[ done - press Enter to close ]"; read _'];
 }
 

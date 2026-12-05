@@ -1,4 +1,5 @@
-// Nyxus Suxyn — the Run dialog (Super+R; `qs ipc call nyxus rundialog`; Q-037, run-dialog).
+// Nyxus Suxyn — the Run dialog (Super+Shift+D; `qs ipc call nyxus rundialog`; Q-037, run-dialog).
+// Super+R is NOT Run on Nyxus (decision #43): it stays the clipboard history (nyxus-clip toggle).
 //
 // Windows' Run box, in the Nyxus look: one line, "Open:", that takes a program, a folder, a document or a web
 // address. It is the ONE place a typed line is run: Start's "> command" mode and `qs ipc call nyxus run <line>`
@@ -7,7 +8,8 @@
 //
 //   Enter runs it · Esc / click outside closes · Up / Down walk the history · what is typed completes from
 //   history (the completed part is selected, Backspace drops it) · "Run in a terminal" keeps the output on
-//   screen until Enter · Browse… picks a file with the system file picker.
+//   screen until Enter (in the default terminal: nyxus-default-app terminal -e …) · Browse… picks a file with
+//   the system file picker.
 //
 // What the line means (RunLogic.js, tested in tests/test_run_logic.js): a web address opens in the browser, a
 // path opens with its default app (a folder in Files) or runs if it is an executable file, anything else is a
@@ -45,6 +47,15 @@ PanelWindow {
             if (!Bus.runOpen) { lingerT.restart(); rd.picking = false; rd.quiet = false; }
         }
         function onRunSeqChanged() { if (Bus.runOpen) rd.begin(); }
+        // D5: any other surface that takes the keyboard closes the Run card (the Bus toggles do it too; this
+        // also catches a surface opened by setting its flag directly)
+        function onLauncherOpenChanged() { if (Bus.launcherOpen) Bus.runOpen = false; }
+        function onFlyoutOpenChanged() { if (Bus.flyoutOpen) Bus.runOpen = false; }
+        function onTaskViewOpenChanged() { if (Bus.taskViewOpen) Bus.runOpen = false; }
+        function onPowerOpenChanged() { if (Bus.powerOpen) Bus.runOpen = false; }
+        function onSecurityOpenChanged() { if (Bus.securityOpen) Bus.runOpen = false; }
+        function onEmojiOpenChanged() { if (Bus.emojiOpen) Bus.runOpen = false; }
+        function onClockOpenChanged() { if (Bus.clockOpen) Bus.runOpen = false; }
     }
     mask: Region { width: rd.shown ? rd.width : 0; height: rd.shown ? rd.height : 0 }
 
@@ -98,7 +109,7 @@ PanelWindow {
     }
     function launchNow(how) {
         var argv = RunLogic.launchArgv(rd.pending, how, { terminal: rd.inTerm })
-        Quickshell.execDetached(argv)
+        WinCtl.spawn(argv, rd.pendingLine)              // Q-033: the window it opens is the user's (focus guard)
         Quickshell.execDetached(["sh", "-c",
             "f=\"$2\"; mkdir -p \"$(dirname \"$f\")\"; { printf '%s\\n' \"$1\"; grep -vxF -- \"$1\" \"$f\" 2>/dev/null; } | head -30 > \"$f.new\" && mv \"$f.new\" \"$f\"",
             "h", rd.pendingLine, rd.histFile])
@@ -271,6 +282,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     renderType: Theme.textCrisp
                     wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText         // a typed line is never markup
                     text: rd.errorText
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     color: Theme.warn
@@ -308,6 +320,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             renderType: Theme.textCrisp
                             elide: Text.ElideRight
+                            textFormat: Text.PlainText     // history is typed text: never markup
                             text: hr.modelData
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             color: Theme.text

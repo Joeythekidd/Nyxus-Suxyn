@@ -828,7 +828,7 @@ PanelWindow {
     // keyword. `head` marks the first row of a group so the list can label it.
     readonly property var resultRows: {
         if (!root.searching) return [];
-        // Run mode (Win+R): a query that starts with ">" is a command line. Row 0 runs
+        // Run mode (type ">"; the Run dialog itself is Super+Shift+D): a query that starts with ">" is a command line. Row 0 runs
         // what was typed; below it the history that starts with it.
         if (root.runMode) {
             var cmdq = root.runText;

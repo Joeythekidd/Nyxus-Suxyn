@@ -845,7 +845,7 @@ ShellRoot {
         }
         function power(): void { Bus.togglePower(); }
         function taskview(): void { Bus.toggleTaskView(); }
-        // Super+R: the Run dialog. With a command it runs that line through the same checks (and says what
+        // Super+Shift+D: the Run dialog (Super+R stays the clipboard, decision #43). With a command it runs that line through the same checks (and says what
         // went wrong); `rundialog` alone opens the empty box.
         function rundialog(): void { Bus.toggleRun(); }
         function run(command: string): void { Bus.openRun(command, true); }
