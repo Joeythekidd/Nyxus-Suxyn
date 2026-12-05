@@ -1128,7 +1128,8 @@ def _recommended(
     for a in doc.get("apps") or []:
         pkg = a.get("pacman") or ""
         fid = a.get("flatpak") or ""
-        if use_fp and fid:
+        # already installed from the Arch repositories: recommend that copy (Open), never a second one from Flathub
+        if use_fp and fid and not (pkg and pkg in inst):
             out.append(_decorate({
                 "id": pkg or fid,
                 "name": a.get("name") or pkg or fid,

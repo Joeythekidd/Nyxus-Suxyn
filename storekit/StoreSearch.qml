@@ -138,6 +138,7 @@ ColumnLayout {
 
     ListView {
         id: lv
+        objectName: "sf-search-list"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true

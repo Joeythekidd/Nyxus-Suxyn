@@ -1291,11 +1291,11 @@ AppWindow {
     function whereIs(spec) {
         var k = -1, name = String(spec), h = name.lastIndexOf("#");
         if (h > 0) { k = parseInt(name.slice(h + 1)); name = name.slice(0, h); }
-        var root = keyRoot.parent, out = [], hits = [];
+        var root = keyRoot.parent, out = [], hits = [], W = keyRoot.Window.width, H = keyRoot.Window.height;
         win._findShown(root, name, out);
         for (var i = 0; i < out.length; i++) {
-            var p = out[i].mapToItem(root, out[i].width / 2, out[i].height / 2);
-            if (p.x >= 0 && p.y >= 0 && p.x < root.width && p.y < root.height) hits.push(p);
+            var p = out[i].mapToItem(null, out[i].width / 2, out[i].height / 2);      // window pixels (title bar included)
+            if (p.x >= 0 && p.y >= 0 && p.x < W && p.y < H) hits.push(p);
         }
         if (!hits.length) return "none";
         var q = k >= 0 ? hits[Math.min(k, hits.length - 1)] : hits[hits.length - 1];
@@ -1461,7 +1461,9 @@ AppWindow {
         // harness: where the keyboard is
         function focus(): string {
             var w = keyRoot.Window;
-            return JSON.stringify({ keyRoot: keyRoot.activeFocus, active: w.active, item: String(w.activeFocusItem) });
+            var chain = [], it = w.activeFocusItem;
+            for (var i = 0; it && i < 5; i++, it = it.parent) chain.push(String(it).replace(/\(0x[0-9a-f]+\)/, "") + (it.objectName ? "#" + it.objectName : ""));
+            return JSON.stringify({ keyRoot: keyRoot.activeFocus, active: w.active, item: chain.join(" < ") });
         }
         function showMore(): string { win.showMoreResults(); return String(win.searchLimit); }
         function lastUpdate(): string { win.loadLastUpdate(); return JSON.stringify({ undo: win.lastUpdate.undo || "", pair: win.lastUpdate.pair || "", status: win.lastUpdate.status || "" }); }
