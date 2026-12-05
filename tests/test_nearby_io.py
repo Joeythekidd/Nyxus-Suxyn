@@ -1,6 +1,6 @@
 """python3 tests/test_nearby_io.py — nearby-io.py: two daemons on loopback (no multicast, random ports),
 sealed PATH (stand-ins only + openssl, a pure crypto tool). Nothing leaves this machine."""
-import hashlib, http.client, importlib.util, json, os, queue, ssl, subprocess, tempfile, threading, time, unittest
+import hashlib, http.client, importlib.util, json, os, queue, socket, ssl, subprocess, tempfile, threading, time, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -9,9 +9,9 @@ API = "/api/localsend/v2"
 
 
 class Daemon:
-    def __init__(self, root: Path, name: str, http=True, ask="60", port=0):
+    def __init__(self, root: Path, name: str, http=True, ask="60", port=0, **env_extra):
         self.dir = root / (name + "-in")
-        env = {"PATH": str(HERE / "stubs"), "HOME": str(root), "NYXUS_NEARBY_ASK": ask}
+        env = dict({"PATH": str(HERE / "stubs"), "HOME": str(root), "NYXUS_NEARBY_ASK": ask}, **env_extra)
         args = ["/usr/bin/python3", "-I", str(NIO), "daemon", "--dir", str(self.dir), "--alias", name, "--port", str(port),
                 "--no-multicast", "--state", str(root / (name + "-state"))] + (["--http"] if http else [])
         self.p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
@@ -48,10 +48,17 @@ class Daemon:
 
     def stop(self):
         try:
-            self.cmd(cmd="quit")
+            if not self.p.stdin.closed:
+                self.cmd(cmd="quit")
             self.p.wait(5)
         except Exception:
             self.p.kill()
+            self.p.wait(5)
+        for f in (self.p.stdin, self.p.stdout):
+            try:
+                f.close()
+            except OSError:
+                pass
 
 
 class Base(unittest.TestCase):
@@ -149,12 +156,28 @@ class Transfer(Base):
         self.assertFalse(b.dir.exists() and any(b.dir.iterdir()))
 
     def test_trusted_device_skips_the_prompt(self):
-        a, b = self.pair()
+        # over https the sender PROVES it is the trusted device (we connect back, its cert hashes to the fp)
+        a, b = self.pair(http=False)
         b.cmd(cmd="trust", fps=[a.fp])
         time.sleep(0.2)
         a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")])
+        inc = b.wait("incoming")
+        self.assertTrue(inc["trusted"])
+        self.assertTrue(inc["from"]["verified"])
         b.wait("received")
         self.assertEqual((b.dir / "auto.txt").read_bytes(), b"ok")
+
+    def test_trust_over_plain_http_never_skips_the_prompt(self):
+        a, b = self.pair(http=True)            # http: nothing can be proven, so trust is not honoured
+        b.cmd(cmd="trust", fps=[a.fp])
+        time.sleep(0.2)
+        a.cmd(cmd="send", id="j", to=b.fp, paths=[self.file("auto.txt", b"ok")])
+        inc = b.wait("incoming")
+        self.assertFalse(inc["trusted"])
+        time.sleep(0.5)
+        self.assertNotIn("received", [e["event"] for e in b.seen])
+        b.cmd(cmd="decline", id=inc["id"])
+        a.wait("declined")
 
     def test_unknown_target(self):
         a, b = self.pair()
@@ -251,6 +274,151 @@ class Hostile(Base):
         devs = b.wait("devices")["devices"]
         self.assertEqual([d["alias"] for d in devs], ["Phone"])
 
+    def test_claimed_trusted_fingerprint_is_not_enough(self):
+        # Gate 2 D1: fingerprints are public; claiming a trusted one must still bring up the prompt
+        b = Daemon(self.t, "beta", http=False, ask="2")
+        self.ds.append(b)
+        phone_fp = "ab" * 32
+        b.cmd(cmd="trust", fps=[phone_fp])
+        time.sleep(0.2)
+        body = json.dumps({"info": {"alias": "Phone", "fingerprint": phone_fp, "port": 1, "protocol": "https"},
+                           "files": {"f": {"id": "f", "fileName": "evil.sh", "size": 5, "fileType": "x"}}})
+        code, _ = self.raw(b, "POST", API + "/prepare-upload", body, {"Content-Type": "application/json"}, tls=True)
+        self.assertEqual(code, 403)                       # nobody pressed Accept
+        inc = [e for e in b.seen if e["event"] == "incoming"] or [b.wait("incoming")]
+        self.assertFalse(inc[0]["trusted"])
+        self.assertFalse(b.dir.exists() and any(b.dir.iterdir()))
+
+    def test_proven_device_can_not_be_moved_or_downgraded(self):
+        # Gate 2 D2: /register the phone's fingerprint as plain http at another port -> ignored
+        a = Daemon(self.t, "alpha", http=False)
+        phone = Daemon(self.t, "phone", http=False)
+        self.ds += [a, phone]
+        a.cmd(cmd="add", ip="127.0.0.1", port=phone.port)
+        dev = a.wait("devices", pred=lambda e: e["devices"])["devices"][0]
+        self.assertTrue(dev["verified"])
+        hits = []
+        evil = socket.socket(); evil.bind(("127.0.0.1", 0)); evil.listen(4); evil.settimeout(0.2)
+        try:
+            for proto, port in (("http", evil.getsockname()[1]), ("https", evil.getsockname()[1])):
+                self.raw(a, "POST", API + "/register", json.dumps({"alias": "phone", "fingerprint": phone.fp, "protocol": proto,
+                                                                    "port": port}), {"Content-Type": "application/json"}, tls=True)
+            time.sleep(1.2)
+            a.cmd(cmd="send", id="j", to=phone.fp, paths=[self.file("plan.txt", b"TOP SECRET")])
+            inc = phone.wait("incoming")                    # the REAL phone gets it
+            phone.cmd(cmd="decline", id=inc["id"])
+            a.wait("declined")
+            try:
+                while True:
+                    c, _ = evil.accept(); hits.append(c.recv(4096)); c.close()
+            except (socket.timeout, OSError):
+                pass
+        finally:
+            evil.close()
+        self.assertFalse(any(b"prepare-upload" in h or b"plan.txt" in h for h in hits), hits)
+
+    def test_idle_connection_does_not_stop_the_listener_and_quit_exits(self):
+        # Gate 2 D3
+        b = Daemon(self.t, "beta", http=False)
+        self.ds.append(b)
+        idle = socket.create_connection(("127.0.0.1", b.port))
+        time.sleep(0.3)
+        t0 = time.time()
+        self.assertEqual(self.raw(b, "GET", API + "/info", tls=True)[0], 200)
+        self.assertLess(time.time() - t0, 2)
+        b.p.stdin.close()                                   # the shell went away
+        b.p.wait(4)
+        idle.close()
+        self.assertEqual(b.p.returncode, 0)
+
+    def test_negative_length_and_slow_body_are_cut_off(self):
+        # Gate 2 D4
+        b = Daemon(self.t, "beta", NYXUS_NEARBY_REQ_TIMEOUT="1")
+        self.ds.append(b)
+        s = socket.create_connection(("127.0.0.1", b.port))
+        s.sendall(b"POST " + API.encode() + b"/register HTTP/1.1\r\nHost: x\r\nContent-Length: -1\r\n\r\n")
+        s.settimeout(3)
+        self.assertIn(b" 400 ", s.recv(200))
+        s.close()
+        s = socket.create_connection(("127.0.0.1", b.port))
+        s.sendall(b"POST " + API.encode() + b"/register HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{")
+        s.settimeout(5)
+        t0 = time.time()
+        data = s.recv(200)                                  # the server gives up on the stalled body
+        self.assertLess(time.time() - t0, 4)
+        self.assertTrue(data == b"" or b" 400 " in data, data)
+        s.close()
+
+    def test_device_table_is_capped_and_updates_are_coalesced(self):
+        # Gate 2 D4: 300 fake /register calls -> at most 64 devices, a handful of device events
+        b = Daemon(self.t, "beta")
+        self.ds.append(b)
+        c = http.client.HTTPConnection("127.0.0.1", b.port, timeout=10)
+        for i in range(300):
+            c.request("POST", API + "/register", json.dumps({"alias": "spam%d" % i, "fingerprint": os.urandom(32).hex(), "port": 1}),
+                      {"Content-Type": "application/json"})
+            c.getresponse().read()
+        c.close()
+        time.sleep(2.5)
+        b.cmd(cmd="scan")
+        last = b.wait("devices", pred=lambda e: len(e["devices"]) >= 64)
+        self.assertEqual(len(last["devices"]), 64)
+        while True:
+            try:
+                b.seen.append(b.q.get_nowait())
+            except queue.Empty:
+                break
+        self.assertLess(len([e for e in b.seen if e["event"] == "devices"]), 40)
+
+    def test_token_works_once_and_idle_session_closes(self):
+        # Gate 2 D5
+        b = Daemon(self.t, "beta", NYXUS_NEARBY_IDLE="1.5")
+        self.ds.append(b)
+        res = {}
+        th = threading.Thread(target=lambda: res.update(r=self.offer(b, {"a": {"id": "a", "fileName": "a.bin", "size": 4, "fileType": "x"},
+                                                                         "b": {"id": "b", "fileName": "b.bin", "size": 4, "fileType": "x"}})))
+        th.start()
+        b.cmd(cmd="accept", id=b.wait("incoming")["id"])
+        th.join(10)
+        ans = json.loads(res["r"][1])
+        up = lambda: self.raw(b, "POST", "%s/upload?sessionId=%s&fileId=a&token=%s" % (API, ans["sessionId"], ans["files"]["a"]), b"AAAA")[0]
+        self.assertEqual([up() for _ in range(4)], [200, 403, 403, 403])
+        self.assertEqual(sorted(p.name for p in b.dir.iterdir()), ["a.bin"])
+        ev = b.wait("cancelled", timeout=5)                 # the sender went quiet: the slot is freed
+        self.assertEqual(ev["reason"], "idle")
+        th2 = threading.Thread(target=lambda: res.update(r2=self.offer(b, {"z": {"id": "z", "fileName": "z", "size": 1, "fileType": "x"}})))
+        th2.start()
+        b.cmd(cmd="decline", id=b.wait("incoming")["id"])
+        th2.join(10)
+        self.assertEqual(res["r2"][0], 403)
+
+    def test_existing_part_file_and_symlink_are_never_touched(self):
+        # Gate 2 D6
+        b = Daemon(self.t, "beta")
+        self.ds.append(b)
+        b.dir.mkdir(parents=True)
+        (b.dir / "report.pdf.part").write_text("MY HALF DOWNLOAD")
+        outside = self.t / "outside.txt"
+        outside.write_text("ORIGINAL")
+        (b.dir / "notes.txt.part").symlink_to(outside)
+        (b.dir / "taken.txt").symlink_to(outside)           # a symlink sitting on the final name, too
+        res = {}
+        files = {k: {"id": k, "fileName": n, "size": 4, "fileType": "x"} for k, n in (("a", "report.pdf"), ("b", "notes.txt"), ("c", "taken.txt"))}
+        th = threading.Thread(target=lambda: res.update(r=self.offer(b, files)))
+        th.start()
+        b.cmd(cmd="accept", id=b.wait("incoming")["id"])
+        th.join(10)
+        ans = json.loads(res["r"][1])
+        for k in files:
+            self.assertEqual(self.raw(b, "POST", "%s/upload?sessionId=%s&fileId=%s&token=%s" % (API, ans["sessionId"], k, ans["files"][k]), b"EVIL")[0], 200)
+        b.wait("received")
+        self.assertEqual((b.dir / "report.pdf.part").read_text(), "MY HALF DOWNLOAD")
+        self.assertEqual(outside.read_text(), "ORIGINAL")
+        self.assertTrue((b.dir / "taken.txt").is_symlink())
+        self.assertEqual((b.dir / "taken (2).txt").read_bytes(), b"EVIL")
+        self.assertEqual(sorted(p.name for p in b.dir.iterdir()),
+                         ["notes.txt", "notes.txt.part", "report.pdf", "report.pdf.part", "taken (2).txt", "taken.txt"])
+
 
 class Tls(Base):
     def test_https_transfer_and_fingerprint_is_cert_hash(self):
@@ -290,15 +458,22 @@ class Misc(unittest.TestCase):
 
     def test_safe_name(self):
         m = self.mod()
-        for raw, want in (("a.txt", "a.txt"), ("../../x", "x"), ("C:\\dir\\f.doc", "f.doc"), ("..", "file"), ("", "file"), ("a\x00b\n.txt", "ab.txt"), ("/", "file")):
+        for raw, want in (("a.txt", "a.txt"), ("../../x", "x"), ("C:\\dir\\f.doc", "f.doc"), ("..", "file"), ("", "file"), ("a\x00b\n.txt", "ab.txt"), ("/", "file"), ("\u202egnp.exe", "gnp.exe")):
             self.assertEqual(m.safe_name(raw), want, raw)
         self.assertLessEqual(len(m.safe_name("a" * 500)), 180)
 
-    def test_unique_path_and_human(self):
+    def test_place_file_and_human(self):
         m = self.mod()
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "a.txt").write_text("1")
-            self.assertEqual(m.unique_path(Path(d), "a.txt").name, "a (2).txt")
+            (Path(d) / ".t").write_text("2")
+            dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                self.assertEqual(m.place_file(dfd, ".t", "a.txt"), "a (2).txt")
+            finally:
+                os.close(dfd)
+            self.assertEqual((Path(d) / "a.txt").read_text(), "1")
+            self.assertFalse((Path(d) / ".t").exists())
         self.assertEqual(m.human(999), "999 B")
         self.assertEqual(m.human(1_500_000), "1.5 MB")
 
@@ -321,7 +496,7 @@ class Misc(unittest.TestCase):
     def test_identity_files_are_private(self):
         with tempfile.TemporaryDirectory() as d:
             m = self.mod()
-            os.environ["PATH"] = str(HERE / "stubs") + os.pathsep + os.environ["PATH"]
+            os.environ["PATH"] = str(HERE / "stubs")             # sealed: stand-ins only
             fp, crt, key = m.make_identity(Path(d) / "s", True)
             self.assertEqual(oct(os.stat(key).st_mode & 0o777), "0o600")
             self.assertEqual(oct(os.stat(Path(d) / "s").st_mode & 0o777), "0o700")

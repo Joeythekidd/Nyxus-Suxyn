@@ -18,7 +18,19 @@ What it refuses to do (each one tested):
   * Nothing is written until the person says Accept; no answer in 60 s is a Decline.
   * One incoming offer at a time (a second one is told it is blocked), never overwrites a file,
     keeps only the base name of what the sender calls a file, never writes outside --dir.
-  * A sender can not talk to us with a session id or token it was not given.
+  * A sender can not talk to us with a session id or token it was not given; each token works once,
+    and a session nobody sends anything on for a minute is closed.
+  * "Trust this device" only skips the prompt when the sender PROVES it is that device: we connect
+    back over https to the address it came from and its certificate must hash to the fingerprint it
+    claims (fingerprints are public, so a claimed one alone proves nothing).
+  * A device proven over https keeps its address: a later announce or /register for the same
+    fingerprint from another address, another port or over plain http is ignored unless the new
+    address presents the same certificate.
+  * One idle or slow connection can not stop the listener (TLS handshake in the request thread, with
+    timeouts), at most MAX_CONNS connections at a time, bodies are capped, the device table is capped
+    and its updates to the shell are coalesced.
+  * Received files are written to a fresh private temp file (O_EXCL|O_NOFOLLOW) and linked into place
+    without replacing anything, so an existing "<name>.part" or a planted symlink is never touched.
 """
 from __future__ import annotations
 
@@ -27,6 +39,7 @@ import http.client
 import json
 import mimetypes
 import os
+import queue
 import re
 import secrets
 import shutil
@@ -50,7 +63,18 @@ ASK_TIMEOUT = float(os.environ.get("NYXUS_NEARBY_ASK", "60"))
 MAX_FILES = 1000
 MAX_TOTAL = 64 * 1024 ** 3
 DEVICE_TTL = 150
+MAX_DEVICES = 64                 # the table the shell sees; a flood of fake devices stops here
+MAX_CONNS = 32                   # connections served at once; more are closed straight away
+REQ_TIMEOUT = float(os.environ.get("NYXUS_NEARBY_REQ_TIMEOUT", "20"))     # idle socket, per read
+BODY_DEADLINE = 15.0             # a JSON body must arrive whole within this
+SESSION_IDLE = float(os.environ.get("NYXUS_NEARBY_IDLE", "60"))           # accepted, but nothing arrives
+REGISTER_LIMIT = 64 * 1024
+OFFER_LIMIT = 4 * 1024 * 1024
 OUT_LOCK = threading.Lock()
+BIDI = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_UMASK = os.umask(0)
+os.umask(_UMASK)
+FILE_MODE = 0o666 & ~_UMASK
 
 
 def emit(**ev) -> None:
@@ -62,22 +86,38 @@ def emit(**ev) -> None:
 def safe_name(name: str) -> str:
     """Only the base name, no control characters, never empty, never a dot-dot."""
     n = str(name or "").replace("\\", "/").split("/")[-1]
+    n = BIDI.sub("", n)                          # no right-to-left tricks ("\u202egnp.exe" shows as "exe.png")
     n = re.sub(r"[\x00-\x1f\x7f]", "", n).strip().strip(".") if n.strip(".") else ""
     n = n[:180]
     return n or "file"
 
 
-def unique_path(d: Path, name: str) -> Path:
-    p = d / name
-    if not p.exists():
-        return p
+def name_candidates(name: str):
+    yield name
     stem, suf = os.path.splitext(name)
-    i = 2
-    while True:
-        q = d / ("%s (%d)%s" % (stem, i, suf))
-        if not q.exists():
-            return q
-        i += 1
+    for i in range(2, 10000):
+        yield "%s (%d)%s" % (stem, i, suf)
+
+
+def place_file(dfd: int, tmp: str, name: str) -> str:
+    """Give the finished temp file its real name WITHOUT replacing anything: a hard link fails if the
+    name is taken (a file, a folder or a symlink), so the next free name is tried. Returns the name."""
+    for cand in name_candidates(name):
+        try:
+            os.link(tmp, cand, src_dir_fd=dfd, dst_dir_fd=dfd, follow_symlinks=False)
+        except FileExistsError:
+            continue
+        except OSError:
+            # a file system without hard links (some USB sticks): rename, but only onto a free name
+            try:
+                os.stat(cand, dir_fd=dfd, follow_symlinks=False)
+                continue
+            except FileNotFoundError:
+                os.rename(tmp, cand, src_dir_fd=dfd, dst_dir_fd=dfd)
+                return cand
+        os.unlink(tmp, dir_fd=dfd)
+        return cand
+    raise OSError("no free name for %s" % name)
 
 
 def human(n: int) -> str:
@@ -128,6 +168,9 @@ class Node:
         self.fp, self.cert, self.key = make_identity(Path(a.state), self.tls)
         self.devices: dict[str, dict] = {}
         self.dlock = threading.Lock()
+        self.proven: set[str] = set()     # fingerprints this daemon has seen prove themselves over https
+        self.vq: queue.Queue = queue.Queue(maxsize=128)
+        self.dirty = threading.Event()
         self.trusted: set[str] = set()
         self.session = None          # the one incoming offer
         self.slock = threading.Lock()
@@ -140,27 +183,116 @@ class Node:
                 "fingerprint": self.fp, "port": self.port, "protocol": "https" if self.tls else "http", "download": False}
 
     # ---- device table ----
-    def remember(self, d: dict, ip: str) -> bool:
+    def remember(self, d: dict, ip: str, proven: bool = False) -> bool:
+        """Add or refresh a device. `proven`: the fingerprint IS the certificate hash we just saw at
+        ip:port over https. Returns True when the table changed. A device proven over https never
+        moves (address, port, protocol) on a mere claim: the new address must prove the same cert."""
+        if not isinstance(d, dict):
+            return False
         fp = str(d.get("fingerprint") or "")
         if not fp or fp == self.fp or not re.match(r"^[0-9a-fA-F]{8,128}$", fp):
             return False
-        rec = {"fingerprint": fp, "alias": str(d.get("alias") or "Unknown")[:60], "ip": ip,
-               "port": int(d.get("port") or DEFAULT_PORT), "protocol": "http" if d.get("protocol") == "http" else "https",
-               "type": str(d.get("deviceType") or "desktop")[:20], "model": str(d.get("deviceModel") or "")[:40], "seen": time.time()}
+        try:
+            port = int(d.get("port") or DEFAULT_PORT)
+        except (TypeError, ValueError):
+            return False
+        if not 0 < port < 65536:
+            return False
+        proto = "http" if d.get("protocol") == "http" else "https"
+        if proto == "http" and (fp in self.proven or fp in self.trusted):
+            return False                         # a device known to speak https is never downgraded
+        rec = {"fingerprint": fp, "alias": str(d.get("alias") or "Unknown")[:60], "ip": ip, "port": port, "protocol": proto,
+               "type": str(d.get("deviceType") or "desktop")[:20], "model": str(d.get("deviceModel") or "")[:40],
+               "seen": time.time(), "verified": bool(proven)}
         with self.dlock:
-            new = fp not in self.devices
+            old = self.devices.get(fp)
+            if old is not None and not proven and (old["ip"], old["port"], old["protocol"]) != (ip, port, proto):
+                if old["verified"]:
+                    if proto == "https":
+                        self.queue_verify(fp, ip, port, d)      # moved? it has to show the same certificate
+                    return False
+            if old is not None and old["verified"] and (old["ip"], old["port"], old["protocol"]) == (ip, port, proto):
+                rec["verified"] = True
+            if old is None and len(self.devices) >= MAX_DEVICES:
+                self._prune_locked()
+                if len(self.devices) >= MAX_DEVICES:
+                    return False
+            changed = old is None or any(old.get(k) != rec[k] for k in ("alias", "ip", "port", "protocol", "verified", "type", "model"))
             self.devices[fp] = rec
-        return new
+            if proven:
+                self.proven.add(fp)
+        if not rec["verified"] and proto == "https":
+            self.queue_verify(fp, ip, port, d)
+        if changed:
+            self.mark_devices()
+        return changed
+
+    def _prune_locked(self) -> None:
+        now = time.time()
+        for k in [k for k, v in self.devices.items() if now - v["seen"] > DEVICE_TTL]:
+            del self.devices[k]
+        if len(self.devices) >= MAX_DEVICES:
+            unv = sorted((v["seen"], k) for k, v in self.devices.items() if not v["verified"])
+            for _seen, k in unv[: len(self.devices) - MAX_DEVICES + 1]:
+                del self.devices[k]
+
+    def queue_verify(self, fp: str, ip: str, port: int, d: dict) -> None:
+        try:
+            self.vq.put_nowait((fp, ip, port, d))
+        except queue.Full:
+            pass                                  # a flood; real devices announce again within 30 s
+
+    def cert_hash_at(self, ip: str, port: int, timeout: float = 4.0) -> str:
+        """The SHA-256 of the certificate whoever listens at ip:port presents over https ("" if none)."""
+        try:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            with socket.create_connection((ip, port), timeout=timeout) as raw:
+                with ctx.wrap_socket(raw) as t:
+                    der = t.getpeercert(binary_form=True)
+            return hashlib.sha256(der).hexdigest() if der else ""
+        except (OSError, ssl.SSLError, ValueError):
+            return ""
+
+    def verifier(self) -> None:
+        while not self.stop.is_set():
+            try:
+                fp, ip, port, d = self.vq.get(timeout=1.0)
+            except queue.Empty:
+                continue
+            got = self.cert_hash_at(ip, port)
+            if got == fp:
+                self.remember(dict(d, protocol="https", port=port), ip, proven=True)
+            elif got:
+                with self.dlock:                  # someone else's certificate: that claim was a lie
+                    cur = self.devices.get(fp)
+                    if cur is not None and not cur["verified"] and (cur["ip"], cur["port"]) == (ip, port):
+                        del self.devices[fp]
+                        self.mark_devices()
 
     def device_list(self) -> list[dict]:
         now = time.time()
         with self.dlock:
             for fp in [k for k, v in self.devices.items() if now - v["seen"] > DEVICE_TTL]:
                 del self.devices[fp]
-            return sorted(({k: v for k, v in d.items() if k != "seen"} for d in self.devices.values()), key=lambda d: d["alias"].lower())
+            return sorted(({k: v for k, v in d.items() if k != "seen"} for d in self.devices.values()), key=lambda d: d["alias"].lower())[:MAX_DEVICES]
 
     def push_devices(self) -> None:
         emit(event="devices", devices=self.device_list())
+
+    def mark_devices(self) -> None:
+        self.dirty.set()
+
+    def pusher(self) -> None:
+        """Device changes reach the shell at most once a second, as one list (a flood of /register
+        calls used to send the whole, growing list once per fake device)."""
+        while not self.stop.is_set():
+            if not self.dirty.wait(1.0):
+                continue
+            self.dirty.clear()
+            self.push_devices()
+            self.stop.wait(1.0)
 
     # ---- discovery ----
     def announce(self) -> None:
@@ -198,8 +330,9 @@ class Node:
                 continue
             if not isinstance(d, dict) or not d.get("announce"):
                 continue
-            if self.remember(d, ip):
-                self.push_devices()
+            with self.dlock:
+                known = str(d.get("fingerprint") or "") in self.devices
+            if self.remember(d, ip) and not known:
                 threading.Thread(target=self.register_with, args=(ip, d), daemon=True).start()
 
     def conn(self, ip: str, port: int, proto: str, timeout=8):
@@ -241,12 +374,13 @@ class Node:
                 c.close()
                 if r.status == 200:
                     d = json.loads(body)
+                    if not isinstance(d, dict):
+                        raise ValueError("not an object")
                     d["protocol"] = proto
                     d["port"] = port
                     if fp:
-                        d["fingerprint"] = fp
-                    if self.remember(d, ip):
-                        pass
+                        d["fingerprint"] = fp          # over https the fingerprint is what we SAW, not what it says
+                    self.remember(d, ip, proven=bool(fp))
                     self.push_devices()
                     return
             except (OSError, ssl.SSLError, http.client.HTTPException, ValueError):
@@ -259,6 +393,8 @@ class Node:
             dev = self.devices.get(to)
         if dev is None:
             return emit(event="failed", id=job, error="That device is not visible any more.")
+        if dev["protocol"] != "https" and (to in self.proven or to in self.trusted):
+            return emit(event="failed", id=job, error="This device's identity changed since it was found. Nothing was sent.")
         files, meta = {}, {}
         if text is not None:
             fid = uuid.uuid4().hex
@@ -372,10 +508,44 @@ class Node:
             if self.session and self.session["id"] == sid:
                 self.session = None
 
+    def cancel_incoming(self, sid: str) -> bool:
+        """The person pressed Cancel on a transfer that is coming in: the session ends, a running upload
+        stops at its next chunk (its temp file goes), nothing more is accepted."""
+        with self.slock:
+            s = self.session
+            if not s or s["id"] != sid or s["decision"] is not True:
+                return False
+            s["cancelled"] = True
+            self.session = None
+        emit(event="cancelled", id=sid, reason="you", count=len(s["paths"]))
+        return True
+
+    def session_watch(self) -> None:
+        """An accepted session on which nothing arrives for SESSION_IDLE seconds is closed, so a sender
+        that went quiet can not hold the one session slot (every later offer would get 409)."""
+        while not self.stop.wait(1.0):
+            with self.slock:
+                s = self.session
+                if not s or s["decision"] is not True or time.time() - s["last"] < SESSION_IDLE:
+                    continue
+                s["cancelled"] = True
+                self.session = None
+            emit(event="cancelled", id=s["id"], reason="idle", count=len(s["paths"]), expected=len(s["items"]),
+                 files=list(s["paths"]), **{"from": s["who"]})
+
 
 def make_handler(node: Node):
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = REQ_TIMEOUT
+
+        def setup(self):
+            # the TLS handshake happens HERE, in this connection's own thread and under a timeout, never
+            # in accept() on the listener thread (one idle connection used to stop the whole listener)
+            self.request.settimeout(REQ_TIMEOUT)
+            if isinstance(self.request, ssl.SSLSocket):
+                self.request.do_handshake()
+            super().setup()
 
         def log_message(self, *a):
             pass
@@ -390,11 +560,28 @@ def make_handler(node: Node):
             if body:
                 self.wfile.write(body)
 
-        def body_json(self, limit=4 * 1024 * 1024):
+        def body_json(self, limit=OFFER_LIMIT):
             n = int(self.headers.get("Content-Length") or 0)
-            if n > limit:
-                raise ValueError("too big")
-            return json.loads(self.rfile.read(n) or b"{}")
+            if n < 0 or n > limit:
+                self.close_connection = True
+                raise ValueError("bad length")
+            buf, end = bytearray(), time.time() + BODY_DEADLINE
+            while len(buf) < n:
+                if time.time() > end:
+                    self.close_connection = True
+                    raise ValueError("too slow")
+                try:
+                    chunk = self.rfile.read1(min(65536, n - len(buf)))
+                except (TimeoutError, ConnectionError, ssl.SSLError):
+                    chunk = b""
+                if not chunk:
+                    self.close_connection = True
+                    raise ValueError("cut short")
+                buf += chunk
+            d = json.loads(bytes(buf) or b"{}")
+            if not isinstance(d, dict):
+                raise ValueError("not an object")
+            return d
 
         def do_GET(self):
             if urlparse(self.path).path == API + "/info":
@@ -406,23 +593,25 @@ def make_handler(node: Node):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
                 if u.path == API + "/register":
-                    d = self.body_json()
-                    if node.remember(d, self.client_address[0]):
-                        node.push_devices()
+                    d = self.body_json(REGISTER_LIMIT)
+                    node.remember(d, self.client_address[0])
                     return self.reply(200, node.info())
                 if u.path == API + "/prepare-upload":
                     return self.prepare(self.body_json())
                 if u.path == API + "/upload":
                     return self.upload(q)
                 if u.path == API + "/cancel":
-                    s = node.session
-                    if s and s["id"] == q.get("sessionId"):
-                        s["cancelled"] = True
+                    with node.slock:
+                        s = node.session
+                        hit = bool(s and q.get("sessionId") and s["id"] == q.get("sessionId"))
+                        if hit:
+                            s["cancelled"] = True
+                            node.session = None
+                    if hit:
                         s["event"].set()
-                        emit(event="cancelled", id=s["id"])
-                        node.end_session(s["id"])
+                        emit(event="cancelled", id=s["id"], reason="sender", count=len(s["paths"]))
                     return self.reply(200)
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError, AttributeError):
                 return self.reply(400, {"message": "bad request"})
             self.reply(404, {"message": "not found"})
 
@@ -433,6 +622,8 @@ def make_handler(node: Node):
                 return self.reply(400, {"message": "invalid request"})
             items, total = [], 0
             for k, f in files.items():
+                if not isinstance(f, dict):
+                    return self.reply(400, {"message": "invalid request"})
                 size = int(f.get("size") or 0)
                 if size < 0:
                     return self.reply(400, {"message": "invalid size"})
@@ -443,21 +634,35 @@ def make_handler(node: Node):
                 return self.reply(413, {"message": "too large"})
             text_only = all(i["preview"] and i["type"].startswith("text/") for i in items)
             who = {"alias": str(sender.get("alias") or "Unknown")[:60], "ip": self.client_address[0],
-                   "fingerprint": str(sender.get("fingerprint") or "")[:128], "type": str(sender.get("deviceType") or "")[:20]}
+                   "fingerprint": str(sender.get("fingerprint") or "")[:128], "type": str(sender.get("deviceType") or "")[:20],
+                   "verified": False}
             with node.slock:
                 if node.session is not None:
                     return self.reply(409, {"message": "blocked by another session"})
                 sid = uuid.uuid4().hex
                 sess = {"id": sid, "event": threading.Event(), "decision": None, "items": {i["id"]: i for i in items},
-                        "tokens": {}, "got": set(), "who": who, "text_only": text_only, "cancelled": False, "paths": []}
+                        "tokens": {}, "got": set(), "failed": set(), "who": who, "text_only": text_only, "cancelled": False,
+                        "paths": [], "last": time.time()}
                 node.session = sess
+            # Trust skips the prompt ONLY when the sender proves it holds that device's key: the claimed
+            # fingerprint is public (every LocalSend device broadcasts it), so connect back over https to
+            # the address this offer came from and compare the certificate there with the claim.
+            auto = False
+            if who["fingerprint"] in node.trusted and node.tls and sender.get("protocol") != "http":
+                try:
+                    back = int(sender.get("port") or DEFAULT_PORT)
+                except (TypeError, ValueError):
+                    back = 0
+                if 0 < back < 65536 and node.cert_hash_at(self.client_address[0], back) == who["fingerprint"]:
+                    who["verified"] = auto = True
             emit(event="incoming", id=sid, **{"from": who}, files=[{k: v for k, v in i.items() if k != "preview"} for i in items],
-                 total=total, text=(items[0]["preview"] if text_only and len(items) == 1 else None), kind="text" if text_only else "files")
-            if who["fingerprint"] in node.trusted:
+                 total=total, text=(items[0]["preview"] if text_only and len(items) == 1 else None), kind="text" if text_only else "files",
+                 trusted=auto)
+            if auto:
                 node.decide(sid, True)
             sess["event"].wait(ASK_TIMEOUT)
             if sess["cancelled"]:
-                return self.reply(499 if False else 403, {"message": "cancelled"})
+                return self.reply(403, {"message": "cancelled"})
             if sess["decision"] is not True:
                 node.end_session(sid)
                 emit(event="declined", id=sid, **{"from": who})
@@ -468,54 +673,134 @@ def make_handler(node: Node):
                 node.end_session(sid)
                 return self.reply(204)
             node.dir.mkdir(parents=True, exist_ok=True)
-            sess["tokens"] = {i["id"]: secrets.token_urlsafe(24) for i in items}
-            self.reply(200, {"sessionId": sid, "files": sess["tokens"]})
+            with node.slock:
+                sess["tokens"] = {i["id"]: secrets.token_urlsafe(24) for i in items}
+                sess["last"] = time.time()
+                answer = {"sessionId": sid, "files": dict(sess["tokens"])}
+            self.reply(200, answer)
 
         def upload(self, q):
-            s = node.session
-            if not s or q.get("sessionId") != s["id"] or s["tokens"].get(q.get("fileId")) != q.get("token") or not q.get("token"):
-                return self.reply(403, {"message": "invalid token or session"})
-            item = s["items"][q["fileId"]]
-            n = int(self.headers.get("Content-Length") or 0)
-            if n != item["size"]:
-                return self.reply(400, {"message": "size does not match what was offered"})
-            dest = unique_path(node.dir, item["name"])
-            part = dest.with_name(dest.name + ".part")
-            got, last = 0, 0.0
+            fid, tok = q.get("fileId"), q.get("token")
+            with node.slock:
+                s = node.session
+                if not s or not tok or q.get("sessionId") != s["id"] or s["tokens"].get(fid) != tok:
+                    return self.reply(403, {"message": "invalid token or session"})
+                item = s["items"][fid]
+                n = int(self.headers.get("Content-Length") or 0)
+                if n != item["size"]:
+                    return self.reply(400, {"message": "size does not match what was offered"})
+                del s["tokens"][fid]                     # a token works ONCE: no re-upload of the same file
+                s["last"] = time.time()
             try:
-                with open(part, "wb") as out:
-                    while got < n:
-                        chunk = self.rfile.read(min(256 * 1024, n - got))
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                        got += len(chunk)
-                        if time.time() - last > 0.2:
-                            last = time.time()
-                            emit(event="progress", id=s["id"], dir="in", name=item["name"], done=got, total=item["size"])
-                if got != n:
-                    part.unlink(missing_ok=True)
-                    return self.reply(400, {"message": "cut short"})
-                os.replace(part, dest)
+                dfd = os.open(node.dir, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
             except OSError as e:
-                part.unlink(missing_ok=True)
-                emit(event="failed", id=s["id"], error="Could not save %s: %s" % (item["name"], e))
+                return self.fail(s, fid, item, "Could not open %s: %s" % (node.dir, e))
+            tmp = ".nearby-%s.part" % secrets.token_hex(8)
+            got, last, fd = 0, 0.0, -1
+            try:
+                # a fresh private temp file: never an existing "<name>.part", never through a symlink
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+                while got < n:
+                    if s["cancelled"]:
+                        break
+                    try:
+                        chunk = self.rfile.read1(min(256 * 1024, n - got))
+                    except (TimeoutError, ConnectionError, ssl.SSLError):
+                        chunk = b""                      # the sender went quiet or hung up: cut short
+                    if not chunk:
+                        break
+                    os.write(fd, chunk)
+                    got += len(chunk)
+                    s["last"] = time.time()
+                    if s["last"] - last > 0.2:
+                        last = s["last"]
+                        emit(event="progress", id=s["id"], dir="in", name=item["name"], done=got, total=item["size"])
+                if got != n:
+                    os.close(fd)
+                    fd = -1
+                    os.unlink(tmp, dir_fd=dfd)
+                    self.close_connection = True
+                    self.fail(s, fid, item, None)
+                    return self.reply(400, {"message": "cancelled" if s["cancelled"] else "cut short"})
+                os.fchmod(fd, FILE_MODE)
+                os.fsync(fd)
+                os.close(fd)
+                fd = -1
+                name = place_file(dfd, tmp, item["name"])
+            except (OSError, ValueError) as e:
+                if fd >= 0:
+                    os.close(fd)
+                try:
+                    os.unlink(tmp, dir_fd=dfd)
+                except OSError:
+                    pass
+                self.close_connection = True
+                self.fail(s, fid, item, "Could not save %s: %s" % (item["name"], e))
                 return self.reply(500, {"message": "could not save"})
-            s["got"].add(q["fileId"])
-            s["paths"].append(str(dest))
+            finally:
+                os.close(dfd)
+            dest = str(node.dir / name)
+            with node.slock:
+                s["got"].add(fid)
+                s["paths"].append(dest)
             emit(event="progress", id=s["id"], dir="in", name=item["name"], done=n, total=n)
             self.reply(200)
-            if len(s["got"]) == len(s["items"]):
-                emit(event="received", id=s["id"], files=s["paths"], count=len(s["paths"]), **{"from": s["who"]})
-                node.end_session(s["id"])
+            self.maybe_finish(s)
+
+        def fail(self, s, fid, item, msg):
+            with node.slock:
+                s["failed"].add(fid)
+            if msg:
+                emit(event="failed", id=s["id"], error=msg)
+            self.maybe_finish(s)
+
+        def maybe_finish(self, s):
+            with node.slock:
+                if len(s["got"]) + len(s["failed"]) < len(s["items"]) or s.get("finished") or s["cancelled"]:
+                    return
+                s["finished"] = True
+                if node.session is s:
+                    node.session = None
+            if s["paths"]:
+                emit(event="received", id=s["id"], files=s["paths"], count=len(s["paths"]), expected=len(s["items"]), **{"from": s["who"]})
+            else:
+                emit(event="cancelled", id=s["id"], reason="broken", count=0)
 
     return H
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, addr, handler):
+        self.slots = threading.BoundedSemaphore(MAX_CONNS)
+        super().__init__(addr, handler)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)       # full: this one is closed at once, the rest keep going
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+    def handle_error(self, request, client_address):
+        pass                                     # a peer that hangs up or speaks nonsense is not our error
 
 
 def serve(a) -> int:
     node = Node(a)
     try:
-        node.server = ThreadingHTTPServer(("0.0.0.0", node.port), make_handler(node))
+        node.server = Server(("0.0.0.0", node.port), make_handler(node))
     except OSError as e:
         emit(event="error", error="Port %d is in use (is another sharing app running?): %s" % (node.port, e))
         return 1
@@ -523,17 +808,18 @@ def serve(a) -> int:
     if node.tls:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(node.cert, node.key)
-        node.server.socket = ctx.wrap_socket(node.server.socket, server_side=True)
-    node.server.daemon_threads = True
-    threading.Thread(target=node.server.serve_forever, daemon=True).start()
+        node.server.socket = ctx.wrap_socket(node.server.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=node.server.serve_forever, kwargs={"poll_interval": 0.25}, daemon=True).start()
     if node.multicast:
         threading.Thread(target=node.listen_multicast, daemon=True).start()
+    for fn in (node.verifier, node.pusher, node.session_watch):
+        threading.Thread(target=fn, daemon=True).start()
     emit(event="ready", alias=node.alias, fingerprint=node.fp, port=node.port, protocol=node.info()["protocol"], dir=str(node.dir))
     node.announce()
 
     def reaper():
         while not node.stop.wait(30):
-            node.push_devices()
+            node.mark_devices()
             node.announce()
     threading.Thread(target=reaper, daemon=True).start()
 
@@ -551,19 +837,26 @@ def serve(a) -> int:
             node.decide(str(c.get("id")), False)
         elif cmd == "scan":
             node.announce()
-            node.push_devices()
+            node.mark_devices()
         elif cmd == "add":
-            threading.Thread(target=node.add_by_address, args=(str(c.get("ip", "")), int(c.get("port") or DEFAULT_PORT)), daemon=True).start()
+            try:
+                port = int(c.get("port") or DEFAULT_PORT)
+            except (TypeError, ValueError):
+                port = DEFAULT_PORT
+            threading.Thread(target=node.add_by_address, args=(str(c.get("ip", "")), port), daemon=True).start()
         elif cmd == "trust":
             node.trusted = set(str(x) for x in c.get("fps", []))
         elif cmd == "cancel":
             node.cancel_out.add(str(c.get("id")))
-            node.decide(str(c.get("id")), False)
+            if not node.cancel_incoming(str(c.get("id"))):
+                node.decide(str(c.get("id")), False)
         elif cmd == "send":
             job = str(c.get("id") or uuid.uuid4().hex[:8])
             threading.Thread(target=node.send, args=(str(c.get("to", "")), list(c.get("paths") or []), c.get("text"), job), daemon=True).start()
+    # stdin closed (the shell quit or crashed) or "quit": stop listening NOW, whatever the peers do
     node.stop.set()
     node.server.shutdown()
+    node.server.server_close()
     return 0
 
 
