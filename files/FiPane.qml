@@ -134,16 +134,30 @@ Item {
     Layout.preferredWidth: 400
     Layout.minimumWidth: 300
 
+    // Sorting 10 000 entries has to be cheap: every name gets ONE natural-order key ("file-7" -> "file-000…007"),
+    // kept on the entry itself, and the comparison is a plain string compare. The old comparator called the
+    // window's natCmp (two regex matches and their arrays) for each of the ~130 000 comparisons; in the full
+    // shell that garbage plus the big heap kept the window frozen for seconds and ran the fence out of memory.
+    function natKey(e) {
+        if (e.nk === undefined)
+            e.nk = String(e.name).toLowerCase().replace(/\d+/g, function (m) { return m.length >= 20 ? m : ("00000000000000000000" + m).slice(-20); });
+        return e.nk;
+    }
     function sorted(list) {
         var k = pn.sortKey, d = pn.sortDesc ? -1 : 1, ff = win.foldersFirst;
         var out = list.slice();
+        var pad = function (m) { return m.length >= 20 ? m : ("00000000000000000000" + m).slice(-20); };
+        for (var i = 0; i < out.length; i++) {
+            if (out[i].nk === undefined) out[i].nk = String(out[i].name).toLowerCase().replace(/\d+/g, pad);
+            if (k === "type" && out[i].tl === undefined) out[i].tl = String(out[i].type || "").toLowerCase();
+        }
         out.sort(function (x, y) {
             if (ff && x.dir !== y.dir) return x.dir ? -1 : 1;
             var c = 0;
             if (k === "date") c = (x.mtime || 0) - (y.mtime || 0);
             else if (k === "size") c = (x.dir && y.dir) ? (x.items || 0) - (y.items || 0) : (x.size || 0) - (y.size || 0);
-            else if (k === "type") c = String(x.type || "").localeCompare(String(y.type || ""));
-            if (c === 0) c = win.natCmp(x.name, y.name);
+            else if (k === "type") c = x.tl < y.tl ? -1 : (x.tl > y.tl ? 1 : 0);
+            if (c === 0) c = x.nk < y.nk ? -1 : (x.nk > y.nk ? 1 : (x.name < y.name ? -1 : (x.name > y.name ? 1 : 0)));
             return c * d;
         });
         return out;
@@ -155,7 +169,9 @@ Item {
         for (var i = 0; i < src.length; i++) {
             if (pk && !src[i].dir && !win.pickMatches(String(src[i].name)))
                 continue;
-            if (!q.length || String(src[i].name).toLowerCase().indexOf(q) >= 0) out.push(src[i]);
+            if (!q.length) { out.push(src[i]); continue; }
+            if (src[i].ln === undefined) src[i].ln = String(src[i].name).toLowerCase();
+            if (src[i].ln.indexOf(q) >= 0) out.push(src[i]);
         }
         return pn.sorted(out);
     }
