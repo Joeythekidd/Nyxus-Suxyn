@@ -130,6 +130,11 @@ function deviceMark(d) {
     if (String(d.protocol || "") === "http") return "  ·  unencrypted";
     return d.verified ? "" : "  ·  not verified";
 }
+// the Share menu's word after a device's name: its warning if it has one, else what kind of device it is
+function menuWord(d) {
+    var m = deviceMark(d);
+    return m !== "" ? m.replace(/^\s*·\s*/, "") : deviceKind(d);
+}
 // the line under an incoming offer: where it came from, and that nobody can prove the sender
 function offerOrigin(from) {
     var f = from || {}, ip = String(f.ip || "");

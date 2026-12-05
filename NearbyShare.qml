@@ -130,7 +130,9 @@ Singleton {
         }
         for (var i = 0; i < list.length; i++) {
             (function (d) {
-                rows.push({ label: d.alias + "  ·  " + L.deviceKind(d) + L.deviceMark(d), icon: d.type === "mobile" ? "phone" : "window",
+                // the warning comes FIRST after the name (a narrow menu elides the end) and the row gets a
+                // warning icon: "not verified" (https, not proven yet) or "unencrypted" (plain http, asks first)
+                rows.push({ label: d.alias + "  ·  " + L.menuWord(d), icon: L.deviceMark(d) !== "" ? "warn" : (d.type === "mobile" ? "phone" : "window"),
                             action: function () { if (text !== undefined && text !== null) ns.sendText(d.fingerprint, text); else ns.sendFiles(d.fingerprint, paths); } });
             })(list[i]);
         }
@@ -200,7 +202,7 @@ Singleton {
             ns.note = "";
             var ct = qsTr("Send to %1 without encryption?").arg(String(e.to || ""));
             ns.confirmTitle = ct;
-            Bus.announceWith(ct, qsTr("%1 (%2) only accepts unencrypted transfers. Anyone on this network could read what you send, and Nyxus can't confirm it is really that device.").arg(String(e.to || "")).arg(String(e.ip || "")),
+            Bus.announceWith(ct, qsTr("%1 (%2) only takes unencrypted transfers: anyone on this network could read it, and the device can't be verified.").arg(String(e.to || "")).arg(String(e.ip || "")),
                              "Nearby Share", "notification",
                              [{ text: qsTr("Send anyway"), invoke: function () { ns._confirmSend(String(e.id), true); } },
                               { text: qsTr("Cancel"), invoke: function () { ns._confirmSend(String(e.id), false); } }], true, false);

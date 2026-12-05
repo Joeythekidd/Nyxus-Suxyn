@@ -52,6 +52,9 @@ eq(ctx.deviceMark({ protocol: "http", verified: false }), "  ·  unencrypted", "
 eq(ctx.deviceMark({ protocol: "http", verified: true }), "  ·  unencrypted", "http is unencrypted whatever else");
 eq(ctx.deviceSub({ type: "mobile", ip: "10.0.0.7", protocol: "http" }), "Phone · 10.0.0.7  ·  unencrypted", "sub carries the mark");
 eq(ctx.offerOrigin({ ip: "10.0.0.8", trusted_label: true }), "Says it is a device you trust · can't be verified · from 10.0.0.8", "trusted is a label");
+eq(ctx.menuWord({ type: "mobile", protocol: "https", verified: true }), "Phone", "menu: kind when proven");
+eq(ctx.menuWord({ type: "mobile", protocol: "https", verified: false }), "not verified", "menu: warning first");
+eq(ctx.menuWord({ type: "desktop", protocol: "http" }), "unencrypted", "menu: unencrypted first");
 eq(ctx.offerOrigin({ ip: "10.0.0.9" }), "Unverified sender · from 10.0.0.9", "unknown sender");
 eq(ctx.sortDevices([{ alias: "zeta", type: "desktop" }, { alias: "Alpha", type: "desktop" }, { alias: "Pixel", type: "mobile" }]).map(d => d.alias), ["Pixel", "Alpha", "zeta"], "phones first");
 eq(ctx.validAddress("192.168.1.20"), { ip: "192.168.1.20", port: 53317 }, "addr");
