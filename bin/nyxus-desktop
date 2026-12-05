@@ -22,6 +22,11 @@
 # `hyprctl layers` as namespace nyxus-desktop and never in `hyprctl clients`.
 
 _g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
+# Q-031 (S04-06): on a hybrid laptop the GTK4 desktop layer must render on the integrated GPU. Left alone it
+# picked the NVIDIA card through Vulkan and kept it awake for the whole session. nyxus-igpu-env changes nothing
+# on any other machine; when it is missing the program runs as before.
+_igpu="$(dirname "$(readlink -f "$0")")/nyxus-igpu-env"
+[ -x "$_igpu" ] || _igpu=""
 # shellcheck source=/dev/null
 [ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
 
@@ -67,7 +72,7 @@ delay=2
 say "supervisor up, starting $APP"
 while [ "$stop" = 0 ]; do
     started=$SECONDS
-    python3 "$APP" "$@" &
+    $_igpu python3 "$APP" "$@" &
     child=$!
     wait "$child"
     rc=$?

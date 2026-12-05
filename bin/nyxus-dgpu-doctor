@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""nyxus-dgpu-doctor — why is the NVIDIA card awake? Read-only; never wakes the card (Q-031, S04-06).
+
+Reads only sysfs, /proc and file names. It never runs nvidia-smi (that alone wakes a sleeping card and keeps it up
+while it polls) and never opens /dev/nvidia*. Prints plain findings and what to do about each.
+
+  nyxus-dgpu-doctor            the report
+  nyxus-dgpu-doctor --json     the same as JSON
+  nyxus-dgpu-doctor --watch 60 also watch 60 s for programs that start nvidia-smi (one line each: who started it)
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+
+def rd(p) -> str | None:
+    try:
+        return Path(p).read_text().strip()
+    except OSError:
+        return None
+
+
+def card() -> Path | None:
+    for d in sorted(Path("/sys/bus/pci/devices").iterdir()):
+        if rd(d / "vendor") == "0x10de" and (rd(d / "class") or "").startswith("0x03"):
+            return Path(os.path.realpath(d))
+    return None
+
+
+def comm(pid) -> str:
+    return rd(f"/proc/{pid}/comm") or "?"
+
+
+def cmdline(pid) -> str:
+    try:
+        return Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def holders():
+    me = os.getuid()
+    out, hidden = [], 0
+    for n in os.listdir("/proc"):
+        if not n.isdigit():
+            continue
+        try:
+            fds = os.listdir(f"/proc/{n}/fd")
+        except PermissionError:
+            st = rd(f"/proc/{n}/status") or ""
+            uid = next((ln.split()[1] for ln in st.splitlines() if ln.startswith("Uid:")), None)
+            if uid is not None and int(uid) != me and cmdline(n):
+                hidden += 1
+            continue
+        except OSError:
+            continue
+        devs, renders = {}, False
+        for fd in fds:
+            try:
+                t = os.readlink(f"/proc/{n}/fd/{fd}")
+            except OSError:
+                continue
+            if t.startswith("/dev/nvidia"):
+                devs[t] = devs.get(t, 0) + 1
+            elif "/nvidia/GLCache/" in t:
+                renders = True
+        if devs:
+            maps = rd(f"/proc/{n}/maps") or ""
+            libs = sorted({ln.rsplit("/", 1)[-1].split(".so")[0] for ln in maps.splitlines()
+                           if "/libnvidia-glcore" in ln or "/libcuda" in ln or "/libEGL_nvidia" in ln
+                           or "/libGLX_nvidia" in ln})
+            out.append({"pid": int(n), "comm": comm(n), "cmd": cmdline(n)[:120], "devices": devs,
+                        "renders": renders or "nvidia-modeset" in " ".join(devs), "libs": libs})
+    return out, hidden
+
+
+def report() -> dict:
+    c = card()
+    if c is None:
+        return {"present": False, "findings": ["No NVIDIA graphics card on this machine: nothing to do."]}
+    r = {"present": True, "slot": c.name, "runtime_status": rd(c / "power" / "runtime_status"),
+         "control": rd(c / "power" / "control"), "d3cold_allowed": rd(c / "d3cold_allowed"),
+         "boot_vga": rd(c / "boot_vga"), "module": rd("/sys/module/nvidia/version")}
+    for f in Path("/proc/driver/nvidia/gpus").glob("*/power"):
+        for ln in (rd(f) or "").splitlines():
+            k, _, v = ln.partition(":")
+            if k.strip() in ("Runtime D3 status", "Video Memory", "Status"):
+                r[k.strip()] = v.strip()
+    params = rd("/proc/driver/nvidia/params") or ""
+    for ln in params.splitlines():
+        k, _, v = ln.partition(":")
+        if k.strip() in ("DynamicPowerManagement", "EnableS0ixPowerManagement", "PreserveVideoMemoryAllocations"):
+            r[k.strip()] = v.strip()
+    libs = sorted(Path("/usr/lib").glob("libnvidia-ml.so.*.*"))
+    r["userspace"] = libs[-1].name.split("libnvidia-ml.so.", 1)[1] if libs else None
+    root = c.parent
+    r["root_port"] = root.name
+    r["root_port_D3_power_resource"] = (root / "firmware_node" / "power_resources_D3hot").exists()
+    r["holders"], r["hidden_system_processes"] = holders()
+    conns = []
+    for con in sorted(Path("/sys/class/drm").glob("card*-*")):
+        if os.path.realpath(con / "device").endswith(c.name):
+            conns.append({"name": con.name.split("-", 1)[1], "status": rd(con / "status")})
+    r["outputs"] = conns
+    f = r["findings"] = []
+    if r["runtime_status"] == "suspended":
+        f.append("The card is ASLEEP (powered down). Nothing to fix.")
+    else:
+        f.append(f"The card is {r['runtime_status']}: it is powered and drawing roughly 10-15 W.")
+    if r["module"] and r["userspace"] and r["module"] != r["userspace"]:
+        f.append(f"DRIVER UPDATE NOT FINISHED: the running kernel module is {r['module']} but the installed driver is "
+                 f"{r['userspace']}. Every new program that touches the card fails until a restart "
+                 "('API mismatch' in the kernel log). Restart the computer first, then run this again.")
+    if r["control"] != "auto":
+        f.append("power/control is not 'auto', so the kernel may never suspend the card "
+                 "(udev rule 81-nyxus-nvidia-runtime-pm.rules sets it).")
+    if r.get("DynamicPowerManagement") not in ("2", "3"):
+        f.append("NVreg_DynamicPowerManagement is not 2 (fine-grained) in the loaded module.")
+    if r.get("Runtime D3 status", "").startswith("Not supported"):
+        f.append("The driver says 'Runtime D3 status: Not supported'. The platform side looks right "
+                 f"(root port {r['root_port']} has an ACPI D3 power resource: {r['root_port_D3_power_resource']}; "
+                 f"d3cold_allowed={r['d3cold_allowed']}). Check again after the restart above; if it still says "
+                 "Not supported, check the BIOS graphics mode is Hybrid / Optimus (not dGPU-only or 'Advanced "
+                 "Optimus' forced to discrete) and report the driver version to the head.")
+    elif r.get("Runtime D3 status"):
+        f.append(f"Runtime D3 status: {r['Runtime D3 status']}.")
+    if any(o["status"] == "connected" for o in conns):
+        f.append("A screen is plugged into a port wired to the NVIDIA card; the card must stay on while it is.")
+    for h in r["holders"]:
+        why = "renders on it or drives its outputs" if h["renders"] else ("CUDA/compute" if any("uvm" in d for d in h["devices"])
+                                                    else "opened it (driver probe)")
+        f.append(f"Held by {h['comm']} (pid {h['pid']}): {why}.")
+    if r["hidden_system_processes"]:
+        f.append(f"{r['hidden_system_processes']} processes of other users (system services) could not be "
+                 "checked without root.")
+    return r
+
+
+def watch(secs: float) -> list:
+    """Spot new nvidia-smi processes and say who started them (each one wakes the card)."""
+    seen = {int(p) for p in os.listdir("/proc") if p.isdigit()}
+    hits = {}
+    end = time.time() + secs
+    while time.time() < end:
+        for p in os.listdir("/proc"):
+            if not p.isdigit() or int(p) in seen:
+                continue
+            seen.add(int(p))
+            if comm(p) != "nvidia-smi":
+                continue
+            chain, cur = [], p
+            for _ in range(4):
+                st = rd(f"/proc/{cur}/status") or ""
+                pp = next((ln.split()[1] for ln in st.splitlines() if ln.startswith("PPid:")), "0")
+                if pp in ("0", "1"):
+                    break
+                chain.append(f"{comm(pp)}: {cmdline(pp)[:90]}")
+                cur = pp
+            k = " <- ".join(chain) or "(parent already gone)"
+            hits[k] = hits.get(k, 0) + 1
+        time.sleep(0.01)
+    return [{"count": v, "started_by": k} for k, v in sorted(hits.items(), key=lambda kv: -kv[1])]
+
+
+def main() -> int:
+    r = report()
+    if "--watch" in sys.argv:
+        i = sys.argv.index("--watch")
+        secs = float(sys.argv[i + 1]) if len(sys.argv) > i + 1 else 60.0
+        r["nvidia_smi_callers"] = watch(secs)
+    if "--json" in sys.argv:
+        print(json.dumps(r, indent=1))
+        return 0
+    print("NVIDIA graphics card — power check (read-only; the card was not woken)")
+    for k in ("slot", "runtime_status", "control", "Runtime D3 status", "module", "userspace", "DynamicPowerManagement",
+              "EnableS0ixPowerManagement"):
+        if k in r:
+            print(f"  {k:26} {r[k]}")
+    print()
+    for line in r["findings"]:
+        print(" -", line)
+    if "nvidia_smi_callers" in r:
+        print()
+        print(f"nvidia-smi started during the watch: {sum(x['count'] for x in r['nvidia_smi_callers'])} time(s)")
+        for x in r["nvidia_smi_callers"]:
+            print(f"  {x['count']:4}x  {x['started_by']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
