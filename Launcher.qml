@@ -1386,7 +1386,7 @@ PanelWindow {
         return false;
     }
     // Whatever changes the lists puts the cursor back in the box.
-    onQueryChanged: { root.kbReset(); root.answerCopied = false; root.homeSearchSoon(); }
+    onQueryChanged: { root.kbReset(); root.answerCopied = false; root.armedAct = ""; root.homeSearchSoon(); }
     onActiveCatChanged: root.kbReset()
     function appMatchesQuery(a, q) {
         if (!q)
@@ -1505,7 +1505,6 @@ PanelWindow {
     // D9: "@act:sleep?" (Sleep reached by part of a word) arms first; the row then says "Press Enter again to
     // sleep" and only a second Enter / click within 6 s suspends. Typing anything else disarms it.
     property string armedAct: ""
-    onQueryChanged: root.armedAct = ""
     Timer { id: disarmT; interval: 6000; onTriggered: root.armedAct = "" }
     function doAction(id) {
         if (id === "sleep?") {
