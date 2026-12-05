@@ -1966,8 +1966,8 @@ AppWindow {
             var bi = -1;
             for (var b = 0; b < win.bookmarks.length; b++) if (win.bookmarks[b].path === info.path) { bi = b; break; }
             rows.push({ separator: true });
-            rows.push({ label: qsTr("Move up"), icon: "chevl", enabled: bi > 0, action: function () { win.moveBookmark(info.path, -1); } });
-            rows.push({ label: qsTr("Move down"), icon: "chev", enabled: bi >= 0 && bi < win.bookmarks.length - 1,
+            rows.push({ label: qsTr("Move up"), icon: "up", enabled: bi > 0, action: function () { win.moveBookmark(info.path, -1); } });
+            rows.push({ label: qsTr("Move down"), icon: "chevd", enabled: bi >= 0 && bi < win.bookmarks.length - 1,
                         action: function () { win.moveBookmark(info.path, 1); } });
             rows.push({ label: qsTr("Rename bookmark…"), icon: "pen", action: function () { win.askRelabel(info); } });
             rows.push({ label: qsTr("Remove from sidebar"), icon: "x", danger: true, confirm: false, why: "reference",
