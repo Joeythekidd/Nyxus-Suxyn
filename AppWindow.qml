@@ -367,6 +367,7 @@ FloatingWindow {
             HoverHandler { id: headerHov }
 
             Item {
+                Accessible.ignored: true
                 id: drag
                 anchors.fill: parent
                 anchors.rightMargin: (win.helpVisible ? 84 : 44) + 2 * (32 + Theme.s3)
@@ -469,6 +470,14 @@ FloatingWindow {
 
                 // icon buttons: 32 x 32, cut TL/BR 4 (same bevel as SetButton small)
                 Item {
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Help")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: win.openHelp()
+                    Keys.onReturnPressed: function (e) { win.openHelp(); e.accepted = true; }
+                    Keys.onSpacePressed: function (e) { win.openHelp(); e.accepted = true; }
+                    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
                     id: helpBtn
                     visible: win.helpVisible
                     Layout.preferredWidth: 32
@@ -492,6 +501,14 @@ FloatingWindow {
 
                 // minimise / maximise: same 32 x 32 etched button as help and close
                 Item {
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Minimise")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: win.winDo("min")
+                    Keys.onReturnPressed: function (e) { win.winDo("min"); e.accepted = true; }
+                    Keys.onSpacePressed: function (e) { win.winDo("min"); e.accepted = true; }
+                    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
                     id: minBtn
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
@@ -513,6 +530,14 @@ FloatingWindow {
                 }
 
                 Item {
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Maximise")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: { layoutsHover.stop(); WinCtl.layoutsClose(); win.winDo("max"); }
+                    Keys.onReturnPressed: function (e) { { layoutsHover.stop(); WinCtl.layoutsClose(); win.winDo("max"); }; e.accepted = true; }
+                    Keys.onSpacePressed: function (e) { { layoutsHover.stop(); WinCtl.layoutsClose(); win.winDo("max"); }; e.accepted = true; }
+                    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
                     id: maxBtn
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
@@ -560,6 +585,14 @@ FloatingWindow {
                 }
 
                 Item {
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Close")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: win.dismiss()
+                    Keys.onReturnPressed: function (e) { win.dismiss(); e.accepted = true; }
+                    Keys.onSpacePressed: function (e) { win.dismiss(); e.accepted = true; }
+                    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
                     Layout.alignment: Qt.AlignVCenter

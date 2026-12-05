@@ -138,6 +138,7 @@ Item {
     }
 
     Item {
+        Accessible.ignored: true
         id: trackArea
         anchors.left: parent.left
         anchors.right: readout.left

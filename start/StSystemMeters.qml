@@ -85,7 +85,7 @@ ColumnLayout {
         readout: Sys.batteryPercent + "%" + (Sys.batteryChargingNow ? qsTr(" chg")
                  : Sys.batteryFull ? qsTr(" full")
                  : Sys.batteryCharging ? qsTr(" AC") : "")
-        warn: !Sys.batteryCharging && Sys.batteryPercent <= 20
-        hot: !Sys.batteryCharging && Sys.batteryPercent <= 10
+        warn: !Sys.batteryCharging && Sys.batteryPercent <= BatteryWatch.lowPercent
+        hot: !Sys.batteryCharging && Sys.batteryPercent <= BatteryWatch.criticalPercent
     }
 }

@@ -98,7 +98,7 @@ PanelWindow {
     function _hint(li, ci) {
         var m = root.mon, w = WinCtl.byAddr[root.address];
         if (!m || !w) return;
-        var r = WinCtl.zoneRect(root.zoneName(root.layouts[li][ci]), m);
+        var r = WinCtl.zoneRect(root.zoneName(root.layouts[li][ci]), m, root.address);
         if (r) WinCtl.preview = { x: r.x, y: r.y, w: r.w, h: r.h, mon: m.name, zone: "layout", from: null };
     }
     function pick(li, ci) {

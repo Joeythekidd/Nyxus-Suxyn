@@ -33,6 +33,14 @@ import QtQuick
 //   meter    Theme.soften(Theme.accent, Theme.aFocus) over textDim @ aRim
 //   level    1 -> Theme.warn · 2 -> Theme.danger · -1 -> Theme.textDim
 Item {
+    activeFocusOnTab: s.tappable
+    Accessible.role: Accessible.Button
+    Accessible.name: s.unit.length > 0 ? s.label + ", " + s.value + " " + s.unit : s.label + ", " + s.value
+    Accessible.focusable: true
+    Accessible.onPressAction: s.tapped()
+    Keys.onReturnPressed: function (e) { s.tapped(); e.accepted = true; }
+    Keys.onSpacePressed: function (e) { s.tapped(); e.accepted = true; }
+    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
     id: s
 
     property string label: ""

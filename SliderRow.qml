@@ -192,6 +192,12 @@ RowLayout {
             }
         }
         activeFocusOnTab: row.enabled
+        Accessible.role: Accessible.Slider
+        Accessible.name: row.label.length > 0 ? row.label : Theme.a11yLabel(row)
+        Accessible.description: Math.round(Math.max(0, Math.min(1, row.value)) * 100) + "%"
+        Accessible.focusable: true
+        Accessible.onIncreaseAction: lane.nudge(0.05)
+        Accessible.onDecreaseAction: lane.nudge(-0.05)
         Keys.onPressed: (event) => {
             var big = (event.modifiers & Qt.ShiftModifier) ? 0.01 : 0.05;
             if (event.key === Qt.Key_Left || event.key === Qt.Key_Down)
