@@ -26,7 +26,7 @@ GridLayout {
                 "Ctrl+A / Shift+I", qsTr("Select all / invert"), "Ctrl+H", qsTr("Hidden files"),
                 "Ctrl+Shift+N", qsTr("New folder"), "Ctrl+M", qsTr("Make link"),
                 "Alt+Enter", qsTr("Properties"), "Menu / Shift+F10", qsTr("Context menu"),
-                "Alt+← → ↑", qsTr("Back / forward / up"), "Ctrl+D", qsTr("Bookmark folder")]
+                "Alt+← → ↑", qsTr("Back / forward / up"), "Backspace", qsTr("Up one folder"), "Ctrl+D", qsTr("Bookmark folder")]
         delegate: Text {
             required property var modelData
             required property int index
