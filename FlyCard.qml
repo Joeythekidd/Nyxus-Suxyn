@@ -963,7 +963,7 @@ Item {
                                 }
                                 SignalBars { bars: Sys.btSignal(nd.modelData).bars } } }
                         // weaker than -85 dBm = a neighbour's device through the walls: not shown as if it were
-                        // his (Govee_H705D_446B at -94 dBm), one line offers them
+                        // his (Lamp_L705_0006 at -94 dBm), one line offers them
                         Item { visible: Sys.btDistant.length > 0; width: parent.width; height: 28
                             Link { x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
                                 text: fly.btShowDistant ? qsTr("Hide distant devices")
