@@ -207,7 +207,7 @@ if STUB:
 # The ambient PATH is thrown away. A tools folder that holds (or links to) any
 # privileged / package / system tool below is refused, and then NOTHING runs.
 DANGEROUS = frozenset((
-    "sudo", "sudoedit", "pkexec", "run0", "doas", "su", "runuser", "setpriv", "capsh", "machinectl", "systemd-run",
+    "sudo", "sudoedit", "sudo-rs", "pkexec", "run0", "doas", "su", "runuser", "setpriv", "capsh", "machinectl", "systemd-run",
     "pacman", "pacman-key", "paccache", "makepkg", "paru", "yay", "pikaur", "trizen", "flatpak", "snap",
     "systemctl", "snapper", "btrfs", "mkinitcpio", "dracut", "bootctl", "efibootmgr", "reboot", "shutdown", "poweroff",
     "halt", "firewall-cmd", "nft", "iptables", "rfkill", "nmcli", "bluetoothctl", "busctl", "gdbus", "dbus-send",
@@ -224,24 +224,68 @@ def _dangerous(name: str) -> bool:
 STUB_TOOLS = os.environ.get("STORE_STUB_TOOLS", "") if STUB else ""
 
 
+# system folders: never a stand-in folder (they hold the real tools)
+_SYSTEM_DIRS = ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/opt", "/boot", "/var", "/root", "/srv", "/snap")
+
+
+def _is_system_dir(rp: str) -> bool:
+    return rp == "/" or any(rp == d or rp.startswith(d + "/") for d in _SYSTEM_DIRS)
+
+
+def _privileged_file(rp: str) -> str:
+    """Why the file at real path rp could run with more rights than ours
+    ('' when it cannot): set-user/group-id, or owned by root."""
+    try:
+        st = os.stat(rp)
+    except OSError as e:
+        return f"cannot be checked ({e.strerror})"
+    if st.st_mode & 0o6000:
+        return "is set-user-id or set-group-id"
+    if st.st_uid == 0:
+        return "is owned by root"
+    return ""
+
+
 def _stub_seal_problem() -> str:
-    """'' when the stub PATH is sealed, else why it is not (then nothing runs)."""
+    """'' when the stub PATH is sealed, else why it is not (then nothing runs).
+    Q-021c N1: EVERY entry of the stand-in folder is checked, whatever its
+    name: it must be a file of our own that lives in that folder (a link may
+    only point at another stand-in there), never a link out to a real tool
+    (`elevate -> /usr/bin/sudo`), never root's, never set-user-id."""
     if not STUB_DIR or not os.path.isabs(STUB_DIR) or not os.path.isdir(STUB_DIR):
         return "STORE_STUB_DIR is not an existing absolute folder"
     sd = os.path.realpath(STUB_DIR)
+    if _is_system_dir(sd):
+        return f"STORE_STUB_DIR is a system folder ({sd})"
+    why = _privileged_file(sd)
+    if why:
+        return f"STORE_STUB_DIR {why} ({sd})"
     for n in sorted(os.listdir(STUB_DIR)):
         rp = os.path.realpath(os.path.join(STUB_DIR, n))
-        if _dangerous(n) and os.path.dirname(rp) != sd:
-            return f"the stand-in {n} in STORE_STUB_DIR points outside it ({rp})"
+        if os.path.dirname(rp) != sd:
+            kind = "a privileged or package tool" if _dangerous(rp) else "another file"
+            return f"the stand-in {n} in STORE_STUB_DIR points outside it, at {kind} ({rp})"
+        if os.path.isdir(rp):
+            return f"STORE_STUB_DIR holds a folder: {n}"
+        why = _privileged_file(rp)
+        if why:
+            return f"the stand-in {n} in STORE_STUB_DIR {why}"
     if STUB_TOOLS:
         if not os.path.isabs(STUB_TOOLS) or not os.path.isdir(STUB_TOOLS) or os.path.realpath(STUB_TOOLS) == sd:
             return "STORE_STUB_TOOLS is not a separate existing absolute folder"
+        if _is_system_dir(os.path.realpath(STUB_TOOLS)):
+            return f"STORE_STUB_TOOLS is a system folder ({os.path.realpath(STUB_TOOLS)})"
         for n in sorted(os.listdir(STUB_TOOLS)):
             rp = os.path.realpath(os.path.join(STUB_TOOLS, n))
             if _dangerous(n) or _dangerous(rp):
                 return f"STORE_STUB_TOOLS holds a privileged or package tool: {n} -> {rp}"
             if os.path.isdir(rp):
                 return f"STORE_STUB_TOOLS holds a folder: {n}"
+            try:
+                if os.stat(rp).st_mode & 0o6000:
+                    return f"STORE_STUB_TOOLS holds a set-user-id tool: {n} -> {rp}"
+            except OSError as e:
+                return f"STORE_STUB_TOOLS entry {n} cannot be checked ({e.strerror})"
     return ""
 
 
@@ -1192,7 +1236,7 @@ _ROLLBACK_RC = {
     20: "The update was reverted, but the boot image could not be rebuilt. Do not restart until it is fixed; the log below says why.",
     21: "The snapshot pair of that update no longer exists (it was cleaned up). Nothing was changed.",
     22: "A full rollback was refused: the last self-check did not fail boot-critically. Nothing was changed.",
-    23: "The last update is not the one you were shown (another one landed since). Nothing was changed. Look again to see the one that is last now.",
+    23: "The last update is not the one you were shown: the undo tool found a different one. Nothing was changed. Look again to see the update that is last now.",
 }
 
 

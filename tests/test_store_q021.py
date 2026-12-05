@@ -248,6 +248,9 @@ class Transactions(Base):
         d, _ = self.done("rollback", "pacman", "--expect=1..2")
         self.assertEqual(d["returncode"], 23)
         self.assertIn("not the one you were shown", d["error"])
+        # Q-021c D8: no claim that "another one landed" (a skipped run may be why)
+        self.assertNotIn("landed since", d["error"])
+        self.assertIn("Look again to see the update that is last now", d["error"])
 
     # ── D1: the stand-ins' PATH is sealed (verifier's probe, Q-021 r1) ──
     def test_stand_ins_see_only_the_sealed_path(self):
@@ -289,6 +292,62 @@ class Transactions(Base):
         d, _ = self.done("install", "pacman", "krita")
         self.assertIn("points outside it", d["error"])
         self.assertEqual(self.calls(), [])
+
+    # ── N1 (Q-021c): EVERY stand-in entry is checked, whatever its name ──
+    def test_n1_any_name_linking_to_a_privileged_tool_is_refused(self):
+        # the verifier's repro was `elevate -> /usr/bin/sudo`; here the target is
+        # a canary named sudo OUTSIDE the stub folder (the real one only ever in
+        # a sealed namespace), and a stand-in that calls `elevate`
+        outside = self.t / "elsewhere"
+        outside.mkdir()
+        write_exec(outside / "sudo", '#!/bin/sh\necho "CANARY elevate $*" >> "%s"\nexit 97\n' % self.canary_log)
+        os.symlink(outside / "sudo", self.stub / "elevate")
+        write_exec(self.stub / "nyxus-pkg-helper", '#!/bin/sh\n# verbs: install remove remove-deps clean-cache install-file update\nexec elevate pacman -S "$@"\n')
+        d, _ = self.done("install", "pacman", "krita")
+        self.assertFalse(d["ok"])
+        self.assertIn("stub mode refused to run anything", d["error"])
+        self.assertIn("elevate", d["error"])
+        self.assertIn("a privileged or package tool", d["error"])
+        self.assertEqual(self.calls(), [], "nothing ran")
+
+    def test_n1_any_link_out_of_the_stub_folder_is_refused(self):
+        outside = self.t / "elsewhere"
+        outside.mkdir()
+        write_exec(outside / "harmless", "#!/bin/sh\nexit 0\n")
+        os.symlink(outside / "harmless", self.stub / "harmless")
+        m = self.module()
+        self.assertIn("points outside it, at another file", m.STUB_PROBLEM)
+
+    def test_n1_a_link_to_another_stand_in_is_fine(self):
+        os.symlink(self.stub / "pacman", self.stub / "pacman-alias")
+        self.assertEqual(self.module().STUB_PROBLEM, "")
+
+    def test_n1_a_set_user_id_stand_in_is_refused(self):
+        (self.stub / "paccache").chmod(0o4755)
+        if not (self.stub / "paccache").stat().st_mode & 0o4000:
+            self.skipTest("this file system drops the set-user-id bit")
+        self.assertIn("set-user-id", self.module().STUB_PROBLEM)
+
+    def test_n1_a_set_user_id_tool_is_refused(self):
+        outside = self.t / "elsewhere"
+        outside.mkdir()
+        write_exec(outside / "lister", "#!/bin/sh\nexit 0\n")
+        (outside / "lister").chmod(0o4755)
+        if not (outside / "lister").stat().st_mode & 0o4000:
+            self.skipTest("this file system drops the set-user-id bit")
+        os.symlink(outside / "lister", self.tools / "lister")
+        self.assertIn("set-user-id tool", self.module().STUB_PROBLEM)
+
+    def test_n1_a_system_folder_is_never_the_stub_folder(self):
+        # computed only: with a problem set, nothing is ever started
+        for sysdir in ("/usr/bin", "/usr/local/bin", "/bin"):
+            if os.path.isdir(sysdir):
+                with self.subTest(sysdir=sysdir):
+                    m = self.module(STORE_STUB_DIR=sysdir)
+                    self.assertNotEqual(m.STUB_PROBLEM, "")
+                    self.assertIn("system folder", m.STUB_PROBLEM)
+                    with self.assertRaises(RuntimeError):
+                        m._stub_env()
 
     def test_every_program_store_io_starts_is_gated(self):
         m = self.module()

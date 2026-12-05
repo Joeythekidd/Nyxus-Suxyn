@@ -200,6 +200,10 @@ AppWindow {
     property var txFailedJob: null
     // the last system update (pacman.log): what "Undo last update" reverts
     property var lastUpdate: ({})
+    // Q-021c D8: the snapshot pair the undo tool just refused (exit 23, "not
+    // the last update"). When the history shows that same pair again, Undo is
+    // not offered again (that would loop): it says plainly why, with Recovery.
+    property string rollbackRefused: ""
     property var txProgress: ({})
     property var txOpen: null            // { desktop, source, id, name } after a successful install
     property bool txCancelAsked: false
@@ -516,7 +520,13 @@ AppWindow {
         win.loadLastUpdate();
     }
     function loadLastUpdate() {
-        win.runJson(["lastupdate"], function (j) { if (j) win.lastUpdate = j; });
+        win.runJson(["lastupdate"], function (j) { if (j) win.lastUpdate = win.pinLastUpdate(j); });
+    }
+    // the history still shows the pair the undo tool refused: no Undo for it
+    function pinLastUpdate(lu) {
+        if (lu && lu.undo === "ok" && lu.pair && lu.pair === win.rollbackRefused)
+            return Object.assign({}, lu, { undo: "refused" });
+        return lu;
     }
     function loadNews() {
         win.runJson(["news"], function (j) {
@@ -845,11 +855,13 @@ AppWindow {
              : u === "nopair" ? qsTr("No snapshot pair was recorded around that update, so the Store cannot undo exactly that one, and it will not undo a different one instead. The restore points in Settings ▸ System ▸ Recovery are the way back.")
              : u === "notool" ? qsTr("The undo tool (nyxus-update) is not on this computer. The restore points in Settings ▸ System ▸ Recovery are the way back.")
              : u === "oldtool" ? qsTr("The installed undo tool is too old to be told which update to undo, so it could undo a different one. Update the system to get the newer tool, or use the restore points in Settings ▸ System ▸ Recovery.")
+             : u === "refused" ? qsTr("The undo tool says a different update is the last one, but the update history still shows this one, so the Store cannot show you what would be undone. It will not undo an update it cannot show. The restore points in Settings ▸ System ▸ Recovery are the way back.")
              : "";
     }
     function openRecovery() { Bus.openSettings("recovery"); }
     function askRollback() {
         win.runJson(["lastupdate"], function (lu) {
+            if (lu) lu = win.pinLastUpdate(lu);
             if (lu) win.lastUpdate = lu;
             lu = lu || {};
             if (lu.ok === false) { win.status = String(lu.error || qsTr("Could not read the update history.")); return; }
@@ -1006,6 +1018,9 @@ AppWindow {
             win.txFix = j.ok || j.cancelled ? "" : String(j.fix || "");
             win.txFailedJob = j.ok || j.cancelled ? null : job;
             if (!j.ok && !j.cancelled) win.txExpanded = true;     // a failure opens its own log
+            // D8: remember the pair the undo tool refused; any finished update or undo forgets it
+            if (job.action === "rollback" && !j.ok && rc === 23) win.rollbackRefused = String(job.expect || "");
+            else if (j.ok && (job.action === "rollback" || job.action === "upgrade")) win.rollbackRefused = "";
             if (j.ok) win.txDone++;
             if (j.ok && (job.action === "install" || job.action === "local") && job.source !== "aur-x")
                 win.runJson(["desktop", job.source].concat(job.action === "local" ? [job.id] : job.pkgs), function (d) {
