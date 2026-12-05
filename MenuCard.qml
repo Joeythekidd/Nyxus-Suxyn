@@ -539,7 +539,7 @@ Item {
                         Image {
                             visible: !lead.drawn && lead.name.length > 0
                             anchors.fill: parent
-                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : String(Theme.textBase), undefined, Math.round(card.glyphPx * Theme.dpr)) : ""
+                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : String(lead.name === "check" ? Theme.copperGlow : Theme.textBase), undefined, Math.round(card.glyphPx * Theme.dpr)) : ""
                             sourceSize: Theme.iconTex(card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true

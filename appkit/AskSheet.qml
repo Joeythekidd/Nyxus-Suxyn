@@ -124,6 +124,13 @@ Item {
             floorAlpha: Theme.floorAlpha   // floating: the one 0.95 token floor
             seam: true
         }
+        // copper accent (aud-M1): a hairline under the top edge of the question card; tokens only
+        Rectangle {
+            Accessible.ignored: true
+            anchors { top: parent.top; topMargin: 1; horizontalCenter: parent.horizontalCenter }
+            width: Math.round(parent.width / 3); height: 1
+            color: Theme.soften(Theme.copper, 0.6)
+        }
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             id: col
