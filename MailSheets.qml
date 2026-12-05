@@ -100,6 +100,7 @@ ColumnLayout {
                 border.color: qr.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
                 TextEdit {
                     id: qr
+                    renderType: Theme.textCrisp
                     anchors.fill: parent; anchors.margins: Theme.s3
                     text: (sh.app.prefs.quickReplies || []).join("\n")
                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; selectByMouse: true; wrapMode: TextEdit.Wrap
@@ -278,6 +279,7 @@ ColumnLayout {
                     border.color: tplText.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
                     TextEdit {
                         id: tplText
+                        renderType: Theme.textCrisp
                         anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; selectByMouse: true
                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectionColor: Theme.soften(Theme.accent, 0.35)
                         text: sh.tplIdx >= 0 ? (sh.tpls[sh.tplIdx].text || "") : ""

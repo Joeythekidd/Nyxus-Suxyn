@@ -538,6 +538,7 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     TextEdit {
                         id: body
+                        renderType: Theme.textCrisp
                         width: flick.width
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.RichText
@@ -574,7 +575,7 @@ Item {
                                     var c = getContext("2d");
                                     c.reset();
                                     c.strokeStyle = Theme.copper;
-                                    c.lineWidth = 1.2;
+                                    c.lineWidth = 1.2;   // pixel-lint: vector — canvas curve stroke: the width is a weight, not geometry
                                     c.beginPath();
                                     for (var i = 0; i <= wave.width; i += 2) { if (i === 0) c.moveTo(i, 1); else c.lineTo(i, (i / 2) % 2 ? 3 : 1); }
                                     c.stroke();

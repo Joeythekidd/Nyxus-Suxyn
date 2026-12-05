@@ -1600,7 +1600,7 @@ AppWindow {
             anchors.centerIn: parent
             text: win.initials(av.name, av.email)
             color: Theme.text
-            font.family: Theme.fUi
+            font.family: Theme.uiFont(Math.round(av.size * 0.38))
             font.pixelSize: Math.round(av.size * 0.38)
             font.weight: Font.DemiBold
             renderType: Theme.textCrisp
@@ -1672,7 +1672,7 @@ AppWindow {
             trailing: [
                 SetField {
                     id: searchField
-                    Layout.preferredWidth: Math.max(220, Math.min(340, win.width * 0.22))
+                    Layout.preferredWidth: Theme.px(Math.max(220, Math.min(340, win.width * 0.22)))
                     placeholder: qsTr("Search — try from: or has:attachment")
                     onEdited: function (t) { win.query = t; if (win.serverResults && !t.length) win.clearSearch(); }
                     onAccepted: { if (win.query.trim().length) win.serverSearch(); win.takeKeys(); }
@@ -1817,9 +1817,9 @@ AppWindow {
                     id: listBox
                     visible: !(win.prefs.pane === "off" && win.readOpen)
                     Layout.fillWidth: win.prefs.pane !== "right"
-                    Layout.preferredWidth: win.prefs.pane === "right" ? Math.max(340, Math.min(460, win.width * 0.33)) : -1
+                    Layout.preferredWidth: win.prefs.pane === "right" ? Theme.px(Math.max(340, Math.min(460, win.width * 0.33))) : -1
                     Layout.fillHeight: win.prefs.pane !== "bottom"
-                    Layout.preferredHeight: win.prefs.pane === "bottom" ? Math.max(220, mainGrid.height * 0.42) : -1
+                    Layout.preferredHeight: win.prefs.pane === "bottom" ? Theme.px(Math.max(220, mainGrid.height * 0.42)) : -1
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s3
@@ -1922,7 +1922,7 @@ AppWindow {
                                 }
                                 Rectangle {   // unread
                                     visible: row.unread
-                                    x: Theme.s2 + 1; y: win.showAvatar ? 18 : (row.height - 6) / 2 - (win.pl * 7)
+                                    x: Theme.s2 + 1; y: win.showAvatar ? 18 : Theme.px((row.height - 6) / 2 - (win.pl * 7))
                                     width: 6; height: 6; radius: 3
                                     color: Theme.accent
                                 }
@@ -1938,7 +1938,7 @@ AppWindow {
                                         NyxIcon { visible: row.m.vipFrom; name: "heart"; size: 12; color: Theme.copper }
                                         Text { textFormat: Text.PlainText;
                                             Layout.fillWidth: win.density !== "compact"
-                                            Layout.maximumWidth: win.density === "compact" ? row.width * 0.32 : 100000
+                                            Layout.maximumWidth: win.density === "compact" ? Theme.px(row.width * 0.32) : 100000
                                             text: win.who(row.m.from) || qsTr("(no sender)")
                                             color: Theme.text
                                             font.family: Theme.fUi
@@ -2194,7 +2194,7 @@ AppWindow {
                                     spacing: 2
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { textFormat: Text.PlainText; Layout.maximumWidth: readCol.width * 0.45; text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                                        Text { textFormat: Text.PlainText; Layout.maximumWidth: Theme.px(readCol.width * 0.45); text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         NyxIcon { visible: !!win.body && !!win.body.from && !!win.vipSet[String(win.body.from.email).toLowerCase()]; name: "heart"; size: 12; color: Theme.copper }
                                         Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
                                         Label { textFormat: Text.PlainText; text: win.body ? win.fmtStamp(win.body.date || (win.curMsg ? win.curMsg.date : 0), "ddd d MMM yyyy, hh:mm") : "" }

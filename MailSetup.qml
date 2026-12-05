@@ -295,7 +295,7 @@ ColumnLayout {
                     visible: !!su.preset && su.preset.url.length > 0
                     Layout.fillWidth: true
                     AppGhost { icon: "globe"; mark: su.isOauth ? qsTr("Open the app registration page") : qsTr("Open that page in the browser"); onTapped: su.app.openWeb(su.preset.url) }
-                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: su.preset ? su.preset.url.replace(/^https:\/\//, "").split("/")[0] : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; renderType: Theme.textCrisp; Layout.fillWidth: true; text: su.preset ? su.preset.url.replace(/^https:\/\//, "").split("/")[0] : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                 }
             }
             Lbl { visible: !su.isOauth; text: su.preset ? su.preset.secret : qsTr("Password") }
@@ -428,7 +428,7 @@ ColumnLayout {
             color: Theme.surface
             border.width: Theme.hair
             border.color: aSig.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
-            TextEdit { id: aSig; anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectByMouse: true; selectionColor: Theme.soften(Theme.accent, 0.35) }
+            TextEdit { id: aSig; renderType: Theme.textCrisp; anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectByMouse: true; selectionColor: Theme.soften(Theme.accent, 0.35) }
         }
         AppSeg { small: true; options: [{ value: false, label: qsTr("Signature under the quoted text") }, { value: true, label: qsTr("Above the quoted text") }]; value: su.sigAbove; onSelected: function (v) { su.sigAbove = v; } }
 

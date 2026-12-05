@@ -1704,7 +1704,7 @@ AppWindow {
                                 visible: !!gnum.row
                                 x: 0
                                 width: pane.gutterW - Theme.s3
-                                y: gnum.row ? gnum.row.y + edit.y - flick.contentY + (pane.lineH - fmG.height) / 2 : 0
+                                y: gnum.row ? Theme.px(gnum.row.y + edit.y - flick.contentY + (pane.lineH - fmG.height) / 2) : 0
                                 horizontalAlignment: Text.AlignRight
                                 text: gnum.row ? String(gnum.row.n) : ""
                                 color: gnum.row && gnum.row.n - 1 === pane.lineOf(edit.cursorPosition) ? Theme.text : Theme.textDim
@@ -1720,7 +1720,7 @@ AppWindow {
                         anchors.fill: parent
                         anchors.leftMargin: gutter.visible ? pane.gutterW : 0
                         contentWidth: win.prefs.wrap ? width : Math.max(width, edit.contentWidth + edit.leftPadding + edit.rightPadding + pane.charW * 4)
-                        contentHeight: Math.max(height, edit.contentHeight + edit.topPadding + edit.bottomPadding + height * 0.4)
+                        contentHeight: Theme.px(Math.max(height, edit.contentHeight + edit.topPadding + edit.bottomPadding + height * 0.4))
                         boundsBehavior: Flickable.StopAtBounds
                         flickableDirection: win.prefs.wrap ? Flickable.VerticalFlick : Flickable.HorizontalAndVerticalFlick
                         clip: true
@@ -1802,13 +1802,14 @@ AppWindow {
                                     font.family: Theme.fNum
                                     font.pixelSize: win.prefs.fontSize
                                     color: Theme.text
-                                    renderType: Text.QtRendering
+                                    renderType: Theme.textCrisp   // the same pipeline as the text under it (edit), so the colours sit exactly on its glyphs
                                 }
                             }
                         }
 
                         TextEdit {
                             id: edit
+                            renderType: Theme.textCrisp
                             x: 0
                             y: 0
                             width: win.prefs.wrap ? flick.width : Math.max(flick.width, contentWidth + leftPadding + rightPadding + pane.charW * 2)
