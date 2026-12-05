@@ -74,13 +74,13 @@ for (const n of ["Robin phone\u2800", "Robin\u2800phone", "Robin phone\u{E0020}"
                  "R\u0585bin ph\u0585ne", "Robin p\u029cone", "\u0280obin phone", "Robin phone\ufe0f", "Robin\u3000phone", "Robin\u2009phone",
                  "\ud835\udc11obin phone", "Rob\u0131n phone", "Robin  ph\u00f3ne", "Robin phone\u0301"])
     eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "Q-034d look-alike " + JSON.stringify(n));
-const J = { fps: ["aa"], names: { aa: "Joseph phone" } };
-for (const n of ["Joseph phone\u2800", "Joseph phone\u{E0020}", "Joseph ph\u0585ne", "Joseph p\u029cone", "\u0237oseph phone", "Joseph pho\u2800ne",
-                 "Joseph p\u04bbone", "Joseph phone\u200b", "Joseph phone\u2062"])
-    eq(ctx.trustKind({ fingerprint: "bb", alias: n }, J), "lookalike", "Q-034d verifier list " + JSON.stringify(n));
-eq(ctx.trustKind({ fingerprint: "bb", alias: "Josef phone" }, J), "", "a near name is not a copy");
-eq(ctx.trustKind({ fingerprint: "bb", alias: "Joseph phones" }, J), "", "an extra letter is not a copy");
-eq(ctx.trustKind({ fingerprint: "bb", alias: "\u2800\u200b" }, J), "", "an all-invisible name matches nothing");
+const R2 = { fps: ["aa"], names: { aa: "Jobin phone" } };
+for (const n of ["Jobin phone\u2800", "Jobin phone\u{E0020}", "Jobin ph\u0585ne", "Jobin p\u029cone", "\u0237obin phone", "Jobin pho\u2800ne",
+                 "Jobin p\u04bbone", "Jobin phone\u200b", "Jobin phone\u2062"])
+    eq(ctx.trustKind({ fingerprint: "bb", alias: n }, R2), "lookalike", "Q-034d verifier list " + JSON.stringify(n));
+eq(ctx.trustKind({ fingerprint: "bb", alias: "Josef phone" }, R2), "", "a near name is not a copy");
+eq(ctx.trustKind({ fingerprint: "bb", alias: "Jobin phones" }, R2), "", "an extra letter is not a copy");
+eq(ctx.trustKind({ fingerprint: "bb", alias: "\u2800\u200b" }, R2), "", "an all-invisible name matches nothing");
 eq(ctx.nameKey("\u2800"), "", "braille blank folds to empty");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, T), "", "a different name is fine");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, null), "", "no trusted list");
