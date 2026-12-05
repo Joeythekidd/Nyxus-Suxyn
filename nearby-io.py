@@ -40,7 +40,9 @@ What it refuses to do (each one tested):
     timeouts), at most MAX_CONNS connections at a time and PER_IP_CONNS from one address, an idle
     socket is closed after HEAD_TIMEOUT, handshake + request head must be in within HEAD_DEADLINE in
     total (a one-byte drip does not keep a slot), new unverified devices are rate-limited and a flood
-    of claims never evicts an entry (only a proven device may), bodies are capped, the device table is capped (and at most
+    of claims never evicts an entry (only a proven device may, or a device that keeps announcing, over an
+    entry silent for EVICT_AGE; Q-034d: such a device has reserved slots, so a flood of one-shot fakes can
+    not keep a real plain-http device off the list), bodies are capped, the device table is capped (and at most
     PER_IP_DEVICES entries per address) and its updates to the shell are coalesced.
   * Received files are written to a fresh private temp file (O_EXCL|O_NOFOLLOW) and linked into place
     without replacing anything, so an existing "<name>.part" or a planted symlink is never touched.
@@ -99,6 +101,12 @@ NAME_BYTES = 200                 # a received file's name, in UTF-8 bytes (the f
 HEAD_DEADLINE = float(os.environ.get("NYXUS_NEARBY_HEAD_DEADLINE", "8"))  # TOTAL: handshake + request line + headers
 NEW_UNVERIFIED = 12              # new unverified devices let into the table ...
 NEW_WINDOW = float(os.environ.get("NYXUS_NEARBY_NEW_WINDOW", "10"))       # ... per this many seconds (a flood waits)
+NEW_RESERVED = 4                 # Q-034d: extra new-device slots per window for devices that KEEP announcing (a flood
+                                 # of one-shot fake devices can not use them, so a real plain-http device gets listed)
+RESERVED_MIN_AGE = float(os.environ.get("NYXUS_NEARBY_RESERVED_AGE", "2"))   # it must have announced twice, this far apart
+CAND_MAX = 1024                  # announcers waiting for a reserved slot
+CAND_TTL = 60.0                  # ... forgotten after this long without an announce
+EVICT_AGE = float(os.environ.get("NYXUS_NEARBY_EVICT_AGE", "15"))  # a full table gives up an unverified entry silent this long
 CONFIRM_TTL = 300.0              # a plain-http "Send anyway" token is good for this long, once
 OFFER_LIMIT = 4 * 1024 * 1024
 OUT_LOCK = threading.Lock()
@@ -221,6 +229,8 @@ class Node:
         self.dirty = threading.Event()
         self.trusted: set[str] = set()
         self.new_unv: deque = deque()     # when new unverified devices were let in (rate limit)
+        self.resv: deque = deque()        # ... and through the reserved lane (Q-034d)
+        self.cand: OrderedDict = OrderedDict()   # fingerprint -> [first, last, announces] of devices the limiter turned away
         self.confirms: OrderedDict = OrderedDict()   # one-time "Send anyway" tokens -> ((job, fp, ip, port), until)
         self.clock = threading.Lock()
         self.session = None          # the one incoming offer
@@ -296,12 +306,18 @@ class Node:
                     if sum(1 for v in self.devices.values() if v["ip"] == ip) >= PER_IP_DEVICES and not proven:
                         return False             # one address does not fill the table
                     room = True
+                    reserved = False
                     if not proven and not self._new_unverified_ok_locked():
-                        room = False             # a flood of made-up devices is let in a few at a time
-                    elif len(self.devices) >= MAX_DEVICES:
-                        # only a PROVEN device may push an unverified one out: a flood of claims can never
-                        # evict a real entry (that eviction let an attacker re-enter a device at its own address)
-                        self._prune_locked(make_room=proven)
+                        # a flood of made-up devices is let in a few at a time; but a device that keeps
+                        # announcing (the same fingerprint, twice or more, a moment apart) has a reserved lane
+                        # of its own, oldest first, which a flood of one-shot fakes can not fill (Q-034d)
+                        reserved = self._reserved_ok_locked(fp)
+                        room = reserved
+                    if room and len(self.devices) >= MAX_DEVICES:
+                        # only a PROVEN device (or a persistent one, and then only over an entry that has been
+                        # silent for EVICT_AGE) may push an unverified one out: a flood of claims can never evict
+                        # a real entry (that eviction let an attacker re-enter a device at its own address)
+                        self._prune_locked(make_room=proven or reserved, min_age=0.0 if proven else EVICT_AGE)
                         room = len(self.devices) < MAX_DEVICES
                     if not room:
                         # not listed for now; an https claim still goes to the (fair) verifier, and a proof
@@ -335,13 +351,47 @@ class Node:
         self.new_unv.append(now)
         return True
 
-    def _prune_locked(self, make_room: bool = False) -> None:
+    def _reserved_ok_locked(self, fp: str) -> bool:
+        """Q-034d flood fairness. The window above is first come first served, so a steady flood of
+        one-shot fake devices from rotating addresses takes every slot and a real plain-http device was
+        never listed. A device the window turned away is remembered (by fingerprint, bounded); one that
+        announces again at least RESERVED_MIN_AGE later is let in through NEW_RESERVED extra slots per
+        window, the longest-announcing first. A fake that is announced once never qualifies."""
+        now = time.time()
+        for k in [k for k, v in list(self.cand.items())[:8] if now - v[1] > CAND_TTL]:
+            del self.cand[k]
+        c = self.cand.get(fp)
+        if c is None or now - c[1] > CAND_TTL:
+            self.cand[fp] = [now, now, 1]
+            self.cand.move_to_end(fp)
+            while len(self.cand) > CAND_MAX:     # one-shot announcers go first, then the oldest
+                drop = next((k for k, v in self.cand.items() if v[2] == 1), next(iter(self.cand)))
+                del self.cand[drop]
+            return False
+        c[1], c[2] = now, c[2] + 1
+        if c[2] < 2 or now - c[0] < RESERVED_MIN_AGE:
+            return False
+        while self.resv and now - self.resv[0] > NEW_WINDOW:
+            self.resv.popleft()
+        left = NEW_RESERVED - len(self.resv)
+        if left <= 0:
+            return False
+        eligible = sorted((v[0], k) for k, v in self.cand.items()
+                          if v[2] >= 2 and now - v[0] >= RESERVED_MIN_AGE and now - v[1] <= CAND_TTL)
+        if fp not in [k for _f, k in eligible[:left]]:
+            return False
+        self.resv.append(now)
+        del self.cand[fp]
+        return True
+
+    def _prune_locked(self, make_room: bool = False, min_age: float = 0.0) -> None:
         now = time.time()
         for k in [k for k, v in self.devices.items() if now - v["seen"] > DEVICE_TTL]:
             del self.devices[k]
         if make_room and len(self.devices) >= MAX_DEVICES:
-            # oldest unverified first, devices marked trusted last
-            unv = sorted((k in self.trusted, v["seen"], k) for k, v in self.devices.items() if not v["verified"])
+            # oldest unverified first, devices marked trusted last; with min_age only entries silent that long
+            unv = sorted((k in self.trusted, v["seen"], k) for k, v in self.devices.items()
+                         if not v["verified"] and now - v["seen"] >= min_age)
             for _t, _seen, k in unv[: len(self.devices) - MAX_DEVICES + 1]:
                 del self.devices[k]
 
