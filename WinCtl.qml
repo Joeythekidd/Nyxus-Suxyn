@@ -365,6 +365,19 @@ Singleton {
     // what the running pass was given: if it is stopped at 15 s these go back in the queue (Q-010c N2)
     property var _settleInflight: []
     property bool _settleInflightAll: false
+    // stop a pass that has run 15 s and put its screens back at the front of the queue (Q-010c N2)
+    function _settleStopHung() {
+        console.warn("WinCtl: new-screen scale: the last pass took over 15 s; stopping it and queueing its screens again");
+        settleProc.running = false;
+        // its screens were not finished: they go back in front of the queue so this pass (or the next) handles them
+        var back = ctl._settleInflight.slice();
+        for (var q = 0; q < ctl._settleQueue.length; q++)
+            if (back.indexOf(ctl._settleQueue[q]) < 0) back.push(ctl._settleQueue[q]);
+        ctl._settleQueue = back;
+        if (ctl._settleInflightAll) ctl._settleAll = true;
+        ctl._settleInflight = [];
+        ctl._settleInflightAll = false;
+    }
     function _settleRun() {
         if (!ctl._settleAll && ctl._settleQueue.length === 0)
             return;
@@ -375,16 +388,7 @@ Singleton {
                 settleWait.restart();
                 return;
             }
-            console.warn("WinCtl: new-screen scale: the last pass took over 15 s; stopping it and queueing its screens again");
-            settleProc.running = false;
-            // its screens were not finished: they go back in front of the queue so this pass (or the next) handles them
-            var back = ctl._settleInflight.slice();
-            for (var q = 0; q < ctl._settleQueue.length; q++)
-                if (back.indexOf(ctl._settleQueue[q]) < 0) back.push(ctl._settleQueue[q]);
-            ctl._settleQueue = back;
-            if (ctl._settleInflightAll) ctl._settleAll = true;
-            ctl._settleInflight = [];
-            ctl._settleInflightAll = false;
+            ctl._settleStopHung();
         }
         var args = ["nyxus-monitor-plan", "--apply"];
         if (ctl._settleAll)
@@ -401,6 +405,17 @@ Singleton {
         settleProc.command = ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH")]
                              .concat(args);
         settleProc.running = true;
+        settleWatch.restart();
+    }
+    // Q-010c D1: re-check a hung pass on a timer, so it is stopped and run again even when no other screen is plugged in
+    Timer {
+        id: settleWatch
+        interval: 15000
+        onTriggered: {
+            if (!settleProc.running) return;
+            ctl._settleStopHung();
+            ctl._settleRun();
+        }
     }
     Timer { id: settleWait; interval: 900; running: true; onTriggered: ctl._settleRun() }
     Process {
