@@ -391,6 +391,7 @@ PanelWindow {
     Connections {
         target: Bus
         function onProgressToast(id, summary, body, value, cancel) { stack.progress(id, summary, body, value, cancel); }
+        function onWithdrawToast(summary) { stack.closeBySummary(summary); }
     }
 
     // ── scripting doors (redesign build phase): read what is showing and close it, so the surface

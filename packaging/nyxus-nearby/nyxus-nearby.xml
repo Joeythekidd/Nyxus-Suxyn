@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>Nyxus Nearby Share</short>
+  <description>Lets phones and computers on the same network find this computer and send it files (the open LocalSend protocol). Open this ONLY in a zone bound to the home network alone (Nyxus ships nyxus-home for that), never in public or any default zone: Nearby Share is off until the person switches it on in Settings, and nothing is saved until they press Accept.</description>
+  <port protocol="tcp" port="53317"/>
+  <port protocol="udp" port="53317"/>
+</service>

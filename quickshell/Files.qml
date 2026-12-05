@@ -1685,6 +1685,9 @@ AppWindow {
             rows.push({ label: qsTr("Add to sidebar"), icon: "bookmark", action: function () { win.addBookmark(path); } });
         rows.push({ label: many ? qsTr("Make links") : qsTr("Make link"), icon: "share", hint: "Ctrl+M",
                     action: function () { win.makeLink(sel); } });
+        if (!(isDir && !many))
+            rows.push({ label: qsTr("Send to a nearby device…"), icon: "phone",
+                        action: function () { NearbyShare.openSendMenu(sel, null); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("Compress…"), icon: "box", action: function () { win.askCompress(sel); } });
         if (win.allArchives(sel)) {

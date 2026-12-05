@@ -1,0 +1,7 @@
+#!/bin/sh
+[ "$1 $2 $3 $4" = "dev wlp2s0 station dump" ] || exit 1
+echo "Station aa:bb:cc:dd:ee:01 (on wlp2s0)"
+echo "	signal:  	-48 dBm"
+echo "	signal avg:	-49 dBm"
+echo "Station aa:bb:cc:dd:ee:02 (on wlp2s0)"
+echo "	signal:  	-71 dBm"

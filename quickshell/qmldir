@@ -43,6 +43,9 @@ singleton BatteryWatch    1.0 BatteryWatch.qml
 singleton ThermalWatch    1.0 ThermalWatch.qml
 singleton PowerUsage      1.0 PowerUsage.qml
 singleton LinkWatch       1.0 LinkWatch.qml
+singleton NetWatch        1.0 NetWatch.qml
+NetQr            1.0 NetQr.qml
+singleton NearbyShare     1.0 NearbyShare.qml
 singleton BtScan          1.0 BtScan.qml
 singleton RecordWatch     1.0 RecordWatch.qml
 singleton PrivacyWatch    1.0 PrivacyWatch.qml

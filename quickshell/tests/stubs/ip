@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "10.42.0.12 lladdr aa:bb:cc:dd:ee:01 REACHABLE"

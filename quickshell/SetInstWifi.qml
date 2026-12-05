@@ -109,11 +109,12 @@ SetCard {
             if (inst.current) out.push(Sys.wifiIsOpen(inst.current) ? qsTr("Open") : qsTr("Secured"));
             out.push(inst.signalWord);
             if (inst.wifiRate > 0) out.push(qsTr("%1 Mb/s").arg(inst.wifiRate));
-            if (inst.noInternet) out.push(qsTr("no internet"));
+            if (NetWatch.portal) out.push(qsTr("sign-in needed"));
+            else if (inst.noInternet) out.push(qsTr("no internet"));
             return out.join(" · ");
         }
-        chip: inst.linked ? qsTr("Connected") : ""
-        chipTone: "ok"
+        chip: inst.linked ? (NetWatch.portal ? qsTr("Sign in") : qsTr("Connected")) : ""
+        chipTone: NetWatch.portal ? "warn" : "ok"
         implicitHeight: 64
         // a tap opens the joined network's own rows (Disconnect, Forget). They were on its second row
         // under KNOWN NETWORKS; each network is now listed once.

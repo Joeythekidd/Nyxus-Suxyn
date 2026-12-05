@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone target="default">
+  <short>Nyxus Home</short>
+  <description>Only for the home network: put ONLY the home Wi-Fi or wired profile in this zone (nmcli connection modify "PROFILE" connection.zone nyxus-home). Discovery (mDNS), DHCPv6 and Nyxus Nearby Share are allowed in; nothing else, not even ssh. Every other network stays in the default zone, where Nearby Share is closed.</description>
+  <service name="mdns"/>
+  <service name="dhcpv6-client"/>
+  <service name="nyxus-nearby"/>
+</zone>

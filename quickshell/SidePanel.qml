@@ -112,7 +112,7 @@ PanelWindow {
     // keys flyout_tiles / flyout_tiles_hidden). Unknown keys are ignored and new tiles
     // are appended, so an old settings file can never lose a control.
     readonly property var tileDefault: ["wifi", "bluetooth", "dnd", "nightlight",
-                                        "mute", "mic", "airplane", "keepawake", "vpn", "hotspot", "access", "project"]
+                                        "mute", "mic", "airplane", "keepawake", "vpn", "hotspot", "nearby", "access", "project"]
     // r2 polish · ONE row height and ONE small-button height for the whole panel, both on the
     // 4 px grid the panel's own geometry uses (TRK-1801). Rows were 34 (and one 46, one 30).
     readonly property var tileOrder: {
@@ -190,6 +190,7 @@ PanelWindow {
         case "keepawake": return qsTr("Keep Awake");
         case "vpn": return "VPN";
         case "hotspot": return qsTr("Hotspot");
+        case "nearby": return qsTr("Nearby");
         case "access": return qsTr("Access");
         case "project": return qsTr("Project");
         }
@@ -204,10 +205,11 @@ PanelWindow {
         case "nightlight": return SettingsStore.boolValue("display_nightlight", false);
         case "mute": return Sys.muted;
         case "mic": return !Sys.micMuted;
-        case "airplane": return !Sys.wifiOn && !Sys.btOn;
+        case "airplane": return NetWatch.airplaneOn;
         case "keepawake": return idle.running;
         case "vpn": return root.vpnActive;
         case "hotspot": return root.hsActive;
+        case "nearby": return NearbyShare.enabled && NearbyShare.ready;
         case "project": return root.projMode !== "pc";
         case "access": return SettingsStore.boolValue("high_contrast", false) || SettingsStore.boolValue("reduced_motion", false);
         }
@@ -215,11 +217,15 @@ PanelWindow {
     }
     function tileEnabled(k) {
         if (k === "hotspot") return !root.hsBusy;
+        if (k === "airplane") return !NetWatch.apBusy;
         return k === "vpn" ? (root.vpnAvailable && !root.vpnBusy) : true;
     }
     function tileSub(k) {
         switch (k) {
-        case "wifi": return Sys.wifiOn ? (Sys.wifiName || qsTr("On")) : qsTr("Off");
+        case "wifi": return !Sys.wifiOn ? qsTr("Off") : NetWatch.portal ? qsTr("Sign in") : (Sys.wifiName || qsTr("On"));
+        case "airplane": return NetWatch.apBusy ? qsTr("Working…") : NetWatch.airplanePartial ? qsTr("Partly on") : (NetWatch.airplaneOn ? qsTr("On") : qsTr("Off"));
+        case "nearby": return !NearbyShare.enabled ? qsTr("Off") : NearbyShare.error !== "" ? qsTr("Unavailable") : !NearbyShare.ready ? qsTr("Starting…")
+                              : NearbyShare.deviceCount > 0 ? qsTr("%1 nearby").arg(NearbyShare.deviceCount) : qsTr("Visible");
         case "bluetooth": return root.btSub;
         case "mic": return Sys.micMuted ? qsTr("Muted") : qsTr("On");
         case "vpn": return !root.vpnAvailable ? qsTr("No profile")
@@ -231,9 +237,10 @@ PanelWindow {
         return root.tileActive(k) ? qsTr("On") : qsTr("Off");
     }
     // Wi-Fi and Bluetooth have a list behind them: the chevron opens it.
-    function tileTap(k) {
+    // direct = the tile menu's own "Turn on / off" row: it always switches, it never opens the sign-in page
+    function tileTap(k, direct) {
         switch (k) {
-        case "wifi": Sys.toggleWifi(); break;
+        case "wifi": if (NetWatch.portal && Sys.wifiOn && direct !== true) NetWatch.portalOpen(); else Sys.toggleWifi(); break;
         case "bluetooth": Sys.toggleBt(); break;
         case "dnd": Sys.dnd = !Sys.dnd; break;
         case "nightlight":
@@ -243,15 +250,8 @@ PanelWindow {
             break;
         case "mute": Sys.toggleMute(); break;
         case "mic": Sys.toggleMic(); break;
-        case "airplane":
-            // unchanged from the original pill: all radios, then the adapter
-            var goingOn = !root.tileActive("airplane");
-Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
-                                    if (Sys.btAdapter) Sys.btAdapter.enabled = !goingOn;   // only after the radios really changed
-                                }, function (why) {
-                                    Sys.announce(qsTr("Airplane mode did not change"), qsTr("Couldn't switch the radios — %1").arg(why), "Nyxus", "notification", true);
-                                });
-            break;
+        case "airplane": NetWatch.airplaneToggle(); break;
+        case "nearby": NearbyShare.setEnabled(!NearbyShare.enabled); break;
         case "keepawake": idle.running = !idle.running; break;
         case "vpn": root.toggleVpn(); break;
         case "hotspot": root.toggleHotspot(); break;

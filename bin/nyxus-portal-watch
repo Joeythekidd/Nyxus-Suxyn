@@ -254,6 +254,40 @@ def open_signin(uri: str) -> bool:
         return False
 
 
+def shell_owns_portal() -> bool:
+    """True while the Nyxus shell is itself following the portal state (its own toast, flyout tile and
+    sign-in window, Q-034). The shell's watcher (net-io.py portal stream) writes "<pid> <parent pid>"
+    into $XDG_RUNTIME_DIR/nyxus/portal-owner; a notice from this watcher on top of that would be a second
+    toast for the same sign-in. It only counts while (Q-034c):
+      * that pid is alive and is still that watcher (net-io.py ... portal), and
+      * it is STILL the child of the recorded parent (the shell), which is alive too.
+    After a shell crash the stream is re-parented (init or a subreaper) or gone, so this answers False
+    and the system notice is back, even if a stale marker was left behind. The old one-number marker
+    does not count either (fail open: the person rather sees the notice twice than never)."""
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    if not base:
+        return False
+    try:
+        fields = (Path(base) / "nyxus" / "portal-owner").read_text().split()
+        if len(fields) != 2:
+            return False
+        pid, parent = int(fields[0]), int(fields[1])
+        # never signal a process group (-n), init, or an absurd number
+        if not (1 < pid < 2 ** 22 and 1 < parent < 2 ** 22):
+            return False
+        os.kill(pid, 0)
+        os.kill(parent, 0)
+        cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ")
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        # /proc/<pid>/stat: "pid (comm) state ppid ...": comm may hold spaces or ')', so cut at the last ')'
+        after = stat.rsplit(")", 1)[1].split()
+        if after[0] in ("Z", "X") or int(after[1]) != parent:
+            return False
+    except (OSError, ValueError, IndexError):
+        return False
+    return b"net-io.py" in cmd and b"portal" in cmd
+
+
 def notify_signin(uri: str, *, quiet: bool = False) -> str:
     """Raise the notice and return the key the person chose.
 
@@ -262,7 +296,7 @@ def notify_signin(uri: str, *, quiet: bool = False) -> str:
        running, process killed: all of them return "" and all of them open
        nothing. Silence is only ever allowed to do nothing here.
     """
-    if quiet or not shutil.which("notify-send"):
+    if quiet or shell_owns_portal() or not shutil.which("notify-send"):
         return ""
     cmd = ["notify-send", "--app-name", APP_NAME,
            "--urgency", "critical",
