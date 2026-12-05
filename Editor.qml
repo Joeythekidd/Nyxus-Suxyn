@@ -1841,7 +1841,6 @@ AppWindow {
                             selectByMouse: true
                             persistentSelection: true
                             readOnly: pane.readOnly
-                            renderType: Text.QtRendering
                             onTextChanged: pane.onEdited()
                             onCursorRectangleChanged: {
                                 var r = edit.cursorRectangle;
