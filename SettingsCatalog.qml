@@ -493,7 +493,9 @@ Singleton {
           glyph: "", cat: "privacy", module: 6, page: "SetPagePrivacy.qml",
           group: "What leaves",
           keywords: "privacy,camera,microphone access,app permissions,clipboard,clipboard history,recent files,location access,clear history,tracking,privacy,history,recent files,telemetry,tracking,"
-                  + "clear,clipboard history,search history,location,cliphist" },
+                  + "clear,clipboard history,search history,location,cliphist,"
+                  + "automatic time zone,weather location,weather finds my place,use my location,geolocation,gps,"
+                  + "crash reports,crash report,kde connect,phone link,kdeconnect" },
         { key: "firewall", title: qsTr("Firewall"),
           blurb: qsTr("Block incoming connections and choose what is allowed in"),
           glyph: "", cat: "privacy", module: 6, page: "SetPageFirewall.qml",

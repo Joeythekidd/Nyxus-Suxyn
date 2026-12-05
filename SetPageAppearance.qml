@@ -69,6 +69,8 @@ SetPage {
     readonly property real paintStrength: SettingsStore.numberValue("swirl_intensity", 1.0)
     // Swirl speed of the living-fog bar. Default MUST match Prefs.qml's adapter (1.0).
     readonly property real fogSpeed: SettingsStore.numberValue("bar_fog_speed", 1.0)
+    // Q-002b · pause when away. Default MUST match Prefs.qml's adapter (true).
+    readonly property bool awayPause: SettingsStore.boolValue("bar_fog_away_pause", true)
     // TRK-3361/3312 · the control paint. Defaults here MUST match Prefs.qml's
     // adapter defaults, or the page reads OFF on a fresh HOME while the shell
     // paints — the page and the shell are two readers of one file.
@@ -426,6 +428,24 @@ SetPage {
                     });
                     SettingsStore.setValue("bar_fog_speed", v === "slow" ? 0.4 : v === "gentle" ? 0.65 : 1.0);
                 }
+            }
+        }
+
+        // Q-002b (owner, decision #28). The fog holds still on the frame it is showing after 5 minutes with no
+        // keyboard or mouse input and no music playing (AwayWatch: the same rule the window glow uses; a video
+        // that keeps the screen awake counts as being there), and carries on from that frame the moment you
+        // are back. While it is held it costs nothing. Writes key: "bar_fog_away_pause" (default true).
+        SetRow {
+            icon: "sleep"
+            title: qsTr("Pause the bar animation when you're away")
+            available: page.paintOn
+            sub: page.awayPause
+                 ? qsTr("Holds still after 5 minutes with no input or music, and carries on when you're back")
+                 : qsTr("Off · the swirls keep moving while you're away")
+            SetSwitch {
+                tone: page.tone
+                checked: page.awayPause
+                onToggled: function (v) { SettingsStore.setValue("bar_fog_away_pause", !page.awayPause); }
             }
         }
 
@@ -858,7 +878,7 @@ SetPage {
         keys: ["panel_chamfer", "mark_theme", "look_set",
                "swirl_enabled", "swirl_motion", "swirl_music", "swirl_mode",
                "swirl_intensity", "bar_spectrum", "bar_viz_strength", "bar_viz_size", "lyrics_online",
-               "swirl_controls", "swirl_control_speed",
+               "swirl_controls", "swirl_control_speed", "bar_fog_away_pause",
                "media_bar_pop", "settings_help"]
         onCleared: {
             soundTheme.command = ["env", page.execPath, "nyxus-sound",

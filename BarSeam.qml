@@ -24,6 +24,7 @@ import QtQuick.Effects
 import Quickshell.Io
 import Quickshell.Hyprland
 import "FogMusic.js" as FM
+import "AwayRule.js" as Rule
 
 PanelWindow {
     id: seam
@@ -207,7 +208,14 @@ PanelWindow {
     // once it is fully out the solver stops stepping (no work for a fog nobody sees) and the moment the music
     // goes down it runs again, so the fade back in is the living fog, not a frozen frame.
     readonly property bool musicFaded: Bus.barMusicUp && paint.opacity <= 0.001
-    readonly property bool fogHeld: seam.locked || seam.fullscreenOver || seam.musicFaded
+    // away (Q-002b, owner decision #28): after 5 min with no keyboard/mouse input and no audible music
+    // (AwayWatch.away, the same rule BorderPulse stops its rim on) the fog holds still on the frame it is
+    // showing: no fade, no blank, no jump (restOpacity is 1, so a held paint keeps full opacity). Nothing
+    // steps, no frame is asked for, no layer re-renders. Any input or music starting lifts it in the same
+    // turn and the solver carries on from that frame with its own clock (sim time does not advance while
+    // held, so the stirrers and the dye pick up exactly where they stopped). Switch: bar_fog_away_pause.
+    readonly property bool fogHeld: Rule.fogHeld(seam.locked, seam.fullscreenOver, seam.musicFaded,
+                                                 Prefs.barFogAwayPause, AwayWatch.away)
     // TRK-4214: shell.log's BarSeam loops pointed at the shell.qml delegate
     // lines because this component wrote `onHdmiScreen` from `seam.screen`
     // during creation while `visible` was bound to that same flag. Eligibility
@@ -1793,6 +1801,10 @@ PanelWindow {
                          paintMode: p.paintMode, fog: p.fog, openTop: p.openTop, headroom: p.headroom,
                          fogBed: p.fogBed, intensity: p.intensity },
                 glass: { visible: glassBase.visible, h: glassBase.height },
+                hold: { held: w.fogHeld, why: Rule.heldWhy(w.locked, w.fullscreenOver, w.musicFaded,
+                                                           Prefs.barFogAwayPause, AwayWatch.away),
+                        awayPause: Prefs.barFogAwayPause, away: AwayWatch.away, steps: p._stepCount,
+                        time: p.time, stalled: p._stalled },
                 sys: { gpuClass: Sys.gpuClass, gpuStep: Sys.swirlGpuStep,
                        hasBattery: Sys.hasBattery, charging: Sys.batteryCharging }
             };
