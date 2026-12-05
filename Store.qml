@@ -27,6 +27,22 @@ pragma ComponentBehavior: Bound
 //               cache clean-up, orphans
 // Transactions run one at a time from a queue, with the backend's own progress
 // (never a made-up percentage), a live log, Cancel, and Open when done.
+// APP-store finish (2026-12-05):
+//   Trust       every details page says who made and signed it and how it is
+//               checked; a Flatpak's sandbox rights one by one (outside the
+//               sandbox first); an AUR recipe's review + local signing
+//   Honest      a failure in plain words + the backend's own line + its ONE fix
+//               (update first, clean up, review again, download again) AND
+//               Try again; a Cancel stops the whole job and the result is
+//               CHECKED afterwards (never "nothing changed" by assumption);
+//               when the job already runs as root, Cancel says it cannot stop
+//   Offline     read from the routing table (no socket), a banner with Try
+//               again, and no "checked just now" while offline
+//   Keys        the keyboard stays in the Store (Tab starts in the app);
+//               Alt+←/→, Backspace and the mouse's Back/Forward buttons walk
+//               the history (details pages included); arrows move between
+//               Home cards; the details page scrolls with arrows / Page /
+//               Home / End / Space; screenshots open with Enter
 //
 // TEST MODES (store-io.py): STORE_MODE=dry|mock or ~/.config/nyxus/store-mock.
 // In either mode NOTHING is installed, updated or removed — the backend only
