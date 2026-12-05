@@ -48,13 +48,13 @@ Scope {
 
     SequentialAnimation {
         id: fade
-        NumberAnimation { target: root; property: "level"; from: 0; to: 0.28; duration: 90; easing.type: Easing.OutQuad }
-        NumberAnimation { target: root; property: "level"; to: 0; duration: 420; easing.type: Easing.InQuad }
+        NumberAnimation { target: root; property: "level"; from: 0; to: 0.28; duration: Theme.durInstant; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "level"; to: 0; duration: Theme.durRise; easing.type: Easing.InQuad }
         ScriptAction { script: root.showing = false }
     }
     Timer {
         id: steady
-        interval: 300
+        interval: 300   // Reduce-motion glow: a fixed hold on purpose (motion tokens are 0 then)
         onTriggered: { root.level = 0; root.showing = false; }
     }
 

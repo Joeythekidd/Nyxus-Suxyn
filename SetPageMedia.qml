@@ -112,7 +112,7 @@ SetPage {
             visible: page.autoAsk
             icon: "warn"
             title: qsTr("Turn off automatic mixes?")
-            sub: qsTr("The mixes Media made for you (named \"Auto · …\") are removed from your mixes list. Your music files are not touched. Turning this back on makes them again.")
+            sub: qsTr("Removes the Auto mixes. Your music files stay.")
             Row {
                 spacing: Theme.s4
                 SetButton {

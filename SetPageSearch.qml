@@ -120,6 +120,8 @@ SetPage {
     function addFolder() {
         var t = String(page.addText).trim().replace(/\/+$/, "");
         if (t === "") { page.addError = qsTr("Type a folder, for example ~/Private"); return; }
+        var segs = t.split("/");
+        if (segs.indexOf("..") >= 0 || segs.indexOf(".") >= 0) { page.addError = qsTr("Type the folder without . or .. in it"); return; }
         if (t === "~") t = page.home;
         else if (t.indexOf("~/") === 0) t = page.home + t.substring(1);
         else if (t.charAt(0) !== "/") t = page.home + "/" + t;
