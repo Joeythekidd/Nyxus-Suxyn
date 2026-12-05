@@ -82,7 +82,8 @@ Item {
     }
 
     // ── a task card (Store install / update): one card per id, updated in place ──────────────
-    // value: -1 busy, 0..1 share, -2 finished (the bar goes, the card then leaves on its own dwell).
+    // value: -1 busy, 0..1 share, -2 finished (the bar goes, the card then leaves on its own dwell),
+    // -3 over and told elsewhere (Nearby Share's own result toast): the card just leaves, none is made.
     // cancel: optional function; it becomes a Cancel button that does NOT close the card.
     property var progCancels: ({})
     property var progMuted: ({})
@@ -94,6 +95,18 @@ Item {
     }
     function progress(id, summary, body, value, cancel) {
         id = String(id);
+        if (value === -3) {
+            var mc = stack.progCancels;
+            delete mc[id];
+            stack.progCancels = mc;
+            delete stack.progMuted[id];
+            var j = stack.rowForProg(id);
+            if (j >= 0) {
+                toastModel.setProperty(j, "progress", -2);      // finished first, so closing it mutes nothing
+                stack.closeKey(toastModel.get(j).key);
+            }
+            return;
+        }
         // closed by hand while it ran: stay quiet until the result, which always shows
         if (stack.progMuted[id] && value !== -2) return;
         if (value === -2) delete stack.progMuted[id];

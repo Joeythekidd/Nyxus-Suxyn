@@ -66,5 +66,16 @@ eq([ctx.clientName({ name: "pixel", ip: "1.1.1.1", mac: "m" }), ctx.clientName({
 eq(ctx.vpnSub({ kind: "wireguard", endpoint: "a.test:1", autoconnect: true, route_all: false }), "WireGuard · a.test:1 · connects at login · VPN network only", "vpn sub");
 eq(ctx.vpnSub({ kind: "openvpn", route_all: true }), "OpenVPN", "vpn sub plain");
 
+// Gate 2 D7: text from the network is never markup
+eq(ctx.plain('<font color="red"><b>RICH</b></font>'), '\u2039font color="red"\u203a\u2039b\u203aRICH\u2039/b\u203a\u2039/font\u203a', "tags lose their brackets");
+eq(/[<>]/.test(ctx.plain("<img src=file:///etc/passwd>")), false, "no angle bracket survives");
+eq(ctx.plain("\u202egnp.exe"), "gnp.exe", "no right-to-left override");
+eq(ctx.plain(null), "", "null is empty");
+eq(ctx.portalSummary({ ssid: "<b>Free</b>" }), "Sign in to \u2039b\u203aFree\u2039/b\u203a", "portal ssid is plain");
+const ev = ctx.cleanEvent({ event: "incoming", from: { alias: "<i>x</i>", fingerprint: "ab" }, files: [{ name: "<b>a</b>.txt", size: 1 }],
+                            text: "<a href=x>link</a>", devices: [{ alias: "<u>p</u>", model: "<s>m</s>", type: "mobile" }], error: "<b>e</b>" });
+eq([/[<>]/.test(JSON.stringify([ev.from.alias, ev.files[0].name, ev.text, ev.devices[0].alias, ev.devices[0].model, ev.error])), ev.raw_text, ev.from.fingerprint],
+   [false, "<a href=x>link</a>", "ab"], "cleanEvent: every display string plain, the message kept raw for Copy");
+
 if (fails) { console.error(fails + " failure(s)"); process.exit(1); }
 console.log("net-logic: all passed");

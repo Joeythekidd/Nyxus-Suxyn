@@ -32,6 +32,15 @@ Singleton {
     property string pendingTitle: ""      // its toast, withdrawn when the offer is answered or gives up
     function _clearPending() { if (ns.pendingTitle !== "") Bus.toastWithdraw(ns.pendingTitle); ns.pendingTitle = ""; ns.pending = null; }
     property var transfers: ({})          // id -> { dir, name, done, total }
+    property var cards: ({})              // ids that have a progress card on screen
+    function _closeCard(k) {
+        var c = ns.cards;
+        if (!c[k]) return;
+        delete c[k];
+        ns.cards = c;
+        Bus.toastProgress("nearby:" + k, "", "", -3, null);   // leaves; the result has its own toast
+    }
+    function _closeCards() { for (var k in ns.cards) ns._closeCard(k); }
     property string note: ""
     property int received: 0
     readonly property bool visible_: ns.ready
@@ -112,6 +121,7 @@ Singleton {
         var e = null;
         try { e = JSON.parse(String(line)); } catch (x) { return; }
         if (!e || !e.event) return;
+        e = L.cleanEvent(e);                 // names, file names and messages come from the network: plain text only
         var who = e.from ? String(e.from.alias || "") : "";
         switch (e.event) {
         case "ready":
@@ -124,6 +134,7 @@ Singleton {
             break;
         case "incoming":
             ns._clearPending();
+            if (e.trusted) break;            // a trusted device that PROVED who it is: no question, the result toast follows
             ns.pending = e;
             var sum = e.kind === "text" ? qsTr("%1 wants to send you a message").arg(who) : qsTr("%1 wants to send you %2").arg(who).arg(L.filesSummary(e.files));
             var body = e.kind === "text" ? String(e.text || "").slice(0, 160) : qsTr("Nearby Share · saved to %1").arg(ns.folder);
@@ -134,37 +145,50 @@ Singleton {
             break;
         case "progress":
             var t = ns.transfers, k = String(e.id);
-            if (e.done >= e.total) { delete t[k]; Bus.toastProgress("nearby:" + k, "", "", -2, null); }
-            else {
+            if (e.done >= e.total) {
+                delete t[k];
+                // a file finished: a card that is showing says 100 %; a fast transfer that never had a
+                // card does not get one now (the result toast says it all)
+                if (ns.cards[k]) Bus.toastProgress("nearby:" + k, e.dir === "in" ? qsTr("Receiving") : qsTr("Sending"), e.name, 1, function () { ns.cancel(k); });
+            } else {
                 t[k] = { dir: e.dir, name: e.name, done: e.done, total: e.total };
+                var cs = ns.cards; cs[k] = true; ns.cards = cs;
                 Bus.toastProgress("nearby:" + k, e.dir === "in" ? qsTr("Receiving") : qsTr("Sending"), e.name + " · " + L.bytesText(e.done) + " / " + L.bytesText(e.total),
                                   L.pct(e.done, e.total), function () { ns.cancel(k); });
             }
             ns.transfers = t;
             break;
         case "received":
-            ns._clearPending(); ns.received += e.count; ns.transfers = ({});
-            Bus.announceWith(qsTr("Received %1 from %2").arg(e.count === 1 ? qsTr("1 file") : qsTr("%1 files").arg(e.count)).arg(who), ns.folder, "Nearby Share", "complete",
+            ns._clearPending(); ns._closeCard(String(e.id)); ns.received += e.count; ns.transfers = ({});
+            var got = e.expected !== undefined && e.expected > e.count ? qsTr("%1 of %2 files").arg(e.count).arg(e.expected)
+                    : e.count === 1 ? qsTr("1 file") : qsTr("%1 files").arg(e.count);
+            Bus.announceWith(qsTr("Received %1 from %2").arg(got).arg(who), ns.folder, "Nearby Share", "complete",
                              [{ text: qsTr("Open folder"), invoke: function () { Quickshell.execDetached(["xdg-open", ns.folder]); } }], false, false);
             break;
         case "text":
             ns._clearPending();
-            var txt = String(e.text || ""), url = L.urlOf(txt), acts = [{ text: qsTr("Copy"), invoke: function () { Run.copy(txt, function () {}, function () {}); } }];
+            var txt = String(e.raw_text || ""), url = L.urlOf(txt), acts = [{ text: qsTr("Copy"), invoke: function () { Run.copy(txt, function () {}, function () {}); } }];
             if (url !== "") acts.push({ text: qsTr("Open"), invoke: function () { Quickshell.execDetached(["xdg-open", url]); } });
-            Bus.announceWith(qsTr("%1 sent you a message").arg(who), txt.slice(0, 200), "Nearby Share", "notification", acts, true, false);
+            Bus.announceWith(qsTr("%1 sent you a message").arg(who), String(e.text || "").slice(0, 200), "Nearby Share", "notification", acts, true, false);
             break;
         case "sent":
-            ns.note = ""; ns.transfers = ({});
+            ns.note = ""; ns.transfers = ({}); ns._closeCard(String(e.id));
             Sys.announce(qsTr("Sent"), qsTr("%1 received it").arg(String(e.to || "")), "Nearby Share", "complete", false);
             break;
         case "declined":
-            ns._clearPending(); ns.note = e.to ? qsTr("%1 declined").arg(String(e.to)) : "";
+            ns._clearPending(); ns._closeCard(String(e.id)); ns.note = e.to ? qsTr("%1 declined").arg(String(e.to)) : "";
             if (e.to) Sys.announce(qsTr("Declined"), qsTr("%1 did not accept it").arg(String(e.to)), "Nearby Share", "notification", false);
             break;
         case "cancelled":
-            ns._clearPending(); ns.transfers = ({}); ns.note = qsTr("Cancelled");
+            ns._clearPending(); ns._closeCard(String(e.id)); ns.transfers = ({}); ns.note = qsTr("Cancelled");
+            if (e.reason === "idle" || e.reason === "sender" || e.reason === "broken") {
+                ns.note = e.count > 0 ? qsTr("The transfer stopped · %1 of %2 files arrived").arg(e.count).arg(e.expected || e.count)
+                                      : qsTr("The transfer stopped before anything arrived");
+                Sys.announce(qsTr("Nearby Share"), ns.note, "Nearby Share", "notification", false);
+            }
             break;
         case "failed":
+            ns._closeCard(String(e.id));
             ns.note = String(e.error || "");
             Sys.announce(qsTr("Nearby Share"), ns.note, "Nearby Share", "notification", true);
             break;
@@ -186,7 +210,7 @@ Singleton {
             return c;
         }
         stdout: SplitParser { onRead: function (line) { ns._event(line); } }
-        onRunningChanged: if (!running) { ns.ready = false; ns.devices = []; ns._clearPending(); ns.transfers = ({}); }
+        onRunningChanged: if (!running) { ns.ready = false; ns.devices = []; ns._clearPending(); ns._closeCards(); ns.transfers = ({}); }
     }
 
     IpcHandler {

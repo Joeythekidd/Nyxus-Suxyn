@@ -2,6 +2,47 @@
 // NetLogic.js — the words and decisions of the network surfaces (Q-034), kept out of the QML so
 // they can be tested: node tests/test_net_logic.js
 
+// ── text that comes from the network ──
+// A device name, a file name, a message, a Wi-Fi name: whoever is on the network chose it. Qt draws a
+// string with a tag in it as rich text (AutoText), so "<font color=red>" would style the card and
+// "<img src=file:///…>" would load a local file. Shown text therefore never carries an angle bracket
+// (they become the look-alikes ‹ ›) nor a right-to-left override. Copy/Open keep the exact original.
+function plain(s) {
+    return String(s === undefined || s === null ? "" : s)
+        .replace(/</g, "\u2039").replace(/>/g, "\u203a")
+        .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
+}
+// every display string of a nearby-io event, made plain; the message itself is kept in raw_text
+function cleanEvent(e) {
+    if (!e || typeof e !== "object") return e;
+    var o = {};
+    for (var k in e) o[k] = e[k];
+    if (o.from && typeof o.from === "object") {
+        var f = {};
+        for (var k2 in o.from) f[k2] = o.from[k2];
+        f.alias = plain(f.alias);
+        o.from = f;
+    }
+    if (o.files && o.files.length !== undefined)
+        o.files = o.files.map(function (x) {
+            if (!x || typeof x !== "object") return plain(x);
+            var c = {};
+            for (var k3 in x) c[k3] = x[k3];
+            c.name = plain(c.name);
+            return c;
+        });
+    if (o.devices && o.devices.length !== undefined)
+        o.devices = o.devices.map(function (d) {
+            var c = {};
+            for (var k4 in d) c[k4] = d[k4];
+            c.alias = plain(c.alias); c.model = plain(c.model); c.type = plain(c.type);
+            return c;
+        });
+    if (o.text !== undefined && o.text !== null) { o.raw_text = String(o.text); o.text = plain(o.text); }
+    ["to", "name", "error", "alias"].forEach(function (k5) { if (o[k5] !== undefined && o[k5] !== null) o[k5] = plain(o[k5]); });
+    return o;
+}
+
 // ── captive portal ──
 // One toast per sign-in episode. An episode is "this network, still behind its login page"; it ends
 // the moment connectivity is anything else, so the next hotel (or the same one after its session
@@ -14,7 +55,7 @@ function portalStep(prevKey, snap) {
     return { key: key, fresh: key !== prevKey, cleared: false };
 }
 function portalSummary(snap) {
-    var ssid = String((snap && snap.ssid) || "");
+    var ssid = plain((snap && snap.ssid) || "");
     return ssid !== "" ? "Sign in to " + ssid : "Sign in to this network";
 }
 function portalBody() {

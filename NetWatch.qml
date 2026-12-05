@@ -45,7 +45,7 @@ Singleton {
         nw.portalError = String(d.error || "");
         if (d.error) return;
         nw.portalState = String(d.state || "");
-        nw.portalSsid = String(d.ssid || "");
+        nw.portalSsid = L.plain(d.ssid || "");          // the network names itself: shown, never as markup
         nw.portalUri = String(d.uri || "");
         nw.portal = !!d.portal;
         var step = L.portalStep(nw.portalKey, d);
