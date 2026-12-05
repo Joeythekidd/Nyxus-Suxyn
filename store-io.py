@@ -268,6 +268,13 @@ def _stub_seal_problem() -> str:
     set-user-id; the folder is ours and not a system folder."""
     if _real_root():
         return "stub mode never runs as the real root"
+    # Q-021c D10: a ":" (or an empty value) would split into extra PATH entries
+    # (/usr/bin, or the current folder for an empty one): refuse before anything else.
+    for _name, _val in (("STORE_STUB_DIR", STUB_DIR), ("STORE_STUB_TOOLS", STUB_TOOLS)):
+        if ":" in _val or "\0" in _val or (_name == "STORE_STUB_DIR" and not _val.strip()):
+            return f"{_name} must be one plain folder (no ':' and not empty)"
+    if "STORE_STUB_TOOLS" in os.environ and not STUB_TOOLS.strip():
+        return "STORE_STUB_TOOLS is set but empty"
     if not STUB_DIR or not os.path.isabs(STUB_DIR) or not os.path.isdir(STUB_DIR):
         return "STORE_STUB_DIR is not an existing absolute folder"
     sd = os.path.realpath(STUB_DIR)
@@ -306,7 +313,8 @@ def _stub_seal_problem() -> str:
 
 
 STUB_PROBLEM = _stub_seal_problem() if STUB else ""
-STUB_PATH = (STUB_DIR + (":" + STUB_TOOLS if STUB_TOOLS and not STUB_PROBLEM else "")) if STUB else ""
+# built from the REAL paths of two vetted single folders, never from the raw strings
+STUB_PATH = (os.path.realpath(STUB_DIR) + (":" + os.path.realpath(STUB_TOOLS) if STUB_TOOLS else "")) if STUB and not STUB_PROBLEM else ""
 if STUB:
     # every subprocess of this process (shutil.which, bare names, the
     # stand-ins' own children) resolves on the sealed PATH only

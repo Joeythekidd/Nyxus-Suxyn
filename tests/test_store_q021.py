@@ -349,6 +349,61 @@ class Transactions(Base):
                     with self.assertRaises(RuntimeError):
                         m._stub_env()
 
+    # ── D10 (Q-021c round 2): ":" in the env values would add PATH entries ──
+    def _colon_case(self, **extra):
+        m = self.module(**extra)
+        self.assertIn("one plain folder", m.STUB_PROBLEM)
+        self.assertEqual(m.STUB_PATH, "", "a refused seal leaves no PATH at all")
+        with self.assertRaises(RuntimeError):
+            m._stub_env()
+        return m
+
+    def test_d10_p8c_colon_in_stub_tools_is_refused(self):
+        # STORE_STUB_TOOLS='<folder>:/usr/bin' (a real folder with harmless entries)
+        d = self.t / "t:/usr/bin"
+        d.mkdir(parents=True)
+        for n in ("sh", "cat", "env"):
+            os.symlink(self.tools / n, d / n)
+        self._colon_case(STORE_STUB_TOOLS=str(d))
+        self._colon_case(STORE_STUB_TOOLS=str(self.tools) + ":/usr/bin")
+
+    def test_d10_p8d_colon_in_stub_dir_is_refused(self):
+        d = self.t / "s:/usr/bin"
+        shutil.copytree(self.stub, d, symlinks=True)
+        self._colon_case(STORE_STUB_DIR=str(d))
+        self._colon_case(STORE_STUB_DIR=str(self.stub) + ":/usr/bin")
+
+    def test_d10_p8e_empty_path_element_is_refused(self):
+        # '<folder>:' = an empty PATH entry = the current folder
+        self._colon_case(STORE_STUB_DIR=str(self.stub) + ":")
+        self._colon_case(STORE_STUB_TOOLS=str(self.tools) + ":")
+        self._colon_case(STORE_STUB_DIR="")
+        m = self.module(STORE_STUB_TOOLS="")
+        self.assertIn("set but empty", m.STUB_PROBLEM)
+
+    def test_d10_stub_path_is_built_from_real_paths(self):
+        link = self.t / "stublink"
+        os.symlink(self.stub, link)
+        m = self.module(STORE_STUB_DIR=str(link))
+        self.assertEqual(m.STUB_PROBLEM, "")
+        self.assertEqual(m.STUB_PATH, f"{os.path.realpath(self.stub)}:{os.path.realpath(self.tools)}")
+
+    def test_d10_a_refused_seal_runs_nothing_end_to_end(self):
+        self.env["STORE_STUB_TOOLS"] = str(self.tools) + ":/usr/bin"
+        d, _ = self.done("install", "pacman", "krita")
+        self.assertFalse(d["ok"])
+        self.assertIn("stub mode refused to run anything", d["error"])
+        self.assertEqual(self.calls(), [], "nothing ran")
+
+    def test_d9_store_pins_rc14_like_rc23(self):
+        # Store.qml has no unit runner: the source rule is checked here and the
+        # click is proved in the fence (an Undo that ended 14 is never offered again)
+        q = (IO.parent / "Store.qml").read_text()
+        self.assertIn("(rc === 23 || rc === 14)", q)
+        self.assertIn('rollbackRefusedRc === 14 ? "stalled" : "refused"', q)
+        self.assertIn('u === "stalled"', q)
+        self.assertIn("Settings ▸ System ▸ Recovery", q.split('u === "stalled"')[1].split("\n")[0])
+
     def test_every_program_store_io_starts_is_gated(self):
         m = self.module()
         self.assertEqual(m.STUB_PROBLEM, "")
