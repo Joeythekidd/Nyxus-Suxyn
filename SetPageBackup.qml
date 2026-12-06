@@ -1884,7 +1884,7 @@ SetPage {
                 Layout.fillWidth: false
                 Layout.preferredWidth: 300
                 text: page.rbRestoreTo
-                placeholder: qsTr("/home/you")
+                placeholder: qsTr("Folder, for example ~/Restored")
                 onTextChanged: page.rbRestoreTo = text
             }
         }
