@@ -679,7 +679,11 @@ Scope {
         function state(): string {
             return JSON.stringify({ shown: column.shownNow(), y: Math.round(column.contentY),
                 contentH: Math.round(column.contentHeight), viewH: Math.round(column.height),
-                dimmed: column.dimmed, editing: column.editing, dragging: column.dragSlug });
+                dimmed: column.dimmed, editing: column.editing, dragging: column.dragSlug,
+                // Q-010f unplug harness: is the main column mapped, on which screen, are the cards live,
+                // what minute the clock holds, how many other screens carry a column
+                visible: win.visible, screen: win.screen ? String(win.screen.name || "") : "",
+                live: root.live, now: Qt.formatDateTime(root.now, "hh:mm"), mirrors: root.mirrorScreens.length });
         }
         function scroll(y: int): string {
             var hi = Math.max(-Theme.s6, column.contentHeight - column.height + Theme.s6);
