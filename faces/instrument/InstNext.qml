@@ -23,6 +23,7 @@ Item {
         spacing: Theme.s4
         NyxIcon { name: nx.icon; size: 16; color: FaceKit.instAcc; anchors.verticalCenter: parent.verticalCenter }
         Text {
+            textFormat: Text.PlainText   // calendar r2 HF1: event text is never markup
             renderType: Theme.textCrisp
             visible: nx.caption !== ""
             textFormat: Text.PlainText
@@ -31,6 +32,7 @@ Item {
             font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted
         }
         Text {
+            textFormat: Text.PlainText   // calendar r2 HF1: event text is never markup
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: nx.title
@@ -42,6 +44,7 @@ Item {
         }
     }
     Text {
+        textFormat: Text.PlainText   // calendar r2 HF1: event text is never markup
         renderType: Theme.textCrisp
         id: valueText
         anchors { right: parent.right; bottom: parent.bottom }

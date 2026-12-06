@@ -1803,6 +1803,8 @@ def _fetch_ics(url: str, account: str = "") -> tuple[str | None, str]:
     import urllib.request
     import nyxus_accounts as acc
     u = _norm_url(url)
+    if re.search(r"[\x00-\x1f\x7f]", u or ""):          # calendar r2 HF2: CR/LF or hidden characters
+        return None, "That web address has a line break or a hidden character in it. Paste it again on one line."
     if account:                                         # a CalDAV account's calendar (nyxus_accounts)
         return acc.fetch_caldav(account, u)
     if not re.match(r"^https://[^/\s]+", u, re.I):
