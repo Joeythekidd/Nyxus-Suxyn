@@ -423,6 +423,34 @@ class FailedRestoresHF(BrowseTests):
         for bad in ("../x", "x", "20261201-100000-7/..", "sys-../x"):
             self.assertFalse(self.fx.run("restore-clean", bad)["ok"], bad)
 
+    def test_killed_mid_copy_listed_and_cleanable(self):
+        # a journal left at "started" by a process that no longer exists, with its hidden .part beside the target
+        rid = "20261205-210000-%d" % 4194999            # above pid_max on this machine's default: never alive
+        self.assertFalse(os.path.exists("/proc/4194999"))
+        docs = self.fx.home / "Documents"
+        part = docs / (".report.odt.nyxus-restore-%s.part" % rid)
+        part.write_text("half")
+        jd = self.fx.state / rid
+        jd.mkdir(parents=True)
+        (jd / "journal.json").write_text(json.dumps({"id": rid, "when": 1, "config": "home", "num": 7,
+                                                     "rel": "alex/Documents/report.odt", "name": "report.odt",
+                                                     "mode": "replace", "dest": str(docs / "report.odt"),
+                                                     "replaced": "", "state": "started"}))
+        r = self.fx.run("restores")["restores"][0]
+        self.assertEqual((r["id"], r["canClean"], r.get("interrupted")), (rid, True, True))
+        c = self.fx.run("restore-clean", rid)
+        self.assertTrue(c["ok"], c)
+        self.assertFalse(part.exists())
+        self.assertEqual((docs / "report.odt").read_text(), "NEW report text")
+        self.assertEqual(self.fx.run("restores")["restores"], [])
+        # a "started" journal whose process is still alive (this test's own pid) is neither listed nor cleaned
+        rid2 = "20261205-210001-%d" % os.getpid()
+        (self.fx.state / rid2).mkdir()
+        (self.fx.state / rid2 / "journal.json").write_text(json.dumps({"id": rid2, "when": 1, "name": "x",
+                                                                       "dest": str(docs / "x"), "state": "started"}))
+        self.assertEqual(self.fx.run("restores")["restores"], [])
+        self.assertFalse(self.fx.run("restore-clean", rid2)["ok"])
+
     def test_system_failed_recorded_listed_and_marked(self):
         rec = self.fx.run("record-system-failed", "20261205-221500-42", "root", "9", "etc/app.conf", "replace")
         self.assertTrue(rec["ok"])
