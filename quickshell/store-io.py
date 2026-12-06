@@ -219,7 +219,10 @@ def _aur_sign() -> tuple[list[str], list[str]]:
         raise RuntimeError("This computer only installs signed package files, and only builds you "
                            "reviewed in the Store are signed. Turn off “build AUR packages without "
                            "review” in Settings > Store and install it from its page, one at a time.")
-    tool, wrap = _root_or_empty("nyxus-pkgsign"), _root_or_empty("nyxus-pkgsign-makepkg")
+    # stub mode (fence proofs): the signing tools are stand-ins too, so a reviewed AUR build runs the
+    # real command line under the kernel seal instead of being refused before it starts
+    _pick = _rb_or_empty if STUB else _root_or_empty
+    tool, wrap = _pick("nyxus-pkgsign"), _pick("nyxus-pkgsign-makepkg")
     ok = False
     if tool and wrap:
         try:
@@ -230,7 +233,7 @@ def _aur_sign() -> tuple[list[str], list[str]]:
     if ok:
         # NYXUS_PKGSIGN_RUN: a fresh id for this one transaction, so the wrapper's pristine copy of the
         # reviewed PKGBUILD (pinned on the helper's first makepkg call) can never come from an older run
-        return ([rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED, "NYXUS_PKGSIGN_RUN=" + os.urandom(16).hex()],
+        return ([_rb("env") if STUB else rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED, "NYXUS_PKGSIGN_RUN=" + os.urandom(16).hex()],
                 ["--makepkg", wrap, "--rebuild"])
     raise RuntimeError("This computer only installs signed package files, and the key that signs "
                        "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
@@ -374,6 +377,9 @@ def _save_overlay(o: dict) -> None:
 if MOCK:
     AUR_HELPER = "/usr/bin/paru"
     HAS_FLATPAK = True
+    # test hook (fence proofs): read the catalog from STORE_CATALOG instead of ~/.config/nyxus
+    if os.environ.get("STORE_CATALOG"):
+        CATALOG = Path(os.environ["STORE_CATALOG"])
 
 
 # ── SEALED PATH (stub mode; incident 12-04 07:46) ─────────────────────────
@@ -1647,7 +1653,8 @@ def _recommended(
     for a in doc.get("apps") or []:
         pkg = a.get("pacman") or ""
         fid = a.get("flatpak") or ""
-        if use_fp and fid:
+        # already installed from the Arch repositories: recommend that copy (Open), never a second one from Flathub
+        if use_fp and fid and not (pkg and pkg in inst):
             out.append(_decorate({
                 "id": pkg or fid,
                 "name": a.get("name") or pkg or fid,
@@ -1780,9 +1787,55 @@ def _list_cmd(cmd: list[str], timeout: int, label: str, errors: list[str], ok_co
     return (r.stdout or "").splitlines()
 
 
+# ── online or not (APP-store finish) ──────────────────────────────────────
+# Read from the kernel's routing tables only: no packet is sent and no socket
+# is opened, so asking is free and works in every test mode. A computer with
+# no default route cannot reach a mirror, Flathub or the AUR. Test modes: the
+# stand-ins' marker file $STUB_STATE/offline (the stub pacman fails the same
+# way), or STORE_OFFLINE=1.
+def _offline_marker() -> bool:
+    if os.environ.get("STORE_OFFLINE") == "1":
+        return True
+    st = os.environ.get("STUB_STATE", "")
+    return bool(MOCK and st and os.path.exists(os.path.join(st, "offline")))
+
+
+def _net() -> dict:
+    if MOCK:
+        off = _offline_marker()
+        return {"online": not off, "why": "no network connection (test mode marker)" if off else ""}
+    routes = 0
+    try:
+        for line in Path("/proc/net/route").read_text().splitlines()[1:]:
+            f = line.split()
+            if len(f) > 3 and f[0] != "lo" and f[1] == "00000000" and (int(f[3], 16) & 1):
+                routes += 1
+    except (OSError, ValueError):
+        pass
+    try:
+        for line in Path("/proc/net/ipv6_route").read_text().splitlines():
+            f = line.split()
+            if len(f) >= 10 and f[0] == "0" * 32 and f[1] == "00" and f[9] != "lo":
+                routes += 1
+    except (OSError, ValueError):
+        pass
+    return {"online": routes > 0, "why": "" if routes else "no network connection (no default route)"}
+
+
+def cmd_net() -> None:
+    json.dump(dict(_net(), ok=True), sys.stdout)
+
+
+OFFLINE_SAY = "This computer is offline, so nothing could be checked. Connect to the internet, then try again."
+
+
 def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
     errors: list[str] = []
     rows = []
+    if MOCK and _offline_marker():
+        # the same honest answer a real check gives offline: no list, no "up to date", no new stamp
+        json.dump({"updates": [], "checked": 0, "errors": [OFFLINE_SAY], "ok": False, "offline": True}, sys.stdout)
+        return
     if MOCK:
         rows = [dict(r) for r in (_fix().get("updates") or []) if r.get("id") not in (_overlay().get("upd") or [])]
         _set_state(checked=int(_time.time()))
@@ -2125,7 +2178,16 @@ _EXPLAIN = (
     # after the transaction started, so it must not claim nothing changed
     (r"not enough free disk space", "There is not enough free disk space. pacman checked before starting, so nothing was changed. Free some space (cleaning up the package cache helps), then try again.", "cache"),
     (r"No space left on device", "The disk filled up while it was working, so it stopped partway: some packages may already be changed and others not. Free some space (cleaning up the package cache helps), then run the system update so everything matches again.", "cache"),
-    (r"invalid or corrupted package|signature from .* is (invalid|unknown trust)|key .* could not be looked up", "A package failed its signature check, so it was not installed. Updating the system usually refreshes the keys.", "upgrade"),
+    # APP-store finish: the three signature/hash failures each get their own words and their own fix
+    (r"required key missing from keyring|key .* could not be looked up|unknown public key|signature from .* is unknown trust",
+     "The key that signed this package is not among this computer's trusted keys, so it was refused and nothing was installed. Update the system first (it brings the newest keys), then try again.", "upgrade"),
+    (r"invalid or corrupted package|signature from .* is (invalid|marginal trust)|checksum|is corrupted",
+     "The downloaded package did not match its signature: the file was damaged or changed on the way. It was not installed and the bad copy was thrown away. Try again to download it fresh; if it keeps failing, the mirror may be broken, so update the system first.", "retry"),
+    # Q-032c: the reviewed-build check (nyxus-pkgsign-makepkg) and the signing step
+    (r"was not built: its build script is not the one you reviewed",
+     "The build script changed after you reviewed it, so nothing was built or installed. Review the new script before trying again.", "review"),
+    (r"signing failed \(nyxus-pkgsign|pacman will refuse the unsigned files",
+     "It was built, but it could not be signed with this computer's build key, so pacman would refuse it. Nothing was installed. Settings > Store shows how to set the key up.", ""),
     (r"target not found|was not found|No remote refs found|Nothing matches", "That package was not found in its source. Nothing was changed.", ""),
     (r"nyxus-pkg-helper: invalid package name: (\S+)", "{0} is not a valid package name, so it was refused before anything ran.", ""),
     (r"nyxus-pkg-helper: not a package file", "That file is not a package file the Store can install.", ""),
@@ -2222,27 +2284,48 @@ def _verify(action: str, source: str, pkgs: list[str]) -> str:
     return f"The package manager said it finished, but {who} is still installed. It is not reported as done; the log below shows what happened."
 
 
+def _after_stop(action: str, source: str, pkgs: list[str], rc: int) -> dict:
+    """What a stopped job really left behind (APP-store finish): checked the same way a success is,
+    so a stop is never reported as "nothing changed" when the package manager had already finished."""
+    if action in ("install", "local", "remove", "orphans"):
+        reached = not _verify(action, source, pkgs)          # "" = the system is in the promised state
+        if action in ("install", "local"):
+            return ({"error": "It had already finished when you pressed Cancel: it is installed.", "stoppedLate": True} if reached
+                    else {"error": "Stopped. It is not installed (checked after the stop).", "fix": "retry"})
+        return ({"error": "It had already finished when you pressed Cancel: it is uninstalled.", "stoppedLate": True} if reached
+                else {"error": "Stopped. It is still installed (checked after the stop).", "fix": "retry"})
+    if action in ("upgrade", "update"):
+        return {"error": "Stopped partway. Some packages may already be updated: run the system update again so everything matches.", "fix": "upgrade"}
+    return {"error": "Stopped.", "fix": "retry"}
+
+
 def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool = True, include_flatpak: bool = True) -> None:
     import signal
     try:
         commands = _upgrade_commands(source, include_aur, include_flatpak) if action == "upgrade" and (source or "").lower() == "all" else [_plan(action, source, pkgs)]
     except Exception as exc:
-        _emit({"event": "done", "ok": False, "error": str(exc)})
+        msg = str(exc)
+        # the recipe changed after the review (its sha256 no longer matches): the one fix is to review it again
+        fix = "review" if ("changed after you reviewed" in msg or "Review the build script first" in msg) else ""
+        _emit({"event": "done", "ok": False, "error": msg, "fix": fix, "detail": ""})
         return
     state = {"proc": None, "cancel": False}
 
     def _on_term(_sig, _frm):
-        state["cancel"] = True
         p = state["proc"]
         if p is not None and p.poll() is None:
             try:
-                p.terminate()
+                # the job runs in its own process group: stop it and everything it started
+                os.killpg(p.pid, signal.SIGTERM)
+                state["cancel"] = True
             except PermissionError:
-                _emit({"event": "line", "text": "The package manager is already running with admin rights and cannot be stopped from here; it will finish by itself."})
+                # it already runs as root (after the password): a user cannot stop it, so it is NOT
+                # reported as stopped; the real result is reported when it finishes
+                _emit({"event": "cancel-refused", "text": "It is already working with administrator rights and cannot be stopped safely now. It will finish by itself, and the result is shown when it does."})
             except OSError:
-                pass
+                state["cancel"] = True
         else:
-            _emit({"event": "done", "ok": False, "cancelled": True, "error": "Cancelled."})
+            _emit({"event": "done", "ok": False, "cancelled": True, "error": "Stopped before anything ran. Nothing was changed."})
             os._exit(0)
 
     signal.signal(signal.SIGTERM, _on_term)
@@ -2266,7 +2349,7 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
         env = _stub_env() if STUB else dict(os.environ, PATH=ROOT_PATH, LC_ALL="C", LANG="C")
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
-                                    errors="replace", bufsize=1, env=env)
+                                    errors="replace", bufsize=1, env=env, start_new_session=True)
         except OSError as exc:
             _emit({"event": "done", "ok": False, "error": f"It could not be started: {exc.strerror or exc}. Nothing was changed.", "fix": ""})
             return
@@ -2285,7 +2368,7 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
                     _emit(pr)
         rc = proc.wait()
         if state["cancel"]:
-            _emit({"event": "done", "ok": False, "cancelled": True, "returncode": rc, "error": "Cancelled."})
+            _emit(dict({"event": "done", "ok": False, "cancelled": True, "returncode": rc}, **_after_stop(action, source, pkgs, rc)))
             return
         if rc != 0:
             _emit(dict({"event": "done", "ok": False, "returncode": rc}, **_explain(action, seen, rc)))
@@ -2410,6 +2493,8 @@ def _pacman_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
 
 
 def _aur_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
+    if MOCK and _offline_marker():
+        return [], "AUR: not searched, this computer is offline"
     if MOCK:
         rows = _mock_pool("aur", words)
         for r in rows:
@@ -2440,6 +2525,8 @@ def _aur_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
 
 
 def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, str]:
+    if MOCK and _offline_marker():
+        return [], "Flathub: only apps already known on this computer were searched (offline)"
     if MOCK:
         rows = _mock_pool("flatpak", words)
         for r in rows:
@@ -2672,6 +2759,7 @@ def _norm_info(b: dict, source: str) -> dict:
         "votes": int(b["Votes"]) if (b.get("Votes") or "").isdigit() else 0,
         "popularity": float(b["Popularity"]) if _re.match(r"^[\d.]+$", b.get("Popularity", "") or "") else 0.0,
         "maintainer": b.get("Maintainer", ""), "outOfDate": b.get("Out-of-date", "") not in ("", "No", "None"),
+        "validatedBy": _split_list(b.get("Validated By", "")),
         "lastModified": _parse_when(b.get("Last Modified", "")),
     }
 
@@ -2835,6 +2923,79 @@ def _as_for(pkg: str, source: str) -> dict:
     return _as_parse(comp)
 
 
+# ── Flatpak sandbox permissions, in plain words (APP-store finish) ─────────
+# From the app's own metadata ([Context] + bus policies): `flatpak info
+# --show-permissions` when installed, else the remote's metadata. Each row says
+# what the app may reach and how much that matters (high = outside its sandbox).
+_FS_WORDS = {"home": "your whole home folder", "host": "every file on this computer", "host-os": "the system's programs and libraries",
+             "host-etc": "the system's settings (/etc)", "xdg-download": "your Downloads folder", "xdg-documents": "your Documents folder",
+             "xdg-music": "your Music folder", "xdg-pictures": "your Pictures folder", "xdg-videos": "your Videos folder",
+             "xdg-desktop": "your Desktop folder", "xdg-config": "your settings folder (~/.config)", "xdg-run": "the session's runtime folder"}
+
+
+def _perm_items(meta: str) -> list[dict]:
+    sec, ctx, bus = "", {}, []
+    for raw in meta.splitlines():
+        ln = raw.strip()
+        if ln.startswith("[") and ln.endswith("]"):
+            sec = ln[1:-1]
+            continue
+        if "=" not in ln:
+            continue
+        k, v = ln.split("=", 1)
+        if sec == "Context":
+            ctx[k.strip()] = [x for x in v.split(";") if x]
+        elif sec in ("Session Bus Policy", "System Bus Policy") and v.strip() in ("talk", "own"):
+            bus.append((sec.startswith("System"), k.strip()))
+    out = []
+    shared, sockets, devices = ctx.get("shared", []), ctx.get("sockets", []), ctx.get("devices", [])
+    if "network" in shared:
+        out.append({"id": "network", "label": "Network access", "risk": "high"})
+    if "x11" in sockets and "fallback-x11" not in sockets:
+        out.append({"id": "x11", "label": "Draws through X11 (can see other X11 windows and keystrokes)", "risk": "high"})
+    if "pulseaudio" in sockets:
+        out.append({"id": "audio", "label": "Plays and can record sound (PulseAudio)", "risk": "medium"})
+    if "ssh-auth" in sockets:
+        out.append({"id": "ssh-auth", "label": "Uses your SSH keys (ssh-agent)", "risk": "high"})
+    if "cups" in sockets:
+        out.append({"id": "cups", "label": "Prints", "risk": "low"})
+    if "pcsc" in sockets:
+        out.append({"id": "pcsc", "label": "Smart cards", "risk": "medium"})
+    if "all" in devices:
+        out.append({"id": "devices:all", "label": "All devices (camera, microphone, USB, game pads)", "risk": "high"})
+    elif "dri" in devices:
+        out.append({"id": "devices:dri", "label": "Graphics acceleration (GPU)", "risk": "low"})
+    for fs in ctx.get("filesystems", []):
+        neg = fs.startswith("!")
+        if neg:
+            continue
+        path, _, mode = fs.partition(":")
+        base = path.split("/", 1)[0]
+        what = _FS_WORDS.get(base) or ("the folder " + path)
+        rw = "reads" if mode == "ro" else ("reads and writes" if mode in ("", "rw") else mode)
+        risk = "high" if base in ("home", "host", "host-os", "host-etc") and mode != "ro" else "medium"
+        out.append({"id": "fs:" + fs, "label": f"{rw.capitalize()} {what}", "risk": risk})
+    for system, name in bus:
+        if name.startswith("org.freedesktop.Flatpak") or name == "org.freedesktop.portal.*":
+            out.append({"id": "bus:" + name, "label": "Can start programs outside its sandbox (" + name + ")", "risk": "high"})
+        elif system:
+            out.append({"id": "bus:" + name, "label": "Talks to a system service (" + name + ")", "risk": "medium"})
+        elif name.startswith("org.mpris."):
+            out.append({"id": "bus:" + name, "label": "Media controls (MPRIS)", "risk": "low"})
+        else:
+            out.append({"id": "bus:" + name, "label": "Talks to " + name, "risk": "low"})
+    return out
+
+
+def _flatpak_permissions(app: str, installed: bool) -> dict:
+    meta = _run(["flatpak", "info", "--show-permissions", app], 10) if installed else ""
+    if not meta.strip():
+        meta = _run(["flatpak", "remote-info", "--show-metadata", "flathub", app], 25)
+    if not meta.strip():
+        return {"sandboxed": True, "known": False, "items": []}
+    return {"sandboxed": True, "known": True, "items": _perm_items(meta)}
+
+
 def cmd_info(source: str, pkg: str) -> None:
     src = (source or "pacman").lower()
     if _bad_pkg(pkg):
@@ -2860,6 +3021,7 @@ def cmd_info(source: str, pkg: str) -> None:
             out["installedSize"] = q["installedSize"] or out.get("installedSize", 0)
             out["requiredBy"] = q["requiredBy"] or out.get("requiredBy", [])
             out["optionalFor"] = q["optionalFor"]
+            out["validatedBy"] = q.get("validatedBy") or []      # how pacman checked it when it was installed
             if not bl:
                 out.update({k: v for k, v in q.items() if v and k not in ("installed",)})
         else:
@@ -2889,6 +3051,8 @@ def cmd_info(source: str, pkg: str) -> None:
                 m = _re.match(r"^\s*([A-Za-z ]+):\s*(.*)$", line)
                 if m and m.group(1).strip() == "Installed":
                     out["installedSize"] = _bytes(m.group(2))
+        if HAS_FLATPAK:
+            out["permissions"] = _flatpak_permissions(pkg, pkg in inst)
     a = _as_for(pkg, src)
     if not out.get("version") and (a.get("releases") or []):
         out["version"] = a["releases"][0].get("version", "")
@@ -3699,7 +3863,7 @@ def cmd_pkgbuild(pkg: str) -> None:
 
 
 def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
-    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT
+    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT, SEARCH_LIMIT
     include_aur = False
     include_flatpak = True
     rest: list[str] = []
@@ -3712,6 +3876,9 @@ def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
             AUR_UNATTENDED = True
         elif a.startswith("--expect="):
             ROLLBACK_EXPECT = a.split("=", 1)[1].strip()
+        elif a.startswith("--limit="):
+            v = a.split("=", 1)[1]
+            SEARCH_LIMIT = max(1, min(5000, int(v))) if v.isdigit() else SEARCH_LIMIT
         elif a.startswith("--reviewed="):
             AUR_REVIEWED = a.split("=", 1)[1].strip().lower()
         elif a in ("--flatpak", "--include-flatpak"):
@@ -3771,6 +3938,8 @@ if __name__ == "__main__":
         cmd_changelog(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
     elif op == "autoupdate":
         cmd_autoupdate()
+    elif op == "net":
+        cmd_net()
     elif op == "lastupdate":
         cmd_lastupdate()
     elif op == "mode":
