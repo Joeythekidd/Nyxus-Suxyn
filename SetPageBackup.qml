@@ -816,6 +816,9 @@ SetPage {
         return qsTr("%1 days ago").arg(Math.round(m / 1440));
     }
     function rbBytesText(b) {
+        var n = Number(b);
+        if (n >= 0 && n < 1048576)   // small files: KB, never "0 MB"
+            return n < 1024 ? qsTr("%1 bytes").arg(Math.round(n)) : qsTr("%1 KB").arg(Math.round(n / 1024));
         var p = page.bkBytes(b);
         return p[1] === "" ? p[0] : p[0] + " " + p[1];
     }
@@ -1030,7 +1033,11 @@ SetPage {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
-                page.rbSay("restore", page.rbJson(this.text), qsTr("The restore stopped without saying why."));
+                var v = page.rbJson(this.text);
+                page.rbSay("restore", v, qsTr("The restore stopped without saying why."));
+                if (v && v.ok && v.to)   // the tool's sentence carries the full path; say it short
+                    page.rbNote = qsTr("Restored into %1 · nothing was overwritten")
+                                      .arg(String(v.to).replace(Quickshell.env("HOME") || "\u0000", "~"));
             }
         }
     }
