@@ -541,5 +541,6 @@ InlayTile 1.0 InlayTile.qml
 SigilMark 1.0 SigilMark.qml
 EdgeDissolve 1.0 EdgeDissolve.qml
 GlassBody 1.0 GlassBody.qml
+BarFiveLayer 1.0 BarFiveLayer.qml
 FogMusic 1.0 FogMusic.qml
 FogIsland 1.0 FogIsland.qml

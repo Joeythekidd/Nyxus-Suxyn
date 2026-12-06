@@ -639,6 +639,14 @@ PanelWindow {
         }
     }
 
+    // bar_five_layer (preview, default off): the real five-layer stack added UNDER (floor/paint/swell) and OVER (edge/seam) his bar
+    readonly property bool fiveOn: SettingsStore.stringValue("bar_five_layer", "off") === "on"
+    Loader {
+        active: seam.fiveOn && seam.ownBody
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        sourceComponent: BarFiveLayer { front: false }
+    }
     GlassBody {
         id: glassBase
         visible: seam.ownBody
@@ -1712,6 +1720,12 @@ PanelWindow {
         visible: seam.ownBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
+    }
+    Loader {
+        active: seam.fiveOn && seam.ownBody
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        sourceComponent: BarFiveLayer { front: true }
     }
 
     // ── THE TILES SEE THE PAINT THROUGH ITS OWN LAYER (bar-fog-perf 2026-12-01) ──
