@@ -16,12 +16,12 @@
 //   view "search"  BEST MATCH hero row  ·  grouped result rows
 //
 // THE MATERIAL is StartSlab (the canonical widget glass with a 0.90 floor,
-// LAYOUT_GRAMMAR 1b/1c) plus the GlassMaterial rim light. Nothing here draws
+// LAYOUT_GRAMMAR 1b/1c). Nothing here draws
 // a layer by hand.
 //
 // ICONS (grammar 9c2): an APP is a squircle plate; a SYSTEM item (a folder, a
 // recent file, lock) is a ring-less glyph in a row that follows the look.
-// The etched-crystal tiles (GlassTile / CrystalGem) are not used here.
+// [iconchip-1206] App icons are the flat IconChip (the one icon look, see AppIcon).
 //
 // `launcher` is the Launcher window. It owns the data, search, the keyboard
 // cursor and every action; this file only shows them and calls back.
@@ -367,69 +367,18 @@ Item {
         onFoundChanged: ai.dead = false
         readonly property string src: ai.dead ? "" : ai.found
         readonly property bool plated: ai.src !== "" && start.isPlated(ai.icon, ai.src)
-        // An APP with no icon at all still sits on the standard plate, its initial where the
-        // logo would be (9c2: an app is always on a plate).
-        readonly property bool letterPlate: ai.src === ""
-        readonly property real plateSize: ai.size - Theme.s2
-        // brand logos are filled shapes: one step smaller than the line glyphs, so a row keeps one optical weight
-        readonly property real logo: ai.plated ? (ai.size >= Theme.s10 ? Theme.s7 : Theme.s6) : ai.size
         width: size; height: size
-        // CONTACT SHADOW (owner polish: "app plates with a fine top highlight and a contact
-        // shadow"): a soft dark pool under every APP plate - the NYXUS icons' own plate (460 of
-        // 512 units: the same box as ai.plateSize), a plate drawn here, a letter plate - set
-        // Theme.s1 low and blurred over Theme.s2, in the deepest ground (Theme.void_, opaque:
-        // the card's ground is itself near-black, so anything lighter does not read). Files
-        // are not apps and never come here (FileMark).
-        RectangularShadow {
-            anchors.centerIn: parent; anchors.verticalCenterOffset: Theme.s1
-            width: ai.plateSize; height: ai.plateSize
-            radius: Theme.rPlate
-            blur: Theme.s2
-            color: Theme.void_
-        }
-        Item {
-            visible: ai.plated || ai.letterPlate
-            anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
-            CutRectFine {
-                anchors.fill: parent; radius: Theme.rPlate
-                gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
-                borderWidth: 1; borderColor: Theme.plateEdge
-            }
-            // THE FINE TOP HIGHLIGHT, as on the NYXUS plates beside it: a 1 px rule a hair
-            // INSIDE the top edge (their arc sits 34 of 460 units in: Theme.s1 at this size),
-            // fading to nothing at both ends. It sat ON the edge at Theme.lookOutlineW (2 px on
-            // Magma), which read as a lit rim rather than a highlight.
-            Rectangle {
-                id: rule
-                readonly property color acc: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
-                                           : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
-                x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
-                    GradientStop { position: 0.5; color: Theme.soften(rule.acc, Theme.aFocus) }
-                    GradientStop { position: 1.0; color: Theme.soften(rule.acc, 0) }
-                }
-            }
-        }
-        Image {
-            id: appImg
-            anchors.centerIn: parent; width: ai.logo; height: ai.logo
-            visible: ai.src !== ""; source: ai.found
-            opacity: ai.plated ? Theme.aLogo : 1
-            sourceSize: Qt.size(Math.round(ai.logo * start.dpr), Math.round(ai.logo * start.dpr))
-            fillMode: Image.PreserveAspectFit; smooth: true
-            onStatusChanged: if (appImg.status === Image.Error) ai.dead = true
-        }
-        Text {
-            visible: ai.letterPlate; anchors.centerIn: parent
-            textFormat: Text.PlainText
-            text: ai.name.charAt(0).toUpperCase()
-            color: Qt.color(Theme.lookLayer[5])
-            opacity: Theme.aLogo
-            font.family: Theme.fUi; font.weight: Font.DemiBold
-            font.pixelSize: ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody
-            renderType: Theme.textCrisp
+        // [iconchip-1206] the flat chip is the shared IconChip (the 9303e1f look, unchanged): NYXUS icons carry
+        // their own plate (ownPlate), any other logo gets the plate drawn, no icon = the initial.
+        IconChip {
+            anchors.fill: parent
+            size: ai.size
+            source: ai.src
+            ownPlate: ai.src !== "" && !ai.plated
+            name: ai.name
+            tone: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
+                : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
+            onLoadFailed: ai.dead = true
         }
     }
 
@@ -591,10 +540,9 @@ Item {
     StartSlab {
         id: slab
         anchors.fill: parent
-        cornerRadius: Theme.r3
-        level: 1
+        cornerRadius: Theme.r2        // [startglass-1206] the widget-card recipe, as AppWindow: r2 + seam + floorOn
+        seam: true
         floorOn: true
-        ground: Theme.elevated
         // The floor is ONE token for every floating surface (grammar s1c,
         // owner 2026-11-28: 0.90 still ghosted over a bright window).
         // StartSlab's own default is still 0.90 for the widget lane, so this
@@ -689,10 +637,8 @@ Item {
                     // treatment, fading in over Theme.durQuick. Start opens with the caret in the field
                     // (Launcher.searchFocusSoon), so the opened card shows the ring.
                     readonly property color wellEdge: Theme.soften(Theme.lookSeam, Theme.aBorder)
-                    SmoothRect { anchors.fill: parent; visible: Prefs.panelChamfer <= 0; radius: Theme.r2
-                        color: search.wellColor; border.width: Theme.lookOutlineW; border.color: search.wellEdge }
-                    CutRectFine { anchors.fill: parent; visible: Prefs.panelChamfer > 0; radius: Theme.r2
-                        color: search.wellColor; borderWidth: Theme.lookOutlineW; borderColor: search.wellEdge }
+                    // [startglass-1206] nested glass = the recipe (WidgetColumn nests StartSlab r2 seam, no floor)
+                    StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true }
                     FocusRing { anchors.fill: parent; radius: Theme.r2; active: dSearch.activeFocus }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
@@ -1148,9 +1094,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.top; anchors.bottomMargin: Theme.s4
                                 width: tipText.implicitWidth + 2 * Theme.s4; height: start.lhLabel + Theme.s2
-                                radius: Theme.r1; antialiasing: true
-                                color: Theme.elevated
-                                border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
+                                StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true; floorOn: true }
                                 Text { id: tipText; anchors.centerIn: parent; textFormat: Text.PlainText; text: fb.modelData.label; color: Theme.text
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                             }
@@ -1168,9 +1112,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: body.height - height - Theme.s8
                 width: hintText.implicitWidth + 2 * Theme.s6; height: Theme.s10
-                radius: Theme.r2; antialiasing: true
-                color: Theme.elevated
-                border.width: 1; border.color: Theme.soften(start.hot0, Theme.aBorder)
+                StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true; floorOn: true }
                 Text { id: hintText; anchors.centerIn: parent; text: start.dragHint; color: Theme.text
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             }
@@ -1187,13 +1129,4 @@ Item {
         }
     }
 
-    // the rim light over the whole card
-    GlassMaterial {
-        anchors.fill: parent
-        focused: start.open
-        driftOffset: 0.0
-        paneScreenX: start.paneScreenX; paneScreenY: start.paneScreenY
-        screenW: start.screenW; screenH: start.screenH
-        radiusTL: Theme.r3; radiusTR: Theme.r3; radiusBR: Theme.r3; radiusBL: Theme.r3
-    }
 }

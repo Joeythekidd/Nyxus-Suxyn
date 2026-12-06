@@ -555,13 +555,13 @@ Scope {
                                     border.width: 1
                                     border.color: Theme.soften(Theme.lookSeam, 0.35)
                                 }
-                                Image {
+                                // [iconchip-1206] the no-thumbnail app icon is the flat IconChip (decision #95)
+                                SetAppIcon {
                                     anchors.centerIn: parent
                                     visible: !thumb.has
-                                    width: Math.min(56, thumb.height * 0.5); height: width
-                                    sourceSize.width: 112; sourceSize.height: 112
-                                    source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
-                                    fillMode: Image.PreserveAspectFit
+                                    size: Math.round(Math.min(56, thumb.height * 0.5))
+                                    icon: String(cardSlot.modelData.icon || "")
+                                    name: String(cardSlot.modelData.title || cardSlot.modelData.icon || "")
                                     opacity: 0.9
                                 }
                                 Loader {

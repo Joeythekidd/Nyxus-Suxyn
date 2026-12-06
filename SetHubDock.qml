@@ -639,13 +639,12 @@ Item {
                                           : Theme.soften(Theme.lookSeam,
                                                          appHov.hovered ? 0.9 : 0.4)
 
-                            CrystalGem {
+                            // [iconchip-1206] the dock cell's app icon is the flat IconChip (decision #95)
+                            SetAppIcon {
                                 anchors.centerIn: parent
-                                width: 28
-                                height: 28
-                                hot: appHov.hovered
-                                on: appCell.modelData.running
-                                iconName: appCell.modelData.icon
+                                icon: String(appCell.modelData.icon || "")
+                                name: String(appCell.modelData.name || "")
+                                size: 28
                             }
 
                             // The running pip: a small filled mark at the

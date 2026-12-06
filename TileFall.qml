@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 // Nyxus Suxyn — the reflection under ONE bar tile (a launcher tile or the NYXUS Start button).
 // [barrefl2-1206] Every tile on the bar carries this: the same Reflection.qml recipe, ONE constant gain
 // (`gain`, the value the wordmark's fall always used) and ONE constant tint, so every fall is the same
-// brightness. Content is a COPY of the tile (glass body + glyph or label) because a shader cannot draw
+// brightness. Content is a COPY of the tile (the IconChip plate + glyph or label) because a shader cannot draw
 // inside Reflection's hidden capture.
 import QtQuick
 
@@ -10,7 +10,6 @@ Reflection {
     id: f
     property real tileW: 40
     property real tileH: 40
-    property int tileRad: 11
     property string glyphUrl: ""        // launcher tile: the etch glyph
     property string label: ""           // Start button: the wordmark
     property font labelFont
@@ -28,22 +27,32 @@ Reflection {
         xScale: f.grow
         yScale: f.grow
     }
+    // the IconChip plate, as plain nodes (Rectangle, not CutRectFine/shadow: a shader cannot draw inside the capture)
     Rectangle {
         anchors.fill: parent
-        radius: f.tileRad
+        radius: Theme.rPlate
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.soften(Theme.tealGlow, 0.40) }
-            GradientStop { position: 0.55; color: Theme.soften(Theme.text, 0.10) }
-            GradientStop { position: 1.0; color: Theme.soften(Theme.copper, 0.45) }
+            GradientStop { position: 0.0; color: Theme.plateTop }
+            GradientStop { position: 0.5; color: Theme.plateMid }
+            GradientStop { position: 1.0; color: Theme.plateFoot }
         }
         border.width: 1
-        border.color: Theme.soften(Theme.tealGlow, 0.70)
+        border.color: Theme.plateEdge
+        Rectangle {   // the fine top highlight
+            x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Theme.soften(Qt.color(Theme.lookLayer[0]), 0) }
+                GradientStop { position: 0.5; color: Theme.soften(Qt.color(Theme.lookLayer[0]), Theme.aFocus) }
+                GradientStop { position: 1.0; color: Theme.soften(Qt.color(Theme.lookLayer[0]), 0) }
+            }
+        }
     }
     Image {
         visible: f.glyphUrl !== ""
         anchors.centerIn: parent
-        width: 26; height: 26
-        sourceSize: Qt.size(104, 104)
+        width: Math.round(f.tileH * 0.62); height: width
+        sourceSize: Qt.size(Math.round(width * 4), Math.round(width * 4))
         smooth: true; mipmap: true
         source: f.glyphUrl
     }

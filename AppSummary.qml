@@ -184,12 +184,13 @@ Item {
                         size: 32
                     }
                     // it named none: its own window mark, never a cog
-                    CrystalGem {
+                    // [iconchip-1206] the flat IconChip (decision #95)
+                    SetAppIcon {
                         anchors.centerIn: parent
-                        width: 28; height: 28
                         visible: sum.ownMark && sum.winIcon !== ""
-                        iconName: sum.winIcon
-                        on: true
+                        icon: sum.winIcon
+                        name: sum.winIcon
+                        size: 28
                     }
                 }
             ]

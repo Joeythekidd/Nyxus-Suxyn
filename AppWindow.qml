@@ -381,14 +381,15 @@ FloatingWindow {
                 anchors.rightMargin: Theme.s3
                 spacing: Theme.s3
 
-                CrystalGem {
+                // [iconchip-1206] the title-bar app icon is the flat IconChip (decision #95)
+                SetAppIcon {
                     visible: win.iconName.length > 0
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
                     Layout.alignment: Qt.AlignVCenter
-                    iconName: win.iconName
-                    hot: headerHov.hovered
-                    on: win.open
+                    icon: win.iconName
+                    name: win.titleText
+                    size: 28
                 }
 
                 // ── APP KIT · the window's own type ─────────────────────
