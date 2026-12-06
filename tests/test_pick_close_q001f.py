@@ -33,7 +33,11 @@ class AppWindowClose(unittest.TestCase):
     def test_binding_restored_in_both_branches(self):
         # consumer cleared `open` -> rebind now; consumer kept it -> rebind on the next turn (shows its question)
         self.assertIn("if (!win.open) win._rebindVisible();", self.h)
-        self.assertIn("Qt.callLater(win._rebindVisible)", self.h)
+        self.assertIn("reshowTimer.restart()", self.h)
+        self.assertNotIn("Qt.callLater(win._rebindVisible)", self.src, "Q-001g: re-show only after the close finished")
+        rs = block(self.src, "function _reshow()")
+        self.assertIn("win.visible = false;", rs)
+        self.assertIn("reshowCheck.restart();", rs)
         rb = block(self.src, "function _rebindVisible()")
         self.assertIn("win.visible = Qt.binding(function () { return win.open; });", rb)
 
@@ -58,6 +62,13 @@ class FilesPick(unittest.TestCase):
         rp = block(self.src, "function raisePick()")
         self.assertIn("WinCtl.focus(a)", rp)
         self.assertIn("onHyprAddressChanged: if (win.pickRaise", self.src)
+
+    def test_busy_raises_once_per_request(self):
+        # Q-001g HF1: the portal retries every 150 ms; raising on each retry trapped focus
+        sp = block(self.src, "function startPick(")
+        self.assertIn("if (String(outPath) !== win.pickBusyFrom) { win.pickBusyFrom = String(outPath); win.raisePick(); }", sp)
+        fp = block(self.src, "function finishPick(")
+        self.assertIn('win.pickBusyFrom = "";', fp)
 
     def test_pickstate_reports_mapped_and_owner(self):
         ps = block(self.src, "function pickstate()")

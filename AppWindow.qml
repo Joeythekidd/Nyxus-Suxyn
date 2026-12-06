@@ -273,10 +273,35 @@ FloatingWindow {
     //   · the consumer kept `open` on purpose (an unsaved-changes question, Viewer / ShotEditor) -> the window
     //     comes straight back with its question, as a close with unsaved work does on Windows and macOS.
     // `open` itself is never assigned here: that would cut the consumer's binding to its Bus flag.
+    // Q-001g (2026-12-05): the kept-open re-show waits for the compositor to FINISH the close. Re-showing
+    // from Qt.callLater ran while the old surface was still being torn down, so the request was lost and the
+    // window stayed open-but-invisible for good (Gate 2 run vq001f-G: Viewer with an unsaved edit). Now a
+    // timer re-shows it once the old surface is gone, from a clean hidden state (visible=false, then the
+    // binding), and a check after that tries again (at most 3 times) if the window still is not up.
     property bool _rebinding: false
+    property int _reshowTries: 0
     function _rebindVisible() {
         win._rebinding = false;
         win.visible = Qt.binding(function () { return win.open; });
+    }
+    function _reshow() {
+        if (!win.open) { win._reshowTries = 0; win._rebindVisible(); return; }   // closed meanwhile: plain rebind
+        win.visible = false;            // from a clean hidden state, so the binding below really maps a new surface
+        win._rebindVisible();
+        reshowCheck.restart();
+    }
+    Timer { id: reshowTimer; interval: 220; onTriggered: win._reshow() }
+    Timer {
+        id: reshowCheck
+        interval: 450
+        onTriggered: {
+            if (win.open && !win.visible && win._reshowTries < 3) {
+                win._reshowTries += 1;
+                console.warn("AppWindow: '" + win.titleText + "' did not come back; trying again (" + win._reshowTries + ")");
+                win._rebinding = true;
+                reshowTimer.restart();
+            } else win._reshowTries = 0;
+        }
     }
     onVisibleChanged: {
         if (win.visible) { win.sizeReady = false; sizeArm.restart(); WinCtl.claim(win); }
@@ -288,7 +313,7 @@ FloatingWindow {
                 // kept open: show it again once this close has finished (not from inside the change handler)
                 console.info("AppWindow: '" + win.titleText + "' kept open after a compositor close; showing it again");
                 win._rebinding = true;
-                Qt.callLater(win._rebindVisible);
+                reshowTimer.restart();
             }
         }
     }
