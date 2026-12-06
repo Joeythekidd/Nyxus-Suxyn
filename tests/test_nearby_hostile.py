@@ -600,5 +600,34 @@ class Fairness(Base):
         self.assertEqual(size, 12, "only the normal window may let one-shot fakes in")
 
 
+class NameCleaning(unittest.TestCase):
+    """Q-034d fix r1 (verifier r3 D1/D3 on the daemon side) and the queue-place note."""
+    def mod(self):
+        return tni.Misc("test_safe_name").mod()
+
+    def test_format_characters_and_dot_look_alikes_never_reach_the_list(self):
+        m = self.mod()
+        for cp in (0xfff9, 0xfffa, 0xfffb, 0x13430, 0x1343f, 0x70f, 0x600, 0x605, 0x6dd, 0x890, 0x891, 0x8e2, 0x110bd, 0x110cd, 0x200b, 0xad, 0xe0041, 0x2800):
+            self.assertEqual(m.clean_alias("Robin phone" + chr(cp)), "Robin phone", hex(cp))
+        for dot in "\u00b7\u2022\u2219\u22c5\u2027\u30fb\uff65\u2024":
+            got = m.clean_alias("Robin phone  %s  trusted" % dot)
+            self.assertEqual(got, "Robin phone trusted", repr(dot))
+            self.assertNotIn(dot, got)
+        self.assertEqual(m.clean_alias(""), "")
+        self.assertEqual(m.clean_alias("\u200b\u2800"), "")
+        self.assertEqual(m.clean_alias("x" * 200), "x" * 60)
+        self.assertEqual(m.clean_alias("a\nb\tc"), "abc")
+
+    def test_a_reserved_slot_that_makes_no_room_keeps_its_queue_place(self):
+        m = self.mod()
+        m.RESERVED_MIN_AGE = 0.0
+        n = m.Node.__new__(m.Node)
+        n.cand = m.OrderedDict(); n.resv = m.deque()
+        self.assertFalse(n._reserved_ok_locked("fp1"))          # first announce: queued
+        time.sleep(0.01)
+        self.assertTrue(n._reserved_ok_locked("fp1"))           # second: a reserved slot
+        self.assertIn("fp1", n.cand, "its place in the queue is only spent once it is listed")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
