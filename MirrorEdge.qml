@@ -86,7 +86,7 @@ Item {
     // not a pie. No Canvas. No ctx.fill. No ctx.arc.
 
     // ── the fall, all of it, in one band ────────────────────────────
-    // ⚠ TRK-3543 — this WAS four axis-aligned Rectangles (top, bottom, left,
+    // ⚠ this WAS four axis-aligned Rectangles (top, bottom, left,
     // right), each inset by the corner radius so a straight strip could not
     // overhang a bend. The comment above still records the consequence: "Fall
     // strips still stop at the radius — a gap, not a pie." That gap is real.

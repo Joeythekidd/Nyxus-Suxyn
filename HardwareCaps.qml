@@ -56,7 +56,7 @@ Singleton {
     property string lastError: ""
     property string lastNote: ""
 
-    // TRK-3435 — shipped-first PATH, composed in QML and applied through
+    // shipped-first PATH, composed in QML and applied through
     // `env`, so argv never crosses a shell. It governs which copy of the
     // helper runs AND which copy pkexec elevates, since pkexec resolves a
     // bare program name through the CALLER's path. Ruling:

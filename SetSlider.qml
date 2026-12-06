@@ -78,7 +78,7 @@ Item {
         return Math.max(sld.from, Math.min(sld.to, c));
     }
 
-    // TRK-3462: `_commit` used to do `sld.value = q`, and a JS assignment
+    // `_commit` used to do `sld.value = q`, and a JS assignment
     // DESTROYS the `value:` binding — the default store binding in key-bound
     // mode, the host's own (`value: Sys.volume`) in driven mode. After the
     // first touch the slider stopped following anything: a Reset of the page,

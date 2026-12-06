@@ -28,12 +28,12 @@ SetPage {
     readonly property bool paintOn: SettingsStore.boolValue("swirl_enabled", true)
     readonly property string motion: SettingsStore.stringValue("swirl_motion", "ambient")
     readonly property bool musicOn: SettingsStore.boolValue("swirl_music", true)
-    // TRK-3711 · default MUST match Prefs.qml's adapter (true), the standing
+    // default MUST match Prefs.qml's adapter (true), the standing
     // rule on this page: the page and the shell are two readers of one file,
     // and a disagreeing default reads OFF here while the bar turns over.
     readonly property bool spectrumOn: SettingsStore.boolValue("bar_spectrum", true)
     readonly property bool mediaPop: SettingsStore.boolValue("media_bar_pop", true)
-    // TRK-3812 · SYNCED LYRICS. Default MUST match Prefs.qml's adapter
+    // SYNCED LYRICS. Default MUST match Prefs.qml's adapter
     // (false), the standing rule at the top of this file — and here it is
     // more than a display bug: a page that read ON while the shell read OFF
     // would be telling the owner he had consented to something he had not.
@@ -59,7 +59,7 @@ SetPage {
     // the caption Prefs.nearPlate, the switch the store, and could disagree)
     readonly property bool planetOn: SettingsStore.boolValue("magma_planet", true)
     readonly property bool helpOn: SettingsStore.boolValue("settings_help", false)
-    // TRK-3492 · PAINT STRENGTH. `swirl_intensity` is read by nine surfaces
+    // PAINT STRENGTH. `swirl_intensity` is read by nine surfaces
     // (Bar, BarSeam, Spill, Frame, SidePanel x2, Launcher, PowerMenu,
     // SwirlChip) and the GTK Settings twin has shipped a slider for it since
     // nyxus_settings.py:4412 — but this page, the one the shell actually
@@ -96,7 +96,7 @@ SetPage {
         return u.indexOf("file://") === 0 ? u.slice(7) : u;
     }
 
-    // TRK-4219: Ghostty is not QML and cannot bind to Prefs.lookSet. The
+    // Ghostty is not QML and cannot bind to Prefs.lookSet. The
     // static config includes a generated override, so every Settings writer
     // that changes look_set also asks the terminal generator to refresh it.
     function writeGhosttyLook(look) {
@@ -138,7 +138,7 @@ SetPage {
         onExited: function (code) { page.track(code, qsTr("Could not switch the sound theme.")); }
     }
 
-    // TRK-3812 · the lyrics helper probe. One shot, when the page opens, and
+    // the lyrics helper probe. One shot, when the page opens, and
     // never again — `--probe` makes NO network request by design (see
     // `lyricsHelper` above). An exit code that is not 0, or a body that does
     // not parse, both mean "not installed", because an answer we cannot read
@@ -463,7 +463,7 @@ SetPage {
             }
         }
 
-        // ── TRK-4161 · the swirl colour, which does nothing under MAGMA ───
+        // ── the swirl colour, which does nothing under MAGMA ───
         // Owner: "anything clicked on actually works and goes to what it
         // should go to". Theme.paintRamp opens with `if (lookMagma) return
         // theme.lookLayer;` and never reads Prefs.swirlPreview, so under MAGMA
@@ -555,7 +555,7 @@ SetPage {
                 }
             }
 
-            // TRK-4165 — THE NEAR PLATE SWITCH. Only shown under MAGMA,
+            // THE NEAR PLATE SWITCH. Only shown under MAGMA,
             // because that is the only look that mounts a near plate over
             // Starlight; on ICE the key reads true and does nothing, and a
             // switch that does nothing is what this page is audited to not
@@ -660,7 +660,7 @@ SetPage {
             }
         }
 
-        // TRK-3711 · THE MUSIC VISUALISER. Owner 2026-09-01, having seen it:
+        // THE MUSIC VISUALISER. Owner 2026-09-01, having seen it:
         // "yes it will need its own setting."
         //
         // Directly under FOLLOW MUSIC and dependent on it: the row is
@@ -721,7 +721,7 @@ SetPage {
         tone: page.tone
         note: qsTr("When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same place a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app. Synced lyrics send only the artist, title and length of the playing track to lrclib.net, and each track is asked about once.")
 
-        // TRK-3812 · SYNCED LYRICS — the one control in this build that lets
+        // SYNCED LYRICS — the one control in this build that lets
         // anything leave the machine, so the sub IS the consent and it
         // names the site. That is why this sub is the one on the page that
         // is allowed to run past one line: the full consent text stays.
@@ -761,7 +761,7 @@ SetPage {
         }
     }
 
-    // TRK-4170 — the only control over how much of ITSELF this window says.
+    // the only control over how much of ITSELF this window says.
     //
     // Owner: "i dont remember all the texts under everything i thought i got
     // rid of that and made it look more professnla". He was right that it was
@@ -792,7 +792,7 @@ SetPage {
         }
     }
 
-    // TRK-3424/TRK-3425: the sky and the Start style used to have FULL
+    // the sky and the Start style used to have FULL
     // pickers here AND on their own pages — the same key sold twice, and
     // this page's reset row reset settings that belong to Background and
     // Taskbar. One owner each now (Background owns `sky_mode`, it has the
@@ -824,7 +824,7 @@ SetPage {
         }
     }
 
-    // TRK-1261 — every key this page writes, and ONLY this page's keys:
+    // every key this page writes, and ONLY this page's keys:
     // `sky_mode` and `launcher_style` left with their pickers (TRK-3424/25).
     // ⚠ `mark_theme` IS IN THIS LIST NOW, AND THE `onCleared` HANDLER IS WHY.
     // TRK-3746. It was excluded until 2026-09-06 for a real reason, recorded

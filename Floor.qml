@@ -8,7 +8,7 @@ PanelWindow {
     id: floor
 
     readonly property bool onTv: floor.screen && String(floor.screen.name || "").indexOf("HDMI") === 0
-    // TRK-4150 — was `onTv || Prefs.arcadeMode`, which meant any screen whose
+    // was `onTv || Prefs.arcadeMode`, which meant any screen whose
     // name began with HDMI got the ten-foot browser across all of it, with no
     // way for a user to decline: `arcadeMode` is NYXUS_ARCADE out of the
     // environment, a developer's lever rather than a setting. The ISO copies
