@@ -56,6 +56,7 @@ import Quickshell.Services.SystemTray
 import Quickshell.Io
 import QtQuick
 import QtQuick.Effects
+import "SetIcons.js" as SetIcons
 
 PanelWindow {
     id: bar
@@ -1319,7 +1320,7 @@ PanelWindow {
             // image drawn at x = 317.4 is resampled across the pixel grid, which
             // smears every vertical edge in it. That is the other half of "the
             // pixels in them look messed up".
-            width: Math.ceil(mark.width + Theme.s5 + wordmark.width)
+            width: Math.ceil(wordmark.width)
             // 34 px was the drawn row; the TapHandler lived on it, so the
             // Start hit target was shorter than Theme.barHeight (52). The
             // disc stays 28. Extra height is empty hit pad, not a bigger mark.
@@ -1341,21 +1342,22 @@ PanelWindow {
             Binding { target: BarGeo; property: "sigilX"; value: sigil.x }
             Binding { target: BarGeo; property: "sigilLit"; value: sigil.lit }
             Binding { target: BarGeo; property: "sigilEngaged"; value: Bus.launcherOpen }
-            Sigil {
-                id: mark
-                visible: !bar.inlayOn
+            // [barrefl-1206] The alien mark is gone: the wordmark IS Start. `floorLine` is
+            // the 28 px box the mark used to occupy (centred on the bar row), kept as the
+            // wordmark's and its reflection's baseline so neither moves vertically.
+            Item {
+                id: floorLine
+                width: 0
+                height: 28
                 anchors.verticalCenter: parent.verticalCenter
-                lit: sigil.lit
-                engaged: Bus.launcherOpen
             }
 
             Text {
                 renderType: Theme.textCrisp
                 id: wordmark
                 anchors {
-                    left: mark.right
-                    leftMargin: Theme.s5
-                    bottom: mark.bottom
+                    left: parent.left
+                    bottom: floorLine.bottom
                 }
                 text: "NYXUS"
                 // The product signature, and the one place `fMark` belongs.
@@ -1398,26 +1400,17 @@ PanelWindow {
             // reflection lights up with the real one instead of drifting.
             Reflection {
                 visible: bar.barMirrors
-                x: mark.x
-                anchors.top: mark.bottom
+                x: 0
+                anchors.top: floorLine.bottom
                 anchors.topMargin: bar.reflectGap
                 width: sigil.width
-                height: mark.height
+                height: floorLine.height
                 gain: 1.35
-                Sigil {
-                    id: markMirror
-                    visible: !bar.inlayOn
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    lit: sigil.lit
-                    engaged: Bus.launcherOpen
-                }
                 Text {
                     renderType: Theme.textCrisp
                     anchors {
-                        left: markMirror.right
-                        leftMargin: Theme.s5
-                        bottom: markMirror.bottom
+                        left: parent.left
+                        bottom: parent.bottom
                     }
                     // Bound to the wordmark, never retyped: the product
                     // signature exists once in this file.
@@ -1698,8 +1691,56 @@ PanelWindow {
                     // MultiEffect now sits on the Reflection, which is the same
                     // node in the same place. Proof it is unchanged:
                     // `docs/proof/bar-mirror-0907/`.
+                    // [barrefl-1206] With the inlay on the real tile lives in the seam window, so
+                    // `icon` (the old gem) is hidden and had nothing to mirror. The fall is now the
+                    // same Reflection.qml recipe as the wordmark's (gain 1.35, reflectGap, squash,
+                    // reflectAlpha), poured from a COPY of the tile (glass body + glyph; a shader
+                    // cannot draw inside the hidden capture, so the glyph is the plain etch image).
+                    // This also replaces the old "root" pip line: running / focused is shown by how
+                    // bright that fall is (idle dim, running brighter, focused brightest).
                     Reflection {
-                        visible: true
+                        id: tileFall
+                        visible: bar.barMirrors && bar.inlayOn
+                        readonly property real tileSize: 40            // InlayTile's default size
+                        readonly property real lift: slot.hovered ? 3 : 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        // contact line = the tile's bottom edge (BarInlay tileCy + size / 2)
+                        y: slot.height - (16 + Theme.barHeight / 2 - tileSize / 2) - lift + bar.reflectGap
+                        width: tileSize
+                        height: tileSize
+                        gain: 1.35
+                        strength: slot.rv * (slot.modelData.focused ? 1.0
+                                           : (slot.hovered ? 0.85
+                                           : (slot.modelData.running ? 0.70 : 0.34)))
+                        Behavior on strength { NumberAnimation { duration: Theme.durQuick } }
+                        transform: Scale {
+                            origin.x: tileFall.tileSize / 2
+                            origin.y: 0
+                            xScale: slot.hovered ? 1.08 : 1.0
+                            yScale: slot.hovered ? 1.08 : 1.0
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 11
+                            gradient: Gradient {
+                                GradientStop { position: 0.0; color: Theme.soften(slot.tone, 0.40) }
+                                GradientStop { position: 0.55; color: Theme.soften(Theme.text, 0.10) }
+                                GradientStop { position: 1.0; color: Theme.soften(Theme.copper, 0.45) }
+                            }
+                            border.width: 1
+                            border.color: Theme.soften(slot.tone, 0.70)
+                        }
+                        Image {
+                            anchors.centerIn: parent
+                            width: 26; height: 26
+                            sourceSize: Qt.size(104, 104)
+                            smooth: true; mipmap: true
+                            source: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), "#ffffff", Theme.aGlyphFaint)
+                        }
+                    }
+                    // The legacy (inlay off) fall: the gem itself, as before.
+                    Reflection {
+                        visible: bar.barMirrors && !bar.inlayOn
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: icon.y + icon.height + bar.reflectGap
                         width: icon.width
@@ -1711,79 +1752,8 @@ PanelWindow {
                             xScale: slot.mag
                             yScale: slot.mag
                         }
-                        // ── TRK-4124 · the fall is the STONE, not the file ──
-                        // This mirrored `Quickshell.iconPath(...)` — the raw
-                        // theme PNG — because a ShaderEffect draws nothing
-                        // inside a Reflection's hidden capture. It rendered,
-                        // and it was invisible: the shipped app marks are
-                        // dark maroon, colorisation keeps luminance, and the
-                        // band measured 71/255 against a 66/255 seam. The
-                        // owner read that as "the reflections are gone", and
-                        // for every purpose that matters they were.
-                        //
-                        // `mirrorOf` captures the gem that is actually on
-                        // screen, so the fall carries the ember etch, the
-                        // rim and the hover lift — and needs no tint, because
-                        // it is already the right colour by construction.
-                        // Under ICE it is the ice gem, for the same reason.
                         mirrorOf: icon
-
-                        // ⚠ THE FALL MUST DIE BEFORE THE SCREEN DOES.
-                        // This is the other half of why the dock looked as
-                        // though it had no reflection at all. The bar window
-                        // is 106 px and its bottom edge IS the bottom edge of
-                        // the monitor — there is no floor below it to fall
-                        // onto. A 54 px box starting at the contact line runs
-                        // to y=138, so thirty-odd pixels of the fall were
-                        // being asked for in a place that cannot be drawn.
-                        //
-                        // `depth` is a fraction of the box, and the box has
-                        // to stay 54 so the mirrored gem keeps the gem's
-                        // proportions. 0.40 x 54 = 21.6 px, and there are 22
-                        // between the contact line and the screen edge: the
-                        // fall reaches nothing exactly where the world ends,
-                        // so nothing is cut — it is finished. In absolute
-                        // pixels that is the same ~20 px fall the sigil's
-                        // reflection makes (0.667 x 28 = 18.7), which is what
-                        // "part of the same build" means on a bar where the
-                        // two objects are different sizes.
                         depth: 0.40
-                    }
-
-                    // ── the Root · state in the seam ─────────────────────
-                    // A second tick appears when the app owns more than one
-                    // window, which is the one piece of information a taskbar can
-                    // give you for free and both Windows and macOS throw away.
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: slot.height - 9
-                        spacing: 3
-                        Repeater {
-                            model: (slot.modelData.windows && slot.modelData.windows.length > 1) ? 2 : 1
-                            delegate: Rectangle {
-                                id: rootMark
-                                required property int index
-                                height: 2
-                                radius: 1
-                                width: {
-                                    var multi = slot.modelData.windows
-                                                && slot.modelData.windows.length > 1;
-                                    if (slot.modelData.focused) return multi ? 13 : 28;
-                                    if (slot.modelData.running) return multi ? 7 : 14;
-                                    return slot.hovered ? 8 : 0;
-                                }
-                                color: slot.tone
-                                opacity: slot.modelData.focused ? 1.0 : 0.62
-                                Behavior on width {
-                                    NumberAnimation {
-                                        duration: Theme.durBase
-                                        easing.type: Easing.Bezier
-                                        easing.bezierCurve: Theme.curveMove
-                                    }
-                                }
-                                Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-                            }
-                        }
                     }
 
                     HoverHandler {

@@ -649,3 +649,18 @@ function glyphEtchUrl(name, color, faint) {
     _etchCache[key] = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
     return _etchCache[key];
 }
+
+// [barrefl-1206] the bar's house glyph for a dock entry (shared by the inlay tile and its reflection)
+function dockGlyph(e) {
+    var k = String(e.key || "").toLowerCase(), i = String(e.icon || "").toLowerCase(), n = String(e.name || "").toLowerCase();
+    var m = { browser: "globe", files: "folder", terminal: "term", media: "media", settings: "gear" };
+    if (m[k]) return m[k];
+    var h = i + " " + k + " " + n;
+    var rules = [["term", "term"], ["konsole", "term"], ["kitty", "term"], ["chrom", "globe"], ["firefox", "globe"], ["browser", "globe"],
+                 ["kate", "doc"], ["gedit", "doc"], ["edit", "doc"], ["code", "code"], ["music", "music"], ["spotify", "music"],
+                 ["mail", "mail"], ["thunderbird", "mail"], ["calc", "calc"], ["calendar", "cal"], ["photo", "img"], ["image", "img"],
+                 ["video", "video"], ["mpv", "video"], ["vlc", "video"], ["file", "folder"], ["thunar", "folder"], ["setting", "gear"],
+                 ["steam", "pad"], ["game", "pad"], ["note", "note"]];
+    for (var j = 0; j < rules.length; j++) if (h.indexOf(rules[j][0]) >= 0) return rules[j][1];
+    return resolve(e.icon).known ? resolve(e.icon).glyph : "apps";
+}
