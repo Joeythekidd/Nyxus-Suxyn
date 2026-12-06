@@ -2177,7 +2177,13 @@ Item {
         // Zero is the resting value, not a stand-in: the shader reads
         // `bloomG = look.y * (1 + 0.45*audio.x + 0.60*audio.w)`, so an
         // all-zero vector is numerically the no-music picture.
-        property vector4d audio: root.windowExposed
+        //
+        // perf-diag 12-06: ALSO zero while the host says the surface is out of sight (`hold`: the bar's
+        // fog while the visualiser has taken over, locked, fullscreen) or the item is not visible at all.
+        // Nothing can be seen there, and this binding was rebuilding its vector4d on every one of the
+        // beat engine's ~94 frames/s, four times per frame per swirl, for a picture that is not drawn.
+        // A visible, un-held swirl takes exactly the same path as before.
+        property vector4d audio: (root.windowExposed && root.visible && !root.hold)
             ? Qt.vector4d(root.audioBass, root.audioMid,
                           root.audioHigh, root.audioPulse)
             : Qt.vector4d(0, 0, 0, 0)

@@ -211,6 +211,7 @@ PanelWindow {
     // goes down it runs again, so the fade back in is the living fog, not a frozen frame.
     readonly property bool musicFaded: Bus.barMusicUp && paint.opacity <= 0.001
     readonly property bool fogHeld: seam.locked || seam.fullscreenOver || seam.musicFaded
+    readonly property var _noSpectrum: []
     // TRK-4214: shell.log's BarSeam loops pointed at the shell.qml delegate
     // lines because this component wrote `onHdmiScreen` from `seam.screen`
     // during creation while `visible` was bound to that same flag. Eligibility
@@ -1525,7 +1526,10 @@ PanelWindow {
         // neighbours rather than read directly; when the engine is delivering
         // they are the real thing, and when it is not the spectrum still
         // spans the whole width instead of collapsing to one end.
-        audioSpectrum: [ Beat.bass,
+        // perf-diag 12-06: not rebuilt (an array literal per band change, ~470/s) while the fog is out of
+        // sight (`fogHeld`: visualiser up, locked, fullscreen). It is only read by the fog's own shader.
+        audioSpectrum: seam.fogHeld ? seam._noSpectrum
+                     : [ Beat.bass,
                          Beat.low  > 0 ? Beat.low : (Beat.bass + Beat.mid) * 0.5,
                          Beat.mid,
                          Beat.high,
