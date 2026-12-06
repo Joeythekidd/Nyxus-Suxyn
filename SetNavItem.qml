@@ -21,10 +21,13 @@ Item {
     Layout.fillWidth: true
     implicitHeight: 38
 
+    RimLight { visible: Theme.rose && nav.selected; anchors.fill: parent; radius: Theme.rPlate; small: true; on: nav.selected
+        ignite: false; spill: 0.7; hot: hov.hovered }
+    HoverWash { visible: Theme.rose; rose: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; hovered: hov.hovered && !nav.selected }
     Rectangle {
         anchors.fill: parent
         radius: Theme.r1
-        visible: nav.selected || hov.hovered
+        visible: !Theme.rose && (nav.selected || hov.hovered)
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.42 : 0.22) }
@@ -35,7 +38,7 @@ Item {
     }
 
     Rectangle {
-        visible: nav.selected
+        visible: nav.selected && !Theme.rose
         width: 3
         height: 18
         radius: 1.5
@@ -50,7 +53,7 @@ Item {
         radius: Theme.r1
         color: "transparent"
         border.width: 1
-        border.color: Theme.soften(Theme.tokenAccentInteractive, 0.7)
+        border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, 0.7)
     }
 
     RowLayout {
@@ -68,7 +71,7 @@ Item {
             font.family: Theme.fIcon
             font.pixelSize: Theme.tBody
             font.weight: Font.Black
-            color: nav.selected ? Theme.tokenAccentPeak
+            color: nav.selected ? Theme.icePeak
                  : nav.muted ? Theme.textDim : Theme.textMuted
         }
         Text {
@@ -87,9 +90,9 @@ Item {
             implicitWidth: Math.max(20, badgeText.implicitWidth + 10)
             implicitHeight: 18
             radius: 9
-            color: Theme.soften(Theme.tokenAccentInteractive, 0.22)
+            color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(Theme.tokenAccentInteractive, 0.22)
             border.width: 1
-            border.color: Theme.soften(Theme.tokenAccentInteractive, 0.6)
+            border.color: Theme.rose ? Theme.soften(Theme.roseBlush, 0.55) : Theme.soften(Theme.tokenAccentInteractive, 0.6)
             Text {
                 renderType: Theme.textCrisp
                 id: badgeText
@@ -122,7 +125,7 @@ Item {
     Keys.onSpacePressed: nav.activated()
     SmoothRect {
         anchors.fill: parent; radius: Theme.r2; visible: nav.activeFocus; color: "transparent"
-        border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+        border.width: Theme.focusW; border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
     }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: nav.activated() }

@@ -57,8 +57,10 @@ Item {
     implicitWidth: Theme.up4(Math.max(96, Math.max(capText.implicitWidth,
                                                    valRow.implicitWidth) + 2 * s.padX))
 
-    SmoothRect {
+    // ROSE (PORT.md 3.1 right-now tiles): a small plate; still unless it opens something, lit when it is the one acted on
+    RoseFace {
         id: face
+        on: s.lit; hot: s.tappable && hov.hovered; pressed: s.tappable && tap.pressed; still: !s.tappable && !s.lit
         anchors.fill: parent
         radius: Theme.r2
         color: s.lit ? Theme.soften(Theme.accent, Theme.aHover)
@@ -68,6 +70,7 @@ Item {
                             : Theme.soften(Theme.text, Theme.aWash)
 
         HoverWash {
+            visible: !Theme.rose
             anchors.fill: parent
             radius: face.radius
             hovered: s.tappable && hov.hovered
@@ -122,8 +125,10 @@ Item {
         width: Math.max(0, parent.width - 2 * s.padX)
         height: 3
         radius: 1.5
-        color: Theme.soften(Theme.textDim, Theme.aRim)
+        color: Theme.rose ? "transparent" : Theme.soften(Theme.textDim, Theme.aRim)
+        RoseGroove { visible: Theme.rose; anchors.fill: parent; fillW: Math.round(width * Math.max(0, Math.min(1, s.meter))) }
         Rectangle {
+            visible: !Theme.rose
             width: parent.width * Math.max(0, Math.min(1, s.meter))
             height: parent.height
             radius: parent.radius

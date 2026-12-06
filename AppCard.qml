@@ -28,7 +28,7 @@ Item {
     HoverHandler { id: cardHov; cursorShape: Qt.PointingHandCursor }
     TapHandler { id: tap; onTapped: card.activated() }
 
-    scale: tap.pressed ? 0.985 : (cardHov.hovered ? 1.012 : 1.0)
+    scale: Theme.rose ? 1 : tap.pressed ? 0.985 : (cardHov.hovered ? 1.012 : 1.0)     // ROSE: a scaled plate blurs its 1 px rim
     Behavior on scale {
         NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
     }
@@ -40,6 +40,7 @@ Item {
         cut: Theme.instChamferTile
         edge: card.hot ? FaceKit.instLine : FaceKit.instLineSoft
         fill: card.hot ? FaceKit.instWashHot : FaceKit.instWash
+        on: card.selected                                   // ROSE: hover wakes the rim, only the chosen card is lit
     }
     ColumnLayout {
         anchors.fill: parent

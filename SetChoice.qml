@@ -231,11 +231,12 @@ Item {
 
         Repeater {
             model: choice.segmented ? choice._opts : []
-            delegate: SmoothRect {
+            delegate: RoseFace {
                 id: seg
+                hot: seg.lit; pressed: segTap.pressed; small: true
                 required property var modelData
                 required property int index
-                readonly property bool on: modelData.value === choice.value
+                on: modelData.value === choice.value
                 readonly property bool lit: segHov.hovered || segTap.pressed
                 width: 2 * Math.ceil((segText.implicitWidth + (choice.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
                 height: segRow.height
@@ -251,10 +252,13 @@ Item {
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: choice.shown(seg.modelData.label)
-                    color: Theme.text
+                    // ROSE: the weight stays the same in every state, so nothing shifts when you pick
+                    color: !Theme.rose ? Theme.text : seg.on ? Theme.roseWhite : seg.lit ? Theme.text : Theme.textMuted
+                    style: Theme.rose && seg.on ? Text.Raised : Text.Normal
+                    styleColor: Theme.roseShadowInk
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
-                    font.weight: seg.on ? Font.DemiBold : Font.Normal
+                    font.weight: Theme.rose ? Font.Medium : seg.on ? Font.DemiBold : Font.Normal
                 }
                 HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
                 Accessible.role: Accessible.RadioButton
@@ -267,14 +271,11 @@ Item {
         }
     }
     // keyboard focus on the segmented form
-    SmoothRect {
-        visible: choice.activeFocus && choice.segmented
+    RoseRing {
+        shown: choice.activeFocus && choice.segmented
         anchors.fill: segRow
-        anchors.margins: -3
-        radius: Theme.r1 + 3
-        color: "transparent"
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+        gap: 3; ringRadius: Theme.r1 + 3
+        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
@@ -286,8 +287,15 @@ Item {
     // are not this block.
     // ── many options: the value pill with a chevron (approved StChoice) ─────
     // It replaces the 26 px glass capsule with its living-paint chip, sheen and lip.
-    SmoothRect {
+    RoseRing {
+        shown: Theme.rose && choice.activeFocus && !choice.segmented     // off: the pill draws its own ring
+        anchors.fill: btn
+    }
+    RoseFace {
         id: btn
+        body: choice._opts.length > 0
+        rimRest: choice._opts.length > 0 ? Theme.rimRest : 0
+        hot: btnHov.hovered || menu.open; pressed: btnTap.pressed; small: true
         visible: !choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
@@ -454,7 +462,13 @@ Item {
                         radius: Theme.r1 - 2
                         color: "transparent"
 
+                        // ROSE: a quiet row (PORT.md 3.6); the chosen one is lit
+                        HoverWash { visible: Theme.rose; anchors.fill: parent; radius: Theme.r1 - 2; rose: Theme.rose
+                            hovered: (optHov.hovered || opt.index === menu.hi) && !opt.on; pressed: optTap.pressed }
+                        RimLight { visible: Theme.rose && opt.on; anchors.fill: parent; radius: Theme.r1 - 2; small: true
+                            on: opt.on; ignite: false; spill: 0; hot: optHov.hovered || opt.index === menu.hi }
                         StateEdge {
+                            visible: !Theme.rose
                             hovered: optHov.hovered || opt.index === menu.hi
                             focusRing: false
                             pressed: optTap.pressed
@@ -488,7 +502,7 @@ Item {
                             visible: opt.modelData.sub !== ""
                             textFormat: Text.PlainText
                             text: opt.modelData.sub
-                            color: Theme.textDim
+                            color: Theme.rose && opt.on ? Theme.roseWhite : Theme.textDim
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight

@@ -21,7 +21,7 @@ Item {
     // THE palette. Glacier: surface/void, the rose-to-cyan ring, pale ink. Magma: the same tokens
     // are the ember ring and the warm ink.
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
-                                            Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
+                                            Theme.rose ? Theme.icePrime : Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
                                             Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
                                             Theme.iconPaletteDot4, Theme.aGlyphFaint, Theme.lookMagma)
     readonly property string drawnName: d.disc !== "" ? d.disc : (SetIcons.GLYPH_DISC[d.glyph] || "")
@@ -32,7 +32,7 @@ Item {
     readonly property string src: {
         if (d.small) {
             if (d.drawnName !== "" && SetIcons.hasSm(d.drawnName))
-                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
+                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.rose ? Theme.icePrime : Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
                                          [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4);
             var g = (d.drawnName !== "" && SetIcons.ART_FALLBACK[d.drawnName] !== undefined) ? SetIcons.ART_FALLBACK[d.drawnName] : d.glyph;
             return SetIcons.glyphSmUrl(g, String(Theme.textBase));

@@ -17,5 +17,5 @@ Rectangle {
     Layout.rightMargin: Theme.s2
     implicitWidth: 1
     implicitHeight: Theme.lhTitle
-    color: Theme.soften(Theme.lookSeam, Theme.aRule)
+    color: Theme.soften(Theme.seamInk, Theme.aRule)
 }

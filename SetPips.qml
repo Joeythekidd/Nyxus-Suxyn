@@ -28,9 +28,19 @@ Item {
                                     FaceKit.instPipOff, FaceKit.instLit, FaceKit.instWarn, FaceKit.instLine].join("|")
     on_KeyChanged: cv.requestPaint()
     PxSnap { id: snp }
+    // ROSE (PORT.md 3.3 meter): a reading is one carved groove with the ramp across its fill, not a run of pips. A counted
+    // bar (signal strength, steps) keeps its cells and takes the ramp across the lit ones. A caller's copper (fans,
+    // temperatures) and `hot` stay the heat ramp.
+    readonly property bool ramp: !pb.hot && Qt.colorEqual(pb.on, FaceKit.instAcc)
+    readonly property bool warm: pb.hot || Qt.colorEqual(pb.on, Theme.copper) || Qt.colorEqual(pb.on, Theme.copperGlow)
+    readonly property bool groove: Theme.rose && pb.count <= 0 && (pb.ramp || pb.warm)
+    RoseGroove { visible: pb.groove; y: pb.thumb ? 4 : 0; width: pb.width; height: pb.pipH; warm: pb.warm; slider: pb.thumb
+        fillW: Math.round(width * Math.max(0, Math.min(1, pb.frac))) }
+    RosePearl { visible: pb.groove && pb.thumb; y: 4 + pb.pipH / 2 - 8; x: Math.round(Math.max(0, Math.min(pb.width - 16, pb.width * pb.frac - 8))) }
 
     Canvas {
         id: cv
+        visible: !pb.groove
         property real d: Theme.dpr
         property int g: Math.max(1, Math.round(2 * d))
         property int pw0: Math.max(2, Math.round(3 * d))
@@ -54,7 +64,7 @@ Item {
             var L = Math.round(n * Math.max(0, Math.min(1, pb.frac)));
             var acc = pb.hot ? FaceKit.instWarn : pb.on, lit = pb.hot ? FaceKit.instWarn : FaceKit.instLit;
             for (var i = 0; i < n; ++i) {
-                ctx.fillStyle = i < L ? (i === L - 1 ? lit : acc) : FaceKit.instPipOff;
+                ctx.fillStyle = i < L ? (Theme.rose && pb.ramp ? Theme.roseAt(L > 1 ? i / (L - 1) : 1) : i === L - 1 ? lit : acc) : FaceKit.instPipOff;
                 ctx.fillRect(i * (pw + g), py, pw, ph);
             }
             if (pb.ticks) {

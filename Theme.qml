@@ -2912,6 +2912,23 @@ Singleton {
         return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
     }
 
+    // ── ROSE, SYSTEM-WIDE (rose-wide-1206; additive, after builder 1's block) ─────────────────────────────────────
+    // The words the apps, Settings, Start, toasts and menus use where they used plum, ice or copper as an ACCENT. Each
+    // is today's token when `material_rose` is off, so off = today by construction. A reading of heat, fans or power keeps
+    // Theme.copper* and water keeps its azure; those call sites do not use these.
+    readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
+    readonly property color accInk:     rose ? "#B7A4FF" : accent                     // the accent as a glyph, a word, a thin line
+    readonly property color iceInk:     rose ? "#A9B6FF" : tokenAccentInteractive     // the ice accent as ink
+    readonly property color icePrime:   rose ? "#8FA9FF" : tokenAccentPrimary         // the ice accent as a bar, a value, a series
+    readonly property color icePeak:    rose ? "#DCE2FF" : tokenAccentPeak            // the brightest rung
+    readonly property color weave:      rose ? rosePink : copper                      // the warm mark of what is chosen, new or "now"
+    readonly property color weaveGlow:  rose ? roseBlush : copperGlow                 // the same as ink, or a lit end
+    readonly property color weaveDeep:  rose ? roseIndigo : copperDeep                // the cool start of a fill
+    readonly property color seamInk:    rose ? "#6C63D9" : lookSeam                   // a hairline inside a surface (soften() it)
+    readonly property color ringInk:    rose ? roseBlush : tokenAccentInteractive     // keyboard focus
+    readonly property color washInk:    rose ? roseLavender : text                    // a quiet ground that used to be a grey wash of text
+    readonly property color washDim:    rose ? roseLavender : textDim                 // the same, of textDim
+
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
     // surfaces sit over app windows and need a floor or the window reads

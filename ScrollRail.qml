@@ -278,8 +278,27 @@ Item {
         width: rail.railW
     }
 
+    // ROSE (PORT.md 3.2): a 4 px thumb on a faint track; the ramp (cobalt at the foot, rose at the top) while it is lit
+    Rectangle {
+        visible: Theme.rose
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 4; height: parent.height; radius: 2
+        color: Theme.soften(Theme.roseLilac, 0.06)
+    }
     SetEtch {
         id: thumb
+        Rectangle {
+            visible: opacity > 0
+            opacity: Theme.rose && (rail.lit || rail.grabbed) ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
+            anchors.fill: parent; radius: 2; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0.00; color: Theme.rosePink }
+                GradientStop { position: 0.24; color: Theme.roseMagenta }
+                GradientStop { position: 0.50; color: Theme.roseViolet }
+                GradientStop { position: 0.76; color: Theme.roseIndigo }
+                GradientStop { position: 1.00; color: Theme.roseCobalt } }
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         width: Theme.px(4)
         cut: 4

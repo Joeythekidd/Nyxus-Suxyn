@@ -2,6 +2,7 @@
 // is one; otherwise the login name's initials on the look's own ice ramp.
 // Never a stock silhouette pretending to be a photo.
 import QtQuick
+import QtQuick.Shapes
 
 Item {
     id: av
@@ -22,6 +23,19 @@ Item {
         border.width: 1
         border.color: Theme.soften(Theme.lookSeam, 0.8)
         visible: pic.status !== Image.Ready
+        // ROSE (PORT.md 3.6): a dark disc, cobalt leaning in from the lower left, rose from the upper right, the rim full
+        Loader { anchors.fill: parent; active: Theme.rose; sourceComponent: Item {
+            Rectangle { anchors.fill: parent; radius: width / 2; color: Theme.roseInk }
+            Shape { anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeColor: "transparent"
+                    fillGradient: RadialGradient { centerX: av.size * 0.12; centerY: av.size * 0.88; focalX: centerX; focalY: centerY; centerRadius: av.size * 0.62
+                        GradientStop { position: 0; color: Theme.soften(Theme.roseCobalt, 0.75) } GradientStop { position: 1; color: Theme.soften(Theme.roseCobalt, 0) } }
+                    PathRectangle { width: av.size; height: av.size; radius: av.size / 2 } }
+                ShapePath { strokeColor: "transparent"
+                    fillGradient: RadialGradient { centerX: av.size * 0.88; centerY: av.size * 0.12; focalX: centerX; focalY: centerY; centerRadius: av.size * 0.66
+                        GradientStop { position: 0; color: Theme.soften(Theme.rosePink, 0.80) } GradientStop { position: 1; color: Theme.soften(Theme.rosePink, 0) } }
+                    PathRectangle { width: av.size; height: av.size; radius: av.size / 2 } } }
+            RimLight { anchors.fill: parent; radius: width / 2; body: false; spill: 0; still: true; rimRest: 1 } } }
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
@@ -53,7 +67,8 @@ Item {
         visible: pic.visible
         radius: width / 2
         color: "transparent"
-        border.width: 2
+        border.width: Theme.rose ? 0 : 2
         border.color: Theme.soften(Theme.lookSeam, 0.8)
+        RimLight { visible: Theme.rose; anchors.fill: parent; radius: width / 2; body: false; spill: 0; still: true; rimRest: 1 }
     }
 }

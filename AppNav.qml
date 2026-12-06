@@ -83,7 +83,11 @@ Item {
         visible: n.cap.length === 0
         anchors.fill: parent
 
+        // ROSE: as the Settings index: the current entry is a plate that is ON
+        RimLight { visible: Theme.rose && n.current; anchors.fill: parent; radius: Theme.rPlate; small: true; on: n.current
+            ignite: false; spill: 0.7; hot: hh.hovered }
         SmoothRect {
+            visible: !Theme.rose
             anchors.fill: parent
             radius: Theme.r2
             color: n.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
@@ -91,7 +95,7 @@ Item {
             border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: the current entry's edge + tick, as in the Settings index
         }
         Rectangle {
-            visible: n.current
+            visible: n.current && !Theme.rose
             x: 0
             anchors.verticalCenter: parent.verticalCenter
             width: 4; height: 20; radius: 2
@@ -99,7 +103,7 @@ Item {
         }
         HoverWash {
             anchors.fill: parent
-            radius: Theme.r2
+            radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
             hovered: n.hot
             pressed: tap.pressed && !n.current
         }
@@ -112,15 +116,17 @@ Item {
                 visible: n.icon !== ""
                 name: n.icon !== "" ? n.icon : "gear"
                 size: 16
-                color: n.current ? Theme.text : Theme.textMuted
+                color: n.current ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.textMuted
             }
             Text { textFormat: Text.PlainText;
                 Layout.fillWidth: true
                 text: n.label
-                color: n.current ? Theme.text : Theme.textMuted
+                color: n.current ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.rose && n.hot ? Theme.text : Theme.textMuted
+                style: Theme.rose && n.current ? Text.Raised : Text.Normal
+                styleColor: Theme.roseShadowInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
-                font.weight: n.current ? Font.DemiBold : Font.Normal
+                font.weight: Theme.rose ? Font.Medium : n.current ? Font.DemiBold : Font.Normal
                 renderType: Theme.textCrisp
                 elide: Text.ElideRight
                 maximumLineCount: 1
@@ -132,13 +138,15 @@ Item {
                 SmoothRect {
                     anchors.fill: parent
                     radius: height / 2
-                    color: n.current ? Theme.copper : Theme.soften(Theme.copper, 0.85)
+                    color: Theme.rose ? Theme.roseBadgeInk : n.current ? Theme.copper : Theme.soften(Theme.copper, 0.85)
+                    border.width: Theme.rose ? 1 : 0
+                    border.color: Theme.soften(Theme.roseBlush, 0.70)
                 }
                 Text { textFormat: Text.PlainText;
                     id: bdg
                     anchors.centerIn: parent
                     text: n.count
-                    color: Theme.void_
+                    color: Theme.rose ? Theme.roseBlush : Theme.void_
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     font.weight: Font.DemiBold
@@ -148,7 +156,7 @@ Item {
             Text { textFormat: Text.PlainText;
                 visible: n.count.length > 0 && !n.badge
                 text: n.count
-                color: Theme.textDim
+                color: Theme.rose && n.current ? Theme.roseWhite : Theme.textDim
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 font.features: ({ "tnum": 1 })
@@ -161,7 +169,7 @@ Item {
             visible: n.focusRing || n.activeFocus
             color: "transparent"
             border.width: Theme.focusW
-            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+            border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
         }
         HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: tap; onTapped: n.tapped() }

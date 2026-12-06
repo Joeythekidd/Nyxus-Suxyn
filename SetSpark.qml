@@ -26,6 +26,32 @@ Item {
                                     FaceKit.instLineSoft, FaceKit.instLit].join("|")
     on_KeyChanged: cv.requestPaint()
     PxSnap { id: snp }
+    // ROSE (PORT.md 3.3 graph): the line on the ramp, left to right, 2 px, its area 34 % fading to nothing, a white tip
+    // with a glow; the floor line cobalt -> violet -> rose. A caller's own colour (a second series, heat) keeps its colour.
+    readonly property bool ramp: !sp.hot && Qt.colorEqual(sp.on, FaceKit.instAcc)
+    function _rosePaint(ctx, W, H, d, pad, X, Y) {
+        var n = sp.n, c = Qt.color(sp._c), hw = Math.max(1, Math.round(d)), i, st = Theme.roseRampAt, co = Theme.roseRamp;
+        function lg(a) { var g = ctx.createLinearGradient(X(0), 0, X(n - 1), 0);
+            for (var k = 0; k < st.length; k++) g.addColorStop(st[k], Theme.soften(sp.ramp ? Qt.color(co[k]) : c, a)); return g; }
+        var fl = ctx.createLinearGradient(0, 0, W, 0);
+        fl.addColorStop(0, Theme.soften(Theme.roseCobalt, 0.62)); fl.addColorStop(0.5, Theme.soften(Theme.roseViolet, 0.40)); fl.addColorStop(1, Theme.soften(Theme.rosePink, 0.62));
+        // the area: the ramp, then faded downward by erasing with the height
+        ctx.beginPath(); ctx.moveTo(X(0), H - hw);
+        for (i = 0; i < n; ++i) ctx.lineTo(X(i), Y(i));
+        ctx.lineTo(X(n - 1), H - hw); ctx.closePath();
+        ctx.fillStyle = lg(0.34); ctx.fill();
+        var er = ctx.createLinearGradient(0, 0, 0, H);
+        er.addColorStop(0, Qt.rgba(0, 0, 0, 0)); er.addColorStop(1, Qt.rgba(0, 0, 0, 0.92));
+        ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = er; ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = fl; ctx.fillRect(0, H - hw, W, hw);
+        ctx.beginPath();
+        for (i = 0; i < n; ++i) { if (i) ctx.lineTo(X(i), Y(i)); else ctx.moveTo(X(i), Y(i)); }
+        ctx.lineWidth = Math.max(1.5, Math.max(2, sp.lineWidth) * d); ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = lg(1); ctx.stroke();
+        var ex = X(n - 1), ey = Y(n - 1), tip = sp.ramp ? Theme.rosePink : c;
+        ctx.fillStyle = Theme.soften(tip, 0.28); ctx.beginPath(); ctx.arc(ex, ey, 4.5 * d, 0, Math.PI * 2, false); ctx.fill();
+        ctx.fillStyle = Theme.roseWhite; ctx.beginPath(); ctx.arc(ex, ey, 2 * d, 0, Math.PI * 2, false); ctx.fill();
+    }
 
     // v2: painted at DEVICE pixels. Line 1.5 device px, mitre joins, area fill
     // 25% -> 0, a 1-hair baseline + dotted quarter lines, and a 4 px lit square
@@ -36,7 +62,7 @@ Item {
         visible: sp.n >= 2
         canvasSize: Qt.size(Math.max(1, sp.width), Math.max(1, sp.height))
         renderTarget: Canvas.Image
-        antialiasing: false
+        antialiasing: Theme.rose
         transform: Translate { x: snp.dx; y: snp.dy }
         onPaint: {
             var ctx = getContext("2d"); ctx.reset();
@@ -45,8 +71,8 @@ Item {
             ctx.scale(1 / d, 1 / d);
             var hw = Math.max(1, Math.round(d)), pad = Math.round(4 * d), n = sp.n;
             ctx.fillStyle = FaceKit.instLineSoft;
-            ctx.fillRect(0, H - hw, W, hw);
-            for (var q = 1; q < 4; ++q) {
+            if (!Theme.rose) ctx.fillRect(0, H - hw, W, hw);
+            for (var q = 1; q < 4 && !Theme.rose; ++q) {
                 var yy = Math.round(H * q / 4);
                 for (var x = 0; x < W; x += Math.round(4 * d)) ctx.fillRect(x, yy, hw, hw);
             }
@@ -55,6 +81,7 @@ Item {
                 var t = Math.max(0, Math.min(1, (sp.values[i] - sp._lo) / (sp._hi - sp._lo)));
                 return Math.round(H - hw - pad / 2 - t * (H - pad * 2));
             }
+            if (Theme.rose) { sp._rosePaint(ctx, W, H, d, pad, X, Y); return; }
             var c = sp._c;
             var gr = ctx.createLinearGradient(0, 0, 0, H);
             gr.addColorStop(0, Theme.soften(c, Theme.aSparkFill)); // a named value (6c), the same 0.25 as before

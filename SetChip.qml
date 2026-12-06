@@ -12,8 +12,11 @@ SmoothRect {
     height: 24
     width: 2 * Math.ceil((chipRow.implicitWidth + Theme.s4 * 2 + Theme.s2) / 2)
     radius: Theme.rFull
-    color: Theme.soften(tc, Theme.gVeil)
-    border.width: 1; border.color: Theme.soften(tc, Theme.aRule)
+    // ROSE: a badge is a dark pill with a lavender ring (PORT.md 3.1); the dot keeps the state's colour
+    color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(tc, Theme.gVeil)
+    border.width: 1
+    border.color: !Theme.rose ? Theme.soften(tc, Theme.aRule)
+                : c.tone === "dim" ? Theme.soften(Theme.roseLavender, 0.20) : Theme.soften(tc, 0.42)
     Row {
         id: chipRow
         anchors.centerIn: parent; spacing: Theme.s2 + 2

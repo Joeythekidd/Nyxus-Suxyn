@@ -54,6 +54,6 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 1
-        color: Theme.soften(Theme.lookSeam, Theme.aRule)
+        color: Theme.soften(Theme.seamInk, Theme.aRule)
     }
 }

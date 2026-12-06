@@ -65,10 +65,11 @@ FocusScope {
 
         Repeater {
             model: seg.options
-            delegate: SmoothRect {
+            delegate: RoseFace {
                 id: chip
                 required property var modelData
-                readonly property bool on: chip.modelData.value === seg.value
+                on: chip.modelData.value === seg.value
+                hot: chip.lit; pressed: chipTap.pressed; small: true
                 readonly property bool lit: chipHov.hovered || chipTap.pressed
                 width: 2 * Math.ceil((chipText.implicitWidth
                                       + (seg.tight ? 8 : seg.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
@@ -84,10 +85,12 @@ FocusScope {
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: chip.modelData.label
-                    color: Theme.text
+                    color: !Theme.rose ? Theme.text : chip.on ? Theme.roseWhite : chip.lit ? Theme.text : Theme.textMuted
+                    style: Theme.rose && chip.on ? Text.Raised : Text.Normal
+                    styleColor: Theme.roseShadowInk
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
-                    font.weight: chip.on ? Font.DemiBold : Font.Normal
+                    font.weight: Theme.rose ? Font.Medium : chip.on ? Font.DemiBold : Font.Normal     // ROSE: one weight, nothing shifts
                     renderType: Theme.textCrisp
                 }
                 Accessible.role: Accessible.RadioButton
@@ -101,13 +104,10 @@ FocusScope {
         }
     }
 
-    SmoothRect {
-        visible: seg.activeFocus
+    RoseRing {
+        shown: seg.activeFocus
         anchors.fill: row
-        anchors.margins: -3
-        radius: Theme.r1 + 3
-        color: "transparent"
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+        gap: 3; ringRadius: Theme.r1 + 3
+        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
     }
 }

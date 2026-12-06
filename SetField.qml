@@ -77,7 +77,18 @@ Item {
         Qt.callLater(function () { if (field._away && !input.activeFocus) { field._away = false; input.cursorPosition = 0; } })
 
     // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
-    SmoothRect {
+    // ROSE (PORT.md 3.3): what holds data is a carved well; the caret wakes its rim (a blush ring when the keyboard is in it)
+    RoseFace {
+        well: true; small: true; sink: false; spill: 0
+        rimFloor: 0.34; litHover: 0
+        hot: hh.hovered || input.activeFocus
+        Rectangle { visible: Theme.rose; x: 4; y: parent.height - 1; width: parent.width - 8; height: 1
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Theme.soften(Theme.roseCobalt, input.activeFocus ? 1 : 0.62) }
+                GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, input.activeFocus ? 1 : 0.40) }
+                GradientStop { position: 1.0; color: Theme.soften(Theme.rosePink, input.activeFocus ? 1 : 0.62) } } }
+        SmoothRect { visible: Theme.rose && (field.invalid || input.activeFocus); anchors.fill: parent; radius: Theme.rIn; color: "transparent"
+            border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.danger : Theme.roseBlush }
         anchors.fill: parent
         radius: Theme.r1
         color: Theme.soften(Theme.void_, Theme.aBorder)
@@ -120,7 +131,7 @@ Item {
         anchors.rightMargin: Theme.s5
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.text
-        selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+        selectionColor: Theme.rose ? Theme.soften(Theme.roseViolet, 0.60) : Theme.soften(Theme.tokenAccentInteractive, 0.45)
         selectedTextColor: Theme.text
         font.family: field.numeric ? Theme.fNum : Theme.fUi
         font.pixelSize: field.numeric ? Theme.tLabel : Theme.tBody

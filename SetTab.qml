@@ -26,7 +26,7 @@ Item {
         fill: tab.current ? FaceKit.instWashHot : "transparent"
     }
     Rectangle {
-        visible: tab.current
+        visible: tab.current && !Theme.rose
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.leftMargin: Theme.s2; anchors.rightMargin: Theme.s2

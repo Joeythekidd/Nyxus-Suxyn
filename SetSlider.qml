@@ -149,9 +149,13 @@ Item {
             id: rail
             anchors.verticalCenter: parent.verticalCenter
             x: 8; width: parent.width - 16; height: 8; radius: 4
-            color: Theme.soften(Theme.void_, 0.9)
-            border.width: 1; border.color: Theme.soften(Theme.text, Theme.aFaint)
+            color: Theme.rose ? "transparent" : Theme.soften(Theme.void_, 0.9)
+            border.width: Theme.rose ? 0 : 1; border.color: Theme.soften(Theme.text, Theme.aFaint)
+            // ROSE (PORT.md 3.3): the carved groove, the ramp across the fill up to the pearl
+            RoseGroove { visible: Theme.rose; anchors.fill: parent; slider: true
+                fillW: sld._frac > 0.001 ? Math.round(Math.max(8, thumb.x - rail.x + 8)) : 0 }
             Rectangle {
+                visible: !Theme.rose
                 x: 1; y: 1; antialiasing: true
                 width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)); height: parent.height - 2
                 radius: height / 2
@@ -163,7 +167,7 @@ Item {
             }
             // copper weave: the lit end of the filled track (a thin warm tip, never a fill)
             Rectangle {
-                visible: sld._frac > 0.001
+                visible: !Theme.rose && sld._frac > 0.001
                 antialiasing: true
                 width: 3; height: parent.height - 2; y: 1
                 radius: 1.5
@@ -178,7 +182,7 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     width: 2; height: 2; radius: 1
-                    color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.45) : Theme.soften(Theme.lookSeam, Theme.aStrong)
                     x: (rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap)))
                     y: 12
                 }
@@ -189,11 +193,12 @@ Item {
             width: 16; height: 16; radius: 8
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
-            color: Theme.text
-            border.width: 1
+            color: Theme.rose ? "transparent" : Theme.text
+            border.width: Theme.rose ? 0 : 1
             border.color: drag.active || hov.hovered ? Theme.copper : Theme.lookSeam
-            scale: drag.active ? 1.12 : 1.0
+            scale: !Theme.rose && drag.active ? 1.12 : 1.0
             Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
+            RosePearl { visible: Theme.rose; hot: hov.hovered || sld.activeFocus; held: drag.active }
         }
 
         HoverHandler { id: hov; enabled: sld.enabled; cursorShape: Qt.PointingHandCursor }
@@ -253,13 +258,9 @@ Item {
         else if (e.key === Qt.Key_PageDown) { sld._commit(sld._shown - page, true); e.accepted = true; }
     }
 
-    SmoothRect {
-        anchors.fill: parent
-        anchors.margins: -2
-        radius: Theme.r1
-        color: "transparent"
-        visible: sld.activeFocus && sld.enabled
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+    RoseRing {
+        shown: sld.activeFocus && sld.enabled
+        gap: 2; ringRadius: Theme.r1
+        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 }

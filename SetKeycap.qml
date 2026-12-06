@@ -9,9 +9,9 @@ Rectangle {
     implicitWidth: label.implicitWidth + 12
     implicitHeight: 18
     radius: 4
-    color: Theme.soften(Theme.text, 0.05)
+    color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(Theme.text, 0.05)
     border.width: 1
-    border.color: Theme.soften(Theme.lookSeam, 0.4)
+    border.color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.24) : Theme.soften(Theme.lookSeam, 0.4)
     Text {
         renderType: Theme.textCrisp
         id: label

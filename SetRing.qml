@@ -30,6 +30,31 @@ Item {
     readonly property string _key: [_f, _acc, _peak, size, stroke, dashed, segments, Theme.dpr,
                                     FaceKit.instPipOff, FaceKit.instLine].join("|")
     on_KeyChanged: cv.requestPaint()
+    // ROSE (PORT.md 3.3 gauge): one unbroken 270-degree arc on the ramp, a white tip with a 15 % halo, the reading in a
+    // shallow round well. `hot` (a reading over its limit) and a caller's own colour keep that colour.
+    readonly property bool ramp: !rg.hot && Qt.colorEqual(rg.on, FaceKit.instAcc)
+    function _rosePaint(ctx, S, d, t) {
+        var c = S / 2, R = S / 2 - Math.round(2 * d) - t / 2, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
+        ctx.lineCap = "round"; ctx.lineWidth = t;
+        ctx.strokeStyle = Theme.roseTrack; ctx.beginPath(); ctx.arc(c, c, R, a0, a0 + sweep, false); ctx.stroke();
+        var ri = R - t / 2 - Math.round(4 * d);
+        var g = ctx.createRadialGradient(c, c + ri, 0, c, c + ri, ri * 1.6);
+        g.addColorStop(0, Theme.rosePool); g.addColorStop(1, Theme.soften(Theme.rosePool, 0));
+        ctx.beginPath(); ctx.arc(c, c, ri, 0, Math.PI * 2, false); ctx.fillStyle = Theme.wellTop; ctx.fill(); ctx.fillStyle = g; ctx.fill();
+        if (rg._f <= 0) return;
+        var N = Math.max(2, Math.round(60 * rg._f)), end = a0 + sweep * rg._f;
+        ctx.lineCap = "butt";
+        for (var i = 0; i < N; ++i) {
+            var b0 = a0 + (end - a0) * i / N, b1 = a0 + (end - a0) * (i + 1) / N + (i < N - 1 ? 0.01 : 0);
+            ctx.strokeStyle = rg.ramp ? Theme.roseAt(i / (N - 1)) : rg._acc;
+            ctx.beginPath(); ctx.arc(c, c, R, b0, b1, false); ctx.stroke();
+        }
+        function dot(a, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(c + Math.cos(a) * R, c + Math.sin(a) * R, r, 0, Math.PI * 2, false); ctx.fill(); }
+        dot(a0, t / 2, rg.ramp ? Theme.roseCobalt : rg._acc);
+        dot(end, t / 2, rg.ramp ? Theme.rosePink : rg._acc);
+        dot(end, t, Theme.soften(rg.ramp ? Theme.rosePink : rg._acc, 0.15));
+        dot(end, Math.max(1.5 * d, t * 0.28), Theme.roseWhite);
+    }
     PxSnap { id: snp }
 
     Canvas {
@@ -37,13 +62,14 @@ Item {
         anchors.fill: parent
         canvasSize: Qt.size(rg.size, rg.size)
         renderTarget: Canvas.Image
-        antialiasing: false
+        antialiasing: Theme.rose
         transform: Translate { x: snp.dx; y: snp.dy }
         onPaint: {
             var ctx = getContext("2d"); ctx.reset();
             var d = Theme.dpr, S = Math.round(rg.size * d), cxy = S / 2;
             ctx.scale(1 / d, 1 / d);
             var t = Math.max(2, Math.round(rg.stroke * d));
+            if (Theme.rose) { rg._rosePaint(ctx, S, d, t); return; }
             var N = rg.segments;
             var Ro = S / 2 - Math.round(1 * d), Rm = Ro - t / 2;
             var gap = rg.dashed ? Math.max(1, Math.round(2 * d)) / Rm : 0;

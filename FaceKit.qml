@@ -84,25 +84,26 @@ Singleton {
     // v2 (2026-11-25): Ice is lit from ABOVE (bright top edge, shadowed foot);
     // Magma is lit from BELOW (dim top, ember foot + a one-hair ember lip:
     // heat rises). One edge colour became three, plus highlight / sheen / lip.
-    readonly property color instEdgeTop:  magma ? Qt.rgba(1.000, 0.769, 0.627, 0.30) : Qt.rgba(0.839, 0.957, 1.000, 0.46)
-    readonly property color instEdgeSide: magma ? Qt.rgba(0.745, 0.314, 0.173, 0.36) : Qt.rgba(0.431, 0.667, 0.843, 0.32)
-    readonly property color instEdgeBot:  magma ? Qt.rgba(1.000, 0.502, 0.204, 0.46) : Qt.rgba(0.157, 0.314, 0.471, 0.40)
+    // ROSE (#97, rose-wide-1206): with Theme.rose every role below is the rose light; the second branch is today.
+    readonly property color instEdgeTop:  Theme.rose ? Theme.soften(Theme.roseLavender, 0.28) : magma ? Qt.rgba(1.000, 0.769, 0.627, 0.30) : Qt.rgba(0.839, 0.957, 1.000, 0.46)
+    readonly property color instEdgeSide: Theme.rose ? Theme.soften(Theme.roseLavender, 0.18) : magma ? Qt.rgba(0.745, 0.314, 0.173, 0.36) : Qt.rgba(0.431, 0.667, 0.843, 0.32)
+    readonly property color instEdgeBot:  Theme.rose ? Theme.soften(Theme.roseViolet, 0.34) : magma ? Qt.rgba(1.000, 0.502, 0.204, 0.46) : Qt.rgba(0.157, 0.314, 0.471, 0.40)
     readonly property color instEdge:     magma ? instEdgeSide : instEdgeSide   // [--line-2] single-colour fallback
     readonly property color instLip:      magma ? Qt.rgba(1.000, 0.471, 0.188, 0.14) : "transparent"
-    readonly property color instHi:       magma ? Qt.rgba(1.000, 0.863, 0.784, 0.05) : Qt.rgba(0.933, 0.988, 1.000, 0.09)
-    readonly property color instSheen:    magma ? Qt.rgba(1.000, 0.627, 0.431, 0.03) : a(l5, 0.055)
-    readonly property color instLine:     magma ? Qt.rgba(0.690, 0.298, 0.165, 0.40) : a(l4, 0.40)   // [--line]
-    readonly property color instLineSoft: magma ? Qt.rgba(0.690, 0.298, 0.165, 0.24) : a(l4, 0.24)   // separators
-    readonly property color instPipOff:   magma ? Qt.rgba(0.588, 0.227, 0.133, 0.42) : a(l4, 0.32)   // [--pip-off]
-    readonly property color instLit:      magma ? "#ffb27a" : l6                                      // peak
-    readonly property color instAcc:      magma ? l6 : l5                                             // [--acc]
+    readonly property color instHi:       Theme.rose ? Theme.soften(Theme.roseLavender, 0.06) : magma ? Qt.rgba(1.000, 0.863, 0.784, 0.05) : Qt.rgba(0.933, 0.988, 1.000, 0.09)
+    readonly property color instSheen:    Theme.rose ? Theme.soften(Theme.roseLavender, 0.05) : magma ? Qt.rgba(1.000, 0.627, 0.431, 0.03) : a(l5, 0.055)
+    readonly property color instLine:     Theme.rose ? Theme.soften(Theme.seamInk, 0.62) : magma ? Qt.rgba(0.690, 0.298, 0.165, 0.40) : a(l4, 0.40)   // [--line]
+    readonly property color instLineSoft: Theme.rose ? Theme.soften(Theme.roseLavender, 0.14) : magma ? Qt.rgba(0.690, 0.298, 0.165, 0.24) : a(l4, 0.24)   // separators
+    readonly property color instPipOff:   Theme.rose ? Theme.roseTrack : magma ? Qt.rgba(0.588, 0.227, 0.133, 0.42) : a(l4, 0.32)   // [--pip-off]
+    readonly property color instLit:      Theme.rose ? Theme.icePeak : magma ? "#ffb27a" : l6                                      // peak
+    readonly property color instAcc:      Theme.rose ? Theme.accInk : magma ? l6 : l5                                             // [--acc]
     readonly property color instInk:     Theme.void_    // [--acc-ink] text on a lit surface
-    readonly property color instGlow:    magma ? Qt.rgba(1.0, 0.471, 0.157, 0.36) : a(l0, 0.34)   // [--glow] radius <= 16, lit parts only
-    readonly property color instWash:    magma ? a(l6, 0.08) : a(l5, 0.07)    // secondary button / tile ground tint
-    readonly property color instWashHot: magma ? a(l6, 0.16) : a(l5, 0.14)    // hover
-    readonly property color instScroll:    magma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.718, 0.902, 0.949, 0.26)
-    readonly property color instScrollHot: magma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.718, 0.902, 0.949, 0.48)
-    readonly property color instFocus:   magma ? "#ffb27a" : l0               // focus ring
+    readonly property color instGlow:    Theme.rose ? Theme.soften(Theme.roseViolet, 0.36) : magma ? Qt.rgba(1.0, 0.471, 0.157, 0.36) : a(l0, 0.34)   // [--glow] radius <= 16, lit parts only
+    readonly property color instWash:    Theme.rose ? Theme.soften(Theme.roseLavender, 0.07) : magma ? a(l6, 0.08) : a(l5, 0.07)    // secondary button / tile ground tint
+    readonly property color instWashHot: Theme.rose ? Theme.soften(Theme.roseViolet, 0.20) : magma ? a(l6, 0.16) : a(l5, 0.14)    // hover
+    readonly property color instScroll:    Theme.rose ? Theme.soften(Theme.roseLilac, 0.32) : magma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.718, 0.902, 0.949, 0.26)
+    readonly property color instScrollHot: Theme.rose ? Theme.soften(Theme.roseMagenta, 0.75) : magma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.718, 0.902, 0.949, 0.48)
+    readonly property color instFocus:   Theme.rose ? Theme.roseBlush : magma ? "#ffb27a" : l0               // focus ring
     // Tinted (not grey) text for the instrument parts. Theme.textDim/Muted stay
     // shell-wide as they were; Magma instruments use these.
     readonly property color instMuted:   magma ? "#dacdc6" : Theme.textMuted

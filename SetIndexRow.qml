@@ -45,17 +45,21 @@ Item {
     Keys.onUpPressed: function (e) { e.accepted = nav._step(false); }
     Keys.onDownPressed: function (e) { e.accepted = nav._step(true); }
 
+    // ROSE: the current section is a plate that is ON (the light comes up from its foot); the others are quiet rows
+    RimLight { visible: Theme.rose && nav.current; anchors.fill: parent; radius: Theme.rPlate; small: true; on: nav.current
+        ignite: false; spill: 0.7; hot: hov.hovered }
     SmoothRect {
+        visible: !Theme.rose
         anchors.fill: parent; radius: Theme.r2
         color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
         border.width: nav.current ? 1 : 0
         border.color: Theme.soften(Theme.copper, 0.7)
     }
-    Rectangle { visible: nav.current; x: 0; anchors.verticalCenter: parent.verticalCenter
+    Rectangle { visible: nav.current && !Theme.rose; x: 0; anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2; color: Theme.copper }
     HoverWash {
         anchors.fill: parent
-        radius: Theme.r2
+        radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
         hovered: nav.hot
         pressed: tap.pressed && !nav.current
     }
@@ -63,18 +67,16 @@ Item {
     Text { x: Theme.s6 + 22 + Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - cnt.width - Theme.s6 - Theme.s4; elide: Text.ElideRight
         textFormat: Text.PlainText
-        text: nav.label; color: nav.current ? Theme.text : Theme.textMuted
+        text: nav.label; color: nav.current ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.rose && nav.hot ? Theme.text : Theme.textMuted
+        style: Theme.rose && nav.current ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk
         font.family: Theme.fUi; font.pixelSize: Theme.tBody
-        font.weight: nav.current ? Font.DemiBold : Font.Normal; renderType: Theme.textCrisp }
+        font.weight: Theme.rose ? Font.Medium : nav.current ? Font.DemiBold : Font.Normal; renderType: Theme.textCrisp }
     Text { id: cnt
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
-        text: nav.count; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+        text: nav.count; color: Theme.rose && nav.current ? Theme.roseWhite : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
         renderType: Theme.textCrisp }
-    SmoothRect {
-        anchors.fill: parent; radius: Theme.r2; visible: nav.focusRing || nav.activeFocus
-        color: "transparent"; border.width: Theme.focusW
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
-    }
+    RoseRing { shown: nav.focusRing || nav.activeFocus; ringRadius: Theme.r2
+        anchors.margins: 0; radius: Theme.rose ? Theme.rPlate : Theme.r2 }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
     TapHandler { id: tap; onTapped: nav.tapped() }
 }

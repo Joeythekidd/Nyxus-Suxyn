@@ -271,9 +271,18 @@ Item {
     readonly property bool _down: tap.pressed
     readonly property bool _off: !btn.enabled
     readonly property color _dangerInk: Theme.danger
+    // ROSE (#97): the button is a plate (rim at rest, the rim wakes on hover, ON = the light from below). A dangerous
+    // button is the copper plate (heat and destructive keys are the only copper); ARMED lights it.
+    readonly property color _roseInk: btn.danger && !btn._done ? (btn._armed || btn._lit ? Theme.roseHeatHot : Theme.copperGlow)
+                                    : (btn._on || btn._lit ? Theme.roseWhite : Theme.text)
 
-    SmoothRect {
+    RoseFace {
         id: face
+        on: btn._on || btn._armed
+        hot: btn._lit
+        pressed: btn._down
+        heat: btn.danger
+        small: true
         anchors.fill: parent
         radius: Theme.r1
         opacity: btn._off ? 0.4 : 1
@@ -290,6 +299,7 @@ Item {
                     : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         HoverWash {
+            visible: !Theme.rose
             anchors.fill: parent
             radius: face.radius
             hovered: btn._lit
@@ -332,7 +342,7 @@ Item {
                     Rectangle {
                         required property int index
                         width: 4; height: 4; radius: 2
-                        color: index === spinner.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
+                        color: index === spinner.step ? (Theme.rose ? Theme.roseBlush : Theme.text) : Theme.soften(Theme.washDim, Theme.aRule)
                     }
                 }
             }
@@ -342,8 +352,11 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
                 // focus does not hide danger (round 2): only the armed state (its ember fill) turns the label to text
-                color: btn.danger && !btn._done ? (btn._armed ? Theme.text : btn._dangerInk)
+                color: Theme.rose ? btn._roseInk
+                     : btn.danger && !btn._done ? (btn._armed ? Theme.text : btn._dangerInk)
                                                 : Theme.text
+                style: Theme.rose && face.on ? Text.Raised : Text.Normal
+                styleColor: Theme.roseShadowInk
                 font.family: Theme.fUi
                 font.pixelSize: btn._compact ? Theme.tLabel : Theme.tBody
                 font.weight: btn._armed ? Font.DemiBold : Font.Medium
@@ -351,6 +364,7 @@ Item {
         }
     }
 
+    RoseRing { shown: Theme.rose && btn.activeFocus && !btn._off }     // off: the face draws its own ring
     HoverHandler {
         id: hov
         enabled: btn.enabled && !btn.busy

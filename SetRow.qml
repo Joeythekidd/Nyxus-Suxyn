@@ -110,6 +110,7 @@ Item {
     // not. Hover used to lift the card's rim, tint it and light the chevron; that is now keyboard focus
     // alone, so a hovered row has exactly one treatment.
     readonly property bool hot: row.navigates && row.available && row.activeFocus
+    readonly property bool rowHover: row.interactive && hov.hovered      // ROSE: hovering the row wakes its switch
     readonly property bool interactive: row.available && (row.navigates || controlSlot.visibleChildren.length > 0)
     // The approved captions are one plain line with no closing full stop. A caption that is a
     // single sentence drops its own; one that is several sentences keeps its punctuation.
@@ -156,12 +157,12 @@ Item {
     }
     Rectangle {
         anchors.fill: parent; radius: Theme.r2; antialiasing: true
-        color: Theme.soften(Theme.accent, 0.12)
+        color: Theme.soften(Theme.accFill, 0.12)
         visible: row.hot
     }
     HoverWash {
         anchors.fill: parent
-        radius: Theme.r2
+        radius: Theme.r2; rose: Theme.rose
         hovered: row.interactive && hov.hovered
         pressed: row.navigates && row.available && tap.pressed
     }
@@ -191,8 +192,10 @@ Item {
             elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
         Rectangle { visible: row.meter >= 0; width: parent.width; height: 4; radius: 2
-            color: Theme.soften(Theme.textDim, Theme.aRim)
-            Rectangle { id: rowMeterFill; width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
+            color: Theme.rose ? "transparent" : Theme.soften(Theme.textDim, Theme.aRim)
+            RoseGroove { visible: Theme.rose; anchors.fill: parent; fillW: Math.round(width * Math.max(0, Math.min(1, row.meter))) }
+            Rectangle { id: rowMeterFill; visible: !Theme.rose
+                width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
                 readonly property bool hot: row.meterWarm && row.meter > 0.6
                 gradient: Gradient { orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: Theme.soften(Theme.accent, 0.95) }
@@ -384,6 +387,6 @@ Item {
         radius: Theme.r2
         color: "transparent"
         border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 }

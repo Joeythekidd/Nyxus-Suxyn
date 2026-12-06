@@ -56,7 +56,11 @@ Item {
     implicitWidth: 320
     implicitHeight: sub.length > 0 ? Theme.instRowH - 8 : Theme.up4(Theme.instRowHMono + 8)
 
+    // ROSE (PORT.md 3.6): a quiet row: lavender wash and the rim on hover; the chosen row is lit
+    HoverWash { visible: Theme.rose; rose: Theme.rose; anchors.fill: parent; radius: Theme.rIn; hovered: hh.hovered && r.tappable && !r.selected; pressed: rowTap.pressed }
+    RimLight { visible: Theme.rose && r.selected; anchors.fill: parent; radius: Theme.rIn; on: r.selected; ignite: false; spill: 0; small: true; hot: hh.hovered; opacity: 0.8 }
     Rectangle {
+        visible: !Theme.rose
         anchors.fill: parent
         color: r.selected ? FaceKit.instWashHot : hh.hovered && r.tappable ? FaceKit.instWash : "transparent"
     }
@@ -109,7 +113,7 @@ Item {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: r.sub
-                color: FaceKit.instDim
+                color: Theme.rose && r.selected ? Theme.roseWhite : FaceKit.instDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.instTCap
                 font.hintingPreference: Theme.textHint
@@ -122,7 +126,7 @@ Item {
             visible: r.value.length > 0
             Layout.alignment: Qt.AlignVCenter
             text: r.value
-            color: FaceKit.instDim
+            color: Theme.rose && r.selected ? Theme.roseWhite : FaceKit.instDim
             font.family: FaceKit.fNum
             font.pixelSize: Theme.instTCap
             font.weight: Font.Medium
@@ -138,12 +142,13 @@ Item {
         visible: r.activeFocus
         anchors.fill: parent
         anchors.margins: 1
+        radius: Theme.rose ? Theme.rIn : 0
         color: "transparent"
         border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA)     // copper weave: keyboard ring
+        border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.copper, Theme.focusA)     // copper weave: keyboard ring
     }
     HoverHandler { id: hh; cursorShape: r.tappable ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { enabled: r.tappable
+    TapHandler { id: rowTap; enabled: r.tappable
         onTapped: { r.tappedWith(point.modifiers); r.tapped(); }
         onDoubleTapped: r.doubleTapped() }
     TapHandler { enabled: r.tappable; acceptedButtons: Qt.RightButton; onTapped: r.contextRequested() }

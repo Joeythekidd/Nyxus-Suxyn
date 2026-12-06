@@ -56,7 +56,44 @@ Item {
     readonly property bool _edge: edgeWidth > 0
     readonly property real _e: edgeWidth
 
+    // ROSE (#97): the same plate in the rose material, one reading of the call site for all of them. What the caller
+    // says with the FaceKit roles is what the light does: the void ground holds data = a carved well; the hot line = the
+    // rim awake; the hot wash = lit; an opaque ground = a sheet; a thick line on nothing = a focus ring. `on` / `hot`
+    // can be bound when the roles do not say it. No cut corners: rIn inside a surface, rPlate from 12 px of cut.
+    property bool on: Qt.colorEqual(et.fill, FaceKit.instWashHot)
+    property bool hot: et.edge !== undefined && Qt.colorEqual(et.edge, FaceKit.instLine)
+    property bool still: false
+    property real roseRadius: et.cut >= 12 ? Theme.rPlate : Theme.rIn
+    readonly property bool _voidFill: et.fill.a > 0.2 && et.fill.r === Theme.void_.r && et.fill.g === Theme.void_.g && et.fill.b === Theme.void_.b
+    readonly property string roseRole: et.edgeWidth <= 0 ? "bare"
+                                     : et.fill.a === 0 && et.edgeWidth > Theme.hair ? "ring"
+                                     : et.fill.a >= 0.9 ? "sheet" : et._voidFill ? "well" : "plate"
+    Loader {
+        active: Theme.rose
+        anchors.fill: parent
+        sourceComponent: et.roseRole === "well" ? roseWell : et.roseRole === "plate" ? rosePlate : roseFlat
+    }
+    Component { id: roseWell
+        Item {
+            RoseWell { anchors.fill: parent; radius: et.roseRadius; pool: et.height <= 160
+                poolA: 0.7 }
+            RimLight { anchors.fill: parent; radius: et.roseRadius; body: false; spill: 0; still: true; rimRest: 1
+                visible: opacity > 0; opacity: et.hot ? 0.62 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durHover } } }
+        } }
+    Component { id: rosePlate
+        RimLight { radius: et.roseRadius; small: et.height <= 40; on: et.on; hot: et.hot; still: et.still
+            heat: et._dangerEdge; rimRest: et._dangerEdge ? 1 : et.fill.a === 0 ? 0.30 : Theme.rimRest } }
+    Component { id: roseFlat
+        SmoothRect { radius: et.roseRole === "ring" ? et.roseRadius + 4 : et.roseRole === "bare" ? width / 2 : et.roseRadius
+            color: et.fill
+            border.width: et.roseRole === "bare" ? 0 : et.edgeWidth
+            border.color: et.edge !== undefined ? et.edge : et.edgeSide } }
+    // the window's close key under the pointer (the caller's danger line)
+    readonly property bool _dangerEdge: et.edge !== undefined && Qt.color(et.edge).r === Theme.danger.r && Qt.color(et.edge).g === Theme.danger.g && Qt.color(et.edge).b === Theme.danger.b
+
     Item {
+        visible: !Theme.rose
         x: et._dx; y: et._dy
         width: et._w; height: et._ht
 

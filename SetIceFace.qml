@@ -96,12 +96,14 @@ SetRow {
         z: 5
         visible: face.selected && face.interactive
         radius: Theme.r2
-        color: Theme.soften(Theme.accent, 0.10)
+        color: Theme.rose ? "transparent" : Theme.soften(Theme.accent, 0.10)
+        // ROSE: the chosen one is lit from below (light only: the row's glass stays its body)
+        RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.r2; body: false; on: parent.visible; spill: 0; ignite: false; opacity: 0.55 }
     }
     Rectangle {
         parent: face
         z: 6
-        visible: face.selected && face.interactive
+        visible: face.selected && face.interactive && !Theme.rose
         x: 0; y: Theme.s5; width: 3; height: parent.height - 2 * Theme.s5; radius: 1.5
         color: Theme.accent
     }

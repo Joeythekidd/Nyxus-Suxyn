@@ -16,7 +16,8 @@ Item {
     SetEtch {
         anchors.fill: parent
         cut: 4
-        fill: FaceKit.a(Theme.elevated, 0.94)
+        fill: FaceKit.a(Theme.rose ? Theme.roseInk : Theme.elevated, 0.94)
+        edge: Theme.rose ? Theme.soften(Theme.seamInk, 0.85) : undefined
         edgeTop: FaceKit.instEdgeSide
         edgeBottom: FaceKit.instEdgeSide
     }
@@ -28,7 +29,7 @@ Item {
         x: horiz ? -4 : 12
         y: horiz ? 10 : tp.side === "below" ? -4 : tp.height
         onPaint: {
-            var c = getContext("2d"); c.reset(); c.fillStyle = FaceKit.instEdgeSide;
+            var c = getContext("2d"); c.reset(); c.fillStyle = Theme.rose ? Theme.soften(Theme.seamInk, 0.85) : FaceKit.instEdgeSide;
             c.beginPath();
             if (horiz) { c.moveTo(width, 0); c.lineTo(width, height); c.lineTo(0, height / 2); }
             else if (tp.side === "below") { c.moveTo(width / 2, 0); c.lineTo(width, height); c.lineTo(0, height); }
@@ -56,7 +57,8 @@ Item {
             implicitWidth: kb.implicitWidth + 2 * Theme.s2
             implicitHeight: 20
             width: implicitWidth; height: implicitHeight
-            Rectangle { anchors.fill: parent; color: "transparent"; border.width: Theme.hair; border.color: Theme.soften(Theme.copper, 0.55) }     // copper weave: the key-cap hairline
+            Rectangle { anchors.fill: parent; radius: Theme.rose ? 4 : 0; color: "transparent"; border.width: Theme.hair
+                border.color: Theme.rose ? Theme.soften(Theme.roseBlush, 0.45) : Theme.soften(Theme.copper, 0.55) }     // copper weave: the key-cap hairline
             Text {
                 renderType: Theme.textCrisp
                 id: kb

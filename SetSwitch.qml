@@ -38,8 +38,26 @@ Item {
         DiagnosticBus.logSwitch(sw.key, next);
     }
 
-    SmoothRect {
+    // ROSE (#97, PORT.md 3.2): a well with the rim at .56 + .44; ON = the light from below. The row it sits on wakes it
+    // (`rowHot`: SetRow says `rowHover`).
+    readonly property bool rowHot: Theme.rose && sw._row !== null && sw._row.rowHover === true
+    property var _row: null
+    function _findRow() {
+        var p = sw.parent, k = "isSetRow", n = 0;
+        while (p && n++ < 12) { if (p[k] === true) { sw._row = p; return; } p = p.parent; }
+        sw._row = null;
+    }
+    Component.onCompleted: sw._findRow()
+    onParentChanged: sw._findRow()
+    RoseFace {
         id: track
+        on: sw.checked
+        hot: hov.hovered || sw.rowHot
+        pressed: tap.pressed
+        sink: false
+        well: true; small: true
+        rimFloor: 0.56
+        roseRadius: height / 2
         anchors.fill: parent
         radius: Theme.rFull
         // the pointer over it lights it in BOTH states (an on switch had no hover at all: KitTest, lane 1).
@@ -50,12 +68,18 @@ Item {
         border.color: sw.checked ? Theme.soften(Theme.copper, hov.hovered ? 0.95 : 0.75)     // copper weave: the rim of what is on
                                  : Theme.soften(Theme.lookSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
         Rectangle {
+            id: knob
             width: 16; height: 16; radius: 8; y: 4
             x: sw.checked ? track.width - 16 - 4 : 4
             color: sw.checked ? Theme.text : Theme.textMuted
+            gradient: Theme.rose ? knobG : null
+            Gradient { id: knobG
+                GradientStop { position: 0.3; color: sw.checked ? Theme.roseWhite : Theme.roseKnobTop }
+                GradientStop { position: 1.0; color: sw.checked ? Theme.rosePearl : Theme.roseKnobFoot } }
             scale: tap.pressed ? 0.9 : 1.0
             antialiasing: true
-            Behavior on x { NumberAnimation { duration: Theme.durQuick } }
+            Behavior on x { NumberAnimation { duration: Theme.rose ? Theme.durBase : Theme.durQuick
+                easing.type: Theme.rose ? Easing.BezierSpline : Easing.Linear; easing.bezierCurve: Theme.curveSnap } }
             Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
         }
     }
@@ -85,14 +109,11 @@ Item {
     Keys.onReturnPressed: sw.activate()
     Keys.onEnterPressed: sw.activate()
 
-    SmoothRect {
+    RoseRing {
         anchors.fill: track
-        anchors.margins: -3
-        visible: sw.activeFocus && sw.enabled
-        radius: Theme.rFull
-        color: "transparent"
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+        shown: sw.activeFocus && sw.enabled
+        gap: 3; ringRadius: Theme.rFull; roseRadius: sw.height / 2
+        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 
     StatusPip {
