@@ -29,6 +29,8 @@ PanelWindow {
     exclusiveZone: 0
     // See Bar.qml: the blur floor only matches ^(nyxus.*)$.
     WlrLayershell.namespace: "nyxus-taskview"
+    // Naming a desktop needs the keyboard on THIS surface whatever the compositor's grab does (Q-033).
+    WlrLayershell.keyboardFocus: root.renaming !== 0 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     anchors { left: true; right: true; bottom: true; top: true }
 
@@ -67,13 +69,20 @@ PanelWindow {
     onVisibleChanged: if (visible) refresh()
 
     property int activeId: 1
-    property var desks: []
+    // The desktops come from Desktops.qml (Q-033): the ones you made and named, plus any that hold windows.
+    readonly property var desks: {
+        var out = []
+        for (var i = 0; i < Desktops.shown.length; i++) {
+            var id = Desktops.shown[i]
+            out.push({ id: id, windows: Desktops.counts[id] || 0, name: Desktops.label(id) })
+        }
+        return out
+    }
+    property int renaming: 0
 
     function refresh() {
         activeProc.running = false
         activeProc.running = true
-        listProc.running = false
-        listProc.running = true
         clientsProc.running = false
         clientsProc.running = true
     }
@@ -156,14 +165,14 @@ PanelWindow {
             for (k = 0; k < root.clients.length; k++)
                 if (root.clients[k].ws === d.id)
                     ws.push(root.clients[k])
-            out.push({ id: d.id, name: String(d.id), windows: ws, parked: false })
+            out.push({ id: d.id, name: d.name, numbered: String(d.id), windows: ws, parked: false, add: false })
         }
         var parked = []
         for (k = 0; k < root.clients.length; k++)
             if (root.clients[k].ws < 0)
                 parked.push(root.clients[k])
         if (parked.length)
-            out.push({ id: -1, name: qsTr("Min"), windows: parked, parked: true })
+            out.push({ id: -1, name: qsTr("Min"), numbered: "", windows: parked, parked: true, add: false })
         // a window on a desktop the list did not offer (above 10): its own column
         var seen = {}
         for (i = 0; i < out.length; i++)
@@ -176,10 +185,36 @@ PanelWindow {
                 for (var m = 0; m < root.clients.length; m++)
                     if (root.clients[m].ws === w.ws)
                         more.push(root.clients[m])
-                out.push({ id: w.ws, name: String(w.ws), windows: more, parked: false })
+                out.push({ id: w.ws, name: Desktops.label(w.ws), numbered: String(w.ws), windows: more, parked: false, add: false })
             }
         }
+        if (Desktops.canAdd)
+            out.push({ id: -2, name: qsTr("New desktop"), numbered: "", windows: [], parked: false, add: true })
         return out
+    }
+
+    // ── desktop actions (Q-033): add, rename, reorder, remove ──
+    function addDesktop() { Desktops.add(); Bus.taskViewOpen = false }
+    function beginRename(id) { root.renaming = id }
+    function endRename(id, text) {
+        if (root.renaming !== id) return
+        root.renaming = 0
+        Desktops.rename(id, text)
+    }
+    function deskMenu(c) {
+        var n = Desktops.shown.length
+        var i = Desktops.shown.indexOf(c.id)
+        return [
+            { label: qsTr("Go to this desktop"), action: function () { root.go(c.id) } },
+            { label: qsTr("Rename"), action: function () { root.beginRename(c.id) } },
+            { separator: true },
+            { label: qsTr("Move left"), enabled: i > 0, action: function () { Desktops.move(c.id, -1); refetch.restart() } },
+            { label: qsTr("Move right"), enabled: i >= 0 && i < n - 1, action: function () { Desktops.move(c.id, 1); refetch.restart() } },
+            { separator: true },
+            { label: qsTr("Remove desktop"),
+              danger: true, confirm: false, why: "closes-window", enabled: n > 1,
+              action: function () { Desktops.remove(c.id); refetch.restart() } }
+        ]
     }
 
     // ── actions (always addressed to ONE window by its address) ─────────
@@ -271,6 +306,7 @@ PanelWindow {
         if (root.kbRow < 0) {
             if (c.parked)
                 return
+            if (c.add) { root.addDesktop(); return }
             root.go(c.id)
         } else {
             root.focusClient(c.windows[root.kbRow])
@@ -280,6 +316,10 @@ PanelWindow {
         var cs = root.cols
         if (cs.length && root.kbRow >= 0)
             root.closeClient(cs[root.kbCol].windows[root.kbRow])
+        else if (cs.length && cs[root.kbCol].id > 0 && !cs[root.kbCol].parked) {
+            Desktops.remove(cs[root.kbCol].id)      // Delete on a desktop tile: it goes, its windows move on
+            refetch.restart()
+        }
     }
     // Start on the desktop you are on.
     function kbHome() {
@@ -311,47 +351,6 @@ PanelWindow {
                     root.activeId = j.id || 1
                     root.kbHome()
                 } catch (e) { /* keep last */ }
-            }
-        }
-    }
-
-    Process {
-        id: listProc
-        command: ["hyprctl", "workspaces", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var arr = JSON.parse(text)
-                    // Numbered desktops only — named stations (HOME/START/…)
-                    // are retired and must not reappear as tiles.
-                    var nums = []
-                    var seen = {}
-                    for (var i = 0; i < arr.length; i++) {
-                        var id = arr[i].id
-                        if (typeof id !== "number" || id < 1 || id > 10) continue
-                        if (seen[id]) continue
-                        seen[id] = true
-                        nums.push({
-                            id: id,
-                            windows: arr[i].windows || 0,
-                            name: String(id)
-                        })
-                    }
-                    // Always offer 1–4 even if empty, so a fresh session has
-                    // somewhere to go without learning hyprctl.
-                    for (var n = 1; n <= 4; n++) {
-                        if (!seen[n]) nums.push({ id: n, windows: 0, name: String(n) })
-                    }
-                    nums.sort(function (a, b) { return a.id - b.id })
-                    root.desks = nums
-                } catch (e) {
-                    root.desks = [
-                        { id: 1, windows: 0, name: "1" },
-                        { id: 2, windows: 0, name: "2" },
-                        { id: 3, windows: 0, name: "3" },
-                        { id: 4, windows: 0, name: "4" }
-                    ]
-                }
             }
         }
     }
@@ -504,7 +503,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     id: tvHelp
-                    text: qsTr("Arrows to move · Enter to open · Del closes a window · drag a window to another desktop · Esc to close")
+                    text: qsTr("Arrows to move · Enter to open · Del closes a window · drag a window to another desktop · right-click or double-click a desktop to rename, reorder or remove it · Esc to close")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     color: Theme.textDim
@@ -563,16 +562,86 @@ PanelWindow {
                                 id: desk
                                 width: parent.width
                                 height: 72
-                                reading: colItem.modelData.name
-                                caption: colItem.modelData.windows.length === 0
+                                // while the name field is open the badge steps aside (it showed through the field)
+                                reading: colItem.modelData.add ? "+" : (root.renaming === colItem.modelData.id ? "" : colItem.modelData.name)
+                                caption: colItem.modelData.add ? qsTr("New desktop")
+                                         : root.renaming === colItem.modelData.id ? ""
+                                         : colItem.modelData.windows.length === 0
                                          ? qsTr("empty")
                                          : (colItem.modelData.windows.length
                                             + (colItem.modelData.windows.length === 1 ? qsTr(" window") : qsTr(" windows")))
                                 selected: colItem.modelData.id === root.activeId
                                          || (colItem.kbHere && root.kbRow < 0)
                                 onActivated: {
-                                    if (!colItem.modelData.parked)
+                                    if (colItem.modelData.add)
+                                        root.addDesktop()
+                                    else if (!colItem.modelData.parked)
                                         root.go(colItem.modelData.id)
+                                }
+
+                                // right-click: rename / move / remove. Double-click: rename.
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    enabled: !colItem.modelData.parked && !colItem.modelData.add
+                                    onTapped: function (pt) {
+                                        var gp = desk.mapToItem(null, pt.position.x, pt.position.y)
+                                        Menu.openAtPointer(root.deskMenu(colItem.modelData), root.screen,
+                                                           colItem.modelData.name === String(colItem.modelData.id)
+                                                               ? qsTr("Desktop %1").arg(colItem.modelData.id) : colItem.modelData.name,
+                                                           gp.x, gp.y)
+                                    }
+                                }
+                                TapHandler {
+                                    acceptedButtons: Qt.LeftButton
+                                    enabled: !colItem.modelData.parked && !colItem.modelData.add
+                                    onDoubleTapped: root.beginRename(colItem.modelData.id)
+                                }
+
+                                // the name field, in place
+                                Rectangle {
+                                    id: renameBox
+                                    visible: root.renaming === colItem.modelData.id
+                                    anchors.centerIn: parent
+                                    width: parent.width - Theme.s5 * 2
+                                    height: 36
+                                    radius: 18
+                                    z: 10
+                                    color: Theme.soften(Theme.void_, 0.94)     // solid enough that nothing shows through
+                                    border.width: Theme.focusW        // the focus ring width (2, 3 in high contrast): it is the focused field
+                                    border.color: root.iceFocus
+                                    Text {
+                                        renderType: Theme.textCrisp
+                                        anchors.centerIn: parent
+                                        visible: renameIn.text.length === 0
+                                        text: qsTr("Name this desktop")
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tBody
+                                        color: Theme.textMuted
+                                    }
+                                    TextInput {
+                                        id: renameIn
+                                        renderType: Theme.textCrisp
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        horizontalAlignment: TextInput.AlignHCenter
+                                        font.family: Theme.fUi
+                                        font.pixelSize: Theme.tBody
+                                        color: Theme.text
+                                        selectionColor: Theme.soften(root.iceFocus, 0.5)
+                                        maximumLength: 24
+                                        clip: true
+                                        Accessible.name: qsTr("Desktop name")
+                                        onAccepted: root.endRename(colItem.modelData.id, text)
+                                        Keys.onEscapePressed: root.renaming = 0
+                                        onActiveFocusChanged: if (!activeFocus) root.endRename(colItem.modelData.id, text)
+                                    }
+                                    onVisibleChanged: if (visible) {
+                                        var cur = Desktops.names[String(colItem.modelData.id)]
+                                        renameIn.text = cur ? String(cur) : ""
+                                        renameIn.forceActiveFocus()
+                                        renameIn.selectAll()
+                                    }
                                 }
                             }
 
@@ -793,16 +862,16 @@ PanelWindow {
     // Digit keys jump; Escape closes (FocusGrab also clears on outside click).
     Shortcut {
         sequences: ["Escape"]
-        enabled: root.visible
+        enabled: root.visible && root.renaming === 0
         onActivated: Bus.taskViewOpen = false
     }
     // Arrows + Enter + Delete: the header promises them.
-    Shortcut { sequences: ["Left"];  enabled: root.visible; onActivated: root.kbMove(-1, 0) }
-    Shortcut { sequences: ["Right"]; enabled: root.visible; onActivated: root.kbMove(1, 0) }
-    Shortcut { sequences: ["Up"];    enabled: root.visible; onActivated: root.kbMove(0, -1) }
-    Shortcut { sequences: ["Down"];  enabled: root.visible; onActivated: root.kbMove(0, 1) }
-    Shortcut { sequences: ["Return", "Enter"]; enabled: root.visible; onActivated: root.kbActivate() }
-    Shortcut { sequences: ["Delete"]; enabled: root.visible; onActivated: root.kbClose() }
+    Shortcut { sequences: ["Left"];  enabled: root.visible && root.renaming === 0; onActivated: root.kbMove(-1, 0) }
+    Shortcut { sequences: ["Right"]; enabled: root.visible && root.renaming === 0; onActivated: root.kbMove(1, 0) }
+    Shortcut { sequences: ["Up"];    enabled: root.visible && root.renaming === 0; onActivated: root.kbMove(0, -1) }
+    Shortcut { sequences: ["Down"];  enabled: root.visible && root.renaming === 0; onActivated: root.kbMove(0, 1) }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: root.visible && root.renaming === 0; onActivated: root.kbActivate() }
+    Shortcut { sequences: ["Delete"]; enabled: root.visible && root.renaming === 0; onActivated: root.kbClose() }
     // ⚠ The delegate is an `Item` wrapping the Shortcut, not the Shortcut
     // itself. A `Repeater` can only instantiate Items — with a bare `Shortcut`
     // it logged "Delegate must be of Item type" and created NONE of them, so
@@ -817,9 +886,32 @@ PanelWindow {
             required property int index
             Shortcut {
                 sequences: [String((jump.index + 1) % 10)]
-                enabled: root.visible
+                enabled: root.visible && root.renaming === 0
                 onActivated: root.go(jump.index + 1)
             }
         }
+    }
+
+    // Q-037: `qs ipc call taskview state | key <name> | remove <id>`: the cursor and the same functions the keyboard
+    // calls, so a script can walk Task View (keys do not reach a layer window of the nested test compositor).
+    // The desktops themselves are Desktops.qml (Q-033; `qs ipc call desktops ...`); `remove` goes through it.
+    IpcHandler {
+        target: "taskview"
+        function state(): string {
+            return JSON.stringify({ open: Bus.taskViewOpen, active: root.activeId, col: root.kbCol, row: root.kbRow,
+                                    desks: root.cols.map(function (c) { return (c.add === true ? "+" : "") + c.id + ":" + (c.windows ? c.windows.length : 0); }) });
+        }
+        function key(name: string): string {
+            if (!Bus.taskViewOpen) return "closed";
+            if (name === "Left") root.kbMove(-1, 0);
+            else if (name === "Right") root.kbMove(1, 0);
+            else if (name === "Up") root.kbMove(0, -1);
+            else if (name === "Down") root.kbMove(0, 1);
+            else if (name === "Delete") root.kbClose();
+            else if (name === "Enter") root.kbActivate();
+            else return "unknown key: " + name;
+            return state();
+        }
+        function remove(id: int): string { return (Desktops.remove(id) ? "removed " : "refused ") + state(); }
     }
 }
