@@ -313,6 +313,126 @@ class MidCopyFailure(BrowseTests):
         self.assertEqual(len(partial), 1)                                      # moved aside, not deleted
 
 
+class FailedRestoresHF(BrowseTests):
+    """HF3/HF4: the half-made .part never stays behind silently; failed restores are listed and their half-made
+    copies removed only when asked; an item that was moved aside is never touched."""
+
+    def inproc(self, args, *, copy_fails=True, move_fails=False, unlink_fails=False):
+        spec = importlib.util.spec_from_file_location("snapio", IO)
+        old = dict(os.environ)
+        real_copy2, real_unlink = shutil.copy2, os.unlink                      # shared modules: always put back
+        os.environ.update(self.fx.env())
+        try:
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+
+            def half(src, dst, **kw):
+                with open(dst, "w") as f:
+                    f.write("half")
+                raise OSError(errno.ENOSPC, "No space left on device")
+
+            def no_move(p, into):
+                raise OSError(errno.ENOSPC, "No space left on device")
+
+            def no_unlink(p, *a, **kw):
+                raise OSError(errno.EROFS, "Read-only file system")
+            if copy_fails:
+                m.shutil.copy2 = half
+            if move_fails:
+                m._move_aside = no_move
+            if unlink_fails:
+                m.os.unlink = no_unlink
+            import io
+            buf, so = io.StringIO(), sys.stdout
+            sys.stdout = buf
+            try:
+                m.VERBS[args[0]](list(args[1:]))
+            finally:
+                sys.stdout = so
+            return json.loads(buf.getvalue())
+        finally:
+            shutil.copy2, os.unlink = real_copy2, real_unlink
+            os.environ.clear()
+            os.environ.update(old)
+
+    def test_failed_restore_listed_then_cleaned_on_request(self):
+        v = self.inproc(["restore", "home", "7", "alex/Documents/report.odt", "replace"])
+        self.assertFalse(v["ok"])
+        self.assertIn("Nothing was changed", v["error"])
+        rows = self.fx.run("restores")["restores"]
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["id"], r["state"], r["canClean"], r["canUndo"], r["partial"]), (v["id"], "failed", True, False, True))
+        self.assertEqual(r["partialSize"], len("half"))
+        self.assertTrue((self.fx.state / v["id"] / "partial").exists())           # never removed by itself
+        c = self.fx.run("restore-clean", v["id"])
+        self.assertTrue(c["ok"], c)
+        self.assertEqual(c["removed"], 1)
+        self.assertFalse((self.fx.state / v["id"] / "partial").exists())
+        self.assertTrue((self.fx.state / v["id"] / "journal.json").exists())      # the record stays
+        self.assertEqual(self.fx.run("restores")["restores"], [])
+        self.assertFalse(self.fx.run("restore-clean", v["id"])["ok"])             # twice: refused
+        self.assertEqual((self.fx.home / "Documents" / "report.odt").read_text(), "NEW report text")
+
+    def test_part_removed_when_it_cannot_be_kept(self):
+        v = self.inproc(["restore", "home", "7", "alex/Documents/report.odt", "replace"], move_fails=True)
+        self.assertFalse(v["ok"])
+        self.assertIn("Nothing was changed", v["error"])
+        self.assertEqual(list((self.fx.home / "Documents").glob(".*part")), [])
+        j = json.loads((self.fx.state / v["id"] / "journal.json").read_text())
+        self.assertIn("partialRemoved", j)
+        self.assertEqual(self.fx.run("restores")["restores"], [])                 # nothing left to list
+
+    def test_part_left_is_said_listed_and_cleanable(self):
+        v = self.inproc(["restore", "home", "7", "alex/Documents/report.odt", "replace"], move_fails=True,
+                        unlink_fails=True)
+        self.assertFalse(v["ok"])
+        self.assertNotIn("Nothing was changed", v["error"])
+        left = list((self.fx.home / "Documents").glob(".*part"))
+        self.assertEqual(len(left), 1)
+        self.assertIn("half-made hidden copy is left at %s" % left[0], v["error"])
+        r = self.fx.run("restores")["restores"][0]
+        self.assertTrue(r["canClean"])
+        c = self.fx.run("restore-clean", v["id"])
+        self.assertTrue(c["ok"], c)
+        self.assertEqual(list((self.fx.home / "Documents").glob(".*part")), [])
+        self.assertEqual((self.fx.home / "Documents" / "report.odt").read_text(), "NEW report text")
+
+    def test_clean_never_touches_a_kept_item_and_refuses_finished(self):
+        rid = "20261201-100000-7"
+        jd = self.fx.state / rid
+        (jd / "partial").mkdir(parents=True)
+        (jd / "partial" / "x").write_text("half")
+        (jd / "replaced").mkdir()
+        kept = jd / "replaced" / "report.odt"
+        kept.write_text("the person's earlier file")
+        (jd / "journal.json").write_text(json.dumps({"id": rid, "when": 1, "config": "home", "num": 7,
+                                                     "rel": "alex/Documents/report.odt", "name": "report.odt",
+                                                     "mode": "replace", "dest": str(self.fx.home / "Documents" / "report.odt"),
+                                                     "replaced": str(kept), "state": "failed"}))
+        r = self.fx.run("restores")["restores"][0]
+        self.assertEqual((r["canClean"], r["kept"]), (True, str(kept)))
+        c = self.fx.run("restore-clean", rid)
+        self.assertEqual((c["ok"], c["kept"]), (True, str(kept)))
+        self.assertEqual(kept.read_text(), "the person's earlier file")
+        r = self.fx.run("restores")["restores"][0]                               # still listed: says where it is
+        self.assertEqual((r["canClean"], r["kept"]), (False, str(kept)))
+        v = self.fx.run("restore", "home", "7", "alex/Documents/report.odt", "replace")
+        self.assertTrue(v["ok"])
+        self.assertFalse(self.fx.run("restore-clean", v["id"])["ok"])
+        for bad in ("../x", "x", "20261201-100000-7/..", "sys-../x"):
+            self.assertFalse(self.fx.run("restore-clean", bad)["ok"], bad)
+
+    def test_system_failed_recorded_listed_and_marked(self):
+        rec = self.fx.run("record-system-failed", "20261205-221500-42", "root", "9", "etc/app.conf", "replace")
+        self.assertTrue(rec["ok"])
+        r = self.fx.run("restores")["restores"][0]
+        self.assertEqual((r["id"], r["helperId"], r["canClean"], r["canUndo"]), ("sys-20261205-221500-42", "20261205-221500-42", True, False))
+        self.assertTrue(self.fx.run("restore-clean", "sys-20261205-221500-42")["ok"])
+        self.assertEqual(self.fx.run("restores")["restores"], [])
+        self.assertFalse(self.fx.run("record-system-failed", "x", "root", "9", "etc/a", "replace")["ok"])
+
+
 class CacheCheck(Base):
     def cache(self, *names, sig=True):
         for n in names:
