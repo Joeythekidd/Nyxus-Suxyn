@@ -2748,6 +2748,7 @@ Singleton {
     readonly property int r2:  14
     readonly property int r3:  22
     readonly property int rFull: 999
+    readonly property int rTick: 3   // glyph-sized marks (a 14 px check box): r1 would turn them round
 
     // ── INSTRUMENT FAMILY (redesign 2026-11-25, Phase 0) ──────────────
     // Geometry shared by Settings pages, apps and widgets. COLOURS for the

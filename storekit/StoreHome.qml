@@ -49,10 +49,15 @@ Flickable {
     }
     Component.onCompleted: { home.loadShots(); if (home.s && !home.s.instLoaded && !home.s.instLoading) home.s.loadInstalled(); }
     Connections { target: home.s; function onFeaturedChanged() { home.loadShots(); } }
-    Timer { interval: 8000; repeat: true; running: home.visible && !heroHov.hovered && home.s && home.s.featured.length > 1
+    Timer { interval: 8000; repeat: true; running: home.visible && !!home.s && home.s.open && !heroHov.hovered && !heroBox.activeFocus && home.s && home.s.featured.length > 1
             onTriggered: home.heroAt = (home.heroAt + 1) % home.s.featured.length }
 
     ScrollRail { flick: home }
+    function newsMenu(n) {
+        Menu.openAtPointer([{ label: qsTr("Read it on archlinux.org"), icon: "globe", hint: "Enter", action: function () { home.s.openUrl(n.link); } },
+                            { label: qsTr("Copy the link"), icon: "clip", action: function () { home.s.copyText(n.link); } }],
+                           null, qsTr("Arch news"), 0, 0);
+    }
     Connections { target: home.s; function onPvScrollYChanged() { if (home.s.pvScrollY >= 0) home.contentY = Math.min(home.s.pvScrollY, Math.max(0, home.contentHeight - home.height)); } }
 
     ColumnLayout {
@@ -73,6 +78,18 @@ Flickable {
                 Accessible.onPressAction: home.s.openDetail(home.hero)
                 id: heroBox
                 Layout.fillWidth: true
+                activeFocusOnTab: true
+                Keys.onReturnPressed: home.s.openDetail(home.hero)
+                Keys.onEnterPressed: home.s.openDetail(home.hero)
+                Keys.onMenuPressed: home.s.appMenu(home.hero, "home")
+                Keys.onPressed: function (e) {
+                    var n = home.s.featured.length;
+                    if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && n > 1) { home.heroAt = (home.heroAt + (e.key === Qt.Key_Left ? -1 : 1) + n) % n; e.accepted = true; return; }
+                    e.accepted = home.s.spatialMove(heroBox, e.key, col, e.modifiers);
+                }
+                onActiveFocusChanged: if (activeFocus) home.s.ensureVisible(heroBox)
+                Rectangle { anchors.fill: parent; anchors.margins: -2; radius: Theme.r3 + 2; color: "transparent"; visible: heroBox.activeFocus; z: 5
+                            border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                 Layout.fillHeight: true
                 HoverHandler { id: heroHov }
                 SmoothRect {
@@ -357,6 +374,9 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 116
                     activeFocusOnTab: true
+                    // arrows move to the nearest card in that direction; a focused card is scrolled into view
+                    Keys.onPressed: function (e) { e.accepted = home.s.spatialMove(cc, e.key, col, e.modifiers); }
+                    onActiveFocusChanged: if (activeFocus) home.s.ensureVisible(cc)
                     Keys.onReturnPressed: home.s.browse("collection", cc.modelData.id, cc.modelData.name)
                     SmoothRect {
                         anchors.fill: parent; radius: Theme.r2
@@ -433,6 +453,9 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 64
                     activeFocusOnTab: true
+                    // arrows move to the nearest card in that direction; a focused card is scrolled into view
+                    Keys.onPressed: function (e) { e.accepted = home.s.spatialMove(rc, e.key, col, e.modifiers); }
+                    onActiveFocusChanged: if (activeFocus) home.s.ensureVisible(rc)
                     Keys.onReturnPressed: home.s.openDetail(rc.modelData)
                     Keys.onMenuPressed: home.s.appMenu(rc.modelData, "home")
                     SmoothRect {
@@ -497,6 +520,9 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 52
                     activeFocusOnTab: true
+                    // arrows move to the nearest card in that direction; a focused card is scrolled into view
+                    Keys.onPressed: function (e) { e.accepted = home.s.spatialMove(ct, e.key, col, e.modifiers); }
+                    onActiveFocusChanged: if (activeFocus) home.s.ensureVisible(ct)
                     Keys.onReturnPressed: home.s.browse("category", ct.modelData.id, ct.modelData.name)
                     SmoothRect {
                         anchors.fill: parent; radius: Theme.r2
@@ -559,11 +585,17 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 112
                     Layout.preferredWidth: 1
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: home.s.openUrl(nw.modelData.link)
+                    Keys.onEnterPressed: home.s.openUrl(nw.modelData.link)
+                    Keys.onMenuPressed: home.newsMenu(nw.modelData)
+                    Keys.onPressed: function (e) { e.accepted = home.s.spatialMove(nw, e.key, col, e.modifiers); }
+                    onActiveFocusChanged: if (activeFocus) home.s.ensureVisible(nw)
                     SmoothRect {
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, nwHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: nw.manual ? Theme.soften(Theme.warn, 0.6) : nwHov.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: nw.manual ? Theme.soften(Theme.warn, 0.6) : (nwHov.hovered || nw.activeFocus) ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
                     }
                     ColumnLayout {
                         anchors.fill: parent
@@ -598,6 +630,7 @@ Flickable {
                     }
                     HoverHandler { id: nwHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: home.s.openUrl(nw.modelData.link) }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { nw.forceActiveFocus(); home.newsMenu(nw.modelData); } }
                 }
             }
         }
