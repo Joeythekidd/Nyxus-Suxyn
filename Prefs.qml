@@ -868,11 +868,6 @@ Singleton {
     // False (shipped) means each shows one sentence with the rest behind `?`.
     readonly property bool settingsHelp: adapter.settings_help
 
-    // glass_vibrancy (2026-12-06 preview): ONE switch for the see-through rim band on every StartSlab
-    // surface (StartSlab.vibrancyBand). Default off = the shipped glass. The compositor half is
-    // decoration:blur + one layerrule (see the vibrancy preview page).
-    readonly property bool glassVibrancy: adapter.glass_vibrancy
-
     // ── the idle chain (owner commission, 2026-08-17) ────────────────────
     // "set a screensaver as well that really works and then goes to login
     // after so long after that as well."
@@ -1271,7 +1266,6 @@ Singleton {
             // that the full text is showing. Anyone who wants the old
             // behaviour back turns this on and every card expands at once.
             property bool settings_help: false
-            property bool glass_vibrancy: false
 
             // The idle chain, mirroring `nyxus_settings.py`'s
             // HYPRIDLE_DEFAULTS exactly — 5 minutes to the screensaver,

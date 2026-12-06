@@ -176,8 +176,8 @@ Item {
     // it the band's total alpha is ~0.61-0.64; the body is untouched. The paint (Pane), the plum/teal
     // GlassEdge pools and the seam are drawn OVER or beside it unchanged, so the tint still sits on
     // whatever shows through (Hyprland blurs that with layerrule blur + ignore_alpha 0.2).
-    // 0 = off = exactly the live material. Every StartSlab follows Prefs.glassVibrancy.
-    property int rimBand: Prefs.glassVibrancy ? 12 : 0   // ONE switch: settings key glass_vibrancy (default off)
+    // 0 = off = exactly the live material. Only WidgetColumn's Glass turns it on.
+    property int rimBand: 0
     property real rimAlpha: 0.45
 
     property alias floorData: floorSlot.data
