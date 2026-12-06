@@ -1776,34 +1776,43 @@ def _norm_url(url: str) -> str:
     return u
 
 
-def _auth_header(account: str) -> str | None:
-    """Basic auth for an account (nyxus_accounts keeps the password in the secret service)."""
-    if not account:
-        return None
-    try:
-        import nyxus_accounts as acc
-        return acc.basic_header(account)
-    except Exception:
-        return None
+def _https_only_opener():
+    """A urllib opener for feeds: a redirect is followed only to another https:// address (never down to
+    http://, file:// or anything else), at most 5 times."""
+    import urllib.request
+
+    class HttpsOnly(urllib.request.HTTPRedirectHandler):
+        max_redirections = 5
+
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            if not re.match(r"^https://[^/\s]+", newurl or "", re.I):
+                raise _NotHttpsFeed(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+    return urllib.request.build_opener(HttpsOnly)
+
+
+class _NotHttpsFeed(OSError):
+    """A feed address (or a redirect of one) that is not https://."""
 
 
 def _fetch_ics(url: str, account: str = "") -> tuple[str | None, str]:
-    """(text, "") or (None, a sentence for the person)."""
+    """(text, "") or (None, a sentence for the person). A feed is https:// only (webcal:// is read as https://),
+    and so is every redirect it takes. Its text comes back with every X-NYXUS-* property removed: those are this
+    computer's own bookkeeping and a feed must never set them (nyxus_accounts.strip_private)."""
     import urllib.error
     import urllib.request
+    import nyxus_accounts as acc
     u = _norm_url(url)
     if account:                                         # a CalDAV account's calendar (nyxus_accounts)
-        import nyxus_accounts as acc
         return acc.fetch_caldav(account, u)
-    if not re.match(r"^(https?|file)://", u, re.I):
+    if not re.match(r"^https://[^/\s]+", u, re.I):
         return None, "Use a web address that starts with https:// or webcal://."
     headers = {"User-Agent": "Nyxus-Calendar", "Accept": "text/calendar, text/plain, */*"}
-    ah = _auth_header(account)
-    if ah:
-        headers["Authorization"] = ah
     try:
-        with urllib.request.urlopen(urllib.request.Request(u, headers=headers), timeout=20) as r:
+        with _https_only_opener().open(urllib.request.Request(u, headers=headers), timeout=20) as r:
             raw = r.read(SUB_MAX + 1)
+    except _NotHttpsFeed:
+        return None, "The address sent the calendar on to an insecure (non-https) address, so it was not fetched."
     except urllib.error.HTTPError as e:
         return None, ("The address asked for a sign-in." if e.code in (401, 403)
                       else "The server answered %d %s." % (e.code, e.reason))
@@ -1819,7 +1828,7 @@ def _fetch_ics(url: str, account: str = "") -> tuple[str | None, str]:
     text = raw.decode("utf-8", errors="replace")
     if "BEGIN:VCALENDAR" not in text[:4000].upper():
         return None, "That address did not give a calendar (.ics) file."
-    return text, ""
+    return acc.strip_private(text), ""
 
 
 def _sub_id(cid: str, ev: dict, n: int) -> str:
