@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Regenerate the Unicode data block in NetLogic.js (Q-034d): the UTS #39 confusables map and the
-Default_Ignorable_Code_Point ranges.
+Default_Ignorable_Code_Point + Cf ranges.
 
     gen-confusables.py confusables.txt DerivedCoreProperties.txt NetLogic.js
 
@@ -38,6 +38,8 @@ def main(conf, derived, target):
         if m:
             lo = int(m.group(1), 16); hi = int(m.group(2) or m.group(1), 16)
             ranges.append((lo, hi))
+    # Q-034d fix r1: every Unicode Format character (category Cf) is invisible too (U+FFF9..FFFB, U+13430.., U+0600..)
+    ranges += [(c, c) for c in range(0x110000) if unicodedata.category(chr(c)) == "Cf"]
     ranges.sort()
     merged = []
     for lo, hi in ranges:

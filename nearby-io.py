@@ -65,6 +65,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 from collections import OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -120,6 +121,24 @@ def emit(**ev) -> None:
     with OUT_LOCK:
         sys.stdout.write(json.dumps(ev, sort_keys=True) + "\n")
         sys.stdout.flush()
+
+
+# Q-034d fix r1 (D3): a name arrives from the network and is shown beside our own " · " and status words, so the
+# characters that read as that dot (or as a separator) are replaced by a space where the name is stored
+_DOTLIKE = set("\u00b7\u2022\u2023\u2027\u2219\u22c5\u2024\u2043\u30fb\uff65\u0387\u16eb\u16ec\u2e31\u2e30\u25cf\u25e6\u26ac\u00a6|")
+
+
+def clean_alias(name, limit: int = 60) -> str:
+    """A device name or model from the network: no Unicode Format characters (category Cf: zero-width,
+    interlinear annotation, direction marks, ...), no control characters, no dot / separator look-alikes,
+    spaces collapsed, at most `limit` characters."""
+    out = []
+    for ch in str(name or ""):
+        cat = unicodedata.category(ch)
+        if cat in ("Cf", "Cc", "Cs", "Co", "Cn") or ch == "\u2800":
+            continue
+        out.append(" " if ch in _DOTLIKE or cat in ("Zl", "Zp") else ch)
+    return re.sub(r"\s+", " ", "".join(out)).strip()[:limit]
 
 
 def safe_name(name: str) -> str:
@@ -279,8 +298,8 @@ class Node:
         proto = "http" if d.get("protocol") == "http" else "https"
         if proven:
             proto = "https"
-        rec = {"fingerprint": fp, "alias": str(d.get("alias") or "Unknown")[:60], "ip": ip, "port": port, "protocol": proto,
-               "type": str(d.get("deviceType") or "desktop")[:20], "model": str(d.get("deviceModel") or "")[:40],
+        rec = {"fingerprint": fp, "alias": clean_alias(d.get("alias")) or "Unknown", "ip": ip, "port": port, "protocol": proto,
+               "type": str(d.get("deviceType") or "desktop")[:20], "model": clean_alias(d.get("deviceModel"), 40),
                "seen": time.time(), "verified": bool(proven)}
         probe = False
         with self.dlock:
@@ -328,6 +347,7 @@ class Node:
                 if rec is not None:
                     changed = old is None or any(old.get(k) != rec[k] for k in ("alias", "ip", "port", "protocol", "verified", "type", "model"))
                     self.devices[fp] = rec
+                    self.cand.pop(fp, None)      # listed now: the queue place is spent
                     if proven:
                         self.proven.add(fp)
                     if not rec["verified"] and proto == "https":
@@ -381,8 +401,7 @@ class Node:
         if fp not in [k for _f, k in eligible[:left]]:
             return False
         self.resv.append(now)
-        del self.cand[fp]
-        return True
+        return True            # its place in the queue (self.cand) stays until it is actually listed
 
     def _prune_locked(self, make_room: bool = False, min_age: float = 0.0) -> None:
         now = time.time()
@@ -935,7 +954,7 @@ def make_handler(node: Node):
             text_only = all(i["preview"] and i["type"].startswith("text/") for i in items)
             claimed = str(sender.get("fingerprint") or "")[:128]
             # "verified" is always False: LocalSend v2 can not prove who is sending (see the top of the file)
-            who = {"alias": str(sender.get("alias") or "Unknown")[:60], "ip": self.client_address[0],
+            who = {"alias": clean_alias(sender.get("alias")) or "Unknown", "ip": self.client_address[0],
                    "fingerprint": claimed, "type": str(sender.get("deviceType") or "")[:20],
                    "verified": False, "trusted_label": bool(claimed) and claimed in node.trusted}
             with node.slock:
