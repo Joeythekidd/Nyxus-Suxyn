@@ -1155,6 +1155,7 @@ AppWindow {
         editor.remove(a, b);
         win.dirty = true;
         Qt.callLater(win.flush);
+        win.liveText = editor.text;
         win.undoRemove = { path: win.selectedPath, at: a, text: cut, what: what };
         win.say(what === "file" ? qsTr("Attachment removed from the note") : qsTr("Picture removed from the note"));
         undoTimer.restart();
@@ -1170,6 +1171,7 @@ AppWindow {
         editor.insert(at, u.text);
         win.dirty = true;
         Qt.callLater(win.flush);
+        win.liveText = editor.text;
         win.say(u.what === "file" ? qsTr("Attachment is back") : qsTr("Picture is back"));
     }
     Timer { id: undoTimer; interval: 10000; onTriggered: win.undoRemove = null }
@@ -1262,13 +1264,23 @@ AppWindow {
         for (var i = 0; i < bl.length; i++) if (bl[i].type === "image") out.push(bl[i].src.indexOf("/") === 0 ? bl[i].src : win.mediaRoot + "/" + bl[i].src);
         return out;
     }
-    function viewPicture(full) { win.viewing = String(full); Qt.callLater(function () { lightbox.forceActiveFocus(); }); }
+    property var viewFrom: null                  // what had the keyboard before View larger (it gets it back on close)
+    function viewPicture(full) {
+        if (win.viewing.length === 0 && !win.viewFrom) win.viewFrom = win.activeFocusItem || null;
+        win.viewing = String(full);
+        Qt.callLater(function () { lightbox.forceActiveFocus(); });
+    }
     function stepPicture(d) {
         var ps = win.notePictures(), i = ps.indexOf(win.viewing);
         if (ps.length < 2 || i < 0) return;
         win.viewing = ps[(i + d + ps.length) % ps.length];
     }
-    function closePicture() { win.viewing = ""; if (win.mode !== "write") previewFlick.forceActiveFocus(); else editor.forceActiveFocus(); }
+    function closePicture() {
+        var back = win.viewFrom;
+        win.viewing = "";
+        win.viewFrom = null;
+        if (back && back.visible) back.forceActiveFocus(); else if (win.mode !== "read") editor.forceActiveFocus();
+    }
     // Print: the note as a document (title, text, its pictures)
     function printNote() {
         if (win.selectedPath.length === 0 || win.noteLocked) return;
@@ -2787,12 +2799,12 @@ AppWindow {
                                 editable: !win.noteLocked && !win.trashing
                                 fileInfo: win.mediaInfo
                                 onImageMenu: function (line, src) { win.openImageMenu(line, src); }
-                                onImageOpen: function (full) { win.viewPicture(full); }
-                                onImageSize: function (line, size) { win.setPictureSize(line, size); }
-                                onImageRemove: function (line) { win.removeLine(line, "picture"); }
+                                onImageOpen: function (full) { win.viewFrom = render.lastFocus; win.viewPicture(full); }
+                                onImageSize: function (line, size) { render.refocusLine = line; win.setPictureSize(line, size); }
+                                onImageRemove: function (line) { render.refocusLine = line; win.removeLine(line, "picture"); }
                                 onFileOpen: function (src) { win.openAttachment(src); }
                                 onFileMenu: function (line, src) { win.openFileMenu(line, src); }
-                                onFileRemove: function (line) { win.removeLine(line, "file"); }
+                                onFileRemove: function (line) { render.refocusLine = line; win.removeLine(line, "file"); }
                                 onReveal: function (y, h) {
                                     var top = render.y + y, bot = top + h;
                                     if (top < previewFlick.contentY) previewFlick.contentY = Math.max(0, top - Theme.s4);
@@ -2868,7 +2880,7 @@ AppWindow {
                                 Accessible.role: Accessible.Button
                                 Accessible.name: si.isPic ? qsTr("Picture: %1").arg(si.modelData.alt || qsTr("picture")) : qsTr("Attachment: %1").arg(si.modelData.name)
                                 Accessible.onPressAction: si.activate()
-                                function activate() { if (si.isPic) win.viewPicture(si.full); else win.openAttachment(si.modelData.src); }
+                                function activate() { if (si.isPic) { win.viewFrom = si; win.viewPicture(si.full); } else win.openAttachment(si.modelData.src); }
                                 function menu() { if (si.isPic) win.openImageMenu(si.modelData.line, si.modelData.src); else win.openFileMenu(si.modelData.line, si.modelData.src); }
                                 Keys.onPressed: function (e) {
                                     if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { si.activate(); e.accepted = true; }

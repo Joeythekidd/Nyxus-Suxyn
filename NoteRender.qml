@@ -34,6 +34,10 @@ Item {
     signal fileMenu(int line, string src)
     signal fileRemove(int line)
     signal reveal(real y, real h)               // a focused picture / chip asks to be scrolled into view
+    property Item lastFocus: null               // the picture / chip that last had the keyboard (View larger gives it back)
+    // the blocks are rebuilt on every text change: a resize / remove made from the keyboard sets this so the picture
+    // (or whatever now sits on that line) takes the keyboard back once it is drawn again
+    property int refocusLine: -1
     function bytesText(n) {
         n = Number(n) || 0;
         if (n < 1024) return qsTr("%1 bytes").arg(n);
@@ -381,7 +385,8 @@ Item {
                         Accessible.description: qsTr("Enter to view larger, 1 2 3 to resize, Delete to remove")
                         Accessible.focusable: true
                         Accessible.onPressAction: r.imageOpen(pic.full)
-                        onActiveFocusChanged: if (activeFocus) r.reveal(pic.mapToItem(r, 0, 0).y, pic.height)
+                        onActiveFocusChanged: if (activeFocus) { r.lastFocus = pic; r.reveal(pic.mapToItem(r, 0, 0).y, pic.height); }
+                        Component.onCompleted: if (r.refocusLine === blk.b.line) { r.refocusLine = -1; Qt.callLater(function () { pic.forceActiveFocus(); }); }
                         function menuHere() { r.imageMenu(blk.b.line, blk.b.src); }
                         Keys.onPressed: function (e) {
                             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { r.imageOpen(pic.full); e.accepted = true; }
@@ -499,7 +504,8 @@ Item {
                             Accessible.description: qsTr("Enter to open, Menu for more, Delete to remove")
                             Accessible.focusable: true
                             Accessible.onPressAction: r.fileOpen(blk.b.src)
-                            onActiveFocusChanged: if (activeFocus) r.reveal(chipRow.mapToItem(r, 0, 0).y, chipRow.height)
+                            onActiveFocusChanged: if (activeFocus) { r.lastFocus = chip; r.reveal(chipRow.mapToItem(r, 0, 0).y, chipRow.height); }
+                            Component.onCompleted: if (r.refocusLine === blk.b.line) { r.refocusLine = -1; Qt.callLater(function () { chip.forceActiveFocus(); }); }
                             Keys.onPressed: function (e) {
                                 if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { r.fileOpen(blk.b.src); e.accepted = true; }
                                 else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { if (r.editable) r.fileRemove(blk.b.line); e.accepted = true; }
