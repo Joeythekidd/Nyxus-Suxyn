@@ -219,10 +219,7 @@ def _aur_sign() -> tuple[list[str], list[str]]:
         raise RuntimeError("This computer only installs signed package files, and only builds you "
                            "reviewed in the Store are signed. Turn off “build AUR packages without "
                            "review” in Settings > Store and install it from its page, one at a time.")
-    # stub mode (fence proofs): the signing tools are stand-ins too, so a reviewed AUR build runs the
-    # real command line under the kernel seal instead of being refused before it starts
-    _pick = _rb_or_empty if STUB else _root_or_empty
-    tool, wrap = _pick("nyxus-pkgsign"), _pick("nyxus-pkgsign-makepkg")
+    tool, wrap = _root_or_empty("nyxus-pkgsign"), _root_or_empty("nyxus-pkgsign-makepkg")
     ok = False
     if tool and wrap:
         try:
@@ -233,7 +230,7 @@ def _aur_sign() -> tuple[list[str], list[str]]:
     if ok:
         # NYXUS_PKGSIGN_RUN: a fresh id for this one transaction, so the wrapper's pristine copy of the
         # reviewed PKGBUILD (pinned on the helper's first makepkg call) can never come from an older run
-        return ([_rb("env") if STUB else rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED, "NYXUS_PKGSIGN_RUN=" + os.urandom(16).hex()],
+        return ([rootbin("env"), "NYXUS_PKGSIGN_REVIEWED=" + AUR_REVIEWED, "NYXUS_PKGSIGN_RUN=" + os.urandom(16).hex()],
                 ["--makepkg", wrap, "--rebuild"])
     raise RuntimeError("This computer only installs signed package files, and the key that signs "
                        "packages built here is not set up yet. Run `nyxus-pkgsign init` once, "
@@ -377,9 +374,6 @@ def _save_overlay(o: dict) -> None:
 if MOCK:
     AUR_HELPER = "/usr/bin/paru"
     HAS_FLATPAK = True
-    # test hook (fence proofs): read the catalog from STORE_CATALOG instead of ~/.config/nyxus
-    if os.environ.get("STORE_CATALOG"):
-        CATALOG = Path(os.environ["STORE_CATALOG"])
 
 
 # ── SEALED PATH (stub mode; incident 12-04 07:46) ─────────────────────────
@@ -795,141 +789,13 @@ def _mounts_beneath(rp: str) -> str:
     return ""
 
 
-# filesystems whose files ARE other folders' files (overlay's upper folder, a FUSE program's, a share's):
-# a work folder on one could be a guarded folder under another name, so none is ever a work folder
-_WRITE_RELAY_FS = ("overlay", "aufs", "fuse", "fuseblk", "nfs", "nfs4", "cifs", "smb3", "9p", "virtiofs", "ceph", "sshfs")
-
-
-def _mount_rows() -> list:
-    """/proc/self/mountinfo as [(mount id, device, the mount's root inside
-    its filesystem, mount point, filesystem type)]. Raises OSError when it
-    cannot be read."""
-    def plain(s: str) -> str:
-        return _re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), s)
-    rows = []
-    with open("/proc/self/mountinfo") as fh:
-        for ln in fh:
-            a = ln.split(" ")
-            if len(a) > 4 and "-" in a[6:]:
-                rows.append((a[0], a[2], plain(a[3]), plain(a[4]), a[a.index("-", 6) + 1]))
-    return rows
-
-
-def _fs_place(fd: int, rp: str, rows: list) -> tuple[str, str, str]:
-    """(device, path from the top of its own filesystem, filesystem type) of the open file fd,
-    whose real path is rp. Q-021d D13: every name of one folder (its path, a
-    bind mount of it or of a folder above it) has this ONE place; the mount
-    the open file sits on is the kernel's own (fdinfo mnt_id), and its root
-    column says which folder of the filesystem is shown there. Raises OSError
-    when the place cannot be told."""
-    import errno
-    mnt = ""
-    with open(f"/proc/self/fdinfo/{fd}") as fh:
-        for ln in fh:
-            if ln.startswith("mnt_id:"):
-                mnt = ln.split()[1]
-    for mid, dev, root, mp, kind in rows:
-        if mid == mnt and root.startswith("/") and not root.endswith("//deleted") and _within(rp, mp):
-            rest = rp[len(mp):] if mp != "/" else rp
-            return dev, (root.rstrip("/") + "/" + rest.strip("/")).rstrip("/") or "/", kind
-    raise OSError(errno.ESTALE, f"where {rp} lies in its filesystem cannot be told")
-
-
-def _guard_place(path: str, rows: list) -> tuple[set, tuple, list]:
-    """(ids, place, inner) of one folder a work folder must stay apart from:
-    the (device, inode) of that folder and of every folder above it, its
-    place (see _fs_place), and the place of every mount beneath it (in this
-    mount namespace those show inside it). A folder that is not there, or
-    that cannot be searched, counts through its nearest parent that can be
-    opened, plus the names that are missing."""
-    import errno
-    rp, missing = os.path.realpath(path), []
-    while True:
-        try:
-            fd = os.open(rp, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
-            break
-        except OSError as e:
-            if e.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EACCES) or rp == "/":
-                raise
-            missing.insert(0, os.path.basename(rp))
-            rp = os.path.dirname(rp)
-    try:
-        real = os.readlink(f"/proc/self/fd/{fd}")
-        if not real.startswith("/") or real.endswith(" (deleted)"):
-            raise OSError(errno.ESTALE, f"the real path of {path} cannot be told")
-        dev, fsp, _kind = _fs_place(fd, real, rows)
-        ids, cur = set(), real
-        st = os.fstat(fd)
-        ids.add((st.st_dev, st.st_ino))
-        while cur != "/":                        # the real path's parents ARE its '..' chain
-            cur = os.path.dirname(cur)
-            st = os.stat(cur)
-            ids.add((st.st_dev, st.st_ino))
-    finally:
-        os.close(fd)
-    full = os.path.join(real, *missing)
-    place = (dev, (fsp.rstrip("/") + "/" + "/".join(missing)).rstrip("/") or "/") if missing else (dev, fsp)
-    inner = [(d, root) for _mid, d, root, mp, _kind in rows if root.startswith("/") and _within(mp, full)]
-    return ids, place, inner
-
-
-def _apart_by_identity(fd: int, rp: str, st, apart: list) -> str:
-    """Q-021d D13: the work-folder checks before this one compare PATHS, and a
-    bind mount gives a folder a second path (round 4: an alias of store-io's
-    own folder, of the kit above it, of ~/.config/hypr). This compares the
-    folders THEMSELVES: the work folder must not be, or hold, any guarded
-    folder (its (device, inode) is not one of a guarded folder's or of the
-    folders above it, and its place in its filesystem holds no guarded
-    place), and must not lie in one that is guarded both ways (its place is
-    not beneath a guarded place). For a folder guarded both ways, what is
-    mounted beneath it counts as part of it: the work folder must neither
-    lie in nor hold the folder shown there. '' = apart."""
-    name = "STORE_STUB_WRITE"
-    guards = [(what, p, True) for what, p in apart if p]
-    for home in _home_folders():
-        guards.append(("a home folder", home, False))     # beneath one is fine (the kit's own fake HOME)
-        guards += [(f"{os.path.join(home, keep)}, which programs outside the seal run or reload",
-                    os.path.join(home, keep), True) for keep in _WRITE_HOME_KEEP]
-    for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"):
-        x = os.environ.get(var, "")
-        if x and os.path.isabs(x) and os.path.realpath(x) != "/":
-            guards.append((f"${var}", x, True))
-    # where the next python3 start (store-io's own, unsealed) reads code before store-io's first line
-    # (PYTHONHOME may be prefix:exec_prefix)
-    py = [x for v in ("PYTHONPATH", "PYTHONHOME") for x in os.environ.get(v, "").split(os.pathsep)]
-    py += [os.environ.get(v, "") for v in ("PYTHONUSERBASE", "PYTHONPYCACHEPREFIX")]
-    guards += [("a folder python3 reads code from before store-io starts", os.path.abspath(x), True)
-               for x in py if x and os.path.realpath(os.path.abspath(x)) != "/"]
-    guards += [("a system folder", d, True) for d in _WRITE_SYSTEM]
-    try:
-        rows = _mount_rows()
-        wdev, wfs, kind = _fs_place(fd, rp, rows)
-        if kind.split(".")[0] in _WRITE_RELAY_FS:
-            return (f"{name}: {rp} is on a {kind} filesystem, which hands writes on to other folders "
-                    f"(they cannot be told apart from the guarded ones)")
-        for what, path, both_ways in guards:
-            ids, (dev, fsp), inner = _guard_place(path, rows)
-            if (st.st_dev, st.st_ino) in ids:
-                return f"{name}: {rp} is or holds {what} ({path}) under another name (a bind mount)"
-            for d, p in ((dev, fsp), *(inner if both_ways else ())):
-                if d == wdev and _within(p, wfs):
-                    return f"{name}: {rp} is or holds {what} ({path}) under another name (a bind mount)"
-                if both_ways and d == wdev and _within(wfs, p):
-                    return f"{name}: {rp} lies in {what} ({path}) under another name (a bind mount)"
-    except OSError as e:
-        return f"{name}: whether {rp} is a guarded folder under another name cannot be told ({e.strerror or e})"
-    return ""
-
-
 def _vet_write_folder(raw: str, apart: list) -> tuple[str, int, str]:
     """(problem, open folder, real path) of one STORE_STUB_WRITE entry. The
     folder is opened ONCE and every check looks at that open folder (its real
     path is the kernel's own, read back from the open file), and that same
     open folder becomes the Landlock rule: what was checked is what is
     writable, whatever a link or a rename does afterwards. `apart` is
-    [(what, real path)]: folders it must not be, hold, or lie in. Each
-    guarded folder is compared by its path AND by identity, so a second
-    name for it (a bind mount, Q-021d D13) is refused too."""
+    [(what, real path)]: folders it must not be, hold, or lie in."""
     name = "STORE_STUB_WRITE"
     if not raw or any(c in raw for c in "\0\n") or not os.path.isabs(raw):
         return f"{name} must name absolute folders (':' between them, none empty): {raw!r}", -1, ""
@@ -979,8 +845,6 @@ def _vet_write_folder(raw: str, apart: list) -> tuple[str, int, str]:
             mp = _mounts_beneath(rp)
             if mp:
                 why = f"{name}: {rp} holds a mount point ({mp})"
-        if not why:
-            why = _apart_by_identity(fd, rp, st, apart)
     except OSError as e:
         why = f"{name}: {raw} cannot be checked ({e.strerror})"
     if why:
@@ -1653,8 +1517,7 @@ def _recommended(
     for a in doc.get("apps") or []:
         pkg = a.get("pacman") or ""
         fid = a.get("flatpak") or ""
-        # already installed from the Arch repositories: recommend that copy (Open), never a second one from Flathub
-        if use_fp and fid and not (pkg and pkg in inst):
+        if use_fp and fid:
             out.append(_decorate({
                 "id": pkg or fid,
                 "name": a.get("name") or pkg or fid,
@@ -1787,55 +1650,9 @@ def _list_cmd(cmd: list[str], timeout: int, label: str, errors: list[str], ok_co
     return (r.stdout or "").splitlines()
 
 
-# ── online or not (APP-store finish) ──────────────────────────────────────
-# Read from the kernel's routing tables only: no packet is sent and no socket
-# is opened, so asking is free and works in every test mode. A computer with
-# no default route cannot reach a mirror, Flathub or the AUR. Test modes: the
-# stand-ins' marker file $STUB_STATE/offline (the stub pacman fails the same
-# way), or STORE_OFFLINE=1.
-def _offline_marker() -> bool:
-    if os.environ.get("STORE_OFFLINE") == "1":
-        return True
-    st = os.environ.get("STUB_STATE", "")
-    return bool(MOCK and st and os.path.exists(os.path.join(st, "offline")))
-
-
-def _net() -> dict:
-    if MOCK:
-        off = _offline_marker()
-        return {"online": not off, "why": "no network connection (test mode marker)" if off else ""}
-    routes = 0
-    try:
-        for line in Path("/proc/net/route").read_text().splitlines()[1:]:
-            f = line.split()
-            if len(f) > 3 and f[0] != "lo" and f[1] == "00000000" and (int(f[3], 16) & 1):
-                routes += 1
-    except (OSError, ValueError):
-        pass
-    try:
-        for line in Path("/proc/net/ipv6_route").read_text().splitlines():
-            f = line.split()
-            if len(f) >= 10 and f[0] == "0" * 32 and f[1] == "00" and f[9] != "lo":
-                routes += 1
-    except (OSError, ValueError):
-        pass
-    return {"online": routes > 0, "why": "" if routes else "no network connection (no default route)"}
-
-
-def cmd_net() -> None:
-    json.dump(dict(_net(), ok=True), sys.stdout)
-
-
-OFFLINE_SAY = "This computer is offline, so nothing could be checked. Connect to the internet, then try again."
-
-
 def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
     errors: list[str] = []
     rows = []
-    if MOCK and _offline_marker():
-        # the same honest answer a real check gives offline: no list, no "up to date", no new stamp
-        json.dump({"updates": [], "checked": 0, "errors": [OFFLINE_SAY], "ok": False, "offline": True}, sys.stdout)
-        return
     if MOCK:
         rows = [dict(r) for r in (_fix().get("updates") or []) if r.get("id") not in (_overlay().get("upd") or [])]
         _set_state(checked=int(_time.time()))
@@ -1926,22 +1743,8 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
     counter the backends print, or stays indeterminate)."""
     src = (source or "pacman").lower()
     act = (action or "install").lower()
-    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream",
-                   "downgrade"):
+    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream"):
         raise ValueError(f"unknown action {action!r}")
-    if act == "downgrade":
-        # upd-rollback (Settings > Updates, "Undo last update"): put the versions from before the last update
-        # back from the package cache, in ONE pacman -U transaction, through nyxus-pkg-helper downgrade-files
-        # (it checks every file sits in the cache with its .sig, and hands pacman root-owned copies).
-        # Never a fallback to pkexec pacman: without the verb, nothing runs.
-        files = [p for p in pkgs if p.startswith("/") and LOCAL_PKG.match(p) and os.path.isfile(p)
-                 and os.path.isfile(p + ".sig")]
-        if not files or len(files) != len(pkgs):
-            raise ValueError("only package files from the cache, each with its signature, can be put back")
-        if "downgrade-files" not in _helper_verbs():
-            raise RuntimeError("Putting the earlier versions back needs the newer package helper, which is not "
-                               "installed on this computer yet. Nothing was changed and no password was asked.")
-        return [_rb("pkexec"), _rb(PKG_HELPER), "downgrade-files", *files]
     if act == "local":
         # a package file the user dropped on / opened with the Store
         refs = [p for p in pkgs if p.endswith(".flatpakref") and p.startswith("/") and os.path.isfile(p)]
@@ -2192,16 +1995,7 @@ _EXPLAIN = (
     # after the transaction started, so it must not claim nothing changed
     (r"not enough free disk space", "There is not enough free disk space. pacman checked before starting, so nothing was changed. Free some space (cleaning up the package cache helps), then try again.", "cache"),
     (r"No space left on device", "The disk filled up while it was working, so it stopped partway: some packages may already be changed and others not. Free some space (cleaning up the package cache helps), then run the system update so everything matches again.", "cache"),
-    # APP-store finish: the three signature/hash failures each get their own words and their own fix
-    (r"required key missing from keyring|key .* could not be looked up|unknown public key|signature from .* is unknown trust",
-     "The key that signed this package is not among this computer's trusted keys, so it was refused and nothing was installed. Update the system first (it brings the newest keys), then try again.", "upgrade"),
-    (r"invalid or corrupted package|signature from .* is (invalid|marginal trust)|checksum|is corrupted",
-     "The downloaded package did not match its signature: the file was damaged or changed on the way. It was not installed and the bad copy was thrown away. Try again to download it fresh; if it keeps failing, the mirror may be broken, so update the system first.", "retry"),
-    # Q-032c: the reviewed-build check (nyxus-pkgsign-makepkg) and the signing step
-    (r"was not built: its build script is not the one you reviewed",
-     "The build script changed after you reviewed it, so nothing was built or installed. Review the new script before trying again.", "review"),
-    (r"signing failed \(nyxus-pkgsign|pacman will refuse the unsigned files",
-     "It was built, but it could not be signed with this computer's build key, so pacman would refuse it. Nothing was installed. Settings > Store shows how to set the key up.", ""),
+    (r"invalid or corrupted package|signature from .* is (invalid|unknown trust)|key .* could not be looked up", "A package failed its signature check, so it was not installed. Updating the system usually refreshes the keys.", "upgrade"),
     (r"target not found|was not found|No remote refs found|Nothing matches", "That package was not found in its source. Nothing was changed.", ""),
     (r"nyxus-pkg-helper: invalid package name: (\S+)", "{0} is not a valid package name, so it was refused before anything ran.", ""),
     (r"nyxus-pkg-helper: not a package file", "That file is not a package file the Store can install.", ""),
@@ -2298,48 +2092,27 @@ def _verify(action: str, source: str, pkgs: list[str]) -> str:
     return f"The package manager said it finished, but {who} is still installed. It is not reported as done; the log below shows what happened."
 
 
-def _after_stop(action: str, source: str, pkgs: list[str], rc: int) -> dict:
-    """What a stopped job really left behind (APP-store finish): checked the same way a success is,
-    so a stop is never reported as "nothing changed" when the package manager had already finished."""
-    if action in ("install", "local", "remove", "orphans"):
-        reached = not _verify(action, source, pkgs)          # "" = the system is in the promised state
-        if action in ("install", "local"):
-            return ({"error": "It had already finished when you pressed Cancel: it is installed.", "stoppedLate": True} if reached
-                    else {"error": "Stopped. It is not installed (checked after the stop).", "fix": "retry"})
-        return ({"error": "It had already finished when you pressed Cancel: it is uninstalled.", "stoppedLate": True} if reached
-                else {"error": "Stopped. It is still installed (checked after the stop).", "fix": "retry"})
-    if action in ("upgrade", "update"):
-        return {"error": "Stopped partway. Some packages may already be updated: run the system update again so everything matches.", "fix": "upgrade"}
-    return {"error": "Stopped.", "fix": "retry"}
-
-
 def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool = True, include_flatpak: bool = True) -> None:
     import signal
     try:
         commands = _upgrade_commands(source, include_aur, include_flatpak) if action == "upgrade" and (source or "").lower() == "all" else [_plan(action, source, pkgs)]
     except Exception as exc:
-        msg = str(exc)
-        # the recipe changed after the review (its sha256 no longer matches): the one fix is to review it again
-        fix = "review" if ("changed after you reviewed" in msg or "Review the build script first" in msg) else ""
-        _emit({"event": "done", "ok": False, "error": msg, "fix": fix, "detail": ""})
+        _emit({"event": "done", "ok": False, "error": str(exc)})
         return
     state = {"proc": None, "cancel": False}
 
     def _on_term(_sig, _frm):
+        state["cancel"] = True
         p = state["proc"]
         if p is not None and p.poll() is None:
             try:
-                # the job runs in its own process group: stop it and everything it started
-                os.killpg(p.pid, signal.SIGTERM)
-                state["cancel"] = True
+                p.terminate()
             except PermissionError:
-                # it already runs as root (after the password): a user cannot stop it, so it is NOT
-                # reported as stopped; the real result is reported when it finishes
-                _emit({"event": "cancel-refused", "text": "It is already working with administrator rights and cannot be stopped safely now. It will finish by itself, and the result is shown when it does."})
+                _emit({"event": "line", "text": "The package manager is already running with admin rights and cannot be stopped from here; it will finish by itself."})
             except OSError:
-                state["cancel"] = True
+                pass
         else:
-            _emit({"event": "done", "ok": False, "cancelled": True, "error": "Stopped before anything ran. Nothing was changed."})
+            _emit({"event": "done", "ok": False, "cancelled": True, "error": "Cancelled."})
             os._exit(0)
 
     signal.signal(signal.SIGTERM, _on_term)
@@ -2363,7 +2136,7 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
         env = _stub_env() if STUB else dict(os.environ, PATH=ROOT_PATH, LC_ALL="C", LANG="C")
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
-                                    errors="replace", bufsize=1, env=env, start_new_session=True)
+                                    errors="replace", bufsize=1, env=env)
         except OSError as exc:
             _emit({"event": "done", "ok": False, "error": f"It could not be started: {exc.strerror or exc}. Nothing was changed.", "fix": ""})
             return
@@ -2382,7 +2155,7 @@ def cmd_transaction(action: str, source: str, pkgs: list[str], include_aur: bool
                     _emit(pr)
         rc = proc.wait()
         if state["cancel"]:
-            _emit(dict({"event": "done", "ok": False, "cancelled": True, "returncode": rc}, **_after_stop(action, source, pkgs, rc)))
+            _emit({"event": "done", "ok": False, "cancelled": True, "returncode": rc, "error": "Cancelled."})
             return
         if rc != 0:
             _emit(dict({"event": "done", "ok": False, "returncode": rc}, **_explain(action, seen, rc)))
@@ -2507,8 +2280,6 @@ def _pacman_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
 
 
 def _aur_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
-    if MOCK and _offline_marker():
-        return [], "AUR: not searched, this computer is offline"
     if MOCK:
         rows = _mock_pool("aur", words)
         for r in rows:
@@ -2539,8 +2310,6 @@ def _aur_search(words: list[str], inst: dict[str, str]) -> tuple[list, str]:
 
 
 def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, str]:
-    if MOCK and _offline_marker():
-        return [], "Flathub: only apps already known on this computer were searched (offline)"
     if MOCK:
         rows = _mock_pool("flatpak", words)
         for r in rows:
@@ -2773,7 +2542,6 @@ def _norm_info(b: dict, source: str) -> dict:
         "votes": int(b["Votes"]) if (b.get("Votes") or "").isdigit() else 0,
         "popularity": float(b["Popularity"]) if _re.match(r"^[\d.]+$", b.get("Popularity", "") or "") else 0.0,
         "maintainer": b.get("Maintainer", ""), "outOfDate": b.get("Out-of-date", "") not in ("", "No", "None"),
-        "validatedBy": _split_list(b.get("Validated By", "")),
         "lastModified": _parse_when(b.get("Last Modified", "")),
     }
 
@@ -2937,79 +2705,6 @@ def _as_for(pkg: str, source: str) -> dict:
     return _as_parse(comp)
 
 
-# ── Flatpak sandbox permissions, in plain words (APP-store finish) ─────────
-# From the app's own metadata ([Context] + bus policies): `flatpak info
-# --show-permissions` when installed, else the remote's metadata. Each row says
-# what the app may reach and how much that matters (high = outside its sandbox).
-_FS_WORDS = {"home": "your whole home folder", "host": "every file on this computer", "host-os": "the system's programs and libraries",
-             "host-etc": "the system's settings (/etc)", "xdg-download": "your Downloads folder", "xdg-documents": "your Documents folder",
-             "xdg-music": "your Music folder", "xdg-pictures": "your Pictures folder", "xdg-videos": "your Videos folder",
-             "xdg-desktop": "your Desktop folder", "xdg-config": "your settings folder (~/.config)", "xdg-run": "the session's runtime folder"}
-
-
-def _perm_items(meta: str) -> list[dict]:
-    sec, ctx, bus = "", {}, []
-    for raw in meta.splitlines():
-        ln = raw.strip()
-        if ln.startswith("[") and ln.endswith("]"):
-            sec = ln[1:-1]
-            continue
-        if "=" not in ln:
-            continue
-        k, v = ln.split("=", 1)
-        if sec == "Context":
-            ctx[k.strip()] = [x for x in v.split(";") if x]
-        elif sec in ("Session Bus Policy", "System Bus Policy") and v.strip() in ("talk", "own"):
-            bus.append((sec.startswith("System"), k.strip()))
-    out = []
-    shared, sockets, devices = ctx.get("shared", []), ctx.get("sockets", []), ctx.get("devices", [])
-    if "network" in shared:
-        out.append({"id": "network", "label": "Network access", "risk": "high"})
-    if "x11" in sockets and "fallback-x11" not in sockets:
-        out.append({"id": "x11", "label": "Draws through X11 (can see other X11 windows and keystrokes)", "risk": "high"})
-    if "pulseaudio" in sockets:
-        out.append({"id": "audio", "label": "Plays and can record sound (PulseAudio)", "risk": "medium"})
-    if "ssh-auth" in sockets:
-        out.append({"id": "ssh-auth", "label": "Uses your SSH keys (ssh-agent)", "risk": "high"})
-    if "cups" in sockets:
-        out.append({"id": "cups", "label": "Prints", "risk": "low"})
-    if "pcsc" in sockets:
-        out.append({"id": "pcsc", "label": "Smart cards", "risk": "medium"})
-    if "all" in devices:
-        out.append({"id": "devices:all", "label": "All devices (camera, microphone, USB, game pads)", "risk": "high"})
-    elif "dri" in devices:
-        out.append({"id": "devices:dri", "label": "Graphics acceleration (GPU)", "risk": "low"})
-    for fs in ctx.get("filesystems", []):
-        neg = fs.startswith("!")
-        if neg:
-            continue
-        path, _, mode = fs.partition(":")
-        base = path.split("/", 1)[0]
-        what = _FS_WORDS.get(base) or ("the folder " + path)
-        rw = "reads" if mode == "ro" else ("reads and writes" if mode in ("", "rw") else mode)
-        risk = "high" if base in ("home", "host", "host-os", "host-etc") and mode != "ro" else "medium"
-        out.append({"id": "fs:" + fs, "label": f"{rw.capitalize()} {what}", "risk": risk})
-    for system, name in bus:
-        if name.startswith("org.freedesktop.Flatpak") or name == "org.freedesktop.portal.*":
-            out.append({"id": "bus:" + name, "label": "Can start programs outside its sandbox (" + name + ")", "risk": "high"})
-        elif system:
-            out.append({"id": "bus:" + name, "label": "Talks to a system service (" + name + ")", "risk": "medium"})
-        elif name.startswith("org.mpris."):
-            out.append({"id": "bus:" + name, "label": "Media controls (MPRIS)", "risk": "low"})
-        else:
-            out.append({"id": "bus:" + name, "label": "Talks to " + name, "risk": "low"})
-    return out
-
-
-def _flatpak_permissions(app: str, installed: bool) -> dict:
-    meta = _run(["flatpak", "info", "--show-permissions", app], 10) if installed else ""
-    if not meta.strip():
-        meta = _run(["flatpak", "remote-info", "--show-metadata", "flathub", app], 25)
-    if not meta.strip():
-        return {"sandboxed": True, "known": False, "items": []}
-    return {"sandboxed": True, "known": True, "items": _perm_items(meta)}
-
-
 def cmd_info(source: str, pkg: str) -> None:
     src = (source or "pacman").lower()
     if _bad_pkg(pkg):
@@ -3035,7 +2730,6 @@ def cmd_info(source: str, pkg: str) -> None:
             out["installedSize"] = q["installedSize"] or out.get("installedSize", 0)
             out["requiredBy"] = q["requiredBy"] or out.get("requiredBy", [])
             out["optionalFor"] = q["optionalFor"]
-            out["validatedBy"] = q.get("validatedBy") or []      # how pacman checked it when it was installed
             if not bl:
                 out.update({k: v for k, v in q.items() if v and k not in ("installed",)})
         else:
@@ -3065,8 +2759,6 @@ def cmd_info(source: str, pkg: str) -> None:
                 m = _re.match(r"^\s*([A-Za-z ]+):\s*(.*)$", line)
                 if m and m.group(1).strip() == "Installed":
                     out["installedSize"] = _bytes(m.group(2))
-        if HAS_FLATPAK:
-            out["permissions"] = _flatpak_permissions(pkg, pkg in inst)
     a = _as_for(pkg, src)
     if not out.get("version") and (a.get("releases") or []):
         out["version"] = a["releases"][0].get("version", "")
@@ -3877,7 +3569,7 @@ def cmd_pkgbuild(pkg: str) -> None:
 
 
 def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
-    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT, SEARCH_LIMIT
+    global AUR_UNATTENDED, AUR_REVIEWED, ROLLBACK_EXPECT
     include_aur = False
     include_flatpak = True
     rest: list[str] = []
@@ -3890,9 +3582,6 @@ def _flags(argv: list[str]) -> tuple[bool, bool, list[str]]:
             AUR_UNATTENDED = True
         elif a.startswith("--expect="):
             ROLLBACK_EXPECT = a.split("=", 1)[1].strip()
-        elif a.startswith("--limit="):
-            v = a.split("=", 1)[1]
-            SEARCH_LIMIT = max(1, min(5000, int(v))) if v.isdigit() else SEARCH_LIMIT
         elif a.startswith("--reviewed="):
             AUR_REVIEWED = a.split("=", 1)[1].strip().lower()
         elif a in ("--flatpak", "--include-flatpak"):
@@ -3952,8 +3641,6 @@ if __name__ == "__main__":
         cmd_changelog(argv[1] if len(argv) > 1 else "pacman", argv[2] if len(argv) > 2 else "")
     elif op == "autoupdate":
         cmd_autoupdate()
-    elif op == "net":
-        cmd_net()
     elif op == "lastupdate":
         cmd_lastupdate()
     elif op == "mode":

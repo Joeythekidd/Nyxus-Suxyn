@@ -90,7 +90,6 @@ FocusScope {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
-                    textFormat: Text.PlainText
                     text: sh.title
                     color: Theme.text
                     font.family: Theme.fUi
@@ -103,7 +102,6 @@ FocusScope {
                     visible: sh.subtitle.length > 0
                     Layout.fillWidth: true
                     Layout.topMargin: -Theme.s2
-                    textFormat: Text.PlainText
                     text: sh.subtitle
                     color: Theme.textMuted
                     font.family: Theme.fUi

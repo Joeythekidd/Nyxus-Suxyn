@@ -13,7 +13,6 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Theme.s3
     Text {
-        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         text: (win.sheetData.dir ? qsTr("A folder with this name is already in %1.") : qsTr("A file with this name is already in %1."))
@@ -46,7 +45,6 @@ ColumnLayout {
                 spacing: Theme.s4
                 SetGlyph { name: win.sheetData.dir ? "folder" : "file"; size: 16; color: Theme.textMuted }
                 Text {
-                    textFormat: Text.PlainText
                     Layout.preferredWidth: 110
                     text: cmpRow.modelData[0]
                     color: Theme.textDim
@@ -55,7 +53,6 @@ ColumnLayout {
                     renderType: Theme.textCrisp
                 }
                 Text {
-                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: (cmpRow.modelData[1].sizeText || "") + "   " + (cmpRow.modelData[1].mtimeText || "")
                     color: Theme.text
@@ -64,7 +61,6 @@ ColumnLayout {
                     renderType: Theme.textCrisp
                 }
                 Text {
-                    textFormat: Text.PlainText
                     visible: cmpRow.modelData[2]
                     text: qsTr("newer")
                     color: Theme.accent

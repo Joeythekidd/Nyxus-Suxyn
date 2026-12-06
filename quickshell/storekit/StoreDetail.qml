@@ -5,10 +5,8 @@
 //   screenshots (real AppStream images; click = full size, arrows step)
 //   left:   description, what's new (AppStream release notes, the package's
 //           own changelog, the verified [nyxus] channel log, Flatpak commits)
-//   right:  TRUST & PERMISSIONS (who made and signed it, how it is checked, what it
-//           may reach: a Flatpak's sandbox rights one by one, an AUR recipe's review
-//           and local signing); the plan BEFORE installing (every extra package,
-//           download, disk) or what removing frees; information; dependencies
+//   right:  the plan BEFORE installing (every extra package, download, disk) or
+//           what removing frees; the AUR caution; information; dependencies
 //           (each opens its own page); optional extras (each installable);
 //           what needs it
 import ".."
@@ -52,64 +50,6 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     focus: true
     Keys.onMenuPressed: dt.s.appMenu(dt.view, "detail")
-    // keyboard scrolling like any document page: arrows, Page Up/Down, Space, Home/End
-    function scrollBy(dy) { dt.contentY = Math.max(0, Math.min(dt.contentY + dy, Math.max(0, dt.contentHeight - dt.height))); }
-    Keys.onPressed: function (e) {
-        if (e.modifiers & (Qt.AltModifier | Qt.ControlModifier)) { e.accepted = false; return; }
-        var k = e.key, step = 48, page = dt.height * 0.9;
-        if (k === Qt.Key_Down) dt.scrollBy(step);
-        else if (k === Qt.Key_Up) dt.scrollBy(-step);
-        else if (k === Qt.Key_PageDown || (k === Qt.Key_Space && !(e.modifiers & Qt.ShiftModifier))) dt.scrollBy(page);
-        else if (k === Qt.Key_PageUp || (k === Qt.Key_Space && (e.modifiers & Qt.ShiftModifier))) dt.scrollBy(-page);
-        else if (k === Qt.Key_Home) dt.contentY = 0;
-        else if (k === Qt.Key_End) dt.contentY = Math.max(0, dt.contentHeight - dt.height);
-        else { e.accepted = false; return; }
-        e.accepted = true;
-    }
-    // the page takes the keys when it opens, however it was opened (like a browser page)
-    Component.onCompleted: Qt.callLater(function () { dt.forceActiveFocus(); })
-    Connections {
-        target: dt.s
-        function onDetailAppChanged() { dt.contentY = 0; if (dt.s.detailApp) dt.forceActiveFocus(); }
-    }
-    // a focused control further down (Tab) is scrolled into view
-    function reveal(it) {
-        if (!it) return;
-        var p = it.mapToItem(dt.contentItem, 0, 0);
-        if (p.y < dt.contentY) dt.contentY = Math.max(0, p.y - Theme.s5);
-        else if (p.y + it.height > dt.contentY + dt.height) dt.scrollBy(p.y + it.height - (dt.contentY + dt.height) + Theme.s5);
-    }
-
-    // ── trust: who stands behind it, how it is checked, what it may reach ──
-    readonly property var trust: {
-        if (!dt.a) return ({ rows: [], perms: [] });
-        var i = dt.info, src = dt.src, rows = [];
-        var signedBy = String(i.packager || "").replace(/<[^>]*>/, "").trim();
-        var sigChecked = (i.validatedBy || []).indexOf("Signature") >= 0;
-        if (src === "pacman" || src === "nyxus") {
-            var nyx = src === "nyxus" || String(i.repo || dt.a.repo || "").toLowerCase() === "nyxus";
-            rows.push({ icon: "shieldok", tone: Theme.ok, text: nyx ? qsTr("From the Nyxus channel, signed with the Nyxus key.")
-                                                                : qsTr("From the official Arch Linux repositories (%1).").arg(i.repo || dt.a.repo || "extra") });
-            rows.push({ icon: "key", tone: Theme.ok, text: signedBy.length ? qsTr("Signed by its packager, %1. pacman checks the signature before anything is installed.").arg(signedBy)
-                                                                          : qsTr("Signed by its packager. pacman checks the signature before anything is installed.") });
-            if (sigChecked) rows.push({ icon: "check", tone: Theme.ok, text: qsTr("Its signature was checked when it was installed.") });
-            rows.push({ icon: "user", tone: Theme.textMuted, text: qsTr("Runs with your normal user rights, like any desktop program (no sandbox).") });
-        } else if (src === "flatpak" || src === "flathub") {
-            var pm = i.permissions || {};
-            rows.push({ icon: "shieldok", tone: Theme.ok, text: qsTr("From Flathub. Runs in its own sandbox: it only reaches what is listed below.") });
-            rows.push({ icon: "key", tone: Theme.ok, text: qsTr("Flathub signs every download; flatpak checks it before installing.") });
-            if (pm.known === false) rows.push({ icon: "warn", tone: Theme.warn, text: qsTr("Its permissions could not be read just now (offline?), so they are not shown.") });
-            else if (pm.items && pm.items.length === 0) rows.push({ icon: "check", tone: Theme.ok, text: qsTr("It asks for no extra permissions.") });
-        } else if (src === "aur") {
-            rows.push({ icon: "warn", tone: Theme.warn, text: qsTr("Made by the community: AUR recipes (PKGBUILD) are not checked by Arch.") });
-            rows.push({ icon: "eye", tone: Theme.copper, text: qsTr("You read the recipe before it builds. Only that exact recipe is built: if it changes afterwards, the build is refused.") });
-            rows.push({ icon: "key", tone: Theme.copper, text: qsTr("Built on this computer and signed with this computer's own build key, so pacman accepts it.") });
-            rows.push({ icon: "user", tone: Theme.textMuted, text: qsTr("Runs with your normal user rights (no sandbox). Prefer the official or Flathub version when there is one.") });
-            if (i.maintainer) rows.push({ icon: "user", tone: Theme.textMuted, text: qsTr("Maintained by %1; %2 votes.").arg(i.maintainer).arg(i.votes || 0) });
-            if (i.outOfDate === true) rows.push({ icon: "warn", tone: Theme.warn, text: qsTr("Flagged out of date by its users.") });
-        }
-        return { rows: rows, perms: ((i.permissions || {}).items) || [] };
-    }
     ScrollRail { flick: dt }
     Connections { target: dt.s; function onPvScrollYChanged() { if (dt.s.pvScrollY >= 0) dt.contentY = Math.min(dt.s.pvScrollY, Math.max(0, dt.contentHeight - dt.height)); } }
 
@@ -249,7 +189,6 @@ Flickable {
                     id: sh
                     required property var modelData
                     required property int index
-                    objectName: "sf-shot-" + index
                     height: shots.height
                     width: Math.round(height * 16 / 10)
                     SmoothRect {
@@ -259,16 +198,6 @@ Flickable {
                         border.color: shh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
                     }
                     Component.onCompleted: if (dt.s && !sh.modelData.path) dt.s.fetchShot(sh.index)
-                    activeFocusOnTab: true
-                    onActiveFocusChanged: if (activeFocus) { shots.positionViewAtIndex(sh.index, ListView.Contain); dt.reveal(sh); }
-                    Keys.onReturnPressed: if (sh.modelData.path) dt.s.lightboxAt = sh.index
-                    Keys.onEnterPressed: if (sh.modelData.path) dt.s.lightboxAt = sh.index
-                    Keys.onSpacePressed: if (sh.modelData.path) dt.s.lightboxAt = sh.index
-                    Keys.onRightPressed: { var n = sh.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); }
-                    Keys.onLeftPressed: { var n = sh.nextItemInFocusChain(false); if (n) n.forceActiveFocus(); }
-                    Keys.onMenuPressed: dt.s.shotMenu(sh.index)
-                    Rectangle { anchors.fill: parent; anchors.margins: -2; radius: Theme.r2 + 2; color: "transparent"; visible: sh.activeFocus
-                                border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                     Image {
                         id: shImg
                         anchors.fill: parent
@@ -294,7 +223,6 @@ Flickable {
                     }
                     HoverHandler { id: shh; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: !!sh.modelData.path; onTapped: dt.s.lightboxAt = sh.index }
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: dt.s.shotMenu(sh.index) }
                 }
                 ScrollRail { flick: shots; visible: false }
             }
@@ -554,49 +482,25 @@ Flickable {
                 Layout.alignment: Qt.AlignTop
                 spacing: Theme.s5
 
-                // TRUST & PERMISSIONS (every source)
+                // AUR caution
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: trustCol.implicitHeight + 2 * Theme.s5
-                    visible: dt.trust.rows.length > 0
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2
-                                 color: dt.src === "aur" ? Theme.soften(Theme.warn, 0.08) : Theme.soften(Theme.void_, 0.34)
-                                 border.width: Theme.hair
-                                 border.color: dt.src === "aur" ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.text, Theme.aWash) }
+                    Layout.preferredHeight: aurCol.implicitHeight + 2 * Theme.s5
+                    visible: dt.src === "aur"
+                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warn, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warn, 0.55) }
                     ColumnLayout {
-                        id: trustCol
+                        id: aurCol
                         anchors.fill: parent; anchors.margins: Theme.s5
-                        spacing: Theme.s3
-                        AppCap { label: qsTr("Trust & permissions") }
-                        Repeater {
-                            model: dt.trust.rows
-                            delegate: RowLayout {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: Theme.s3
-                                SetGlyph { name: modelData.icon; size: 13; color: modelData.tone; Layout.alignment: Qt.AlignTop; Layout.topMargin: 2 }
-                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: modelData.text
-                                       color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
-                            }
+                        spacing: Theme.s2
+                        RowLayout { spacing: Theme.s3
+                            SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                            Text { renderType: Theme.textCrisp; text: qsTr("Made by the community"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold } }
+                        Text {
+                            renderType: Theme.textCrisp; Layout.fillWidth: true
+                            text: qsTr("AUR packages are built on this computer from a recipe (PKGBUILD) someone shared. Arch does not check them. Read the recipe before installing, and prefer the official or Flathub version when there is one.")
+                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                         }
-                        // a Flatpak's sandbox rights, one row each, the ones that reach outside first
-                        Repeater {
-                            model: dt.trust.perms.slice().sort(function (x, y) { var r = { high: 0, medium: 1, low: 2 }; return (r[x.risk] || 3) - (r[y.risk] || 3); })
-                            delegate: RowLayout {
-                                id: pmRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: Theme.s3
-                                readonly property color tone: modelData.risk === "high" ? Theme.warn : modelData.risk === "medium" ? Theme.copper : Theme.textDim
-                                Rectangle { width: 6; height: 6; radius: 3; color: pmRow.tone; Layout.alignment: Qt.AlignVCenter }
-                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: pmRow.modelData.label
-                                       color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
-                                Text { renderType: Theme.textCrisp
-                                       text: pmRow.modelData.risk === "high" ? qsTr("outside the sandbox") : pmRow.modelData.risk === "medium" ? qsTr("some of your data") : ""
-                                       color: pmRow.tone; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
-                            }
-                        }
-                        SetButton { visible: dt.src === "aur"; small: true; ghost: true; icon: "globe"; text: qsTr("Read the PKGBUILD online")
+                        SetButton { small: true; ghost: true; icon: "globe"; text: qsTr("Read the PKGBUILD")
                                     onClicked: dt.s.openUrl("https://aur.archlinux.org/cgit/aur.git/tree/PKGBUILD?h=" + (dt.s.detailPkgs[0] || "")) }
                     }
                 }

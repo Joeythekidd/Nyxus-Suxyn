@@ -102,8 +102,7 @@ def _clean_sub(s) -> dict | None:
     return {"url": str(s["url"]).strip()[:2000], "interval": max(15, min(10080, iv)),
             "last": str(s.get("last") or ""), "tried": str(s.get("tried") or ""),
             "error": str(s.get("error") or "")[:300], "count": int(s.get("count") or 0),
-            "account": str(s.get("account") or "")[:80],
-            "writable": bool(s.get("writable")) and bool(str(s.get("account") or "").strip())}   # two-way CalDAV
+            "account": str(s.get("account") or "")[:80]}
 
 
 def set_sub(cid: str, fields: dict) -> str:
@@ -343,38 +342,13 @@ def _trigger(minutes: int) -> str:
     return f"-PT{minutes}M"
 
 
-def uid_of(it: dict) -> str:
-    return str(it.get("uid") or "") or f"{it.get('id') or uuid.uuid4().hex}@nyxus.local"
-
-
-def _rid_line(day: str, master: dict) -> str | None:
-    """RECURRENCE-ID of the occurrence on `day` of `master` (same value type and zone as its DTSTART)."""
-    mb = _parse(master.get("due"))
-    try:
-        d = date.fromisoformat(str(day))
-    except ValueError:
-        return None
-    if mb is None:
-        return None
-    if master.get("all_day"):
-        return "RECURRENCE-ID;VALUE=DATE:" + d.strftime("%Y%m%d")
-    tz = str(master.get("tz") or "")
-    tzp = (";TZID=" + tz) if (tz and valid_tz(tz)) else ""
-    return "RECURRENCE-ID" + tzp + ":" + d.strftime("%Y%m%d") + mb.strftime("T%H%M%S")
-
-
-def _vevent(it: dict, cal: dict, stamp: str, uid: str | None = None, rid: str | None = None,
-            keep_ex: frozenset = frozenset()) -> list[str] | None:
-    """One VEVENT. `uid` + `rid` (a RECURRENCE-ID line) make it an override of a series; `keep_ex`
-    are days the series must NOT list as EXDATE because an override replaces them."""
+def _vevent(it: dict, cal: dict, stamp: str) -> list[str] | None:
     base = _parse(it.get("due"))
     if base is None:
         return None
     all_day = bool(it.get("all_day"))
-    uid = uid or uid_of(it)
+    uid = str(it.get("uid") or "") or f"{it.get('id') or uuid.uuid4().hex}@nyxus.local"
     L = ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}"]
-    if rid:
-        L.append(rid)
     end = _parse(it.get("end"))
     tz = str(it.get("tz") or "")
     tzp = (";TZID=" + tz) if (tz and valid_tz(tz)) else ""
@@ -423,7 +397,7 @@ def _vevent(it: dict, cal: dict, stamp: str, uid: str | None = None, rid: str | 
             except ValueError:
                 pass
         L.append("RRULE:" + rule)
-        ex = [e for e in (it.get("exdates") or []) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(e)) and e not in keep_ex]
+        ex = [e for e in (it.get("exdates") or []) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(e))]
         if ex:
             if all_day:
                 L.append("EXDATE;VALUE=DATE:" + ",".join(e.replace("-", "") for e in ex))
@@ -463,14 +437,14 @@ def alerts_of(it: dict) -> list[int]:
     return sorted(out)[:5]
 
 
-def pick_items(opts: dict, extra: list[dict] | None = None) -> tuple[list[dict], dict, list[dict], list[dict]]:
+def pick_items(opts: dict) -> tuple[list[dict], dict, list[dict], list[dict]]:
     """Choose what an export carries. opts: {event: id} | {calendar: id} |
     {calendars: [ids]} | {all: true}, optionally {from, to} (YYYY-MM-DD, series
     that land inside the range are kept whole). Reminders (kind "reminder") are
     not events and are left out. -> (items, cals_by_id, calendars_used, skipped)."""
     store = load()
     cals = by_id(store)
-    items = load_agenda() + list(extra or [])            # extra: the cached events of subscribed calendars
+    items = load_agenda()
     skipped = [i for i in items if i.get("kind", "event") == "reminder"]
     items = [i for i in items if i.get("kind", "event") != "reminder"]
     if opts.get("event"):
@@ -502,62 +476,16 @@ def pick_items(opts: dict, extra: list[dict] | None = None) -> tuple[list[dict],
     return items, cals, used, skipped
 
 
-def vtimezones(items: list[dict]) -> list[str]:
-    """RFC 5545 §3.6.5: every TZID used needs a VTIMEZONE (Outlook and some CalDAV servers insist). Built
-    from the zone database: one observance per offset change, from the year before the earliest event to
-    three years after the latest (each STANDARD / DAYLIGHT with its own DTSTART, no rules to get wrong)."""
-    from zoneinfo import ZoneInfo
-    zones, years = set(), []
-    for it in items:
-        tz = str(it.get("tz") or "")
-        b = _parse(it.get("due"))
-        if tz and valid_tz(tz) and not it.get("all_day"):
-            zones.add(tz)
-            if b:
-                years.append(b.year)
-    out = []
-    for tz in sorted(zones):
-        z = ZoneInfo(tz)
-        y0, y1 = min(years) - 1, max(years) + 3
-        off = lambda u: u.astimezone(z).utcoffset()               # noqa: E731  (u: an aware UTC time)
-        fmt = lambda td: ("+" if td.total_seconds() >= 0 else "-") + "%02d%02d" % divmod(abs(int(td.total_seconds())) // 60, 60)  # noqa: E731
-        obs, u = [], datetime(y0, 1, 1, tzinfo=timezone.utc)
-        prev = off(u)
-        first = (prev, u.replace(tzinfo=None) + prev)
-        end = datetime(y1 + 1, 1, 1, tzinfo=timezone.utc)
-        while u < end:
-            nu = u + timedelta(days=1)
-            if off(nu) != prev:
-                h = u
-                while off(h + timedelta(minutes=15)) == prev:     # the exact quarter-hour it changes (UTC)
-                    h += timedelta(minutes=15)
-                h += timedelta(minutes=15)
-                now = off(h)
-                dst = bool(h.astimezone(z).dst())
-                obs.append(("DAYLIGHT" if dst else "STANDARD", h.replace(tzinfo=None) + prev, prev, now))   # onset in the OLD offset
-                prev = now
-            u = nu
-        L = ["BEGIN:VTIMEZONE", "TZID:" + tz]
-        if not obs:
-            L += ["BEGIN:STANDARD", "DTSTART:" + first[1].strftime("%Y%m%dT%H%M%S"),
-                  "TZOFFSETFROM:" + fmt(first[0]), "TZOFFSETTO:" + fmt(first[0]), "END:STANDARD"]
-        for kind, when, a, b in obs:
-            L += ["BEGIN:" + kind, "DTSTART:" + when.strftime("%Y%m%dT%H%M%S"),
-                  "TZOFFSETFROM:" + fmt(a), "TZOFFSETTO:" + fmt(b), "END:" + kind]
-        L.append("END:VTIMEZONE")
-        out += L
-    return out
-
-
 def build_ics(items: list[dict], cals: dict[str, dict], name: str) -> tuple[str, int]:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nyxus//Calendar//EN",
              "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + _esc(name)]
-    lines += vtimezones(items)
-    evs = vevents(items, cals, stamp)
-    for ev in evs:
-        lines += ev
-    n = len(evs)
+    n = 0
+    for it in sorted(items, key=lambda i: str(i.get("due") or "")):
+        ev = _vevent(it, resolve(it, cals), stamp)
+        if ev:
+            lines += ev
+            n += 1
     lines.append("END:VCALENDAR")
     out = []
     for ln in lines:
@@ -565,39 +493,13 @@ def build_ics(items: list[dict], cals: dict[str, dict], name: str) -> tuple[str,
     return "\r\n".join(out) + "\r\n", n
 
 
-def vevents(items: list[dict], cals: dict[str, dict], stamp: str) -> list[list[str]]:
-    """VEVENTs for a set of items. A day detached from a series (`seriesId` + `occOf`) whose series is in the
-    set is written as an OVERRIDE (the series' UID + RECURRENCE-ID), so other calendars see "this one day was
-    changed" instead of a skipped day plus an unrelated event; the series then does not EXDATE that day.
-    A detached day whose series is NOT in the set is written as an event of its own (its own UID)."""
-    ids = {i.get("id"): i for i in items}
-    over: dict[str, set] = {}
-    for i in items:
-        m = ids.get(i.get("seriesId") or "")
-        if m is not None and i.get("occOf"):
-            over.setdefault(m.get("id"), set()).add(i["occOf"])
-    out = []
-    for it in sorted(items, key=lambda i: (0 if not i.get("seriesId") else 1, str(i.get("due") or ""))):
-        m = ids.get(it.get("seriesId") or "")
-        cal = resolve(it, cals)
-        if m is not None and it.get("occOf"):
-            ev = _vevent(it, cal, stamp, uid=uid_of(m), rid=_rid_line(it["occOf"], m))
-        elif it.get("seriesId") or (it.get("occOf") and it.get("uid")):
-            ev = _vevent(it, cal, stamp, uid=f"{it.get('id') or uuid.uuid4().hex}@nyxus.local")
-        else:
-            ev = _vevent(it, cal, stamp, keep_ex=frozenset(over.get(it.get("id"), ())))
-        if ev:
-            out.append(ev)
-    return out
-
-
 def safe_filename(name: str) -> str:
     s = re.sub(r"[^\w\- .]+", "", name, flags=re.UNICODE).strip().replace(" ", "-")
     return (s or "calendar")[:60]
 
 
-def export(path: str, opts: dict, overwrite: bool = False, extra: list[dict] | None = None) -> dict:
-    items, cals, used, skipped = pick_items(opts, extra)
+def export(path: str, opts: dict, overwrite: bool = False) -> dict:
+    items, cals, used, skipped = pick_items(opts)
     if opts.get("event") and items:
         label = items[0].get("title") or "event"
     elif opts.get("calendar") and used:

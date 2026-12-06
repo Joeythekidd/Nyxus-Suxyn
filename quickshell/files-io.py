@@ -839,10 +839,6 @@ def cmd_list(raw: str, hidden: bool) -> None:
 
 def cmd_mkdir(raw: str) -> None:
     p = Path(os.path.expanduser(raw))
-    why = _valid_name(p.name)
-    if why:
-        out({"ok": False, "error": why})
-        return
     try:
         p.mkdir(parents=False, exist_ok=False)
     except OSError as e:
@@ -854,10 +850,6 @@ def cmd_mkdir(raw: str) -> None:
 
 def cmd_touch(raw: str) -> None:
     p = Path(os.path.expanduser(raw))
-    why = _valid_name(p.name)
-    if why:
-        out({"ok": False, "error": why})
-        return
     try:
         fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
     except OSError as e:
@@ -871,41 +863,24 @@ def cmd_touch(raw: str) -> None:
 def cmd_rename(raw: str, new: str) -> None:
     p = Path(raw)
     new = new.strip()
-    if new == p.name:                    # unchanged (even an old name the rule below would refuse)
-        out({"ok": True, "path": str(p)})
-        return
-    why = _valid_name(new)
-    if why:
-        out({"ok": False, "error": why})
+    if not new or "/" in new or new in (".", ".."):
+        out({"ok": False, "error": "That name cannot be used"})
         return
     dest = p.parent / new
     if dest == p:
         out({"ok": True, "path": str(p)})
         return
-    if os.path.lexists(dest) and not _same(dest, p):
+    if os.path.lexists(dest) and not os.path.samefile(dest, p):
         out({"ok": False, "error": f"“{new}” already exists."})
         return
     try:
-        _rename_safe(p, dest)
-    except FileExistsError:
-        out({"ok": False, "error": f"“{new}” already exists."})
-        return
+        os.rename(p, dest)
     except OSError as e:
         out({"ok": False, "error": plain(e, p.name)})
         return
     journal_add({"t": "rename", "old": str(p), "new": str(dest),
                  "label": f"Renamed “{p.name}” to “{dest.name}”"})
     out({"ok": True, "path": str(dest), "old": str(p)})
-
-
-def _rename_safe(src: Path, dst: Path) -> None:
-    """Rename that never replaces anything: one step (renameat2 NOREPLACE), so a file that
-    appears under the new name after the check is kept. A case-only change on a drive that
-    ignores case (dst is src itself) is the one plain rename."""
-    if os.path.lexists(dst) and _same(src, dst):
-        os.rename(src, dst)
-    else:
-        _rename_noreplace(src, dst)
 
 
 _LAST_TRASH_NAME = ""
@@ -1161,31 +1136,8 @@ def _on_stop(signum, frame):
 
 
 def _check_cancel() -> None:
-    _wait_paused()
     if _CANCEL["flag"]:
         raise _Cancelled()
-
-
-# Pause / Resume (app-files deep 12-05): SIGUSR1 pauses, SIGUSR2 resumes. It is cooperative, never SIGSTOP:
-# the helper parks at its next safe point (between items, or inside a file copy's progress callback) and
-# still answers Cancel (SIGTERM) while paused. If the window that paused it goes away (the parent changes),
-# it resumes on its own, so a paused helper can never sit stopped forever.
-_PAUSE = {"on": False, "ppid": os.getppid()}
-
-
-def _on_pause(signum, frame):
-    _PAUSE["on"] = signum == signal.SIGUSR1
-
-
-def _wait_paused() -> None:
-    if not _PAUSE["on"] or _CANCEL["flag"]:
-        return
-    out({"paused": True})
-    while _PAUSE["on"] and not _CANCEL["flag"]:
-        time.sleep(0.1)
-        if os.getppid() != _PAUSE["ppid"]:
-            _PAUSE["on"] = False
-    out({"paused": False})
 
 
 def _copy_tree(src: Path, dst: Path, prog: _Progress, man: list = None, rel: str = "") -> None:
@@ -1212,7 +1164,6 @@ def _copy_tree(src: Path, dst: Path, prog: _Progress, man: list = None, rel: str
     size = st.st_size if stat.S_ISREG(st.st_mode) else 0
 
     def tick(cur, tot, *_):
-        _wait_paused()
         prog.tick(cur)
         if THROTTLE_TEST:
             time.sleep(THROTTLE_TEST)
@@ -1464,11 +1415,6 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
             if op == "move" and src.parent.resolve() == dest_dir.resolve():
                 prog.base += _tree_size(src)
                 continue  # moving into the folder it is already in: nothing
-            if op == "move" and not os.access(src.parent, os.W_OK | os.X_OK):
-                prog.base += _tree_size(src)        # it could only be copied: say so, touch nothing
-                failed.append(f"“{src.name}” is in a read-only folder, so it can't be moved out of it. "
-                              "Copy it instead.")
-                continue
             want = dest_dir / src.name
             pol = str(policy.get(src.name) or "both")
             clash = os.path.lexists(want) and not _same(src, want)
@@ -2413,63 +2359,10 @@ def _bm_uri(path: str) -> str:
     return "file://" + urllib.parse.quote(path)
 
 
-def _bm_move(path: str, delta: int) -> dict:
-    """Move one bookmark up (delta -1) or down (+1) in every bookmarks file that has it. Only the
-    `file://` lines take part in the order; any other line stays exactly where it was."""
-    changed = 0
-    for f in _bm_files():
-        if not f.exists():
-            continue
-        lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
-        idx = [i for i, l in enumerate(lines) if l.startswith("file://")]
-        at = [k for k, i in enumerate(idx)
-              if os.path.normpath(urllib.parse.unquote(urllib.parse.urlparse(lines[i].partition(" ")[0]).path)) == path]
-        if not at:
-            continue
-        k = at[0]; j = k + delta
-        if j < 0 or j >= len(idx):
-            continue
-        a, b = idx[k], idx[j]
-        lines[a], lines[b] = lines[b], lines[a]
-        _bm_backup(f)
-        tmp = f.with_name(f.name + ".tmp")
-        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        os.replace(tmp, f)
-        changed += 1
-    return {"ok": bool(changed), "changed": changed,
-            "message": ("Bookmark moved " + ("up" if delta < 0 else "down")) if changed else "That bookmark cannot move further.",
-            "error": "" if changed else "That bookmark cannot move further."}
-
-
-def cmd_samedev(dest_raw: str, paths: list) -> None:
-    """Is every source on the same drive as the destination? A plain drag MOVES on one drive and COPIES
-    to another one (Explorer / Finder / Nautilus), so a file dragged onto a USB stick is never taken off
-    the computer by surprise."""
-    try:
-        dev = os.stat(os.path.expanduser(dest_raw)).st_dev
-    except OSError as e:
-        out({"ok": False, "same": False, "error": plain(e, os.path.basename(dest_raw) or dest_raw, "open")})
-        return
-    same = True
-    for p in paths:
-        try:
-            if os.lstat(p).st_dev != dev:
-                same = False
-                break
-        except OSError:
-            same = False
-            break
-    out({"ok": True, "same": same})
-
-
 def cmd_bookmark(action: str, path: str, label: str = "") -> None:
     path = os.path.normpath(path) if path else ""
-    label = " ".join(_CTRL.sub(" ", label or "").split())        # one line: a label can never add a bookmark
     files = _bm_files()
     changed = 0
-    if action in ("up", "down"):
-        out(_bm_move(path, -1 if action == "up" else 1))
-        return
     if action == "add":
         if not os.path.isdir(path):
             out({"ok": False, "error": "Only folders can go in the sidebar."})
@@ -3880,9 +3773,6 @@ def _preview_dict(raw: str) -> dict:
 AIO = Path(__file__).resolve().parent / "archive-io.py"     # the Archive app's helper (same tree)
 
 
-_CTRL = re.compile(r"[\x00-\x1f\x7f]")
-
-
 def _valid_name(name: str) -> str:
     """'' if `name` can be a file name here, else why not (one sentence)."""
     if not name or not name.strip():
@@ -3891,9 +3781,7 @@ def _valid_name(name: str) -> str:
         return "A name cannot contain “/”."
     if name in (".", ".."):
         return "That name cannot be used."
-    if _CTRL.search(name):
-        return "A name cannot contain a line break, tab or other control character."
-    if len(name.encode("utf-8", "surrogateescape")) > 255:
+    if len(name.encode("utf-8")) > 255:
         return "That name is too long."
     return ""
 
@@ -3939,7 +3827,9 @@ def cmd_renames(raw_json: str) -> None:
     done = []
     for src, dst in plan:
         try:
-            _rename_safe(src, dst)                                  # appeared meanwhile: stop, never overwrite
+            if os.path.lexists(dst) and not _same(src, dst):        # appeared meanwhile: stop, never overwrite
+                raise FileExistsError(errno.EEXIST, "exists")
+            os.rename(src, dst)
             done.append([str(src), str(dst)])
         except OSError as e:
             if done:
@@ -4374,34 +4264,10 @@ _PREF_KEYS = {"viewMode": ("list", "grid", "columns"), "sortKey": ("name", "date
               "previewPane": (True, False), "foldersFirst": (True, False)}
 
 
-_COL_KEYS = ("size", "kind", "date")
-
-
-def _cols_ok(v) -> dict | None:
-    """The list view's column layout: {size|kind|date: width 56..360, hide: [size|kind|date…]}. Anything
-    else is dropped (a hand-edited prefs file can never give a column a silly width)."""
-    if not isinstance(v, dict):
-        return None
-    c = {}
-    for k in _COL_KEYS:
-        x = v.get(k)
-        if isinstance(x, int) and not isinstance(x, bool) and 56 <= x <= 360:
-            c[k] = x
-    h = v.get("hide")
-    c["hide"] = sorted({k for k in h if k in _COL_KEYS}) if isinstance(h, list) else []
-    return c
-
-
 def _prefs_load() -> dict:
     try:
         j = json.loads(PREFS.read_text(encoding="utf-8"))
-        if not isinstance(j, dict):
-            return {}
-        cur = {k: v for k, v in j.items() if k in _PREF_KEYS and v in _PREF_KEYS[k]}
-        c = _cols_ok(j.get("cols"))
-        if c is not None:
-            cur["cols"] = c
-        return cur
+        return {k: v for k, v in j.items() if k in _PREF_KEYS and v in _PREF_KEYS[k]} if isinstance(j, dict) else {}
     except (OSError, ValueError):
         return {}
 
@@ -4416,8 +4282,6 @@ def cmd_prefs(action: str, raw: str) -> None:
         for k, v in (j.items() if isinstance(j, dict) else []):
             if k in _PREF_KEYS and v in _PREF_KEYS[k]:
                 cur[k] = v
-            elif k == "cols" and _cols_ok(v) is not None:
-                cur[k] = _cols_ok(v)
         try:
             PREFS.parent.mkdir(parents=True, exist_ok=True)
             tmp = PREFS.with_name(PREFS.name + f".{os.getpid()}.tmp")
@@ -4430,8 +4294,6 @@ def cmd_prefs(action: str, raw: str) -> None:
 
 
 def main() -> None:
-    signal.signal(signal.SIGUSR1, _on_pause)         # first thing: a Pause can never kill the helper
-    signal.signal(signal.SIGUSR2, _on_pause)
     a = sys.argv[1:]
     op = a[0] if a else "places"
     arg = a[1] if len(a) > 1 else ""
@@ -4500,8 +4362,6 @@ def main() -> None:
             cmd_complete(arg, a[2] if len(a) > 2 else "")
         elif op == "prefs":
             cmd_prefs(arg or "get", a[2] if len(a) > 2 else "")
-        elif op == "samedev":
-            cmd_samedev(arg, a[2:])
         elif op == "bookmark":
             cmd_bookmark(arg, a[2] if len(a) > 2 else "", a[3] if len(a) > 3 else "")
         elif op == "mount":

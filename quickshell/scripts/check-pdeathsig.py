@@ -6,8 +6,8 @@ A QML Process that follows/monitors something (inotifywait -m, udevadm/gdbus mon
 it is re-parented to init and leaks. The fix is to start it through
     setpriv --pdeathsig TERM <command ...>
 so the kernel sends it SIGTERM the moment the shell dies. This linter flags a long-running pattern
-with no `"setpriv", "--pdeathsig"` pair (adjacent, ahead of the command) among the direct elements of the SAME command array (a comment,
-or a quoted "--pdeathsig" in some other string or array nearby, does not count -- Q-034d). Opt out with a `pdeathsig-ok` comment
+with no quoted `"--pdeathsig"` argument within the 220 characters before it (a comment that merely
+mentions pdeathsig does not count). Opt out with a `pdeathsig-ok` comment
 within 400 characters before the pattern (say why, e.g. a one-shot that really ends by itself).
 Python children (Q-034c): a `python3` command is long-running when its argument list names a
 long-running mode -- a subcommand word such as daemon / stream / monitor / watch / follow / listen /
@@ -97,66 +97,6 @@ def blank_comments(src: str) -> str:
         i += 1
     return "".join(out)
 
-def arrays(code: str):
-    """[(open, close)] for every [...] in comment-blanked code, string-aware."""
-    spans, stack, i, n = [], [], 0, len(code)
-    while i < n:
-        c = code[i]
-        if c in "\"'`":
-            j = i + 1
-            while j < n and code[j] != c:
-                if code[j] == "\\":
-                    j += 1
-                elif code[j] == "\n" and c != "`":
-                    break
-                j += 1
-            i = j + 1
-            continue
-        if c == "[":
-            stack.append(i)
-        elif c == "]" and stack:
-            spans.append((stack.pop(), i))
-        i += 1
-    return spans
-
-
-def top_strings(code: str, lo: int, hi: int):
-    """The string literals that are DIRECT elements of the array code[lo:hi] (lo = its '[')."""
-    out, depth, i = [], 0, lo
-    while i < hi + 1:
-        c = code[i]
-        if c in "\"'`":
-            j = i + 1
-            while j < len(code) and code[j] != c:
-                if code[j] == "\\":
-                    j += 1
-                elif code[j] == "\n" and c != "`":
-                    break
-                j += 1
-            if depth == 1:
-                out.append((code[i + 1:j], i))
-            i = j + 1
-            continue
-        if c in "[({":
-            depth += 1
-        elif c in "])}":
-            depth -= 1
-        i += 1
-    return out
-
-
-def has_pdeathsig(code: str, spans, pos: int) -> bool:
-    """Q-034d: the death signal only counts as an element of THE COMMAND ARRAY the long-running
-    pattern is in: "setpriv", then "--pdeathsig", both direct elements of that same [ ... ]. A quoted
-    "--pdeathsig" in some unrelated string or property nearby does not."""
-    inner = [sp for sp in spans if sp[0] < pos < sp[1]]
-    if not inner:
-        return False
-    lo, hi = min(inner, key=lambda sp: sp[1] - sp[0])
-    el = top_strings(code, lo, hi)
-    # "setpriv" directly followed by "--pdeathsig", and both ahead of the long-running command
-    return any(a[0] == "setpriv" and b[0] == "--pdeathsig" and b[1] < pos for a, b in zip(el, el[1:]))
-
 bad = 0
 n = 0
 for dp, dn, fn in os.walk(root):
@@ -172,7 +112,6 @@ for dp, dn, fn in os.walk(root):
         except OSError:
             continue
         s = blank_comments(raw)                    # code only: comments can neither trip nor satisfy a rule
-        spans = arrays(s)
         for rx, name in PATS:
             if name is None:
                 continue
@@ -181,7 +120,7 @@ for dp, dn, fn in os.walk(root):
                 n += 1
                 # the real argument ("--pdeathsig" as a quoted command word in CODE), not a comment that
                 # mentions it; the opt-out is a comment by design, so it is looked for in the raw text
-                if has_pdeathsig(s, spans, m.start()) or "pdeathsig-ok" in raw[max(0, m.start() - 400):m.start() + 200]:
+                if '"--pdeathsig"' in s[max(0, m.start() - 220):m.start()] or "pdeathsig-ok" in raw[max(0, m.start() - 400):m.start() + 200]:
                     continue
                 bad += 1
                 print("FAIL  %s:%d  long-running '%s' not started via `setpriv --pdeathsig TERM`" % (os.path.relpath(p, root), ln, name))

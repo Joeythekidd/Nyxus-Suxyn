@@ -245,10 +245,7 @@ ColumnLayout {
             return false;
         }
         cellHeight: (tall ? 100 : 86) + Theme.s5
-        // Q-037 D10: only the Classic card shows this grid. Under Daily it is never on screen, but a bound model
-        // still built a tile (and loaded an icon) for every match on every keystroke: 300+ ms of nothing on screen
-        // when Start opened with a query. Daily gives it no rows.
-        model: root.daily ? [] : root.filteredApps
+        model: root.filteredApps
 
         // Tells you there is more below without a scrollbar,
         // and stops the last visible row being sliced in half

@@ -95,7 +95,6 @@ Item {
                             color: crumbItem.last ? Theme.text : Theme.textMuted
                         }
                         Text {
-                            textFormat: Text.PlainText
                             id: crumbLabel
                             x: Theme.s3 + (crumbIcon.visible ? 22 : 0)
                             anchors.verticalCenter: parent.verticalCenter
@@ -130,7 +129,6 @@ Item {
                 }
             }
             Text {
-                textFormat: Text.PlainText
                 visible: pn.searchMode
                 height: crumbRow.height
                 leftPadding: Theme.s3
@@ -174,7 +172,7 @@ Item {
         placeholder: pn.searchMode ? qsTr("Search %1…").arg(pn.sScope === "home" ? qsTr("Home") : win.baseName(pn.searchRoot) || "/")
                                    : qsTr("Filter")
         onEdited: function (t) {
-            pn.setFilter(t);
+            pn.filter = t;
             if (pn.searchMode) searchDebounce.restart();
         }
         inputItem.Keys.onEscapePressed: {
@@ -214,7 +212,6 @@ Item {
                     height: 28
                     HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: compHov.hovered }
                     Text {
-                        textFormat: Text.PlainText
                         x: Theme.s3
                         anchors.verticalCenter: parent.verticalCenter
                         text: compRow.modelData

@@ -83,7 +83,6 @@ Item {
             // `room` ends 2 px before the arrow's drawing (the arrow sits 5 px inside its 22 px box).
             readonly property string yr: mm.titleBig ? "" : String(mm.viewYear)
             readonly property real room: (nav.visible ? nav.x + 3 : head.width) - x
-            textFormat: Text.PlainText
             text: ttlWide.implicitWidth <= room ? ttlWide.text
                 : ttlTight.implicitWidth <= room ? ttlTight.text
                 : mm.names[mm.viewMonth].substring(0, 3) + (yr === "" ? "" : "  " + yr)
@@ -96,10 +95,8 @@ Item {
         }
         // the two full-length candidates, measured with the title's own font and renderer (never shown)
         Text { id: ttlWide; visible: false; renderType: ttl.renderType; font: ttl.font
-            textFormat: Text.PlainText
             text: mm.names[mm.viewMonth] + (ttl.yr === "" ? "" : "  " + ttl.yr) }
         Text { id: ttlTight; visible: false; renderType: ttl.renderType; font: ttl.font
-            textFormat: Text.PlainText
             text: mm.names[mm.viewMonth] + (ttl.yr === "" ? "" : " " + ttl.yr) }
         Row {
             id: nav
@@ -143,7 +140,6 @@ Item {
                 // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
                 topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: ["S", "M", "T", "W", "T", "F", "S"][(index + mm.weekStart) % 7]
                 color: Theme.textDim
                 font.family: Theme.fNum
@@ -177,7 +173,6 @@ Item {
                 // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
                 topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: mm.isoWeek(new Date(mm.viewYear, mm.viewMonth, 1 - mm.off + index * 7 + (mm.weekStart === 0 ? 1 : 0)))
                 color: Theme.textDim
                 opacity: 0.7
@@ -231,7 +226,6 @@ Item {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: c.n > 0 && !mm.heat ? -2 : 0
                     renderType: Theme.textCrisp
-                    textFormat: Text.PlainText
                     text: c.dt.getDate()
                     color: c.today ? Theme.void_ : (c.inMonth ? (c.sel ? Theme.text : Theme.textMuted) : Theme.textDim)
                     opacity: c.inMonth ? 1 : 0.45

@@ -55,9 +55,7 @@ PanelWindow {
                                   || (nw.host ? nw.host.noteSavePending : false)
 
     screen: nw.host ? nw.host.deskScreen : null
-    // Q-010f: a note on the main screen is mapped again on the new main screen after an unplug closes it
-    SurfaceKeeper { id: noteKeep; window: nw }
-    visible: noteKeep.gen >= 0 && !!nw.host && nw.host.deskShown && nw.ent !== null && nw.page >= 0
+    visible: !!nw.host && nw.host.deskShown && nw.ent !== null && nw.page >= 0
     anchors { top: true; left: true }
     margins { left: nw.ent ? nw.ent.x : 0; top: nw.ent ? nw.ent.y : 0 }
     implicitWidth: nw.sizing ? nw.liveW : (nw.ent ? nw.ent.w : 280)

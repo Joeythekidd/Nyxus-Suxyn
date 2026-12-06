@@ -461,8 +461,6 @@ SetPage {
     readonly property bool shieldOn: page.posture.aa === "on" || page.posture.aaSys === "Y"
     property bool lastOk: true
     property string openVault: ""
-    readonly property int vaultStep: 20
-    property int vaultShown: page.vaultStep
     function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
     SetCard {
@@ -817,11 +815,9 @@ SetPage {
             sub: qsTr("Empty · a finding waits here until you Restore, Delete or Keep it")
         }
 
-        // one row per finding; opening it shows its three actions, one row each.
-        // perf-memory 12-05: built a page at a time (page.vaultStep). A real vault of 490 findings drew
-        // 490 rows + 490 card slabs at once and took the shell from 1.3 to 2 GB (fence OOM kill).
+        // one row per finding; opening it shows its three actions, one row each
         Repeater {
-            model: page.vault.length > page.vaultShown ? page.vault.slice(0, page.vaultShown) : page.vault
+            model: page.vault
             delegate: ColumnLayout {
                 id: vt
                 required property var modelData
@@ -865,17 +861,6 @@ SetPage {
                         onClicked: page.doVault("delete", vt.vid)
                     }
                 }
-            }
-        }
-        SetRow {
-            visible: page.hemeraPresent && page.vault.length > page.vaultShown
-            icon: "box"
-            title: qsTr("More findings")
-            sub: qsTr("%1 of %2 shown").arg(page.vaultShown).arg(page.vault.length)
-            SetButton {
-                text: qsTr("Show %1 more").arg(Math.min(page.vaultStep, page.vault.length - page.vaultShown))
-                tone: page.tone
-                onClicked: page.vaultShown += page.vaultStep
             }
         }
     }

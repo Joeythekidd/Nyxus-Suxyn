@@ -428,7 +428,6 @@ Item {
             x: headIcon.visible ? headIcon.x + headIcon.width + Theme.s4 : Theme.s6
             width: head.width - x - Theme.s6
             y: Math.round((head.height - height) / 2)
-            textFormat: Text.PlainText
             text: card.title
             color: Theme.textMuted
             font.family: Theme.fUi
@@ -553,7 +552,6 @@ Item {
                         width: Math.max(0, trailBox.x - x - Theme.s4)
                         y: Math.round((row.height - height) / 2)
                         // armed: the row asks "Confirm: <label>"; an armed trail names the trail's own action
-                        textFormat: Text.PlainText
                         text: (card.armedIndex !== row.index) ? M.labelOf(row.e)
                               : qsTr("Confirm: %1").arg((card.armedTrail && row.e.trail && row.e.trail.tip)
                                                          ? String(row.e.trail.tip) : M.labelOf(row.e))
@@ -606,7 +604,6 @@ Item {
                             id: hintText
                             visible: !row.opens && !trailBox.hasTrail && trailBox.hint.length > 0
                             y: Math.round((row.height - height) / 2)
-                            textFormat: Text.PlainText
                             text: trailBox.hint
                             color: Theme.textMuted
                             font.family: Theme.fUi

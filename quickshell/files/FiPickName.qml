@@ -15,7 +15,6 @@ RowLayout {
     Layout.fillWidth: true
     spacing: Theme.s3
     Text {
-        textFormat: Text.PlainText
         text: qsTr("Name")
         color: Theme.textMuted
         font.family: Theme.fUi

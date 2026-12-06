@@ -2122,67 +2122,46 @@ kept in the same store and rings from the desktop. See *Calendar*.
 
     Topic(
         "calendar-app", "Calendar", "Apps",
-        "Month, week, day, agenda and year views; repeating events; alerts; several calendars; subscriptions and CalDAV accounts.",
+        "Events with times, editing, repeating, reminders and importing .ics files.",
         "calendar,event,events,appointment,schedule,repeat,recurring,daily,"
-        "weekly,monthly,yearly,remind,reminder,alert,all day,ics,import,export,ical,google,"
-        "outlook,edit,delete,subscribe,webcal,caldav,nextcloud,account,sync,time zone,search",
+        "weekly,monthly,yearly,remind,reminder,all day,ics,import,ical,google,"
+        "outlook,edit,delete",
         """
 # Calendar
 
-Open **Calendar** from the Start menu. Pick a view at the top: **Day**,
-**Week**, **Month**, **Year** or **Agenda** (keys **1**–**5**, or D, W, M, Y, A).
-**Today** (key **T**) jumps back to now; the arrow keys move the chosen day.
+Open **Calendar** from the Start menu. It shows a month, and the day you pick
+is listed beside it. **Today** jumps back to now.
 
 ## Adding an event
 
-Press **＋ New** (or **Ctrl+N**), double-click a day, or drag across hours in
-the week or day view. Or type a line such as *Lunch with Sam tomorrow 12:30
-@Cafe #work* in the box beside the month (**Q**). An event can be all-day,
-run over several days, sit in another time zone, have invitees and up to five
-alerts.
+Press **＋ New event**. An event has a title, a date, and either a **start
+time** (with an optional end time) or **All day**. You can give it a category,
+which shows as a coloured mark in the month and the day list.
 
-## Changing and moving
+## Editing
 
-Double-click an event (or choose it with **Tab** and press **Enter**) to open
-it. Drag it to another day or time; drag its bottom edge to make it longer.
-Right-click for Duplicate, Move to another calendar, Export and Delete.
-**Delete** asks first, and **Ctrl+Z** undoes the last change.
+Each event in the day list has **Edit** and **Delete** buttons. **Edit** opens
+the same box with everything filled in, and **Save** keeps the changes.
 
 ## Repeating
 
-Repeat daily, weekly (on chosen weekdays), monthly (by date or *2nd Tuesday*)
-or yearly, every N, until a date or a number of times. Changing one day of a
-repeating event asks whether you mean **this event**, **this and following**
-or **all events**; a day changed on its own stays linked to its series.
+**Repeat** can be Never, Daily, Weekly, Monthly or Yearly. A change to a
+repeating event applies to the whole series, not just one day. Monthly events
+on the 31st fall on the last day of shorter months.
 
-## Alerts
+## Reminders
 
-Alerts ring from the desktop itself, so they work with Calendar closed and
-after a restart; see *Clock, alarms and reminders*. A calendar can be muted.
+**Remind me** can be at the time of the event, 10 minutes, 1 hour or 1 day
+before. The reminder rings from the desktop itself, so it works with the
+Calendar closed; see *Clock, alarms and reminders*.
 
-## Several calendars
+## Importing a calendar file
 
-Make calendars in the left column, each with its own colour. Tick one to hide
-or show it, or right-click it for *Show only this one*, rename, export or
-delete. Categories filter what you see.
-
-## Importing and exporting
-
-**Ctrl+I** imports an **.ics** file (or drop one on the window); **Ctrl+E**
-exports a calendar, the shown ones or one event. Repeats, skipped days, days
-changed on their own, alerts, invitees and time zones come across both ways.
-
-## Subscribing and accounts
-
-*Subscribe…* follows a calendar address (**webcal://** or **https://**, such
-as a school or sports calendar). It refreshes on its own and is read-only;
-if a refresh fails the last copy stays and the calendar says why.
-
-A **CalDAV** account (Nextcloud, Fastmail, iCloud with an app password …) is
-added in **Settings › Online accounts** (or *Add a calendar account* in the
-⋯ menu). Its calendars sync both ways: events you add or change here are
-saved on the server. Only secure (https) servers are used, and the password is
-kept in the system keyring, never in a file.
+Calendar can read **.ics** files, which is what Google Calendar, Outlook and
+phones export. Type or paste the file's path in the **Import .ics file path**
+box and press **Import**. It tells you how many events were added and how many
+were skipped. Repeats of daily, weekly, monthly and yearly kinds come across;
+fancier repeat rules may be simplified.
 """,
     ),
 

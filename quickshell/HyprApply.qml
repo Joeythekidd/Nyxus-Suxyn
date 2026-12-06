@@ -40,11 +40,7 @@ Singleton {
     readonly property bool  naturalScroll: SettingsStore.boolValue("mouse_natural_scroll", false)
     readonly property real  scrollFactor:  SettingsStore.numberValue("mouse_scroll_factor", 1.0)
     readonly property bool  leftHanded:    SettingsStore.boolValue("mouse_left_handed", false)
-    readonly property int   followMouse:   SettingsStore.numberValue("mouse_follow", 2)
-
-    // Q-033: windows may not pull focus from what you are typing in (the compositor then marks the window
-    // urgent instead; the taskbar button flashes). Off = Hyprland's old behaviour, any program may focus itself.
-    readonly property bool noSteal: SettingsStore.boolValue("win_no_steal", true)
+    readonly property int   followMouse:   SettingsStore.numberValue("mouse_follow", 1)
 
     // ── touchpad ────────────────────────────────────────────────────────
     readonly property bool tpNatural: SettingsStore.boolValue("touchpad_natural_scroll", true)
@@ -365,7 +361,6 @@ Singleton {
         k.push("keyword input:scroll_factor " + applier.scrollFactor.toFixed(2));
         k.push("keyword input:left_handed " + applier._b(applier.leftHanded));
         k.push("keyword input:follow_mouse " + applier.followMouse);
-        k.push("keyword misc:focus_on_activate " + applier._b(!applier.noSteal));
 
         k.push("keyword input:touchpad:natural_scroll " + applier._b(applier.tpNatural));
         k.push("keyword input:touchpad:tap-to-click " + applier._b(applier.tpTap));

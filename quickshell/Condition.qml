@@ -260,18 +260,15 @@ AppWindow {
             win.kick(histProc);
         Qt.callLater(win.focusPage);
     }
-    function takeGo() {
-        if (Bus.conditionGo === "") return;
-        for (var i = 0; i < win.tabs.length; i++)
-            if (win.tabs[i].id === Bus.conditionGo) { win.tab = win.tabs[i].id; break; }
-        Bus.conditionGo = "";
-    }
     Connections {
         target: Bus
-        function onConditionGoChanged() { win.takeGo(); }
+        function onConditionGoChanged() {
+            if (Bus.conditionGo === "") return;
+            for (var i = 0; i < win.tabs.length; i++)
+                if (win.tabs[i].id === Bus.conditionGo) { win.tab = win.tabs[i].id; break; }
+            Bus.conditionGo = "";
+        }
     }
-    // built on demand (AppSlot): Bus.openCondition(page) set the page before this window existed
-    Component.onCompleted: win.takeGo()
     function settings(key) {
         if (!key)
             return;

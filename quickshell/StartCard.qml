@@ -180,20 +180,15 @@ Item {
     function kindWord(r) {
         if (!r) return "";
         if (r.kind === "run") return qsTr("Command");
-        if (r.kind === "action") return qsTr("Action");
-        if (r.kind === "window") return qsTr("Window");
-        if (r.kind === "web") return qsTr("Web");
         if (r.kind === "settings") return qsTr("Setting");
         if (r.kind === "morefiles") return qsTr("Files");
+        if (r.kind === "web") return qsTr("Web");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("File") : qsTr("Folder");
         return qsTr("Application");
     }
     function groupWord(g) {
         if (g === "run") return qsTr("Run");
         if (g === "nomatch") return qsTr("No match");
-        if (g === "actions") return qsTr("Actions");
-        if (g === "windows") return qsTr("Open windows");
-        if (g === "web") return qsTr("Web");
         return g === "settings" ? qsTr("Settings") : (g === "files" ? qsTr("Files") : (g === "folders" ? qsTr("Folders") : (g === "more" ? qsTr("Search") : qsTr("Applications"))));
     }
     // Every result in a group, the best match included: the approved frame reads "5 results"
@@ -357,9 +352,6 @@ Item {
         property string icon: ""
         property string name: ""
         property int size: Theme.s10
-        // D10: list rows load their icon off the GUI thread (a long result list no longer blocks a frame);
-        // the pinned tiles keep loading in place, so the deck never opens with holes
-        property bool loadAsync: false
         readonly property string found: start.iconSrc(ai.icon)
         // An icon theme can name a file that is not there (a dead link, e.g. Humanity's
         // devices/48/printer.svg). That is "no icon", not an empty plate: fall through to
@@ -424,7 +416,6 @@ Item {
             id: appImg
             anchors.centerIn: parent; width: ai.logo; height: ai.logo
             visible: ai.src !== ""; source: ai.found
-            asynchronous: ai.loadAsync
             opacity: ai.plated ? Theme.aLogo : 1
             sourceSize: Qt.size(Math.round(ai.logo * start.dpr), Math.round(ai.logo * start.dpr))
             fillMode: Image.PreserveAspectFit; smooth: true
@@ -541,7 +532,6 @@ Item {
         // GRAMMAR 9c2: a settings page and a folder are SYSTEM items - a ring-less glyph in the
         // row, following the look - never an app plate.
         readonly property string sysGlyph: ar.app === null ? ""
-            : (ar.app.kind === "action" || ar.app.kind === "window" || ar.app.kind === "web") ? String(ar.app.glyph || "gear")
             : ar.app.kind === "settings" ? "gear"
             : (ar.app.kind === "file" && !ar.isFile) ? "folder" : ""
         readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
@@ -552,7 +542,6 @@ Item {
         AppIcon {
             visible: ar.sysGlyph === "" && !ar.isFile
             icon: ar.app ? String(ar.app.icon || "") : ""; name: ar.app ? String(ar.app.name || "") : ""
-            loadAsync: true
             size: ar.iconSize; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
         }
         // GRAMMAR 9c2 (lead ruling S9): a FILE result is a system item - the bare mark Recent
@@ -574,7 +563,7 @@ Item {
                 text: ar.app ? start.marked(ar.app.name, ar.hi) : ""
                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp }
-            Text { visible: ar.hint !== ""; text: ar.hint; textFormat: Text.PlainText; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
+            Text { visible: ar.hint !== ""; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                 renderType: Theme.textCrisp }
         }
@@ -781,10 +770,7 @@ Item {
                     Column {
                         spacing: Theme.s4
                         Item {
-                            id: pinHead
                             width: body.colW; height: pinLabel.height
-                            // right-click: Start's own pin menu (All apps, Reset Start pins), reachable with no pins left
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { launcher.openPinsContext(pinHead, ep.position); } }
                             SecLabel { id: pinLabel; label: qsTr("Pinned") }
                             // The way into All apps. At rest the header is exactly the approved one: the
                             // label, and the quiet count on the right. Point at the header (anywhere along
@@ -833,32 +819,12 @@ Item {
                                 }
                             }
                         }
-                        Column {
-                            id: pinEmpty
+                        Text {
                             visible: start.pinned.length === 0
-                            width: body.colW; spacing: Theme.s3
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { launcher.openPinsContext(pinEmpty, ep.position); } }
-                            Text {
-                                width: body.colW; wrapMode: Text.WordWrap
-                                text: qsTr("Nothing pinned yet. Right-click any app and choose Pin to Start.")
-                                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
-                                lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
-                            }
-                            // D7: the way back with nothing left to right-click
-                            Text {
-                                id: pinRestore
-                                Accessible.role: Accessible.Link
-                                Accessible.name: text
-                                Accessible.onPressAction: launcher.startPinsReset()
-                                text: qsTr("Restore the default pins") + "  \u203a"
-                                color: restoreHov.hovered ? Theme.text : Theme.copper
-                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
-                                font.underline: restoreHov.hovered
-                                lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
-                                HoverHandler { id: restoreHov; cursorShape: Qt.PointingHandCursor }
-                                // a link fires on release however long it was held (no long-press swallow)
-                                TapHandler { longPressThreshold: 0; onTapped: launcher.startPinsReset() }
-                            }
+                            width: body.colW; wrapMode: Text.WordWrap
+                            text: qsTr("Nothing pinned yet. Right-click any app and choose Pin to Start.")
+                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                            lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
                         }
                     }
 
@@ -1075,10 +1041,7 @@ Item {
 
                         Repeater {
                             id: listRep
-                            // D10: resultRows, never rosterApps: the moment `view` turns to "search", rosterApps can still
-                            // hold the idle app list for one binding pass, and the list used to build (and throw away)
-                            // a row for every app before the first frame. resultRows is [] until the rows are due.
-                            model: (start.view === "search" && launcher.searching) ? launcher.resultRows : []
+                            model: start.view === "search" ? launcher.rosterApps : []
                             Column {
                                 id: rw
                                 required property var modelData
@@ -1099,13 +1062,8 @@ Item {
                                     id: rwRow
                                     app: rw.modelData; hi: launcher.query
                                     kind: start.kindWord(rw.modelData)
-                                    hint: rw.modelData.confirm === true ? (launcher.armedAct === "sleep" ? qsTr("Press Enter again to sleep")
-                                                                                                         : (rw.index === 0 ? qsTr("Enter twice to sleep") : ""))
-                                          : rw.modelData.sub ? (rw.index === 0 ? qsTr("Open  ·  Enter") + "  ·  " + rw.modelData.sub : rw.modelData.sub)
-                                          : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter")
-                                                            : rw.modelData.kind === "action" ? qsTr("Do it  ·  Enter")
-                                                            : rw.modelData.kind === "window" ? qsTr("Switch to it  ·  Enter")
-                                                            : (rw.modelData.kind === "morefiles" || rw.modelData.kind === "web") ? qsTr("Search  ·  Enter") : ((rw.modelData.kind === "file" || rw.modelData.kind === "settings")
+                                    hint: rw.modelData.sub ? (rw.index === 0 ? qsTr("Open  ·  Enter") + "  ·  " + rw.modelData.sub : rw.modelData.sub)
+                                          : (rw.index === 0 ? (rw.modelData.kind === "run" ? qsTr("Run  ·  Enter") : ((rw.modelData.kind === "morefiles" || rw.modelData.kind === "web") ? qsTr("Search  ·  Enter") : (rw.modelData.kind === "file" || rw.modelData.kind === "settings")
                                                             ? qsTr("Open  ·  Enter") : qsTr("Launch  ·  Enter"))) : "")
                                     rh: rw.index === 0 ? start.gramRowHero : (rw.modelData.sub ? start.gramRowRoomy : start.gramRowCompact)
                                     // Direction A's search frame: the Best match is NOT lit by default; it
@@ -1121,7 +1079,7 @@ Item {
 
                         // empty state
                         Text {
-                            visible: launcher.searching && launcher.painted && launcher.resultRows.length === 0 && launcher.answer === null
+                            visible: launcher.searching && launcher.resultRows.length === 0 && launcher.answer === null
                             width: body.colW; wrapMode: Text.WordWrap
                             text: StartCalc.isDefineQuery(launcher.query)
                                   ? qsTr("There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.")

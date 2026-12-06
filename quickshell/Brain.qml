@@ -32,7 +32,6 @@ AppWindow {
     property var messages: []
     property string draft: ""
     property bool busy: false
-    readonly property bool unsavedWork: win.draft.length > 0        // AppSlot: a typed, unsent question is kept
     property string status: qsTr("Ask this machine.")
     readonly property color ice: Theme.tokenAccentPrimary
     readonly property color iceHair: Theme.tokenAccentHairline

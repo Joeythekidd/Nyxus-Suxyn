@@ -17,8 +17,6 @@ function find(id) {
 // Services that cannot be offered, with the plain reason.
 function unavailable(server) {
     var s = String(server || "").toLowerCase();
-    if (/^\s*http:\/\//.test(s))
-        return "Only secure servers can be used (an address that starts with https://), so your password is never sent in the clear.";
     if (/(^|\.|\/\/)(google|googleapis|googleusercontent|gmail)\.com/.test(s))
         return "Google calendars need a Google sign-in, which this system does not offer here. To read your Google mail, use the Mail app's own Google sign-in. For a calendar you only need to read, use Google's private sharing address from its settings.";
     if (/(^|\.|\/\/)(outlook|office365|live|microsoft|hotmail)\.com/.test(s))

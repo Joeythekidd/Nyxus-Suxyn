@@ -74,17 +74,6 @@ FocusScope {
         }
     }
 
-    // Q-001g: a window closed by the compositor (Super+Q) while it asks this question comes straight back
-    // (AppWindow's kept-open re-show) with a NEW surface, and the keyboard did not reach the sheet any more:
-    // Escape / Return did nothing (fence run q001g-G2). Whenever the window becomes active again while the
-    // question is up, the question takes the keys back, as a modal dialog does on Windows and macOS.
-    function takeKeysBack() {
-        if (!sh.shown) return;
-        if (sh.password) pw.focusField();
-        else sh.forceActiveFocus();
-    }
-    Window.onActiveChanged: if (Window.active && sh.shown) Qt.callLater(sh.takeKeysBack)
-
     // Return in the field fires twice (the field's accepted, then the sheet's own Return key, because the
     // field lets the key go on): one press, one primary
     property bool _accepting: false

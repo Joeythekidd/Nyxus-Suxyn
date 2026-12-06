@@ -56,14 +56,6 @@ Item {
     property real usedFrac: -1
     property bool listing: false
     property bool writable: true
-    // inline name editing (F2 / Rename… / New folder): the row whose name is being typed, what is typed, why refused
-    property string editPath: ""
-    property string editText: ""
-    property string editErr: ""
-    property bool editBusy: false
-    property bool editFresh: false          // select the name (without its extension) once, when the box opens
-    property string editAfter: ""           // a New folder / file just made: open its name box once it is listed
-    function endEdit() { if (pn.editPath.length) win.commitInline(pn); }
     property string loadError: ""           // the folder could not be read (gone, no permission): the well says so
     property var history: []
     property int histIndex: -1
@@ -103,9 +95,8 @@ Item {
     readonly property int cellBase: win.stepsCell[Math.max(0, Math.min(3, pn.zoom))]
     readonly property bool wide: well.width > 640
     readonly property bool showWhere: pn.virtualView && well.width > 700
-    readonly property bool showDate: well.width > 470 && !win.colHide.date
-    readonly property bool showSize: well.width > 360 && !win.colHide.size
-    readonly property bool showKind: pn.wide && !win.colHide.kind
+    readonly property bool showDate: well.width > 470
+    readonly property bool showSize: well.width > 360
     readonly property var crumbs: {
         var p = pn.searchMode ? pn.searchRoot : pn.currentPath;
         if (!p.length) return [];
@@ -134,30 +125,16 @@ Item {
     Layout.preferredWidth: 400
     Layout.minimumWidth: 300
 
-    // Sorting 10 000 entries has to be cheap: every name gets ONE natural-order key ("file-7" -> "file-000…007"),
-    // kept on the entry itself, and the comparison is a plain string compare. The old comparator called the
-    // window's natCmp (two regex matches and their arrays) for each of the ~130 000 comparisons; in the full
-    // shell that garbage plus the big heap kept the window frozen for seconds and ran the fence out of memory.
-    function natKey(e) {
-        if (e.nk === undefined)
-            e.nk = String(e.name).toLowerCase().replace(/\d+/g, function (m) { return m.length >= 20 ? m : ("00000000000000000000" + m).slice(-20); });
-        return e.nk;
-    }
     function sorted(list) {
         var k = pn.sortKey, d = pn.sortDesc ? -1 : 1, ff = win.foldersFirst;
         var out = list.slice();
-        var pad = function (m) { return m.length >= 20 ? m : ("00000000000000000000" + m).slice(-20); };
-        for (var i = 0; i < out.length; i++) {
-            if (out[i].nk === undefined) out[i].nk = String(out[i].name).toLowerCase().replace(/\d+/g, pad);
-            if (k === "type" && out[i].tl === undefined) out[i].tl = String(out[i].type || "").toLowerCase();
-        }
         out.sort(function (x, y) {
             if (ff && x.dir !== y.dir) return x.dir ? -1 : 1;
             var c = 0;
             if (k === "date") c = (x.mtime || 0) - (y.mtime || 0);
             else if (k === "size") c = (x.dir && y.dir) ? (x.items || 0) - (y.items || 0) : (x.size || 0) - (y.size || 0);
-            else if (k === "type") c = x.tl < y.tl ? -1 : (x.tl > y.tl ? 1 : 0);
-            if (c === 0) c = x.nk < y.nk ? -1 : (x.nk > y.nk ? 1 : (x.name < y.name ? -1 : (x.name > y.name ? 1 : 0)));
+            else if (k === "type") c = String(x.type || "").localeCompare(String(y.type || ""));
+            if (c === 0) c = win.natCmp(x.name, y.name);
             return c * d;
         });
         return out;
@@ -169,9 +146,7 @@ Item {
         for (var i = 0; i < src.length; i++) {
             if (pk && !src[i].dir && !win.pickMatches(String(src[i].name)))
                 continue;
-            if (!q.length) { out.push(src[i]); continue; }
-            if (src[i].ln === undefined) src[i].ln = String(src[i].name).toLowerCase();
-            if (src[i].ln.indexOf(q) >= 0) out.push(src[i]);
+            if (!q.length || String(src[i].name).toLowerCase().indexOf(q) >= 0) out.push(src[i]);
         }
         return pn.sorted(out);
     }
@@ -219,7 +194,7 @@ Item {
             pn.sel = ({});
             pn.anchorIdx = -1;
             pn.cursorIdx = -1;
-            pn.filter = ""; filterSettle.stop();
+            pn.filter = "";
             if (locRow.filterField.text.length) locRow.filterField.text = "";
             listView.contentY = 0;
             gridView.contentY = 0;
@@ -300,9 +275,7 @@ Item {
     function moveCursor(delta, extend) {
         var n = pn.shown.length;
         if (!n) return;
-        // no cursor yet: Down / PgDn / End count from just above the first row, Up / PgUp / Home from just below the last
-        var from = pn.cursorIdx < 0 ? (delta > 0 ? -1 : n) : pn.cursorIdx;
-        var i = Math.max(0, Math.min(n - 1, from + delta));
+        var i = pn.cursorIdx < 0 ? (delta > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, pn.cursorIdx + delta));
         if (extend && pn.anchorIdx >= 0) {
             var r = {};
             var a = Math.min(pn.anchorIdx, i), b = Math.max(pn.anchorIdx, i);
@@ -369,7 +342,7 @@ Item {
         }
         win.notice = qsTr("Nothing starts with “%1”").arg(pn.typeBuf);
     }
-    function clearFilter() { filterSettle.stop(); locRow.filterField.text = ""; pn.filter = ""; body.forceActiveFocus(); }
+    function clearFilter() { locRow.filterField.text = ""; pn.filter = ""; body.forceActiveFocus(); }
 
     // ── columns view (Miller) ────────────────────────────────────
     function loadCols() {
@@ -548,12 +521,6 @@ Item {
                         pn.selAfterMany = null;
                     }
                     if (pn.selectAfter.length && live[pn.selectAfter]) { keep = {}; keep[pn.selectAfter] = true; }
-                    if (pn.editPath.length && !live[pn.editPath]) { pn.editPath = ""; pn.editErr = ""; pn.editText = ""; }
-                    if (pn.editAfter.length && live[pn.editAfter]) {
-                        var ea = pn.editAfter;
-                        Qt.callLater(function () { win.startInline(pn, ea); });
-                    }
-                    pn.editAfter = "";
                     var revealPath = pn.selectAfter;
                     pn.selectAfter = "";
                     pn.sel = keep;
@@ -615,17 +582,9 @@ Item {
     Timer {
         id: dirSettle
         interval: 450
-        // (not while a name is being typed in a row: the refresh waits until the box closes)
-        onTriggered: if (pn.visible && (pn.listing || pn.editPath.length)) dirSettle.restart(); else if (pn.visible && !pn.searchMode) pn.refresh()
+        onTriggered: if (pn.visible && !pn.listing && !pn.searchMode) pn.refresh(); else if (pn.visible && pn.listing) dirSettle.restart()
     }
     Timer { id: searchDebounce; interval: 450; onTriggered: pn.runSearch() }
-    // a very big folder filters once typing pauses (each pass re-sorts and re-lists thousands of rows)
-    property string filterWant: ""
-    function setFilter(t) {
-        if (pn.entries.length > 2000 && !pn.searchMode) { pn.filterWant = t; filterSettle.restart(); }
-        else { filterSettle.stop(); pn.filter = t; }
-    }
-    Timer { id: filterSettle; interval: 160; onTriggered: pn.filter = pn.filterWant }
     Timer { id: typeTimer; interval: 900; onTriggered: pn.typeBuf = "" }
 
     // ════════ the pane's face ════════════════════════════════════
@@ -640,7 +599,7 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         gesturePolicy: TapHandler.DragThreshold
         grabPermissions: PointerHandler.TakeOverForbidden
-        onPressedChanged: if (pressed) { win.focusPane(pn); pn.endEdit(); }
+        onPressedChanged: if (pressed) win.focusPane(pn)
     }
     ColumnLayout {
         anchors.fill: parent
@@ -691,7 +650,7 @@ Item {
                     Layout.minimumWidth: 200
 
                     // >> ListHeader: files/FiListHeader.qml
-                    FiListHeader { id: header; pn: pn; win: pn.win }
+                    FiListHeader { id: header; pn: pn }
 
                     // >> ListView: files/FiListView.qml
                     FiListView { id: listView; win: pn.win; headerItem: header; paneDrag: paneDrag; pn: pn }
@@ -739,7 +698,6 @@ Item {
                                  : (!pn.virtualView && !pn.searchMode ? qsTr("Drop files here, paste with Ctrl+V, or right-click for New.") : ""))
                     }
                     Text {
-                        textFormat: Text.PlainText
                         visible: pn.listing && pn.shown.length === 0
                         anchors.centerIn: parent
                         text: qsTr("Reading this folder…")

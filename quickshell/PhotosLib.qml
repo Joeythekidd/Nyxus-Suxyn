@@ -354,8 +354,6 @@ Item {
     }
     Process {
         id: watcher
-        // perf-memory HF1: AppSlot may release Viewer while this file watcher runs (it restarts with the app)
-        property bool slotIgnore: true
         running: false
         stdout: SplitParser {
             onRead: function (data) {

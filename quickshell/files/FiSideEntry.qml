@@ -56,7 +56,6 @@ Item {
             color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
         }
         Text {
-            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: se.label
             color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
@@ -67,7 +66,6 @@ Item {
             renderType: Theme.textCrisp
         }
         Text {
-            textFormat: Text.PlainText
             visible: se.count.length > 0
             text: se.count
             color: Theme.textDim

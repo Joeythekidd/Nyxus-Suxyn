@@ -86,7 +86,6 @@ Item {
                         color: Theme.accent
                     }
                     Text {
-                        textFormat: Text.PlainText
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: !!(iv.d && iv.d.duration)
                         text: iv.d ? (iv.d.duration || "") : ""
@@ -98,7 +97,6 @@ Item {
                 }
             }
             Text {
-                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: iv.d ? (iv.multi ? qsTr("%1 items").arg(iv.d.count) : (iv.d.name || "")) : ""
                 color: Theme.text
@@ -111,7 +109,6 @@ Item {
                 renderType: Theme.textCrisp
             }
             Text {
-                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.topMargin: -Theme.s3
                 text: !iv.d || iv.d.loading ? qsTr("Reading…")
@@ -146,7 +143,6 @@ Item {
                 }
             }
             Text {
-                textFormat: Text.PlainText
                 visible: !!(iv.d && iv.d.locked)
                 Layout.fillWidth: true
                 text: qsTr("Locked with a password — open it in Archive to look inside.")
@@ -189,7 +185,6 @@ Item {
                     Layout.fillWidth: true
                     spacing: Theme.s4
                     Text {
-                        textFormat: Text.PlainText
                         Layout.preferredWidth: 78
                         text: ivRow.modelData[0]
                         color: Theme.textDim
@@ -198,7 +193,6 @@ Item {
                         renderType: Theme.textCrisp
                     }
                     Text {
-                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: ivRow.modelData[1]
                         color: Theme.text
@@ -227,7 +221,6 @@ Item {
                     }
                 }
                 Text {
-                    textFormat: Text.PlainText
                     text: iv.d ? qsTr("%1 of %2").arg(iv.d.freeText || "").arg(iv.d.diskText || "") : ""
                     color: Theme.textMuted
                     font.family: Theme.fUi

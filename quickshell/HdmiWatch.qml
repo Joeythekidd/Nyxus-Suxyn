@@ -49,13 +49,7 @@ Singleton {
         writeProc.running = true;
     }
 
-    // 12-05: signing out alone does nothing while the next login is still pinned (the card came back
-    // after a re-login). The button first turns "Keep the HDMI port ready" on, then signs out.
-    function signOut() {
-        if (!hw.ready) { pendingSignOut = true; hw.setReady(true); return; }
-        Bus.requestSessionEnd("logout");
-    }
-    property bool pendingSignOut: false
+    function signOut() { Bus.requestSessionEnd("logout"); }
 
     function _portsChanged(list) {
         var was = hw.ports;
@@ -65,7 +59,7 @@ Singleton {
         if (fresh.length === 0) return;
         hw.toasts++;
         hw.lastToast = fresh[0];
-        Bus.announceWith(qsTr("This screen needs a fresh sign-in"), qsTr("Sign out once to use it. The next sign-in keeps the HDMI port on (change this in Settings > Display)."),
+        Bus.announceWith(qsTr("This screen needs a fresh sign-in"), qsTr("Sign out to use the HDMI screen"),
             "Display", "notification",
             [ { text: qsTr("Sign out"), invoke: function () { hw.signOut(); } } ], true, false);
     }
@@ -95,11 +89,6 @@ Singleton {
             hw.busy = false;
             if (code !== 0) hw.error = String(wErr.text).trim() || qsTr("Could not save this choice");
             hw.readStatus();
-            if (hw.pendingSignOut) {
-                hw.pendingSignOut = false;
-                if (code === 0) Bus.requestSessionEnd("logout");
-                else Bus.announceWith(qsTr("The HDMI port could not be kept on"), hw.error, "Display", "notification", [], false, false);
-            }
         }
     }
 

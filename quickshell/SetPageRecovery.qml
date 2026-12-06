@@ -7,9 +7,6 @@ pragma ComponentBehavior: Bound
 //
 // Where the work really happens (nothing here is root):
 //   · listing         recovery-io.py `points` reads /.snapshots/N/info.xml (world-readable)
-//   · browsing        RecoveryBrowser.qml + snapshots-io.py (bak-restore-ui): every restore point, opened read-only,
-//                     single files/folders back in place (keep both / replace, undoable) or to a chosen folder;
-//                     system files in place via `pkexec nyxus-recovery-helper restore-root`; "Restore yesterday"
 //   · restore         `pkexec nyxus-undo preview|apply --pair N..LATEST` — the ONE restore path this build has
 //                     (it saves a safety snapshot first, guards the kernel, and finishes at the next restart)
 //   · restore point   `pkexec nyxus-recovery-helper snapshot-create root|home <comment>`
@@ -55,6 +52,8 @@ SetPage {
     property bool homeReadable: true
     property int latest: 0
     property bool listRead: false
+    property bool showAll: false
+    readonly property int shownMax: 6
 
     property int chosen: 0            // restore point picked for a restore
     property var plan: null           // nyxus-undo preview answer
@@ -102,6 +101,15 @@ SetPage {
     }
     readonly property var chosenPoint: page.pointByNum(page.chosen)
 
+    // the rows: root and home together, newest first, a few at a time
+    readonly property var allPoints: {
+        var a = [];
+        for (var i = 0; i < page.rootPoints.length; ++i) a.push(page.rootPoints[i]);
+        for (var j = 0; j < page.homePoints.length; ++j) a.push(page.homePoints[j]);
+        a.sort(function (x, y) { return y.ts - x.ts; });
+        return a;
+    }
+    readonly property var shownPoints: page.showAll ? page.allPoints : page.allPoints.slice(0, page.shownMax)
     readonly property var shownCrashes: page.crashShowAll ? page.crashes : page.crashes.slice(0, 5)
 
     function reload() {
@@ -115,7 +123,7 @@ SetPage {
         pcCrashR.reread();
         page.takePendingCrash();
     }
-    onReshown: { page.reload(); browser.reload(); }
+    onReshown: page.reload()
     Component.onCompleted: page.reload()
     // a crash notification's "View report" (nyxus-crash-view -> `qs ipc call recovery crash FILE`) lands here
     function takePendingCrash() {
@@ -134,6 +142,14 @@ SetPage {
         var d = new Date(String(p.date).replace(" ", "T"));
         return isNaN(d.getTime()) ? String(p.date) : Qt.formatDateTime(d, "ddd d MMM, HH:mm");
     }
+    function whatText(p) {
+        var area = p.config === "home" ? qsTr("Home folder") : qsTr("System files");
+        var d = String(p.description || "");
+        if (p.kind === "update" || p.kind === "auto" || d === "")
+            return area;
+        return area + " · " + d;
+    }
+
     // ── processes ──────────────────────────────────────────────────────────────
     Process {
         id: pointsProc
@@ -249,7 +265,6 @@ SetPage {
                 ? qsTr("Restart the computer to finish the restore.")
                 : (v && v.detail ? String(v.detail) : page.exitText(code));
             page.reload();
-            browser.reload();
         }
     }
     Timer { interval: 200000; running: previewProc.running; onTriggered: previewProc.running = false }
@@ -280,7 +295,6 @@ SetPage {
             page.note = code === 0 ? qsTr("Restore point saved for the system files and your home folder.")
                                    : qsTr("Saved for the system files. The home folder one could not be made (%1).").arg(code);
             pointsProc.running = true;
-            browser.reload();
         }
     }
 
@@ -588,7 +602,6 @@ SetPage {
 
     // the plain-words card for the chosen restore point
     SetCard {
-        id: planCard
         visible: page.chosen !== 0 && page.planHead !== ""
         heading: page.chosenPoint ? qsTr("Restore system files to %1").arg(page.whenText(page.chosenPoint)) : qsTr("Restore")
         tone: page.tone
@@ -645,57 +658,13 @@ SetPage {
         }
     }
 
-    // ═══ restore yesterday (bak-restore-ui) ═══════════════════════════════════════════
-    readonly property var yRoot: browser.yesterday ? browser.yesterday.root : null
-    readonly property var yHome: browser.yesterday ? browser.yesterday.home : null
-    function yText(y) {
-        if (!y) return "";
-        var d = new Date(Number(y.ts) * 1000);
-        return Qt.formatDateTime(d, y.yesterday ? "ddd d MMM, HH:mm" : "ddd d MMM yyyy, HH:mm");
-    }
-    SetCard {
-        heading: qsTr("Restore yesterday")
-        tone: page.tone
-        note: qsTr("Get back a file you changed or deleted since yesterday, or put the whole system back to how it was then. Nothing changes until you confirm, and file restores can be undone.")
-
-        SetRow {
-            icon: "clock"
-            title: !browser.listRead ? qsTr("Looking for yesterday’s restore point…")
-                   : (!page.yRoot && !page.yHome) ? qsTr("No restore point from before today yet")
-                   : ((page.yRoot && page.yRoot.yesterday) || (page.yHome && page.yHome.yesterday)) ? qsTr("Yesterday’s restore point")
-                   : qsTr("Nothing from yesterday · the closest earlier one")
-            sub: !browser.listRead ? ""
-                 : (!page.yRoot && !page.yHome) ? qsTr("The first one is made within the hour. You can also create one now, below.")
-                 : [page.yHome ? qsTr("Home folder: %1").arg(page.yText(page.yHome)) : (browser.homeLocked ? qsTr("Home folder: locked (allow browsing below)") : ""),
-                    page.yRoot ? qsTr("System files: %1").arg(page.yText(page.yRoot)) : ""].filter(function (x) { return x !== ""; }).join(" · ")
-            Row {
-                spacing: 8
-                SetButton {
-                    visible: !!page.yHome && !browser.homeLocked
-                    text: qsTr("Get files back…")
-                    icon: "folder"
-                    tip: qsTr("Opens your home folder as it was then; pick what to bring back")
-                    onClicked: { browser.openNum("home", page.yHome.num); Qt.callLater(page.reveal, browser); }
-                }
-                SetButton {
-                    visible: !!page.yRoot
-                    text: qsTr("Restore system…")
-                    ghost: !!page.yHome && !browser.homeLocked
-                    icon: "refresh"
-                    tip: qsTr("Shows what would change first; needs a restart")
-                    onClicked: { page.previewRestore(page.yRoot.num); Qt.callLater(page.reveal, planCard); }
-                }
-            }
-        }
-    }
-
     // ═══ restore points ═════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Restore points")
         tone: page.tone
         note: page.listRead && !page.rootReadable
               ? qsTr("The list of restore points could not be read on this computer.")
-              : qsTr("A restore point is a saved copy of how this computer was at one moment. The system makes one every hour and before every update. Open one to see its files as they were, and bring back what you need.")
+              : qsTr("A restore point is a saved copy of how this computer was at one moment. The system makes one every hour and before every update.")
 
         SetRow {
             icon: "disk"
@@ -712,11 +681,48 @@ SetPage {
             }
         }
 
-        // bak-restore-ui: every restore point, browsable, with single-file and folder restore (RecoveryBrowser.qml)
-        RecoveryBrowser {
-            id: browser
-            tone: page.tone
-            onSystemRestore: function (num) { page.previewRestore(num); Qt.callLater(page.reveal, planCard); }
+        SetRow {
+            visible: page.listRead && page.allPoints.length === 0
+            icon: "info"
+            title: qsTr("No restore points yet")
+            sub: qsTr("Create one above. They are also made automatically.")
+        }
+
+        Repeater {
+            model: page.shownPoints
+            delegate: SetRow {
+                id: pr
+                required property var modelData
+                icon: modelData.kind === "update" ? "refresh" : (modelData.kind === "manual" ? "plus" : "disk")
+                title: page.whenText(modelData) + " · " + modelData.label
+                sub: page.whatText(modelData)
+                chip: modelData.num === page.chosen ? qsTr("Selected") : ""
+                chipTone: "ok"
+                Row {
+                    SetButton {
+                        visible: pr.modelData.config === "root"
+                        text: qsTr("Restore…")
+                        busy: page.planBusy && page.chosen === pr.modelData.num
+                        busyText: qsTr("Checking…")
+                        onClicked: page.previewRestore(pr.modelData.num)
+                    }
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.allPoints.length > page.shownMax
+            icon: "more"
+            title: page.showAll ? qsTr("Show fewer") : page.plural(page.allPoints.length - page.shownMax, qsTr("Show 1 more"), qsTr("Show %1 more"))
+            navigates: true
+            onActivated: page.showAll = !page.showAll
+        }
+
+        SetRow {
+            visible: page.listRead && page.rootReadable && !page.homeReadable
+            icon: "lock"
+            title: qsTr("Home folder restore points are private")
+            sub: qsTr("They are listed here only when this account may read them. Your own files can be copied back from them in Files.")
         }
     }
 

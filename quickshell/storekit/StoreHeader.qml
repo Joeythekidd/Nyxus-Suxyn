@@ -1,4 +1,4 @@
-// StoreHeader — the toolbar: Back / Forward, where you are, the status line, and on the
+// StoreHeader — the toolbar: Back, where you are, the status line, and on the
 // right the search field (Ctrl+F or /), Check for updates and the Store menu.
 import ".."
 import "../appkit"
@@ -25,21 +25,11 @@ AppBar {
         return "";
     }
 
-    // Back (Alt+←, Backspace, the mouse's Back button) and Forward (Alt+→, the mouse's Forward button)
     AppGhost {
         icon: "chev"
         rotation: 180
-        objectName: "sf-back"
-        visible: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0 || hd.s.fwdStack.length > 0)
-        enabled: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0)
-        opacity: enabled ? 1 : 0.35
+        visible: hd.s && (hd.s.detailApp !== null || hd.s.navStack.length > 0)
         onTapped: hd.s.back()
-    }
-    AppGhost {
-        icon: "chev"
-        objectName: "sf-fwd"
-        visible: hd.s && hd.s.fwdStack.length > 0
-        onTapped: hd.s.forward()
     }
     ColumnLayout {
         spacing: 0
@@ -72,7 +62,7 @@ AppBar {
             Layout.preferredWidth: 300
             placeholder: qsTr("Search apps and packages  ( / )")
             onEdited: function (t) { hd.s.setQuery(t); }
-            inputItem.Keys.onDownPressed: function (e) { if (!hd.s.focusResults()) { var n = qField.inputItem.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); } e.accepted = true; }
+            inputItem.Keys.onDownPressed: function (e) { var n = qField.inputItem.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); e.accepted = true; }
             inputItem.Keys.onReturnPressed: function (e) { hd.s.setQuery(qField.text); hd.s.runSearch(); e.accepted = true; }
             FieldMenu { target: qField.inputItem }
         },

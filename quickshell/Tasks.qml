@@ -21,7 +21,6 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
-import "WinLogic.js" as WL
 
 Singleton {
     id: tasks
@@ -204,7 +203,7 @@ Singleton {
     readonly property int _hyprN: (Hyprland.toplevels && Hyprland.toplevels.values)
                                   ? Hyprland.toplevels.values.length : 0
 
-    readonly property var entries: _assemble(_live, active, tasks._hyprN, pinned, WinCtl.attnRev)
+    readonly property var entries: _assemble(_live, active, tasks._hyprN, pinned)
 
     // lastIpcObject is stale until Hyprland.refreshToplevels() (13pu3 / Frame
     // WIP-117). Event-driven debounce, not a heartbeat: one fetch per burst.
@@ -223,7 +222,7 @@ Singleton {
     // Rebuilt whenever the window set or the focus changes. The list is short
     // (a desktop with 40 windows is a rare day) so a plain rebuild is cheaper
     // and far easier to reason about than an incrementally patched model.
-    function _assemble(live, act, hyprN, pinList, attnRev) {
+    function _assemble(live, act, hyprN, pinList) {
         var out = [];
         var taken = {};
         var pins = pinList || pinned;
@@ -369,35 +368,11 @@ Singleton {
                         && target.windows[wi].hyprAddress === ht.address)
                     already = true;
             }
-            // A compositor without hyprland-toplevel-mapping (a test sway, a future change) cannot tie the
-            // foreign-toplevel window to its Hyprland address; the same window would be listed twice and the
-            // taskbar would offer a picker of one. Count it once: a foreign-toplevel window of the same app
-            // and title that no earlier Hyprland entry has claimed IS this window.
-            if (!already && !ht.wayland) {
-                var oc = String(ipc["class"] || "").toLowerCase(), ot = String(ipc.title || "");
-                target._claimed = target._claimed || {};
-                for (wi = 0; wi < target.windows.length && !already; wi++) {
-                    var tw = target.windows[wi];
-                    if (tw.hyprAddress || target._claimed[wi])
-                        continue;
-                    if (String(tw.appId || "").toLowerCase() === oc && String(tw.title || "") === ot) {
-                        target._claimed[wi] = true;
-                        already = true;
-                    }
-                }
-            }
             if (!already)
                 target.windows.push(wobj);
             target.running = target.windows.length > 0;
             if (Hyprland.activeToplevel === ht)
                 target.focused = true;
-        }
-        // a window that asked for attention (and was not let take focus) lights its button
-        for (var ai = 0; ai < out.length; ai++) {
-            var aw = out[ai].windows || [], hot = false;
-            for (var aj = 0; aj < aw.length && !hot; aj++)
-                if (!out[ai].focused && WinCtl.wantsAttention(tasks.winAddr(aw[aj]))) hot = true;
-            out[ai].attention = hot;
         }
         return out;
     }
@@ -521,19 +496,11 @@ Singleton {
         }
         var want = String(w.appId || "").toLowerCase();
         if (want) {
-            // no address to go by (the compositor cannot map toplevels to Hyprland windows): the app's class,
-            // and among several windows of one app the one that carries the same title
-            var wt = String(w.title || ""), first = null;
             for (i = 0; i < all.length; i++) {
                 var ipc = all[i].lastIpcObject || {};
-                if (String(ipc["class"] || "").toLowerCase() !== want)
-                    continue;
-                if (String(ipc.title || "") === wt)
+                if (String(ipc["class"] || "").toLowerCase() === want)
                     return all[i];
-                if (!first)
-                    first = all[i];
             }
-            return first;
         }
         return null;
     }
@@ -571,12 +538,12 @@ Singleton {
         return w.minimized === true;
     }
 
-    // Minimise / restore go through WinCtl, which remembers the desktop and the rectangle a window had when it
-    // was put away and puts it back exactly there (Q-033). The foreign-toplevel flag is kept in step.
     function minimizeToplevel(w) {
-        var addr = tasks.winAddr(w);
+        var h = tasks.hyprForWindow(w);
+        var addr = tasks.hyprAddr(h ? h.address
+                                    : (w && w.hyprAddress ? w.hyprAddress : ""));
         if (addr)
-            WinCtl.minimise(addr);
+            HyprCompat.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
         if (w && w.minimized !== undefined)
             w.minimized = true;
     }
@@ -586,9 +553,13 @@ Singleton {
             return;
         if (w.minimized !== undefined)
             w.minimized = false;
-        var addr = tasks.winAddr(w);
-        if (addr)
-            WinCtl.focus(addr);
+        var h = tasks.hyprForWindow(w);
+        var addr = tasks.hyprAddr((h && h.address) ? h.address
+                                                   : String(w.hyprAddress || ""));
+        if (addr) {
+            HyprCompat.dispatch("movetoworkspacesilent +0,address:" + addr);
+            HyprCompat.dispatch("focuswindow address:" + addr);
+        }
         if (typeof w.activate === "function")
             w.activate();
     }
@@ -636,7 +607,7 @@ Singleton {
         }
         addr = tasks.hyprAddr(addr);
         if (addr)
-            WinCtl.minimise(addr);
+            HyprCompat.dispatch("movetoworkspacesilent special:minimized,address:" + addr);
         if (tasks.active && tasks.active.minimized !== undefined)
             tasks.active.minimized = true;
     }
@@ -670,8 +641,7 @@ Singleton {
             return;
         }
         if (!entry.running) {
-            // Q-033: started through WinCtl.spawn, so the window it opens keeps focus even while you type
-            if (entry.exec) WinCtl.spawn(["sh", "-c", tasks.doorExec(entry, entry.exec)], String(entry.appId || "") + " " + entry.exec);
+            if (entry.exec) Quickshell.execDetached(["sh", "-c", tasks.doorExec(entry, entry.exec)]);
             return;
         }
         if (entry.focused) {
@@ -739,8 +709,25 @@ Singleton {
                 return false;
         return true;
     }
-    // Desktops offered by "Move to desktop": the ones that exist (Desktops.qml: added, named, with windows).
-    function desktopIds() { return Desktops.shown.slice(); }
+    // Desktops offered by "Move to desktop": 1-4 always, plus any other that
+    // exists, up to the ten the Task View knows.
+    function desktopIds() {
+        var seen = {};
+        var out = [];
+        var i;
+        for (i = 1; i <= 4; i++) { seen[i] = true; out.push(i); }
+        var ws = (Hyprland.workspaces && Hyprland.workspaces.values)
+                 ? Hyprland.workspaces.values : [];
+        for (i = 0; i < ws.length; i++) {
+            var id = ws[i].id;
+            if (typeof id === "number" && id >= 1 && id <= 10 && !seen[id]) {
+                seen[id] = true;
+                out.push(id);
+            }
+        }
+        out.sort(function (a, b) { return a - b; });
+        return out;
+    }
 
     // What to run for a "New window" / what to store when pinning. Pinned
     // entries carry `exec`; an unpinned running app is looked up from its
@@ -765,7 +752,7 @@ Singleton {
         }
         var ex = tasks.execFor(entry);
         if (ex)
-            WinCtl.spawn(["sh", "-c", tasks.doorExec(entry, ex)], String(entry.appId || "") + " " + ex);
+            Quickshell.execDetached(["sh", "-c", tasks.doorExec(entry, ex)]);
     }
     // Q-011 / AUD-024: the shipped "Web" and "Terminal" pins open the user's chosen default
     // (Settings > Apps & defaults) through nyxus-default-app; the old program stays as the
@@ -796,7 +783,13 @@ Singleton {
         // its open windows: click focuses that one, the x closes it
         for (i = 0; i < n && i < 8; i++) {
             (function (w) {
-                out.push(tasks.windowRow(w));
+                out.push({
+                    label: tasks.winTitle(w),
+                    check: tasks.active === w,
+                    action: function () { tasks.raiseToplevel(w); },
+                    trail: { glyph: "✕", tip: qsTr("Close"),
+                             action: function () { tasks.closeWindow(w); } }
+                });
             })(ws[i]);
         }
         if (n > 8)
@@ -845,7 +838,7 @@ Singleton {
                            var rows = [];
                            for (var d = 0; d < ids.length; d++)
                                (function (id) {
-                                   rows.push({ label: Desktops.label(id) === String(id) ? qsTr("Desktop %1").arg(id) : qsTr("%1 (desktop %2)").arg(Desktops.label(id)).arg(id),
+                                   rows.push({ label: qsTr("Desktop %1").arg(id),
                                                action: function () {
                                                    for (var a = 0; a < ws.length; a++)
                                                        tasks.moveWindowToDesktop(ws[a], id);
@@ -881,24 +874,6 @@ Singleton {
         return out;
     }
 
-    // One window as a picker row (Q-033): a parked window says so and a click brings it back where it was; the
-    // window you are in minimises on click (the same rules as a single taskbar button, WinLogic.rowAction).
-    function windowRow(w) {
-        var mini = tasks.isMinimized(w);
-        var focused = !mini && tasks.active === w;
-        var kind = WL.rowAction({ mini: mini, focused: focused });
-        return {
-            label: mini ? qsTr("%1 (minimised)").arg(tasks.winTitle(w)) : tasks.winTitle(w),
-            check: focused,
-            action: function () {
-                if (kind === "minimise") tasks.minimizeToplevel(w);
-                else tasks.raiseToplevel(w);
-            },
-            trail: { glyph: "✕", tip: qsTr("Close"),
-                     action: function () { tasks.closeWindow(w); } }
-        };
-    }
-
     // Left-click on an app with several windows: a short list, click = go
     // there, the x on a row closes just that window.
     function windowListFor(entry) {
@@ -906,7 +881,13 @@ Singleton {
         var ws = (entry && entry.windows) ? entry.windows : [];
         for (var i = 0; i < ws.length && i < 12; i++)
             (function (w) {
-                out.push(tasks.windowRow(w));
+                out.push({
+                    label: tasks.winTitle(w),
+                    check: tasks.active === w,
+                    action: function () { tasks.raiseToplevel(w); },
+                    trail: { glyph: "✕", tip: qsTr("Close"),
+                             action: function () { tasks.closeWindow(w); } }
+                });
             })(ws[i]);
         return out;
     }

@@ -16,22 +16,14 @@
 //   - Show details: action id, program, requested-by (pid), vendor, policy file;
 //   - Cancel / Authenticate. Enter = Authenticate, Esc = Cancel, Alt+D = details, Tab walks it all.
 //
-// ITS OWN PROCESS (acc-polkit, 2026-12-05): the agent never lives in the main shell. A busy or
-// restarting shell must never swallow an admin request, so the prompt runs as a small second
-// Quickshell instance, `qs -p <shell dir>/polkit-agent.qml` (standalone: true), started and watched by
-// scripts/nyxus-polkit-agent-start: if it does not register, stops answering IPC, or exits, the
-// launcher ends it and starts the stock hyprpolkitagent, so the session is never without a prompt.
-// The copy in the main shell (standalone: false) never registers; it only answers `demo` for previews.
-// The live switch (exec-once) is an owner-present step with a one-step undo
-// (`nyxus-polkit-agent-start --stock`).
+// SWITCH (lockout-class care, main applies): the agent only registers when the setting
+// `polkit_nyxus_agent` is true. `qs ipc call polkit takeover` stops hyprpolkitagent and registers;
+// if registration fails it starts hyprpolkitagent again by itself. `qs ipc call polkit release`
+// goes back. hyprland.conf's exec-once must stop starting hyprpolkitagent for the switch to hold
+// at login: scratch/audit-b4-1202/polkit-switch.sh does both, polkit-undo.sh reverses both.
 //
-// States: asking → (wrong password, retry) → approved | cancelled (Esc / Cancel) | timed out (no
-// typing for 2 minutes: the request is cancelled, nothing changes) | withdrawn (the app or polkitd
-// gave up). A second request that arrives while one is open or closing takes over cleanly.
-//
-// `qs ipc call polkit demo <settings|pkexec|multi|otp|info|timeout>` opens the sheet on a stand-in
-// flow (password "nyxus") so the surface can be seen and driven without polkitd (the fence has no
-// bus); a demo while another is open is queued, like polkitd queues real requests.
+// `qs ipc call polkit demo <settings|pkexec|multi|otp|info>` opens the sheet on a stand-in flow
+// (password "nyxus") so the surface can be seen and driven without polkitd (the fence has no bus).
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
@@ -44,15 +36,12 @@ PanelWindow {
     id: pk
 
     // ── the agent ────────────────────────────────────────────────────────
-    // standalone = the polkit-agent.qml process; only that one registers with polkitd.
-    // NYXUS_POLKIT_TEST=1 (fence / tests): the process runs demos only and reports "test".
-    property bool standalone: false
-    readonly property bool testMode: Quickshell.env("NYXUS_POLKIT_TEST") === "1"
-    readonly property bool agentWanted: pk.standalone && !pk.testMode
-    property string agentNote: ""           // "unregistered" when polkitd refused us (the launcher falls back)
+    readonly property bool agentWanted: SettingsStore.boolValue("polkit_nyxus_agent", false)
+    property bool handingOver: false        // takeover(): hyprpolkitagent is being stopped first
+    property string agentNote: ""           // "fallback" when we had to bring hyprpolkitagent back
     LazyLoader {
         id: agentLoader
-        active: pk.agentWanted
+        active: pk.agentWanted && !pk.handingOver
         PolkitAgent {}
     }
     readonly property var agent: agentLoader.item
@@ -60,15 +49,16 @@ PanelWindow {
     property var demoFlow: null
     readonly property var flow: pk.demoFlow !== null ? pk.demoFlow : pk.realFlow
 
-    // registration watch: the launcher (scripts/nyxus-polkit-agent-start) reads state() and brings
-    // the stock agent back when this says anything but "registered" — this only reports it
+    // registration watch: an agent that cannot register (another one holds the session) must never
+    // leave the machine with NO agent — bring the stock one back
     Timer {
         id: regCheck
         interval: 4000
         onTriggered: {
             if (pk.agentWanted && pk.agent && !pk.agent.isRegistered) {
-                pk.agentNote = "unregistered";
-                console.warn("[PolkitSheet] the Nyxus agent did not register with polkitd; the launcher will start the stock agent");
+                pk.agentNote = "fallback";
+                console.warn("[PolkitSheet] the Nyxus agent did not register; starting hyprpolkitagent as the fallback");
+                Quickshell.execDetached(["systemctl", "--user", "start", "hyprpolkitagent.service"]);
             } else if (pk.agent && pk.agent.isRegistered) {
                 pk.agentNote = "";
                 console.info("[PolkitSheet] Nyxus polkit agent registered");
@@ -76,15 +66,22 @@ PanelWindow {
         }
     }
     onAgentChanged: if (pk.agent) regCheck.restart()
+    Timer { id: handT; interval: 1200; onTriggered: pk.handingOver = false }
 
+    function takeover() {
+        SettingsStore.setValue("polkit_nyxus_agent", true);
+        pk.handingOver = true;
+        Quickshell.execDetached(["systemctl", "--user", "stop", "hyprpolkitagent.service"]);
+        handT.restart();
+    }
+    function release() {
+        SettingsStore.setValue("polkit_nyxus_agent", false);
+        Quickshell.execDetached(["sh", "-c", "sleep 0.8; systemctl --user start hyprpolkitagent.service"]);
+    }
     function stateLine() {
-        var s = pk.testMode && pk.standalone ? "test"
-              : !pk.agentWanted ? "off"
-              : (pk.agent ? (pk.agent.isRegistered ? "registered" : "unregistered") : "starting");
+        var s = !pk.agentWanted ? "off" : (pk.agent ? (pk.agent.isRegistered ? "registered" : "unregistered") : "starting");
+        if (pk.agentNote !== "") s += " " + pk.agentNote;
         if (pk.flow) s += " active:" + pk.vActionId + " attempts=" + pk.attempts + (pk.busy ? " busy" : "");
-        else if (pk.open) s += " closing:" + pk.outcome;
-        if (pk.demoQueue.length > 0) s += " queued=" + pk.demoQueue.length;
-        if (pk.lastOutcome !== "") s += " last:" + pk.lastOutcome;
         return s;
     }
 
@@ -100,9 +97,7 @@ PanelWindow {
     property bool busy: false
     property bool showDetails: false
     property bool reveal: false
-    property string outcome: ""       // "" | ok | cancel | timeout | withdrawn
-    property string lastOutcome: ""   // the previous request's outcome (state() / tests)
-    property int idleTimeoutMs: 120000  // no typing for this long while asking = timed out (nothing changes)
+    property string outcome: ""       // "" | ok | cancel
     property string whoName: ""
     property string whoReal: ""
     property string whoAvatar: ""
@@ -121,10 +116,6 @@ PanelWindow {
 
     onFlowChanged: {
         if (pk.flow) {
-            // a request that arrives while the last one is still closing takes the sheet over cleanly
-            okT.stop();
-            endT.stop();
-            if (pk.open && pk.outcome !== "") pk.lastOutcome = pk.outcome;
             pk.vMessage = String(pk.flow.message || "");
             pk.vActionId = String(pk.flow.actionId || "");
             pk.vApp = "";
@@ -141,8 +132,6 @@ PanelWindow {
             pk.outcome = "";
             pk.open = true;
             pass.text = "";
-            idleT.interval = pk.flow.idleMs > 0 ? pk.flow.idleMs : pk.idleTimeoutMs;
-            idleT.restart();
             infoProc.command = ["python3", pk.io(), "info", pk.vActionId, pk.vMessage];
             infoProc.running = false;
             infoProc.running = true;
@@ -152,10 +141,8 @@ PanelWindow {
             pk.finish();
         }
     }
-    property string vSelName: ""      // snapshot: the card still names the account after the flow has gone
     onSelNameChanged: {
         if (pk.selName === "") return;
-        pk.vSelName = pk.selName;
         whoProc.command = ["python3", pk.io(), "who", pk.selName];
         whoProc.running = false;
         whoProc.running = true;
@@ -203,39 +190,18 @@ PanelWindow {
         pass.text = "";
         pk.flow.submit(v);
     }
-    function cancel() { pk.endRequest("cancel"); }
-    // why: "cancel" (Esc / Cancel) or "timeout" (idle). Cancels the flow; polkitd answers the app "no".
-    function endRequest(why) {
-        idleT.stop();
-        pass.text = "";
-        if (!pk.flow) { pk.outcome = why; pk.finish(); return; }
-        pk.outcome = why;
+    function cancel() {
+        if (!pk.flow) { pk.finish(); return; }
+        pk.outcome = "cancel";
         pk.flow.cancelAuthenticationRequest();
-        if (pk.demoFlow) pk.demoFlow = null;      // (a real flow leaves by itself once polkitd hears the cancel)
+        if (pk.demoFlow) pk.demoFlow = null;
     }
     function finish() {
         pk.busy = false;
-        idleT.stop();
-        pass.text = "";                           // the typed text never outlives the request
-        if (pk.outcome === "") pk.outcome = "withdrawn";
-        pk.lastOutcome = pk.outcome;
         if (pk.outcome === "ok") okT.restart();
-        else if (pk.outcome === "timeout" || pk.outcome === "withdrawn") endT.restart();
         else pk.open = false;
     }
     Timer { id: okT; interval: 420; onTriggered: pk.open = false }
-    // timed out / withdrawn: the card says so for a moment, then closes
-    Timer { id: endT; interval: 1800; onTriggered: pk.open = false }
-    // no typing while the sheet asks → time out (UAC-style: an unattended prompt does not wait forever)
-    Timer {
-        id: idleT
-        interval: pk.idleTimeoutMs
-        onTriggered: {
-            if (pk.busy) { idleT.restart(); return; }          // PAM is still checking: not idle
-            if (pk.flow && pk.outcome === "") pk.endRequest("timeout");
-        }
-    }
-    function poke() { if (pk.flow && pk.outcome === "") idleT.restart(); }
 
     // the flow's own events
     Connections {
@@ -244,13 +210,11 @@ PanelWindow {
         function onAuthenticationFailed() {
             pk.attempts += 1;
             pk.busy = false;
-            pk.poke();
-            if (!Theme.stillMotion) shake.restart();
+            shake.restart();
             Qt.callLater(pk.focusField);
         }
         function onAuthenticationSucceeded() { pk.outcome = "ok"; pk.busy = false; }
-        // polkitd (or the app that asked) gave up without us cancelling = withdrawn
-        function onAuthenticationRequestCancelled() { if (pk.outcome === "") pk.outcome = "withdrawn"; }
+        function onAuthenticationRequestCancelled() { if (pk.outcome === "") pk.outcome = "cancel"; }
         function onIsResponseRequiredChanged() {
             if (pk.flow && pk.flow.isResponseRequired) { pk.busy = false; Qt.callLater(pk.focusField); }
         }
@@ -258,7 +222,6 @@ PanelWindow {
             if (pk.flow && pk.flow.isCompleted) {
                 if (pk.flow.isSuccessful) pk.outcome = "ok";
                 if (pk.demoFlow) { pk.demoFlow = null; }
-                if (pk.demoQueue.length > 0) nextDemoT.restart();
             }
         }
     }
@@ -299,7 +262,6 @@ PanelWindow {
         property bool failed: false
         property string secret: "nyxus"
         property string pending: ""
-        property int idleMs: 0             // demo "timeout": a short idle limit so the state can be seen
         signal authenticationSucceeded()
         signal authenticationFailed()
         signal authenticationRequestCancelled()
@@ -334,30 +296,7 @@ PanelWindow {
     Component { id: fakeFlowC; FakeFlow {} }
     Component { id: fakeIdC; FakeIdentity {} }
 
-    // demos asked for while one is open wait their turn (polkitd queues real requests the same way)
-    property var demoQueue: []
-    Timer {
-        id: nextDemoT
-        interval: 250
-        onTriggered: {
-            if (pk.demoFlow !== null || pk.demoQueue.length === 0) return;
-            var q = pk.demoQueue.slice();
-            var k = q.shift();
-            pk.demoQueue = q;
-            pk.startDemo(k);
-        }
-    }
     function demo(kind) {
-        if (pk.demoFlow !== null || pk.realFlow !== null || okT.running || endT.running) {
-            var q = pk.demoQueue.slice();
-            q.push(kind || "settings");
-            pk.demoQueue = q;
-            if (pk.demoFlow === null && pk.realFlow === null) nextDemoT.restart();
-            return "queued " + (kind || "settings") + " (" + q.length + " waiting)";
-        }
-        return pk.startDemo(kind);
-    }
-    function startDemo(kind) {
         var me = Quickshell.env("USER") || "user";
         var ids = [fakeIdC.createObject(pk, { displayName: me })];
         var o = { identities: ids, selectedIdentity: ids[0] };
@@ -374,10 +313,6 @@ PanelWindow {
             o.message = "Authentication is required to change the firewall and security settings of this machine.";
             o.inputPrompt = "Verification code: ";
             o.responseVisible = true;
-        } else if (kind === "timeout") {
-            o.actionId = "org.freedesktop.timedate1.set-time";
-            o.message = "Authentication is required to set the system time.";
-            o.idleMs = 4000;
         } else if (kind === "info") {
             o.actionId = "org.freedesktop.systemd1.manage-units";
             o.message = "Authentication is required to restart 'bluetooth.service'.";
@@ -415,8 +350,6 @@ PanelWindow {
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = true; } }
 
     readonly property string titleText: pk.outcome === "ok" ? qsTr("Approved")
-        : pk.outcome === "timeout" ? qsTr("Timed out")
-        : pk.outcome === "withdrawn" ? qsTr("Request withdrawn")
         : pk.vApp !== "" ? qsTr("Allow %1 to make changes?").arg(pk.vApp)
         : qsTr("Allow this app to make changes?")
 
@@ -447,7 +380,6 @@ PanelWindow {
         Keys.onReturnPressed: function (ev) { pk.submit(); ev.accepted = true; }
         Keys.onEnterPressed: function (ev) { pk.submit(); ev.accepted = true; }
         Keys.onPressed: function (ev) {
-            pk.poke();
             if (ev.key === Qt.Key_D && (ev.modifiers & Qt.AltModifier)) { pk.showDetails = !pk.showDetails; ev.accepted = true; }
         }
 
@@ -458,7 +390,7 @@ PanelWindow {
             floorAlpha: Theme.floorAlpha
             seam: true
         }
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: { pk.poke(); pk.focusField(); } }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: pk.focusField() }
 
         ColumnLayout {
             id: col
@@ -500,9 +432,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: pk.outcome === "timeout" ? qsTr("Nobody answered for a while, so the request was cancelled. Nothing was changed.")
-                            : pk.outcome === "withdrawn" ? qsTr("The app stopped asking. Nothing was changed.")
-                            : pk.vMessage
+                        text: pk.vMessage
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         color: Theme.textMuted
@@ -552,7 +482,7 @@ PanelWindow {
                 SetAvatar {
                     size: 44
                     source: pk.whoAvatar
-                    initials: (pk.whoReal || pk.vSelName || "?").charAt(0).toUpperCase()
+                    initials: (pk.whoReal || pk.selName || "?").charAt(0).toUpperCase()
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -560,7 +490,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: pk.whoReal !== "" ? pk.whoReal.charAt(0).toUpperCase() + pk.whoReal.slice(1) : pk.vSelName
+                        text: pk.whoReal !== "" ? pk.whoReal.charAt(0).toUpperCase() + pk.whoReal.slice(1) : pk.selName
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
@@ -570,7 +500,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: pk.vSelName + " · " + qsTr("Administrator")
+                        text: pk.selName + " · " + qsTr("Administrator")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                         color: Theme.textDim
@@ -600,13 +530,13 @@ PanelWindow {
                 id: fieldBox
                 Layout.fillWidth: true
                 Layout.preferredHeight: 40
-                visible: (pk.needsResponse || pk.busy) && pk.outcome === ""
+                visible: pk.needsResponse || pk.busy
                 SmoothRect {
                     anchors.fill: parent
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, Theme.aBorder)
                     border.width: pass.activeFocus || pk.attempts > 0 ? 2 : 1
-                    border.color: pk.attempts > 0 && pass.text === "" && !pk.busy ? Theme.danger
+                    border.color: pk.attempts > 0 && pass.text === "" ? Theme.danger
                                 : pass.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                                 : Theme.soften(Theme.lookSeam, Theme.aStrong)
                 }
@@ -642,34 +572,18 @@ PanelWindow {
                     Accessible.name: pk.promptText
                     Accessible.passwordEdit: echoMode === TextInput.Password
                     onAccepted: pk.submit()
-                    onTextChanged: pk.poke()
-                    // Alt+D must not type a "d" into the password; a password is never copied or cut out
-                    // of this field, even while it is shown
+                    // Alt+D must not type a "d" into the password
                     Keys.onPressed: function (ev) {
                         if (ev.key === Qt.Key_D && (ev.modifiers & Qt.AltModifier)) { pk.showDetails = !pk.showDetails; ev.accepted = true; }
-                        else if (ev.matches(StandardKey.Copy) || ev.matches(StandardKey.Cut)) ev.accepted = true;
                     }
                 }
-                // show / hide the typed password (mouse, or Tab to it and Space / Enter)
+                // show / hide the typed password
                 Item {
-                    id: eyeTog
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: 40
                     height: 40
                     visible: !pk.echoVisible
-                    activeFocusOnTab: true
-                    Keys.onSpacePressed: function (ev) { pk.reveal = !pk.reveal; ev.accepted = true; }
-                    Keys.onReturnPressed: function (ev) { pk.reveal = !pk.reveal; ev.accepted = true; }
-                    Keys.onEnterPressed: function (ev) { pk.reveal = !pk.reveal; ev.accepted = true; }
-                    SmoothRect {
-                        anchors.fill: parent
-                        anchors.margins: Theme.s2
-                        radius: Theme.r1
-                        color: "transparent"
-                        border.width: eyeTog.activeFocus ? Theme.focusW : 0
-                        border.color: Theme.copper
-                    }
                     SetGlyph {
                         anchors.centerIn: parent
                         name: pk.reveal ? "eye-off" : "eye"
@@ -687,7 +601,7 @@ PanelWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s2
-                visible: pk.outcome === "" && (pk.capsOn || pk.attempts > 0 || pk.pamMsg !== "")
+                visible: pk.capsOn || pk.attempts > 0 || pk.pamMsg !== ""
                 RowLayout {
                     visible: pk.capsOn && !pk.echoVisible
                     spacing: Theme.s3
@@ -771,9 +685,8 @@ PanelWindow {
                 }
             }
 
-            // the buttons (gone once the request has an answer)
+            // the buttons
             RowLayout {
-                visible: pk.outcome === ""
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s2
                 spacing: Theme.s4
@@ -784,9 +697,8 @@ PanelWindow {
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button
                     Accessible.name: pk.showDetails ? qsTr("Hide details") : qsTr("Show details")
-                    Keys.onSpacePressed: function (ev) { pk.showDetails = !pk.showDetails; ev.accepted = true; }
+                    Keys.onSpacePressed: pk.showDetails = !pk.showDetails
                     Keys.onReturnPressed: function (ev) { pk.showDetails = !pk.showDetails; ev.accepted = true; }
-                    Keys.onEnterPressed: function (ev) { pk.showDetails = !pk.showDetails; ev.accepted = true; }
                     SmoothRect {
                         anchors.fill: parent
                         radius: Theme.r1
@@ -828,7 +740,6 @@ PanelWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                visible: pk.outcome === ""
                 text: qsTr("ENTER AUTHENTICATE · ESC CANCEL · ALT+D DETAILS")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
@@ -842,18 +753,11 @@ PanelWindow {
         target: "polkit"
         // registered | unregistered | starting | off  [+ fallback] [+ active:<action> attempts=N]
         function state(): string { return pk.stateLine(); }
-        // the switch moved to scripts/nyxus-polkit-agent-start (own process + watchdog; --stock = undo)
-        function takeover(): string { return "moved: run nyxus-polkit-agent-start (the prompt runs in its own process)"; }
-        function release(): string { return "moved: run nyxus-polkit-agent-start --stock"; }
+        function takeover(): string { pk.takeover(); return "taking over"; }
+        function release(): string { pk.release(); return "released"; }
         function demo(kind: string): string { return pk.demo(kind); }
         function demoCaps(on: string): string { pk.demoCaps = on === "on"; return pk.demoCaps ? "caps on" : "caps off"; }
         function details(): string { pk.showDetails = !pk.showDetails; return pk.showDetails ? "shown" : "hidden"; }
         function dismiss(): string { pk.cancel(); return "dismissed"; }
-        // demo only: the asking app gives up (polkitd cancels the request) = the "withdrawn" state
-        function withdraw(): string {
-            if (!pk.demoFlow) return "no demo request";
-            pk.demoFlow.cancelAuthenticationRequest();
-            return "withdrawn";
-        }
     }
 }

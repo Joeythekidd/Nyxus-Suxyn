@@ -255,9 +255,7 @@ Singleton {
     // True only while an intentional SIGTERM to `tap` is in flight, so its
     // onExited can tell a restart we asked for from a failure we did not.
     property bool _tapStopping: false
-    // NYXUS_BEAT_OFF=1: a helper process that only borrows the Theme (the polkit agent, polkit-agent.qml)
-    // never starts the audio tap / engine; the main shell never sets it (acc-polkit 12-05)
-    property bool _alive: Quickshell.env("NYXUS_BEAT_OFF") !== "1"
+    property bool _alive: true
     property bool _destroying: false
 
     function _zeroReactiveState(clearSpectrum) {

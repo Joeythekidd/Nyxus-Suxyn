@@ -36,7 +36,7 @@ AppRail {
         count: win.trashCount > 0 ? String(win.trashCount) : ""
         info: ({ "label": "Trash", "path": "trash:///" })
     }
-    AppNav { cap: qsTr("Bookmarks") }
+    AppNav { cap: qsTr("Bookmarks"); visible: win.bookmarks.length > 0 }
     Repeater {
         model: win.bookmarks
         delegate: FiSideEntry { win: body.win;
@@ -46,29 +46,6 @@ AppRail {
             path: modelData.path
             info: modelData
             section: "bookmark"
-        }
-    }
-    // Add bookmark: a tap bookmarks the folder on screen; folders dropped here each become a bookmark
-    // (Finder / Explorer: drag a folder into the sidebar to pin it).
-    FiSideEntry { win: body.win;
-        id: bmAdd
-        icon: "plus"
-        label: bmDrop.containsDrag ? qsTr("Drop to bookmark") : qsTr("Add bookmark")
-        action: true
-        onActivated: if (win.ap && !win.ap.virtualView && win.ap.currentPath.length) win.addBookmark(win.ap.currentPath)
-        DropArea {
-            id: bmDrop
-            anchors.fill: parent
-            onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
-            onDropped: function (drop) { win.dropBookmarks(drop); }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            visible: bmDrop.containsDrag
-            color: Theme.soften(Theme.accent, 0.30)
-            border.width: 1
-            border.color: Theme.soften(Theme.accent, 0.8)
         }
     }
     AppNav { cap: qsTr("Devices") }

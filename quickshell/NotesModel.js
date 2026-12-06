@@ -24,19 +24,6 @@ var ORDER_RE = /^(\s*)(\d+)[.)]\s+(.*)$/;
 var HEAD_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 var HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 var IMG_RE = /^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$/;
-// an attached file: a link line into the notes' own folder  [Report.pdf](_media/files/x.pdf)
-var FILE_RE = /^\s*\[([^\]]+)\]\((_media\/[^)\s]+)\)\s*$/;
-// a picture's display size rides on its name (Obsidian-style):  ![name|small](...)  small | medium | full
-var SIZE_RE = /\|(small|medium|full)\s*$/;
-function picAlt(a) { return String(a || "").replace(SIZE_RE, ""); }
-function picSize(a) { var m = String(a || "").match(SIZE_RE); return m ? m[1] : ""; }
-// the same picture line with another display size ("" = the default); null when LINE is not a picture line
-function picWithSize(line, size) {
-    var m = String(line || "").match(/^(\s*)!\[([^\]]*)\]\(([^)\s]+)\)(\s*)$/);
-    if (!m) return null;
-    var alt = picAlt(m[2]);
-    return m[1] + "![" + alt + (size && size !== "medium" ? "|" + size : "") + "](" + m[3] + ")" + m[4];
-}
 var FENCE_RE = /^\s*(```|~~~)\s*([\w+-]*)\s*$/;
 var DUE_RE = /(?:^|\s)@(\d{4}-\d{2}-\d{2})(?=\s|$)/;
 var PIN_RE = /(?:^|\s)!pin(?=\s|$)/;
@@ -283,7 +270,7 @@ function snippetOf(body) {
         if (ln === "" || mask[i]) continue;
         if (!seenTitle) { seenTitle = true; continue; }
         if (HR_RE.test(ln) || /^\|/.test(ln) || /^#{1,6}\s/.test(ln)) continue;
-        ln = ln.replace(/!\[([^\]]*)\]\([^)]*\)/g, function (_, a) { return "\u25a3 " + (picAlt(a) || "picture"); })
+        ln = ln.replace(/!\[([^\]]*)\]\([^)]*\)/g, function (_, a) { return "\u25a3 " + (a || "picture"); })
                .replace(/^[-*+]\s+(\[[ xX]\]\s*)?/, "").replace(/^\d+[.)]\s+/, "").replace(/^>\s?/, "")
                .replace(/(^|\s)(@\d{4}-\d{2}-\d{2}|!pin)(?=\s|$)/g, " ")
                .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2").replace(/\[\[([^\]]+)\]\]/g, "$1")
@@ -404,14 +391,13 @@ function blocksOf(text) {
     var lines = String(text || "").replace(/\r/g, "").split("\n"), out = [], i = 0;
     var firstSeen = false;
     function isSpecial(l, nx) {
-        return IMG_RE.test(l) || FILE_RE.test(l) || HEAD_RE.test(l) || HR_RE.test(l) || FENCE_RE.test(l) || /^\s*>/.test(l) || TASK_RE.test(l)
+        return IMG_RE.test(l) || HEAD_RE.test(l) || HR_RE.test(l) || FENCE_RE.test(l) || /^\s*>/.test(l) || TASK_RE.test(l)
             || BULLET_RE.test(l) || ORDER_RE.test(l) || (l.indexOf("|") >= 0 && nx !== undefined && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(nx));
     }
     while (i < lines.length) {
         var l = lines[i], m;
         if (l.trim() === "") { i++; continue; }
-        if ((m = l.match(IMG_RE))) { out.push({ type: "image", alt: picAlt(m[1]), size: picSize(m[1]), src: m[2], line: i }); i++; continue; }
-        if (firstSeen && (m = l.match(FILE_RE)) && !/\.\.(\/|$)/.test(m[2])) { out.push({ type: "file", name: m[1], src: m[2], line: i }); i++; continue; }
+        if ((m = l.match(IMG_RE))) { out.push({ type: "image", alt: m[1], src: m[2], line: i }); i++; continue; }
         var isTitle = !firstSeen;
         firstSeen = true;
         if ((m = l.match(FENCE_RE))) {
@@ -510,7 +496,6 @@ function plainOf(text) {
         else if (b.type === "task") out.push(new Array(b.indent + 1).join("  ") + (b.done ? "[x] " : "[ ] ") + strip(b.text) + (b.due ? "  (due " + b.due + ")" : ""));
         else if (b.type === "li") out.push(new Array(b.indent + 1).join("  ") + (b.ordered ? b.num + ". " : "- ") + strip(b.text));
         else if (b.type === "image") out.push("[picture: " + (b.alt || b.src.split("/").pop()) + "]");
-        else if (b.type === "file") out.push("[attachment: " + b.name + "]");
         else if (b.type === "table") out.push([b.head.join(" | ")].concat(b.rows.map(function (r) { return r.join(" | "); })).join("\n"));
     }
     return out.join("\n") + "\n";

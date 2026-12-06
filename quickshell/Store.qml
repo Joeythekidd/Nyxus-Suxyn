@@ -27,22 +27,6 @@ pragma ComponentBehavior: Bound
 //               cache clean-up, orphans
 // Transactions run one at a time from a queue, with the backend's own progress
 // (never a made-up percentage), a live log, Cancel, and Open when done.
-// APP-store finish (2026-12-05):
-//   Trust       every details page says who made and signed it and how it is
-//               checked; a Flatpak's sandbox rights one by one (outside the
-//               sandbox first); an AUR recipe's review + local signing
-//   Honest      a failure in plain words + the backend's own line + its ONE fix
-//               (update first, clean up, review again, download again) AND
-//               Try again; a Cancel stops the whole job and the result is
-//               CHECKED afterwards (never "nothing changed" by assumption);
-//               when the job already runs as root, Cancel says it cannot stop
-//   Offline     read from the routing table (no socket), a banner with Try
-//               again, and no "checked just now" while offline
-//   Keys        the keyboard stays in the Store (Tab starts in the app);
-//               Alt+←/→, Backspace and the mouse's Back/Forward buttons walk
-//               the history (details pages included); arrows move between
-//               Home cards; the details page scrolls with arrows / Page /
-//               Home / End / Space; screenshots open with Enter
 //
 // TEST MODES (store-io.py): STORE_MODE=dry|mock or ~/.config/nyxus/store-mock.
 // In either mode NOTHING is installed, updated or removed — the backend only
@@ -72,7 +56,6 @@ AppWindow {
     property string browseId: ""
     property string browseLabel: ""
     property var navStack: []
-    property var fwdStack: []            // Alt+→ / Forward: where Back came from (cleared by any new step)
     property string query: ""
     property var detailApp: null         // the app whose details page is open
     property int lightboxAt: -1          // screenshot open full size, -1 = none
@@ -225,12 +208,6 @@ AppWindow {
     property var txProgress: ({})
     property var txOpen: null            // { desktop, source, id, name } after a successful install
     property bool txCancelAsked: false
-    property bool txCantStop: false      // the job already runs as root: Cancel was refused, honestly
-    // online or not: read from the routing table (store-io net), on open, on Reload and after a failure;
-    // never polled, so a closed Store costs nothing
-    property bool online: true
-    property string offlineWhy: ""
-    function loadNet() { win.runJson(["net"], function (j) { if (j && j.ok) { win.online = j.online !== false; win.offlineWhy = String(j.why || ""); } }); }
     property bool txDockOpen: false
     property bool txExpanded: false
     property int txDone: 0
@@ -387,27 +364,7 @@ AppWindow {
     }
 
     // ══ navigation ════════════════════════════════════════════════════════
-    function snapshot() {
-        return { page: win.page, kind: win.browseKind, id: win.browseId, label: win.browseLabel, query: win.query,
-                 detail: win.detailApp, dsrc: win.detailSource, dpkgs: win.detailPkgs };
-    }
-    // put a remembered place back on screen (Back / Forward), the details page included
-    function restoreNav(t) {
-        win.lightboxAt = -1;
-        win.browseKind = t.kind; win.browseId = t.id; win.browseLabel = t.label;
-        win.setQuery(t.query || "", true);
-        win.page = t.page;
-        if (t.detail) {
-            win.detailApp = t.detail;
-            win.detailSource = t.dsrc || win.srcKind(t.detail);
-            win.detailPkgs = t.dpkgs || t.detail.pkgs || [t.detail.id];
-            win.loadDetail();
-        } else if (win.detailApp) {
-            win.detailToken++;
-            win.detailApp = null;
-        }
-        win.ensure(win.page);
-    }
+    function snapshot() { return { page: win.page, kind: win.browseKind, id: win.browseId, label: win.browseLabel, query: win.query }; }
     function go(p) {
         if (win.page === p && !win.detailApp && p !== "browse") return;
         win.pushNav();
@@ -426,34 +383,21 @@ AppWindow {
         win.browseLabel = label || id;
         win.page = "browse";
     }
-    function pushNav(keepForward) {
+    function pushNav() {
         var s = win.navStack.slice();
         s.push(win.snapshot());
         if (s.length > 30) s.shift();
         win.navStack = s;
-        if (!keepForward && win.fwdStack.length) win.fwdStack = [];     // a new step forgets the old "forward"
     }
     function back() {
         if (win.lightboxAt >= 0) { win.lightboxAt = -1; return true; }
-        if (!win.navStack.length) {
-            if (!win.detailApp) return false;
-            var f0 = win.fwdStack.slice(); f0.push(win.snapshot()); win.fwdStack = f0;
-            win.detailToken++; win.detailApp = null;
-            return true;
-        }
-        var cur = win.snapshot();
+        if (win.detailApp) { win.closeDetail(); return true; }
+        if (!win.navStack.length) return false;
         var s = win.navStack.slice(), t = s.pop();
         win.navStack = s;
-        var f = win.fwdStack.slice(); f.push(cur); if (f.length > 30) f.shift(); win.fwdStack = f;
-        win.restoreNav(t);
-        return true;
-    }
-    function forward() {
-        if (!win.fwdStack.length) return false;
-        var f = win.fwdStack.slice(), t = f.pop();
-        win.fwdStack = f;
-        win.pushNav(true);
-        win.restoreNav(t);
+        win.browseKind = t.kind; win.browseId = t.id; win.browseLabel = t.label;
+        win.setQuery(t.query || "", true);
+        win.page = t.page;
         return true;
     }
     function ensure(p) {
@@ -482,59 +426,10 @@ AppWindow {
             win.back();
         }
     }
-    // Down from the search field: into the results (search page), else the next control
-    signal resultsFocusRequested()
-    function focusResults() { if (win.page === "search" && !win.detailApp) { win.resultsFocusRequested(); return true; } return false; }
-    function searchHasFocus() { return !!(header.field && header.field.inputItem.activeFocus); }
-    // ARROW KEYS ON A PAGE OF CARDS (Home): move to the nearest focusable card in that direction,
-    // within `root` only, and scroll it into view. Returns false for any other key (so Enter etc. still work).
-    function spatialMove(from, key, root, mods) {
-        if ((mods || 0) & (Qt.AltModifier | Qt.ControlModifier)) return false;     // Alt+← is Back, not "left"
-        var dir = key === Qt.Key_Left ? [-1, 0] : key === Qt.Key_Right ? [1, 0] : key === Qt.Key_Up ? [0, -1] : key === Qt.Key_Down ? [0, 1] : null;
-        if (!dir || !from) return false;
-        var c0 = from.mapToItem(null, from.width / 2, from.height / 2), best = null, bestScore = 1e9, n = from;
-        for (var i = 0; i < 400; i++) {
-            n = n.nextItemInFocusChain(true);
-            if (!n || n === from) break;
-            if (!n.visible || n.width <= 0 || !win.inside(n, root)) continue;
-            var c = n.mapToItem(null, n.width / 2, n.height / 2);
-            var dx = c.x - c0.x, dy = c.y - c0.y;
-            var along = dx * dir[0] + dy * dir[1], across = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
-            if (along <= 4) continue;
-            var score = along + 2.2 * across;
-            if (score < bestScore) { bestScore = score; best = n; }
-        }
-        if (!best) return true;          // at the edge: the key is still ours (nothing else should move)
-        best.forceActiveFocus();
-        win.ensureVisible(best);
-        return true;
-    }
-    function inside(it, root) { for (var p = it; p; p = p.parent) if (p === root) return true; return false; }
-    // scroll the nearest Flickable so `it` is on screen (Tab and arrows on long pages)
-    function ensureVisible(it) {
-        var f = it ? it.parent : null;
-        while (f && !(f.contentItem !== undefined && f.contentY !== undefined && f.flicking !== undefined)) f = f.parent;
-        if (!f) return;
-        var p = it.mapToItem(f.contentItem, 0, 0), m = Theme.s5;
-        if (p.y < f.contentY) f.contentY = Math.max(0, p.y - m);
-        else if (p.y + it.height > f.contentY + f.height) f.contentY = Math.min(Math.max(0, f.contentHeight - f.height), p.y + it.height - f.height + m);
-    }
-    // right-click on a screenshot
-    function shotMenu(i) {
-        var it = win.detailShots[i];
-        if (!it) return;
-        var rows = [];
-        if (it.path) rows.push({ label: qsTr("View full size"), icon: "zoom", hint: "Enter", action: function () { win.lightboxAt = i; } });
-        if (it.url) rows.push({ label: qsTr("Copy picture address"), icon: "clip", action: function () { win.copyText(it.url); } });
-        if (it.url) rows.push({ label: qsTr("Open in the browser"), icon: "globe", action: function () { win.openUrl(it.url); } });
-        if (it.caption) rows.push({ label: qsTr("Copy caption"), icon: "clip", action: function () { win.copyText(it.caption); } });
-        if (rows.length) Menu.openAtPointer(rows, null, qsTr("Screenshot %1").arg(i + 1), 0, 0);
-    }
     function focusSearch() { if (header.field) { header.field.inputItem.forceActiveFocus(); header.field.inputItem.selectAll(); } }
 
     // ══ loading ═══════════════════════════════════════════════════════════
     function refresh() {
-        win.loadNet();
         win.loadCatalog();
         win.loadUpdates(false);
         if (win.instLoaded) win.loadInstalled();
@@ -568,15 +463,14 @@ AppWindow {
             win.updChecking = false;
             win.updLoaded = true;
             if (!j) { win.updError = qsTr("the update helper did not answer"); win.status = qsTr("Couldn't check for updates — %1.").arg(win.updError); return; }
+            win.updates = j.updates || [];
             if (j.ok === false && (j.errors || []).length) {
-                // a failed check is never shown as "up to date": the last good list stays, under the error
+                // a failed check is never shown as "up to date"
                 win.updError = j.errors.join("; ");
                 win.status = qsTr("Couldn't check for updates — %1.").arg(win.updError);
                 return;
             }
-            win.updates = j.updates || [];
             win.updError = "";
-            if (win.status.indexOf(qsTr("Couldn't check for updates")) === 0) win.status = "";     // the old error is over
             win.updChecked = j.checked || Date.now() / 1000;
             win.publishUpdates();
             if (manual)
@@ -643,16 +537,12 @@ AppWindow {
             win.newsStale = j.stale === true;
         });
     }
-    // how many rows per source a search brings back: 60, and "Show more" adds 240 at a time (5 000 at most)
-    property int searchLimit: 60
-    function showMoreResults() { win.searchLimit = Math.min(5000, win.searchLimit + 240); win.runSearch(true); }
-    function runSearch(keepLimit) {
+    function runSearch() {
         var q = win.query.trim();
         if (!q.length) return;
-        if (keepLimit !== true && q !== win.srchFor) win.searchLimit = 60;
         win.searching = true;
         win.srchFor = q;
-        win.runJson(["search", q, "--limit=" + win.searchLimit], function (j) {
+        win.runJson(["search", q], function (j) {
             if (q !== win.query.trim()) return;      // a newer query owns the page
             win.searching = false;
             win.srch = j || { ok: false, notes: [qsTr("The search could not run.")] };
@@ -664,7 +554,7 @@ AppWindow {
         if (!a) return;
         var cat = win.appIndex[a.id];
         var app = cat ? cat : a;
-        win.pushNav();                       // detail -> detail (a dependency, a pick) is a step too
+        if (!win.detailApp) win.pushNav();
         win.detailApp = app;
         win.lightboxAt = -1;
         win.detailSource = src || win.srcKind(app);
@@ -730,8 +620,14 @@ AppWindow {
         });
     }
     function closeDetail() {
+        win.detailApp = null;
         win.lightboxAt = -1;
-        win.back();
+        win.detailToken++;
+        if (win.navStack.length) {
+            var s = win.navStack.slice(), t = s.pop();
+            win.navStack = s;
+            win.page = t.page; win.browseKind = t.kind; win.browseId = t.id; win.browseLabel = t.label;
+        }
     }
 
     // ══ actions ═══════════════════════════════════════════════════════════
@@ -1064,7 +960,6 @@ AppWindow {
         win.txDetail = "";
         win.txFix = "";
         win.txCancelAsked = false;
-        win.txCantStop = false;
         win.txMsg = win.verbing(job);
         txLines.clear();
         var cmd = ["python3", win.io(), "transaction", job.action, job.source].concat(job.pkgs || []).concat(win.flags())
@@ -1105,10 +1000,10 @@ AppWindow {
         var det = win.txProgress && win.txProgress.label ? String(win.txProgress.label) : "";
         if (win.txProgress && win.txProgress.m > 0) det = qsTr("Step %1 of %2").arg(win.txProgress.n).arg(win.txProgress.m) + (det.length ? " · " + det : "");
         if (win.txQueue.length) det += (det.length ? "  ·  " : "") + qsTr("%1 more waiting").arg(win.txQueue.length);
-        Bus.toastProgress("store-tx", win.txCancelAsked ? qsTr("Stopping…") : win.verbing(job), det, win.txFrac, (win.txCancelAsked || win.txCantStop) ? null : win.cancelTx);
+        Bus.toastProgress("store-tx", win.txCancelAsked ? qsTr("Stopping…") : win.verbing(job), det, win.txFrac, win.txCancelAsked ? null : win.cancelTx);
     }
     function cancelTx() {
-        if (!win.txCur || win.txCantStop) return;
+        if (!win.txCur) return;
         win.txCancelAsked = true;
         win.txMsg = qsTr("Stopping…");
         txProc.signal(15);
@@ -1122,12 +1017,6 @@ AppWindow {
             win.logLine((j.dry ? "[" + qsTr("test mode") + "] " : "") + "$ " + String(j.command || ""));
         } else if (j.event === "line") {
             win.logLine(j.text || "");
-        } else if (j.event === "cancel-refused") {
-            win.txCancelAsked = false;
-            win.txCantStop = true;
-            win.logLine(j.text || "");
-            win.status = String(j.text || "");
-            win.txToast();
         } else if (j.event === "progress") {
             win.txProgress = Object.assign({}, win.txProgress, { n: j.n, m: j.m, pct: j.pct, label: j.label || "" });
             win.txToast();
@@ -1135,15 +1024,14 @@ AppWindow {
             var job = win.txCur || {};
             var rc = j.returncode;
             win.txState = j.cancelled ? "cancelled" : (j.ok ? "done" : "failed");
-            win.txMsg = j.cancelled ? (j.error ? String(j.error) : qsTr("Stopped."))
+            win.txMsg = j.cancelled ? qsTr("Stopped. Nothing more was changed.")
                 : j.ok ? win.doneText(job)
                 : (rc === 126 || rc === 127) ? qsTr("The password was cancelled or not accepted. Nothing was changed.")
                 : j.error ? String(j.error)
                 : qsTr("It did not finish (error %1). The log below says why.").arg(rc === undefined ? "?" : rc);
             win.txDetail = j.ok || j.cancelled ? "" : String(j.detail || "");
-            win.txFix = j.ok || j.stoppedLate ? "" : String(j.fix || "");
-            win.txFailedJob = j.ok || j.stoppedLate ? null : job;      // a stop or a failure can always be tried again
-            if (!j.ok && /offline/.test(String(j.error || ""))) win.loadNet();
+            win.txFix = j.ok || j.cancelled ? "" : String(j.fix || "");
+            win.txFailedJob = j.ok || j.cancelled ? null : job;
             if (!j.ok && !j.cancelled) win.txExpanded = true;     // a failure opens its own log
             // D8: remember the pair the undo tool refused; any finished update or undo forgets it
             if (job.action === "rollback" && !j.ok && (rc === 23 || rc === 14)) { win.rollbackRefused = String(job.expect || ""); win.rollbackRefusedRc = rc; }
@@ -1159,7 +1047,7 @@ AppWindow {
     function fixLabel(f) {
         return f === "upgrade" ? qsTr("Update the system first") : f === "retry" ? qsTr("Try again")
              : f === "cache" ? qsTr("Clean up the cache") : f === "lookagain" ? qsTr("Look again")
-             : f === "recovery" ? qsTr("Open Recovery") : f === "review" ? qsTr("Review it again") : "";
+             : f === "recovery" ? qsTr("Open Recovery") : "";
     }
     function runFix() {
         var f = win.txFix, job = win.txFailedJob;
@@ -1168,23 +1056,7 @@ AppWindow {
         else if (f === "cache") win.askCleanCache();
         else if (f === "lookagain") win.askRollback();          // re-reads the history: the update that is last NOW
         else if (f === "recovery") win.openRecovery();
-        else if (f === "retry" && job) win.retryTx();
-        else if (f === "review" && job) {
-            // the recipe changed after the review: show the NEW one; only a fresh "I reviewed it" builds
-            var j2 = Object.assign({}, job); delete j2.reviewed;
-            win.txFailedJob = null;
-            win.reviewAur(j2, win.appIndex[job.id] || null, function (j3) { win.enqueue(j3); });
-        }
-    }
-    // the retry path every failed or stopped job has (same job, same source; an AUR build keeps its review,
-    // which store-io checks again against the recipe as it is now)
-    function retryTx() {
-        var job = win.txFailedJob;
-        if (!job) return false;
-        win.txFailedJob = null;
-        win.txFix = "";
-        win.enqueue(Object.assign({}, job));
-        return true;
+        else if (f === "retry" && job) win.enqueue(Object.assign({}, job, { id: job.id + "_again" + Date.now() }));
     }
     function doneText(job) {
         var a = job.action, t = win.testMode ? " " + qsTr("(test mode: nothing was really changed)") : "";
@@ -1226,13 +1098,13 @@ AppWindow {
         if (!d && a && win.txOpen && win.txOpen.id === a.id) d = win.txOpen.desktop;
         if (!d) { win.status = qsTr("%1 has no window to open.").arg((a && (a.name || a.id)) || ""); return; }
         if (win.testMode) { win.status = qsTr("Test mode: would open %1").arg(d); return; }
-        WinCtl.spawn(["gtk-launch", d.replace(/\.desktop$/, "")], d);   // Q-033: its window (or the running app) comes forward
+        Quickshell.execDetached(["gtk-launch", d.replace(/\.desktop$/, "")]);
         win.status = qsTr("Opening %1…").arg((a && (a.label || a.name)) || d);
     }
     function openUrl(u) {
         if (!u) return;
         if (win.testMode) { win.status = qsTr("Test mode: would open %1").arg(u); return; }
-        WinCtl.spawn(["xdg-open", u], "browser");
+        Quickshell.execDetached(["xdg-open", u]);
     }
     function copyText(t) {
         Run.cmd(["wl-copy", "--", String(t)], function () { win.status = qsTr("Copied “%1”.").arg(t); },
@@ -1281,36 +1153,9 @@ AppWindow {
     }
 
     // ══ keyboard ══════════════════════════════════════════════════════════
-    // ── harness only: find a shown control so the fence can click it with its virtual pointer ──
-    function _findShown(it, name, out) {
-        if (!it || !it.visible || it.opacity === 0) return;
-        if (it.objectName === name || (it.text !== undefined && String(it.text) === name)) out.push(it);
-        var ch = it.children || [];
-        for (var i = 0; i < ch.length; i++) win._findShown(ch[i], name, out);
-    }
-    function whereIs(spec) {
-        var k = -1, name = String(spec), h = name.lastIndexOf("#");
-        if (h > 0) { k = parseInt(name.slice(h + 1)); name = name.slice(0, h); }
-        var root = keyRoot.parent, out = [], hits = [], W = keyRoot.Window.width, H = keyRoot.Window.height;
-        win._findShown(root, name, out);
-        for (var i = 0; i < out.length; i++) {
-            var p = out[i].mapToItem(null, out[i].width / 2, out[i].height / 2);      // window pixels (title bar included)
-            if (p.x >= 0 && p.y >= 0 && p.x < W && p.y < H) hits.push(p);
-        }
-        if (!hits.length) return "none";
-        var q = k >= 0 ? hits[Math.min(k, hits.length - 1)] : hits[hits.length - 1];
-        return Math.round(q.x) + " " + Math.round(q.y);
-    }
-    function refreshKey() {
-        if (win.page === "updates" && !win.detailApp) win.loadUpdates(true); else win.refresh();
-        return true;
-    }
     function onKey(key, mods, text) {
         var ctrl = (mods & Qt.ControlModifier) !== 0, alt = (mods & Qt.AltModifier) !== 0;
         if (ask.shown) return false;
-        // Tab while the Store itself holds the keyboard (just opened, or the focused item went away):
-        // start in the app, at the search field, never in the title bar
-        if ((key === Qt.Key_Tab || key === Qt.Key_Backtab) && keyRoot.Window.activeFocusItem === keyRoot) { win.focusSearch(); return true; }
         if ((ctrl && key === Qt.Key_F) || (key === Qt.Key_Slash && !ctrl)) { win.focusSearch(); return true; }
         if (key === Qt.Key_Escape) {
             if (win.lightboxAt >= 0) { win.lightboxAt = -1; return true; }
@@ -1319,8 +1164,10 @@ AppWindow {
             return false;
         }
         if ((alt && key === Qt.Key_Left) || key === Qt.Key_Back || key === Qt.Key_Backspace) return win.back();
-        if ((alt && key === Qt.Key_Right) || key === Qt.Key_Forward) return win.forward();
-        if (key === Qt.Key_F5 || (ctrl && key === Qt.Key_R)) return win.refreshKey();
+        if (key === Qt.Key_F5 || (ctrl && key === Qt.Key_R)) {
+            if (win.page === "updates" && !win.detailApp) win.loadUpdates(true); else win.refresh();
+            return true;
+        }
         if (ctrl && key >= Qt.Key_1 && key <= Qt.Key_6) {
             win.go(["home", "installed", "updates", "history", "sources", "home"][key - Qt.Key_1]);
             return true;
@@ -1356,16 +1203,9 @@ AppWindow {
         win.detailApp = null;
         win.page = win.landingId;
         win.navStack = [];
-        win.fwdStack = [];
         win.refresh();
         win.ensure(win.page);
-        Qt.callLater(win.keepKeys);
     }
-    // the keyboard stays IN the Store: on open, and whenever a page change took away the focused item
-    // (otherwise Tab would start at the title bar and Esc / Alt+← would not reach the Store)
-    function keepKeys() { if (win.open && !keyRoot.activeFocus) keyRoot.forceActiveFocus(); }
-    onPageChanged: Qt.callLater(win.keepKeys)
-    onDetailAppChanged: Qt.callLater(win.keepKeys)
     onIncludeAurChanged: if (win.open) win.refresh()
     onIncludeFlatpakChanged: if (win.open) win.refresh()
 
@@ -1453,29 +1293,13 @@ AppWindow {
         function sheet(): string { return ask.shown ? JSON.stringify({ title: ask.title, body: ask.body, detail: ask.detail, warn: ask.warn }) : "closed"; }
         function tx(): string { return JSON.stringify({ state: win.txState, msg: win.txMsg, detail: win.txDetail, fix: win.txFix, running: win.txCur ? win.txCur.id : "", queue: win.txQueue.length, done: win.txDone }); }
         function fix(): string { var f = win.txFix; win.runFix(); return f || "none"; }
-        function cancel(): string { win.cancelTx(); return win.txCur ? (win.txCantStop ? "cannot-stop" : "stopping") : "idle"; }
-        function retry(): string { return win.retryTx() ? "queued" : "nothing"; }
-        function net(): string { win.loadNet(); return win.online ? "online" : "offline"; }
-        // harness: the centre (window pixels) of a shown control, by its text or objectName ("name#k" = k-th match)
-        function where(name: string): string { return win.whereIs(name); }
-        // harness: where the keyboard is
-        function focus(): string {
-            var w = keyRoot.Window;
-            var chain = [], it = w.activeFocusItem;
-            for (var i = 0; it && i < 5; i++, it = it.parent) chain.push(String(it).replace(/\(0x[0-9a-f]+\)/, "") + (it.objectName ? "#" + it.objectName : ""));
-            return JSON.stringify({ keyRoot: keyRoot.activeFocus, active: w.active, item: chain.join(" < ") });
-        }
-        function showMore(): string { win.showMoreResults(); return String(win.searchLimit); }
         function lastUpdate(): string { win.loadLastUpdate(); return JSON.stringify({ undo: win.lastUpdate.undo || "", pair: win.lastUpdate.pair || "", status: win.lastUpdate.status || "" }); }
         function key(name: string): string { return win.pressKey(name); }
         function state(): string {
             return JSON.stringify({ page: win.page, detail: win.detailApp ? win.detailApp.id : "", query: win.query, mode: win.mode,
-                                    back: win.navStack.length, fwd: win.fwdStack.length, lightbox: win.lightboxAt, limit: win.searchLimit,
                                     updates: win.shownUpdates.length, queue: win.txQueue.length, tx: win.txCur ? win.txCur.id : "", txState: win.txState });
         }
     }
-
-    Connections { target: ask; function onShownChanged() { if (!ask.shown) Qt.callLater(win.keepKeys); } }
 
     // ══ layout ════════════════════════════════════════════════════════════
     // a dropped .pkg.tar.zst / .flatpakref installs from the file (after asking)
@@ -1495,17 +1319,6 @@ AppWindow {
         anchors.fill: parent
         focus: true
         Keys.onPressed: function (ev) { ev.accepted = win.onKey(ev.key, ev.modifiers, ev.text); }
-        // the app-wide keys work wherever the keyboard is in this window (also on the title bar buttons)
-        Shortcut { sequences: ["Alt+Left"]; enabled: win.visible && !ask.shown; onActivated: win.back() }
-        Shortcut { sequences: ["Alt+Right"]; enabled: win.visible && !ask.shown; onActivated: win.forward() }
-        Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && !ask.shown; onActivated: win.focusSearch() }
-        Shortcut { sequences: ["F5", "Ctrl+R"]; enabled: win.visible && !ask.shown; onActivated: win.refreshKey() }
-
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.BackButton | Qt.ForwardButton
-            onClicked: function (m) { if (m.button === Qt.BackButton) win.back(); else win.forward(); }
-        }
 
         RowLayout {
             anchors.fill: parent
@@ -1551,44 +1364,6 @@ AppWindow {
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
-                        }
-                    }
-                }
-
-                // OFFLINE: said once, at the top, with what still works and the one thing to do
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 34
-                    visible: !win.online
-                    SmoothRect {
-                        anchors.fill: parent
-                        radius: Theme.r1
-                        color: Theme.soften(Theme.copper, 0.12)
-                        border.width: Theme.hair
-                        border.color: Theme.soften(Theme.copper, 0.55)
-                    }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s5
-                        anchors.rightMargin: Theme.s3
-                        spacing: Theme.s4
-                        SetGlyph { name: "wifi"; size: 14; color: Theme.copper }
-                        Text {
-                            renderType: Theme.textCrisp
-                            Layout.fillWidth: true
-                            text: qsTr("You are offline. Installed apps and this computer's lists still work; installing, updating and searching the AUR or Flathub need the internet.")
-                            color: Theme.text
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            elide: Text.ElideRight
-                        }
-                        SetButton {
-                            small: true
-                            ghost: true
-                            icon: "refresh"
-                            objectName: "sf-offline-retry"
-                            text: qsTr("Try again")
-                            onClicked: win.refresh()
                         }
                     }
                 }

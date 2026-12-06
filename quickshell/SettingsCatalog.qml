@@ -420,8 +420,7 @@ Singleton {
                   // this page owns `launcher_style` now, so the
                   // Start-menu words land here.
                   + "system tray,clock,autohide,position,line,start,"
-                  + "start menu,launcher style,daily,classic,atrium,"
-                  + "web results,web search,search the web,internet search" },
+                  + "start menu,launcher style,daily,classic,atrium" },
         { key: "widgets", title: qsTr("Desktop widgets"),
           blurb: qsTr("Clock, weather, calendar and other widgets on the desktop"),
           glyph: "", cat: "personal", module: 2, page: "SetPageWidgets.qml",

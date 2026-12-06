@@ -57,7 +57,7 @@ SetPage {
         page.say(qsTr("Signing in…"), false);
         page.run(["discover"], JSON.stringify(c), function (j) {
             if (j && j.ok) {
-                page.found = j.calendars.map(function (x) { return { url: x.url, name: x.name, colour: x.colour, writable: x.writable !== false, on: true }; });
+                page.found = j.calendars.map(function (x) { return { url: x.url, name: x.name, colour: x.colour, on: true }; });
                 page.say(j.calendars.length === 1 ? qsTr("Found 1 calendar.") : qsTr("Found %1 calendars.").arg(j.calendars.length), false);
             } else { page.found = []; page.say((j && j.error) || qsTr("Could not sign in."), true); }
         });
@@ -68,7 +68,7 @@ SetPage {
     function addAccount() {
         if (page.serverWarn !== "") { page.say(page.serverWarn, true); return; }
         var c = page.creds();
-        c.calendars = page.found.filter(function (x) { return x.on; }).map(function (x) { return { url: x.url, name: x.name, colour: x.colour, writable: x.writable }; });
+        c.calendars = page.found.filter(function (x) { return x.on; }).map(function (x) { return { url: x.url, name: x.name, colour: x.colour }; });
         if (!c.calendars.length) { page.say(qsTr("Tick at least one calendar."), true); return; }
         page.say(qsTr("Adding…"), false);
         page.run(["add"], JSON.stringify(c), function (j) {
@@ -226,14 +226,14 @@ SetPage {
                 required property int index
                 icon: "cal"
                 title: frow.modelData.name
-                sub: (frow.modelData.writable ? "" : qsTr("Read-only (shared with you)") + " · ") + frow.modelData.url
+                sub: frow.modelData.url
                 SetSwitch { checked: frow.modelData.on; onToggled: page.toggleFound(frow.index) }
             }
         }
         SetRow {
             icon: "plus"
             title: qsTr("Add the ticked calendars")
-            sub: qsTr("They appear in Calendar and stay in sync every 15 minutes; what you change there goes back to the server")
+            sub: qsTr("They appear in Calendar, read-only, and refresh every 6 hours")
             SetButton { text: qsTr("Add account"); primary: true; tone: page.tone; busy: page.busy; onClicked: page.addAccount() }
         }
     }
